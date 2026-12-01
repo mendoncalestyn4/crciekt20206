@@ -502,6 +502,9 @@ def _result_problems(match: "Match") -> list[str]:
         elif agg[match.winner] - agg[loser] != match.margin_runs:
             out.append(f"{match.winner} won by an innings and {match.margin_runs} runs but the totals differ by "
                        f"{agg[match.winner] - agg[loser]}")
+    elif match.margin_runs is not None and len(match.innings) > 2 and agg[match.winner] - agg[loser] != match.margin_runs:
+        # a two-innings match has no rain rule: its margin by runs is the totals' difference, or the card is wrong
+        out.append(f"{match.winner} won by {match.margin_runs} runs but the totals differ by {agg[match.winner] - agg[loser]}")
     return out
 
 
@@ -912,6 +915,11 @@ def _check_margin(match: Match) -> None:
     to 40 overs (no bowler had more than 8), so their target was revised.  The printed margin is the result in the
     record books, so it's kept; the note says why it differs from the totals."""
     if match.result_type != "win" or not match.innings or re.search(r"d/?l|dls|revised|target", match.result, re.I):
+        return
+    # only a game of one innings each can be decided by the rain rule: a two-innings (first-class) match has none, so
+    # a margin its totals don't give is a mistake on the card, listed as a problem (found by the deep test's planted
+    # mistakes on the owner's cards, 2 December: a wrong Test margin was read as a rain-rule one)
+    if len(match.innings) > 2 or match.innings_win:
         return
     agg: dict[str, int] = {}
     for inn in match.innings:

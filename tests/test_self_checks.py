@@ -211,3 +211,32 @@ def test_an_innings_win_is_listed_as_one_never_as_a_win_by_runs():
     biggest = rec["Biggest wins by runs"]
     assert not biggest.astype(str).apply(lambda col: col.str.contains("999")).any().any()
     assert rec["Innings wins"].astype(str).apply(lambda col: col.str.contains("999")).any().any()
+
+
+def test_a_wrong_margin_in_a_two_innings_match_is_caught_never_read_as_the_rain_rule(cards):
+    """Found by the deep test's planted mistakes on the owner's cards: a two-innings match has no rain rule, so a
+    margin by runs (or by an innings and runs) its totals don't give is a mistake on the card, listed as a problem; a
+    one-innings game keeps it as a rain-rule result, said so."""
+    from ccstats.parser import _check_margin
+    m = _find(cards, lambda m: len(m.innings) > 2 and m.result_type == "win" and m.margin_runs is not None
+              and not m.innings_win)
+    assert validate_match(m) == [] and not m.margin_note
+    for innings_win in (False, True):
+        x = copy.deepcopy(m)
+        if innings_win:   # the same card read as an innings win: the loser's two innings against the winner's one
+            winner = x.winner
+            x.innings = [i for i in x.innings if i.team != winner][:2] + [i for i in x.innings if i.team == winner][:1]
+            agg_w = sum(i.total for i in x.innings if i.team == winner)
+            agg_l = sum(i.total for i in x.innings if i.team != winner)
+            x.innings_win, x.margin_runs = True, agg_w - agg_l
+            assert not any("totals differ" in p for p in validate_match(x))     # right as it stands
+        x.margin_runs += 30
+        x.margin_note = ""
+        _check_margin(x)
+        assert not x.margin_note, "a two-innings match never gets a rain-rule margin"
+        assert any("but the totals differ by" in p for p in validate_match(x)), innings_win
+    one = _find(cards, lambda m: len(m.innings) == 2 and m.result_type == "win" and m.margin_runs is not None)
+    one.margin_runs += 30
+    one.margin_note = ""
+    _check_margin(one)
+    assert one.margin_note.startswith("Rain-affected")
