@@ -4,6 +4,7 @@ watching it, and the stats server running for real on a free port (used by test_
 import json
 import os
 import shutil
+import socket
 import threading
 import time
 import urllib.error
@@ -15,7 +16,6 @@ import uvicorn
 from PIL import Image
 
 from ccstats.local import CareerStore, Watcher
-from server.__main__ import free_port
 
 FIXTURES = sorted((Path(__file__).parent / "fixtures").glob("*.txt"))
 
@@ -50,15 +50,22 @@ class Live:
 
     def __init__(self, app):
         self.app = app
-        self.port = free_port(18600)
-        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error",
-                                                    timeout_graceful_shutdown=1))
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
-        self.thread.start()
-        for _ in range(200):
+        # a port the computer hands out (never a fixed range: test runs going side by side picked the same one), and a
+        # fresh one if another run took it in the moment between
+        for _ in range(5):
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                self.port = s.getsockname()[1]
+            self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error",
+                                                        timeout_graceful_shutdown=1))
+            self.thread = threading.Thread(target=self.server.run, daemon=True)
+            self.thread.start()
+            for _ in range(200):
+                if self.server.started or not self.thread.is_alive():
+                    break
+                time.sleep(0.02)
             if self.server.started:
                 break
-            time.sleep(0.02)
         assert self.server.started
 
     def url(self, path, host="127.0.0.1"):
