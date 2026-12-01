@@ -35,7 +35,13 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   no earlier game reached a spot (tests/test_winprob.py). The server's own error log empty everywhere.
 - Step 5: the ODI World Cup 2035 Australia finding was the check's, not the site's (a tie won in a super over is a
   win in the table, as the competitions count it); the check fixed, the table's note says it, permanent test. 5a: all
-  8 same-number checks pass on the save. 5b (every whole-career check on the save) and the pressure test running.
+  8 same-number checks pass on the save. Pressure test passed: 2,228 pages asked calmly, then three rounds by 16
+  visitors at once (6,684 answers, every one identical, no errors); a new match taken in under pressure with no errors
+  and nothing mixed after it (its first run's setup watched the wrong folder: fixed). 5b (every whole-career check on
+  the save): failures each looked into: one real fault fixed (Fixtures: an undated tournament for a side knocked out
+  before the final pointed at the finished edition); checks too narrow for a real save fixed (unclear catches, home
+  advantage, boundary balls %, close games, records broken in a season); the rest written for the test cards only
+  (named cards, players and hand-worked figures not in the save) or the old site too slow under full load.
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 
