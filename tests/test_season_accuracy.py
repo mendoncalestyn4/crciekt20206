@@ -302,12 +302,16 @@ def test_season_review_records_broken(career):
     # ODIs: 2026 bilateral series, then the 2027 World Cup
     rv = SN.season_review(career, "ODIs", "2027")
     tl = SN.record_timeline(career, ids_of(career, "ODIs"))
-    start = career.matches[(career.matches.section == "ODIs") & (career.matches.season == "2027")].date.min()
+    in_2027 = career.matches[(career.matches.section == "ODIs") & (career.matches.season == "2027")]
+    start, end = in_2027.date.min(), in_2027.date.max()
+    # (the record as it stood at the season's end: on the owner's save later seasons follow and break them again;
+    # on the test cards 2027 is the last)
+    during = lambda g: g[(g.date >= start) & (g.date <= end)]  # noqa: E731
     for r in rv["records"].itertuples():
         g = tl[tl.record == r.record]
         assert r.old_value == g[g.date < start].value.iloc[-1]
-        assert r.value == g[g.date >= start].value.iloc[-1]
-    broken = {n for n, g in tl.groupby("record") if (g.date < start).any() and (g.date >= start).any()}
+        assert r.value == during(g).value.iloc[-1]
+    broken = {n for n, g in tl.groupby("record") if (g.date < start).any() and len(during(g))}
     assert set(rv["records"].record) == broken
 
 
