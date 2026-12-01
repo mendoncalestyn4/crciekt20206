@@ -1615,6 +1615,55 @@ Settings (no pop-up; a small "Updated" mark in the menu leads to it); the first-
 style, with its three lines under every chart); how the updates repository is laid out; which old tests move or go;
 the README's wording; the order of building (the program first, the pages in its waits).
 
+
+## 23. Tournament view and player filters (your request of 1 December)
+
+**What you asked for:** for any tournament (a World Cup, the IPL, any competition in a season), the best player, best
+batting and best bowling; every team ranked with its stats; who's batting and bowling best; the best openers, batting
+pair and bowling pair. On a player's page: season, opponent and series choices, any number of series ticked together,
+and a way back to everything.
+
+**Your answers (1 December):** (1) a Tournament tab on Competitions, for every competition and season, and a bilateral
+series gets the same, with Player of the series; (2) the best player picked by the site's impact points (runs, plus each
+wicket worth the tournament's runs per wicket: the same as Player of the Series; no fielding); (3) pairs shown with total
+runs and the average stand; (4) a bowling pair is two bowlers of one team over the matches both bowled in (the cards
+don't show who bowled in tandem); (5) "clear filters" goes back to everything, and several series can be ticked; (6) built
+now and put through the deep test.
+
+**Decided by me (said at the time):** pairs ranked by total runs, average beside it, 3 stands or more to be listed; a
+bowling pair needs 3 matches together; best batter = the most points from runs, best bowler = from wickets, best
+all-rounder = the most in all with at least a quarter from each; teams ranked by the average of four ranks (runs per
+wicket and run rate made, runs per wicket and economy given away); the tables show the top 25 batters and bowlers and the
+top 10 pairs; a "series" on the player page is a bilateral series or a tournament in one season; with series ticked those
+matches count whatever the page's competition and season, with none the page's competition and season do; opponents
+narrow either. The rest of the player page stays on its competition and season, and a "His record with these filters"
+section shows the picks.
+
+**Checklist (each line: built, where, how checked):**
+- [x] Tournament tab on Competitions (Seasons → Competitions → Tournament): `server/comppage.py` `tournament()`,
+  `ccstats/tournament.py`; browser test `tests/test_web_tournament.py`; every page list `tests/test_web.py`; frozen copy.
+- [x] The best of the tournament: Player of the tournament, best batter, best bowler, best all-rounder, with points;
+  checked: the most points each (`test_the_awards_are_the_most_points_and_agree_with_player_of_the_series`).
+- [x] Player of the series equals the Series table's Player of the Series (same test).
+- [x] Every team ranked, with its batting and bowling and each rank; checked against each team's own record
+  (`test_team_ranks_are_each_teams_own_record`).
+- [x] Who's batting best / who's bowling best: every batter's and bowler's figures; the totals add up to the cards, and
+  equal the Players page's for a whole competition season (`test_batting_and_bowling_tables_…`,
+  `test_a_tournament_is_the_competition_page_…`).
+- [x] The best openers and batting pairs: total runs and average stand; each equal to the stands they shared, and worked
+  by hand for the IPL (`test_pairs_are_the_stands_they_shared`, `test_the_ipl_by_hand`).
+- [x] The best bowling pairs: equal to their figures in the matches both bowled in (`test_bowling_pairs_…`).
+- [x] A single bilateral series at a glance (in "One series, match by match"); browser test `test_one_series_at_a_glance`.
+- [x] Player page: Series (tick any number) and Opponent (tick any number) beside Competition and Season, and Clear
+  filters; "His record with these filters": totals, series by series, opponent by opponent, every match (opens its
+  scorecard); `server/playerpage.py` `filtered()`, `ccstats/playerfilter.py`, `/api/player_filtered`.
+- [x] Every series and opponent filter adds up, for the 25 busiest players (`test_every_series_and_opponent_filter_adds_up`);
+  junk picks in the address left out (`test_the_player_filter_answer`); a bug found and fixed while building: a
+  tournament's name was split by the "|" that joins the series ticked (its key now uses "~").
+- [x] Browser: ticking two series, an opponent, then Clear filters (`test_the_player_filters`); everything fits.
+- [ ] On your save: the deep test's crawl covers the new tab for every competition and season and the filters for every
+  player (`tools/deeptest/deep4.py`), when your save is sent again (the machine was reset and it was lost).
+
 ## Appendix: technical outline
 
 **Kept**

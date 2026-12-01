@@ -276,8 +276,12 @@ export type Story = {
 };
 export type Bounce = { shown: boolean; poor: number; followed: number; after: string; usual: string; after_avg: number | null;
   usual_avg: number | null; line: string };
+/** His record with the filters ticked: any series and opponents (your request of 1 December). */
+export type PlayerFiltered = { player: string; series: string[]; opponents: string[]; matches: number; said: string; none?: string;
+  batting?: GridT | null; bowling?: GridT | null; by_series?: GridT; by_opponent?: GridT; games?: GridT };
 export type PlayerPage = {
   player: string; teams: string[]; matches: number; missing: Record<string, string>;
+  filters?: { series: { key: string; label: string; matches: number }[]; opponents: string[] } | null;
   card: { matches: number; sections: number; runs: number; best_score: string; wickets: number; best_bowling: string; badges: number;
     last10: number[]; last10_is?: string; last10_best?: string; last10_for?: string; badge_list: { badge: string; detail: string; times: number }[] } | null;
   bat_table: RecordTableT | null; bowl_table: RecordTableT | null;
@@ -453,14 +457,19 @@ export type KoCard = { id: string; date: string; result: string; teams: { team: 
 export type CompRace = { knockouts: boolean; many: boolean; games: number; places: number; extra: number; default_games: number;
   default_places: number; default_extra: number; state: string; what: string; teams: string[]; pick: string; groups: CompGrid[];
   lines: OddsLine[]; shows: string; for_?: string; note: string; caption?: string; is_?: string; best?: string; best_label?: string; };
+/** One tournament (or one series) at a glance (your request of 1 December). */
+export type Tour = { missing: Record<string, string>; what: string; awards: (GridT & Noted) | null; teams: (GridT & Noted) | null;
+  batting: (GridT & Noted) | null; bowling: (GridT & Noted) | null; openers: (GridT & Noted) | null; pairs: (GridT & Noted) | null;
+  bowl_pairs: (GridT & Noted) | null };
 export type CompPage = { choices: { event: string; matches: number; seasons: string[] }[]; event: string; season: string; none: string;
+  tabs?: string[]; tab?: string; tournament?: Tour;
   every?: GridT & { note?: string };
   missing?: Record<string, string>; bilateral?: boolean; race_on?: boolean;
   league?: { title: string; groups: CompGrid[]; note: string } | null;
   knockouts?: { rounds: { round: string; cards: KoCard[] }[]; champion: string } | null;
   series?: { table: CompGrid; each: { label: string; team: string; id: string; teams: string; matches: GridT }[] } | null;
   series_pick?: number;
-  series_one?: { missing: Record<string, string>; team: string; ladder?: Series | null; xi?: (NGrid & { title: string }) | null } | null;
+  series_one?: { missing: Record<string, string>; team: string; ladder?: Series | null; xi?: (NGrid & { title: string }) | null; tournament?: Tour | null } | null;
   wtc?: { cycles: { key: string; label: string }[]; cycle: string; tables: Record<string, CompGrid>; note: string } | null;
   race?: { missing: Record<string, string>; race?: CompRace | null } };
 

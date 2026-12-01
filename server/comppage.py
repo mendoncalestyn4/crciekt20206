@@ -12,6 +12,7 @@ from ccstats import players as PL
 from ccstats import seasonal as SN
 from ccstats import tables as T
 from ccstats import teamplay as TP
+from ccstats import tournament as TN
 from ccstats.competitions import event_rank
 
 from . import styleguide as SG
@@ -21,6 +22,9 @@ from .teampage import fmt, table
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
                 "in a game decided by the rain rule the side batting first is credited with the rain-rule par score.")
+
+
+TABS = ["Tables, brackets and series", "Tournament"]
 
 
 def chance(v) -> str:
@@ -71,9 +75,13 @@ def page(career, q: dict, mine: list[str]) -> dict:
     if season not in seasons:
         mm = m[(m.event == event) & (m.home.isin(mine) | m.away.isin(mine))] if mine else m.iloc[0:0]
         season = str(mm.sort_values("date").season.iloc[-1]) if len(mm) else seasons[0]
-    out.update(event=event, season=season)
+    tab = q.get("tab", "") if q.get("tab", "") in TABS else TABS[0]
+    out.update(event=event, season=season, tabs=TABS, tab=tab)
     sval = next(s for s in m[m.event == event].season.unique() if str(s) == season)
     ids = pd.Index(m[(m.event == event) & (m.season == sval)].match_id)
+    if tab == "Tournament":    # (your request of 1 December: the whole tournament at a glance)
+        out["tournament"] = kept(career, ("tournament", event, season), lambda: tournament(career, ids, f"{event} {season}"))
+        return SG.clean(out)
     key = ("competition", event, season)
     body = kept(career, key, lambda: _body(career, event, sval, ids))
     out.update(body)
@@ -265,6 +273,7 @@ def _series_one(career, e: dict) -> dict:
     part("ladder", lambda: SG.series_of(career, e["id"], e["team"]))
     ids = list(career.matches[career.matches.series_id == e["id"]].match_id)
     part("xi", lambda: _series_xi(SN.best_xi(career, ids), f"Team of the series · {e['teams']}") if len(ids) >= 2 else None)
+    part("tournament", lambda: tournament(career, ids, f"the series ({e['teams']})", series=True))
     out["team"] = e["team"]
     return SG.clean(out)
 
@@ -364,3 +373,109 @@ def _race(career, event, season, q, mine) -> dict:
         return res
     part("race", race)
     return out
+
+
+def _f(v, d=1) -> str:
+    return fmt(v, d)
+
+
+def tournament(career, ids, what: str, series: bool = False) -> dict:
+    """The tournament (or one series) at a glance, your request of 1 December: the best player, batter, bowler and
+    all-rounder; every team ranked with its batting and bowling; who's batting and bowling best; the best openers,
+    batting pairs and bowling pairs. Each part on its own, so one that can't be worked out never stops the others."""
+    out, part = _parts()
+    ids = pd.Index(ids)
+    word = "series" if series else "tournament"
+
+    def awards():
+        a = TN.awards(career, ids)
+        if a["player"] is None:
+            return dict(none=f"No runs or wickets in this {word} yet.")
+        rows = []
+        for key, label in (("player", f"Player of the {word}"), ("batter", "Best batter"), ("bowler", "Best bowler"),
+                           ("all_rounder", "Best all-rounder")):
+            x = a[key]
+            if x is None:
+                rows.append([label, "–", "–", "No one yet" if key != "all_rounder" else
+                             "No one has a quarter of their points from both batting and bowling", "–"])
+                continue
+            rows.append([label, x["player"], x["team"], f"{x['runs']} runs, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
+                         f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
+        t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
+        t["note"] = (f"Points: runs, plus each wicket worth this {word}'s runs per wicket ({a['rpw']:.1f}), so a wicket and "
+                     f"an average innings count the same, as for Player of the Series. Best batter: the most points from "
+                     f"runs; best bowler: the most from wickets; best all-rounder: the most in all with at least a quarter "
+                     f"from each. No fielding is counted.")
+        return t
+    part("awards", awards)
+
+    def teams():
+        d = TN.team_ranks(career, ids)
+        if d.empty:
+            return None
+        t = table(["Rank", "Team", "P", "W", "L", "D", "T", "Bat avg", "Run rate", "Bowl avg", "Economy"],
+                  [[int(r.rank), r.team, int(r.played), int(r.won), int(r.lost), int(r.drawn), int(r.tied),
+                    f"{_f(r.bat_avg)} ({int(r.bat_avg_rank)})", f"{_f(r.run_rate, 2)} ({int(r.run_rate_rank)})",
+                    f"{_f(r.bowl_avg)} ({int(r.bowl_avg_rank)})", f"{_f(r.economy, 2)} ({int(r.economy_rank)})"]
+                   for r in d.itertuples()], num={0, 2, 3, 4, 5, 6, 7, 8, 9, 10})
+        t["note"] = ("Each team's batting (runs per wicket and runs per over) and bowling (runs per wicket and runs per over "
+                     "given away), with its rank in brackets; ranked overall by the average of those four ranks. A team "
+                     "with few games can rank high on little: look at P.")
+        return t
+    part("teams", teams)
+
+    def batting():
+        d = TN.batting(career, ids)
+        if d.empty:
+            return None
+        t = table(["Player", "Team", "Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100", "4s", "6s"],
+                  [[r.player, r.team, int(r.innings), int(r.not_outs), int(r.runs), f"{int(r.high)}{'*' if r.high_not_out else ''}",
+                    _f(r.average, 2), _f(r.strike_rate, 1), int(r.fifties), int(r.hundreds), int(r.fours), int(r.sixes)]
+                   for r in d.head(25).itertuples()], num={2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+                  parts=[dict(runs=int(r.runs), outs=int(r.innings - r.not_outs), bf=int(r.balls), inns=int(r.innings)) for r in d.head(25).itertuples()])
+        t["note"] = f"Every batter in the {word}, most runs first (the top 25)."
+        return t
+    part("batting", batting)
+
+    def bowling():
+        d = TN.bowling(career, ids)
+        if d.empty:
+            return None
+        ov = lambda b: f"{b // 6}.{b % 6}" if b % 6 else f"{b // 6}"  # noqa: E731
+        t = table(["Player", "Team", "Inns", "Overs", "Runs", "Wkts", "Best", "Avg", "Econ", "SR", "4w", "5w"],
+                  [[r.player, r.team, int(r.innings), ov(int(r.balls)), int(r.runs), int(r.wickets),
+                    f"{int(r.best_wickets)}/{int(r.best_runs)}", _f(r.average, 2), _f(r.economy, 2), _f(r.strike_rate, 1),
+                    int(r.fours), int(r.fives)] for r in d.head(25).itertuples()], num={2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+                  parts=[dict(bruns=int(r.runs), wkts=int(r.wickets), bballs=int(r.balls), binns=int(r.innings)) for r in d.head(25).itertuples()])
+        t["note"] = f"Every bowler in the {word}, most wickets first, then the lower average (the top 25)."
+        return t
+    part("bowling", bowling)
+
+    def stands(openers: bool):
+        d = TN.pairs(career, ids, openers=openers)
+        if d.empty:
+            return dict(none=f"No pair has {TN.MIN_STANDS} stands together{' opening' if openers else ''} yet.")
+        t = table(["Pair", "Team", "Stands", "Runs", "Average", "Best", "Unbroken"],
+                  [[r.pair, r.team, int(r.stands), int(r.runs), _f(r.average, 1), f"{int(r.best)}{'*' if r.best_unbroken else ''}",
+                    int(r.unbroken)] for r in d.head(10).itertuples()], num={2, 3, 4, 5, 6})
+        t["note"] = (f"{'Opening stands only' if openers else 'Every stand, for any wicket'}: the runs the pair put on together, "
+                     f"most first, with the average stand (runs ÷ stands); pairs with {TN.MIN_STANDS} or more stands.")
+        return t
+    part("openers", lambda: stands(True))
+    part("pairs", lambda: stands(False))
+
+    def bowl_pairs():
+        d = TN.bowling_pairs(career, ids)
+        if d.empty:
+            return dict(none=f"No two bowlers of one team have bowled in {TN.MIN_TOGETHER} matches together yet.")
+        t = table(["Pair", "Team", "Matches", "Wkts", "Runs", "Avg", "Econ"],
+                  [[r.pair, r.team, int(r.matches), int(r.wickets), int(r.runs), _f(r.average, 2), _f(r.economy, 2)]
+                   for r in d.head(10).itertuples()], num={2, 3, 4, 5, 6},
+                  parts=[dict(bruns=int(r.runs), wkts=int(r.wickets), bballs=int(r.balls)) for r in d.head(10).itertuples()])
+        t["note"] = (f"Two bowlers of one team over the matches both bowled in (the scorecards don't show who bowled in "
+                     f"tandem, over by over): their wickets and runs together, most wickets first; pairs with "
+                     f"{TN.MIN_TOGETHER} or more matches together.")
+        return t
+    part("bowl_pairs", bowl_pairs)
+    out["what"] = what
+    return SG.clean(out)

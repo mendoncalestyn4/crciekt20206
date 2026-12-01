@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from ccstats import playerfilter as PF
 from ccstats import analysis as A
 from ccstats import attributes as AT
 from ccstats import byinnings as BI
@@ -274,6 +275,8 @@ def page(career, player: str, section: str = "", season: str = "") -> dict:
     piece("marks", lambda: _marks(career, player))
     piece("journey", lambda: SG.rows(E.journey(career, player), ["first", "last", "team", "section", "season", "matches", "runs", "wickets"]))
     piece("arc", lambda: _arc(career, player, secs))
+    # what you can narrow his record to (your request of 1 December): any of his series and opponents, ticked together
+    piece("filters", lambda: PF.options(career, player))
     if several:
         _several(career, player, out, piece, secs, season, season_of, bat_all, bowl_all, my_matches)
         return out
@@ -305,6 +308,62 @@ def page(career, player: str, section: str = "", season: str = "") -> dict:
     piece("countries", lambda: _countries(career, player, section, sec_ids))
     piece("bounce", lambda: _bounce(career, player, section, sec_ids))
     return out
+
+
+def filtered(career, player: str, section: str = "", season: str = "", series: list[str] | None = None,
+             opponents: list[str] | None = None) -> dict:
+    """His record in the matches you pick (your request of 1 December): the series ticked (else the page's competitions
+    and season), against the opponents ticked (else anyone). KeyError for a player who hasn't played."""
+    section, season = picks(career, player, section, season)
+    secs = section.split("|")
+    m = career.matches
+    season_of = SN.april_seasons(m[m.section.isin(secs)]).map(year_label) if len(secs) > 1 else None
+    opts = PF.options(career, player)
+    series = [x for x in (series or []) if x in {o["key"] for o in opts["series"]}]
+    opponents = [x for x in (opponents or []) if x in set(opts["opponents"])]
+    ids = PF.match_ids(career, player, series, opponents, secs, season, season_of)
+    r = PF.record(career, player, ids)
+    labels = {o["key"]: o["label"] for o in opts["series"]}
+    where = (", ".join(labels[k] for k in series) if series else
+             " + ".join(secs) + (f", {season}" if season else ", every season"))
+    out = dict(player=player, series=series, opponents=opponents, matches=r["matches"],
+               said=f"{player} in {where}" + (f", against {', '.join(opponents)}" if opponents else ""))
+    if not r["matches"]:
+        out["none"] = "He didn't play in any match those picks leave. Tick fewer, or clear the filters."
+        return SG.clean(out)
+
+    def line(x, bowling: bool) -> list:
+        if x is None:
+            return ["–"] * (7 if bowling else 8)
+        if bowling:
+            return [x["innings"], f"{x['balls'] // 6}.{x['balls'] % 6}" if x["balls"] % 6 else f"{x['balls'] // 6}",
+                    x["runs"], x["wickets"], x["best"], fmt(x["average"], 2), fmt(x["economy"], 2)]
+        return [x["innings"], x["not_outs"], x["runs"], x["high"], fmt(x["average"], 2), fmt(x["strike_rate"], 1),
+                x["fifties"], x["hundreds"]]
+    BAT = ["Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100"]
+    BOWL = ["Inns", "Overs", "Runs", "Wkts", "Best", "Avg", "Econ"]
+    out["batting"] = r["batting"] and _table(["Matches"] + BAT, [[r["matches"]] + line(r["batting"], False)], set(range(9)))
+    out["bowling"] = r["bowling"] and _table(["Matches"] + BOWL, [[r["matches"]] + line(r["bowling"], True)], set(range(8)) - {5})
+    # (batting columns only when he batted in these matches, bowling only when he bowled)
+    has_bat, has_bowl = r["batting"] is not None, r["bowling"] is not None
+    for name, what in (("by_series", "Series"), ("by_opponent", "Opponent")):
+        rows = r["series"] if name == "by_series" else r["opponents"]
+        cols = [what, "Matches"] + (["Runs", "HS", "Bat avg"] if has_bat else []) + (["Wkts", "Best", "Bowl avg"] if has_bowl else [])
+        out[name] = _table(cols, [[x["what"], x["matches"]]
+                                  + (([x["batting"]["runs"], x["batting"]["high"], fmt(x["batting"]["average"], 2)]
+                                      if x["batting"] else ["–"] * 3) if has_bat else [])
+                                  + (([x["bowling"]["wickets"], x["bowling"]["best"], fmt(x["bowling"]["average"], 2)]
+                                      if x["bowling"] else ["–"] * 3) if has_bowl else []) for x in rows],
+                           set(range(1, len(cols))))
+    out["games"] = _table(["Date", "Opponent", "Series", "Batting", "Bowling", "Result"],
+                          [[f"{g['date']:%d %b %Y}", g["opponent"], g["series"], g["batting"], g["bowling"], g["result"]]
+                           for g in r["games"]], set(), links=[g["id"] for g in r["games"]])
+    return SG.clean(out)
+
+
+def _table(cols, rows, num, links=None) -> dict:
+    from .teampage import table as tt
+    return tt(cols, rows, num=num, links=links)
 
 
 def _arc(career, player: str, secs: list[str]) -> dict:

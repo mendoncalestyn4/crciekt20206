@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { get, type CompPage, remember } from "../api";
+import { get, type CompPage, remember, type Tour } from "../api";
 import { Explain, Logo, Missing, Pick, three, Tile } from "../kit/base";
 import { Bracket, OddsRace } from "../kit/comp";
 import { TvTable } from "../kit/blocks";
@@ -25,7 +25,8 @@ export function Competitions() {
   const [cycle, setCycle] = useState("");
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const want = { event: params.get("event") ?? "", season: params.get("season") ?? "", games: params.get("games") ?? "",
-    places: params.get("places") ?? "", extra: params.get("extra") ?? "", pick: params.get("pick") ?? "", series: params.get("series") ?? "" };
+    places: params.get("places") ?? "", extra: params.get("extra") ?? "", pick: params.get("pick") ?? "", series: params.get("series") ?? "",
+    tab: params.get("tab") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["competition", qs, career?.name], enabled: Boolean(career), retry: false,
     queryFn: () => get<CompPage>(`/api/competition?${qs}`) });
@@ -59,8 +60,12 @@ export function Competitions() {
             <Pick label="Season" value={d.season} options={ch?.seasons ?? []} set={(v) => set({ season: v })} />
             {d.event && <div className="drop"><Logo comp={d.event} size={44} /></div>}
           </div>}
+          {d.tabs && d.tabs.length > 1 && <div className="itabs" style={{ marginTop: 12 }}>{d.tabs.map((x, i) => (
+            <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i ? x : "" })}>{x}</button>))}</div>}
         </Tile>
-        {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
+        {d.tab === "Tournament" && !d.none && (d.tournament ? <TourTiles t={d.tournament} keep={keep} word="tournament" />
+          : <Tile span={12}><Missing why="The tournament couldn't be worked out." /></Tile>)}
+        {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : d.tab === "Tournament" ? null : <>
           {m.league ? <Tile span={12} title="League table"><Missing why={m.league} /></Tile> : d.league && <Tile span={12} title={d.league.title}>
             {d.league.groups.map((g, i) => <div key={i}>{g.label && <div className="glabel">{g.label}</div>}<Grid t={g} keep={keep} />
               {g.note && <div className="note"><T>{g.note}</T></div>}</div>)}
@@ -110,6 +115,7 @@ export function Competitions() {
                 <Tile span={6} title="Most wickets in the series">
                   <TvTable rows={l.most_wickets} mine={one.team} cols={[["Wkts", (x) => x.wickets], ["Runs", (x) => x.runs], ["Overs", (x) => overs(x.balls)], ["Econ", (x) => f2(x.economy)]]} /></Tile>
               </>; })()}
+            {d.series_one?.tournament && <TourTiles t={d.series_one.tournament} keep={keep} word="series" />}
             {d.series_one?.missing.xi ? <Tile span={12} title="Team of the series"><Missing why={d.series_one.missing.xi} /></Tile>
               : d.series_one?.xi && <Tile span={12} title={d.series_one.xi.title}>{d.series_one.xi.none ? <div className="plain">{d.series_one.xi.none}</div>
                 : <><Grid t={d.series_one.xi} keep={keep} />{d.series_one.xi.note && <div className="note">{d.series_one.xi.note}</div>}</>}</Tile>}
@@ -127,4 +133,27 @@ export function Competitions() {
       </div>
     </>
   );
+}
+
+/** One tournament (or one series) at a glance (your request of 1 December): the best player, batter, bowler and
+ *  all-rounder; every team ranked with its batting and bowling; who's batting and bowling best; the best openers,
+ *  batting pairs and bowling pairs. */
+function TourTiles({ t, keep, word }: { t: Tour; keep: string; word: string }) {
+  const m = t.missing ?? {};
+  const one = (key: keyof Tour, title: string, span = 12) => {
+    const g = t[key] as (Tour["awards"]);
+    if (m[key as string]) return <Tile key={key as string} span={span} title={title}><Missing why={m[key as string]} /></Tile>;
+    if (!g) return null;
+    return <Tile key={key as string} span={span} title={title}>{g.none ? <div className="plain">{g.none}</div>
+      : <><Grid t={g} keep={keep} />{g.note && <div className="note"><T>{g.note}</T></div>}</>}</Tile>;
+  };
+  return <>
+    {one("awards", `The best of the ${word}`)}
+    {word === "tournament" && one("teams", "Every team ranked")}
+    {one("batting", "Who's batting best")}
+    {one("bowling", "Who's bowling best")}
+    {one("openers", "The best openers", 6)}
+    {one("pairs", "The best batting pairs", 6)}
+    {one("bowl_pairs", "The best bowling pairs")}
+  </>;
 }

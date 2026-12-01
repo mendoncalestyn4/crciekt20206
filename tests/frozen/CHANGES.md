@@ -13,3 +13,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 27 November 2026 (the 20-season career): Points table note: teams level on points split by more wins, then net run rate (the note now says what the table does)
 - 27 November 2026: World Test Championship: teams level on PCT split by more finished series won, then runs per wicket (the real tie-breakers); its note says so
 - 27 November 2026 (the 20-season career): World Test Championship: real tie-breakers for teams level on PCT (series won, then runs per wicket)
+- 01 December 2026: New: the Tournament tab (best player, batter, bowler and all-rounder, team ranks, who's batting and bowling best, openers, batting and bowling pairs), a single series at a glance, and the player page's series and opponent filters (the owner's request of 1 December); no existing number moved
+- 01 December 2026 (the 20-season career): New: the Tournament tab, a series at a glance, the player page's series and opponent filters; no existing number moved

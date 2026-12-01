@@ -6,8 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { PlayersHead } from "./Stories";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { get, type ByInnings, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
-import { Explain, FormatTicks, Hero, howOf, Logo, Missing, Name, Num, Pick, PName, Sub, Tile } from "../kit/base";
+import { get, type ByInnings, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
+import { Drop, Explain, FormatTicks, Hero, howOf, Logo, Missing, Name, Num, Pick, PName, Sub, Tile } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
 import { RingList } from "../kit/charts";
 import { MatchWinners } from "../kit/season";
@@ -94,10 +94,16 @@ export function PlayerView() {
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const [params, setParams] = useSearchParams();
   const section = params.get("section") ?? "", season = params.get("season") ?? "", view = params.get("view") ?? "";
+  // the filters (your request of 1 December): any of his series and opponents, ticked together
+  const series = (params.get("series") ?? "").split("|").filter(Boolean), opps = (params.get("opps") ?? "").split("|").filter(Boolean);
+  const filtering = series.length > 0 || opps.length > 0;
+  const fq = useQuery({ queryKey: ["player_filtered", pick, section, season, series.join("|"), opps.join("|")], retry: false, enabled: filtering,
+    queryFn: () => get<PlayerFiltered>(`/api/player_filtered?name=${encodeURIComponent(pick)}&section=${encodeURIComponent(section)}&season=${encodeURIComponent(season)}&series=${encodeURIComponent(series.join("|"))}&opps=${encodeURIComponent(opps.join("|"))}`) });
   const q = useQuery({ queryKey: ["player", pick, section, season], retry: false,
     queryFn: () => get<PlayerPage>(`/api/player?name=${encodeURIComponent(pick)}&section=${encodeURIComponent(section)}&season=${encodeURIComponent(season)}`) });
-  useReady(Boolean(q.data || q.error), `${pick}|${section}|${season}|${view}`);
-  const set = (k: string, v: string) => { remember({ [k]: v }); const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); if (k === "section") p.delete("season"); setParams(p); };
+  useReady(Boolean((q.data || q.error) && (!filtering || fq.data || fq.error)), `${pick}|${section}|${season}|${view}|${series.join("|")}|${opps.join("|")}`);
+  const set = (k: string, v: string) => { if (k === "section" || k === "season") remember({ [k]: v }); const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); if (k === "section") p.delete("season"); setParams(p); };
+  const clear = () => { const p = new URLSearchParams(params); ["season", "series", "opps"].forEach((k) => p.delete(k)); remember({ season: "" }); setParams(p); };
   if (q.error) return <><Head title="Players" crumb={pick} /><div className="grid"><Tile span={12}><Missing why={String(q.error)} />
     <Link className="btn quiet" to={`/players${keep}`}>Find a player</Link></Tile></div></>;
   if (!q.data) return <><Head title="Players" crumb={`${pick} · working out the numbers…`} /><div className="empty">Working out {pick}'s numbers…</div></>;
@@ -120,12 +126,20 @@ export function PlayerView() {
           <span className="tl2">{scope}</span>
           <div className="drops row">
             <FormatTicks all={d.sections} on={d.ticked} set={(v) => set("section", v.join("|"))} />
-            <Pick label="Season" value={d.season || "All seasons"} options={d.seasons} set={(v) => set("season", v === "All seasons" ? "" : v)} /></div>
+            <Pick label="Season" value={d.season || "All seasons"} options={d.seasons} set={(v) => set("season", v === "All seasons" ? "" : v)} />
+            {d.filters && d.filters.series.length > 0 && <Drop label="Series" all={d.filters.series.map((x) => x.key)} on={series} none="Any series"
+              set={(v) => set("series", v.join("|"))} say={(k) => d.filters!.series.find((x) => x.key === k)?.label ?? k}
+              note={(k) => plural(d.filters!.series.find((x) => x.key === k)?.matches ?? 0, "match", "matches")} />}
+            {d.filters && d.filters.opponents.length > 0 && <Drop label="Opponent" all={d.filters.opponents} on={opps} none="Any opponent"
+              set={(v) => set("opps", v.join("|"))} />}
+            {(filtering || d.season !== "All seasons") && <div className="drop"><span className="droplab">&nbsp;</span>
+              <button className="btn quiet" onClick={clear}>Clear filters</button></div>}</div>
           {d.role && <span className="row2" style={{ gap: 8 }}>{[d.role.role, ...d.role.tags].map((x) => <span className="tag" key={x}>{x}</span>)}
             <span className="note" style={{ margin: 0 }}>from where they bat (usually no. {f0(d.role.usual_position)}) and how much they bowl</span></span>}
           <span className="note" style={{ margin: 0 }}>Tiles marked "every competition" cover the whole career; the rest are for {scope}: tick other formats (any ticked together are counted together) or pick a season above.</span>
         </div>
 
+        {filtering && <FilteredTile f={fq.data} error={fq.error ? String(fq.error) : ""} keep={keep} />}
         {tab === "Overview" && <>
           {c && <Sub cols={6}>{([["Matches", c.matches], ["Runs", c.runs.toLocaleString("en-GB")], ["Best score", c.best_score], ["Wickets", c.wickets],
             ["Best bowling", c.best_bowling], ["Badges", c.badges]] as [string, ReactNode][]).map(([k, v]) => <Tile span={1} key={k} title={k}><Num v={v} px={50} /></Tile>)}</Sub>}
@@ -481,4 +495,24 @@ function FormatsTile({ f, kind }: { f: NonNullable<PlayerPage["formats"]>; kind:
               <td className="r"><span className="tn">{pc(r.bowl_vs)}</span></td></>}</tr>))}</tbody></table>
       <Explain shows={f.shows} for_={f.for_} /></Tile>
   );
+}
+
+/** His record with the filters ticked (your request of 1 December): the totals, each series and opponent on its own,
+ *  and every match, each opening its scorecard. */
+function FilteredTile({ f, error, keep }: { f?: PlayerFiltered; error: string; keep: string }) {
+  if (error) return <Tile span={12} title="His record with these filters"><Missing why={error} /></Tile>;
+  if (!f) return <Tile span={12} title="His record with these filters"><div className="empty">Working it out…</div></Tile>;
+  return <Tile span={12} title="His record with these filters" right={f.none ? undefined : plural(f.matches, "match", "matches")}>
+    <div className="plain"><T>{f.said}</T></div>
+    {f.none ? <Missing why={f.none} /> : <>
+      {f.batting && <><div className="glabel">Batting</div><Grid t={f.batting} keep={keep} /></>}
+      {f.bowling && <><div className="glabel">Bowling</div><Grid t={f.bowling} keep={keep} /></>}
+      {f.by_series && f.by_series.rows.length > 1 && <><div className="glabel">Series by series</div><Grid t={f.by_series} keep={keep} /></>}
+      {f.by_opponent && f.by_opponent.rows.length > 1 && <><div className="glabel">Opponent by opponent</div><Grid t={f.by_opponent} keep={keep} /></>}
+      {f.games && <><div className="glabel">Every match</div><Grid t={f.games} keep={keep} /></>}
+      <div className="note">Series ticked: just those matches, whatever competition or season is picked above; none ticked: the
+        competitions and season above. Opponents ticked narrow either to the games against them. Clear filters goes back to
+        everything.</div>
+    </>}
+  </Tile>;
 }

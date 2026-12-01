@@ -987,6 +987,20 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return _error(f"{name or 'That player'} hasn't batted or bowled in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
+    async def player_filtered_(request: Request):
+        """His record with the filters ticked on the player page: any series and opponents (your request, 1 December)."""
+        q = request.query_params
+        name = q.get("name", "")
+        many = lambda k: [x for x in q.get(k, "").split("|") if x]  # noqa: E731
+        try:
+            data = await _with_career(lambda c: kept(c, ("player_filtered", name, q.get("section", ""), q.get("season", ""),
+                                                         tuple(many("series")), tuple(many("opps"))),
+                                                     lambda: playerpage.filtered(c, name, q.get("section", ""), q.get("season", ""),
+                                                                                 many("series"), many("opps"))))()
+        except KeyError:
+            return _error(f"{name or 'That player'} hasn't batted or bowled in this career.", 404)
+        return _json(data) if data is not None else _error("No career is open yet.", 404)
+
     async def player_part_(request: Request):
         """One tile of the player page for the formats ticked on it (Country by country, Big-match, Bounce-back)."""
         q = request.query_params
@@ -1441,6 +1455,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         Route("/api/review", review_),
         Route("/api/honours", honours_),
         Route("/api/player", player_),
+        Route("/api/player_filtered", player_filtered_),
         Route("/api/player_part", player_part_),
         Route("/api/events", events),
         Route("/api/problems", problems_, methods=["GET", "POST"]),

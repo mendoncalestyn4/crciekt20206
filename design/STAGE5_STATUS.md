@@ -14,6 +14,13 @@ The owner paused for their usage limit and sends the new scorecards (the save pl
   on Windows after an update), with two safety nets and a note in program.log if anything was still running.
 - Full test run here: 1,597 passed. Windows: the normal runs green; the heavy run 5 of 6 green at the stop.
 
+## 1 December: built at the owner's request (plan section 23)
+The Tournament tab on Competitions (best player, batter, bowler and all-rounder; every team ranked; who's batting and
+bowling best; openers, batting and bowling pairs), a bilateral series at a glance, and the player page's series and
+opponent filters with Clear filters. Tested (tests/test_tournament.py, tests/test_web_tournament.py, the page list in
+tests/test_web.py, both frozen copies). **The machine was reset before this: the owner's save (zip and unpacked copy)
+is gone; it must be sent again** for the deep test, which then also covers the new tab and filters.
+
 ## Left, in order (updated 27 November, 9:55 pm IST: the owner said "stop right now"; everything was stopped)
 1. **Look into the one real finding so far** (step 5, `deep5a.py`): on the ODI World Cup 2035 points table,
    Australia's W column doesn't equal the wins in Australia's own record (tests/test_same_number.py,
