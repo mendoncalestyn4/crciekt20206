@@ -324,7 +324,7 @@ export function PlayerView() {
           {per(st.each?.compare, st.compare, (cm, sfx) => <CompareSeasons c={cm} section={sfx ? sfx.slice(3) : d.section} />,
             <CompareSeasons c={null} section={d.section} />)}
           {(d.patterns ?? []).map((pt) => <Box key={pt.section} span={12} title={`How they respond${(d.patterns ?? []).length > 1 ? ` · ${fmtOf(pt.section)}` : ""}`}
-            right="after a failure, starting a series, a first season, and early or late in a season, each against the rest">
+            right="each situation against the rest">
             {pt.bat && <><div className="glabel">Batting</div><Grid t={pt.bat} keep={keep} /></>}
             {pt.bowl && <><div className="glabel">Bowling</div><Grid t={pt.bowl} keep={keep} /></>}
             <div className="note"><T>{pt.note}</T></div></Box>)}
