@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path[:0] = ["/home/user/crciekt20206", "/home/user/crciekt20206/tests", "/home/user/crciekt20206/tools"]
 os.environ.setdefault("STATS_PACK_HELPERS", "0")
 root = Path(sys.argv[1]); log = open(sys.argv[2], "w", buffering=1)
+ONLY_NEW = len(sys.argv) > 3 and sys.argv[3] == "new"     # only the new match arriving under pressure
 from ccstats.local import CareerStore
 from server.app import create_app
 from serverkit import Live
@@ -17,8 +18,10 @@ for d in (press_cards, press_home):
     shutil.rmtree(d, ignore_errors=True)
 shutil.copytree(root / "Scorecards", press_cards)       # (copytree keeps the files' times)
 shutil.copytree(root / "home_mine", press_home)
-fj = press_home / "folders.json"
-fj.write_text(fj.read_text().replace(str(root / "Scorecards"), str(press_cards)))
+# the site watches the folder named in each career's settings (server/site.py sync): both it and the folder list
+# point at this copy (the first run only moved the list, so the new match landed in a folder nobody watched)
+for f in [press_home / "folders.json", *press_home.glob("careers/*/settings.json")]:
+    f.write_text(f.read_text().replace(str(root / "Scorecards"), str(press_cards)))
 store = CareerStore(press_home)
 live = Live(create_app(store, web=Path("/home/user/crciekt20206/web/dist"), watch_every=0.5))
 c = pickle.load(open(root / "career.pickle", "rb")); m = c.matches
@@ -53,11 +56,11 @@ def get(u):
             return -1, str(e)[:200]
 calm = {}
 t = time.time()
-for u in urls:
+for u in ([] if ONLY_NEW else urls):
     calm[u] = get(u)
 log.write(f"calm answers in {time.time() - t:.0f}s; errors: {[u for u, (s, _) in calm.items() if s != 200][:10]}\n")
 bad = 0
-for rnd_no in range(3):
+for rnd_no in range(0 if ONLY_NEW else 3):
     order = urls[:]; rnd.shuffle(order)
     t = time.time(); slow = []
     def one(u):
