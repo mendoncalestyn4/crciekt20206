@@ -120,7 +120,9 @@ def team_ranks(career, ids) -> pd.DataFrame:
 
 def pairs(career, ids, openers: bool = False) -> pd.DataFrame:
     """Batting pairs (openers: the first-wicket stand only): stands together, total runs, average stand, best stand
-    and how many were unbroken; pairs with MIN_STANDS stands or more, most runs first (your answer of 1 December)."""
+    and how many were unbroken; pairs with MIN_STANDS stands or more, most runs first (your answer of 1 December). The
+    average stand is over the stands that were broken, as everywhere on the site (players.batting_pairs), as a batting
+    average is over the times out; none when every stand was unbroken."""
     s = PS.stands(career, pd.Index(ids))
     s = s[s.known & (s.batter1 != "") & (s.batter2 != "")]
     if openers:
@@ -135,10 +137,11 @@ def pairs(career, ids, openers: bool = False) -> pd.DataFrame:
             continue
         best = g.sort_values(["runs", "unbroken"], ascending=[False, False]).iloc[0]
         rows.append(dict(pair=f"{a} & {b}", batter1=a, batter2=b, team=t, stands=len(g), runs=int(g.runs.sum()),
-                         average=g.runs.sum() / len(g), best=int(best.runs), best_unbroken=bool(best.unbroken),
+                         average=g.runs.sum() / broken if (broken := int((~g.unbroken.astype(bool)).sum())) else np.nan,
+                         best=int(best.runs), best_unbroken=bool(best.unbroken),
                          unbroken=int(g.unbroken.sum())))
     d = pd.DataFrame(rows, columns=cols)
-    return d.sort_values(["runs", "average", "pair"], ascending=[False, False, True]).reset_index(drop=True)
+    return d.sort_values(["runs", "average", "pair"], ascending=[False, False, True], na_position="last").reset_index(drop=True)
 
 
 def bowling_pairs(career, ids) -> pd.DataFrame:

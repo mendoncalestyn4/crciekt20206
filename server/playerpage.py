@@ -342,28 +342,36 @@ def filtered(career, player: str, section: str = "", season: str = "", series: l
                 x["fifties"], x["hundreds"]]
     BAT = ["Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100"]
     BOWL = ["Inns", "Overs", "Runs", "Wkts", "Best", "Avg", "Econ"]
-    out["batting"] = r["batting"] and _table(["Matches"] + BAT, [[r["matches"]] + line(r["batting"], False)], set(range(9)))
-    out["bowling"] = r["bowling"] and _table(["Matches"] + BOWL, [[r["matches"]] + line(r["bowling"], True)], set(range(8)) - {5})
+    # (each stat by its one name; what every average, strike rate and economy is made from goes with its row, for the
+    # sum on hover)
+    def parts(bat, bowl) -> dict:
+        return dict(**(dict(runs=bat["runs"], outs=bat["innings"] - bat["not_outs"], bf=bat["balls"], inns=bat["innings"]) if bat else {}),
+                    **(dict(bruns=bowl["runs"], wkts=bowl["wickets"], bballs=bowl["balls"], binns=bowl["innings"]) if bowl else {}))
+    out["batting"] = r["batting"] and _table(["Mat"] + BAT, [[r["matches"]] + line(r["batting"], False)], set(range(9)),
+                                             parts=[parts(r["batting"], None)])
+    out["bowling"] = r["bowling"] and _table(["Mat"] + BOWL, [[r["matches"]] + line(r["bowling"], True)], set(range(8)) - {5},
+                                             parts=[parts(None, r["bowling"])])
     # (batting columns only when he batted in these matches, bowling only when he bowled)
     has_bat, has_bowl = r["batting"] is not None, r["bowling"] is not None
     for name, what in (("by_series", "Series"), ("by_opponent", "Opponent")):
         rows = r["series"] if name == "by_series" else r["opponents"]
-        cols = [what, "Matches"] + (["Runs", "HS", "Bat avg"] if has_bat else []) + (["Wkts", "Best", "Bowl avg"] if has_bowl else [])
+        # (one name, "Avg", for both: the one after "Wkts" is the bowling average, as in every table of both)
+        cols = [what, "Mat"] + (["Runs", "HS", "Avg"] if has_bat else []) + (["Wkts", "Best", "Avg"] if has_bowl else [])
         out[name] = _table(cols, [[x["what"], x["matches"]]
                                   + (([x["batting"]["runs"], x["batting"]["high"], fmt(x["batting"]["average"], 2)]
                                       if x["batting"] else ["–"] * 3) if has_bat else [])
                                   + (([x["bowling"]["wickets"], x["bowling"]["best"], fmt(x["bowling"]["average"], 2)]
                                       if x["bowling"] else ["–"] * 3) if has_bowl else []) for x in rows],
-                           set(range(1, len(cols))))
+                           set(range(1, len(cols))), parts=[parts(x["batting"], x["bowling"]) for x in rows])
     out["games"] = _table(["Date", "Opponent", "Series", "Batting", "Bowling", "Result"],
                           [[f"{g['date']:%d %b %Y}", g["opponent"], g["series"], g["batting"], g["bowling"], g["result"]]
                            for g in r["games"]], set(), links=[g["id"] for g in r["games"]])
     return SG.clean(out)
 
 
-def _table(cols, rows, num, links=None) -> dict:
+def _table(cols, rows, num, links=None, parts=None) -> dict:
     from .teampage import table as tt
-    return tt(cols, rows, num=num, links=links)
+    return tt(cols, rows, num=num, links=links, parts=parts)
 
 
 def _arc(career, player: str, secs: list[str]) -> dict:

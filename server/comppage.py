@@ -413,7 +413,8 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
         d = TN.team_ranks(career, ids)
         if d.empty:
             return None
-        t = table(["Rank", "Team", "P", "W", "L", "D", "T", "Bat avg", "Run rate", "Bowl avg", "Economy"],
+        # (the names the team pages use: Runs/wkt, Run rate, Conceded/wkt, Econ)
+        t = table(["Rank", "Team", "P", "W", "L", "D", "T", "Runs/wkt", "Run rate", "Conceded/wkt", "Econ"],
                   [[int(r.rank), r.team, int(r.played), int(r.won), int(r.lost), int(r.drawn), int(r.tied),
                     f"{_f(r.bat_avg)} ({int(r.bat_avg_rank)})", f"{_f(r.run_rate, 2)} ({int(r.run_rate_rank)})",
                     f"{_f(r.bowl_avg)} ({int(r.bowl_avg_rank)})", f"{_f(r.economy, 2)} ({int(r.economy_rank)})"]
@@ -455,11 +456,13 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
         d = TN.pairs(career, ids, openers=openers)
         if d.empty:
             return dict(none=f"No pair has {TN.MIN_STANDS} stands together{' opening' if openers else ''} yet.")
-        t = table(["Pair", "Team", "Stands", "Runs", "Average", "Best", "Unbroken"],
+        t = table(["Pair", "Team", "Stands", "Runs", "Avg", "Best", "Unbroken"],
                   [[r.pair, r.team, int(r.stands), int(r.runs), _f(r.average, 1), f"{int(r.best)}{'*' if r.best_unbroken else ''}",
-                    int(r.unbroken)] for r in d.head(10).itertuples()], num={2, 3, 4, 5, 6})
+                    int(r.unbroken)] for r in d.head(10).itertuples()], num={2, 3, 4, 5, 6},
+                  parts=[dict(runs=int(r.runs), outs=int(r.stands - r.unbroken), what="stands") for r in d.head(10).itertuples()])
         t["note"] = (f"{'Opening stands only' if openers else 'Every stand, for any wicket'}: the runs the pair put on together, "
-                     f"most first, with the average stand (runs ÷ stands); pairs with {TN.MIN_STANDS} or more stands.")
+                     f"most first, with the average stand (runs ÷ the stands that were broken, as everywhere on the site, "
+                     f"as a batting average is over the times out); pairs with {TN.MIN_STANDS} or more stands.")
         return t
     part("openers", lambda: stands(True))
     part("pairs", lambda: stands(False))
@@ -468,7 +471,7 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
         d = TN.bowling_pairs(career, ids)
         if d.empty:
             return dict(none=f"No two bowlers of one team have bowled in {TN.MIN_TOGETHER} matches together yet.")
-        t = table(["Pair", "Team", "Matches", "Wkts", "Runs", "Avg", "Econ"],
+        t = table(["Pair", "Team", "Mat", "Wkts", "Runs", "Avg", "Econ"],
                   [[r.pair, r.team, int(r.matches), int(r.wickets), int(r.runs), _f(r.average, 2), _f(r.economy, 2)]
                    for r in d.head(10).itertuples()], num={2, 3, 4, 5, 6},
                   parts=[dict(bruns=int(r.runs), wkts=int(r.wickets), bballs=int(r.balls)) for r in d.head(10).itertuples()])

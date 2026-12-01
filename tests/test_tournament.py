@@ -3,6 +3,7 @@ and by hand."""
 
 from collections import defaultdict
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -86,7 +87,8 @@ def test_pairs_are_the_stands_they_shared(career):
                 if openers:
                     g = g[g.wicket == 1]
                 assert (len(g), int(g.runs.sum())) == (r.stands, r.runs), (e, s, r.pair)
-                assert r.average == pytest.approx(r.runs / r.stands)
+                broken = r.stands - r.unbroken     # over the stands that were broken, as everywhere on the site
+                assert (r.average == pytest.approx(r.runs / broken)) if broken else np.isnan(r.average)
             assert list(d.runs) == sorted(d.runs, reverse=True)
 
 
