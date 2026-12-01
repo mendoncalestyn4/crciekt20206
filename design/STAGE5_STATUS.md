@@ -63,6 +63,9 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   working-out one at a time (averages, strike rate, economy, boundaries, points, stands, balls to spare, the new
   patterns, win chance, Fixtures, super overs, margins, two countries, the tournament's order): 17 made a test fail
   at once; the one that didn't (which way a blank win chance is filled) got its own test, and now fails too.
+- A season's end replayed live (the last 60 cards into the watched folder, one at a time): all 60 matches arrived once,
+  the career equals reading every card at once, 25 alerts, none said twice for the same news (M Cole's "into the top
+  10" came twice because he went 10th, 12th, 10th, 11th, 10th: each a real return to the top 10, by the rule).
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 
