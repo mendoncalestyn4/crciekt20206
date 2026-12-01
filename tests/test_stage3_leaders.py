@@ -182,16 +182,18 @@ def test_the_best_stand_for_each_wicket_counted_again(career):
         ids = set(m[m.section == sec].match_id)
         d = LP.records_page(career, dict(section=sec), [])
         best: dict[int, int] = {}
-        for (mid, inn), f in career.fow[career.fow.match_id.isin(ids)].groupby(["match_id", "innings_no"]):
-            f = f.sort_values("wicket")
+        fow = career.fow[career.fow.match_id.isin(ids)]
+        # every innings, one that lost no wicket too (it has no fall of wickets: on the owner's save, a chase won by
+        # 10 wickets holds the record first-wicket stand, 173 not out)
+        for tot in career.innings[career.innings.match_id.isin(ids)].itertuples():
+            f = fow[(fow.match_id == tot.match_id) & (fow.innings_no == tot.innings_no)].sort_values("wicket")
             prev = 0
             for w, s in zip(f.wicket, f.score):
                 best[int(w)] = max(best.get(int(w), 0), int(s) - prev)
                 prev = int(s)
-            tot = career.innings[(career.innings.match_id == mid) & (career.innings.innings_no == inn)]
-            if len(tot) and len(f) < 10:   # the stand still going at the end of the innings
+            if len(f) < 10:   # the stand still going at the end of the innings
                 w = len(f) + 1
-                best[w] = max(best.get(w, 0), int(tot.runs.iloc[0]) - prev)
+                best[w] = max(best.get(w, 0), int(tot.runs) - prev)
         for x in d["stands"]:
             assert int(x["rows"][0]["runs"].rstrip("*")) == best[x["wicket"]], (sec, x["wicket"])
             assert [r["place"] for r in x["rows"]] == sorted(r["place"] for r in x["rows"]) and len(x["rows"]) <= 5
