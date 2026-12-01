@@ -55,7 +55,10 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   (the save replayed match by match).
 - Step 7 (trying to break it, on the save): the last 300 cards added one at a time, as while playing, end exactly
   equal to reading all 5,796 at once (every table, games left out, splits, problems); a restart, and a backup put back
-  through Settings, leave 492 pages identical.
+  through Settings, leave 492 pages identical. Messy files in the watched folder (empty, a text file, a card
+  half-written then finished, the same card saved twice, a card renamed, a card deleted) break nothing and count
+  nothing twice. 200 mistakes planted in 30 of the owner's cards (8 kinds): all caught; one gap found and fixed (a
+  wrong margin in a two-innings match was taken for a rain-rule one).
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 
