@@ -61,6 +61,9 @@ def summary(career) -> dict:
                     "player each (can be undone) → the Player with two names tab")
     if len(shared):
         todo.append(f"**{len(shared)} names** are still used by two different players → the Shared names tab")
+    two = checks.two_countries(career)
+    if len(two):
+        todo.append(f"**{len(two)} names** played for teams of two countries and may be two players → the Shared names tab")
     if len(conflicts):
         todo.append(f"**{conflicts.match_id.nunique()} knockout games** look like leftovers from a replayed season → the Games left out tab")
     # scorecards (your answers of 26 November): one the site put right isn't listed at all, nor one it closed by its
@@ -127,6 +130,23 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
                      for r in rows.itertuples() for t in r.separate if (r.player, t) not in have]
         return f, (f"Done: {len(rows)} names now belong to one player each." if b.get("all") else
                    f"Done: {rows.player.iloc[0]} at {rows.keep.iloc[0]} and the others are now separate players.")
+    if action == "split_country":           # a name at teams of two countries: two players (only by your click)
+        tc = checks.two_countries(career)
+        rows = tc[tc.player == str(b.get("player", ""))]
+        if rows.empty:
+            raise Refused("That name isn't listed any more.")
+        r = rows.iloc[0]
+        have = {(x["player"], x["team"]) for x in f.splits}
+        f.splits += [{"player": r.player, "team": t, "new_name": x["new_name"]}
+                     for x in r.separate for t in x["teams"] if (r.player, t) not in have]
+        return f, (f"Done: {r.player} stays with {r.keep}; " +
+                   ", ".join(f"{x['new_name']} is a separate player" for x in r.separate) + ".")
+    if action == "one_player":              # a name at teams of two countries: one player after all
+        p = str(b.get("player", ""))
+        if p not in set(checks.two_countries(career).player):
+            raise Refused("That name isn't listed any more.")
+        f.one_player = sorted(set(getattr(f, "one_player", [])) | {p})
+        return f, f"Done: {p} is one player, in both countries; no longer listed."
     if action == "split":                    # separate any other name yourself
         p, t, new = str(b.get("player", "")), str(b.get("team", "")), str(b.get("new_name", "")).strip()
         if p not in players(career) or t not in teams_of(career, p):
@@ -184,6 +204,9 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         if kind == "include":
             f.include = [x for x in f.include if x != key]
             return f, "Undone: that game is left out again."
+        if kind == "one_player":
+            f.one_player = [x for x in getattr(f, "one_player", []) if x != key]
+            return f, f"Undone: {key} is listed again as maybe two players."
         if kind == "keep_together":
             f.keep_together = [x for x in f.keep_together if x != key]
             return f, f"Undone: {key} is kept apart again."
@@ -215,6 +238,8 @@ def your_changes(career) -> list[dict]:
     out += [dict(kind="merge", key=a, text=f"**{a}** counts as **{b}**") for a, b in fx.merges.items()]
     out += [dict(kind="keep_together", key=p, text=f"**{p}** kept as one player (you undid the automatic split)")
             for p in fx.keep_together]
+    out += [dict(kind="one_player", key=p, text=f"**{p}** is one player in both countries (your choice)")
+            for p in getattr(fx, "one_player", [])]
     j = getattr(career, "auto_joins", None)
     if j is not None:
         out += [dict(kind="auto_join", key=[r.other, r.keep], text=f"**{r.other}** joined to **{r.keep}** by itself at "
@@ -238,7 +263,7 @@ def preview(career, action: str, b: dict) -> dict:
     """What a split or a join does to the numbers before you make it: each player's matches, runs and wickets before
     and after."""
     bat, bowl = career.batting, career.bowling
-    if action in ("split", "split_shared", "undo_auto_split"):
+    if action in ("split", "split_shared", "split_country", "undo_auto_split"):
         p = str(b.get("player", ""))
         if action == "undo_auto_split":
             rows = career.auto_splits[career.auto_splits.player == p]
@@ -250,13 +275,21 @@ def preview(career, action: str, b: dict) -> dict:
             sh = checks.shared_names(career)
             r = sh[sh.player == p]
             teams = list(r.separate.iloc[0]) if len(r) else []
+            new_names = {t: f"{p} ({t})" for t in teams}
+        elif action == "split_country":
+            tc = checks.two_countries(career)
+            r = tc[tc.player == p]
+            new_names = {t: x["new_name"] for x in (r.separate.iloc[0] if len(r) else []) for t in x["teams"]}
+            teams = list(new_names)
         else:
             teams = [str(b.get("team", ""))]
-        new_names = {t: (str(b.get("new_name", "")).strip() or f"{p} ({t})") if action == "split" else f"{p} ({t})" for t in teams}
+            new_names = {t: str(b.get("new_name", "")).strip() or f"{p} ({t})" for t in teams}
         mine_b, mine_w = bat[bat.player == p], bowl[bowl.player == p]
         before = [dict(name=p, **_totals(career, mine_b, mine_w))]
         after = [dict(name=p, **_totals(career, mine_b[~mine_b.team.isin(teams)], mine_w[~mine_w.team.isin(teams)]))]
-        after += [dict(name=new_names[t], **_totals(career, mine_b[mine_b.team == t], mine_w[mine_w.team == t])) for t in teams]
+        for n in dict.fromkeys(new_names[t] for t in teams):   # one new player can have several teams (a country's)
+            ts = [t for t in teams if new_names[t] == n]
+            after.append(dict(name=n, **_totals(career, mine_b[mine_b.team.isin(ts)], mine_w[mine_w.team.isin(ts)])))
         return dict(before=before, after=after)
     if action == "join":
         a, keep = str(b.get("name", "")), str(b.get("keep", ""))

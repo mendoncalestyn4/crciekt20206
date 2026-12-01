@@ -118,6 +118,54 @@ def split_suggestions(career) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["player", "section", "season", "teams"])
 
 
+def two_countries(career) -> pd.DataFrame:
+    """Names that played for teams of two different countries (your yes of 27 November): a national side, or a
+    country's domestic competitions (franchise leagues left out: overseas players are usual there). These may be two
+    players printed the same way (M Khan for Pakistan and in Bangladesh's domestic cricket) or one player abroad (a
+    Scot in county cricket), which the scorecards can't tell apart, so they're listed for your click and never split
+    by themselves. Played for both on the same day comes first: that can't be one player. The name stays with the
+    country it played most games for; each other country's teams take the name of that country's team it played most
+    for ("M Khan (Rajshahi Division)"). Names you said are one player, or already kept apart, aren't listed."""
+    cols = ["player", "keep", "keep_teams", "keep_games", "separate", "same_day", "why"]
+    ap = pd.concat([career.batting[["match_id", "team", "player"]], career.bowling[["match_id", "team", "player"]]])
+    ap = ap.drop_duplicates().merge(career.matches[["match_id", "level", "country", "date"]], on="match_id")
+    home = ap.team.where(ap.level == "International", ap.country.where(ap.level == "Domestic"))
+    ap = ap.assign(home=home)[home.notna() & (home != "")]
+    split_already = {(x["player"], x["team"]) for x in career.fixes.splits}
+    one = set(getattr(career.fixes, "one_player", []))   # (choices saved before 2 December have none)
+    rows = []
+    for player, g in ap.groupby("player", sort=True):
+        if g.home.nunique() < 2 or player in one:
+            continue
+        games = g.groupby("home").match_id.nunique().sort_values(ascending=False, kind="stable")
+        keep = sorted(games.index, key=lambda h: (-games[h], h))[0]
+        separate = []
+        for h in [x for x in sorted(games.index, key=lambda h: (-games[h], h)) if x != keep]:
+            mine = g[g.home == h]
+            teams = mine.groupby("team").match_id.nunique().sort_values(ascending=False, kind="stable")
+            teams = sorted(teams.index, key=lambda t: (-teams[t], t))
+            if all((player, t) in split_already for t in teams):
+                continue
+            separate.append(dict(country=h, teams=teams, games=int(games[h]), new_name=f"{player} ({teams[0]})"))
+        if not separate:
+            continue
+        days = g.groupby("home").date.apply(set)
+        same_day = any(days[keep] & days[x["country"]] for x in separate)
+        keep_teams = sorted(set(g[g.home == keep].team))
+        national = set(g[g.level == "International"].team)
+        where = lambda h: f"for {h}" if h in national else f"in {h}'s domestic cricket"  # noqa: E731
+        n = lambda k: f"{k} game{'s' if k != 1 else ''}"  # noqa: E731
+        why = (("Played for both on the same day, which one player can't: two players. " if same_day else "")
+               + f"Plays {where(keep)} ({n(int(games[keep]))}) and "
+               + " and ".join(f"{where(x['country'])} ({n(x['games'])}: {', '.join(x['teams'])})" for x in separate)
+               + ("." if same_day else ": two players printed the same way, or one player abroad (like a Scot in "
+                  "county cricket)."))
+        rows.append(dict(player=player, keep=keep, keep_teams=keep_teams, keep_games=int(games[keep]), separate=separate,
+                         same_day=bool(same_day), why=why))
+    d = pd.DataFrame(rows, columns=cols)
+    return d.sort_values(["same_day", "player"], ascending=[False, True], kind="stable").reset_index(drop=True)
+
+
 def replay_conflicts(career) -> pd.DataFrame:
     """Knockout games that can't all belong to one playthrough of a season, among
     the games still counted: two finals, or one team in two knockouts on the same

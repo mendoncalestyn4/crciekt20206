@@ -21,3 +21,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 01 December 2026 (the 20-season career): The seven new figures and views of 1 December (plan section 24)
 - 01 December 2026: Points tables' note: a tie settled by a super over counts as a win for the side that won it (found on the owner's save); the win-chance sentences read the line as drawn (no figures move here)
 - 01 December 2026 (the 20-season career): Points tables' note on super-over ties; win-chance sentences read the line as drawn
+- 01 December 2026: Data check: names at teams of two countries listed for your click (your yes of 27 November), with their line in what needs you
+- 01 December 2026 (the 20-season career): Data check: names at teams of two countries listed for your click

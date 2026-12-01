@@ -16,6 +16,7 @@ type Preview = { before: Tot[]; after: Tot[]; together?: boolean };
 type Body = { explain?: string; none?: string; players?: string[];
   auto?: { player: string; keep: string; others: { team: string; new_name: string; games: number; where: string }[] }[];
   still?: { player: string; keep: string; separate: string[]; played: string; where: string }[]; kept_together?: string[];
+  countries?: { player: string; keep: string; why: string; same_day: boolean; after: string[] }[]; countries_explain?: string;
   pairs?: { keep: string; other: string; keep_matches: number; other_matches: number; teams: string; why: string }[];
   joined?: { keep: string; other: string; keep_matches: number; other_matches: number; team: string; why: string }[];
   left?: { match_id: string; text: string; result: string; reason: string }[]; conflicts?: { match_id: string; text: string }[];
@@ -136,6 +137,16 @@ function Shared({ b, run, busy }: { b: Body; run: Run; busy: boolean }) {
           <div className="hist"><span><b>{r.player}</b> played for {r.played}, in {r.where}<small> · After: {r.player} at {r.keep}, and {r.separate.map((x) => `${r.player} (${x})`).join(", ")}</small></span>
             <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "s" + r.player ? "" : "s" + r.player)}>Keep apart</button></div>
           {open === "s" + r.player && <PreviewBox body={{ action: "split_shared", player: r.player }} label="Yes, keep them apart" run={run} busy={busy} onCancel={() => setOpen("")} />}
+        </div>))}</>}
+    {(b.countries ?? []).length > 0 && <><div className="plain" style={{ marginTop: 12 }}><b>Teams of two countries · may be two players ({(b.countries ?? []).length})</b></div>
+      {b.countries_explain && <div className="note"><Md s={b.countries_explain} /></div>}
+      {(b.countries ?? []).map((r) => (
+        <div key={r.player} className="fxitem">
+          <div className="hist"><span><b>{r.player}</b>{r.same_day ? " · two players" : ""}: {r.why}<small> · If kept apart: {r.after.join(", ")}</small></span>
+            <span style={{ whiteSpace: "nowrap" }}>
+              <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "c" + r.player ? "" : "c" + r.player)}>Keep apart</button>{" "}
+              <button className="btn quiet sm" disabled={busy} onClick={() => run({ action: "one_player", player: r.player })}>One player</button></span></div>
+          {open === "c" + r.player && <PreviewBox body={{ action: "split_country", player: r.player }} label="Yes, keep them apart" run={run} busy={busy} onCancel={() => setOpen("")} />}
         </div>))}</>}
     <div className="editbox"><div className="plain"><b>Separate any other name yourself</b></div>
       <div className="note" style={{ marginTop: 2 }}>For a name the site didn't spot: pick the player, the team where it's really someone else, and the name to show for them.</div>

@@ -16,7 +16,7 @@ import pickle
 import re
 import time
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import MISSING, dataclass, field, fields
 import datetime
 from datetime import timedelta
 from typing import Iterable
@@ -62,17 +62,28 @@ class Fixes:
     keep_together: list[str] = field(default_factory=list)
     # pairs of names joined by themselves (sure to be one player) that the user chose to keep apart after all
     keep_apart: list[list[str]] = field(default_factory=list)
+    # names that played for teams of two countries which the user said are one player (no longer listed as maybe two)
+    one_player: list[str] = field(default_factory=list)
+
+    def __setstate__(self, state: dict) -> None:
+        """A copy saved before a choice was added comes back with that choice empty (never missing)."""
+        self.__dict__.update(state)
+        for f in fields(self):
+            if f.name not in self.__dict__:
+                self.__dict__[f.name] = f.default_factory() if f.default_factory is not MISSING else f.default
 
     def to_json(self) -> str:
         return json.dumps({"merges": self.merges, "splits": self.splits, "credits": self.credits,
                            "suggested": self.suggested, "include": self.include, "exclude": self.exclude,
-                           "keep_together": self.keep_together, "keep_apart": self.keep_apart}, indent=1)
+                           "keep_together": self.keep_together, "keep_apart": self.keep_apart,
+                           "one_player": getattr(self, "one_player", [])}, indent=1)
 
     @classmethod
     def from_json(cls, text: str) -> "Fixes":
         d = json.loads(text or "{}")
         return cls(d.get("merges", {}), d.get("splits", []), d.get("credits", {}), d.get("suggested", []),
-                   d.get("include", []), d.get("exclude", []), d.get("keep_together", []), d.get("keep_apart", []))
+                   d.get("include", []), d.get("exclude", []), d.get("keep_together", []), d.get("keep_apart", []),
+                   d.get("one_player", []))
 
     def rename(self, name: str, team: str) -> str:
         # the splits looked up by (name, team), the first one for each as before (the list is only ever replaced,

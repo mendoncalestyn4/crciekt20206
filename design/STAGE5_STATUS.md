@@ -42,6 +42,14 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   before the final pointed at the finished edition); checks too narrow for a real save fixed (unclear catches, home
   advantage, boundary balls %, close games, records broken in a season); the rest written for the test cards only
   (named cards, players and hand-worked figures not in the save) or the old site too slow under full load.
+- Step 6 (by hand, on the save): every unusual match (15 super-over ties, 7 other ties, 66 no results, 103 rain games,
+  137 follow-ons, 341 declarations, 52 innings wins, 76 finals, 103 with a batter retired hurt) has its card's result
+  and totals on its page, three of each read by hand; the 4 "out, how not printed" are the game reprinting "retired
+  hurt" where the card proves the wicket (listed on Data check). Every record book counted again (393 tables, 41
+  competitions, all equal), every Fastest-to milestone (388, all equal), every league table's played, won, lost and
+  points (910 rows) and net run rate (401, seasons without rain), all equal. Built (the owner's yes of 27 November,
+  agreed for step 6 but not built before): Data check lists the 189 names at teams of two countries for the owner's
+  click (13 played for both on one day: two players), Keep apart or One player, either undone.
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 

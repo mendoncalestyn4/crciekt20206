@@ -38,7 +38,18 @@ def _body(career, tab: str) -> dict:
         still = [dict(player=r.player, keep=r.keep, separate=list(r.separate),
                       played=" and ".join(f"{t} ({r.games[t]} game{'s' if r.games[t] != 1 else ''})" for t in r.teams),
                       where=", ".join(r.where)) for r in shared.itertuples()]
+        two = checks.two_countries(career)
+        countries = [dict(player=r.player, keep=r.keep, why=r.why, same_day=bool(r.same_day),
+                          after=[f"{r.player} for {r.keep}"] + [x["new_name"] for x in r.separate]) for r in two.itertuples()]
         return dict(
+            countries=countries,
+            countries_explain=("**Teams of two countries.** These names played for teams of two different countries: a "
+                               "national side, or a country's domestic competitions (franchise leagues aside, where "
+                               "overseas players are usual). That may be two players printed the same way, or one "
+                               "player abroad, like a Scot in county cricket: the scorecards can't tell, so nothing "
+                               "changes by itself. Keep them apart, or say they're one player and they're no longer "
+                               "listed; either can be undone under Your changes. Played for both on the same day comes "
+                               "first: that can't be one player."),
             explain=("**Two different players with the same name.** The game prints only an initial and surname, so two "
                      "players can end up with the same name, like R Patel at Leicestershire and R Patel at Surrey. A "
                      "player can't play for two teams in the same season of a competition, so the site keeps each such "
@@ -46,7 +57,7 @@ def _body(career, tab: str) -> dict:
                      "other team gets the team added to their name. A name that only changed team between seasons (a "
                      "transfer) stays one player."),
             auto=by, still=still, kept_together=list(career.fixes.keep_together),
-            none="" if by or still else "No name is used by two players.",
+            none="" if by or still or countries else "No name is used by two players.",
             players=DC.players(career))
     if tab == "Player with two names":
         mg = checks.merge_suggestions(career)
