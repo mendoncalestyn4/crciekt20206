@@ -208,7 +208,7 @@ def star(career, team: str, section: str, season: str) -> dict:
     if len(pool) < 8 or not (pool.player == p).any():   # too few this season to compare with: every season here
         bat, _, _, _ = player_tables(career, Scope(sections=[section]))
         pool, among = bat[bat.innings >= 3], f"{section} batters, every season"
-    stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary %": "boundary_pct",
+    stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
              "Runs above average": "runs_above_average"}
     me = pool[pool.player == p]
     pct = {k: round(float((pool[v] <= me[v].iloc[0]).mean() * 100)) for k, v in stats.items()

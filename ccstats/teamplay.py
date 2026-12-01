@@ -622,3 +622,42 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
             rows.append(dict(group=grp, position=int(r.position), team=r.team, played=int(r.played), points=r.points,
                              left=left_, max_points=mx, status=status, need=need))
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------- chase comfort (your request of 1 December)
+LAST_OVER = {"The Hundred": 5}      # balls in the last "over": the Hundred's sets are 5 balls; 6 everywhere else
+COMFORT = 30                        # five overs (30 balls) or more to spare is a comfortable chase
+
+
+def chase_comfort(career, ids) -> pd.DataFrame:
+    """Every team's winning chases in one-day and T20 cricket: how many, the average balls to spare and wickets in hand,
+    how many came in the last over (or the Hundred's last five balls) and how many with five overs or more to spare.
+    The balls to spare are the format's full allowance less the balls the chase took; a chase cut short by rain is
+    left out (the cards don't print its shortened overs), as is a tie won in a super over (a tie, not a chase won)."""
+    from .loader import QUOTA
+    m = career.matches[career.matches.match_id.isin(pd.Index(ids))]
+    m = m[m.format.isin(QUOTA) & (m.result_type == "win") & m.margin_wickets.notna() & ~m.rain.astype(bool)]
+    cols = ["team", "chases", "balls_spare", "wickets_in_hand", "last_over", "comfortable", "avg_balls_spare",
+            "avg_wickets_in_hand"]
+    if m.empty:
+        return pd.DataFrame(columns=cols)
+    inn = career.innings[career.innings.match_id.isin(m.match_id)].set_index(["match_id", "team"])
+    rows = []
+    for r in m.itertuples():
+        balls = inn.balls.get((r.match_id, r.winner))
+        if balls is None or pd.isna(balls):
+            continue
+        spare = QUOTA[r.format] - int(balls)
+        rows.append(dict(team=r.winner, spare=spare, wkts=int(r.margin_wickets),
+                         last=spare <= LAST_OVER.get(r.format, 6), comfy=spare >= COMFORT))
+    if not rows:
+        return pd.DataFrame(columns=cols)
+    d = pd.DataFrame(rows)
+    g = d.groupby("team").agg(chases=("spare", "size"), balls_spare=("spare", "sum"), wickets_in_hand=("wkts", "sum"),
+                              last_over=("last", "sum"), comfortable=("comfy", "sum")).reset_index()
+    g["avg_balls_spare"] = g.balls_spare / g.chases
+    g["avg_wickets_in_hand"] = g.wickets_in_hand / g.chases
+    for c in ("chases", "balls_spare", "wickets_in_hand", "last_over", "comfortable"):
+        g[c] = g[c].astype(int)
+    return g[cols].sort_values(["avg_balls_spare", "chases", "team"], ascending=[False, False, True], kind="stable") \
+        .reset_index(drop=True)

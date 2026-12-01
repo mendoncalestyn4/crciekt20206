@@ -207,6 +207,7 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
     <GridTile g={b.targets} title="Chasing and defending" span={12} keep={keep} missing={m.targets} />
     <GridTile g={b.dominance} title="How they win and lose" sub="thrashings, comfortable results and scrapes" keep={keep} missing={m.dominance} />
     <GridTile g={b.comebacks} title="Comebacks" none="No comeback wins yet." keep={keep} missing={m.comebacks} />
+    <GridTile g={b.chases} title="Chase comfort" keep={keep} missing={m.chases} />
   </>;
   if (tab === "Opponents and stages") return <>
     <GridTile g={b.stages} title="League games and knockouts" keep={keep} missing={m.stages} />

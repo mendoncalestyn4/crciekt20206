@@ -78,7 +78,8 @@ def _bat(b: pd.DataFrame) -> dict | None:
     return dict(innings=len(b), not_outs=len(b) - outs, runs=runs, balls=balls,
                 high=f"{int(hi.runs)}{'' if hi.out else '*'}", average=runs / outs if outs else None,
                 strike_rate=runs / balls * 100 if balls else None, fifties=int(((b.runs >= 50) & (b.runs < 100)).sum()),
-                hundreds=int((b.runs >= 100).sum()), fours=int(b.fours.sum()), sixes=int(b.sixes.sum()))
+                hundreds=int((b.runs >= 100).sum()), fours=int(b.fours.sum()), sixes=int(b.sixes.sum()),
+                bdry_balls_pct=(b.fours.sum() + b.sixes.sum()) / balls * 100 if balls else None)
 
 
 def _bowl(w: pd.DataFrame) -> dict | None:

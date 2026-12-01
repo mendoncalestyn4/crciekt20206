@@ -2,6 +2,7 @@
 // a time; Batter v bowler adds competitions up with the tick boxes (answer 32). Every number comes from the server
 // (server/storiespage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
+import { Fragment } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type NGrid, type StoriesPage, remember } from "../api";
 import { Drop, Explain, Missing, Num, Pick, Tile, three } from "../kit/base";
@@ -21,6 +22,10 @@ export function PlayersHead({ on, crumb }: { on: number; crumb: string }) {
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   return <Head title="Players" crumb={crumb} chips={PLAYER_PAGES.map((p) => p.label)} on={on} onChip={(i) => go(`${PLAYER_PAGES[i]!.to}${keep}`)} />;
 }
+
+// the four patterns' tabs (your requests of 1 December): what each compares
+const PATTERN_SUB = ["the innings after a failure against all their innings", "the first match of a series against the later ones",
+  "a first season here against the seasons after", "the first half of a season against the second"];
 
 function Noted({ t }: { t: NGrid }) {
   return <><Grid t={t} />{t.note && <div className="note">{t.note}</div>}</>;
@@ -106,6 +111,12 @@ export function Stories() {
         </>}
 
         {tab === T_[6] && <Tile span={12} title="The innings after a hundred" right="do they kick on or come back down?">{d.after ? <Grid t={d.after} /> : none(d.after_none)}</Tile>}
+
+        {[16, 17, 18, 19].map((i) => tab === T_[i] && <Fragment key={i}>
+          <Tile span={12} title={`${T_[i]} · batting`} right={PATTERN_SUB[i - 16]}>{d.bat ? <Noted t={d.bat} /> : none(d.bat_none)}</Tile>
+          <Tile span={12} title={`${T_[i]} · bowling`} right={PATTERN_SUB[i - 16]}>{d.bowl ? <Noted t={d.bowl} /> : none(d.bowl_none)}</Tile>
+          {d.note && <Tile span={12}><div className="note"><T>{d.note}</T></div></Tile>}
+        </Fragment>)}
 
         {tab === T_[7] && <>
           <Tile span={12} title="Batting partners" right="stands together (2+)">{d.bat ? <Noted t={d.bat} /> : none("No pairs yet.")}</Tile>

@@ -34,13 +34,15 @@ from .cache import kept
 
 BAT_HELP = {"Mat": "Matches played", "Inns": "Innings batted", "NO": "Not outs", "Runs": "Runs", "HS": "Highest score (* = not out)",
             "Avg": "Runs per dismissal", "BF": "Balls faced", "SR": "Runs per 100 balls", "100": "Hundreds",
-            "50": "Fifties (50-99)", "0": "Ducks", "4s": "Fours", "6s": "Sixes"}
+            "50": "Fifties (50-99)", "0": "Ducks", "4s": "Fours", "6s": "Sixes",
+            "Bdry balls %": "Share of balls faced that went for four or six (the cards don't print dot balls)",
+            "Balls/bdry": "Balls faced for each four or six", "Balls/out": "Balls faced for each time out"}
 BOWL_HELP = {"Mat": "Matches played", "Inns": "Innings bowled in", "Overs": "Six-ball overs (The Hundred's balls are converted)",
              "Mdns": "Maidens (only printed on longer-format cards)", "Dots": "Dot balls (only printed on T20 and Hundred cards)",
              "Runs": "Runs conceded", "Wkts": "Wickets", "BBI": "Best bowling in an innings", "BBM": "Best bowling in a match",
              "Avg": "Runs per wicket", "Econ": "Runs per over", "SR": "Balls per wicket", "4w": "Four wickets in an innings",
              "5w": "Five or more wickets in an innings", "10m": "Ten or more wickets in a match"}
-DECIMALS = {"Avg": 2, "Econ": 2, "SR": 1}
+DECIMALS = {"Avg": 2, "Econ": 2, "SR": 1, "Bdry balls %": 1, "Balls/bdry": 1, "Balls/out": 1}
 
 
 def say(word: str) -> str:
@@ -146,6 +148,15 @@ def table(df: pd.DataFrame, first: str, bowling: bool, fifties_first: bool = Fal
     """The standard batting or bowling table as text, the same columns everywhere (Balls dropped: Overs says it)."""
     helps = BOWL_HELP if bowling else BAT_HELP
     df = df.drop(columns=["Balls"], errors="ignore")
+    if not bowling and {"BF", "4s", "6s", "Inns", "NO"} <= set(df.columns):
+        # (your request of 1 December, in place of a dot-ball % the cards can't give: how often they find the boundary,
+        # and how long they stay in; after the sixes)
+        df = df.copy()
+        bdry, outs = df["4s"] + df["6s"], df["Inns"] - df["NO"]
+        at = list(df.columns).index("6s") + 1
+        df.insert(at, "Bdry balls %", np.where(df.BF > 0, bdry / df.BF.where(df.BF > 0) * 100, np.nan))
+        df.insert(at + 1, "Balls/bdry", np.where(bdry > 0, df.BF / bdry.where(bdry > 0), np.nan))
+        df.insert(at + 2, "Balls/out", np.where(outs > 0, df.BF / outs.where(outs > 0), np.nan))
     cols = list(df.columns)
     if fifties_first and "50" in cols and "100" in cols:
         i, j = cols.index("100"), cols.index("50")
@@ -277,6 +288,7 @@ def page(career, player: str, section: str = "", season: str = "") -> dict:
     piece("arc", lambda: _arc(career, player, secs))
     # what you can narrow his record to (your request of 1 December): any of his series and opponents, ticked together
     piece("filters", lambda: PF.options(career, player))
+    piece("patterns", lambda: _patterns(career, player, secs, season, season_of, my_matches))
     if several:
         _several(career, player, out, piece, secs, season, season_of, bat_all, bowl_all, my_matches)
         return out
@@ -334,20 +346,20 @@ def filtered(career, player: str, section: str = "", season: str = "", series: l
 
     def line(x, bowling: bool) -> list:
         if x is None:
-            return ["–"] * (7 if bowling else 8)
+            return ["–"] * (7 if bowling else 9)
         if bowling:
             return [x["innings"], f"{x['balls'] // 6}.{x['balls'] % 6}" if x["balls"] % 6 else f"{x['balls'] // 6}",
                     x["runs"], x["wickets"], x["best"], fmt(x["average"], 2), fmt(x["economy"], 2)]
         return [x["innings"], x["not_outs"], x["runs"], x["high"], fmt(x["average"], 2), fmt(x["strike_rate"], 1),
-                x["fifties"], x["hundreds"]]
-    BAT = ["Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100"]
+                x["fifties"], x["hundreds"], fmt(x["bdry_balls_pct"], 1)]
+    BAT = ["Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100", "Bdry balls %"]
     BOWL = ["Inns", "Overs", "Runs", "Wkts", "Best", "Avg", "Econ"]
     # (each stat by its one name; what every average, strike rate and economy is made from goes with its row, for the
     # sum on hover)
     def parts(bat, bowl) -> dict:
         return dict(**(dict(runs=bat["runs"], outs=bat["innings"] - bat["not_outs"], bf=bat["balls"], inns=bat["innings"]) if bat else {}),
                     **(dict(bruns=bowl["runs"], wkts=bowl["wickets"], bballs=bowl["balls"], binns=bowl["innings"]) if bowl else {}))
-    out["batting"] = r["batting"] and _table(["Mat"] + BAT, [[r["matches"]] + line(r["batting"], False)], set(range(9)),
+    out["batting"] = r["batting"] and _table(["Mat"] + BAT, [[r["matches"]] + line(r["batting"], False)], set(range(10)),
                                              parts=[parts(r["batting"], None)])
     out["bowling"] = r["bowling"] and _table(["Mat"] + BOWL, [[r["matches"]] + line(r["bowling"], True)], set(range(8)) - {5},
                                              parts=[parts(None, r["bowling"])])
@@ -367,6 +379,60 @@ def filtered(career, player: str, section: str = "", season: str = "", series: l
                           [[f"{g['date']:%d %b %Y}", g["opponent"], g["series"], g["batting"], g["bowling"], g["result"]]
                            for g in r["games"]], set(), links=[g["id"] for g in r["games"]])
     return SG.clean(out)
+
+
+PATTERN_ROWS = (   # (situation, the row for it, the row it's compared with)
+    ("bounce", "After a failure", "Every innings"),
+    ("starters", "First match of a series", "Later matches of those series"),
+    ("settling", "First season here", "The seasons after"),
+    ("halves", "First half of a season", "Second half of a season"))
+
+
+def _patterns(career, player: str, secs: list[str], season: str, season_of, my_matches) -> list[dict]:
+    """How they do in four situations (your requests of 1 December; ccstats/patterns.py), each ticked competition on
+    its own: after a failure, the first match of a series, their first season in the competition, and the first half of
+    a season, each against the rest. The season picked counts for all but the first season, which needs them all."""
+    from ccstats import patterns as PT
+    m = career.matches
+    out = []
+    for sec in secs:
+        if not my_matches.section.eq(sec).any():
+            continue
+        every = m[m.section == sec]
+        here = every if not season else (every[every.match_id.map(season_of) == season] if season_of is not None
+                                         else every[every.season.astype(str) == season])
+        if here.empty:
+            continue
+        p = kept(career, ("patterns", sec, season, player), lambda: PT.player(career, here.match_id, player))
+        whole = kept(career, ("patterns", sec, "", player), lambda: PT.player(career, every.match_id, player))
+        tables = {}
+        for side in ("bat", "bowl"):
+            if not p.get(side) and not whole.get(side):
+                continue
+            rows, parts = [], []
+            for key, this, rest in PATTERN_ROWS:
+                pair = (whole if key == "settling" else p).get(side) or {}
+                pair = pair.get(key)
+                if not pair:
+                    continue
+                for label, x in ((this, pair["this"]), (rest, pair["rest"])):
+                    if side == "bat":
+                        rows.append([label, x["innings"], x["runs"], fmt(x["average"], 2), fmt(x["strike_rate"], 1)])
+                        parts.append(dict(runs=x["runs"], outs=x["outs"], bf=x["balls"], inns=x["innings"]))
+                    else:
+                        rows.append([label, x["matches"], x["wickets"], x["runs"], fmt(x["average"], 2), fmt(x["economy"], 2)])
+                        parts.append(dict(bruns=x["runs"], wkts=x["wickets"], bballs=x["balls"], binns=x["matches"]))
+            if rows:
+                cols = ["", "Inns", "Runs", "Avg", "SR"] if side == "bat" else ["", "Mat", "Wkts", "Runs", "Avg", "Econ"]
+                tables[side] = _table(cols, rows, set(range(1, len(cols))), parts=parts)
+        if tables:
+            out.append(dict(section=sec, **tables,
+                            note=(f"A failure: out for under {PT.FAIL_UNDER} (bowling: a match without a wicket); the "
+                                  f"next innings (or match) is counted. A series: a bilateral series, or a tournament or "
+                                  f"league season, where they played at least twice. Their first season in {sec} counts "
+                                  f"only when the career saw {sec} before it, and a later season follows. The halves "
+                                  f"split their team's league games each season by date, knockouts left out.")))
+    return out
 
 
 def _table(cols, rows, num, links=None, parts=None) -> dict:
@@ -833,7 +899,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                                outs=int(b.outs), balls=int(b.balls)), form=form)   # what the rates are worked out from
     pool = bat_t[bat_t.innings >= 3]
     me = pool[pool.player == player]
-    stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary %": "boundary_pct",
+    stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
              "Runs above average": "runs_above_average"}
     out["compare"] = (dict(pool=int(len(pool)), values={k: round(float((pool[v] <= me[v].iloc[0]).mean() * 100))
                                                          for k, v in stats.items() if v in pool and pd.notna(me[v].iloc[0])})

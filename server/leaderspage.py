@@ -220,7 +220,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
         cols = [("player", "Player"), ("teams", "Team"), ("matches", "Mat"), ("innings", "Inns"), ("not_outs", "NO"),
                 ("runs", "Runs"), ("balls", "BF"), ("high_score_text", "HS"), ("average", "Avg"),
                 ("strike_rate", "SR"), ("hundreds", "100"), ("fifties", "50"), ("ducks", "0"), ("fours", "4s"),
-                ("sixes", "6s"), ("boundary_pct", "Bdry %"), ("runs_above_average", "Runs above avg")]
+                ("sixes", "6s"), ("boundary_pct", "Bdry runs %"), ("runs_above_average", "Runs above avg")]
     else:
         last = ("dot_pct", "Dot %") if base.has_dots else ("maidens", "Mdns")
         cols = [("player", "Player"), ("teams", "Team"), ("innings", "Inns"), ("overs", "Overs"), ("runs", "Runs"),
@@ -244,7 +244,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
             heads.insert(spot + 2, f"v {prev}")
     roles = A.role_labels(career, scope.match_ids(career.matches), base.kind).set_index("player")
     heads.insert(2, "Role")
-    dec = {"average": 1, "strike_rate": 1, "boundary_pct": 1, "runs_above_average": 1, "runs_saved": 1, "dot_pct": 1,
+    dec = {"average": 1, "strike_rate": 1, "boundary_pct": 1, "bdry_balls_pct": 1, "balls_per_out": 1, "runs_above_average": 1, "runs_saved": 1, "dot_pct": 1,
            "economy": 2}
     rows, parts, hi = [], [], []
     for i, r in zip(shown.index, shown.itertuples()):

@@ -51,7 +51,12 @@ PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bet
          "/players/stories?tab=Player of the Series&section=ODIs", "/players/stories?tab=Upsets", "/players/stories?tab=Fastest to&section=ODIs",
          "/players/stories?tab=Match impact&section=ODIs", "/players/stories?tab=Badges&section=ODIs",
          "/players/stories?tab=Batter v bowler&section=ODIs|T20Is&batter=S Gill", "/players/stories?tab=Clutch&section=Indian Premier League",
-         "/players/stories?tab=Partnership breakers&section=Ranji Trophy", "/leaders?disc=Bowling&stat=stands_broken", "/leaders?section=ODIs&opps=India|Australia&result=won", "/?view=selection",
+         "/players/stories?tab=Partnership breakers&section=Ranji Trophy",
+         # (your requests of 1 December: the four patterns, chase comfort, boundary balls and balls per dismissal)
+         "/players/stories?tab=Bouncing back&section=ODIs", "/players/stories?tab=Series starters&section=Indian Premier League",
+         "/players/stories?tab=Settling in&section=T20 Blast", "/players/stories?tab=Early and late&section=ODIs",
+         "/players/S Gill?view=story&section=ODIs|Indian Premier League", "/teams/India?tab=How they win&section=ODIs",
+         "/leaders?stat=bdry_balls_pct", "/leaders?section=ODIs&stat=balls_per_out", "/players/S Gill?section=ODIs", "/leaders?disc=Bowling&stat=stands_broken", "/leaders?section=ODIs&opps=India|Australia&result=won", "/?view=selection",
          "/players/compare", "/players/compare?section=Indian Premier League&disc=Bowling", "/players/compare?section=ODIs|T20Is", "/teams/leaders", "/teams/leaders?section=ODIs&teams=all", "/teams/leaders?section=Indian Premier League&season=2026&teams=all",
          "/no-such-page"]
 
@@ -602,7 +607,7 @@ def test_find_a_player_keeps_each_name_in_its_own_column(browser, site):
 # name (web/src/format.ts STAT_WORDS); "Matches" stays only on the list of competitions, where it counts their games
 OTHER_NAMES = {"Games": "Mat", "Matches": "Mat", "Average": "Avg", "Strike rate": "SR", "Economy": "Econ",
                "Wickets": "Wkts", "Innings": "Inns", "100s": "100", "50s": "50", "Bowl avg": "Avg", "Balls faced": "BF",
-               "Maidens": "Mdns", "Highest score": "HS", "Not outs": "NO"}
+               "Maidens": "Mdns", "Highest score": "HS", "Not outs": "NO", "Bdry %": "Bdry runs %", "Boundary %": "Bdry runs %"}
 SAME_NAMES = """() => {
   const out = [], other = %s, num = (s) => /^-?[\\d,]+(\\.\\d+)?\\*?$/.test(s);
   const text = document.querySelector('main')?.innerText ?? '';

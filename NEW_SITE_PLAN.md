@@ -1664,32 +1664,43 @@ section shows the picks.
 - [ ] On your save: the deep test's crawl covers the new tab for every competition and season and the filters for every
   player (`tools/deeptest/deep4.py`), when your save is sent again (the machine was reset and it was lost).
 
-## 24. Waiting for your go (your requests of 1 December)
+## 24. Seven new figures and views (your requests of 1 December; your go the same day: "add those first then do checks")
 
-Not built yet: each is built only when you say, with every question asked first. Only what the scorecards give exactly
-for every match is kept (your choice, 1 December: "remove what all can't be done and not accurate").
+**Your answers (1 December):** the two boundary figures get their own names ("Boundary runs %" for the old share of
+runs, "Boundary balls %" for the share of balls); a failure is out for under 10 in any format (a not-out never), and for
+bowling a match with no wicket; a series starter is the first match of a bilateral series and of a tournament or league
+season; chase comfort "whichever is best" (both balls to spare and wickets in hand). Asked for as dot-ball %: the
+scorecards print only runs, balls, 4s and 6s for a batter, and your zip holds the scorecards only (no game save file),
+so a dot-ball count is impossible.
 
-1. **Boundary balls % in the player's batting stats** (asked for as dot-ball %: the scorecards print only runs, balls,
-   4s and 6s for a batter, so a dot-ball count is impossible in every format; you chose this instead). The share of balls
-   faced that went for 4 or 6, and balls per boundary, every format and formats ticked together. Where (your answer):
-   the player page's batting tables, Leaders and Stat by stat, the Tournament tab's batting and the player filters'
-   record. To settle before building: the site already has a "Boundary %" that is the share of RUNS that came in
-   boundaries (Leaders, Stat by stat, the player page's comparison, Insights), so the new one needs its own name, or the
-   old one is renamed. The game's own save file (not the scorecards) is looked at once, when your save comes for the
-   deep test, in case it keeps dot balls; used only if clearly reliable, and you're told first.
-2. **Bouncing back** (your pick): how a player does in the innings after a failure (a duck or under 10; a wicketless
-   match), against their usual (the site has this for teams, not players).
-3. **Series starters** (your pick): how a player does in the first match of a series (or of a tournament) against the
-   rest of it.
-4. **Settling in** (your pick): a player's first season in a competition against the seasons after (a career's first
-   season left out, as seasons before the career began can't be seen).
-5. **Balls per dismissal** (your pick): how long a batter stays in, balls faced over times out.
-6. **Chase comfort** (your pick): a team's winning chases in one-day and T20 cricket, by balls to spare, from each
-   innings' printed overs (games cut short by rain measured against their own overs).
-7. **Early and late in the season, for players** (your pick): the first half of each season against the second (the
-   site has it for teams only).
+**Decided by me (said at the time):** where each goes (below); 3 innings (bowling: matches) each way to be listed on
+Player stories; a series counts for a player when they played it at least twice; the season halves are the Teams page's
+(the first half has the odd game, knockouts left out); a first season counts only when the career saw that competition
+before it; chase comfort leaves out a chase cut short by rain (the cards don't print the shortened overs: my earlier
+note said they'd be measured against their own overs, which the cards can't give) and a tie won in a super over; "the
+last over" is the last 6 balls (the Hundred's last 5); "comfortable" is 5 overs (30 balls) or more to spare.
 
-Offered, exact, not picked yet: strike rotation (runs per ball off the balls that weren't 4s or 6s).
+**Checklist (each line: built, where, how checked):**
+- [x] Boundary balls %, balls per boundary and balls per dismissal: the player page's batting tables (by format and by
+  season, formats ticked together too) as "Bdry balls %", "Balls/bdry", "Balls/out"; Stat by stat as "Boundary balls %"
+  and "Balls per dismissal" (with their dot charts); the Tournament tab's batting and the player filters' record as
+  "Bdry balls %". `ccstats/stats.py`, `server/playerpage.py`, `server/comppage.py`, `ccstats/playerfilter.py`. Checked:
+  every batter in every competition against the cards, and the same figure on all three pages
+  (`tests/test_new_figures.py`); the chart's shaded side (`tests/test_charts.py`).
+- [x] The old "Boundary %" renamed "Boundary runs %" ("Bdry runs %" in tables) on Stat by stat, Leaders, Compare players
+  and the player page's comparison; the browser test of one name per stat now flags a plain "Boundary %".
+- [x] Bouncing back, series starters, settling in, early and late in the season: the player page's Story tab ("How they
+  respond", batting and bowling, each ticked competition on its own) and four new Player stories tabs (every player,
+  batting and bowling). `ccstats/patterns.py`, `server/playerpage.py` `_patterns`, `server/storiespage.py` `_pattern`.
+  Checked: each situation worked out again independently, player by player, and the figures equal to the sums of the
+  cards (`tests/test_new_figures.py`).
+- [x] Chase comfort: the Teams page, How they win ("Chase comfort", the team against every team in the competition).
+  `ccstats/teamplay.py` `chase_comfort`. Checked by hand (New Zealand's chase in the 1st ODI, Bangladesh v New Zealand, 17 April 2026: 245 balls of 300,
+  55 to spare, 4 wickets in hand) and every winning chase counted once (`tests/test_new_figures.py`).
+- [x] On the owner's save: every new tab worked (Tests: 3-4 seconds the first time, kept after).
+- [ ] Browser tests (every new page opens, fits, lines up, one name per stat), the frozen copies, then the deep test.
+
+Offered, exact, not picked: strike rotation (runs per ball off the balls that weren't 4s or 6s).
 
 Already on the site, so nothing to build: close games (Teams, How they win; big-game players, Clutch) and "Who each team
 leans on" (Insights and the Opponent preview).

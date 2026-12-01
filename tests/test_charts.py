@@ -72,6 +72,7 @@ def test_dot_charts_plot_the_right_players_and_numbers(career, section):
 REFERENCE = {
     ("bat", "average"): lambda b: b.average, ("bat", "strike_rate"): lambda b: b.strike_rate,
     ("bat", "boundary_pct"): lambda b: b.boundary_share * 100, ("bat", "runs_above_average"): lambda b: 0.0,
+    ("bat", "bdry_balls_pct"): lambda b: b.boundary_ball_rate * 100, ("bat", "balls_per_out"): lambda b: b.balls_per_out,
     ("bowl", "economy"): lambda b: b.economy, ("bowl", "strike_rate"): lambda b: b.bowl_strike_rate,
     ("bowl", "average"): lambda b: b.bowl_average, ("bowl", "dot_pct"): lambda b: (b.dot_rate or 0) * 100,
     ("bowl", "runs_saved"): lambda b: 0.0,

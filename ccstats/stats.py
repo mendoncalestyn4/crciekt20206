@@ -173,6 +173,8 @@ class Baseline:
     haul_rate: float  # 4+ wicket innings per innings bowled
     catches_per_match: float
     has_dots: bool
+    boundary_ball_rate: float = float("nan")   # balls faced that went for 4 or 6, per ball
+    balls_per_out: float = float("nan")        # balls faced per dismissal
 
 
 def _safe(a, b):
@@ -228,6 +230,12 @@ def player_tables(career, scope: Scope | None = None, by_team: bool = False) -> 
     b["strike_rate"] = np.where(b.balls > 0, b.runs / b.balls.replace(0, np.nan) * 100, np.nan)
     b["fifty_plus"] = b.fifties + b.hundreds
     b["boundary_pct"] = np.where(b.runs > 0, b.boundary_runs / b.runs.replace(0, np.nan) * 100, np.nan)
+    # (your request of 1 December, for the dot-ball % the cards don't print: the share of BALLS faced that went for 4
+    # or 6, the balls between boundaries, and the balls faced per dismissal)
+    b["boundaries"] = b.fours + b.sixes
+    b["bdry_balls_pct"] = np.where(b.balls > 0, b.boundaries / b.balls.replace(0, np.nan) * 100, np.nan)
+    b["balls_per_boundary"] = np.where(b.boundaries > 0, b.balls / b.boundaries.replace(0, np.nan), np.nan)
+    b["balls_per_out"] = np.where(b.outs > 0, b.balls / b.outs.replace(0, np.nan), np.nan)
     b["runs_above_average"] = (b.runs - b.outs * base_avg) if kind == "multi" else (b.runs - b.balls * base_sr / 100)
     b["high_score_text"] = [
         "" if pd.isna(h) else f"{int(h)}{'' if o else '*'}" for h, o in zip(b.high_score, b.high_score_out)]
@@ -303,6 +311,8 @@ def player_tables(career, scope: Scope | None = None, by_team: bool = False) -> 
         maiden_rate=_safe(mdn_known.maidens.sum(), mdn_known.balls.sum() / 6) if len(mdn_known) else None,
         haul_rate=_safe((all_bowl.wickets >= 4).sum(), (all_bowl.balls > 0).sum()),
         catches_per_match=_safe(f.catches.sum(), f.matches.sum()), has_dots=len(dots_known) > 0,
+        boundary_ball_rate=_safe((all_batted.fours + all_batted.sixes).sum(), tot_balls),
+        balls_per_out=_safe(tot_balls, all_batted.out.sum()),
     )
     return b, w, f, base
 
@@ -369,11 +379,23 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
              DotChart("balls", "sixes", "Balls faced", "Sixes", "slope", base.six_rate,
                       f"a six every {_f1(1 / base.six_rate) if base.six_rate else '–'} balls",
                       "Hits sixes more often than average.", "Hits sixes less often than average.", "Has faced more balls.")),
-        Stat("boundary_pct", "Boundary %", "boundary_pct", "high", 1,
+        Stat("boundary_pct", "Boundary runs %", "boundary_pct", "high", 1,
              "Share of a batter's runs that came from fours and sixes. High means a big hitter, low means someone who runs ones and twos.",
              DotChart("runs", "boundary_runs", "Runs", "Runs from fours and sixes", "slope", base.boundary_share,
                       f"{_f1(base.boundary_share * 100)}% from boundaries", "More of their runs come in boundaries than average.",
                       "More of their runs come from running.", "Has scored more runs."), reference=base.boundary_share * 100),
+        Stat("bdry_balls_pct", "Boundary balls %", "bdry_balls_pct", "high", 1,
+             "Share of the balls a batter faced that went for four or six (the scorecards don't print dot balls, so this is "
+             "the share that can be counted). High means a boundary every few balls.",
+             DotChart("balls", "boundaries", "Balls faced", "Fours and sixes", "slope", base.boundary_ball_rate,
+                      f"a boundary every {_f1(1 / base.boundary_ball_rate) if base.boundary_ball_rate else '–'} balls",
+                      "Finds the boundary more often than average.", "Finds the boundary less often than average.",
+                      "Has faced more balls."), reference=base.boundary_ball_rate * 100),
+        Stat("balls_per_out", "Balls per dismissal", "balls_per_out", "high", 1,
+             "Balls faced for each time out: how long a batter stays in. Higher is better.",
+             DotChart("outs", "balls", "Times out", "Balls faced", "slope", base.balls_per_out,
+                      f"{_f1(base.balls_per_out)} balls a dismissal", "Stays in longer than average.",
+                      "Gets out sooner than average.", "Has been out more often."), reference=base.balls_per_out),
         Stat("ducks", "Ducks", "ducks", "low", 0, "Dismissed without scoring. Lower is better, so 'Best' shows the fewest.",
              DotChart("innings", "ducks", "Innings batted", "Ducks", "slope", base.duck_rate, "average duck rate",
                       "Out for nought more often than average.", "Out for nought less often than average.",

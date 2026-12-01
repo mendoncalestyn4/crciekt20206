@@ -282,6 +282,8 @@ export type PlayerFiltered = { player: string; series: string[]; opponents: stri
 export type PlayerPage = {
   player: string; teams: string[]; matches: number; missing: Record<string, string>;
   filters?: { series: { key: string; label: string; matches: number }[]; opponents: string[] } | null;
+  /** how they do in four situations, each ticked competition on its own (your requests of 1 December) */
+  patterns?: { section: string; bat?: GridT; bowl?: GridT; note: string }[] | null;
   card: { matches: number; sections: number; runs: number; best_score: string; wickets: number; best_bowling: string; badges: number;
     last10: number[]; last10_is?: string; last10_best?: string; last10_for?: string; badge_list: { badge: string; detail: string; times: number }[] } | null;
   bat_table: RecordTableT | null; bowl_table: RecordTableT | null;
@@ -365,7 +367,7 @@ export type TeamBody = {
   discipline?: ({ rows: { player: string; team: string; extras: number; note: string }[]; every: boolean } & Explained) | null;
   every_team?: NGrid | null;
   bat_first?: NGrid | null; close?: (NGrid & { games: GridT | null }) | null; start?: NGrid | null; targets?: NGrid | null;
-  dominance?: NGrid | null; comebacks?: NGrid | null;
+  dominance?: NGrid | null; comebacks?: NGrid | null; chases?: NGrid | null;
   stages?: GridT | null; bounce?: GridT | null; opponents?: GridT | null; fortress?: NGrid | null; revenge?: GridT | null;
   race?: ({ options: string[]; picked?: string; none: string; lines: RaceLine[] } & Explained) | null; halves?: GridT | null;
   has_series?: boolean; multi?: boolean; first_blood?: GridT | null; deciders?: GridT | null; second_innings?: GridT | null;

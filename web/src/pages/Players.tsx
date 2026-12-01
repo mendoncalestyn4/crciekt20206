@@ -323,6 +323,12 @@ export function PlayerView() {
             {!sfx || sfx === ` · ${fmtOf(st.each!.fires![0]!.section)}` ? <><div className="k3" style={{ marginTop: 16 }}>Odd ones</div>{st.quirks.length ? st.quirks.map((x) => <div className="plain" key={x}><T>{x}</T></div>) : <div className="note">Nothing unusual yet.</div>}</> : null}</Box>)}
           {per(st.each?.compare, st.compare, (cm, sfx) => <CompareSeasons c={cm} section={sfx ? sfx.slice(3) : d.section} />,
             <CompareSeasons c={null} section={d.section} />)}
+          {(d.patterns ?? []).map((pt) => <Box key={pt.section} span={12} title={`How they respond${(d.patterns ?? []).length > 1 ? ` · ${fmtOf(pt.section)}` : ""}`}
+            right="after a failure, starting a series, a first season, and early or late in a season, each against the rest">
+            {pt.bat && <><div className="glabel">Batting</div><Grid t={pt.bat} keep={keep} /></>}
+            {pt.bowl && <><div className="glabel">Bowling</div><Grid t={pt.bowl} keep={keep} /></>}
+            <div className="note"><T>{pt.note}</T></div></Box>)}
+          {d.missing.patterns && <Box span={12} title="How they respond"><Missing why={d.missing.patterns} /></Box>}
         </>}
       </div>
     </>

@@ -18,7 +18,7 @@ import pandas as pd
 
 from .stats import Scope, player_tables
 
-FEATURES = {"Batting": [("average", "Avg"), ("strike_rate", "SR"), ("boundary_pct", "Bdry %"), ("position", "Usual position")],
+FEATURES = {"Batting": [("average", "Avg"), ("strike_rate", "SR"), ("boundary_pct", "Bdry runs %"), ("position", "Usual position")],
             "Bowling": [("average", "Avg"), ("economy", "Econ"), ("strike_rate", "SR"), ("order", "Usual bowling order")]}
 
 

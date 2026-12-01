@@ -5,6 +5,7 @@ with the same words."""
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from ccstats import odds as OD
@@ -429,10 +430,12 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
         d = TN.batting(career, ids)
         if d.empty:
             return None
-        t = table(["Player", "Team", "Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100", "4s", "6s"],
+        # (Bdry balls %: the share of balls faced that went for four or six, your request of 1 December)
+        t = table(["Player", "Team", "Inns", "NO", "Runs", "HS", "Avg", "SR", "50", "100", "4s", "6s", "Bdry balls %"],
                   [[r.player, r.team, int(r.innings), int(r.not_outs), int(r.runs), f"{int(r.high)}{'*' if r.high_not_out else ''}",
-                    _f(r.average, 2), _f(r.strike_rate, 1), int(r.fifties), int(r.hundreds), int(r.fours), int(r.sixes)]
-                   for r in d.head(25).itertuples()], num={2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+                    _f(r.average, 2), _f(r.strike_rate, 1), int(r.fifties), int(r.hundreds), int(r.fours), int(r.sixes),
+                    _f((r.fours + r.sixes) / r.balls * 100 if r.balls else np.nan, 1)]
+                   for r in d.head(25).itertuples()], num={2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12},
                   parts=[dict(runs=int(r.runs), outs=int(r.innings - r.not_outs), bf=int(r.balls), inns=int(r.innings)) for r in d.head(25).itertuples()])
         t["note"] = f"Every batter in the {word}, most runs first (the top 25)."
         return t

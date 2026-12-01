@@ -20,7 +20,7 @@ from .teampage import choices, fmt, secs_of
 
 BAT_FIELDS = [("Inns", "innings", 0), ("Runs", "runs", 0), ("Avg", "average", 2), ("SR", "strike_rate", 1),
               ("HS", "high_score_text", None), ("100", "hundreds", 0), ("50", "fifties", 0), ("0", "ducks", 0),
-              ("4s", "fours", 0), ("6s", "sixes", 0), ("Bdry %", "boundary_pct", 1), ("Runs above avg", "runs_above_average", 1)]
+              ("4s", "fours", 0), ("6s", "sixes", 0), ("Bdry runs %", "boundary_pct", 1), ("Runs above avg", "runs_above_average", 1)]
 BOWL_FIELDS = [("Inns", "innings", 0), ("Wkts", "wickets", 0), ("Avg", "average", 2), ("Econ", "economy", 2),
                ("SR", "strike_rate", 1), ("BBI", "best", None), ("4w+", "hauls", 0), ("Runs saved", "runs_saved", 1)]
 

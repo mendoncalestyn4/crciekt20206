@@ -764,6 +764,34 @@ def how_they_win(career, section, season, team, venue) -> dict:
                        "Matches page's win-chance line: games in the same spot (innings, wickets down, lead).")
         return out
     P("comebacks", comebacks)
+
+    def chases():
+        # (your request of 1 December: how comfortably they chase, by balls to spare and wickets in hand)
+        title = "Chase comfort"
+        if multi:
+            return dict(title=title, none="Not for cricket without an overs limit: a chase there has no balls to spare.")
+        mine = kept(career, ("chase_comfort", tuple(tids)), lambda: TP.chase_comfort(career, tids))
+        every = kept(career, ("chase_comfort", tuple(ids)), lambda: TP.chase_comfort(career, ids))
+        if team not in set(mine.team):
+            return dict(title=title, none="No winning chases yet (a chase cut short by rain isn't counted).")
+        r = mine.set_index("team").loc[team]
+        n = int(every.chases.sum())
+        allx = dict(chases=n, spare=every.balls_spare.sum() / n, wkts=every.wickets_in_hand.sum() / n,
+                    last=int(every.last_over.sum()), comfy=int(every.comfortable.sum()))
+        share = lambda k, t: f"{k} ({k / t * 100:.0f}%)" if t else "–"  # noqa: E731
+        rows = [["Winning chases", str(int(r.chases)), str(allx["chases"])],
+                ["Balls to spare, on average", fmt(r.avg_balls_spare, 1), fmt(allx["spare"], 1)],
+                ["Wickets in hand, on average", fmt(r.avg_wickets_in_hand, 1), fmt(allx["wkts"], 1)],
+                ["Won in the last over", share(int(r.last_over), int(r.chases)), share(allx["last"], n)],
+                [f"Won with {TP.COMFORT // 6} overs or more to spare", share(int(r.comfortable), int(r.chases)),
+                 share(allx["comfy"], n)]]
+        out = table(["", team, "Every team"], rows, num={1, 2})
+        out.update(title=title, right=f"their winning chases in {section}, against every team's",
+                   note="Balls to spare: the balls an innings has (300 in a one-day game, 120 in a T20, 100 in the "
+                        "Hundred) less the balls the chase took; the last over is the last 6 balls (the Hundred's last "
+                        "5). A chase cut short by rain is left out: the cards don't print its shortened overs.")
+        return out
+    P("chases", chases)
     return P.out
 
 

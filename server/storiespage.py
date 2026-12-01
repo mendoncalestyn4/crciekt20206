@@ -25,7 +25,8 @@ from .teampage import _n, choices, fmt, pct, secs_of, signed, table
 
 TABS = ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", "Carried the team", "Quirks",
         "After a hundred", "Pairs", "Player of the Series", "Upsets", "Fastest to", "Match impact", "Badges",
-        "Batter v bowler", "Clutch", "Partnership breakers"]
+        "Batter v bowler", "Clutch", "Partnership breakers", "Bouncing back", "Series starters", "Settling in",
+        "Early and late"]
 
 
 def _pct_s(v) -> str:
@@ -67,7 +68,9 @@ def _tab(career, tab, ticked, season, mine, *extra) -> dict:
           TABS[8]: lambda: _series(career, ids), TABS[9]: lambda: _upsets(career, sec),
           TABS[10]: lambda: _fastest(career, all_ids, sec, hi), TABS[11]: lambda: _impact(career, ids, sec, season, hi),
           TABS[12]: lambda: _badges(career, ids, sec, mine, hi), TABS[13]: lambda: _bvb(career, ids, ticked, *extra),
-          TABS[14]: lambda: _clutch(career, ids, hi), TABS[15]: lambda: _breakers(career, ids, hi)}
+          TABS[14]: lambda: _clutch(career, ids, hi), TABS[15]: lambda: _breakers(career, ids, hi),
+          TABS[16]: lambda: _pattern(career, ids, "bounce", hi), TABS[17]: lambda: _pattern(career, ids, "starters", hi),
+          TABS[18]: lambda: _pattern(career, all_ids, "settling", hi), TABS[19]: lambda: _pattern(career, ids, "halves", hi)}
     return fn[tab]()
 
 
@@ -447,4 +450,40 @@ def _breakers(career, ids, hi) -> dict:
                         f"{top.bowler} ({top.team}), {int(top.broken)} stand{'s' if top.broken != 1 else ''} broken",
                         "Shows who to bring on when a pair gets set: the bowlers who end big partnerships, not just "
                         "the ones who take the tail.", best_label="Most broken"))
+    return out
+
+
+# --------------------------------------------------------------------------- the four patterns (your requests of 1 December)
+PATTERN = {   # situation: (what the first figure is, what it's against, the note)
+    "bounce": ("after a failure", "usually",
+               "The innings straight after one out for under 10 (a not-out is never a failure), against all their innings; "
+               "bowling: the match after one they bowled in without a wicket. 3 or more each way to be listed."),
+    "starters": ("in a first match", "later",
+                 "Their first match of each series (a bilateral series, or a tournament or league season) against the later "
+                 "matches of those series; only series they played at least twice. 3 or more each way to be listed."),
+    "settling": ("first season", "after",
+                 "Their first season here against the seasons after, every season counted (the season picked doesn't "
+                 "apply). A first season only counts when the career saw this competition before it, as a player may have "
+                 "played it before the career began. 3 or more each way to be listed."),
+    "halves": ("first half", "second half",
+               "Their team's league games in each season split in two halves by date (the first half has the odd game), "
+               "knockouts left out. 3 or more each way to be listed."),
+}
+
+
+def _pattern(career, ids, situation: str, hi) -> dict:
+    from ccstats import patterns as PT
+    this, rest, note = PATTERN[situation]
+    out: dict = dict(note=note)
+    for side, count in (("bat", "Inns"), ("bowl", "Mat")):
+        d = PT.table(career, ids, situation, side)
+        if d.empty:
+            out[f"{side}_none"] = "Nobody has enough innings each way yet." if side == "bat" else "Nobody has enough matches each way yet."
+            continue
+        x = d.head(30)
+        out[side] = table(["Player", "Team", count, f"Avg {this}", f"Avg {rest}", "Difference"],
+                          [[r.player, r.team, int(r.times), fmt(r.this["average"], 1), fmt(r.rest["average"], 1),
+                            signed(r.difference, 1)] for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
+        out[side]["note"] = ("Difference: their average in it less the other (higher is better)." if side == "bat" else
+                             "Difference: the other average less theirs in it (fewer runs a wicket is better, so higher is better).")
     return out
