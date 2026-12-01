@@ -835,7 +835,11 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
             last_ed = named.sort_values(["date", "match_id"]).iloc[-1]
             ed = named[(named.event == last_ed.event) & (named.season == last_ed.season)]
             mine_ed = m[(m.event == last_ed.event) & (m.season == last_ed.season) & ((m.home == team) | (m.away == team))]
-            over = mine_ed.knockout.any() and knockout_next(career, mine_ed, team) is None
+            # over for them: its final has been played (whoever was in it: a side out before the knockouts is done
+            # too; found on the owner's save, India and the 2040 T20 World Cup), or they're out of the knockouts
+            ed_all = m[(m.event == last_ed.event) & (m.season == last_ed.season)]
+            over = bool((ed_all.stage == "Final").any()) or (
+                mine_ed.knockout.any() and knockout_next(career, mine_ed, team) is None)
             recent_enough = pd.notna(last_day) and ed.date.max() >= last_day - pd.Timedelta(days=60)
             cand = ed if set(ed.match_id) & recent and recent_enough and not over else named.iloc[0:0]
             if not cand.empty and (team, last_ed.event, last_ed.season) in taken_eds:

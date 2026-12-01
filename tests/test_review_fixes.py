@@ -452,3 +452,15 @@ def test_a_known_competition_is_matched_exactly():
     assert not F._event_ok("ODI World Cup", ["world", "cup"], "ODI World Cup Qualifier")
     assert F._event_ok("County Championship", ["county", "championship"], "County Championship · Division 1")
     assert not F._event_ok("Some Cup", ["some", "cup"], "U19 Some Cup")  # a word that makes another event
+
+
+def test_an_undated_tournament_whose_final_is_played_means_the_next_one_even_for_a_side_out_early(career):
+    """Found on the owner's save (India, out of the 2040 T20 World Cup before its final): once an edition's final has
+    been played it is over for every side, not only those in its knockouts, so an undated name means the next one."""
+    m = career.matches
+    for team, event, fmt in (("Worcestershire", "T20 Blast", "T20"), ("Kolkata Knight Riders", "Indian Premier League", "T20"),
+                             ("New Zealand", "ODI World Cup", "ODI")):
+        ed = m[m.event == event]
+        assert (ed.stage == "Final").any() and not ed[ed.knockout & ((ed.home == team) | (ed.away == team))].shape[0]
+        t = F.track(career, F.make_tournament(team, event, fmt))
+        assert list(t.status) == ["next"], (team, event, list(t.status))
