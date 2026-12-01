@@ -49,22 +49,28 @@ def test_the_two_boundary_figures_have_their_own_names(career):
 
 
 def test_the_player_page_tables_the_tournament_and_the_filters_say_the_same(career):
-    """For every batter with an IPL innings: the player page's IPL row, the Tournament tab's batting row and the player
-    filters' record give the same boundary balls %, all equal to the cards."""
-    ids = career.matches[career.matches.event == "Indian Premier League"].match_id
-    tour = CP.tournament(career, ids, "Indian Premier League")["batting"]
-    at = tour["cols"].index("Bdry balls %")
-    in_tour = {r[0]: r[at] for r in tour["rows"]}
+    """Each IPL season (a tournament is one season): every row of the Tournament tab's batting (a player once for each
+    team) gives the boundary balls % of that player's innings for that team; and for a player with one team that
+    season, the player page's row and the player filters' record give the same, all equal to the cards. (Run on the
+    owner's save: a player who changed teams between seasons, I Kishan, showed the test must go season by season.)"""
+    m = career.matches
     checked = 0
-    for player, here in in_tour.items():
-        lines = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.player == player)]
-        want = PP.fmt((lines.fours + lines.sixes).sum() / lines.balls.sum() * 100 if lines.balls.sum() else np.nan, 1)
-        assert here == want, player
-        rec = PP.table(A.batting_record(career, ids, player).drop(columns=["Ct", "St"]), "section", False)
-        assert rec["rows"][0]["Bdry balls %"] == want, player
-        f = PP.filtered(career, player, "Indian Premier League", "", [], [])
-        assert f["batting"]["rows"][0][f["batting"]["cols"].index("Bdry balls %")] == want, player
-        checked += 1
+    for season, g in m[m.event == "Indian Premier League"].groupby("season"):
+        ids = g.match_id
+        tour = CP.tournament(career, ids, f"Indian Premier League {season}")["batting"]
+        at = tour["cols"].index("Bdry balls %")
+        lines = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+        pct = lambda x: PP.fmt((x.fours + x.sixes).sum() / x.balls.sum() * 100 if x.balls.sum() else np.nan, 1)  # noqa: E731
+        for row in tour["rows"]:
+            player, team = row[0], row[1]
+            mine = lines[(lines.player == player) & (lines.team == team)]
+            assert row[at] == pct(mine), (season, player, team)
+            if lines[lines.player == player].team.nunique() == 1:
+                rec = PP.table(A.batting_record(career, ids, player).drop(columns=["Ct", "St"]), "section", False)
+                assert rec["rows"][0]["Bdry balls %"] == pct(mine), (season, player)
+                f = PP.filtered(career, player, "Indian Premier League", str(season), [], [])
+                assert f["batting"]["rows"][0][f["batting"]["cols"].index("Bdry balls %")] == pct(mine), (season, player)
+            checked += 1
     assert checked >= 10
 
 

@@ -482,7 +482,9 @@ def test_bars_follow_the_format(career):
     # a Test won by 40 runs is close; a T20 won by 40 isn't
     g = TP.games(career, tests)
     won_by_runs = g[g.margin_runs.notna() & (g.outcome == "W")]
-    assert (won_by_runs.close == (won_by_runs.margin_runs < 50)).all()
+    # (an innings win is never close, whatever the runs: the owner's save has Tests won by an innings and under 50)
+    innings_win = won_by_runs.match_id.map(career.matches.set_index("match_id").innings_win).astype(bool)
+    assert (won_by_runs.close == ((won_by_runs.margin_runs < 50) & ~innings_win)).all()
     ipl = Scope(sections=[IPL]).match_ids(career.matches)
     gi = TP.games(career, ipl)
     wi = gi[gi.margin_runs.notna() & (gi.outcome == "W")]
