@@ -17,3 +17,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 01 December 2026 (the 20-season career): New: the Tournament tab, a series at a glance, the player page's series and opponent filters; no existing number moved
 - 01 December 2026: Tournament tab and player filters: each stat by its one name (Mat, Avg, Econ, Runs/wkt, Conceded/wkt), the sums behind averages and strike rates sent for the hover, and the average stand over broken stands as everywhere on the site (the fixtures' figures are unchanged)
 - 01 December 2026 (the 20-season career): Tournament tab and player filters: one name for each stat, hover sums, average stand over broken stands
+- 01 December 2026: The seven new figures and views of 1 December (plan section 24): boundary balls %, balls per boundary and balls per dismissal; Boundary % renamed Boundary runs %; How they respond on the player page; four Player stories tabs; chase comfort
+- 01 December 2026 (the 20-season career): The seven new figures and views of 1 December (plan section 24)
