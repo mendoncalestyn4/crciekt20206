@@ -1683,12 +1683,13 @@ for every match is kept (your choice, 1 December: "remove what all can't be done
    rest of it.
 4. **Settling in** (your pick): a player's first season in a competition against the seasons after (a career's first
    season left out, as seasons before the career began can't be seen).
+5. **Balls per dismissal** (your pick): how long a batter stays in, balls faced over times out.
+6. **Chase comfort** (your pick): a team's winning chases in one-day and T20 cricket, by balls to spare, from each
+   innings' printed overs (games cut short by rain measured against their own overs).
+7. **Early and late in the season, for players** (your pick): the first half of each season against the second (the
+   site has it for teams only).
 
-Offered, exact, not picked yet (each checked against the plan and the site, 1 December): strike rotation (runs per ball
-off the balls that weren't 4s or 6s); balls per dismissal
-(how long a batter stays in: balls faced over times out); chase comfort (a team's winning chases in one-day and T20
-cricket, by balls to spare, from each innings' printed overs; games cut short by rain measured against their own
-overs); early and late in the season for players (the site has it for teams only).
+Offered, exact, not picked yet: strike rotation (runs per ball off the balls that weren't 4s or 6s).
 
 Already on the site, so nothing to build: close games (Teams, How they win; big-game players, Clutch) and "Who each team
 leans on" (Insights and the Opponent preview).
