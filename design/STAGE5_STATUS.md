@@ -59,6 +59,10 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   half-written then finished, the same card saved twice, a card renamed, a card deleted) break nothing and count
   nothing twice. 200 mistakes planted in 30 of the owner's cards (8 kinds): all caught; one gap found and fixed (a
   wrong margin in a two-innings match was taken for a rain-rule one).
+- The checks tested themselves (deep test o, tools/deeptest/mutants.py): 18 small mistakes put into the site's own
+  working-out one at a time (averages, strike rate, economy, boundaries, points, stands, balls to spare, the new
+  patterns, win chance, Fixtures, super overs, margins, two countries, the tournament's order): 17 made a test fail
+  at once; the one that didn't (which way a blank win chance is filled) got its own test, and now fails too.
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 
