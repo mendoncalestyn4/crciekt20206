@@ -4,7 +4,7 @@ afterwards must be the new career's, never a mix."""
 import sys, os, json, time, random, shutil, urllib.request, urllib.parse as U, threading, pickle
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-sys.path[:0] = ["/home/user/crciekt20206", "/home/user/crciekt20206/tests"]
+sys.path[:0] = ["/home/user/crciekt20206", "/home/user/crciekt20206/tests", "/home/user/crciekt20206/tools"]
 os.environ.setdefault("STATS_PACK_HELPERS", "0")
 root = Path(sys.argv[1]); log = open(sys.argv[2], "w", buffering=1)
 from ccstats.local import CareerStore
