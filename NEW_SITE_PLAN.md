@@ -1666,47 +1666,31 @@ section shows the picks.
 
 ## 24. Waiting for your go (your requests of 1 December)
 
-Not built yet: each is built only when you say, with every question asked first.
+Not built yet: each is built only when you say, with every question asked first. Only what the scorecards give exactly
+for every match is kept (your choice, 1 December: "remove what all can't be done and not accurate").
 
-1. **Boundary % in the player's batting stats** (asked for as dot-ball %: the scorecards print only runs, balls, 4s and
-   6s for a batter, so a dot-ball count is impossible in every format; you chose boundary % instead). The share of
-   balls faced that went for 4 or 6, and balls per boundary, every format and formats ticked together. Where (your
-   answer): the player page's batting tables; the Tournament tab's batting and the player filters' record. Already on
-   the site: a "Boundary %" that is a different thing, the share of RUNS that came in boundaries (Leaders and Stat by
-   stat, the player page's comparison, Insights). Two figures with one name would mislead, so before building: the new
-   one gets its own name (e.g. "Boundary balls %") and goes into Leaders and Stat by stat beside the old one, or the
-   old one is renamed; your choice. The game's own save file (not the scorecards) is looked at once, when your save comes for the deep
-   test, in case it keeps dot balls; used only if clearly reliable, and you're told first.
-2. **Makes partners better:** for any batter, how their partners score batting with them against with everyone else,
-   from the partnerships (the site has each pair's chemistry, not this view of one player).
-3. **Close games** and 4. **Team dependence** (your picks): already on the site, so nothing to build: close games on
-   the Teams page (How they win) and big-game players (Clutch: knockouts, close games, deciders); "Who each team leans
-   on" (win % when the key player fires and when not) on Insights and the Opponent preview.
-
-5. **Match swing** (your pick, 1 December): each player's share of how far the win chance moved in their side's favour,
-   from the site's own win chance at each wicket (who actually turns games).
-6. **Bouncing back** (your pick): how a player does in the innings after a failure (a duck or under 10; a wicketless
+1. **Boundary balls % in the player's batting stats** (asked for as dot-ball %: the scorecards print only runs, balls,
+   4s and 6s for a batter, so a dot-ball count is impossible in every format; you chose this instead). The share of balls
+   faced that went for 4 or 6, and balls per boundary, every format and formats ticked together. Where (your answer):
+   the player page's batting tables, Leaders and Stat by stat, the Tournament tab's batting and the player filters'
+   record. To settle before building: the site already has a "Boundary %" that is the share of RUNS that came in
+   boundaries (Leaders, Stat by stat, the player page's comparison, Insights), so the new one needs its own name, or the
+   old one is renamed. The game's own save file (not the scorecards) is looked at once, when your save comes for the
+   deep test, in case it keeps dot balls; used only if clearly reliable, and you're told first.
+2. **Bouncing back** (your pick): how a player does in the innings after a failure (a duck or under 10; a wicketless
    match), against their usual (the site has this for teams, not players).
 
-Offered, not picked yet (checked against the plan and the site, 1 December): strike rotation (runs per ball off the
-balls that weren't 4s or 6s); series starters (the first match of a series against the rest); wicket bursts (two or
-more wickets in a few runs, from the fall of wickets); settling in (a player's first season in a competition against
-the ones after); shepherding the tail (how a batter scores and keeps going with numbers 8 to 11).
+Offered, exact, not picked yet: strike rotation (runs per ball off the balls that weren't 4s or 6s); series starters
+(the first match of a series against the rest); settling in (a player's first season in a competition against the ones
+after; a career's first season left out, as seasons before the career began can't be seen).
 
-**Checked for accuracy against the real scorecards (1 December, the 56 real test cards).** What the cards print: each
-batter's runs, balls, 4s, 6s and how out (with the bowler); each bowler's figures; the fall of wickets as scores only
-(not who fell). Who batted together is worked out from those, and can be told for certain in 65% of stands (98% of
-opening stands, about half from the 2nd to the 7th wicket; every stand of an innings in only 9% of innings), and even
-then each batter's share of a stand isn't printed. So:
-- Exact (every match): boundary balls %, strike rotation, bouncing back, series starters, settling in (a season before
-  the career began can't be seen, so a career's first season is left out of "first season").
-- Not exact, so not built as asked unless you choose otherwise: makes partners better and shepherding the tail (only
-  the stands that can be told, and never each batter's share); match swing (the win-chance moves come at the wickets,
-  but who fell at each wicket can be told only for the stands that can, and the batters' share of a stand never);
-  wicket bursts (the same: who fell at each wicket). A safe version of match swing: bowlers only, credited for the
-  wickets whose batter is known, and said so on the page.
-- Dot balls from the game's own save file: can't be checked now (no save file on this machine since the reset); looked
-  at once when your save comes for the deep test.
+Already on the site, so nothing to build: close games (Teams, How they win; big-game players, Clutch) and "Who each team
+leans on" (Insights and the Opponent preview).
+
+Removed as not exact (checked against the real scorecards, 1 December): makes partners better, shepherding the tail,
+match swing and wicket bursts. The cards print the fall of wickets as scores only, so who batted together can be told
+for certain in only about 65% of stands (every stand of an innings in 9% of innings), who fell at each wicket likewise,
+and each batter's share of a stand never.
 
 ## Appendix: technical outline
 
