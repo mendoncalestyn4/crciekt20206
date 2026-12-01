@@ -7,6 +7,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from ccstats import checks
+from ccstats.parser import resolve_candidates
 from ccstats.loader import Career, Fixes
 from ccstats.stats import Scope, player_tables
 
@@ -24,8 +25,10 @@ def test_unclear_catches_list_the_right_candidates(career):
     assert len(u) == (~career.fielding.resolved).sum() > 0
     for r in u.itertuples():
         assert len(r.candidates) == len(set(r.candidates))  # each player once, even in a two-innings match
-        sur = r.printed.lower()
-        assert all(sur in c.lower() for c in r.candidates[:2])  # players with that surname come first
+        # the players the printed name fits come first, then the rest of the side (however many fit: on the owner's
+        # save often one, or none for a substitute fielder, so "the first two" held only on the test cards)
+        assert list(r.candidates[:len(r.likely)]) == list(r.likely), (r.printed, r.candidates)
+        assert set(r.likely) <= set(resolve_candidates(r.printed, list(r.candidates))), (r.printed, r.likely)
 
 
 def test_crediting_a_catch_moves_it_and_undo_restores_it(career):
