@@ -4,6 +4,10 @@ from pathlib import Path
 sys.path[:0] = ["/home/user/crciekt20206", "/home/user/crciekt20206/tests"]
 import pytest
 c = pickle.load(open(Path(sys.argv[1]) / "career.pickle", "rb")); c.count_fielding = False
+# (to run in parts side by side: this part's share "k/n" of the checks, and the checks already passed to leave out)
+K, N = (int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "0/1").split("/"))
+DONE = set(Path(sys.argv[3]).read_text().split()) if len(sys.argv) > 3 else set()
+seq = 0
 skip = {"test_long_career", "test_same_number", "test_second_counter", "test_web", "test_web_stage5", "test_web_program"}
 results = []
 for f in sorted(Path("/home/user/crciekt20206/tests").glob("test_*.py")):
@@ -19,6 +23,9 @@ for f in sorted(Path("/home/user/crciekt20206/tests").glob("test_*.py")):
         except (TypeError, ValueError):
             continue
         if sig != ["career"]: continue
+        if f"{f.stem}.{n}" in DONE: continue
+        seq += 1
+        if seq % N != K: continue
         t = time.time()
         try:
             fn(c); r = "ok"; e = ""
