@@ -126,14 +126,15 @@ function Contributions({ c }: { c: NonNullable<TeamBody["contribution"]> }) {
   const th = (k: typeof key, label: string, right = true) => (
     <th className={`${right ? "r " : ""}sortable${key === k ? " on" : ""}`} onClick={() => setKey(k)} title={`Sort by ${label.toLowerCase()}`}>{label}{key === k ? " ▾" : ""}</th>);
   const topR = Math.max(...c.rows.map((r) => r.run_share), 1), topW = Math.max(...c.rows.map((r) => r.wicket_share), 1);
-  const bar = (v: number, top: number) => <span className="sharecell"><span className="bar"><i style={{ width: `${(v / top) * 100}%` }} /></span><span className="tn dimn">{fx(v, 1)}%</span></span>;
+  // (the number centred with its bar under it, so the numbers line up under their heading: your request of 1 December)
+  const bar = (v: number, top: number) => <span className="sharecell"><span className="tn dimn">{fx(v, 1)}%</span><span className="bar"><i style={{ width: `${(v / top) * 100}%` }} /></span></span>;
   return <>
     <div className="contrib" data-chart>
       <div><div className="k3" style={{ marginTop: 0 }}>The runs off the bat</div><RingList items={ring} centre={String(c.team_runs)} sub="runs" /></div>
-      <div><table className="c"><thead><tr>{th("player", "Player", false)}{th("matches", "Mat")}{th("runs", "Runs")}<th>Of the runs</th>{th("wickets", "Wkts")}<th>Of the wickets</th></tr></thead>
+      <div><table className="c"><thead><tr>{th("player", "Player", false)}{th("matches", "Mat")}{th("runs", "Runs")}<th className="r">Of the runs</th>{th("wickets", "Wkts")}<th className="r">Of the wickets</th></tr></thead>
         <tbody>{shown.map((r) => <tr key={r.player}><td><T>{r.player}</T></td><td className="r"><span className="tn dimn">{r.matches}</span></td>
-          <td className="r"><span className="tn">{r.runs}</span></td><td>{bar(r.run_share, topR)}</td>
-          <td className="r"><span className="tn">{r.wickets}</span></td><td>{bar(r.wicket_share, topW)}</td></tr>)}</tbody></table>
+          <td className="r"><span className="tn">{r.runs}</span></td><td className="r">{bar(r.run_share, topR)}</td>
+          <td className="r"><span className="tn">{r.wickets}</span></td><td className="r">{bar(r.wicket_share, topW)}</td></tr>)}</tbody></table>
         {rows.length > 15 && !all && <button className="btn quiet" style={{ marginTop: 10 }} onClick={() => setAll(true)}>All {rows.length} players</button>}</div>
     </div>
     <Explain {...three(c)} />

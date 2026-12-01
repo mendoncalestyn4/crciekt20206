@@ -18,8 +18,11 @@ import { look, ts } from "./look";
 export function Badged({ text, slot = false }: { text: string; slot?: boolean }) {
   const sides = text.split(" v ");
   // `slot`: some names in this table have a badge, so every name keeps the badge's room and they line up
-  return <span className="badged">{sides.map((x, i) => <span key={i}>{i > 0 && <i className="vs">v</i>}
-    {slot ? <span className="slot"><Logo team={x} size={36} /></span> : <Logo team={x} size={36} />}<T>{x}</T></span>)}</span>;
+  // (the "v" ends the first side, so when a narrow column puts the second side on a line of its own, it starts with its
+  // badge like the first: both names line up)
+  return <span className="badged">{sides.map((x, i) => <span key={i}>
+    {slot ? <span className="slot"><Logo team={x} size={36} /></span> : <Logo team={x} size={36} />}<T>{x}</T>
+    {i < sides.length - 1 && <i className="vs">v</i>}</span>)}</span>;
 }
 
 export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {

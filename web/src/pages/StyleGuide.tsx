@@ -218,7 +218,7 @@ export function StyleGuide() {
             <table className="c"><thead><tr><th className="r">#</th><th>Team</th><th className="r">Elo</th><th className="r">Played</th></tr></thead>
               <tbody>{d.elo.table.map((x) => (
                 <tr key={x.team} className={x.team === team ? "me" : ""}><td className="r"><span className="tn dimn">{x.rank}</span></td>
-                  <td><span className="cell"><Logo team={x.team} size={38} /><Name p={x.team} px={21} /></span></td>
+                  <td><span className="cell"><Logo team={x.team} size={38} room={d.elo!.table.map((y) => y.team)} /><Name p={x.team} px={21} /></span></td>
                   <td className="r"><span className="tn">{f0(x.elo)}</span></td><td className="r"><span className="tn dimn">{x.played}</span></td></tr>))}</tbody></table>
           </Tile>
           <Tile span={7} title={`Rating through the season · ${d.section}`}><EloLines elo={d.elo} team={team} /></Tile>

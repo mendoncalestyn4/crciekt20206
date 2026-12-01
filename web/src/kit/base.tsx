@@ -91,7 +91,10 @@ export function Hero({ logo, px = 180, kicker, title, size, side, sideName, h }:
 
 /** A team's emblem or a competition's logo, from your Cricket Captain files, in the look for this page. Nothing at
  *  all when there's no picture (never another team's). */
-export function Logo({ team, comp, size, fallback }: { team?: string; comp?: string; size: number; fallback?: boolean }) {
+export function Logo({ team, comp, size, fallback, room }: { team?: string; comp?: string; size: number; fallback?: boolean;
+  /** every team named in this table: when any of them has a picture, one without keeps the picture's room, so the names
+   *  line up down the column (your request of 1 December: everything aligned) */
+  room?: string[] }) {
   const t = useTheme();
   const { logos } = useShell();
   const [gone, setGone] = useState(false);
@@ -99,7 +102,8 @@ export function Logo({ team, comp, size, fallback }: { team?: string; comp?: str
   if (!name || gone || !(team ? logos.teams : logos.comps).has(name)) {   // only the ones with a picture
     // where a logo always belongs (a match summary: found by you, 14 November, empty gaps where they go), a team the
     // game has no picture for gets a round badge with its short name instead
-    return fallback && team ? <span className="lgx" style={{ width: size, height: size, fontSize: Math.round(size * 0.3) }} title={team}>{ab(team)}</span> : null;
+    if (fallback && team) return <span className="lgx" style={{ width: size, height: size, fontSize: Math.round(size * 0.3) }} title={team}>{ab(team)}</span>;
+    return room && room.some((x) => logos.teams.has(x)) ? <span className="lgslot" style={{ width: size, height: size }} /> : null;
   }
   const src = `/api/logo/${team ? "team" : "comp"}/${encodeURIComponent(name)}.png?size=${size}&page=${t.dark ? "dark" : "light"}`;
   return <img className="lg" src={src} width={size} height={size} alt="" title={name} onError={() => setGone(true)} />;

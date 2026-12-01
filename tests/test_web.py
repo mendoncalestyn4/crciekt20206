@@ -20,6 +20,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 WEB = Path(__file__).parent.parent / "web" / "dist"
 FIT = (Path(__file__).parent / "fit_rules.js").read_text()
+# every number and word lined up with its column heading (your request and choice of 1 December: centred)
+ALIGN = (Path(__file__).parent / "align_rules.js").read_text()
 CHROME = chrome()
 PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bethell", "/players/J Bethell?view=overview",
          "/players/J Bethell?view=bowling", "/players/J Bethell?view=story", "/players/K Rabada", "/matches", "/teams", "/teams?tab=How they win", "/teams?tab=Season",
@@ -98,6 +100,7 @@ def test_every_page_opens_cleanly_and_fits(browser, site, path):
     try:
         assert said == [], said
         assert fit_problems(pg) == []
+        assert pg.evaluate(f"(\n{ALIGN}\n)()") == []
         assert pg.locator("nav.rail a.nav").count() == 10   # with the Inbox
         broken = pg.evaluate("[...document.images].filter(i => i.complete && i.naturalWidth === 0 && i.style.display !== 'none').length")
         assert broken == 0

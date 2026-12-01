@@ -139,13 +139,13 @@ export function MatchView() {
           <Tile span={6} title="Top scores">
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
               <tbody>{d.top_scores.map((r) => (
-                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} /><PName p={r.player} px={21} /></span></td>
+                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} room={d.top_scores.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{r.balls}</span></td></tr>))}</tbody></table>
           </Tile>
           <Tile span={6} title="Best bowling">
             <table className="c"><thead><tr><th>Bowler</th><th className="r">Figures</th><th className="r">Overs</th></tr></thead>
               <tbody>{d.best_bowling.map((r) => (
-                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} /><PName p={r.player} px={21} /></span></td>
+                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} room={d.best_bowling.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.figures}</span></td><td className="r"><span className="tn dimn">{r.overs}</span></td></tr>))}</tbody></table>
           </Tile>
           {d.sides.map((s) => (

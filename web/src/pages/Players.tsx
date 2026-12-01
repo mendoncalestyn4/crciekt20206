@@ -149,12 +149,12 @@ export function PlayerView() {
             {d.winners.players.length ? <MatchWinners w={d.winners} /> : null}<Explain {...lines({ ...d.winners, shows: d.winners.line })} /></Tile>
             : d.missing.winners ? <Tile span={12} title="Match-winners"><Missing why={d.missing.winners} /></Tile> : null}
           {d.share && d.share.length > 0 && <Tile span={12} title="Share of the team" right="each competition and season">
-            <table className="c"><thead><tr><th>Season</th><th>Competition</th><th className="r">Mat</th><th className="r">Runs</th><th>of the team's</th><th className="r">Wkts</th><th>of the team's</th></tr></thead>
+            <table className="c"><thead><tr><th>Season</th><th>Competition</th><th className="r">Mat</th><th className="r">Runs</th><th className="r">of the team's</th><th className="r">Wkts</th><th className="r">of the team's</th></tr></thead>
               <tbody>{d.share.slice(0, 12).map((r) => (
                 <tr key={r.section + r.season + r.team}><td><span className="tn dimn">{r.season}</span></td><td><Name p={fmtOf(r.section)} px={19} /><div className="how">{r.team}</div></td>
                   <td className="r"><span className="tn dimn">{r.matches}/{r.team_matches}</span></td>
-                  <td className="r"><span className="tn">{r.runs}</span></td><td><ShareBar v={r.run_share} of={r.team_runs} /></td>
-                  <td className="r"><span className="tn">{r.wickets}</span></td><td><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></tr>))}</tbody></table>
+                  <td className="r"><span className="tn">{r.runs}</span></td><td className="r"><ShareBar v={r.run_share} of={r.team_runs} /></td>
+                  <td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></tr>))}</tbody></table>
             <div className="note">Their runs out of all the runs the team's batters made that season there (off the bat: extras are no one's), and their
               wickets out of all the wickets the team took; matches: theirs of the team's.</div></Tile>}
           {per(d.each?.profile, d.profile, (pf, sfx) => <>
@@ -333,7 +333,7 @@ const pc = (v: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${rnd
 
 function ShareBar({ v, of }: { v: number | null; of: number }) {
   return v == null ? <span className="tn dimn">–</span> : (
-    <span className="share"><span className="bar"><i style={{ width: `${Math.min(100, v * 2.5)}%` }} /></span><span className="tn">{Math.round(v)}%</span><span className="how"> of {of.toLocaleString("en-GB")}</span></span>);
+    <span className="share"><span><span className="tn">{Math.round(v)}%</span><span className="how"> of {of.toLocaleString("en-GB")}</span></span><span className="bar"><i style={{ width: `${Math.min(100, v * 2.5)}%` }} /></span></span>);
 }
 
 // ------------------------------------------------------------------ innings by innings: Normal, then each comparison on its own

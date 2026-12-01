@@ -25,7 +25,9 @@ export function PercentileBars({ values }: { values: Record<string, number> }) {
 /** The last five innings as tiny bars, with the scores ('12 45* 3'). */
 export function LastFive({ s }: { s: string }) {
   const v = s.split(" ").filter(Boolean), runs = v.map((x) => parseInt(x, 10));
-  return <span style={{ whiteSpace: "nowrap" }}><span className="l5">{runs.map((x, i) => (
+  // (always room for five bars, so the scores start in the same place on every row: your request of 1 December)
+  const pad = Math.max(0, 5 - runs.length);
+  return <span style={{ whiteSpace: "nowrap" }}><span className="l5">{Array.from({ length: pad }, (_, i) => <i key={`pad${i}`} className="none" />)}{runs.map((x, i) => (
     <i key={i} className={x >= 50 ? "g" : ""} style={{ height: Math.max(2, Math.min(30, (x / 100) * 30)) }} />))}</span>
     <span className="l5t">{v.join(" ")}</span></span>;
 }
@@ -40,7 +42,7 @@ export function TvTable<R extends { player: string; team: string }>({ rows, cols
     <table className="tv"><thead><tr><th>Player</th>{cols.map(([h]) => <th key={h} className="r">{h}</th>)}</tr></thead>
       <tbody>{rows.map((x) => (
         <tr key={x.player + x.team} className={x.team === mine ? "me" : ""} data-parts={parts ? JSON.stringify(parts(x)) : undefined}>
-          <td><span className="cell"><Logo team={x.team} size={40} /><PName p={x.player} px={23} /></span></td>
+          <td><span className="cell"><Logo team={x.team} size={40} room={rows.map((y) => y.team)} /><PName p={x.player} px={23} /></span></td>
           {cols.map(([h, f], i) => <td key={h} className="r"><span className={`tn ${i ? "dimn" : ""}`}>{f(x)}</span></td>)}
         </tr>))}</tbody>
     </table>
