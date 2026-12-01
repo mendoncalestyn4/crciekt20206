@@ -1679,11 +1679,13 @@ for every match is kept (your choice, 1 December: "remove what all can't be done
    deep test, in case it keeps dot balls; used only if clearly reliable, and you're told first.
 2. **Bouncing back** (your pick): how a player does in the innings after a failure (a duck or under 10; a wicketless
    match), against their usual (the site has this for teams, not players).
+3. **Series starters** (your pick): how a player does in the first match of a series (or of a tournament) against the
+   rest of it.
+4. **Settling in** (your pick): a player's first season in a competition against the seasons after (a career's first
+   season left out, as seasons before the career began can't be seen).
 
-Offered, exact, not picked yet: strike rotation (runs per ball off the balls that weren't 4s or 6s); series starters
-(the first match of a series against the rest); settling in (a player's first season in a competition against the ones
-after; a career's first season left out, as seasons before the career began can't be seen).
-More offered (1 December, each checked against the plan and the site, and exact from the cards): balls per dismissal
+Offered, exact, not picked yet (each checked against the plan and the site, 1 December): strike rotation (runs per ball
+off the balls that weren't 4s or 6s); balls per dismissal
 (how long a batter stays in: balls faced over times out); chase comfort (a team's winning chases in one-day and T20
 cricket, by balls to spare, from each innings' printed overs; games cut short by rain measured against their own
 overs); early and late in the season for players (the site has it for teams only).
