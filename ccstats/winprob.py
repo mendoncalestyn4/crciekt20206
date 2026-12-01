@@ -188,23 +188,29 @@ def match_line(career, match_id: str, section_states: pd.DataFrame, kind: str) -
     return d
 
 
+def _as_drawn(ch: pd.Series) -> pd.Series:
+    """A chance line as the chart draws it: a spot no earlier game reached keeps the point before it (the first ones
+    the point after), so a sentence about the line never lands on a blank (found on the owner's save: "from 31% to
+    nan%", a swing worked from a made-up average where the line had no figure)."""
+    return pd.Series(ch, dtype=float).reset_index(drop=True).ffill().bfill()
+
+
 def biggest_swing(line: pd.DataFrame) -> dict | None:
-    """The step where the side batting first's chance moved most."""
-    w = line.W.to_numpy(dtype=float)
+    """The step where the side batting first's chance moved most, on the line as drawn."""
+    w = _as_drawn(line.W).to_numpy()
     if len(w) < 2 or not np.isfinite(w).any():
         return None
-    diffs = np.diff(np.nan_to_num(w, nan=np.nanmean(w)))
+    diffs = np.diff(w)
     i = int(np.argmax(np.abs(diffs)))
     return dict(at=line.label.iloc[i + 1], before=w[i], after=w[i + 1], change=diffs[i])
 
 
 def lowest_for_winner(line: pd.DataFrame) -> tuple[float, str] | None:
-    """The winner's lowest chance during the match (a comeback when it was low)."""
+    """The winner's lowest chance during the match (a comeback when it was low), on the line as drawn."""
     out = line.attrs.get("outcome")
     if out not in ("W", "L") or line.empty:
         return None
-    ch = line.W if out == "W" else line.L
-    ch = ch.astype(float)
+    ch = _as_drawn(line.W if out == "W" else line.L)
     if not np.isfinite(ch).any():
         return None
     i = int(np.nanargmin(ch.to_numpy()))

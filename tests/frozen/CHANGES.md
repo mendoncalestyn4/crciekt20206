@@ -19,3 +19,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 01 December 2026 (the 20-season career): Tournament tab and player filters: one name for each stat, hover sums, average stand over broken stands
 - 01 December 2026: The seven new figures and views of 1 December (plan section 24): boundary balls %, balls per boundary and balls per dismissal; Boundary % renamed Boundary runs %; How they respond on the player page; four Player stories tabs; chase comfort
 - 01 December 2026 (the 20-season career): The seven new figures and views of 1 December (plan section 24)
+- 01 December 2026: Points tables' note: a tie settled by a super over counts as a win for the side that won it (found on the owner's save); the win-chance sentences read the line as drawn (no figures move here)
+- 01 December 2026 (the 20-season career): Points tables' note on super-over ties; win-chance sentences read the line as drawn
