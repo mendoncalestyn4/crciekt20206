@@ -1693,6 +1693,21 @@ balls that weren't 4s or 6s); series starters (the first match of a series again
 more wickets in a few runs, from the fall of wickets); settling in (a player's first season in a competition against
 the ones after); shepherding the tail (how a batter scores and keeps going with numbers 8 to 11).
 
+**Checked for accuracy against the real scorecards (1 December, the 56 real test cards).** What the cards print: each
+batter's runs, balls, 4s, 6s and how out (with the bowler); each bowler's figures; the fall of wickets as scores only
+(not who fell). Who batted together is worked out from those, and can be told for certain in 65% of stands (98% of
+opening stands, about half from the 2nd to the 7th wicket; every stand of an innings in only 9% of innings), and even
+then each batter's share of a stand isn't printed. So:
+- Exact (every match): boundary balls %, strike rotation, bouncing back, series starters, settling in (a season before
+  the career began can't be seen, so a career's first season is left out of "first season").
+- Not exact, so not built as asked unless you choose otherwise: makes partners better and shepherding the tail (only
+  the stands that can be told, and never each batter's share); match swing (the win-chance moves come at the wickets,
+  but who fell at each wicket can be told only for the stands that can, and the batters' share of a stand never);
+  wicket bursts (the same: who fell at each wicket). A safe version of match swing: bowlers only, credited for the
+  wickets whose batter is known, and said so on the page.
+- Dot balls from the game's own save file: can't be checked now (no save file on this machine since the reset); looked
+  at once when your save comes for the deep test.
+
 ## Appendix: technical outline
 
 **Kept**
