@@ -50,6 +50,9 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   points (910 rows) and net run rate (401, seasons without rain), all equal. Built (the owner's yes of 27 November,
   agreed for step 6 but not built before): Data check lists the 189 names at teams of two countries for the owner's
   click (13 played for both on one day: two players), Keep apart or One player, either undone.
+  The Inbox for 8 teams (140 messages: milestones to go, tournament results, series scores, knocking-on-the-door and
+  replacement figures) counted again from the cards: all equal. The alerts as matches arrive are checked in step 7
+  (the save replayed match by match).
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 
