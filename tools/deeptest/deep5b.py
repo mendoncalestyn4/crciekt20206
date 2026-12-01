@@ -16,7 +16,7 @@ for f in sorted(Path("/home/user/crciekt20206/tests").glob("test_*.py")):
         mod = importlib.import_module(f.stem)
     except Exception as e:
         print(f"IMPORT {f.stem}: {e}"); continue
-    for n, fn in vars(mod).items():
+    for n, fn in list(vars(mod).items()):   # (a test may add a name to its own module while it runs)
         if not n.startswith("test_") or not callable(fn): continue
         try:
             sig = list(inspect.signature(fn).parameters)
