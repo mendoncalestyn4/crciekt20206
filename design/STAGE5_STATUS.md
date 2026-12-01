@@ -53,6 +53,9 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   The Inbox for 8 teams (140 messages: milestones to go, tournament results, series scores, knocking-on-the-door and
   replacement figures) counted again from the cards: all equal. The alerts as matches arrive are checked in step 7
   (the save replayed match by match).
+- Step 7 (trying to break it, on the save): the last 300 cards added one at a time, as while playing, end exactly
+  equal to reading all 5,796 at once (every table, games left out, splits, problems); a restart, and a backup put back
+  through Settings, leave 492 pages identical.
 - Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
   folder into later test files).
 
