@@ -1664,6 +1664,30 @@ section shows the picks.
 - [ ] On your save: the deep test's crawl covers the new tab for every competition and season and the filters for every
   player (`tools/deeptest/deep4.py`), when your save is sent again (the machine was reset and it was lost).
 
+## 24. Waiting for your go (your requests of 1 December)
+
+Not built yet: each is built only when you say, with every question asked first.
+
+1. **Boundary % in the player's batting stats** (asked for as dot-ball %: the scorecards print only runs, balls, 4s and
+   6s for a batter, so a dot-ball count is impossible in every format; you chose boundary % instead). The share of
+   balls faced that went for 4 or 6, and balls per boundary, every format and formats ticked together. Where (your
+   answer): the player page's batting tables; the Tournament tab's batting and the player filters' record. Already on
+   the site: Boundary % on Stat by stat and the share of runs in boundaries on Insights, so Leaders and Stat by stat
+   need nothing new. The game's own save file (not the scorecards) is looked at once, when your save comes for the deep
+   test, in case it keeps dot balls; used only if clearly reliable, and you're told first.
+2. **Makes partners better:** for any batter, how their partners score batting with them against with everyone else,
+   from the partnerships (the site has each pair's chemistry, not this view of one player).
+3. **Close games** and 4. **Team dependence** (your picks): already on the site, so nothing to build: close games on
+   the Teams page (How they win) and big-game players (Clutch: knockouts, close games, deciders); "Who each team leans
+   on" (win % when the key player fires and when not) on Insights and the Opponent preview.
+
+New ideas found by checking the plan and the site (1 December), for your pick:
+- **Strike rotation:** runs per ball off the balls that weren't 4s or 6s (who keeps the score moving).
+- **Match swing:** each player's share of how far the win chance moved in their side's favour, from the site's own win
+  chance at each wicket (who actually turns games).
+- **Bouncing back:** how a player does in the innings after a failure (a duck or under 10; a wicketless match), against
+  their usual (the site has this for teams, not players).
+
 ## Appendix: technical outline
 
 **Kept**
