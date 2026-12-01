@@ -453,7 +453,7 @@ def suggested(career, team: str, goals: list[dict], tracked: pd.DataFrame | None
     year = april_year(last)
     sea = april_seasons_of(career)
     mine = m[((m.home == team) | (m.away == team))]
-    now = mine[[int(sea.get(i, -1)) == year for i in mine.match_id]]
+    now = mine[np.array([int(sea.get(i, -1)) == year for i in mine.match_id], dtype=bool)]
     have = {_key(g) for g in goals}
     out: list[dict] = []
 

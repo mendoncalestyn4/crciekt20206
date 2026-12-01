@@ -58,7 +58,7 @@ def how_they_play(career, ids, team: str) -> dict:
 
     # ---- bowling: when the wickets come, from whom, and against whom
     key_t = set(zip(theirs_inn.match_id, theirs_inn.innings_no))
-    f_t = fow[[k in key_t for k in zip(fow.match_id, fow.innings_no)]]
+    f_t = fow[np.array([k in key_t for k in zip(fow.match_id, fow.innings_no)], dtype=bool)]
     at = {}
     for w in (1, 2, 3):
         x = f_t[f_t.wicket == w].score
@@ -103,7 +103,7 @@ def how_they_play(career, ids, team: str) -> dict:
     if op and mid:
         shape = "blast" if op >= mid * FASTER else "build" if mid >= op * FASTER else "steady"
     key_o = set(zip(own_inn.match_id, own_inn.innings_no))
-    f_o = fow[[k in key_o for k in zip(fow.match_id, fow.innings_no)]]
+    f_o = fow[np.array([k in key_o for k in zip(fow.match_id, fow.innings_no)], dtype=bool)]
     usual = {}
     for w in range(1, 11):   # wickets that fell in at least half their innings, and only while the score keeps rising
         x = f_o[f_o.wicket == w].score    # (each wicket's middle score is of different innings, so it can dip)

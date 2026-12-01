@@ -529,7 +529,7 @@ def candidates(career, team: str, target: str) -> pd.DataFrame:
         return pool
     _, in_side = _latest_side(career, team, target)
     if sections(career).level[target] == "International":
-        pool = pool[[national_ok(r, team) for _, r in pool.iterrows()]]
+        pool = pool[np.array([national_ok(r, team) for _, r in pool.iterrows()], dtype=bool)]
     pool = pool[~pool.index.isin(taken(career, team, target))]
     return pool[~pool.index.isin(in_side)]
 

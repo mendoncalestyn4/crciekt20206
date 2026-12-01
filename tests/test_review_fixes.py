@@ -464,3 +464,18 @@ def test_an_undated_tournament_whose_final_is_played_means_the_next_one_even_for
         assert (ed.stage == "Final").any() and not ed[ed.knockout & ((ed.home == team) | (ed.away == team))].shape[0]
         t = F.track(career, F.make_tournament(team, event, fmt))
         assert list(t.status) == ["next"], (team, event, list(t.status))
+
+
+def test_a_team_with_no_matches_in_a_one_match_career_gets_empty_answers_not_a_crash():
+    """Found on the owner's save cut down to its first card (a career of one IPL match): the Goals tab for England, who
+    hadn't played, crashed, because picking rows with an empty plain list picks columns instead. Each such pick now keeps
+    the table's columns when nothing is picked."""
+    from ccstats import goals as GL
+    from ccstats import howtheyplay as HP
+    from ccstats.fixtures import track
+    one = next(f for f in FIXTURES if "ipl" in f.name.lower() or "indian" in f.name.lower())
+    c = Career.build("One match", [(one.name, one.read_bytes())])
+    team = next(t for t in ("England", "Australia", "India") if t not in set(c.matches.home) | set(c.matches.away))
+    for side in (team, c.matches.home.iloc[0]):                  # one who hasn't played, one who has
+        assert isinstance(GL.suggested(c, side, [], track(c, [])), list), side
+    assert HP.how_they_play(c, c.matches.match_id, team)["matches"] == 0

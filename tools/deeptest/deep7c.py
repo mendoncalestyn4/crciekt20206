@@ -67,7 +67,12 @@ def settle():
     return {"error": "still busy after 15 minutes"}
 
 def ask_all():
-    return {u: freeze.clean(get(u)) for u in urls}
+    """(Data check's "last change" note, state, says what was just done and is meant to change: left out.)"""
+    out = {u: freeze.clean(get(u)) for u in urls}
+    for u in out:
+        if u.startswith("/api/datacheck") and isinstance(out[u], dict):
+            out[u].pop("state", None)
+    return out
 
 before = ask_all()
 print(f"{len(urls)} pages asked", flush=True)
