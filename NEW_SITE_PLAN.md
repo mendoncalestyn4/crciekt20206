@@ -1683,12 +1683,15 @@ Not built yet: each is built only when you say, with every question asked first.
    the Teams page (How they win) and big-game players (Clutch: knockouts, close games, deciders); "Who each team leans
    on" (win % when the key player fires and when not) on Insights and the Opponent preview.
 
-New ideas found by checking the plan and the site (1 December), for your pick:
-- **Strike rotation:** runs per ball off the balls that weren't 4s or 6s (who keeps the score moving).
-- **Match swing:** each player's share of how far the win chance moved in their side's favour, from the site's own win
-  chance at each wicket (who actually turns games).
-- **Bouncing back:** how a player does in the innings after a failure (a duck or under 10; a wicketless match), against
-  their usual (the site has this for teams, not players).
+5. **Match swing** (your pick, 1 December): each player's share of how far the win chance moved in their side's favour,
+   from the site's own win chance at each wicket (who actually turns games).
+6. **Bouncing back** (your pick): how a player does in the innings after a failure (a duck or under 10; a wicketless
+   match), against their usual (the site has this for teams, not players).
+
+Offered, not picked yet (checked against the plan and the site, 1 December): strike rotation (runs per ball off the
+balls that weren't 4s or 6s); series starters (the first match of a series against the rest); wicket bursts (two or
+more wickets in a few runs, from the fall of wickets); settling in (a player's first season in a competition against
+the ones after); shepherding the tail (how a batter scores and keeps going with numbers 8 to 11).
 
 ## Appendix: technical outline
 
