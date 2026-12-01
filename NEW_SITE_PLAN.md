@@ -1672,8 +1672,10 @@ Not built yet: each is built only when you say, with every question asked first.
    6s for a batter, so a dot-ball count is impossible in every format; you chose boundary % instead). The share of
    balls faced that went for 4 or 6, and balls per boundary, every format and formats ticked together. Where (your
    answer): the player page's batting tables; the Tournament tab's batting and the player filters' record. Already on
-   the site: Boundary % on Stat by stat and the share of runs in boundaries on Insights, so Leaders and Stat by stat
-   need nothing new. The game's own save file (not the scorecards) is looked at once, when your save comes for the deep
+   the site: a "Boundary %" that is a different thing, the share of RUNS that came in boundaries (Leaders and Stat by
+   stat, the player page's comparison, Insights). Two figures with one name would mislead, so before building: the new
+   one gets its own name (e.g. "Boundary balls %") and goes into Leaders and Stat by stat beside the old one, or the
+   old one is renamed; your choice. The game's own save file (not the scorecards) is looked at once, when your save comes for the deep
    test, in case it keeps dot balls; used only if clearly reliable, and you're told first.
 2. **Makes partners better:** for any batter, how their partners score batting with them against with everyone else,
    from the partnerships (the site has each pair's chemistry, not this view of one player).
