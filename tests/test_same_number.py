@@ -7,6 +7,7 @@ scores (its page and its scorecard)."""
 import pytest
 
 from ccstats.loader import Career
+from ccstats.tables import LIMITED
 from server import comppage as CP
 from server import matchpage as MP
 from server import playerpage as PP
@@ -113,7 +114,10 @@ def test_the_points_table_is_the_teams_own_record(career):
                     if games.empty:
                         continue
                     assert int(row[cols.index("P")]) == len(games), (ch["event"], season, team)
-                    assert int(row[cols.index("W")]) == int((games.winner == team).sum()), (ch["event"], season, team)
+                    # (a tie settled by a super over is a win in the table for the side that won it, as the
+                    # competitions count it: found on the owner's save, Australia in the 2035 ODI World Cup)
+                    so = (games.result_type == "tie") & (games.tiebreak_winner == team) & games.format.isin(LIMITED)
+                    assert int(row[cols.index("W")]) == int((games.winner == team).sum() + so.sum()), (ch["event"], season, team)
                     checked += 1
     assert checked >= 5
 
@@ -199,3 +203,24 @@ def test_then_and_now_and_eras_agree_with_the_teams_own_results(career):
                 ge = g[g.season.astype(str).isin(e["seasons"])]
                 assert (e["won"], e["lost"]) == (int((ge.winner == team).sum()), int((ge.loser == team).sum()))
     assert checked >= 20
+
+
+def test_a_tie_won_in_a_super_over_is_a_win_in_the_points_table_and_a_tie_in_the_match():
+    """Found on the owner's save (Australia, ODI World Cup 2035): the table's W counts a tie settled by a super over as a
+    win for the side that won it, as the competitions count it, and its note says so; the match stays a tie."""
+    from pathlib import Path
+    sup = sorted((Path(__file__).parent / "fixtures_super").glob("*.txt"))
+    c = Career.build("so", [(p.name, p.read_bytes()) for p in sup])
+    r = c.matches.set_index("home").loc["Bangladesh"]
+    assert (r.result_type, r.winner, r.tiebreak_winner) == ("tie", "", "New Zealand")
+    d = CP.page(c, {"event": r.event, "season": str(r.season)}, [])
+    groups = (d.get("league") or {}).get("groups", [])
+    rows = {str(x[g["cols"].index("Team")]).replace("🏆 ", "").strip(): (g, x) for g in groups for x in g["rows"]}
+    g, nz = rows["New Zealand"]
+    _, ban = rows["Bangladesh"]
+    games = c.matches[(c.matches.event == r.event) & (c.matches.season == r.season) & ~c.matches.knockout]
+    for team, row in (("New Zealand", nz), ("Bangladesh", ban)):
+        mine = games[(games.home == team) | (games.away == team)]
+        so = (mine.result_type == "tie") & (mine.tiebreak_winner == team)
+        assert int(row[g["cols"].index("W")]) == int((mine.winner == team).sum() + so.sum()), team
+    assert "super over counts as a win" in g["note"]

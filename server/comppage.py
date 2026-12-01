@@ -22,7 +22,9 @@ from .teampage import fmt, table
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
-                "in a game decided by the rain rule the side batting first is credited with the rain-rule par score.")
+                "in a game decided by the rain rule the side batting first is credited with the rain-rule par score. A "
+                "tie settled by a super over counts as a win for the side that won the super over (as the competitions "
+                "count it), though the match itself was a tie.")
 
 
 TABS = ["Tables, brackets and series", "Tournament"]
