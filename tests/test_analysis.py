@@ -55,7 +55,11 @@ def test_nemesis_and_bunnies_match_the_dismissals(career):
     ids = Scope(sections=["Tests"]).match_ids(career.matches)
     n = A.nemesis(career, ids, "B Azam")
     inns = A.batting_innings(career, ids, "B Azam")
-    assert n.dismissals.sum() <= inns.out.sum() and n.dismissals.sum() >= inns.out.sum() - (inns.how_out == "run out").sum()
+    # (a wicket the card can't give to one bowler, "b Fernando" with two Fernandos bowling, is "A Fernando or V
+    # Fernando" and goes to neither: the owner's save has them, the test cards none)
+    unclear = inns.bowler.astype(str).str.contains(" or ") & ~inns.bowler.isin(set(career.bowling.player))
+    assert n.dismissals.sum() <= inns.out.sum()
+    assert n.dismissals.sum() == inns.out.sum() - (inns.how_out == "run out").sum() - (inns.out & unclear).sum()
     bunn = A.bunnies(career, ids, "J Archer")
     _, bowl = None, career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == "J Archer")]
     assert bunn.dismissals.sum() == bowl.wickets.sum()  # every Archer wicket is credited to him
