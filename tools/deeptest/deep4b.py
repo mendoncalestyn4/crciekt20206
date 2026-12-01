@@ -15,34 +15,11 @@ store.save_preference("tour_done", True)
 live = Live(create_app(store, web=Path("/home/user/crciekt20206/web/dist"), watch_every=0))
 log = open(out, "w", buffering=1)
 seen, bad, timing = set(), [], []
-COUNT_KEYS = {"played", "won", "lost", "drawn", "tied", "runs", "wickets", "balls", "matches", "innings", "games",
-              "fours", "sixes", "hundreds", "fifties", "maidens", "points_count", "count", "not_outs", "outs"}
-BAD_STR = {"nan", "NaN", "None", "undefined", "inf", "-inf", "Infinity", "null"}
+sys.path.insert(0, "/home/user/crciekt20206/tools/deeptest")
+from checker import scan as _scan
 
 def scan(x, path, url, found):
-    if isinstance(x, dict):
-        for k, v in x.items():
-            if k in ("missing",) and v:
-                found.append(f"{path}.{k}: a piece failed: {str(v)[:200]}")
-            if k == "error" and v:
-                found.append(f"{path}.error: {str(v)[:200]}")
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
-                    found.append(f"{path}.{k} = {v}")
-                elif k in COUNT_KEYS and v < 0:
-                    found.append(f"{path}.{k} = {v} (a count below 0)")
-                elif (k.endswith("pct") or k.endswith("_percent") or k in ("pct", "win_pct", "percent")) and v > 100.0001:
-                    found.append(f"{path}.{k} = {v} (over 100%)")
-            scan(v, f"{path}.{k}", url, found)
-    elif isinstance(x, list):
-        for i, v in enumerate(x[:4000]):
-            scan(v, f"{path}[{i}]", url, found)
-    elif isinstance(x, float) and (math.isnan(x) or math.isinf(x)):
-        found.append(f"{path} = {x}")
-    elif isinstance(x, str):
-        s = x.strip()
-        if s in BAD_STR or re.search(r"\bnan\b|\bNaN\b|\bNone\b|undefined|\binf\b|Traceback", s):
-            found.append(f"{path}: \"{s[:120]}\"")
+    _scan(x, path, found)
 
 def ask(url):
     if url in seen:
