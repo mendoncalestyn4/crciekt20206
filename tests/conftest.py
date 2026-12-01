@@ -30,6 +30,17 @@ def _no_helper_processes():
         os.environ["STATS_PACK_HELPERS"] = before
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _no_kept_answers_from_another_file():
+    """A test server sets where answers are kept between starts (ccstats/keep.py's DIR, for the whole process); it is
+    put back after each test file, so a later file's checks never read or write answers kept for another file's
+    careers (found 1 December: the innings-by-innings tests failed only when run after the page tests)."""
+    from ccstats import keep as KEEP
+    before = KEEP.DIR
+    yield
+    KEEP.DIR = before
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "weekly: a heavy accuracy check run by the weekly run on GitHub (WEEKLY=1), so a "
                                        "normal test run takes no longer than before")
