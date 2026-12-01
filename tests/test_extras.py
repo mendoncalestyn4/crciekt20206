@@ -63,7 +63,9 @@ def test_streaks_by_hand():
 def test_journey_adds_up(career):
     j = E.journey(career, "S Gill")
     b = career.batting[(career.batting.player == "S Gill") & career.batting.did_bat]
-    assert j.runs.sum() == b.runs.sum() and j.matches.sum() == b.match_id.nunique()
+    # (every match played counts, batted in or not: on the owner's save he once didn't get to bat)
+    played = set(career.batting[career.batting.player == "S Gill"].match_id) | set(career.bowling[career.bowling.player == "S Gill"].match_id)
+    assert j.runs.sum() == b.runs.sum() and j.matches.sum() == len(played)
     assert list(j["first"]) == sorted(j["first"])
 
 
