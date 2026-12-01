@@ -4,7 +4,9 @@ from pathlib import Path
 sys.path[:0] = ["/home/user/crciekt20206", "/home/user/crciekt20206/tests"]
 import test_same_number as SN
 c = pickle.load(open(Path(sys.argv[1]) / "career.pickle", "rb")); c.count_fielding = False
-names = [n for n in dir(SN) if n.startswith("test_")]
+import inspect
+# (only the checks that take a whole career: one that builds its own small career from test cards isn't for the save)
+names = [n for n in dir(SN) if n.startswith("test_") and list(inspect.signature(getattr(SN, n)).parameters) == ["career"]]
 fails = []
 for n in names:
     t = time.time()
