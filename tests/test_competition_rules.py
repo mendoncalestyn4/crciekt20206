@@ -105,3 +105,18 @@ def test_world_test_championship_table_order(tmp_path):
         assert keys == sorted(keys)
         assert (t.points == t.won * 12 + t.tied * 6 + t.drawn * 4).all()
         assert (t.available == t.played * 12).all()
+
+
+def test_a_washed_out_knockout_lights_the_side_that_played_on():
+    """A knockout with no result on its card: the side that plays in a later round went through (the game sent it on);
+    a Qualifier 1 with no result is never told this way (its loser plays on too), nor a final."""
+    m = pd.DataFrame([
+        dict(match_id="sf1", stage="Semi-final", home="A", away="B", winner="", tiebreak_winner="", result_type="no result",
+             date=pd.Timestamp("2030-03-01"), knockout=True),
+        dict(match_id="sf2", stage="Semi-final", home="C", away="D", winner="C", tiebreak_winner="", result_type="win",
+             date=pd.Timestamp("2030-03-02"), knockout=True),
+        dict(match_id="f", stage="Final", home="B", away="C", winner="", tiebreak_winner="", result_type="no result",
+             date=pd.Timestamp("2030-03-05"), knockout=True),
+    ])
+    k = T.knockouts(Row(matches=m), m.match_id).set_index("match_id")
+    assert k.through["sf1"] == "B" and k.through["sf2"] == "C" and k.through["f"] == ""

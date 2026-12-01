@@ -210,7 +210,15 @@ def knockouts(career, ids) -> pd.DataFrame:
         return m
     m["round"] = m.stage.map(lambda s: KNOCKOUT_ORDER.index(s) if s in KNOCKOUT_ORDER else len(KNOCKOUT_ORDER))
     m["through"] = np.where(m.winner != "", m.winner, m.tiebreak_winner)
-    return m.sort_values(["round", "date"]).reset_index(drop=True)
+    m = m.sort_values(["round", "date"]).reset_index(drop=True)
+    # a knockout with no winner on the card (washed out, or no result): the side that plays in a later round is the
+    # one that went through (the game sent it on, by its league position); the final has no later round, so stays
+    for i in m.index[m.through == ""]:
+        later = m[(m["round"] > m.at[i, "round"]) | ((m["round"] == m.at[i, "round"]) & (m.date > m.at[i, "date"]))]
+        on = [t for t in (m.at[i, "home"], m.at[i, "away"]) if t in set(later.home) | set(later.away)]
+        if len(on) == 1 and m.at[i, "stage"] != "Qualifier 1":   # (Qualifier 1's loser plays on too: never told this way)
+            m.at[i, "through"] = on[0]
+    return m
 
 
 def series_table(career, ids) -> pd.DataFrame:
