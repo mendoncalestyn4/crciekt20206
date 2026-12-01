@@ -21,6 +21,24 @@ opponent filters with Clear filters. Tested (tests/test_tournament.py, tests/tes
 tests/test_web.py, both frozen copies). **The machine was reset before this: the owner's save (zip and unpacked copy)
 is gone; it must be sent again** for the deep test, which then also covers the new tab and filters.
 
+## 1 December, evening: the save came back; the seven new features; deep test steps 4 and 5
+- The owner sent the save again (5,796 scorecards, 2026-2040; read in: 5,769 matches, 0 problems, 3 guesses, 307
+  splits). The zip holds the scorecards only (no game save file).
+- Built at the owner's go (plan section 24): boundary balls %, balls per boundary, balls per dismissal (Boundary %
+  renamed Boundary runs %); how a player does after a failure, starting a series, in a first season and early or late
+  in a season (player page Story tab, four Player stories tabs); chase comfort (Teams page). Tested, browser-tested,
+  frozen copies kept.
+- **Step 4 done** (every page, tab and choice on the save, in parts side by side; the checker now tested itself with
+  faults put in on purpose, tests/test_deep_checker.py): 69,961 answers (pages and choices 29,020; every team 1,465;
+  every competition, season, Tournament tab and match 6,253; every player with three filter choices 15,096; your
+  teams England, Gujarat Titans, Titans 18,127). One fault found and fixed: a win-chance sentence printed "nan%" where
+  no earlier game reached a spot (tests/test_winprob.py). The server's own error log empty everywhere.
+- Step 5: the ODI World Cup 2035 Australia finding was the check's, not the site's (a tie won in a super over is a
+  win in the table, as the competitions count it); the check fixed, the table's note says it, permanent test. 5a: all
+  8 same-number checks pass on the save. 5b (every whole-career check on the save) and the pressure test running.
+- Full quick test run: 1,651 passed; the 7 failures fixed (an outdated tab list; a test leaking the kept-answers
+  folder into later test files).
+
 ## Left, in order (updated 27 November, 9:55 pm IST: the owner said "stop right now"; everything was stopped)
 1. **Look into the one real finding so far** (step 5, `deep5a.py`): on the ODI World Cup 2035 points table,
    Australia's W column doesn't equal the wins in Australia's own record (tests/test_same_number.py,
