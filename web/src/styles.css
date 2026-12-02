@@ -203,6 +203,13 @@ img.lg { vertical-align: middle; flex: none; object-fit: contain; }
 .inn .band .which { font: 600 17.2px Inter; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .inn .band .tot { font: 700 34.4px/1 'Space Grotesk'; letter-spacing: -.02em; color: var(--led); }
 .inn .band .tot small { font: 500 13px Inter; color: var(--dim); margin-left: 8px; letter-spacing: 0; }
+/* (a long county name, "Gloucestershire", and the innings label didn't both fit at 1280 with the logo: when the band
+   is narrow the label sits above the score, found with the owner's logos on 2 December) */
+.inn { container-type: inline-size; }
+@container (max-width: 680px) { .inn .band { grid-template-columns: 52px minmax(0, 1fr) auto; row-gap: 2px; }
+  .inn .band > span:first-child, .inn .band .tm { grid-row: 1 / 3; }
+  .inn .band .which { grid-column: 3; grid-row: 1; justify-self: end; font-size: 13px; }
+  .inn .band .tot { grid-column: 3; grid-row: 2; justify-self: end; } }
 .inn .ppl { display: grid; grid-template-columns: 1fr 1fr; background: var(--ppl); border-left: 6px solid var(--ppl-edge); }
 .inn .p { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 10px; align-items: baseline; padding: 7px 20px;
   min-height: 36px; }
