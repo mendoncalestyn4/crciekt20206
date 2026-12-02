@@ -188,6 +188,12 @@ def test_squad_depth_puts_everyone_once(career):
             assert len(names) == len(set(names))
             starters = {p["player"] for r in d["roles"] for p in r["starters"]}
             assert starters == SC._latest_side(career, team, sec)[1], (team, sec)   # everyone in the side, tail too
+            # nobody listed for the side is also waiting to come in (found on the owner's save, 2 December: a Gujarat
+            # Titans backup was shown waiting too), and the note says where the waiting players come from
+            own = set(SC.own_numbers(career, team, sec).index) | starters
+            waiting = {w["player"] for r in d["roles"] for w in r["waiting"]}
+            assert not (waiting & own), (team, sec, waiting & own)
+            assert d["pool"].startswith("the best"), (team, sec)
 
 
 def test_the_inbox_is_newest_first_with_a_result_for_every_series(career):

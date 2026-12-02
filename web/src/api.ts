@@ -326,7 +326,7 @@ export type Attributes = { section: string; kind: string; bat: Attr[]; bowl: Att
   pool: { bat: number; bowl: number }; short: Record<string, string> };
 export type ScoutReport = { verdict: string; role?: string; overall?: number; main?: string; strengths: string[]; weaknesses: string[]; notes: string[]; none: string };
 export type DepthPlayer = { player: string; starts: boolean; rating: number | null; spinner: boolean; marks: number[]; games: number };
-export type Depth = { section: string; series: string; roles: { role: string; usual: number; starters: DepthPlayer[]; backups: DepthPlayer[];
+export type Depth = { section: string; series: string; pool?: string; roles: { role: string; usual: number; starters: DepthPlayer[]; backups: DepthPlayer[];
   waiting: { player: string; side: string; gain: number | null; clears: boolean; bat: string; bowl: string; raw_bat: string; raw_bowl: string }[] }[] };
 export type InboxMsg = { date: string; kind: "result" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
   series: string; player: string; match: string };

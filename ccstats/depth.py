@@ -71,7 +71,9 @@ def squad_depth(career, team: str, section: str) -> dict:
         rows.sort(key=lambda x: (not x["starts"], -(x["rating"] or 0)))
         waiting = []
         if group and group in groups:
-            for x in groups[group]["picks"][:2]:
+            # (never someone already listed for this side as a starter or backup: found on the owner's save, a Gujarat
+            # Titans backup also shown as waiting to come in)
+            for x in [x for x in groups[group]["picks"] if x["player"] not in own.index and x["player"] not in side][:2]:
                 waiting.append(dict(player=x["player"], side=x["side"], gain=x["gain"], clears=x["clears"],
                                     bat=x["bat"], bowl=x["bowl"], raw_bat=x["raw_bat"], raw_bowl=x["raw_bowl"]))
         out.append(dict(role=name, usual=usual, starters=[x for x in rows if x["starts"]],
@@ -80,7 +82,12 @@ def squad_depth(career, team: str, section: str) -> dict:
     rest = sorted(side - placed)
     if rest:
         out.append(dict(role="No role yet", usual=0, starters=[row(p, True, None) for p in rest], backups=[], waiting=[]))
-    return dict(section=section, series=series, roles=out)
+    level = SC.sections(career).level.get(section, "") if section in SC.sections(career).index else ""
+    pool = ("the best of the country's own players in its domestic and franchise cricket" if level == "International" else
+            "the best players not under contract at another side in the league, from the league itself and the country's "
+            "domestic cricket" if level == "Franchise" else
+            "the best players from the country's other competitions of this kind at this level or below")
+    return dict(section=section, series=series, roles=out, pool=pool)
 
 
 OTHER = {"draw": "drawn", "tie": "tied", "no result": "no result"}

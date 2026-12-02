@@ -356,7 +356,10 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .trio .bf-side .big { flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: 8px; }
 .trio .bf-side .big .nm { white-space: nowrap; line-height: 1; }
 /* every country's row on one shared grid, so the name column is as wide as the longest name and the bars line up */
-.ctys { display: grid; grid-template-columns: max-content minmax(0, 1fr) 110px; }
+/* (the ground's name takes at most 55% of the row and wraps beyond it: in a narrow tile, "At Royal Challengers
+   Bengaluru" pushed the record past the tile's edge on the owner's save) */
+.ctys { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr) 110px; }
+.cty .pn { white-space: normal; }
 .cty { display: contents; } .cty > * { padding: 8px 0; border-top: 1px solid var(--edge); align-self: stretch; display: flex; align-items: center; }
 .cty > :not(.r) { padding-right: 14px; } .cty > .r { justify-content: flex-end; } .cty .slot { display: inline-flex; width: 40px; height: 40px; flex: none; }
 .cty .stack { display: flex; height: 22px; gap: 2px; }
@@ -473,7 +476,10 @@ table.tv tr.dim td { opacity: .45; }
 .dsub { font: 600 13px Inter; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 2px; }
 .dwait { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 4px 0; }
 .dwait .how { grid-column: 1 / 3; margin: 0; font-size: 13px; }
-.dwait .gain { font: 700 17px 'Space Grotesk'; color: var(--dim); }
+.dwait .gain { font: 700 17px 'Space Grotesk'; color: var(--dim); white-space: nowrap; }
+/* (a long name, "M Khan (Lucknow Super Giants)", wraps in its own column instead of running into the figure or marks
+   beside it) */
+.dwait .pn, .drow .pn { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .dwait.ok .gain { color: var(--win); }
 .inbox { display: grid; }
 .msg { display: grid; grid-template-columns: 34px minmax(0, 1fr) 120px; gap: 12px; align-items: start; padding: 9px 4px; border-top: 1px solid var(--edge); }

@@ -194,20 +194,20 @@ export function MyTeam() {
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games.</div></Tile>
           </>}
-          {d.depth && d.depth.section === b.section && <Tile span={12} title={`Squad depth · ${b.section}`} right="who starts, who's next, who's waiting in domestic cricket">
+          {d.depth && d.depth.section === b.section && <Tile span={12} title={`Squad depth · ${b.section}`} right="who starts, who's next, who's waiting to come in">
             <div className="depth">{d.depth.roles.filter((r) => r.starters.length || r.backups.length || r.waiting.length).map((r) => (
               <div className="drole" key={r.role}><div className="k3">{r.role}</div>
                 {r.starters.map((p) => <DepthRow key={p.player} p={p} />)}
                 {r.backups.length > 0 && <div className="dsub">Backups</div>}
                 {r.backups.map((p) => <DepthRow key={p.player} p={p} />)}
-                {r.waiting.length > 0 && <div className="dsub">Waiting in domestic cricket</div>}
+                {r.waiting.length > 0 && <div className="dsub">Waiting to come in</div>}
                 {r.waiting.map((w) => (
                   <div className={`dwait ${w.clears ? "ok" : ""}`} key={w.player}><PName p={w.player} px={19} />
                     <span className="gain">{w.gain == null ? "" : `${w.gain >= 0 ? "+" : ""}${rnd(w.gain * 100)}%`}</span>
                     <div className="how">{w.side} · {w.raw_bat || w.raw_bowl}</div></div>))}
               </div>))}</div>
             <div className="note">Starters: who played in the latest series here. The number is their rating out of 20 here (the average of their attributes; – means
-              not enough cricket here yet); the small marks are their last three series, newest first. Waiting: the best eligible domestic players, and how much
+              not enough cricket here yet); the small marks are their last three series, newest first. Waiting: {d.depth.pool ?? "the best eligible players"}, and how much
               better than your weakest in the role they are after the conversion (green: 10% or more).</div></Tile>}
           <Tile span={6} title={`📰 ${d.team} headlines`}>{b.headlines?.length ? <ul className="dots">{b.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>
             : <div className="note">Nothing big in your recent games.</div>}</Tile>

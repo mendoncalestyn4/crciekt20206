@@ -23,3 +23,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 01 December 2026 (the 20-season career): Points tables' note on super-over ties; win-chance sentences read the line as drawn
 - 01 December 2026: Data check: names at teams of two countries listed for your click (your yes of 27 November), with their line in what needs you
 - 01 December 2026 (the 20-season career): Data check: names at teams of two countries listed for your click
+- 02 December 2026: Squad depth says where the waiting players come from (2 December: 'waiting in domestic cricket' was wrong for a franchise)
+- 02 December 2026 (the 20-season career): Squad depth says where the waiting players come from, and never lists a side's own backup as waiting (2 December)

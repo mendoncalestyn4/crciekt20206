@@ -414,7 +414,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     from ccstats import onthisday as OD
     piece("on_this_day", lambda: OD.on_this_day(career, team) or None)
     piece("block", lambda: section_block(career, team, section, notes, sched))
-    # squad depth in the competition picked below (who starts, the backups, who's waiting in domestic cricket)
+    # squad depth in the competition picked below (who starts, the backups, who's waiting to come in)
     piece("depth", lambda: kept(career, ("depth", team, section), lambda: DP.squad_depth(career, team, section)))
     piece("career", lambda: kept(career, ("whole career",), lambda: whole_career(career)))
     return out
