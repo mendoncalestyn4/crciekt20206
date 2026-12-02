@@ -1796,6 +1796,6 @@ program started (later opens are quick: the answer is kept). Stage 6's "first op
 | Matches 21 to 25 | 13.5 s | 51 s |
 
 The long run's end checks passed (29 matches in 1.4 hours, the career exactly the one reading every card at once gives,
-memory settled at about 2.1 GB), but pages grew slower as matches kept arriving: worked out page by page next. A new match makes the pages be worked out again for the bigger
+memory settled at about 2.1 GB), but pages grew slower as matches kept arriving. **For stage 6** (your word, 2 December: the slow pages are stage 6's job): find which pages slow down and why, with `tools/deeptest/deep8d.py` (every page timed after each new match, noting whether the getting-ready is still running), and fix it at the root so a page never gets slower the longer you play. A new match makes the pages be worked out again for the bigger
 career; step 7 (the heavy sums for a new match done the moment the folder changes) and step 2 (the page you open goes
 first) are what this needs. The aim: a new match never makes the page you're on wait.
