@@ -127,5 +127,5 @@ is gone; it must be sent again** for the deep test, which then also covers the n
    logos and the centred tables), the browser tests, `deep10b.py <save> /api/stories` (nonsense addresses: 0 crashes in
    15,370 so far), `deep8c.py <save> 200 25 80` (the long run, on a quiet machine).
 2. Speed on a quiet machine; the final pass (full tests, browser tests, frozen copies, every page once more) and the
-   frozen copy of the save; screenshots (deep8a saves one of every page); the sign-off list.
+   frozen copy of the save; the sign-off list. (No screenshots at the end: the owner, 2 December.)
 3. The owner's save (`save2038`) and logo zip are in the session scratchpad; if it was cleared, unzip both uploads again.
