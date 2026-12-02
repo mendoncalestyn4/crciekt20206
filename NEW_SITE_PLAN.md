@@ -420,7 +420,7 @@ turns a muddy brown (nobody chose it). ~~In stage 6 you're shown side-by-side pi
 the team's own main colour, a rich amber gold, or as it is now.~~ (Stays as it is.) **Also (added 14 November, your request after trying the preview on your PC): everything smaller** (the fonts,
 the numbers, the tiles, the gaps) so more fits on the screen at once. Named by you as too big (14 November): the match summary (its innings rows and headings) and above all the
 Player of the Match panel (the huge name, the giant figures, the long report). How much smaller, and whether it's one setting
-or a choice in Settings, is asked before it's built; checked at every screen width so nothing gets cut off. Not before stage 6. **Also (added 25 November, your request after the preview took a long time to open the first time): the first open much faster, every number exactly the same.** All of it, in this order: (1) saved work kept after an update (each saved sum stamped with only the code it uses, and the read-in scorecards kept unless the code that reads them changes; half built, parked in `design/parked/stage6_speed_first_open.patch` with its tests and the stuck-test fix); (2) the page you open goes first (the background getting-ready waits); (3) the slowest sums made quicker (timed on a copy of your career, the five or so slowest rewritten); (4) the page shown at once, each heavy chart saying "working…" until its numbers are final (no number shown before it's final); (5) scorecards read on all the computer's cores; (6) smaller answers sent to the browser; (7) the heavy sums for a new match done the moment your save folder changes. Checks before anything is pushed: every page on a copy of your career worked out the fast way and from scratch with every number equal; a saved sum used only for exactly the same scorecards, Data check choices and code; a speed guard test (the home page ready within 5 seconds after an update, to confirm at stage 6); the full tests and the Windows run. You get before and after times in seconds. (Player art behind the pages was tried as mock-ups on 6 and 7 November and dropped on 12 November, your choice: no players in the background.) | to size then |
+or a choice in Settings, is asked before it's built; checked at every screen width so nothing gets cut off. Not before stage 6. **Also (added 25 November, your request after the preview took a long time to open the first time): the first open much faster, every number exactly the same.** All of it, in this order: (1) saved work kept after an update (each saved sum stamped with only the code it uses, and the read-in scorecards kept unless the code that reads them changes; half built, parked in `design/parked/stage6_speed_first_open.patch` with its tests and the stuck-test fix); (2) the page you open goes first (the background getting-ready waits); (3) the slowest sums made quicker (timed on a copy of your career, the five or so slowest rewritten); (4) the page shown at once, each heavy chart saying "working…" until its numbers are final (no number shown before it's final); (5) scorecards read on all the computer's cores; (6) smaller answers sent to the browser; (7) the heavy sums for a new match done the moment your save folder changes. Checks before anything is pushed: every page on a copy of your career worked out the fast way and from scratch with every number equal; a saved sum used only for exactly the same scorecards, Data check choices and code; a speed guard test (the home page ready within 5 seconds after an update, to confirm at stage 6); the full tests and the Windows run. You get before and after times in seconds. (Every slow page timed on your save, 2 December: section 24.) (Player art behind the pages was tried as mock-ups on 6 and 7 November and dropped on 12 November, your choice: no players in the background.) | to size then |
 
 **Total:** about 4 weeks of work (3½ to 5), plus the time you take to approve each stage. After stage 1 you can already use the new Home, Player and Match pages next to the old site.
 
@@ -1752,3 +1752,47 @@ port from 8601 and opens the browser. At the switch-over it becomes `Start Stats
 Pack.bat` starts Streamlit.
 
 **After the switch-over:** `app.py`, `views/` and `ui/` (the old site) and the Streamlit dependency are removed. Their tests become server and browser tests.
+
+## 24. Stage 6: every slow page, timed on your save (2 December, your request: "keep all this timing of slow sites for stage 6 so we can fix it all")
+
+Timed on a copy of your career (5,574 matches) during the final checks of stage 5, on a 4-core machine with two
+checks running at once, so your PC may be a little faster. Each is the first time the page was opened after the
+program started (later opens are quick: the answer is kept). Stage 6's "first open much faster" (section 8, steps 1 to
+7) works through every line here, and each is timed again before and after, with every number the same.
+
+**First opens after the program starts**
+
+| Page | Seconds |
+|---|---|
+| The first page of all (My team), while the whole career is read and the getting-ready starts | 187 |
+| Hall of fame → Firsts, India | 107 (**fixed 2 December: now about 22**; the rankings history is worked out in one pass, 0.5 s a competition instead of up to 40, every list the same. What's left is shared with other pages: the honours board 18 s, partnerships 17 s, Hall of fame inductions 7 s) |
+| Record books, ODIs | 26 |
+| Fixtures → Series | 24 |
+| A player's Story tab, ODIs + IPL ticked (S Gill) | 22 |
+| Record books (your first competition) | 22 |
+| A player's page (B Goodis 22, J Bethell 21, E Gordon 6, S Ranith 6, K Rabada 6) | 6 to 22 |
+| England → How they win | 16 |
+| Record books, ODIs + T20Is, 2026, top 5 | 16 |
+| Rankings | 9 |
+| Style guide (in each look) | 8 |
+| My team in a team's colours (34 looks) | up to 7 |
+| A season: T20 Blast 2026, Ranji Trophy 2032/33 | 6 to 7 |
+| My team for another team (Titans, Gujarat Titans) | 6 to 7 |
+| Record books, Ranji Trophy | 6 |
+| A player against one opponent (S Gill v West Indies) | 6 |
+| Teams | 6 |
+| Hall of fame → Batting duos, ODIs + T20Is | 6 |
+| Stat by stat, bowling runs saved, ODIs + T20Is | 5 |
+| Hall of fame | 5 |
+
+**While you play (the long run: a new match arriving every few minutes while 15 pages are opened over and over)**
+
+| When | Pages: typical | Worst |
+|---|---|---|
+| Matches 1 to 5 (the getting-ready still running) | 4.7 s | 58 s |
+| Matches 6 to 10 | 0.4 s | 33 s |
+| Matches 11 to 15 | 3.4 s | 88 s |
+
+(The rest of the long run is added when it ends.) A new match makes the pages be worked out again for the bigger
+career; step 7 (the heavy sums for a new match done the moment the folder changes) and step 2 (the page you open goes
+first) are what this needs. The aim: a new match never makes the page you're on wait.
