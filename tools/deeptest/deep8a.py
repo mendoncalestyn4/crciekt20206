@@ -23,26 +23,28 @@ shutil.copytree(root / "home_mine", home)
 shots = root / "shots8"
 shots.mkdir(exist_ok=True)
 
+# (addresses as typed: the test server encodes them once, as a browser does)
 pages = [p for p in TW.PAGES if p != "/no-such-page"]
 for t in ("England", "Gujarat Titans", "Titans"):
-    q = U.quote(t)
+    q = t
     pages += [f"/teams/{q}", f"/teams/{q}?tab=How they win", f"/teams/{q}?tab=Season", f"/teams/{q}?tab=Squad",
               f"/teams/{q}?tab=Eras", f"/?team={q}"]
-for e, s in (("Indian Premier League", 2040), ("T20 Blast", 2040), ("Ranji Trophy", "2039-40"), ("ODI World Cup", 2039),
-             ("Big Bash League", "2039-40"), ("County Championship · Division 1", 2040), ("Pakistan Super League", 2040)):
-    base = f"/seasons?event={U.quote(e)}&season={U.quote(str(s))}"
+# (each competition's latest season in the save)
+for e, s in (("Indian Premier League", 2032), ("T20 Blast", 2027), ("Ranji Trophy", "2032/33"), ("ODI World Cup", 2039),
+             ("Big Bash League", "2033/34"), ("County Championship · Division 1", 2027), ("Pakistan Super League", 2039)):
+    base = f"/seasons?event={e}&season={str(s)}"
     pages += [base, base + "&tab=Tournament"]
 for p in ("B Goodis", "E Gordon", "S Ranith", "J Root", "V Kohli"):
-    q = U.quote(p)
+    q = p
     pages += [f"/players/{q}", f"/players/{q}?view=bowling", f"/players/{q}?view=story", f"/players/{q}?view=overview"]
 for sec in ("Tests", "ODIs", "T20Is", "Indian Premier League", "Ranji Trophy"):
-    q = U.quote(sec)
+    q = sec
     pages += [f"/leaders?section={q}", f"/leaders/records?section={q}", f"/players/stories?section={q}",
               f"/insights/analytics?section={q}", f"/players?section={q}", f"/matches?section={q}"]
 pages = sorted(set(pages))
 LOOKS = [("", w) for w in (1280, 1366, 1536, 1920, 2560)] + [("India", 1280), ("India", 1920), ("none", 1366)]
 NATION_PAGES = ["/", "/style-guide", "/teams", "/players/S Gill", "/players/S Gill?view=story", "/leaders",
-                "/seasons?event=Indian Premier League&season=2040&tab=Tournament", "/insights", "/fixtures",
+                "/seasons?event=Indian Premier League&season=2032&tab=Tournament", "/insights", "/fixtures",
                 "/players/stories?section=ODIs", "/teams/England?tab=How they win", "/settings/data-check"]
 jobs = [(p, nat, w) for p in pages for nat, w in LOOKS] + [(p, nat, 1366) for nat in sorted(TEAM_COLOURS) for p in NATION_PAGES]
 jobs = jobs[k::n]
@@ -71,7 +73,7 @@ t0 = time.time()
 with sync_api.sync_playwright() as pw:
     browser = pw.chromium.launch(**({"executable_path": TW.CHROME} if TW.CHROME else {}))
     for path, nat, w in jobs:
-        url = path + (("&" if "?" in path else "?") + "nation=" + U.quote(nat) if nat else "")
+        url = path + (("&" if "?" in path else "?") + "nation=" + nat if nat else "")
         pg = browser.new_page(viewport={"width": w, "height": 900})
         said = []
         pg.on("console", lambda m: said.append(f"{m.type}: {m.text}"[:300]) if m.type in ("error", "warning") else None)
