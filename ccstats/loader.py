@@ -516,6 +516,14 @@ def divisions_of(games: list[tuple]) -> list[str]:
     return out
 
 
+def no_ball_bowled(match: Match) -> bool:
+    """A game abandoned without a ball bowled: by the official rule nobody played it (it isn't a match in any player's
+    record), though it stays a game in the team's results and points table. The card prints one side's XI as "did not
+    bat" and not the other's, so counting it gave half the players a match (found on the owner's save, 2 December)."""
+    return all(not (inn.balls or 0) for inn in match.innings) and \
+        all(not (w.balls or 0) for inn in match.innings for w in inn.bowling)
+
+
 def _batting_raw(inn: Innings) -> list[str]:
     """The name each batting line counts under: two players the game prints the same way in one XI are told apart,
     the one lower in the order getting " (2)"."""
@@ -699,7 +707,7 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
             for w, raw in zip(inn.bowling, _bowling_raw(inn)):
                 if w.wickets:
                     alike.setdefault(w.player, []).append(raw)
-            for b, raw in zip(inn.batting, _batting_raw(inn)):
+            for b, raw in zip(inn.batting, _batting_raw(inn) if not no_ball_bowled(m) else []):
                 player = fixes.rename(raw, inn.team)
                 # "D Jansen or M Jansen" (the card can't tell them apart) is renamed name by name
                 bowler = " or ".join(fixes.rename(y, inn.bowling_team) for x in b.bowler.split(" or ")
@@ -727,6 +735,23 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
                     match_id=m.match_id, innings_no=inn.number, team=inn.bowling_team, opposition=inn.team,
                     player=fixes.rename(raw, inn.bowling_team), balls=w.balls, runs=w.runs,
                     wickets=w.wickets, maidens=w.maidens, dots=w.dots, counted_in_balls=inn.counted_in_balls))
+        # a side that never batted (a match abandoned after the other side's innings) has no batting list on the card,
+        # so its XI isn't printed; those who bowled certainly played, so each gets a "did not bat" line like the ones the
+        # cards print, at the foot of the order (most balls bowled last), and counts as playing the match everywhere
+        # (found on the owner's save, 2 December: L Scott's 2 wickets in an abandoned T20 World Cup game counted, the
+        # game itself didn't). No batting figure changes: a line that didn't bat has no runs, balls or outs.
+        batted = {inn.team for inn in m.innings}
+        unbatted: dict = {}
+        for inn in m.innings:
+            if inn.bowling_team and inn.bowling_team not in batted:
+                for w, raw in zip(inn.bowling, _bowling_raw(inn)):
+                    who = (inn.bowling_team, inn.team, fixes.rename(raw, inn.bowling_team))
+                    unbatted[who] = unbatted.get(who, 0) + (w.balls or 0)
+        for k, (team_, opp, player) in enumerate(sorted(unbatted, key=lambda x: (unbatted[x], x[2]))):
+            B.append(dict(
+                match_id=m.match_id, innings_no=len(m.innings) + 1, team=team_, opposition=opp, player=player,
+                position=max(1, 11 - len(unbatted) + 1 + k), did_bat=False, runs=0, balls=0, fours=0, sixes=0, out=False,
+                how_out="dnb", dismissal="", bowler="", fielder="", fielder_resolved=False))
 
     frames = dict(
         auto_splits=pd.DataFrame(split, columns=AUTO_SPLIT_COLUMNS),

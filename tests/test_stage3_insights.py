@@ -317,7 +317,8 @@ def test_no_fielding_and_empty_career():
 
 def test_no_fielding_words(career):
     for tab in IP.TABS:
-        text = json.dumps(page(career, tab=tab)).lower()
+        # ("catch up", as in a side behind having to bat twice to catch up, isn't fielding: found on the owner's save)
+        text = json.dumps(page(career, tab=tab)).lower().replace("catch up", "")
         assert not any(w in text for w in ("catch", "caught", "stumping", "run-out credit"))
 
 

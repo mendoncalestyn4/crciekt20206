@@ -150,3 +150,47 @@ def test_the_match_page_names_the_wickets_it_cant_credit():
     c.batting.loc[row, "bowler"] = "D Jansen or M Jansen"
     un = MP.checked(c, mid)["unclear"]
     assert len(un) == 1 and "the card doesn't say whether D Jansen or M Jansen took it" in un[0]
+
+
+def test_bowlers_of_a_side_that_never_batted_played_the_match():
+    """Found on the owner's save (2 December): in a game abandoned after one innings (Australia v Bangladesh, T20 World
+    Cup 2030), the side that never batted has no batting list, so its XI isn't on the card; L Scott's 2 wickets counted
+    but the game wasn't one of his matches. Everyone who bowled now has a "did not bat" line at the foot of the order and
+    plays the match everywhere; no batting figure changes."""
+    from pathlib import Path
+    from ccstats.stats import Scope, player_tables
+    p = Path(__file__).parent / "fixtures" / "16_may_2026-klk_v_gjt_ipl.txt"
+    lines = p.read_text().splitlines()
+    cut = lines.index("*" * 60, 30)   # after Gujarat's innings and its bowling
+    text = "\n".join(lines[:cut]) + "\n************************************************************\nMatch abandoned\n"
+    c = Career.build("Abandoned", [("abandoned.txt", text.encode())])
+    kkr = c.batting[c.batting.team == "Kolkata Knight Riders"]
+    bowled = set(c.bowling[c.bowling.team == "Kolkata Knight Riders"].player)
+    assert set(kkr.player) == bowled == {"V Arora", "U Malik", "V C'avarthy", "R Ravindra", "A Roy"}
+    assert (~kkr.did_bat).all() and (kkr.how_out == "dnb").all() and kkr.position.between(7, 11).all()
+    assert kkr.position.is_unique
+    b, w, _, _ = player_tables(c, Scope())
+    assert b.set_index("player").matches["R Ravindra"] == 1 and b.set_index("player").innings["R Ravindra"] == 0
+    assert w.set_index("player").wickets["R Ravindra"] == 3
+    gt = c.batting[c.batting.team == "Gujarat Titans"]
+    assert gt.runs.sum() == 203 and len(gt) == 11            # the side that batted is as printed
+
+
+def test_a_game_abandoned_without_a_ball_is_nobodys_match_but_stays_in_the_results():
+    """Found on the owner's save (2 December): a game abandoned before a ball was bowled prints one side's XI as "did
+    not bat" and not the other's, so half the players got a match from it. By the official rule nobody played it; it
+    stays a game in the results (an abandoned game, a point each in a table)."""
+    from ccstats.stats import Scope, player_tables
+    xi = ["S Gill", "S Sudharsan", "K Kushagra", "G Phillips", "C Esterhuizen", "N Sindhu", "A Rawat", "W Sundar",
+          "J Holder", "S Kishore", "K Rabada"]
+    sep, rule = "*" * 60, "-" * 60
+    text = "\n".join([sep, "Gujarat Titans v Kolkata Knight Riders", "Indian Premier League - 20 May 2026", sep, "",
+                      "Gujarat Titans - 1st Innings              R    B    4s  6s", rule, *[f"{p:<16}" for p in xi], rule,
+                      "Extras:                                   0", "TOTAL: (0 wkts, 0 overs)                  0", "", sep,
+                      "", "                O      D     R      W     Econ", rule, rule, "Fall of Wickets:", "", "", "", sep,
+                      "Match abandoned", sep, ""])
+    c = Career.build("No ball", [("noball.txt", text.encode())])
+    assert len(c.matches) == 1 and c.matches.result.iloc[0] == "Match abandoned"
+    assert c.batting.empty and c.bowling.empty
+    b, w, _, _ = player_tables(c, Scope())
+    assert b.empty or not b.player.isin(xi).any()
