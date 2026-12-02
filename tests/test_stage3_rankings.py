@@ -138,3 +138,38 @@ def test_every_team_by_runs_and_wickets_counted_again(career):
 def test_junk_in_the_address_gives_the_normal_page(career, q):
     d = LP.rankings_page(career, q, [])
     assert d["tab"] in d["tabs"] and d["what"] in ("batting", "bowling", "all-round") and d["ticked"]
+
+
+@pytest.mark.parametrize("which", ["league", "career"])
+def test_the_rankings_history_in_one_pass_is_the_day_by_day_one(which, request):
+    """The rankings after every match day are worked out in one pass (on the owner's save, asking the table day by day
+    took three minutes for one Hall of fame tab): every competition's lists are exactly the day-by-day ones."""
+    c = request.getfixturevalue(which)
+    secs = sorted(RK.states(c).section.unique())
+    assert secs
+    for sec in secs:
+        fast, slow = RK._history(c, sec), RK._history_by_day(c, sec)
+        for what in RK.KINDS:
+            pd.testing.assert_frame_equal(fast[what], slow[what], check_exact=True, obj=f"{sec} {what}")
+
+
+def test_the_rankings_history_with_a_series_across_two_seasons(league, monkeypatch):
+    """A series whose games fall in two seasons (a tour over the new year, on the owner's save) keeps its last game in
+    the two-season window, as the day-by-day table does, however the window moves."""
+    st = RK.states(league).copy()
+    sec = st.groupby("section").season.nunique().idxmax()
+    here = st[st.section == sec]
+    seasons = sorted(here.season.unique())
+    assert len(seasons) >= 3, seasons
+    moved = 0
+    for s_old, s_new in zip(seasons, seasons[1:]):
+        ser = here[here.season == s_old].series.iloc[-1]          # the season's last series runs into the next
+        rows = here[(here.series == ser)].index[-max(1, len(here[here.series == ser]) // 3):]
+        st.loc[rows, "season"] = s_new
+        moved += len(rows)
+    assert moved
+    monkeypatch.setattr(RK, "states", lambda career: st)
+    fast, slow = RK._history(league, sec), RK._history_by_day(league, sec)
+    for what in RK.KINDS:
+        pd.testing.assert_frame_equal(fast[what], slow[what], check_exact=True, obj=what)
+    assert len(fast["batting"])

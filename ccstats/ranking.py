@@ -212,6 +212,115 @@ def history(career, section: str, what: str) -> pd.DataFrame:
 
 
 def _history(career, section: str) -> dict[str, pd.DataFrame]:
+    """The rankings after every match day, worked through the days in one pass (the same lists _tables gives for each
+    day, which is how it's tested: on the owner's save, asking _tables day by day took about three minutes)."""
+    hcols = ["date", "matches", "player", "team", "rating", "rank"]
+    here = states(career)
+    here = here[here.section == section].reset_index(drop=True)
+    m = career.matches[career.matches.section == section]
+    rows: dict[str, list] = {w: [] for w in KINDS}
+    if here.empty:
+        return {w: pd.DataFrame(columns=hcols) for w in KINDS}
+    per_day = m.groupby("date").size()
+    kind = here.kind.iloc[0]
+    need_inns = MIN_INNS.get(kind, 8)
+    dates = here.date.to_numpy()
+    days_i = (dates.astype("datetime64[D]")).astype(np.int64)
+    season = here.season.to_numpy(dtype=object)
+    series = here.series.to_numpy(dtype=object)
+    team = here.team.to_numpy(dtype=object)
+    pcode, pnames = pd.factorize(here.player, sort=True)
+    kcode = here.groupby(["series", "team", "player"], sort=False).ngroup().to_numpy()
+    games = here.games.to_numpy(dtype=float)
+    bat_inns, bowl_inns = here.bat_inns.to_numpy(), here.bowl_inns.to_numpy()
+    bat_mark, bowl_mark = here.bat_mark.to_numpy(dtype=float), here.bowl_mark.to_numpy(dtype=float)
+    scode = pd.factorize(here.series)[0]
+    seacode = pd.factorize(here.season)[0]
+    n_ser, n_sea = int(scode.max()) + 1, int(seacode.max()) + 1
+    latest: dict[tuple, int] = {}          # (key, season) -> its last row so far
+    series_in: dict[str, set] = {}         # season -> the series played in it so far
+    seen_seasons: set = set()
+    window: set = set()
+    best: dict[int, int] = {}              # key -> its last row in the window
+    uniq_days = sorted(here.date.unique())
+    starts = np.searchsorted(dates, np.array(uniq_days, dtype=dates.dtype), side="left")
+    ends = np.searchsorted(dates, np.array(uniq_days, dtype=dates.dtype), side="right")
+    n_players = len(pnames)
+    for d, a, b in zip(uniq_days, starts, ends):
+        for i in range(a, b):
+            latest[(kcode[i], season[i])] = i
+            series_in.setdefault(season[i], set()).add(series[i])
+            seen_seasons.add(season[i])
+        now = set(sorted(seen_seasons)[-2:])
+        if now != window:                  # a new season: the window moves, every key looked at again
+            window, best = now, {}
+            for (k, s_), i in latest.items():
+                if s_ in window and best.get(k, -1) < i:
+                    best[k] = i
+        else:                              # the same window: only the day's rows change (each newer than before)
+            for i in range(a, b):
+                if season[i] in window:
+                    best[kcode[i]] = i
+        idx = np.array(sorted(best.values()))
+        one_a_season = all(len(series_in[s_]) <= 1 for s_ in window)
+        need_series = 2 if one_a_season else 3
+        d_i = np.datetime64(d, "D").astype(np.int64)
+        age = np.clip(d_i - days_i[idx], 0, None)
+        w = games[idx] * 0.5 ** (age / HALF_LIFE_DAYS)
+        p = pcode[idx]
+
+        def rate(mark):
+            x = mark[idx]
+            ok = ~np.isnan(x)
+            num = np.bincount(p[ok], weights=x[ok] * w[ok], minlength=n_players)
+            den = np.bincount(p[ok], weights=w[ok], minlength=n_players)
+            has = np.bincount(p[ok], minlength=n_players) > 0
+            with np.errstate(invalid="ignore", divide="ignore"):
+                r = np.where(has, num / den, np.nan)
+            return np.round(r, 9)
+
+        bat, bowl = rate(bat_mark), rate(bowl_mark)
+        present = np.bincount(p, minlength=n_players) > 0
+        b_inns = np.bincount(p, weights=bat_inns[idx], minlength=n_players)
+        w_inns = np.bincount(p, weights=bowl_inns[idx], minlength=n_players)
+        n_series = np.bincount(np.unique(p * n_ser + scode[idx]) // n_ser, minlength=n_players)
+        n_seasons = np.bincount(np.unique(p * n_sea + seacode[idx]) // n_sea, minlength=n_players)
+        last_row = np.full(n_players, -1)
+        np.maximum.at(last_row, p, idx)    # rows are in date order: the team of each player's latest series
+        for what in KINDS:
+            if what == "batting":
+                rating, inns = bat, b_inns
+            elif what == "bowling":
+                rating, inns = bowl, w_inns
+            else:
+                rating, inns = np.sqrt(bat * bowl), np.minimum(b_inns, w_inns)
+            many = n_seasons >= 2 if one_a_season else n_series >= need_series
+            ok = present & ~np.isnan(rating) & (inns >= need_inns) & many
+            if what == "all-round":
+                ok &= (b_inns >= need_inns) & (w_inns >= need_inns)
+            sel = np.flatnonzero(ok)
+            if not len(sel):
+                continue
+            order = sel[np.lexsort((sel, -inns[sel], -rating[sel]))]   # (codes are in name order: A to Z last)
+            r_ = rating[order]
+            rank = np.searchsorted(-r_, -r_, side="left") + 1.0          # level ratings share the higher place
+            rows[what].append((np.full(len(order), d, dtype=dates.dtype), np.full(len(order), int(per_day.get(d, 0))),
+                               order, last_row[order], r_, rank))
+    out = {}
+    for w, r in rows.items():
+        if not r:
+            out[w] = pd.DataFrame(columns=hcols)
+            continue
+        dd, mm, pp, rr, rt, rk = (np.concatenate(x) for x in zip(*r))
+        out[w] = pd.DataFrame({"date": dd, "matches": mm.astype(np.int64), "player": pnames[pp].to_numpy(),
+                               "team": pd.array(team[rr], dtype=here.team.dtype), "rating": rt, "rank": rk})
+        out[w]["player"] = out[w].player.astype(here.player.dtype)
+    return out
+
+
+def _history_by_day(career, section: str) -> dict[str, pd.DataFrame]:
+    """The rankings after every match day, asked of _tables one day at a time: slow, kept as the check the one-pass
+    _history is measured against (tests/test_rankings.py)."""
     hcols = ["date", "matches", "player", "team", "rating", "rank"]
     here = states(career)
     here = here[here.section == section]
