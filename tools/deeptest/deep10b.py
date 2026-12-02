@@ -18,7 +18,9 @@ shutil.rmtree(home, ignore_errors=True)
 shutil.copytree(root / "home_mine", home)
 src = Path("/home/user/crciekt20206/server/app.py").read_text()
 routes = sorted(set(re.findall(r'Route\("(/api/[a-z_]+)"', src)) - {"/api/upload", "/api/careers", "/api/remember",
-                                                                     "/api/notes", "/api/settings", "/api/datacheck"})
+                                                                     "/api/notes", "/api/settings", "/api/datacheck",
+                                                                     "/api/events"})   # (live updates: a stream that never ends)
+routes = [r for r in routes if r > (sys.argv[2] if len(sys.argv) > 2 else "")]   # (to carry on after a stop)
 # the choices pages read (every query_params.get / q.get name in the server)
 names = set()
 for f in Path("/home/user/crciekt20206/server").glob("*.py"):

@@ -17,6 +17,7 @@ from serverkit import Live
 root = Path(sys.argv[1])
 n = int(sys.argv[2]) if len(sys.argv) > 2 else 360
 gap = float(sys.argv[3]) if len(sys.argv) > 3 else 30
+budget = float(sys.argv[4]) * 60 if len(sys.argv) > 4 else 1e9   # minutes of matches arriving, then the final checks
 cards, home = root / "Scorecards_long", root / "home_long"
 for d in (cards, home):
     shutil.rmtree(d, ignore_errors=True)
@@ -71,7 +72,11 @@ def matches_now():
 
 
 probs, rounds, t0 = [], [], time.time()
+fed = 0
 for i, p in enumerate(held):
+    if time.time() - t0 > budget:
+        break
+    fed = i + 1
     shutil.copy2(p, cards / p.name)
     end = time.time() + gap
     times = []
@@ -83,24 +88,25 @@ for i, p in enumerate(held):
                 probs.append(f"card {i + 1}: {err}")
         time.sleep(1)
     rounds.append(dict(card=i + 1, at=time.time() - t0, median=statistics.median(times), worst=max(times), rss=rss_mb()))
-    if (i + 1) % 20 == 0:
+    if (i + 1) % 5 == 0:
         r = rounds[-1]
         print(f"card {i + 1}/{n}, {r['at'] / 60:.0f} min: pages median {r['median']:.2f}s worst {r['worst']:.1f}s, "
               f"memory {r['rss']:.0f} MB, career {matches_now()} matches", flush=True)
 time.sleep(30)
 got = matches_now()
 live.stop()
-want = len(Career.build(name, [(p.name, p.read_bytes(), os.path.getmtime(p)) for p in every]).matches)
+arrived = every[:len(every) - n + fed]          # the cards in the folder at the end (all of them if every one was fed)
+want = len(Career.build(name, [(p.name, p.read_bytes(), os.path.getmtime(p)) for p in arrived]).matches)
 if got != want:
     probs.append(f"the career ends with {got} matches, reading every card gives {want} (started at {base})")
-hour = 3600 / max(gap, 1)
-first, last = rounds[: max(1, int(hour))], rounds[-max(1, int(hour)):]
+third = max(1, len(rounds) // 3)        # the first third of the rounds against the last third
+first, last = rounds[:third], rounds[-third:]
 m1, m2 = statistics.median(r["median"] for r in first), statistics.median(r["median"] for r in last)
 if m2 > m1 * 1.5 and m2 - m1 > 0.2:
-    probs.append(f"pages slower in the last hour: median {m1:.2f}s then {m2:.2f}s")
+    probs.append(f"pages slower at the end: median {m1:.2f}s then {m2:.2f}s")
 r1, r2 = statistics.median(r["rss"] for r in first), statistics.median(r["rss"] for r in last)
-print(f"{n} cards over {(time.time() - t0) / 3600:.1f} h; {got} matches (reading every card: {want}); pages median "
-      f"{m1:.2f}s first hour, {m2:.2f}s last hour; memory {r1:.0f} MB first hour, {r2:.0f} MB last hour")
+print(f"{fed} cards over {(time.time() - t0) / 3600:.1f} h; {got} matches (reading those cards at once: {want}); pages "
+      f"median {m1:.2f}s in the first third, {m2:.2f}s in the last; memory {r1:.0f} MB then {r2:.0f} MB")
 if r2 > r1 * 1.3 and r2 - r1 > 300:
     probs.append(f"memory crept up: {r1:.0f} MB then {r2:.0f} MB")
 (root / "deep8c_rounds.json").write_text(json.dumps(rounds))
