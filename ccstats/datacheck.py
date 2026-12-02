@@ -76,6 +76,8 @@ def summary(career) -> dict:
         fine.append(f"✅ All {len(career.matches):,} scorecards add up")
     if len(auto):
         fine.append(f"✅ {auto.player.nunique()} names shared by different players kept apart by themselves → the Shared names tab")
+    if not len(shared) and not len(auto) and not len(two):
+        fine.append("✅ No name is used by two players")
     if not len(merges) and (joined is None or not len(joined)):   # (a joined pair has its own line above)
         fine.append("✅ No player appears under two names")
     if len(left):

@@ -390,6 +390,7 @@ def test_the_data_check_page_says_which_names_it_could_not_place(monkeypatch, tm
     assert "1 game in competitions the site doesn't know by name (Somerset Summer Bash)" in text
     assert "Renamed one in the game? Keep your name files in the game's folder" in text
     assert f"Names from your name files in {tmp_path}" in text
+    assert "✅ No name is used by two players" in text          # (as the old Data check said)
     # no name files, or no folder: nothing said about them
     monkeypatch.setattr(NM, "find_edit_files", lambda folder, also=(): {})
     assert not [f for f in DCP.page(career, {}, {}, str(tmp_path))["summary"]["fine"] if f.startswith("ℹ️ Names from your name files")]

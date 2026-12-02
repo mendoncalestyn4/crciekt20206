@@ -697,3 +697,17 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         assert ("overlap", "On top") in kinds and ("edge", "Past") in kinds and ("wide", "page") in kinds, kinds
     finally:
         pg.close()
+
+
+def test_my_team_links_to_fixtures(browser, site):
+    """My team's Next up box links to Fixtures, as the old site's did (previews, WTC race, milestones and goals),
+    whether or not there's a schedule yet."""
+    pg, said = open_page(browser, site, "/")
+    try:
+        link = pg.locator(".grid a[href^='/fixtures']").first
+        assert link.count() == 1
+        link.click()
+        pg.wait_for_url("**/fixtures**")
+        assert said == []
+    finally:
+        pg.close()

@@ -97,7 +97,7 @@ export function MyTeam() {
 
         <Tile span={6} title="What changed after the latest game">{d.after ? <AfterLines a={d.after} keep={keep} /> : <Missing why={miss.after ?? "No match yet."} />}</Tile>
         <Tile span={6} title="Next up">{d.next_up ? <NextUp n={d.next_up} keep={keep} />
-          : <div className="plain">No schedule for {d.team} yet. Your next match and series chances show here once there's one: add it on the <b>Fixtures</b> page.</div>}</Tile>
+          : <div className="plain">No schedule for {d.team} yet. Your next match and series chances show here once there's one: add it on the <Link className="lk" to={`/fixtures${keep}`}><b>Fixtures</b></Link> page.</div>}</Tile>
 
         {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>}>
           <div className="inbox">{news.slice(0, 3).map((m) => <Msg key={m.id} m={m} keep={keep} onOpen={() => box.read([m.id])} onRemove={() => box.remove([m.id])} />)}</div>
