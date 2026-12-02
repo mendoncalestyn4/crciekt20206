@@ -2,6 +2,7 @@
 still running. Each new card: wait until it is in the career, then time every page once.
 
     python3 -I tools/deeptest/deep8d.py <save folder> <cards> <seconds to wait after each card>
+"""
 import sys, os, json, time, shutil, urllib.request
 sys.path[:0] = ["/home/user/crciekt20206", "/home/user/crciekt20206/tests"]
 from pathlib import Path
