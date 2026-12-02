@@ -121,6 +121,10 @@ table.c .r, table.tv .r { text-align: center; font-variant-numeric: tabular-nums
    sentences left, where centred lines would be hard to read. */
 table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td):not(:first-child) { text-align: center; }
 table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td):not(:first-child) > * { justify-content: center; }   /* (a badge-and-name row too) */
+/* (a column that is what each row is about, where the first column only holds marks, reads from the left as a name
+   column does: Fixtures' series) */
+table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td).lead:not(:first-child) { text-align: left; }
+table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td).lead:not(:first-child) > * { justify-content: flex-start; }
 table.c tr.me td { background: color-mix(in srgb, var(--orange) 13%, transparent); }
 table.c tr.me td:first-child { border-radius: 10px 0 0 10px; } table.c tr.me td:last-child { border-radius: 0 10px 10px 0; }
 table.c tr.tot td { border-top: 1.5px solid var(--edge); }
@@ -828,7 +832,7 @@ table.tleads td .why { white-space: nowrap; }
 table.fxt td { font: 400 15.5px/1.4 Inter; color: var(--soft); }
 table.fxt tr.hi td { background: color-mix(in srgb, var(--led) 10%, transparent); }
 table.fxt .lv.easy { color: var(--win); } table.fxt .lv.hard { color: var(--loss); } table.fxt .lv.even { color: var(--soft); }
-table.fxt td img { vertical-align: middle; margin-right: 6px; }
+table.fxt td :is(img, .lgslot) { vertical-align: middle; flex: none; }
 .confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; padding: 10px 14px; border-radius: 10px;
   border: 1px solid var(--loss); font: 400 16px/1.45 Inter; color: var(--soft); }
 .editbox { margin: 8px 0 14px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--edge); background: var(--tile2); }

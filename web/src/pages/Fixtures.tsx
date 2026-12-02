@@ -197,13 +197,14 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} span={b.next ? 5 : 12} />
     {b.missing_warn && <Tile span={12}><div className="saidbad">{b.missing_warn}</div></Tile>}
     {b.rows && <Tile span={12} title="Every fixture" right="✅ played · ⏭ next · ⏳ to come · ⚠️ no scorecard found · 🆕 auto-added">
-      <div className="tablewrap"><table className="c fxt"><thead><tr><th /><th>Series</th><th>Match</th><th>Opponent</th><th>When</th>
+      <div className="tablewrap"><table className="c fxt"><thead><tr><th /><th className="lead">Series</th><th>Match</th><th>Opponent</th><th>When</th>
         <th>Your chance</th><th>Their form</th><th>Result</th></tr></thead>
         <tbody>{b.rows.map((r, i) => (
           <tr key={i} className={r.status === "next" ? "hi" : ""}>
             <td>{r.icon}{r.auto && <span title="auto-added: not in your schedule, so added from the scorecards"> 🆕</span>}</td>
             {/* (a series with no picture keeps the picture's room, so every series name lines up: found with your logos) */}
-            <td><Logo team={r.badge || ""} size={36} room={badges} /> <T>{r.series}</T>
+            {/* (the logo beside the name, so a name that wraps keeps its second line under the first) */}
+            <td className="lead"><span className="row2" style={{ gap: 6 }}><Logo team={r.badge || ""} size={36} room={badges} /><span><T>{r.series}</T></span></span>
               {r.venue_note && <span title={r.venue_note}> 📍 {r.venue_real}</span>}</td>
             <td>{r.no}</td><td>{r.opponent}</td><td>{r.when}</td>
             <td>{r.chance && <span className={`lv ${r.chance.level}`} title={`win ${r.chance.win}%${r.chance.draw ? `, draw ${r.chance.draw}%` : ""}, lose ${r.chance.lose}%`}>

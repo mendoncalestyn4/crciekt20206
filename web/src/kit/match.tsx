@@ -112,7 +112,8 @@ export function BestTable({ rows, showSection, keep }: { rows: BestGame[]; showS
           <td className="r"><Link to={`/matches/${r.id}${keep}`} className="rate">{f1(r.rating)}</Link>
             <div className="how">{ord(r.rank)} of {r.of}</div></td>
           <td><Link to={`/matches/${r.id}${keep}`} className="cell" style={{ textDecoration: "none" }}>
-            <Logo team={r.home} size={44} /><Name p={`${ab(r.home)} v ${ab(r.away)}`} px={22} /><Logo team={r.away} size={44} /></Link>
+            {/* (a side with no picture keeps the picture's room, so the names centre: found with a match where only one side has one) */}
+            <Logo team={r.home} size={44} room={[r.home, r.away]} /><Name p={`${ab(r.home)} v ${ab(r.away)}`} px={22} /><Logo team={r.away} size={44} room={[r.home, r.away]} /></Link>
             <div className="how">{r.result}</div></td>
           <td><span className="row2" style={{ gap: 8 }}><span className="cslot"><Logo comp={r.event} size={40} /></span><span><span className="tn dimn" style={{ whiteSpace: "nowrap" }}>{dayY(r.date)}</span>
             <div className="how" style={{ whiteSpace: "nowrap" }}>{showSection ? r.name : r.name === r.section ? "" : r.name}</div></span></span></td>
