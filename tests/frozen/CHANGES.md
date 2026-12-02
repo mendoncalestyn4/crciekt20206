@@ -25,3 +25,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 01 December 2026 (the 20-season career): Data check: names at teams of two countries listed for your click
 - 02 December 2026: Squad depth says where the waiting players come from (2 December: 'waiting in domestic cricket' was wrong for a franchise)
 - 02 December 2026 (the 20-season career): Squad depth says where the waiting players come from, and never lists a side's own backup as waiting (2 December)
+- 02 December 2026: Last 5 in league tables kept on one line (non-breaking spaces; the owner's screenshot, 2 December)
+- 02 December 2026 (the 20-season career): Last 5 in league tables kept on one line (non-breaking spaces; the owner's screenshot, 2 December)
