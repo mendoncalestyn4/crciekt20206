@@ -17,9 +17,14 @@ from serverkit import Live
 import test_web as TW
 
 root, k, n = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+logos = sys.argv[4] if len(sys.argv) > 4 else ""      # the owner's logo files (kept outside the repository), if given
 home = root / f"home_looks{k}"
 shutil.rmtree(home, ignore_errors=True)
 shutil.copytree(root / "home_mine", home)
+if logos:   # chosen as the logos folder, as Settings → Logos does
+    prefs = json.loads((home / "preferences.json").read_text()) if (home / "preferences.json").exists() else {}
+    prefs["logos_folder"] = logos
+    (home / "preferences.json").write_text(json.dumps(prefs, indent=1))
 shots = root / "shots8"
 shots.mkdir(exist_ok=True)
 
@@ -47,6 +52,16 @@ NATION_PAGES = ["/", "/style-guide", "/teams", "/players/S Gill", "/players/S Gi
                 "/seasons?event=Indian Premier League&season=2032&tab=Tournament", "/insights", "/fixtures",
                 "/players/stories?section=ODIs", "/teams/England?tab=How they win", "/settings/data-check"]
 jobs = [(p, nat, w) for p in pages for nat, w in LOOKS] + [(p, nat, 1366) for nat in sorted(TEAM_COLOURS) for p in NATION_PAGES]
+if logos:   # with logos: the pages that draw them, at every width, in light, dark and the night look
+    import pickle
+    cm = pickle.load(open(root / "career.pickle", "rb")).matches.sort_values(["date", "match_id"])
+    pages += [f"/matches/{g.match_id.iloc[-1]}" for _, g in cm.groupby("section")]          # each competition's latest
+    pages += [f"/matches/{x}" for x in cm[(cm.home == "England") | (cm.away == "England")].match_id.iloc[-5:]]
+    pages = [p for p in pages if p.startswith(("/teams", "/seasons", "/?", "/players/", "/matches", "/leaders/hall", "/style-guide"))
+             or p in ("/", "/inbox", "/fixtures", "/settings?tab=Logos")]
+    jobs = [(p, nat, w) for p in pages for nat, w in LOOKS] + [(p, nat, 1366) for nat in sorted(TEAM_COLOURS) for p in NATION_PAGES[:4]]
+    shots = root / "shots8_logos"
+    shots.mkdir(exist_ok=True)
 jobs = jobs[k::n]
 
 EXTRA = r"""() => {
