@@ -130,7 +130,7 @@ def best_games(career, section: str, team: str = "", top: int = BEST) -> dict:
 
 
 def _rain(r) -> str:
-    """Why a rain game looks odd, as the current site says it."""
+    """Why a rain game looks odd, as the old site says it."""
     if not bool(r.rain):
         return ""
     if r.result_type == "no result":

@@ -8,7 +8,6 @@ from pathlib import Path
 
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import extras as E
 from ccstats import partnerships as P
@@ -84,33 +83,7 @@ def test_only_abandoned_games(abandoned):
         SN.season_review(abandoned, sec, m[m.section == sec].season.iloc[0], [])
 
 
-@pytest.mark.parametrize("page", ["teams.py", "rankings.py", "review.py", "home.py", "stories.py", "records.py",
-                                  "competitions.py", "fixtures.py", "insights.py", "analytics.py"])
-def test_pages_open_on_only_abandoned_games(abandoned, page):
-    at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=180)
-    at.session_state["career_obj"] = abandoned
-    at.session_state[f"my_teams::{abandoned.name}"] = ["India", "England"]
-    at.run()
-    assert not at.exception, [e.message for e in at.exception]
-    assert not [w for w in at.warning if "couldn't be shown" in w.value], [w.value for w in at.warning]
-
-
 # --------------------------------------------------------------------------- odd names
-@pytest.mark.parametrize("page", ["player.py", "stat_by_stat.py", "teams.py", "records.py", "match.py", "stories.py"])
-def test_odd_names_everywhere(page):
-    files = []
-    for p in FIXTURES[:12]:
-        t = p.read_text()
-        t = re.sub(r"\b([A-Z]) ([A-Z][a-z]+)\b", lambda mm: f"{mm.group(1)} {mm.group(2)}ë'<b>&", t, count=3)
-        files.append((p.name, t.encode()))
-    c = Career.build("Odd names", files)
-    at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=180)
-    at.session_state["career_obj"] = c
-    if page == "player.py":
-        at.query_params["player"] = c.batting.player.iloc[0]
-    at.run()
-    assert not at.exception, [e.message for e in at.exception]
-    assert not [w for w in at.warning if "couldn't be shown" in w.value]
 
 
 # --------------------------------------------------------------------------- faster, and exactly the same answers

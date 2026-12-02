@@ -15,7 +15,7 @@ import uvicorn
 
 from .app import create_app
 
-PORT = 8601   # the current site is on 8501; the new one sits next to it
+PORT = 8601   # the old site is on 8501; the new one sits next to it
 
 
 def free_port(start: int, tries: int = 50) -> int:
@@ -40,13 +40,13 @@ def open_when_ready(url: str, port: int) -> None:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(prog="python -m server", description="The Stats Pack's new site (preview).")
+    ap = argparse.ArgumentParser(prog="python -m server", description="The Cricket Captain Stats Pack.")
     ap.add_argument("--port", type=int, default=PORT, help="the port to use (the next free one if it's taken)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser")
     args = ap.parse_args(argv)
     port = free_port(args.port)
     url = f"http://127.0.0.1:{port}/"
-    print(f"\n  Stats Pack (new site, preview) is running at {url}\n"
+    print(f"\n  The Stats Pack is running at {url}\n"
           "  Keep this window open while you use it. Close it (or press Ctrl+C) to stop.\n", flush=True)
     if not args.no_browser:
         threading.Thread(target=open_when_ready, args=(url, port), daemon=True).start()

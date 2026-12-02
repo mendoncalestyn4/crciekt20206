@@ -4,7 +4,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import insights as I
 from ccstats.demo_league import generate
@@ -85,15 +84,3 @@ def test_breakouts_use_each_seasons_own_average(demo):
     assert I.breakouts(demo, "Indian Premier League", seasons[0])[0].empty  # nothing earlier to compare with
 
 
-@pytest.mark.parametrize("which", ["career", "demo"])
-def test_insights_page(which, career, demo):
-    c = career if which == "career" else demo
-    for section in c.matches.section.unique():
-        for season in c.matches[c.matches.section == section].season.unique():
-            at = AppTest.from_file(str(ROOT / "views" / "insights.py"), default_timeout=60)
-            at.session_state["career_obj"] = c
-            for k in ("in_t_section", "in_s_section", "in_b_section"):
-                at.session_state[k] = section
-            at.session_state["in_b_season"] = season
-            at.run()
-            assert not at.exception, (section, season, at.exception)

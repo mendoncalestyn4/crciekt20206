@@ -343,59 +343,9 @@ def test_notes_and_remembered_filters_are_saved(tmp_path, season):
     assert old.notes == {} and old.remembered == {}
 
 
-
 # --------------------------------------------------------------------------- pages
-from streamlit.testing.v1 import AppTest  # noqa: E402
 
 ROOT = Path(__file__).parent.parent
-
-
-def test_remembered_filters_follow_you_across_pages(season):
-    at = AppTest.from_file(str(ROOT / "views" / "teams.py"), default_timeout=120)
-    at.session_state["career_obj"] = season
-    at.run()
-    at = at.selectbox(key="tm_section").select("T20Is").run()
-    remembered = at.session_state["remembered_cache"][1]
-    assert remembered["section"] == "T20Is"
-    # another page opens on it
-    rc = AppTest.from_file(str(ROOT / "views" / "records.py"), default_timeout=120)
-    rc.session_state["career_obj"] = season
-    rc.session_state["remembered_cache"] = (season.name, dict(remembered))
-    rc.run()
-    assert rc.selectbox(key="rc_section").value == "T20Is"
-    assert not rc.exception
-    # a remembered choice that isn't on a page is ignored there
-    rc2 = AppTest.from_file(str(ROOT / "views" / "records.py"), default_timeout=120)
-    rc2.session_state["career_obj"] = season
-    rc2.session_state["remembered_cache"] = (season.name, {"section": "No such section", "season": "1999"})
-    rc2.run()
-    assert not rc2.exception and rc2.selectbox(key="rc_section").value in set(season.matches.section)
-
-
-def test_match_note_saves(season):
-    mid = season.matches.match_id.iloc[0]
-    at = AppTest.from_file(str(ROOT / "views" / "match.py"), default_timeout=120)
-    at.session_state["career_obj"] = season
-    at.query_params["match"] = mid
-    at.run()
-    at.text_area(key=f"note_{mid}").input("rested Bumrah, regretted it")
-    at = at.button[0].click().run() if at.button else at
-    src = season.matches.set_index("match_id").source[mid]
-    assert at.session_state[f"notes::{season.name}"][src] == "rested Bumrah, regretted it"
-    assert not at.exception
-
-
-def test_a_match_link_opens_whatever_was_remembered(season):
-    """A remembered section must never hide the match a link points to."""
-    ipl = season.matches[season.matches.section == IPL].match_id.iloc[0]
-    at = AppTest.from_file(str(ROOT / "views" / "match.py"), default_timeout=120)
-    at.session_state["career_obj"] = season
-    at.session_state["remembered_cache"] = (season.name, {"section": "T20Is", "team": "Bangladesh"})
-    at.query_params["match"] = ipl
-    at.run()
-    assert not at.exception
-    assert at.selectbox(key="mt_match").value == ipl
-    assert at.selectbox(key="mt_section").value == IPL and at.selectbox(key="mt_team").value == "All teams"
 
 
 def test_season_status_agrees_with_the_honours_board(career, season):

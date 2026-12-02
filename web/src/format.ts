@@ -1,4 +1,4 @@
-// How numbers, dates and names are written on the site (as on the current site: en-GB, '–' for nothing).
+// How numbers, dates and names are written on the site (as on the old site: en-GB, '–' for nothing).
 
 /** Rounds the way the server does (Python: an exact half goes to the even whole number, so 62.5 is 62 and 63.5 is 64),
  *  so a number worked out on the page and the same number from the server always read the same. */

@@ -1,4 +1,4 @@
-// Player stories (stage 3): the current site's 15 tabs in the same order (your answer 3), one competition and season at
+// Player stories (stage 3): the old site's 15 tabs in the same order (your answer 3), one competition and season at
 // a time; Batter v bowler adds competitions up with the tick boxes (answer 32). Every number comes from the server
 // (server/storiespage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";

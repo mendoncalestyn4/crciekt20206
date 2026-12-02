@@ -23,7 +23,7 @@ import { Analytics, Insights } from "./pages/Insights";
 import { Stories } from "./pages/Stories";
 import { Compare } from "./pages/Compare";
 import { TeamLeaders } from "./pages/TeamLeaders";
-import { NotFound, PLANS, Section } from "./pages/Sections";
+import { NotFound } from "./pages/Sections";
 import { Fixtures } from "./pages/Fixtures";
 import { DataCheck } from "./pages/DataCheck";
 import { Settings } from "./pages/Settings";
@@ -57,10 +57,6 @@ createRoot(document.getElementById("root")!).render(
         <Shell>
           <Routes>
             <Route path="/" element={<MyTeam />} />
-            {Object.keys(PLANS).map((p) => [
-              <Route key={p} path={p} element={<Section path={p} />} />,
-              <Route key={`${p}/pick`} path={`${p}/:pick`} element={<Section path={p} />} />,
-            ])}
             <Route path="/leaders" element={<StatByStat />} />
             <Route path="/leaders/records" element={<Records />} />
             <Route path="/leaders/hall" element={<HallOfFame />} />

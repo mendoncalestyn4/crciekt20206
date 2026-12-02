@@ -16,7 +16,7 @@ KNOCKOUT_ORDER = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "
 
 def every_section(matches: pd.DataFrame) -> pd.DataFrame:
     """Every section of the career, most matches first: its matches, its seasons (A to Z), the first and latest
-    match, its format and level (the current site's "Sections" table on My team, worked out here for both sites)."""
+    match, its format and level (the old site's "Sections" table on My team, worked out here for both sites)."""
     cols = ["section", "matches", "seasons", "first", "last", "format", "level"]
     if matches.empty:
         return pd.DataFrame(columns=cols)

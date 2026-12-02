@@ -1,4 +1,4 @@
-// Team planner (stage 2): plan your next game, as the current site's Team planner shows it: what you need to qualify,
+// Team planner (stage 2): plan your next game, as the old site's Team planner shows it: what you need to qualify,
 // a batting order from where each player does best, how to use your bowlers, who's knocking on the door and which
 // partnerships work.
 import { useQuery } from "@tanstack/react-query";

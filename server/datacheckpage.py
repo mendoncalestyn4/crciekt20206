@@ -1,4 +1,4 @@
-"""Data check (stage 4): the current site's Data check page (views/data_check.py) in six tabs (your answer 15 of 26
+"""Data check (stage 4): the old site's Data check page (views/data_check.py) in six tabs (your answer 15 of 26
 November): Shared names, Player with two names, Games left out, Scorecards, Copies, Your changes. Team catches is gone
 (no fielding). A change is shown first as a preview of what it does to the numbers (your pick), made only by your
 click, with a backup of the career made before it; while every number is worked out again the site stays usable. The

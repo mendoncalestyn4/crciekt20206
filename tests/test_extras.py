@@ -7,7 +7,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import extras as E
 from ccstats.demo_league import generate
@@ -209,49 +208,3 @@ PAGES = {"hall_of_fame.py": ["hf_section"], "rivalries.py": ["rv_section"], "opp
          "records.py": ["rc_section"]}
 
 
-@pytest.mark.parametrize("page", list(PAGES))
-@pytest.mark.parametrize("which", ["career", "demo", "half"])
-def test_new_pages_every_section(page, which, career, demo, half_season):
-    c = {"career": career, "demo": demo, "half": half_season}[which]
-    for section in c.matches.section.unique():
-        at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=90)
-        at.session_state["career_obj"] = c
-        for k in PAGES[page]:
-            at.session_state[k] = section
-        at.run()
-        assert not at.exception, (page, which, section, at.exception)
-
-
-@pytest.mark.parametrize("page", ["honours.py", "home.py"])
-@pytest.mark.parametrize("which", ["career", "demo", "half"])
-def test_pages_without_choices(page, which, career, demo, half_season):
-    c = {"career": career, "demo": demo, "half": half_season}[which]
-    at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=90)
-    at.session_state["career_obj"] = c
-    at.run()
-    assert not at.exception, (page, which, at.exception)
-
-
-def test_opponent_with_my_team(demo):
-    at = AppTest.from_file(str(ROOT / "views" / "opponent.py"), default_timeout=90)
-    at.session_state["career_obj"] = demo
-    at.session_state["op_section"] = IPL
-    at.session_state["op_opp"] = "Mumbai Indians"
-    at.session_state["op_mine"] = "Chennai Super Kings"
-    at.run()
-    assert not at.exception
-
-
-@pytest.mark.parametrize("page,keys", [("teams.py", {"tm_section": IPL, "tm_team": "Mumbai Indians"}),
-                                       ("player.py", {"pl_player": "R Gaikwad"}),
-                                       ("player.py", {"pl_player": "K Rabada"}),
-                                       ("match.py", {"mt_section": IPL})])
-def test_updated_pages(page, keys, demo):
-    at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=90)
-    at.session_state["career_obj"] = demo
-    for k, v in keys.items():
-        at.session_state[k] = v
-    if page == "match.py":
-        at.session_state["mt_match"] = demo.matches.match_id.iloc[-1]
-    at.run()
-    assert not at.exception, (page, at.exception)

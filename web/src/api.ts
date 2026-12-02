@@ -21,7 +21,7 @@ export async function get<T>(path: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-/** Keep the section, season, team or competition you just picked, so every page opens on it (the current site's
+/** Keep the section, season, team or competition you just picked, so every page opens on it (the old site's
  * remembered picks). `as` renames a page's own key (e.g. Opponent preview's format is a section). */
 const KINDS = new Set(["section", "season", "team", "event"]);
 export function remember(changes: Record<string, string>, as: Record<string, string> = {}) {

@@ -1,5 +1,5 @@
 """Everything you can search for: players, teams, sections and matches, in the order the list shows them. Shared by
-the current site's search box (ui/search.py) and the new site's (Ctrl K)."""
+the old site's search box (ui/search.py) and the new site's (Ctrl K)."""
 
 from __future__ import annotations
 

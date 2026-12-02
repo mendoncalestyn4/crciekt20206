@@ -1,7 +1,7 @@
 """The style guide's numbers: every piece of the chart kit drawn from your own career, for your team's latest section
 and season (or, with no team picked, the team with the most matches).
 
-Every number comes from the engine (the same functions the current site uses); this module only picks and arranges
+Every number comes from the engine (the same functions the old site uses); this module only picks and arranges
 them. Each piece is worked out on its own: one that can't be (too few matches, say) comes back as None with a short
 reason in `missing`, and the rest of the page is still drawn."""
 
@@ -25,7 +25,7 @@ from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
 
 FORMAT_WORD = {"T20Is": "T20I", "ODIs": "ODI", "Tests": "Test"}
-# what every page says on a career with no matches yet (the current site's words, ui/state.py)
+# what every page says on a career with no matches yet (the old site's words, ui/state.py)
 NO_MATCHES = ("No matches in this career yet. Play a match in Cricket Captain (with Autosave scorecards on in Options) "
               "and this page fills in within about 20 seconds.")
 
@@ -371,7 +371,7 @@ def _ordinal(n: int) -> str:
 
 
 def season_start(d) -> int:
-    """The year a season starts in: April 2026 to March 2027 is the 2026 season (as on the current site's calendar)."""
+    """The year a season starts in: April 2026 to March 2027 is the 2026 season (as on the old site's calendar)."""
     d = pd.Timestamp(d)
     return d.year if d.month >= 4 else d.year - 1
 

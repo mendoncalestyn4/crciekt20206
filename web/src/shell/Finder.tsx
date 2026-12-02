@@ -1,4 +1,4 @@
-// The search box (Ctrl K): players, teams, competitions and matches, the same list as the current site's.
+// The search box (Ctrl K): players, teams, competitions and matches, the same list as the old site's.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";

@@ -4,7 +4,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import analysis as A
 from ccstats import tables as T
@@ -82,20 +81,6 @@ def test_series(career):
     eng = s.loc["England v Pakistan"]
     assert eng.score == "England 3–0 Pakistan" and eng.result == "England won the series"
     assert eng.top_runs == "J Bethell (254)"
-
-
-def test_competitions_page_every_section_and_season(career):
-    runs = 0
-    for event in career.matches.event.unique():
-        for season in career.matches[career.matches.event == event].season.unique():
-            at = AppTest.from_file(str(ROOT / "views" / "competitions.py"), default_timeout=60)
-            at.session_state["career_obj"] = career
-            at.session_state["cp2_event"] = event
-            at.session_state["cp2_season"] = season
-            at.run()
-            assert not at.exception, (event, season, at.exception)
-            runs += 1
-    assert runs == len(career.matches.groupby(["event", "season"]))
 
 
 def test_a_team_is_only_ever_in_one_table(career):

@@ -1,4 +1,4 @@
-"""Analytics (stage 3): the current site's deeper numbers for one competition (views/analytics.py), kept as its own page
+"""Analytics (stage 3): the old site's deeper numbers for one competition (views/analytics.py), kept as its own page
 (your answer 2 of 13 November): runs against what the situation called for, averages made fair, what really wins
 games, luck, match-winners, styles, consistency, whether a run of form is real, and whether to bat or bowl first.
 New: the match-winners chart (your answer 14): a team's players of the match in its wins, and what they did each time.

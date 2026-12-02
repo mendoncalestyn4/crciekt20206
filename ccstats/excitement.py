@@ -1,6 +1,6 @@
 """How exciting a match was, 0 to 10, with the reasons: the new site's rating (NEW_SITE_PLAN.md, section 14).
 
-The current site's score (winprob.match_rating) gave the tightest normal finish only 3 or 4 points and missed what
+The old site's score (winprob.match_rating) gave the tightest normal finish only 3 or 4 points and missed what
 the scorecard shows plainly, so a 1-wicket Test win after trailing by 115 on first innings scored 4.1. This one:
 
   the finish     up to 7   a tie 7, a tie and a super over 8; a 1-run, 1-wicket or last-ball win 7; otherwise

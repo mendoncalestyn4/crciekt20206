@@ -1,5 +1,5 @@
 // Teams (stage 2): one team's record in one competition and season, overall, home or away, with every part of the
-// current site's Teams page in its seven tabs. The pickers sit at the top; the search opens a team at /teams/<name>.
+// old site's Teams page in its seven tabs. The pickers sit at the top; the search opens a team at /teams/<name>.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -43,7 +43,7 @@ export function Teams() {
     go(`/teams?${p.toString()}`);
   };
   if (noCareer) return <><Head title="Teams" crumb="No career open yet" /><div className="grid"><Tile span={12} title="No career yet">
-    <div className="plain">Add a career on the current site for now (<b>Start Stats Pack.bat</b>): the new site sees it straight away.</div></Tile></div></>;
+    <div className="plain">Add a career in <b>Settings → Careers</b>: point it at your game's Scorecards folder, and every page fills in.</div></Tile></div></>;
   if (q.error) return <><Head title="Teams" crumb="Team record" /><div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <><Head title="Teams" crumb="Team record" /><div className="empty">Working out the team's record…</div></>;
   const d = q.data, p = d.page;

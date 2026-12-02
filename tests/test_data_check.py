@@ -4,7 +4,6 @@ import copy
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import checks
 from ccstats.parser import resolve_candidates
@@ -93,51 +92,11 @@ def test_merge_suggestions_never_pair_players_from_the_same_match(career):
         assert not ma & mb
 
 
-def run_page(career, **state):
-    at = AppTest.from_file(str(ROOT / "views" / "data_check.py"), default_timeout=60)
-    at.session_state["career_obj"] = career
-    for k, v in state.items():
-        at.session_state[k] = v
-    at.run()
-    return at
-
-
-def test_data_check_page_renders(career):
-    at = run_page(career)
-    assert not at.exception, at.exception
-    assert len(at.tabs) == 6
-
-
 def test_search_lists_everything(career):
-    from ui.search import options
-    opts = options(career)
-    kinds = {k for k, _ in opts.values()}
-    assert kinds == {"player", "team", "section", "match"}
-    assert sum(k == "match" for k, _ in opts.values()) == len(career.matches)
-    assert ("player", "S Gill") in opts.values()
+    """The search box (Ctrl K): players, teams, competitions and matches (the new site's list since the switch-over)."""
+    from ccstats import search as SR
+    items = SR.items(career)
+    assert {i["kind"] for i in items} >= {"player", "team", "match"}
+    assert {"kind": "player", "value": "S Gill", "label": "S Gill", "sub": "player"} in items
 
 
-@pytest.mark.parametrize("page,kind,value,key", [
-    ("player.py", "player", "S Gill", "pl_player"), ("teams.py", "team", "Somerset", "tm_team"),
-    ("stat_by_stat.py", "section", "The Hundred", "sbs_section"), ("match.py", "match", None, "mt_match")])
-def test_search_opens_the_page_on_the_pick(career, page, kind, value, key):
-    """What go_to sets must be a valid choice on the page it opens."""
-    import streamlit as st
-    from ui import search
-    value = value or career.matches.match_id.iloc[-1]
-    fake = {}
-    orig = st.session_state
-    try:
-        search.st.session_state = fake  # go_to only writes plain keys
-        search.go_to(career, kind, value)
-    finally:
-        search.st.session_state = orig
-    at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=60)
-    at.session_state["career_obj"] = career
-    for k, v in fake.items():
-        if k != "search_goto":
-            at.session_state[k] = v
-    at.run()
-    assert not at.exception, at.exception
-    assert at.session_state[key] == value
-    assert fake["search_goto"] == f"views/{page}"

@@ -1,4 +1,4 @@
-"""Player stories (stage 3): the current site's 15 tabs, in the same order (your answer 3 of 13 November): form guide,
+"""Player stories (stage 3): the old site's 15 tabs, in the same order (your answer 3 of 13 November): form guide,
 milestones and records, win when they fire, heroes in defeat, carried the team, quirks, after a hundred, pairs,
 Player of the Series, upsets, fastest to, match impact, badges, batter v bowler and clutch.
 

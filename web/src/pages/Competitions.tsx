@@ -1,5 +1,5 @@
 // Seasons · Competitions (stage 2): one competition as it's run in one season: the league table, the title race, the
-// knockouts, every series and the World Test Championship, as the current site's Competitions page shows them.
+// knockouts, every series and the World Test Championship, as the old site's Competitions page shows them.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";

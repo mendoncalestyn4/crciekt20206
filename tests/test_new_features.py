@@ -400,40 +400,10 @@ def test_my_team(season):
 
 
 # ---------------------------------------------------------------- pages
-from streamlit.testing.v1 import AppTest  # noqa: E402
 
 NEW_PAGES = ["analytics.py", "stories.py", "planner.py", "season.py", "opponent.py", "teams.py", "insights.py",
              "competitions.py", "team_vs_team.py", "player.py", "home.py", "stat_by_stat.py", "review.py", "records.py",
              "rankings.py", "match.py"]
-
-
-@pytest.mark.parametrize("page", NEW_PAGES)
-def test_new_pages_open_with_my_team(page, season):
-    at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=120)
-    at.session_state["career_obj"] = season
-    at.session_state[f"my_teams::{season.name}"] = ["Mumbai Indians", "Bangladesh"]
-    if page == "player.py":
-        at.query_params["player"] = "Q DKock"
-    at.run()
-    assert not at.exception, at.exception
-    assert not [w for w in at.warning if "couldn't be shown" in w.value]
-    if page == "home.py":
-        labels = [t.label for t in at.tabs]
-        assert labels[:3] == ["🏏 Mumbai Indians", "🏏 Bangladesh", "Everything"]
-
-
-def test_opponent_preview_with_internationals_switch(season):
-    at = AppTest.from_file(str(ROOT / "views" / "opponent.py"), default_timeout=120)
-    at.session_state["career_obj"] = season
-    at.session_state["op_section"] = "Internationals"
-    at.session_state["op_mine"] = "Bangladesh"
-    at.run()
-    assert not at.exception
-    for f in ("ODIs", "T20Is", "All"):
-        at.session_state["op_format"] = f
-        at.run()
-        assert not at.exception, f
-        assert at.selectbox(key="op_opp").value == "New Zealand"
 
 
 def test_low_score_alerts_are_only_for_batters(season):
@@ -450,17 +420,6 @@ def test_low_score_alerts_are_only_for_batters(season):
     bat = season.batting[season.batting.did_bat]
     pos = bat[bat.match_id.isin(Scope(sections=[IPL]).match_ids(season.matches))].groupby("player").position.median()
     assert (pos[fb.player] <= 7).all()
-
-
-def test_every_chart_is_explained():
-    """Every chart on every page has a 'What it shows / What it's for' note right after it."""
-    missing = []
-    for f in sorted((ROOT / "views").glob("*.py")):
-        lines = f.read_text(encoding="utf-8").split("\n")
-        for i, ln in enumerate(lines):
-            if "st.plotly_chart(" in ln and "chart_note(" not in "\n".join(lines[i:i + 30]):
-                missing.append(f"{f.name}:{i + 1}")
-    assert not missing, missing
 
 
 def test_bars_follow_the_format(career):

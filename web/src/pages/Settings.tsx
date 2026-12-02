@@ -1,6 +1,6 @@
 // Settings (stage 4): the tabs Careers, Your teams, Backups, Logos, Colours and Problems (your answer of 26 November),
 // the first start with no careers yet, and the "Which teams do you play as?" question. Every change is made by the
-// server in the same files the current site reads (server/settingspage.py).
+// server in the same files the old site reads (server/settingspage.py).
 import { useProgram, WhatsNew } from "../shell/Program";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import fixtures as F
 from ccstats import seasonal as SN
@@ -412,13 +411,6 @@ def test_schedule_and_goals_are_saved(tmp_path, career):
 
 
 # --------------------------------------------------------------------------- the page
-def page(c, fx=None, goals=None, mine=("India",)):
-    at = AppTest.from_file(str(ROOT / "views" / "fixtures.py"), default_timeout=180)
-    at.session_state["career_obj"] = c
-    at.session_state[f"my_teams::{c.name}"] = list(mine)
-    at.session_state[f"fixtures::{c.name}"] = fx or []
-    at.session_state[f"goals::{c.name}"] = goals or []
-    return at
 
 
 def ok(at):
@@ -426,90 +418,3 @@ def ok(at):
     assert not [w for w in at.warning if "couldn't be shown" in w.value], [w.value for w in at.warning]
 
 
-def test_page_empty_shows_how_to(career):
-    at = page(career).run()
-    ok(at)
-    assert any("How to add your schedule" in x.value for x in at.markdown)
-
-
-def test_page_shows_auto_added_and_knockouts(career):
-    at = page(career).run()
-    ok(at)
-    assert any("Nothing scheduled for India yet" in x.value for x in at.info)
-    text = " ".join(x.value for x in at.markdown)
-    assert "auto-added" in text and "v West Indies · ODI · match 3" in text
-    at = page(upto(career, "2026-07-17"), mine=("Somerset",)).run()
-    ok(at)
-    text = " ".join(x.value for x in at.markdown)
-    assert "T20 Blast 2026 Final · v Northamptonshire" in text and "Final to come" in text
-
-
-def test_page_add_series_with_the_pickers(career):
-    at = page(career).run()
-    next(s for s in at.selectbox if s.key.startswith("fx_opp::")).select("England").run()
-    at.button(key="fx_add_series").click().run()
-    ok(at)
-    saved = at.session_state[f"fixtures::{career.name}"]
-    assert len(saved) == 3 and {r["opponent"] for r in saved} == {"England"} and saved[0]["team"] == "India"
-    at.button(key="fx_add_series").click().run()  # the same again: not added twice
-    assert len(at.session_state[f"fixtures::{career.name}"]) == 3
-
-
-def test_page_add_tournament(career):
-    at = page(career).run()
-    at.segmented_control(key="fx_kind").set_value("Tournament").run()
-    at.button(key="fx_add_tour").click().run()
-    ok(at)
-    saved = at.session_state[f"fixtures::{career.name}"]
-    assert len(saved) == 1 and saved[0]["opponent"] == "" and saved[0]["series"].startswith("T20 World Cup")
-
-
-def test_page_type_lines(career):
-    at = page(career).run()
-    at.text_area(key="fx_text").input("England 3 Tests away Jan 2027\nnonsense line\nT20 World Cup Jun 2027").run()
-    at.button(key="fx_read").click().run()
-    ok(at)
-    assert any("Skipped" in w.value for w in at.warning)
-    at.button(key="fx_add_text").click().run()
-    ok(at)
-    assert len(at.session_state[f"fixtures::{career.name}"]) == 4
-
-
-def test_page_with_a_full_schedule_and_goals(career):
-    fx = (F.make_series("India", "West Indies", "ODI", 3, "home", "2026-10") +
-          F.make_series("India", "England", "Test", 3, "away", "2027-01") +
-          F.make_tournament("India", "T20 World Cup", "T20I", "2026-03") +
-          F.make_series("India", "England", "T20I", 3, "away", "2026-07"))
-    goals = [dict(id="a", kind="wtc", team="India"), dict(id="b", kind="series", team="India",
-                                                          series=fx[3]["series"]),
-             dict(id="c", kind="wins", team="India", format="ODI", target=5, year="2026")]
-    at = page(career, fx, goals).run()
-    ok(at)
-    text = " ".join(x.value for x in at.markdown)
-    for bit in ("Next match", "Before ball one", "World Test Championship"):
-        assert bit in text, bit
-    # remove a goal
-    at.button(key="fx_goal_del_a").click().run()
-    ok(at)
-    assert [g["id"] for g in at.session_state[f"goals::{career.name}"]] == ["b", "c"]
-
-
-def test_page_edit_table_saves(career):
-    fx = F.make_series("India", "England", "Test", 3, "away", "2027-01")
-    at = page(career, fx).run()
-    ok(at)
-    at.button(key="fx_save_edit").click().run()  # saving unchanged keeps everything (ids too)
-    ok(at)
-    saved = at.session_state[f"fixtures::{career.name}"]
-    assert [r["id"] for r in saved] == [r["id"] for r in fx] and [r["month"] for r in saved] == ["2027-01"] * 3
-
-
-def test_every_page_still_works_with_a_schedule(career):
-    fx = F.make_series("England", "Pakistan", "Test", 3, "away", "2026-08")
-    for p in ("teams.py", "insights.py", "home.py", "match.py", "competitions.py", "opponent.py"):
-        at = AppTest.from_file(str(ROOT / "views" / p), default_timeout=180)
-        at.session_state["career_obj"] = career
-        at.session_state[f"my_teams::{career.name}"] = ["England"]
-        at.session_state[f"fixtures::{career.name}"] = fx
-        at.run()
-        ok(at)

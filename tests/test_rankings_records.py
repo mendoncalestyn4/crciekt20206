@@ -4,7 +4,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import rankings as R
 from ccstats import records as RC
@@ -128,17 +127,3 @@ def test_new_record_alert_when_a_match_breaks_one(career):
     assert RC.new_records(career, quiet) == []
 
 
-@pytest.mark.parametrize("page,keys", [("rankings.py", ["rk_section"]), ("records.py", ["rc_section"])])
-@pytest.mark.parametrize("which", ["career", "demo"])
-def test_pages_every_section(page, keys, which, career, demo):
-    c = career if which == "career" else demo
-    for section in c.matches.section.unique():
-        for kind in (["Batting", "Bowling", "All-round"] if page == "rankings.py" else [None]):
-            at = AppTest.from_file(str(ROOT / "views" / page), default_timeout=60)
-            at.session_state["career_obj"] = c
-            for k in keys:
-                at.session_state[k] = section
-            if kind:
-                at.session_state["rk_kind"] = kind
-            at.run()
-            assert not at.exception, (page, section, kind, at.exception)

@@ -1,4 +1,4 @@
-"""Compare players (stage 3): the current site's page (views/compare.py), up to four players side by side, every stat
+"""Compare players (stage 3): the old site's page (views/compare.py), up to four players side by side, every stat
 as its own chart with the average marked, and how each career has built up. New (your answers 12, 15, 16, 22):
 the competition dropdown with tick boxes (several counted together, runs above average and runs saved each worked
 out in its own competition and added up), and "plays like": the three players most like the one picked, inside one

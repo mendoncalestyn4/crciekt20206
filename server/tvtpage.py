@@ -1,5 +1,5 @@
 """Team vs team (stage 2): two teams in one competition (and season), against each other or each against anyone, at
-any ground or one side's home, as the current site's Team vs team page shows them: each side's record, the tale of the
+any ground or one side's home, as the old site's Team vs team page shows them: each side's record, the tale of the
 tape, their meetings, and player by player. Every number comes from the same engine functions with the same words."""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def _num(v, d=1):
 
 
 def profile(r) -> list[str]:
-    """Everything worth knowing about a player's row, line by line, as the current site's hover box has it."""
+    """Everything worth knowing about a player's row, line by line, as the old site's hover box has it."""
     g = r.get if hasattr(r, "get") else (lambda k, default=None: getattr(r, k, default))
     if g("economy") is not None and g("wickets") is not None:
         return [f"{int(g('innings'))} inns · {_n(g('wickets'), 'wicket')} · best {g('best')}",

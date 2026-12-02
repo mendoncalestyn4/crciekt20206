@@ -1,4 +1,4 @@
-"""Insights (stage 3): questions about a whole competition, as the current site's page asks them (views/insights.py):
+"""Insights (stage 3): questions about a whole competition, as the old site's page asks them (views/insights.py):
 what total wins games, the chase calculator, how much home matters, how scoring changes from season to season, who has
 suddenly got better and how each innings of a long match plays. New (your answers 7 and 14 of 13 November): the score
 to aim for of your team (or any team) against every opponent, at home, away and on neutral grounds (in multi-day
@@ -27,7 +27,7 @@ from .teampage import _n, choices, fmt, pct, secs_of, table
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc"]
 EVERY = "Every team"
-CHASE_DEFAULTS = {"t20": (181, 60), "one": (281, 120), "multi": (250, 80)}   # the current site's starting target and score
+CHASE_DEFAULTS = {"t20": (181, 60), "one": (281, 120), "multi": (250, 80)}   # the old site's starting target and score
 MINS = [3, 5, 8, 10]                                                          # breakouts: innings needed in both
 
 
@@ -103,7 +103,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
     a, b = c["at_least"], c["below"]
     out["board"] = dict(label=where, pct=pct(a["pct"]), line=f"won with {score} or more ({a['won']} of {a['matches']})",
                         res=f"With less than {score}: won {b['won']} of {b['matches']} ({pct(b['pct'])})")
-    # both sides of a score (the current site's 52): batting first and making it, or keeping them to it and chasing
+    # both sides of a score (the old site's 52): batting first and making it, or keeping them to it and chasing
     in_ids = m[m.match_id.isin(ids)]
     teams = sorted(set(in_ids.home) | set(in_ids.away))
     if team not in teams and team != EVERY:
@@ -155,7 +155,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
               "Hover a bar for how many matches it rests on (one or two matches is a small sample)."
               + (" In multi-day cricket many matches are drawn, so the win % stays lower." if multi else ""),
         best_label="Winning score"))
-    # is it enough against a good side? (the current site's 109, kept: your answer 7)
+    # is it enough against a good side? (the old site's 109, kept: your answer 7)
     pbs = I.par_by_strength(career, ids)
     if len(pbs):
         out["strong"] = table([what[0].upper() + what[1:], "v stronger half", "v weaker half"],
@@ -249,7 +249,7 @@ def _runs(x: float) -> str:
     return "level with" if r == 0 else f"{abs(r)} run{'s' if abs(r) != 1 else ''} {'above' if r > 0 else 'below'}"
 
 
-# --------------------------------------------------------------------------- chase calculator (the current site's 108)
+# --------------------------------------------------------------------------- chase calculator (the old site's 108)
 def _chase(career, sec, target, now, down) -> dict:
     m = career.matches
     ids = list(m[m.section == sec].match_id)

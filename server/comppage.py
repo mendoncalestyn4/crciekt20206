@@ -1,6 +1,6 @@
 """Competitions (stage 2): one competition as it's run (the ODI World Cup, bilateral ODI series, each County
 Championship division) in one season: the league table, the title race, the knockouts, every series and the World Test
-Championship, as the current site's Competitions page shows them. Every number comes from the same engine functions
+Championship, as the old site's Competitions page shows them. Every number comes from the same engine functions
 with the same words."""
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def choices(career) -> list[dict]:
 
 
 def _every(career) -> dict:
-    """Every section of the career at a glance (the current site's "Sections" table, from My team)."""
+    """Every section of the career at a glance (the old site's "Sections" table, from My team)."""
     sec = T.every_section(career.matches)
     t = table(["Section", "Matches", "Seasons", "First match", "Latest match", "Format", "Level"],
               [[r.section, int(r.matches), r.seasons, f"{r.first:%d %b %Y}", f"{r.last:%d %b %Y}", r.format, r.level]

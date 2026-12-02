@@ -1,5 +1,5 @@
 """Hall of fame (stage 3, your answers 19, 20, 23, 26, 30, 31): real inductions with a plaque, who's next in, the best
-batting duos, and a timeline of firsts. The Player of the Match and All-round matches tabs are the current site's
+batting duos, and a timeline of firsts. The Player of the Match and All-round matches tabs are the old site's
 (ccstats/extras.py); Deadly duos and every other fielding piece are taken out (answer 20).
 
 **Inductions** (answer 23), each competition on its own, growing with the length of game: T20 cricket (The Hundred

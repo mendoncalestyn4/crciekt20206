@@ -1,5 +1,5 @@
 """The Teams page (stage 2): one team's record in one competition (and season), overall or home or away, with every
-part the current site's Teams page shows, each worked out by the same engine functions with the same words. One tab
+part the old site's Teams page shows, each worked out by the same engine functions with the same words. One tab
 is worked out at a time (the comebacks need the win chance through every match), and each part on its own: one that
 can't be worked out says why and never stops the others."""
 
@@ -29,7 +29,7 @@ BILATERAL = ("ODIs (bilateral series)", "T20Is (bilateral series)", "Tests (bila
 WORD = dict(W="won", L="lost", D="drawn", T="tied", NR="no result")
 
 
-# --------------------------------------------------------------------------- small helpers, as the current site has them
+# --------------------------------------------------------------------------- small helpers, as the old site has them
 def fmt(v, decimals: int) -> str:
     if v is None or (isinstance(v, float) and not np.isfinite(v)):
         return "–"

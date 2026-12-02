@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from streamlit.testing.v1 import AppTest
 
 from ccstats import checks
 from ccstats.loader import Career, Fixes
@@ -68,41 +67,6 @@ def test_suggestions_have_reasons_and_accept_all_is_undoable():
     assert len(checks.uncredited(fixed.with_fixes(Fixes()))) == len(u)
 
 
-def test_data_check_accept_all(tmp_path, monkeypatch):
-    monkeypatch.setenv("STATS_PACK_HOME", str(tmp_path))
-    c = Career.build("c", [(p.name, p.read_bytes()) for p in FIXTURES + SUPER])
-    at = AppTest.from_file(str(ROOT / "views" / "data_check.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.run()
-    assert not at.exception
-    n = int((checks.uncredited(c).suggestion != "").sum())
-    at.button(key="dc_accept_all").click().run()
-    assert not at.exception, at.exception
-    after = at.session_state["career_obj"]
-    assert len(after.fixes.suggested) == n and len(after.fixes.credits) == n
-
-
-def test_a_wicket_listed_twice_never_breaks_the_player_page():
-    """The crash from the old super-over reading: New Zealand's innings had two
-    '1st wicket' entries (1-13 and the super over's 1-1)."""
-    import pandas as pd
-    from ccstats import analysis as A
-    c = Career.build("so", [(p.name, p.read_bytes()) for p in SUPER])
-    nz = c.innings[c.innings.team == "New Zealand"].iloc[0]
-    dup = pd.DataFrame([dict(match_id=nz.match_id, innings_no=nz.innings_no, team="New Zealand", wicket=1, score=1),
-                        dict(match_id=nz.match_id, innings_no=nz.innings_no, team="New Zealand", wicket=2, score=11)])
-    c.fow = pd.concat([c.fow, dup], ignore_index=True)
-    e = A.entry_scores(c)
-    assert pd.api.types.is_numeric_dtype(e.came_in_score)
-    for player in ("G Phillips", "L Ferguson", "M Henry"):  # a batter, a bowler, a tail-ender
-        at = AppTest.from_file(str(ROOT / "views" / "player.py"), default_timeout=120)
-        at.session_state["career_obj"] = c
-        at.session_state["pl_player"] = player
-        at.run()
-        assert not at.exception, (player, at.exception)
-        assert not [w for w in at.warning if "couldn't be shown" in w.value], player
-
-
 def test_repeated_wickets_are_dropped_when_reading():
     text = SUPER[1].read_text().replace("6-148  7-163  8-177", "6-148  7-163  8-177  1-99")
     c = Career.build("d", [("dup.txt", text.encode())])
@@ -120,23 +84,6 @@ def test_every_key_names_exactly_one_row():
     for name, keys in UNIQUE_KEYS.items():
         df = getattr(c, name)
         assert not df.duplicated(keys).any(), name
-
-
-def test_a_name_on_two_bowling_lines_is_two_bowlers():
-    text = SUPER[1].read_text().replace("J Duffy         4      6     47     1     11.75",
-                                        "J Duffy         4      6     47     1     11.75\n"
-                                        "J Duffy         1      0     10     1     10.00", 1)
-    c = Career.build("d", [("twice.txt", text.encode())])
-    w = c.bowling[c.bowling.player.str.startswith("J Duffy")].set_index("player")
-    assert w.balls["J Duffy (2)"] > w.balls["J Duffy"]                # the one who bowled more is "(2)"
-    # (the extra line makes the card's bowling add up to more than the innings: put right by the fair guess, noted)
-    assert len(c.guesses) and not c.problems.problem.str.contains("bowling runs|overs do not").any()
-    assert not c.problems.problem.str.contains("appears twice").any()
-    at = AppTest.from_file(str(ROOT / "views" / "player.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.session_state["pl_player"] = "J Duffy"
-    at.run()
-    assert not at.exception and not [x for x in at.warning if "couldn't be shown" in x.value]
 
 
 # ---------------------------------------------------------------- international matches pooled by format
@@ -175,33 +122,6 @@ def test_every_test_is_in_tests_and_every_odi_in_odis():
     assert bat.runs[p] == only_series.runs.get(p, 0) + fin[fin.player == p].runs.sum()
 
 
-def test_honours_and_competitions_keep_each_event_apart():
-    from ccstats import extras as E
-    c = Career.build("intl", [(p.name, p.read_bytes()) for p in FIXTURES] + [_wtc_final()])
-    h = E.honours(c)
-    wtc = h[h.section == "World Test Championship Final"]  # the re-titled Test was drawn: a shared title
-    assert len(wtc) == 1 and wtc.how.iloc[0] == "final drawn: title shared"
-    assert wtc.champion_teams.iloc[0] == ["Bangladesh", "Pakistan"]
-    assert len(E.trophy_cabinet(c, "Bangladesh")) == 1 and len(E.trophy_cabinet(c, "Pakistan")) == 1
-    assert not h.section.isin(["Tests", "ODIs", "T20Is"]).any()
-    at = AppTest.from_file(str(ROOT / "views" / "competitions.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.session_state["cp2_event"] = "World Test Championship Final"
-    at.run()
-    assert not at.exception
-    assert any("share the World Test Championship Final 2027 title" in x.value for x in at.markdown)
-    at = AppTest.from_file(str(ROOT / "views" / "honours.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.run()
-    assert not at.exception
-    # and a won final: England's 299-run win, re-titled
-    p = Path(__file__).parent / "fixtures" / "19_aug_2026-eng_v_pak_1st_tst.txt"
-    won = p.read_text().replace("1st Test Match (of 3) - 19 Aug 2026", "World Test Championship - Final - 19 Jun 2027")
-    c2 = Career.build("won", [("wtc_won.txt", won.encode())])
-    h2 = E.honours(c2)
-    assert list(h2.champions) == ["England"] and list(h2.how) == ["won the final"] and list(h2.runners_up) == ["Pakistan"]
-
-
 def test_a_world_cup_final_does_not_end_the_international_year():
     from ccstats import extras as E
     c = Career.build("intl", [(p.name, p.read_bytes()) for p in FIXTURES])
@@ -209,18 +129,6 @@ def test_a_world_cup_final_does_not_end_the_international_year():
     assert ((m.section == "ODIs") & (m.stage == "Final")).any()
     info = E.season_in_progress(c, "ODIs")
     assert info is None or info[0] == "2027"  # judged on match counts, never stopped by the World Cup final
-
-
-def test_a_bowlers_page_opens_on_bowling():
-    c = Career.build("tabs", [(p.name, p.read_bytes()) for p in FIXTURES])
-    for player, first in (("J Archer", ["Bowling", "Fielding", "Batting"]), ("J Root", ["Batting"])):
-        at = AppTest.from_file(str(ROOT / "views" / "player.py"), default_timeout=120)
-        at.session_state["career_obj"] = c
-        at.session_state["pl_player"] = player
-        at.session_state["pl_section"] = "Tests"
-        at.run()
-        assert not at.exception
-        assert [t.label for t in at.tabs][:len(first)] == first, player
 
 
 def test_the_key_guard_handles_every_kind_of_repeat():
@@ -275,9 +183,71 @@ def test_a_wicket_printed_with_a_name_two_bowlers_share_goes_to_neither():
     assert (w3["N Ali (2)"], w3["N Ali"]) == (5, 0)
 
 
+
+
+# ------------------------------------------------------------------ kept at the switch-over (2 December): the engine checks
+# of three tests that also opened the old site's pages; each now opens the new site's page in their place
+def _new_player_page_opens(c, player):
+    from server import playerpage as PP
+    d = PP.page(c, player)
+    assert d and not d.get("none"), player
+    return d
+
+
+def test_a_wicket_listed_twice_never_breaks_the_player_page():
+    """The crash from the old super-over reading: New Zealand's innings had two '1st wicket' entries (1-13 and the
+    super over's 1-1)."""
+    import pandas as pd
+    from ccstats import analysis as A
+    c = Career.build("so", [(p.name, p.read_bytes()) for p in SUPER])
+    nz = c.innings[c.innings.team == "New Zealand"].iloc[0]
+    dup = pd.DataFrame([dict(match_id=nz.match_id, innings_no=nz.innings_no, team="New Zealand", wicket=1, score=1),
+                        dict(match_id=nz.match_id, innings_no=nz.innings_no, team="New Zealand", wicket=2, score=11)])
+    c.fow = pd.concat([c.fow, dup], ignore_index=True)
+    e = A.entry_scores(c)
+    assert pd.api.types.is_numeric_dtype(e.came_in_score)
+    for player in ("G Phillips", "L Ferguson", "M Henry"):  # a batter, a bowler, a tail-ender
+        _new_player_page_opens(c, player)
+
+
+def test_a_name_on_two_bowling_lines_is_two_bowlers():
+    text = SUPER[1].read_text().replace("J Duffy         4      6     47     1     11.75",
+                                        "J Duffy         4      6     47     1     11.75\n"
+                                        "J Duffy         1      0     10     1     10.00", 1)
+    c = Career.build("d", [("twice.txt", text.encode())])
+    w = c.bowling[c.bowling.player.str.startswith("J Duffy")].set_index("player")
+    assert w.balls["J Duffy (2)"] > w.balls["J Duffy"]                # the one who bowled more is "(2)"
+    # (the extra line makes the card's bowling add up to more than the innings: put right by the fair guess, noted)
+    assert len(c.guesses) and not c.problems.problem.str.contains("bowling runs|overs do not").any()
+    assert not c.problems.problem.str.contains("appears twice").any()
+    _new_player_page_opens(c, "J Duffy")
+
+
+def test_honours_and_competitions_keep_each_event_apart():
+    from ccstats import extras as E
+    from server import comppage as CP
+    c = Career.build("intl", [(p.name, p.read_bytes()) for p in FIXTURES] + [_wtc_final()])
+    h = E.honours(c)
+    wtc = h[h.section == "World Test Championship Final"]  # the re-titled Test was drawn: a shared title
+    assert len(wtc) == 1 and wtc.how.iloc[0] == "final drawn: title shared"
+    assert wtc.champion_teams.iloc[0] == ["Bangladesh", "Pakistan"]
+    assert len(E.trophy_cabinet(c, "Bangladesh")) == 1 and len(E.trophy_cabinet(c, "Pakistan")) == 1
+    assert not h.section.isin(["Tests", "ODIs", "T20Is"]).any()
+    # the new site's competition page says the title is shared
+    season = str(c.matches[c.matches.event == "World Test Championship Final"].season.iloc[0])
+    d = CP.page(c, {"event": "World Test Championship Final", "season": season}, [])
+    assert "share the World Test Championship Final 2027 title" in str(d)
+    # and a won final: England's 299-run win, re-titled
+    p = Path(__file__).parent / "fixtures" / "19_aug_2026-eng_v_pak_1st_tst.txt"
+    won = p.read_text().replace("1st Test Match (of 3) - 19 Aug 2026", "World Test Championship - Final - 19 Jun 2027")
+    c2 = Career.build("won", [("wtc_won.txt", won.encode())])
+    h2 = E.honours(c2)
+    assert list(h2.champions) == ["England"] and list(h2.how) == ["won the final"] and list(h2.runners_up) == ["Pakistan"]
+
+
 def test_two_bowlers_with_the_same_printed_name_are_kept_apart():
-    """WI v SL and RSA v BAN: two 'K Mendis' / 'M Hasan' in one XI, both bowling in
-    the same innings.  That's not an error: like batting, the second is '(2)'."""
+    """WI v SL and RSA v BAN: two 'K Mendis' / 'M Hasan' in one XI, both bowling in the same innings. That's not an
+    error: like batting, the second is '(2)'."""
     p = Path(__file__).parent / "fixtures" / "19_aug_2026-eng_v_pak_1st_tst.txt"
     text = p.read_text().replace("N Shah", "N Ali").replace("b Shah", "b Ali")  # Pakistan now has two "N Ali"
     c = Career.build("same", [("same_name.txt", text.encode())])
@@ -289,12 +259,4 @@ def test_two_bowlers_with_the_same_printed_name_are_kept_apart():
     bat = c.batting[c.batting.innings_no == 2].set_index("position").player
     assert (bat[9], bat[10]) == ("N Ali", "N Ali (2)")
     for player in ("N Ali", "N Ali (2)"):
-        at = AppTest.from_file(str(ROOT / "views" / "player.py"), default_timeout=120)
-        at.session_state["career_obj"] = c
-        at.session_state["pl_player"] = player
-        at.run()
-        assert not at.exception and not [x for x in at.warning if "couldn't be shown" in x.value], player
-    at = AppTest.from_file(str(ROOT / "views" / "home.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.run()
-    assert not at.exception and not [x for x in at.warning if "self-check" in x.value]
+        _new_player_page_opens(c, player)

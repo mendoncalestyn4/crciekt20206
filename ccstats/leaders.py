@@ -1,7 +1,7 @@
 """Leaders and records (stage 3): the sums behind the Stat by stat page, worked out here so the server only passes
 them on.
 
-Stat by stat ranks every qualifying player on one stat in the competitions ticked, as the current site's page does
+Stat by stat ranks every qualifying player on one stat in the competitions ticked, as the old site's page does
 (views/stat_by_stat.py): the same tables (ccstats.stats.player_tables), the same minimum to qualify, the same order
 for equal figures, the same "Rank %" and change since the season before. What's new (your answers of 13 and 19
 November): every competition is its own tick box, any of them can be ticked together, and then each one is measured
@@ -20,7 +20,7 @@ from . import deep as D
 from .stats import POSITION_GROUPS, Baseline, Scope, Stat, player_tables, rank, stat_definitions
 
 DISCS = ("Batting", "Bowling")
-# the minimum to qualify, in balls faced or bowled, for each kind of cricket (the current site's lists)
+# the minimum to qualify, in balls faced or bowled, for each kind of cricket (the old site's lists)
 MINS = {"Batting": {"t20": [0, 20, 30, 60, 100], "one": [0, 40, 60, 120, 200], "multi": [0, 60, 100, 200, 400]},
         "Bowling": {"t20": [0, 20, 36, 60, 120], "one": [0, 30, 60, 120, 240], "multi": [0, 60, 120, 240, 480]}}
 UNIT = {"Batting": "balls faced", "Bowling": "balls bowled"}
@@ -99,7 +99,7 @@ def board(career, scope: Scope, disc: str, stat_id: str, best: bool = True, mini
     defs = stats_for(base, disc, table)
     raw = next((s for s in defs if s.id == stat_id), defs[0])
     options = MINS[disc][base.kind]
-    # the current site's default: the stricter end of the list, as long as at least 12 players still qualify
+    # the old site's default: the stricter end of the list, as long as at least 12 players still qualify
     default_min = next((v for v in reversed(options[:3]) if (table["balls"] >= v).sum() >= 12), options[0])
     if minimum not in options:
         minimum = default_min

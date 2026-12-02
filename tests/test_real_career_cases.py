@@ -11,7 +11,6 @@ import zipfile
 from pathlib import Path
 
 import pandas as pd
-from streamlit.testing.v1 import AppTest
 
 from ccstats import checks
 from ccstats import tables as T
@@ -127,31 +126,6 @@ def test_a_resaved_file_replaces_the_old_one_even_from_an_old_career_file():
     assert newer.matches.result.iloc[0] != old.matches.result.iloc[0]
 
 
-def test_one_off_and_unnumbered_internationals_join_their_series():
-    p = FIX / "16_may_2026-ban_v_pak_2nd_tst.txt"
-    base = p.read_text()
-    only = base.replace("2nd Test Match (of 2) - 16 May 2026", "Only Test Match - 8 May 2026")
-    second = base.replace("2nd Test Match (of 2) - 16 May 2026", "2nd Test Match - 16 May 2026")
-    lone = base.replace("2nd Test Match (of 2) - 16 May 2026", "Only Test Match - 16 Aug 2026")
-    c = Career.build("tour", [("a.txt", only.encode()), ("b.txt", second.encode()), ("c.txt", lone.encode())])
-    m = c.matches.sort_values("date")
-    assert set(m.competition) == {"Test"} and set(m.section) == {"Tests"} and set(m.event) == {"Tests (bilateral series)"}
-    assert m.series_id.iloc[0] == m.series_id.iloc[1] != m.series_id.iloc[2]
-    s = T.series_table(c, m.match_id).set_index("start")
-    assert list(s.played.sort_index()) == [2, 1]
-    # pages show a match number without a series length
-    for mid in m.match_id:
-        at = AppTest.from_file(str(ROOT / "views" / "match.py"), default_timeout=60)
-        at.session_state["career_obj"] = c
-        at.session_state["mt_match"] = mid
-        at.run()
-        assert not at.exception
-    at = AppTest.from_file(str(ROOT / "views" / "competitions.py"), default_timeout=60)
-    at.session_state["career_obj"] = c
-    at.run()
-    assert not at.exception
-
-
 def test_blast_groups_with_cross_group_games():
     """Three named groups of six plus cross-group games titled just "Group Match":
     three tables of six, each row counting all of the team's league games."""
@@ -206,48 +180,6 @@ def test_the_folder_watcher_attaches_times_to_an_older_career(tmp_path):
     assert res is not None and res.refreshed and not res.added and len(res.career.leftovers) == 1
     assert w.sync(str(folder)) is None  # once only
     assert len(w.store.load("My career")[0].leftovers) == 1
-
-
-def test_data_check_buttons_on_shared_names_and_leftovers():
-    now = time.time()
-    c = Career.build("replay", ipl_files(now - 86400, now))
-    at = AppTest.from_file(str(ROOT / "views" / "data_check.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.run()
-    assert not at.exception
-    # catches the scorecard can't give to one player just count for the team: their tab is last, nothing to do
-    assert [t.label.split(" · ")[0] for t in at.tabs] == ["Name shared by 2 players", "Player with 2 names",
-                                                         "Games left out", "Scorecards", "Your changes", "Team catches"]
-    at.button(key="dc_inc_0").click().run()  # count the old final again
-    assert not at.exception and at.session_state["career_obj"].leftovers.empty
-    at.button(key="dc_ui_0").click().run()  # undo from Your changes
-    assert not at.exception and len(at.session_state["career_obj"].leftovers) == 1
-
-
-def test_keep_apart_separates_a_shared_name():
-    """Two different IPL players printed the same way: one click keeps them apart."""
-    gt = FIX / "17_apr_2026-gjt_v_klk_ipl.txt"
-    srh = FIX / "6_may_2026-hdr_v_pnj_ipl.txt"
-    base = Career.build("b", [(gt.name, gt.read_bytes()), (srh.name, srh.read_bytes())])
-    b = base.batting
-    g_name = b[b.team == "Gujarat Titans"].player.iloc[0]
-    s_name = b[b.team == "Sunrisers Hyderabad"].player.iloc[0]
-    files = [(gt.name, gt.read_bytes()), (srh.name, srh.read_text().replace(s_name, g_name).encode())]
-    # split by itself since 14 November ("yeah, split them")
-    auto = Career.build("names", files)
-    assert checks.shared_names(auto).empty and list(auto.auto_splits.player) == [g_name]
-    # kept together by the user's choice, the old site's data check page still splits it with one click
-    c = Career.build("names", files, Fixes(keep_together=[g_name]))
-    shared = checks.shared_names(c)
-    assert list(shared.player) == [g_name]
-    at = AppTest.from_file(str(ROOT / "views" / "data_check.py"), default_timeout=120)
-    at.session_state["career_obj"] = c
-    at.run()
-    at.button(key="dc_split_all").click().run()
-    after = at.session_state["career_obj"]
-    assert not at.exception and checks.shared_names(after).empty
-    names = set(after.batting.player)
-    assert g_name in names and any(n.startswith(g_name + " (") for n in names)
 
 
 def test_a_substitute_fielders_catch_is_not_an_unclear_catch():
@@ -352,7 +284,6 @@ def test_a_double_booked_team_and_a_multi_day_game_saved_late_count():
     assert ahead.leftovers.empty
 
 
-
 def _on(p: Path, day: pd.Timestamp, name: str) -> tuple[str, bytes]:
     """A fixture played on another day, under another file name."""
     lines = p.read_text().split("\n")
@@ -407,3 +338,47 @@ def test_a_card_the_game_printed_impossibly_is_left_out_by_itself():
     assert not c.bowling.match_id.isin(left.match_id).any()                 # in no figure
     back = c.with_fixes(Fixes(include=list(left.match_id)))
     assert back.leftovers[back.leftovers.source == FINAL.name].empty       # counted again by your click
+
+
+# ------------------------------------------------------------------ kept at the switch-over (2 December): the engine checks
+# of two tests that also opened the old site's pages; the new site's pages and Data check are used in their place
+def test_one_off_and_unnumbered_internationals_join_their_series():
+    from server import comppage as CP
+    from server import matchpage as MP
+    p = FIX / "16_may_2026-ban_v_pak_2nd_tst.txt"
+    base = p.read_text()
+    only = base.replace("2nd Test Match (of 2) - 16 May 2026", "Only Test Match - 8 May 2026")
+    second = base.replace("2nd Test Match (of 2) - 16 May 2026", "2nd Test Match - 16 May 2026")
+    lone = base.replace("2nd Test Match (of 2) - 16 May 2026", "Only Test Match - 16 Aug 2026")
+    c = Career.build("tour", [("a.txt", only.encode()), ("b.txt", second.encode()), ("c.txt", lone.encode())])
+    m = c.matches.sort_values("date")
+    assert set(m.competition) == {"Test"} and set(m.section) == {"Tests"} and set(m.event) == {"Tests (bilateral series)"}
+    assert m.series_id.iloc[0] == m.series_id.iloc[1] != m.series_id.iloc[2]
+    s = T.series_table(c, m.match_id).set_index("start")
+    assert list(s.played.sort_index()) == [2, 1]
+    for mid in m.match_id:                     # every match page opens (a match number without a series length)
+        assert MP.page(c, mid, [], {})["id"] == mid
+    assert CP.page(c, {}, [])
+
+
+def test_keep_apart_separates_a_shared_name():
+    """Two different IPL players printed the same way: one click keeps them apart."""
+    from ccstats import datacheck as DC
+    gt = FIX / "17_apr_2026-gjt_v_klk_ipl.txt"
+    srh = FIX / "6_may_2026-hdr_v_pnj_ipl.txt"
+    base = Career.build("b", [(gt.name, gt.read_bytes()), (srh.name, srh.read_bytes())])
+    b = base.batting
+    g_name = b[b.team == "Gujarat Titans"].player.iloc[0]
+    s_name = b[b.team == "Sunrisers Hyderabad"].player.iloc[0]
+    files = [(gt.name, gt.read_bytes()), (srh.name, srh.read_text().replace(s_name, g_name).encode())]
+    # split by itself since 14 November ("yeah, split them")
+    auto = Career.build("names", files)
+    assert checks.shared_names(auto).empty and list(auto.auto_splits.player) == [g_name]
+    # kept together by your choice, the Data check's one click splits it again
+    c = Career.build("names", files, Fixes(keep_together=[g_name]))
+    assert list(checks.shared_names(c).player) == [g_name]
+    fixes, said = DC.change(c, "split_shared", {"all": True})
+    after = Career.build("names", files, fixes)
+    assert checks.shared_names(after).empty and said.startswith("Done")
+    names = set(after.batting.player)
+    assert g_name in names and any(n.startswith(g_name + " (") for n in names)

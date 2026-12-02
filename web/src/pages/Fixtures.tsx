@@ -1,4 +1,4 @@
-// Fixtures (stage 4): your schedule, in the current site's 8 tabs: Schedule, Add matches, Change or delete, Series,
+// Fixtures (stage 4): your schedule, in the old site's 8 tabs: Schedule, Add matches, Change or delete, Series,
 // Calendar, WTC race, Milestones, Goals. Schedules are made only for your teams (your answer of 26 November); every
 // change can be undone from the list of recent changes. Every number comes from the server (server/fixturespage.py).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

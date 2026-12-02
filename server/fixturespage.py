@@ -1,4 +1,4 @@
-"""Fixtures (stage 4): your schedule, as the current site's Fixtures page (views/fixtures.py) shows it, with the same
+"""Fixtures (stage 4): your schedule, as the old site's Fixtures page (views/fixtures.py) shows it, with the same
 engine functions and words, in the same 8 tabs: Schedule, Add matches, Change or delete, Series, Calendar, WTC race,
 Milestones, Goals.
 
@@ -7,7 +7,7 @@ scorecards by themselves); a franchise or county picks its competition, with opp
 ways of adding stay; a list of recent changes, each with its own undo; the old four goals plus ten new kinds;
 goals suggested each season; how good the predictions are; the last time against each opponent coming up; the
 tournament path. The sums are in the engine (ccstats/fixtures.py, planning.py, goals.py, winprob.py); this only turns
-them into what the page shows, and changes the schedule, goals and notes in the same file the current site reads."""
+them into what the page shows, and changes the schedule, goals and notes in the same file the old site reads."""
 
 from __future__ import annotations
 
@@ -127,7 +127,7 @@ def _next_title(r) -> str:
 
 def _preview_link(career, team: str, opp: str, fmt_: str, venue: str) -> dict:
     """Where Opponent preview opens for this game: the international section for a Test, ODI or T20I, else the team's
-    own section in that format (as the current site's "Full preview" button)."""
+    own section in that format (as the old site's "Full preview" button)."""
     m = career.matches
     if fmt_ in FX.INTL:
         secs = SN.international_sections(career)
@@ -562,7 +562,7 @@ def _th(n: int) -> str:
 
 def _extras(career, team, s, notes, goals) -> dict:
     """Past series with them, records in reach, conditions where it's played, who travels well, your note, and
-    making it a goal (the current site's "More" box)."""
+    making it a goal (the old site's "More" box)."""
     opp, fmt_ = s["opponent"], s["format"]
     games = FX.plural(fmt_, 2).split(" ", 1)[1]
     host = opp if s["venue"] == "away" else team if s["venue"] == "home" else None

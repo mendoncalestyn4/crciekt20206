@@ -4,7 +4,6 @@ the match page."""
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import analysis as A
 from ccstats import insights as I
@@ -96,24 +95,6 @@ def test_win_chances_do_not_learn_from_rain_games(career):
     # a rain game still has its own line
     mid = row(career, "14_apr_2026-chn_v_klk_ipl.txt").match_id
     assert len(W.match_line(career, mid, s, "t20")) > 0
-
-
-def test_the_match_page_says_so(career):
-    for source, words in (("14_apr_2026-chn_v_klk_ipl.txt", "decided by the rain rule (DLS)"),
-                          ("4_aug_2026-lds_v_lnb_hundred.txt", "Abandoned because of rain"),
-                          ("3_aug_2026-cdf_v_stn_hundred.txt", "Shortened by rain")):
-        at = AppTest.from_file(str(HERE.parent / "views" / "match.py"), default_timeout=60)
-        at.session_state["career_obj"] = career
-        at.query_params["match"] = row(career, source).match_id
-        at.run()
-        assert not at.exception, at.exception
-        text = " ".join(c.value for c in at.caption)
-        assert words in text, source
-    at = AppTest.from_file(str(HERE.parent / "views" / "match.py"), default_timeout=60)
-    at.session_state["career_obj"] = career
-    at.query_params["match"] = row(career, "1_apr_2026-lkn_v_del_ipl.txt").match_id
-    at.run()
-    assert not any("🌧️" in c.value for c in at.caption)
 
 
 # --------------------------------------------------------------------------- declarations (not rain, same check)

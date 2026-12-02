@@ -1,4 +1,4 @@
-// Players: your squads and a search over everyone, then one player in full (the current site's Players page in the
+// Players: your squads and a search over everyone, then one player in full (the old site's Players page in the
 // approved style): the career card, the tables for every competition, every format side by side, the player's share
 // of the team, the matches they won, their marks out of 10, the career journey; then batting, bowling, fielding and
 // their story for one competition and season.

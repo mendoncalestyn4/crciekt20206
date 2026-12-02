@@ -1,5 +1,5 @@
 // Rivalries (stage 2): every pair of teams that have met in a competition, the record between them, and who has done
-// best in those games, as the current site's Rivalries page shows it.
+// best in those games, as the old site's Rivalries page shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type LeaderRow, type RivalriesPage, remember } from "../api";

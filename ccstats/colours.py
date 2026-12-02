@@ -1,7 +1,7 @@
 """The site's colours: each national side's colours (TEAM_COLOURS) made into a full palette for the pages
 (team_palette), and the night look used when you play as no national side.
 
-Pure colour work with no page code in it, so the current site (ui/theme.py) and the new one (server/) share it.
+Pure colour work with no page code in it, so the old site (ui/theme.py) and the new one (server/) share it.
 Chart data colours come from a colour-blind-safe palette (blue / orange, blue-red for above/below average); the team
 colours are only used for the page itself, never to mean something in a chart."""
 

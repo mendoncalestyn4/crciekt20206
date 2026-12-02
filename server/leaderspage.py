@@ -1,6 +1,6 @@
 """Leaders and records (stage 3): Stat by stat, Records, Hall of fame and Rankings.
 
-Stat by stat is the current site's page (views/stat_by_stat.py) in the new style: every qualifying player ranked on
+Stat by stat is the old site's page (views/stat_by_stat.py) in the new style: every qualifying player ranked on
 one stat, where everyone sits against the average player, and the full figures. The sums are in the engine
 (ccstats/leaders.py); this only turns them into what the page shows. Fielding is gone (your decision of 14 November);
 every competition is its own tick box and any can be ticked together, each measured against its own average (your
@@ -299,7 +299,7 @@ RECORD_TOPS = ("5", "10", "20")
 
 
 def records_page(career, q: dict, mine: list[str]) -> dict:
-    """The record books for the competitions picked (the current site's Records page, views/records.py), with what
+    """The record books for the competitions picked (the old site's Records page, views/records.py), with what
     stage 3 adds (your answers of 13 November): the best stand for each wicket, the best games ever by the excitement
     rating, one team's streaks and every team's longest runs."""
     ch = choices(career)

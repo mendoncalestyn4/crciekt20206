@@ -1,4 +1,4 @@
-"""Opponent preview (stage 2): your team and the team you're about to play, as the current site's Opponent preview
+"""Opponent preview (stage 2): your team and the team you're about to play, as the old site's Opponent preview
 shows them: their record and form, the predicted result, a game plan, then four tabs (head to head with who gets whom
 out, about them, side by side, your best XI against them). Every number comes from the same engine functions with the
 same words; it opens on your next match (from your schedule, or the rest of a series under way), else your latest."""

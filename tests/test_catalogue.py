@@ -6,7 +6,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import catalogue as CAT
 from ccstats import fixtures as FX
@@ -104,103 +103,9 @@ def test_search_lists_every_team_and_says_which_havent_played(new_save):
     assert set(teams) == set(CAT.every_team())
 
 
-def test_the_search_box_says_which_teams_havent_played(new_save):
-    from ui import search as US
-    opts = US.options(new_save)
-    assert opts["👥 Gujarat Titans · no matches yet"] == ("team", "Gujarat Titans")
-    assert opts["👥 Delhi Capitals"] == ("team", "Delhi Capitals")
-
-
-def test_search_opens_a_team_that_hasnt_played_on_its_competition(new_save):
-    from ui import search as US
-    fake = {}
-    import streamlit as st
-    real = st.session_state
-    try:
-        st.session_state = fake  # go_to only writes keys
-        US.go_to(new_save, "team", "Gujarat Titans")
-        assert fake["tm_section"] == IPL and fake["tm_team"] == "Gujarat Titans"
-        assert fake["search_goto"] == "views/teams.py"
-        fake.clear()
-        US.go_to(new_save, "team", "Kent")  # no County Championship, Blast or One-Day Cup game in this career yet
-        assert "search_goto" not in fake and "Kent haven't played in this career yet" in fake["search_note"]
-    finally:
-        st.session_state = real
-
-
-def test_the_my_team_box_offers_a_franchise_before_its_first_match(new_save):
-    from ui import state
-    choices = state.team_choices(new_save)
-    assert {"Mumbai Indians", "Kent", "Perth Scorchers", "India"} <= set(choices)
-
-
 # ---------------------------------------------------------------- the pages
 def plain(box) -> set[str]:
     """A team box's teams without what the page adds to a name ("  (no games yet)", "  ·  next match")."""
     return {re.split(r"\s+[(·]", o)[0] for o in box.options}
 
 
-def page(name, career, mine=("Mumbai Indians",), **boxes):
-    at = AppTest.from_file(str(ROOT / "views" / name), default_timeout=120)
-    at.session_state["career_obj"] = career
-    at.session_state[f"my_teams::{career.name}"] = list(mine)
-    for k, v in boxes.items():
-        at.session_state[k] = v
-    return at
-
-
-def test_team_vs_team_offers_every_ipl_side_and_says_who_hasnt_played(new_save):
-    at = page("team_vs_team.py", new_save, tv_section=IPL).run()
-    assert not at.exception, at.exception
-    assert set(at.selectbox(key="tv_a").options) >= {f"{t} (0 games)" for t in IPL_SIDES - {
-        "Lucknow Super Giants", "Delhi Capitals", "Chennai Super Kings"}} | {"Delhi Capitals"}
-    at.session_state["tv_a"] = "Delhi Capitals"
-    at.session_state["tv_b"] = "Mumbai Indians"
-    at.run()
-    assert not at.exception, at.exception
-    said = " ".join(i.value for i in at.info)
-    assert "Mumbai Indians haven't played in Indian Premier League yet" in said and "Choose another" not in said
-
-
-def test_teams_page_says_a_side_hasnt_played_here(new_save):
-    at = page("teams.py", new_save, tm_section=IPL, tm_team="Kolkata Knight Riders").run()
-    assert not at.exception, at.exception
-    assert "Kolkata Knight Riders haven't played in Indian Premier League yet" in " ".join(i.value for i in at.info)
-    at = page("teams.py", new_save, tm_section=IPL, tm_team="Delhi Capitals").run()  # a side that has played
-    assert not at.exception and not [i for i in at.info if "haven't played" in i.value]
-
-
-def test_teams_page_offers_a_nation_and_sends_you_to_where_it_has_played(new_save):
-    at = page("teams.py", new_save, mine=("Bangladesh",), tm_section="ODIs", tm_team="Australia").run()
-    assert not at.exception, at.exception
-    assert "Australia haven't played in ODIs yet" in " ".join(i.value for i in at.info)
-
-
-def test_opponent_preview_offers_the_sides_still_to_play(new_save):
-    at = page("opponent.py", new_save, op_section=IPL, op_mine="Mumbai Indians").run()
-    assert not at.exception, at.exception
-    assert IPL_SIDES - {"Mumbai Indians"} <= plain(at.selectbox(key="op_opp"))
-    assert "Mumbai Indians" in plain(at.selectbox(key="op_mine"))  # your team, before its first game
-    at.session_state["op_opp"] = "Punjab Kings"
-    at.run()
-    assert not at.exception
-    assert "Punjab Kings haven't played a game here in this career yet" in " ".join(i.value for i in at.info)
-
-
-def test_fixtures_offers_a_franchise_its_whole_league(new_save):
-    at = page("fixtures.py", new_save, fx_team="Mumbai Indians").run()
-    assert not at.exception, at.exception
-    opps = at.selectbox(key="fx_opp::Mumbai Indians").options
-    assert IPL_SIDES - {"Mumbai Indians"} <= set(opps)
-    assert set(opps[:9]) == IPL_SIDES - {"Mumbai Indians"}  # its own league first, played or not, then the rest
-    at = page("fixtures.py", new_save, mine=("Bangladesh",), fx_team="Bangladesh").run()
-    assert not at.exception
-    assert set(at.selectbox(key="fx_opp::Bangladesh").options) == FX.NATIONS - {"Bangladesh"}  # a nation plays nations
-
-
-def test_home_page_next_opponent_includes_sides_still_to_play(new_save):
-    at = page("home.py", new_save, mine=("Delhi Capitals",)).run()
-    assert not at.exception, at.exception
-    boxes = [s for s in at.selectbox if s.label == "Next opponent"]
-    assert boxes and IPL_SIDES - {"Delhi Capitals"} <= plain(boxes[0])
-    assert "Gujarat Titans  ·  no games yet" in boxes[0].options

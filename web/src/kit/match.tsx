@@ -121,7 +121,7 @@ export function BestTable({ rows, showSection, keep }: { rows: BestGame[]; showS
   );
 }
 
-/** Your note on a match: saved with the career on this PC (the current site shows the same notes). */
+/** Your note on a match: saved with the career on this PC (the old site shows the same notes). */
 export function NoteBox({ mid, note }: { mid: string; note: string }) {
   const qc = useQueryClient();
   const [text, setText] = useState(note);

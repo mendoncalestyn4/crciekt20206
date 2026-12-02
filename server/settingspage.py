@@ -1,5 +1,5 @@
 """Settings (stage 4): the tabs Careers, Your teams, Backups, Logos, Colours and Problems (your answer 8 of 26 November),
-and the first start with no careers yet. The same files and the same engine code as the current site
+and the first start with no careers yet. The same files and the same engine code as the old site
 (ccstats/local.py), so the two sites can run side by side.
 
 Your answers: a career added four ways (a Scorecards folder by path or the Windows folder window, an uploaded folder,
@@ -118,7 +118,7 @@ def choose_folder(start: str = "") -> str | None:
 
 # --------------------------------------------------------------------------- changes
 def report(career) -> dict:
-    """What reading the scorecards did (the current site's "Finished:" line, and the files that couldn't be read)."""
+    """What reading the scorecards did (the old site's "Finished:" line, and the files that couldn't be read)."""
     words = {"loaded": "loaded", "duplicate": "duplicates skipped", "failed": "could not be read", "skipped": "not scorecards"}
     counts: dict = {}
     for r in career.report:

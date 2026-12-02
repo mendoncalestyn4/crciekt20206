@@ -214,7 +214,7 @@ def test_no_website_built_says_so(pc, tmp_path):
     s = Live(create_app(pc[0], web=tmp_path / "nothing", watch_every=0))
     try:
         status, _, body = s.get("/")
-        assert status == 503 and b"isn't built yet" in body
+        assert status == 503 and b"pages are missing" in body
         assert s.json("/api/health")["ok"]
     finally:
         s.stop()
@@ -286,16 +286,14 @@ def test_a_busy_port_is_skipped():
         assert free_port(port) != port
 
 
-def test_search_lists_what_the_current_site_lists(live, pc):
-    """Players, teams, competitions and matches (newest first): the very list the current site's search box shows."""
-    from ui.search import ICONS, options
+def test_search_lists_players_teams_competitions_and_matches(live, pc):
+    """Players, teams, competitions and matches (newest first), as the engine's search list gives them (the old site's
+    box, compared until the switch-over, showed the same)."""
+    from ccstats import search as SR
     items = live.json("/api/search")["items"]
     c = pc[0].load("My career")[0]
-    # (the current site's box adds "· no matches yet" to a team that hasn't played; the new site shows it as `sub`)
-    assert [f"{ICONS[i['kind']]} {i['label']}" + (" · no matches yet" if i["sub"].endswith("no matches yet") else "")
-            for i in items] == list(options(c))
+    assert items == SR.items(c)
     assert {"kind": "team", "value": "Perth Scorchers", "label": "Perth Scorchers", "sub": "team · no matches yet"} in items
-    assert [(i["kind"], i["value"]) for i in items] == list(options(c).values())
     matches = [i for i in items if i["kind"] == "match"]
     assert len(matches) == 20 and matches[0]["label"] == "18 Jan 2028 · Karnataka v Kerala CC · Final"
     assert {"kind": "player", "value": "J Bethell", "label": "J Bethell", "sub": "player"} in items

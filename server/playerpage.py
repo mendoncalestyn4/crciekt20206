@@ -1,9 +1,9 @@
-"""The Players pages: your squads and everyone to search, then one player in full. The current site's Players page
+"""The Players pages: your squads and everyone to search, then one player in full. The old site's Players page
 (views/player.py) as data for the new one, every chart with what it shows and what it's for. New here: the player's
 share of the team's runs and wickets, the matches they won for their side, and their marks out of 10 in every series.
 
 Everything below the competition and season picker is for that competition only (Tests with Tests, the Ranji Trophy
-with itself), as on the current site.
+with itself), as on the old site.
 """
 
 from __future__ import annotations
@@ -189,7 +189,7 @@ def tables(career, section: str, season: str):
 
 def _form(values, outs=None, labels=(), ids=()) -> dict:
     """Every innings oldest first, the rolling line over the last 10 (5 for a career under 20 innings), as the
-    current site draws it: nothing until a full window; for batting runs over dismissals, for bowling the mean."""
+    old site draws it: nothing until a full window; for batting runs over dismissals, for bowling the mean."""
     v = [int(x) for x in values]
     n = len(v)
     w = 10 if n >= 20 else 5

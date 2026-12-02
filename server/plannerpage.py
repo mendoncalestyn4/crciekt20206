@@ -1,4 +1,4 @@
-"""Team planner (stage 2): plan your next game, as the current site's Team planner shows it: what you need to qualify,
+"""Team planner (stage 2): plan your next game, as the old site's Team planner shows it: what you need to qualify,
 a batting order from where each player does best, how to use your bowlers, who's knocking on the door and which
 partnerships work. Every number comes from the same engine functions with the same words."""
 
@@ -33,7 +33,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
     here = m[m.match_id.isin(ids)]
     teams = sorted(set(here.home) | set(here.away))
     out = dict(choices=ch, section=section, season=season, teams=teams, team="", tabs=[], tab="", none="",
-               tip="" if mine else "Tip: pick your team(s) on the current site (My team) and every page opens on them.")
+               tip="" if mine else "Tip: pick your team(s) in Settings → Your teams and every page opens on them.")
     if not teams:
         out["none"] = "No matches here yet."
         return SG.clean(out)

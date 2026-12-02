@@ -5,7 +5,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import odds as O
 from ccstats import teamplay as TP
@@ -120,22 +119,6 @@ def test_the_blast_takes_the_two_best_thirds():
     assert O._title(rng, elo, order, 2, 2)[0] == 8
     elo = np.array([1500.0] * 5 + [9999.0, 1500, 1500, 1500])  # side 5 finished 3rd but isn't one of the best thirds
     assert O._title(rng, elo, order, 2, 2)[0] != 5
-
-
-def test_the_competitions_page_shows_the_race(demo):
-    cut = halfway(demo, "2027")
-    sub = Career.build("cut", [], existing={s: t for s, t in demo.texts.items()
-                                            if s in set(demo.matches[demo.matches.date < cut].source)})
-    at = AppTest.from_file(str(HERE.parent / "views" / "competitions.py"), default_timeout=120)
-    at.session_state["career_obj"] = sub
-    at.session_state["cp2_event"] = IPL
-    at.session_state["cp2_season"] = "2027"
-    at.run()
-    assert not at.exception, at.exception
-    assert any(s.value == "Title race" for s in at.subheader)
-    text = " ".join(m.value for m in at.markdown)
-    assert "Through" in text and "Title" in text
-    assert any("What it shows" in m.value for m in at.markdown)
 
 
 def test_table_place_after_a_game_counts_the_whole_match_day(demo):

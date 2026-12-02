@@ -16,7 +16,6 @@ from ccstats import teamdeep as TD
 from ccstats import winprob as WP
 from ccstats.loader import Career
 from ccstats.local import CareerSettings, CareerStore, read_json, write_atomic
-from ui.charts import record_steps_chart, unique_labels, win_line_points
 
 FIXTURES = sorted((Path(__file__).parent / "fixtures").glob("*.txt"))
 BLAST = next((Path(__file__).parent / "fixtures_stress").glob("*blast*.txt"))
@@ -222,28 +221,6 @@ def test_last_five_follow_the_order_played():
 
 
 # --------------------------------------------------------------------------- charts
-def test_bar_names_are_never_repeated():
-    for labels in (["A (2)", "A", "A"], ["a", "b", "a", "a"], ["x", "x (2)", "x"], list("aaaa")):
-        out = unique_labels(labels)
-        assert len(set(out)) == len(out) and out[0] == labels[0]
-
-
-def test_a_tie_ends_at_50_percent_on_the_one_line_chart():
-    line = pd.DataFrame(dict(label=["Start", "A 50/1"], W=[50.0, 60.0], D=[0.0, 0.0], L=[50.0, 40.0], T=[0.0, 0.0],
-                             n=[10, 10]))
-    line.attrs["outcome"] = "T"
-    assert win_line_points(line, "Match tied", multi=False).W.iloc[-1] == 50
-    assert win_line_points(line, "Match tied", multi=True)["T"].iloc[-1] == 100
-    line.attrs["outcome"] = "L"
-    pts = win_line_points(line, "B won", multi=False)
-    assert pts.W.iloc[-1] == 0 and pts.label.iloc[-1] == "Result: B won"
-
-
-def test_a_record_still_standing_runs_on_to_today():
-    steps = pd.DataFrame(dict(date=pd.to_datetime(["2024-01-01", "2025-01-01"]), until=[pd.Timestamp("2025-01-01"), pd.NaT],
-                              holder=["A", "B"], value=["100", "120"], against=["X", "Y"]))
-    fig = record_steps_chart(steps, [100, 120], "runs", pd.Timestamp("2027-06-01"))
-    assert pd.Timestamp(fig.data[0].x[-1]) == pd.Timestamp("2027-06-01")
 
 
 def test_win_chance_lookups_belong_to_their_own_table(career):

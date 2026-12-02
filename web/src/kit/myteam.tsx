@@ -74,7 +74,7 @@ export function NextUp({ n, keep = "" }: { n: NonNullable<MyTeam["next_up"]>; ke
         {" · "}<Link className="lk" to={`/teams/preview${keep}`}>Preview →</Link></div>}
       {x?.aim && <div className="plain">🎯 Batting first {x.aim}</div>}
       {n.under_way.map((u) => <div className="plain" key={u}>🔴 {u}</div>)}
-      <div className="note">From your schedule (Fixtures); adding and changing fixtures arrives on the new site in stage 4.</div>
+      <div className="note">From your schedule: add or change your fixtures on the Fixtures page.</div>
     </>
   );
 }

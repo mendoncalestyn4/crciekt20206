@@ -1,7 +1,7 @@
 """What the stats server remembers: the careers saved on this PC (each kept ready in memory until its file changes),
 the one on screen, the teams you play as, the logos, and the watched Scorecards folders.
 
-The same files and the same engine code as the current site (ccstats/local.py: CareerStore, CareerSettings,
+The same files and the same engine code as the old site (ccstats/local.py: CareerStore, CareerSettings,
 Watcher), so the two sites can run side by side on the same careers."""
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ class Site:
 
     def career(self, name: str | None = None) -> Career | None:
         """A saved career (the one on screen when no name is given), read again only when its file changes, with
-        home and away taken from your schedule as the current site does. None when there is no such career."""
+        home and away taken from your schedule as the old site does. None when there is no such career."""
         name = self.current() if name is None else name
         if not name or name not in self.names():
             return None
@@ -89,7 +89,7 @@ class Site:
             return None
 
     def select(self, name: str) -> None:
-        """Put a career on screen, and remember it for next time (the current site opens on it too)."""
+        """Put a career on screen, and remember it for next time (the old site opens on it too)."""
         if name not in self.names():
             raise KeyError(name)
         self.current_name = name
@@ -104,7 +104,7 @@ class Site:
     # ------------------------------------------------------------------ your teams
     def my_teams(self, career: Career | None = None, unplayed: bool = False) -> list[str]:
         """The teams you play as in this career: those with a match in it, or with `unplayed`, also the ones picked
-        before their first match (exactly as the current site, ui/state.my_teams)."""
+        before their first match (exactly as the old site, ui/state.my_teams)."""
         career = career if career is not None else self.career()
         if career is None:
             return []
@@ -120,7 +120,7 @@ class Site:
         return dict(s.notes) if s is not None else {}
 
     def set_note(self, source: str, text: str) -> str:
-        """Save (or, empty, remove) your note on a match; the current site reads the same file."""
+        """Save (or, empty, remove) your note on a match; the old site reads the same file."""
         name = self.current()
         if not name:
             raise KeyError("no career")
@@ -138,7 +138,7 @@ class Site:
     REMEMBERED = ("section", "season", "team", "event")
 
     def remembered(self, career: Career | None = None) -> dict:
-        """The section, season, team and competition you last picked on any page (the current site's "remembered",
+        """The section, season, team and competition you last picked on any page (the old site's "remembered",
         ui/state.py): every page opens on them when they're among its choices."""
         career = career if career is not None else self.career()
         s = self.settings(career.name) if career is not None else None
@@ -146,7 +146,7 @@ class Site:
         return {k: str(v) for k, v in r.items() if k in self.REMEMBERED and v is not None}
 
     def remember(self, kind: str, value: str) -> dict:
-        """Keep a pick for every page, saved with the career on this PC (the current site reads the same file)."""
+        """Keep a pick for every page, saved with the career on this PC (the old site reads the same file)."""
         if kind not in self.REMEMBERED:
             raise ValueError(kind)
         name = self.current()
@@ -190,7 +190,7 @@ class Site:
 
     def update_settings(self, change):
         """Change the career's saved settings in one step (read fresh, `change(settings)`, saved), so two changes at
-        once never lose one another. Returns what `change` returns. The current site reads the same file."""
+        once never lose one another. Returns what `change` returns. The old site reads the same file."""
         name = self.current()
         if not name:
             raise KeyError("no career")
@@ -244,7 +244,7 @@ class Site:
 
     # ------------------------------------------------------------------ watching
     def sync(self) -> list[dict]:
-        """Check every watched Scorecards folder once (and make the weekly backups), as the current site does every
+        """Check every watched Scorecards folder once (and make the weekly backups), as the old site does every
         20 seconds. Returns what happened, for the browser: new matches (with any records they broke), files that
         couldn't be read."""
         from ccstats.records import new_records

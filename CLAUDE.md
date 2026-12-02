@@ -50,10 +50,10 @@ Read these at the start of every session. They come from the owner and hold unti
   No pull request unless asked.
 
 ## The site
-- New site: `server/` (Starlette) + `web/` (React, built into `web/dist`, which is committed: run `npm run build` in
-  `web/`). Engine: `ccstats/`. The old Streamlit site (`app.py`, `views/`, `ui/`) gets no new work, but must keep
-  working until the switch-over (stage 5). At the switch-over it is deleted completely, with no backup launcher (chosen
-  31 October).
+- The site: `server/` (Starlette) + `web/` (React, built into `web/dist`, which is committed: run `npm run build` in
+  `web/`). Engine: `ccstats/`. The old Streamlit site (`app.py`, `views/`, `ui/`) was deleted completely at the
+  switch-over (2 December, the owner's go), with no backup launcher; the program (`Stats Pack.exe`, built on GitHub)
+  is the only way it starts. The owner's logos are built in (`logos/`).
 - Desktop only. Every feature must work for every team and competition: national, franchise and domestic.
 - Formats are apart by default: Tests, ODIs and T20Is apart; each domestic competition on its own. **Changed 14
   November (owner):** wherever format buttons appear, tick boxes let the owner combine any formats (e.g. Tests + ODIs);

@@ -184,7 +184,7 @@ export function TeamBars({ rows, a }: { rows: TeamBarRow[]; a: string }) {
   return <EChart option={option} height={Math.max(300, 26 * rows.length + 20)} label="Every player" />;
 }
 
-/** A line from the engine with **bold** parts (the current site wrote them as Markdown): bold shown as bold, names
+/** A line from the engine with **bold** parts (the old site wrote them as Markdown): bold shown as bold, names
  * opening the player menu. */
 export function Md({ s }: { s: string }) {
   return <>{s.split("**").map((part, i) => (i % 2 ? <b key={i}><T>{part}</T></b> : <T key={i}>{part}</T>))}</>;

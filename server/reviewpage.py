@@ -1,4 +1,4 @@
-"""Season review and Honours (stage 2), as the current site's pages show them.
+"""Season review and Honours (stage 2), as the old site's pages show them.
 
 Season review: each competition's season in one place (the champions, Team of the Season, the leading players, the
 breakout players, the best matches, the biggest upset, the records broken, your teams' report cards, the most

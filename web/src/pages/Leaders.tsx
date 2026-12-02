@@ -18,7 +18,7 @@ import { Head, useShell } from "../shell/Shell";
 export const LEADER_PAGES = [{ label: "Stat by stat", to: "/leaders" }, { label: "Records", to: "/leaders/records" },
   { label: "Hall of fame", to: "/leaders/hall" }, { label: "Rankings", to: "/leaders/rankings" }];
 
-/** A table's rows as a CSV file to save (the current site's "Download this table"). */
+/** A table's rows as a CSV file to save (the old site's "Download this table"). */
 export function CsvButton({ cols, rows, name }: { cols: string[]; rows: (string | number | null)[][]; name: string }) {
   const save = () => {
     const cell = (v: string | number | null) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

@@ -1,15 +1,6 @@
 """The team colours live in the engine (ccstats/colours.py), shared by the current site and the new one."""
 
 from ccstats import colours as C
-from ui import theme
-
-
-def test_the_current_site_uses_the_engines_colours():
-    """ui/theme.py takes the colours from the engine, so the two sites can never drift apart."""
-    assert theme.TEAM_COLOURS is C.TEAM_COLOURS
-    assert theme.team_palette is C.team_palette
-    assert theme.NIGHT is C.NIGHT and theme.DAY is C.DAY
-    assert theme._nation_of is C.nation_of
 
 
 def test_every_nation_has_a_full_readable_palette():

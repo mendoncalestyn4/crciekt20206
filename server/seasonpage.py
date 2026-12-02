@@ -1,6 +1,6 @@
 """Season (stage 2): a whole season, April to March, on one calendar (every result, and your fixtures still to come);
 every bilateral series and how it stands (with each side's chance of winning the ones still going); and how far each
-competition has got: as the current site's Season page shows them, with the same engine functions and words."""
+competition has got: as the old site's Season page shows them, with the same engine functions and words."""
 
 from __future__ import annotations
 

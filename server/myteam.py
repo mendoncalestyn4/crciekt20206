@@ -115,7 +115,7 @@ def latest(career, team: str) -> dict | None:
 
 
 def after(career, team: str) -> dict | None:
-    """What changed after the latest game, in the current site's words."""
+    """What changed after the latest game, in the old site's words."""
     am = kept(career, ("after", team), lambda: SN.after_match(career, team))
     if not am:
         return None
@@ -448,7 +448,7 @@ def scouting(career, team: str) -> dict:
 
 
 def whole_career(career) -> dict:
-    """The current site's "Everything" tab, at the foot of My team: the career's numbers and the headlines from the 10
+    """The old site's "Everything" tab, at the foot of My team: the career's numbers and the headlines from the 10
     matches played most recently anywhere (the table of every competition comes with Competitions in stage 2; the
     latest results anywhere are on Matches)."""
     m = career.matches

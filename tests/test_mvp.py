@@ -3,7 +3,6 @@ under one name kept apart, and the Season review page in both counts for every s
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from ccstats import mvp as MV
 from ccstats.demo_league import generate
@@ -64,16 +63,3 @@ def test_dot_balls_only_where_the_scorecards_print_them(fixtures):
     assert not MV.counts_dots(fixtures, "Tests")
 
 
-def test_the_season_review_shows_it(demo):
-    for season in ("2026", "2027"):
-        for how in ("Impact points", "IPL MVP points"):
-            at = AppTest.from_file(str(HERE.parent / "views" / "review.py"), default_timeout=120)
-            at.session_state["career_obj"] = demo
-            at.session_state["rv2_pick"] = (IPL, season)
-            at.session_state[f"rv_mvp_how_{IPL}"] = how
-            at.run()
-            assert not at.exception, at.exception
-            text = " ".join(x.value for x in at.markdown)
-            assert "Most valuable players" in text and "What it shows" in text, (season, how)
-            top = MV.season_mvp(demo, IPL, season, "ipl" if how == "IPL MVP points" else "impact").iloc[0]
-            assert top.player in text

@@ -939,7 +939,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def stories_(request: Request):
-        """Player stories: the current site's 15 tabs, one competition and season at a time (Batter v bowler adds
+        """Player stories: the old site's 15 tabs, one competition and season at a time (Batter v bowler adds
         competitions up)."""
         q = dict(request.query_params)
         data = await _with_career(lambda c: storiespage.stories_page(
@@ -1391,7 +1391,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     # ------------------------------------------------------------------ the website
     def _page_missing() -> HTMLResponse:
         return HTMLResponse("<!doctype html><meta charset='utf-8'><title>Stats Pack</title><body style='font:16px "
-                            "sans-serif;padding:40px'><h1>The new site isn't built yet</h1><p>The folder web/dist is "
+                            "sans-serif;padding:40px'><h1>The site's pages are missing</h1><p>The folder web/dist is "
                             "missing. Download the Stats Pack zip again, or build it with <code>npm run build</code> "
                             "in the web folder.</p>", status_code=503)
 
