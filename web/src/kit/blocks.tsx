@@ -27,7 +27,8 @@ export function LastFive({ s }: { s: string }) {
   const v = s.split(" ").filter(Boolean), runs = v.map((x) => parseInt(x, 10));
   // (always room for five bars, so the scores start in the same place on every row: your request of 1 December)
   const pad = Math.max(0, 5 - runs.length);
-  return <span style={{ whiteSpace: "nowrap" }}><span className="l5">{Array.from({ length: pad }, (_, i) => <i key={`pad${i}`} className="none" />)}{runs.map((x, i) => (
+  // (bars over the scores, both centred, so every row lines up under its centred heading: your request of 2 December)
+  return <span className="l5w"><span className="l5">{Array.from({ length: pad }, (_, i) => <i key={`pad${i}`} className="none" />)}{runs.map((x, i) => (
     <i key={i} className={x >= 50 ? "g" : ""} style={{ height: Math.max(2, Math.min(30, (x / 100) * 30)) }} />))}</span>
     <span className="l5t">{v.join(" ")}</span></span>;
 }
