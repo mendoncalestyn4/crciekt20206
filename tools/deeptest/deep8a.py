@@ -57,9 +57,8 @@ if logos:   # with logos: the pages that draw them, at every width, in light, da
     cm = pickle.load(open(root / "career.pickle", "rb")).matches.sort_values(["date", "match_id"])
     pages += [f"/matches/{g.match_id.iloc[-1]}" for _, g in cm.groupby("section")]          # each competition's latest
     pages += [f"/matches/{x}" for x in cm[(cm.home == "England") | (cm.away == "England")].match_id.iloc[-5:]]
-    pages = [p for p in pages if p.startswith(("/teams", "/seasons", "/?", "/players/", "/matches", "/leaders/hall", "/style-guide"))
-             or p in ("/", "/inbox", "/fixtures", "/settings?tab=Logos")]
-    jobs = [(p, nat, w) for p in pages for nat, w in LOOKS] + [(p, nat, 1366) for nat in sorted(TEAM_COLOURS) for p in NATION_PAGES[:4]]
+    pages = sorted(set(pages))      # every page, with the match pages added
+    jobs = [(p, nat, w) for p in pages for nat, w in LOOKS] + [(p, nat, 1366) for nat in sorted(TEAM_COLOURS) for p in NATION_PAGES]
     shots = root / "shots8_logos"
     shots.mkdir(exist_ok=True)
 jobs = jobs[k::n]
