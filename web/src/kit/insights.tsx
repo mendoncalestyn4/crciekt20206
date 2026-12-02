@@ -85,7 +85,10 @@ export function Quadrant({ q }: { q: Quad }) {
         return `<b>${d.player}</b> · ${d.team}<br/>${q.x_label}: ${d.x.toFixed(1)}<br/>${q.y_label}: ${d.y.toFixed(1)}<br/>${d.style}`; } },
       series: [{ type: "scatter", symbolSize: 10,
         data: q.points.map((p) => ({ value: [p.x, p.y], name: p.player, p, itemStyle: { color: good(p) ? t.blue : t.grey, opacity: good(p) ? 1 : 0.7 },
-          label: { show: named.has(p.player), formatter: p.player, position: "right", color: t.ink, fontFamily: "Inter", fontSize: ts(11) } })),
+          // (a name on the right half of the chart goes to the left of its dot, so it never runs past the chart's edge:
+          // found on the owner's save, an outlier at the far right had its name cut off)
+          label: { show: named.has(p.player), formatter: p.player, position: p.x > (x0 + x1) / 2 ? "left" : "right", color: t.ink,
+                   fontFamily: "Inter", fontSize: ts(11), textBorderColor: t.tile, textBorderWidth: 3 } })),
         labelLayout: { hideOverlap: true },
         markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.dim, type: "dashed", width: 1.2 },
           data: [{ xAxis: q.x_ref }, { yAxis: q.y_ref }] } }],

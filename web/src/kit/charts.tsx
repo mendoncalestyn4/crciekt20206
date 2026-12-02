@@ -306,6 +306,11 @@ export function StrengthDots({ rows, lanes, height = 360, who }: { rows: Strengt
     const xs = (Math.max(w, 300) - G.left - G.right) / (2 * gapMax), ys = (height - G.top - G.bottom) / Math.max(lanes.length, 1);
     const placed: { x: number; y: number }[] = [], spots = [0, 0.21, -0.21, 0.42, -0.42];
     const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * xs, (a.y - b.y) * ys);
+    // the axis's name, as long as the chart has room for (found on the owner's save: the long one ran past a narrow
+    // chart's edges); about 7.5px a letter at this size
+    const them = who ?? "you", axisName = [
+      who ? `← rated below ${who}   ·   their rating minus ${who}'s   ·   above ${who} →` : "← rated below you   ·   their rating minus yours   ·   above you →",
+      `← rated below ${them}   ·   above ${them} →`, "← below   ·   above →"].find((s) => s.length * 7.5 <= Math.max(w, 300) - G.left - G.right) ?? "← below · above →";
     const pts = [...rows].sort((a, b) => a.gap - b.gap).map((x) => {
       const y0 = lanes.indexOf(x.section), tries = spots.map((o) => ({ x: x.gap, y: y0 + o }));
       const room = (p: { x: number; y: number }) => Math.min(Infinity, ...placed.map((q) => dist(q, p)));
@@ -317,7 +322,7 @@ export function StrengthDots({ rows, lanes, height = 360, who }: { rows: Strengt
     return {
       grid: G,
       tooltip: { ...L.TT, formatter: (p: { data: { name: string; gap: number } }) => `${p.data.name}: rated ${p.data.gap > 0 ? `${p.data.gap} above ${who ?? "you"}` : p.data.gap < 0 ? `${-p.data.gap} below ${who ?? "you"}` : "level"}` },
-      xAxis: { type: "value", ...L.AX, min: -gapMax, max: gapMax, interval: step, name: who ? `← rated below ${who}   ·   their rating minus ${who}'s   ·   above ${who} →` : "← rated below you   ·   their rating minus yours   ·   above you →",
+      xAxis: { type: "value", ...L.AX, min: -gapMax, max: gapMax, interval: step, name: axisName,
         nameLocation: "middle", nameGap: 34, nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: 13 }, splitLine: { lineStyle: { color: t.split } } },
       // the dots sit on a value axis; the format names come from a category axis whose rows line up with it
       yAxis: [{ type: "value", min: -0.5, max: lanes.length - 0.5, show: false },

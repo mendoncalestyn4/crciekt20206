@@ -690,10 +690,20 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
                     continue  # a wicket listed twice: keep the first (a later list belongs to something else)
                 fell.add(w)
                 FOW.append(dict(match_id=m.match_id, innings_no=inn.number, team=inn.team, wicket=w, score=score))
+            # two bowlers printed the same way in this innings ("S Acharya" and "S Acharya (2)", see _bowling_raw): a
+            # wicket printed "b Acharya" can't say which of them took it, so it is "S Acharya or S Acharya (2)", like
+            # "D Jansen or M Jansen", and goes to neither (found on the owner's save, 2 December)
+            # (only those who took a wicket in the innings can have taken it: one alone means it's theirs, as the
+            # reader decides "b Jansen", parser._assign_bowlers)
+            alike: dict[str, list[str]] = {}
+            for w, raw in zip(inn.bowling, _bowling_raw(inn)):
+                if w.wickets:
+                    alike.setdefault(w.player, []).append(raw)
             for b, raw in zip(inn.batting, _batting_raw(inn)):
                 player = fixes.rename(raw, inn.team)
                 # "D Jansen or M Jansen" (the card can't tell them apart) is renamed name by name
-                bowler = " or ".join(fixes.rename(x, inn.bowling_team) for x in b.bowler.split(" or ")) if b.bowler else ""
+                bowler = " or ".join(fixes.rename(y, inn.bowling_team) for x in b.bowler.split(" or ")
+                                     for y in sorted(alike.get(x, [x]), key=lambda n: (len(n), n))) if b.bowler else ""
                 key = f"{m.match_id}|{inn.number}|{b.position}"
                 fielder, resolved = b.fielder, b.fielder_resolved
                 if key in fixes.credits:

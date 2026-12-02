@@ -238,6 +238,43 @@ def test_the_key_guard_handles_every_kind_of_repeat():
     assert frames["problems"].problem.str.contains("appears twice").sum() == 5
 
 
+def test_a_wicket_printed_with_a_name_two_bowlers_share_goes_to_neither():
+    """Found on the owner's save (2 December): with two "S Acharya" taking wickets in one innings, "b Acharya" was all
+    put to the first, so his "who they get out" tiles counted the other's wickets too and the other had none. The card
+    can't say which of them took it, so it is "N Ali or N Ali (2)", like "b Jansen" with two Jansens, and the player
+    page's sentence says how many of their wickets the cards give to them alone. With only one of them taking wickets,
+    every one is his."""
+    from ccstats import analysis as A
+    from server import playerpage as PP
+    p = Path(__file__).parent / "fixtures" / "19_aug_2026-eng_v_pak_1st_tst.txt"
+    text = p.read_text().replace("N Shah", "N Ali").replace("b Shah", "b Ali")  # Pakistan now has two "N Ali"
+    c = Career.build("same", [("same_name.txt", text.encode())])
+    c.count_fielding = False
+    first = c.batting[(c.batting.innings_no == 1) & c.batting.out]
+    by_ali = first[first.dismissal.str.contains(r"\bb Ali\b")]
+    assert len(by_ali) == 5 and (by_ali.bowler == "N Ali or N Ali (2)").all()
+    assert not (c.batting.bowler.isin(["N Ali", "N Ali (2)"]) & (c.batting.innings_no == 1)).any()
+    ids = c.matches.match_id
+    for who in ("N Ali", "N Ali (2)"):
+        q = A.wicket_quality(c, ids, who)
+        mine = int(c.bowling[c.bowling.player == who].wickets.sum())
+        assert (q.get("total", 0)) <= mine
+        if q and q["total"] < mine:
+            shows = PP.page(c, who)
+            text_all = str(shows)
+            assert f"of the {q['total']} of their {mine} wickets the cards give to them alone" in text_all, who
+    # only one of the two taking wickets in England's second innings (Smith's wicket moved to Shah, who then has all
+    # five): every "b Ali" there is his, "N Ali (2)" (he bowled more, so bats lower), never the other
+    one = (p.read_text().replace("J Smith         b Ali   ", "J Smith         b Shah  ")
+           .replace("25     1     118    4", "25     1     118    5").replace("13     0     51     1", "13     0     51     0")
+           .replace("N Shah", "N Ali").replace("b Shah", "b Ali"))
+    c1 = Career.build("one", [("one.txt", one.encode())])
+    third = c1.batting[(c1.batting.innings_no == 3) & c1.batting.dismissal.str.contains(r"\bb Ali\b")]
+    assert len(third) == 5 and (third.bowler == "N Ali (2)").all()
+    w3 = c1.bowling[c1.bowling.innings_no == 3].set_index("player").wickets
+    assert (w3["N Ali (2)"], w3["N Ali"]) == (5, 0)
+
+
 def test_two_bowlers_with_the_same_printed_name_are_kept_apart():
     """WI v SL and RSA v BAN: two 'K Mendis' / 'M Hasan' in one XI, both bowling in
     the same innings.  That's not an error: like batting, the second is '(2)'."""

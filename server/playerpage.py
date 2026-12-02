@@ -1188,17 +1188,22 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     out["season_table"] = table(A.bowling_record(career, ids, player, by="season", season_of=season_of)
                                 .sort_values("season", ascending=False), "season", True)
     q = A.wicket_quality(career, ids, player)
+    tw = int(spells.wickets.sum())
+    # (a wicket the card can't give to one bowler, "b Smith" with C Smith and W Smith both taking wickets, goes to
+    # neither: then these are fewer than their wickets, and the sentence says so)
+    of_theirs = (f"of their {q['total']} wickets" if q and q["total"] == tw else
+                 f"of the {q['total']} of their {tw} wickets the cards give to them alone (the rest are printed with a "
+                 "name another bowler in the match shares)" if q else "")
     out["quality"] = None if not q else dict(
         rows=[dict(label="Top order (1-3)", value=q["top_order"]), dict(label="Middle order (4-7)", value=q["middle_order"]),
               dict(label="Tail (8-11)", value=q["tail"])],
-        shows=f"{q['top_seven_pct']:.0f}% of their {q['total']} wickets are specialist batters (positions 1-7): {q['top_order']} top "
+        shows=f"{q['top_seven_pct']:.0f}% {of_theirs} are specialist batters (positions 1-7): {q['top_order']} top "
               f"order, {q['middle_order']} middle order, {q['tail']} tail.",
         is_="Where the batters they got out bat: top order, middle order or tail.", best_label="Most wickets",
         best=SG.best_line([("Top order (1-3)", q["top_order"]), ("Middle order (4-7)", q["middle_order"]), ("Tail (8-11)", q["tail"])],
                           fmt=lambda v: f"{v:.0f} of {q['total']}"),
         for_="Shows whether their wickets are the ones that matter or mostly tail-enders.")
     bn = A.bunnies(career, ids, player).head(6)
-    tw = int(spells.wickets.sum())
     out["bunnies"] = None if bn.empty else dict(
         rows=[dict(label=r.player, value=int(r.dismissals)) for r in bn.itertuples()],
         shows=f"They have got {bn.player.iloc[0]} out {count(bn.dismissals.iloc[0], 'time')}, "
