@@ -167,6 +167,7 @@ function History({ d, run, busy, all }: { d: Page; run: Run; busy: boolean; all?
 // ------------------------------------------------------------------ Schedule
 function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep: string; run: Run; busy: boolean; go: (tab: string) => void }) {
   const team = d.team;
+  const badges = (b.rows ?? []).map((x) => x.badge).filter((x): x is string => Boolean(x));   // every badge in the table
   if (b.empty) return <>
     <Tile span={12}><Missing why={b.empty} /></Tile>
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} />
@@ -201,7 +202,8 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
         <tbody>{b.rows.map((r, i) => (
           <tr key={i} className={r.status === "next" ? "hi" : ""}>
             <td>{r.icon}</td>
-            <td>{r.badge && <Logo team={r.badge} size={36} />} <T>{r.series}</T>{r.auto && <span title="auto-added: not in your schedule, so added from the scorecards"> 🆕</span>}
+            {/* (a series with no picture keeps the picture's room, so every series name lines up: found with your logos) */}
+            <td><Logo team={r.badge || ""} size={36} room={badges} /> <T>{r.series}</T>{r.auto && <span title="auto-added: not in your schedule, so added from the scorecards"> 🆕</span>}
               {r.venue_note && <span title={r.venue_note}> 📍 {r.venue_real}</span>}</td>
             <td>{r.no}</td><td>{r.opponent}</td><td>{r.when}</td>
             <td>{r.chance && <span className={`lv ${r.chance.level}`} title={`win ${r.chance.win}%${r.chance.draw ? `, draw ${r.chance.draw}%` : ""}, lose ${r.chance.lose}%`}>

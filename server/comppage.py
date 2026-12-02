@@ -172,6 +172,8 @@ def _body(career, event, season, ids) -> dict:
             text = {"team", "bat_first", "chased", "form", "home_rec", "away_rec", "moved"}
 
             def cell(c, v):
+                if c == "form":     # (one line: W W L W W kept together, not broken over two: owner's screenshot)
+                    return "" if v is None or v != v else str(v).replace(" ", "\u00a0")
                 if c in text:
                     return "" if v is None or v != v else str(v)
                 if c == "nrr":

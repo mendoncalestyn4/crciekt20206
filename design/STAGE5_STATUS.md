@@ -111,3 +111,13 @@ is gone; it must be sent again** for the deep test, which then also covers the n
 - For step 6 (the owner's yes, 27 November): names that may be two players in different competitions (about 90, e.g.
   M Khan for Pakistan and a Bangladeshi domestic side) listed on Data check with the reason, for the owner's click;
   nothing changed by itself.
+
+## 2 December: the owner's requests during the deep test (stage 5 fixes)
+- **Every table column centred** ("I want each thing center aligned", from a screenshot of the IPL table): every column of
+  every table, words as well as numbers, centred under its heading; only the first column (the team or player) reads
+  from the left; notes lists and forms keep their sentences left. "Last 5" kept on one line. Checked by the alignment
+  rule on every page.
+- **The owner's logos built in** (sent 2 December; "put them rn"): the 288 pictures and the game's two lists in `logos/`
+  and inside the program, looked for last so a logo changed in the game still shows at once. The repository is public:
+  told to the owner, who chose to put them in now and make the repository private later. The 32 looks the owner picked
+  (18 and 23 October) are unchanged and land on these pictures; Namibia and Herat have no picture in the game's files.

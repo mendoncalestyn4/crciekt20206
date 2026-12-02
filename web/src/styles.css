@@ -115,6 +115,12 @@ table.c th, table.tv th { text-align: left; font: 400 19.9px 'Bebas Neue'; lette
 table.c td { padding: 9px 7px; border-top: 1px solid var(--edge); vertical-align: middle; }
 /* numbers centred under their headings (your choice of 1 December: "I want it center aligned") */
 table.c .r, table.tv .r { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* every column centred under its heading, words as well as numbers (your request of 2 December, the IPL table's "Won
+   batting 1st" 4/8 and the rest: "I want each thing center aligned"); only the first column, the team or player the
+   row is about, reads from the left. Lists of notes and the forms (Data check, problems, editing a fixture) keep their
+   sentences left, where centred lines would be hard to read. */
+table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td):not(:first-child) { text-align: center; }
+table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td):not(:first-child) > * { justify-content: center; }   /* (a badge-and-name row too) */
 table.c tr.me td { background: color-mix(in srgb, var(--orange) 13%, transparent); }
 table.c tr.me td:first-child { border-radius: 10px 0 0 10px; } table.c tr.me td:last-child { border-radius: 0 10px 10px 0; }
 table.c tr.tot td { border-top: 1.5px solid var(--edge); }
