@@ -66,10 +66,19 @@ def _decode(raw: bytes) -> str:
     return raw.decode("utf-8", "replace")
 
 
+def built_in() -> Path:
+    """Your logos as they were finalised, built into the Stats Pack (your request of 2 December: always seen, even
+    without the game's folder): the 'logos' folder beside the code, or inside the program when it's packaged."""
+    import sys
+    base = Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+    return base / "logos"
+
+
 def places(chosen, scorecards_folders, home) -> list[Path]:
     """Where to look for the editor files, in order: the folder you chose, the game's folder above each Scorecards
-    folder you watch (and the Scorecards folder), the Steam install folder, and a 'logos' folder in the Stats Pack's
-    own folder (home)."""
+    folder you watch (and the Scorecards folder), the Steam install folder, a 'logos' folder in the Stats Pack's own
+    folder (home), and last your logos built into the Stats Pack (so a logo you change in the game still shows at
+    once, and without the game's files they're still there)."""
     from .local import game_install_folders
     out: list[Path] = [Path(chosen)] if chosen else []
     for f in scorecards_folders:
@@ -77,6 +86,7 @@ def places(chosen, scorecards_folders, home) -> list[Path]:
             out += [Path(f).parent, Path(f)]
     out += game_install_folders()
     out.append(Path(home) / "logos")
+    out.append(built_in())
     return list(dict.fromkeys(out))
 
 

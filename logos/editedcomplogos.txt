@@ -1,0 +1,117 @@
+# ==========================================================================
+#  COMPETITION LOGOS
+# ==========================================================================
+#
+#  Every competition whose logo you can change is listed below, grouped by
+#  country (plus International and Network). A competition on its own line
+#  (just its name) keeps its original logo. To change a logo, add
+#  ' ; ' and a reference after the competition name:
+#
+#  IMPORTANT: the 'Country : Competition' name at the start of each line is the
+#  ORIGINAL name and is only used to identify the row. It is NOT affected if you
+#  rename the competition in the game. Leave it exactly as listed below — you do
+#  NOT need to change it to the new name — and only edit the part after the ' ; '.
+#
+#   1) Use ANOTHER competition's logo — put that competition's name (exactly
+#      as it is listed below, including the 'Country :' part) after the ' ; '.
+#      For example:
+#          Australia : One Day Cup          ; England : Challenge Trophy
+#
+#   2) Use YOUR OWN picture — save it as a PNG in the editor\complogos folder
+#      and put that file name (without .png) after the ' ; '. For example:
+#          Australia : One Day Cup          ; australiaonedaycupcl
+#      loads editor\complogos\australiaonedaycupcl.png. Tip: on the comp's
+#      screen, use the logo cog to export the current logo as a starting point.
+#
+#  To go back to the original logo, just delete the ' ; ...' part and leave the
+#  competition name on its own. Lines starting with '#' are comments. If a
+#  reference matches neither an original logo nor a file in editor\complogos, it
+#  is ignored.
+#
+#  If this file is deleted, a default version will be re-generated the next
+#  time you use the editor.
+# ==========================================================================
+
+# === England ===
+England : English FC League      ; englandenglishfcleaguecl
+England : Challenge Trophy       ; englandchallengetrophycl
+England : 20 Over Trophy         ; england20overtrophycl
+England : 100 Ball Trophy        ; england100balltrophycl
+
+# === Australia ===
+Australia : Australian League    ; australiaaustralianleaguecl
+Australia : One Day Cup          ; australiaonedaycupcl
+Australia : 20 Over Trophy       ; australia20overtrophycl
+
+# === India ===
+India : FC League                ; indiafcleaguecl
+India : One Day Cup              ; indiaonedaycupcl
+India : Domestic 20 Over         ; indiadomestic20overcl
+India : 20 Over League           ; india20overleaguecl
+
+# === New Zealand ===
+New Zealand : FC League          ; newzealandfcleaguecl
+New Zealand : One Day Cup        ; newzealandonedaycupcl
+New Zealand : 20 Over Trophy     ; newzealand20overtrophycl
+
+# === South Africa ===
+South Africa : FC League         ; southafricafcleaguecl
+South Africa : One Day Cup       ; southafricaonedaycupcl
+South Africa : Domestic 20 Over  ; southafricadomestic20overcl
+South Africa : Provincial 20 Over ; southafricaprovincial20overcl
+South Africa : 20 Over Trophy    ; southafrica20overtrophycl
+
+# === West Indies ===
+West Indies : 4 Day Competition  ; westindies4daycompetitioncl
+West Indies : 50 Over            ; westindies50overcl
+West Indies : 20 Over Trophy     ; westindies20overtrophycl
+
+# === Pakistan ===
+Pakistan : FC League             ; pakistanfcleaguecl
+Pakistan : Dept Cup              ; pakistandeptcupcl
+Pakistan : One Day Cup           ; pakistanonedaycupcl
+Pakistan : 20 Over Trophy        ; pakistan20overtrophycl
+Pakistan : Super Cup             ; pakistansupercupcl
+
+# === Bangladesh ===
+Bangladesh : FC League           ; bangladeshfcleaguecl
+Bangladesh : One Day Cup         ; bangladeshonedaycupcl
+Bangladesh : Domestic 20 Over    ; bangladeshdomestic20overcl
+Bangladesh : 20 Over Trophy      ; bangladesh20overtrophycl
+
+# === Afghanistan ===
+Afghanistan : FC League          ; afghanistanfcleaguecl
+Afghanistan : One Day Cup        ; afghanistanonedaycupcl
+Afghanistan : Domestic 20 Over   ; afghanistandomestic20overcl
+Afghanistan : 20 Over Trophy     ; afghanistan20overtrophycl
+
+# === Ireland ===
+Ireland : FC League              ; irelandfcleaguecl
+Ireland : One Day Cup            ; irelandonedaycupcl
+Ireland : Domestic 20 Over       ; irelanddomestic20overcl
+
+# === Sri Lanka ===
+Sri Lanka : FC League            ; srilankafcleaguecl
+Sri Lanka : One Day Cup          ; srilankaonedaycupcl
+Sri Lanka : Domestic 20 Over     ; srilankadomestic20overcl
+Sri Lanka : 20 Over Trophy       ; srilanka20overtrophycl
+
+# === Zimbabwe ===
+Zimbabwe : FC League             ; zimbabwefcleaguecl
+Zimbabwe : One Day Cup           ; zimbabweonedaycupcl
+Zimbabwe : Domestic 20 Over      ; zimbabwedomestic20overcl
+
+# === International ===
+International : Test Match       ; internationaltestmatchcl
+International : One Day International
+International : 20 Over International
+International : World Cup        ; internationalworldcupcl
+International : World Cup 20 Over ; internationalworldcup20overcl
+International : Tri Tournament
+International : Tri Tournament 20 Over
+International : Champions Trophy ; internationalchampionstrophycl
+International : Asia Cup         ; internationalasiacupcl
+International : Asia Cup 20 Over ; internationalasiacup20overcl
+
+# === Network (online play) — all network match types use the same logo ===
+Network : Network

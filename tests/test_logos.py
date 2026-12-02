@@ -230,7 +230,8 @@ def test_where_logos_are_looked_for_and_how_they_are_drawn_on_each_page(tmp_path
     sc = tmp_path / "Cricket Captain 2026" / "Scorecards"
     got = LG.places(str(tmp_path / "mine"), [str(sc), "", str(sc)], tmp_path / "home")
     assert got[:3] == [tmp_path / "mine", sc.parent, sc]
-    assert got[3:-1] == L.game_install_folders() and got[-1] == tmp_path / "home" / "logos"
+    # (then your logos built into the Stats Pack, last: 2 December)
+    assert got[3:-2] == L.game_install_folders() and got[-2] == tmp_path / "home" / "logos" and got[-1] == LG.built_in()
     assert LG.places("", [], tmp_path)[0] == L.game_install_folders()[0]
     for style in ("plain", "inside", "whole", "line", "C", "D"):
         assert LG.look_on(style, dark=True) == style
@@ -251,3 +252,21 @@ def test_a_logo_as_a_png_file_and_a_stamp_that_sees_changes(tmp_path):
     t = found["emblem_list"].stat().st_mtime_ns + 5_000_000_000
     os.utime(found["emblem_list"], ns=(t, t))
     assert LG.stamp(found) != before   # a file edited in the game: the logos are matched again
+
+
+def test_your_finalised_logos_are_built_in_and_looked_for_last(tmp_path):
+    """Your request of 2 December: your logos are built into the Stats Pack so they're always seen; the game's own
+    folder still comes first (a logo changed in the game shows at once). Every look you picked lands on one of them,
+    in that look, and Pamir Legends and Maiwand Champions are swapped back."""
+    from pathlib import Path
+    here = Path(__file__).resolve().parent.parent / "logos"
+    assert LG.built_in() == here and (here / "emblems").is_dir() and (here / "complogos").is_dir()
+    order = LG.places("", [str(tmp_path / "Game" / "Scorecards")], tmp_path / "home")
+    assert order[-1] == here and order.index(tmp_path / "Game") < order.index(here)
+    book = LG.LogoBook(LG.find([here]))
+    assert len(list((here / "emblems").glob("*.png"))) + len(list((here / "complogos").glob("*.png"))) == 288
+    for name, look in LG.STYLES.items():
+        p = book.team(name) or book.comp(name)
+        assert p is not None and book.style(p) == look, name
+    assert book.team("Pamir Legends").name == "maiwandem.png" and book.team("Maiwand Champions").name == "pamirem.png"
+    assert book.team("Namibia") is None and book.team("Herat") is None   # no picture in the game's files: none shown

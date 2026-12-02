@@ -5,7 +5,7 @@ name: Build the program
 
 on:
   push:
-    paths: ["desktop/**", "server/**", "ccstats/**", "web/dist/**", "tools/build_program.py", "tools/program_entry.py",
+    paths: ["desktop/**", "server/**", "ccstats/**", "web/dist/**", "logos/**", "tools/build_program.py", "tools/program_entry.py",
             "design/WHATS_NEW.json", "requirements.txt", ".github/workflows/program.yml"]
   workflow_dispatch:
     inputs:

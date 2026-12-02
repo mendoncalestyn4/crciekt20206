@@ -34,6 +34,7 @@ def main(run: str = "0") -> None:
                     "--name", NAME, "--icon", str(ROOT / "desktop" / "icon" / "stats-pack.ico"),
                     "--paths", str(ROOT),
                     "--add-data", f"{ROOT / 'web' / 'dist'}{sep}web/dist",
+                    "--add-data", f"{ROOT / 'logos'}{sep}logos",          # your logos, built in (2 December)
                     "--add-data", f"{ROOT / 'desktop' / 'build.json'}{sep}desktop",
                     "--collect-submodules", "ccstats", "--collect-submodules", "server",
                     "--collect-submodules", "desktop", "--collect-submodules", "uvicorn",

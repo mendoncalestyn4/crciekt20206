@@ -1,0 +1,296 @@
+# ==========================================================================
+#  TEAM EMBLEMS
+# ==========================================================================
+#
+#  Every team whose emblem you can change is listed below, grouped by
+#  country. A team on its own line (just its name) keeps its original
+#  emblem. To change a team's emblem, add  ' ; '  and a reference
+#  after its name:
+#
+#  IMPORTANT: the team name at the start of each line is the ORIGINAL name and
+#  is only used to identify the row. It is NOT affected if you rename the team
+#  in the game. Leave it exactly as listed below — you do NOT need to change it
+#  to the new name — and only edit the part after the ' ; '.
+#
+#   1) Use ANOTHER team's emblem — put that team's name (exactly as it is
+#      listed below) after the ' ; '. For example, to give Essex the
+#      Lancashire emblem:
+#          Essex                            ; Lancashire
+#
+#   2) Use YOUR OWN picture — save it as a PNG in the editor\emblems folder,
+#      named ending in 'em', and put that name after the ' ; '. For example:
+#          Essex                            ; essexem
+#      loads editor\emblems\essexem.png. Tip: on a team's info screen, use
+#      the emblem cog to export the current emblem as a starting point.
+#
+#  To go back to the original emblem, just delete the ' ; ...' part and leave
+#  the team name on its own. Lines starting with '#' are comments. If a
+#  reference matches neither an original emblem nor a file in editor\emblems,
+#  it is ignored.
+#
+#  If this file is deleted, a default version will be re-generated the next
+#  time you use the editor.
+# ==========================================================================
+
+# === International ===
+Afghanistan                      ; afghanistanem
+Australia                        ; australiaem
+Bangladesh                       ; bangladeshem
+Canada                           ; canadaem
+Denmark                          ; denmarkem
+England                          ; englandem
+Hong Kong                        ; hongkongem
+India                            ; indiaem
+Ireland                          ; irelandem
+Italy                            ; italyem
+Kenya                            ; kenyaem
+Nepal                            ; nepalem
+Netherlands                      ; netherlandsem
+New Zealand                      ; newzealandem
+Oman                             ; omanem
+Pakistan                         ; pakistanem
+Scotland                         ; scotlandem
+South Africa                     ; southafricaem
+Sri Lanka                        ; srilankaem
+UAE                              ; uaeem
+USA                              ; usaem
+Uganda                           ; ugandaem
+West Indies                      ; westindiesem
+Zimbabwe                         ; zimbabweem
+Bermuda                          ; bermudaem
+Malaysia                         ; malaysiaem
+Namibia
+Nigeria                          ; nigeriaem
+Papua New Guinea                 ; papuanewguineaem
+Saudi Arabia                     ; saudiarabiaem
+Singapore                        ; singaporeem
+World XI A                       ; worldxiaem
+World XI B                       ; worldxibem
+
+# === Australia ===
+Adelaide                         ; adelaideem
+Brisbane                         ; brisbaneem
+Hobart                           ; hobartem
+Melbourne Green                  ; melbournegreenem
+Melbourne Red                    ; melbourneredem
+Perth                            ; perthem
+Sydney Green                     ; sydneygreenem
+Sydney Pink                      ; sydneypinkem
+Cricket Australia XI             ; cricketaustraliaxiem
+Australian Chairman's XI         ; australianchairmansxiem
+Prime Minister's XI              ; primeministersxiem
+New South Wales                  ; newsouthwalesem
+Queensland                       ; queenslandem
+South Australia                  ; southaustraliaem
+Tasmania                         ; tasmaniaem
+Victoria                         ; victoriaem
+Western Australia                ; westernaustraliaem
+
+# === South Africa ===
+Boland                           ; bolandem
+Border                           ; borderem
+Eastern Province                 ; easternprovinceem
+Easterns                         ; easternsem
+Free State                       ; freestateem
+Gauteng                          ; gautengem
+KZulu-Natal Coastal              ; kzulunatalcoastalem
+KZulu-Natal Inland               ; kzulunatalinlandem
+Limpopo                          ; limpopoem
+Mpumalanga                       ; mpumalangaem
+North West                       ; northwestem
+Northern Cape                    ; northerncapeem
+Northerns                        ; northernsem
+SW Districts                     ; swdistrictsem
+Western Province                 ; westernprovinceem
+SA Under-19s                     ; saunder19sem
+Cape Town                        ; capetownem
+Durban                           ; durbanem
+Eastern Cape                     ; easterncapeem
+Johannesburg                     ; johannesburgem
+Paarl                            ; paarlem
+Pretoria                         ; pretoriaem
+
+# === India ===
+Bangalore                        ; bangaloreem
+Chennai                          ; chennaiem
+Delhi                            ; delhiem
+Gujarat                          ; gujaratem
+Hyderabad                        ; hyderabadem
+Kolkata                          ; kolkataem
+Lucknow                          ; lucknowem
+Mumbai                           ; mumbaiem
+Punjab                           ; punjabem
+Rajasthan                        ; rajasthanem
+Andhra                           ; andhraem
+Arunachal Pradesh                ; arunachalpradeshem
+Assam                            ; assamem
+Baroda                           ; barodaem
+Bengal                           ; bengalem
+Bihar                            ; biharem
+Chandigarh                       ; chandigarhem
+Chhattisgarh                     ; chhattisgarhem
+Delhi CC                         ; delhiccem
+Goa                              ; goaem
+Gujarat CC                       ; gujaratccem
+Haryana                          ; haryanaem
+Himachal Pradesh                 ; himachalpradeshem
+Hyderabad CC                     ; hyderabadccem
+Jammu and Kashmir                ; jammuandkashmirem
+Jharkhand                        ; jharkhandem
+Karnataka                        ; karnatakaem
+Kerala CC                        ; keralaccem
+Madhya Pradesh                   ; madhyapradeshem
+Maharashtra                      ; maharashtraem
+Manipur                          ; manipurem
+Meghalaya                        ; meghalayaem
+Mizoram                          ; mizoramem
+Mumbai CC                        ; mumbaiccem
+Nagaland                         ; nagalandem
+Odisha                           ; odishaem
+Puducherry                       ; puducherryem
+Punjab CC                        ; punjabccem
+Railways                         ; railwaysem
+Rajasthan CC                     ; rajasthanccem
+Saurashtra                       ; saurashtraem
+Services                         ; servicesem
+Sikkim                           ; sikkimem
+Tamil Nadu                       ; tamilnaduem
+Tripura                          ; tripuraem
+Uttar Pradesh                    ; uttarpradeshem
+Uttarakhand                      ; uttarakhandem
+Vidarbha                         ; vidarbhaem
+
+# === Zimbabwe ===
+Manicaland                       ; manicalandem
+Mashonaland                      ; mashonalandem
+Masvingo                         ; masvingoem
+Matabeleland                     ; matabelelandem
+Midlands                         ; midlandsem
+
+# === New Zealand ===
+Auckland                         ; aucklandem
+Canterbury                       ; canterburyem
+Central Districts                ; centraldistrictsem
+Northern Districts               ; northerndistrictsem
+Otago                            ; otagoem
+Wellington                       ; wellingtonem
+
+# === Pakistan ===
+Hyderabad PL                     ; hyderabadplem
+Islamabad                        ; islamabadem
+Karachi                          ; karachiem
+Lahore                           ; lahoreem
+Multan                           ; multanem
+Peshawar                         ; peshawarem
+Quetta                           ; quettaem
+Rawalpindi                       ; rawalpindiem
+Abbottabad                       ; abbottabadem
+Bahawalpur                       ; bahawalpurem
+Faisalabad                       ; faisalabadem
+Islamabad CC                     ; islamabadccem
+Karachi Blues                    ; karachibluesem
+Lahore Whites                    ; lahorewhitesem
+Multan CC                        ; multanccem
+Peshawar CC                      ; peshawarccem
+Sialkot CC                       ; sialkotccem
+Tribal Areas                     ; tribalareasem
+
+# === Sri Lanka ===
+Colombo                          ; colomboem
+Dambulla                         ; dambullaem
+Galle                            ; galleem
+Jaffna                           ; jaffnaem
+Kandy                            ; kandyem
+Ace Capital CC                   ; acecapitalccem
+Badureliya                       ; badureliyaem
+Bloomfield                       ; bloomfieldem
+Burgher                          ; burgherem
+Chilaw Marians                   ; chilawmariansem
+Colombo CC                       ; colomboccem
+Colts                            ; coltsem
+Kurunegala Youth                 ; kurunegalayouthem
+Moors                            ; moorsem
+Nondescripts                     ; nondescriptsem
+Nugegoda SWC                     ; nugegodaswcem
+Panadura                         ; panaduraem
+Police                           ; policeem
+Tamil Union                      ; tamilunionem
+Sinhalese                        ; sinhaleseem
+
+# === West Indies ===
+Antigua and Barbuda              ; antiguaandbarbudaem
+Barbados                         ; barbadosem
+Guyana                           ; guyanaem
+Jamaica                          ; jamaicaem
+Leeward Islands                  ; leewardislandsem
+Trinidad and Tobago              ; trinidadandtobagoem
+Windward Islands                 ; windwardislandsem
+Barbados CC                      ; barbadosccem
+Campuses & Colleges              ; campusesandcollegesem
+Guyana CC                        ; guyanaccem
+Jamaica CC                       ; jamaicaccem
+Leeward Islands CC               ; leewardislandsccem
+Trinidad & Tobago CC             ; trinidadandtobagoccem
+Windward Islands CC              ; windwardislandsccem
+West Indies Academy              ; westindiesacademyem
+
+# === England ===
+Derbyshire                       ; derbyshireem
+Durham                           ; durhamem
+Essex                            ; essexem
+Glamorgan                        ; glamorganem
+Gloucestershire                  ; gloucestershireem
+Hampshire                        ; hampshireem
+Kent                             ; kentem
+Lancashire                       ; lancashireem
+Leicestershire                   ; leicestershireem
+Middlesex                        ; middlesexem
+Northamptonshire                 ; northamptonshireem
+Nottinghamshire                  ; nottinghamshireem
+Somerset                         ; somersetem
+Surrey                           ; surreyem
+Sussex                           ; sussexem
+Warwickshire                     ; warwickshireem
+Worcestershire                   ; worcestershireem
+Yorkshire                        ; yorkshireem
+Birmingham                       ; birminghamem
+Cardiff                          ; cardiffem
+Leeds                            ; leedsem
+London Blue                      ; londonblueem
+London Green                     ; londongreenem
+Manchester                       ; manchesterem
+Nottingham                       ; nottinghamem
+Southampton                      ; southamptonem
+
+# === Bangladesh ===
+Chittagong                       ; chittagongem
+Dhaka                            ; dhakaem
+Noakhali                         ; noakhaliem
+Rajshahi                         ; rajshahiem
+Rangpur                          ; rangpurem
+Sylhet                           ; sylhetem
+Barisal CC                       ; barisalccem
+Chattogram CC                    ; chattogramccem
+Dhaka CC                         ; dhakaccem
+Khulna CC                        ; khulnaccem
+Mymensingh CC                    ; mymensinghccem
+Rajshahi CC                      ; rajshahiccem
+Rangpur CC                       ; rangpurccem
+Sylhet CC                        ; sylhetccem
+
+# === Ireland ===
+Leinster                         ; leinsterem
+Munster                          ; munsterem
+North West (IRE)                 ; northwestireem
+Northern CU                      ; northerncuem
+
+# === Afghanistan ===
+Herat
+Jalalabad                        ; jalalabadem
+Kabul                            ; kabulem
+Kandahar                         ; kandaharem
+Mazar-i-Sharif                   ; mazarisharifem
+Hindukush                        ; hindukushem
+Mah-e-Par                        ; maheparem
+Maiwand                          ; maiwandem
+Pamir                            ; pamirem
