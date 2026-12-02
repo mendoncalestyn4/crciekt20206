@@ -129,3 +129,19 @@ is gone; it must be sent again** for the deep test, which then also covers the n
 2. Speed on a quiet machine; the final pass (full tests, browser tests, frozen copies, every page once more) and the
    frozen copy of the save; the sign-off list. (No screenshots at the end: the owner, 2 December.)
 3. The owner's save (`save2038`) and logo zip are in the session scratchpad; if it was cleared, unzip both uploads again.
+
+## 2 December, evening: stage 5 and the switch-over finished
+- Every test here 1,763 passed with the old site's packages hidden (the two left failing opened the old site: moved to
+  the new site); Tests on Windows and Build the program green on the final version.
+- Every page of the save with the owner's logos (both halves, 2,404 looks at every width, in the owner's colours, dark,
+  night and every team's look): 0 problems.
+- The long run (29 matches arriving over 1.4 hours while pages open): 0 problems; the career exactly the one reading
+  every card at once gives; memory settled at about 2.1 GB. Pages grew slower as matches kept arriving: stage 6's
+  (the owner, 2 December: slow pages are stage 6's job), with every slow page timed in plan section 24 and the check
+  for it kept (tools/deeptest/deep8d.py). The speed check moves to stage 6 with it.
+- Found and fixed on the way: two old-site tests moved to the new site; three lines the switch-over had dropped (Data
+  check's name files line and "No name is used by two players", My team's link to Fixtures; every other sentence the
+  old pages built in lists checked: none else missing); Hall of fame → Firsts taking three minutes on first open
+  (the rankings history in one pass, every list the same, tested).
+- The frozen copy of the save kept outside the repository (176 answers of the final stage 5 version, 0 errors), for
+  stage 6's speed work to be checked against.
