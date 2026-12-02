@@ -6,7 +6,7 @@ import type { Bar, FormT, Pair, RecordTableT } from "../api";
 import { f1, ord, rnd, fx } from "../format";
 import { useTheme } from "../theme";
 import { FEW, Name } from "./base";
-import { alpha } from "./charts";
+import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
 
@@ -66,8 +66,12 @@ export function PairedBars({ rows, me, unit = "", dec = 1, others = "Everyone he
  *  over all of them dashed. */
 export function FormBars({ f, unit }: { f: FormT; unit: "runs" | "wickets" }) {
   const t = useTheme();
+  const [box, w] = useWidth();
   const option = useMemo<Option>(() => {
     const L = look(t), n = f.values.length;
+    // every how-many-th one is numbered under the bars: as many as fit the chart's width, about 40px a number (found on
+    // the owner's save: 130 Tests in a third-width tile ran the numbers together)
+    const fit = Math.max(2, Math.floor((Math.max(w, 240) - 52) / 40));
     const col = (v: number) => (unit === "runs" ? (v >= 100 ? t.win : v >= 50 ? alpha(t.win, 0.75) : alpha(t.led, 0.6)) : v >= 4 ? t.win : alpha(t.led, 0.6));
     return {
       grid: { left: 36, right: 14, top: 18, bottom: 22 },
@@ -75,7 +79,7 @@ export function FormBars({ f, unit }: { f: FormT; unit: "runs" | "wickets" }) {
         const i = ps[0]?.dataIndex ?? 0, r = f.rolling[i];
         return `${f.labels[i] ?? ""}${r != null ? `<br/><span style="opacity:.75">${unit === "runs" ? "average" : "wickets an innings"} over the last ${f.window}: ${unit === "runs" ? f1(r) : fx(r, 2)}</span>` : ""}`; } },
       xAxis: { type: "category", data: f.values.map((_, i) => String(i + 1)), ...L.AX, splitLine: { show: false },
-        axisLabel: { ...L.AX.axisLabel, interval: n > 40 ? Math.ceil(n / 20) - 1 : n > 20 ? 1 : 0 } },
+        axisLabel: { ...L.AX.axisLabel, interval: Math.max(0, Math.ceil(n / fit) - 1) } },
       yAxis: { ...L.AX, axisLine: { show: false }, minInterval: 1 },
       series: [
         { type: "bar", barWidth: n > 60 ? "70%" : "58%", cursor: "pointer", data: f.values.map((v, i) => ({ value: v, match: f.ids?.[i], itemStyle: { color: col(v), borderRadius: 0 } })) },
@@ -84,8 +88,8 @@ export function FormBars({ f, unit }: { f: FormT; unit: "runs" | "wickets" }) {
             data: [{ yAxis: f.overall }] } } : {}) },
       ],
     };
-  }, [t, f, unit]);
-  return <EChart option={option} height={300} label="Form" />;
+  }, [t, f, unit, w]);
+  return <div ref={box}><EChart option={option} height={300} label="Form" /></div>;
 }
 
 /** Conversion: the share of innings reaching each score (the player's line, everyone here as grey dots), the key marks
@@ -115,25 +119,39 @@ export function Funnel({ rows }: { rows: { mark: number; pct: number | null; all
 /** One number a match: green for a win. */
 export function ImpactBars({ rows }: { rows: { label: string; value: number; won: boolean; note: string; id?: string }[] }) {
   const t = useTheme();
+  const [box, w] = useWidth();
   const option = useMemo<Option>(() => {
     const L = look(t), n = rows.length;
+    // every how-many-th one is numbered under the bars: as many as fit the chart's width, about 40px a number (found on
+    // the owner's save: 130 Tests in a third-width tile ran the numbers together)
+    const fit = Math.max(2, Math.floor((Math.max(w, 240) - 52) / 40));
     return {
       grid: { left: 40, right: 12, top: 14, bottom: 22 },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.label}: <b>${r.value}</b> (${r.note})${r.won ? " · won" : ""}` : ""; } },
       xAxis: { type: "category", data: rows.map((_, i) => String(i + 1)), ...L.AX, splitLine: { show: false },
-        axisLabel: { ...L.AX.axisLabel, interval: n > 40 ? Math.ceil(n / 20) - 1 : n > 20 ? 1 : 0 } },
+        axisLabel: { ...L.AX.axisLabel, interval: Math.max(0, Math.ceil(n / fit) - 1) } },
       yAxis: { ...L.AX, axisLine: { show: false } },
       series: [{ type: "bar", barWidth: "60%", cursor: "pointer", data: rows.map((r) => ({ value: r.value, match: r.id, itemStyle: { color: r.won ? t.win : alpha(t.led, 0.6), borderRadius: 0 } })) }],
     };
-  }, [t, rows]);
-  return <EChart option={option} height={280} label="Match impact" />;
+  }, [t, rows, w]);
+  return <div ref={box}><EChart option={option} height={280} label="Match impact" /></div>;
 }
 
 /** Where they finished each season for runs and wickets (1 at the top). */
 export function RankLines({ rows }: { rows: { season: string; runs_rank: number | null; runs_of: number | null; wickets_rank: number | null; wickets_of: number | null }[] }) {
   const t = useTheme();
+  const [box, w] = useWidth();
   const option = useMemo<Option>(() => {
     const L = look(t), most = Math.max(...rows.map((r) => Math.max(r.runs_of ?? 0, r.wickets_of ?? 0)), 2);
+    // every season's rank is written on the chart while there's room (about 44px a season); with more seasons than fit,
+    // only each line's best and latest (every one stays on hover; found on the owner's save: 15 seasons piled up)
+    const roomy = (Math.max(w, 240) - 64) / Math.max(rows.length, 1) >= 44;
+    const shown = (key: "runs_rank" | "wickets_rank") => {
+      const vals = rows.map((r) => r[key]), have = vals.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0);
+      if (roomy || !have.length) return new Set(have);
+      const best = have.reduce((a, b) => ((vals[b] as number) < (vals[a] as number) ? b : a));
+      return new Set([best, have[have.length - 1]]);
+    };
     const pad = Math.max(0.6, (most - 1) * 0.15);   // room for a label above the best rank and below the worst
     // each season's two labels move apart: the higher point's above it, the lower point's below (in a big competition a
     // 6th and a 71st can sit close together)
@@ -142,10 +160,10 @@ export function RankLines({ rows }: { rows: { season: string; runs_rank: number 
       const mine = r[key], theirs = r[other(key)];
       return mine == null || theirs == null ? dflt : mine <= theirs ? "top" : "bottom";
     };
-    const line = (name: string, key: "runs_rank" | "wickets_rank", c: string, dflt: "top" | "bottom") => ({ type: "line", name,
-      data: rows.map((r) => ({ value: r[key], label: { position: at(r, key, dflt) } })), symbol: "circle", symbolSize: 10,
+    const line = (name: string, key: "runs_rank" | "wickets_rank", c: string, dflt: "top" | "bottom") => { const on = shown(key); return { type: "line", name,
+      data: rows.map((r, i) => ({ value: r[key], label: { show: on.has(i), position: at(r, key, dflt) } })), symbol: "circle", symbolSize: 10,
       lineStyle: { color: c, width: 3 }, itemStyle: { color: c }, connectNulls: true,
-      label: { show: true, ...L.VAL(14), color: c, formatter: (p: { value: number | null }) => (p.value == null ? "" : ord(p.value)) } });
+      label: { show: true, ...L.VAL(14), color: c, formatter: (p: { value: number | null }) => (p.value == null ? "" : ord(p.value)) } }; };
     return {
       legend: { top: 0, left: 0, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(14) }, itemWidth: 16, itemHeight: 10 },
       grid: { left: 44, right: 20, top: 40, bottom: 34 },
@@ -156,8 +174,8 @@ export function RankLines({ rows }: { rows: { season: string; runs_rank: number 
       series: [...(rows.some((r) => r.runs_rank != null) ? [line("Rank by runs", "runs_rank", t.led, "top")] : []),
         ...(rows.some((r) => r.wickets_rank != null) ? [line("Rank by wickets", "wickets_rank", t.blue, "bottom")] : [])],
     };
-  }, [t, rows]);
-  return <EChart option={option} height={280} label="Rank over time" />;
+  }, [t, rows, w]);
+  return <div ref={box}><EChart option={option} height={280} label="Rank over time" /></div>;
 }
 
 /** The standard batting or bowling table: hover a column name for what it means. */

@@ -163,7 +163,7 @@ export function RankRace({ elo, team, height = 360 }: { elo: Elo; team: string |
 }
 
 /** The width of a chart's box, kept up to date (for pieces that place their own labels). */
-function useWidth(): [RefObject<HTMLDivElement | null>, number] {
+export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   useEffect(() => {

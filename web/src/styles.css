@@ -755,7 +755,10 @@ td.bold .tn, td.bold { font-weight: 800; }
 .drops .drops.one { display: contents; }
 .drops + .field, .drops + .note { margin-top: 14px; }
 .drops .drop.wide { grid-column: span 2; }
-.drops.row { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 280px); grid-template-columns: none; }
+/* (the player page's choices in one row that wraps when they don't all fit: with Series, Opponent and Clear filters too it
+   ran 20px past a 1280 screen on the owner's save) */
+.drops.row { display: flex; flex-wrap: wrap; width: 100%; }
+.drops.row > *, .drops.row > .drops.one > * { flex: 1 1 210px; max-width: 280px; }
 .drop input.typed { width: 100%; min-width: 0; flex: none; }
 .drop input.typed.num { width: 120px; }
 
