@@ -1792,7 +1792,10 @@ program started (later opens are quick: the answer is kept). Stage 6's "first op
 | Matches 1 to 5 (the getting-ready still running) | 4.7 s | 58 s |
 | Matches 6 to 10 | 0.4 s | 33 s |
 | Matches 11 to 15 | 3.4 s | 88 s |
+| Matches 16 to 20 | 6.9 s | 41 s |
+| Matches 21 to 25 | 13.5 s | 51 s |
 
-(The rest of the long run is added when it ends.) A new match makes the pages be worked out again for the bigger
+The long run's end checks passed (29 matches in 1.4 hours, the career exactly the one reading every card at once gives,
+memory settled at about 2.1 GB), but pages grew slower as matches kept arriving: worked out page by page next. A new match makes the pages be worked out again for the bigger
 career; step 7 (the heavy sums for a new match done the moment the folder changes) and step 2 (the page you open goes
 first) are what this needs. The aim: a new match never makes the page you're on wait.
