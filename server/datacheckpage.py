@@ -19,12 +19,29 @@ INTRO = ("The scorecards leave a few things unclear. Each one is explained below
          "can be undone under Your changes.")
 
 
-def page(career, q: dict, state: dict) -> dict:
+def page(career, q: dict, state: dict, folder: str = "") -> dict:
     tab = q.get("tab", "") if q.get("tab", "") in TABS else TABS[0]
     sm = kept(career, ("dc-summary",), lambda: DC.summary(career))
+    where = name_files_line(folder)     # looked for each time (not kept): a name file can be added while the site runs
+    if where:
+        sm = {**sm, "fine": [*sm["fine"], where]}
     out = dict(tabs=TABS, tab=tab, intro=INTRO, summary=sm, state=dict(state))
     out["body"] = kept(career, ("dc-tab", tab), lambda: _body(career, tab))
     return out
+
+
+def name_files_line(folder: str) -> str:
+    """Where the game's name files (editcompnames.txt, editteamnames.txt) were read from, as the old Data check said;
+    nothing when there are none or the career's folder can't be read."""
+    if not folder:
+        return ""
+    from ccstats import local as L
+    from ccstats import names as NM
+    try:
+        files = NM.find_edit_files(folder, also=tuple(L.game_install_folders()))
+    except (OSError, ValueError, TypeError):
+        return ""
+    return ("ℹ️ Names from your name files in " + ", ".join(sorted({str(p.parent) for p in files.values()}))) if files else ""
 
 
 def _body(career, tab: str) -> dict:

@@ -509,7 +509,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     async def datacheck_(request: Request):
         if request.method == "GET":
             q = request.query_params
-            data = await _with_career(lambda c: datacheckpage.page(c, dict(q), DCSTATE))()
+            data = await _with_career(lambda c: datacheckpage.page(
+                c, dict(q), DCSTATE, getattr(site.settings(c.name), "folder", "") or ""))()
             return _json(data) if data is not None else _error("No career is open yet.", 404)
         try:
             b = await _body(request)

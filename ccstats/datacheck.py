@@ -91,7 +91,8 @@ def summary(career) -> dict:
         names_ = sorted(unknown.competition.unique())
         fine.append(f"ℹ️ {len(unknown)} game{'s' if len(unknown) > 1 else ''} in competitions the site doesn't know by name "
                     f"({', '.join(names_[:4])}{' …' if len(names_) > 4 else ''}): each is a section of its own, with its "
-                    "format read from the scorecards")
+                    "format read from the scorecards. Renamed one in the game? Keep your name files in the game's "
+                    "folder, beside the Scorecards folder")
     n_changes = (len(fx.merges) + len(fx.splits) + len(fx.include) + len(fx.exclude) + len(fx.keep_together)
                  + len(fx.keep_apart) + (len(joined) if joined is not None else 0))
     counts = {"Shared names": int(auto.player.nunique()) + len(shared),

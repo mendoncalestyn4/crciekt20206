@@ -379,15 +379,18 @@ def test_a_renamed_world_xi_is_still_a_world_xi(tmp_path, fresh_names):
 
 
 def test_the_data_check_page_says_which_names_it_could_not_place(monkeypatch, tmp_path):
-    from streamlit.testing.v1 import AppTest
+    """Data check (the new site's page) names the competitions it doesn't know and where the name files were read."""
+    from server import datacheckpage as DCP
     cards = [("a.txt", card("T20", "Somerset", "Surrey", "Somerset Summer Bash", "4 Jul 2027")),
              ("b.txt", card("T20", "Somerset", "Surrey", "T20 Blast", "6 Jul 2027"))]
     career = Career.build("dc-names", [(n, t.encode()) for n, t in cards])
     monkeypatch.setattr(NM, "find_edit_files", lambda folder, also=(): {"comp": tmp_path / NM.COMP_FILE})
-    at = AppTest.from_file(str(HERE.parent / "views" / "data_check.py"), default_timeout=60)
-    at.session_state["career_obj"] = career
-    at.run()
-    assert not at.exception, at.exception
-    text = " ".join(m.value for m in at.markdown)
+    fine = DCP.page(career, {}, {}, str(tmp_path / "Scorecards"))["summary"]["fine"]
+    text = " · ".join(fine)
     assert "1 game in competitions the site doesn't know by name (Somerset Summer Bash)" in text
-    assert f"Names from your name files in `{tmp_path}`" in text
+    assert "Renamed one in the game? Keep your name files in the game's folder" in text
+    assert f"Names from your name files in {tmp_path}" in text
+    # no name files, or no folder: nothing said about them
+    monkeypatch.setattr(NM, "find_edit_files", lambda folder, also=(): {})
+    assert not [f for f in DCP.page(career, {}, {}, str(tmp_path))["summary"]["fine"] if f.startswith("ℹ️ Names from your name files")]
+    assert not [f for f in DCP.page(career, {}, {}, "")["summary"]["fine"] if f.startswith("ℹ️ Names from your name files")]
