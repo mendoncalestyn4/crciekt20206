@@ -673,3 +673,27 @@ def test_every_stat_has_one_name_and_dash_for_what_doesnt_apply(browser, site, p
         assert problems == [], problems
     finally:
         pg.close()
+
+
+def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
+    """The fit rules tested themselves (2 December): text drawn on text, text past its tile and a page wider than the
+    window are each caught; a link that wraps after a bold date (two boxes, one a line, touching nothing) is not, as
+    on the owner's Hall of fame (each line is measured on its own, not one box around them all)."""
+    pg = browser.new_page(viewport={"width": 800, "height": 600})
+    try:
+        style = "<style>body{margin:0;font:16px sans-serif} .t{position:relative;overflow:hidden;border:1px solid #999;margin:10px}</style>"
+        wrapped = ('<div class="t" style="width:260px"><span class="tl">Wrapped</span>'
+                   '<div><b>Inducted 08 May 2037</b> · <a href="#">the match it happened in, a long link</a></div></div>')
+        pg.set_content(style + wrapped)
+        assert pg.evaluate(f"(\n{FIT}\n)()") == []
+        on_top = ('<div class="t" style="width:300px;height:60px"><span class="tl">On top</span>'
+                  '<span style="position:absolute;left:10px;top:30px">First words</span>'
+                  '<span style="position:absolute;left:14px;top:31px">Second words</span></div>')
+        past = ('<div class="t" style="width:120px"><span class="tl">Past</span>'
+                '<div style="white-space:nowrap;width:400px">a sentence far too long for this little tile</div></div>')
+        wide = '<div style="width:1200px">wide</div>'
+        pg.set_content(style + on_top + past + wide)
+        kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
+        assert ("overlap", "On top") in kinds and ("edge", "Past") in kinds and ("wide", "page") in kinds, kinds
+    finally:
+        pg.close()

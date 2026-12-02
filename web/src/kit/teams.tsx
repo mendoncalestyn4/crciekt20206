@@ -8,7 +8,7 @@ import { T } from "../shell/names";
 import { Logo } from "./base";
 import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
-import { alpha } from "./charts";
+import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
 
@@ -71,15 +71,19 @@ export function SignedBars({ rows, colour, height }: { rows: SignedBar[]; colour
 /** Each team's league position after every match day: the picked team in gold, the rest grey; hover for points. */
 export function PositionRace({ lines, team, height = 380 }: { lines: RaceLine[]; team: string; height?: number }) {
   const t = useTheme();
+  const [box, w] = useWidth();
   const option = useMemo<Option>(() => {
     const L = look(t), rounds = Math.max(1, ...lines.flatMap((l) => l.points.map((p) => p.round)));
+    // every how-many-th match day is numbered: as many as fit the chart's width, about 30px a number (found on the
+    // owner's save: an IPL season's 57 match days ran together)
+    const step = Math.max(1, Math.ceil(rounds / Math.max(2, Math.floor((Math.max(w, 300) - 184) / 30))));
     const teams = lines.length, mine = lines.find((l) => l.team === team);
     const order = [...lines.filter((l) => l.team !== team), ...(mine ? [mine] : [])];
     return {
       grid: { left: 64, right: 120, top: 16, bottom: 40 },
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesName: string; data: [number, number, number | null, number] }) =>
         `${p.seriesName}: ${p.data[1]} of ${teams} after match day ${p.data[0]}${p.data[2] != null ? ` · ${p.data[2]} points` : ""} · ${p.data[3]} played` },
-      xAxis: { type: "value", min: 1, max: rounds, interval: 1, name: "Match day", nameLocation: "middle", nameGap: 26, ...L.AX,
+      xAxis: { type: "value", min: 1, max: rounds, interval: step, name: "Match day", nameLocation: "middle", nameGap: 26, ...L.AX,
         nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, splitLine: { show: false } },
       yAxis: { type: "value", inverse: true, min: 1, max: teams, interval: 1, name: "Position", nameLocation: "middle", nameRotate: 90, nameGap: 34, ...L.AX,
         nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) } },
@@ -92,9 +96,9 @@ export function PositionRace({ lines, team, height = 380 }: { lines: RaceLine[];
           endLabel: { show: Boolean(last), formatter: ab(l.team), color: me ? t.led : t.dim, fontFamily: "Bebas Neue", fontSize: ts(me ? 15 : 12) } };
       }),
     };
-  }, [t, lines, team]);
+  }, [t, lines, team, w]);
   if (!lines.length) return <div className="empty">No table for this one.</div>;
-  return <EChart option={option} height={height} label="League race" />;
+  return <div ref={box}><EChart option={option} height={height} label="League race" /></div>;
 }
 
 /** The tale of the tape: each measure's two figures pulling apart from the middle, team A left, team B right, the

@@ -54,18 +54,19 @@ def summary(career) -> dict:
     dups = copies(career)
     todo, fine = [], []
     if len(merges):
-        todo.append(f"**{len(merges)} players** may appear under two names → the Player with two names tab")
+        todo.append(f"**{len(merges)} player{'s' if len(merges) != 1 else ''}** may appear under two names → the Player with two "
+                    "names tab")
     joined = getattr(career, "auto_joins", None)
     if joined is not None and len(joined):
         fine.append(f"🔗 {len(joined)} pair{'s' if len(joined) > 1 else ''} of names joined by themselves, sure to be one "
                     "player each (can be undone) → the Player with two names tab")
     if len(shared):
-        todo.append(f"**{len(shared)} names** are still used by two different players → the Shared names tab")
+        todo.append(f"**{len(shared)} name{'s' if len(shared) != 1 else ''}** {'are' if len(shared) != 1 else 'is'} still used by two different players → the Shared names tab")
     two = checks.two_countries(career)
     if len(two):
-        todo.append(f"**{len(two)} names** played for teams of two countries and may be two players → the Shared names tab")
+        todo.append(f"**{len(two)} name{'s' if len(two) != 1 else ''}** played for teams of two countries and may be two players → the Shared names tab")
     if len(conflicts):
-        todo.append(f"**{conflicts.match_id.nunique()} knockout games** look like leftovers from a replayed season → the Games left out tab")
+        todo.append(f"**{conflicts.match_id.nunique()} knockout game{'s' if conflicts.match_id.nunique() != 1 else ''}** {'look' if conflicts.match_id.nunique() != 1 else 'looks'} like leftovers from a replayed season → the Games left out tab")
     # scorecards (your answers of 26 November): one the site put right isn't listed at all, nor one it closed by its
     # best fair guess (that's a quiet note on the match's own page); only a file that isn't a scorecard is named
     if failed:

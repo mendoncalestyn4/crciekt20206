@@ -296,6 +296,12 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .dl-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; }
 .dl-row i { width: 14px; height: 14px; border-radius: 3px; }
 .dl-row .v { text-align: right; white-space: nowrap; }
+/* (in a narrow list the figure goes under the name, so a name never runs into a big total, "E Gordon" and 7801 on the
+   owner's save; a long name wraps between words) */
+.dl-list { container-type: inline-size; }
+.dl-row .pn { white-space: normal; min-width: 0; }
+@container (max-width: 279px) { .dl-row { grid-template-columns: 14px minmax(0, 1fr); row-gap: 4px; }
+  .dl-row .v { grid-column: 2; text-align: left; } .dl-bar { grid-column: 2; margin-top: 0; } }
 .dl-row .v b { font: 700 22px 'Space Grotesk'; color: var(--led); }
 .dl-row .v small { font: 500 14px Inter; color: var(--dim); margin-left: 6px; }
 .dl-bar { grid-column: 2 / 4; height: 6px; background: var(--track); margin-top: -6px; }

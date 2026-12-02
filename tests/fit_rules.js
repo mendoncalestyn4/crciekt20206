@@ -20,7 +20,11 @@
     const r = range.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
     const sh = r.height * .18;   // the letters sit inside the font's box: trim its empty top and bottom
-    pieces.push({el, r: {left: r.left, right: r.right, top: r.top + sh, bottom: r.bottom - sh, width: r.width, height: r.height - 2 * sh}, kind: "text"});
+    // (and line by line: text that wraps is several boxes, one a line; the one box around them all covers words on
+    // other lines it never touches, e.g. a link wrapped after a bold date)
+    const trim = q => { const s = q.height * .18; return {left: q.left, right: q.right, top: q.top + s, bottom: q.bottom - s, width: q.width, height: q.height - 2 * s}; };
+    const lines = [...range.getClientRects()].filter(q => q.width >= 1 && q.height >= 1).map(trim);
+    pieces.push({el, r: {left: r.left, right: r.right, top: r.top + sh, bottom: r.bottom - sh, width: r.width, height: r.height - 2 * sh}, lines, kind: "text"});
     // cut: wider than its own box while the box hides what spills
     if ((st.overflow === "hidden" || st.textOverflow === "ellipsis") && el.scrollWidth > el.clientWidth + T)
       out.push({type: "cut", where: titleOf(tileOf(el)), what: label(el)});
@@ -31,7 +35,8 @@
       const r = tx.getBoundingClientRect();
       if (r.width < 1 || !tx.textContent.trim()) continue;
       const sh = r.height * .12;
-      pieces.push({el: tx, r: {left: r.left, right: r.right, top: r.top + sh, bottom: r.bottom - sh, width: r.width, height: r.height - 2 * sh}, kind: "chart"});
+      const box1 = {left: r.left, right: r.right, top: r.top + sh, bottom: r.bottom - sh, width: r.width, height: r.height - 2 * sh};
+      pieces.push({el: tx, r: box1, lines: [box1], kind: "chart"});
       if (r.left < box.left - T || r.right > box.right + T || r.top < box.top - T || r.bottom > box.bottom + T)
         out.push({type: "edge", where: titleOf(tileOf(svg)), what: "chart label '" + tx.textContent.trim().slice(0, 40) + "'"});
     }
@@ -46,11 +51,12 @@
   const byTile = new Map();
   for (const p of pieces) { const t = tileOf(p.el); if (!byTile.has(t)) byTile.set(t, []); byTile.get(t).push(p); }
   for (const [t, ps] of byTile) for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
-    const a = ps[i].r, b = ps[j].r;
     if (ps[i].el.contains(ps[j].el) || ps[j].el.contains(ps[i].el)) continue;
-    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    if (w > 3 && h > 3 && w * h > 0.12 * Math.min(a.width * a.height, b.width * b.height))
-      out.push({type: "overlap", where: titleOf(t), what: "'" + label(ps[i].el) + "' and '" + label(ps[j].el) + "'"});
+    const hit = ps[i].lines.some(a => ps[j].lines.some(b => {
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      return w > 3 && h > 3 && w * h > 0.12 * Math.min(a.width * a.height, b.width * b.height);
+    }));
+    if (hit) out.push({type: "overlap", where: titleOf(t), what: "'" + label(ps[i].el) + "' and '" + label(ps[j].el) + "'"});
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push({type: "wide", where: "page", what: document.documentElement.scrollWidth + "px"});
   return out;

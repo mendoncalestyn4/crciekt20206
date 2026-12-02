@@ -110,6 +110,11 @@ export function RecordSteps({ points, end, unit }: { points: { date: string; y: 
   const option = useMemo<Option>(() => {
     const L = look(t), last = points[points.length - 1];
     const line = [...points.map((p) => [p.date, p.y]), ...(last && end > last.date ? [[end, last.y]] : [])];
+    // the standing record's name sits beside its dot when the dot is near either end of the timeline, above it
+    // otherwise (found on the owner's save: a record set in the first month had its name over the numbers on the axis)
+    const t0 = Date.parse(points[0]?.date ?? ""), t1 = Date.parse(end > (last?.date ?? "") ? end : last?.date ?? "");
+    const at = last ? (Date.parse(last.date) - t0) / Math.max(t1 - t0, 1) : 0.5;
+    const place = Number.isNaN(at) ? "top" : at < 0.15 ? "right" : at > 0.85 ? "left" : "top";
     return {
       grid: { left: 70, right: 40, top: 40, bottom: 36 },
       xAxis: { type: "time", ...L.AX },
@@ -121,7 +126,7 @@ export function RecordSteps({ points, end, unit }: { points: { date: string; y: 
         { type: "scatter", symbolSize: 14, z: 3, itemStyle: { color: t.led, borderColor: t.tile, borderWidth: 2 },
           // the record as it stands is named; every earlier one says its figures when you point at it
           data: points.map((p, i) => ({ value: [p.date, p.y], d: p, match: p.id,
-            label: { show: i === points.length - 1, position: "top", formatter: p.label, color: t.ink, fontFamily: "Inter", fontWeight: 700, fontSize: ts(11) } })) },
+            label: { show: i === points.length - 1, position: place, distance: 8, formatter: p.label, color: t.ink, fontFamily: "Inter", fontWeight: 700, fontSize: ts(11) } })) },
       ],
     };
   }, [t, points, end, unit]);
