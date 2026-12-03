@@ -1799,3 +1799,13 @@ The long run's end checks passed (29 matches in 1.4 hours, the career exactly th
 memory settled at about 2.1 GB), but pages grew slower as matches kept arriving. **For stage 6** (your word, 2 December: the slow pages are stage 6's job): find which pages slow down and why, with `tools/deeptest/deep8d.py` (every page timed after each new match, noting whether the getting-ready is still running), and fix it at the root so a page never gets slower the longer you play. A new match makes the pages be worked out again for the bigger
 career; step 7 (the heavy sums for a new match done the moment the folder changes) and step 2 (the page you open goes
 first) are what this needs. The aim: a new match never makes the page you're on wait.
+
+## 25. Stage 6: your answers (3 December)
+
+- **Section notes:** behind a small ⓘ beside each box's title; a **full explanation** (every column and number);
+  explained with your own career's numbers on that page; a switch in Settings to hide them (notes on to start).
+- **Everything smaller:** shown as pictures of different sizes when stage 6 starts, and you pick.
+- **Speed:** as fast as reasonably possible (no fixed target; the seconds before and after reported); full speed
+  always, also while Cricket Captain is running; no limit on the disk space the saved work uses; one slower first
+  open after each update is fine.
+- **Order:** speed first, then the sizes (your pick from the pictures), then the notes.
