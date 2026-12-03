@@ -2,7 +2,8 @@
 
 Every promise the plan makes for stage 6 (`NEW_SITE_PLAN.md` section 8's row 6, section 24 and the owner's answers in
 section 25). Each line is ticked at the end with where it is and how it was checked. Nothing is built until the owner
-says go. Order (the owner's answer): speed, then sizes, then notes.
+says go. Order (the owner's answer): speed, then sizes, then notes; the size pictures are shown first so the owner
+picks while the speed work goes on, and the notes are built once per kind of box (the owner's picks of 3 December).
 
 ## A. Speed (as fast as reasonably possible; every number exactly the same)
 - [ ] 1. Saved work kept after an update (each saved sum stamped with only the code it uses; the read-in scorecards

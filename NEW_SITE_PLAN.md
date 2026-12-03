@@ -1812,3 +1812,7 @@ first) are what this needs. The aim: a new match never makes the page you're on 
 - **More answers (3 December):** the three lines under every chart (What it is / Who's best / What it's for) stay,
   and the ⓘ adds the full explanation; speed step 1 (saved work kept after an update) is built anyway; a new version
   of the program is published only after stage 6, with everything.
+- **Faster stage 6 (3 December, the owner's picks):** the size pictures are shown first, so the owner picks while the
+  speed work goes on; the notes are built once per kind of box and filled with each page's own numbers, then checked
+  page by page. Not picked: sizes as one shared setting, speed "biggest wins first" (so every page on the slow list
+  is made fast, and sizes are applied with care page by page).
