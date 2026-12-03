@@ -172,3 +172,6 @@ is gone; it must be sent again** for the deep test, which then also covers the n
    wasn't in change only in the competition picker's match count.
 - Tests on Windows and Build the program (with the three new-user checks) green on a46a4b2; every test here passed
   (the speed test failed once only while two other checks shared the machine, and passed alone).
+- **Stage 5 finished (3 December, about 9:15 am IST):** the final page check of the save with the owner's logos on the
+  finished version, 2,404 looks at every width and look, 0 problems; the stage 5 checklist ticked. Stage 6's
+  checklist made (design/STAGE6_CHECKLIST.md); waiting for the owner's go.
