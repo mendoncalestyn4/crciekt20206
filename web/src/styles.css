@@ -905,3 +905,18 @@ ul.notes { margin: 6px 0 0 18px; padding: 0; line-height: 1.5; }
 .arcv.ahead { color: var(--win); }
 .arcv.behind { color: var(--loss); }
 .arcv.on { color: var(--dim); }
+
+/* ---- words that were too small at the picked size (the owner, 3 December: "if the words seem too small, just those
+   things make it bigger"): at least 12 pixels on screen at any size picked in Settings (--z is the size, set with it).
+   Only these grow; their circles and cells grow with them. */
+:root { --fmin: calc(12.2px / var(--z, 0.9)); }
+.pill kbd, .strip .cellx small, .db-trk .v.rain, .cm-g .dn, .cm-tag, .cd .dd, .chip, .mt-d span, .mt-d span.m,
+.mt-d span.m.long, .mt-x, .badge, .badge.new, .msgx, .pickedchip button, .ko-date, .mt-note, .dsub, .dwait .how,
+.inn .band .tot small, .played { font-size: var(--fmin) !important; }
+.star { font-size: max(var(--fmin), 0.9em); }
+.wl { font-size: max(var(--fmin), 12px) !important; }
+.tk .wl, .mt-x .wl, .db-who .wl { width: calc(var(--fmin) * 1.8); height: calc(var(--fmin) * 1.8); }
+.wl, .strip .cellx .wl { min-width: calc(var(--fmin) * 1.8); min-height: calc(var(--fmin) * 1.8); }
+.mt-d span { height: calc(var(--fmin) * 2.2); } .mt-d span.dn { height: calc(var(--fmin) * 1.5); }
+.drow .dm .mark { font-size: var(--fmin); min-width: calc(var(--fmin) * 1.8); height: calc(var(--fmin) * 1.8); }
+small { font-size: max(var(--fmin), 0.83em); }

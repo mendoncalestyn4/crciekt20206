@@ -4,8 +4,10 @@ import type { Theme } from "../api";
 
 export const TS = 1.45;   // words: about 45% bigger than the first mock-ups
 export const SC = 1.05;   // numbers: about 5% bigger
-export const ts = (px: number) => Math.round(px * TS);
-export const sc = (px: number) => Math.round(px * SC);
+// chart words and numbers never under 12 pixels on screen at the size picked (the owner, 3 December)
+const floor = () => Math.ceil(12.2 / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1));
+export const ts = (px: number) => Math.max(Math.round(px * TS), floor());
+export const sc = (px: number) => Math.max(Math.round(px * SC), floor());
 export const NUMF = "Space Grotesk";
 
 export function look(t: Theme) {

@@ -24,6 +24,7 @@ export function useSiteSize() {
   const size = p?.size ?? 90;
   useLayoutEffect(() => {
     document.documentElement.style.setProperty("zoom", String(size / 100));
+    document.documentElement.style.setProperty("--z", String(size / 100));   // the words' floor follows the size (styles.css)
     try { localStorage.setItem("site-size", String(size)); } catch { /* only a head start for the next open */ }
   }, [size]);
   return size;
