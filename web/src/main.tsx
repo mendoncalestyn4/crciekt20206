@@ -30,6 +30,7 @@ import { Settings } from "./pages/Settings";
 import { StyleGuide } from "./pages/StyleGuide";
 import { Shell } from "./shell/Shell";
 import { watchForProblems } from "./problems";
+import { LogoScale } from "./kit/base";
 
 // Double- or triple-clicking anywhere never selects text (your request of 14 November: no blue highlight); dragging
 // across text still selects it, so a name or a number can still be copied, and typing boxes work as usual.
@@ -56,7 +57,7 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Shell>
           <Routes>
-            <Route path="/" element={<MyTeam />} />
+            <Route path="/" element={<LogoScale k={1.75}><MyTeam /></LogoScale>} />
             <Route path="/leaders" element={<StatByStat />} />
             <Route path="/leaders/records" element={<Records />} />
             <Route path="/leaders/hall" element={<HallOfFame />} />
@@ -64,25 +65,25 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/leaders/:pick" element={<StatByStat />} />
             <Route path="/insights" element={<Insights />} />
             <Route path="/insights/analytics" element={<Analytics />} />
-            <Route path="/teams" element={<Teams />} />
-            <Route path="/teams/vs" element={<TeamVsTeam />} />
-            <Route path="/teams/preview" element={<Preview />} />
+            <Route path="/teams" element={<LogoScale k={1.75}><Teams /></LogoScale>} />
+            <Route path="/teams/vs" element={<LogoScale k={2.5}><TeamVsTeam /></LogoScale>} />
+            <Route path="/teams/preview" element={<LogoScale k={1.75}><Preview /></LogoScale>} />
             <Route path="/teams/planner" element={<Planner />} />
             <Route path="/teams/rivalries" element={<Rivalries />} />
-            <Route path="/teams/leaders" element={<TeamLeaders />} />
-            <Route path="/teams/:pick" element={<Teams />} />
-            <Route path="/seasons" element={<Competitions />} />
+            <Route path="/teams/leaders" element={<LogoScale k={3}><TeamLeaders /></LogoScale>} />
+            <Route path="/teams/:pick" element={<LogoScale k={1.75}><Teams /></LogoScale>} />
+            <Route path="/seasons" element={<LogoScale k={1.75}><Competitions /></LogoScale>} />
             <Route path="/seasons/season" element={<Season />} />
             <Route path="/seasons/review" element={<Review />} />
             <Route path="/seasons/honours" element={<Honours />} />
             <Route path="/inbox" element={<Inbox />} />
-            <Route path="/fixtures" element={<Fixtures />} />
+            <Route path="/fixtures" element={<LogoScale k={2.5}><Fixtures /></LogoScale>} />
             <Route path="/players" element={<PlayersHome />} />
             <Route path="/players/stories" element={<Stories />} />
             <Route path="/players/compare" element={<Compare />} />
             <Route path="/players/:pick" element={<PlayerView />} />
-            <Route path="/matches" element={<MatchesHome />} />
-            <Route path="/matches/:pick" element={<MatchView />} />
+            <Route path="/matches" element={<LogoScale k={2.5}><MatchesHome /></LogoScale>} />
+            <Route path="/matches/:pick" element={<LogoScale k={1.25}><MatchView /></LogoScale>} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/data-check" element={<DataCheck />} />
             <Route path="/style-guide" element={<StyleGuide />} />

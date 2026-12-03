@@ -132,7 +132,7 @@ export function MatchSummary({ m }: { m: Match }) {
       <div className="msgrid"><div>
         {m.cards.map((c, i) => { const bt = topBat(c), bw = topBowl(c); return (
           <div className="inn" key={c.innings_no}>
-            <div className="band"><span style={{ width: 52, height: 52, display: "grid", placeItems: "center" }}><Logo team={c.team} size={52} fallback /></span>
+            <div className="band"><span style={{ width: "calc(52px * var(--lgk, 1))", height: "calc(52px * var(--lgk, 1))", display: "grid", placeItems: "center" }}><Logo team={c.team} size={52} fallback /></span>
               <span className="tm">{c.team}</span>
               <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{sc_(c)}<small>{c.overs} ov</small></span></div>
             <div className="ppl">{Array.from({ length: top }, (_, k) => (

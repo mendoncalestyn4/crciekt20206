@@ -79,10 +79,25 @@ export function Settings() {
             set={(v) => go(`/settings?tab=Colours${v ? `&nation=${encodeURIComponent(v)}` : ""}`)} /></div>
           <div className="plain" style={{ marginTop: 14 }}><Link to={`/style-guide${nation ? `?nation=${encodeURIComponent(nation)}` : ""}`}>The style guide</Link> shows every piece in these colours.</div>
         </Tile>}
+        {on === "Colours" && <SizeTile size={program.data?.size ?? 90} />}
         {on === "Problems" && problems.data && <Problems data={problems.data} />}
         {on === "What's new" && program.data && <WhatsNew p={program.data} />}
       </div>
     </>
+  );
+}
+
+// ------------------------------------------------------------------ how big everything is (your pick of 3 December: 90%)
+function SizeTile({ size }: { size: number }) {
+  const qc = useQueryClient();
+  const set = async (v: number) => { await post("/api/program", { action: "size", size: v }); await qc.invalidateQueries({ queryKey: ["program"] }); };
+  return (
+    <Tile span={12} title="Size">
+      <div className="plain">How big everything on the site is: text, numbers, logos, boxes and gaps, all together. Smaller fits more on
+        the screen at once.</div>
+      <div className="itabs" role="radiogroup" aria-label="Size">{[100, 90, 80, 70].map((v) => (
+        <button key={v} className={v === size ? "on" : ""} aria-pressed={v === size} onClick={() => void set(v)}>{v}%{v === 90 ? " (to start)" : ""}</button>))}</div>
+    </Tile>
   );
 }
 

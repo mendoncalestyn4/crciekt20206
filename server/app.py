@@ -44,7 +44,15 @@ from .problems import REQUEST, Problems, report as problems_report
 
 WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
 HOSTS = ["127.0.0.1", "localhost"]
-LOGO_SIZES = range(12, 241)   # pixels across; anything else is refused
+SITE_SIZES = (100, 90, 80, 70)   # how big everything is, in % (your pick of 3 December: 90 to start)
+
+
+def site_size(prefs: dict) -> int:
+    v = prefs.get("site_size", 90)
+    return v if v in SITE_SIZES else 90
+
+
+LOGO_SIZES = range(12, 481)   # pixels across (the biggest: a team page heading at 175%, 3 December); anything else is refused
 
 
 class Hub:
@@ -1106,7 +1114,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         prefs = site.store.preferences()
         if request.method == "GET":
             if program is None:
-                return _json({"program": False, "tour": None})
+                return _json({"program": False, "tour": None, "size": site_size(prefs)})
             hist = list(program.info.get("history") or [])
             offer = program.offer
             return _json({"program": True, "version": program.version, "date": program.info.get("date", ""),
@@ -1115,7 +1123,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                           "state": program.state, "whats_new": hist,
                           "updated": bool(hist) and prefs.get("whats_new_seen") != program.version,
                           "tour": [dict(key=k, title=t, text=x) for k, t, x in TOUR_STEPS]
-                          if not prefs.get("tour_done") else None})
+                          if not prefs.get("tour_done") else None, "size": site_size(prefs)})
         try:
             b = await _body(request)
         except ValueError as e:
@@ -1132,6 +1140,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return _json({"ok": True})
         if action == "seen":
             site.store.save_preference("whats_new_seen", program.version if program else "")
+        elif action == "size":     # how big everything is (Settings → Colours; your pick of 3 December: 90% to start)
+            try:
+                v = int(b.get("size", 0))
+            except (TypeError, ValueError):
+                v = 0
+            if v not in SITE_SIZES:
+                return _error(f"Pick one of {', '.join(f'{x}%' for x in SITE_SIZES)}.", 400)
+            site.store.save_preference("site_size", v)
+            return _json({"size": v})
         elif action == "tour_done":
             site.store.save_preference("tour_done", True)
         elif action == "tour_again":

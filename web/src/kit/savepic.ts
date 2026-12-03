@@ -4,6 +4,8 @@
 
 let fonts: Promise<string> | null = null;
 
+import { cssRect } from "../zoom";
+
 const toData = (url: string): Promise<string> =>
   fetch(url).then((r) => r.blob()).then((b) => new Promise<string>((ok, no) => {
     const fr = new FileReader();
@@ -58,7 +60,7 @@ function copyWithStyles(el: Element): Element {
 
 /** Saves the tile `el` as `name`.png. */
 export async function savePicture(el: HTMLElement, name: string): Promise<void> {
-  const r = el.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height);
+  const r = cssRect(el), w = Math.ceil(r.width), h = Math.ceil(r.height);
   const copy = copyWithStyles(el) as HTMLElement;
   copy.style.margin = "0";
   // the pictures inside (badges, logos), put in the copy itself: an SVG drawn as a picture loads nothing from outside

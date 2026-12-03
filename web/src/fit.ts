@@ -5,6 +5,7 @@
 //   * a number or name reaching past its tile's edge, or text wider than its own box, shrinks just enough.
 // Every change is undone first, so a wider window gets the full sizes back. Charts keep their own labels inside.
 
+import { cssRect } from "./zoom";
 const shrunk = new Set<HTMLElement>();
 
 function undo(): void {
@@ -22,13 +23,13 @@ function undo(): void {
 }
 
 function room(t: Element): [number, number] {
-  const cs = getComputedStyle(t), r = t.getBoundingClientRect();
+  const cs = getComputedStyle(t), r = cssRect(t);
   return [r.left + parseFloat(cs.paddingLeft), r.right - parseFloat(cs.paddingRight)];
 }
 
 function shrink(el: HTMLElement, avail: number): void {
   for (let i = 0; i < 4; i++) {
-    const w = el.getBoundingClientRect().width;
+    const w = cssRect(el).width;
     if (w <= avail + 0.5) break;
     if (!shrunk.has(el)) {
       el.dataset.fitFs = el.style.fontSize;
@@ -40,9 +41,9 @@ function shrink(el: HTMLElement, avail: number): void {
 
 export function keepInside(root: ParentNode = document): void {
   root.querySelectorAll(".ticker").forEach((t) => {
-    const edge = t.getBoundingClientRect().right - 18;
+    const edge = cssRect(t).right - 18;
     t.querySelectorAll<HTMLElement>(".tk").forEach((k) => {
-      if (k.getBoundingClientRect().right > edge) {
+      if (cssRect(k).right > edge) {
         k.style.display = "none";
         k.dataset.fitHidden = "1";
       }
@@ -51,7 +52,7 @@ export function keepInside(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>(".t table").forEach((tb) => {
     const tile = tb.closest(".t");
     if (!tile) return;
-    const [l, r] = room(tile), w = tb.getBoundingClientRect().width;
+    const [l, r] = room(tile), w = cssRect(tb).width;
     if (w > r - l + 0.5) {
       if (!shrunk.has(tb)) {
         tb.dataset.fitZoom = tb.style.zoom;
@@ -63,7 +64,7 @@ export function keepInside(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>(".t .nm, .t .pn, .hero h2, .hero .side b").forEach((el) => {
     const box = el.closest(".t, .hero");
     if (!box || el.closest("table")) return;
-    shrink(el, room(box)[1] - el.getBoundingClientRect().left);
+    shrink(el, room(box)[1] - cssRect(el).left);
   });
   root.querySelectorAll<HTMLElement>(".t *, .hero *").forEach((el) => {
     if (el.closest("svg") || el.closest("table")) return;

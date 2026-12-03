@@ -1,5 +1,5 @@
 // The page's building blocks: tiles, the hero panel, numbers and names in their fonts, won / lost lamps, logos.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Outcome } from "../api";
 import { useShell } from "../shell/Shell";
@@ -89,6 +89,16 @@ export function Hero({ logo, px = 180, kicker, title, size, side, sideName, h }:
   );
 }
 
+/** How big the logos are on a page (your picks of 3 December, from the pictures: My team, the team page, league tables
+ *  and the opponent preview 175%, the match summary 125%, the matches list, fixtures, team v team and the trophy
+ *  cabinets 250%, team leaders 300%). Every logo inside grows by it, with the room kept for it (`--lgk` in the CSS),
+ *  so the text beside it stays lined up with a clear gap. */
+const LogoScaleCtx = createContext(1);
+export function LogoScale({ k, children }: { k: number; children: ReactNode }) {
+  return <LogoScaleCtx.Provider value={k}><div className="lgscale" style={{ ["--lgk" as string]: k }}>{children}</div></LogoScaleCtx.Provider>;
+}
+export const useLogoScale = () => useContext(LogoScaleCtx);
+
 /** A team's emblem or a competition's logo, from your Cricket Captain files, in the look for this page. Nothing at
  *  all when there's no picture (never another team's). */
 export function Logo({ team, comp, size, fallback, room }: { team?: string; comp?: string; size: number; fallback?: boolean;
@@ -98,6 +108,7 @@ export function Logo({ team, comp, size, fallback, room }: { team?: string; comp
   const t = useTheme();
   const { logos } = useShell();
   const [gone, setGone] = useState(false);
+  size = Math.round(size * useLogoScale());
   const name = team ?? comp ?? "";
   if (!name || gone || !(team ? logos.teams : logos.comps).has(name)) {   // only the ones with a picture
     // where a logo always belongs (a match summary: found by you, 14 November, empty gaps where they go), a team the

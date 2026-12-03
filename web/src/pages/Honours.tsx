@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type HonoursPage } from "../api";
 import { Missing, Tile } from "../kit/base";
+import { LogoScale } from "../kit/base";
 import { Grid } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -37,9 +38,9 @@ export function Honours() {
           <div className="itabs">{d.tabs.map((x, i) => <button key={x} className={x === d.tab ? "on" : ""} onClick={() => setTab(i)}>{x}</button>)}</div>
           {d.boards?.map((b) => <Tile key={b.title} span={12} title={b.title}><Grid t={b} /></Tile>)}
           {d.note && <Tile span={12}><div className="note">{d.note}</div></Tile>}
-          {d.tab === "Trophy cabinets" && <Tile span={12} title="Trophy cabinets">
+          {d.tab === "Trophy cabinets" && <LogoScale k={2.5}><Tile span={12} title="Trophy cabinets">
             {d.cabinet ? <Grid t={d.cabinet} /> : <div className="plain">{d.cabinet_none ?? "No titles decided yet."}</div>}
-            <div className="note">One row a team; a shared title counts for both sides.</div></Tile>}
+            <div className="note">One row a team; a shared title counts for both sides.</div></Tile></LogoScale>}
         </>}
       </div>
     </>

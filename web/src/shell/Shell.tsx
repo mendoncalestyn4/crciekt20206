@@ -13,7 +13,7 @@ import { Broken } from "./Broken";
 import { Finder } from "./Finder";
 import { NamesProvider } from "./names";
 import { PlayerMenu } from "./PlayerMenu";
-import { Tour, UpdateBar, useProgram } from "./Program";
+import { Tour, UpdateBar, useProgram, useSiteSize } from "./Program";
 
 const I = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 export const SECTIONS: { to: string; label: string; icon: ReactNode }[] = [
@@ -59,6 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [params] = useSearchParams();
   const nation = params.get("nation") ?? "";
   const program = useProgram();
+  useSiteSize();
   const qc = useQueryClient();
   const loc = useLocation();
   const theme = useQuery({ queryKey: ["theme", nation], queryFn: () => get<Theme>(`/api/theme${nation ? `?nation=${encodeURIComponent(nation)}` : ""}`) });

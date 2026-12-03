@@ -6,6 +6,7 @@ import { ab, day, dayer, fmtOf, ord, rnd } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
+import { cssRect } from "../zoom";
 
 export const alpha = (hex: string, a: number) => {
   const h = hex.replace("#", "");
@@ -168,7 +169,7 @@ export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
   const [w, setW] = useState(0);
   useEffect(() => {
     if (!box.current) return;
-    const ro = new ResizeObserver(() => setW(Math.round(box.current?.getBoundingClientRect().width ?? 0)));
+    const ro = new ResizeObserver(() => setW(Math.round(box.current ? cssRect(box.current).width : 0)));
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);

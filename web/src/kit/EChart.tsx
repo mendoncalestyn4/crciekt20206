@@ -12,6 +12,7 @@ import { useNavigate } from "react-router";
 import { useNames } from "../shell/names";
 import { useShell } from "../shell/Shell";
 import { ts } from "./look";
+import { cssRect } from "../zoom";
 
 echarts.use([BarChart, LineChart, PieChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent,
   MarkAreaComponent, MarkLineComponent, MarkPointComponent, GraphicComponent, LabelLayout, SVGRenderer]);
@@ -110,13 +111,26 @@ export function EChart({ option, height, width, label }: { option: Option; heigh
       const ev = p.event?.event as MouseEvent | undefined;
       if (player && ev) window.dispatchEvent(new CustomEvent("player-menu", { detail: { player, x: ev.clientX, y: ev.clientY } }));
     });
+    // the mouse in the chart's own pixels (the chart library reads it in screen pixels, 10% off at 90%): set on each
+    // event before the library sees it, so the hover, the tooltip and a click are on the bar under the mouse
+    const host = el.current;
+    const inChart = (e: Event) => {
+      const m = e as MouseEvent & { zrX?: number; zrY?: number };
+      const r = host.getBoundingClientRect();
+      if (!r.width || !r.height || m.clientX == null) return;
+      m.zrX = (m.clientX - r.left) * host.offsetWidth / r.width;
+      m.zrY = (m.clientY - r.top) * host.offsetHeight / r.height;
+    };
+    const kinds = ["mousemove", "mousedown", "mouseup", "click", "dblclick", "contextmenu", "wheel", "mousewheel",
+      "pointermove", "pointerdown", "pointerup"];
+    kinds.forEach((k) => host.addEventListener(k, inChart, true));
     const ro = new ResizeObserver(() => {
       c.resize();
-      const now = Math.round(el.current?.getBoundingClientRect().width ?? 0);
+      const now = Math.round(el.current ? cssRect(el.current).width : 0);
       setW((was) => (Math.abs(now - was) > 8 ? now : was));   // the labels are fitted again when the width really changes
     });
     ro.observe(el.current);
-    return () => { ro.disconnect(); c.dispose(); chart.current = null; };
+    return () => { kinds.forEach((k) => host.removeEventListener(k, inChart, true)); ro.disconnect(); c.dispose(); chart.current = null; };
   }, []);
   useEffect(() => {
     const c = chart.current;

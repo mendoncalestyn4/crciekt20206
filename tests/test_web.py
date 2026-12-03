@@ -711,3 +711,73 @@ def test_my_team_links_to_fixtures(browser, site):
         assert said == []
     finally:
         pg.close()
+
+
+def test_the_size_picked_in_settings(browser, site):
+    """How big everything is (the owner's pick of 3 December): 90% to start, the choice in Settings → Colours (100, 90,
+    80, 70%), kept with the settings; anything else is refused."""
+    live, _ = site
+    assert live.json("/api/program")["size"] == 90
+    pg, said = open_page(browser, site, "/settings?tab=Colours")
+    try:
+        assert pg.evaluate("getComputedStyle(document.documentElement).zoom") == "0.9"
+        pg.locator(".t", has=pg.locator(".tl", has_text="Size")).locator("button", has_text="80%").click()
+        pg.wait_for_function("getComputedStyle(document.documentElement).zoom === '0.8'")
+        assert live.json("/api/program")["size"] == 80
+        status, _, _ = live.request("/api/program", json.dumps({"action": "size", "size": 85}).encode(), "application/json")
+        assert status == 400
+        pg.locator(".t", has=pg.locator(".tl", has_text="Size")).locator("button", has_text="90%").click()
+        pg.wait_for_function("getComputedStyle(document.documentElement).zoom === '0.9'")
+        assert said == []
+    finally:
+        pg.close()
+
+
+@pytest.mark.parametrize("path,k", [("/", 1.75), ("/teams/England", 1.75), ("/teams/preview", 1.75), ("/fixtures", 2.5),
+                                    ("/matches", 2.5), ("/teams/vs", 2.5)])
+# (team leaders, 300%, and league tables, 175%, have no pictures in the test career: checked on the owner's save)
+def test_each_places_logos_at_the_size_picked(browser, site, path, k):
+    """The logo sizes the owner picked from the pictures (3 December): each logo on the page is drawn k times its size,
+    a clear gap beside it, and nothing spills."""
+    pg, said = open_page(browser, site, path)
+    try:
+        got = pg.evaluate("""() => [...document.querySelectorAll('img.lg')].filter(i => i.offsetParent).map(i => +i.getAttribute('width'))""")
+        assert got, "no logos on the page"
+        base = {12, 26, 28, 32, 36, 38, 40, 44, 48, 52, 64, 82, 96, 124, 180}
+        assert all(any(abs(w - round(b * k)) <= 1 for b in base) for w in got), (k, sorted(set(got)))
+        gap = pg.evaluate("getComputedStyle(document.querySelector('img.lg')).marginRight")
+        assert gap == "6px"
+        assert pg.evaluate(f"(\n{FIT}\n)()") == []
+        assert said == []
+    finally:
+        pg.close()
+
+
+def test_a_charts_hover_is_on_the_bar_under_the_mouse_at_every_size(browser, site):
+    """At 90% the chart library read the mouse 10% off (the size check, 3 December): the tooltip named the bar to the
+    left. Now the mouse is read in the chart's own pixels: at each size the tooltip sits by the mouse."""
+    live, _ = site
+    for size in (90, 70, 100):
+        live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
+        pg, said = open_page(browser, site, "/players/S Gill")
+        try:
+            pg.wait_for_function(f"getComputedStyle(document.documentElement).zoom === '{size / 100}'".replace("'1.0'", "'1'"))
+            box = pg.evaluate("""() => { const s = [...document.querySelectorAll('[data-chart]')].find(x => x.getBoundingClientRect().width > 300 && x.querySelector('svg path'));
+                s.scrollIntoView({block: 'center'}); const r = s.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }""")
+            pg.wait_for_timeout(300)
+            box = pg.evaluate("""() => { const s = [...document.querySelectorAll('[data-chart]')].find(x => x.getBoundingClientRect().width > 300 && x.querySelector('svg path'));
+                const r = s.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }""")
+            x, y, w, h = box
+            for fx in (0.35, 0.8):
+                mx, my = x + w * fx, y + h * 0.5          # screen pixels, as the mouse moves
+                pg.mouse.move(mx, my)
+                pg.wait_for_timeout(400)
+                tip = pg.evaluate("""() => { const t = [...document.querySelectorAll('[data-chart] div')].find(d => d.style.zIndex === '9999999' && getComputedStyle(d).display !== 'none' && d.innerText.trim());
+                    if (!t) return null; const r = t.getBoundingClientRect(); return [r.left, r.right]; }""")
+                assert tip, (size, fx, "no tooltip")
+                # the tooltip opens beside the mouse (within its own width), never a tenth of the chart away
+                assert tip[0] - 80 <= mx <= tip[1] + 80, (size, fx, mx, tip)
+            assert said == []
+        finally:
+            pg.close()
+    live.request("/api/program", json.dumps({"action": "size", "size": 90}).encode(), "application/json")

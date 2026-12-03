@@ -4,6 +4,7 @@
 // name drawn in the chart has no element of its own), at the point clicked.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { cssRect, viewport } from "../zoom";
 
 type Open = { player: string; x: number; y: number };
 const WIDTH = 230;
@@ -16,9 +17,9 @@ export function PlayerMenu({ keep }: { keep: string }) {
   useEffect(() => setOpen(null), [loc.pathname, loc.search]);   // a link was followed
   useEffect(() => {
     const at = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      setOpen({ player: el.getAttribute("data-player") ?? "", x: Math.max(8, Math.min(r.left, innerWidth - WIDTH - 8)),
-        y: r.bottom + 6 + 200 > innerHeight ? Math.max(8, r.top - 6 - 200) : r.bottom + 6 });
+      const r = cssRect(el), v = viewport();     // (in the page's own pixels, whatever the size picked)
+      setOpen({ player: el.getAttribute("data-player") ?? "", x: Math.max(8, Math.min(r.left, v.width - WIDTH - 8)),
+        y: r.bottom + 6 + 200 > v.height ? Math.max(8, r.top - 6 - 200) : r.bottom + 6 });
     };
     const click = (e: MouseEvent) => {
       const t = e.target as Element | null;

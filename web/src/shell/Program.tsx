@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { get, post } from "../api";
 import { Tile } from "../kit/base";
+import { cssRect, viewport } from "../zoom";
 
 export type ProgramInfo = {
   program: boolean; version?: string; date?: string;
@@ -14,7 +15,19 @@ export type ProgramInfo = {
   whats_new?: { version: string; date: string; notes: string[] }[];
   updated?: boolean;
   tour: { key: string; title: string; text: string }[] | null;
+  size?: number;
 };
+
+/** How big everything is (Settings → Colours; your pick of 3 December: 90% to start): the whole page scaled evenly. */
+export function useSiteSize() {
+  const p = useProgram().data;
+  const size = p?.size ?? 90;
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("zoom", String(size / 100));
+    try { localStorage.setItem("site-size", String(size)); } catch { /* only a head start for the next open */ }
+  }, [size]);
+  return size;
+}
 
 export function useProgram() {
   return useQuery({ queryKey: ["program"], queryFn: () => get<ProgramInfo>("/api/program"), retry: false, staleTime: 30_000,
@@ -74,13 +87,14 @@ export function Tour() {
   useLayoutEffect(() => {
     if (!step) return;
     const el = document.querySelector(`[data-tour="${step.key}"]`);
-    const r = el?.getBoundingClientRect();
+    const r = el ? cssRect(el) : null;
     setAt(r ? { top: r.top, left: r.right + 14, h: r.height } : null);
   }, [step]);
   if (!steps || !step) return null;
   const done = async () => { await post("/api/program", { action: "tour_done" }); void qc.invalidateQueries({ queryKey: ["program"] }); setI(0); };
-  const style = at ? { top: Math.max(10, Math.min(at.top + at.h / 2 - 60, innerHeight - 190)), left: Math.min(at.left, innerWidth - 360) }
-    : { top: 90, left: Math.max(10, innerWidth / 2 - 170) };
+  const v = viewport();
+  const style = at ? { top: Math.max(10, Math.min(at.top + at.h / 2 - 60, v.height - 190)), left: Math.min(at.left, v.width - 360) }
+    : { top: 90, left: Math.max(10, v.width / 2 - 170) };
   return (
     <div className="tour" role="dialog" aria-label="A quick tour">
       <div className="tourtip" style={style}>
