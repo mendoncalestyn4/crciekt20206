@@ -28,6 +28,9 @@ from ccstats import winprob as WP
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
+from ccstats.stats import poss
+from ccstats.stats import elo_move
+from ccstats.stats import num
 
 TABS = ["Schedule", "Add matches", "Change or delete", "Series", "Calendar", "WTC race", "Milestones", "Goals"]
 VENUE_WORD = {"home": "at home", "away": "away", "neutral": "neutral venue"}
@@ -501,7 +504,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
                              + (", exact score ✓" if f["exact"] else "") + ".")
         if rep["pos"] is not None:
             p = rep["pos"]
-            x["pos"] = dict(player=p.player, team=p.team, text=f"{int(p.runs)} runs, {int(p.wickets)} wickets")
+            x["pos"] = dict(player=p.player, team=p.team, text=f"{num(int(p.runs))} runs, {int(p.wickets)} wickets")
         x["top_bat"] = [[pl, tm, int(v)] for (pl, tm), v in rep["top_bat"].items()]
         x["top_bowl"] = [[pl, tm, int(v)] for (pl, tm), v in rep["top_bowl"].items()]
         bits = []
@@ -512,7 +515,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
             b = rep["best_bowl"]
             bits.append(f"best bowling: {b.player} {b.wickets}/{b.runs}")
         for t_, (a, b) in rep["elo"].items():
-            bits.append(f"{t_} Elo {a:.0f} → {b:.0f} ({b - a:+.0f})")
+            bits.append(f"{t_} Elo {elo_move(a, b)}")
         x["bits"] = " · ".join(bits)
         x["records"] = list(rep["records"][:4])
         x["milestones"] = list(rep["milestones"][:4])
@@ -543,7 +546,7 @@ def _path_text(team, p) -> dict:
     if p["need"] is not None:
         lines.append(("Already as good as through: through in 9 runs of 10 or more whatever happens."
                       if p["need"] == 0 else
-                      f"**What you need:** win {p['need']} of the {p['left']} game{'s' if p['left'] != 1 else ''} left to be "
+                      f"**What you need:** win {p['need']} of the {num(p['left'])} game{'s' if p['left'] != 1 else ''} left to be "
                       "through 9 times in 10."))
     elif p["left"]:
         lines.append("Even winning every game left isn't sure to be enough: it depends on the other results.")
@@ -653,7 +656,7 @@ def _predictions(career, team) -> dict | None:
                 summary=f"Over {t['games']} {team} games with a winner, the side the chance favoured won {t['right']} "
                         f"({t['pct']:.0f}%).",
                 bars=[dict(label=r["format"], value=round(r["pct"], 1), n=r["games"]) for r in pr["rows"]],
-                **SG.lines(f"How often the side the site's chance favoured won {team}'s games, in each format.",
+                **SG.lines(f"How often the side the site's chance favoured won {poss(team)} games, in each format.",
                            f"{best['format']}, right {best['pct']:.0f}% of {best['games']} games",
                            "How far to trust the chances on this page: each game's chance is worked out exactly as "
                            "the site works it out, from only the matches played before it (the ratings, form and head "
@@ -882,8 +885,8 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
             raise Refused(f"Nothing added for {team} yet.")
         settings.fixtures = new
         n = len(FX.schedule_items(before, team))
-        record(f"Deleted: {team}'s whole schedule ({n} items)", [], gone)
-        msg = f"Deleted {team}'s schedule"
+        record(f"Deleted: {poss(team)} whole schedule ({n} items)", [], gone)
+        msg = f"Deleted {poss(team)} schedule"
     elif action == "fix":
         tracked = _tracked(career, sched, team)
         issue = next((x for x in PLN.check(career, sched, tracked, team)

@@ -22,6 +22,8 @@ from ccstats.stats import poss
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, choices, fmt, pct, secs_of, signed, table
+from ccstats.stats import signed_pct
+from ccstats.stats import num
 
 TABS = ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", "Carried the team", "Quirks",
         "After a hundred", "Pairs", "Player of the Series", "Upsets", "Fastest to", "Match impact", "Badges",
@@ -169,7 +171,7 @@ def _carried(career, ids, sec, season) -> dict:
         t0 = top.iloc[0]
         where = sec + (f" {season}" if season else "")
         out["share"] = dict(rows=[dict(label=r.player, value=round(float(r.share), 2), text=f"{r.share:.1f}%",
-                                       note=f"{r.runs} of {r.team_runs} runs in {r.innings} innings · {r.team}") for r in top.itertuples()],
+                                       note=f"{r.runs} of {num(r.team_runs)} runs in {r.innings} innings · {r.team}") for r in top.itertuples()],
                             **SG.lines(f"Each batter's share of their team's runs in the innings they batted in {where} (5+ innings).",
                                        f"{t0.player}, {t0.share:.1f}% of {poss(t0.team)} runs ({t0.runs} of {t0.team_runs}); an "
                                        "even share across 11 batters would be about 9%",
@@ -311,7 +313,7 @@ def _impact(career, ids, sec, season, hi) -> dict:
                           **SG.lines(f"Impact per match of the regulars in {where}: runs, plus each wicket worth the competition's "
                                      f"runs per wicket ({mi.attrs['rpw']:.0f})"
                                      + (", with scoring speed and economy counted in white-ball cricket." if white else "."),
-                                     f"{g.player.iloc[0]}, {g.avg.iloc[0]:.0f} a match ({(g.avg.iloc[0] / mean - 1) * 100:+.0f}% on "
+                                     f"{g.player.iloc[0]}, {g.avg.iloc[0]:.0f} a match ({signed_pct((g.avg.iloc[0] / mean - 1) * 100)} on "
                                      f"the average player's {mean:.0f})" if mean else f"{g.player.iloc[0]}, {g.avg.iloc[0]:.0f} a match",
                                      "One number for everything a player does in a match with bat and ball, so a batter and "
                                      "a bowler can be compared.", best_label="Most impact per match"))
@@ -386,7 +388,7 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
             out["kpis"] = [dict(k="Innings met", v=str(bv["meetings"])), dict(k=f"{bowler.split()[-1]} got them out", v=str(bv["dismissals"])),
                            dict(k="Batter's runs in those innings", v=str(bv["runs"])),
                            dict(k="Average v this bowler", v=fmt(bv["runs_when_out"] / bv["dismissals"], 1) if bv["dismissals"] else "–",
-                                how=(f"{bv['runs_when_out']} runs ÷ {bv['dismissals']} times out" if bv["dismissals"] else ""))]
+                                how=(f"{num(bv['runs_when_out'])} runs ÷ {bv['dismissals']} times out" if bv["dismissals"] else ""))]
             verdict = ("bowler on top" if bv["dismissals"] / bv["meetings"] >= 0.4 else
                        "batter on top" if bv["dismissals"] == 0 and bv["meetings"] >= 3 else "even")
             out["verdict"] = f"Verdict: {verdict} ({_n(bv['dismissals'], 'dismissal')} in {bv['meetings']} innings)."

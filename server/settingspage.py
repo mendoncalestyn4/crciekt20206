@@ -34,6 +34,21 @@ def _when(t: float) -> str:
     return time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)) if t else ""
 
 
+def disk_words(e: BaseException, where: str) -> str | None:
+    """A disk that's full, or a folder Windows won't let us write in, said plainly with what to do; None for anything
+    else (the nearly-full-disk check, 3 December: it said only "Something went wrong")."""
+    import errno
+    if not isinstance(e, OSError):
+        return None
+    if e.errno == errno.ENOSPC or getattr(e, "winerror", None) in (39, 112):
+        return (f"There's no room left on the disk to save this ({where}). Free some space on the disk, then try again; "
+                "nothing was changed.")
+    if isinstance(e, PermissionError):
+        return (f"Windows didn't let the Stats Pack save in {where} (it may be protected, or in use by another program). "
+                "Close other programs that may be using it, then try again; nothing was changed.")
+    return None
+
+
 # --------------------------------------------------------------------------- the page
 def page(site) -> dict:
     store = site.store

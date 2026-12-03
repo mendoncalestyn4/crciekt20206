@@ -11,6 +11,7 @@ second look never says it again. Only your teams and their players are alerted o
 from __future__ import annotations
 
 import pandas as pd
+from .stats import num
 
 STREAK_WINS = (3, 5, 10)
 STREAK_LOSSES = (3,)
@@ -155,7 +156,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
                 team = pr.set_index("player").team.get(p, "")
                 if team in mine and p not in was and was:
                     say(f"top10|{sec}|{kind}|{p}|{len(m)}", "rank", "Into the top 10",
-                        f"{p} is into the top 10 of the {sec} {kind} ratings ({ordinal(top.index(p) + 1)}).")
+                        f"{p} is into the top 10 of the {num(sec)} {kind} ratings ({ordinal(top.index(p) + 1)}).")
     # ---------------------------------------------------------------- your players' form (stage 5, your answers of 26 November)
     for a in form_alerts(career, new, mine):
         say(*a)

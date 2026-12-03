@@ -274,6 +274,31 @@ def end_now(code: int, end=_end_process) -> None:
     end(code)
 
 
+def plain_reason(e: BaseException) -> tuple[str, str]:
+    """What went wrong and what to do, in plain words, for the usual reasons the program can't start (found by the
+    Windows check, 3 December: the message said "FileExistsError: [WinError 183] Cannot create…")."""
+    import errno
+    try:
+        from ccstats.local import home_dir
+        where = str(home_dir())
+    except Exception:  # noqa: BLE001
+        where = "Documents\\Cricket Captain Stats Pack"
+    safe = "your careers are safe in " + where + "."
+    win = getattr(e, "winerror", None)
+    if isinstance(e, (FileExistsError, NotADirectoryError)):
+        return (f"a file is where the folder for your careers should be ({where}), so the folder can't be made.",
+                "rename or move that file, then open the Stats Pack again.")
+    if isinstance(e, PermissionError):
+        return (f"Windows didn't let the Stats Pack write in {where} (it may be protected, or in use by another "
+                "program).", "close other programs that may be using it, or restart the computer, then open the "
+                "Stats Pack again; " + safe)
+    if isinstance(e, OSError) and (e.errno == errno.ENOSPC or win in (39, 112)):
+        return ("the disk is full: there's no room to save your careers.",
+                "free some space on the disk, then open the Stats Pack again; " + safe)
+    return ("something unexpected went wrong while it was starting.",
+            "close it and open it again. If it keeps happening, restart the computer; " + safe)
+
+
 def run(argv=None) -> int:
     ap = argparse.ArgumentParser(prog=NAME)
     ap.add_argument("--open", default="", help="the page to open (else the one you were on last time)")
@@ -358,10 +383,11 @@ def run(argv=None) -> int:
         message(NAME, f"The Stats Pack couldn't start: {e}")
         return 1
     except Exception as e:  # noqa: BLE001 - never a silent failure
+        happened, todo = plain_reason(e)
         message(NAME, "The Stats Pack couldn't start.\n\n"
-                      f"What happened: {type(e).__name__}: {e}\n\n"
-                      "What to do: close it and open it again. If it keeps happening, restart the computer; your "
-                      "careers are safe in Documents\\Cricket Captain Stats Pack.")
+                      f"What happened: {happened}\n\n"
+                      f"What to do: {todo}\n\n"
+                      f"(For a report: {type(e).__name__}: {e})")
         return 1
     finally:
         try:

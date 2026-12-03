@@ -19,6 +19,9 @@ from ccstats.stats import Scope, ordinal
 from . import styleguide as SG
 from .cache import kept
 from .teampage import choices, fmt, secs_of, table
+from ccstats.stats import signed_pct
+from ccstats.stats import signed_whole
+from ccstats.stats import num
 
 TOPS = {"10": 10, "20": 20, "50": 50, "all": 10_000}
 RESULTS = {"": "Every match", "won": "In wins", "lost": "In defeats", "chasing": "Chasing (batting second)"}
@@ -159,10 +162,12 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     r0 = shown.iloc[0]
     v0 = float(r0[stat.column])
     ref = stat.reference
-    vs = (f", {(v0 - ref) / abs(ref) * 100:+.0f}% on the average of {fmt(ref, max(stat.decimals, 1))}"
+    vs = (f", {signed_pct((v0 - ref) / abs(ref) * 100)} on the average of {fmt(ref, max(stat.decimals, 1))}"
           if ref is not None and np.isfinite(ref) and ref else "")
     lower = stat.better == "low"
     word = "best" if best else "worst"
+    # a figure that is itself a % against the average ("runs: % v own season average") says so: "-66%", never "-66"
+    pct_unit = "%" if ": % v " in stat.label else ""
     out["bars"] = dict(
         title=f"{view} {min(n_top, len(pool))} · {stat.label}",
         rows=[dict(player=r.player, team=r.teams, value=float(getattr(r, stat.column)),
@@ -172,11 +177,11 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
         decimals=stat.decimals, lower=lower,
         **SG.lines(f"Every qualifying player in {title}{where} ranked on {stat.label.lower()}, the {word} "
                    f"{min(n_top, len(pool))} shown.",
-                   SG.best_line(zip(pool.player, pool[stat.column]), fmt=lambda v: _value(v, stat.decimals),
+                   SG.best_line(zip(pool.player, pool[stat.column]), fmt=lambda v: _value(v, stat.decimals) + pct_unit,
                                 lower=lower == best) + (vs if len(pool) else ""),
                    f"{stat.definition} Ranks who is {word} at this one thing.",
                    best_label="Who's best" if best else "Who's worst"),
-        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals)}{vs}. {len(pool)} players "
+        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals)}{pct_unit}{vs}. {len(pool)} players "
               "qualify.")
     # where everyone sits
     d = stat.dot
@@ -192,10 +197,10 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
                 if np.isfinite(float(x)) and np.isfinite(float(y))],
         **SG.lines(f"Every qualifying player: {d.y_label.lower()} against {d.x_label.lower()}, with the average "
                    f"player's line ({d.line_label}).",
-                   f"{share:.0f}% of the {len(pool)} qualifying players are on the better side of the line",
+                   f"{share:.0f}% of the {num(len(pool))} qualifying players are on the better side of the line",
                    "Shows everyone at once, so you can tell a great figure from a lucky one: the further right a dot, "
                    "the more games it rests on.", best_label="On the better side"),
-        shows=f"{share:.0f}% of the {len(pool)} qualifying players are on the better side of the average line "
+        shows=f"{share:.0f}% of the {num(len(pool))} qualifying players are on the better side of the average line "
               f"({d.line_label}).",
         explain=[["line", f"Dashed line: the average player in {'these competitions' if len(ticked) > 1 else 'this competition'}"
                           f"{where}: {d.line_label}. A dot on the line is exactly average."],
@@ -254,7 +259,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
             if k == "overs":
                 row.append(SG.overs(int(r.balls)))
             elif k == "fair":
-                row.append(f"{v:+.0f}%" if "%" in stat.label and v is not None and np.isfinite(v) else fmt(v, 1))
+                row.append(f"{signed_pct(v)}" if "%" in stat.label and v is not None and np.isfinite(v) else fmt(v, 1))
             elif k in dec:
                 row.append(fmt(v, dec[k]))
             elif k in ("player", "teams", "high_score_text", "best", "best_match"):
@@ -378,8 +383,8 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                                f"record: {r.record_holder or '–'}") for r in p.itertuples()],
                     **SG.lines(f"Each player's projected {what} for {ticked[0]} {cur}, against the season record (the "
                                "dashed line).",
-                               f"{p0.player}, on course for {int(p0.projected)} (now {int(p0.so_far)} in {int(p0.matches)} "
-                               "matches)" + (f", {(p0.projected - rec) / rec * 100:+.0f}% on the record of {int(rec)}"
+                               f"{p0.player}, on course for {num(int(p0.projected))} (now {num(int(p0.so_far))} in {int(p0.matches)} "
+                               "matches)" + (f", {signed_pct((p0.projected - rec) / rec * 100)} on the record of {num(int(rec))}"
                                              if rec == rec and rec else ""),
                                f"Who could break the season {what} record if they keep this up.", best_label="On course for most")))
             out["pace"] = dict(title=f"On pace for · {ticked[0]} {cur} is under way ({now} of about {full} matches played)",
@@ -651,11 +656,11 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                elo=dict(rows=[dict(label=f"{r.team} ({r.elo:.0f})", value=round(r.elo - 1500, 1), text=f"{r.elo - 1500:+.0f}",
                                    note=f"{r.played} matches · best {r.peak:.0f}") for r in elo.itertuples()],
                         **SG.lines(f"Every team's rating (Elo) in {sec} now, above (blue) or below (red) the 1500 every team "
-                                   "starts on.", f"{e0.team}, {e0.elo:.0f} ({e0.elo - 1500:+.0f})",
+                                   "starts on.", f"{e0.team}, {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)})",
                                    "The strongest teams right now, allowing for who they beat: beating a top side counts "
                                    "for more.", best_label="On top"),
-                        shows=f"{e0.team} lead on {e0.elo:.0f} ({e0.elo - 1500:+.0f}); {e1.team} are lowest on "
-                              f"{e1.elo:.0f} ({e1.elo - 1500:+.0f})."))
+                        shows=f"{e0.team} lead on {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)}); {e1.team} are lowest on "
+                              f"{e1.elo:.0f} ({signed_whole(round(e1.elo) - 1500)})."))
     rise = elo.sort_values("peak", ascending=False).iloc[0]
     out["lines"] = dict(teams=[dict(team=t, points=[dict(date=f"{d:%Y-%m-%d}", elo=round(float(a), 1), id=mid)
                                                     for d, a, mid in zip(g.date, g.after, g.match_id)])

@@ -23,6 +23,7 @@ from . import styleguide as SG
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
 from .teampage import _n, choices, fmt, pct, secs_of, table
+from ccstats.stats import signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc"]
@@ -338,7 +339,7 @@ def _seasons(career, sec) -> dict:
         if len(vals) >= 2:
             a0, a1 = vals.iloc[0], vals.iloc[-1]
             change = (a1[col] - a0[col]) / a0[col] * 100 if a0[col] else 0
-            best = f"{fmt(a0[col], dec)} in {a0.season}, {fmt(a1[col], dec)} in {a1.season} ({change:+.0f}%)."
+            best = f"{fmt(a0[col], dec)} in {a0.season}, {fmt(a1[col], dec)} in {a1.season} ({signed_pct(change)})."
         elif len(vals):
             best = f"{fmt(vals.iloc[0][col], dec)} in {vals.iloc[0].season}, the only season so far."
         else:
@@ -449,7 +450,7 @@ def _innings(career, sec) -> dict:
         for i, r in enumerate(ib.itertuples()):
             v = float(r.runs_per_wicket)
             rows.append(dict(label=f"{ordinal(int(r.innings))} innings", value=round(v, 2),
-                             text=f"{v:.1f} ({(v - first) / first * 100:+.0f}% v the 1st)" if i and first else f"{v:.1f}",
+                             text=f"{v:.1f} ({signed_pct((v - first) / first * 100)} v the 1st)" if i and first else f"{v:.1f}",
                              note=f"{r.innings_played} innings · average total {r.average_total:.0f} · run rate "
                                   f"{r.run_rate:.2f} · all out {r.all_out_pct:.0f}%"))
         last = ib.iloc[-1]
@@ -457,7 +458,7 @@ def _innings(career, sec) -> dict:
         out["innings"] = dict(rows=rows, **SG.lines(
             f"Runs per wicket in each innings of the match in {sec}.",
             (f"The {ordinal(int(last.innings))} innings averages {lv:.1f} runs per wicket against {first:.1f} in the 1st"
-             + (f" ({(lv - first) / first * 100:+.0f}%)." if first else ".")),
+             + (f" ({signed_pct((lv - first) / first * 100)})." if first else ".")),
             "Shows how much harder batting gets as the pitch wears, which tells you how big a fourth-innings target "
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
     fl = WP.first_innings_lead(career, ids)

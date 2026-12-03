@@ -92,7 +92,11 @@ class Site:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.status, json.loads(r.read())
         except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read() or b"{}")
+            raw = e.read() or b"{}"
+            try:
+                return e.code, json.loads(raw)
+            except ValueError:          # (a crash answers with plain text: kept, so the check names it)
+                return e.code, {"crash": raw.decode("utf-8", "replace")[:300]}
 
 
 def user(base: Path):
@@ -248,32 +252,45 @@ def full_disk(exe: Path, base: Path) -> None:
         free = shutil.disk_usage(drive).free
         filler = drive / "filler.bin"
         with open(filler, "wb") as fh:
-            fh.truncate(max(0, free - 600_000))         # leave about half a megabyte
+            fh.truncate(max(0, free - 16_384))          # leave 16 KB: not even a small career fits
         cards = base / "cards"
         cards.mkdir()
         for f in FIXTURES:
             shutil.copy(f, cards / f.name)
+        n = len(list(cards.glob("*.txt")))
         home = drive / "Stats Pack"
         env = dict(os.environ, STATS_PACK_HOME=str(home))
         proc = subprocess.Popen([str(exe), "--no-window"], env=env, cwd=exe.parent)
         try:
             lock = home / "running.json"
-            info = wait("the program started on the nearly full disk",
-                        lambda: json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else None, 180)
+            info = wait("the program started on the nearly full disk (or said it couldn't, in plain words)",
+                        lambda: json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else proc.poll() is not None, 180)
+            if info is True:            # it couldn't even start: that must be said in plain words, then it works with room
+                say("   with the disk full it couldn't start (said in a message); trying again with room")
+                filler.unlink()
+                proc = subprocess.Popen([str(exe), "--no-window"], env=env, cwd=exe.parent)
+                info = wait("the program started once there was room",
+                            lambda: json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else None, 180)
             site = Site(int(info["port"]))
             code, out = site.post("/api/settings", {"action": "add_folder", "name": "Full", "folder": str(cards)})
             say(f"   with the disk full, adding a career said {code}: {str(out)[:200]}")
             if not site.get("/api/health").get("ok"):
                 fail("the program stopped answering with the disk full")
-            if code == 200:
-                wait("its matches read", lambda: site.get("/api/career").get("matches", 0) > 0, 600)
-            filler.unlink()
-            code, out = site.post("/api/settings", {"action": "add_folder", "name": "Room", "folder": str(cards)})
-            if code != 200:
-                fail(f"with room again, adding a career said {code}: {out}")
-            n = len(list(cards.glob("*.txt")))
-            wait("every match read once there's room", lambda: site.get("/api/career").get("matches") == n, 600)
-            say(f"8. nearly full disk: kept running and said so; with room, the career added ({n} matches)")
+            if code not in (200, 400, 507) or (code != 200 and not out.get("error")):
+                fail(f"adding a career with the disk full gave no plain answer ({code}: {out})")
+            if filler.exists():
+                filler.unlink()
+            names = site.get("/api/careers").get("careers", [])
+            if "Full" in names:         # made (or half made) while full: it must fill in once there's room
+                site.post("/api/careers/current", {"name": "Full"})
+                wait("the career made on the full disk has every match once there's room",
+                     lambda: site.get("/api/career").get("matches") == n, 600)
+            else:
+                code, out = site.post("/api/settings", {"action": "add_folder", "name": "Full", "folder": str(cards)})
+                if code != 200:
+                    fail(f"with room again, adding the career said {code}: {out}")
+                wait("every match read once there's room", lambda: site.get("/api/career").get("matches") == n, 600)
+            say(f"8. nearly full disk: kept running and said so; with room, the career has every match ({n})")
         finally:
             stop(proc)
     finally:

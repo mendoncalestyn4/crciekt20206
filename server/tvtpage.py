@@ -17,6 +17,7 @@ from ccstats.stats import WICKET_VALUE, Scope, player_tables, poss
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, _teams, choices, fmt, named, seasons_of, secs_of, where
+from ccstats.stats import num
 
 GROUNDS = ("all", "a_home", "b_home", "neutral")
 
@@ -32,7 +33,7 @@ def profile(r) -> list[str]:
         return [f"{int(g('innings'))} inns · {_n(g('wickets'), 'wicket')} · best {g('best')}",
                 f"average {_num(g('average'))} · economy {_num(g('economy'), 2)} · strike rate {_num(g('strike_rate'))}",
                 f"{_n(g('hauls'), 'four-for')} · runs saved {'+' if (g('runs_saved') or 0) > 0 else ''}{_num(g('runs_saved'))}"]
-    return [f"{int(g('innings'))} inns · {int(g('runs'))} runs · high score {g('high_score_text') or '–'}",
+    return [f"{int(g('innings'))} inns · {num(int(g('runs')))} runs · high score {g('high_score_text') or '–'}",
             f"average {_num(g('average'))} · strike rate {_num(g('strike_rate'))}",
             f"{_n(g('hundreds'), 'hundred')} · {_n(g('fifties'), 'fifty', 'fifties')} · {_n(g('fours'), 'four')} · "
             f"{_n(g('sixes'), 'six', 'sixes')}",
@@ -326,7 +327,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
                     best=SG.best_line(zip(pd.concat([ba.player, bb.player]), pd.concat([ba.runs_above_average, bb.runs_above_average])),
                                       fmt=lambda v: f"{v:+,.0f} runs"),
                     shows=f"{pa:.0f}% of {poss(a)} batters and {pb:.0f}% of {poss(b)} beat the average batter. Team totals: "
-                          f"{a} {bat_a.runs_above_average.sum():+.0f}, {b} {bat_b.runs_above_average.sum():+.0f} runs.",
+                          f"{a} {bat_a.runs_above_average.sum():+,.0f}, {b} {bat_b.runs_above_average.sum():+,.0f} runs.",
                     for_="Runs scored minus what an average batter in this section would have made: who is pulling their "
                          "weight. Right of the line beat the average.")
     part("above", above)
@@ -348,7 +349,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         ra, rb, wa, wb = top(bat_a, "runs"), top(bat_b, "runs"), top(bowl_a, "wickets"), top(bowl_b, "wickets")
         n = max(len(ra), len(rb), len(wa), len(wb))
         cell = lambda d, i, f: f(d.iloc[i]) if i < len(d) else ""  # noqa: E731
-        return dict(cols=[f"{a} runs", f"{b} runs", f"{a} wickets", f"{b} wickets"],
+        return dict(cols=[f"{num(a)} runs", f"{num(b)} runs", f"{a} wickets", f"{b} wickets"],
                     rows=[[cell(ra, i, lambda r: f"{r.player} {r.runs}"), cell(rb, i, lambda r: f"{r.player} {r.runs}"),
                            cell(wa, i, lambda r: f"{r.player} {r.wickets}"), cell(wb, i, lambda r: f"{r.player} {r.wickets}")]
                           for i in range(n)], num=[], hi=[], links=[])

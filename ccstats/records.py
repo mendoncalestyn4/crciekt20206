@@ -86,7 +86,7 @@ def records(career, ids, top: int = 10) -> dict[str, pd.DataFrame]:
     if len(st_):
         st_ = st_.merge(inn[["match_id", "innings_no", "date", "source"]], on=["match_id", "innings_no"])
         finish("Highest partnerships", st_,
-               [f"{b1} & {b2} ({t}), {w}{P.suffix(w)} wkt" if k else f"{t}, {w}{P.suffix(w)} wicket"
+               [f"{_bare(b1, t)} & {_bare(b2, t)} ({t}), {w}{P.suffix(w)} wkt" if k else f"{t}, {w}{P.suffix(w)} wicket"
                 for t, w, k, b1, b2 in zip(st_.team, st_.wicket, st_.known, st_.batter1, st_.batter2)],
                [f"{r}{'*' if u else ''}" for r, u in zip(st_.runs, st_.unbroken)], st_.runs, st_.team, st_.opposition)
     return out
@@ -177,3 +177,10 @@ def new_record_lines(career, sources: list[str], min_matches: int = 5) -> list[t
 def new_records(career, sources: list[str], min_matches: int = 5) -> list[str]:
     """Records set by the newly added scorecards (see new_record_lines)."""
     return [msg for _, msg in new_record_lines(career, sources, min_matches)]
+
+
+def _bare(name: str, team: str) -> str:
+    """A batter's name in a pair already labelled with the team: a shared name kept apart by its team ("S Khan (Royal
+    Challengers Bengaluru)") without the team said twice (the read-through of 3 December)."""
+    tail = f" ({team})"
+    return name[:-len(tail)] if name.endswith(tail) else name

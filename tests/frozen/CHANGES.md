@@ -27,3 +27,7 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 02 December 2026 (the 20-season career): Squad depth says where the waiting players come from, and never lists a side's own backup as waiting (2 December)
 - 02 December 2026: Last 5 in league tables kept on one line (non-breaking spaces; the owner's screenshot, 2 December)
 - 02 December 2026 (the 20-season career): Last 5 in league tables kept on one line (non-breaking spaces; the owner's screenshot, 2 December)
+- 03 December 2026: Wording from the read-through on the owner's save (3 December): team names keep their capitals, 'Only X so far' where there's one group, never -0% or +0%, thousands commas in run totals, the right possessive (West Indies'), plainer venue lines; no number moved
+- 03 December 2026 (the 20-season career): The same wording from the read-through (3 December); no number moved
+- 03 December 2026: Wording from the read-through on the owner's save (3 December), last part: thousands commas in the remaining run totals; no number moved
+- 03 December 2026 (the 20-season career): The same wording from the read-through (3 December), last part: thousands commas; no number moved

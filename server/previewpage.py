@@ -29,6 +29,7 @@ from ccstats.competitions import ordered as in_order
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .teampage import _n, fmt, pct, say, signed, table
+from ccstats.stats import num, signed_pct
 
 INTL = "Internationals"
 FMT_SECTION = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
@@ -233,7 +234,7 @@ def _in_form(career, ids, team: str, n: int = 3) -> list[dict]:
         if lift <= 0 or d["player"] in seen:
             continue
         seen.add(d["player"])
-        out.append(dict(d, lift=f"{lift * 100:+.0f}%"))
+        out.append(dict(d, lift=f"{signed_pct(lift * 100)}"))
         if len(out) == n:
             break
     return out
@@ -305,7 +306,7 @@ def _aim(career, ids, me, opp) -> dict:
                     f"{_runs(v['their_batting'])} the usual ({_n(v['their_batting_n'], 'game')}); sides batting first "
                     f"against {me} make {_runs(v['my_bowling'])} the usual ({_n(v['my_bowling_n'], 'game')}).")
     out["few"] = "Few games, treat with care: fewer than 10 games behind part of this." if v["few"] else ""
-    out["sure"] = (f"Judged from all the others, it would have called {a['right']:.0f}% of the {a['games']} finished games "
+    out["sure"] = (f"Judged from all the others, it would have called {a['right']:.0f}% of the {num(a['games'])} finished games "
                    f"in {a['section']} right (going by the total alone: {a['right_alone']:.0f}%).")
     out["note"] = ("Worked out from every finished game where a side batted first (rain games, ties and no-results left "
                    "out), every team, not just these two: how the chance of winning rises with the total is learned from all "
@@ -409,7 +410,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
             k = mt["key"][team]
             rows, dim = [], []
             for x in k["runs"].itertuples():
-                rows.append([x.player, f"{x.runs} runs", f"{x.innings} inns, best {x.best}"])
+                rows.append([x.player, f"{num(x.runs)} runs", f"{x.innings} inns, best {x.best}"])
                 dim.append(x.player not in k["current"])
             for x in k["wickets"].itertuples():
                 rows.append([x.player, _n(x.wickets, "wkt"), f"economy {fmt(x.economy, 2)}"])
@@ -650,8 +651,8 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
                                for i, a, s, b in zip(top.innings, top.average, top.strike_rate, top.best)],
                         is_=f"Runs by {poss(opp)} batters in their last 10 games here, the top six.",
                         best=SG.best_line(zip(pv["batters"].player, pv["batters"].runs), fmt=lambda v: f"{v:,.0f} runs" + (f" ({v / tot * 100:.0f}% of theirs)" if tot else "")),
-                        shows=f"{top.player.iloc[0]} has {top.runs.iloc[0]} runs in their last 10 games, {share:.0f}% of the "
-                              f"{tot} runs {poss(opp)} batters made in that time.",
+                        shows=f"{top.player.iloc[0]} has {num(top.runs.iloc[0])} runs in their last 10 games, {share:.0f}% of the "
+                              f"{num(tot)} runs {poss(opp)} batters made in that time.",
                         for_="Who is scoring for them right now: the batters to plan for and get out early.")
         totw = pv["bowlers"].wickets.sum()
         share = top.wickets.iloc[0] / totw * 100 if totw else 0
@@ -684,13 +685,13 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         if ws.empty:
             return None
         best_, worst_ = ws.sort_values("vs").iloc[-1], ws.sort_values("vs").iloc[0]
-        return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{v:+.0f}% · {a:.0f} v {b:.0f}", note=f"{int(n)} stands")
+        return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{signed_pct(v)} · {a:.0f} v {b:.0f}", note=f"{int(n)} stands")
                           for w, v, a, b, n in zip(ws.wicket, ws.vs, ws.average, ws["all"], ws.stands)],
                     is_="Their average stand for each wicket here, above (blue) or below (red) every team's average for that wicket.",
                     best_label="Weakest stand",
-                    best=f"the {ordinal(int(worst_.wicket))} wicket, {worst_.vs:+.0f}% ({worst_.average:.0f} v {worst_['all']:.0f} runs)",
-                    shows=f"Their {ordinal(int(best_.wicket))} wicket stand is {best_.vs:+.0f}% against every team's "
-                          f"({best_.average:.0f} v {best_['all']:.0f} runs); the {ordinal(int(worst_.wicket))} is {worst_.vs:+.0f}% "
+                    best=f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {worst_['all']:.0f} runs)",
+                    shows=f"Their {ordinal(int(best_.wicket))} wicket stand is {signed_pct(best_.vs)} against every team's "
+                          f"({best_.average:.0f} v {best_['all']:.0f} runs); the {ordinal(int(worst_.wicket))} is {signed_pct(worst_.vs)} "
                           f"({worst_.average:.0f} v {worst_['all']:.0f}). Blue: better than average; red: worse.",
                     for_="Finds where their batting order is soft, so you know which wicket to push hardest for.")
     part("weak_spot", weak_spot)
@@ -745,9 +746,11 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
             theirs = {"Home": "away", "Away": "home", "Neutral": "neutral"}[where]
             r_ = vr[theirs]
             shown = [v for v in ("home", "away", "neutral") if vr[v]["played"]]
-            t = table(["", "W–L", "Win %"], [[f"{v.title()} games", TP.wdl(vr[v]), pct(vr[v]["win_pct"])] for v in shown],
+            t = table(["", "Record", "Win %"], [[f"{v.title()} games", TP.wdl(vr[v]), pct(vr[v]["win_pct"])] for v in shown],
                       num={2}, hi=[v == theirs for v in shown])
-            t["note"] = (f"With you at {where.lower()}, they are {'at a neutral ground' if theirs == 'neutral' else theirs}: "
+            you = {"Home": "With you at home, they're away", "Away": "With you away, they're at home",
+                   "Neutral": "On a neutral ground"}[where]
+            t["note"] = (f"{you}: "
                          + (f"{TP.wdl(r_)} there ({pct(r_['win_pct'])})." if r_["played"] else "no games like that yet."))
             res[where] = t
         return res
@@ -787,11 +790,11 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         dep = pv["depth"]
         if not dep.runs.sum():
             return None
-        out_ = dict(rows=[dict(label=g, value=s, note=f"{r} runs", runs=int(r)) for g, s, r in zip(dep.group, dep.share, dep.runs)],
+        out_ = dict(rows=[dict(label=g, value=s, note=f"{num(r)} runs", runs=int(r)) for g, s, r in zip(dep.group, dep.share, dep.runs)],
                     shows="", for_="")
         if len(dep):
             d0 = dep.sort_values("share", ascending=False).iloc[0]
-            out_["shows"] = f"{d0.share:.0f}% of their runs come from the {d0.group.lower()} ({d0.runs} runs)."
+            out_["shows"] = f"{d0.share:.0f}% of their runs come from the {d0.group.lower()} ({num(d0.runs)} runs)."
             out_.update(is_="Their runs here by where they bat, as a share of all their runs.", best_label="Most runs from",
                         best=f"the {d0.group.lower()}, {d0.share:.0f}% ({d0.runs:,} runs)")
             out_["for_"] = ("If most runs come from the top order, early wickets hurt them most; if the middle or tail score "

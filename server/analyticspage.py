@@ -17,6 +17,8 @@ from ccstats.stats import Scope, player_tables
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, choices, fmt, pct, secs_of, table
+from ccstats.stats import signed_pct
+from ccstats.stats import num
 
 TABS = ["Runs above expected", "Fair averages", "What wins games", "Luck", "Match-winners", "Style maps", "Boom or bust",
         "Is the form real?", "Bat or bowl first?"]
@@ -78,11 +80,11 @@ def _rae(career, ids, where) -> dict:
     t0 = top.iloc[0]
     edge = t0.above / t0.expected * 100 if t0.expected else 0
     bars = dict(rows=[dict(label=r.player, value=round(float(r.above), 1), text=f"{r.above:+.0f}",
-                           note=f"{r.runs} runs in {r.innings} innings, {r.expected:.0f} expected · usually bats {r.usual_position}")
+                           note=f"{num(r.runs)} runs in {r.innings} innings, {r.expected:.0f} expected · usually bats {r.usual_position}")
                       for r in top.itertuples()],
                 **SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
                            "with the same number of wickets down (blue above, red below).",
-                           f"{t0.player}, {t0.above:+.0f} ({t0.runs} runs against {t0.expected:.0f} expected, {edge:+.0f}%)",
+                           f"{t0.player}, {t0.above:+.0f} ({num(t0.runs)} runs against {t0.expected:.0f} expected, {signed_pct(edge)})",
                            "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
                            "opener making 30 at 0 for 0. Situations are grouped by wickets down when they came in: 0, 1, 2, "
                            "3-4, 5+.", best_label="Most above expected"))
@@ -131,7 +133,7 @@ def _what_wins(career, ids, where) -> dict:
                           reference=50, **SG.lines(
                               f"The share of games in {where} won by the side that did more of each thing (games level on "
                               "it left out); the dashed line at 50% is a coin toss.",
-                              f"{top.measure}: the side with more won {top.won_pct:.0f}% of {_n(int(top.games), 'game')} "
+                              f"{top.measure}: the side with it won {top.won_pct:.0f}% of {_n(int(top.games), 'game')} "
                               f"('{low.measure.lower()}' won only {low.won_pct:.0f}%)",
                               "Shows what to aim for in this competition: the longer the bar, the more that thing decides "
                               "games.", best_label="Decides most")))
@@ -206,7 +208,7 @@ def _styles(career, scope, where) -> dict:
                           corners=["Scores lots, scores fast", "Fast but out often", "Scores lots, steadily", "Slow and out often"],
                           **SG.lines(f"Every batter in {where} with {least}+ balls faced, by average and strike rate; the dashed "
                                      "lines are the average batter here.",
-                                     (f"{share:.0f}% of the {len(b)} batters score lots and fast (top right): "
+                                     (f"{share:.0f}% of the {num(len(b))} batters score lots and fast (top right): "
                                       f"above {base.average:.1f} and {base.strike_rate:.1f} at once"
                                       + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else "")),
                                      "Tells you how each batter scores: fast or steady, reliable or not. Use it to pick a "
@@ -224,7 +226,7 @@ def _styles(career, scope, where) -> dict:
                            corners=["Costly and few wickets", "Tight but few wickets", "Wicket-taker but costly", "Wicket-taker and tight"],
                            **SG.lines(f"Every bowler in {where} with {least}+ balls bowled, by economy and strike rate; the "
                                       "dashed lines are the average bowler here.",
-                                      (f"{share:.0f}% of the {len(w)} bowlers take wickets and keep it tight (bottom left): "
+                                      (f"{share:.0f}% of the {num(len(w))} bowlers take wickets and keep it tight (bottom left): "
                                        f"cheaper than {base.economy:.2f} an over and a wicket quicker than every "
                                        f"{base.bowl_strike_rate:.0f} balls"
                                        + (f", {best.iloc[0].player} the most runs saved of them" if len(best) else "")),

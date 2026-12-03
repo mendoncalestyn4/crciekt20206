@@ -9,6 +9,7 @@ from ccstats.stats import Scope
 from . import styleguide as SG
 from .cache import kept
 from .teampage import choices, fmt, named, secs_of, table
+from ccstats.stats import num
 
 
 def page(career, q: dict, mine: list[str]) -> dict:
@@ -78,8 +79,8 @@ def _close(career, ids, a, b) -> dict:
         tr = int(runs.runs.sum())
         return dict(rows=[dict(player=p, team=t, runs=int(r), note=f"{i} innings · average {fmt(av, 1)}")
                           for p, t, r, i, av in zip(top.player, top.team, top.runs, top.innings, top.average)],
-                    shows=f"{top.player.iloc[0]} has {top.runs.iloc[0]} runs in these games, "
-                          f"{top.runs.iloc[0] / max(tr, 1) * 100:.0f}% of the {tr} scored by everyone in them.",
+                    shows=f"{top.player.iloc[0]} has {num(top.runs.iloc[0])} runs in these games, "
+                          f"{top.runs.iloc[0] / max(tr, 1) * 100:.0f}% of the {num(tr)} scored by everyone in them.",
                     for_="The batters who love this fixture.")
     part("runs", most_runs)
 

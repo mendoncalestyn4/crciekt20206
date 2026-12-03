@@ -82,9 +82,10 @@ def record(g: pd.DataFrame) -> dict:
                 win_pct=w / decided * 100 if decided else np.nan, decided=decided)
 
 
-def wdl(rec: dict) -> str:
-    """'5–3' or '5–2–3' (W–D–L) with ties and no-results added when there are any."""
-    s = f"{rec['won']}–{rec['drawn']}–{rec['lost']}" if rec["drawn"] else f"{rec['won']}–{rec['lost']}"
+def wdl(rec: dict, draws: bool | None = None) -> str:
+    """'5–3' or '5–2–3' (W–D–L) with ties and no-results added when there are any; `draws` True writes W–D–L even with
+    none, so two records side by side read alike ('0–1–4' next to '2–0–3', never '2–3')."""
+    s = f"{rec['won']}–{rec['drawn']}–{rec['lost']}" if (rec["drawn"] if draws is None else draws) else f"{rec['won']}–{rec['lost']}"
     extra = []
     if rec["tied"]:
         extra.append(f"{rec['tied']} tied")

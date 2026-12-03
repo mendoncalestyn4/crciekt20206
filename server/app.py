@@ -424,6 +424,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             out = await anyio.to_thread.run_sync(go)
         except settingspage.Refused as e:
             return _error(str(e), 400)
+        except OSError as e:          # a full disk or a protected folder: said plainly, with what to do
+            said = settingspage.disk_words(e, str(site.store.root))
+            if said is None:
+                raise
+            return _error(said, 507)
         return _json(out)
 
     async def upload_(request: Request):
@@ -449,6 +454,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             out = await anyio.to_thread.run_sync(go)
         except settingspage.Refused as e:
             return _error(str(e), 400)
+        except OSError as e:
+            said = settingspage.disk_words(e, str(site.store.root))
+            if said is None:
+                raise
+            return _error(said, 507)
         return _json(out)
 
     def FX_new_token() -> str:

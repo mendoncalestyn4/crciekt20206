@@ -153,7 +153,7 @@ def two_countries(career) -> pd.DataFrame:
         same_day = any(days[keep] & days[x["country"]] for x in separate)
         keep_teams = sorted(set(g[g.home == keep].team))
         national = set(g[g.level == "International"].team)
-        where = lambda h: f"for {h}" if h in national else f"in {h}'s domestic cricket"  # noqa: E731
+        where = lambda h: f"for {h}" if h in national else f"in {poss(h)} domestic cricket"  # noqa: E731
         n = lambda k: f"{k} game{'s' if k != 1 else ''}"  # noqa: E731
         why = (("Played for both on the same day, which one player can't: two players. " if same_day else "")
                + f"Plays {where(keep)} ({n(int(games[keep]))}) and "

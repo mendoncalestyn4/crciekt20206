@@ -22,6 +22,7 @@ from . import scouting as SC
 from .marks import series_key, series_marks, team_report
 from .players import milestone_watch
 from .records import by_played
+from .stats import signed_pct
 
 # (name, roles, job, the Scouting group that fills it, how many usually play)
 ROLES = [("Openers", {"Opener"}, "bat", "Openers", 2),
@@ -141,7 +142,7 @@ def inbox(career, team: str, series: int = 8) -> list[dict]:
                                  player=r["player"], match="",
                                  body=f"{r['player']} ({r['role'].lower()}): {r['why']}." + (f" {r['elsewhere']}" if r["elsewhere"] else "") + (
                                      f" {pick['player']} ({pick['side']}): {pick['raw_bat'] or pick['raw_bowl']} in the last two "
-                                     f"seasons, {pick['gain'] * 100:+.0f}% at this level." if pick else "")))
+                                     f"seasons, {signed_pct(pick['gain'] * 100)} at this level." if pick else "")))
             for grp, v in SC.shortlist(career, team, section).items():
                 for x in v["picks"][:1]:
                     if x["gain"] is not None and x["gain"] >= KNOCKING:

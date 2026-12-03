@@ -79,18 +79,20 @@ def _a(phrase: str) -> str:
     """'a 34-run' or 'an 80-run' (an 8, 11 or 18 is said with a vowel); 'an innings' stays as it is."""
     if phrase.startswith("an "):
         return phrase
+    if phrase == "innings":
+        return "an innings"
     lead = phrase.split("-")[0]
     return ("an " if lead.startswith("8") or lead in ("11", "18") else "a ") + phrase
 
 
 def _margin(r) -> tuple[str, str]:
-    """('6-wicket', '6 wickets') or ('18-run', '18 runs') or ('an innings', 'an innings')."""
+    """('6-wicket', '6 wickets') or ('18-run', '18 runs') or ('innings', 'an innings')."""
     if pd.notna(r.margin_wickets):
         n = int(r.margin_wickets)
         return f"{n}-wicket", f"{n} wicket{'s' if n != 1 else ''}"
     if pd.notna(r.margin_runs):
-        if r.innings_win:
-            return "an innings", "an innings"
+        if r.innings_win:      # "England's innings win", "to an innings win" (never "England's an innings win")
+            return "innings", "an innings"
         n = int(r.margin_runs)
         return f"{n}-run", f"{n} run{'s' if n != 1 else ''}"
     return "", ""

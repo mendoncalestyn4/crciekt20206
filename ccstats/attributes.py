@@ -31,6 +31,7 @@ import pandas as pd
 from .analysis import role_labels, team_strength
 from .players import SHRINK
 from .stats import KIND, bars_for
+from .stats import signed_pct
 
 ENOUGH_INNS = {"multi": 8, "one": 5, "t20": 5}
 ENOUGH_BALLS = {"multi": 600, "one": 180, "t20": 90}
@@ -261,10 +262,10 @@ def scout_report(career, section: str, name: str) -> dict:
         bp = best_position(career, ids, name)
         if bp:
             avg = f"average {bp['average']:.1f}" if bp["average"] is not None else "never out"
-            notes.append(f"Best at no. {bp['position']}: {bp['runs']} runs, {avg} there in {bp['innings']} innings, against "
+            notes.append(f"Best at no. {bp['position']}: {int(bp['runs']):,} runs, {avg} there in {bp['innings']} innings, against "
                          f"{bp['all_average']:.1f} for the average no. {bp['position']} here"
                          + (" (only a few innings there)" if bp["small"] else "")
-                         + (f"; over a longer run, no. {bp['proven']['position']} ({bp['proven']['edge']:+.0f}% in "
+                         + (f"; over a longer run, no. {bp['proven']['position']} ({signed_pct(bp['proven']['edge'])} in "
                             f"{bp['proven']['innings']} innings)." if bp.get("proven") else "."))
     return dict(verdict=verdict + ".", role=role, overall=round(ov, 1), main=main,
                 strengths=[s for _, s in sorted(strengths, reverse=True)[:3]],

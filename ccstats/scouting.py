@@ -45,6 +45,7 @@ from .marks import series_key, series_marks
 from .players import SHRINK
 from .records import by_played
 from .stats import KIND
+from .stats import num
 
 MIN_GAP_INTERNATIONAL = {"multi": 0.25, "one": 0.15, "t20": 0.15}
 MIN_GAP_UP = 0.10        # any other step up a level
@@ -651,7 +652,7 @@ def lines(r, kind: str, job: str = "both") -> dict:
     if r.bat_inns > 0 and job != "bowl":
         out["bat"] = f"average {r.avg:.1f}" + (f", strike rate {r.sr:.0f}" if kind != "multi" else "")
         raw = f" at {r.raw_avg:.1f}" if np.isfinite(r.raw_avg) else " (never out)"
-        out["raw_bat"] = f"{int(r.bat_runs)} runs in {int(r.bat_inns)} innings{raw}" + (
+        out["raw_bat"] = f"{num(int(r.bat_runs))} runs in {int(r.bat_inns)} innings{raw}" + (
             f", strike rate {r.raw_sr:.0f}" if kind != "multi" and np.isfinite(r.raw_sr) else "")
     if r.bowl_balls > 0 and job != "bat":
         out["bowl"] = f"bowling average {r.bowl_avg:.1f}" + (f", economy {r.econ:.2f}" if kind != "multi" else "")

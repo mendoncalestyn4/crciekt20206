@@ -32,6 +32,7 @@ from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
 from .cache import aim_fits, kept
+from ccstats.stats import elo_move
 
 
 def pct(v) -> str:
@@ -122,7 +123,7 @@ def after(career, team: str) -> dict | None:
     lines = []
     if am.get("elo"):
         a, b = am["elo"]
-        lines.append(dict(k="Rating", text=f"Elo {a:.0f} → {b:.0f} ({b - a:+.0f})", up=b > a))
+        lines.append(dict(k="Rating", text=f"Elo {elo_move(a, b)}", up=round(b) > round(a)))
     pos = am.get("position")
     if pos and pos[1]:
         after_ = pos[1]
@@ -277,11 +278,12 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         sp = MT.same_point(career, team, section)
         line = ""
         if sp:
-            line = f"After {sp['n']} game{'s' if sp['n'] != 1 else ''}: {TP.wdl(sp['now'])}"
+            draws = bool(sp["now"]["drawn"] or (sp["then"] is not None and sp["then"]["drawn"]))   # both read alike
+            line = f"After {sp['n']} game{'s' if sp['n'] != 1 else ''}: {TP.wdl(sp['now'], draws)}"
             if sp["then"] is not None:
                 d = sp["now"]["won"] - sp["then"]["won"]
-                line += (f". At the same point of {sp['last_season']}: {TP.wdl(sp['then'])} "
-                         f"({'+' if d > 0 else ''}{d} win{'s' if abs(d) != 1 else ''}).")
+                line += (f". At the same point of {sp['last_season']}: {TP.wdl(sp['then'], draws)} "
+                         + (f"({'+' if d > 0 else ''}{d} win{'s' if abs(d) != 1 else ''})." if d else "(the same number of wins)."))
         return dict(last5=last5, line=line, card=[dict(subject=s, grade=g, why=w)
                                                   for s, g, w in MT.report_card(career, team, section, season)])
     piece("so_far", so_far)
@@ -292,7 +294,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         bat=SG.rows(sq.sort_values("runs", ascending=False).head(3), ["player", "runs", "average", "form"]),
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False).head(3), ["player", "wickets", "economy"])))
     piece("alerts", lambda: MT.alerts(career, team, section, season))
-    where = f"{team}'s players in {section} {season}"
+    where = f"{poss(team)} players in {section} {season}"
     piece("lines_runs", lambda: SG.lines(f"Runs by {where}, the top five.",
                                          SG.best_line(zip(sq.player, sq.runs), fmt=lambda v: f"{v:,.0f} run{'s' if v != 1 else ''}"),
                                          "Who is carrying the batting this season."))

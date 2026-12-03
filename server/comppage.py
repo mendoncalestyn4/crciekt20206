@@ -19,6 +19,7 @@ from ccstats.competitions import event_rank
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
+from ccstats.stats import num
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
@@ -223,7 +224,7 @@ def _body(career, event, season, ids) -> dict:
         pos = PL.player_of_series(career, ids).set_index("series_id")
         t = table(["Started", "Series", "Score", "Result", "Drawn", "Most runs", "Most wickets", "Player of the Series"],
                   [[f"{r.start:%d %b %Y}", r.teams, r.score, r.result, int(r.drawn), r.top_runs, r.top_wickets,
-                    f"{pos.player[r.series_id]} ({pos.runs[r.series_id]} runs, {pos.wickets[r.series_id]} wkts)"
+                    f"{pos.player[r.series_id]} ({num(pos.runs[r.series_id])} runs, {pos.wickets[r.series_id]} wkts)"
                     if r.series_id in pos.index else "–"] for r in ser.itertuples()], num={4})
         t["badges"] = [1]
         t["note"] = ("Player of the Series: the most impact over the series (runs, plus each wicket worth the section's "
@@ -404,7 +405,7 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
                 rows.append([label, "–", "–", "No one yet" if key != "all_rounder" else
                              "No one has a quarter of their points from both batting and bowling", "–"])
                 continue
-            rows.append([label, x["player"], x["team"], f"{x['runs']} runs, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
+            rows.append([label, x["player"], x["team"], f"{num(x['runs'])} runs, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
                          f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
         t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
         t["note"] = (f"Points: runs, plus each wicket worth this {word}'s runs per wicket ({a['rpw']:.1f}), so a wicket and "

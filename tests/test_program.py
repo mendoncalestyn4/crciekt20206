@@ -280,3 +280,15 @@ def test_a_clear_message_when_it_cant_start(tmp_path, monkeypatch):
     assert PG.main(["--no-window"]) == 1
     text = said.read_text(encoding="utf-8")
     assert "couldn't start" in text and "What happened" in text and "What to do" in text
+    # in plain words, never only the computer's error (the Windows check, 3 December)
+    assert "a file is where the folder for your careers should be" in text and "rename or move that file" in text
+
+
+def test_the_plain_reasons_for_not_starting():
+    import errno
+    happened, todo = PG.plain_reason(PermissionError(13, "Access is denied"))
+    assert "didn't let the Stats Pack write" in happened and "close other programs" in todo
+    happened, todo = PG.plain_reason(OSError(errno.ENOSPC, "No space left on device"))
+    assert "disk is full" in happened and "free some space" in todo
+    happened, todo = PG.plain_reason(RuntimeError("odd"))
+    assert "something unexpected" in happened and "open it again" in todo

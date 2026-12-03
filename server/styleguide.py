@@ -23,6 +23,7 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
+from ccstats.stats import poss
 
 FORMAT_WORD = {"T20Is": "T20I", "ODIs": "ODI", "Tests": "Test"}
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
@@ -286,7 +287,7 @@ def series_of(career, sid: str, team: str) -> dict:
                 shows=_series_shows(team, opp, played, progress, decider, bool(story["complete"])),
                 for_="How the series swung: the score after every match, so you can see when it was won or lost and "
                      "whether it went to a decider.",
-                lines=(lambda b: lines(f"The series score after every match, from {team}'s side.", b[0],
+                lines=(lambda b: lines(f"The series score after every match, from {poss(team)} side.", b[0],
                                        "How the series swung: the score after every match, so you can see when it was won "
                                        "or lost and whether it went to a decider.", b[1]))(
                     _series_best(team, opp, progress, bool(story["complete"]))),
@@ -482,10 +483,10 @@ def calendar(career, team: str) -> dict:
     longest = max((r for r in runs if r["o"] == "W"), key=lambda r: (r["end"] - r["start"], -r["start"]), default=None)
     month = months[best] if best is not None else None
     return dict(year=y, start=start, end=end, results=rs, months=months, best=best, formats=formats, streaks=runs,
-                lines=lines(f"Every match of {team}'s season, April to March, month by month.",
+                lines=lines(f"Every match of {poss(team)} season, April to March, month by month.",
                             f"{pd.Timestamp(month['year'], month['month'], 1):%B}: won {month['won']}, lost {month['lost']}"
                             if month else "", "Shows when the season went well and when it didn't.", "Best month"),
-                record_lines=lines(f"{team}'s results this season in every format, April to March.",
+                record_lines=lines(f"{poss(team)} results this season in every format, April to March.",
                                    f"won {rec['won']} of {rec['played']}" + (f" ({rec['won'] / (rec['won'] + rec['lost']) * 100:.0f}% "
                                    "of those with a winner)" if rec["won"] + rec["lost"] else ""),
                                    "The season at a glance.", "Record"),
@@ -512,7 +513,7 @@ def venues(rs: list[dict], team: str) -> dict:
         return h["won"] / decided * 100 if decided else None
     hs = [h for h in out["hosts"] if h["played"] >= 2] or out["hosts"]
     where = lambda h: "neutral grounds" if not h["host"] else h["host"] + (" (home)" if h["venue"] == "home" else "")  # noqa: E731
-    out["lines"] = lines(f"{team}'s record at home, away and on neutral grounds, then {'country by country' if out['nation'] else 'ground by ground'}.",
+    out["lines"] = lines(f"{poss(team)} record at home, away and on neutral grounds, then {'country by country' if out['nation'] else 'ground by ground'}.",
                          best_line([(where(h), share(h)) for h in hs], fmt=lambda v: f"{v:.0f}% of the games with a winner won"),
                          "Shows how much home helps and where the side struggles away.", "Best place")
     return out
@@ -602,7 +603,7 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
             b = max(((x["runs"], r) for r in rs if r["section"] == sec for x in r["ours"]), key=lambda t: t[0], default=None)
             if b:
                 tops.append(f"{b[0]} v {b[1]['opp']}" if single else f"{sec} {b[0]} v {b[1]['opp']}")
-        out["lines"] = lines(f"{team}'s total (gold) and the other side's (blue) in each match, joined green for a win and "
+        out["lines"] = lines(f"{poss(team)} total (gold) and the other side's (blue) in each match, joined green for a win and "
                              "red for a defeat.", "; ".join(tops), out["for_"], "Highest total")
     return out
 
@@ -621,7 +622,7 @@ def match_winners(rs: list[dict], team: str) -> dict:
         top = [p for p in players if len(p["matches"]) == len(players[0]["matches"])]
         n = len(top[0]["matches"])
         who = top[0]["player"] if len(top) == 1 else " and ".join([", ".join(p["player"] for p in top[:-1]), top[-1]["player"]])
-        shows = (f"{who} {'was' if len(top) == 1 else 'were each'} player of the match in {n} of {team}'s {wins} "
+        shows = (f"{who} {'was' if len(top) == 1 else 'were each'} player of the match in {n} of {poss(team)} {wins} "
                  f"win{'' if wins == 1 else 's'} ({n / wins * 100:.0f}%); {len(players)} "
                  f"player{' has' if len(players) == 1 else 's have'} won at least one.")
         if others:
@@ -631,7 +632,7 @@ def match_winners(rs: list[dict], team: str) -> dict:
         shows = f"{team} have no wins with a player of the match yet."
     return dict(players=players, wins=wins, others=others, shows=shows,
                 for_="Who wins the games: one player carrying the side, or the wins shared around.",
-                lines=lines(f"{team}'s players of the match in their wins, the most first, with each win.",
+                lines=lines(f"{poss(team)} players of the match in their wins, the most first, with each win.",
                             best_line([(p["player"], len(p["matches"])) for p in players],
                                       fmt=lambda v: f"{v:.0f} win{'s' if v != 1 else ''}"),
                             "Who wins the games: one player carrying the side, or the wins shared around."))

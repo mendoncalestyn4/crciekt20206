@@ -22,6 +22,8 @@ from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
 from .cache import kept
+from ccstats.stats import signed_pct
+from ccstats.stats import num
 
 TABS = ["Overview", "How they win", "Opponents and stages", "Season", "Series and Tests", "Squad", "Results", "Then and now",
         "Eras"]
@@ -286,7 +288,7 @@ def overview(career, section, season, team, venue) -> dict:
                 continue
             d = (v - a) / abs(a) * 100 * (1 if better == "high" else -1)
             vt, at = fmt(v, dec.get(col, 1)), fmt(a, dec.get(col, 1))
-            rows.append(dict(label=label, value=d, text=f"{d:+.0f}% · {vt} v {at}",
+            rows.append(dict(label=label, value=d, text=f"{signed_pct(d)} · {vt} v {at}",
                              note=f"{team}: {vt} · average team: {at}" + ("" if better == "high" else " · lower is better"),
                              vt=vt, at=at, better=better))
         parts = []
@@ -298,7 +300,7 @@ def overview(career, section, season, team, venue) -> dict:
                          f"average team {r['at']}" + ("" if r["better"] == "high" else "; lower is better here") + ")")
         three = dict(is_=f"{team} against the average of all {len(tbl)} teams in {section} on each measure: how much better "
                          "(blue) or worse (red).", best_label="Strongest at",
-                     best=f"{good['label'].lower()}, {good['value']:+.0f}% ({good['vt']} v {good['at']})" if good else "")
+                     best=f"{good['label'].lower()}, {signed_pct(good['value'])} ({good['vt']} v {good['at']})" if good else "")
         return dict(**three, title=f"{team} against the average team in {section}", right=f"% better or worse than the average of "
                     f"all {len(tbl)} teams", rows=[{k: r[k] for k in ("label", "value", "text", "note")} for r in rows],
                     shows=f"{team} are " + ", and ".join(parts) + "." if parts else "Not enough games yet.",
@@ -317,8 +319,8 @@ def overview(career, section, season, team, venue) -> dict:
                               f"{fmt(r.strike_rate, 1)}") for r in mb.itertuples()], shows="", for_="")
         if len(mb):
             team_runs = bat_t[bat_t.team == team].runs.sum()
-            out["shows"] = (f"{mb.player.iloc[0]} has {mb.runs.iloc[0]} runs, {mb.runs.iloc[0] / team_runs * 100:.0f}% of "
-                            f"{poss(team)} {team_runs} runs; the top {len(mb)} together make "
+            out["shows"] = (f"{mb.player.iloc[0]} has {num(mb.runs.iloc[0])} runs, {mb.runs.iloc[0] / team_runs * 100:.0f}% of "
+                            f"{poss(team)} {num(team_runs)} runs; the top {len(mb)} together make "
                             f"{mb.runs.sum() / team_runs * 100:.0f}%.")
             out["for_"] = "Who carries the batting, and how much the team leans on its top run-scorers."
             allb = bat_t[bat_t.team == team]
@@ -358,7 +360,7 @@ def overview(career, section, season, team, venue) -> dict:
                                    lambda: pd.concat([A.batting_depth(career, i, t).assign(team=t)
                                                       for t in _teams(career, s_, career.matches[career.matches.match_id.isin(set(i))])[0]]))
                               .groupby("group", sort=False).share.mean(), weight[s_]) for s_, i in each_sec]).reindex(ref.index)
-        out = dict(rows=[dict(label=g, value=s, note=f"{r} runs · average team {ref.get(g, 0):.0f}%", runs=int(r),
+        out = dict(rows=[dict(label=g, value=s, note=f"{num(r)} runs · average team {ref.get(g, 0):.0f}%", runs=int(r),
                               ref=float(ref.get(g, 0))) for g, s, r in zip(dep.group, dep.share, dep.runs)], shows="", for_="")
         if len(dep) and dep.runs.sum():
             top_g = dep.sort_values("share", ascending=False).iloc[0]
@@ -534,7 +536,7 @@ def overview(career, section, season, team, venue) -> dict:
                     is_=f"{poss(team)} runs off the bat, the top six run-scorers and everyone else, beside every player's share "
                         "of the runs and of the wickets.",
                     best=SG.best_line(zip(sh.player, sh.runs), fmt=lambda v: f"{v:,.0f} runs ({v / tr * 100:.0f}%)" if tr else f"{v:,.0f} runs"),
-                    shows=f"All {len(sh)} players {team} used in {scope_words}: {tr} runs off the bat and {tw} wickets "
+                    shows=f"All {len(sh)} players {team} used in {scope_words}: {num(tr)} runs off the bat and {tw} wickets "
                           f"between them. The top five run-scorers make {top.run_share.sum():.0f}% of the runs.",
                     for_="Everyone's part, not only the main players: who chips in, and how much rests on a few. Click a "
                          "column to sort by it.")
@@ -593,13 +595,13 @@ def overview(career, section, season, team, venue) -> dict:
             if not (np.isfinite(v) and np.isfinite(a)) or a == 0:
                 continue
             d = (v - a) / abs(a) * 100
-            rows.append(dict(label=label, value=d, text=f"{d:+.0f}% · {fmt(v, 1)} v {fmt(a, 1)}"))
+            rows.append(dict(label=label, value=d, text=f"{signed_pct(d)} · {fmt(v, 1)} v {fmt(a, 1)}"))
         i_max = int(np.argmax([abs(r["value"]) for r in rows])) if rows else 0
         return dict(rows=rows, every=venue != "all",
                     is_=f"How {team} play against the average team here on each measure: more (right) or less (left).",
                     best_label="Biggest difference",
-                    best=f"{rows[i_max]['label'].lower()}, {rows[i_max]['value']:+.0f}%" if rows else "Not enough games yet.",
-                    shows=(f"{poss(team)} biggest difference is {rows[i_max]['label'].lower()}: {rows[i_max]['value']:+.0f}% "
+                    best=f"{rows[i_max]['label'].lower()}, {signed_pct(rows[i_max]['value'])}" if rows else "Not enough games yet.",
+                    shows=(f"{poss(team)} biggest difference is {rows[i_max]['label'].lower()}: {signed_pct(rows[i_max]['value'])} "
                            "against the average team.") if rows else "Not enough games yet.",
                     for_="Shows how they play, not how well: a team can win either way. Each bar compares this team's "
                          "figure with the average of all teams in the section.")
@@ -621,7 +623,7 @@ def overview(career, section, season, team, venue) -> dict:
             avg_x = disc.extras_per_match.mean()
             out["shows"] = (f"{team} give away {fmt(r.extras_per_match, 1)} extras a match ({fmt(r.wides_per_match, 1)} "
                             f"wides, {fmt(r.no_balls_per_match, 1)} no-balls), "
-                            f"{(r.extras_per_match - avg_x) / avg_x * 100:+.0f}% against the average of {fmt(avg_x, 1)}: "
+                            f"{signed_pct((r.extras_per_match - avg_x) / avg_x * 100)} against the average of {fmt(avg_x, 1)}: "
                             f"{int(list(disc.team).index(team)) + 1} of {len(disc)} for discipline.")
         out.update(is_="Extras each team gives away per match here, fewest first.", best_label="Fewest extras",
                    best=SG.best_line(zip(disc.team, disc.extras_per_match), lower=True, mine=team,

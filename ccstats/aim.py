@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .insights import first_innings
+from .stats import poss
 
 
 
@@ -344,7 +345,7 @@ def aim_table(career, section: str, me: str, fits=None) -> dict:
                                         **{f"{r}": t[r]["typical"] for r in ("won", "drawn", "lost")},
                                         **{f"{r}_n": t[r]["n"] for r in ("won", "drawn", "lost")}))
         if not out["rows"]:
-            out["none"] = f"No first-innings totals of {me}'s here yet."
+            out["none"] = f"No first-innings totals of {poss(me)} here yet."
         return out
     out["kind"] = "limited"
     fit = (fits or (lambda n: model(career, n)))(length)

@@ -443,7 +443,8 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
                       "Takes big hauls more often than average.", "Takes big hauls less often.", "Has bowled in more innings.")),
         Stat("runs_saved", "Runs saved", "runs_saved", "high", 1,
              ("Runs an average bowler would have conceded for the same wickets, minus the runs actually conceded." if k == "multi" else
-              f"Runs kept below the average for the balls bowled, plus extra wickets (each worth {WICKET_VALUE.get(k, 8)} runs in this format)."),
+              f"Runs kept below the average for the balls bowled, plus extra wickets (each worth {WICKET_VALUE['t20']} runs in T20 "
+              f"cricket and {WICKET_VALUE['one']} in one-day cricket)."),
              DotChart("balls", "runs_saved", "Balls bowled", "Runs saved", "flat", 0.0, "0 = exactly average",
                       "Better than the average bowler in this selection.", "Worse than average.",
                       "Has bowled more, so the figure is more reliable.")),
@@ -486,6 +487,38 @@ def poss(name) -> str:
     """"England's", "West Indies'" (a name ending in s takes just the apostrophe)."""
     name = str(name)
     return name + ("'" if name.endswith(("s", "S")) else "'s")
+
+
+def signed_pct(v) -> str:
+    """'+31%', '-42%', and '0%' for a change that rounds to nothing (never '-0%' or '+0%': the read-through of 3
+    December)."""
+    r = int(round(float(v)))
+    return "0%" if r == 0 else f"{r:+d}%"
+
+
+def elo_move(a, b) -> str:
+    """'1597 → 1631 (+34)': the change is the two whole ratings shown subtracted (never +33 for 1597 → 1631), and
+    'no change' when they're equal (never '-0'). The read-through of 3 December."""
+    ra, rb = int(round(float(a))), int(round(float(b)))
+    return f"{ra} → {rb} ({'no change' if ra == rb else f'{rb - ra:+d}'})"
+
+
+def signed_whole(v) -> str:
+    """'+153', '-96', and '0' (never '-0')."""
+    r = int(round(float(v)))
+    return "0" if r == 0 else f"{r:+d}"
+
+
+def num(v) -> str:
+    """A whole number as it's read, with its thousands: 16,293 runs (never 16293); anything else as it is (the
+    read-through of 3 December)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if f != f or f in (float("inf"), float("-inf")):
+        return str(v)
+    return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-9 else str(v)
 
 
 def ordinal(n) -> str:

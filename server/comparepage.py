@@ -17,6 +17,8 @@ from ccstats.stats import Scope
 from . import styleguide as SG
 from .cache import kept
 from .teampage import choices, fmt, secs_of
+from ccstats.stats import signed_pct
+from ccstats.stats import num
 
 BAT_FIELDS = [("Inns", "innings", 0), ("Runs", "runs", 0), ("Avg", "average", 2), ("SR", "strike_rate", 1),
               ("HS", "high_score_text", None), ("100", "hundreds", 0), ("50", "fifties", 0), ("0", "ducks", 0),
@@ -80,7 +82,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
         ref = st.reference if one and st.reference is not None and np.isfinite(st.reference) else None
         if ok:
             bp, bv = (max if st.better == "high" else min)(ok, key=lambda x: x[1])
-            vs = f" ({(bv - ref) / abs(ref) * 100:+.0f}% on the average of {fmt(ref, max(st.decimals, 1))})" if ref else ""
+            vs = f" ({signed_pct((bv - ref) / abs(ref) * 100)} on the average of {fmt(ref, max(st.decimals, 1))})" if ref else ""
             best = f"{bp}, {fmt(bv, st.decimals)}{vs}"
         else:
             best = ""
@@ -109,7 +111,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
     if ends:
         lead = max(ends, key=lambda x: x[1])
         rate = max(ends, key=lambda x: x[1] / x[2])
-        best = (f"{lead[0]}, {lead[1]} {what} in {lead[2]} innings; {rate[0]} gets there fastest, "
+        best = (f"{lead[0]}, {num(lead[1])} {what} in {lead[2]} innings; {rate[0]} gets there fastest, "
                 f"{rate[1] / rate[2]:.{2 if what == 'wickets' else 1}f} an innings")
     else:
         best = ""
