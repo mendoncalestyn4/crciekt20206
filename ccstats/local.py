@@ -24,9 +24,44 @@ from . import names as NM
 from .loader import Career, decode
 
 
+HOME_NAME = "Cricket Captain Stats Pack"
+
+
+def documents_dir() -> Path:
+    """The user's own Documents folder, wherever Windows keeps it: often inside OneDrive (OneDrive\\Documents), or
+    moved by the user, which the user folder's "Documents" is not then (found by the Windows set-ups check, 3
+    December). Anywhere else, or if Windows can't say: the user folder's Documents."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            import uuid
+            from ctypes import wintypes
+            rfid = ctypes.create_string_buffer(uuid.UUID("FDD39AD0-238F-46AF-ADB4-6C85480369C7").bytes_le, 16)
+            out = wintypes.LPWSTR()
+            shell = ctypes.windll.shell32
+            shell.SHGetKnownFolderPath.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE,
+                                                   ctypes.POINTER(wintypes.LPWSTR)]
+            if shell.SHGetKnownFolderPath(rfid, 0, None, ctypes.byref(out)) == 0 and out.value:
+                found = Path(out.value)
+                ctypes.windll.ole32.CoTaskMemFree(out)
+                return found
+        except Exception:  # noqa: BLE001 - Windows couldn't say: the usual place
+            pass
+    return Path.home() / "Documents"
+
+
 def home_dir() -> Path:
+    """Where careers are kept: STATS_PACK_HOME if set; else Documents\\Cricket Captain Stats Pack in the user's own
+    Documents folder. Careers already kept in the user folder's Documents (before OneDrive took Documents over, or
+    by an earlier version) stay there, so none is ever left behind."""
     env = os.environ.get("STATS_PACK_HOME")
-    return Path(env) if env else Path.home() / "Documents" / "Cricket Captain Stats Pack"
+    if env:
+        return Path(env)
+    usual = Path.home() / "Documents" / HOME_NAME
+    real = documents_dir() / HOME_NAME
+    if real != usual and usual.is_dir() and not real.is_dir():
+        return usual
+    return real
 
 
 def default_scorecards_folder() -> Path | None:

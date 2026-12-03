@@ -150,7 +150,8 @@ where you can count any of them again.
 
 ## Your data is safe
 
-- Careers are saved in **`Documents\Cricket Captain Stats Pack`**, not in the program folder, so updating the
+- Careers are saved in **`Documents\Cricket Captain Stats Pack`** (your own Documents folder: OneDrive's, if it keeps
+  your Documents), not in the program folder, so updating the
   program never touches them.
 - A **backup** of every career is made automatically once a week (the newest 8 are kept), and before every update.
   **Settings → Backups** restores one; restoring backs up your current state first, so you can always undo it.

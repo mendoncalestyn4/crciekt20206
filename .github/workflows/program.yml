@@ -5,7 +5,7 @@ name: Build the program
 
 on:
   push:
-    paths: ["desktop/**", "server/**", "ccstats/**", "web/dist/**", "logos/**", "tools/build_program.py", "tools/program_entry.py",
+    paths: ["desktop/**", "server/**", "ccstats/**", "web/dist/**", "logos/**", "tools/build_program.py", "tools/program_entry.py", "tools/newuser_check.py",
             "design/WHATS_NEW.json", "requirements.txt", ".github/workflows/program.yml"]
   workflow_dispatch:
     inputs:
@@ -51,6 +51,25 @@ jobs:
           Write-Host "The program started and answered."
       - name: Its own window, only one copy, and it closes with its window (for real)
         run: python tools/program_check.py "dist\Cricket Captain Stats Pack\Cricket Captain Stats Pack.exe"
+      - name: A new user, from the zip (a name with an accent, Documents in OneDrive, every page, a new match, a backup)
+        shell: pwsh
+        run: |
+          python -m pip install pytest playwright
+          $zip = (Get-ChildItem dist\*.zip | Select-Object -First 1).FullName
+          python tools/newuser_check.py "$zip" normal
+          if ($LASTEXITCODE -ne 0) { throw "The new-user check failed" }
+      - name: The same with German dates and numbers, on two cores only
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem dist\*.zip | Select-Object -First 1).FullName
+          python tools/newuser_check.py "$zip" german-two-cores
+          if ($LASTEXITCODE -ne 0) { throw "The new-user check (German dates, two cores) failed" }
+      - name: The careers' folder on a nearly full disk
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem dist\*.zip | Select-Object -First 1).FullName
+          python tools/newuser_check.py "$zip" full-disk
+          if ($LASTEXITCODE -ne 0) { throw "The nearly-full-disk check failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: program
