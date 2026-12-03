@@ -1816,3 +1816,5 @@ first) are what this needs. The aim: a new match never makes the page you're on 
   speed work goes on; the notes are built once per kind of box and filled with each page's own numbers, then checked
   page by page. Not picked: sizes as one shared setting, speed "biggest wins first" (so every page on the slow list
   is made fast, and sizes are applied with care page by page).
+- **Also (3 December):** all seven speed steps are built whatever the times show; no helper agents (one worker, so the
+  owner's limits last).
