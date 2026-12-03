@@ -175,3 +175,16 @@ is gone; it must be sent again** for the deep test, which then also covers the n
 - **Stage 5 finished (3 December, about 9:15 am IST):** the final page check of the save with the owner's logos on the
   finished version, 2,404 looks at every width and look, 0 problems; the stage 5 checklist ticked. Stage 6's
   checklist made (design/STAGE6_CHECKLIST.md); waiting for the owner's go.
+
+## Stage 6: stopped 3 December, about 10:50 am IST (the owner's usage limit). Where it stands:
+- Done and pushed: the site at 90% with a Size choice in Settings → Colours (100/90/80/70%); each place's logos at the
+  owner's pick (My team, team page, league tables, opponent preview 175%; match summary 125%; matches list, fixtures,
+  team v team, trophy cabinets 250%; team leaders 300%) with their room growing and a clear gap; the chart hover read
+  in the chart's own pixels at any size (web/src/zoom.ts); tests in tests/test_web.py.
+- Written and pushed but NOT yet built or checked: a 12-pixel floor for the words that were too small at 90% (the
+  owner: "if the words seem too small, just those things make it bigger"): styles.css (end), look.ts ts()/sc(),
+  index.html, Program.tsx (--z).
+- Next, in order: `npm run build` in web/; re-measure the small text on the save (the scan script in the scratchpad:
+  probe/smalltext.py); fix what's left; the browser tests (tests/test_web*.py, test_logos.py, test_browser_sync.py);
+  every page of the save at every width with the logos (deep8a 0 2 and 1 2); push; then the speed work, the notes,
+  the final checks and the new version (design/STAGE6_CHECKLIST.md).
