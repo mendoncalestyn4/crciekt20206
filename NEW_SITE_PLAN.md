@@ -1820,3 +1820,7 @@ first) are what this needs. The aim: a new match never makes the page you're on 
   owner's limits last).
 - **Size (3 December, from the pictures):** B, 90% (everything evenly 10% smaller), as the start; a choice in Settings
   to change it any time (100, 90, 80 or 70%).
+- **Logo sizes (3 December, from the pictures; the site at 90%, each logo's room growing with it, the text lined up
+  beside it with a clear gap):** My team 175%, match summary 125%, team page 175%, league table 175%, opponent preview
+  175%; matches list, fixtures, team vs team, team leaders and trophy cabinets bigger still (pictures at 175 to 250%
+  shown for the owner's pick).
