@@ -1809,3 +1809,6 @@ first) are what this needs. The aim: a new match never makes the page you're on 
   always, also while Cricket Captain is running; no limit on the disk space the saved work uses; one slower first
   open after each update is fine.
 - **Order:** speed first, then the sizes (your pick from the pictures), then the notes.
+- **More answers (3 December):** the three lines under every chart (What it is / Who's best / What it's for) stay,
+  and the ⓘ adds the full explanation; speed step 1 (saved work kept after an update) is built anyway; a new version
+  of the program is published only after stage 6, with everything.
