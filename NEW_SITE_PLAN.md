@@ -1818,3 +1818,5 @@ first) are what this needs. The aim: a new match never makes the page you're on 
   is made fast, and sizes are applied with care page by page).
 - **Also (3 December):** all seven speed steps are built whatever the times show; no helper agents (one worker, so the
   owner's limits last).
+- **Size (3 December, from the pictures):** B, 90% (everything evenly 10% smaller), as the start; a choice in Settings
+  to change it any time (100, 90, 80 or 70%).

@@ -24,9 +24,9 @@ picks while the speed work goes on, and the notes are built once per kind of box
       owner's save (stage 5) equal; a speed guard test; the full tests and the Windows run
 
 ## B. Sizes
-- [ ] Pictures of the site at different sizes (fonts, numbers, tiles, gaps; the match summary and the Player of the
-      Match panel named by the owner), for the owner to pick from
-- [ ] The picked size everywhere, logos keeping their size next to the text, checked at every screen width (fit and
+- [x] Pictures of the site at different sizes (fonts, numbers, tiles, gaps; the match summary and the Player of the
+      Match panel named by the owner), for the owner to pick from — ✓ 3 December: four pages at 100/90/80/70%; the owner picked 90%
+- [ ] The picked size (90%) everywhere, with a choice in Settings (100, 90, 80, 70%), logos keeping their size next to the text, checked at every screen width (fit and
       alignment rules) in every look
 
 ## C. A note for every section
