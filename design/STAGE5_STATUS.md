@@ -145,3 +145,30 @@ is gone; it must be sent again** for the deep test, which then also covers the n
   (the rankings history in one pass, every list the same, tested).
 - The frozen copy of the save kept outside the repository (176 answers of the final stage 5 version, 0 errors), for
   stage 6's speed work to be checked against.
+
+## 3 December: the six checks left from the deep test (the owner's pick: "build the 6")
+1. **A new user on Windows, from the zip** (tools/newuser_check.py, on GitHub's Windows machine after every build):
+   a user with an accent and an apostrophe in their name, Documents inside OneDrive, the zip unpacked into a folder
+   with spaces and accents; the game's folder found by itself, the career added, the team picked, every page's
+   numbers equal to the frozen copy, every page opened in Edge with nothing in its console, a new match arriving by
+   itself, a backup made and put back. Passed. Found and fixed on the way: careers went into the user folder's own
+   Documents, not the OneDrive one Windows shows (now the real Documents folder; careers already in the old place
+   stay there; tests/test_home_folder.py).
+2. **Different Windows set-ups:** German dates and numbers on two cores only, passed; the careers' folder on a nearly
+   full disk, passed once fixed: a full disk while adding a career, backing up or uploading now says so plainly with
+   what to do and leaves nothing half made (tests/test_disk_full.py); when the program can't start, the message says
+   in plain words what happened and what to do (it showed "FileExistsError: [WinError 183]").
+3. **Careers made by an earlier version:** a career made by the published version (27 November) and one made today,
+   both opened by today's code: 176 page answers, 0 different.
+4. **A read-through with cricket sense** of every kind of sentence on the save's pages: about 15 kinds put right
+   (team names lower-cased, "Best X (+0%)" with one group, -0%, Elo change off by one from the two ratings shown,
+   missing thousands commas, "Titans's", "England's an innings win", a pair's team said twice, records written two
+   ways in one line, "Furthest above … worse", "Most wickets: 0", "With you at away", a wicket's worth for one format
+   only, a % figure without its %). No number moved; both frozen copies saved again (wording only).
+5. **A read of the code that works out the numbers** (batting and bowling sums, marks out of 10, rankings, the
+   Tournament awards, the score to aim for, the World Test Championship table): no logic mistake found.
+6. **The save replayed match by match** on the running program (tools: the replay in the session's scratchpad):
+   after each match every page equals a program started fresh on the same cards, and pages of competitions the match
+   wasn't in change only in the competition picker's match count.
+- Tests on Windows and Build the program (with the three new-user checks) green on a46a4b2; every test here passed
+  (the speed test failed once only while two other checks shared the machine, and passed alone).
