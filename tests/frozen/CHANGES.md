@@ -34,3 +34,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 09 December 2026: Stage 6 sizes: the small calendar month shows a day's number of games; the words are kept for the big month and the hover
 - 09 December 2026: The biggest stands broken (Player stories, Partnership breakers) show their date as 17 Feb 2026, as every other date on the site, not 2026-02-17
 - 09 December 2026 (the 20-season career): The biggest stands broken (Player stories, Partnership breakers) show their date as 17 Feb 2026, as every other date on the site, not 2026-02-17
+- 09 December 2026: A series' points note reads "this series' runs per wicket", not "this series's"
+- 09 December 2026 (the 20-season career): A series' points note reads "this series' runs per wicket", not "this series's"

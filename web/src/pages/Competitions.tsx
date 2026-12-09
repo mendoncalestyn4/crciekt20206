@@ -144,7 +144,14 @@ function TourTiles({ t, keep, word }: { t: Tour; keep: string; word: string }) {
     const g = t[key] as (Tour["awards"]);
     if (m[key as string]) return <Tile key={key as string} span={span} title={title}><Missing why={m[key as string]} /></Tile>;
     if (!g) return null;
-    return <Tile key={key as string} span={span} title={title}>{g.none ? <div className="plain">{g.none}</div>
+    const what: Record<string, string> = {
+      openers: `The opening pairs with the most runs together in this ${word}, from the fall of wickets where the card shows who opened.`,
+      pairs: `The batting pairs with the most runs together in this ${word}, from stands where the card shows who batted together.`,
+      bowl_pairs: `Two bowlers who bowled in the same innings in this ${word}: their wickets and runs together.`,
+    };
+    // (a box with nothing to show yet still says what it will show)
+    return <Tile key={key as string} span={span} title={title} note={g.none && what[key as string] ? <p>{what[key as string]} {g.none}</p> : undefined}>
+      {g.none ? <div className="plain">{g.none}</div>
       : <><Grid t={g} keep={keep} />{g.note && <div className="note"><T>{g.note}</T></div>}</>}</Tile>;
   };
   return <>

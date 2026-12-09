@@ -119,7 +119,7 @@ export function Preview() {
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i === 0 ? "" : x })}>{x === "About them" ? `About ${d.opp}` : x}</button>))}</div>
           {!b ? null : b.none ? <Tile span={12}><div className="plain">{b.none}</div></Tile> : <>
             {d.tab === "Head to head" && <>
-              {b.h2h === null ? <Tile span={12}><Missing why={m.h2h} /></Tile> : b.h2h && (b.h2h.never ? <Tile span={12} title="Head to head">
+              {b.h2h === null ? <Tile span={12}><Missing why={m.h2h} /></Tile> : b.h2h && (b.h2h.never ? <Tile span={12} title="Head to head" note={<p>Every meeting between your team and {d.opp} in this competition, with the record, how the games were won and each side's key players. They haven't met here yet, so their own record against everyone is shown below instead.</p>}>
                 <div className="plain"><b><T>{b.h2h.never}</T></b></div>{b.h2h.other && <div className="note">{b.h2h.other}</div>}</Tile> : null)}
               {b.h2h === null || !b.h2h || b.h2h.never ? <TheirRecord b={b} opp={d.opp} /> : null}
               {b.h2h && !b.h2h.never && <>

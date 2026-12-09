@@ -408,7 +408,8 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
             rows.append([label, x["player"], x["team"], f"{num(x['runs'])} runs, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
                          f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
         t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
-        t["note"] = (f"Points: runs, plus each wicket worth this {word}'s runs per wicket ({a['rpw']:.1f}), so a wicket and "
+        whose = f"{word}'" if word.endswith("s") else f"{word}'s"      # (this series' runs, this tournament's)
+        t["note"] = (f"Points: runs, plus each wicket worth this {whose} runs per wicket ({a['rpw']:.1f}), so a wicket and "
                      f"an average innings count the same, as for Player of the Series. Best batter: the most points from "
                      f"runs; best bowler: the most from wickets; best all-rounder: the most in all with at least a quarter "
                      f"from each. No fielding is counted.")
