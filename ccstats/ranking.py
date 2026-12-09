@@ -399,25 +399,47 @@ def combined(career, sections: list[str], what: str) -> pd.DataFrame:
     return out
 
 
+def _window(career, section: str, date=None):
+    """The competition's states up to `date` (its latest day if none) in its last two seasons, and that date: worked out
+    once per career and date (every ranked player's "how it's worked out" reads it)."""
+    from .keep import on_career
+
+    def make():
+        st = states(career)
+        here = st[st.section == section]
+        if here.empty:
+            return None, None
+        when = here.date.max() if date is None else date
+        here = here[here.date <= when]
+        return here[here.season.isin(_last_two(here.season))], when
+    return on_career(career, ("rank_window", section, None if date is None else str(date)), make)
+
+
+def _series_labels(career, section: str) -> dict:
+    """(series, team) -> the series' name as the marks give it ('v England at home · 3 Tests · Nov 2028'), from all its
+    matches: the same name the Player page's marks show, whichever of them a player missed."""
+    from .keep import on_career
+    from .marks import _labels
+
+    def make():
+        m = career.matches[career.matches.section == section]
+        return _labels(m.assign(series=series_key(m)))
+    return on_career(career, ("series_labels", section), make)
+
+
 def breakdown(career, section: str, player: str, what: str, date=None) -> tuple[list[dict], float | None]:
     """How a rating is worked out ("how it's worked out" on hover): each series in the window with its mark, games
     and weight, and the rating they make. All-round: the batting and the bowling rating."""
-    from .marks import _labels
-    st = states(career)
-    here = st[st.section == section]
-    if here.empty:
+    here, date = _window(career, section, date)
+    if here is None:
         return [], None
-    date = here.date.max() if date is None else date
-    here = here[here.date <= date]
-    here = here[here.season.isin(_last_two(here.season))]
     mine = here[here.player == player]
     if mine.empty:
         return [], None
     last = mine.groupby(["series", "team"]).tail(1)
     end = mine.groupby(["series", "team"]).date.transform("max").loc[last.index]
     age = (pd.Timestamp(date) - end).dt.days.clip(lower=0)
-    m = career.matches[career.matches.match_id.isin(set(mine.match_id))]
-    labels = _labels(m.assign(series=series_key(m)))
+    labels = _series_labels(career, section)
     rows = []
     for r, a in zip(last.itertuples(), age):
         w = r.games * 0.5 ** (a / HALF_LIFE_DAYS)

@@ -101,13 +101,13 @@ def finder(career, section: str = "", team: str = "", mine: list[str] | None = N
 
 def ratings(career, section: str) -> pd.DataFrame:
     """Every match's excitement rating in a section (kept: a few seconds for a big section)."""
-    def make():
-        ids = career.matches[career.matches.section == section].match_id
-        return X.rate(career, ids)
-    # kept on disk too, across updates that don't change how the rating is worked out
+    ids = career.matches[career.matches.section == section].match_id
+    # kept under the section's own matches (new matches elsewhere never rate it again), on disk too, across updates that
+    # don't change how the rating is worked out
     from ccstats import keep as KEEP
     return kept(career, ("excitement", section),
-                lambda: KEEP.on_disk(career, ("excitement", section), make, ("ccstats.excitement", "ccstats.competitions")))
+                lambda: KEEP.by_matches(career, "excitement", ids, lambda: X.rate(career, ids),
+                                        ("ccstats.excitement", "ccstats.competitions"), extra=(section,)))
 
 
 def all_ratings(career) -> pd.DataFrame:

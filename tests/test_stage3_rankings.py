@@ -173,3 +173,37 @@ def test_the_rankings_history_with_a_series_across_two_seasons(league, monkeypat
     for what in RK.KINDS:
         pd.testing.assert_frame_equal(fast[what], slow[what], check_exact=True, obj=what)
     assert len(fast["batting"])
+
+
+@pytest.mark.parametrize("which", ["league", "career"])
+def test_how_a_rating_is_worked_out_names_each_series_as_the_marks_do(which, request):
+    """Found on the owner's save (9 December): a player who missed the start of a series saw it named from his own
+    first match ("5 Tests · Jan 2038" for a series begun in November 2037). Each series in "how it's worked out" now
+    carries the name the Player page's marks give it, whichever of its matches he played."""
+    c = request.getfixturevalue(which)
+    marks = MK.series_marks(c)
+    named = marks.groupby(["player", "series"]).label.agg(set)
+    checked = 0
+    for sec in c.matches.section.unique():
+        here, _ = RK._window(c, sec)
+        if here is None:
+            continue
+        for p in sorted(here.player.unique())[:80]:
+            parts, _ = RK.breakdown(c, sec, p, "batting")
+            mine = here[here.player == p].drop_duplicates(["series", "team"])
+            assert len(parts) == len(mine)
+            for part, sid in zip(parts, mine.groupby(["series", "team"]).tail(1).series):
+                assert part["series"] in named[(p, sid)], (sec, p, part["series"], named[(p, sid)])
+                checked += 1
+    assert checked
+
+
+def test_a_series_is_named_from_its_own_start_for_a_player_who_missed_the_first_match():
+    # the series ODI-9 begun in September (its first card moved from 1 October); A Auguste played only the second
+    first, second = (FIXTURES[0].parent / n for n in ("1_oct_2026-ind_v_wi_1st_odi.txt", "3_oct_2026-ind_v_wi_2nd_odi.txt"))
+    c = Career.build("Late", [("28_sep_2026-ind_v_wi_1st_odi.txt", first.read_bytes().replace(b"1 Oct 2026", b"28 Sep 2026")),
+                              (second.name, second.read_bytes())])
+    c.count_fielding = False
+    assert "A Auguste" not in set(c.batting[c.batting.match_id == c.matches.sort_values("date").match_id.iloc[0]].player)
+    parts, _ = RK.breakdown(c, "ODIs", "A Auguste", "batting")
+    assert [p["series"] for p in parts] == ["v India away · 3 ODIs · Sep 2026"]

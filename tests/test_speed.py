@@ -558,3 +558,38 @@ def test_new_matches_taken_in_the_quick_way_are_checked_against_a_full_redo(tmp_
         assert not [p for p in probs.get("problems", []) if "check after new matches" in str(p)], probs
     finally:
         live.stop()
+
+
+def test_new_matches_in_one_competition_never_rate_another_again(kept_dir, monkeypatch):
+    # (9 December) each competition's excitement ratings are kept under its own matches: a new match elsewhere used to
+    # rate every Test again (12 s on the owner's save before Records opened)
+    from ccstats import excitement as X
+    from server import matchpage as MP
+    tests = [f for f in FIXTURES if "_tst" in f.name]
+    rest = [f for f in FIXTURES if "_tst" not in f.name]
+    a = build(tests + rest[:-1])
+    first = MP.ratings(a, "Tests")
+    calls = []
+    real = X.rate
+    monkeypatch.setattr(X, "rate", lambda c, ids: calls.append(1) or real(c, ids))
+    b = build(tests + rest)
+    pd.testing.assert_frame_equal(MP.ratings(b, "Tests"), first)
+    assert calls == []
+    last = b.matches[b.matches.source == rest[-1].name].section.iloc[0]
+    MP.ratings(b, last)                    # the competition with the new match is rated again
+    assert calls == [1]
+
+
+def test_cards_read_before_still_reach_the_disk(kept_dir):
+    # (9 December) a card read in an earlier build was taken from memory without being kept: found when the tests ran
+    # side by side (a build before had read the same cards, then the kept answers were cleared)
+    from ccstats import loader as L
+    KEEP.DIR = None
+    build(FIXTURES)
+    assert L._READ
+    KEEP.DIR = kept_dir
+    KEEP.reset()
+    build(FIXTURES)
+    KEEP.save()
+    files = list(kept_dir.glob("memo-parsed-*.pickle"))
+    assert len(files) == 1 and len(KEEP.memo("parsed")) >= len(FIXTURES) - 5

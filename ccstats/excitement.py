@@ -247,7 +247,8 @@ def rate(career, ids) -> pd.DataFrame:
     fows = {k: g for k, g in career.fow[career.fow.match_id.isin(m.match_id)].groupby("match_id")}
     top_score = career.batting[career.batting.match_id.isin(m.match_id)].groupby("match_id").runs.max()
     top_haul = career.bowling[career.bowling.match_id.isin(m.match_id)].groupby("match_id").wickets.max()
-    series = {k: g for k, g in career.matches[career.matches.series_id != ""].groupby("series_id")}
+    # (a series is always within one competition: only these matches are read, so the rating is kept under them)
+    series = {k: g for k, g in m[m.series_id != ""].groupby("series_id")}
     from types import SimpleNamespace
     jobs = []
     for r in m.itertuples(index=False):
