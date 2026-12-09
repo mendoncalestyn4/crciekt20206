@@ -37,7 +37,8 @@ from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
 from . import analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
-from .cache import _stamp as cache_stamp, kept, put as cache_put, save as save_kept
+from .cache import _stamp as cache_stamp, kept, put as cache_put, ready as cache_ready, save as save_kept
+from .progress import progressive
 from . import warmers
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
@@ -663,7 +664,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     # ------------------------------------------------------------------ My team
-    def _myteam(c, team: str, section: str):
+    def _busy(d: int) -> None:
+        ASKING[0] += d
+
+    def _myteam(c, team: str, section: str, at_once: bool = False):
         mine = site.my_teams(c)
         order = myteam.teams_by_latest(c, mine)
         asked = ""
@@ -682,10 +686,20 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         # the whole page is kept with the career (and your notes and schedule as they are): a second look, or the
         # warm-up's answer, comes at once
         sig = json.dumps([sorted(notes.items()), sched, mine], sort_keys=True, default=str)
-        data = kept(c, ("myteam", team, section, sig), lambda: myteam.page(c, team, section, mine, notes, sched))
+        key = ("myteam", team, section, sig)
+        if at_once:     # asked from the page: shown as soon as its first parts are ready (progress.py)
+            data = progressive(c, key, lambda into, shown: myteam.page(c, team, section, mine, notes, sched, into, shown),
+                               myteam.PIECES, busy=_busy)
+        else:
+            data = kept(c, key, lambda: myteam.page(c, team, section, mine, notes, sched))
         # Data check, only when something needs you (your answer 17): a small line on My team
+        from ccstats import datacheck as DCK
+        if at_once and not cache_ready(c, ("dc-summary",)):
+            # (worked out beside the page, never holding it up: the page asks again until it's in)
+            progressive(c, ("dc-summary",), lambda into, shown: DCK.summary(c), [], busy=_busy, wait=0)
+            return {**data, "mine": team in mine, "asked": asked, "datacheck": [],
+                    "working": list(data.get("working") or []) + ["datacheck"]}
         try:
-            from ccstats import datacheck as DCK
             sm = kept(c, ("dc-summary",), lambda: DCK.summary(c))
             nudge = sm["todo"] if sm["needs_you"] else []
         except Exception:  # noqa: BLE001 - the line is a pointer, never a reason for My team to break
@@ -694,7 +708,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     async def myteam_(request: Request):
         q = request.query_params
-        data = await _with_career(lambda c: _myteam(c, q.get("team", ""), q.get("section", "")))()
+        data = await _with_career(lambda c: _myteam(c, q.get("team", ""), q.get("section", ""), at_once=True))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def scouting_(request: Request):
@@ -988,7 +1002,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     async def names_(request: Request):
         """Every player who has batted or bowled, so the website can open the player menu from a name in a sentence or a
         chart."""
-        data = await _with_career(lambda c: kept(c, ("names",), lambda: sorted({p["player"] for p in playerpage.everyone(c)})))()
+        data = await _with_career(lambda c: kept(c, ("names",), lambda: playerpage.names(c)))()
         return _json(dict(names=data)) if data is not None else _error("No career is open yet.", 404)
 
     async def player_(request: Request):
@@ -1000,8 +1014,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             qq = _with_memory(c, q, ("section", "season"))
             return playerpage.picks(c, name, qq.get("section", ""), qq.get("season", ""))
         try:
-            data = await _with_career(lambda c: kept(c, ("player", name) + picks(c),
-                                                     lambda: playerpage.page(c, name, *picks(c))))()
+            # shown as soon as its first parts are ready, the rest filling in (progress.py)
+            data = await _with_career(lambda c: progressive(
+                c, ("player", name) + picks(c), lambda into, shown: playerpage.page(c, name, *picks(c), into, shown),
+                playerpage.pending, busy=_busy))()
         except KeyError:
             return _error(f"{name or 'That player'} hasn't batted or bowled in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
@@ -1034,16 +1050,25 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     # ------------------------------------------------------------------ Inbox
-    def _inbox(c) -> dict:
-        """Your teams' messages, newest first, without the ones you removed, each marked read or not."""
+    def _inbox(c, at_once: bool = False) -> dict:
+        """Your teams' messages, newest first, without the ones you removed, each marked read or not. Asked from the
+        browser (`at_once`), a team's messages not worked out yet are worked out beside the page you're on, never
+        holding it up: the answer says "working" and the browser asks again (progress.py)."""
         teams = myteam.teams_by_latest(c, site.my_teams(c)) or [t for t in [styleguide.pick_team(c, [])] if t]
         state = site.inbox_state(c)
-        msgs = []
+        msgs, working = [], False
         for t in teams:
+            if at_once and not cache_ready(c, ("inbox", t)):
+                progressive(c, ("inbox", t), lambda into, shown, t=t: DP.inbox(c, t), [], busy=_busy, wait=0)
+                working = True
+                continue
             msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t))
         msgs = [dict(m, read=m["id"] in state["read"]) for m in msgs if m["id"] not in state["removed"]]
         msgs.sort(key=lambda m: m["date"], reverse=True)   # stable: within a day, each team's own order
-        return dict(teams=teams, messages=styleguide.clean(msgs), unread=sum(not m["read"] for m in msgs))
+        out = dict(teams=teams, messages=styleguide.clean(msgs), unread=sum(not m["read"] for m in msgs))
+        if working:     # (no count until every team's news is in)
+            out.update(unread=0, working=["messages"])
+        return out
 
     async def inbox_(request: Request):
         if request.method == "POST":
@@ -1058,7 +1083,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 await anyio.to_thread.run_sync(lambda: site.set_inbox([str(x) for x in read], [str(x) for x in remove]))
             except KeyError:
                 return _error("No career is open yet.", 404)
-        data = await _with_career(_inbox)()
+        data = await _with_career(lambda c: _inbox(c, at_once=True))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     # ------------------------------------------------------------------ search (Ctrl K)

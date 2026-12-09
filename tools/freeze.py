@@ -80,10 +80,15 @@ def ask(live, urls: list[str]) -> dict:
     import urllib.request
     out = {}
     for u in urls:
-        for _ in range(240):            # the career is still being read: wait for it
+        for _ in range(2400):           # the career is still being read, or the page still filling in: wait
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{u}", timeout=600) as r:   # (as the page sent it)
-                    out[u] = clean(json.loads(r.read()))
+                    got = json.loads(r.read())
+                if isinstance(got, dict) and got.get("working"):   # sent in parts (stage 6): asked again until whole
+                    import time
+                    time.sleep(0.3)
+                    continue
+                out[u] = clean(got)
                 break
             except Exception as e:  # noqa: BLE001
                 if "503" in str(e) or "Connection" in str(e):

@@ -85,6 +85,13 @@ def everyone(career) -> list[dict]:
     return kept(career, ("everyone",), make)
 
 
+def names(career) -> list[str]:
+    """Every player who has batted or bowled, by name (everyone()'s names, straight from the scorecards' lines: the
+    name links in sentences and charts need only the names)."""
+    rows = pd.concat([career.batting.player, career.bowling.player]).dropna()
+    return sorted(set(rows))
+
+
 def landing(career, mine: list[str]) -> dict:
     """The Players home: everyone to search, and each of your teams' squads in their latest competition and season."""
     squads = []
@@ -254,8 +261,27 @@ def picks(career, player: str, section: str = "", season: str = "") -> tuple[str
     return "|".join(secs), season if season in seasons else ""
 
 
-def page(career, player: str, section: str = "", season: str = "") -> dict:
-    """Everything on one player's page; KeyError when they haven't batted or bowled."""
+# every part of the page, in the order they're worked out (a page sent before it's whole marks the ones still to
+# come "working": progress.py); with several formats ticked, "each" (the blocks for each format) comes last
+PIECES = ["card", "bat_table", "bowl_table", "formats", "share", "won", "winners", "marks", "journey", "arc", "filters",
+          "patterns", "batting", "bat_innings", "bowling", "bowl_innings", "story", "profile", "big", "countries", "bounce"]
+
+
+def pending(into: dict, done: bool = False) -> list[str]:
+    """The parts of a player page still to come (progress.py): every part not in it yet, and with several formats
+    ticked the blocks for each format until the page is whole. (batting, bowling and their innings are set to None
+    with the frame, and stay None for a player who didn't bat or bowl here: they're to come until the story is.)"""
+    late = "story" not in into
+    out = [p for p in PIECES if p not in into or (late and p in ("batting", "bat_innings", "bowling", "bowl_innings")
+                                                 and into.get(p) is None)]
+    if "each" in into and not done:
+        out.append("each")
+    return out
+
+
+def page(career, player: str, section: str = "", season: str = "", into: dict | None = None, shown=None) -> dict:
+    """Everything on one player's page; KeyError when they haven't batted or bowled. `into`: filled as the page is
+    worked out, and `shown()` called once its frame is in (progress.py)."""
     bat_all = career.batting[career.batting.player == player]
     bowl_all = career.bowling[career.bowling.player == player]
     if bat_all.empty and bowl_all.empty:
@@ -281,8 +307,9 @@ def page(career, player: str, section: str = "", season: str = "") -> dict:
         seasons = sorted(my_matches[my_matches.section == secs[0]].season.unique(), reverse=True)
     season = season if season in seasons else ""
     section = " + ".join(secs)
-    out: dict = dict(player=player, teams=teams, matches=len(my_matches), missing={}, ticked=secs,
-                     section=section, season=season or "All seasons", sections=order, seasons=["All seasons"] + seasons)
+    out: dict = into if into is not None else {}
+    out.update(player=player, teams=teams, matches=len(my_matches), missing={}, ticked=secs,
+               section=section, season=season or "All seasons", sections=order, seasons=["All seasons"] + seasons)
 
     def piece(name, fn):
         try:
@@ -291,6 +318,25 @@ def page(career, player: str, section: str = "", season: str = "") -> dict:
             out[name] = None
             out["missing"][name] = f"Couldn't be worked out ({type(e).__name__}: {e})"
 
+    # the page's frame first (its tabs and the role they open on), so a page sent before it's whole (progress.py)
+    # has its tabs; then its parts
+    if several:
+        ctx = _several_frame(career, player, out, secs, season, season_of, bat_all, bowl_all)
+    else:
+        ids = m[(m.section == section) & ((m.season == season) if season else True)].match_id
+        bat_t, bowl_t, _, base = tables(career, section, season)
+        kind = base.kind
+        inns = A.batting_innings(career, ids, player)
+        spells = A.bowling_spells(career, ids, player)
+        roles = kept(career, ("roles", section, season), lambda: A.role_labels(career, ids, kind).set_index("player"))
+        role = roles.loc[player] if player in roles.index else None
+        # (who keeps wicket is worked out quietly and never shown: no "Wicketkeeper" tag)
+        out["role"] = SG.clean(dict(role=role.role, tags=[t for t in role.tags if t != "Wicketkeeper"],
+                                    usual_position=role.usual_position)) if role is not None else None
+        _tabs(out, role, inns, bat_all, bowl_all)
+        out["batting"] = out["bowling"] = out["bat_innings"] = out["bowl_innings"] = None
+    if shown:
+        shown()
     by_order = lambda df: df.assign(_o=df.section.map(order.index)).sort_values("_o").drop(columns="_o")  # noqa: E731
     piece("card", lambda: _card(career, player, my_matches, bat_all, bowl_all))
     # no fielding anywhere on the new site (14 November): the record's catches and stumpings columns go
@@ -310,21 +356,8 @@ def page(career, player: str, section: str = "", season: str = "") -> dict:
     piece("filters", lambda: PF.options(career, player))
     piece("patterns", lambda: _patterns(career, player, secs, season, season_of, my_matches))
     if several:
-        _several(career, player, out, piece, secs, season, season_of, bat_all, bowl_all, my_matches)
+        _several(career, player, out, piece, secs, season, season_of, my_matches, ctx)
         return out
-
-    ids = m[(m.section == section) & ((m.season == season) if season else True)].match_id
-    bat_t, bowl_t, _, base = tables(career, section, season)
-    kind = base.kind
-    inns = A.batting_innings(career, ids, player)
-    spells = A.bowling_spells(career, ids, player)
-    roles = kept(career, ("roles", section, season), lambda: A.role_labels(career, ids, kind).set_index("player"))
-    role = roles.loc[player] if player in roles.index else None
-    # (who keeps wicket is worked out quietly and never shown: no "Wicketkeeper" tag)
-    out["role"] = SG.clean(dict(role=role.role, tags=[t for t in role.tags if t != "Wicketkeeper"],
-                                usual_position=role.usual_position)) if role is not None else None
-    _tabs(out, role, inns, bat_all, bowl_all)
-    out["batting"] = out["bowling"] = out["bat_innings"] = out["bowl_innings"] = None
     if len(inns):
         piece("batting", lambda: _batting(career, player, section, season, ids, inns, bat_t, kind))
         piece("bat_innings", lambda: _by_innings(career, player, section, season, ids, kind, bowling=False))
@@ -605,7 +638,7 @@ EACH_LENGTH_BAT = ("danger", "funnel", "came_in", "consistency", "streaks")
 EACH_LENGTH_BOWL = ("match_pattern", "with_without", "streaks")
 
 
-def _several(career, player, out, piece, secs, season, season_of, bat_all, bowl_all, my_matches) -> None:
+def _several_frame(career, player, out, secs, season, season_of, bat_all, bowl_all) -> dict:
     """The page for several formats ticked together (your answers of 17 November): every number, chart and table counts
     them together; where they rank among everyone and runs above average go by each format's own average, weighted by
     their innings in it; the parts that only mean one format (rank over time, attributes and the scout report, innings
@@ -644,6 +677,14 @@ def _several(career, player, out, piece, secs, season, season_of, bat_all, bowl_
     out["role"] = SG.clean(dict(role=role.role, tags=[t for t in role.tags if t != "Wicketkeeper"],
                                 usual_position=role.usual_position)) if role is not None else None
     _tabs(out, role, inns, bat_all, bowl_all)
+    return dict(label=label, ids=ids, per=per, inns=inns, spells=spells, one_length=one_length, main=main, kind=kind)
+
+
+def _several(career, player, out, piece, secs, season, season_of, my_matches, ctx: dict) -> None:
+    """The rest of the page for several formats ticked together, after its frame (_several_frame)."""
+    label, ids, per, inns, spells = ctx["label"], ctx["ids"], ctx["per"], ctx["inns"], ctx["spells"]
+    one_length, main, kind = ctx["one_length"], ctx["main"], ctx["kind"]
+    m = career.matches
 
     def each(fn, which: list[str]) -> list[dict]:
         """One block per format; one that can't be worked out says so and never stops the others."""

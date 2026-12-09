@@ -760,7 +760,13 @@ def test_each_places_logos_at_the_size_picked(browser, site, path, k):
     pg, said = open_page(browser, site, path)
     try:
         # the logos come with the list of logo files, which can arrive after the page says it's ready
-        pg.wait_for_function("() => [...document.querySelectorAll('img.lg')].some(i => i.offsetParent)", timeout=20000)
+        try:
+            pg.wait_for_function("() => [...document.querySelectorAll('img.lg')].some(i => i.offsetParent)", timeout=20000)
+        except Exception:   # (said in full: what the page holds instead)
+            raise AssertionError(pg.evaluate("""() => ({imgs: [...document.querySelectorAll('img')].slice(0, 8).map(i =>
+                i.className + ' ' + i.getAttribute('src') + ' ' + i.naturalWidth + ' ' + !!i.offsetParent),
+                slots: document.querySelectorAll('.lgslot, .lgx').length, ready: document.body.dataset.ready,
+                text: document.querySelector('.grid')?.innerText.slice(0, 300)})"""))
         got = pg.evaluate("""() => [...document.querySelectorAll('img.lg')].filter(i => i.offsetParent).map(i => +i.getAttribute('width'))""")
         assert got, "no logos on the page"
         base = {12, 26, 28, 32, 36, 38, 40, 44, 48, 52, 64, 82, 96, 124, 180}

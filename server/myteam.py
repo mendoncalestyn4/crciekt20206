@@ -368,10 +368,19 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
     return out
 
 
-def page(career, team: str, section: str, mine: list[str], notes: dict, sched: list) -> dict:
-    """The whole page for one of your teams (`section`: the competition in detail; the latest one when empty)."""
+# every part of the page, in the order they're worked out (a page sent before it's whole marks the rest "working":
+# server/progress.py)
+PIECES = ["season", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "series", "tug", "venues",
+          "winners", "scores", "history", "notes", "on_this_day", "block", "depth", "career"]
+
+
+def page(career, team: str, section: str, mine: list[str], notes: dict, sched: list, into: dict | None = None,
+         shown=None) -> dict:
+    """The whole page for one of your teams (`section`: the competition in detail; the latest one when empty).
+    `into`: filled as the page is worked out, and `shown()` called once its frame is in (progress.py)."""
     teams = teams_by_latest(career, mine)
-    out: dict = dict(teams=teams, team=team, missing={})
+    out: dict = into if into is not None else {}
+    out.update(teams=teams, team=team, missing={})
     secs = MT.sections_of(career, team)
     if not secs:
         out["missing"]["everything"] = (f"No matches for {team} yet: this page fills in after their first game. Add their "
@@ -379,6 +388,8 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
         return out
     section = section if section in secs else secs[0]   # opens on the competition played last
     out.update(sections=in_order(career.matches, secs), section=section)   # listed in the agreed order
+    if shown:
+        shown()
 
     def piece(name, fn):
         try:

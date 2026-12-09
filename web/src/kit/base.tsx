@@ -130,6 +130,12 @@ export function MatchLink({ id, className, title, style, children }: { id: strin
 }
 
 /** What a piece says when the career doesn't have enough for it yet. */
+/** A tile whose numbers are still being worked out (stage 6: the page is shown at once and fills in; never a number
+ *  before it's final). */
+export function Working() {
+  return <div className="empty working" role="status">Working it out…</div>;
+}
+
 export function Missing({ why }: { why?: string }) {
   return <div className="empty">{why ?? "Not enough matches for this yet."}</div>;
 }

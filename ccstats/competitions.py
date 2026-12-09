@@ -483,13 +483,27 @@ INTERNATIONAL_ORDER = ("Tests", "ODIs", "T20Is")
 LEVEL_ORDER = {INTERNATIONAL: 0, FRANCHISE: 1, DOMESTIC: 2}
 
 
+_RANKS: list = []      # [(matches table, its length, the ranks)]: the latest few tables asked about
+
+
 def section_rank(matches) -> dict[str, tuple]:
     """Each section's place in the one order every page lists competitions in (your rule of 14 November, "always"):
     Tests, ODIs and T20Is first, in that order (any other international section after them), then the franchise
     leagues, then the domestic competitions, then tour and exhibition games; within each group the most matches first,
-    then by name. `matches` is the career's matches table."""
+    then by name. `matches` is the career's matches table. (Kept for the latest few tables: pages ask thousands of
+    times for the same career's order, and counting every match each time cost seconds.)"""
     if matches is None or len(matches) == 0:
         return {}
+    for x, n, ranks in _RANKS:
+        if x is matches and n == len(matches):
+            return dict(ranks)
+    ranks = _section_rank(matches)
+    _RANKS.insert(0, (matches, len(matches), ranks))
+    del _RANKS[8:]
+    return dict(ranks)
+
+
+def _section_rank(matches) -> dict[str, tuple]:
     g = matches.groupby("section").agg(level=("level", "first"), n=("match_id", "nunique"))
     out = {}
     for sec, r in g.iterrows():

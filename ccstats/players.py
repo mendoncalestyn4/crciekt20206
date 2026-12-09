@@ -38,18 +38,10 @@ def _outcomes(career, ids) -> pd.Series:
 
 
 def _whole(career, key: str, make):
-    """Worked out once for the whole career (kept until its matches change); each page takes its own matches' rows."""
-    stamp = (id(career.matches), len(career.matches))
-    box = getattr(career, "_players_whole", None)
-    if box is None or box.get("_stamp") != stamp:
-        box = {"_stamp": stamp}
-        try:
-            object.__setattr__(career, "_players_whole", box)
-        except Exception:   # noqa: BLE001 - a career that can't hold it: worked out every time
-            return make()
-    if key not in box:
-        box[key] = make()
-    return box[key]
+    """Worked out once for the whole career (kept until its matches change); each page takes its own matches' rows.
+    (keep.on_career: two pages asking at once wait for one answer.)"""
+    from .keep import on_career
+    return on_career(career, ("players_whole", key), make)
 
 
 def _result_of(career, frame: pd.DataFrame) -> pd.Series:

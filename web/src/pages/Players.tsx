@@ -7,7 +7,7 @@ import { PlayersHead } from "./Stories";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type ByInnings, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
-import { Drop, Explain, FormatTicks, Hero, howOf, Logo, Missing, Name, Num, Pick, PName, Sub, Tile } from "../kit/base";
+import { Drop, Explain, FormatTicks, Hero, howOf, Logo, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
 import { RingList } from "../kit/charts";
 import { MatchWinners } from "../kit/season";
@@ -108,6 +108,10 @@ export function PlayerView() {
     <Link className="btn quiet" to={`/players${keep}`}>Find a player</Link></Tile></div></>;
   if (!q.data) return <><Head title="Players" crumb={`${pick} · working out the numbers…`} /><div className="empty">Working out {pick}'s numbers…</div></>;
   const d = q.data, c = d.card, b = d.batting, w = d.bowling, st = d.story;
+  // the page is shown at once and fills in (stage 6): a tab is drawn once every part it shows is in, "Working it
+  // out…" until then (never a number before it's final)
+  const pend = new Set(d.working ?? []);
+  const tabWaits = (x: string) => pend.has("each") || (TAB_PARTS[x] ?? []).some((p) => pend.has(p));
   const tab = d.tabs.includes(cap(view)) ? cap(view) : d.open;
   const scope = `${d.section}${d.season === "All seasons" ? "" : ` ${d.season}`}`;
   const pal = [t.led, t.warm, t.cream, t.win, t.blue, t.grey];
@@ -140,6 +144,7 @@ export function PlayerView() {
         </div>
 
         {filtering && <FilteredTile f={fq.data} error={fq.error ? String(fq.error) : ""} keep={keep} />}
+        {tabWaits(tab) ? <Tile span={12} title={tab}><Working /></Tile> : <>
         {tab === "Overview" && <>
           {c && <Sub cols={6}>{([["Matches", c.matches], ["Runs", c.runs.toLocaleString("en-GB")], ["Best score", c.best_score], ["Wickets", c.wickets],
             ["Best bowling", c.best_bowling], ["Badges", c.badges]] as [string, ReactNode][]).map(([k, v]) => <Tile span={1} key={k} title={k}><Num v={v} px={50} /></Tile>)}</Sub>}
@@ -330,10 +335,19 @@ export function PlayerView() {
             <div className="note"><T>{pt.note}</T></div></Box>)}
           {d.missing.patterns && <Box span={12} title="How they respond"><Missing why={d.missing.patterns} /></Box>}
         </>}
+        </>}
       </div>
     </>
   );
 }
+
+/** The parts of the page each tab shows (server/playerpage.py PIECES): a tab waits until all of them are in. */
+const TAB_PARTS: Record<string, string[]> = {
+  Overview: ["card", "winners", "share", "profile", "marks", "journey"],
+  Batting: ["card", "bat_table", "formats", "batting", "bat_innings", "countries", "big", "bounce"],
+  Bowling: ["card", "bowl_table", "formats", "bowling", "bowl_innings", "countries", "big", "bounce"],
+  Story: ["story", "arc", "patterns", "won", "filters"],
+};
 
 const pc = (v: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${rnd(v)}%`);
 

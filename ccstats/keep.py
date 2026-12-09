@@ -345,19 +345,30 @@ def _save_disk() -> None:
             pass
 
 
+_oc_lock = threading.Lock()
+
+
 def on_career(career, key, make):
     """`make()` worked out once per career in memory (kept until its matches change): for a sum several pages ask for
-    with the same matches."""
+    with the same matches. Two pages asking at once wait for one answer instead of working it out twice."""
     stamp = (id(career.matches), len(career.matches))
-    box = getattr(career, "_on_career", None)
-    if box is None or box.get("_stamp") != stamp:
-        box = {"_stamp": stamp}
-        try:
-            object.__setattr__(career, "_on_career", box)
-        except Exception:   # noqa: BLE001 - a career that can't hold it: worked out every time
-            return make()
-    if key not in box:
-        box[key] = make()
+    with _oc_lock:
+        box = getattr(career, "_on_career", None)
+        if box is None or box.get("_stamp") != stamp:
+            box = {"_stamp": stamp, "_locks": {}}
+            try:
+                object.__setattr__(career, "_on_career", box)
+            except Exception:   # noqa: BLE001 - a career that can't hold it: worked out every time
+                box = None
+        if box is not None and key not in box:
+            one = box["_locks"].setdefault(key, threading.RLock())
+    if box is None:
+        return make()
+    if key in box:
+        return box[key]
+    with one:
+        if key not in box:
+            box[key] = make()
     return box[key]
 
 

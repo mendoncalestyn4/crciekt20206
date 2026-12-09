@@ -48,30 +48,54 @@ def _rows(career, match_id: str):
     return k["bat"].get(match_id, nb), k["bowl"].get(match_id, nw), k["inn"].get(match_id, ni)
 
 
+def _lines(career) -> dict:
+    """Each match's batting and bowling lines as plain tuples, in table order (kept with the career like by_match):
+    looking up one player in one match this way takes microseconds, not the milliseconds a table filter costs."""
+    stamp = tuple((id(t), len(t)) for t in (career.batting, career.bowling))
+    kept = getattr(career, "_match_lines", None)
+    if kept is None or kept[0] != stamp:
+        bat: dict = {}
+        b = career.batting
+        for row in zip(b.match_id, b.player, b.team, b.innings_no, b.did_bat, b.runs, b.balls, b.fours, b.sixes, b.out):
+            bat.setdefault(row[0], []).append(row[1:])
+        bowl: dict = {}
+        w = career.bowling
+        for row in zip(w.match_id, w.player, w.team, w.balls, w.wickets, w.runs):
+            bowl.setdefault(row[0], []).append(row[1:])
+        kept = (stamp, dict(bat=bat, bowl=bowl))
+        try:
+            career._match_lines = kept
+        except AttributeError:
+            pass
+    return kept[1]
+
+
 def team_of(career, match_id: str, player: str) -> str:
     """The team a player played for in a match ('' if the scorecards don't have them)."""
-    for df in _rows(career, match_id)[:2]:
-        x = df[df.player == player]
-        if len(x):
-            return str(x.team.iloc[0])
+    k = _lines(career)
+    for rows in (k["bat"].get(match_id, ()), k["bowl"].get(match_id, ())):
+        for r in rows:
+            if r[0] == player:
+                return str(r[1])
     return ""
 
 
 def figures(career, match_id: str, player: str) -> dict:
     """What a player did in a match: {'bat': {...} or None, 'bowl': {...} or None}. A Test's two innings are kept
     apart in the text ('56 & 143'), never added up."""
-    bm, wm, _ = _rows(career, match_id)
-    b = bm[(bm.player == player) & bm.did_bat].sort_values("innings_no")
-    w = wm[wm.player == player]
+    k = _lines(career)
+    # (player, team, innings_no, did_bat, runs, balls, fours, sixes, out), innings in order
+    b = sorted((r for r in k["bat"].get(match_id, ()) if r[0] == player and r[3]), key=lambda r: r[2])
+    w = [r for r in k["bowl"].get(match_id, ()) if r[0] == player]          # (player, team, balls, wickets, runs)
     bat = None
-    if len(b):
-        bat = dict(runs=int(b.runs.sum()), balls=int(b.balls.sum()), fours=int(b.fours.sum()), sixes=int(b.sixes.sum()),
-                   innings=len(b), notout=bool(len(b) == 1 and not b.out.iloc[0]),
-                   text=" & ".join(f"{int(x.runs)}{'' if x.out else '*'}" for x in b.itertuples()))
+    if b:
+        bat = dict(runs=int(sum(r[4] for r in b)), balls=int(sum(r[5] for r in b)), fours=int(sum(r[6] for r in b)),
+                   sixes=int(sum(r[7] for r in b)), innings=len(b), notout=bool(len(b) == 1 and not b[0][8]),
+                   text=" & ".join(f"{int(r[4])}{'' if r[8] else '*'}" for r in b))
     bowl = None
-    if len(w) and int(w.balls.sum()) > 0:
-        bowl = dict(wickets=int(w.wickets.sum()), runs=int(w.runs.sum()), balls=int(w.balls.sum()),
-                    text=f"{int(w.wickets.sum())}/{int(w.runs.sum())}")
+    if w and int(sum(r[2] for r in w)) > 0:
+        wk, rn = int(sum(r[3] for r in w)), int(sum(r[4] for r in w))
+        bowl = dict(wickets=wk, runs=rn, balls=int(sum(r[2] for r in w)), text=f"{wk}/{rn}")
     return dict(bat=bat, bowl=bowl)
 
 

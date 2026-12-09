@@ -121,13 +121,8 @@ def stands(career, ids) -> pd.DataFrame:
     score at the start and end, unbroken, and the two batters (`known` False when
     the scorecard can't tell who they were)."""
     ids = set(ids)
-    cache = getattr(career, "_stands_cache", None)
-    if cache is None:
-        cache = _all_stands(career)
-        try:
-            object.__setattr__(career, "_stands_cache", cache)
-        except Exception:
-            pass
+    # every stand worked out once per career (two pages asking at once wait for one answer: keep.on_career)
+    cache = KEEP.on_career(career, ("all_stands",), lambda: _all_stands(career))
     return cache[cache.match_id.isin(ids)].reset_index(drop=True)
 
 

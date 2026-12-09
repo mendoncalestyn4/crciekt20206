@@ -39,11 +39,16 @@ document.addEventListener("mousedown", (e) => {
   if (e.detail > 1 && !el?.closest("input, textarea, select, [contenteditable]")) e.preventDefault();
 }, true);
 
-const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false } } });
+// a page sent before it's whole (stage 6: its first parts at once, the rest marked "working", server/progress.py) is
+// asked for again every half second until every part is in
+const stillWorking = (data: unknown) => Array.isArray((data as { working?: unknown } | undefined)?.working);
+const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false,
+  refetchInterval: (q) => (stillWorking(q.state.data) ? 500 : false) } } });
 watchForProblems(queries);
 // a page counts as ready only when nothing it asked for is still on its way (ready.ts): a part of a page that arrives
-// later (the player page's tiles) redraws its chart, so "ready" before then was too early
-window.fetchingNow = () => queries.isFetching();
+// later (the player page's tiles) redraws its chart, so "ready" before then was too early; nor while a page is still
+// filling in its parts
+window.fetchingNow = () => queries.isFetching() + queries.getQueryCache().findAll().filter((q) => stillWorking(q.state.data)).length;
 
 // Charts measure their words before drawing them: the fonts are loaded first, or the measures would be the stand-in
 // font's and labels would touch (as the mock-ups did it).

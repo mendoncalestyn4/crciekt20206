@@ -82,10 +82,14 @@ def test_every_page_answers_in_good_time_and_as_frozen(files):
     try:
         for u in urls:
             t = time.perf_counter()
-            for _ in range(1200):                     # the career is still being read at first: wait for it
+            for _ in range(6000):                     # the career is still being read at first, or the page filling in
                 try:
                     with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{u}", timeout=600) as r:
-                        answers[u] = freeze.clean(json.loads(r.read()))
+                        got = json.loads(r.read())
+                    if isinstance(got, dict) and got.get("working"):   # sent in parts (stage 6): asked again
+                        time.sleep(0.3)
+                        continue
+                    answers[u] = freeze.clean(got)
                     break
                 except urllib.error.HTTPError as e:
                     if e.code == 503:

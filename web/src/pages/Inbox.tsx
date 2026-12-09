@@ -30,7 +30,8 @@ export function Inbox() {
   const [team, setTeam] = useState<string>("");
   useReady(Boolean(q.data || q.error), `${kind}|${team}`);
   if (q.error) return <><Head title="Inbox" crumb="Your news" /><div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
-  if (!q.data) return <><Head title="Inbox" crumb="Your news" /><div className="empty">Reading your news…</div></>;
+  // (still being worked out for one of your teams: the whole list comes at once, never half of it)
+  if (!q.data || q.data.working) return <><Head title="Inbox" crumb="Your news" /><div className="empty working">Reading your news…</div></>;
   const d = q.data;
   const shown = d.messages.filter((m) => (kind === "all" || m.kind === kind) && (!team || m.team === team));
   const unread = shown.filter((m) => !m.read);

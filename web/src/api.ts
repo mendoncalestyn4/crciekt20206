@@ -195,6 +195,8 @@ export type SectionBlock = {
   records: { what: string; detail: string }[] | null;
 };
 export type MyTeam = {
+  /** the parts still being worked out (a page sent before it's whole: server/progress.py) */
+  working?: string[];
   teams: string[]; team: string; mine: boolean; asked?: string; datacheck?: string[]; missing: Record<string, string>; sections?: string[]; section?: string;
   banner?: { tiles: BannerTile[]; caption: string; lines?: Three } | null; ticker?: Result[] | null;
   latest?: { result: Result; kicker: string; name: string; report: string } | null;
@@ -280,6 +282,8 @@ export type Bounce = { shown: boolean; poor: number; followed: number; after: st
 export type PlayerFiltered = { player: string; series: string[]; opponents: string[]; matches: number; said: string; none?: string;
   batting?: GridT | null; bowling?: GridT | null; by_series?: GridT; by_opponent?: GridT; games?: GridT };
 export type PlayerPage = {
+  /** the parts still being worked out (a page sent before it's whole: server/progress.py) */
+  working?: string[];
   player: string; teams: string[]; matches: number; missing: Record<string, string>;
   filters?: { series: { key: string; label: string; matches: number }[]; opponents: string[] } | null;
   /** how they do in four situations, each ticked competition on its own (your requests of 1 December) */
@@ -331,7 +335,9 @@ export type Depth = { section: string; series: string; pool?: string; roles: { r
 export type InboxMsg = { date: string; kind: "result" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
   series: string; player: string; match: string };
 export type InboxItem = InboxMsg & { id: string; team: string; read: boolean };
-export type InboxPage = { teams: string[]; messages: InboxItem[]; unread: number };
+export type InboxPage = {
+  /** still being worked out for one of your teams (server/progress.py) */
+  working?: string[]; teams: string[]; messages: InboxItem[]; unread: number };
 
 // ------------------------------------------------------------------ Teams (stage 2)
 export type GridT = { cols: string[]; rows: (string | number | null)[][]; num: number[]; hi: boolean[]; links: (string | null)[]; dim?: boolean[]; bold?: number;

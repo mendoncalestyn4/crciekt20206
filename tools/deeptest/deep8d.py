@@ -33,10 +33,17 @@ PAGES = ["/api/myteam", "/api/inbox", "/api/players?section=ODIs", "/api/player?
          "/api/matches", "/api/datacheck"]
 live = Live(create_app(st, web=Path("/home/user/crciekt20206/web/dist"), watch_every=2))
 def get(u):
+    """(seconds until the page is whole, its answer); a page sent in parts (stage 6) is asked again, as the browser
+    does, until no part is still working."""
     t = time.time()
-    with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{u}", timeout=1800) as r:
-        b = r.read()
-    return time.time() - t, b
+    while True:
+        with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{u}", timeout=1800) as r:
+            b = r.read()
+        if b'"working"' not in b or not json.loads(b).get("working"):
+            return time.time() - t, b
+        first.setdefault(u, time.time() - t)
+        time.sleep(0.5)
+first: dict = {}
 def warm():
     return json.loads(get("/api/warmup")[1])
 # the start: wait for the getting-ready to finish, so each card starts from a settled site
@@ -53,10 +60,12 @@ for i, p in enumerate(held):
     took_in = time.time() - t
     time.sleep(settle)
     w = warm()
+    first.clear()
     times = {u: round(get(u)[0], 2) for u in PAGES}
     w2 = warm()
+    shown = {u: round(first.get(u, times[u]), 2) for u in PAGES}   # when the page was first on screen (parts or whole)
     print(json.dumps(dict(card=i + 1, taken_in=round(took_in, 1), warm_before=f"{w['done']}/{w['total']} {w['busy']}",
                           warm_after=f"{w2['done']}/{w2['total']} {w2['busy']}", total=round(sum(times.values()), 1),
-                          pages=times)), flush=True)
+                          pages=times, first_on_screen=shown)), flush=True)
 live.stop()
 print("DONE", flush=True)

@@ -921,3 +921,8 @@ ul.notes { margin: 6px 0 0 18px; padding: 0; line-height: 1.5; }
 .mt-d span { height: calc(var(--fmin) * 2.2); } .mt-d span.dn { height: calc(var(--fmin) * 1.5); }
 .drow .dm .mark { font-size: var(--fmin); min-width: calc(var(--fmin) * 1.8); height: calc(var(--fmin) * 1.8); }
 small { font-size: max(var(--fmin), 0.83em); }
+
+/* a part still being worked out (stage 6: the page shown at once, filling in) */
+.empty.working { color: var(--dim); animation: workingpulse 1.6s ease-in-out infinite; }
+@keyframes workingpulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .empty.working { animation: none; } }

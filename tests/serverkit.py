@@ -86,10 +86,17 @@ class Live:
     def get(self, path, **kw):
         return self.request(path, **kw)
 
-    def json(self, path):
-        status, _, body = self.get(path)
-        assert status == 200, (path, status, body[:200])
-        return json.loads(body)
+    def json(self, path, whole=True):
+        """The answer to `path`; a page sent in parts (stage 6, server/progress.py) is asked for again, as the browser
+        does, until it's whole (`whole=False`: the first answer as it came)."""
+        end = time.time() + 900
+        while True:
+            status, _, body = self.get(path)
+            assert status == 200, (path, status, body[:200])
+            got = json.loads(body)
+            if not (whole and isinstance(got, dict) and got.get("working")) or time.time() > end:
+                return got
+            time.sleep(0.2)
 
     def post(self, path, payload):
         return self.request(path, data=json.dumps(payload).encode(), ctype="application/json")

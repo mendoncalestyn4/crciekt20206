@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
-import { Explain, Lamps, Logo, Missing, Name, Num, Pick, PName, Tile } from "../kit/base";
+import { Explain, Lamps, Logo, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
 import { SquadTable, Story, Ticker, TopList } from "../kit/blocks";
 import { RankTrack, Ring , TugOfWar } from "../kit/charts";
 import { DepthRow, Msg } from "../kit/fm";
@@ -45,6 +45,8 @@ export function MyTeam() {
   if (q.error) return <><Head title={greeting()} crumb="My team" /><div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <><Head title={greeting()} crumb="Working out your season…" /><div className="empty">Working out your season…</div></>;
   const d = q.data, miss = d.missing;
+  // a part still being worked out (the page is shown at once and asks again until it's whole)
+  const wk = (n: string) => Boolean(d.working?.includes(n));
   // the address named a team that hasn't played in this career (an old link, or another career's team): said so
   const asked = d.asked ? <Tile span={12} title="Not in this career"><div className="plain"><b>{d.asked}</b> hasn't played in this career (an old
     link, or a team from another career), so this is {d.team ? <><b>{d.team}</b>'s page</> : "the career as it is"}.</div></Tile> : null;
@@ -72,14 +74,15 @@ export function MyTeam() {
           {(d.datacheck ?? []).map((t) => <div key={t} className="plain">👉 <Md s={t} /></div>)}</Tile>}
         {d.ticker?.length ? <Ticker results={d.ticker} team={d.team} /> : null}
 
-        <Tile span={4} rows={2} title="Season">
+        <Tile span={4} rows={2} title="Season">{wk("season") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={124} /><div><Num v={`${won}–${lost}`} px={48} />
             <div className="s"><b>{rs.length}</b> matches · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
           {rs.length ? <Ring won={won} lost={lost} other={rs.length - won - lost} /> : <Missing why={miss.season} />}
           <div className="note">Every format, April to March{cal ? ` (Apr ${cal.year} – Mar ${cal.year + 1})` : ""}.</div>
-          {rs.length > 0 && cal?.record_lines && <Explain {...cal.record_lines} />}
+          {rs.length > 0 && cal?.record_lines && <Explain {...cal.record_lines} />}</>}
         </Tile>
-        <div className="sub" style={{ gridColumn: "span 8", gridTemplateColumns: `repeat(${Math.max(1, Math.min(3, tiles.length))}, minmax(0, 1fr))` }}>
+        <div className="sub" style={{ gridColumn: "span 8", gridTemplateColumns: `repeat(${Math.max(1, Math.min(3, tiles.length || (wk("banner") ? 1 : 0)))}, minmax(0, 1fr))` }}>
+          {wk("banner") && <Tile span={1} title="Team rating"><Working /></Tile>}
           {tiles.slice(0, 3).map((t) => (
             <Tile span={1} key={t.section} title={fmtOf(t.section)}>
               <Num v={`${t.record.won}–${t.record.lost}`} px={46} />
@@ -90,13 +93,13 @@ export function MyTeam() {
         </div>
         <Tile span={8} title="Latest result · player of the match">
           {d.latest ? <Story kicker={`${d.latest.kicker} · player of the match`} headline={d.latest.result.headline || d.latest.result.result}
-            report={d.latest.report} size={42} scores={{ team: d.team, opp: d.latest.result.opp, r: d.latest.result }} comp={d.latest.result.event} /> : <Missing why={miss.latest} />}
+            report={d.latest.report} size={42} scores={{ team: d.team, opp: d.latest.result.opp, r: d.latest.result }} comp={d.latest.result.event} /> : wk("latest") ? <Working /> : <Missing why={miss.latest} />}
           {d.latest && <div className="note"><Link to={`/matches/${d.latest.result.id}${keep}`}>Open the match →</Link></div>}
         </Tile>
         {d.banner?.caption && <div className="note" style={{ gridColumn: "span 12", marginTop: -4 }}>{d.banner.caption}</div>}
 
-        <Tile span={6} title="What changed after the latest game">{d.after ? <AfterLines a={d.after} keep={keep} /> : <Missing why={miss.after ?? "No match yet."} />}</Tile>
-        <Tile span={6} title="Next up">{d.next_up ? <NextUp n={d.next_up} keep={keep} />
+        <Tile span={6} title="What changed after the latest game">{d.after ? <AfterLines a={d.after} keep={keep} /> : wk("after") ? <Working /> : <Missing why={miss.after ?? "No match yet."} />}</Tile>
+        <Tile span={6} title="Next up">{d.next_up ? <NextUp n={d.next_up} keep={keep} /> : wk("next_up") ? <Working />
           : <div className="plain">No schedule for {d.team} yet. Your next match and series chances show here once there's one: add it on the <Link className="lk" to={`/fixtures${keep}`}><b>Fixtures</b></Link> page.</div>}</Tile>
 
         {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>}>
@@ -132,36 +135,44 @@ export function MyTeam() {
               <div key={e.series}><div className="k3">{e.label}</div>{e.top.map((p) => (
                 <div className="how" key={p.player}><b className="mk">{p.mark}</b> {p.player}</div>))}</div>))}</div>
           </Tile>}
-        </> : <Tile span={12} title="After the series · marks out of 10"><Missing why={miss.report ?? "No series yet."} /></Tile>}
+        </> : <Tile span={12} title="After the series · marks out of 10">{wk("report") ? <Working /> : <Missing why={miss.report ?? "No series yet."} />}</Tile>}
 
+        {wk("forms") && <Tile span={12} title="Form"><Working /></Tile>}
         {d.forms?.map((f) => (
           <Tile key={f.section} span={d.forms!.length === 1 ? 12 : d.forms!.length === 2 ? 6 : 4} title={`Form · ${f.section}`}>
             <FormCard results={f.results} form={f.form} />{f.form.trend && f.form.lines && <Explain {...f.form.lines} />}</Tile>))}
+        {wk("season") && <><Tile span={12} title="Runs of results"><Working /></Tile>
+          <Tile span={7} title="Our score v theirs"><Working /></Tile></>}
         {rs.length > 0 && cal && <Tile span={12} title={`Runs of results · every format · ${label}`}><Streaks cal={cal} />
           <div className="note">Every match in order; the longest runs marked; the run you're on at the end.</div>
           {cal.runs_lines && <Explain {...cal.runs_lines} />}</Tile>}
         {rs.length > 0 && <Tile span={7} rows={2} title="Our score v theirs" right="this season">
-          <ScoreRows results={rs.slice(-14)} scores={d.scores} />
+          {wk("scores") ? <Working /> : <><ScoreRows results={rs.slice(-14)} scores={d.scores} />
           <div className="note">Both totals on one line for each match (the latest {Math.min(14, rs.length)}); green won, red lost; a Test's innings each on its own line.</div>
-          {d.scores?.lines && <Explain {...d.scores.lines} />}</Tile>}
+          {d.scores?.lines && <Explain {...d.scores.lines} />}</>}</Tile>}
+        {wk("venues") && <Tile span={5} title="Home, away and neutral"><Working /></Tile>}
         {d.venues && <Tile span={5} title="Home, away and neutral"><VenueRecord v={d.venues} team={d.team} />
           {d.venues.lines && <Explain {...d.venues.lines} />}</Tile>}
+        {wk("series") && <Tile span={5} title="Series this season"><Working /></Tile>}
         {d.series && <Tile span={5} title="Series this season">
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={44} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
               <span className="tag">{s.tournament ? `${s.won}–${s.lost}` : s.won > s.lost ? `won ${s.won}–${s.lost}` : s.won < s.lost ? `lost ${s.won}–${s.lost}` : `drew ${s.won}–${s.lost}`}</span></div>))}</div>
         </Tile>}
+        {wk("tug") && <Tile span={7} title="Series score"><Working /></Tile>}
         {d.tug && <Tile span={7} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "finished" : "under way"}>
           <TugOfWar matches={d.tug.matches} progress={d.tug.progress} team={d.team} opp={d.tug.opp} height={300} />
           <div className="note">Above the line {d.team} lead, below it {d.tug.opp} do.</div>
           {d.tug.lines && <Explain {...d.tug.lines} />}</Tile>}
+        {wk("winners") && <Tile span={12} title="Match-winners"><Working /></Tile>}
         {d.winners && <Tile span={12} title="Match-winners" right="your players of the match in your wins"><MatchWinners w={d.winners} />
           {d.winners.lines && <Explain {...d.winners.lines} />}</Tile>}
         {tiles.some((t) => t.rank != null) && <Tile span={12} title={`Where ${d.team} rank · team rating (Elo)`}>
           <RankTrack banner={tiles} height={Math.max(150, 80 + tiles.length * 60)} />
           {d.banner?.lines && <Explain {...d.banner.lines} />}</Tile>}
 
+        {wk("block") && <Tile span={12} title={d.section ?? "This competition"}><Working /></Tile>}
         {b && <>
           <div className="part"><span className="tl2">{b.section} {b.season}</span>
             {d.sections && d.sections.length > 1 && <span className="itabs" style={{ display: "inline-flex", gridColumn: "auto", margin: 0 }}>{d.sections.map((s) => (
@@ -194,6 +205,7 @@ export function MyTeam() {
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games.</div></Tile>
           </>}
+          {wk("depth") && <Tile span={12} title={`Squad depth · ${b.section}`}><Working /></Tile>}
           {d.depth && d.depth.section === b.section && <Tile span={12} title={`Squad depth · ${b.section}`} right="who starts, who's next, who's waiting to come in">
             <div className="depth">{d.depth.roles.filter((r) => r.starters.length || r.backups.length || r.waiting.length).map((r) => (
               <div className="drole" key={r.role}><div className="k3">{r.role}</div>
@@ -237,6 +249,7 @@ export function MyTeam() {
               <table className="c"><tbody>{b.records.map((r) => <tr key={r.what}><td><span className="why">{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
           </Tile>
         </>}
+        {wk("history") && <Tile span={7} title="Season by season"><Working /></Tile>}
         {d.history && d.history.length > 0 && <Tile span={7} title="Season by season">
           <table className="c"><thead><tr><th>Season</th><th>Competition</th><th className="r">Record</th><th className="r">Win %</th><th>Finished</th></tr></thead>
             <tbody>{d.history.map((r) => (
@@ -244,13 +257,14 @@ export function MyTeam() {
                 <td className="r"><span className="tn">{r.won}–{r.lost}{r.drawn ? `–${r.drawn}` : ""}</span></td>
                 <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><span className="why">{r.finish || "–"}</span></td></tr>))}</tbody></table>
         </Tile>}
-        <Tile span={d.history?.length ? 5 : 12} title="📝 Your match notes">
-          {d.notes?.length ? <table className="c"><tbody>{d.notes.map((n) => (
+        <Tile span={d.history?.length || wk("history") ? 5 : 12} title="📝 Your match notes">
+          {wk("notes") ? <Working /> : d.notes?.length ? <table className="c"><tbody>{d.notes.map((n) => (
             <tr key={n.id}><td><span className="tn dimn">{dayY(n.date)}</span><div><Link to={`/matches/${n.id}${keep}`} className="why lk">{n.home} v {n.away}</Link></div></td>
               <td><span className="why">{n.note}</span></td></tr>))}</tbody></table>
             : <div className="note">No notes yet. Open any match on Matches and write one under the summary.</div>}
           {d.latest && <div className="note">Latest scorecard: <Link to={`/matches/${d.latest.result.id}${keep}`}>{d.team} v {d.latest.result.opp}, {dayY(d.latest.result.date)}</Link></div>}
         </Tile>
+        {wk("career") && <Tile span={12} title="Whole career"><Working /></Tile>}
         {d.career && <>
           <div className="part"><span className="tl2">Whole career</span>
             <span className="note" style={{ margin: 0 }}>every team and competition in {career?.name ?? "this career"}</span></div>
