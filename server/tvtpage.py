@@ -93,17 +93,26 @@ def page(career, section: str, season: str, a: str, b: str, which: str, ground: 
     if ground != "all" and here.neutral.all():
         out["none"] = f"{named(section)} matches are played at neutral venues, so there are no home or away games. Choose All venues."
         return SG.clean(out)
-    if len(ids_a) == 0 or len(ids_b) == 0:
+    # (a match abandoned without a ball bowled has no players to compare: found on the owner's save, the Super Smash's
+    # only meeting at one side's ground, washed out, gave "nan% of Auckland Aces' batters")
+    inn = career.innings
+    played = set(inn.match_id[inn.balls > 0])
+    lost_a = len(ids_a) and not any(i in played for i in ids_a)
+    lost_b = len(ids_b) and not any(i in played for i in ids_b)
+    if len(ids_a) == 0 or len(ids_b) == 0 or lost_a or lost_b:
         at_v = {"home": " at home", "away": " away", "neutral": " at a neutral ground", "all": ""}
+        washed = " (every game there was abandoned without a ball bowled)" if lost_a or lost_b else ""
+        if lost_a or lost_b:
+            ids_a, ids_b = [i for i in ids_a if i in played], [i for i in ids_b if i in played]
         if h2h:
             at_ = {"all": "", "a_home": f" at {poss(a)} home", "b_home": f" at {poss(b)} home", "neutral": " at a neutral ground"}
-            out["none"] = (f"{a} and {b} haven't played each other in {where_scope}{at_[ground]} yet. "
+            out["none"] = (f"{a} and {b} haven't played each other in {where_scope}{at_[ground]} yet{washed}. "
                            + ("Choose another Where (the number is how many times they've met there), or " if n_met else
                               "Choose ") + "Against anyone to compare each team's own games.")
         else:
             missing = [(t, v) for t, ids_, v in ((a, ids_a, venue_a), (b, ids_b, venue_b)) if len(ids_) == 0]
             never = [t for t, _ in missing if t in todo]
-            out["none"] = (". ".join(f"{t} haven't played{'' if t in never else at_v[v]} in {where_scope} yet"
+            out["none"] = (". ".join(f"{t} haven't played{'' if t in never else at_v[v]} in {where_scope} yet{washed}"
                                      for t, v in missing)
                            + (". Their side fills in after their first game here" if never else "")
                            + (". Choose another Where." if len(never) < len(missing) else "."))

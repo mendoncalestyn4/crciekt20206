@@ -1444,3 +1444,18 @@ def test_a_players_best_innings_spell_and_match_open_that_match(career):
             assert mid in played and f"{m.date[mid]:%d %b %Y}" in y["best"], (p, y["best_label"], y["best"])
             seen.add(y["best_label"])
     assert seen == {"Best innings", "Best spell", "Best match"}
+
+
+def test_team_v_team_where_every_meeting_was_washed_out_says_so():
+    """Found on the owner's save (9 December): the Super Smash's only meeting at one side's ground was abandoned
+    without a ball bowled, and Team v team said "nan% of Auckland Aces' batters". A meeting with no play has no
+    players to compare: the page says so, as for no meeting at all."""
+    from pathlib import Path
+    from server import tvtpage as TVT
+    rain = Path(FIXTURES[0]).parent.parent / "fixtures_rain" / "10_aug_2026-ntm_v_stn_hundred.txt"
+    c = Career.build("Wet", [(f.name, f.read_bytes()) for f in FIXTURES] + [(rain.name, rain.read_bytes())])
+    c.count_fielding = False
+    for ground in ("a_home", "all"):
+        d = TVT.page(c, "The Hundred", "", "Trent Rockets", "Southern Brave", "each", ground, [])
+        assert "abandoned without a ball bowled" in d["none"], d["none"]
+        assert "nan" not in json.dumps(d)
