@@ -425,11 +425,13 @@ def honours(career) -> pd.DataFrame:
     return on_disk(career, ("honours",), lambda: _honours(career), ("ccstats.extras",)).copy()
 
 
-def _event_tops(career) -> dict:
+def _event_tops(career, ids=None) -> dict:
     """{(section, competition, season): ("top scorer (runs)", "top wicket-taker (wickets)")} for every competition
     season, in one pass: the batting and bowling tables' leaders (player_tables), most runs, then most wickets and the
     best average, a tie going to the name first in order; the wicket-taker only when someone took a wicket."""
     m = career.matches[["match_id", "section", "competition", "season"]]
+    if ids is not None:      # (only these matches: one competition season's)
+        m = m[m.match_id.isin(set(ids))]
     key = ["section", "competition", "season"]
     bat = career.batting.merge(m, on="match_id")
     runs = bat[bat.did_bat].groupby(key + ["player"]).runs.sum()
@@ -460,50 +462,64 @@ def _event_tops(career) -> dict:
 
 
 def _honours(career) -> pd.DataFrame:
-    from .tables import BILATERAL, league_finished, league_tables
+    from .keep import by_matches
+    from .tables import BILATERAL
     m = career.matches
     # one row per competition as it's run (the ODI World Cup, not the whole ODIs section)
     has_knockouts = set(m[m.knockout].event)  # competitions decided by a final
     latest = m.groupby("event").season.max()
     rows = []
-    tops = None
     for (event, season), g in m.groupby(["event", "season"]):
         if g.competition.iloc[0] in BILATERAL:
             continue  # bilateral series aren't a competition with a champion (see Competitions → Series)
-        ids = g.match_id
-        champ = runner = potm = ""
-        how = ""
-        teams: list[str] = []
-        final = g[g.stage == "Final"].sort_values("date")
-        if len(final) == 1:
-            f = final.iloc[0]
-            champ = f.winner or f.tiebreak_winner
-            runner = (f.away if champ == f.home else f.home) if champ else ""
-            potm, how = f.player_of_match, "won the final"
-            if not champ and f.format == "Test" and f.result_type in ("draw", "tie"):
-                # a drawn or tied World Test Championship Final: the two sides share the title
-                teams, champ, how = [f.home, f.away], f"{f.home} and {f.away}", "final drawn: title shared"
-        elif len(final) > 1 or event in has_knockouts:
-            continue  # two finals (files from different saves), or the final isn't played yet
-        else:  # a league with no final (e.g. the County Championship): the table decides
-            tables = league_tables(career, ids)
-            if len(tables) == 1 and len(tables[0][1]) > 1:
-                t = tables[0][1]
-                done = season != latest[event] or league_finished(g)  # a later season exists, or every game is played
-                champ, runner = t.team.iloc[0], t.team.iloc[1]
-                how = "top of the table" if done else "leading so far (season in progress)"
-        if not champ:
-            continue
-        # the event's own matches only: a World Cup's top scorer, not the whole year's ODIs
-        if tops is None:
-            tops = _event_tops(career)
-        top_runs, top_wickets = tops.get((g.section.iloc[0], g.competition.iloc[0], season), ("", ""))
-        rows.append(dict(section=event, season=season, champions=champ, champion_teams=teams or [champ],
-                         runners_up=runner, how=how, top_runs=top_runs, top_wickets=top_wickets,
-                         final_potm=potm, date=g.date.max()))
+        # each competition season's row from its own matches (and those its top scorer is counted over), kept under
+        # their exact contents (keep.by_matches): a new match elsewhere leaves it as it is
+        sec, comp = g.section.iloc[0], g.competition.iloc[0]
+        scope = m.match_id[(m.section == sec) & (m.competition == comp) & (m.season == season)]
+        ids = pd.concat([g.match_id, scope]).drop_duplicates()
+        row = by_matches(career, "honour", ids,
+                         lambda g=g, event=event, season=season, scope=scope: _honour_row(
+                             career, g, event, season, latest[event], event in has_knockouts, scope),
+                         ("ccstats.extras",), extra=(event, season, latest[event], event in has_knockouts))
+        if row is not None:
+            rows.append(dict(row))
     return pd.DataFrame(rows, columns=["section", "season", "champions", "champion_teams", "runners_up", "how", "top_runs",
                                        "top_wickets", "final_potm", "date"]) \
         .sort_values(["date"], ascending=False).reset_index(drop=True)
+
+
+def _honour_row(career, g, event, season, latest, knockouts: bool, scope) -> dict | None:
+    """One competition season's honours (None when it has no champion yet), from its matches `g` and `scope`, the
+    section, competition and season its top scorer and wicket-taker are counted over."""
+    from .tables import league_finished, league_tables
+    ids = g.match_id
+    champ = runner = potm = ""
+    how = ""
+    teams: list[str] = []
+    final = g[g.stage == "Final"].sort_values("date")
+    if len(final) == 1:
+        f = final.iloc[0]
+        champ = f.winner or f.tiebreak_winner
+        runner = (f.away if champ == f.home else f.home) if champ else ""
+        potm, how = f.player_of_match, "won the final"
+        if not champ and f.format == "Test" and f.result_type in ("draw", "tie"):
+            # a drawn or tied World Test Championship Final: the two sides share the title
+            teams, champ, how = [f.home, f.away], f"{f.home} and {f.away}", "final drawn: title shared"
+    elif len(final) > 1 or knockouts:
+        return None  # two finals (files from different saves), or the final isn't played yet
+    else:  # a league with no final (e.g. the County Championship): the table decides
+        tables = league_tables(career, ids)
+        if len(tables) == 1 and len(tables[0][1]) > 1:
+            t = tables[0][1]
+            done = season != latest or league_finished(g)  # a later season exists, or every game is played
+            champ, runner = t.team.iloc[0], t.team.iloc[1]
+            how = "top of the table" if done else "leading so far (season in progress)"
+    if not champ:
+        return None
+    # the event's own matches only: a World Cup's top scorer, not the whole year's ODIs
+    top_runs, top_wickets = _event_tops(career, scope).get((g.section.iloc[0], g.competition.iloc[0], season), ("", ""))
+    return dict(section=event, season=season, champions=champ, champion_teams=teams or [champ], runners_up=runner,
+                how=how, top_runs=top_runs, top_wickets=top_wickets, final_potm=potm, date=g.date.max())
 
 
 def trophy_cabinet(career, team: str) -> pd.DataFrame:

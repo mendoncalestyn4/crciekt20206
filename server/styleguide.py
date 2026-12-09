@@ -7,6 +7,8 @@ reason in `missing`, and the rest of the page is still drawn."""
 
 from __future__ import annotations
 
+import copy
+
 import math
 
 import numpy as np
@@ -122,10 +124,19 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
     g = m[(m.home == team) | (m.away == team)]
     if only is not None:
         g = g[g.match_id.isin(only)]
-    inns = {k: list(x.itertuples()) for k, x in career.innings[career.innings.match_id.isin(g.match_id)]
+    # each match's line kept by the match's exact contents (keep.match_prints): a new match makes only its own line
+    from ccstats import keep as KEEP
+    prints = KEEP.match_prints(career)
+    g = g.sort_values(["date", "match_id"])
+    keys = [(prints.get(mid), mid, team) for mid in g.match_id]
+    todo = {k[1] for k in keys if k[0] is None or k not in _LINES}
+    inns = {k: list(x.itertuples()) for k, x in career.innings[career.innings.match_id.isin(todo)]
             .sort_values("innings_no").groupby("match_id")}
     out = []
-    for r in g.sort_values(["date", "match_id"]).itertuples():
+    for key, r in zip(keys, g.itertuples()):
+        if r.match_id not in todo:
+            out.append(copy.deepcopy(_LINES[key]))     # (a copy: whoever takes it may change it)
+            continue
         opp = r.away if r.home == team else r.home
         outcome = ("W" if r.winner == team else "L" if r.winner == opp else
                    "NR" if r.result_type == "no result" else "T" if r.result_type == "tie" else "D")
@@ -141,7 +152,14 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
                         venue="neutral" if r.neutral else ("home" if r.home == team else "away"),
                         host="" if r.neutral else r.home, ours=_innings(inn, team), theirs=_innings(inn, opp),
                         pom=pom, pom_team=MS.team_of(career, r.match_id, pom) if pom else ""))
+        if key[0] is not None:
+            if len(_LINES) > 200000:
+                _LINES.clear()
+            _LINES[key] = copy.deepcopy(out[-1])
     return out[::-1]
+
+
+_LINES: dict = {}       # (a match's contents, the match, the team) -> its line in the team's results
 
 
 def scorecard(career, match_id: str) -> dict:

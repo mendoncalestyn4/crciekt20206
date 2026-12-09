@@ -133,29 +133,27 @@ def series_marks(career, ids=None) -> pd.DataFrame:
 
 
 def _series_marks(career, ids) -> pd.DataFrame:
+    """Every player's series (or tournament) in these matches, marked. Each competition's series are summed up on
+    their own (_marks_part, kept under their matches' exact contents for the whole career: keep.by_matches), then
+    marked together, each against its reference (Tests with Tests, every other competition with itself)."""
     m = career.matches if ids is None else career.matches[career.matches.match_id.isin(ids)]
     if m.empty:
         return pd.DataFrame(columns=COLUMNS)
-    m = m.assign(series=series_key(m))
-    v = match_values(career, m.match_id)
-    if v.empty:
-        return pd.DataFrame(columns=COLUMNS)
-    meta = m.set_index("match_id")[["series", "date", "format", "level", "section", "event", "season",
-                                    "series_match_no", "home", "away", "stage"]]
-    v = v.join(meta, on="match_id")
-    v["did"] = (v.balls > 0) | (v.runs > 0) | (v.outs > 0) | (v.balls_bowled > 0) | (v.dismissals > 0)
-    v = v[v.did]
-    # the reference: Tests with Tests, every other competition with itself
-    v["reference"] = np.where(v.level == "International", v.format, v.section)
-    pos = career.batting[career.batting.match_id.isin(v.match_id)].groupby(["match_id", "team", "player"]).position.min()
-    v = v.join(pos, on=["match_id", "team", "player"])
-    g = v.groupby(["series", "team", "player"])
-    s = g.agg(games=("match_id", "nunique"), bat=("bat", "sum"), bowl=("bowl", "sum"), field=("field", "sum"),
-              value=("value", "sum"), runs=("runs", "sum"), outs=("outs", "sum"), balls=("balls", "sum"),
-              hundreds=("hundreds", "sum"), fifties=("fifties", "sum"), wickets=("wickets", "sum"),
-              conceded=("conceded", "sum"), balls_bowled=("balls_bowled", "sum"), dismissals=("dismissals", "sum"),
-              position=("position", "median"), start=("date", "min"), end=("date", "max"),
-              format=("format", "first"), reference=("reference", "first")).reset_index()
+    if ids is None:
+        from .keep import by_matches
+        parts = []
+        for sec, ids_s in m.groupby("section", sort=True).match_id:
+            parts.append(by_matches(career, "marks_part", ids_s, lambda ids_s=ids_s: _marks_part(career, ids_s),
+                                    ("ccstats.marks",)))
+        parts = [x for x in parts if len(x)]
+        if not parts:
+            return pd.DataFrame(columns=COLUMNS)
+        # in the order one sum over every match gives (series, team, player), each competition's rows as made
+        s = pd.concat(parts, ignore_index=True).sort_values(["series", "team", "player"]).reset_index(drop=True)
+    else:
+        s = _marks_part(career, m.match_id)
+        if s.empty:
+            return pd.DataFrame(columns=COLUMNS)
     # too few series in a competition to rank against: its format kind (all T20 competitions together) instead
     counts = s.reference.value_counts()
     small = s.reference.map(counts) < MIN_REFERENCE
@@ -197,8 +195,37 @@ def _series_marks(career, ids) -> pd.DataFrame:
     s["mark"] = _mark(s.z.to_numpy())
     s["rank"] = s.groupby(["series", "team"]).z.rank(method="first", ascending=False, na_option="bottom").astype(int)
     s["of"] = s.groupby(["series", "team"]).player.transform("size")
+    return s[COLUMNS].sort_values(["start", "series", "team", "rank"]).reset_index(drop=True)
+
+
+def _marks_part(career, ids) -> pd.DataFrame:
+    """The series (and tournaments) in these matches summed up player by player, before they're marked: games, the
+    shares of each match, runs, wickets and the rest, the reference they're marked against, the best bowling and the
+    match he did most in, the line of figures and the series' label. Worked out from these matches only."""
+    m = career.matches[career.matches.match_id.isin(ids)]
+    if m.empty:
+        return pd.DataFrame()
+    m = m.assign(series=series_key(m))
+    v = match_values(career, m.match_id)
+    if v.empty:
+        return pd.DataFrame()
+    meta = m.set_index("match_id")[["series", "date", "format", "level", "section", "event", "season",
+                                    "series_match_no", "home", "away", "stage"]]
+    v = v.join(meta, on="match_id")
+    v["did"] = (v.balls > 0) | (v.runs > 0) | (v.outs > 0) | (v.balls_bowled > 0) | (v.dismissals > 0)
+    v = v[v.did]
+    # the reference: Tests with Tests, every other competition with itself
+    v["reference"] = np.where(v.level == "International", v.format, v.section)
+    pos = career.batting[career.batting.match_id.isin(v.match_id)].groupby(["match_id", "team", "player"]).position.min()
+    v = v.join(pos, on=["match_id", "team", "player"])
+    g = v.groupby(["series", "team", "player"])
+    s = g.agg(games=("match_id", "nunique"), bat=("bat", "sum"), bowl=("bowl", "sum"), field=("field", "sum"),
+              value=("value", "sum"), runs=("runs", "sum"), outs=("outs", "sum"), balls=("balls", "sum"),
+              hundreds=("hundreds", "sum"), fifties=("fifties", "sum"), wickets=("wickets", "sum"),
+              conceded=("conceded", "sum"), balls_bowled=("balls_bowled", "sum"), dismissals=("dismissals", "sum"),
+              position=("position", "median"), start=("date", "min"), end=("date", "max"),
+              format=("format", "first"), reference=("reference", "first")).reset_index()
     # the best bowling in the series, and the match he did most in
-    s["best_bowling"] = ""
     hauls = v[v.balls_bowled > 0].sort_values(["wickets", "conceded"], ascending=[False, True])
     hb = hauls.groupby(["series", "team", "player"]).head(1)
     hb = {k: f"{int(w)}/{int(c)}" for k, w, c in zip(zip(hb.series, hb.team, hb.player), hb.wickets, hb.conceded)}
@@ -211,7 +238,7 @@ def _series_marks(career, ids) -> pd.DataFrame:
     s["line"] = [_figures(r) for r in s.itertuples()]
     labels = _labels(m)
     s["label"] = [labels.get((x, t), x) for x, t in zip(s.series, s.team)]
-    return s[COLUMNS].sort_values(["start", "series", "team", "rank"]).reset_index(drop=True)
+    return s
 
 
 def _match_name(r) -> str:
