@@ -1415,13 +1415,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     p = label[len("Player page: "):]
                     picks = playerpage.picks(c, p, "", "")
                     quick = kept(c, ("player", p) + picks, lambda: playerpage.page(c, p, *picks))
-                if quickcheck.same_text(quick) != fresh:
-                    differ.append(label)
+                if (text := quickcheck.same_text(quick)) != fresh:
+                    differ.append((label, quickcheck.first_difference(text, fresh)))
             if differ:
                 _throw_away_saved_work(c.name)
-                for label in differ:
+                for label, where in differ:
                     problems.add("server", "check after new matches", f"{label} differed from a full redo: put right "
-                                 "(every page worked out afresh)", career=c.name)
+                                 "(every page worked out afresh)", where, career=c.name)
         except Exception:  # noqa: BLE001 - the check is a safety net: one that can't run never stops the site
             pass
         finally:

@@ -23,6 +23,38 @@ def same_text(x) -> str:
     return json.dumps(x, sort_keys=True, default=str)
 
 
+def first_difference(quick: str, fresh: str) -> str:
+    """Where two pages (as same_text gives them) first differ, in words: 'bat/form/best: "176" (quick) v "175" (full
+    redo)'; noted with the problem, so its cause can be found."""
+    def walk(a, b, path):
+        if type(a) is not type(b):
+            return path, a, b
+        if isinstance(a, dict):
+            for k in sorted(set(a) | set(b)):
+                if k not in a or k not in b:
+                    return f"{path}/{k}", a.get(k, "(missing)"), b.get(k, "(missing)")
+                got = walk(a[k], b[k], f"{path}/{k}")
+                if got:
+                    return got
+            return None
+        if isinstance(a, list):
+            for i, (x, y) in enumerate(zip(a, b)):
+                got = walk(x, y, f"{path}[{i}]")
+                if got:
+                    return got
+            return (f"{path} (length)", len(a), len(b)) if len(a) != len(b) else None
+        return None if a == b else (path, a, b)
+    try:
+        got = walk(json.loads(quick), json.loads(fresh), "")
+    except ValueError:
+        return ""
+    if not got:
+        return ""
+    where, a, b = got
+    clip = lambda v: (s if len(s := json.dumps(v, default=str)) <= 300 else s[:299] + "…")   # noqa: E731
+    return f"{where or '(the whole page)'}: {clip(a)} (quick) v {clip(b)} (full redo)"
+
+
 def pages(home: str, name: str, mine: list[str], notes: dict, sched: list, teams: list[str],
           players: list[str]) -> dict[str, str]:
     """My team for `teams` and the player pages of `players`, worked out from a career read afresh: {label: text}."""
