@@ -298,7 +298,7 @@ def on_disk(career, key, make, code: tuple[str, ...]):
     career's exact scorecards and tables (career_print) and only the code it's worked out with (`code`: modules such
     as "ccstats.marks", version_of). An update that changes any of that code works it out afresh."""
     code = tuple(sorted(code))
-    full = (code, version_of(*code)) + tuple(key)
+    full = (code, version_of(*code), _fielding(career)) + tuple(key)
 
     def make_kept():
         store = _disk_store(career)
@@ -356,7 +356,7 @@ _oc_lock = threading.Lock()
 def on_career(career, key, make):
     """`make()` worked out once per career in memory (kept until its matches change): for a sum several pages ask for
     with the same matches. Two pages asking at once wait for one answer instead of working it out twice."""
-    stamp = (id(career.matches), len(career.matches))
+    stamp = (id(career.matches), len(career.matches), _fielding(career))
     with _oc_lock:
         box = getattr(career, "_on_career", None)
         if box is None or box.get("_stamp") != stamp:
@@ -513,11 +513,18 @@ def _schema(career) -> str:
     return got
 
 
+def _fielding(career) -> str:
+    """Whether the career counts catches and stumpings (stats.counts_fielding): part of every kept sum's name, since
+    marks, impact and the rest differ with it (found 9 December: tests side by side, a career counting fielding and one
+    not in the same program, read each other's kept series marks)."""
+    return "fielding" if bool(getattr(career, "count_fielding", True)) else "no fielding"
+
+
 def part_key(career, kind: str, ids, code: tuple[str, ...], extra=()) -> str:
     """The key a sum of these matches is kept under: what it is, the code it's worked out with, anything else it
     depends on (`extra`), and the exact contents of each of its matches."""
     prints = match_prints(career)
-    h = hashlib.sha1(f"{kind}|{version_of(*code)}|{_schema(career)}|{extra!r}".encode())
+    h = hashlib.sha1(f"{kind}|{version_of(*code)}|{_schema(career)}|{_fielding(career)}|{extra!r}".encode())
     for mid in sorted(set(map(str, ids))):
         h.update(f"{mid}={prints.get(mid, '-')};".encode())
     return h.hexdigest()

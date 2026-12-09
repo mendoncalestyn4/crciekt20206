@@ -34,11 +34,13 @@ def _stamp(career) -> str:
             object.__setattr__(career, "_disk_stamp", s)
         except Exception:   # noqa: BLE001
             pass
-    return s
+    # (whether fielding is counted changes the answers: never one career's answers for the other way of counting)
+    return s if not getattr(career, "count_fielding", True) else s + "-fielding"
 
 
 def _file(career):
-    return KEEP.DIR / f"answers-{_stamp(career)[:20]}.pickle" if KEEP.DIR else None
+    s = _stamp(career)
+    return KEEP.DIR / f"answers-{s[:20]}{'-f' if s.endswith('-fielding') else ''}.pickle" if KEEP.DIR else None
 
 
 def _load(career) -> dict:
@@ -55,7 +57,7 @@ def _load(career) -> dict:
 
 def kept(career, key, make):
     """`make()`, worked out once per career (and again when its matches change)."""
-    stamp = (id(career.matches), len(career.matches))
+    stamp = (id(career.matches), len(career.matches), getattr(career, "count_fielding", True))
     with _lock:
         box = getattr(career, "_kept", None)
         if box is None or box["stamp"] != stamp:

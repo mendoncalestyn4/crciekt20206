@@ -609,3 +609,20 @@ def test_the_stand_breakers_table_is_worked_out_once_for_every_bowler(monkeypatc
         BR.of_player(c, ids, p)
     first.loc[:, "runs"] = -1                  # what a caller does to its copy never reaches the kept table
     assert calls == [1] and (BR.broken(c, list(ids)).runs >= BR.MIN_STAND).all()
+
+
+def test_kept_sums_are_never_shared_between_counting_fielding_and_not(kept_dir):
+    # (9 December) the series marks' parts and the ranking states were kept under names that didn't say whether
+    # catches counted: two careers of the same cards, one counting fielding and one not, read each other's (found when
+    # the tests ran side by side in one program)
+    from ccstats import marks as MK
+    from ccstats import ranking as RK
+    with_f = Career.build("F", [(f.name, f.read_bytes()) for f in FIXTURES])     # counts fielding (the engine's default)
+    first = MK.series_marks(with_f)
+    RK.states(with_f)
+    without = build(FIXTURES)                                                    # the site's way: no fielding
+    KEEP.reset()
+    alone = build(FIXTURES)
+    pd.testing.assert_frame_equal(MK.series_marks(without), MK.series_marks(alone))
+    pd.testing.assert_frame_equal(RK.states(without), RK.states(alone))
+    assert not MK.series_marks(without).equals(first)        # (the two ways do differ on these cards)

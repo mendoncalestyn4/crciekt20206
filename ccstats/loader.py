@@ -344,11 +344,18 @@ class Career:
         return cls(name, texts, fixes, report, **tables, times=saved, leftovers=leftovers)
 
     def add_files(self, files: Iterable[tuple], times: dict[str, float] | None = None) -> "Career":
-        return Career.build(self.name, files, self.fixes, existing=self.texts, times={**self.times, **(times or {})})
+        return self._same_way(Career.build(self.name, files, self.fixes, existing=self.texts,
+                                           times={**self.times, **(times or {})}))
 
     def with_fixes(self, fixes: Fixes) -> "Career":
-        c = Career.build(self.name, [], fixes, existing=self.texts, times=self.times)
+        c = self._same_way(Career.build(self.name, [], fixes, existing=self.texts, times=self.times))
         c.report = self.report
+        return c
+
+    def _same_way(self, c: "Career") -> "Career":
+        """A career made from this one counts as this one does (fielding counted or not: stats.counts_fielding)."""
+        if "count_fielding" in getattr(self, "__dict__", {}):
+            c.count_fielding = self.count_fielding
         return c
 
     # ------------------------------------------------------------ packs
