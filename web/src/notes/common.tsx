@@ -12,7 +12,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   "Runs above avg": "runs above what the average batter here would have made off the same balls (in multi-day cricket, for the same times out)",
   "Runs saved": "runs kept below the average bowler here (and wickets taken above the usual, each worth 8 runs in T20 and 14 in one-day cricket)",
   "Rank %": "where they rank, as a percentage: 100 is the best", "Impact": "match impact: runs and wickets, each measured against the competition's usual",
-  "Expected": "what the team ratings (Elo) said beforehand", "50+": "scores of 50 or more", "100+": "scores of 100 or more",
+  "50+": "scores of 50 or more", "100+": "scores of 100 or more",
   "W–L": "won–lost", "Won–drawn–lost": "won–drawn–lost", "Pts/game": "points per game", "RR for": "runs scored per over",
   "RR against": "runs conceded per over", "v average": "against the average here (+ better)", "Runs v average": "runs against the average here",
   "Wkts/inns": "wickets per innings", "Avg v them": "average against them", "Avg overall": "average against everyone",
@@ -31,12 +31,19 @@ export const COLUMN_WORDS: Record<string, string> = {
   "Rating at the end": "the team rating at the end of the season", "Near the top": "seasons near the top of the team ratings",
 };
 
-const meaning = (c: string) => COLUMN_WORDS[c] ?? STAT_WORDS[c];
+/** What a heading means: the box's own words first (a heading can mean different things on different pages), then the
+ *  shared ones; a meaning that only repeats the heading ("Runs: runs") says nothing and is left out. */
+const meaningIn = (own?: Record<string, string>) => (c: string) => {
+  const m = own?.[c] ?? COLUMN_WORDS[c] ?? STAT_WORDS[c];
+  return m && m.toLowerCase() !== c.toLowerCase() ? m : undefined;
+};
 
 const cellText = (v: string | number | null | undefined) => (v == null || v === "" ? "–" : String(v));
 
-/** A table's note: `what` it shows, the columns whose meaning isn't plain, and its first row in words. */
-export function gridNote(what: ReactNode, g: GridT | null | undefined, extra?: ReactNode): ReactNode {
+/** A table's note: `what` it shows, the columns whose meaning isn't plain (`own`: this box's meaning of a heading), and
+ *  its first row in words. */
+export function gridNote(what: ReactNode, g: GridT | null | undefined, extra?: ReactNode, own?: Record<string, string>): ReactNode {
+  const meaning = meaningIn(own);
   const cols = (g?.cols ?? []).filter((c) => c && meaning(c));
   const row = g?.rows?.[0];
   return <>
