@@ -2,7 +2,7 @@
 // engine's players.py, playerdeep.py, teamdeep.py, patterns.py and breakers.py), with the page's own numbers.
 import type { ReactNode } from "react";
 import type { GridT, NGrid, StoriesPage } from "../api";
-import { chartNote, gridNote } from "./common";
+import { chartNote, gridNote, poss } from "./common";
 
 const extraOf = (t?: { note?: string } | null, more?: string) =>
   t?.note || more ? <>{t?.note ? <p>{t.note}</p> : null}{more ? <p>{more}</p> : null}</> : null;
@@ -79,7 +79,7 @@ export const breakersTile = (d: StoriesPage): ReactNode => table(<>{WHAT.breaker
   d.best ? `${d.best_label ?? "Top"}: ${d.best}.` : undefined);
 
 export const bvbBoth = (d: StoriesPage): ReactNode => <>
-  <p>{d.batter} against {d.bowler}: every innings in which {d.bowler} bowled at {d.batter}'s side while {d.batter} batted. The scorecards don't say
+  <p>{d.batter} against {d.bowler}: every innings in which {d.bowler} bowled at {poss(d.batter)} side while {d.batter} batted. The scorecards don't say
     which bowler each run came off, so the runs are the batter's whole innings; the average is those runs in the innings they got out ÷ the times
     out. Verdict: bowler on top with a dismissal in 40%+ of the meetings, batter on top with none in 3+.</p>
   {d.kpis ? <p>Here: {d.kpis.map((k) => `${k.k} ${k.v}`).join(" · ")}. {d.verdict}</p> : null}

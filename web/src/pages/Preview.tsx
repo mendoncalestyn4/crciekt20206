@@ -13,6 +13,7 @@ import { ab, dayY } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
+import * as NP from "../notes/preview";
 import { TEAM_PAGES } from "./Teams";
 
 const WHERE = ["Home", "Away", "Neutral"];
@@ -71,7 +72,7 @@ export function Preview() {
           {d.elsewhere.length > 0 && <div className="field">{d.elsewhere.map((s) => (
             <button key={s} className="btn quiet" onClick={() => set({ format: s, opp: d.opp })}>Show {s}</button>))}</div>}</Tile> : h && <>
           {d.mine_note && <Tile span={12} title={me}><div className="plain">ℹ️ <T>{d.mine_note}</T></div></Tile>}
-          <Tile span={12} title={d.where_note ?? ""}>
+          <Tile span={12} title={d.where_note ?? ""} note={NP.top(d)}>
             <div className="row2" style={{ gap: 26, flexWrap: "wrap" }}>
               <Logo team={d.opp} size={96} /><div className="hl" style={{ fontSize: 44 }}>{d.opp}</div>
               <div className="kpis">{h.kpis.map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={34} /></div>)}
@@ -79,22 +80,22 @@ export function Preview() {
             </div>
             <div className="note">{h.caption}</div>
           </Tile>
-          {me && <Tile span={7} title="🔮 Predicted result">
+          {me && <Tile span={7} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
             {pr ? <><div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}><b>{pr.line}</b></span>
               <div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{WHERE.map((x) => (
                 <button key={x} className={x === w ? "on" : ""} onClick={() => setWhere(x)}>{x}</button>))}</div></div>
               <Grid t={pr.steps} /><div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
-          {me && <Tile span={5} title={`📋 Game plan for ${me} v ${d.opp}`}>
+          {me && <Tile span={5} title={`📋 Game plan for ${me} v ${d.opp}`} note={h.plan ? NP.plan(d) : undefined}>
             {h.plan ? (h.plan.length ? <ul className="dots plan">{h.plan.map((x) => <li key={x}><Md s={x} /></li>)}</ul>
               : <div className="plain">Nothing stands out yet: not enough games for a clear pattern. Play a few more and it fills in.</div>) : <Missing why={h.missing.plan} />}</Tile>}
-          {h.form && h.form.map((f) => <Tile key={f.team} span={me ? 6 : 12} title={`🔥 ${f.team} in form`} right="their last 5 against their own usual">
+          {h.form && h.form.map((f) => <Tile key={f.team} span={me ? 6 : 12} title={`🔥 ${f.team} in form`} right="their last 5 against their own usual" note={NP.form(f)}>
             {f.rows.length ? <table className="c"><tbody>{f.rows.map((r) => (
               <tr key={r.player}><td><PName p={r.player} px={21} /></td><td><span className="why">{r.what}: {r.line}</span><div className="how">last 5: {r.last}</div></td>
                 <td className="r"><span className="tn">{r.lift}</span></td></tr>))}</tbody></table>
               : <div className="note">Nobody playing above their usual in their last 5 right now.</div>}</Tile>)}
-          {h.reach && h.reach.length > 0 && <Tile span={12} title="🏁 Records within reach in this match" right="one good match away, either side">
+          {h.reach && h.reach.length > 0 && <Tile span={12} title="🏁 Records within reach in this match" right="one good match away, either side" note={NP.reach(d)}>
             <ul className="dots">{h.reach.map((r) => <li key={r.text}><T>{r.text}</T></li>)}</ul></Tile>}
-          {me && <Tile span={12} title={h.aim?.kind === "multi" ? "🎯 First-innings totals that won, drew and lost" : "🎯 The score to aim for batting first"}>
+          {me && <Tile span={12} title={h.aim?.kind === "multi" ? "🎯 First-innings totals that won, drew and lost" : "🎯 The score to aim for batting first"} note={NP.aim(d, w)}>
             {h.aim ? (h.aim.none ? <div className="plain">{h.aim.none}</div> : (() => {
               const a = h.aim.venues[w];
               const where = <div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{WHERE.map((x) => (
@@ -122,16 +123,16 @@ export function Preview() {
                 <div className="plain"><b><T>{b.h2h.never}</T></b></div>{b.h2h.other && <div className="note">{b.h2h.other}</div>}</Tile> : null)}
               {b.h2h === null || !b.h2h || b.h2h.never ? <TheirRecord b={b} opp={d.opp} /> : null}
               {b.h2h && !b.h2h.never && <>
-                <Tile span={12} title={<span className="row2" style={{ gap: 10 }}><Logo team={me} size={40} />{me} v <Logo team={d.opp} size={40} />{d.opp}</span>}>
+                <Tile span={12} title={<span className="row2" style={{ gap: 10 }}><Logo team={me} size={40} />{me} v <Logo team={d.opp} size={40} />{d.opp}</span>} note={NP.h2h(d, b)}>
                   <div className="kpis">{b.h2h.kpis!.map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={30} /></div>)}
                     <div><span>Last 5</span><Lamps seq={b.h2h.last5 as Outcome[]} /></div></div>
                   <div className="plain" style={{ marginTop: 8 }}><T>{b.h2h.how!}</T></div><div className="plain"><T>{b.h2h.typical!}</T></div>
                 </Tile>
                 <TheirRecord b={b} opp={d.opp} />
-                {b.h2h.keys!.map((k, i) => <Tile key={k.title} span={6} title={<Titled team={i === 0 ? me : d.opp} text={k.title} />}>
+                {b.h2h.keys!.map((k, i) => <Tile key={k.title} span={6} title={<Titled team={i === 0 ? me : d.opp} text={k.title} />} note={NP.keys(k)}>
                   {k.rows.length ? <Grid t={{ cols: ["Player", "", ""], rows: k.rows, num: [], hi: [], links: [], dim: k.dim }} /> : <div className="plain">No figures yet.</div>}
                   <div className="note">Greyed out: not in that team's last 3 games, so maybe not playing now.</div></Tile>)}
-                <Tile span={12} title="Every meeting" right="newest first">
+                <Tile span={12} title="Every meeting" right="newest first" note={NP.cards(b)}>
                   <div className="mcards">{b.h2h.cards!.map((c) => (
                     <div className="mcard" key={c.id}><div className="top"><span>{dayY(c.date)} · {c.event}</span><Link className="lk" to={`/matches/${c.id}${keep}`}>Scorecard →</Link></div>
                       {c.sides.map((s) => <div key={s.team}><div className="side"><span>{s.team}</span><b>{s.score}</b></div>
@@ -139,7 +140,7 @@ export function Preview() {
                       {c.potm && <div className="who"><T>{`⭐ Player of the Match: ${c.potm}`}</T></div>}
                       <div className="story"><T>{c.story}</T></div></div>))}</div>
                 </Tile></>}
-              {me && <Tile span={12} title="Who gets whom out" right="dismissals by each bowler of each batter (run-outs left out)">
+              {me && <Tile span={12} title="Who gets whom out" right="dismissals by each bowler of each batter (run-outs left out)" note={b.matchups ? NP.matchups(b) : undefined}>
                 <div className="field" style={{ marginTop: 0 }}><label>Count</label><div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>
                   {[["", "Only our meetings"], ["every", "Every match these players faced each other"]].map(([k, l]) => (
                     <button key={l} className={(d.mu ? "every" : "") === k ? "on" : ""} onClick={() => set({ mu: k! })}>{l}</button>))}
@@ -153,9 +154,9 @@ export function Preview() {
                   off, so the runs are the batter's whole score in the innings that bowler got them out.</div>
               </Tile>}</>}
             {d.tab === "About them" && <>
-              <Tile span={12} title={<Titled team={d.opp} text={`How ${d.opp} play`} />} right={b.how?.season ? `${b.how.showing_last ? "last season" : "this season"} · ${b.how.season} · ${b.how.matches} matches` : ""}>
+              <Tile span={12} title={<Titled team={d.opp} text={`How ${d.opp} play`} />} right={b.how?.season ? `${b.how.showing_last ? "last season" : "this season"} · ${b.how.season} · ${b.how.matches} matches` : ""} note={NP.how(b)}>
                 {b.how ? <HowTheyPlay h={b.how} toggle={(last) => set({ htp: last ? "last" : "" })} /> : <Missing why={m.how} />}</Tile>
-              <Tile span={12} title={<Titled team={d.opp} text={`${poss(d.opp)} danger men right now`} />} right={b.danger?.season ? `most impact points · ${b.danger.season}` : ""}>
+              <Tile span={12} title={<Titled team={d.opp} text={`${poss(d.opp)} danger men right now`} />} right={b.danger?.season ? `most impact points · ${b.danger.season}` : ""} note={NP.danger(b)}>
                 {b.danger ? (b.danger.none ? <div className="plain">{b.danger.none}</div> : <>
                   {b.danger.note && <div className="note" style={{ marginTop: 0 }}>{b.danger.note}</div>}
                   <div className="danger">{b.danger.men.map((x) => <div key={x.player} className="bf-side">
@@ -168,28 +169,28 @@ export function Preview() {
                   {b.danger.shows && <Explain shows={<T>{b.danger.shows}</T>} for_={b.danger.for_ ?? ""} />}</>) : <Missing why={m.danger} />}</Tile>
               {(["batters", "bowlers"] as const).map((k) => {
                 const s = b[k];
-                return <Tile key={k} span={6} title={k === "batters" ? "Batters in form" : "Bowlers in form"} right={k === "batters" ? "runs, last 10 matches" : "wickets, last 10 matches"}>
+                return <Tile key={k} span={6} title={k === "batters" ? "Batters in form" : "Bowlers in form"} right={k === "batters" ? "runs, last 10 matches" : "wickets, last 10 matches"} note={s ? NP.inForm(b, k) : undefined}>
                   {s === null && m[k] ? <Missing why={m[k]} /> : s ? <><LeaderBars rows={s.rows} value={k === "batters" ? "runs" : "wickets"} mine={d.opp} height={44 * s.rows.length + 16}
                     noTeam label={k === "batters" ? "Batters in form" : "Bowlers in form"} />
                     <Explain {...three(s)} /></> : <div className="plain">{k === "batters" ? "No innings yet." : "No bowling yet."}</div>}</Tile>;
               })}
-              <Tile span={6} title="🔑 Key wicket"><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>The batter whose score decides their results</div>
+              <Tile span={6} title="🔑 Key wicket" note={b.key_wicket ? NP.keyWicket(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>The batter whose score decides their results</div>
                 {b.key_wicket ? <Grid t={b.key_wicket} /> : m.key_wicket ? <Missing why={m.key_wicket} /> : <div className="plain">Not enough games yet.</div>}</Tile>
-              <Tile span={6} title="🩹 Weak spot"><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their average stand for each wicket v every team here</div>
+              <Tile span={6} title="🩹 Weak spot" note={b.weak_spot ? NP.weakSpot(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their average stand for each wicket v every team here</div>
                 {b.weak_spot ? <><SignedBars rows={b.weak_spot.rows} /><Explain {...three(b.weak_spot)} /></>
                   : m.weak_spot ? <Missing why={m.weak_spot} /> : <div className="plain">Not enough innings yet.</div>}</Tile>
-              <Tile span={6} title="🎯 Attack to target"><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their regular bowlers, most expensive first</div>
+              <Tile span={6} title="🎯 Attack to target" note={b.attack ? NP.attack(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their regular bowlers, most expensive first</div>
                 {b.attack ? <><Grid t={b.attack} /><div className="note">{b.attack.note}</div></> : m.attack ? <Missing why={m.attack} /> : <div className="plain">No regular bowlers yet.</div>}</Tile>
-              <Tile span={6} title="🏏 How their batters play"><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Average and strike rate against the average batter</div>
+              <Tile span={6} title="🏏 How their batters play" note={b.styles ? NP.styles(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Average and strike rate against the average batter</div>
                 {b.styles ? <Grid t={b.styles} /> : m.styles ? <Missing why={m.styles} /> : <div className="plain">No innings yet.</div>}</Tile>
-              <Tile span={6} title={b.chase?.title ?? "Batting first or chasing"}>
+              <Tile span={6} title={b.chase?.title ?? "Batting first or chasing"} note={b.chase ? NP.chase(b) : undefined}>
                 {b.chase ? <><Grid t={b.chase} />{b.chase.extremes.map((x) => (
                   <div key={x.id} className="plain" style={{ marginTop: 6 }}>{x.label}: <Link className="lk" to={`/matches/${x.id}${keep}`}>{x.text}</Link></div>))}</> : <Missing why={m.chase} />}</Tile>
-              <Tile span={6} title="Home and away">
+              <Tile span={6} title="Home and away" note={NP.venues(b, you)}>
                 {b.venues ? <><div className="field" style={{ marginTop: 0 }}><label>You are</label><div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{WHERE.map((x) => (
                   <button key={x} className={x === you ? "on" : ""} onClick={() => setYou(x)}>{x}</button>))}</div></div>
                   <Grid t={b.venues[you]!} /><div className="note">{b.venues[you]!.note}</div></> : <Missing why={m.venues} />}</Tile>
-              <Tile span={12} title="🏟️ Their players where your match is" right="current players · their record there">
+              <Tile span={12} title="🏟️ Their players where your match is" right="current players · their record there" note={NP.byCountry(b, you)}>
                 {b.by_country ? (b.by_country.none ? <div className="plain">{b.by_country.none}</div> : (() => {
                   const keys = Object.keys(b.by_country.venues), k = keys.includes(you) ? you : keys[0]!, v = b.by_country.venues[k]!;
                   return <><div className="field" style={{ marginTop: 0 }}><label>You are</label><div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{keys.map((x) => (
@@ -197,21 +198,21 @@ export function Preview() {
                     {v.none ? <div className="plain"><T>{v.none}</T></div> : <Grid t={v as GridT} />}
                     {b.by_country.shows && <Explain shows={<T>{b.by_country.shows}</T>} for_={b.by_country.for_ ?? ""} />}</>;
                 })()) : <Missing why={m.by_country} />}</Tile>
-              <Tile span={12} title="🔥 Their big-match players" right="knockouts and series deciders against every other game">
+              <Tile span={12} title="🔥 Their big-match players" right="knockouts and series deciders against every other game" note={NP.bigPlayers(b)}>
                 {b.big_players ? (b.big_players.none ? <div className="plain"><T>{b.big_players.none}</T></div> : <><Grid t={b.big_players as GridT} />
                   <Explain shows={<T>{(b.big_players as GridT & Explained).shows}</T>} for_={(b.big_players as GridT & Explained).for_} /></>) : <Missing why={m.big_players} />}</Tile>
-              <Tile span={6} title="🏆 Big-match record">{b.big ? <Grid t={b.big} /> : m.big ? <Missing why={m.big} /> : <div className="plain">No knockouts, finals or series deciders yet.</div>}</Tile>
-              <Tile span={6} title="📈 Trend">{b.trend ? <><div className="field" style={{ marginTop: 0 }}><span className="k3" style={{ margin: 0 }}>Last 5</span>
+              <Tile span={6} title="🏆 Big-match record" note={b.big ? NP.big(b) : undefined}>{b.big ? <Grid t={b.big} /> : m.big ? <Missing why={m.big} /> : <div className="plain">No knockouts, finals or series deciders yet.</div>}</Tile>
+              <Tile span={6} title="📈 Trend" note={b.trend ? NP.trend(b) : undefined}>{b.trend ? <><div className="field" style={{ marginTop: 0 }}><span className="k3" style={{ margin: 0 }}>Last 5</span>
                 <Lamps seq={b.trend.last as Outcome[]} /></div><div className="plain">{b.trend.line}</div></> : <Missing why={m.trend} />}</Tile>
-              <Tile span={6} title="How their batters get out" right="share of dismissals">
+              <Tile span={6} title="How their batters get out" right="share of dismissals" note={b.how_out ? NP.howOut(b) : undefined}>
                 {b.how_out ? <><ShareRing rows={b.how_out.rows} count={(r) => r.n ?? 0} centre={String(b.how_out.outs ?? "")} sub="dismissals" /><Explain {...three(b.how_out)} /></>
                   : m.how_out ? <Missing why={m.how_out} /> : <div className="plain">Not dismissed yet.</div>}</Tile>
-              <Tile span={6} title="Where their runs come from">
+              <Tile span={6} title="Where their runs come from" note={b.depth?.best ? NP.depth(b) : undefined}>
                 {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={String(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />{b.depth.best && <Explain {...three(b.depth)} />}</> : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
             </>}
-            {d.tab === "Side by side" && <Tile span={12} title={b.sbs?.title ?? "Side by side"}>
+            {d.tab === "Side by side" && <Tile span={12} title={b.sbs?.title ?? "Side by side"} note={NP.sbs(b)}>
               {b.sbs ? <><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.sbs.right}</div><Grid t={b.sbs} /><div className="note">{b.sbs.note}</div></> : <Missing why={m.sbs} />}</Tile>}
-            {d.tab === "Your best XI v them" && <Tile span={12} title={b.xi?.title ?? "Your squad against them"}>
+            {d.tab === "Your best XI v them" && <Tile span={12} title={b.xi?.title ?? "Your squad against them"} note={NP.xi(b)}>
               {!b.xi ? <Missing why={m.xi} /> : b.xi.none ? <div className="plain"><T>{b.xi.none}</T></div> : <>
                 <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.xi.right[0]!.toUpperCase() + b.xi.right.slice(1)}</div>
                 <div className="k3">Batting</div>{b.xi.bat && <Grid t={b.xi.bat} />}
@@ -238,11 +239,11 @@ const poss = (t: string) => (t.endsWith("s") ? `${t}'` : `${t}'s`);
 function TheirRecord({ b, opp }: { b: NonNullable<PreviewPage["body"]>; opp: string }) {
   const m = b.missing, bf = b.bat_first, wh = b.where;
   return <>
-    <Tile span={6} title={<Titled team={opp} text={`${opp}: batting first or chasing`} />}>
+    <Tile span={6} title={<Titled team={opp} text={`${opp}: batting first or chasing`} />} note={NP.theirBatFirst(b, opp)}>
       {bf ? (bf.none !== undefined ? <div className="plain">{bf.none}</div> : <><BatFirstSides bf={bf} who={opp} />
         <div className="note">Games shortened by rain are left out of the totals.</div><Explain {...three(bf)} /></>)
         : <Missing why={m.bat_first} />}</Tile>
-    <Tile span={6} title={<Titled team={opp} text={`${opp}: home, away and neutral`} />}>
+    <Tile span={6} title={<Titled team={opp} text={`${opp}: home, away and neutral`} />} note={NP.theirWhere(b, opp)}>
       {wh ? (wh.none !== undefined ? <div className="plain">{wh.none}</div> : <><VenueRecord v={wh} team={opp} who />
         <div className="note">The scorecards don't name the ground, so it goes by the home side{wh.nation ? "'s country" : ""}.</div>
         <Explain {...three(wh)} /></>) : <Missing why={m.where} />}</Tile>

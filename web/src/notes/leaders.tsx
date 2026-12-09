@@ -3,7 +3,7 @@
 // with the page's own numbers.
 import type { ReactNode } from "react";
 import type { HallPage, RankingsPage, RecordsPage, RecTable, StatByStat } from "../api";
-import { chartNote, EXCITEMENT, gridNote } from "./common";
+import { chartNote, EXCITEMENT, gridNote, poss } from "./common";
 
 const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
 
@@ -112,7 +112,7 @@ export const units = (d: RankingsPage): ReactNode => gridNote(<>Each team's batt
   same opponents. # is the rank on each.</>, d.units, extraOf(d.units));
 
 export const rkStrength = (d: RankingsPage): ReactNode => chartNote(d.strength,
-  <>Each of {d.team}'s matches placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour is the
+  <>Each of {poss(d.team)} matches placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour is the
     result. A win far to the right beat a much stronger side. A no-result isn't rated.</>);
 
 export const totalsBars = (d: RankingsPage): ReactNode => chartNote(d.bars,
@@ -154,7 +154,7 @@ export const duos = (d: HallPage): ReactNode => gridNote("Every pair's stands to
 export const firsts = (d: HallPage): ReactNode => {
   const e = d.events?.[0];
   return <>
-    <p>Every first in {d.team}'s career and its players': the first match and win in each format and against each side, the first series and
+    <p>Every first in {poss(d.team)} career and its players': the first match and win in each format and against each side, the first series and
       titles, big totals and chases; the players' first fifties, hundreds, five-fors, big stands, awards, No. 1 rankings and Hall of fame entries.
       Pick “The team's firsts” or “Its players' firsts” above to see one kind.</p>
     {e ? <p>The first: {e.date}, {e.what} {e.who}.</p> : null}

@@ -3,6 +3,7 @@
 // the box draws.
 import type { ReactNode } from "react";
 import type { Batting, Bowling, PlayerPage, Split, Story } from "../api";
+import { poss } from "./common";
 import { f1, f2 } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
@@ -15,7 +16,7 @@ const here = (s: { shows?: string } | null | undefined) => (s?.shows ? <P>Here: 
 export function cardNote(d: PlayerPage): ReactNode {
   const c = d.card;
   if (!c) return null;
-  return <P>{d.player}'s whole career, every competition together: {plural(c.matches, "match", "matches")}, {n(c.runs)} runs
+  return <P>{poss(d.player)} whole career, every competition together: {plural(c.matches, "match", "matches")}, {n(c.runs)} runs
     (best score {c.best_score}), {plural(c.wickets, "wicket")} (best bowling {c.best_bowling}) and {plural(c.badges, "badge")}.
     Best score has * when not out; best bowling is wickets/runs in one innings. Badges are special feats, listed below.</P>;
 }
@@ -26,7 +27,7 @@ export function badgesNote(): ReactNode {
 }
 
 export function winnersNote(d: PlayerPage): ReactNode {
-  return <P>The matches {d.player}'s side won with {d.player} as player of the match, what they did in each, and how many of
+  return <P>The matches {poss(d.player)} side won with {d.player} as player of the match, what they did in each, and how many of
     their side's wins (in the games they played) that is. The scorecard names the player of the match.</P>;
 }
 

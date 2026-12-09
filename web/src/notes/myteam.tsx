@@ -3,6 +3,7 @@
 // for its kind of box and filled from the same answer the box draws (never a number the box doesn't show).
 import type { ReactNode } from "react";
 import type { MyTeam, Result } from "../api";
+import { poss } from "./common";
 import { f1, rnd } from "../format";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
@@ -12,7 +13,7 @@ export function seasonNote(d: MyTeam, rs: Result[], label: string): ReactNode {
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
   const other = rs.length - won - lost;
   return <>
-    <P>{d.team}'s {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match", "matches")}</b>,
+    <P>{poss(d.team)} {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match", "matches")}</b>,
       {" "}<b>{won}</b> won and <b>{lost}</b> lost{other ? <>, and {other} drawn, tied or with no result</> : null}.</P>
     <P>The big number is won–lost. "Won" % is wins out of the games that had a winner: {won} ÷ {won + lost || 0}
       {won + lost ? <> = <b>{rnd((won / (won + lost)) * 100)}%</b></> : " (no decided games yet)"}; draws, ties and no
@@ -37,7 +38,7 @@ export function latestNote(d: MyTeam): ReactNode {
   const l = d.latest;
   if (!l) return null;
   return <>
-    <P>{d.team}'s most recent match ({l.result.event}, v {l.result.opp}): both scores, the result, and the player of the
+    <P>{poss(d.team)} most recent match ({l.result.event}, v {l.result.opp}): both scores, the result, and the player of the
       match as the scorecard names them, with what they did. The headline and report are written from the scorecard
       alone: the margin, how many balls or overs were left in a chase, and the player of the match's runs and wickets
       (a Test's two innings are kept apart, never added up).</P>
@@ -48,7 +49,7 @@ export function afterNote(d: MyTeam): ReactNode {
   const a = d.after;
   if (!a) return null;
   return <>
-    <P>What {d.team}'s latest game (v {a.opponent}) changed. <b>Rating</b>: the team rating (Elo) before → after that
+    <P>What {poss(d.team)} latest game (v {a.opponent}) changed. <b>Rating</b>: the team rating (Elo) before → after that
       match. <b>Table</b>: the league position after it, up or down from before (only in a league). <b>Series</b>: the
       series score after it. <b>First-innings lead</b>: in a multi-day match, the runs ahead (or behind) after both first
       innings.</P>
@@ -64,7 +65,7 @@ export function nextUpNote(d: MyTeam): ReactNode {
     there's a schedule for {d.team}.</P>;
   return <>
     <P>From your schedule on Fixtures: {n.played} of {n.total} scheduled games played. The next game, where and when, and
-      {d.team}'s chances: win / draw (multi-day only) / lose. They start from the two sides' team ratings (Elo) in that
+      {poss(d.team)} chances: win / draw (multi-day only) / lose. They start from the two sides' team ratings (Elo) in that
       format, then are nudged by recent form, head to head and home ground, each nudge capped so none can swing it far on
       its own.</P>
     <P>"Score to aim for" (when shown): batting first against them, the total that gave an even game in their past
@@ -94,7 +95,7 @@ export function adviceNote(d: MyTeam): ReactNode {
   return <>
     <P>Your players having a poor run: two series running with 4 or less out of 10 in both, or three averaging 4 or less
       (one bad series alone doesn't count). For each, the best players who could take their place.</P>
-    <P>Candidates come from {d.team}'s own competitions of the same kind, their numbers converted to this level (never easier
+    <P>Candidates come from {poss(d.team)} own competitions of the same kind, their numbers converted to this level (never easier
       than 25% in first-class cricket, 15% in white-ball), and must beat your player by 10% to be suggested. "Settled": a
       few dismissals (or wickets) at the usual level are added to everyone's record, so seven good innings don't count
       for as much as thirty.</P>
@@ -157,13 +158,13 @@ export function tugNote(d: MyTeam): ReactNode {
 export function winnersNote(d: MyTeam): ReactNode {
   const w = d.winners;
   if (!w) return null;
-  return <P>Who won {d.team}'s matches this season: each player named player of the match in a win ({w.wins} wins
+  return <P>Who won {poss(d.team)} matches this season: each player named player of the match in a win ({w.wins} wins
     {w.others ? <>, {w.others} of them by someone not listed</> : null}), with the matches they won and what they did in them.</P>;
 }
 
 export function rankNote(d: MyTeam): ReactNode {
   return <P>Where {d.team} stand in each competition's team ratings (Elo) right now: each bar is every team rated in that
-    competition, best on the left, and the dot is {d.team}'s place. Elo is explained in the competition boxes at the top.</P>;
+    competition, best on the left, and the dot is {poss(d.team)} place. Elo is explained in the competition boxes at the top.</P>;
 }
 
 export function soFarNote(section: string, season: string): ReactNode {
@@ -212,7 +213,7 @@ export function depthNote(section: string): ReactNode {
 }
 
 export function headlinesNote(team: string): ReactNode {
-  return <P>The big moments in {team}'s latest 8 matches: hundreds, five-wicket hauls (four in a T20), collapses, titles and
+  return <P>The big moments in {poss(team)} latest 8 matches: hundreds, five-wicket hauls (four in a T20), collapses, titles and
     new records, newest first.</P>;
 }
 
@@ -230,14 +231,14 @@ export function reachNote(): ReactNode {
 }
 
 export function rivalsNote(d: MyTeam): ReactNode {
-  return <P>{d.team}'s most-played opponents in this competition: games, record (won–lost, or won–drawn–lost when there are
+  return <P>{poss(d.team)} most-played opponents in this competition: games, record (won–lost, or won–drawn–lost when there are
     draws, with ties and no results added) and win % (wins out of decided games). ⭐ favourite: the best record among those met twice or more; 👻 bogey side: the worst. Pick the next
     opponent to open their preview.</P>;
 }
 
 export function trophiesNote(d: MyTeam): ReactNode {
   return <P>Every title {d.team} have won in this career: the final won, or top of the table when the league has no final
-    (a season still being played isn't counted until it's over), with the runners-up. Underneath: {d.team}'s records in
+    (a season still being played isn't counted until it's over), with the runners-up. Underneath: {poss(d.team)} records in
     this competition.</P>;
 }
 

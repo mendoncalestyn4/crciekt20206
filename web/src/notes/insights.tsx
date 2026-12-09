@@ -2,7 +2,7 @@
 // server/analyticspage.py and the engine's insights.py, players.py, winprob.py and arc.py), with the page's own numbers.
 import type { ReactNode } from "react";
 import type { AnalyticsPage, ArcTable, InsightsPage, NGrid } from "../api";
-import { chartNote, gridNote } from "./common";
+import { chartNote, gridNote, poss } from "./common";
 
 const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
 const LEFT_OUT = "No-results and games shortened by rain are left out (a rain-shortened first innings wasn't made over the full overs).";
@@ -18,7 +18,7 @@ export const board = (d: InsightsPage): ReactNode => d.board && <>
 export const side = (d: InsightsPage, s: NonNullable<InsightsPage["sides"]>[number]): ReactNode => {
   const first = !s.title.includes("kept them to");
   return <>
-    <p>{d.team && d.team !== "Every team" ? `${d.team}'s games only: ` : "Every team's games: "}{first
+    <p>{d.team && d.team !== "Every team" ? `${poss(d.team)} games only: ` : "Every team's games: "}{first
       ? `the side batting first made about ${d.score}; how often it went on to win.`
       : `the side batting first was kept to about ${d.score}; how often the other side won ${d.multi ? "batting second" : "the chase"}.`}</p>
     {d.sides_note ? <p>{d.sides_note}</p> : null}
@@ -39,7 +39,7 @@ export const strong = (d: InsightsPage): ReactNode => gridNote(<>Win % batting f
 
 // ---------------------------------------------------------------- Insights: score to aim for
 export const aim = (d: InsightsPage): ReactNode => d.kind === "multi"
-  ? gridNote(<>{d.team}'s first-innings total against each side, split by where it was played: the middle total in the games won, drawn and lost,
+  ? gridNote(<>{poss(d.team)} first-innings total against each side, split by where it was played: the middle total in the games won, drawn and lost,
       with how many games in brackets. The first innings doesn't decide a multi-day match on its own (declarations, the follow-on and draws do), so
       this shows the totals that did instead of one target.</>, d.aim)
   : gridNote(<>For each opponent and each kind of ground, the total batting first that gives {d.team} an even game (wins half the time) and a 70%
@@ -48,11 +48,11 @@ export const aim = (d: InsightsPage): ReactNode => d.kind === "multi"
       totals actually made here.</>, d.aim, extraOf(d.aim));
 
 export const batFirst = (d: InsightsPage): ReactNode => chartNote(d.bat_first,
-  <>{d.bat_first?.who}'s games in this competition split by whether they batted first or {d.multi ? "second" : "chased"}: wins, defeats and the rest,
+  <>{poss(d.bat_first?.who)} games in this competition split by whether they batted first or {d.multi ? "second" : "chased"}: wins, defeats and the rest,
     with the totals that decided them. Win % is out of the games played that way (a draw or tie is a game not won).</>);
 
 export const strength = (d: InsightsPage): ReactNode => chartNote(d.strength,
-  <>Each of {d.team}'s games here placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour
+  <>Each of {poss(d.team)} games here placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour
     is the result. A win far to the right beat a much stronger side. A no-result isn't rated.</>);
 
 // ---------------------------------------------------------------- Insights: chase calculator, home, seasons
