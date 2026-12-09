@@ -304,7 +304,12 @@ def on_disk(career, key, make, code: tuple[str, ...]):
         store = _disk_store(career)
         if store is not None and full in store:
             return store[full]
-        value = make()
+        if store is not None and DIR is not None:
+            # shared live with the helpers on the other cores (each sum in its own file until the next save)
+            sk = "disk-" + hashlib.sha1(repr((career_print(career), full)).encode()).hexdigest()
+            value = _shared(sk, make)
+        else:
+            value = make()
         if store is not None:
             with _lock:
                 store[full] = value
@@ -385,6 +390,80 @@ PART_MEMORY = 6000      # sums held in memory (the newest); the rest are read ba
 _parts: dict = {}
 _parts_lock = threading.Lock()
 
+# Work shared between the server and its helpers on the other cores (stage 6, "as fast as you can"): each worker goes
+# through a sum's parts from its own starting point (`spread`), and a part one worker is working out is claimed on disk,
+# so the others take the next part instead of doing it twice, and wait for it only when they need it themselves.
+WORKER = (0, 1)          # (which, of how many): set in each helper; the server is worker 0
+CLAIM_STALE = 10.0       # a claim not refreshed for this long is from a worker that stopped (closed, or new matches)
+CLAIM_BEAT = 2.0         # how often a worker refreshes the claims it holds
+_held: set = set()
+_beat: list = []
+
+
+def _heartbeat() -> None:
+    """Refresh this worker's claims every few seconds while it works them out (so a stopped worker's claim goes
+    stale at once and nobody waits for it)."""
+    import time
+    while True:
+        time.sleep(CLAIM_BEAT)
+        with _parts_lock:
+            keys = list(_held)
+        for k in keys:
+            try:
+                os.utime(DIR / "parts" / f"{k}.claim")
+            except OSError:
+                pass
+
+
+def spread(items: list) -> list:
+    """`items` as this worker goes through them: the server from the start, each helper from its own share of the way
+    along (every item still done, in the same order after the start), so the workers meet rather than queue."""
+    i, n = WORKER
+    if n <= 1 or len(items) < 2:
+        return list(items)
+    k = (len(items) * i) // n
+    return list(items[k:]) + list(items[:k])
+
+
+def _claim(key: str) -> bool:
+    """Claim part `key` for this worker; False when another worker holds a fresh claim on it."""
+    if DIR is None:
+        return True
+    d = DIR / "parts"
+    f = d / f"{key}.claim"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        fd = os.open(f, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        with _parts_lock:
+            _held.add(key)
+            if not _beat:
+                _beat.append(threading.Thread(target=_heartbeat, daemon=True, name="claims"))
+                _beat[0].start()
+        return True
+    except FileExistsError:
+        try:
+            import time
+            if time.time() - f.stat().st_mtime > CLAIM_STALE or f.read_text().strip() == str(os.getpid()):
+                f.unlink(missing_ok=True)
+                return _claim(key)
+        except OSError:
+            return True
+        return False
+    except OSError:
+        return True
+
+
+def _unclaim(key: str) -> None:
+    with _parts_lock:
+        _held.discard(key)
+    if DIR is not None:
+        try:
+            (DIR / "parts" / f"{key}.claim").unlink(missing_ok=True)
+        except OSError:
+            pass
+
 
 def match_prints(career) -> dict:
     """{match_id: a fingerprint of everything read for that match}, worked out once per career."""
@@ -451,7 +530,13 @@ def by_matches(career, kind: str, ids, make, code: tuple[str, ...], extra=()):
     if not all(hasattr(career, x) for x in ("matches", "batting")):
         return make()
     key = part_key(career, kind, ids, code, extra)
+    return on_career(career, ("part", key), lambda: _shared(key, make))
 
+
+
+def _shared(key: str, make):
+    """`make()` kept under `key` in memory and in its own file on disk, shared live with the helpers on the other
+    cores: read back if any worker has it; waited for if another worker is on it (a claim); else worked out here."""
     def find():
         with _parts_lock:
             if key in _parts:
@@ -471,20 +556,43 @@ def by_matches(career, kind: str, ids, make, code: tuple[str, ...], extra=()):
         found, value = find()
         if found:
             return value
-        value = make()
-        _remember(key, value)
-        if DIR:
-            try:
-                d = DIR / "parts"
-                d.mkdir(parents=True, exist_ok=True)
-                tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
-                with open(tmp, "wb") as fh:
-                    pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
-                os.replace(tmp, d / f"{key}.pickle")
-            except Exception:   # noqa: BLE001 - a full disk: kept in memory, worked out again next start
-                pass
+        mine = _claim(key)
+        if not mine:
+            # another worker is on this very part: wait for its answer (read from disk) while its claim is kept
+            # fresh, then work it out here (a worker that stopped mid-part is never waited for)
+            import time
+            c = DIR / "parts" / f"{key}.claim"
+            while True:
+                time.sleep(0.05)
+                found, value = find()
+                if found:
+                    return value
+                try:
+                    if time.time() - c.stat().st_mtime > CLAIM_STALE:
+                        break
+                except OSError:
+                    break
+            found, value = find()
+            if found:
+                return value
+        try:
+            value = make()
+            _remember(key, value)
+            if DIR:
+                try:
+                    d = DIR / "parts"
+                    d.mkdir(parents=True, exist_ok=True)
+                    tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
+                    with open(tmp, "wb") as fh:
+                        pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
+                    os.replace(tmp, d / f"{key}.pickle")
+                except Exception:   # noqa: BLE001 - a full disk: kept in memory, worked out again next start
+                    pass
+        finally:
+            if mine:        # (after the answer is on disk, so a worker waiting for it finds it)
+                _unclaim(key)
         return value
-    return on_career(career, ("part", key), work)
+    return work()
 
 
 def _remember(key, value) -> None:

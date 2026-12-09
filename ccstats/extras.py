@@ -462,16 +462,17 @@ def _event_tops(career, ids=None) -> dict:
 
 
 def _honours(career) -> pd.DataFrame:
-    from .keep import by_matches
+    from .keep import by_matches, spread
     from .tables import BILATERAL
     m = career.matches
     # one row per competition as it's run (the ODI World Cup, not the whole ODIs section)
     has_knockouts = set(m[m.knockout].event)  # competitions decided by a final
     latest = m.groupby("event").season.max()
-    rows = []
-    for (event, season), g in m.groupby(["event", "season"]):
-        if g.competition.iloc[0] in BILATERAL:
-            continue  # bilateral series aren't a competition with a champion (see Competitions → Series)
+    groups = [(k, g) for k, g in m.groupby(["event", "season"]) if g.competition.iloc[0] not in BILATERAL]
+    # (bilateral series aren't a competition with a champion: see Competitions → Series)
+    got: dict = {}
+    for i in spread(range(len(groups))):     # (each core from its own starting point; put back in order below)
+        (event, season), g = groups[i]
         # each competition season's row from its own matches (and those its top scorer is counted over), kept under
         # their exact contents (keep.by_matches): a new match elsewhere leaves it as it is
         sec, comp = g.section.iloc[0], g.competition.iloc[0]
@@ -481,8 +482,8 @@ def _honours(career) -> pd.DataFrame:
                          lambda g=g, event=event, season=season, scope=scope: _honour_row(
                              career, g, event, season, latest[event], event in has_knockouts, scope),
                          ("ccstats.extras",), extra=(event, season, latest[event], event in has_knockouts))
-        if row is not None:
-            rows.append(dict(row))
+        got[i] = row
+    rows = [dict(got[i]) for i in range(len(groups)) if got[i] is not None]
     return pd.DataFrame(rows, columns=["section", "season", "champions", "champion_teams", "runners_up", "how", "top_runs",
                                        "top_wickets", "final_potm", "date"]) \
         .sort_values(["date"], ascending=False).reset_index(drop=True)

@@ -32,8 +32,41 @@ def start(home: str, name: str) -> None:
     from ccstats.local import CareerStore
     from .site import Site
     KEEP.DIR = Path(home) / "kept"
+    from ccstats import cores
+    cores.MOST_HELPERS = 1      # (a helper is itself one of the cores: it never starts helpers of its own)
     _site = Site(CareerStore(Path(home)))
     _site.current_name = name
+
+
+def sums(which: int, of: int, stamp: str, mine: list[str]) -> int:
+    """The heavy sums every page shares (marks, honours, each competition's excitement ratings and record books),
+    worked out on this helper from its own starting point while the server opens your first page: each answer is
+    kept on disk the moment it's made, where the server and the other helpers read it (ccstats.keep: a part one of
+    them is on is never worked out twice). Returns how many were done."""
+    from ccstats import extras, keep as KEEP, marks
+    from . import leaderspage, matchpage
+    from .cache import _stamp
+    c = _site.career()
+    if c is None or _stamp(c) != stamp:
+        return 0
+    KEEP.WORKER = (which, of)
+    secs = list(c.matches.groupby("section").size().sort_values(ascending=False, kind="stable").index)
+    jobs = [("marks", None), ("honours", None)] + [("ratings", x) for x in secs] + [("records", x) for x in secs]
+    done = 0
+    for kind, x in KEEP.spread(jobs):
+        try:
+            if kind == "marks":
+                marks.series_marks(c)
+            elif kind == "honours":
+                extras.honours(c)
+            elif kind == "ratings":
+                matchpage.ratings(c, x)
+            else:
+                leaderspage.records_page(c, {"section": x}, mine)
+            done += 1
+        except Exception:   # noqa: BLE001 - a sum that can't be worked out here is worked out when it's asked for
+            pass
+    return done
 
 
 def players(names: list[str], stamp: str) -> list:

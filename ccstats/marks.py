@@ -140,11 +140,14 @@ def _series_marks(career, ids) -> pd.DataFrame:
     if m.empty:
         return pd.DataFrame(columns=COLUMNS)
     if ids is None:
-        from .keep import by_matches
-        parts = []
-        for sec, ids_s in m.groupby("section", sort=True).match_id:
-            parts.append(by_matches(career, "marks_part", ids_s, lambda ids_s=ids_s: _marks_part(career, ids_s),
-                                    ("ccstats.marks",)))
+        from .keep import by_matches, spread
+        groups = [ids_s for _, ids_s in m.groupby("section", sort=True).match_id]
+        got = {}
+        for i in spread(range(len(groups))):     # (each core from its own starting point; put back in order below)
+            ids_s = groups[i]
+            got[i] = by_matches(career, "marks_part", ids_s, lambda ids_s=ids_s: _marks_part(career, ids_s),
+                                ("ccstats.marks",))
+        parts = [got[i] for i in range(len(groups))]
         parts = [x for x in parts if len(x)]
         if not parts:
             return pd.DataFrame(columns=COLUMNS)

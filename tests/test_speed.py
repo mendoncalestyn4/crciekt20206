@@ -356,6 +356,74 @@ def test_partnerships_worked_out_on_all_cores_are_exactly_the_same(monkeypatch):
     pd.testing.assert_frame_equal(one, many)
 
 
+def test_excitement_ratings_worked_out_on_all_cores_are_exactly_the_same(monkeypatch):
+    # every match rated on the helpers (its win-chance line from the section's states alone) is the row it gets here
+    from ccstats import cores
+    from ccstats import excitement as X
+    KEEP.DIR = None
+    KEEP.reset()
+    c = build(FIXTURES)
+    secs = list(c.matches.section.unique())
+    one = {s: X.rate(c, c.matches[c.matches.section == s].match_id) for s in secs}
+    used = []
+    real = cores.share_out
+    monkeypatch.setattr(cores, "helpers_for", lambda n, few, per_helper=50: 2)
+    monkeypatch.setattr(cores, "share_out", lambda fn, jobs, n: used.append(len(jobs)) or real(fn, jobs, n))
+    for s in secs:
+        pd.testing.assert_frame_equal(one[s], X.rate(c, c.matches[c.matches.section == s].match_id))
+    assert used
+
+
+# ---------------------------------------------------------------- the work shared between the server and its helpers
+def test_each_worker_goes_through_every_part_from_its_own_starting_point(monkeypatch):
+    items = list(range(10))
+    seen = []
+    for i in range(4):
+        monkeypatch.setattr(KEEP, "WORKER", (i, 4))
+        got = KEEP.spread(items)
+        assert sorted(got) == items          # every part, each once
+        seen.append(got[0])
+    assert seen == [0, 2, 5, 7]              # the server from the start, each helper further along
+    monkeypatch.setattr(KEEP, "WORKER", (0, 1))
+    assert KEEP.spread(items) == items
+
+
+def test_a_part_another_worker_is_on_is_waited_for_not_worked_out_twice(tmp_path, monkeypatch):
+    import os
+    import pickle
+    import threading
+    monkeypatch.setattr(KEEP, "DIR", tmp_path)
+    KEEP.reset()
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    (parts / "k1.claim").write_text("999999")        # another worker's claim, kept fresh
+    stop = threading.Event()
+
+    def other_worker():
+        while not stop.wait(0.2):
+            os.utime(parts / "k1.claim")
+        with open(parts / "k1.pickle", "wb") as fh:
+            pickle.dump("theirs", fh)
+        (parts / "k1.claim").unlink()
+    t = threading.Thread(target=other_worker)
+    t.start()
+    threading.Timer(1.0, stop.set).start()
+    made = []
+    assert KEEP._shared("k1", lambda: made.append(1) or "mine") == "theirs"
+    t.join()
+    assert not made
+    # a claim nobody keeps fresh (a worker that stopped) is never waited for
+    (parts / "k2.claim").write_text("999999")
+    old = time.time() - KEEP.CLAIM_STALE - 5
+    os.utime(parts / "k2.claim", (old, old))
+    t0 = time.time()
+    assert KEEP._shared("k2", lambda: "mine") == "mine"
+    assert time.time() - t0 < 5
+    # and an answer made here is on disk for the others, its claim let go
+    assert (parts / "k2.pickle").is_file() and not (parts / "k2.claim").exists()
+    KEEP.reset()
+
+
 # ---------------------------------------------------------------- the slow sums made quicker (stage 6, step 3)
 def test_each_competitions_leaders_in_one_pass_are_the_full_tables_leaders():
     from ccstats import extras as E

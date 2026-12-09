@@ -200,6 +200,39 @@ RATING_COLUMNS = ["match_id", "date", "section", "home", "away", "result", "stag
                   "stakes", "show", "why", "rank", "of"]
 
 
+LINES_FEW = 150    # fewer matches than this are rated here (starting helpers costs a second or two)
+
+
+def _row(r, inn, fow, series, top_score: int, top_haul: int, line, kind: str, expected: dict) -> dict:
+    """One match rated: its parts, the words for them, and the total."""
+    f, fw = finish(r, inn, kind)
+    c, cw = comeback(r, inn, fow, kind, expected, line)
+    s, sw = stakes(r, series)
+    b, bw = big_moments(r, inn, top_score, top_haul, kind)
+    parts = dict(finish=round(FINISH * f, 2), comeback=round(COMEBACK * c, 2), stakes=round(STAKES * s, 2),
+                 show=round(SHOW * b, 2))
+    return dict(match_id=r.match_id, date=r.date, section=r.section, home=r.home, away=r.away,
+                result=r.result, stage=r.stage, rating=round(min(10.0, sum(parts.values())), 1), **parts,
+                why=", ".join(x for x in (fw, cw, sw, bw) if x))
+
+
+def _rows_batch(states, kind, expected, jobs: list) -> list:
+    """One helper's share of the matches rated (each from the section's states and its own match alone); None for a
+    match whose win-chance line needs the whole career (it's then rated in the server)."""
+    out = []
+    for r, inn, fow, series, ts, th in jobs:
+        try:
+            line = W.match_line(None, r.match_id, states, kind)
+        except Exception:   # noqa: BLE001 - not in the states: rated with the career below
+            out.append(None)
+            continue
+        out.append(_row(r, inn, fow, series, ts, th, line, kind, expected))
+    return out
+
+
+ROWS_FEW = 150    # fewer matches than this are rated here (starting helpers costs a second or two)
+
+
 def rate(career, ids) -> pd.DataFrame:
     """Every match in these ids (one section, so each is judged against its own kind of cricket) rated, best first,
     with each part, the reasons and its place in the section."""
@@ -215,22 +248,24 @@ def rate(career, ids) -> pd.DataFrame:
     top_score = career.batting[career.batting.match_id.isin(m.match_id)].groupby("match_id").runs.max()
     top_haul = career.bowling[career.bowling.match_id.isin(m.match_id)].groupby("match_id").wickets.max()
     series = {k: g for k, g in career.matches[career.matches.series_id != ""].groupby("series_id")}
-    rows = []
-    for r in m.itertuples():
+    from types import SimpleNamespace
+    jobs = []
+    for r in m.itertuples(index=False):
         inn = inns.get(r.match_id)
         if inn is None or inn.empty:
             continue
-        fow = fows.get(r.match_id, career.fow.iloc[0:0])
-        line = W.match_line(career, r.match_id, states, kind)
-        f, fw = finish(r, inn, kind)
-        c, cw = comeback(r, inn, fow, kind, expected, line)
-        s, sw = stakes(r, series.get(r.series_id) if r.series_id else None)
-        b, bw = big_moments(r, inn, int(top_score.get(r.match_id, 0)), int(top_haul.get(r.match_id, 0)), kind)
-        parts = dict(finish=round(FINISH * f, 2), comeback=round(COMEBACK * c, 2), stakes=round(STAKES * s, 2),
-                     show=round(SHOW * b, 2))
-        rows.append(dict(match_id=r.match_id, date=r.date, section=r.section, home=r.home, away=r.away,
-                         result=r.result, stage=r.stage, rating=round(min(10.0, sum(parts.values())), 1), **parts,
-                         why=", ".join(x for x in (fw, cw, sw, bw) if x)))
+        jobs.append((SimpleNamespace(**r._asdict()), inn, fows.get(r.match_id, career.fow.iloc[0:0]),
+                     series.get(r.series_id) if r.series_id else None, int(top_score.get(r.match_id, 0)),
+                     int(top_haul.get(r.match_id, 0))))
+    # every match rated on all the computer's cores for a big section (cores.py), else here: the same rows either way
+    from functools import partial
+    from .cores import helpers_for, share_out
+    got = share_out(partial(_rows_batch, states, kind, expected), jobs, helpers_for(len(jobs), ROWS_FEW))
+    if got is None:
+        got = _rows_batch(states, kind, expected, jobs)
+    rows = [row if row is not None else
+            _row(r, inn, fow, sr, ts, th, W.match_line(career, r.match_id, states, kind), kind, expected)
+            for row, (r, inn, fow, sr, ts, th) in zip(got, jobs)]
     d = pd.DataFrame(rows, columns=RATING_COLUMNS[:-2])
     d["rank"] = d.rating.rank(ascending=False, method="min").astype(int)
     d["of"] = len(d)

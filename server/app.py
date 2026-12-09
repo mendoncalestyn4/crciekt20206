@@ -1440,6 +1440,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 if WARM["gen"] != gen:                  # (the site closed while they were being started)
                     stop_helpers()
                     return
+                # first the heavy sums every page shares, each helper from its own starting point (the server, opening
+                # your first page, is the first worker), then the players
+                mine_ = site.my_teams(c)
+                for k in range(n_help):
+                    pool.submit(warmers.sums, k + 1, n_help + 1, stamp, mine_)
                 fu_batch = {pool.submit(warmers.players, b, stamp): b for b in batches}
                 futs = list(fu_batch)
                 got = 0
