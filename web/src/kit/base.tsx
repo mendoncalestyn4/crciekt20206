@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 import { Link } from "react-router";
 import type { Outcome } from "../api";
 import { useShell } from "../shell/Shell";
+import { useNotesOn } from "../shell/Program";
 import { savePicture, slugOf } from "./savepic";
 import { useTheme } from "../theme";
 import { sc, ts } from "./look";
@@ -46,11 +47,15 @@ export function Lamps({ seq }: { seq: Outcome[] }) {
 }
 
 /** A tile in the 12-column grid: span columns wide, an optional title (and a hint on the right). */
-export function Tile({ span, rows, title, right, className, style, children }: {
+export function Tile({ span, rows, title, right, className, style, children, note }: {
   span: number; rows?: number; title?: ReactNode; right?: ReactNode; className?: string; style?: CSSProperties; children?: ReactNode;
+  /** the full explanation behind the ⓘ beside the title (stage 6: every column and number, with this page's own numbers) */
+  note?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
+  const notes = useNotesOn() && note != null && note !== false;
   // "save picture": on every tile that holds a chart (the styles show it only there, when you point at the tile)
   const save = () => {
     const el = box.current;
@@ -61,7 +66,9 @@ export function Tile({ span, rows, title, right, className, style, children }: {
   return (
     <div ref={box} className={`t ${className ?? ""}`} style={{ gridColumn: `span ${span}`, ...(rows ? { gridRow: `span ${rows}` } : {}), ...style }}>
       <button className="savepic" onClick={save} title="Save this tile as a picture" aria-label="Save picture">{saving ? "Saving…" : "⤓ Save picture"}</button>
-      {title != null && <div className="tt"><span className="tl">{title}</span>{right != null && <span className="tr">{right}</span>}</div>}
+      {title != null && <div className="tt"><span className="tl">{title}{notes && <button className={`nb${open ? " on" : ""}`} aria-expanded={open}
+        aria-label="What this shows" title="What this shows" onClick={() => setOpen((x) => !x)}>ⓘ</button>}</span>{right != null && <span className="tr">{right}</span>}</div>}
+      {notes && open && <div className="tnote" role="note">{note}</div>}
       {children}
     </div>
   );

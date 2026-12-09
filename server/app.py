@@ -49,6 +49,11 @@ HOSTS = ["127.0.0.1", "localhost"]
 SITE_SIZES = (100, 90, 80, 70)   # how big everything is, in % (your pick of 3 December: 90 to start)
 
 
+def notes_on(prefs: dict) -> bool:
+    """Whether the ⓘ note beside each box's title shows (your answer of 3 December: on to start, a switch to hide)."""
+    return prefs.get("notes_on", True) is not False
+
+
 def site_size(prefs: dict) -> int:
     v = prefs.get("site_size", 90)
     return v if v in SITE_SIZES else 90
@@ -285,6 +290,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         def make(c):
             r, m = site.remembered(c), c.matches
             remembered = "|".join(x for x in r.get("section", "").split("|") if x in set(m.section))
+            asked = q.get("team", "")
+            if asked and remembered:   # (a team asked for: a remembered competition it never played isn't used)
+                played = set(m.section[(m.home == asked) | (m.away == asked)])
+                remembered = "|".join(x for x in remembered.split("|") if x in played)
             section = q.get("section", "") or remembered
             pool = m if section in ("", "All sections") else m[m.section.isin(section.split("|"))]
             team = q.get("team", "") or (r["team"] if not q.get("section") and r.get("team") in set(pool.home) | set(pool.away) else "")
@@ -750,8 +759,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         default for each one it wasn't asked for (the page then keeps it only if it's one of its choices)."""
         out = dict(q)
         r = site.remembered(c)
+        # a page asked for by its team (or two teams) never opens on a remembered competition or season that team didn't
+        # play: India's matches with the IPL remembered would be an empty list (found by the browser tests, 9 December)
+        teams = [out[x] for x in ("team", "a", "b", "opp") if out.get(x)]
+        m = c.matches
         for k in kinds:
             if not out.get(k) and r.get(k):
+                if teams and k in m.columns and k != "team":
+                    if not all((((m.home == t) | (m.away == t)) & (m[k].astype(str) == str(r[k]))).any() for t in teams):
+                        continue
                 out[k] = r[k]
         return out
 
@@ -1140,7 +1156,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         prefs = site.store.preferences()
         if request.method == "GET":
             if program is None:
-                return _json({"program": False, "tour": None, "size": site_size(prefs)})
+                return _json({"program": False, "tour": None, "size": site_size(prefs), "notes": notes_on(prefs)})
             hist = list(program.info.get("history") or [])
             offer = program.offer
             return _json({"program": True, "version": program.version, "date": program.info.get("date", ""),
@@ -1149,7 +1165,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                           "state": program.state, "whats_new": hist,
                           "updated": bool(hist) and prefs.get("whats_new_seen") != program.version,
                           "tour": [dict(key=k, title=t, text=x) for k, t, x in TOUR_STEPS]
-                          if not prefs.get("tour_done") else None, "size": site_size(prefs)})
+                          if not prefs.get("tour_done") else None, "size": site_size(prefs), "notes": notes_on(prefs)})
         try:
             b = await _body(request)
         except ValueError as e:
@@ -1175,6 +1191,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 return _error(f"Pick one of {', '.join(f'{x}%' for x in SITE_SIZES)}.", 400)
             site.store.save_preference("site_size", v)
             return _json({"size": v})
+        elif action == "notes":    # the ⓘ notes on every box (Settings → Colours; your answer of 3 December: on to start)
+            v = b.get("on")
+            if not isinstance(v, bool):
+                return _error("Say on (true) or off (false).", 400)
+            site.store.save_preference("notes_on", v)
+            return _json({"notes": v})
         elif action == "tour_done":
             site.store.save_preference("tour_done", True)
         elif action == "tour_again":

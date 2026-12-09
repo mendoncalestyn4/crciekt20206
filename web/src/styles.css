@@ -926,3 +926,14 @@ small { font-size: max(var(--fmin), 0.83em); }
 .empty.working { color: var(--dim); animation: workingpulse 1.6s ease-in-out infinite; }
 @keyframes workingpulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .empty.working { animation: none; } }
+
+/* the ⓘ note beside a box's title (stage 6): a small round button, the note opening under the title */
+.tt .nb { margin-left: 8px; vertical-align: 0.15em; width: 1.25em; height: 1.25em; border-radius: 50%; border: 1px solid var(--edge);
+  background: transparent; color: var(--dim); font: 600 max(var(--fmin), 13px)/1 Inter; letter-spacing: 0; cursor: pointer; padding: 0;
+  text-transform: none; }
+.tt .nb:hover, .tt .nb.on { color: var(--ink); border-color: var(--led); }
+.tnote { margin: 4px 0 12px; padding: 10px 12px; border-left: 3px solid var(--led); background: var(--track); border-radius: 6px;
+  font: 400 max(var(--fmin), 14.5px)/1.5 Inter; color: var(--ink); }
+.tnote p { margin: 0 0 6px; }
+.tnote p:last-child { margin-bottom: 0; }
+.tnote b { font-weight: 600; }

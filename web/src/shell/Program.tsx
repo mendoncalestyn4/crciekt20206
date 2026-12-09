@@ -16,6 +16,8 @@ export type ProgramInfo = {
   updated?: boolean;
   tour: { key: string; title: string; text: string }[] | null;
   size?: number;
+  /** the ⓘ notes beside each box's title (Settings → Colours; on to start) */
+  notes?: boolean;
 };
 
 /** How big everything is (Settings → Colours; your pick of 3 December: 90% to start): the whole page scaled evenly. */
@@ -28,6 +30,11 @@ export function useSiteSize() {
     try { localStorage.setItem("site-size", String(size)); } catch { /* only a head start for the next open */ }
   }, [size]);
   return size;
+}
+
+/** Whether the ⓘ notes show (on to start). */
+export function useNotesOn(): boolean {
+  return useProgram().data?.notes ?? true;
 }
 
 export function useProgram() {

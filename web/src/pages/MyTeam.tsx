@@ -17,6 +17,7 @@ import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md } from "../kit/teams";
 import { Head, useShell } from "../shell/Shell";
+import * as N from "../notes/myteam";
 import { T } from "../shell/names";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning, captain" : h < 18 ? "Good afternoon, captain" : "Good evening, captain"; };
@@ -74,7 +75,7 @@ export function MyTeam() {
           {(d.datacheck ?? []).map((t) => <div key={t} className="plain">👉 <Md s={t} /></div>)}</Tile>}
         {d.ticker?.length ? <Ticker results={d.ticker} team={d.team} /> : null}
 
-        <Tile span={4} rows={2} title="Season">{wk("season") ? <Working /> : <>
+        <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={124} /><div><Num v={`${won}–${lost}`} px={48} />
             <div className="s"><b>{rs.length}</b> matches · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
           {rs.length ? <Ring won={won} lost={lost} other={rs.length - won - lost} /> : <Missing why={miss.season} />}
@@ -84,29 +85,29 @@ export function MyTeam() {
         <div className="sub" style={{ gridColumn: "span 8", gridTemplateColumns: `repeat(${Math.max(1, Math.min(3, tiles.length || (wk("banner") ? 1 : 0)))}, minmax(0, 1fr))` }}>
           {wk("banner") && <Tile span={1} title="Team rating"><Working /></Tile>}
           {tiles.slice(0, 3).map((t) => (
-            <Tile span={1} key={t.section} title={fmtOf(t.section)}>
+            <Tile span={1} key={t.section} title={fmtOf(t.section)} note={N.ratingNote(d)}>
               <Num v={`${t.record.won}–${t.record.lost}`} px={46} />
               <div className="s">Elo <b>{f0(t.elo)}</b> <span className={(t.moved ?? 0) >= 0 ? "up" : "down"}>{(t.moved ?? 0) >= 0 ? "▲" : "▼"}{f0(Math.abs(t.moved ?? 0))}</span>
                 {t.rank ? <> · <b>{ord(t.rank)}</b>/{t.teams}</> : null}</div>
               <div className="how">{t.season}{t.position ? ` · ${ord(t.position[2])} of ${t.position[3]} in the table` : ""}</div>
             </Tile>))}
         </div>
-        <Tile span={8} title="Latest result · player of the match">
+        <Tile span={8} title="Latest result · player of the match" note={N.latestNote(d)}>
           {d.latest ? <Story kicker={`${d.latest.kicker} · player of the match`} headline={d.latest.result.headline || d.latest.result.result}
             report={d.latest.report} size={42} scores={{ team: d.team, opp: d.latest.result.opp, r: d.latest.result }} comp={d.latest.result.event} /> : wk("latest") ? <Working /> : <Missing why={miss.latest} />}
           {d.latest && <div className="note"><Link to={`/matches/${d.latest.result.id}${keep}`}>Open the match →</Link></div>}
         </Tile>
         {d.banner?.caption && <div className="note" style={{ gridColumn: "span 12", marginTop: -4 }}>{d.banner.caption}</div>}
 
-        <Tile span={6} title="What changed after the latest game">{d.after ? <AfterLines a={d.after} keep={keep} /> : wk("after") ? <Working /> : <Missing why={miss.after ?? "No match yet."} />}</Tile>
-        <Tile span={6} title="Next up">{d.next_up ? <NextUp n={d.next_up} keep={keep} /> : wk("next_up") ? <Working />
+        <Tile span={6} title="What changed after the latest game" note={N.afterNote(d)}>{d.after ? <AfterLines a={d.after} keep={keep} /> : wk("after") ? <Working /> : <Missing why={miss.after ?? "No match yet."} />}</Tile>
+        <Tile span={6} title="Next up" note={N.nextUpNote(d)}>{d.next_up ? <NextUp n={d.next_up} keep={keep} /> : wk("next_up") ? <Working />
           : <div className="plain">No schedule for {d.team} yet. Your next match and series chances show here once there's one: add it on the <Link className="lk" to={`/fixtures${keep}`}><b>Fixtures</b></Link> page.</div>}</Tile>
 
         {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>}>
           <div className="inbox">{news.slice(0, 3).map((m) => <Msg key={m.id} m={m} keep={keep} onOpen={() => box.read([m.id])} onRemove={() => box.remove([m.id])} />)}</div>
           {news.length > 3 && <div className="note">and {news.length - 3} more in the inbox.</div>}</Tile>}
 
-        {d.on_this_day && d.on_this_day.length > 0 && <Tile span={12} title={`📅 On this day · ${dayY(d.on_this_day[0]!.date).slice(0, -5)}`} right="earlier years, by the game's calendar">
+        {d.on_this_day && d.on_this_day.length > 0 && <Tile span={12} title={`📅 On this day · ${dayY(d.on_this_day[0]!.date).slice(0, -5)}`} right="earlier years, by the game's calendar" note={N.onThisDayNote()}>
           <table className="c"><tbody>{d.on_this_day.map((x) => (
             <tr key={x.id}><td><span className="tn dimn">{dayY(x.date).slice(-4)}</span><div className="how">{x.years} year{x.years === 1 ? "" : "s"} ago</div></td>
               <td><span className={`why ${x.outcome === "won" ? "up" : x.outcome === "lost" ? "down" : ""}`}><T>{x.result || `${x.outcome} v ${x.opponent}`}</T></span>
@@ -116,21 +117,21 @@ export function MyTeam() {
             five-wicket hauls (four in a T20) in them. Only shown on a day when something happened.</div></Tile>}
 
         {d.report ? <>
-          <Tile span={8} title={`After the series · marks out of 10`} right={d.report.label}>
+          <Tile span={8} title={`After the series · marks out of 10`} right={d.report.label} note={N.marksNote(d)}>
             <MarksTable r={d.report} keep={keep} />
             <div className="note">Each match is measured against the match itself: a batter's runs as a share of their side's runs and of the average side's,
               a bowler's wickets as a share of the wickets their side took, speed and economy in white-ball cricket (no fielding is counted). A
               lone hundred counts for about twice one of three. The mark is where that series ranks among every player's series in {d.report.among} in
               this career: 5–6 usual, 8 the best one in seven, 10 the best one in forty. Batters are marked against batters, bowlers against bowlers.</div>
           </Tile>
-          <Tile span={4} title="Who to bring in" right={d.report.advice.length ? undefined : "nobody struggling"}>
+          <Tile span={4} title="Who to bring in" right={d.report.advice.length ? undefined : "nobody struggling"} note={N.adviceNote(d)}>
             {d.report.advice.length ? <AdviceList items={d.report.advice} keep={keep} />
               : <div className="plain">Nobody is struggling: no one has had two poor series running (4 or less in both) or three (4 or less on average). One bad series alone doesn't count.</div>}
             <div className="note">Candidates come from {d.team}'s own competitions of the same kind, their numbers converted to this level (never easier
               than 25% in first-class cricket, 15% in white-ball), and must beat your player by 10%. Settled: a few dismissals (or wickets) at the
               usual level are added to everyone's record, so seven good innings don't count for as much as thirty.</div>
           </Tile>
-          {d.report.earlier.length > 0 && <Tile span={12} title="Earlier series · the top three">
+          {d.report.earlier.length > 0 && <Tile span={12} title="Earlier series · the top three" note={N.earlierNote()}>
             <div className="earlier">{d.report.earlier.map((e) => (
               <div key={e.series}><div className="k3">{e.label}</div>{e.top.map((p) => (
                 <div className="how" key={p.player}><b className="mk">{p.mark}</b> {p.player}</div>))}</div>))}</div>
@@ -139,36 +140,36 @@ export function MyTeam() {
 
         {wk("forms") && <Tile span={12} title="Form"><Working /></Tile>}
         {d.forms?.map((f) => (
-          <Tile key={f.section} span={d.forms!.length === 1 ? 12 : d.forms!.length === 2 ? 6 : 4} title={`Form · ${f.section}`}>
+          <Tile key={f.section} span={d.forms!.length === 1 ? 12 : d.forms!.length === 2 ? 6 : 4} title={`Form · ${f.section}`} note={N.formNote(f)}>
             <FormCard results={f.results} form={f.form} />{f.form.trend && f.form.lines && <Explain {...f.form.lines} />}</Tile>))}
         {wk("season") && <><Tile span={12} title="Runs of results"><Working /></Tile>
           <Tile span={7} title="Our score v theirs"><Working /></Tile></>}
-        {rs.length > 0 && cal && <Tile span={12} title={`Runs of results · every format · ${label}`}><Streaks cal={cal} />
+        {rs.length > 0 && cal && <Tile span={12} title={`Runs of results · every format · ${label}`} note={N.streaksNote(label)}><Streaks cal={cal} />
           <div className="note">Every match in order; the longest runs marked; the run you're on at the end.</div>
           {cal.runs_lines && <Explain {...cal.runs_lines} />}</Tile>}
-        {rs.length > 0 && <Tile span={7} rows={2} title="Our score v theirs" right="this season">
+        {rs.length > 0 && <Tile span={7} rows={2} title="Our score v theirs" right="this season" note={N.scoresNote(rs)}>
           {wk("scores") ? <Working /> : <><ScoreRows results={rs.slice(-14)} scores={d.scores} />
           <div className="note">Both totals on one line for each match (the latest {Math.min(14, rs.length)}); green won, red lost; a Test's innings each on its own line.</div>
           {d.scores?.lines && <Explain {...d.scores.lines} />}</>}</Tile>}
         {wk("venues") && <Tile span={5} title="Home, away and neutral"><Working /></Tile>}
-        {d.venues && <Tile span={5} title="Home, away and neutral"><VenueRecord v={d.venues} team={d.team} />
+        {d.venues && <Tile span={5} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
           {d.venues.lines && <Explain {...d.venues.lines} />}</Tile>}
         {wk("series") && <Tile span={5} title="Series this season"><Working /></Tile>}
-        {d.series && <Tile span={5} title="Series this season">
+        {d.series && <Tile span={5} title="Series this season" note={N.seriesListNote()}>
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={44} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
               <span className="tag">{s.tournament ? `${s.won}–${s.lost}` : s.won > s.lost ? `won ${s.won}–${s.lost}` : s.won < s.lost ? `lost ${s.won}–${s.lost}` : `drew ${s.won}–${s.lost}`}</span></div>))}</div>
         </Tile>}
         {wk("tug") && <Tile span={7} title="Series score"><Working /></Tile>}
-        {d.tug && <Tile span={7} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "finished" : "under way"}>
+        {d.tug && <Tile span={7} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "finished" : "under way"} note={N.tugNote(d)}>
           <TugOfWar matches={d.tug.matches} progress={d.tug.progress} team={d.team} opp={d.tug.opp} height={300} />
           <div className="note">Above the line {d.team} lead, below it {d.tug.opp} do.</div>
           {d.tug.lines && <Explain {...d.tug.lines} />}</Tile>}
         {wk("winners") && <Tile span={12} title="Match-winners"><Working /></Tile>}
-        {d.winners && <Tile span={12} title="Match-winners" right="your players of the match in your wins"><MatchWinners w={d.winners} />
+        {d.winners && <Tile span={12} title="Match-winners" right="your players of the match in your wins" note={N.winnersNote(d)}><MatchWinners w={d.winners} />
           {d.winners.lines && <Explain {...d.winners.lines} />}</Tile>}
-        {tiles.some((t) => t.rank != null) && <Tile span={12} title={`Where ${d.team} rank · team rating (Elo)`}>
+        {tiles.some((t) => t.rank != null) && <Tile span={12} title={`Where ${d.team} rank · team rating (Elo)`} note={N.rankNote(d)}>
           <RankTrack banner={tiles} height={Math.max(150, 80 + tiles.length * 60)} />
           {d.banner?.lines && <Explain {...d.banner.lines} />}</Tile>}
 
@@ -177,7 +178,7 @@ export function MyTeam() {
           <div className="part"><span className="tl2">{b.section} {b.season}</span>
             {d.sections && d.sections.length > 1 && <span className="itabs" style={{ display: "inline-flex", gridColumn: "auto", margin: 0 }}>{d.sections.map((s) => (
               <button key={s} className={s === b.section ? "on" : ""} onClick={() => set("section", s)}>{fmtOf(s)}</button>))}</span>}</div>
-          <Tile span={6} title={`${b.section} ${b.season} so far`}>
+          <Tile span={6} title={`${b.section} ${b.season} so far`} note={N.soFarNote(b.section, b.season)}>
             {b.so_far ? <><div className="row2" style={{ gap: 12, marginBottom: 10 }}><span className="k3" style={{ margin: 0 }}>Last 5</span><Lamps seq={b.so_far.last5} /></div>
               {b.so_far.line && <div className="plain">{b.so_far.line}</div>}
               {b.era && <div className="plain" style={{ marginTop: 6 }}><Link to={b.era.link} className="lk"><T>{b.era.text}</T></Link></div>}
@@ -185,7 +186,7 @@ export function MyTeam() {
                 <div className="note">Grades against the average team in this competition this season: A well above, C about average, E well below.</div></>}</>
               : <Missing why={b.missing.so_far} />}
           </Tile>
-          <Tile span={6} title="Your stars this season" right="▲▼ form over the last 3 innings">
+          <Tile span={6} title="Your stars this season" right="▲▼ form over the last 3 innings" note={N.starsNote()}>
             {b.stars && (b.stars.bat.length || b.stars.bowl.length) ? <table className="c"><tbody>
               {b.stars.bat.map((r) => <tr key={`b${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{r.runs}</span> runs</td>
                 <td className="r"><span className="tn dimn">avg {f1(r.average)}</span></td><td className="r">{r.form}</td></tr>)}
@@ -194,19 +195,19 @@ export function MyTeam() {
             {b.alerts && b.alerts.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>Worth a look</div>{b.alerts.map((a) => <div className="plain" key={a}><T>{a}</T></div>)}</>}
           </Tile>
           {sq.length > 0 && <>
-            <Tile span={4} title="Top run-scorers"><TopList rows={[...sq].sort((x, y) => y.runs - x.runs).slice(0, 5)} value="runs" />
+            <Tile span={4} title="Top run-scorers" note={N.topNote("runs")}><TopList rows={[...sq].sort((x, y) => y.runs - x.runs).slice(0, 5)} value="runs" />
               {b.lines_runs && <Explain {...b.lines_runs} />}</Tile>
-            <Tile span={4} title="Top wicket-takers">{sq.some((x) => x.wickets > 0) ? <TopList rows={[...sq].filter((x) => x.wickets > 0).sort((x, y) => y.wickets - x.wickets).slice(0, 5)} value="wickets" gold /> : <Missing why="No wickets yet." />}
+            <Tile span={4} title="Top wicket-takers" note={N.topNote("wickets")}>{sq.some((x) => x.wickets > 0) ? <TopList rows={[...sq].filter((x) => x.wickets > 0).sort((x, y) => y.wickets - x.wickets).slice(0, 5)} value="wickets" gold /> : <Missing why="No wickets yet." />}
               {sq.some((x) => x.wickets > 0) && b.lines_wickets && <Explain {...b.lines_wickets} />}</Tile>
-            <Tile span={4} title="How you win">{b.how_you_win ? <>
+            <Tile span={4} title="How you win" note={N.howWinNote(b.how_you_win?.second.word ?? "chasing")}>{b.how_you_win ? <>
               <div className="plain">Batting first <b>{b.how_you_win.first.pct}</b> ({b.how_you_win.first.won} of {b.how_you_win.first.decided}) · {b.how_you_win.second.word} <b>{b.how_you_win.second.pct}</b> ({b.how_you_win.second.won} of {b.how_you_win.second.decided}).</div>
               {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}</> : <Missing why="No decided games here yet." />}</Tile>
-            <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${b.section} ${b.season}`}>
+            <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${b.section} ${b.season}`} note={N.squadNote()}>
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games.</div></Tile>
           </>}
           {wk("depth") && <Tile span={12} title={`Squad depth · ${b.section}`}><Working /></Tile>}
-          {d.depth && d.depth.section === b.section && <Tile span={12} title={`Squad depth · ${b.section}`} right="who starts, who's next, who's waiting to come in">
+          {d.depth && d.depth.section === b.section && <Tile span={12} title={`Squad depth · ${b.section}`} right="who starts, who's next, who's waiting to come in" note={N.depthNote(b.section)}>
             <div className="depth">{d.depth.roles.filter((r) => r.starters.length || r.backups.length || r.waiting.length).map((r) => (
               <div className="drole" key={r.role}><div className="k3">{r.role}</div>
                 {r.starters.map((p) => <DepthRow key={p.player} p={p} />)}
@@ -221,17 +222,17 @@ export function MyTeam() {
             <div className="note">Starters: who played in the latest series here. The number is their rating out of 20 here (the average of their attributes; – means
               not enough cricket here yet); the small marks are their last three series, newest first. Waiting: {d.depth.pool ?? "the best eligible players"}, and how much
               better than your weakest in the role they are after the conversion (green: 10% or more).</div></Tile>}
-          <Tile span={6} title={`📰 ${d.team} headlines`}>{b.headlines?.length ? <ul className="dots">{b.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>
+          <Tile span={6} title={`📰 ${d.team} headlines`} note={N.headlinesNote(d.team)}>{b.headlines?.length ? <ul className="dots">{b.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>
             : <div className="note">Nothing big in your recent games.</div>}</Tile>
-          <Tile span={6} title="Milestones and records in sight">{b.milestones?.length ? <table className="c"><tbody>{b.milestones.map((r) => (
+          <Tile span={6} title="Milestones and records in sight" note={N.milestonesNote()}>{b.milestones?.length ? <table className="c"><tbody>{b.milestones.map((r) => (
             <tr key={r.player + r.chasing}><td><PName p={r.player} px={22} /></td><td><span className="why">{r.chasing}</span></td><td className="r"><span className="tn">{r.needs}</span></td></tr>))}</tbody></table>
             : <div className="note">Nobody close to a milestone or a record right now.</div>}</Tile>
-          {b.reach && b.reach.length > 0 && <Tile span={6} title="Records within reach" right="one good match away">
+          {b.reach && b.reach.length > 0 && <Tile span={6} title="Records within reach" right="one good match away" note={N.reachNote()}>
             <table className="c"><tbody>{b.reach.map((r) => (
               <tr key={r.player + r.record}><td><PName p={r.player} px={22} /></td>
                 <td><span className="why">needs {r.needs} to pass {r.record}</span><div className="how">record: {r.holder} · now {r.now}</div></td></tr>))}</tbody></table>
           </Tile>}
-          <Tile span={6} title="Rivals at a glance" right="most-played opponents here">
+          <Tile span={6} title="Rivals at a glance" right="most-played opponents here" note={N.rivalsNote(d)}>
             {b.rivals?.rows.length ? <table className="c"><thead><tr><th>Opponent</th><th className="r">Played</th><th className="r">Record</th><th className="r">Win %</th></tr></thead>
               <tbody>{b.rivals.rows.map((r) => <tr key={r.opponent}><td><span className="cell"><Logo team={r.opponent} size={40} room={b.rivals!.rows.map((y) => y.opponent)} /><Name p={`${r.favourite ? "⭐ " : r.bogey ? "👻 " : ""}${r.opponent}`} px={21} /></span></td>
                 <td className="r"><span className="tn dimn">{r.played}</span></td><td className="r"><span className="tn">{r.record}</span></td><td className="r"><span className="tn dimn">{r.win_pct}</span></td></tr>)}</tbody></table>
@@ -241,7 +242,7 @@ export function MyTeam() {
                 options={b.rivals.next.map((o) => ({ v: o.team, label: o.team, note: o.note ?? "" }))}
                 set={(v) => go(`/teams/preview?opp=${encodeURIComponent(v)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`)} /></div>}
           </Tile>
-          <Tile span={6} title="🏆 Trophy cabinet">
+          <Tile span={6} title="🏆 Trophy cabinet" note={N.trophiesNote(d)}>
             {b.trophies?.length ? <table className="c"><thead><tr><th>Title</th><th>How</th><th>Runners-up</th></tr></thead><tbody>{b.trophies.map((r) => (
               <tr key={r.section + r.season}><td><Name p={`${r.section} ${r.season}`} px={21} /></td><td><span className="why">{r.how}</span></td><td><span className="why">{r.runners_up}</span></td></tr>))}</tbody></table>
               : <div className="note">No titles yet.</div>}
@@ -250,14 +251,14 @@ export function MyTeam() {
           </Tile>
         </>}
         {wk("history") && <Tile span={7} title="Season by season"><Working /></Tile>}
-        {d.history && d.history.length > 0 && <Tile span={7} title="Season by season">
+        {d.history && d.history.length > 0 && <Tile span={7} title="Season by season" note={N.historyNote(d)}>
           <table className="c"><thead><tr><th>Season</th><th>Competition</th><th className="r">Record</th><th className="r">Win %</th><th>Finished</th></tr></thead>
             <tbody>{d.history.map((r) => (
               <tr key={r.season + r.section}><td><span className="tn dimn">{r.season}</span></td><td><Name p={r.section} px={20} /></td>
                 <td className="r"><span className="tn">{r.won}–{r.lost}{r.drawn ? `–${r.drawn}` : ""}</span></td>
                 <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><span className="why">{r.finish || "–"}</span></td></tr>))}</tbody></table>
         </Tile>}
-        <Tile span={d.history?.length || wk("history") ? 5 : 12} title="📝 Your match notes">
+        <Tile span={d.history?.length || wk("history") ? 5 : 12} title="📝 Your match notes" note={N.notesNote()}>
           {wk("notes") ? <Working /> : d.notes?.length ? <table className="c"><tbody>{d.notes.map((n) => (
             <tr key={n.id}><td><span className="tn dimn">{dayY(n.date)}</span><div><Link to={`/matches/${n.id}${keep}`} className="why lk">{n.home} v {n.away}</Link></div></td>
               <td><span className="why">{n.note}</span></td></tr>))}</tbody></table>
@@ -271,8 +272,8 @@ export function MyTeam() {
           <div className="sub" style={{ gridColumn: "span 12", gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
             {([["Matches", d.career.matches], ["Competitions", d.career.sections], ["Seasons", d.career.seasons], ["Players", d.career.players],
               ["Runs", d.career.runs], ["Wickets", d.career.wickets]] as [string, number][]).map(([k, v]) => (
-              <Tile span={1} key={k} title={k}><Num v={v.toLocaleString("en-GB")} px={46} /></Tile>))}</div>
-          <Tile span={12} title="📰 Headlines" right="hundreds, five-fors, collapses, titles and new records from the 10 latest matches">
+              <Tile span={1} key={k} title={k} note={N.careerNote(d)}><Num v={v.toLocaleString("en-GB")} px={46} /></Tile>))}</div>
+          <Tile span={12} title="📰 Headlines" right="hundreds, five-fors, collapses, titles and new records from the 10 latest matches" note={N.careerHeadlinesNote()}>
             {d.career.headlines.length ? <ul className="dots">{d.career.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>
               : <div className="note">Nothing big in the last 10 matches. Hundreds, five-wicket hauls, collapses, titles and new records show up here.</div>}
             <div className="note">International matches are grouped by format (all Tests, all ODIs, all T20Is, World Cups included); everything else, like

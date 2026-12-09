@@ -1404,3 +1404,18 @@ def test_competitions_are_listed_in_the_agreed_order_on_every_page(every):
     for team in ("England", "India", "Mumbai Indians"):
         rows = every.json(f"/api/season?team={team}").get("ranks", {}) or {}
         in_order([r["section"] for r in rows.get("rows", [])], f"season ranks {team}")
+
+
+def test_a_page_asked_for_by_its_team_never_opens_on_a_competition_it_did_not_play(live):
+    """Found by the browser tests (9 December): with a competition remembered from another page, India's matches opened
+    on it and showed none. A remembered competition or season the asked team never played isn't used."""
+    c = live.app.state.site.career()
+    m = c.matches
+    other = next(s for s in m.section.unique() if not ((m.section == s) & ((m.home == "India") | (m.away == "India"))).any())
+    assert live.post("/api/remember", {"kind": "section", "value": other})[0] == 200
+    try:
+        got = live.json("/api/matches?team=India")
+        assert got["section"] != other
+        assert got.get("matches") or got.get("total", 0) > 0, list(got)[:12]
+    finally:
+        live.post("/api/remember", {"kind": "section", "value": m.section.iloc[0]})

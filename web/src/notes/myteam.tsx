@@ -1,0 +1,274 @@
+// The ⓘ notes on My team (stage 6, the owner's answers of 3 December): behind a small ⓘ beside each box's title, a full
+// explanation of what the box shows, every column and number, with this page's own numbers. Each note is written once
+// for its kind of box and filled from the same answer the box draws (never a number the box doesn't show).
+import type { ReactNode } from "react";
+import type { MyTeam, Result } from "../api";
+import { f1, rnd } from "../format";
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
+
+export function seasonNote(d: MyTeam, rs: Result[], label: string): ReactNode {
+  const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
+  const other = rs.length - won - lost;
+  return <>
+    <P>{d.team}'s {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match", "matches")}</b>,
+      {" "}<b>{won}</b> won and <b>{lost}</b> lost{other ? <>, and {other} drawn, tied or with no result</> : null}.</P>
+    <P>The big number is won–lost. "Won" % is wins out of the games that had a winner: {won} ÷ {won + lost || 0}
+      {won + lost ? <> = <b>{rnd((won / (won + lost)) * 100)}%</b></> : " (no decided games yet)"}; draws, ties and no
+      results don't count for or against it. The ring shows the same split: green won, red lost, grey the rest.</P>
+  </>;
+}
+
+export function ratingNote(d: MyTeam): ReactNode {
+  const t = d.banner?.tiles?.[0];
+  return <>
+    <P>One box for each competition {d.team} play this season (the most games first). The big number is the record in it
+      this season (won–lost), counting the same April-to-March season as the Season box, so the boxes add up to it.</P>
+    <P><b>Elo</b> is the team rating: every team starts at 1500; after each match the winner takes points from the loser,
+      more for beating a stronger side (20 points at stake in a normal match, 32 in a knockout), and a draw or tie moves
+      both towards each other, so the average stays 1500. ▲▼ is how much it moved over the last 5 games; the rank is
+      among every team rated in that competition{t ? <> (here {t.section}: Elo {t.elo == null ? "–" : rnd(t.elo)}
+      {t.rank ? <>, {t.rank} of {t.teams}</> : null})</> : null}. The line under the box says where you are in the table.</P>
+  </>;
+}
+
+export function latestNote(d: MyTeam): ReactNode {
+  const l = d.latest;
+  if (!l) return null;
+  return <>
+    <P>{d.team}'s most recent match ({l.result.event}, v {l.result.opp}): both scores, the result, and the player of the
+      match as the scorecard names them, with what they did. The headline and report are written from the scorecard
+      alone: the margin, how many balls or overs were left in a chase, and the player of the match's runs and wickets
+      (a Test's two innings are kept apart, never added up).</P>
+  </>;
+}
+
+export function afterNote(d: MyTeam): ReactNode {
+  const a = d.after;
+  if (!a) return null;
+  return <>
+    <P>What {d.team}'s latest game (v {a.opponent}) changed. <b>Rating</b>: the team rating (Elo) before → after that
+      match. <b>Table</b>: the league position after it, up or down from before (only in a league). <b>Series</b>: the
+      series score after it. <b>First-innings lead</b>: in a multi-day match, the runs ahead (or behind) after both first
+      innings.</P>
+    <P>Underneath: records broken (🏆) and round numbers reached (🎯) in that match, then your players who stood out against
+      their season so far: ▲ a score well above their season average (at least 1.5 times it, and a decent score for the
+      format) or a haul of wickets; ▼ a top-seven batter out cheaply after scoring well in their last 3 innings.</P>
+  </>;
+}
+
+export function nextUpNote(d: MyTeam): ReactNode {
+  const n = d.next_up;
+  if (!n) return <P>Your next match and the series under way, from the schedule you add on Fixtures. Nothing is shown until
+    there's a schedule for {d.team}.</P>;
+  return <>
+    <P>From your schedule on Fixtures: {n.played} of {n.total} scheduled games played. The next game, where and when, and
+      {d.team}'s chances: win / draw (multi-day only) / lose. They start from the two sides' team ratings (Elo) in that
+      format, then are nudged by recent form, head to head and home ground, each nudge capped so none can swing it far on
+      its own.</P>
+    <P>"Score to aim for" (when shown): batting first against them, the total that gave an even game in their past
+      matches, and the total that won 70% of the time. Under way: each series' score and the chance of winning it, the
+      rest played out many times from the same chances.</P>
+  </>;
+}
+
+export function marksNote(d: MyTeam): ReactNode {
+  const r = d.report;
+  if (!r) return null;
+  const top = r.players[0];
+  return <>
+    <P>Every {d.team} player in their latest finished series or tournament ({r.label}), best first. <b>Mark</b>: out of 10, how
+      that series ranks among every player's series in {r.among} in this career (batters against batters, bowlers against
+      bowlers). <b>In the series</b>: their runs and average, and wickets and bowling average, in it. <b>Best match</b>: the
+      match they did most in.</P>
+    {top ? <P>For example {top.player}: {top.line} in {plural(top.games, "match", "matches")}, best {top.best}, gets {top.mark === 8 ? "an" : "a"} {top.mark}
+      {top.mark >= 8 ? <> (8 or more is about the best one in seven series)</> : top.mark >= 5 ? <> (5–6 is a usual series)</> : null}.</P> : null}
+    <P>How a match counts: its runs as a share of the side's runs and of the average side's; wickets as a share of the wickets
+      the side took; speed and economy too in white-ball cricket; no fielding. A few matches at the usual level are added
+      to every series first, so one great game in a short series can't top a great whole series.</P>
+  </>;
+}
+
+export function adviceNote(d: MyTeam): ReactNode {
+  return <>
+    <P>Your players having a poor run: two series running with 4 or less out of 10 in both, or three averaging 4 or less
+      (one bad series alone doesn't count). For each, the best players who could take their place.</P>
+    <P>Candidates come from {d.team}'s own competitions of the same kind, their numbers converted to this level (never easier
+      than 25% in first-class cricket, 15% in white-ball), and must beat your player by 10% to be suggested. "Settled": a
+      few dismissals (or wickets) at the usual level are added to everyone's record, so seven good innings don't count
+      for as much as thirty.</P>
+  </>;
+}
+
+export function earlierNote(): ReactNode {
+  return <P>The series before the latest one, newest first, with each series' top three by mark out of 10 (the same marks
+    as the box above).</P>;
+}
+
+export function formNote(f: { section: string; form: { n: number; trend: { now: number | null; prev: number | null } | null } }): ReactNode {
+  const tr = f.form.trend;
+  return <>
+    <P>{f.section}: after each match, the share of the last {f.form.n} matches won (wins and defeats only: draws and no
+      results leave it as it was), so the line rises with a good run and falls with a bad one; the first {f.form.n - 1}
+      matches are still building up.</P>
+    {tr && tr.now != null ? <P>Now: <b>{tr.now}%</b> of the last {f.form.n} won{tr.prev != null ? <>, against {tr.prev}% in the {f.form.n} before</> : null}.
+      The best and worst runs of {f.form.n} are marked; each series is shaded with its score.</P> : null}
+  </>;
+}
+
+export function streaksNote(label: string): ReactNode {
+  return <P>Every match of the {label || "season"} in the order played, all formats together: a green square won, red lost,
+    grey drawn, tied or no result. The longest winning and losing runs are marked, and the run you're on now is at the end.</P>;
+}
+
+export function scoresNote(rs: Result[]): ReactNode {
+  return <>
+    <P>Your total against theirs in each of the latest {Math.min(14, rs.length)} matches, one line per match (a Test's
+      innings each on their own line): green when you won, red when you lost. Where the line sits shows how big the
+      margin was.</P>
+    <P>The averages are runs per innings this season: what you make and what you concede.</P>
+  </>;
+}
+
+export function venuesNote(d: MyTeam): ReactNode {
+  const v = d.venues;
+  if (!v) return null;
+  const s = (r: { won: number; lost: number; played: number }) => `${r.won} won, ${r.lost} lost of ${r.played}`;
+  return <>
+    <P>This season's record at home ({s(v.home)}), away ({s(v.away)}) and on neutral grounds ({s(v.neutral)}), as each
+      scorecard gives the ground.</P>
+    <P>Below: each host, with every result there in order.</P>
+  </>;
+}
+
+export function seriesListNote(): ReactNode {
+  return <P>Each series and tournament this season, newest first: the opponent (or the competition), when it started, and the
+    score. A series is won by winning more matches than the other side; in a tournament the score is your won–lost.</P>;
+}
+
+export function tugNote(d: MyTeam): ReactNode {
+  const t = d.tug;
+  if (!t) return null;
+  return <P>The latest series against {t.opp}, match by match: the line goes up when {d.team} win and down when {t.opp} do,
+    so above the middle you're ahead in the series and below it behind. {t.story.complete ? "The series is finished." : "The series is still going."}</P>;
+}
+
+export function winnersNote(d: MyTeam): ReactNode {
+  const w = d.winners;
+  if (!w) return null;
+  return <P>Who won {d.team}'s matches this season: each player named player of the match in a win ({w.wins} wins
+    {w.others ? <>, {w.others} of them by someone not listed</> : null}), with the matches they won and what they did in them.</P>;
+}
+
+export function rankNote(d: MyTeam): ReactNode {
+  return <P>Where {d.team} stand in each competition's team ratings (Elo) right now: each bar is every team rated in that
+    competition, best on the left, and the dot is {d.team}'s place. Elo is explained in the competition boxes at the top.</P>;
+}
+
+export function soFarNote(section: string, season: string): ReactNode {
+  return <>
+    <P>{section} {season} so far: the last 5 results (newest on the right), the record, and grades against the average team in
+      this competition this season.</P>
+    <P>Grades. <b>Results</b>: A 70% or more of games with a result won, B 55%, C 45%, D 30%, E less. <b>Batting</b>: runs per
+      wicket against the average team's here; <b>Bowling</b>: runs per wicket conceded, likewise (lower is better). For both:
+      A 15% or more better, B 5% better, C within 5%, D 5% worse, E 15% or more worse. <b>Form</b>: A 4 or 5 of the last 5
+      won, B 3, C 2, D 1, E none.</P>
+  </>;
+}
+
+export function starsNote(): ReactNode {
+  return <P>Your top three run-scorers (runs and average: runs per time out) and wicket-takers (wickets and economy: runs
+    per over) in this competition this season. ▲ their last 3 innings average a quarter more than their season average, ▼
+    a quarter less. "Worth a look": a top-seven batter out for under 10 in 3 innings or more in a row, or a player left
+    out of your last 3 XIs whose runs or wickets per game would stand out.</P>;
+}
+
+export function topNote(what: "runs" | "wickets"): ReactNode {
+  return <P>The top five {what === "runs" ? "run-scorers" : "wicket-takers"} for you in this competition this season, with
+    their {what}.</P>;
+}
+
+export function howWinNote(word: string): ReactNode {
+  return <P>Games won batting first, and {word}, in this competition this season: wins out of the games decided either way
+    (draws, ties and no results left out). The two percentages show which way round suits you better.</P>;
+}
+
+export function squadNote(): ReactNode {
+  return <P>Everyone who has played for you in this competition this season. Mat: matches; Runs; Avg: runs per time out;
+    SR: runs per 100 balls; Wkts: wickets; Econ: runs per over; their last 5 scores, oldest first; Form: ▲ the last 3
+    innings average a quarter more than their season average, ▼ a quarter less. Greyed out: not in the last 3 games.</P>;
+}
+
+export function depthNote(section: string): ReactNode {
+  return <>
+    <P>Your squad in {section}, role by role. <b>Starters</b>: who played in the latest series here. <b>Backups</b>: your other
+      players here in the last two seasons. The number is their rating out of 20 here (the average
+      of their attributes: – means not enough cricket here yet); the small marks are their last three series, newest
+      first.</P>
+    <P><b>Waiting to come in</b>: the best eligible players elsewhere, their numbers converted to this level, and how much
+      better than your weakest in the role they'd be (green: 10% or more).</P>
+  </>;
+}
+
+export function headlinesNote(team: string): ReactNode {
+  return <P>The big moments in {team}'s latest 8 matches: hundreds, five-wicket hauls (four in a T20), collapses, titles and
+    new records, newest first.</P>;
+}
+
+export function milestonesNote(): ReactNode {
+  return <P>Your players near a round number in this competition (runs, wickets, matches, hundreds): within 12% of the next
+    step for runs and wickets (250, 500, 750, 1,000 runs…; 25, 50, 75, 100 wickets…), 10% for matches, one away for
+    hundreds. And anyone close to a competition record: the all-time career runs or wickets (within 15%), or this
+    season's (within 25%, while the season's on).</P>;
+}
+
+export function reachNote(): ReactNode {
+  return <P>Records in this competition one good match away for your current players: within 100 runs in multi-day cricket,
+    75 in one-day and 50 in T20; 5 wickets (3 in T20); or one hundred or five-wicket haul. The holder and their figure,
+    and where your player is now.</P>;
+}
+
+export function rivalsNote(d: MyTeam): ReactNode {
+  return <P>{d.team}'s most-played opponents in this competition: games, record (won–lost, or won–drawn–lost when there are
+    draws, with ties and no results added) and win % (wins out of decided games). ⭐ favourite: the best record among those met twice or more; 👻 bogey side: the worst. Pick the next
+    opponent to open their preview.</P>;
+}
+
+export function trophiesNote(d: MyTeam): ReactNode {
+  return <P>Every title {d.team} have won in this career: the final won, or top of the table when the league has no final
+    (a season still being played isn't counted until it's over), with the runners-up. Underneath: {d.team}'s records in
+    this competition.</P>;
+}
+
+export function historyNote(d: MyTeam): ReactNode {
+  const h = d.history ?? [];
+  return <P>Every season of every competition {d.team} have played, newest first ({plural(h.length, "season")} here): the
+    record (won–lost, and drawn when there were draws), win % (wins out of decided games) and where they finished: 🏆 for
+    a title, the knockout stage they went out in, or their place in the table.</P>;
+}
+
+export function notesNote(): ReactNode {
+  return <P>The notes you wrote on matches (under the summary on Matches), newest first, up to 10.</P>;
+}
+
+export function careerNote(d: MyTeam): ReactNode {
+  const c = d.career;
+  if (!c) return null;
+  return <P>The whole career, every team and competition: {plural(c.matches, "match", "matches")} in {plural(c.sections, "competition")}
+    over {plural(c.seasons, "season")}, {plural(c.players, "player")}, {c.runs.toLocaleString("en-GB")} runs and
+    {" "}{c.wickets.toLocaleString("en-GB")} wickets.</P>;
+}
+
+export function careerHeadlinesNote(): ReactNode {
+  return <P>The big moments in the 10 latest matches anywhere in the career: hundreds, five-wicket hauls (four in a T20),
+    collapses, titles and new records. International matches are grouped by format; every other competition is its own.</P>;
+}
+
+export function onThisDayNote(): ReactNode {
+  return <P>Your matches on today's date (by the game's calendar) in earlier years, with the hundreds and five-wicket hauls
+    (four in a T20) in them. A match over several days is under the day it began. Only shown on a day when something
+    happened.</P>;
+}
+
+export const _f1 = f1;   // (kept for notes that show one decimal)

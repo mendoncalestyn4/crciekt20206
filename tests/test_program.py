@@ -242,7 +242,7 @@ def test_no_update_to_install_and_running_from_the_code(live, tmp_path):
     assert status == 400 and "no update" in b["error"]
     plain = Live(create_app(make_pc(tmp_path / "b", n=2)[0], web=tmp_path / "nothing", watch_every=0))
     try:
-        assert plain.json("/api/program") == {"program": False, "tour": None, "size": 90}   # no tour, no What's new from the code; the site at 90% (stage 6)
+        assert plain.json("/api/program") == {"program": False, "tour": None, "size": 90, "notes": True}   # no tour, no What's new from the code; the site at 90% (stage 6)
     finally:
         plain.stop()
 

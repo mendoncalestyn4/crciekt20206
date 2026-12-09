@@ -80,6 +80,7 @@ export function Settings() {
           <div className="plain" style={{ marginTop: 14 }}><Link to={`/style-guide${nation ? `?nation=${encodeURIComponent(nation)}` : ""}`}>The style guide</Link> shows every piece in these colours.</div>
         </Tile>}
         {on === "Colours" && <SizeTile size={program.data?.size ?? 90} />}
+        {on === "Colours" && <NotesTile on={program.data?.notes ?? true} />}
         {on === "Problems" && problems.data && <Problems data={problems.data} />}
         {on === "What's new" && program.data && <WhatsNew p={program.data} />}
       </div>
@@ -97,6 +98,19 @@ function SizeTile({ size }: { size: number }) {
         the screen at once.</div>
       <div className="itabs" role="radiogroup" aria-label="Size">{[100, 90, 80, 70].map((v) => (
         <button key={v} className={v === size ? "on" : ""} aria-pressed={v === size} onClick={() => void set(v)}>{v}%{v === 90 ? " (to start)" : ""}</button>))}</div>
+    </Tile>
+  );
+}
+
+function NotesTile({ on }: { on: boolean }) {
+  const qc = useQueryClient();
+  const set = async (v: boolean) => { await post("/api/program", { action: "notes", on: v }); await qc.invalidateQueries({ queryKey: ["program"] }); };
+  return (
+    <Tile span={12} title="Notes">
+      <div className="plain">A small ⓘ beside each box's title opens a full explanation of what the box shows: every column and number,
+        explained with your own career's numbers there.</div>
+      <div className="itabs" role="radiogroup" aria-label="Notes">{[true, false].map((v) => (
+        <button key={String(v)} className={v === on ? "on" : ""} aria-pressed={v === on} onClick={() => void set(v)}>{v ? "Show (to start)" : "Hide"}</button>))}</div>
     </Tile>
   );
 }
