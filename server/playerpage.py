@@ -261,21 +261,21 @@ def picks(career, player: str, section: str = "", season: str = "") -> tuple[str
     return "|".join(secs), season if season in seasons else ""
 
 
-# every part of the page, in the order they're worked out (a page sent before it's whole marks the ones still to
-# come "working": progress.py); with several formats ticked, "each" (the blocks for each format) comes last
+# every part of the page (a page sent before it's whole marks the ones still to come "working": progress.py); with
+# several formats ticked, the blocks for each format too ("each.bat_innings", "each.bowl_innings", "each.profile")
 PIECES = ["card", "bat_table", "bowl_table", "formats", "share", "won", "winners", "marks", "journey", "arc", "filters",
           "patterns", "batting", "bat_innings", "bowling", "bowl_innings", "story", "profile", "big", "countries", "bounce"]
 
 
 def pending(into: dict, done: bool = False) -> list[str]:
     """The parts of a player page still to come (progress.py): every part not in it yet, and with several formats
-    ticked the blocks for each format until the page is whole. (batting, bowling and their innings are set to None
+    ticked the blocks for each format not in yet. (batting, bowling and their innings are set to None
     with the frame, and stay None for a player who didn't bat or bowl here: they're to come until the story is.)"""
     late = "story" not in into
     out = [p for p in PIECES if p not in into or (late and p in ("batting", "bat_innings", "bowling", "bowl_innings")
                                                  and into.get(p) is None)]
-    if "each" in into and not done:
-        out.append("each")
+    if "each" in into and not done and "bounce" not in into:     # (every block for each format is in before bounce)
+        out += [f"each.{k}" for k in ("bat_innings", "bowl_innings", "profile") if k not in into["each"]]
     return out
 
 
@@ -351,12 +351,17 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
     piece("winners", lambda: _winners(career, player, my_matches, team_of))
     piece("marks", lambda: _marks(career, player))
     piece("journey", lambda: SG.rows(E.journey(career, player), ["first", "last", "team", "section", "season", "matches", "runs", "wickets"]))
-    piece("arc", lambda: _arc(career, player, secs))
-    # what you can narrow his record to (your request of 1 December): any of his series and opponents, ticked together
-    piece("filters", lambda: PF.options(career, player))
-    piece("patterns", lambda: _patterns(career, player, secs, season, season_of, my_matches))
+
+    def last_parts():
+        # the Story tab's parts come last, so the tab the page opens on (Overview, Batting or Bowling) is in first
+        piece("arc", lambda: _arc(career, player, secs))
+        # what you can narrow his record to (your request of 1 December): any of his series and opponents, ticked
+        # together
+        piece("filters", lambda: PF.options(career, player))
+        piece("patterns", lambda: _patterns(career, player, secs, season, season_of, my_matches))
     if several:
         _several(career, player, out, piece, secs, season, season_of, my_matches, ctx)
+        last_parts()
         return out
     if len(inns):
         piece("batting", lambda: _batting(career, player, section, season, ids, inns, bat_t, kind))
@@ -364,7 +369,6 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
     if len(spells):
         piece("bowling", lambda: _bowling(career, player, section, season, ids, spells, bowl_t, kind))
         piece("bowl_innings", lambda: _by_innings(career, player, section, season, ids, kind, bowling=True))
-    piece("story", lambda: _story(career, player, section, season, ids, kind, my_matches))
     # attributes and the scout report: for the competition (every season of it), not one season
     piece("profile", lambda: _profile(kept(career, ("profile", section, player), lambda: AT.profile(career, section, player))))
     # the moments that matter, in the competition (every season of it): big games, each country, after a poor game
@@ -372,6 +376,8 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
     piece("big", lambda: _big(career, player, section, sec_ids))
     piece("countries", lambda: _countries(career, player, section, sec_ids))
     piece("bounce", lambda: _bounce(career, player, section, sec_ids))
+    piece("story", lambda: _story(career, player, section, season, ids, kind, my_matches))
+    last_parts()
     return out
 
 
@@ -747,12 +753,12 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
             st["each"].update(milestones=[dict(section=s, data=_milestones(career, s, season, p["ids"], player)) for s, p in per.items()],
                               fires=[dict(section=s, data=_fires(career, s, season, p["ids"], player)) for s, p in per.items()])
         return st
-    piece("story", story)
     out["each"]["profile"] = each(lambda s, p: _profile(kept(career, ("profile", s, player), lambda: AT.profile(career, s, player))), list(per))
     sec_ids = set(m[m.section.isin(secs)].match_id)
     piece("big", lambda: _big(career, player, label, sec_ids))
     piece("countries", lambda: _countries(career, player, label, sec_ids))
     piece("bounce", lambda: _bounce(career, player, label, sec_ids))
+    piece("story", story)       # (the Story tab's parts last: the tab the page opens on is in first)
 
 
 def _profile(p: dict) -> dict:

@@ -51,7 +51,7 @@ def _rows(career, match_id: str):
 def _lines(career) -> dict:
     """Each match's batting and bowling lines as plain tuples, in table order (kept with the career like by_match):
     looking up one player in one match this way takes microseconds, not the milliseconds a table filter costs."""
-    stamp = tuple((id(t), len(t)) for t in (career.batting, career.bowling))
+    stamp = tuple((id(t), len(t)) for t in (career.batting, career.bowling, career.innings, career.matches))
     kept = getattr(career, "_match_lines", None)
     if kept is None or kept[0] != stamp:
         bat: dict = {}
@@ -62,7 +62,12 @@ def _lines(career) -> dict:
         w = career.bowling
         for row in zip(w.match_id, w.player, w.team, w.balls, w.wickets, w.runs):
             bowl.setdefault(row[0], []).append(row[1:])
-        kept = (stamp, dict(bat=bat, bowl=bowl))
+        inn: dict = {}
+        i = career.innings
+        for row in zip(i.match_id, i.innings_no, i.team, i.runs, i.wickets, i.balls):
+            inn.setdefault(row[0], []).append(row[1:])
+        meta = {r.match_id: r for r in career.matches.itertuples(index=False)}
+        kept = (stamp, dict(bat=bat, bowl=bowl, inn=inn, meta=meta))
         try:
             career._match_lines = kept
         except AttributeError:
@@ -125,7 +130,8 @@ def _margin(r) -> tuple[str, str]:
 def pom_headline(career, match_id: str) -> str:
     """A headline about the player of the match: what they did and what it meant. '' when there's no player of the
     match."""
-    r = by_match(career)["meta"].loc[match_id]
+    k = _lines(career)
+    r = k["meta"][match_id]
     p = r.player_of_match
     if not p:
         return ""
@@ -134,8 +140,8 @@ def pom_headline(career, match_id: str) -> str:
     bat, bowl = f["bat"], f["bowl"]
     if not t or (bat is None and bowl is None):            # the scorecards can't place them: say just that much
         return f"{p} is player of the match" + (f" as {r.winner} win" if r.winner else "")
-    inn = _rows(career, match_id)[2].sort_values("innings_no")
-    per_wicket = inn.runs.sum() / max(inn.wickets.sum(), 1)  # a wicket is worth this many runs in this match
+    inn = sorted(k["inn"].get(match_id, ()), key=lambda x: x[0])      # (innings_no, team, runs, wickets, balls)
+    per_wicket = sum(x[2] for x in inn) / max(sum(x[3] for x in inn), 1)  # a wicket is worth this many runs here
     by_bat = (bat["runs"] if bat else 0) >= (bowl["wickets"] * per_wicket if bowl else 0)
     allround = bool(bat and bowl and bat["runs"] >= 30 and bowl["wickets"] >= 2)
     twice = bool(bat and bat["innings"] > 1)
@@ -153,8 +159,8 @@ def pom_headline(career, match_id: str) -> str:
     take, set_up = ("take", "set up") if by_bat and twice and not allround else ("takes", "sets up")   # 91 and 60 take
     if r.winner == t and pd.notna(r.margin_wickets):        # won chasing
         quota = BALLS.get(r.format)
-        chase = inn[inn.team == t]
-        spare = quota - int(chase.balls.iloc[-1]) if quota and len(chase) else 0
+        chase = [x for x in inn if x[1] == t]
+        spare = quota - int(chase[-1][4]) if quota and chase else 0
         o, b = divmod(spare, 6)
         if not quota or r.rain or spare <= 0:               # a rain-cut chase or one won off the last ball
             tail = f"by {words}"

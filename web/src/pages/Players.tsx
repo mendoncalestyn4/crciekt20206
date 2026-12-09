@@ -111,7 +111,7 @@ export function PlayerView() {
   // the page is shown at once and fills in (stage 6): a tab is drawn once every part it shows is in, "Working it
   // out…" until then (never a number before it's final)
   const pend = new Set(d.working ?? []);
-  const tabWaits = (x: string) => pend.has("each") || (TAB_PARTS[x] ?? []).some((p) => pend.has(p));
+  const tabWaits = (x: string) => (TAB_PARTS[x] ?? []).some((p) => pend.has(p));
   const tab = d.tabs.includes(cap(view)) ? cap(view) : d.open;
   const scope = `${d.section}${d.season === "All seasons" ? "" : ` ${d.season}`}`;
   const pal = [t.led, t.warm, t.cream, t.win, t.blue, t.grey];
@@ -343,9 +343,9 @@ export function PlayerView() {
 
 /** The parts of the page each tab shows (server/playerpage.py PIECES): a tab waits until all of them are in. */
 const TAB_PARTS: Record<string, string[]> = {
-  Overview: ["card", "winners", "share", "profile", "marks", "journey"],
-  Batting: ["card", "bat_table", "formats", "batting", "bat_innings", "countries", "big", "bounce"],
-  Bowling: ["card", "bowl_table", "formats", "bowling", "bowl_innings", "countries", "big", "bounce"],
+  Overview: ["card", "winners", "share", "profile", "each.profile", "marks", "journey"],
+  Batting: ["card", "bat_table", "formats", "batting", "bat_innings", "each.bat_innings", "countries", "big", "bounce"],
+  Bowling: ["card", "bowl_table", "formats", "bowling", "bowl_innings", "each.bowl_innings", "countries", "big", "bounce"],
   Story: ["story", "arc", "patterns", "won", "filters"],
 };
 
