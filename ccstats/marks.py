@@ -141,7 +141,11 @@ def _series_marks(career, ids) -> pd.DataFrame:
         return pd.DataFrame(columns=COLUMNS)
     if ids is None:
         from .keep import by_matches, spread
-        groups = [ids_s for _, ids_s in m.groupby("section", sort=True).match_id]
+        # each competition's series in blocks by the year each began (a series is never split, so its sum is the same
+        # as one over the whole competition): new matches only change the blocks they fall in
+        key = series_key(m)
+        began = m.date.groupby(key).transform("min").dt.year.fillna(0).astype(int)   # (no date: one block)
+        groups = [ids_s for _, ids_s in m.groupby([m.section, began], sort=True).match_id]
         got = {}
         for i in spread(range(len(groups))):     # (each core from its own starting point; put back in order below)
             ids_s = groups[i]
@@ -306,7 +310,13 @@ INTERNATIONAL_FORMATS = ("Test", "ODI", "T20I")
 
 
 def team_report(career, team: str) -> list[dict]:
-    """Your side's series, newest first: each with every player who played, ranked, with their mark and why."""
+    """Your side's series, newest first: each with every player who played, ranked, with their mark and why. Worked
+    out once per career (My team's report card, its squad depth and the inbox all read it; none of them changes it)."""
+    from .keep import on_career
+    return on_career(career, ("team_report", team), lambda: _team_report(career, team))
+
+
+def _team_report(career, team: str) -> list[dict]:
     s = series_marks(career)
     s = s[s.team == team]
     if s.empty:

@@ -132,52 +132,50 @@ def _all_stands(career) -> pd.DataFrame:
     bat = career.batting.sort_values(["match_id", "innings_no", "position"])
     fow = career.fow.sort_values(["match_id", "innings_no", "wicket"])
     falls: dict = {}
-    for mid, no, sc in zip(fow.match_id, fow.innings_no, fow.score):
+    for mid, no, sc in zip(fow.match_id.tolist(), fow.innings_no.tolist(), fow.score.tolist()):
         falls.setdefault((mid, no), []).append(int(sc))
     did = bat[bat.did_bat]
-    retired = set(zip(did.match_id[did.how_out.astype(str).str.contains("retired", case=False)],
-                      did.innings_no[did.how_out.astype(str).str.contains("retired", case=False)]))
+    gone = did.how_out.astype(str).str.contains("retired", case=False)
+    retired = set(zip(did.match_id[gone].tolist(), did.innings_no[gone].tolist()))
     orders: dict = {}
-    for mid, no, p, x, o in zip(did.match_id, did.innings_no, did.player, did.runs, did.out):
+    for mid, no, p, x, o in zip(did.match_id.tolist(), did.innings_no.tolist(), did.player.tolist(),
+                                did.runs.tolist(), did.out.tolist()):
         orders.setdefault((mid, no), []).append((p, int(x), bool(o)))
-    batted = set(zip(bat.match_id, bat.innings_no))
+    batted = set(zip(bat.match_id.tolist(), bat.innings_no.tolist()))
+    cols = [inn[c].tolist() for c in ("match_id", "innings_no", "team", "opposition", "runs", "all_out")]
+    # each innings' shape (the order, the falls and the total) when the stands can be worked out from it
+    shapes: dict = {}
+    for mid, no, runs_ in zip(cols[0], cols[1], cols[4]):
+        key = (mid, no)
+        if key in batted and key not in retired:
+            fall = falls.get(key, [])
+            order = orders.get(key, [])
+            if sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
+                shapes[key] = (tuple(order), tuple(fall), int(runs_))
     # the same innings shape is only solved once, ever: answers are kept on disk under their own inputs (keep.py)
     solved = KEEP.memo("stands")
     known = len(solved)
     # many new shapes (a first start, or an update to how partnerships are worked out): solved on all cores first
-    todo = {}
-    for mid, no, runs_ in zip(inn.match_id, inn.innings_no, inn.runs):
-        key = (mid, no)
-        fall = falls.get(key, [])
-        if key in batted and key not in retired:
-            order = orders.get(key, [])
-            if sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
-                sk = (tuple(order), tuple(fall), int(runs_))
-                if sk not in solved:
-                    todo[sk] = None
+    todo = [sk for sk in dict.fromkeys(shapes.values()) if sk not in solved]
     if todo:
         from .cores import helpers_for, share_out
-        jobs = list(todo)
-        got = share_out(_solve_batch, jobs, helpers_for(len(jobs), SOLVE_FEW))
+        got = share_out(_solve_batch, todo, helpers_for(len(todo), SOLVE_FEW))
         if got is not None:
-            solved.update(zip(jobs, got))
+            solved.update(zip(todo, got))
     rows = []
-    for mid, no, team, opp, runs_, all_out in zip(inn.match_id, inn.innings_no, inn.team, inn.opposition, inn.runs,
-                                                   inn.all_out):
+    for mid, no, team, opp, runs_, all_out in zip(*cols):
         key = (mid, no)
         fall = falls.get(key, [])
         total = int(runs_)
         pairs: list = [None] * (len(fall) + 1)
-        if key in batted:
-            order = orders.get(key, [])
-            if key not in retired and sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
-                sk = (tuple(order), tuple(fall), total)
-                if sk not in solved:
-                    try:
-                        solved[sk] = _solve(order, fall, total)
-                    except RecursionError:
-                        solved[sk] = pairs
-                pairs = solved[sk]
+        sk = shapes.get(key)
+        if sk is not None:
+            if sk not in solved:
+                try:
+                    solved[sk] = _solve(list(sk[0]), list(sk[1]), sk[2])
+                except RecursionError:
+                    solved[sk] = pairs
+            pairs = solved[sk]
         bounds = [0] + fall
         for k, score in enumerate(fall):
             p = pairs[k]

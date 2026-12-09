@@ -253,7 +253,9 @@ class Career:
                 # each card is read once, ever: what was read is kept under the card's own name and text (keep.py),
                 # so adding a match, or starting again, reads only the cards not read before; a fresh copy each time
                 key = hashlib.sha1(f"{source}\0{text}".encode("utf-8", "surrogatepass")).hexdigest()
-                if key in _READ and not fresh():   # (read in the build before: the same card, never changed)
+                # (read in the build before: the same card, never changed; only while it's still among the kept
+                # answers, so what was read always reaches the disk: a test run that cleared them found it never did)
+                if key in _READ and key in read and not fresh():
                     m = _READ[key]
                 elif key in read:
                     m = pickle.loads(read[key])
