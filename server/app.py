@@ -93,7 +93,9 @@ class Hub:
 
 def _json(data, status: int = 200) -> JSONResponse:
     req = REQUEST.get()
-    if req is not None and status == 200:
+    # a page sent in parts (progress.py) is noted once, when it's whole: the browser asks again every half second
+    # meanwhile, and the same part would otherwise be counted once per ask
+    if req is not None and status == 200 and not (isinstance(data, dict) and data.get("working")):
         where, problems, site = req
         try:
             problems.note_failed_parts(data, where, site.current() or "")

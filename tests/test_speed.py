@@ -475,11 +475,14 @@ def test_new_matches_taken_in_the_quick_way_are_checked_against_a_full_redo(tmp_
         n = live.json("/api/career")["matches"]
         while time.time() < end and live.json("/api/career")["matches"] == n:
             time.sleep(0.5)
-        state = None
+        # the career can show the new matches a moment before the site has finished taking them in (the records and
+        # alerts of new matches are worked out first): wait for the check to be asked for, then for it to end
+        state = live.app.state.check
+        while time.time() < end and not (state["due"] or state["busy"] or state["ran"]):
+            time.sleep(0.2)
         while time.time() < end:
             w = live.json("/api/warmup")
-            state = live.app.state.check if hasattr(live.app.state, "check") else None
-            if not w["busy"] and state is not None and not state["busy"] and not state["due"]:
+            if not w["busy"] and not state["busy"] and not state["due"]:
                 break
             time.sleep(0.5)
         assert state is not None and state["ran"] >= 1 and state.get("compared", 0) >= 2, state
