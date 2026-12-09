@@ -421,15 +421,42 @@ def honours(career) -> pd.DataFrame:
     the final; a competition without knockouts (a league, or a bilateral series)
     has its table leader or series winner.  Worked out once per career (several
     pages ask for it); a copy is returned so nobody can change the stored one."""
-    cached = getattr(career, "_honours_cache", None)
-    if cached is not None and cached[0] is career.matches:
-        return cached[1].copy()
-    h = _honours(career)
-    try:
-        object.__setattr__(career, "_honours_cache", (career.matches, h))
-    except Exception:  # noqa: BLE001 - a career that can't hold a cache just works it out each time
-        pass
-    return h.copy()
+    from .keep import on_disk   # kept on disk too, across updates that don't change how it's worked out
+    return on_disk(career, ("honours",), lambda: _honours(career), ("ccstats.extras",)).copy()
+
+
+def _event_tops(career) -> dict:
+    """{(section, competition, season): ("top scorer (runs)", "top wicket-taker (wickets)")} for every competition
+    season, in one pass: the batting and bowling tables' leaders (player_tables), most runs, then most wickets and the
+    best average, a tie going to the name first in order; the wicket-taker only when someone took a wicket."""
+    m = career.matches[["match_id", "section", "competition", "season"]]
+    key = ["section", "competition", "season"]
+    bat = career.batting.merge(m, on="match_id")
+    runs = bat[bat.did_bat].groupby(key + ["player"]).runs.sum()
+    best: dict = {}
+    for k in bat.groupby(key + ["player"]).size().index:       # everyone who appeared, in name order
+        r = int(runs.get(k, 0))
+        g = k[:3]
+        if g not in best or r > best[g][1]:
+            best[g] = (k[3], r)
+    bowl = career.bowling[career.bowling.balls > 0].merge(m, on="match_id")
+    w = bowl.groupby(key + ["player"])[["wickets", "runs"]].sum()
+    top_w: dict = {}
+    for k, wk, rn in zip(w.index, w.wickets, w.runs):
+        wk = int(wk)
+        avg = rn / wk if wk > 0 else float("nan")
+        g = k[:3]
+        if g not in top_w:
+            top_w[g] = (k[3], wk, avg)
+            continue
+        _, bw, ba = top_w[g]
+        if wk > bw or (wk == bw and not np.isnan(avg) and (np.isnan(ba) or avg < ba)):
+            top_w[g] = (k[3], wk, avg)
+    out = {}
+    for g in set(best) | set(top_w):
+        tb, tw = best.get(g), top_w.get(g)
+        out[g] = (f"{tb[0]} ({tb[1]})" if tb else "", f"{tw[0]} ({tw[1]})" if tw and tw[1] > 0 else "")
+    return out
 
 
 def _honours(career) -> pd.DataFrame:
@@ -439,6 +466,7 @@ def _honours(career) -> pd.DataFrame:
     has_knockouts = set(m[m.knockout].event)  # competitions decided by a final
     latest = m.groupby("event").season.max()
     rows = []
+    tops = None
     for (event, season), g in m.groupby(["event", "season"]):
         if g.competition.iloc[0] in BILATERAL:
             continue  # bilateral series aren't a competition with a champion (see Competitions → Series)
@@ -467,14 +495,11 @@ def _honours(career) -> pd.DataFrame:
         if not champ:
             continue
         # the event's own matches only: a World Cup's top scorer, not the whole year's ODIs
-        bat, bowl, _, _ = player_tables(career, Scope(sections=[g.section.iloc[0]], competitions=[g.competition.iloc[0]],
-                                                      seasons=[season]))
-        tb = bat.sort_values("runs", ascending=False).iloc[0] if len(bat) else None
-        tw = bowl.sort_values(["wickets", "average"], ascending=[False, True]).iloc[0] if len(bowl) else None
+        if tops is None:
+            tops = _event_tops(career)
+        top_runs, top_wickets = tops.get((g.section.iloc[0], g.competition.iloc[0], season), ("", ""))
         rows.append(dict(section=event, season=season, champions=champ, champion_teams=teams or [champ],
-                         runners_up=runner, how=how,
-                         top_runs=f"{tb.player} ({int(tb.runs)})" if tb is not None else "",
-                         top_wickets=f"{tw.player} ({int(tw.wickets)})" if tw is not None and tw.wickets > 0 else "",
+                         runners_up=runner, how=how, top_runs=top_runs, top_wickets=top_wickets,
                          final_potm=potm, date=g.date.max()))
     return pd.DataFrame(rows, columns=["section", "season", "champions", "champion_teams", "runners_up", "how", "top_runs",
                                        "top_wickets", "final_potm", "date"]) \

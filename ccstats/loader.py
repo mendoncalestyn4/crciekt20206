@@ -232,6 +232,18 @@ class Career:
 
         read = KEEP.memo("parsed")
         known = len(read)
+        # every new card read first, on all the computer's cores when there are many (readcards.py); the same
+        # answers as reading them one at a time below
+        ahead: dict[str, tuple[str, object]] = {}
+        files = [(s, decode(d) if s.lower().endswith(".txt") else None, t) for s, d, t in expand(files)]
+        todo = {}
+        for source, text in [*(existing or {}).items(), *((s, x) for s, x, _ in files if x is not None)]:
+            key = hashlib.sha1(f"{source}\0{text}".encode("utf-8", "surrogatepass")).hexdigest()
+            if key not in read:
+                todo[key] = (key, source, text)
+        if todo:
+            from .readcards import read_many
+            ahead = read_many(list(todo.values())) or {}
 
         def admit(source: str, text: str, is_new: bool, mtime: float | None = None) -> None:
             try:
@@ -240,6 +252,14 @@ class Career:
                 key = hashlib.sha1(f"{source}\0{text}".encode("utf-8", "surrogatepass")).hexdigest()
                 if key in read:
                     m = pickle.loads(read[key])
+                elif key in ahead:
+                    how, what = ahead[key]
+                    if how == "bad":
+                        raise ScorecardError(what)
+                    if how == "failed":
+                        raise RuntimeError(what)
+                    read[key] = what
+                    m = pickle.loads(what)
                 else:
                     m = parse_scorecard(text, source)
                     # every card written out again and compared with the printed one, as it was read (before any fair
@@ -289,11 +309,11 @@ class Career:
 
         for source, text in (existing or {}).items():
             admit(source, text, is_new=False)
-        for source, data, mtime in expand(files):
-            if not source.lower().endswith(".txt"):
+        for source, text, mtime in files:
+            if text is None:
                 report.append(FileReport(source, "skipped", "not a .txt scorecard"))
                 continue
-            admit(source, decode(data), is_new=True, mtime=mtime)
+            admit(source, text, is_new=True, mtime=mtime)
         if len(read) != known:
             KEEP.changed("parsed")
         texts = {s: t for s, t in texts.items() if s in parsed}

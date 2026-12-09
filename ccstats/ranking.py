@@ -37,8 +37,8 @@ KINDS = ("batting", "bowling", "all-round")
 def states(career) -> pd.DataFrame:
     """Every player's series as it stood after each of his matches: one row per player per match, with his batting
     and bowling marks for the series so far (the Player page's marks once the series is over). Kept with the career."""
-    from .keep import on_career
-    return on_career(career, ("ranking_states",), lambda: _states(career))
+    from .keep import on_disk   # kept on disk too, across updates that don't change how it's worked out
+    return on_disk(career, ("ranking_states",), lambda: _states(career), ("ccstats.ranking",))
 
 
 def _states(career) -> pd.DataFrame:
@@ -207,8 +207,8 @@ def _tables(sec_states: pd.DataFrame, date, whats=KINDS) -> dict[str, pd.DataFra
 def history(career, section: str, what: str) -> pd.DataFrame:
     """The rankings after every match day of a competition: date, matches (played that day), player, rating, rank
     (ranked players only). Kept with the career; the three lists are worked out together."""
-    from .keep import on_career
-    return on_career(career, ("ranking_history", section), lambda: _history(career, section))[what]
+    from .keep import on_disk
+    return on_disk(career, ("ranking_history", section), lambda: _history(career, section), ("ccstats.ranking",))[what]
 
 
 def _history(career, section: str) -> dict[str, pd.DataFrame]:

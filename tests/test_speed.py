@@ -172,3 +172,214 @@ def test_a_junk_competition_name_on_my_team_is_the_normal_page_at_once(tmp_path)
         assert time.time() - t < 1.0
     finally:
         live.stop()
+
+
+# ---------------------------------------------------------------- saved work kept across updates (stage 6, step 1)
+def _heavy(c):
+    from ccstats import extras as E
+    from ccstats import hall as H
+    from ccstats import marks as M
+    from ccstats import ranking as R
+    sec = c.matches.section.iloc[0]
+    team = c.matches.home.iloc[0]
+    return dict(honours=E.honours(c), marks=M.series_marks(c), states=R.states(c), inductions=H.inductions(c, sec),
+                firsts=H.firsts(c, team), history=R.history(c, sec, "batting"))
+
+
+def _same(a, b):
+    for k in a:
+        if isinstance(a[k], pd.DataFrame):
+            pd.testing.assert_frame_equal(a[k], b[k])
+        else:
+            assert repr(a[k]) == repr(b[k]), k
+
+
+def test_heavy_sums_survive_a_restart_and_an_update_to_other_code_with_the_same_numbers(kept_dir, monkeypatch):
+    first = _heavy(build(FIXTURES))
+    KEEP.save()
+    assert len(list(kept_dir.glob("sums-*.pickle"))) == 1
+    # a restart (an update to code these sums don't use keeps the same stamps): read back, nothing worked out again
+    KEEP.reset()
+    import ccstats.extras as E
+    import ccstats.hall as H
+    import ccstats.marks as M
+    import ccstats.ranking as R
+    for mod, name in ((E, "_honours"), (M, "_series_marks"), (R, "_states"), (H, "_inductions"), (H, "_firsts"),
+                      (R, "_history")):
+        monkeypatch.setattr(mod, name, lambda *a, _n=name: (_ for _ in ()).throw(AssertionError(f"{_n} worked out again")))
+    _same(first, _heavy(build(FIXTURES)))
+    # and equal to working everything out from scratch with nothing kept
+    monkeypatch.undo()
+    KEEP.DIR = None
+    KEEP.reset()
+    _same(first, _heavy(build(FIXTURES)))
+
+
+def test_heavy_sums_are_worked_out_afresh_when_their_own_code_changes(kept_dir, monkeypatch):
+    _heavy(build(FIXTURES))
+    KEEP.save()
+    KEEP.reset()
+    real = KEEP.version_of
+    # the honours code (extras.py) "changed": its saved answer is never used
+    monkeypatch.setattr(KEEP, "version_of", lambda *m: "changed" if "ccstats.extras" in m else real(*m))
+    import ccstats.extras as E
+    calls = []
+    orig = E._honours
+    monkeypatch.setattr(E, "_honours", lambda c: calls.append(1) or orig(c))
+    _heavy(build(FIXTURES))
+    assert calls == [1]
+    # and saving leaves out what the old code worked out
+    KEEP.save()
+    import pickle
+    (f,) = kept_dir.glob("sums-*.pickle")
+    keys = pickle.loads(f.read_bytes()).keys()
+    assert keys and all(KEEP.version_of(*k[0]) == k[1] for k in keys)
+
+
+def test_heavy_sums_are_never_shared_between_different_scorecards(kept_dir):
+    a = build(FIXTURES)
+    _heavy(a)
+    KEEP.save()
+    KEEP.reset()
+    b = build(FIXTURES[:-1])
+    assert KEEP.career_print(a) != KEEP.career_print(b)
+    from ccstats import extras as E
+    pd.testing.assert_frame_equal(E.honours(b), E._honours(b))
+
+
+def _code_copy(tmp_path):
+    import shutil
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for part in ("ccstats", "server"):
+        shutil.copytree(root / part, tmp_path / part, ignore=shutil.ignore_patterns("__pycache__"))
+    return tmp_path
+
+
+def test_a_modules_stamp_covers_every_module_it_uses_and_nothing_else(tmp_path):
+    root = _code_copy(tmp_path)
+    before = KEEP.module_prints(root)
+    assert set(before) >= {"ccstats.loader", "ccstats.marks", "server.app", "server.matchpage"}
+    # a change to the parser (used by the loader, and through it by nearly everything) changes the loader's stamp
+    f = root / "ccstats" / "parser.py"
+    f.write_text(f.read_text() + "\n# changed\n")
+    after = KEEP.module_prints(root)
+    assert after["ccstats.loader"] != before["ccstats.loader"] and after["ccstats.parser"] != before["ccstats.parser"]
+    # a change to a server page leaves the engine's stamps alone: an update to a page keeps every scorecard read in
+    # and every heavy sum
+    f = root / "server" / "matchpage.py"
+    f.write_text(f.read_text() + "\n# changed\n")
+    again = KEEP.module_prints(root)
+    assert again["server.matchpage"] != after["server.matchpage"]
+    assert all(again[m] == after[m] for m in after if m.startswith("ccstats."))
+    # a module used only inside a function counts too (marks uses stats; a change to stats changes marks' stamp)
+    f = root / "ccstats" / "stats.py"
+    f.write_text(f.read_text() + "\n# changed\n")
+    assert KEEP.module_prints(root)["ccstats.marks"] != again["ccstats.marks"]
+
+
+def test_with_no_code_to_look_at_every_update_works_everything_out_afresh(monkeypatch):
+    # in the program the code files are packed away: the stamps come from the build (desktop/build.json "modules");
+    # with neither, a saved sum is stamped with the whole site's version, so an update never reuses it
+    monkeypatch.setattr(KEEP, "_prints", {})
+    monkeypatch.setattr(KEEP, "_scoped", {})
+    import sys
+    import numpy as np
+    import hashlib
+    want = hashlib.sha1(f"{sys.version_info[:2]}|{pd.__version__}|{np.__version__}".encode() + b"site=" + KEEP.version().encode())
+    assert KEEP.version_of("ccstats.marks") == want.hexdigest()[:12]
+
+
+def test_the_program_build_writes_each_modules_stamp():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parent.parent / "tools" / "build_program.py").read_text()
+    assert '"modules": module_prints(ROOT)' in text
+
+
+def test_the_read_in_scorecards_are_kept_across_an_update_to_other_code(kept_dir, monkeypatch):
+    # the scorecards read in are stamped with the loader's code only
+    from ccstats import loader as L
+    build(FIXTURES)
+    KEEP.save()
+    files = sorted(p.name for p in kept_dir.glob("memo-parsed-*.pickle"))
+    assert files == [f"memo-parsed-{KEEP.version_of('ccstats.loader')}.pickle"]
+    KEEP.reset()
+    monkeypatch.setattr(KEEP, "version", lambda: "a-new-version")      # an update elsewhere in the site
+    calls = []
+    orig = L.parse_scorecard
+    monkeypatch.setattr(L, "parse_scorecard", lambda *a, **k: calls.append(1) or orig(*a, **k))
+    build(FIXTURES)
+    assert calls == []
+
+
+# ---------------------------------------------------------------- scorecards read on all cores (stage 6, step 5)
+def test_scorecards_read_on_all_cores_give_exactly_what_reading_one_at_a_time_gives(monkeypatch):
+    from ccstats import readcards as RC
+    files = [(f.name, f.read_bytes()) for f in FIXTURES]
+    files += [("cut short.txt", FIXTURES[0].read_bytes()[:400]), ("junk.txt", b"not a scorecard at all"),
+              ("notes.doc", b"skipped")]
+    KEEP.DIR = None
+    KEEP.reset()
+    one = Career.build("One", files)
+    KEEP.reset()
+    used = []
+    real = RC.read_many
+    monkeypatch.setattr(RC, "helpers_for", lambda n: 2)
+    monkeypatch.setattr(RC, "read_many", lambda cards: used.append(len(cards)) or real(cards))
+    many = Career.build("Many", files)
+    assert used == [len(files) - 1]                 # every .txt card went to the helpers
+    for name in ("matches", "innings", "batting", "bowling", "fow"):
+        pd.testing.assert_frame_equal(getattr(one, name), getattr(many, name))
+    assert [(r.source, r.status, r.message, r.match_id) for r in one.report] == [(r.source, r.status, r.message, r.match_id) for r in many.report]
+    assert one.texts == many.texts
+
+
+def test_a_few_new_scorecards_are_read_here_without_helpers():
+    from ccstats import readcards as RC
+    assert RC.helpers_for(RC.FEW - 1) == 0
+    assert RC.read_many([("k", "a.txt", "x")]) is None
+
+
+def test_partnerships_worked_out_on_all_cores_are_exactly_the_same(monkeypatch):
+    from ccstats import cores
+    KEEP.DIR = None
+    KEEP.reset()
+    c = build(FIXTURES)
+    one = P._all_stands(c)
+    KEEP.reset()
+    used = []
+    real = cores.share_out
+    monkeypatch.setattr(cores, "helpers_for", lambda n, few, per_helper=50: 2)
+    monkeypatch.setattr(cores, "share_out", lambda fn, jobs, n: used.append(len(jobs)) or real(fn, jobs, n))
+    many = P._all_stands(build(FIXTURES))
+    assert used and used[0] > 10
+    pd.testing.assert_frame_equal(one, many)
+
+
+# ---------------------------------------------------------------- the slow sums made quicker (stage 6, step 3)
+def test_each_competitions_leaders_in_one_pass_are_the_full_tables_leaders():
+    from ccstats import extras as E
+    from ccstats.stats import Scope, player_tables
+    c = build(FIXTURES)
+    tops = E._event_tops(c)
+    keys = set(map(tuple, c.matches[["section", "competition", "season"]].drop_duplicates().itertuples(index=False)))
+    assert keys and set(tops) <= keys
+    for sec, comp, season in keys:
+        bat, bowl, _, _ = player_tables(c, Scope(sections=[sec], competitions=[comp], seasons=[season]))
+        tb = bat.sort_values("runs", ascending=False).iloc[0] if len(bat) else None
+        tw = bowl.sort_values(["wickets", "average"], ascending=[False, True]).iloc[0] if len(bowl) else None
+        want = (f"{tb.player} ({int(tb.runs)})" if tb is not None else "",
+                f"{tw.player} ({int(tw.wickets)})" if tw is not None and tw.wickets > 0 else "")
+        assert tops.get((sec, comp, season), ("", "")) == want, (sec, comp, season)
+
+
+def test_a_career_with_no_scorecards_keeps_its_heavy_sums_in_memory_only(kept_dir):
+    # found by the full tests (9 December): a career made up in memory (the inbox test's) has no scorecard texts to
+    # stamp a saved sum by; it's worked out and kept in memory as before, nothing written
+    from types import SimpleNamespace
+    c = SimpleNamespace(matches=pd.DataFrame({"match_id": ["a"]}))
+    calls = []
+    assert KEEP.on_disk(c, ("x",), lambda: calls.append(1) or 5, ("ccstats.marks",)) == 5
+    assert KEEP.on_disk(c, ("x",), lambda: calls.append(1) or 6, ("ccstats.marks",)) == 5
+    KEEP.save()
+    assert calls == [1] and not list(kept_dir.glob("sums-*.pickle"))

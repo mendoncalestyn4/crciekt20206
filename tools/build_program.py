@@ -21,13 +21,16 @@ sys.path.insert(0, str(ROOT))
 
 
 def main(run: str = "0") -> None:
-    from ccstats.keep import code_fingerprint
+    from ccstats.keep import code_fingerprint, module_prints
     today = datetime.date.today()
     version = f"{today:%Y.%m.%d}.{int(run)}"
     history = json.loads((ROOT / "design" / "WHATS_NEW.json").read_text(encoding="utf-8"))
     if history and not history[0].get("version"):
         history[0] = dict(history[0], version=version, date=f"{today.day} {today:%b %Y}")
-    info = {"version": version, "date": f"{today.day} {today:%b %Y}", "code": code_fingerprint(ROOT), "history": history}
+    info = {"version": version, "date": f"{today.day} {today:%b %Y}", "code": code_fingerprint(ROOT),
+            # each module's own fingerprint with the code it uses (stage 6): saved sums kept across updates that
+            # don't change their code (ccstats/keep.py version_of), since the code files are packed away
+            "modules": module_prints(ROOT), "history": history}
     (ROOT / "desktop" / "build.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     sep = ";" if sys.platform == "win32" else ":"
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",

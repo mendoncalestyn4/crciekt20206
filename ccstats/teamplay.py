@@ -31,6 +31,13 @@ def _typed(d: pd.DataFrame) -> pd.DataFrame:
 OUTCOME_WORD = {"W": "won", "L": "lost", "D": "drawn", "T": "tied", "NR": "no result"}
 
 
+def _first_of(pairs) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        out.setdefault(k, v)
+    return out
+
+
 def games(career, ids) -> pd.DataFrame:
     """One row per team per match: who they played, where, the result from their
     side, whether they batted first, the first-innings score (and the target in a
@@ -44,11 +51,15 @@ def games(career, ids) -> pd.DataFrame:
     inn = career.innings[career.innings.match_id.isin(m.match_id)]
     first = inn[inn.innings_no == 1].set_index("match_id")
     own_first = inn[inn.team_innings == 1].set_index(["match_id", "team"]).runs
+    # (looked up as plain dictionaries: the first of any repeated key, as a table's .get would give a Series)
+    first_team = _first_of(zip(first.index, first.team))
+    first_runs = _first_of(zip(first.index, first.runs))
+    own_first = _first_of(zip(own_first.index, own_first))
     rows = []
     for r in m.itertuples():
         kind = KIND.get(r.format, "t20")
-        bat1 = first.team.get(r.match_id, r.batted_first or "")
-        score1 = np.nan if getattr(r, "rain", False) else first.runs.get(r.match_id, np.nan)
+        bat1 = first_team.get(r.match_id, r.batted_first or "")
+        score1 = np.nan if getattr(r, "rain", False) else first_runs.get(r.match_id, np.nan)
         close_runs = bars_for(kind)["close_runs"]  # under 10 runs in a T20, 20 in one-day, 50 in a Test
         close = bool(r.result_type == "tie" or (pd.notna(r.margin_runs) and r.margin_runs < close_runs and not r.innings_win)
                      or (pd.notna(r.margin_wickets) and r.margin_wickets <= 2))
@@ -379,19 +390,33 @@ def series_games(career, ids) -> pd.DataFrame:
     match, a decider (level with one to play, or the last match with the series
     still open) or a dead rubber (the series already won), and how the series ended."""
     g = games(career, ids)
-    g = g[g.series_id != ""]
-    m = career.matches.set_index("match_id")
+    # sorted once (each series' rows then come in date order: the same as sorting each series on its own)
+    g = g[g.series_id != ""].sort_values(["date", "match_id"])
+    series_length = dict(zip(career.matches.match_id, career.matches.series_length))
+    by_series: dict = {}
+    for r in g.itertuples(index=False):     # (one pass: each series' rows, in date order)
+        if pd.notna(r.series_id):
+            by_series.setdefault(r.series_id, []).append(r)
     rows = []
-    for sid, x in g.groupby("series_id"):
-        mids = list(dict.fromkeys(x.sort_values(["date", "match_id"]).match_id))
-        length = m.series_length.get(mids[0])
+    for sid in sorted(by_series):
+        x = by_series[sid]
+        mids = list(dict.fromkeys(r.match_id for r in x))
+        length = series_length.get(mids[0])
         length = int(length) if pd.notna(length) else len(mids)
-        teams = sorted(set(x.team))
+        teams = sorted({r.team for r in x})
         if len(teams) != 2:
             continue
         wins = {t: 0 for t in teams}
         complete = len(mids) >= length
-        final_w = {t: int(((x.team == t) & (x.outcome == "W")).sum()) for t in teams}
+        # (one pass over the series' rows: each side's row in each match, and who won it)
+        first_row: dict = {}
+        won: set = set()
+        final_w = {t: 0 for t in teams}
+        for r in x:
+            first_row.setdefault((r.match_id, r.team), r)
+            if r.outcome == "W":
+                won.add((r.match_id, r.team))
+                final_w[r.team] += 1
         series_winner = "" if final_w[teams[0]] == final_w[teams[1]] else max(teams, key=final_w.get)
         for no, mid in enumerate(mids, start=1):
             left = length - no + 1  # games left including this one
@@ -400,15 +425,14 @@ def series_games(career, ids) -> pd.DataFrame:
                 # dead: one side can't be caught even by winning every game left (this one included)
                 dead = wins[t] > wins[o] + left or wins[o] > wins[t] + left
                 decider = not dead and left == 1 and wins[t] == wins[o] and length > 1  # level, one to play
-                row = x[(x.match_id == mid) & (x.team == t)].iloc[0]
+                row = first_row[(mid, t)]
                 rows.append(dict(series_id=sid, match_id=mid, no=no, length=length, team=t, opponent=o,
                                  outcome=row.outcome, kind=row.kind, score_before=f"{wins[t]}–{wins[o]}",
                                  first=no == 1, decider=decider, dead=bool(dead), complete=complete,
                                  series_won=series_winner == t, series_lost=series_winner == o,
                                  series_drawn=complete and series_winner == "", date=row.date))
-            mrow = x[x.match_id == mid]
             for t in teams:
-                if ((mrow.team == t) & (mrow.outcome == "W")).any():
+                if (mid, t) in won:
                     wins[t] += 1
     return _typed(pd.DataFrame(rows, columns=["series_id", "match_id", "no", "length", "team", "opponent", "outcome",
                                               "kind", "score_before", "first", "decider", "dead", "complete",

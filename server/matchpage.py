@@ -104,7 +104,10 @@ def ratings(career, section: str) -> pd.DataFrame:
     def make():
         ids = career.matches[career.matches.section == section].match_id
         return X.rate(career, ids)
-    return kept(career, ("excitement", section), make)
+    # kept on disk too, across updates that don't change how the rating is worked out
+    from ccstats import keep as KEEP
+    return kept(career, ("excitement", section),
+                lambda: KEEP.on_disk(career, ("excitement", section), make, ("ccstats.excitement", "ccstats.competitions")))
 
 
 def all_ratings(career) -> pd.DataFrame:

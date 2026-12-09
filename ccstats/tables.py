@@ -107,7 +107,9 @@ def _groups(matches: pd.DataFrame) -> list[tuple[str, pd.DataFrame, set]]:
         everyone = set(matches.home) | set(matches.away)
         if set(home) == everyone and len(set(home.values())) > 1:
             out = []
-            for g in sorted(set(home.values()), key=lambda g: named[named.stage == g].date.min()):
+            # by when each group started, groups starting the same day by name (a set's own order changes from one
+            # start of the site to the next: found by the speed work's checks, 9 December)
+            for g in sorted(sorted(set(home.values())), key=lambda g: named[named.stage == g].date.min()):
                 teams = {t for t, gg in home.items() if gg == g}
                 out.append((g, matches[matches.home.isin(teams) | matches.away.isin(teams)], teams))
             return out

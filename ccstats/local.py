@@ -472,7 +472,10 @@ def _ready_copy(d: Path, raw: bytes) -> Career:
     import hashlib
     import pickle
     from . import keep as KEEP
-    key = hashlib.sha1(KEEP.version().encode() + raw + repr(sorted(_names_read.items())).encode()).hexdigest()
+    # stamped with the code that reads a career (the loader and everything it uses), not the whole site: an update
+    # that doesn't change how scorecards are read keeps the ready copy (stage 6)
+    key = hashlib.sha1(KEEP.version_of("ccstats.loader").encode() + raw
+                       + repr(sorted(_names_read.items())).encode()).hexdigest()
     f = d / "career.ready.pickle"
     try:
         with open(f, "rb") as fh:

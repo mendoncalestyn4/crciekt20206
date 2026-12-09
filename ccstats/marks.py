@@ -125,16 +125,10 @@ def _figures(r) -> str:
 def series_marks(career, ids=None) -> pd.DataFrame:
     """Every player's mark out of 10 in every series or tournament (all teams), ranked within his side's series.
     For the whole career it's kept with the career until its matches change (a few seconds on a big one)."""
-    if ids is None:
-        stamp = (id(career.matches), len(career.matches), counts_fielding(career))
-        kept = getattr(career, "_series_marks", None)
-        if kept is None or kept[0] != stamp:
-            kept = (stamp, _series_marks(career, None))
-            try:
-                career._series_marks = kept
-            except AttributeError:
-                pass
-        return kept[1]
+    if ids is None:   # kept on disk too, across updates that don't change how marks are worked out
+        from .keep import on_disk
+        return on_disk(career, ("series_marks", counts_fielding(career)), lambda: _series_marks(career, None),
+                       ("ccstats.marks",))
     return _series_marks(career, ids)
 
 
@@ -206,16 +200,17 @@ def _series_marks(career, ids) -> pd.DataFrame:
     # the best bowling in the series, and the match he did most in
     s["best_bowling"] = ""
     hauls = v[v.balls_bowled > 0].sort_values(["wickets", "conceded"], ascending=[False, True])
-    hb = hauls.groupby(["series", "team", "player"]).head(1).set_index(["series", "team", "player"])
-    idx = s.set_index(["series", "team", "player"]).index
-    s["best_bowling"] = [f"{int(hb.wickets[i])}/{int(hb.conceded[i])}" if i in hb.index else "" for i in idx]
+    hb = hauls.groupby(["series", "team", "player"]).head(1)
+    hb = {k: f"{int(w)}/{int(c)}" for k, w, c in zip(zip(hb.series, hb.team, hb.player), hb.wickets, hb.conceded)}
+    idx = list(zip(s.series, s.team, s.player))
+    s["best_bowling"] = [hb.get(i, "") for i in idx]
     top = v.sort_values("value", ascending=False).groupby(["series", "team", "player"]).head(1)
     top = {(r.series, r.team, r.player): r for r in top.itertuples()}
     s["best_match"] = [top[i].match_id for i in idx]
     s["best"] = [_moment(top[i]) for i in idx]
     s["line"] = [_figures(r) for r in s.itertuples()]
     labels = _labels(m)
-    s["label"] = s.apply(lambda r: labels.get((r.series, r.team), r.series), axis=1)
+    s["label"] = [labels.get((x, t), x) for x, t in zip(s.series, s.team)]
     return s[COLUMNS].sort_values(["start", "series", "team", "rank"]).reset_index(drop=True)
 
 
@@ -245,17 +240,21 @@ def _moment(r) -> str:
 def _labels(m: pd.DataFrame) -> dict:
     """(series, team) -> 'v England at home · 3 Tests · Nov 2028' or 'ODI World Cup 2027'."""
     out = {}
-    for sid, g in m.groupby("series"):
-        g = g.sort_values("date")
-        first = g.iloc[0]
-        for team in set(g.home) | set(g.away):
-            mine = g[(g.home == team) | (g.away == team)]
-            if mine.empty:
-                continue
+    # (one pass: each series' first match by date, and how many of its matches each side played)
+    played: dict = {}
+    for sid, h, a in zip(m.series, m.home, m.away):
+        for team in {h, a}:
+            played[(sid, team)] = played.get((sid, team), 0) + 1
+    teams: dict = {}
+    for sid, team in played:
+        teams.setdefault(sid, []).append(team)
+    for first in m.sort_values("date").groupby("series", sort=False).head(1).itertuples():
+        sid = first.series
+        for team in teams[sid]:
             if first.series_id:
                 opp = first.away if first.home == team else first.home
                 where = "" if first.neutral else (" at home" if first.home == team else " away")
-                n = int(first.series_length) if pd.notna(first.series_length) else len(mine)
+                n = int(first.series_length) if pd.notna(first.series_length) else played[(sid, team)]
                 fmt = PLURAL.get(first.format, first.format) if n != 1 else first.format
                 out[(sid, team)] = f"v {opp}{where} · {n} {fmt} · {first.date:%b %Y}"
             else:

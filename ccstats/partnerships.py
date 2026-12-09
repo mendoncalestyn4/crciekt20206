@@ -102,6 +102,20 @@ def _solve(order: list[tuple[str, int, bool]], fall: list[int], total: int) -> l
     return [next(iter(s)) if len(s) == 1 else None for s in pairs_seen]
 
 
+def _solve_batch(jobs: list) -> list:
+    """Innings shapes solved one after another (on a helper: cores.py)."""
+    out = []
+    for order, fall, total in jobs:
+        try:
+            out.append(_solve(list(order), list(fall), total))
+        except RecursionError:
+            out.append([None] * (len(fall) + 1))
+    return out
+
+
+SOLVE_FEW = 400     # fewer innings shapes than this to solve are done here (starting helpers costs a second or two)
+
+
 def stands(career, ids) -> pd.DataFrame:
     """One row per partnership in these matches: wicket (1 = opening stand), runs,
     score at the start and end, unbroken, and the two batters (`known` False when
@@ -135,6 +149,23 @@ def _all_stands(career) -> pd.DataFrame:
     # the same innings shape is only solved once, ever: answers are kept on disk under their own inputs (keep.py)
     solved = KEEP.memo("stands")
     known = len(solved)
+    # many new shapes (a first start, or an update to how partnerships are worked out): solved on all cores first
+    todo = {}
+    for mid, no, runs_ in zip(inn.match_id, inn.innings_no, inn.runs):
+        key = (mid, no)
+        fall = falls.get(key, [])
+        if key in batted and key not in retired:
+            order = orders.get(key, [])
+            if sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
+                sk = (tuple(order), tuple(fall), int(runs_))
+                if sk not in solved:
+                    todo[sk] = None
+    if todo:
+        from .cores import helpers_for, share_out
+        jobs = list(todo)
+        got = share_out(_solve_batch, jobs, helpers_for(len(jobs), SOLVE_FEW))
+        if got is not None:
+            solved.update(zip(jobs, got))
     rows = []
     for mid, no, team, opp, runs_, all_out in zip(inn.match_id, inn.innings_no, inn.team, inn.opposition, inn.runs,
                                                    inn.all_out):

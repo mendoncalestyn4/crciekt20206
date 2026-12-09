@@ -103,17 +103,21 @@ def _first_season(career, rows: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return d._p == lo, counted
 
 
-def _halves(career) -> pd.Series:
-    """For each (match, team) league game: "early" or "late" in that team's season (the first half has the odd game)."""
+def _halves(career) -> dict:
+    """For each (match, team) league game: "early" or "late" in that team's season (the first half has the odd game).
+    (One sort and one pass: each team's season in date order, the same as sorting each season on its own.)"""
     g = TP.games(career, career.matches.match_id)
-    g = g[~g.knockout]
+    g = g[~g.knockout].sort_values(["date", "match_id"], kind="stable")
+    seasons: dict = {}
+    for sec, sea, team, mid in zip(g.section, g.season, g.team, g.match_id):
+        if not (pd.isna(sec) or pd.isna(sea) or pd.isna(team)):     # (as a grouping leaves blanks out)
+            seasons.setdefault((sec, sea, team), []).append(mid)
     out = {}
-    for (_, _, team), x in g.groupby(["section", "season", "team"]):
-        x = x.sort_values(["date", "match_id"], kind="stable")
-        h = len(x) // 2
-        for i, mid in enumerate(x.match_id):
-            out[(mid, team)] = "early" if i < len(x) - h else "late"
-    return pd.Series(out, dtype=object)
+    for (_, _, team), mids in seasons.items():
+        h = len(mids) // 2
+        for i, mid in enumerate(mids):
+            out[(mid, team)] = "early" if i < len(mids) - h else "late"
+    return out
 
 
 def tag(career, ids):

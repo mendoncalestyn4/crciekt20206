@@ -64,8 +64,8 @@ def routes(kind: str) -> list[tuple[str, dict]]:
 def inductions(career, section: str) -> pd.DataFrame:
     """Everyone inducted in a competition, earliest first: player, team, date, match_id, route (what took him in),
     also (other routes reached since), and his figures there now."""
-    from .keep import on_career
-    return on_career(career, ("hall_inductions", section), lambda: _inductions(career, section))
+    from .keep import on_disk   # kept on disk too, across updates that don't change how it's worked out
+    return on_disk(career, ("hall_inductions", section), lambda: _inductions(career, section), ("ccstats.hall",))
 
 
 def _inductions(career, section: str) -> pd.DataFrame:
@@ -166,8 +166,8 @@ def duos(career, ids, n: int = 15) -> pd.DataFrame:
 def firsts(career, team: str) -> pd.DataFrame:
     """A team's firsts and its players' firsts, oldest first: date, kind (team / player), what, who, match_id, section.
     Kept with the career."""
-    from .keep import on_career
-    return on_career(career, ("hall_firsts", team), lambda: _firsts(career, team))
+    from .keep import on_disk
+    return on_disk(career, ("hall_firsts", team), lambda: _firsts(career, team), ("ccstats.hall",))
 
 
 def _firsts(career, team: str) -> pd.DataFrame:

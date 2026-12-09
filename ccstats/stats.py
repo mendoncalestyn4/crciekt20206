@@ -181,6 +181,17 @@ def _safe(a, b):
     return a / b if b else np.nan
 
 
+def _teams_of(rows: pd.DataFrame, keys: list[str], index: pd.Index) -> list[str]:
+    """Each key's teams, 'England / Lions' (sorted, each once), in the order of `index` (one pass, not a sum per
+    player)."""
+    if keys == ["player", "team"]:
+        return [t for _, t in index]
+    seen: dict = {}
+    for k, t in zip(rows[keys[0]], rows.team):
+        seen.setdefault(k, set()).add(t)
+    return [" / ".join(sorted(seen[k])) for k in index]
+
+
 def player_tables(career, scope: Scope | None = None, by_team: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Baseline]:
     """Batting, bowling and fielding tables (one row per player, or per
     player and team when `by_team`) plus the scope's baseline."""
@@ -209,8 +220,8 @@ def player_tables(career, scope: Scope | None = None, by_team: bool = False) -> 
     base_sr = _safe(tot_runs, tot_balls) * 100
     base_avg = _safe(tot_runs, tot_outs)
 
-    appearances = bat_scope.groupby(keys).agg(matches=("match_id", "nunique"),
-                                             teams=("team", lambda s: " / ".join(sorted(set(s)))))
+    appearances = bat_scope.groupby(keys).agg(matches=("match_id", "nunique"))
+    appearances["teams"] = _teams_of(bat_scope, keys, appearances.index)
     g = batted.assign(
         fifty=(batted.runs >= 50) & (batted.runs < 100), hundred=batted.runs >= 100,
         duck=(batted.runs == 0) & batted.out, bdry=4 * batted.fours + 6 * batted.sixes,
@@ -265,14 +276,15 @@ def player_tables(career, scope: Scope | None = None, by_team: bool = False) -> 
     w = gb.agg(innings=("balls", "size"), balls=("balls", "sum"), runs=("runs", "sum"), wickets=("wickets", "sum"),
                dots=("dots", "sum"), dot_balls=("dot_balls", "sum"), maidens=("maidens", "sum"),
                maiden_overs=("maiden_overs", "sum"), hauls=("haul", "sum"), five_fors=("five", "sum"),
-               counted_in_balls=("counted_in_balls", "max"), teams=("team", lambda s: " / ".join(sorted(set(s)))))
-    best = bw.sort_values("_best").groupby(keys).tail(1).set_index(keys)
-    w["best"] = [f"{int(best.loc[i, 'wickets'])}/{int(best.loc[i, 'runs'])}" for i in w.index]
+               counted_in_balls=("counted_in_balls", "max"))
+    w["teams"] = _teams_of(bw, keys, w.index)
+    best = bw.sort_values("_best").groupby(keys).tail(1).set_index(keys).reindex(w.index)
+    w["best"] = [f"{int(x)}/{int(y)}" for x, y in zip(best.wickets, best.runs)]
     # best match figures (multi-day matters most)
     bm = bw.groupby(keys + ["match_id"])[["wickets", "runs"]].sum().reset_index()
     bm["_best"] = bm.wickets * 1000 - bm.runs
-    bm = bm.sort_values("_best").groupby(keys).tail(1).set_index(keys)
-    w["best_match"] = [f"{int(bm.loc[i, 'wickets'])}/{int(bm.loc[i, 'runs'])}" for i in w.index]
+    bm = bm.sort_values("_best").groupby(keys).tail(1).set_index(keys).reindex(w.index)
+    w["best_match"] = [f"{int(x)}/{int(y)}" for x, y in zip(bm.wickets, bm.runs)]
     w["ten_in_match"] = bw.groupby(keys + ["match_id"]).wickets.sum().ge(10).groupby(level=keys).sum() if len(bw) else 0
     w["economy"] = w.runs / w.balls * 6
     w["strike_rate"] = np.where(w.wickets > 0, w.balls / w.wickets.replace(0, np.nan), np.nan)

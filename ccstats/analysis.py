@@ -493,13 +493,17 @@ def nrr_innings(career, ids) -> pd.DataFrame:
     inn = career.innings[career.innings.match_id.isin(m.match_id)].sort_values(["match_id", "innings_no"])
     bw = career.bowling[career.bowling.match_id.isin(m.match_id)]
     most = bw.groupby(["match_id", "innings_no"]).balls.max()  # the most balls any one bowler sent down
-    rain = m.set_index("match_id")["rain"] if "rain" in m else pd.Series(False, index=m.match_id)
-    info = m.set_index("match_id")
+    # (plain dictionaries, one pass over each table: a match's details, its innings in order)
+    most = dict(zip(most.index, most))
+    rain = dict(zip(m.match_id, m["rain"])) if "rain" in m else {}
+    info = {r.match_id: r for r in m.itertuples(index=False)}
+    by_match: dict = {}
+    for i in inn.itertuples():
+        by_match.setdefault(i.match_id, []).append(i)
     rows = []
-    for mid, g in inn.groupby("match_id", sort=False):
-        r = info.loc[mid]
+    for mid, g in by_match.items():
+        r = info[mid]
         quota = BALL_QUOTA[r.format]
-        g = list(g.itertuples())
         shortened = bool(rain.get(mid, False))
 
         def cut_short(i):  # stopped short of its overs, not bowled out, and not a chase that got there
@@ -528,48 +532,75 @@ def nrr_innings(career, ids) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=NRR_COLUMNS)
 
 
+TEAM_TABLE_COLUMNS = ["team", "played", "won", "lost", "drawn", "tied", "win_pct", "rpw_for", "rpw_against", "rr_for",
+                      "rr_against", "nrr", "first_innings_avg", "wkts_per_match", "conceded", "bowled", "taken",
+                      "fielded"]
+
+
 def team_table(career, ids, venue: str = "all") -> pd.DataFrame:
     """One row per team in the selected matches: results, runs per wicket,
     run rates and (limited overs) net run rate. `venue` = all / home / away,
-    from each team's own point of view."""
+    from each team's own point of view. (Worked out for every team at once: each match seen from each side.)"""
     m = career.matches[career.matches.match_id.isin(ids)]
-    inn = career.innings[career.innings.match_id.isin(ids)].merge(m[["match_id", "format", "home", "away", "neutral"]], on="match_id")
-    nrr_inn = nrr_innings(career, ids)
+    if m.empty:
+        return pd.DataFrame([], columns=TEAM_TABLE_COLUMNS)
+    rain = m["rain"].astype(bool) if "rain" in m else pd.Series(False, index=m.index)
+    sides = pd.concat([m.assign(_team=m.home, _at_home=True, _rain=rain),
+                       m.assign(_team=m.away, _at_home=False, _rain=rain)], ignore_index=True)
+    sides = sides.drop_duplicates(["match_id", "_team"])
+    if venue == "home":
+        sides = sides[sides._at_home & ~sides.neutral.astype(bool)]
+    elif venue == "away":
+        sides = sides[~sides._at_home & ~sides.neutral.astype(bool)]
+    if sides.empty:
+        return pd.DataFrame([], columns=TEAM_TABLE_COLUMNS)
+    t = sides._team
+    res = pd.DataFrame({"team": t, "played": 1, "won": sides.winner == t,
+                        "lost": (sides.winner != t) & (sides.winner != ""), "drawn": sides.result_type == "draw",
+                        "tied": sides.result_type == "tie", "limited": sides.format.isin(list(BALL_QUOTA))})
+    g = res.groupby("team").agg(played=("played", "sum"), won=("won", "sum"), lost=("lost", "sum"),
+                                drawn=("drawn", "sum"), tied=("tied", "sum"), limited=("limited", "all"))
+    whole = sides[(sides.result_type != "no result") & ~sides._rain.astype(bool)][["match_id", "_team"]]
+    keys = sides[["match_id", "_team"]]
+    inn = career.innings[career.innings.match_id.isin(ids)][["match_id", "team", "opposition", "innings_no", "runs",
+                                                             "wickets", "balls"]]
+    bat = inn.merge(keys, left_on=["match_id", "team"], right_on=["match_id", "_team"])
+    bowl = inn.merge(keys, left_on=["match_id", "opposition"], right_on=["match_id", "_team"])
+    first = bat[bat.innings_no == 1].merge(whole, on=["match_id", "_team"])
+    sb = bat.groupby("_team")[["runs", "wickets", "balls"]].sum()
+    sw = bowl.groupby("_team")[["runs", "wickets", "balls"]].sum()
+    nw = bowl.groupby("_team").size()
+    fm = first.groupby("_team").runs.agg(["sum", "size"])
+    q = nrr_innings(career, ids)
+    nf = q.merge(keys, left_on=["match_id", "team"], right_on=["match_id", "_team"]).groupby("_team")[["runs", "balls"]].sum()
+    na = q.merge(keys, left_on=["match_id", "opposition"], right_on=["match_id", "_team"]).groupby("_team")[["runs", "balls"]].sum()
+
+    def get(frame, team, col):
+        return int(frame.at[team, col]) if team in frame.index else 0
+
     rows = []
     for team in sorted(set(m.home) | set(m.away)):
-        mine = m[(m.home == team) | (m.away == team)]
-        if venue == "home":
-            mine = mine[(mine.home == team) & ~mine.neutral]
-        elif venue == "away":
-            mine = mine[(mine.away == team) & ~mine.neutral]
-        if mine.empty:
+        if team not in g.index:
             continue
-        i = inn[inn.match_id.isin(mine.match_id)]
-        bat, bowl = i[i.team == team], i[i.opposition == team]
-        # a first innings is only comparable when the game ran its course (not shortened by rain, not abandoned)
-        whole = mine[(mine.result_type != "no result") & ~mine.get("rain", pd.Series(False, index=mine.index))]
-        first = bat[(bat.innings_no == 1) & bat.match_id.isin(whole.match_id)]
-        q = nrr_inn[nrr_inn.match_id.isin(mine.match_id)]
-        nrr_for, nrr_against = q[q.team == team], q[q.opposition == team]
-        limited = mine.format.isin(list(BALL_QUOTA)).all()
-        n = len(mine)
+        n, won = int(g.at[team, "played"]), int(g.at[team, "won"])
+        br, bw_, bb = get(sb, team, "runs"), get(sb, team, "wickets"), get(sb, team, "balls")
+        wr, ww, wb = get(sw, team, "runs"), get(sw, team, "wickets"), get(sw, team, "balls")
+        nfr, nfb, nar, nab = get(nf, team, "runs"), get(nf, team, "balls"), get(na, team, "runs"), get(na, team, "balls")
+        fn = get(fm, team, "size")
         rows.append(dict(
-            team=team, played=n, won=int((mine.winner == team).sum()),
-            lost=int(((mine.winner != team) & (mine.winner != "")).sum()),
-            drawn=int((mine.result_type == "draw").sum()), tied=int((mine.result_type == "tie").sum()),
-            win_pct=float((mine.winner == team).mean() * 100),
+            team=team, played=n, won=won, lost=int(g.at[team, "lost"]),
+            drawn=int(g.at[team, "drawn"]), tied=int(g.at[team, "tied"]),
+            win_pct=float(np.float64(won) / n * 100),
             # no wickets or no balls: nothing to divide by, so no figure ("–"), never the runs themselves
-            rpw_for=_per(bat.runs.sum(), bat.wickets.sum()), rpw_against=_per(bowl.runs.sum(), bowl.wickets.sum()),
-            rr_for=_per(bat.runs.sum(), bat.balls.sum(), 6), rr_against=_per(bowl.runs.sum(), bowl.balls.sum(), 6),
-            nrr=(nrr_for.runs.sum() / max(nrr_for.balls.sum(), 1) - nrr_against.runs.sum() / max(nrr_against.balls.sum(), 1)) * 6
-            if limited else np.nan,
-            first_innings_avg=first.runs.mean() if len(first) else np.nan,
-            wkts_per_match=bowl.wickets.sum() / n,
+            rpw_for=_per(np.int64(br), np.int64(bw_)), rpw_against=_per(np.int64(wr), np.int64(ww)),
+            rr_for=_per(np.int64(br), np.int64(bb), 6), rr_against=_per(np.int64(wr), np.int64(wb), 6),
+            nrr=(np.int64(nfr) / max(np.int64(nfb), 1) - np.int64(nar) / max(np.int64(nab), 1)) * 6
+            if bool(g.at[team, "limited"]) else np.nan,
+            first_innings_avg=np.float64(get(fm, team, "sum")) / fn if fn else np.nan,
+            wkts_per_match=np.int64(ww) / n,
             # what the bowling figures are made from (for "how it's worked out")
-            conceded=int(bowl.runs.sum()), bowled=int(bowl.balls.sum()), taken=int(bowl.wickets.sum()), fielded=len(bowl)))
-    return pd.DataFrame(rows, columns=["team", "played", "won", "lost", "drawn", "tied", "win_pct", "rpw_for", "rpw_against",
-                                       "rr_for", "rr_against", "nrr", "first_innings_avg", "wkts_per_match", "conceded",
-                                       "bowled", "taken", "fielded"])
+            conceded=wr, bowled=wb, taken=ww, fielded=int(nw.get(team, 0))))
+    return pd.DataFrame(rows, columns=TEAM_TABLE_COLUMNS)
 
 
 def _per(top, bottom, times: float = 1) -> float:

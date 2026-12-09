@@ -26,10 +26,18 @@ def records(career, ids, top: int = 10) -> dict[str, pd.DataFrame]:
     def finish(name, d, holder, value, sort, team, against, ascending=False, rank_by=None):
         if d.empty:
             return
-        f = pd.DataFrame({"holder": list(holder), "value": list(value), "sort": list(sort), "team": list(team),
-                          "against": list(against), "date": list(d.date), "match_id": list(d.match_id),
-                          "source": list(d.source),
-                          "_r": list(rank_by) if rank_by is not None else list(sort)})
+        # the top rows found first, from the two numbers they're ordered by; only those rows are then made up
+        keys = pd.DataFrame({"sort": list(sort), "date": list(d.date)})
+        at = keys.sort_values(["sort", "date"], ascending=[ascending, True]).head(top).index.to_numpy()
+
+        def pick(x):
+            return x.iloc[at].tolist() if isinstance(x, pd.Series) else [x[i] for i in at]
+        sort_ = keys["sort"].iloc[at].tolist()
+        f = pd.DataFrame({"holder": pick(holder), "value": pick(list(value) if not isinstance(value, (list, pd.Series))
+                                                             else value),
+                          "sort": sort_, "team": pick(team), "against": pick(against), "date": pick(d.date),
+                          "match_id": pick(d.match_id), "source": pick(d.source),
+                          "_r": pick(rank_by) if rank_by is not None else sort_})
         f = f.sort_values(["sort", "date"], ascending=[ascending, True]).head(top)  # equal: the earlier one first
         # the rank is on the number the record is (150* and 150 share it; 60 wickets whatever they cost)
         f.insert(0, "rank", f["_r"].rank(method="min", ascending=ascending).astype(int))
