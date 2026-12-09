@@ -80,6 +80,6 @@ def test_every_part_of_my_team_is_named_for_the_working_marks():
     import re
     from pathlib import Path
     from server import myteam
-    text = (Path(__file__).resolve().parent.parent / "server" / "myteam.py").read_text()
+    text = (Path(__file__).resolve().parent.parent / "server" / "myteam.py").read_text(encoding="utf-8")
     body = text[text.index("def page(career, team"):text.index("def scouting(")]
     assert re.findall(r'piece\("(\w+)"', body) == myteam.PIECES

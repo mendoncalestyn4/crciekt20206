@@ -292,7 +292,7 @@ def test_with_no_code_to_look_at_every_update_works_everything_out_afresh(monkey
 
 def test_the_program_build_writes_each_modules_stamp():
     from pathlib import Path
-    text = (Path(__file__).resolve().parent.parent / "tools" / "build_program.py").read_text()
+    text = (Path(__file__).resolve().parent.parent / "tools" / "build_program.py").read_text(encoding="utf-8")
     assert '"modules": module_prints(ROOT)' in text
 
 

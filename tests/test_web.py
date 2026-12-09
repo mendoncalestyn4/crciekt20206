@@ -19,9 +19,9 @@ from serverkit import FIXTURES, LATEST, Live, chrome, make_pc
 sync_api = pytest.importorskip("playwright.sync_api")
 
 WEB = Path(__file__).parent.parent / "web" / "dist"
-FIT = (Path(__file__).parent / "fit_rules.js").read_text()
+FIT = (Path(__file__).parent / "fit_rules.js").read_text(encoding="utf-8")
 # every number and word lined up with its column heading (your request and choice of 1 December: centred)
-ALIGN = (Path(__file__).parent / "align_rules.js").read_text()
+ALIGN = (Path(__file__).parent / "align_rules.js").read_text(encoding="utf-8")
 CHROME = chrome()
 PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bethell", "/players/J Bethell?view=overview",
          "/players/J Bethell?view=bowling", "/players/J Bethell?view=story", "/players/K Rabada", "/matches", "/teams", "/teams?tab=How they win", "/teams?tab=Season",

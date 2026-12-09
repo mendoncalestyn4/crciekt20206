@@ -96,7 +96,7 @@ def test_kept_on_this_pc_across_restarts(pc, web):
         s.post("/api/problems", {"report": {"where": "/inbox", "what": "Error: kept"}})
     finally:
         s.stop()
-    assert json.loads((pc[0].root / "problems.json").read_text())[0]["what"] == "Error: kept"
+    assert json.loads((pc[0].root / "problems.json").read_text(encoding="utf-8"))[0]["what"] == "Error: kept"
     s = Live(create_app(pc[0], web=web, watch_every=0))
     try:
         assert [p["what"] for p in s.json("/api/problems")["problems"]] == ["Error: kept"]
