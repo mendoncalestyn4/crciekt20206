@@ -94,8 +94,10 @@ export function Tile({ span, rows, title, right, className, style, children, not
   return (
     <div ref={box} className={`t ${className ?? ""}`} style={{ gridColumn: `span ${span}`, ...(rows ? { gridRow: `span ${rows}` } : {}), ...style }}>
       <button className="savepic" onClick={save} title="Save this tile as a picture" aria-label="Save picture">{saving ? "Saving…" : "⤓ Save picture"}</button>
-      {title != null && <div className="tt"><span className="tl">{title}{notes && <button className={`nb${open ? " on" : ""}`} aria-expanded={open}
-        aria-label="What this shows" title="What this shows" onClick={() => setOpen((x) => !x)}>ⓘ</button>}</span>{right != null && <span className="tr">{right}</span>}</div>}
+      {/* the ⓘ beside the title, not inside it: the title's own text stays only the title (read by "save picture" and the tests) */}
+      {title != null && <div className="tt"><span className="tlw"><span className="tl">{title}</span>{notes && <button className={`nb${open ? " on" : ""}`}
+        aria-expanded={open} aria-label="What this shows" title="What this shows" onClick={() => setOpen((x) => !x)}>ⓘ</button>}</span>
+        {right != null && <span className="tr">{right}</span>}</div>}
       {notes && open && <div className="tnote" role="note">{said}</div>}
       {children}
     </div>

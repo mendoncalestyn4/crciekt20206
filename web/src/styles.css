@@ -72,6 +72,7 @@ a { color: inherit; }
   flex-wrap: wrap; row-gap: 2px; }
 .tl, .tr { font: 400 29px 'Bebas Neue'; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .tl { display: flex; align-items: center; gap: 8px; }
+.tlw { display: flex; align-items: center; min-width: 0; }
 /* (the side note stays on one line, moving under the title when it doesn't fit beside it, and wraps only when it is
    wider than the whole tile: found on the owner's save, a long one ran past a half-width tile's edge) */
 .tr { margin-left: auto; text-align: right; max-width: 100%; }
