@@ -39,6 +39,15 @@ def _first_of(pairs) -> dict:
 
 
 def games(career, ids) -> pd.DataFrame:
+    """`_games` kept for this career and these matches (My team asks for the same ones many times over): a copy each
+    time, so a caller changing it never changes the kept one."""
+    from .keep import ids_key, on_career
+    if not hasattr(career, "matches"):
+        return _games(career, ids)
+    return on_career(career, ("games", ids_key(ids)), lambda: _games(career, ids)).copy()
+
+
+def _games(career, ids) -> pd.DataFrame:
     """One row per team per match: who they played, where, the result from their
     side, whether they batted first, the first-innings score (and the target in a
     one-innings game), and whether it was a close game (won by under 10 runs or by
