@@ -35,8 +35,12 @@ picks while the speed work goes on, and the notes are built once per kind of box
       ✓ deep8d on the new save, 20 matches added one at a time (with other checks running): no page grew steadily
       slower from the first matches to the last (My team 0.33 s -> 0.24 s, Records 24 s -> 19 s, a player 7.6 s ->
       8.7 s, the rest within noise); then Records 17 s -> 4.8 s and Rankings 14 s -> 7.9 s after new matches (9 December)
-- [ ] The very first page after a cold start (187 s on the owner's save) and every first open in section 24 timed
-      before and after, the seconds reported
+- [x] The very first page after a cold start (187 s on the owner's save) and every first open in section 24 timed
+      before and after, the seconds reported — ✓ old save, fresh start: My team's first tiles 0.9 s, the whole page
+      42 s (was 187 s); after a normal restart every page about 0.1 s. New save (5,441 matches): the career open in
+      11.5 s, My team whole in 31 s; after a restart, open 0.3 s and every page 0.2 s or less. After 25 new matches
+      (isolated): My team 25 s -> 18 s, Records 17 s -> 5 s, Rankings 14 s -> 8 s; with the site's getting-ready
+      finished, My team 0.3 s after each new match
 - [x] No limit on the saved work's disk space (the owner's answer) — ✓ nothing in keep.py trims the saved work; only
       the server log is moved aside past 1 MB
 - [ ] Checks: every page on a copy of the owner's career worked out the fast way and from scratch, every number equal;
