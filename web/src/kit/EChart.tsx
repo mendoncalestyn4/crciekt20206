@@ -39,14 +39,21 @@ export function adapt(input: Option, width = 0, height = 0): Option {
     if (!opt[key]) continue;
     const axes = ([] as Option[]).concat(opt[key]).map((a) => {
       const ax = { ...a };
+      // every axis's words at least the floor (12 pixels on screen), however many labels it has
+      if (ax.axisLabel?.show !== false) ax.axisLabel = { ...(ax.axisLabel ?? {}), fontSize: Math.max(ax.axisLabel?.fontSize ?? 12, ts(0)) };
+      // a date axis prints each new month or year in bold through its own style ("primary"), which ignored the size: the same
+      // size and typeface as the other labels
+      if (ax.type === "time" && ax.axisLabel) ax.axisLabel = { ...ax.axisLabel, rich: { ...(ax.axisLabel.rich ?? {}),
+        primary: { fontWeight: "bold", fontSize: ax.axisLabel.fontSize, fontFamily: ax.axisLabel.fontFamily, color: ax.axisLabel.color } } };
       if (ax.axisLabel && ax.axisLabel.fontFamily === "Bebas Neue" && !ax.axisLabel.formatter) ax.axisLabel = { ...ax.axisLabel, formatter: wide };
       const n = (ax.data ?? []).length;
       if (key === "xAxis" && ax.type === "category" && ax.show !== false && width && n) slot = (width * 0.86) / n;   // each bar's room
       if (ax.type === "category" && ax.show !== false && n <= 12 && ax.axisLabel) {
-        let fs: number = ax.axisLabel.fontSize ?? 12, every = true;
+        // (never under the words' floor, 12 pixels on screen: where they still can't fit, ECharts shows every other one)
+        let fs: number = Math.max(ax.axisLabel.fontSize ?? 12, ts(0)), every = true;
         if (key === "xAxis" && width && n) {   // every label shown, shrunk to fit its slot; if it still can't, ECharts skips some
           const longest = Math.max(...(ax.data as unknown[]).map((d) => Math.max(...String(d).split("\n").map((l) => l.length))), 1);
-          if (longest * fs * 0.6 > slot - 4) fs = Math.max(10, Math.floor((slot - 4) / (longest * 0.6)));
+          if (longest * fs * 0.6 > slot - 4) fs = Math.max(ts(0), Math.floor((slot - 4) / (longest * 0.6)));
           every = longest * fs * 0.6 <= slot - 2;
         }
         ax.axisLabel = { ...ax.axisLabel, fontSize: fs, ...(every ? { interval: 0, hideOverlap: false } : { hideOverlap: true }) };

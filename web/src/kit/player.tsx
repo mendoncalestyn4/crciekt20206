@@ -55,7 +55,7 @@ export function PairedBars({ rows, me, unit = "", dec = 1, others = "Everyone he
         { type: "bar", name: me, data: rows.map((r) => r.me), barGap: "15%", itemStyle: { color: t.led, borderRadius: 0 },
           label: { show: true, position: "right", ...L.VAL(15), formatter: (p: { value: number | null }) => (p.value == null ? "" : `${fx(+p.value, dec)}${unit}`) } },
         { type: "bar", name: others, data: rows.map((r) => r.all), itemStyle: { color: t.grey, borderRadius: 0 },
-          label: { show: true, position: "right", color: t.dim, fontFamily: "Inter", fontSize: 12, formatter: (p: { value: number | null }) => (p.value == null ? "" : `${fx(+p.value, dec)}${unit}`) } },
+          label: { show: true, position: "right", color: t.dim, fontFamily: "Inter", fontSize: ts(8), formatter: (p: { value: number | null }) => (p.value == null ? "" : `${fx(+p.value, dec)}${unit}`) } },
       ],
     };
   }, [t, rows, me, unit, dec, others]);

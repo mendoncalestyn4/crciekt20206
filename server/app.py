@@ -222,7 +222,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         except ValueError:
             size = 0
         if kind not in ("team", "comp") or size not in LOGO_SIZES:
-            return _error("Ask for a team or comp logo, 12 to 240 pixels.", 400)
+            return _error(f"Ask for a team or comp logo, {LOGO_SIZES[0]} to {LOGO_SIZES[-1]} pixels.", 400)
         page = request.query_params.get("page", "")
         dark = (await anyio.to_thread.run_sync(site.theme))["dark"] if page not in ("dark", "light") else page == "dark"
         data = await anyio.to_thread.run_sync(_logo, kind, name, size, dark)

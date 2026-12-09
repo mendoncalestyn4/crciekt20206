@@ -196,7 +196,9 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
         for d, x in (g.groupby(g.date.dt.day) if len(g) else []):
             tip = "\n".join(f"{r.home} v {r.away} · {r.result}" for r in x.itertuples())
             r0 = x.iloc[0]
-            days[int(d)] = [dict(kind="N", text="1 game" if len(x) == 1 else f"{len(x)} games", tip=tip,
+            # the small month has room for the number only (the words at the size picked in stage 6 don't fit); the
+            # big month and the hover say it in full
+            days[int(d)] = [dict(kind="N", text=str(len(x)), long="1 game" if len(x) == 1 else f"{len(x)} games", tip=tip,
                                  id=r0.match_id if len(x) == 1 else None,
                                  games=[dict(id=r.match_id, text=f"{r.home} v {r.away}", result=r.result) for r in x.itertuples()])]
     else:

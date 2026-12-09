@@ -109,8 +109,23 @@ def test_every_page_opens_cleanly_and_fits(browser, site, path):
         assert pg.locator("nav.rail a.nav").count() == 10   # with the Inbox
         broken = pg.evaluate("[...document.images].filter(i => i.complete && i.naturalWidth === 0 && i.style.display !== 'none').length")
         assert broken == 0
+        assert pg.evaluate(SMALL_WORDS) == []
     finally:
         pg.close()
+
+
+# no word on screen smaller than 12 pixels at the size picked (the owner, 3 December: "if the words seem too small,
+# just those things make it bigger"), page words and chart words alike
+SMALL_WORDS = """() => { const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, out = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) { const n = walk.currentNode, el = n.parentElement;
+    if (!n.textContent.trim() || !el || !el.offsetParent || el.closest('svg')) continue;
+    const fs = parseFloat(getComputedStyle(el).fontSize) * z;
+    if (fs < 11.9) out.push(n.textContent.trim().slice(0, 30) + ' @' + fs.toFixed(1)); }
+  for (const tx of document.querySelectorAll('svg text')) { if (!tx.textContent.trim()) continue;
+    const fs = parseFloat(getComputedStyle(tx).fontSize) * z;
+    if (fs < 11.9) out.push('chart: ' + tx.textContent.trim().slice(0, 30) + ' @' + fs.toFixed(1)); }
+  return out.slice(0, 8); }"""
 
 
 @pytest.mark.parametrize("which", ["empty", "one match"])
@@ -406,7 +421,9 @@ def test_a_chart_tile_saves_itself_as_a_picture(browser, site, tmp_path):
     clear = tile.evaluate("""t => { const b = t.querySelector(':scope > .savepic').getBoundingClientRect(),
         h = t.querySelector(':scope > .tt'); return !h || b.bottom <= h.getBoundingClientRect().top + 0.5; }""")
     assert clear, "the button covers the tile's title row"
-    w, h = tile.evaluate("t => { const r = t.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }")
+    # the tile's own size, before the whole-page size picked in Settings (stage 6) is applied
+    w, h = tile.evaluate("t => { const r = t.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;"
+                         " return [Math.ceil(r.width / z), Math.ceil(r.height / z)]; }")
     with pg.expect_download() as dl:
         btn.click()
     d = dl.value
@@ -734,13 +751,16 @@ def test_the_size_picked_in_settings(browser, site):
 
 
 @pytest.mark.parametrize("path,k", [("/", 1.75), ("/teams/England", 1.75), ("/teams/preview", 1.75), ("/fixtures", 2.5),
-                                    ("/matches", 2.5), ("/teams/vs", 2.5)])
+                                    ("/matches?team=India", 2.5), ("/teams/vs?a=India&b=England", 2.5)])
+# (the list and the pair fixed to sides with logos: another test adds matches between sides that have none)
 # (team leaders, 300%, and league tables, 175%, have no pictures in the test career: checked on the owner's save)
 def test_each_places_logos_at_the_size_picked(browser, site, path, k):
     """The logo sizes the owner picked from the pictures (3 December): each logo on the page is drawn k times its size,
     a clear gap beside it, and nothing spills."""
     pg, said = open_page(browser, site, path)
     try:
+        # the logos come with the list of logo files, which can arrive after the page says it's ready
+        pg.wait_for_function("() => [...document.querySelectorAll('img.lg')].some(i => i.offsetParent)", timeout=20000)
         got = pg.evaluate("""() => [...document.querySelectorAll('img.lg')].filter(i => i.offsetParent).map(i => +i.getAttribute('width'))""")
         assert got, "no logos on the page"
         base = {12, 26, 28, 32, 36, 38, 40, 44, 48, 52, 64, 82, 96, 124, 180}

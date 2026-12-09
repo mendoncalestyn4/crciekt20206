@@ -210,7 +210,7 @@ export function FormLine({ results, form, big = false, height }: { results: Resu
     const early = w.map((v, i) => (i <= N - 1 ? v : null)), solid = w.map((v, i) => (ready(i) ? v : null));
     const mk = (i: number, word: string) => ({ coord: [i, w[i]], symbol: "circle", symbolSize: big ? 12 : 7,
       itemStyle: { color: t.ink, borderColor: t.led, borderWidth: big ? 3 : 2 },
-      label: { show: big, position: i === now ? "right" : "top", formatter: `${word} ${w[i]}%`, color: t.ink, fontFamily: "Inter", fontWeight: 600, fontSize: 13, distance: 8 } });
+      label: { show: big, position: i === now ? "right" : "top", formatter: `${word} ${w[i]}%`, color: t.ink, fontFamily: "Inter", fontWeight: 600, fontSize: ts(9), distance: 8 } });
     const marks = [];
     if (ready(now) && w[now] != null) marks.push(mk(now, "now"));
     if (form.best != null && form.best !== now) marks.push(mk(form.best, "best"));
@@ -235,7 +235,7 @@ export function FormLine({ results, form, big = false, height }: { results: Resu
         return r ? `${day(r.date)} v ${r.opp}: ${r.result}${w[p.dataIndex] != null ? ` · last five ${w[p.dataIndex]}% won` : ""}` : ""; } },
       xAxis: [{ type: "category", data: cats, gridIndex: 0, show: false },
         { type: "category", data: cats, gridIndex: 1, show: big, ...L.AX, axisLine: { show: false }, splitLine: { show: false },
-          axisLabel: { ...L.AX.axisLabel, fontSize: 12, margin: 8, ...(n <= 16 ? { interval: 0 } : { hideOverlap: true }) } },
+          axisLabel: { ...L.AX.axisLabel, fontSize: ts(8), margin: 8, ...(n <= 16 ? { interval: 0 } : { hideOverlap: true }) } },
         { type: "value", min: -0.5, max: n - 0.5, gridIndex: 1, show: false }],
       yAxis: [{ type: "value", min: 0, max: 100, interval: 20, gridIndex: 0, show: big, ...L.AX, axisLabel: { ...L.AX.axisLabel, formatter: (v: number) => `${v}%` } },
         { type: "value", min: 0, max: 1, gridIndex: 1, show: false }],
@@ -251,7 +251,7 @@ export function FormLine({ results, form, big = false, height }: { results: Resu
           markPoint: { silent: true, data: marks } },
         { type: "scatter", xAxisIndex: 2, yAxisIndex: 1, symbolSize: big ? 28 : 10, z: 4,
           data: results.map((r, i) => ({ value: [i, big ? 0.32 : 0.5], itemStyle: { color: lamp(r.outcome) } })),
-          label: { show: big, formatter: (p: { dataIndex: number }) => results[p.dataIndex]?.outcome ?? "", color: "#0b1b3d", fontFamily: "Inter", fontWeight: 700, fontSize: 12 },
+          label: { show: big, formatter: (p: { dataIndex: number }) => results[p.dataIndex]?.outcome ?? "", color: "#0b1b3d", fontFamily: "Inter", fontWeight: 700, fontSize: ts(8) },
           markArea: big ? { silent: true, data: form.groups.map((g, k) => { const col = g.won > g.lost ? t.win : g.won < g.lost ? t.loss : t.grey;
             return [{ coord: [g.start - 0.42, 0.86], itemStyle: { color: col }, label: { show: named[k], position: "top", formatter: word(g), color: col, fontFamily: "Bebas Neue", fontSize: 17, distance: 3 } },
               { coord: [g.end + 0.42, 0.93] }]; }) } : undefined },
@@ -324,7 +324,7 @@ export function StrengthDots({ rows, lanes, height = 360, who }: { rows: Strengt
       grid: G,
       tooltip: { ...L.TT, formatter: (p: { data: { name: string; gap: number } }) => `${p.data.name}: rated ${p.data.gap > 0 ? `${p.data.gap} above ${who ?? "you"}` : p.data.gap < 0 ? `${-p.data.gap} below ${who ?? "you"}` : "level"}` },
       xAxis: { type: "value", ...L.AX, min: -gapMax, max: gapMax, interval: step, name: axisName,
-        nameLocation: "middle", nameGap: 34, nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: 13 }, splitLine: { lineStyle: { color: t.split } } },
+        nameLocation: "middle", nameGap: 34, nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(9) }, splitLine: { lineStyle: { color: t.split } } },
       // the dots sit on a value axis; the format names come from a category axis whose rows line up with it
       yAxis: [{ type: "value", min: -0.5, max: lanes.length - 0.5, show: false },
         { type: "category", data: lanes.map(fmtOf), position: "left", ...L.AX, splitLine: { show: false }, axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15) } }],
