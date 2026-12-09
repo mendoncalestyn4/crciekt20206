@@ -1824,3 +1824,7 @@ first) are what this needs. The aim: a new match never makes the page you're on 
   beside it with a clear gap):** My team 175%, match summary 125%, team page 175%, league table 175%, opponent preview
   175%; matches list, fixtures, team vs team, team leaders and trophy cabinets bigger still (pictures at 175 to 250%
   shown for the owner's pick).
+- **Speed target (9 December, the owner: "try to get it as instant as you can"):** aim for every page to feel instant:
+  the program open and its first page on screen within a few seconds (not 3 minutes); any page you open showing at
+  once (well under a second once worked out, a "working…" only where a chart is still being worked out); a new
+  match never making the page you're on wait. Every number stays exactly the same; times before and after reported.
