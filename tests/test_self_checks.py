@@ -240,3 +240,15 @@ def test_a_wrong_margin_in_a_two_innings_match_is_caught_never_read_as_the_rain_
     one.margin_note = ""
     _check_margin(one)
     assert one.margin_note.startswith("Rain-affected")
+
+
+def test_the_check_after_new_matches_says_where_a_page_differs():
+    # (9 December) a difference found by the check is noted with the first place it differs, so its cause can be found
+    from server.quickcheck import first_difference, same_text
+    a = same_text({"bat": {"form": {"best": "176 off 224", "rows": [1, 2]}}, "name": "X"})
+    assert first_difference(a, a) == ""
+    b = same_text({"bat": {"form": {"best": "175 off 224", "rows": [1, 2]}}, "name": "X"})
+    assert first_difference(a, b) == '/bat/form/best: "176 off 224" (quick) v "175 off 224" (full redo)'
+    c = same_text({"bat": {"form": {"best": "176 off 224", "rows": [1, 2, 3]}}, "name": "X"})
+    assert first_difference(a, c) == "/bat/form/rows (length): 2 (quick) v 3 (full redo)"
+    assert first_difference(a, same_text({"name": "X"})).startswith('/bat: {"form"')
