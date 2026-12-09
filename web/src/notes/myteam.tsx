@@ -64,7 +64,7 @@ export function nextUpNote(d: MyTeam): ReactNode {
   if (!n) return <P>Your next match and the series under way, from the schedule you add on Fixtures. Nothing is shown until
     there's a schedule for {d.team}.</P>;
   return <>
-    <P>From your schedule on Fixtures: {n.played} of {n.total} scheduled games played. The next game, where and when, and
+    <P>From your schedule on Fixtures: {n.played} of {n.total} scheduled games played. The next game, where and when, and{" "}
       {poss(d.team)} chances: win / draw (multi-day only) / lose. They start from the two sides' team ratings (Elo) in that
       format, then are nudged by recent form, head to head and home ground, each nudge capped so none can swing it far on
       its own.</P>
@@ -111,7 +111,7 @@ export function formNote(f: { section: string; form: { n: number; trend: { now: 
   const tr = f.form.trend;
   return <>
     <P>{f.section}: after each match, the share of the last {f.form.n} matches won (wins and defeats only: draws and no
-      results leave it as it was), so the line rises with a good run and falls with a bad one; the first {f.form.n - 1}
+      results leave it as it was), so the line rises with a good run and falls with a bad one; the first {f.form.n - 1}{" "}
       matches are still building up.</P>
     {tr && tr.now != null ? <P>Now: <b>{tr.now}%</b> of the last {f.form.n} won{tr.prev != null ? <>, against {tr.prev}% in the {f.form.n} before</> : null}.
       The best and worst runs of {f.form.n} are marked; each series is shaded with its score.</P> : null}
@@ -256,7 +256,7 @@ export function notesNote(): ReactNode {
 export function careerNote(d: MyTeam): ReactNode {
   const c = d.career;
   if (!c) return null;
-  return <P>The whole career, every team and competition: {plural(c.matches, "match", "matches")} in {plural(c.sections, "competition")}
+  return <P>The whole career, every team and competition: {plural(c.matches, "match", "matches")} in {plural(c.sections, "competition")}{" "}
     over {plural(c.seasons, "season")}, {plural(c.players, "player")}, {c.runs.toLocaleString("en-GB")} runs and
     {" "}{c.wickets.toLocaleString("en-GB")} wickets.</P>;
 }

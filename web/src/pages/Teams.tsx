@@ -13,7 +13,7 @@ import { NO_MATCHES, rnd, fx } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
-import { chartNote, gridNote } from "../notes/common";
+import { chartNote, gridNote, poss } from "../notes/common";
 import { useTheme } from "../theme";
 
 const VENUES: [string, string][] = [["Overall", "all"], ["Home", "home"], ["Away", "away"]];
@@ -78,7 +78,12 @@ export function Teams() {
           {(h.elsewhere ?? []).length > 0 && <div className="field">{h.elsewhere!.map((s) => (
             <button key={s} className="btn quiet" onClick={() => set({ section: s, venue: "" })}>Show {s}</button>))}</div>}
         </Tile> : <>
-          <Tile span={12} title={scope} right={p.venue === "all" ? undefined : `${vlabel} games`}>
+          <Tile span={12} title={scope} right={p.venue === "all" ? undefined : `${vlabel} games`} note={<>
+            <p>{poss(p.team)} record in the games picked above{p.venue === "all" ? "" : ` (${vlabel.toLowerCase()} games only)`}: each figure, then the last 5
+              results, oldest first (W won, L lost, D drawn, T tied). Win % is out of every game played: a draw or tie is a game not won. Point at a
+              figure for how it's worked out.</p>
+            <p>Here: {(h.kpis ?? []).map((k) => `${k.k} ${k.v}`).join(" · ")}; last 5 {(h.last5 ?? []).join(" ") || "–"}.</p>
+            {h.runs ? <p>{h.runs}</p> : null}{h.ratings ? <p>{h.ratings}</p> : null}</>}>
             <div className="row2" style={{ gap: 26, alignItems: "center", flexWrap: "wrap" }}>
               <Logo team={p.team} size={96} />
               <div className="hl" style={{ fontSize: 44 }}>{p.team}</div>

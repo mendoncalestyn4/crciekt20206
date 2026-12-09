@@ -3,6 +3,7 @@
 // with the page's own numbers.
 import type { ReactNode } from "react";
 import type { HallPage, RankingsPage, RecordsPage, RecTable, StatByStat } from "../api";
+import { dayY } from "../format";
 import { chartNote, EXCITEMENT, gridNote, poss } from "./common";
 
 const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
@@ -49,7 +50,7 @@ export const games = (d: RecordsPage): ReactNode => {
   const g = d.games?.[0];
   return <>
     <p>The best rated games in the competitions picked, the newest first when level. {EXCITEMENT}</p>
-    {g ? <p>Top: {g.home} v {g.away}, {g.date}: {g.rating}/10. {g.why}</p> : null}
+    {g ? <p>Top: {g.home} v {g.away}, {dayY(g.date)}: {g.rating}/10. {g.why}</p> : null}
   </>;
 };
 

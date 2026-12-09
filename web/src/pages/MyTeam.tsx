@@ -70,7 +70,10 @@ export function MyTeam() {
         {selecting ? <Selection s={sel.data} error={sel.error} team={d.team} keep={keep} /> : scouting ? <Scouting sc={sc.data} error={sc.error} team={d.team} keep={keep} /> : <>
         {!d.mine && <Tile span={12} title="Pick your team"><div className="plain">You haven't said which teams you play as, so this shows the team
           with the most matches. Pick yours in <Link to={`/settings?tab=Your%20teams${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Settings → Your teams</Link>.</div></Tile>}
-        {(d.datacheck ?? []).length > 0 && <Tile span={12} title="Worth a minute of your time"
+        {(d.datacheck ?? []).length > 0 && <Tile span={12} title="Worth a minute of your time" note={<p>Shown only when Data check has something that needs you: players who may appear under two
+          names, a name used by two different players or by teams of two countries, knockout games that look like leftovers from a replayed season,
+          or files in the folder that couldn't be read. Nothing is joined or split without you, except pairs beyond doubt (listed there, and
+          undoable). Each line says which Data check tab to open.</p>}
           right={<Link className="btn sm" to={`/settings/data-check${keep}`}>Open Data check →</Link>}>
           {(d.datacheck ?? []).map((t) => <div key={t} className="plain">👉 <Md s={t} /></div>)}</Tile>}
         {d.ticker?.length ? <Ticker results={d.ticker} team={d.team} /> : null}
@@ -103,7 +106,9 @@ export function MyTeam() {
         <Tile span={6} title="Next up" note={N.nextUpNote(d)}>{d.next_up ? <NextUp n={d.next_up} keep={keep} /> : wk("next_up") ? <Working />
           : <div className="plain">No schedule for {d.team} yet. Your next match and series chances show here once there's one: add it on the <Link className="lk" to={`/fixtures${keep}`}><b>Fixtures</b></Link> page.</div>}</Tile>
 
-        {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>}>
+        {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>} note={<p>The newest messages about {d.team} you haven't read yet: new
+          records, goals reached, series won, milestones, career bests, streaks and ranking moves from the matches taken in. The first 3 are here; open the inbox for the rest. Opening one
+          marks it read.</p>}>
           <div className="inbox">{news.slice(0, 3).map((m) => <Msg key={m.id} m={m} keep={keep} onOpen={() => box.read([m.id])} onRemove={() => box.remove([m.id])} />)}</div>
           {news.length > 3 && <div className="note">and {news.length - 3} more in the inbox.</div>}</Tile>}
 
