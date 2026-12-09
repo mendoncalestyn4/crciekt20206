@@ -1224,6 +1224,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             b = c.batting[c.batting.match_id.isin(ids) & (c.batting.team == team)]
             squad += [p for p in b.groupby("player").match_id.nunique().sort_values(ascending=False).index if p not in squad]
         steps += [("player", p) for p in squad]
+        # (your answer of 9 December: at the start, every one of your teams' players and everyone who could come in,
+        # so none of them is ever waited for) the people Scouting and Squad depth suggest, then every player who has
+        # played for your teams, most games for them first
+        steps += [("scouting", t) for t in mine] + [("candidates", t) for t in mine]
+        b = c.batting[c.batting.team.isin(mine)]
+        ever = [p for p in b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index
+                if p not in set(squad)]
         steps += [("ask", u) for u in ("/api/matches", "/api/team", "/api/team?tab=How%20they%20win",
                                        "/api/team?tab=Season", "/api/team?tab=Squad", "/api/teamvteam", "/api/preview",
                                        "/api/planner", "/api/competition", "/api/season", "/api/review", "/api/honours",
@@ -1245,9 +1252,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 b = c.batting[c.batting.match_id.isin(ids)]
                 if not b.empty:
                     steps.append(("player_in", (b.groupby("player").runs.sum().idxmax(), sec, season)))
-        steps += [("scouting", t) for t in mine]
         everyone = c.batting.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index
-        steps += [("player", p) for p in everyone if p not in set(squad)]
+        # the rest of your teams' players first, then everyone else, most matches first (on the helpers, from the start)
+        steps += [("player", p) for p in ever]
+        steps += [("player", p) for p in everyone if p not in set(squad) | set(ever)]
         return steps
 
     def _do(c, kind, x) -> None:
@@ -1268,6 +1276,25 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             matchpage.ratings(c, x)
         elif kind == "scouting":
             kept(c, ("scouting", x), lambda: myteam.scouting(c, x))
+        elif kind == "candidates":
+            # everyone who could come into your team: Scouting's picks, and Squad depth's players waiting, in every
+            # competition the team plays (each player's page worked out, the page you open going first meanwhile)
+            sc = kept(c, ("scouting", x), lambda: myteam.scouting(c, x))
+            names = [p["player"] for sec in sc.get("sections", []) for a in sec.get("advice", []) for p in a.get("picks", [])]
+            for sec in myteam.MT.sections_of(c, x):
+                try:
+                    d = kept(c, ("depth", x, sec), lambda: DP.squad_depth(c, x, sec))
+                    names += [w["player"] for r in d.get("roles", []) for w in r.get("waiting", [])]
+                except Exception:  # noqa: BLE001 - a competition that can't be worked out never stops the rest
+                    pass
+            for p in dict.fromkeys(names):
+                while ASKING[0] > 0:
+                    time.sleep(0.05)
+                try:
+                    picks = playerpage.picks(c, p, "", "")
+                    kept(c, ("player", p) + picks, lambda: playerpage.page(c, p, *picks))
+                except Exception:  # noqa: BLE001 - a page that can't be worked out here is worked out when asked
+                    pass
 
     def warm():
         """Get every page ready before anyone asks (your picks, 14 November): your team and players first, then every
@@ -1289,6 +1316,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             last = max(i for i, (k, _) in enumerate(steps) if k != "player")   # everyone else comes after it
             tail = [x for _, x in steps[last + 1:]]
             steps = steps[:last + 1]
+        # the helpers start at once on the other cores (your teams' other players first), while this core does your
+        # team, the possible newcomers and every page as it first opens
+        helping = threading.Thread(target=_helped, args=(c, tail, n_help, gen), daemon=True) if tail else None
+        if helping:
+            helping.start()
         for i, (kind, x) in enumerate(steps):
             while ASKING[0] > 0 and WARM["gen"] == gen:
                 time.sleep(0.05)
@@ -1298,14 +1330,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 _do(c, kind, x)
             except Exception:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
                 pass
-            WARM["done"] = i + 1
+            WARM["done"] += 1
             if i % 25 == 24:
                 try:
                     save_kept(c, every=60)
                 except Exception:  # noqa: BLE001 - a full disk: kept in memory, worked out again next start
                     pass
-        if tail:
-            _helped(c, tail, n_help, gen)
+        if helping:
+            helping.join()
         try:
             save_kept(c)
         except Exception:  # noqa: BLE001
@@ -1377,7 +1409,6 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         import multiprocessing as mp
         stamp = cache_stamp(c)
         batches = [names[i:i + 8] for i in range(0, len(names), 8)]
-        done0 = WARM["done"]
         try:
             with ProcessPoolExecutor(n_help, mp_context=mp.get_context("spawn"), initializer=warmers.start,
                                      initargs=(str(site.store.root), c.name)) as pool:
@@ -1385,7 +1416,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 if WARM["gen"] != gen:                  # (the site closed while they were being started)
                     stop_helpers()
                     return
-                futs = [pool.submit(warmers.players, b, stamp) for b in batches]
+                fu_batch = {pool.submit(warmers.players, b, stamp): b for b in batches}
+                futs = list(fu_batch)
                 got = 0
                 for fu in as_completed(futs):
                     if WARM["gen"] != gen or site.career() is not c:
@@ -1394,7 +1426,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     for key, value in fu.result():
                         cache_put(c, key, value)
                     got += 1
-                    WARM["done"] = done0 + min(len(names), got * 8)
+                    WARM["done"] += len(fu_batch.get(fu, ()))
                     if got % 10 == 0:
                         save_kept(c, every=60)
         except Exception:  # noqa: BLE001 - no helpers (a locked-down PC): the rest is done here, one at a time
