@@ -1257,16 +1257,19 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         b = c.batting[c.batting.team.isin(mine)]
         ever = [p for p in b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index
                 if p not in set(squad)]
-        steps += [("ask", u) for u in ("/api/matches", "/api/team", "/api/team?tab=How%20they%20win",
-                                       "/api/team?tab=Season", "/api/team?tab=Squad", "/api/teamvteam", "/api/preview",
-                                       "/api/planner", "/api/competition", "/api/season", "/api/review", "/api/honours",
+        # every other player of your teams next, before any other page (on the helpers, their very first job)
+        steps += [("mine", p) for p in ever]
+        # your team's own pages first (each opens on your team), then every other page
+        steps += [("ask", u) for u in ("/api/team", "/api/team?tab=How%20they%20win", "/api/team?tab=Season",
+                                       "/api/team?tab=Squad", "/api/fixtures", "/api/fixtures?tab=Series",
+                                       "/api/fixtures?tab=Goals", "/api/preview", "/api/planner", "/api/teamvteam",
+                                       "/api/matches", "/api/competition", "/api/season", "/api/review", "/api/honours",
                                        "/api/rivalries", "/api/names", "/api/statbystat",
                                        "/api/statbystat?disc=Bowling", "/api/records",
                                        "/api/rankings", "/api/rankings?what=bowling", "/api/rankings?what=all-round",
                                        "/api/hall", "/api/hall?tab=Firsts", "/api/insights",
                                        "/api/insights?tab=Score%20to%20aim%20for", "/api/analytics",
-                                       "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders",
-                                       "/api/fixtures", "/api/fixtures?tab=Series", "/api/fixtures?tab=Goals")]
+                                       "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders")]
         steps += [("ratings", sec) for sec in sorted(c.matches.section.unique())]
         # every competition, and each of its seasons: the parts every player's page there shares, worked out through
         # its top run-scorer's page there, so the first player you open in any competition or season is quick too
@@ -1279,14 +1282,16 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 if not b.empty:
                     steps.append(("player_in", (b.groupby("player").runs.sum().idxmax(), sec, season)))
         everyone = c.batting.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index
-        # the rest of your teams' players first, then everyone else, most matches first (on the helpers, from the start)
-        steps += [("player", p) for p in ever]
+        # the rest of your teams' players first, then everyone else, most matches first (on the helpers, from the start:
+        # your teams' players are the helpers' very first job, before anything else, your answer of 9 December)
         steps += [("player", p) for p in everyone if p not in set(squad) | set(ever)]
         return steps
 
     def _do(c, kind, x) -> None:
         if kind == "myteam":
             _myteam(c, x, "")
+        elif kind == "mine":
+            _do(c, "player", x)
         elif kind == "ask":
             _ask(x)
         elif kind == "inbox":
@@ -1338,13 +1343,19 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         # everyone else's player pages (the long tail) go to helpers on the other cores, if there are any
         n_help = warmers.helpers()
         tail: list = []
+        first: list = []
         if n_help:
+            # your teams' other players, and everyone else after them, go to the helpers
+            first = [x for k, x in steps if k == "mine"]
+            steps = [(k, x) for k, x in steps if k != "mine"]
             last = max(i for i, (k, _) in enumerate(steps) if k != "player")   # everyone else comes after it
             tail = [x for _, x in steps[last + 1:]]
             steps = steps[:last + 1]
-        # the helpers start at once on the other cores (your teams' other players first), while this core does your
-        # team, the possible newcomers and every page as it first opens
-        helping = threading.Thread(target=_helped, args=(c, tail, n_help, gen), daemon=True) if tail else None
+        # the helpers start at once on the other cores (your teams' other players first, then the sums every page
+        # shares, then everyone else), while this core does your team, your squad, the possible newcomers and every
+        # page as it first opens
+        helping = (threading.Thread(target=_helped, args=(c, first + tail, n_help, gen, len(first)), daemon=True)
+                   if first or tail else None)
         if helping:
             helping.start()
         for i, (kind, x) in enumerate(steps):
@@ -1428,13 +1439,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             (site.store._dir(name) / "career.ready.pickle").unlink()
         site.forget(name)
 
-    def _helped(c, names: list, n_help: int, gen: int) -> None:
+    def _helped(c, names: list, n_help: int, gen: int, first: int = 0) -> None:
         """The long tail of player pages on the helpers (warmers.py), in small batches, each answer kept as it comes;
         stopped at once if new matches arrive or the site closes."""
         from concurrent.futures import ProcessPoolExecutor, as_completed
         import multiprocessing as mp
         stamp = cache_stamp(c)
-        batches = [names[i:i + 8] for i in range(0, len(names), 8)]
+        # your teams' players (the first `first` names) in their own batches, ahead of the shared sums
+        mine_b = [names[i:i + 8] for i in range(0, first, 8)]
+        batches = mine_b + [names[first:][i:i + 8] for i in range(0, len(names) - first, 8)]
         try:
             with ProcessPoolExecutor(n_help, mp_context=mp.get_context("spawn"), initializer=warmers.start,
                                      initargs=(str(site.store.root), c.name)) as pool:
@@ -1445,9 +1458,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 # first the heavy sums every page shares, each helper from its own starting point (the server, opening
                 # your first page, is the first worker), then the players
                 mine_ = site.my_teams(c)
+                fu_batch = {pool.submit(warmers.players, b, stamp): b for b in batches[:len(mine_b)]}
                 for k in range(n_help):
                     pool.submit(warmers.sums, k + 1, n_help + 1, stamp, mine_)
-                fu_batch = {pool.submit(warmers.players, b, stamp): b for b in batches}
+                fu_batch.update({pool.submit(warmers.players, b, stamp): b for b in batches[len(mine_b):]})
                 futs = list(fu_batch)
                 got = 0
                 for fu in as_completed(futs):
