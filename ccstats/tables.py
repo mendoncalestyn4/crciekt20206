@@ -162,6 +162,14 @@ def league_finished(matches: pd.DataFrame) -> bool:
 
 
 def league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
+    """[(group name, table, points rule)] for the league (non-knockout) matches: worked out from these matches only,
+    so kept under their exact contents (keep.by_matches); a copy each time."""
+    from .keep import by_matches
+    got = by_matches(career, "league_tables", ids, lambda: _league_tables(career, ids), ("ccstats.tables",))
+    return [(label, t.copy(), rule) for label, t, rule in got]
+
+
+def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
     """[(group name, table, points rule)] for the league (non-knockout) matches.
     Bilateral internationals have no league: they get one table of every
     team's record, ordered by wins, with no points."""

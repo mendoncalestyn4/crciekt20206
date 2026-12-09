@@ -14,6 +14,14 @@ def _label(m: pd.DataFrame) -> pd.DataFrame:
 
 
 def records(career, ids, top: int = 10) -> dict[str, pd.DataFrame]:
+    """Top-`top` lists, worked out from these matches only (kept under their exact contents: keep.by_matches); a copy
+    each time."""
+    from .keep import by_matches
+    got = by_matches(career, "records", ids, lambda: _records(career, ids, top), ("ccstats.records",), extra=top)
+    return {k: v.copy() for k, v in got.items()}
+
+
+def _records(career, ids, top: int = 10) -> dict[str, pd.DataFrame]:
     """Top-`top` lists.  Every frame has: rank, holder, value (text), sort, team,
     against, date, match_id, source. Ranks share a place on equal values."""
     m = career.matches[career.matches.match_id.isin(ids)]

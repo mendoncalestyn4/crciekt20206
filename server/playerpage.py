@@ -279,6 +279,14 @@ def pending(into: dict, done: bool = False) -> list[str]:
     return out
 
 
+def kept_ids(career, key: tuple, ids, make, module: str):
+    """A sum shared by every player's page in a competition (or season), worked out from those matches only: kept
+    with the career, and under the exact contents of its matches (keep.by_matches), so new matches elsewhere leave it
+    as it is."""
+    from ccstats import keep as KEEP
+    return kept(career, key, lambda: KEEP.by_matches(career, key[0], ids, make, (module,), extra=key[1:]))
+
+
 def page(career, player: str, section: str = "", season: str = "", into: dict | None = None, shown=None) -> dict:
     """Everything on one player's page; KeyError when they haven't batted or bowled. `into`: filled as the page is
     worked out, and `shown()` called once its frame is in (progress.py)."""
@@ -1043,7 +1051,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
         best=SG.best_line([(r.bowler, r.dismissals) for r in nm.itertuples()], fmt=lambda v: count(v, "time")),
         for_="The bowlers who have their number: keep them away from these bowlers, or bring these bowlers on when this batter comes in.")
     out["streaks"] = E.batting_streaks(inns, kind)
-    ch = kept(career, ("chasing", section, season), lambda: E.chasing(career, ids, min_innings=1))
+    ch = kept_ids(career, ("chasing", section, season), ids, lambda: E.chasing(career, ids, min_innings=1), "ccstats.extras")
     ch = ch[ch.player == player]
     out["chasing"] = None if ch.empty else SG.rows(ch, ["won_innings", "won_average", "lost_innings", "lost_average", "not_out_in_wins"])[0]
     t = A.split_batting(inns, "opposition").sort_values("runs", ascending=False)
@@ -1642,7 +1650,7 @@ def _rank(career, section, player) -> dict | None:
 
 
 def _milestones(career, section, season, ids, player) -> dict:
-    fa = kept(career, ("fastest", section, season), lambda: PD.fastest(career, ids))
+    fa = kept_ids(career, ("fastest", section, season), ids, lambda: PD.fastest(career, ids), "ccstats.playerdeep")
     unit = fa.attrs.get("unit", "innings")
     mf = fa[fa.player == player]
     return dict(unit=unit, rows=[dict(milestone=f"{r.milestone:,} {r.what}", took=f"{r.taken} {unit}",
@@ -1651,7 +1659,7 @@ def _milestones(career, section, season, ids, player) -> dict:
 
 
 def _fires(career, section, season, ids, player) -> dict:
-    wb, ww = kept(career, ("win_when", section, season), lambda: PL.win_when(career, ids, 1))
+    wb, ww = kept_ids(career, ("win_when", section, season), ids, lambda: PL.win_when(career, ids, 1), "ccstats.players")
     rows = []
     for d, label in ((wb, f"{wb.attrs.get('big', 50)}+ with the bat"), (ww, f"{ww.attrs.get('haul', 3)}+ wickets")):
         r = d[d.player == player]
@@ -1665,7 +1673,7 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     """`mi`: every player's match impact here, given when several formats are counted together (each its own)."""
     out: dict = {}
     if mi is None:
-        mi = kept(career, ("impact", section, season), lambda: PD.match_impact(career, ids))
+        mi = kept_ids(career, ("impact", section, season), ids, lambda: PD.match_impact(career, ids), "ccstats.playerdeep")
         out["impact"] = _impact(mi, player, mi.attrs["kind"])
     else:
         out["impact"] = _impact(mi, player, "several")
@@ -1677,9 +1685,9 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     fi = kept(career, ("firsts", player), lambda: PL.firsts(career, player))
     out["firsts"] = [dict(date=SG.clean(r.date), what=r.what, detail=r.detail, id=r.match_id, against=r.against) for r in fi.itertuples()]
     out["fires"] = _fires(career, section, season, ids, player)
-    q = kept(career, ("quirks", section, season), lambda: PL.quirks(career, ids))
-    _, cp = kept(career, ("carried", section, season), lambda: PL.carried(career, ids, 1))
-    ah = kept(career, ("after_hundred", section, season), lambda: PL.after_hundred(career, ids))
+    q = kept_ids(career, ("quirks", section, season), ids, lambda: PL.quirks(career, ids), "ccstats.players")
+    _, cp = kept_ids(career, ("carried", section, season), ids, lambda: PL.carried(career, ids, 1), "ccstats.players")
+    ah = kept_ids(career, ("after_hundred", section, season), ids, lambda: PL.after_hundred(career, ids), "ccstats.players")
     nine, pairs, nots = (q[k][q[k].player == player] for k in ("nineties", "pairs", "not_outs"))
     share, ah = cp[cp.player == player], ah[ah.player == player]
     lines = []

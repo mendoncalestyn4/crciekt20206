@@ -383,3 +383,76 @@ def test_a_career_with_no_scorecards_keeps_its_heavy_sums_in_memory_only(kept_di
     assert KEEP.on_disk(c, ("x",), lambda: calls.append(1) or 6, ("ccstats.marks",)) == 5
     KEEP.save()
     assert calls == [1] and not list(kept_dir.glob("sums-*.pickle"))
+
+
+# ---------------------------------------------------------------- the quick way: sums kept by their matches (stage 6)
+def _all_scopes(c):
+    from ccstats.stats import Scope
+    m = c.matches
+    out = [Scope(), Scope(sections=[m.section.iloc[0]])]
+    for sec, sea in m[["section", "season"]].drop_duplicates().itertuples(index=False):
+        out.append(Scope(sections=[sec], seasons=[sea]))
+    return out
+
+
+def test_sums_kept_by_their_matches_are_what_a_full_redo_gives_after_new_matches(kept_dir):
+    # the earlier matches' sums kept, the latest matches arriving: every table equal to working it all out afresh
+    from ccstats.stats import player_tables
+    half = build(FIXTURES[:-3])
+    for sc in _all_scopes(half):
+        player_tables(half, sc)
+    KEEP.save()
+    after = half.add_files([(f.name, f.read_bytes()) for f in FIXTURES[-3:]])
+    after.count_fielding = False
+    quick = [player_tables(after, sc) for sc in _all_scopes(after)]
+    KEEP.DIR = None
+    KEEP.reset()
+    fresh = build(FIXTURES)
+    for got, sc in zip(quick, _all_scopes(fresh)):
+        want = player_tables(fresh, sc)
+        for a, b in zip(got[:3], want[:3]):
+            pd.testing.assert_frame_equal(a, b)
+        assert repr(got[3]) == repr(want[3])
+
+
+def test_a_sum_whose_matches_did_not_change_is_reused_and_one_whose_did_is_not(kept_dir, monkeypatch):
+    import ccstats.stats as S
+    half = build(FIXTURES[:-1])
+    secs = list(dict.fromkeys(half.matches.section))
+    for sec in secs:
+        S.player_tables(half, S.Scope(sections=[sec]))
+    after = half.add_files([(FIXTURES[-1].name, FIXTURES[-1].read_bytes())])
+    changed = {s for s in after.matches.section.unique()
+               if set(after.matches[after.matches.section == s].match_id) != set(half.matches[half.matches.section == s].match_id)}
+    calls = []
+    real = S._player_tables
+    monkeypatch.setattr(S, "_player_tables", lambda c, sc, bt, ids: calls.append(sc.sections[0]) or real(c, sc, bt, ids))
+    for sec in secs:
+        S.player_tables(after, S.Scope(sections=[sec]))
+    assert set(calls) <= changed            # (a season's or a stage's label put right by the new match counts as changed)
+    assert len(calls) < len(secs)
+
+
+def test_sums_kept_by_their_matches_survive_a_restart(kept_dir, monkeypatch):
+    import ccstats.stats as S
+    c = build(FIXTURES)
+    first = S.player_tables(c, S.Scope())
+    KEEP.reset()
+    monkeypatch.setattr(S, "_player_tables", lambda *a: (_ for _ in ()).throw(AssertionError("worked out again")))
+    again = S.player_tables(build(FIXTURES), S.Scope())
+    pd.testing.assert_frame_equal(first[0], again[0])
+
+
+def test_a_career_built_again_with_new_matches_is_the_one_built_from_scratch():
+    # each match's rows kept between builds (the quick way): adding cards gives exactly the career reading every card
+    # at once gives, table by table
+    from ccstats import loader as L
+    KEEP.DIR = None
+    KEEP.reset()
+    half = build(FIXTURES[:-3])
+    step = half.add_files([(f.name, f.read_bytes()) for f in FIXTURES[-3:]])
+    L._ROWS.clear()
+    whole = build(FIXTURES)
+    for name in ("matches", "innings", "batting", "bowling", "fielding", "fow", "problems", "corrections", "guesses",
+                 "auto_joins", "auto_splits"):
+        pd.testing.assert_frame_equal(getattr(step, name), getattr(whole, name), obj=name)

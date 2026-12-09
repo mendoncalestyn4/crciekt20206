@@ -232,6 +232,7 @@ class Career:
 
         read = KEEP.memo("parsed")
         known = len(read)
+        seen_now: dict = {}
         # every new card read first, on all the computer's cores when there are many (readcards.py); the same
         # answers as reading them one at a time below
         ahead: dict[str, tuple[str, object]] = {}
@@ -250,7 +251,9 @@ class Career:
                 # each card is read once, ever: what was read is kept under the card's own name and text (keep.py),
                 # so adding a match, or starting again, reads only the cards not read before; a fresh copy each time
                 key = hashlib.sha1(f"{source}\0{text}".encode("utf-8", "surrogatepass")).hexdigest()
-                if key in read:
+                if key in _READ:             # (read in the build before this one: the same card, never changed)
+                    m = _READ[key]
+                elif key in read:
                     m = pickle.loads(read[key])
                 elif key in ahead:
                     how, what = ahead[key]
@@ -273,6 +276,8 @@ class Career:
             except Exception as e:  # a file the parser could not cope with at all
                 report.append(FileReport(source, "failed", f"could not read: {e}"))
                 return
+            m.card_key = key       # (this card exactly: its rows are kept between builds by it, build_tables)
+            seen_now[key] = m
             if m.date is None:
                 report.append(FileReport(source, "failed", "no match date found"))
                 return
@@ -316,6 +321,8 @@ class Career:
             admit(source, text, is_new=True, mtime=mtime)
         if len(read) != known:
             KEEP.changed("parsed")
+        _READ.clear()
+        _READ.update(seen_now)
         texts = {s: t for s, t in texts.items() if s in parsed}
         by_leaf = {_leaf(s): t for s, t in saved.items()}
         saved = {s: saved.get(s, by_leaf.get(_leaf(s))) for s in parsed}
@@ -500,7 +507,7 @@ def find_leftovers(parsed: dict[str, Match], saved: dict[str, float], fixes: Fix
     for (src, m), c in zip(items, cls):
         if src in out or c.format not in QUOTA:
             continue
-        bad = [x for x in validate_match(m, QUOTA[c.format]) if "past the limit" in x or "an innings has" in x]
+        bad = [x for x in _checked(m, QUOTA[c.format]) if "past the limit" in x or "an innings has" in x]
         if bad:
             out[src] = ("Left out by itself: the game printed this scorecard impossibly (" + "; ".join(bad) + ").", True)
     for src, m in parsed.items():
@@ -581,12 +588,23 @@ def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes) -> list[di
     no other candidate for either, and not a pair you kept apart. Your own joins and splits come first."""
     from . import lookalike as LA
     rows = []
+    fp = hashlib.sha1(fixes.to_json().encode()).hexdigest()
+    used: dict = {}
     for m, fmt in zip(parsed, formats):
-        for inn in m.innings:
-            for b, raw in zip(inn.batting, _batting_raw(inn)):
-                rows.append((fixes.rename(raw, inn.team), inn.team, m.match_id, m.date, fmt, b.runs or 0, int(bool(b.did_bat)), 0))
-            for w, raw in zip(inn.bowling, _bowling_raw(inn)):
-                rows.append((fixes.rename(raw, inn.bowling_team), inn.bowling_team, m.match_id, m.date, fmt, 0, 0, w.wickets or 0))
+        card = getattr(m, "card_key", None)          # (each match's appearances kept between builds, like _ROWS)
+        got = _JOIN_ROWS.get((card, fmt, fp)) if card else None
+        if got is None:
+            got = []
+            for inn in m.innings:
+                for b, raw in zip(inn.batting, _batting_raw(inn)):
+                    got.append((fixes.rename(raw, inn.team), inn.team, m.match_id, m.date, fmt, b.runs or 0, int(bool(b.did_bat)), 0))
+                for w, raw in zip(inn.bowling, _bowling_raw(inn)):
+                    got.append((fixes.rename(raw, inn.bowling_team), inn.bowling_team, m.match_id, m.date, fmt, 0, 0, w.wickets or 0))
+        if card:
+            used[(card, fmt, fp)] = got
+        rows += got
+    _JOIN_ROWS.clear()
+    _JOIN_ROWS.update(used)
     if not rows:
         return []
     a = pd.DataFrame(rows, columns=LA.APPEAR_COLUMNS)
@@ -608,15 +626,26 @@ def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes)
     seen: dict[tuple, set] = {}            # (name, section, season) -> teams
     games: dict[tuple, set] = {}           # (name, team) -> match ids
     places: dict[tuple, list] = {}         # (name, team) -> "section season" it clashed in
+    fp = hashlib.sha1(fixes.to_json().encode()).hexdigest()
+    used: dict = {}
     for m, (section, season) in zip(parsed, where):
-        for inn in m.innings:
-            names = [(inn.team, fixes.rename(p, inn.team)) for p in _batting_raw(inn)]
-            names += [(inn.bowling_team, fixes.rename(p, inn.bowling_team)) for p in _bowling_raw(inn)]
+        card = getattr(m, "card_key", None)          # (each match's names kept between builds, like _ROWS)
+        every = _SPLIT_NAMES.get((card, fp)) if card else None
+        if every is None:
+            every = []
+            for inn in m.innings:
+                every.append([(inn.team, fixes.rename(p, inn.team)) for p in _batting_raw(inn)]
+                             + [(inn.bowling_team, fixes.rename(p, inn.bowling_team)) for p in _bowling_raw(inn)])
+        if card:
+            used[(card, fp)] = every
+        for names in every:
             for team, name in names:
                 if not name or not team:
                     continue
                 seen.setdefault((name, section, season), set()).add(team)
                 games.setdefault((name, team), set()).add(m.match_id)
+    _SPLIT_NAMES.clear()
+    _SPLIT_NAMES.update(used)
     clash: dict[str, set] = {}
     for (name, section, season), teams in seen.items():
         if len(teams) > 1 and name not in fixes.keep_together:
@@ -630,6 +659,134 @@ def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes)
             out.append(dict(player=name, team=t, new_name=f"{name} ({t})", keep=order[0],
                             games=len(games[(name, t)]), where=", ".join(dict.fromkeys(places[(name, t)]))))
     return out
+
+
+_ROWS: dict = {}      # each match's rows from the latest build, by everything they're made from
+_JOIN_ROWS: dict = {}  # each match's appearances for the automatic joins, likewise
+_SPLIT_NAMES: dict = {}   # each match's names for the automatic splits, likewise
+_READ: dict = {}      # each card as read in the latest build (a read card is never changed after it's read)
+_CHECKED: dict = {}   # each card's problems by its overs limit (validate_match: the card alone decides them)
+
+
+def _checked(m, quota) -> list:
+    card = getattr(m, "card_key", None)
+    if not card:
+        return validate_match(m, quota)
+    key = (card, quota)
+    if key not in _CHECKED:
+        if len(_CHECKED) > 50000:
+            _CHECKED.clear()
+        _CHECKED[key] = validate_match(m, quota)
+    return list(_CHECKED[key])
+
+
+def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
+    """One match's rows in every table (the match, its innings, batting, bowling, fielding, falls of wickets,
+    problems, corrections and guesses), from the match as read, its labels (season, series, stage, division) and
+    the name choices: the same inputs always give the same rows (kept by build_tables between builds)."""
+    M, I, B, W, F, FOW, P, C, G = [], [], [], [], [], [], [], [], []
+    multi = c.format in MULTI_DAY
+    batted_first = m.innings[0].team if m.innings else ""
+    result_type, tiebreak = m.result_type or "unknown", ""
+    if result_type == "win" and re.search(r"\bwon on\b", m.result, re.I):
+        # "Karnataka won on more wickets left": a drawn knockout settled by a
+        # tiebreak. It counts as a draw in records; the bracket still uses it.
+        result_type, tiebreak = "draw", m.winner
+    elif result_type == "tie" and m.winner:
+        tiebreak = m.winner  # super over
+    winner = m.winner if result_type == "win" else ""
+    M.append(dict(
+        match_id=m.match_id, date=pd.Timestamp(m.date), season=season, competition=c.competition,
+        section=section_of(c.competition, division or stage, c.format, c.level),
+        event=event_of(c.competition, division or stage),
+        format=c.format, level=c.level, country=c.country, stage=stage, knockout=c.knockout,
+        neutral=c.neutral, recognised=c.recognised, title=m.title, series_id=series_id_,
+        series_match_no=m.series_match_no, series_length=m.series_length,
+        home=m.team1, away=m.team2, winner=winner,
+        loser=(m.team2 if winner == m.team1 else m.team1) if winner else "",
+        result_type=result_type, result=_corrected_result(m), tiebreak_winner=tiebreak,
+        margin_runs=m.margin_runs, margin_wickets=m.margin_wickets, innings_win=m.innings_win,
+        margin_note=m.margin_note, super_over=_super_over_text(m), rain=_rain(m, c.format, result_type),
+        player_of_match=fixes.rename(m.player_of_match, _team_of(m, m.player_of_match)), batted_first=batted_first,
+        source=m.source))
+    for p in validate_match(m, QUOTA.get(c.format)):
+        P.append(dict(match_id=m.match_id, source=m.source, problem=p))
+    for x in m.corrections:
+        C.append(dict(match_id=m.match_id, source=m.source, correction=x))
+    for x in getattr(m, "guesses", []):     # put right by the site's best fair guess when it was read (parser.fair_fix)
+        G.append(dict(match_id=m.match_id, source=m.source, guess=x))
+    last_no = len(m.innings)
+    for inn in m.innings:
+        all_out = _all_out(inn)
+        declared = multi and not all_out and inn.number < last_no
+        I.append(dict(
+            match_id=m.match_id, innings_no=inn.number, team_innings=inn.team_innings, team=inn.team,
+            opposition=inn.bowling_team, runs=inn.total, wickets=inn.wickets, balls=inn.balls,
+            all_out=all_out, declared=declared or inn.declared,
+            counted_in_balls=inn.counted_in_balls, extras=inn.extras, byes=inn.byes, leg_byes=inn.leg_byes,
+            wides=inn.wides, no_balls=inn.no_balls, uncharged=inn.uncharged,
+            home=inn.team == m.team1 and not c.neutral, batting_first=inn.team == batted_first))
+        fell = set()
+        for w, score in inn.fow:
+            if w in fell:
+                continue  # a wicket listed twice: keep the first (a later list belongs to something else)
+            fell.add(w)
+            FOW.append(dict(match_id=m.match_id, innings_no=inn.number, team=inn.team, wicket=w, score=score))
+        # two bowlers printed the same way in this innings ("S Acharya" and "S Acharya (2)", see _bowling_raw): a
+        # wicket printed "b Acharya" can't say which of them took it, so it is "S Acharya or S Acharya (2)", like
+        # "D Jansen or M Jansen", and goes to neither (found on the owner's save, 2 December)
+        # (only those who took a wicket in the innings can have taken it: one alone means it's theirs, as the
+        # reader decides "b Jansen", parser._assign_bowlers)
+        alike: dict[str, list[str]] = {}
+        for w, raw in zip(inn.bowling, _bowling_raw(inn)):
+            if w.wickets:
+                alike.setdefault(w.player, []).append(raw)
+        for b, raw in zip(inn.batting, _batting_raw(inn) if not no_ball_bowled(m) else []):
+            player = fixes.rename(raw, inn.team)
+            # "D Jansen or M Jansen" (the card can't tell them apart) is renamed name by name
+            bowler = " or ".join(fixes.rename(y, inn.bowling_team) for x in b.bowler.split(" or ")
+                                 for y in sorted(alike.get(x, [x]), key=lambda n: (len(n), n))) if b.bowler else ""
+            key = f"{m.match_id}|{inn.number}|{b.position}"
+            fielder, resolved = b.fielder, b.fielder_resolved
+            if key in fixes.credits:
+                fielder, resolved = fixes.credits[key], True
+            if fielder and resolved:
+                fielder = fixes.rename(fielder, inn.bowling_team)
+            B.append(dict(
+                match_id=m.match_id, innings_no=inn.number, team=inn.team, opposition=inn.bowling_team,
+                player=player, position=b.position, did_bat=b.did_bat, runs=b.runs, balls=b.balls,
+                fours=b.fours, sixes=b.sixes, out=b.did_bat and not b.not_out, how_out=b.how_out,
+                dismissal=b.dismissal, bowler=bowler, fielder=fielder if b.fielder else "",
+                fielder_resolved=resolved if b.fielder else False))
+            if b.how_out in ("caught", "stumped") and b.fielder and not SUB_RE.match(b.fielder):
+                # (a catch by a substitute fielder, "c Sub", belongs to no one in the XI)
+                F.append(dict(
+                    match_id=m.match_id, innings_no=inn.number, team=inn.bowling_team,
+                    opposition=inn.team, player=fielder if resolved else "", printed=b.fielder if not resolved else fielder,
+                    kind=b.how_out, batter=player, bowler=bowler, resolved=resolved, credit_key=key))
+        for w, raw in zip(inn.bowling, _bowling_raw(inn)):   # (two bowlers printed alike: see _bowling_raw)
+            W.append(dict(
+                match_id=m.match_id, innings_no=inn.number, team=inn.bowling_team, opposition=inn.team,
+                player=fixes.rename(raw, inn.bowling_team), balls=w.balls, runs=w.runs,
+                wickets=w.wickets, maidens=w.maidens, dots=w.dots, counted_in_balls=inn.counted_in_balls))
+    # a side that never batted (a match abandoned after the other side's innings) has no batting list on the card,
+    # so its XI isn't printed; those who bowled certainly played, so each gets a "did not bat" line like the ones the
+    # cards print, at the foot of the order (most balls bowled last), and counts as playing the match everywhere
+    # (found on the owner's save, 2 December: L Scott's 2 wickets in an abandoned T20 World Cup game counted, the
+    # game itself didn't). No batting figure changes: a line that didn't bat has no runs, balls or outs.
+    batted = {inn.team for inn in m.innings}
+    unbatted: dict = {}
+    for inn in m.innings:
+        if inn.bowling_team and inn.bowling_team not in batted:
+            for w, raw in zip(inn.bowling, _bowling_raw(inn)):
+                who = (inn.bowling_team, inn.team, fixes.rename(raw, inn.bowling_team))
+                unbatted[who] = unbatted.get(who, 0) + (w.balls or 0)
+    for k, (team_, opp, player) in enumerate(sorted(unbatted, key=lambda x: (unbatted[x], x[2]))):
+        B.append(dict(
+            match_id=m.match_id, innings_no=len(m.innings) + 1, team=team_, opposition=opp, player=player,
+            position=max(1, 11 - len(unbatted) + 1 + k), did_bat=False, runs=0, balls=0, fours=0, sixes=0, out=False,
+            how_out="dnb", dismissal="", bowler="", fielder="", fielder_resolved=False))
+    return M, I, B, W, F, FOW, P, C, G
 
 
 def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
@@ -670,108 +827,22 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
             dict(player=x["player"], team=x["team"], new_name=x["new_name"]) for x in split])
 
     M, I, B, W, F, FOW, P, C, G = [], [], [], [], [], [], [], [], []
+    # each match's rows kept between builds (stage 6, "the quick way"): a new match makes only its own rows, and any
+    # match whose card, labels or the name choices changed is made again (_ROWS, keyed by all of them)
+    fix_print = hashlib.sha1(fixes.to_json().encode()).hexdigest()
+    used: dict = {}
     for i, (m, c) in enumerate(zip(parsed, cls)):
-        multi = c.format in MULTI_DAY
-        batted_first = m.innings[0].team if m.innings else ""
-        result_type, tiebreak = m.result_type or "unknown", ""
-        if result_type == "win" and re.search(r"\bwon on\b", m.result, re.I):
-            # "Karnataka won on more wickets left": a drawn knockout settled by a
-            # tiebreak. It counts as a draw in records; the bracket still uses it.
-            result_type, tiebreak = "draw", m.winner
-        elif result_type == "tie" and m.winner:
-            tiebreak = m.winner  # super over
-        winner = m.winner if result_type == "win" else ""
-        M.append(dict(
-            match_id=m.match_id, date=pd.Timestamp(m.date), season=seasons[i], competition=c.competition,
-            section=section_of(c.competition, divisions[i] or stages[i], c.format, c.level),
-            event=event_of(c.competition, divisions[i] or stages[i]),
-            format=c.format, level=c.level, country=c.country, stage=stages[i], knockout=c.knockout,
-            neutral=c.neutral, recognised=c.recognised, title=m.title, series_id=series[i],
-            series_match_no=m.series_match_no, series_length=m.series_length,
-            home=m.team1, away=m.team2, winner=winner,
-            loser=(m.team2 if winner == m.team1 else m.team1) if winner else "",
-            result_type=result_type, result=_corrected_result(m), tiebreak_winner=tiebreak,
-            margin_runs=m.margin_runs, margin_wickets=m.margin_wickets, innings_win=m.innings_win,
-            margin_note=m.margin_note, super_over=_super_over_text(m), rain=_rain(m, c.format, result_type),
-            player_of_match=fixes.rename(m.player_of_match, _team_of(m, m.player_of_match)), batted_first=batted_first,
-            source=m.source))
-        for p in validate_match(m, QUOTA.get(c.format)):
-            P.append(dict(match_id=m.match_id, source=m.source, problem=p))
-        for x in m.corrections:
-            C.append(dict(match_id=m.match_id, source=m.source, correction=x))
-        for x in getattr(m, "guesses", []):     # put right by the site's best fair guess when it was read (parser.fair_fix)
-            G.append(dict(match_id=m.match_id, source=m.source, guess=x))
-        last_no = len(m.innings)
-        for inn in m.innings:
-            all_out = _all_out(inn)
-            declared = multi and not all_out and inn.number < last_no
-            I.append(dict(
-                match_id=m.match_id, innings_no=inn.number, team_innings=inn.team_innings, team=inn.team,
-                opposition=inn.bowling_team, runs=inn.total, wickets=inn.wickets, balls=inn.balls,
-                all_out=all_out, declared=declared or inn.declared,
-                counted_in_balls=inn.counted_in_balls, extras=inn.extras, byes=inn.byes, leg_byes=inn.leg_byes,
-                wides=inn.wides, no_balls=inn.no_balls, uncharged=inn.uncharged,
-                home=inn.team == m.team1 and not c.neutral, batting_first=inn.team == batted_first))
-            fell = set()
-            for w, score in inn.fow:
-                if w in fell:
-                    continue  # a wicket listed twice: keep the first (a later list belongs to something else)
-                fell.add(w)
-                FOW.append(dict(match_id=m.match_id, innings_no=inn.number, team=inn.team, wicket=w, score=score))
-            # two bowlers printed the same way in this innings ("S Acharya" and "S Acharya (2)", see _bowling_raw): a
-            # wicket printed "b Acharya" can't say which of them took it, so it is "S Acharya or S Acharya (2)", like
-            # "D Jansen or M Jansen", and goes to neither (found on the owner's save, 2 December)
-            # (only those who took a wicket in the innings can have taken it: one alone means it's theirs, as the
-            # reader decides "b Jansen", parser._assign_bowlers)
-            alike: dict[str, list[str]] = {}
-            for w, raw in zip(inn.bowling, _bowling_raw(inn)):
-                if w.wickets:
-                    alike.setdefault(w.player, []).append(raw)
-            for b, raw in zip(inn.batting, _batting_raw(inn) if not no_ball_bowled(m) else []):
-                player = fixes.rename(raw, inn.team)
-                # "D Jansen or M Jansen" (the card can't tell them apart) is renamed name by name
-                bowler = " or ".join(fixes.rename(y, inn.bowling_team) for x in b.bowler.split(" or ")
-                                     for y in sorted(alike.get(x, [x]), key=lambda n: (len(n), n))) if b.bowler else ""
-                key = f"{m.match_id}|{inn.number}|{b.position}"
-                fielder, resolved = b.fielder, b.fielder_resolved
-                if key in fixes.credits:
-                    fielder, resolved = fixes.credits[key], True
-                if fielder and resolved:
-                    fielder = fixes.rename(fielder, inn.bowling_team)
-                B.append(dict(
-                    match_id=m.match_id, innings_no=inn.number, team=inn.team, opposition=inn.bowling_team,
-                    player=player, position=b.position, did_bat=b.did_bat, runs=b.runs, balls=b.balls,
-                    fours=b.fours, sixes=b.sixes, out=b.did_bat and not b.not_out, how_out=b.how_out,
-                    dismissal=b.dismissal, bowler=bowler, fielder=fielder if b.fielder else "",
-                    fielder_resolved=resolved if b.fielder else False))
-                if b.how_out in ("caught", "stumped") and b.fielder and not SUB_RE.match(b.fielder):
-                    # (a catch by a substitute fielder, "c Sub", belongs to no one in the XI)
-                    F.append(dict(
-                        match_id=m.match_id, innings_no=inn.number, team=inn.bowling_team,
-                        opposition=inn.team, player=fielder if resolved else "", printed=b.fielder if not resolved else fielder,
-                        kind=b.how_out, batter=player, bowler=bowler, resolved=resolved, credit_key=key))
-            for w, raw in zip(inn.bowling, _bowling_raw(inn)):   # (two bowlers printed alike: see _bowling_raw)
-                W.append(dict(
-                    match_id=m.match_id, innings_no=inn.number, team=inn.bowling_team, opposition=inn.team,
-                    player=fixes.rename(raw, inn.bowling_team), balls=w.balls, runs=w.runs,
-                    wickets=w.wickets, maidens=w.maidens, dots=w.dots, counted_in_balls=inn.counted_in_balls))
-        # a side that never batted (a match abandoned after the other side's innings) has no batting list on the card,
-        # so its XI isn't printed; those who bowled certainly played, so each gets a "did not bat" line like the ones the
-        # cards print, at the foot of the order (most balls bowled last), and counts as playing the match everywhere
-        # (found on the owner's save, 2 December: L Scott's 2 wickets in an abandoned T20 World Cup game counted, the
-        # game itself didn't). No batting figure changes: a line that didn't bat has no runs, balls or outs.
-        batted = {inn.team for inn in m.innings}
-        unbatted: dict = {}
-        for inn in m.innings:
-            if inn.bowling_team and inn.bowling_team not in batted:
-                for w, raw in zip(inn.bowling, _bowling_raw(inn)):
-                    who = (inn.bowling_team, inn.team, fixes.rename(raw, inn.bowling_team))
-                    unbatted[who] = unbatted.get(who, 0) + (w.balls or 0)
-        for k, (team_, opp, player) in enumerate(sorted(unbatted, key=lambda x: (unbatted[x], x[2]))):
-            B.append(dict(
-                match_id=m.match_id, innings_no=len(m.innings) + 1, team=team_, opposition=opp, player=player,
-                position=max(1, 11 - len(unbatted) + 1 + k), did_bat=False, runs=0, balls=0, fours=0, sixes=0, out=False,
-                how_out="dnb", dismissal="", bowler="", fielder="", fielder_resolved=False))
+        card = getattr(m, "card_key", None)     # (the card's own name and text: set when it's read, Career.build)
+        key = (card, repr(c), seasons[i], series[i], stages[i], divisions[i], fix_print)
+        rows = _ROWS.get(key) if card else None
+        if rows is None:
+            rows = _match_rows(m, c, seasons[i], series[i], stages[i], divisions[i], fixes)
+        if card:
+            used[key] = rows
+        for into, got in zip((M, I, B, W, F, FOW, P, C, G), rows):
+            into.extend(got)          # (the rows are only read from here on, never changed)
+    _ROWS.clear()
+    _ROWS.update(used)
 
     frames = dict(
         auto_splits=pd.DataFrame(split, columns=AUTO_SPLIT_COLUMNS),

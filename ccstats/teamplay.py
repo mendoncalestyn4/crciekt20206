@@ -385,6 +385,13 @@ def revenge(career, ids, team: str, venue: str = "all") -> dict:
 
 
 def series_games(career, ids) -> pd.DataFrame:
+    """Each team's bilateral-series games with the series situation going in (_series_games), worked out from these
+    matches only: kept under their exact contents (keep.by_matches); a copy each time."""
+    from .keep import by_matches
+    return by_matches(career, "series_games", ids, lambda: _series_games(career, ids), ("ccstats.teamplay",)).copy()
+
+
+def _series_games(career, ids) -> pd.DataFrame:
     """Each team's bilateral-series games with the series situation going in:
     match number, the score in the series before it, whether it was the first
     match, a decider (level with one to play, or the last match with the series

@@ -194,9 +194,18 @@ def _teams_of(rows: pd.DataFrame, keys: list[str], index: pd.Index) -> list[str]
 
 def player_tables(career, scope: Scope | None = None, by_team: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Baseline]:
     """Batting, bowling and fielding tables (one row per player, or per
-    player and team when `by_team`) plus the scope's baseline."""
+    player and team when `by_team`) plus the scope's baseline. Worked out only from the scope's matches, so kept
+    under their exact contents (keep.by_matches: a new match elsewhere leaves it as it is); a copy each time."""
+    import copy
+    from .keep import by_matches
     scope = scope or Scope()
     ids = scope.match_ids(career.matches)
+    b, w, f, base = by_matches(career, "player_tables", ids, lambda: _player_tables(career, scope, by_team, ids),
+                               ("ccstats.stats",), extra=(repr(scope), by_team))
+    return b.copy(), w.copy(), f.copy(), copy.copy(base)
+
+
+def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     matches = career.matches[career.matches.match_id.isin(ids)]
     kind = kind_of(matches)
     keys = ["player", "team"] if by_team else ["player"]

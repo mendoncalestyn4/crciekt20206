@@ -372,6 +372,128 @@ def on_career(career, key, make):
     return box[key]
 
 
+# --------------------------------------------------------------------------- sums kept by the matches they're made of
+# (stage 6, "the quick way", the owner's answer of 9 December): a sum worked out from a set of matches only (one
+# competition's season, one team's games) is kept under the exact contents of those matches. When new matches come
+# in, every sum whose matches didn't change is reused as it is, in this career and the next (a new match makes a new
+# career), and kept on disk across starts; only the sums that take in a changed match are worked out again. A match's
+# contents are every row the scorecard reading made for it (the match, its innings, batting, bowling, falls of
+# wickets and fielding, exactly as read), so a change anywhere in a match, or to how it was read (a season or a stage
+# put right by a later match), makes it a new match for this.
+TABLES = ("matches", "innings", "batting", "bowling", "fow", "fielding")
+PART_MEMORY = 6000      # sums held in memory (the newest); the rest are read back from disk when asked for
+_parts: dict = {}
+_parts_lock = threading.Lock()
+
+
+def match_prints(career) -> dict:
+    """{match_id: a fingerprint of everything read for that match}, worked out once per career."""
+    def make():
+        import numpy as np
+        import pandas as pd
+        out: dict = {}
+        mix = np.uint64(0x9E3779B97F4A7C15)
+        for name in TABLES:
+            t = getattr(career, name, None)
+            if not isinstance(t, pd.DataFrame) or not len(t) or "match_id" not in t:
+                continue
+            rows = pd.util.hash_pandas_object(t, index=False).to_numpy(dtype="uint64")
+            pos = t.groupby("match_id", sort=False).cumcount().to_numpy(dtype="uint64")
+            codes, uniq = pd.factorize(t.match_id, sort=False)
+            with np.errstate(over="ignore"):
+                h = rows ^ ((pos + np.uint64(1)) * mix)
+                h = h * np.uint64(0xBF58476D1CE4E5B9) + np.uint64(len(name))
+            acc = np.zeros(len(uniq), dtype="uint64")
+            np.add.at(acc, codes, h)
+            for mid, v in zip(uniq, acc):          # (the table's initial and its sum, as text)
+                out[mid] = out.get(mid, "") + f"{name[0]}{int(v):x}"
+        # and when the game saved its card (the order you played matches in goes by it: records.played_order)
+        times = getattr(career, "times", None) or {}
+        m = career.matches
+        if "source" in m:
+            for mid, src in zip(m.match_id, m.source):
+                out[mid] = out.get(mid, "") + f"t{times.get(src)!r}"
+        return out
+    return on_career(career, ("match_prints",), make)
+
+
+def _schema(career) -> str:
+    """The tables' columns and types (part of every key: a change to what's read is a change to every sum)."""
+    got = getattr(career, "_schema_print", None)
+    if got is None:
+        h = hashlib.sha1()
+        for name in TABLES:
+            t = getattr(career, name, None)
+            if t is not None and hasattr(t, "columns"):
+                h.update(name.encode() + repr(list(t.columns)).encode() + repr(list(map(str, t.dtypes))).encode())
+        got = h.hexdigest()[:16]
+        try:
+            object.__setattr__(career, "_schema_print", got)
+        except Exception:   # noqa: BLE001
+            pass
+    return got
+
+
+def part_key(career, kind: str, ids, code: tuple[str, ...], extra=()) -> str:
+    """The key a sum of these matches is kept under: what it is, the code it's worked out with, anything else it
+    depends on (`extra`), and the exact contents of each of its matches."""
+    prints = match_prints(career)
+    h = hashlib.sha1(f"{kind}|{version_of(*code)}|{_schema(career)}|{extra!r}".encode())
+    for mid in sorted(set(map(str, ids))):
+        h.update(f"{mid}={prints.get(mid, '-')};".encode())
+    return h.hexdigest()
+
+
+def by_matches(career, kind: str, ids, make, code: tuple[str, ...], extra=()):
+    """`make()`, a sum worked out only from the matches `ids` (and `extra`), kept under their exact contents: reused in
+    any career where those matches are exactly the same, and kept on disk across starts. Two pages asking at once
+    wait for one answer."""
+    if not all(hasattr(career, x) for x in ("matches", "batting")):
+        return make()
+    key = part_key(career, kind, ids, code, extra)
+
+    def find():
+        with _parts_lock:
+            if key in _parts:
+                return True, _parts[key]
+        f = DIR / "parts" / f"{key}.pickle" if DIR else None
+        if f is not None and f.is_file():
+            try:
+                with open(f, "rb") as fh:
+                    value = pickle.load(fh)
+                _remember(key, value)
+                return True, value
+            except Exception:   # noqa: BLE001 - a damaged file: worked out again
+                pass
+        return False, None
+
+    def work():
+        found, value = find()
+        if found:
+            return value
+        value = make()
+        _remember(key, value)
+        if DIR:
+            try:
+                d = DIR / "parts"
+                d.mkdir(parents=True, exist_ok=True)
+                tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
+                with open(tmp, "wb") as fh:
+                    pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
+                os.replace(tmp, d / f"{key}.pickle")
+            except Exception:   # noqa: BLE001 - a full disk: kept in memory, worked out again next start
+                pass
+        return value
+    return on_career(career, ("part", key), work)
+
+
+def _remember(key, value) -> None:
+    with _parts_lock:
+        _parts[key] = value
+        while len(_parts) > PART_MEMORY:
+            _parts.pop(next(iter(_parts)))
+
+
 def ids_key(ids) -> tuple:
     """A set of matches as a key (the same matches in any order are the same key)."""
     return tuple(sorted(set(map(str, ids))))
@@ -383,3 +505,5 @@ def reset() -> None:
         _memos.clear()
         _dirty.clear()
         _disk_dirty.clear()
+    with _parts_lock:
+        _parts.clear()
