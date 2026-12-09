@@ -39,7 +39,7 @@ export function Inbox() {
     <>
       <Head title="Inbox" crumb={`${d.unread} new · your teams' latest news`} />
       <div className="grid">
-        <Tile span={12} title={`${shown.length} message${shown.length === 1 ? "" : "s"}`} right={d.teams.length > 1 ? undefined : d.teams[0]}>
+        <Tile span={12} title={`${shown.length} message${shown.length === 1 ? "" : "s"}`} right={d.teams.length > 1 ? undefined : d.teams[0]} note={<p>Your teams' news, newest first, written from each batch of matches taken in: new records, goals reached, series won, milestones, career bests, streaks and ranking moves. Show one kind or one team with the picks; opening a message marks it read ({d.unread} unread now).</p>}>
           <div className="drops">
             <Pick label="Show" value={kind} options={KINDS.map(([k, l]) => ({ v: k!, label: l! }))} set={setKind} />
             {d.teams.length > 1 && <Pick label="Team" value={team} options={[{ v: "", label: "All your teams" }, ...d.teams]} set={setTeam} />}

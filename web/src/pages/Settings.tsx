@@ -71,7 +71,7 @@ export function Settings() {
         {on === "Your teams" && <TeamsTab d={d} />}
         {on === "Backups" && <BackupsTab d={d} />}
         {on === "Logos" && <LogosTab d={d} />}
-        {on === "Colours" && <Tile span={12} title="Colours">
+        {on === "Colours" && <Tile span={12} note={<p>The site wears your first national side's colours (the night look when you have none). Preview any other side's colours here: nothing is saved, and colours never change a number.</p>} title="Colours">
           <div className="plain">The site wears your first national side's colours (the night look when you play as none). Preview another
             side's colours here: nothing is saved.</div>
           <div className="drops one"><Pick label="Preview" value={nation}
@@ -93,7 +93,7 @@ function SizeTile({ size }: { size: number }) {
   const qc = useQueryClient();
   const set = async (v: number) => { await post("/api/program", { action: "size", size: v }); await qc.invalidateQueries({ queryKey: ["program"] }); };
   return (
-    <Tile span={12} title="Size">
+    <Tile span={12} note={<p>How big everything is: text, numbers, logos, boxes and gaps together. 90% to start; smaller fits more on the screen. </p>} title="Size">
       <div className="plain">How big everything on the site is: text, numbers, logos, boxes and gaps, all together. Smaller fits more on
         the screen at once.</div>
       <div className="itabs" role="radiogroup" aria-label="Size">{[100, 90, 80, 70].map((v) => (
@@ -106,7 +106,7 @@ function NotesTile({ on }: { on: boolean }) {
   const qc = useQueryClient();
   const set = async (v: boolean) => { await post("/api/program", { action: "notes", on: v }); await qc.invalidateQueries({ queryKey: ["program"] }); };
   return (
-    <Tile span={12} title="Notes">
+    <Tile span={12} note={<p>Turns these ⓘ notes on or off everywhere. On to start; off hides every ⓘ button.</p>} title="Notes">
       <div className="plain">A small ⓘ beside each box's title opens a full explanation of what the box shows: every column and number,
         explained with your own career's numbers there.</div>
       <div className="itabs" role="radiogroup" aria-label="Notes">{[true, false].map((v) => (
@@ -203,12 +203,12 @@ function UploadForm({ d, first }: { d: SettingsPage; first: boolean }) {
 export function FirstStart({ d }: { d: SettingsPage }) {
   const demo = useAct();
   return <>
-    <Tile span={12} title="Cricket Captain 2026 · your stats pack">
+    <Tile span={12} note={<p>Your stats pack reads the scorecards Cricket Captain saves and works every page out from them; nothing is typed in by hand.</p>} title="Cricket Captain 2026 · your stats pack">
       <div className="plain">Point the site at your Scorecards folder and every page fills in: leaderboards for every stat, player and team pages,
         team-vs-team comparisons and records. New matches appear by themselves while you play.</div>
     </Tile>
-    <Tile span={12} title="Start a career"><FolderForm d={d} first /></Tile>
-    <Tile span={12} title="Other ways to load: upload files, open a career file, or try the demo league">
+    <Tile span={12} note={<p>Point the site at the Scorecards folder your game saves into: every scorecard there is read, and new ones are taken in as soon as the game saves them.</p>} title="Start a career"><FolderForm d={d} first /></Tile>
+    <Tile span={12} note={<p>If the game's folder isn't on this PC: upload scorecard files, open a career file saved from the site, or look around with the demo league.</p>} title="Other ways to load: upload files, open a career file, or try the demo league">
       <UploadForm d={d} first />
       <div className="field"><button className="btn quiet" disabled={demo.busy} onClick={() => void demo.run({ action: "demo" })}>Try the demo league</button></div>
       <Said s={demo.said} />
@@ -228,7 +228,7 @@ function CareersTab({ d }: { d: SettingsPage }) {
   const open = useMutation({ mutationFn: (name: string) => post("/api/careers/current", { name }) });
   const qc = useQueryClient();
   return <>
-    <Tile span={12} title="Careers on this PC" right={`${d.careers.length}`}>
+    <Tile span={12} note={<p>Every career kept on this PC, each from its own Scorecards folder: open one, rename it, or remove it (a backup is made first; the game's Scorecards folder is never touched).</p>} title="Careers on this PC" right={`${d.careers.length}`}>
       <Said s={said} />
       <table className="c"><tbody>{d.careers.map((c) => (
         <tr key={c.name} className={c.current ? "me" : ""}>
@@ -253,9 +253,9 @@ function CareersTab({ d }: { d: SettingsPage }) {
         {d.careers.find((c) => c.current)?.folder ? " New matches from your Scorecards folder are added automatically." : ""}</div>}
       {d.career?.empty && <div className="plain" style={{ marginTop: 8 }}><Md s={d.career.empty} /></div>}
     </Tile>
-    <Tile span={12} title="Add another career (a different Scorecards folder)"><FolderForm d={d} first={false} /></Tile>
-    <Tile span={12} title="Upload files instead, or open a career file"><UploadForm d={d} first={false} /></Tile>
-    <Tile span={12} title="Delete everything">
+    <Tile span={12} note={<p>A second career from another Scorecards folder: careers are kept apart, and you switch between them here.</p>} title="Add another career (a different Scorecards folder)"><FolderForm d={d} first={false} /></Tile>
+    <Tile span={12} note={<p>Adds scorecards by uploading them, or opens a career file saved from the site, instead of reading a folder.</p>} title="Upload files instead, or open a career file"><UploadForm d={d} first={false} /></Tile>
+    <Tile span={12} note={<p>Deletes every career and backup on this PC and the answers kept for them, after you type the confirmation. Your game's Scorecards folders are never touched.</p>} title="Delete everything">
       <div className="plain">Deletes every career and every backup on this PC, and the answers kept for them. Your game's Scorecards folders
         are never touched, so a career can be made again from them.</div>
       {!reset1 ? <div className="field"><button className="btn quiet" onClick={() => setReset1(true)}>Delete all careers and backups…</button></div> :
@@ -270,7 +270,7 @@ function CareersTab({ d }: { d: SettingsPage }) {
 function TeamsTab({ d }: { d: SettingsPage }) {
   const t = d.teams;
   if (!t) return <Tile span={12}><div className="plain">Open a career first.</div></Tile>;
-  return <Tile span={12} title="Your teams"><TeamPicker t={t} career={d.career?.name ?? ""} /></Tile>;
+  return <Tile span={12} note={<p>The teams you manage in this career: they open My team, are lit up across the site,, with the schedule, goals, inbox and advice.</p>} title="Your teams"><TeamPicker t={t} career={d.career?.name ?? ""} /></Tile>;
 }
 
 export function TeamPicker({ t, career, onDone, asking }: { t: NonNullable<SettingsPage["teams"]>; career: string; onDone?: () => void; asking?: boolean }) {
@@ -321,7 +321,7 @@ function BackupsTab({ d }: { d: SettingsPage }) {
   const b = d.backups;
   if (!b) return <Tile span={12}><div className="plain">Open a career first.</div></Tile>;
   return (
-    <Tile span={12} title={`Backups (${b.items.length})`} right={`${b.total} on this PC`}>
+    <Tile span={12} note={<p>Copies of every career, made once a week and before every Data check change and update, each read back to check it. Restoring backs up the current state first, so it can be undone.</p>} title={`Backups (${b.items.length})`} right={`${b.total} on this PC`}>
       <div className="plain">A copy of every career is saved automatically once a week, and before every Data check change and every update;
         the newest {b.kept} of each are kept, in <code>{b.where}</code>. Each backup is read back to check it. Restoring puts that copy back;
         your current state is backed up first, so you can always undo it.</div>
@@ -343,7 +343,7 @@ function LogosTab({ d }: { d: SettingsPage }) {
   const [folder, setFolder] = useState(l.chosen);
   const { run, busy, said } = useAct();
   return (
-    <Tile span={12} title="🎨 Logos" right={l.teams ? `${l.teams} teams` : undefined}>
+    <Tile span={12} note={<p>Team emblems and competition logos, read from your Cricket Captain editor files (the emblems and complogos folders). Each place on the site shows them at its own size, and the Size choice makes them all bigger or smaller together.</p>} title="🎨 Logos" right={l.teams ? `${l.teams} teams` : undefined}>
       {l.teams || l.comps ? <div className="plain">{l.teams} team emblems and {l.comps} competition logos, from your Cricket Captain editor files in {l.where}.</div>
         : <div className="plain">No logos found yet. They come from your Cricket Captain editor files: the emblems and complogos folders (with
           editemblems.txt and editcomplogos.txt). Put the folder that has them below.</div>}
@@ -419,13 +419,13 @@ function Problems({ data }: { data: ProblemsPage }) {
   };
   const flip = (id: string) => setShown((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   if (!data.count) return (
-    <Tile span={12} title="Problems" right={<span className="tag">None</span>}>
+    <Tile span={12} note={<p>Anything that went wrong while the site worked: a part of a page that couldn't be worked out, a scorecard that couldn't be read, a backup that failed. Each is kept with when it first and last happened and how often, and a report you can copy.</p>} title="Problems" right={<span className="tag">None</span>}>
       <div className="plain">Nothing so far. If a part of a page can't be worked out, a page breaks or a scorecard can't be read, it's
         listed here, with a report you can copy and send to Claude to be fixed. A red count on Settings in the menu says when there's one.</div>
     </Tile>
   );
   return (
-    <Tile span={12} title="Problems" right={<span className="tag bad">{data.count} noticed</span>}>
+    <Tile span={12} note={<p>Anything that went wrong while the site worked: a part of a page that couldn't be worked out, a scorecard that couldn't be read, a backup that failed. Each is kept with when it first and last happened and how often, and a report you can copy.</p>} title="Problems" right={<span className="tag bad">{data.count} noticed</span>}>
       <div className="plain">The site noticed {data.count === 1 ? "this" : "these"} while you used it. Copy the report and paste it to
         Claude to have {data.count === 1 ? "it" : "them"} fixed; clear {data.count === 1 ? "it" : "them"} once fixed.</div>
       <div className="probbar">

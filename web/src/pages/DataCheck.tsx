@@ -59,7 +59,7 @@ export function DataCheck() {
     <>
       {head}
       <div className="grid">
-        <Tile span={12} title={sm.todo.length ? "What needs you" : "Nothing needs you 🎉"} right={<Link to={`/settings${keep}`}>← Settings</Link>}>
+        <Tile span={12} title={sm.todo.length ? "What needs you" : "Nothing needs you 🎉"} note={<p>What the scorecards might have wrong about who's who, and what you'd need to look at: players who may appear under two names, a name used by two players (or by teams of two countries), knockout games that look like leftovers from a replayed season, and files that couldn't be read. Only pairs beyond doubt are joined by themselves (listed, and undoable); everything else waits for your click. Every change makes a backup first and updates every number. {sm.todo.length ? `${sm.todo.length} thing${sm.todo.length === 1 ? "" : "s"} need${sm.todo.length === 1 ? "s" : ""} you now.` : "Nothing needs you now."}</p>} right={<Link to={`/settings${keep}`}>← Settings</Link>}>
           <div className="plain">{d.intro}</div>
           {sm.todo.map((t) => <div key={t} className="plain">👉 <Md s={t} /></div>)}
           <div className="note">{sm.fine.join(" · ")}</div>
@@ -71,7 +71,7 @@ export function DataCheck() {
         {said && !busy && !d.state.done && <Tile span={12}><div className={said.startsWith("⚠️") ? "saidbad" : "saidok"}>{said}</div></Tile>}
         <div className="itabs">{d.tabs.map((x) => (
           <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set(x)}>{sm.labels?.[x] ?? `${x} · ${sm.counts[x] ?? 0}`}</button>))}</div>
-        <Tile span={12} title={d.tab}>
+        <Tile span={12} title={d.tab} note={<p>{b.explain ? b.explain.replace(/\*\*/g, "") : `The ${d.tab.toLowerCase()} the site found.`} Each item says why it was flagged; nothing is changed until you click, and every change can be undone.</p>}>
           {b.explain && <div className="plain"><Md s={b.explain} /></div>}
           {d.tab === "Shared names" && <Shared b={b} run={run} busy={busy || act.isPending} />}
           {d.tab === "Player with two names" && <Joins b={b} run={run} busy={busy || act.isPending} />}

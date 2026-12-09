@@ -4,13 +4,19 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { get, type Result, type StyleGuide as Data } from "../api";
-import { Hero, Lamps, Logo, Missing, Name, Num, Sub, Tile } from "../kit/base";
+import { Hero, Lamps, Logo, Missing, Name, Num, Sub, Tile as BaseTile } from "../kit/base";
+import type { ComponentProps } from "react";
 import { KeepScores, MatchRows, MatchSummary, PercentileBars, PomCard, Scorecard, SquadTable, Story, TopList, TvTable, Ticker } from "../kit/blocks";
 import { EloLines, InningsBars, LeaderBars, RankRace, RankTrack, Ring, RingList, TugOfWar } from "../kit/charts";
 import { BatFirstSides, FormBig, FormCard, Goes, Ladder, MatchWinners, MonthTiles, ScoreRows, StrengthPanel, Streaks, VenueRecord } from "../kit/season";
 import { ab, cap, day, dayY, f0, f1, f2, fmtOf, ord, overs, plural, rnd } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
+
+/** Every piece here is a sample, so each box's note says what the page is (stage 6: every box has its ⓘ). */
+const Tile = (p: ComponentProps<typeof BaseTile>) => <BaseTile {...p} note={p.note ?? <p>A sample of one piece of the site's chart kit, drawn
+  from your own career (your team's latest competition and season) in your team's colours, so you can see it before it's used. The
+  “Where it goes” box beside it names the pages that use it; a piece the career can't fill yet says why.</p>} />;
 import { useTheme } from "../theme";
 
 const Part = ({ title, sub }: { title: string; sub: string }) => (

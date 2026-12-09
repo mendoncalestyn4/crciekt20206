@@ -13,6 +13,7 @@ import { Wrapped } from "../kit/wrapped";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
+import { EXCITEMENT, GRADES, gridNote, poss } from "../notes/common";
 import { SEASON_PAGES } from "./Competitions";
 
 function Xi({ xi, span = 12 }: { xi: XiGrid; span?: number }) {
@@ -56,7 +57,7 @@ export function Review() {
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {Object.entries(miss).map(([k, v]) => <Tile key={k} span={12} title={k}><Missing why={v} /></Tile>)}
-          {wr && <Tile span={12} title="🎁 Your season, wrapped">
+          {wr && <Tile span={12} title="🎁 Your season, wrapped" note={<p>{poss(wr.team)} season in ten slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the season (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: this competition only, or the whole season in every format.</p>}>
             <div className="drops">
               <Pick label="Team" value={wr.team} options={wr.teams} set={(v) => set({ wteam: v })} />
               <Pick label="What it covers" value={wr.view ?? ""} options={[{ v: "", label: "This competition" }, { v: "whole", label: "The whole season, every format" }]}
@@ -68,7 +69,7 @@ export function Review() {
               {wr.note && <div className="note">{wr.note}</div>}</>}
           </Tile>}
           {yr && <>
-            <Tile span={12} title={yr.title}><div className="kpis">{yr.counts.map((c) => (
+            <Tile span={12} title={yr.title} note={<><p>The international year in numbers: how many matches of each kind were played in the calendar year.</p><p>Here: {yr.counts.map((c) => `${c.label} ${c.value}`).join(" · ")}.</p></>}><div className="kpis">{yr.counts.map((c) => (
               <div key={c.label}><span>{c.label}</span><Num v={c.value} px={44} /></div>))}</div></Tile>
             {yr.cricketer && <Tile span={12} title="🏅 Cricketer of the Year · the most match impact across Tests, ODIs and T20Is"><Grid t={yr.cricketer} /></Tile>}
             {yr.formats.map((f) => <div key={f.format} style={{ display: "contents" }}>
@@ -79,29 +80,29 @@ export function Review() {
             <Tile span={12}><div className="note">{yr.note}</div></Tile>
           </>}
           {rv && <>
-            <Tile span={12} title={rv.title}>
+            <Tile span={12} title={rv.title} note={<p>{rv.complete ? "The finished season" : "The season so far (it completes itself once the final, or the last game, is in)"}: {rv.matches} matches; champions {rv.champion}.</p>}>
               {!rv.complete && <div className="plain">This season isn't finished yet, so this is the review so far. It completes itself once the
                 final (or the last game) is in.</div>}
               <div className="kpis"><div><span>Matches</span><Num v={rv.matches} px={44} /></div>
                 <div><span>Champions</span><div className="pn" style={{ fontSize: 34, overflowWrap: "anywhere" }}>{rv.champion}</div></div></div>
             </Tile>
-            <Tile span={5} title="🏆 Champions">
+            <Tile span={5} title="🏆 Champions" note={<p>Who won the competition and how they won it, the runners-up, and the final itself with its Player of the Match. Not decided yet while the season is going.</p>}>
               {rv.champions.length ? rv.champions.map((c) => <div key={c.team + c.section} className="plain"><b>{c.team}</b> · {c.how}
                 {c.runners_up && ` · runners-up ${c.runners_up}`}{c.section && ` · ${c.section}`}</div>) : <div className="plain">Not decided yet.</div>}
               {rv.final && <div className="plain" style={{ marginTop: 10 }}>The final: <Link className="lk" to={`/matches/${rv.final.id}${keep}`}>{rv.final.teams}</Link>
                 {" · "}{rv.final.result}{rv.final.pom && <> · Player of the Match <T>{rv.final.pom}</T></>}</div>}
             </Tile>
-            <Tile span={7} title="Leading players">{rv.leaders ? <Grid t={rv.leaders} /> : <Missing />}</Tile>
+            <Tile span={7} title="Leading players" note={rv.leaders ? gridNote("The season's top run-scorers and wicket-takers (each with their average), and the breakout batter and bowler: the most improved on their earlier seasons here, in runs above average (or runs saved) an innings.", rv.leaders) : undefined}>{rv.leaders ? <Grid t={rv.leaders} /> : <Missing />}</Tile>
             <Xi xi={rv.xi} />
-            <Tile span={6} title="⭐ Best matches · rated 0–10 for excitement">
+            <Tile span={6} title="⭐ Best matches · rated 0–10 for excitement" note={<><p>The season's most exciting games, best first, and its biggest upset (the win the team ratings gave the least chance). {EXCITEMENT}</p>{rv.upset ? <p>Biggest upset: {rv.upset.text}, {rv.upset.why}.</p> : null}</>}>
               {rv.best ? <Grid t={rv.best} keep={keep} /> : <div className="plain">No matches rated yet.</div>}
               {rv.upset && <div className="plain" style={{ marginTop: 12 }}><b>😱 Biggest upset</b>
                 <div><Link className="lk" to={`/matches/${rv.upset.id}${keep}`}>{rv.upset.text}</Link>, {rv.upset.why}</div></div>}
             </Tile>
-            <Tile span={6} title="📜 Records broken this season">
+            <Tile span={6} title="📜 Records broken this season" note={rv.records ? gridNote("Every record of this competition that was set or beaten this season: the new holder and figure, against the record before the season.", rv.records, rv.records.note ? <p>{rv.records.note}</p> : null) : undefined}>
               {rv.records ? <><Grid t={rv.records} />{rv.records.note && <div className="note">{rv.records.note}</div>}</> : <div className="plain">{rv.records_none}</div>}
             </Tile>
-            {rv.report_cards.map((r) => <Tile key={r.team} span={12} title={`📋 ${r.team} report card`}>
+            {rv.report_cards.map((r) => <Tile key={r.team} span={12} title={`📋 ${r.team} report card`} note={<><p>{poss(r.team)} season graded against the average team in this competition this season.</p><p>{GRADES}</p><p>Here: {r.card.map((c) => `${c.subject} ${c.grade}`).join(" · ")}.</p></>}>
               <Grades card={r.card} /><div className="note">Grades against the average team this season: A well above, C about average, E well below.</div></Tile>)}
             <Tile span={12}><div className="note">Team of the Season, best matches and upsets use the same rules as the Teams, Matches and Player stories pages.</div></Tile>
           </>}

@@ -55,11 +55,11 @@ export function Rivalries() {
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {d.table && <Tile span={12} title="The most played rivalries">
             <Grid t={d.table} keep={keep} />{d.table.note && <div className="note">{d.table.note}</div>}</Tile>}
-          <Tile span={12} title="One rivalry close up">
+          <Tile span={12} title="One rivalry close up" note={<p>Pick any pair of teams that have met here to see the boxes below for just their games: the streaks between them, who scored the most runs and took the most wickets against each other, and every meeting.</p>}>
             <div className="drops"><Pick label="Rivalry" value={d.pick} options={d.pairs.map((p) => ({ v: p.key, label: p.label }))} set={(v) => set({ pick: v })} /></div>
           </Tile>
           {c && <>
-            {c.streak && <Tile span={12} title={`🔥 Streaks · ${c.a} v ${c.b}`}>
+            {c.streak && <Tile span={12} title={`🔥 Streaks · ${c.a} v ${c.b}`} note={<><p>The run of results between the two right now, and the longest run either side has had against the other (a draw, tie or no result ends a run).</p><p>Here: {c.streak.now} {c.streak.longest}</p>{c.streak.note ? <p>{c.streak.note}</p> : null}</>}>
               <div className="plain"><b><T>{c.streak.now}</T></b></div><div className="plain"><T>{c.streak.longest}</T></div>
               <div className="note">{c.streak.note}</div></Tile>}
             <Tile span={6} title={`Most runs · ${c.a} v ${c.b}`}>

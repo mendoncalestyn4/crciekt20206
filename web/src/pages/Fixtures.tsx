@@ -13,6 +13,7 @@ import { Grid, Md } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
+import { poss } from "../notes/common";
 import { useTheme } from "../theme";
 
 type Three = { is_?: string; best?: string; best_label?: string; for_?: string; shows?: string };
@@ -103,7 +104,7 @@ export function Fixtures() {
     <>
       {head}
       <div className="grid">
-        <Tile span={12} title="Your schedule">
+        <Tile span={12} title="Your schedule" note={<p>Your teams' schedules: add each series or tournament once (Add matches) and every match ticks itself off when the game saves its scorecard, matched by the two teams, the format and its place in the series, so dates needn't be exact. The chances, the WTC race, milestones and goals all update from it. Other teams' matches come from the scorecards by themselves.</p>}>
           <div className="plain">Add your schedule once. Every match ticks itself off when the game saves its scorecard, and the series
             chances, WTC race, milestones and goals update with it.</div>
           {d.none ? <div className="plain" style={{ marginTop: 10 }}><Md s={d.none} /> <Link to={`/settings${keep}`}>Settings</Link></div> :
@@ -155,7 +156,7 @@ function History({ d, run, busy, all }: { d: Page; run: Run; busy: boolean; all?
   if (!h.length) return null;
   const rows = all ? h : h.slice(0, 1);
   return (
-    <Tile span={12} title={all ? "Recent changes · undo any of them" : "Your last change"} right={all ? `${h.length} kept` : undefined}>
+    <Tile span={12} title={all ? "Recent changes · undo any of them" : "Your last change"} right={all ? `${h.length} kept` : undefined} note={<p>Every change you make to the schedule, goals or notes is kept here with its own undo, newest first: undoing one puts back exactly what was there before it.</p>}>
       {rows.map((x) => (
         <div key={x.id} className="hist"><span><T>{x.what}</T>{x.at && <small> · {x.at}</small>}</span>
           <button className="btn quiet sm" disabled={busy} onClick={() => void run({ action: "undo", id: x.id })}>↩️ Undo</button></div>))}
@@ -171,19 +172,19 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
   if (b.empty) return <>
     <Tile span={12}><Missing why={b.empty} /></Tile>
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} />
-    <Tile span={12} title="How to add your schedule"><div className="plain howto"><Md s={d.how_to.replace("**How to add your schedule**\n", "")} /></div>
+    <Tile span={12} title="How to add your schedule" note={<p>The steps for putting your season in: once it's in, nothing else needs doing; matches tick themselves off as the scorecards arrive.</p>}><div className="plain howto"><Md s={d.how_to.replace("**How to add your schedule**\n", "")} /></div>
       <div className="field"><button className="btn" onClick={() => go("Add matches")}>Add matches →</button></div></Tile>
   </>;
   return <>
     {b.info && <Tile span={12}><div className="plain"><Md s={b.info} /></div></Tile>}
-    <Tile span={12} title={`${team} · this season's schedule`}>{b.kpis && <Kpis rows={b.kpis} />}</Tile>
+    <Tile span={12} title={`${team} · this season's schedule`} note={<><p>The schedule in four numbers: matches played of all those in it, the won–lost record in them (draws in brackets), how many are still to come, and the next opponent.</p>{b.kpis ? <p>Here: {b.kpis.map(([k, v]) => `${k} ${v}`).join(" · ")}.</p> : null}</>}>{b.kpis && <Kpis rows={b.kpis} />}</Tile>
     <History d={d} run={run} busy={busy} />
-    {b.check && b.check.length > 0 ? <Tile span={12} title={`🔍 Schedule check · ${b.check.length} thing${b.check.length !== 1 ? "s" : ""} to look at`}>
+    {b.check && b.check.length > 0 ? <Tile span={12} title={`🔍 Schedule check · ${b.check.length} thing${b.check.length !== 1 ? "s" : ""} to look at`} note={<p>Likely mistakes in what you added, held up against the scorecards: the same series added twice, two series on the same days, a series whose month has gone with no scorecard while that opponent was played in that format at another time, a date before a match already played, or a series put at the other venue from what its scorecards show. Where the fix is plain, one click puts it right; otherwise change it on the Change or delete tab.</p>}>
       {b.check.map((x) => <div key={x.series + x.kind} className="hist"><span>⚠️ <T>{x.text}</T></span>
         {x.fix ? <button className="btn sm" disabled={busy} onClick={() => void run({ action: "fix", series: x.series, kind: x.kind })}>
           {x.fix === "delete" ? "🗑️ Delete it" : "✅ Fix it"}</button> : <small>Change it on the <b>Change or delete</b> tab</small>}</div>)}
     </Tile> : b.check_ok ? <Tile span={12}><div className="note" style={{ marginTop: 0 }}>🔍 Schedule check: nothing looks wrong.</div></Tile> : null}
-    {b.next && <Tile span={7} title="⏭ Next match" right={b.next.opponent ? <Logo team={b.next.opponent} size={40} /> : undefined}>
+    {b.next && <Tile span={7} title="⏭ Next match" right={b.next.opponent ? <Logo team={b.next.opponent} size={40} /> : undefined} note={<><p>The next match in your schedule: where and when, your chance of winning (the same as Opponent preview's: the team ratings, recent form, head to head and home ground), their last results, any streak between you, the key battles (whose bowlers have got whose batters out), the last meeting and your own note.</p>{b.next.chance ? <p>Here: win {b.next.chance.win}%{b.next.chance.multi ? `, draw ${b.next.chance.draw}%` : ""}, lose {b.next.chance.lose}%.</p> : null}</>}>
       <div className="plain"><b><T>{b.next.title}</T></b>{b.next.venue ? ` · ${b.next.venue}` : ""} · {b.next.when}</div>
       {b.next.chance && <div className="plain"><ChanceText team={team} opp={b.next.opponent} c={b.next.chance} /></div>}
       {(b.next.form?.length || b.next.rivalry) ? <div className="plain">{b.next.form?.length ? <>Their last {b.next.form.length}: <Lamps seq={b.next.form} /></> : null}
@@ -196,7 +197,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
     </Tile>}
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} span={b.next ? 5 : 12} />
     {b.missing_warn && <Tile span={12}><div className="saidbad">{b.missing_warn}</div></Tile>}
-    {b.rows && <Tile span={12} title="Every fixture" right="✅ played · ⏭ next · ⏳ to come · ⚠️ no scorecard found · 🆕 auto-added">
+    {b.rows && <Tile span={12} title="Every fixture" right="✅ played · ⏭ next · ⏳ to come · ⚠️ no scorecard found · 🆕 auto-added" note={<><p>Every match in your schedule in order. Your chance: the chance of winning each game to come (green easy: you win 60%+ of the games that end in a result; grey even; red hard: 40% or less), from the team ratings, form, head to head and venue. Their form: their last results, with 👻 for a bogey team and 😊 for a favourite opponent; the last meeting shows by the first game against them.</p>{b.caption ? <p>{b.caption}</p> : null}</>}>
       <div className="tablewrap"><table className="c fxt"><thead><tr><th /><th className="lead">Series</th><th>Match</th><th>Opponent</th><th>When</th>
         <th>Your chance</th><th>Their form</th><th>Result</th></tr></thead>
         <tbody>{b.rows.map((r, i) => (
@@ -227,7 +228,7 @@ function PreviewAnyTile({ p, keep, span = 12 }: { p: PreviewAny; keep: string; s
   const f = p.formats.includes(fmt) && opp === o ? fmt : p.defaults[o]?.format ?? p.formats[0]!;
   const link = p.links[o]?.[f];
   return (
-    <Tile span={span} title="🔎 Preview any opponent">
+    <Tile span={span} title="🔎 Preview any opponent" note={<p>Opens Opponent preview for any side your team could meet, in the format picked: your history against them, their form, key players, weak spots and a game plan. Sides in your schedule are marked.</p>}>
       <div className="plain">Your history against them, their form, key players and a plan.</div>
       <div className="drops">
         <Pick label="Team to preview" value={o} options={p.options.map((t) => ({ v: t, label: t, note: p.scheduled.includes(t) ? "in your schedule" : "" }))}
@@ -375,12 +376,12 @@ function AddTab({ d, run, busy }: { d: Page; run: Run; busy: boolean }) {
   const [text, setText] = useState("");
   const [read, setRead] = useState<{ will: string[]; skipped: string[] } | null>(null);
   return <>
-    <Tile span={12} title="How to add your schedule"><div className="plain howto"><Md s={d.how_to.replace("**How to add your schedule**\n", "")} /></div></Tile>
-    <Tile span={12} title="Add matches">
+    <Tile span={12} title="How to add your schedule" note={<p>The steps for putting your season in: once it's in, nothing else needs doing; matches tick themselves off as the scorecards arrive.</p>}><div className="plain howto"><Md s={d.how_to.replace("**How to add your schedule**\n", "")} /></div></Tile>
+    <Tile span={12} title="Add matches" note={<p>Put a series or tournament in your schedule: the opponent, the format, how many matches, home, away or neutral, and the month. Matches tick themselves off as their scorecards arrive.</p>}>
       <div className="drops one"><Pick label="What are you adding?" value={kind} options={[{ v: "series", label: "Series or match" }, { v: "tournament", label: "Tournament" }]} set={setKind} /></div>
       {kind === "series" ? <SeriesForm key={d.team} d={d} run={run} busy={busy} /> : <TournamentForm key={d.team} d={d} run={run} busy={busy} />}
     </Tile>
-    <Tile span={12} title="⌨️ Faster: type your whole year, one series per line">
+    <Tile span={12} title="⌨️ Faster: type your whole year, one series per line" note={<p>The quick way to add a whole season: one series per line in the form shown; each line is read and checked before anything is added, and anything it can't read is pointed out.</p>}>
       <div className="plain">Examples you can copy and change:</div>
       <pre className="ex">{"England 3 Tests away Jan 2027\nAustralia 5 ODIs home Mar 2027\nNZ 3 T20Is away Apr 2027\nT20 World Cup Jun 2027\n12 Feb 2027 ODI v Sri Lanka home"}</pre>
       <div className="plain">Opponent (full name or short like NZ, SA, WI), how many and which format, home / away / neutral, and the month. Dates are optional.</div>
@@ -403,7 +404,7 @@ function ChangeTab({ d, b, run, busy }: { d: Page; b: Change; run: Run; busy: bo
   const [sure, setSure] = useState(false);
   return <>
     <History d={d} run={run} busy={busy} all />
-    <Tile span={12} title={`What you added for ${d.team}`}>
+    <Tile span={12} title={`What you added for ${d.team}`} note={<p>Everything in this team's schedule as you put it in, to change or delete: change a cell and save, or delete a series. Matches already played keep their scorecards whatever you change here.</p>}>
       {b.none ? <div className="plain"><Md s={b.none} /></div> : <>
         <div className="plain">Press ✏️ to change a series (opponent, format, how many, home or away, month or date) or 🗑️ to delete it.</div>
         <div className="note">Matches already played keep their results: they're matched to their scorecards again after a change. Series marked 🆕 auto-added
@@ -420,7 +421,7 @@ function ChangeTab({ d, b, run, busy }: { d: Page; b: Change; run: Run; busy: bo
               {it.kind === "tournament" ? <TournamentForm d={d} run={run} busy={busy} start={it} change={it.series} onDone={() => setEditing("")} />
                 : <SeriesForm d={d} run={run} busy={busy} start={it} change={it.series} onDone={() => setEditing("")} />}</div>}
           </div>))}
-        <div className="editbox"><div className="plain"><b>Delete {d.team}'s whole schedule</b></div>
+        <div className="editbox"><div className="plain"><b>Delete {poss(d.team)} whole schedule</b></div>
           <div className="note">Takes every series and tournament you added for {d.team} out of the schedule (results already played stay in your career). You can put it back straight after with Undo.</div>
           <div className="field"><label className={`tick ${sure ? "on" : ""}`}><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Yes, delete all {b.items.length} of them</label>
             <button className="btn sm" disabled={!sure || busy} onClick={() => void run({ action: "delete_all" }).then(() => setSure(false))}>Delete the whole schedule</button></div></div>
@@ -436,7 +437,7 @@ function TableEditor({ b, run, busy }: { b: Change; run: Run; busy: boolean }) {
   const [gone, setGone] = useState<Set<number>>(new Set());
   const edit = (i: number, k: keyof TableRow, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: k === "no" || k === "games" ? Number(v) || 0 : v } : r)));
   return (
-    <Tile span={12} title="Match by match (advanced)" right={<button className="btn quiet sm" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button>}>
+    <Tile span={12} title="Match by match (advanced)" note={<p>Every match of the schedule one row at a time, for the rare change a whole-series edit can't make (one match moved to another month, or to another venue).</p>} right={<button className="btn quiet sm" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button>}>
       <div className="note" style={{ marginTop: 0 }}>Change any cell, add or delete rows.</div>
       {open && <>
         <div className="note">{b.table_caption.replace("select rows and press delete (the bin icon)", "press ✕ on a row")}</div>
@@ -511,14 +512,14 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
   return <>
     {b.none && <Tile span={12}><div className="plain">{b.none}</div></Tile>}
     {b.live.map((s) => (
-      <Tile key={s.series} span={12} title={`🔴 Under way: ${s.series}`} right={<Logo team={s.opponent} size={40} />}>
+      <Tile key={s.series} span={12} title={`🔴 Under way: ${s.series}`} right={<Logo team={s.opponent} size={40} />} note={<><p>A series being played now: the score, what you need from the games left, and your chance of winning, drawing or losing the series. Each game left is given its own chance (team ratings, form, head to head and venue), and every combination of results is counted.</p><p>Here: {s.lead} · {s.left} to play. {s.need}. Likeliest final scores: {s.scorelines}.</p></>}>
         <div className="plain">{s.lead} · {s.left} to play</div>
         <div className="plain"><b>{s.need}.</b> <OddsLine team={team} opp={s.opponent} o={s.odds} /></div>
         <div className="note">Likeliest final scores: {s.scorelines}. Each game is worked out from the Elo ratings, form, head to head and venue (see Opponent preview); every combination of the games left is counted.</div>
         <Open title="More: past series, conditions, who travels well, records in reach, your note"><ExtrasBox d={d} s={s} x={s.extras} run={run} busy={busy} /></Open>
       </Tile>))}
     {b.tournaments.map((tu) => (
-      <Tile key={tu.name} span={12} title={`🏆 Under way: ${tu.name}`} right={tu.next || undefined}>
+      <Tile key={tu.name} span={12} title={`🏆 Under way: ${tu.name}`} right={tu.next || undefined} note={<><p>A tournament being played now: your record so far and the path ahead. The path plays the rest of the league out thousands of times from each game's chance (team ratings, form, head to head), so it can say how often each number of wins gets you through.</p><p>Here: {tu.record}</p>{tu.path?.caption ? <p>{tu.path.caption}</p> : null}</>}>
         <div className="plain">{tu.record}</div>
         {tu.path && <>
           <div className="plain" style={{ marginTop: 6 }}><b>The tournament path</b></div>
@@ -529,7 +530,7 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
         {tu.over && <div className="note">{tu.over}</div>}
       </Tile>))}
     {b.coming.map((s, i) => (
-      <Tile key={s.series} span={12} title={`🔮 Preview: ${s.series}`} right={<Logo team={s.opponent} size={40} />}>
+      <Tile key={s.series} span={12} title={`🔮 Preview: ${s.series}`} right={<Logo team={s.opponent} size={40} />} note={<><p>A series still to come: the chance of each series result (every game given its own chance, every combination counted), the likeliest scores, both sides' form in the format, who to watch, the key battles and who in your squad to pick or think again about against them (25%+ better or worse against them than their own usual, from 2+ innings). The forecast is kept as it was before ball one.</p><p>Likeliest scores: {s.scorelines}.</p></>}>
         <Open title="Open the preview" start={i === 0}>
           <OddsLine team={team} opp={s.opponent} o={s.odds} before />
           <div className="note">Likeliest scores: {s.scorelines}</div>
@@ -545,7 +546,7 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
           <div className="field"><Link className="btn" to={previewUrl(s.preview, keep)}>Full preview of {s.opponent} →</Link></div>
         </Open>
       </Tile>))}
-    {b.done.length > 0 && <Tile span={12} title="Series reports">
+    {b.done.length > 0 && <Tile span={12} title="Series reports" note={<><p>Every finished series in your schedule: the result, the forecast made before it started, the Player of the Series (most impact over the series: runs, plus each wicket worth the competition's runs per wicket), the top run-scorers and wicket-takers, records and milestones, and a review of your players (who to use more, keep or think about dropping).</p>{b.forecasts ? <p>{b.forecasts.replace(/\*\*/g, "")}</p> : null}</>}>
       {b.forecasts && <div className="plain"><Md s={b.forecasts} /></div>}
       {b.done.map((s) => (
         <Open key={s.series} title={`📋 ${s.title}`}>
@@ -600,7 +601,7 @@ function Predictions({ p }: { p: NonNullable<SeriesBody["predictions"]> }) {
 function CalTab({ b, keep, set }: { b: Cal; keep: string; set: (c: Record<string, string>) => void }) {
   if (b.none) return <Tile span={12}><Missing why={b.none} /></Tile>;
   return (
-    <Tile span={12} title="The season">
+    <Tile span={12} title="The season" note={<><p>Your season as a calendar, month by month: each day with a match shows the opponent and the result (or that it's still to come). Click a played match for its scorecard. Pick another season above.</p>{b.caption ? <p>{b.caption}</p> : null}</>}>
       <div className="drops one"><Pick label="Season" value={b.season} options={b.seasons.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ season: v })} /></div>
       <div className="cms" data-chart>{b.grid.map((mo) => <MonthGrid key={mo.key} mo={mo} keep={keep} today={b.today} />)}</div>
       {b.caption && <div className="note">{b.caption}</div>}
@@ -612,7 +613,7 @@ function CalTab({ b, keep, set }: { b: Cal; keep: string; set: (c: Record<string
 function WtcTab({ b }: { b: Wtc }) {
   if (b.none) return <Tile span={12}><Missing why={b.none} /></Tile>;
   return (
-    <Tile span={12} title={b.title ?? ""} right={b.left}>
+    <Tile span={12} title={b.title ?? ""} right={b.left} note={b.table ? undefined : b.line ? <p>{b.line.replace(/\*\*/g, "")}</p> : undefined}>
       {b.table && <Grid t={b.table} />}
       {b.line && <div className="plain" style={{ marginTop: 10 }}><Md s={b.line} /></div>}
       {b.caption && <div className="note">{b.caption}</div>}
@@ -628,7 +629,7 @@ function MilesTab({ b }: { b: Miles }) {
 // ------------------------------------------------------------------ Goals
 function GoalsTab({ d, b, run, busy }: { d: Page; b: Goals; run: Run; busy: boolean }) {
   return <>
-    <Tile span={12} title={`${d.team}'s goals`} right={b.goals.length ? `${b.goals.length}` : undefined}>
+    <Tile span={12} title={`${poss(d.team)} goals`} right={b.goals.length ? `${b.goals.length}` : undefined} note={<><p>Your goals for this team and its players, each with how far along it is (the bar) worked out from the scorecards after every match; ✅ reached, ❌ missed, 🟢 on course, 🟠 at risk, 🔵 under way, ⏳ to come. Remove one with its button; add more below.</p>{b.goals[0] ? <p>First: {b.goals[0].label}: {b.goals[0].text}</p> : null}</>}>
       {b.none ? <div className="plain">{b.none}</div> : b.goals.map((g) => (
         <div key={g.id} className="goal">
           <div className="hist"><span>{g.badge} <b><T>{g.label}</T></b></span>
@@ -637,7 +638,7 @@ function GoalsTab({ d, b, run, busy }: { d: Page; b: Goals; run: Run; busy: bool
           <div className="bar"><i style={{ width: `${Math.round(g.done * 100)}%` }} /></div>
         </div>))}
     </Tile>
-    {b.suggested.length > 0 && <Tile span={12} title="💡 Suggested goals" right="from your schedule and this season, one click to add">
+    {b.suggested.length > 0 && <Tile span={12} title="💡 Suggested goals" right="from your schedule and this season, one click to add" note={<p>Goals that fit what's ahead: series in your schedule you could win, records and milestones your players are close to, and targets from this season's form. One click adds a goal to the list above.</p>}>
       {b.suggested.map((s) => (
         <div key={s.label} className="hist"><span><T>{s.label}</T></span>
           <button className="btn quiet sm" disabled={busy} onClick={() => void run({ action: "goal_add", goal: s.goal })}>Add</button></div>))}
@@ -723,7 +724,7 @@ function GoalForm({ d, b, run, busy }: { d: Page; b: Goals; run: Run; busy: bool
     Object.assign(goal, { player, format: fmt, season: val("year", years[0]?.v ?? ""), what: val("what", "hundreds"), target: val("target", "2") });
   }
   return (
-    <Tile span={12} title="Add a goal">
+    <Tile span={12} title="Add a goal" note={<p>Pick the kind of goal (a team goal such as winning a series or a number of wins, or a player goal such as runs or wickets by a date), fill in what it asks for, and add it: its progress is worked out from the scorecards from then on.</p>}>
       <div className="drops">
         <Pick label="Goal" value={kind} options={b.kinds.map((k) => ({ v: k.v, label: k.label, note: k.group }))} set={(x) => { setKind(x); setV({}); }} />
         {boxes}

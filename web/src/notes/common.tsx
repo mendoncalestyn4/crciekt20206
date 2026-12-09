@@ -76,3 +76,8 @@ export const EXCITEMENT = <>The excitement rating, out of 10, is worked out with
   last pair holding on up to 7), a comeback up to 2 (how far behind the winners were at their worst), the stakes up to 1 (a final or series
   decider 1, a semi-final, qualifier or eliminator 0.7, levelling a series or another knockout 0.5) and big moments up to ½ (a hundred, a big
   haul, both sides scoring big, a big chase). A game shortened by rain is judged on its margin only.</>;
+
+/** How a report card's grades are given (ccstats/myteam.report_card): My team and Season review. */
+export const GRADES = <><b>Results</b>: A 70% or more of games with a result won, B 55%, C 45%, D 30%, E less. <b>Batting</b>: runs per
+  wicket against the average team's here; <b>Bowling</b>: runs per wicket conceded, likewise (lower is better). For both: A 15% or more
+  better, B 5% better, C within 5%, D 5% worse, E 15% or more worse. <b>Form</b>: A 4 or 5 of the last 5 won, B 3, C 2, D 1, E none.</>;

@@ -50,12 +50,14 @@ export function Lamps({ seq }: { seq: Outcome[] }) {
 
 /** A tile in the 12-column grid: span columns wide, an optional title (and a hint on the right). */
 /** The tables a tile holds (any `t` with columns and rows among its children, a few levels down). */
-function tablesIn(children: ReactNode, depth = 0, out: GridT[] = []): GridT[] {
+type Said = { is_?: ReactNode; best?: ReactNode; best_label?: string; shows?: ReactNode; for_?: ReactNode };
+function tablesIn(children: ReactNode, depth = 0, out: (GridT | Said)[] = []): (GridT | Said)[] {
   if (depth > 5) return out;
   Children.forEach(children, (c) => {
     if (!isValidElement(c)) return;
-    const pr = c.props as { t?: GridT & { note?: string }; children?: ReactNode };
+    const pr = c.props as { t?: GridT & { note?: string }; children?: ReactNode } & Said;
     if (pr.t && Array.isArray(pr.t.cols) && Array.isArray(pr.t.rows)) out.push(pr.t);
+    else if (c.type === Explain) out.push(pr);
     else if (pr.children) tablesIn(pr.children, depth + 1, out);
   });
   return out;
@@ -64,9 +66,12 @@ function tablesIn(children: ReactNode, depth = 0, out: GridT[] = []): GridT[] {
 /** A tile with no note of its own that holds tables: each table's note from its own columns, first row and remark
  *  (stage 6: nothing on the site without its explanation; read straight from the table, so never wrong). */
 function autoNote(children: ReactNode): ReactNode {
-  const ts_ = tablesIn(children).filter((t) => t.rows.length);
+  const ts_ = tablesIn(children).filter((t) => !("rows" in t) || t.rows.length);
   if (!ts_.length) return null;
-  return <>{ts_.map((t, i) => <div key={i}>{gridNote(null, t, (t as { note?: string }).note ? <p>{(t as { note?: string }).note}</p> : null)}</div>)}</>;
+  return <>{ts_.map((t, i) => "rows" in t
+    ? <div key={i}>{gridNote(null, t, (t as { note?: string }).note ? <p>{(t as { note?: string }).note}</p> : null)}</div>
+    : <div key={i}>{t.is_ ? <p><T>{t.is_}</T></p> : null}{t.best ?? t.shows ? <p>{t.best_label ?? (t.best != null ? "Who's best" : "What it shows")}: <T>{t.best ?? t.shows}</T></p> : null}
+        {t.for_ ? <p>{t.for_}</p> : null}</div>)}</>;
 }
 
 export function Tile({ span, rows, title, right, className, style, children, note }: {

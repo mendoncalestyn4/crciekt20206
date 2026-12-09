@@ -11,6 +11,7 @@ import { dayY, NO_MATCHES } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
+import { poss } from "../notes/common";
 import { TEAM_PAGES } from "./Teams";
 
 export function TeamVsTeam() {
@@ -68,9 +69,9 @@ export function TeamVsTeam() {
             {p.where_help && <div className="note">{p.where_help}</div>}</>}
         </Tile>
         {p.none ? <Tile span={12} title={p.teams.length >= 2 ? `${p.a} v ${p.b}` : p.name}><div className="plain"><T>{p.none}</T></div></Tile> : !b ? null : <>
-          {p.info && <Tile span={12} title="Whose games these are"><div className="plain"><T>{p.info}</T></div></Tile>}
+          {p.info && <Tile span={12} title="Whose games these are" note={<p>Which games each side's figures come from: head to head when they have met, or each side against everyone (at the venue picked) when they haven't.</p>}><div className="plain"><T>{p.info}</T></div></Tile>}
           {b.tiles ? b.tiles.map((tl, i) => (
-            <Tile key={tl.team} span={6} title={tl.team} className={i === 0 ? "tvA" : "tvB"}>
+            <Tile key={tl.team} span={6} title={tl.team} className={i === 0 ? "tvA" : "tvB"} note={<><p>{poss(tl.team)} record in {tl.sub}: played, won–lost, win % (out of every game played), net run rate in white-ball cricket (runs per over scored less conceded) or draws in multi-day cricket, and their highest total. A figure in green is better than the other side's.</p><p>Here: {tl.figures.map((f) => `${f.k} ${f.v}`).join(" · ")}.</p></>}>
               <div className="row2" style={{ gap: 18, flexWrap: "wrap" }}><Logo team={tl.team} size={64} />
                 <div className="kpis">{tl.figures.map((f) => <div key={f.k}><span>{f.k}</span><Num v={f.v} px={30} style={f.up ? { color: "var(--win)" } : undefined} /></div>)}</div></div>
               <div className="note">{tl.sub}</div>
@@ -78,7 +79,7 @@ export function TeamVsTeam() {
           <Tile span={7} title="Tale of the tape">
             {b.tape ? <><div className="plain"><b>{b.tape.verdict}</b></div><TapeBars rows={b.tape.rows} a={p.a} b={p.b} />
               <Explain {...three(b.tape)} /></> : <Missing why={m.tape} />}</Tile>
-          <Tile span={5} title="Head to head">
+          <Tile span={5} title="Head to head" note={b.meetings && !b.meetings.none ? <><p>Every meeting between the two in this competition, newest first (the first 8, the rest a click away); click one for its scorecard.</p><p>Here: {b.meetings.line}</p></> : undefined}>
             {!b.meetings ? <Missing why={m.meetings} /> : b.meetings.none ? <div className="plain"><T>{b.meetings.none}</T></div> : <>
               <div className="plain"><b><T>{b.meetings.line}</T></b></div>
               <div className="meets">{b.meetings.rows.slice(0, 8).map((r) => (

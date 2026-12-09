@@ -11,6 +11,7 @@ import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
+import { gridNote, poss } from "../notes/common";
 import { PlayersHead } from "./Stories";
 
 const KEYS = ["section", "season", "disc", "players", "like"];
@@ -59,7 +60,7 @@ export function Compare() {
         {d.combined && <div className="note">{d.combined}</div>}</Tile>
         {d.few && <Tile span={12}><div className="plain">{d.few}</div></Tile>}
 
-        {d.like && <Tile span={12} title={`Plays like ${d.like.player}`} right={d.like.section}>
+        {d.like && <Tile span={12} title={`Plays like ${d.like.player}`} right={d.like.section} note={<><p>The players whose figures here are most like {poss(d.like.player)}, the closest first, with how alike they are and their own figures; add any of them to the comparison (four at most).</p>{d.like.own ? <p>{d.like.player}: {d.like.own}</p> : null}{d.like.note ? <p>{d.like.note}</p> : null}{d.like.rows[0] ? <p>Closest: {d.like.rows[0].player} ({d.like.rows[0].alike}), {d.like.rows[0].figures}.</p> : null}</>}>
           {order.length > 1 && <div className="drops" style={{ marginBottom: 10 }}><Pick label="Find who plays like" value={d.like.player} options={order} set={(v) => set({ like: v })} /></div>}
           {d.like.none ? <div className="plain">{d.like.none}</div> : <>
             {d.like.own && <div className="plain" style={{ marginBottom: 8 }}><T>{d.like.player}</T>: {d.like.own}</div>}
@@ -73,7 +74,7 @@ export function Compare() {
               </div>))}</div></>}
           <div className="note">{d.like.note}</div></Tile>}
 
-        {d.summary && order.length > 0 && <Tile span={12} title={d.where}><Grid t={{ ...d.summary, dim: [], badges: [] }} /></Tile>}
+        {d.summary && order.length > 0 && <Tile span={12} title={d.where} note={gridNote("The players picked side by side on every figure here, each in their own column.", d.summary)}><Grid t={{ ...d.summary, dim: [], badges: [] }} /></Tile>}
         {d.charts && order.length > 1 && <div className="glabel" style={{ gridColumn: "span 12" }}>Stat by stat</div>}
         {order.length > 1 && d.charts?.map((c) => (
           <Tile key={c.id} span={6} title={c.label} right={c.better}><CompareBars c={c} order={order} /><Explain {...three(c)} /></Tile>))}

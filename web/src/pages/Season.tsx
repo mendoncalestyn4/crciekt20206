@@ -47,7 +47,7 @@ export function Season() {
           <div className="drops"><Pick label="Team" value={d.team} options={d.teams} set={(v) => set({ team: v })} /></div>
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
-          {d.ranks && d.ranks.rows.length > 0 && <Tile span={12} title={`Where ${d.team} rank`} right={`this season · ${d.ranks.season}`}>
+          {d.ranks && d.ranks.rows.length > 0 && <Tile span={12} title={`Where ${d.team} rank`} right={`this season · ${d.ranks.season}`} note={<><p>{d.ranks.note}</p><p>Here: {d.ranks.rows.map((r) => `${r.section}: ${ord(r.runs_rank)} of ${r.teams} by runs (${f0(r.runs)}), ${ord(r.wickets_rank)} by wickets (${r.wickets}), ${r.matches} matches`).join("; ")}.</p></>}>
             <div className="ranks">{d.ranks.rows.map((r) => (
               <div key={r.section} className="bf-side"><div className="k">{r.section}</div>
                 <div className="rk"><span><Num v={ord(r.runs_rank)} px={40} /><small>of {r.teams} teams by runs ({f0(r.runs)})</small>
@@ -58,7 +58,7 @@ export function Season() {
             {d.ranks.note && <div className="note">{d.ranks.note}</div>}</Tile>}
           <div className="itabs">{d.tabs.map((x, i) => (
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i === 0 ? "" : x })}>{x}</button>))}</div>
-          {cal && (cal.none ? <Tile span={12}><Missing why={cal.none} /></Tile> : <Tile span={12} title={cal.view === "season" ? "The season" : "One month"}>
+          {cal && (cal.none ? <Tile span={12}><Missing why={cal.none} /></Tile> : <Tile span={12} title={cal.view === "season" ? "The season" : "One month"} note={<><p>The season as a calendar (April to March, as the game's seasons run): each day with matches shows them (hover a day for its games); with a team picked, its results are coloured and its fixtures still to come are dashed. Click a played match for its scorecard. Show one month to see each day bigger.</p>{cal.caption ? <p>{cal.caption}</p> : null}{cal.best ? <p>{cal.best_label ?? "Busiest"}: {cal.best}</p> : null}</>}>
             <div className="drops">
               <Pick label="Show" value={cal.view} options={[{ v: "season", label: "Whole season" }, { v: "month", label: "One month" }]}
                 set={(v) => set({ view: v === "season" ? "" : v })} />
@@ -83,7 +83,7 @@ export function Season() {
               {sr.done ? <Grid t={sr.done} /> : <div className="plain">None finished yet.</div>}
               {sr.note && <div className="note">{sr.note}</div>}</Tile>
           </>)}
-          {pr && (pr.none ? <Tile span={12}><Missing why={pr.none} /></Tile> : <Tile span={12} title="How far each competition has got">
+          {pr && (pr.none ? <Tile span={12}><Missing why={pr.none} /></Tile> : <Tile span={12} title="How far each competition has got" note={<><p>Every competition this season: how many of its matches have been played, how far along it is, the stage it's at (league, knockouts, finished) and who's top of the table. Click a name to open it on Competitions.</p>{pr.rows[0] ? <p>First: {pr.rows[0].name}, {pr.rows[0].played}.</p> : null}</>}>
             <div className="scrollx"><table className="c"><thead><tr><th>Competition</th><th>Played</th><th>Progress</th><th>Stage</th><th>Top of the table</th></tr></thead>
               <tbody>{pr.rows.map((r) => (
                 <tr key={r.name}><td><Link className="lk" to={`/seasons?event=${encodeURIComponent(r.event)}&season=${encodeURIComponent(r.season)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>{r.name}</Link></td>

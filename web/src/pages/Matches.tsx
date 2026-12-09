@@ -12,6 +12,7 @@ import { BestTable, ExcitementPanel, NoteBox, WicketClimb, WinChanceChart } from
 import { fmtOf, NO_MATCHES } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
+import { EXCITEMENT, poss } from "../notes/common";
 import { T } from "../shell/names";
 
 const PAGE = 15;   // matches listed at first, and how many more each "Show more" adds
@@ -47,7 +48,7 @@ export function MatchesHome() {
     <>
       <Head title="Matches" crumb="Find a match" />
       <div className="grid">
-        <Tile span={12} title="Find a match" right={`${d.matches.length.toLocaleString("en-GB")} to choose from, newest first`}>
+        <Tile span={12} title="Find a match" note={<p>Every match in the career, newest first, {d.matches.length.toLocaleString("en-GB")} in all: narrow it by competition and team, then type a team, a date, a stage like "Final" or a result. ✓ means every sum on that scorecard checked out against the others (runs, wickets, extras, the fall of wickets); ⚠ means one didn't, and opening it says which.</p>} right={`${d.matches.length.toLocaleString("en-GB")} to choose from, newest first`}>
           <div className="plain">Narrow the list by competition or team, then type to search: a team, a date, a stage like "Final", or a result.</div>
           <div className="note">International matches are grouped by format (all Tests, all ODIs, all T20Is, World Cups included); everything else, like the
             IPL, the T20 Blast and each County Championship division, is its own competition.</div>
@@ -68,14 +69,14 @@ export function MatchesHome() {
           {hits.length > shown && <div className="field"><button className="btn quiet" onClick={() => setShown(shown + 30)}>Show 30 more</button>
             <span className="note" style={{ marginTop: 0 }}>Showing the newest {shown} of {hits.length.toLocaleString("en-GB")}; type to narrow the list.</span></div>}
         </Tile>
-        <Tile span={12} title={`Our score v theirs${d.scores ? ` · ${d.scores.team} · ${d.name}` : ""}`} right={d.scores ? `the latest ${d.scores.results.length}, newest at the bottom` : undefined}>
+        <Tile span={12} title={`Our score v theirs${d.scores ? ` · ${d.scores.team} · ${d.name}` : ""}`} right={d.scores ? `the latest ${d.scores.results.length}, newest at the bottom` : undefined} note={<p>One team's total against the other side's for each of its matches here, newest at the bottom: its total in gold, the other side's in blue, joined in green when it won and red when it lost (a Test's innings each on its own line), with each competition's average totals. Games shortened by rain are left out of the averages. Pick a team above to fill it in.</p>}>
           {d.scores ? <><ScoreRows results={d.scores.results} scores={d.scores.summary} />
-            <div className="note">Both totals on one line for each match: {d.scores.team}'s in gold, the other side's in blue, joined in green when they won and
+            <div className="note">Both totals on one line for each match: {poss(d.scores.team)} in gold, the other side's in blue, joined in green when they won and
               red when they lost; a Test's innings each on its own line. Games shortened by rain are left out of the averages.</div>
             {d.scores.summary.lines && <Explain {...d.scores.summary.lines} />}</>
             : <div className="plain">"Pick a team to see its totals against the other side's, match by match (each competition's averages kept apart)."</div>}
         </Tile>
-        <Tile span={12} title={`Best games · ${d.name}${d.team !== "All teams" ? ` · ${d.team}` : ""}`} right="rated 0–10 for excitement">
+        <Tile span={12} title={`Best games · ${d.name}${d.team !== "All teams" ? ` · ${d.team}` : ""}`} right="rated 0–10 for excitement" note={<p>The most exciting games here{d.team !== "All teams" ? ` of ${d.team}` : ""}, best first. {EXCITEMENT}</p>}>
           {best.data ? (best.data.rows.length ? <BestTable rows={best.data.rows} showSection={all || several} keep={keep} /> : <Missing why="No matches here yet." />)
             : <div className="empty">Rating every match…</div>}
           <div className="note">Out of 10: the finish up to 7 (a tie, a 1-run, 1-wicket or last-ball win is 7, a super over 8, and a draw
@@ -120,8 +121,8 @@ export function MatchView() {
             {d.checked?.unclear?.length ? <div className="note">Bowlers who share a name: {d.checked.unclear.join("; ")}.</div> : null}
             {d.guessed?.length ? <div className="note">✎ Figures put right by the site (the game's card didn't add up and couldn't say
               how, so the closest fair answer is used): {d.guessed.join("; ")}.</div> : null}</Tile>
-          {d.rain && <Tile span={12} title="🌧️ Rain"><div className="plain">{d.rain}</div></Tile>}
-          {d.corrected?.length ? <Tile span={12} title="✎ Scorecard put right">
+          {d.rain && <Tile span={12} title="🌧️ Rain" note={<p>The scorecard shows this game was shortened by rain (a revised target or overs). Its first innings wasn't made over the full overs, so it's left out of the score-to-aim-for and total-band sums, and its excitement is judged on the margin only.</p>}><div className="plain">{d.rain}</div></Tile>}
+          {d.corrected?.length ? <Tile span={12} title="✎ Scorecard put right" note={<p>The game's card didn't add up (a total, the extras or a bowler's figures disagree with the rest of the card). Where the card itself shows what happened, the site counts it that way, and every change is listed here so nothing is hidden.</p>}>
             <div className="plain">The game's scorecard didn't add up; the card itself shows what happened, so it's counted this way:</div>
             {d.corrected.map((x) => <div className="how" key={x}>{x}.</div>)}</Tile> : null}
           <Tile span={7} title="Excitement rating · out of 10">
@@ -129,27 +130,27 @@ export function MatchView() {
               : <Missing why="Too few matches in this competition to rate yet." />}
             {!d.match.pom && <div className="deck" style={{ marginTop: 12 }}><T>{d.report}</T></div>}
           </Tile>
-          <Tile span={5} title="📝 Your notes on this match"><NoteBox mid={d.id} note={d.note} /></Tile>
+          <Tile span={5} title="📝 Your notes on this match" note={<p>Your own words about this match, kept with the career (and in its backups). Only you write here; nothing on the site changes it.</p>}><NoteBox mid={d.id} note={d.note} /></Tile>
           {d.win && <Tile span={12} title="Win chance through the match" right={d.win.none ? undefined : `${d.win.multi ? "won / drawn / lost" : "chance"} for ${d.win.team1}`}>
             {d.win.none ? <Missing why={d.win.none} /> : <>
               <WinChanceChart win={d.win} mine={career?.my_teams ?? []} />
               <div className="note">At the start of each innings and after every wicket ({d.win.team1} batted first); dotted lines: a new innings. The last point is the result.</div>
               <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} for_={d.win.for_} /></>}
           </Tile>}
-          <Tile span={6} title="Top scores">
+          <Tile span={6} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
               <tbody>{d.top_scores.map((r) => (
                 <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} room={d.top_scores.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{r.balls}</span></td></tr>))}</tbody></table>
           </Tile>
-          <Tile span={6} title="Best bowling">
+          <Tile span={6} title="Best bowling" note={<><p>The best bowling figures in the match, both sides together (most wickets, then fewest runs), with overs bowled.</p>{d.best_bowling[0] ? <p>Top: {d.best_bowling[0].player}, {d.best_bowling[0].figures} off {d.best_bowling[0].overs} overs.</p> : null}</>}>
             <table className="c"><thead><tr><th>Bowler</th><th className="r">Figures</th><th className="r">Overs</th></tr></thead>
               <tbody>{d.best_bowling.map((r) => (
                 <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} room={d.best_bowling.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.figures}</span></td><td className="r"><span className="tn dimn">{r.overs}</span></td></tr>))}</tbody></table>
           </Tile>
           {d.sides.map((s) => (
-            <Tile span={d.sides.length === 1 ? 12 : 6} key={s.team} title={`⭐ ${s.team}: best and worst in this match`}>
+            <Tile span={d.sides.length === 1 ? 12 : 6} key={s.team} title={`⭐ ${s.team}: best and worst in this match`} note={<><p>{poss(s.team)} three biggest contributors in this match and those who did least, by match impact: runs, with a strike-rate part in white-ball cricket; each wicket worth the competition's runs per wicket, with an economy part. No fielding counts. Did least: of those who batted in the top seven or bowled.</p>{s.best[0] ? <p>Best: {s.best[0].player}, {s.best[0].figures}.</p> : null}</>}>
               <div className="bw"><div><div className="k3">Best</div>{s.best.map((b, i) => (
                 <div className="bwr" key={b.player}><span>{["🥇", "🥈", "🥉"][i]}</span><PName p={b.player} px={22} /><span className="how">{b.figures}</span></div>))}</div>
                 <div><div className="k3">Did least</div>{s.worst.length ? s.worst.map((b) => (
@@ -162,10 +163,10 @@ export function MatchView() {
         {tab === 1 && <Scorecard m={m} />}
         {tab === 2 && <>
           {d.wickets.innings.map((inn) => (
-            <Tile span={6} key={inn.innings_no} title={`${inn.label} · wicket by wicket`}>
+            <Tile span={6} key={inn.innings_no} title={`${inn.label} · wicket by wicket`} note={<p>Each bar is one wicket: it climbs from the score when the stand began to the score when the wicket fell, so its height is the stand. Gold: still together at the end; green: a stand of 50+. The grey dashed line is par, the usual score at each wicket in {d.wickets.section}. The card has no overs, so this goes by wickets.</p>}>
               {inn.steps.length ? <WicketClimb inn={inn} par={d.wickets.par} /> : <Missing why="No wickets fell and no stand to show." />}
             </Tile>))}
-          <Tile span={12} title="How to read it">
+          <Tile span={12} title="How to read it" note={<p>How to read the wicket-by-wicket charts above, and where par comes from.</p>}>
             <div className="plain">Each bar is one wicket: it climbs from the score when that stand began to the score when the wicket fell, so its
               height is the stand. A row of short bars is a collapse; one tall bar is a big stand that rebuilt the innings. Gold: still together
               at the end. Green: a stand of 50 or more.</div>

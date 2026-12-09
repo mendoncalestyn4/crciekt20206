@@ -209,7 +209,7 @@ export function Scorecard({ m }: { m: Match }) {
       <div className="itabs"><span className="tl2 row2" style={{ gap: 10 }}><Logo comp={m.event} size={40} />Scorecard</span>{m.cards.map((x, k) => (
         <button key={x.innings_no} className={k === i ? "on" : ""} onClick={() => setI(k)}>{label(k)} {sc_(x)}</button>))}</div>
       <div className="grid" style={{ gridColumn: "span 12" }}>
-        <Tile span={7} title={`Batting · ${c.team} · ${ORD[(n[i] ?? 1) - 1]} innings`}>
+        <Tile span={7} title={`Batting · ${c.team} · ${ORD[(n[i] ?? 1) - 1]} innings`} note={<><p>The batting card as the game printed it: each batter's runs (* not out), balls, 4s, 6s and strike rate (runs per 100 balls), how they were out, the total with the extras, who didn't bat, and the score at each wicket with the stand in brackets. ★ marks the best batter and bowler of the innings; 🏆 the player of the match. Pick another innings above.</p><p>Here: {c.team} {sc_(c)}; fall of wickets {falls.join(", ") || "none"}.</p></>}>
           <table className="c"><thead><tr><th>Batter</th><th className="r">R</th><th className="r">B</th><th className="r">4s</th><th className="r">6s</th><th className="r">SR</th></tr></thead>
             <tbody>{c.bat.filter((x) => x.did_bat).map((x) => (
               <tr key={x.player} className={x.player === pom && x.runs > 0 ? "me" : ""}>
@@ -222,20 +222,20 @@ export function Scorecard({ m }: { m: Match }) {
           {dnb.length > 0 && <div className="note">Did not bat: {dnb.join(", ")}{dnb.includes(pom) ? " (🏆 the player of the match)" : ""}</div>}
           <div className="note">Fall of wickets (the stand in brackets): {falls.join(", ") || "none"}</div>
         </Tile>
-        <Tile span={5} title={`Bowling · ${opp}`}>
+        <Tile span={5} title={`Bowling · ${opp}`} note={<p>The bowling card as printed: each bowler's {balls ? "balls" : "overs"}, {dots ? "dot balls (a T20 card has no maidens)" : "maidens"}, runs, wickets and economy (runs per over). ★ the best bowler of the innings; 🏆 the player of the match, shaded where they earned it.</p>}>
           <table className="c"><thead><tr><th>Bowler</th><th className="r">{balls ? "B" : "O"}</th><th className="r" title={dots ? "Dot balls" : "Maidens"}>{dots ? "0s" : "M"}</th><th className="r">R</th><th className="r">W</th><th className="r">Econ</th></tr></thead>
             <tbody>{c.bowl.map((x) => (
               <tr key={x.player} className={x.player === pom && x.wickets > 0 ? "me" : ""}><td><span className="cell"><Logo team={opp} size={44} /><Name p={x.player} px={21} />{mark(x.player)}</span></td>
                 <td className="r"><span className="tn dimn">{balls ? x.balls : overs(x.balls)}</span></td><td className="r"><span className="tn dimn">{(dots ? x.dots : x.maidens) ?? "–"}</span></td>
                 <td className="r"><span className="tn dimn">{x.runs}</span></td><td className="r"><span className="tn">{x.wickets}</span></td>
                 <td className="r"><span className="tn dimn">{x.balls ? f2((x.runs / x.balls) * 6) : "–"}</span></td></tr>))}</tbody></table>
-          <div className="note">★ the best batter and the best bowler in this innings · 🏆 the player of the match (shaded where he earned it).{dots ? " 0s: dot balls (a T20 card has no maidens)." : ""}</div>
+          <div className="note">★ the best batter and the best bowler in this innings · 🏆 the player of the match (shaded where they earned it).{dots ? " 0s: dot balls (a T20 card has no maidens)." : ""}</div>
         </Tile>
-        <Tile span={8} title="Partnerships · runs added for each wicket">
+        <Tile span={8} title="Partnerships · runs added for each wicket" note={<p>Each stand of this innings, from the fall of wickets: the runs added for that wicket and the two batters (where the card shows who batted together); * still together at the end.</p>}>
           <PartnershipBars stands={m.stands.filter((s) => s.innings_no === c.innings_no)} />
           <div className="note">* = still together at the end.</div>
         </Tile>
-        <Tile span={4} title={`How ${c.team} fell`}>
+        <Tile span={4} title={`How ${c.team} fell`} note={<p>The wickets of this innings by how they fell, as the scorecard prints each dismissal (bowled, lbw, caught, run out and so on); the number in the middle is how many wickets fell.</p>}>
           {Object.keys(kinds).length
             ? <RingList items={Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => [cap(k), v, KC[k] ?? t.dim])} centre={String(c.wickets)} sub="wickets" />
             : <div className="note" style={{ paddingTop: 100, textAlign: "center" }}>No wickets fell.</div>}
