@@ -66,7 +66,7 @@ export type Form = { n: number; pct: (number | null)[]; best: number | null; wor
   trend: { now: number | null; prev: number | null; word: "" | "up" | "down" | "level" } | null;
   groups: { series: string; opp: string; start: number; end: number; won: number; lost: number }[]; lines?: Three };
 /** A shared piece's three lines under its chart (design/CHART_LINES.md), kept under its own `lines` key. */
-export type Three = { is_: string; best: string; best_label?: string; for_: string };
+export type Three = { is_: string; best: string; best_label?: string; best_id?: string; for_: string };
 export type Run = { o: Outcome; start: number; end: number };
 export type Calendar = { year: number; start: string; end: string; results: Result[]; best: number | null;
   months: (Record_ & { year: number; month: number; names: string[]; extra: Result[] })[];
@@ -149,11 +149,11 @@ export type BestGames = { section: string; team: string; rows: BestGame[] };
 export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; comeback: number; stakes: number; show: number; lines?: Three };
 export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string };
 export type WinChance = { none?: string; team1: string; team2: string; multi: boolean; starts: number[]; points: WinPoint[]; shows: string; for_: string;
-  is_?: string; best?: string; best_label?: string };
+  is_?: string; best?: string; best_label?: string; best_id?: string };
 export type WicketStep = { wicket: number; score: number; start: number; stand: number; unbroken: boolean; batters: string[] };
 export type Wickets = { innings: { innings_no: number; team: string; total: string; all_out: boolean; label: string; steps: WicketStep[] }[];
   par: { wicket: number; par: number; innings: number }[] | null; section: string; shows: string; for_: string;
-  is_: string; best: string; best_label: string };
+  is_: string; best: string; best_label: string; best_id?: string };
 export type MatchPage = {
   id: string; kicker: string; name: string; series: string; date: string; section: string; event: string; stage: string;
   home: string; away: string; home_score: string; away_score: string; result: string; player_of_match: string; rain: string; corrected?: string[]; guessed?: string[];
@@ -222,7 +222,7 @@ export type Bar = { label: string; value: number | null; note?: string; n?: numb
 export type Pair = { label: string; me: number | null; all: number | null; note?: string; key?: boolean };
 export type Split = { title?: string; rows: Bar[]; shows: string; for_: string };
 /** The three lines under a chart (design/CHART_LINES.md), written by the server; `shows` is the older second line. */
-export type Lines = { is_?: string; best?: string; best_label?: string; shows?: string; for_?: string };
+export type Lines = { is_?: string; best?: string; best_label?: string; best_id?: string; shows?: string; for_?: string };
 export type FormT = { values: number[]; rolling: (number | null)[]; labels: string[]; ids?: string[]; window: number; overall: number | null; shows: string; for_: string };
 /** The standard batting or bowling table: `first` is "section" or "season", every other column a number as printed. */
 export type RecordTableT = { cols: string[]; first: string; help: Record<string, string>; rows: Record<string, string | number | null>[] };
@@ -241,7 +241,7 @@ export type Batting = {
   funnel: { rows: { mark: number; pct: number | null; all_pct: number | null; highlight: boolean }[]; extra: string; shows: string; for_: string } | null;
   season_table: RecordTableT;
   splits: { overall: number | null; stronger: string; rows: Split[] };
-  positions: { rows: Pair[]; best_position: number | null; is_?: string; best?: string; best_label?: string; shows: string; for_: string;
+  positions: { rows: Pair[]; best_position: number | null; is_?: string; best?: string; best_label?: string; best_id?: string; shows: string; for_: string;
     table: { position: number; innings: number; runs: number; not_outs: number; average: number | null; strike_rate: number | null;
       fifties: number; hundreds: number; high: string; all_average: number | null; edge: number | null; best: boolean; small: boolean; parts?: Parts }[] } | null;
   came_in: Split & { press: number; overall?: number | null; rescue: { at: string; score: string; balls: number; against: string; date: string }[] };
@@ -350,7 +350,7 @@ export type Noted = { title?: string; right?: string; note?: string; none?: stri
 export type NGrid = GridT & Noted;
 export type SignedBar = { label: string; value: number; text: string; note?: string };
 export type RaceLine = { team: string; points: { round: number; position: number; points: number | null; played: number }[] };
-export type Explained = { shows: string; for_: string; is_?: string; best?: string; best_label?: string };
+export type Explained = { shows: string; for_: string; is_?: string; best?: string; best_label?: string; best_id?: string };
 export type TeamChoice = { section: string; matches: number; seasons: string[]; teams: string[]; todo: string[]; neutral: boolean };
 export type TeamHead = { none: string; elsewhere?: string[]; kpis?: { k: string; v: string; how?: string }[]; last5?: string[]; runs?: string;
   venue_note?: string; ratings?: string; limited?: boolean };
@@ -464,7 +464,7 @@ export type OddsLine = { team: string; points: { date: string; chance: number }[
 export type KoCard = { id: string; date: string; result: string; teams: { team: string; score: string; won: boolean }[] };
 export type CompRace = { knockouts: boolean; many: boolean; games: number; places: number; extra: number; default_games: number;
   default_places: number; default_extra: number; state: string; what: string; teams: string[]; pick: string; groups: CompGrid[];
-  lines: OddsLine[]; shows: string; for_?: string; note: string; caption?: string; is_?: string; best?: string; best_label?: string; };
+  lines: OddsLine[]; shows: string; for_?: string; note: string; caption?: string; is_?: string; best?: string; best_label?: string; best_id?: string; };
 /** One tournament (or one series) at a glance (your request of 1 December). */
 export type Tour = { missing: Record<string, string>; what: string; awards: (GridT & Noted) | null; teams: (GridT & Noted) | null;
   batting: (GridT & Noted) | null; bowling: (GridT & Noted) | null; openers: (GridT & Noted) | null; pairs: (GridT & Noted) | null;
@@ -491,7 +491,7 @@ export type SeasonPage = { teams: string[]; team: string; tabs: string[]; tab: s
   ranks?: { season: string; note?: string; rows: { section: string; teams: number; matches: number; runs: number; wickets: number;
     runs_rank: number; wickets_rank: number; runs_top: string; wickets_top: string }[] };
   calendar?: { view: "season" | "month"; seasons: { key: string; label: string }[]; season: string; months: { key: string; label: string }[];
-    month: string; today: string; grid: CalMonth[]; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; };
+    month: string; today: string; grid: CalMonth[]; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; best_id?: string; };
   series?: { none: string; live: (GridT & { note?: string }) | null; done: GridT | null; note?: string; tugs?: (Series & { title: string })[] };
   progress?: { none: string; rows: { name: string; event: string; season: string; played: string; pct: number | null; stage: string; leader: string }[]; note?: string } };
 
@@ -508,7 +508,7 @@ export type ReviewPage = { choices: { key: string; section: string; season: stri
     records: (GridT & { note?: string }) | null; records_none: string;
     report_cards: { team: string; card: { subject: string; grade: string; why: string }[] }[] } | null };
   mvp?: { missing: Record<string, string>; mvp?: { points: "impact" | "ipl"; choose: boolean; table: GridT | null; none?: string;
-    bars: { player: string; team: string; value: number; note: string }[]; shows: string; for_: string; note: string; is_?: string; best?: string; best_label?: string; } | null } };
+    bars: { player: string; team: string; value: number; note: string }[]; shows: string; for_: string; note: string; is_?: string; best?: string; best_label?: string; best_id?: string; } | null } };
 export type WrapSlide = { key: string; kicker: string; head: string; big: string; unit: string; lines: string[]; id: string | null };
 export type Wrap = { none: string; formats: string[]; format: string; teams: string[]; team: string; section?: string; season?: string;
   slides?: WrapSlide[]; note?: string ; view?: string };
@@ -553,7 +553,7 @@ export type RankingsPage = {
   table?: NGrid; bars?: { rows: SbsBar[] } & Explained;
   players?: string[]; picked?: string[]; lines?: { player: string; points: { date: string; rating: number; rank: number }[] }[] |
     ({ teams: { team: string; points: { date: string; elo: number; id: string }[] }[] } & Explained);
-  peaks?: { rows: SbsBar[] } & Explained; reigns?: NGrid; is_?: string; best?: string; best_label?: string; for_?: string;
+  peaks?: { rows: SbsBar[] } & Explained; reigns?: NGrid; is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string;
   teams?: string[]; elo?: { rows: SignedBar[] } & Explained; note?: string; units?: NGrid; team?: string;
   strength?: ({ rows: Strength[]; lanes: string[] } & Explained) | null;
   date?: string; first?: string; last?: string; ends?: { label: string; date: string }[];
@@ -620,7 +620,7 @@ export type StoriesPage = {
   one?: NGrid; share?: { rows: SignedBar[] } & Three; share_none?: string;
   nineties?: NGrid; pairs?: NGrid; not_outs?: NGrid; after?: NGrid; after_none?: string;
   chem?: NGrid; chem_none?: string; pressure?: NGrid; pressure_none?: string;
-  breakers?: NGrid; breakers_none?: string; breakers_note?: string; biggest?: NGrid; is_?: string; best?: string; for_?: string; best_label?: string;
+  breakers?: NGrid; breakers_none?: string; breakers_note?: string; biggest?: NGrid; is_?: string; best?: string; for_?: string; best_label?: string; best_id?: string;
   series?: NGrid; series_none?: string; upsets?: NGrid; upsets_none?: string;
   fast?: { title: string; right: string; table: NGrid }[]; fast_none?: string; fast_note?: string;
   top?: NGrid; per?: { rows: SignedBar[] } & Three; impact_none?: string;

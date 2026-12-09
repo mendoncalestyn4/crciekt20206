@@ -16,7 +16,7 @@ import { T } from "../shell/names";
 import { poss } from "../notes/common";
 import { useTheme } from "../theme";
 
-type Three = { is_?: string; best?: string; best_label?: string; for_?: string; shows?: string };
+type Three = { is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string; shows?: string };
 type Chance = { win: number; draw: number; lose: number; multi?: boolean; level?: string; icon?: string };
 type Last = { id: string; date: string; outcome: string; result: string; text: string; players: string[] } | null;
 type Row = { icon: string; status: string; series: string; auto: boolean; badge: string; venue_note: string; venue_real: string;

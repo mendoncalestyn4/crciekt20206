@@ -135,7 +135,7 @@ export function MatchView() {
             {d.win.none ? <Missing why={d.win.none} /> : <>
               <WinChanceChart win={d.win} mine={career?.my_teams ?? []} />
               <div className="note">At the start of each innings and after every wicket ({d.win.team1} batted first); dotted lines: a new innings. The last point is the result.</div>
-              <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} for_={d.win.for_} /></>}
+              <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} best_id={d.win.best_id} for_={d.win.for_} /></>}
           </Tile>}
           <Tile span={6} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
@@ -174,7 +174,7 @@ export function MatchView() {
               ahead of the game, below it behind. A late wicket's par comes only from the innings that got that far, so it stops where too
               few do.</div> : <div className="plain">No par line yet: too few {d.wickets.section} matches to say what's usual.</div>}
             <div className="plain">The scorecard gives the score at each wicket but not the over, so this shows wickets, not overs.</div>
-            {d.wickets.innings.some((i) => i.steps.length) && <Explain is_={d.wickets.is_} best={d.wickets.best} best_label={d.wickets.best_label} for_={d.wickets.for_} />}
+            {d.wickets.innings.some((i) => i.steps.length) && <Explain is_={d.wickets.is_} best={d.wickets.best} best_label={d.wickets.best_label} best_id={d.wickets.best_id} for_={d.wickets.for_} />}
           </Tile>
         </>}
       </div>

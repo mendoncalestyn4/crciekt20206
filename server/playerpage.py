@@ -969,6 +969,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     top_i = inns.assign(_k=inns.runs * 2 + ~inns.out).sort_values("_k").iloc[-1]
     form["best_label"] = "Best innings"
     form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls} v {top_i.opposition}, {top_i.date:%d %b %Y}"
+    form["best_id"] = str(top_i.match_id)   # (the match named opens when clicked)
     out: dict = dict(kpis=dict(innings=int(b.innings), runs=int(b.runs), average=SG.clean(b.average), strike_rate=SG.clean(b.strike_rate),
                                high_score=b.high_score_text, hundreds=int(b.hundreds), fifties=int(b.fifties),
                                outs=int(b.outs), balls=int(b.balls)), form=form)   # what the rates are worked out from
@@ -1201,6 +1202,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     top_s = spells.assign(_k=spells.wickets * 1000 - spells.runs).sort_values("_k").iloc[-1]
     form["best_label"] = "Best spell"
     form["best"] = f"{int(top_s.wickets)}/{int(top_s.runs)} v {top_s.opposition}, {top_s.date:%d %b %Y}"
+    form["best_id"] = str(top_s.match_id)
     econ = float(w.economy) if pd.notna(w.economy) else None
     out: dict = dict(kpis=dict(wickets=int(w.wickets), average=SG.clean(w.average), economy=SG.clean(w.economy),
                                strike_rate=SG.clean(w.strike_rate), best=w.best, hauls=int(w.hauls),
@@ -1621,6 +1623,7 @@ def _impact(mi: pd.DataFrame, player: str, kind: str) -> dict | None:
               f"Best: {best.impact:.0f} v {best.opponent} ({num(int(best.runs))} runs, {count(best.wickets, 'wkt')}). Green bars are wins.",
         is_="Their match impact in every match here, oldest first (green: a win).", best_label="Best match",
         best=f"{best.impact:.0f} v {best.opponent}, {best.date:%d %b %Y} ({num(int(best.runs))} runs, {count(best.wickets, 'wkt')})",
+        best_id=str(best.match_id),
         for_="Puts batting and bowling on one scale: runs, plus each wicket worth the competition's runs per wicket"
              + (", with scoring speed and economy counted in white-ball cricket." if kind != "multi" else ".")
              + (" Each format is counted with its own runs per wicket." if kind == "several" else ""))

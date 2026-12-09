@@ -183,6 +183,9 @@ def test_the_form_line_and_runs_of_results():
     tests = form([dict(outcome=o, series="", opp="X") for o in "WLWDDDDD"])
     assert tests["pct"][-1] is None and tests["trend"] == dict(now=None, prev=None, word="")
     assert runs_of(list("WWLDD")) == [dict(o="W", start=0, end=1), dict(o="L", start=2, end=2), dict(o="D", start=3, end=4)]
+    # the best run's line names the match it ended on, and opens it when clicked (every match named is clickable)
+    named = form([dict(r, id=f"m{i}") for i, r in enumerate(rs)])
+    assert named["lines"]["best_id"] == "m9" and "best_id" not in f["lines"] and "best_id" not in form([])["lines"]
 
 
 def test_a_tournament_starting_in_late_march_stays_in_its_season(pc):
@@ -297,3 +300,39 @@ def test_search_lists_players_teams_competitions_and_matches(live, pc):
     matches = [i for i in items if i["kind"] == "match"]
     assert len(matches) == 20 and matches[0]["label"] == "18 Jan 2028 · Karnataka v Kerala CC · Final"
     assert {"kind": "player", "value": "J Bethell", "label": "J Bethell", "sub": "player"} in items
+
+
+def test_a_best_win_opens_its_match():
+    """Every match named anywhere opens its match page (14 November): the "Best win" line under the team strength
+    chart (Teams and Rankings) names one match, so it carries the match's id; the match is a win over that side."""
+    from server import leaderspage as LP
+    from server import teampage as TP
+    c = Career.build("Wins", [(p.name, p.read_bytes()) for p in FIXTURES])
+    c.count_fielding = False
+
+    def found(x, out):
+        if isinstance(x, dict):
+            if x.get("best_label") == "Best win":
+                out.append(x)
+            for v in x.values():
+                found(v, out)
+        elif isinstance(x, list):
+            for v in x:
+                found(v, out)
+        return out
+    m = c.matches.set_index("match_id")
+    seen = 0
+    for team in sorted(set(c.matches.home))[:8]:
+        secs = c.matches[(c.matches.home == team) | (c.matches.away == team)].section.unique()
+        lines = [y for sec in secs for y in found(TP.page(c, sec, "", team, "all", "Overview"), [])]
+        for y in lines:
+            if y["best"] == "No wins yet.":
+                assert "best_id" not in y
+            else:
+                assert m.winner[y["best_id"]] == team and m.loc[y["best_id"]].date.strftime("%b %Y") in y["best"]
+                seen += 1
+    sec = LP.choices(c)[0]["section"]
+    team = c.matches[c.matches.section == sec].winner.mode().iloc[0]
+    rk = found(LP.rankings_page(c, {"section": sec, "tab": "Team ratings", "team": team}, [team]), [])
+    assert all(m.winner[y["best_id"]] == team for y in rk if y["best"] != "No wins yet.")
+    assert seen

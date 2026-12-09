@@ -347,10 +347,12 @@ def _series_shows(team: str, opp: str, played: list[dict], progress: list[dict],
     return out
 
 
-def lines(is_: str, best: str, for_: str, best_label: str | None = None) -> dict:
+def lines(is_: str, best: str, for_: str, best_label: str | None = None, best_id: str | None = None) -> dict:
     """A chart's three lines (design/CHART_LINES.md), kept together under the chart's `lines` key; an empty `best`
-    (nothing to name yet) leaves the chart's own "not enough yet" message to say so."""
-    return dict(is_=is_, best=best, for_=for_, **({"best_label": best_label} if best_label else {}))
+    (nothing to name yet) leaves the chart's own "not enough yet" message to say so. A `best` that names one match
+    carries its id (`best_id`), so it opens the match when clicked (every match named anywhere is clickable)."""
+    return dict(is_=is_, best=best, for_=for_, **({"best_label": best_label} if best_label else {}),
+                **({"best_id": str(best_id)} if best_id else {}))
 
 
 def _day(d) -> str:
@@ -465,7 +467,7 @@ def form(rs: list[dict], n: int = FORM_GAMES) -> dict:
                             if top else
                             f"Not yet: the line starts after {n} matches." if len(rs) < n else "No wins or defeats yet, only draws or no results.",
                             "Shows whether the side is on the way up or down right now, and when it was at its best.",
-                            f"Best run of {n}"))
+                            f"Best run of {n}", best_id=top.get("id") if top else None))
 
 
 def calendar(career, team: str) -> dict:

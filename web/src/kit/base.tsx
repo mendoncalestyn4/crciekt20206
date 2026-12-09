@@ -50,7 +50,7 @@ export function Lamps({ seq }: { seq: Outcome[] }) {
 
 /** A tile in the 12-column grid: span columns wide, an optional title (and a hint on the right). */
 /** The tables a tile holds (any `t` with columns and rows among its children, a few levels down). */
-type Said = { is_?: ReactNode; best?: ReactNode; best_label?: string; shows?: ReactNode; for_?: ReactNode };
+type Said = { is_?: ReactNode; best?: ReactNode; best_label?: string; best_id?: string; shows?: ReactNode; for_?: ReactNode };
 function tablesIn(children: ReactNode, depth = 0, out: (GridT | Said)[] = []): (GridT | Said)[] {
   if (depth > 5) return out;
   Children.forEach(children, (c) => {
@@ -70,7 +70,7 @@ function autoNote(children: ReactNode): ReactNode {
   if (!ts_.length) return null;
   return <>{ts_.map((t, i) => "rows" in t
     ? <div key={i}>{gridNote(null, t, (t as { note?: string }).note ? <p>{(t as { note?: string }).note}</p> : null)}</div>
-    : <div key={i}>{t.is_ ? <p><T>{t.is_}</T></p> : null}{t.best ?? t.shows ? <p>{t.best_label ?? (t.best != null ? "Who's best" : "What it shows")}: <T>{t.best ?? t.shows}</T></p> : null}
+    : <div key={i}>{t.is_ ? <p><T>{t.is_}</T></p> : null}{t.best ?? t.shows ? <p>{t.best_label ?? (t.best != null ? "Who's best" : "What it shows")}: {t.best != null && t.best_id ? <MatchLink id={t.best_id}><T>{t.best}</T></MatchLink> : <T>{t.best ?? t.shows}</T>}</p> : null}
         {t.for_ ? <p>{t.for_}</p> : null}</div>)}</>;
 }
 
@@ -181,16 +181,18 @@ export function Missing({ why }: { why?: string }) {
  *  chart draws), Who's best (the leader with their number; on a chart with no player or team at the top, the top
  *  thing, labelled for it: "Best month", "Most often"...) and What it's for. All three are written by the server. */
 /** A part's three lines (design/CHART_LINES.md) when the server keeps them beside its other fields: pass to Explain. */
-export const three = (x: { is_?: string; best?: string; best_label?: string; shows?: ReactNode; for_?: ReactNode }) =>
-  ({ is_: x.is_, best: x.best, best_label: x.best_label, shows: x.shows, for_: x.for_ ?? "" });
+export const three = (x: { is_?: string; best?: string; best_label?: string; best_id?: string; shows?: ReactNode; for_?: ReactNode }) =>
+  ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "" });
 
-export function Explain({ is_, best, best_label, shows, for_ }: { is_?: ReactNode; best?: ReactNode; best_label?: string;
-  shows?: ReactNode; for_: ReactNode }) {
+/** A part's three lines; a "Who's best" that names one match (`best_id`) opens it when clicked. */
+export function Explain({ is_, best, best_label, best_id, shows, for_ }: { is_?: ReactNode; best?: ReactNode; best_label?: string;
+  best_id?: string; shows?: ReactNode; for_: ReactNode }) {
   const top = best ?? shows;
   return (
     <div className="explain">
       {is_ ? <div><b>What it is:</b> <T>{is_}</T></div> : null}
-      {top ? <div><b>{best_label ?? (best != null ? "Who's best" : "What it shows")}:</b> <T>{top}</T></div> : null}
+      {top ? <div><b>{best_label ?? (best != null ? "Who's best" : "What it shows")}:</b> {best != null && best_id
+        ? <MatchLink id={best_id} className="lk"><T>{top}</T></MatchLink> : <T>{top}</T>}</div> : null}
       <div><b>What it's for:</b> {for_}</div></div>
   );
 }

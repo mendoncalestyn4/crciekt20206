@@ -1419,3 +1419,28 @@ def test_a_page_asked_for_by_its_team_never_opens_on_a_competition_it_did_not_pl
         assert got.get("matches") or got.get("total", 0) > 0, list(got)[:12]
     finally:
         live.post("/api/remember", {"kind": "section", "value": m.section.iloc[0]})
+
+
+def test_a_players_best_innings_spell_and_match_open_that_match(career):
+    """Every match named anywhere opens its match page (14 November; found again 9 December on the Player page's chart
+    lines): "Best innings", "Best spell" and "Best match" each carry the id of the match they name, one the player
+    played in, on the day the line gives."""
+    def found(x, out):
+        if isinstance(x, dict):
+            if x.get("best_label") in ("Best innings", "Best spell", "Best match"):
+                out.append(x)
+            for v in x.values():
+                found(v, out)
+        elif isinstance(x, list):
+            for v in x:
+                found(v, out)
+        return out
+    m = career.matches.set_index("match_id")
+    seen = set()
+    for p in sorted(set(career.batting.player) | set(career.bowling.player))[::7]:
+        for y in found(PP.page(career, p), []):
+            mid = y["best_id"]
+            played = set(career.batting[career.batting.player == p].match_id) | set(career.bowling[career.bowling.player == p].match_id)
+            assert mid in played and f"{m.date[mid]:%d %b %Y}" in y["best"], (p, y["best_label"], y["best"])
+            seen.add(y["best_label"])
+    assert seen == {"Best innings", "Best spell", "Best match"}

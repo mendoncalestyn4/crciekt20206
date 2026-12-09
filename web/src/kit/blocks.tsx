@@ -122,13 +122,15 @@ const which = (m: Match) => {
 
 /** The TV match summary: a band for each innings with its top batters and bowlers (three each in a one-day game,
  *  one each in a Test), the result, and the player of the match's story beside it. */
-export function MatchSummary({ m }: { m: Match }) {
+export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) {
   const top = isTest(m) ? 1 : 3, n = nth(m);
   const topBat = (c: Card) => c.bat.filter((x) => x.did_bat).sort((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, top);
   const topBowl = (c: Card) => [...c.bowl].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs).slice(0, top);
   return (
     <div className="msum"><div className="ttl row2" style={{ justifyContent: "center", gap: 12 }}><Logo comp={m.event} size={52} />Match summary</div>
-      <div className="sub2">{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</div>
+      {/* (away from the match's own page, the match named here opens it: every match named is clickable) */}
+      <div className="sub2">{open ? <MatchLink id={m.id}>{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</MatchLink>
+        : <>{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</>}</div>
       <div className="msgrid"><div>
         {m.cards.map((c, i) => { const bt = topBat(c), bw = topBowl(c); return (
           <div className="inn" key={c.innings_no}>

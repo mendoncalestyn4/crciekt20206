@@ -639,7 +639,7 @@ def _strength_of(career, team, ids, where) -> dict | None:
                            (f"v {top['opp']}, rated {SG.gap_words(top['gap'])}, "
                             f"{SG._day(top['date'])}") if top else "No wins yet.",
                            "Whether they beat the strong sides or only the weak ones, and their best win by the ratings.",
-                           best_label="Best win"),
+                           best_label="Best win", best_id=top["id"] if top else None),
                 shows=f"In {where}, {rec(up, 'above')}; {rec(down, 'below')}.")
 
 

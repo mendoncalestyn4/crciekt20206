@@ -467,10 +467,15 @@ start 2.9 s; My team 18.3 s first time, 0.13 s after; a player (S Smith) 13.5 s,
 with a junk competition name 6.2 s once, 0.03 s after.
 
 **Found, for the fix round:**
-- [ ] A junk or unknown competition name in an address is treated as the normal page straight away (today each new
-      junk name is worked out from scratch once: 6 s quiet, up to 55 s under load)
-- [ ] The server writes its errors to its log, so later checks can read them (today the log holds only the start-up
-      lines; the checks rely on the error answers, which were all clean)
+- [x] A junk or unknown competition name in an address is treated as the normal page straight away (today each new
+      junk name is worked out from scratch once: 6 s quiet, up to 55 s under load) — ✓ (19 November) the normal page's
+      own answer, at once; tests/test_speed.py `test_a_junk_competition_name_on_my_team_is_the_normal_page_at_once`,
+      and junk in every address in the stage 3 tests; checked again 9 December: the deep check of every page address
+      on the new save (21,206 answers, junk among them) 0 problems
+- [x] The server writes its errors to its log, so later checks can read them (today the log holds only the start-up
+      lines; the checks rely on the error answers, which were all clean) — ✓ every problem goes to server.log beside
+      the careers as it happens (and the console), moved aside past 1 MB (server/problems.py); tests/test_self_checks.py
+      `test_the_server_writes_its_problems_to_its_log`
 - The first-time slowness above is the speed work's job (its before-numbers are these)
 
 ## 11. How it's built and checked (sections 5, 7, 9, 10)

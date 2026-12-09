@@ -157,13 +157,13 @@ export function StyleGuide() {
               report={m.pom.report} size={42} scores={{ team, opp: latest.opp, r: latest }} /> : <Missing why="No player of the match on this scorecard." />}
           </Tile>
           <Tile span={4} title="Player of the match">{m.pom ? <PomCard pom={m.pom} /> : <Missing />}</Tile>
-          <Tile span={12}><MatchSummary m={m} /></Tile>
+          <Tile span={12}><MatchSummary m={m} open /></Tile>
           <Scorecard m={m} />
           <div style={{ gridColumn: "span 12" }}><Used on="Matches, My team (the latest result)" /></div>
         </> : <Tile span={12} title="The match pieces"><Missing why={miss.match} /></Tile>}
         {d.match_test && <>
           <Part title="A Test" sub="Four innings: one batter and one bowler in each, as on the TV graphic." />
-          <Tile span={12}><MatchSummary m={d.match_test} /></Tile>
+          <Tile span={12}><MatchSummary m={d.match_test} open /></Tile>
         </>}
 
         <Part title="A series" sub={s ? `${team}'s latest series: v ${s.opp}` : "The team's latest series"} />

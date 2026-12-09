@@ -86,7 +86,7 @@ function per<X>(list: Each<X>[] | undefined, one: X | null | undefined, draw: (x
     : e.missing ? <Tile key={e.section} span={6} title={fmtOf(e.section)}><Missing why={e.missing} /></Tile> : null);
 }
 
-const lines = (x: Lines) => ({ is_: x.is_, best: x.best, best_label: x.best_label, shows: x.shows, for_: x.for_ ?? "" });
+const lines = (x: Lines) => ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "" });
 const Sp = ({ s, overall, dec = 1, unit, low }: { s: Split; overall?: number | null; dec?: number; unit?: string; low?: boolean }) =>
   <><SplitBars rows={s.rows} reference={overall} dec={dec} unit={unit} lowBetter={low} /><Explain {...lines(s)} /></>;
 const KP = ({ items, note }: { items: ([string, ReactNode] | [string, ReactNode, string | undefined])[]; note?: ReactNode }) => (

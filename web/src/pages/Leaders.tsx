@@ -121,11 +121,11 @@ export function StatByStat() {
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {d.bars && <Tile span={6} title={d.bars.title} note={NL.sbsBars(d)}>
             <RankBars rows={d.bars.rows} reference={d.bars.reference} decimals={d.bars.decimals} best={best} />
-            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} for_={d.bars.for_} />
+            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} />
           </Tile>}
           {d.dots && <Tile span={6} title={d.dots.title} note={NL.sbsDots(d)}>
             <DotSpread d={d.dots} best={best} />
-            <Explain is_={d.dots.is_} best={d.dots.best} best_label={d.dots.best_label} for_={d.dots.for_} />
+            <Explain is_={d.dots.is_} best={d.dots.best} best_label={d.dots.best_label} best_id={d.dots.best_id} for_={d.dots.for_} />
             <ul className="keylist">{d.dots.explain.map(([k, s]) => <li key={s} className={k}><T>{s}</T></li>)}</ul>
           </Tile>}
           {d.table && <Tile span={12} title={d.table.title} note={NL.sbsTable(d)}>
@@ -187,7 +187,7 @@ export function Records() {
             <div key={p.what}>{p.none ? <div className="plain">{p.none}</div> : <>
               <div className="glabel">Projected season {p.what}</div>
               <PaceBars rows={p.rows ?? []} record={p.record ?? null} />
-              <Explain is_={p.is_} best={p.best} best_label={p.best_label} for_={p.for_ ?? ""} /></>}</div>))}</div>
+              <Explain is_={p.is_} best={p.best} best_label={p.best_label} best_id={p.best_id} for_={p.for_ ?? ""} /></>}</div>))}</div>
           <div className="note">{d.pace.note}</div>
         </Tile>}
         {(d.groups ?? []).map((g) => <RecordGroup key={g.group} g={g} keep={keep} where={d.where} />)}
@@ -209,7 +209,7 @@ export function Records() {
         </Tile>}
         <Tile span={12} title={`Streaks · ${d.team}`} note={d.streaks ? NL.streaks(d) : undefined}>
           <div className="drops"><Pick label="Team" value={d.team} options={d.teams} set={(v) => set({ team: v })} /></div>
-          {d.streaks ? <><Streaks cal={d.streaks} /><Explain is_={d.streaks.is_} best={d.streaks.best} best_label={d.streaks.best_label} for_={d.streaks.for_} /></>
+          {d.streaks ? <><Streaks cal={d.streaks} /><Explain is_={d.streaks.is_} best={d.streaks.best} best_label={d.streaks.best_label} best_id={d.streaks.best_id} for_={d.streaks.for_} /></>
             : <Missing why="No matches here yet." />}
         </Tile>
         {d.runs && <Tile span={12} title="Every team's longest runs" note={NL.runs(d)}><Grid t={d.runs} />{d.runs.note && <div className="note">{d.runs.note}</div>}</Tile>}
@@ -217,7 +217,7 @@ export function Records() {
           {tl.none ? <Missing why={tl.none} /> : <>
             <div className="drops"><Pick label="Record" value={tl.pick ?? ""} options={tl.names} set={(v) => set({ record: v })} /></div>
             <RecordSteps points={tl.points ?? []} end={tl.end ?? ""} unit={tl.unit ?? "runs"} />
-            <Explain is_={tl.is_} best={tl.best} best_label={tl.best_label} for_={tl.for_ ?? ""} />
+            <Explain is_={tl.is_} best={tl.best} best_label={tl.best_label} best_id={tl.best_id} for_={tl.for_ ?? ""} />
             {tl.table && <Grid t={tl.table} keep={keep} />}</>}
         </Tile>}
         {d.caption && <Tile span={12}><div className="note" style={{ marginTop: 0 }}>{d.caption}</div></Tile>}
@@ -308,7 +308,7 @@ export function Rankings() {
               they were top. Peak: the best rating they reached, and when.</div></Tile>}
           {d.bars && <Tile span={6} title={`Top 10 · ${d.kinds.find((k) => k.id === d.what)?.label.toLowerCase()}`} right={d.latest} note={NL.rankBars(d)}>
             <RankBars rows={d.bars.rows} reference={null} decimals={2} best />
-            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} for_={d.bars.for_} /></Tile>}
+            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
           {d.table && <Tile span={12} title="The rankings" right="each competition's rating, combined by innings" note={NL.rankCombined(d)}><Grid t={d.table} /></Tile>}
           {d.near && d.near.length > 0 && <Tile span={6} title="Not ranked yet" right={d.need ? `${d.need} innings needed` : undefined} note={NL.near(d)}>
             <table className="c"><thead><tr><th>Player</th><th>Team</th><th className="r">Inns</th><th className="r">Rating so far</th><th>Still needs</th></tr></thead>
@@ -319,31 +319,31 @@ export function Rankings() {
         {d.tab === d.tabs[1] && !d.none && <>
           {d.lines && Array.isArray(d.lines) && <Tile span={12} title="Rating over time" note={NL.history(d)}>
             <TimeLines series={d.lines.map((l) => ({ name: l.player, points: l.points.map((p) => ({ date: p.date, v: p.rating })) }))} y="Rating" />
-            <Explain is_={d.is_} best={d.best} best_label={d.best_label} for_={d.for_ ?? ""} /></Tile>}
+            <Explain is_={d.is_} best={d.best} best_label={d.best_label} best_id={d.best_id} for_={d.for_ ?? ""} /></Tile>}
           {d.peaks && <Tile span={6} title="Highest ratings ever" right="the peak each player reached, and when" note={NL.peaks(d)}>
             <RankBars rows={d.peaks.rows} reference={null} decimals={2} best />
-            <Explain is_={d.peaks.is_} best={d.peaks.best} best_label={d.peaks.best_label} for_={d.peaks.for_} /></Tile>}
+            <Explain is_={d.peaks.is_} best={d.peaks.best} best_label={d.peaks.best_label} best_id={d.peaks.best_id} for_={d.peaks.for_} /></Tile>}
           {d.reigns && <Tile span={6} title="No. 1 reigns" right="newest first" note={NL.reigns(d)}><Grid t={d.reigns} />{d.reigns.note && <div className="note">{d.reigns.note}</div>}</Tile>}
         </>}
         {d.tab === d.tabs[2] && !d.none && <>
           {d.elo && <Tile span={5} title="Team ratings now" right="above or below 1500" note={NL.elo(d)}><SignedBars rows={d.elo.rows} />
-            <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} for_={d.elo.for_} /></Tile>}
+            <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
           {d.lines && !Array.isArray(d.lines) && <Tile span={7} title="Ratings over time" right="every match moves both teams" note={NL.eloLines(d)}>
             <TimeLines series={d.lines.teams.map((x) => ({ name: x.team, points: x.points.map((p) => ({ date: p.date, v: p.elo, id: p.id })) }))} y="Elo rating" base={1500} dec={0} />
-            <Explain is_={d.lines.is_} best={d.lines.best} best_label={d.lines.best_label} for_={d.lines.for_} />
+            <Explain is_={d.lines.is_} best={d.lines.best} best_label={d.lines.best_label} best_id={d.lines.best_id} for_={d.lines.for_} />
             {d.note && <div className="note">{d.note}</div>}</Tile>}
           {d.units && <Tile span={12} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} />
             {d.units.note && <div className="note">{d.units.note}</div>}</Tile>}
           {d.teams && <Tile span={12} title={`Against stronger and weaker sides · ${d.team}`} right="by the ratings just before each match" note={d.strength ? NL.rkStrength(d) : undefined}>
             <div className="drops"><Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} /></div>
             {d.strength ? <><StrengthPanel rows={d.strength.rows} lanes={d.strength.lanes} who={d.team} />
-              <Explain is_={d.strength.is_} best={d.strength.best} best_label={d.strength.best_label} for_={d.strength.for_} /></> : <Missing why="No rated matches yet." />}
+              <Explain is_={d.strength.is_} best={d.strength.best} best_label={d.strength.best_label} best_id={d.strength.best_id} for_={d.strength.for_} /></> : <Missing why="No rated matches yet." />}
           </Tile>}
         </>}
         {d.tab === d.tabs[3] && !d.none && <>
           {d.bars && <Tile span={5} title="Most runs" right={d.date ? dayY(d.date) : undefined} note={NL.totalsBars(d)}>
             <RankBars rows={d.bars.rows} reference={null} decimals={0} best />
-            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} for_={d.bars.for_} /></Tile>}
+            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
           {d.table && <Tile span={7} title="Every team by runs and wickets" note={NL.totals(d)}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</Tile>}
         </>}
       </div>
@@ -420,7 +420,7 @@ export function HallOfFame() {
         {(d.tab === "Player of the Match" || d.tab === "Batting duos" || d.tab === "All-round matches") && d.bars && <Tile span={d.tab === "All-round matches" ? 12 : 7}
           title={d.tab === "Player of the Match" ? "Most Player of the Match awards" : d.tab === "Batting duos" ? "Most runs together" : "Best all-round matches"} note={NL.hallBars(d)}>
           <RankBars rows={d.bars.rows} reference={null} decimals={0} best />
-          <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} for_={d.bars.for_} />
+          <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} />
           {d.note && <div className="note">{d.note}</div>}</Tile>}
         {d.tab === "Player of the Match" && <Tile span={5} title="Big-game players" right="awards in knockouts and finals" note={d.big ? NL.big(d) : undefined}>
           {d.big ? <Grid t={d.big} /> : <Missing why="No knockout matches here yet." />}</Tile>}
