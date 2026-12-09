@@ -4,6 +4,8 @@ competition has got: as the old site's Season page shows them, with the same eng
 
 from __future__ import annotations
 
+import json
+
 import calendar as CAL
 
 import pandas as pd
@@ -51,7 +53,10 @@ def page(career, q: dict, mine: list[str], sched: list[dict]) -> dict:
     if team != ALL:
         out["ranks"] = kept(career, ("season-ranks", team), lambda: _ranks(career, team))
     if tab == "Calendar":
-        out["calendar"] = _calendar(career, team, q, sched)
+        # kept like the other tabs, under everything it depends on (the picks and your schedule)
+        out["calendar"] = kept(career, ("season-calendar", team, q.get("view", ""), str(q.get("season", "")),
+                                        q.get("month", ""), json.dumps(sched, sort_keys=True, default=str)),
+                               lambda: _calendar(career, team, q, sched))
     elif tab == "Series tracker":
         out["series"] = kept(career, ("series-tracker", team), lambda: _series(career, team))
     else:

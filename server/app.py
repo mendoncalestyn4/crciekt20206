@@ -269,7 +269,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         c = site.career()
         if c is None:
             return None
-        return styleguide.build(c, site.my_teams(c))
+        mine = site.my_teams(c)
+        # kept like every other page (it was worked out afresh on every open: 7 s after a restart)
+        return kept(c, ("styleguide", tuple(mine)), lambda: styleguide.build(c, mine))
 
     async def styleguide_(request: Request):
         data = await anyio.to_thread.run_sync(_styleguide)
