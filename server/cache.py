@@ -39,8 +39,10 @@ def _stamp(career) -> str:
 
 
 def _file(career):
+    if not KEEP.DIR:
+        return None
     s = _stamp(career)
-    return KEEP.DIR / f"answers-{s[:20]}{'-f' if s.endswith('-fielding') else ''}.pickle" if KEEP.DIR else None
+    return KEEP.DIR / f"answers-{s[:20]}{'-f' if s.endswith('-fielding') else ''}.pickle"
 
 
 def _load(career) -> dict:

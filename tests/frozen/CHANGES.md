@@ -36,3 +36,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 09 December 2026 (the 20-season career): The biggest stands broken (Player stories, Partnership breakers) show their date as 17 Feb 2026, as every other date on the site, not 2026-02-17
 - 09 December 2026: A series' points note reads "this series' runs per wicket", not "this series's"
 - 09 December 2026 (the 20-season career): A series' points note reads "this series' runs per wicket", not "this series's"
+- 09 December 2026: a chart line naming one match carries its id so it opens the match (best innings, spell, match, win, run of 5)
+- 09 December 2026 (the 20-season career): a chart line naming one match carries its id so it opens the match; a rating's series named from its own start
