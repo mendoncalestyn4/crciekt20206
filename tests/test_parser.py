@@ -285,3 +285,18 @@ def test_no_balls_left_off_every_bowler_are_recorded_as_not_charged():
     off = parse_scorecard(_card(("K Rabada        4      14    16", "K Rabada        4      14    13")), "x.txt")
     assert off.innings[1].uncharged == 0 and validate_match(off) == []
     assert len(off.guesses) == 1 and "3 runs no bowler was charged with" in off.guesses[0]
+
+
+def test_runs_printed_straight_after_a_long_dismissal_are_the_runs():
+    # a long dismissal fills its column and the card prints the runs with no space before them (the owner's 2039
+    # save: "st Rathnayake b Viyaskanth38   53   6   -" is 38 runs off 53 balls, not 53 off 6 to a bowler called
+    # "Viyaskanth38")
+    from ccstats.parser import _batting_row
+    cols = ["r", "b", "4s", "6s"]
+    e = _batting_row("S Persad        st Rathnayake b Viyaskanth38   53   6   -", cols, 2)
+    assert (e.player, e.bowler, e.runs, e.balls, e.fours, e.sixes) == ("S Persad", "Viyaskanth", 38, 53, 6, 0)
+    e = _batting_row("J Shah          st Rathnayake b Viyaskanth9    22   -   -", cols, 6)
+    assert (e.bowler, e.runs, e.balls) == ("Viyaskanth", 9, 22)
+    # a full line is read as before
+    e = _batting_row("P Powell        c Wijesena b De Seram     50   56   9   -", cols, 3)
+    assert (e.bowler, e.runs, e.balls, e.fours) == ("De Seram", 50, 56, 9)

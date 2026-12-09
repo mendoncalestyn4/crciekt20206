@@ -549,6 +549,11 @@ def _batting_row(line: str, cols: list[str], position: int) -> BattingEntry | No
     s = line.strip()
     m = TRAILING_NUMS_RE.match(s)
     body, nums = (m.group("body"), m.group("nums").split()) if m else (s, [])
+    # a long dismissal fills its column and the card prints the runs straight after it, with no space
+    # ("st Rathnayake b Viyaskanth38   53   6   -": 38 runs off 53 balls, found on the owner's 2039 save): a name never
+    # ends in a figure, so the figure glued to it is the runs, when a column is short
+    if (glued := re.search(r"(?<=[A-Za-z'.)])(\d+)$", body)) and len(nums) < len(cols or ["r", "b", "4s", "6s"]):
+        body, nums = body[:glued.start()], [glued.group(1)] + nums
     dm = DISMISSAL_START_RE.search(body)
     name = (body[: dm.start()] if dm else body).strip()
     dismissal = body[dm.start():].strip() if dm else ""
