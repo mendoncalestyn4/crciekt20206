@@ -241,31 +241,47 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
     series_in: dict[str, set] = {}         # season -> the series played in it so far
     seen_seasons: set = set()
     window: set = set()
-    best: dict[int, int] = {}              # key -> its last row in the window
+    best: dict[int, int] = {}              # key -> its last row (in the order played) in the window
+    last_day: dict[tuple, int] = {}        # (key, season) -> its latest day so far
+    best_day: dict[int, int] = {}          # key -> its latest day in the window
+    # the rows are in the order the matches were played (by_played), which isn't always the order of their dates (a
+    # season played again, files saved out of order: found on the owner's two saves together, 9 December, where the
+    # days came out empty and the page broke): the days are walked in date order, each row kept by its place in play
+    by_date = np.argsort(days_i, kind="stable")
+    sd = days_i[by_date]
     uniq_days = sorted(here.date.unique())
-    starts = np.searchsorted(dates, np.array(uniq_days, dtype=dates.dtype), side="left")
-    ends = np.searchsorted(dates, np.array(uniq_days, dtype=dates.dtype), side="right")
+    day_nums = np.array([np.datetime64(d, "D").astype(np.int64) for d in uniq_days], dtype=np.int64)
+    starts = np.searchsorted(sd, day_nums, side="left")
+    ends = np.searchsorted(sd, day_nums, side="right")
     n_players = len(pnames)
+    big = len(here) + 1
     for d, a, b in zip(uniq_days, starts, ends):
-        for i in range(a, b):
-            latest[(kcode[i], season[i])] = i
+        today = by_date[a:b]
+        for i in today:
+            ks = (kcode[i], season[i])
+            latest[ks] = max(latest.get(ks, -1), i)
+            last_day[ks] = max(last_day.get(ks, days_i[i]), days_i[i])
             series_in.setdefault(season[i], set()).add(series[i])
             seen_seasons.add(season[i])
         now = set(sorted(seen_seasons)[-2:])
         if now != window:                  # a new season: the window moves, every key looked at again
-            window, best = now, {}
+            window, best, best_day = now, {}, {}
             for (k, s_), i in latest.items():
-                if s_ in window and best.get(k, -1) < i:
-                    best[k] = i
-        else:                              # the same window: only the day's rows change (each newer than before)
-            for i in range(a, b):
+                if s_ in window:
+                    best[k] = max(best.get(k, -1), i)
+                    best_day[k] = max(best_day.get(k, last_day[(k, s_)]), last_day[(k, s_)])
+        else:                              # the same window: only the day's rows change
+            for i in today:
                 if season[i] in window:
-                    best[kcode[i]] = i
-        idx = np.array(sorted(best.values()))
+                    k = kcode[i]
+                    best[k] = max(best.get(k, -1), i)
+                    best_day[k] = max(best_day.get(k, days_i[i]), days_i[i])
+        keys = sorted(best, key=best.get)
+        idx = np.array([best[k] for k in keys], dtype=np.int64)
         one_a_season = all(len(series_in[s_]) <= 1 for s_ in window)
         need_series = 2 if one_a_season else 3
         d_i = np.datetime64(d, "D").astype(np.int64)
-        age = np.clip(d_i - days_i[idx], 0, None)
+        age = np.clip(d_i - np.array([best_day[k] for k in keys], dtype=np.int64), 0, None)
         w = games[idx] * 0.5 ** (age / HALF_LIFE_DAYS)
         p = pcode[idx]
 
@@ -285,8 +301,10 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
         w_inns = np.bincount(p, weights=bowl_inns[idx], minlength=n_players)
         n_series = np.bincount(np.unique(p * n_ser + scode[idx]) // n_ser, minlength=n_players)
         n_seasons = np.bincount(np.unique(p * n_sea + seacode[idx]) // n_sea, minlength=n_players)
-        last_row = np.full(n_players, -1)
-        np.maximum.at(last_row, p, idx)    # rows are in date order: the team of each player's latest series
+        last_key = np.full(n_players, -1, dtype=np.int64)
+        # the team of each player's latest series by date (the later played among equal dates), as _tables picks it
+        np.maximum.at(last_key, p, days_i[idx] * big + idx)
+        last_row = np.where(last_key >= 0, last_key % big, -1)
         for what in KINDS:
             if what == "batting":
                 rating, inns = bat, b_inns

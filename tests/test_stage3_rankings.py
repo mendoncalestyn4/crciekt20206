@@ -207,3 +207,22 @@ def test_a_series_is_named_from_its_own_start_for_a_player_who_missed_the_first_
     assert "A Auguste" not in set(c.batting[c.batting.match_id == c.matches.sort_values("date").match_id.iloc[0]].player)
     parts, _ = RK.breakdown(c, "ODIs", "A Auguste", "batting")
     assert [p["series"] for p in parts] == ["v India away · 3 ODIs · Sep 2026"]
+
+
+def test_the_history_follows_the_dates_when_play_order_does_not(league, monkeypatch):
+    """Found on the owner's two saves together (9 December): the rankings history walked the match days assuming the
+    rows (in the order the matches were played, by file times) were in date order; with a season played after a later
+    one (a season replayed, files saved out of order) days came out empty and Rankings broke. It now equals the
+    day-by-day count however the play order runs."""
+    sec = league.matches.section.iloc[0]
+    st = RK.states(league)
+    seasons = sorted(st.season.unique())
+    # the last season's rows first, then the rest: play order no longer follows the dates
+    moved = pd.concat([st[st.season == seasons[-1]], st[st.season != seasons[-1]]], ignore_index=True)
+    monkeypatch.setattr(RK, "states", lambda c: moved)
+    one, by_day = RK._history(league, sec), RK._history_by_day(league, sec)
+    for what in RK.KINDS:
+        x, y = one[what].reset_index(drop=True), by_day[what].reset_index(drop=True)
+        x["date"], y["date"] = pd.to_datetime(x.date), pd.to_datetime(y.date)
+        assert len(x) > 20 or what == "all-round"
+        pd.testing.assert_frame_equal(x, y, check_dtype=False)
