@@ -157,7 +157,7 @@ def after(career, team: str) -> dict | None:
 
 def next_up(career, team: str, sched: list) -> dict | None:
     """Your schedule: played so far, the next match (with the chances), any series under way."""
-    tr = FX.track(career, sched, auto=(team,))
+    tr = FX.tracked(career, sched, (team,))
     mine = tr[tr.team == team] if len(tr) else tr
     if not (len(mine) and (any(r.get("team") == team for r in sched) or mine.status.isin(["next"]).any())):
         return None

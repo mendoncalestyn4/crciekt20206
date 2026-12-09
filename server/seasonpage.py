@@ -92,7 +92,7 @@ def _tracked(career, team, sched):
     if team == ALL:
         return None
     try:
-        t = FX.track(career, sched, auto=(team,))
+        t = FX.tracked(career, sched, (team,))
     except Exception:  # noqa: BLE001 - a schedule that can't be read never stops the calendar
         return None
     return t[(t.team == team) & t.status.isin(["to come", "next"])] if len(t) else None

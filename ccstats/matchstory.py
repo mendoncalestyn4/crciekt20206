@@ -56,15 +56,17 @@ def _lines(career) -> dict:
     if kept is None or kept[0] != stamp:
         bat: dict = {}
         b = career.batting
-        for row in zip(b.match_id, b.player, b.team, b.innings_no, b.did_bat, b.runs, b.balls, b.fours, b.sixes, b.out):
+        # (each column as a plain list first: going through a table column one value at a time was most of the time)
+        for row in zip(*(b[c].tolist() for c in ("match_id", "player", "team", "innings_no", "did_bat", "runs", "balls",
+                                                   "fours", "sixes", "out"))):
             bat.setdefault(row[0], []).append(row[1:])
         bowl: dict = {}
         w = career.bowling
-        for row in zip(w.match_id, w.player, w.team, w.balls, w.wickets, w.runs):
+        for row in zip(*(w[c].tolist() for c in ("match_id", "player", "team", "balls", "wickets", "runs"))):
             bowl.setdefault(row[0], []).append(row[1:])
         inn: dict = {}
         i = career.innings
-        for row in zip(i.match_id, i.innings_no, i.team, i.runs, i.wickets, i.balls):
+        for row in zip(*(i[c].tolist() for c in ("match_id", "innings_no", "team", "runs", "wickets", "balls"))):
             inn.setdefault(row[0], []).append(row[1:])
         meta = {r.match_id: r for r in career.matches.itertuples(index=False)}
         kept = (stamp, dict(bat=bat, bowl=bowl, inn=inn, meta=meta))

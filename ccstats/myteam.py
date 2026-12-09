@@ -213,34 +213,53 @@ def history(career, team: str) -> pd.DataFrame:
     """Every season in every section: record and where they finished."""
     from .extras import honours
     from .tables import BILATERAL, league_tables
+    from .keep import by_matches
     m = career.matches
     mine = m[(m.home == team) | (m.away == team)]
-    h = honours(career)
+    latest = m.groupby("event").season.max()
+    has_ko = set(m[m.knockout].event)    # (a competition's honours row reads both: its latest season, and whether
+    #                                       it's decided by knockouts)
     rows = []
     for (section, season), g in mine.groupby(["section", "season"]):
-        tg = TP.games(career, g.match_id)
-        rec = TP.record(tg[tg.team == team])
-        finish = []
-        for event in g.event.unique():
-            won = h[(h.section == event) & (h.season == season)]
-            if len(won) and team in won.champion_teams.iloc[0] and "so far" not in won.how.iloc[0]:
-                finish.append(f"🏆 {event}")
-                continue
-            e = m[(m.event == event) & (m.season == season)]
-            if e.competition.iloc[0] in BILATERAL:
-                continue
-            ko = e[e.knockout & ((e.home == team) | (e.away == team))]
-            if len(ko):
-                lastko = ko.sort_values("date").iloc[-1]
-                finish.append(f"{event}: {lastko.stage or 'knockouts'}")
-                continue
-            for label, t, _ in league_tables(career, e.match_id):
-                if team in set(t.team):
-                    finish.append(f"{event}: {int(t.index[t.team == team][0])} of {len(t)}"
-                                  + (f" ({label})" if label not in ("League", "Every team") else ""))
-        rows.append(dict(section=section, season=season, **rec, finish=" · ".join(finish)))
+        # each season's row kept under the exact contents of every match it reads (that section's season and its
+        # competitions' seasons) and each competition's latest season: new matches elsewhere leave it as it is
+        events = list(g.event.unique())
+        ids = m.match_id[((m.section == section) | m.event.isin(events)) & (m.season == season)]
+        rows.append(by_matches(career, "history_row", ids,
+                               lambda g=g, section=section, season=season: _history_row(career, team, g, section, season),
+                               ("ccstats.myteam",), extra=(team, section, str(season),
+                                                          tuple((e, str(latest[e]), e in has_ko) for e in events))))
     return pd.DataFrame(rows, columns=["section", "season", "played", "won", "lost", "drawn", "tied", "no_result",
                                        "win_pct", "decided", "finish"]).sort_values(["season", "section"], ascending=[False, True])
+
+
+def _history_row(career, team: str, g: pd.DataFrame, section, season) -> dict:
+    """One season of one section: the team's record and where they finished."""
+    from .extras import honours
+    from .tables import BILATERAL, league_tables
+    m = career.matches
+    h = honours(career)
+    tg = TP.games(career, g.match_id)
+    rec = TP.record(tg[tg.team == team])
+    finish = []
+    for event in g.event.unique():
+        won = h[(h.section == event) & (h.season == season)]
+        if len(won) and team in won.champion_teams.iloc[0] and "so far" not in won.how.iloc[0]:
+            finish.append(f"🏆 {event}")
+            continue
+        e = m[(m.event == event) & (m.season == season)]
+        if e.competition.iloc[0] in BILATERAL:
+            continue
+        ko = e[e.knockout & ((e.home == team) | (e.away == team))]
+        if len(ko):
+            lastko = ko.sort_values("date").iloc[-1]
+            finish.append(f"{event}: {lastko.stage or 'knockouts'}")
+            continue
+        for label, t, _ in league_tables(career, e.match_id):
+            if team in set(t.team):
+                finish.append(f"{event}: {int(t.index[t.team == team][0])} of {len(t)}"
+                              + (f" ({label})" if label not in ("League", "Every team") else ""))
+    return dict(section=section, season=season, **rec, finish=" · ".join(finish))
 
 
 def team_records(career, team: str, section: str) -> list[tuple[str, str]]:

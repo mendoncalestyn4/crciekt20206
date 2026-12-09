@@ -299,10 +299,21 @@ def partnership_by_wicket(career, ids, team: str) -> pd.DataFrame:
 
 
 def collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.DataFrame:
+    """`_collapses` kept for this career, these matches and this team (a page's headlines ask for the same match's
+    collapses several times over): a copy each time."""
+    from .keep import ids_key, on_career
+    if not hasattr(career, "matches"):
+        return _collapses(career, ids, team, wickets, runs)
+    return on_career(career, ("collapses", ids_key(ids), team, wickets, runs),
+                     lambda: _collapses(career, ids, team, wickets, runs)).copy()
+
+
+def _collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.DataFrame:
     """Innings where the team lost `wickets` or more for `runs` or fewer (the
     longest such run in each innings)."""
     inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.team == team)]
-    fow = career.fow.groupby(["match_id", "innings_no"])
+    # (only these matches' falls: grouping the whole career's was most of the time for one match)
+    fow = career.fow[career.fow.match_id.isin(inn.match_id)].groupby(["match_id", "innings_no"])
     out = []
     for _, r in inn.iterrows():
         try:

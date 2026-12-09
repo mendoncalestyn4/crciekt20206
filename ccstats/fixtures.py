@@ -925,13 +925,24 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
     return t[cols + [c for c in t.columns if c not in cols]]
 
 
+def tracked(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
+    """`track`, kept for this career, schedule and teams (My team asks for the same one several times over): a copy
+    each time, so a caller changing it never changes the kept one."""
+    import json
+    from .keep import on_career
+    if not hasattr(career, "matches"):
+        return track(career, fixtures, auto=auto)
+    key = ("track", json.dumps(fixtures, sort_keys=True, default=str), tuple(auto))
+    return on_career(career, key, lambda: track(career, fixtures, auto=auto)).copy()
+
+
 def upcoming(career, fixtures: list[dict], teams) -> pd.DataFrame:
     """Every match still to come for these teams with a known opponent, soonest first: what's in the schedule, and
     the rest of a series under way (its later matches)."""
     teams = [t for t in dict.fromkeys(teams or ()) if t]
     if not teams:
         return pd.DataFrame(columns=COLUMNS + ["status", "anchor"])
-    t = track(career, fixtures, auto=tuple(teams))
+    t = tracked(career, fixtures, tuple(teams))
     if t.empty:
         return t
     t = t[t.team.isin(teams) & t.status.isin(["next", "to come"]) & (t.opponent.astype(object).fillna("") != "")]

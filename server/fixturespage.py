@@ -145,7 +145,7 @@ def _preview_link(career, team: str, opp: str, fmt_: str, venue: str) -> dict:
 def _tracked(career, sched: list[dict], team: str) -> pd.DataFrame:
     import json
     sig = json.dumps(sched, sort_keys=True, default=str)
-    return kept(career, ("fx-track", team, sig), lambda: FX.track(career, sched, auto=(team,)))
+    return kept(career, ("fx-track", team, sig), lambda: FX.tracked(career, sched, (team,)))
 
 
 # --------------------------------------------------------------------------- the page
