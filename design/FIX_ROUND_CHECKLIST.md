@@ -280,9 +280,14 @@ Pages and looks:
 - [x] Readable short competition names everywhere (C Smith showed "COCD1, C4SD1" for the CSA One-Day Cup Division 1
       and the CSA 4-Day Series Division 1): e.g. "CSA One-Day D1", "CSA 4-Day D1"; checked for every competition — ✓ `web/src/format.ts` fmtOf: a readable short name for every competition in the game, "· Division N" as
       " DN", anything unknown keeps its full name
-- [ ] Every match mentioned anywhere opens its match page when clicked (found by you, 14 November: the Player page's
+- [x] Every match mentioned anywhere opens its match page when clicked (found by you, 14 November: the Player page's
       Match-winners list, "Test v ENG · 31 Jul ..." wasn't clickable); checked on every page that names a match:
-      lists, sentences, charts, inbox, records
+      lists, sentences, charts, inbox, records — ✓ `MatchLink` (web/src/kit/base.tsx) wherever a match is named;
+      checked again 9 December by a browser crawl of 603 pages and tabs on the new save, listing any text that names
+      a match ("v Team" with a day) outside a link to it: found and fixed the chart lines naming one match (best run
+      of 5, best win, best innings, best spell, best match: `best_id`, tests in test_server.py and test_pages.py) and
+      the match summary's heading on the style guide; what's left names a whole series (Series tracker), a game
+      left out of the career (Data check, no page to open) or the help's example
 - [x] Player page, Country by country (found by you, 14 November: showed only Tests): format buttons on the tile
       itself (Tests, ODIs, T20Is, then the franchise and domestic competitions he played, agreed order, only ones he
       played), opening on the page's competition; the same for Big-match player and Bounce-back; formats never mixed — ✓ tick boxes on each of the three tiles (your later decision: tick any formats, counted together), opening
