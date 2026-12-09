@@ -1,0 +1,162 @@
+// The ⓘ notes of the Leaders pages (stage 6): stat by stat, records, rankings and the Hall of fame. How each box is
+// worked out (checked against server/leaderspage.py and the engine's ranking.py, rankings.py, hall.py, seasonal.py),
+// with the page's own numbers.
+import type { ReactNode } from "react";
+import type { HallPage, RankingsPage, RecordsPage, RecTable, StatByStat } from "../api";
+import { chartNote, EXCITEMENT, gridNote } from "./common";
+
+const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
+
+// ---------------------------------------------------------------- stat by stat
+const defOf = (d: StatByStat) => d.statdef ? <p><b>{d.statdef.label}</b>: {d.statdef.definition} {d.statdef.note}</p> : null;
+
+export const sbsBars = (d: StatByStat): ReactNode => chartNote(d.bars,
+  <>Every player who qualifies with the picks above, ranked on this one stat; the {d.view === "Best" ? "best" : "worst"} {d.top === "all" ? "" : d.top} are drawn.
+    {d.bars?.reference != null ? " The dashed line is the average player here." : ""}{d.ticked.length > 1 ? " The competitions picked are counted together, each player measured against each competition's own average." : ""} Find
+    a player above to light up their bar.</>, defOf(d));
+
+export const sbsDots = (d: StatByStat): ReactNode => d.dots && <>
+  {d.dots.is_ ? <p>{d.dots.is_}</p> : null}
+  <p>Each dot is one qualifying player: up is {d.dots.y_label.toLowerCase()}, across is {d.dots.x_label.toLowerCase()} (how much the figure rests on).
+    The dashed line is the average player; the shaded side is the better side. The coloured dots are the players ranked on the left.</p>
+  {d.dots.shows ? <p>Here: {d.dots.shows}</p> : null}
+</>;
+
+export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figures of the players ranked on the left, the ranked figure in bold.
+  {d.disc === "Batting" ? " Runs above avg: runs above what the average batter here would have made off the same balls." : " Runs saved: runs kept below the average bowler here, wickets above the usual counted in runs."}</>,
+  d.table, extraOf(d.table));
+
+// ---------------------------------------------------------------- records
+export const recTable = (t: RecTable, where?: string): ReactNode => gridNote(<>The top {t.rows.length} for “{t.title.toLowerCase()}” in {where ?? "the competitions picked"};
+  equal records share a place, 🆕 marks one set in your 10 most recent matches. {t.short ? "One figure per player per season." : "Click a row for its match."}</>,
+  t, t.near ? <p>{t.near.replace(/^😬 Near miss · /, "Near miss: ").replace(/^🤝 /, "")}</p> : null);
+
+export const pace = (d: RecordsPage): ReactNode => d.pace && <>
+  <p>{d.pace.title}. {d.pace.note}</p>
+  {d.pace.parts.map((p) => p.best ? <p key={p.what}>{p.what[0]!.toUpperCase() + p.what.slice(1)}: {p.best}.</p> : p.none ? <p key={p.what}>{p.none}</p> : null)}
+</>;
+
+export const stands = (d: RecordsPage): ReactNode => {
+  const top = d.stands?.[0]?.rows[0];
+  return <>
+    <p>The highest partnership for each wicket in {d.where}, from the fall of wickets on the scorecards (each stand ends when a wicket falls; * means
+      it was still going at the end of the innings). Equal stands share a place; “Show top 5” lists the next best for that wicket.</p>
+    {top ? <p>First row: 1st wicket {top.runs} by {top.who} ({top.team} v {top.against}, {top.date}).</p> : null}
+  </>;
+};
+
+export const games = (d: RecordsPage): ReactNode => {
+  const g = d.games?.[0];
+  return <>
+    <p>The best rated games in the competitions picked, the newest first when level. {EXCITEMENT}</p>
+    {g ? <p>Top: {g.home} v {g.away}, {g.date}: {g.rating}/10. {g.why}</p> : null}
+  </>;
+};
+
+export const streaks = (d: RecordsPage): ReactNode => chartNote(d.streaks,
+  <>Every {d.team} match in the competitions picked, in the order played: a green square won, red lost, grey drawn, tied or no result. The longest
+    winning and losing runs are marked, and the run they're on now is at the end. Pick another team above the chart.</>);
+
+export const runs = (d: RecordsPage): ReactNode => gridNote("Each team's longest run of wins and of defeats in the competitions picked, with when, and the run it's on now.",
+  d.runs, extraOf(d.runs));
+
+export const timeline = (d: RecordsPage): ReactNode => d.timeline && chartNote(d.timeline,
+  <>Each step is the record being set or beaten, by the date it happened; the line stays flat for as long as the record stood. Equalling a record
+    doesn't count as beating it. The table lists every holder in order, with when it was beaten.</>,
+  d.timeline.shows ? <p>{String(d.timeline.shows)}</p> : null);
+
+// ---------------------------------------------------------------- rankings
+export const rankTable = (d: RankingsPage): ReactNode => {
+  const r = d.rows?.[0];
+  return <>
+    {d.rule ? <p>{d.rule}</p> : null}
+    <p>Move: places up or down since before the competition's last match day. Peak: the best rating they've reached, and when. At No. 1: matches
+      played in the competition while they were top. Point at a rating for the series that make it up and how much each counts.</p>
+    {r ? <p>First row: {r.player} ({r.team}) {r.rating} from {r.inns} innings in {r.series} series; {r.how}.</p> : null}
+  </>;
+};
+
+export const rankBars = (d: RankingsPage): ReactNode => chartNote(d.bars,
+  <>The ten highest ratings in the table, each bar against the leader's. A rating is on the same marks out of 10 as the Player page.</>);
+
+export const rankCombined = (d: RankingsPage): ReactNode => gridNote(<>{d.rule} Formats: how many of the ticked competitions they're ranked in; Each one:
+  their rating in each.</>, d.table);
+
+export const near = (d: RankingsPage): ReactNode => {
+  const r = d.near?.[0];
+  return <>
+    <p>The players closest to being ranked: their rating so far and what they still need (innings in the last two seasons, or series played).
+      {d.need ? ` ${d.need} innings are needed here.` : ""}</p>
+    {r ? <p>First row: {r.player} ({r.team}), {r.inns} innings, {r.rating} so far; still needs {r.needs}.</p> : null}
+  </>;
+};
+
+export const history = (d: RankingsPage): ReactNode => chartNote(d as never,
+  <>Each line is one player's rating after every match day on which they were ranked (a gap: not ranked then). Pick up to six players above;
+    it opens on the top five now.</>);
+
+export const peaks = (d: RankingsPage): ReactNode => chartNote(d.peaks,
+  <>The highest rating each player ever reached in this competition, with the month it came; the ten highest are drawn.</>);
+
+export const reigns = (d: RankingsPage): ReactNode => gridNote("Every spell at No. 1, newest first: from the day they went top to their last day there.", d.reigns, extraOf(d.reigns));
+
+export const elo = (d: RankingsPage): ReactNode => chartNote(d.elo,
+  <>Each team's rating (Elo) now, as its gap from the 1500 every team starts on (blue above, red below); the rating itself is in brackets. Hover a
+    bar for matches played and the best it reached.</>, d.note ? <p>{d.note}</p> : null);
+
+export const eloLines = (d: RankingsPage): ReactNode => !Array.isArray(d.lines) && d.lines ? chartNote(d.lines,
+  <>Each line is a team's rating (Elo) after every match it played; the 1500 line is where every team starts. Pick the teams to draw above; it
+    opens on the top four.</>, d.note ? <p>{d.note}</p> : null) : null;
+
+export const units = (d: RankingsPage): ReactNode => gridNote(<>Each team's batting and bowling rated apart, 1000 being an average side against the
+  same opponents. # is the rank on each.</>, d.units, extraOf(d.units));
+
+export const rkStrength = (d: RankingsPage): ReactNode => chartNote(d.strength,
+  <>Each of {d.team}'s matches placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour is the
+    result. A win far to the right beat a much stronger side. A no-result isn't rated.</>);
+
+export const totalsBars = (d: RankingsPage): ReactNode => chartNote(d.bars,
+  <>Every team's runs off the bat from the start of the career up to the date picked (extras are no one's), the twelve most drawn. Move the date
+    or jump to the end of any season above.</>);
+
+export const totals = (d: RankingsPage): ReactNode => gridNote("Every team ranked by runs and by wickets up to the date picked, with each per match.", d.table, extraOf(d.table));
+
+// ---------------------------------------------------------------- Hall of fame
+export const plaque = (d: HallPage, p: NonNullable<HallPage["plaques"]>[number]): ReactNode => <>
+  <p>Inducted into this competition's Hall of fame on the day they first reached: {p.route}{p.also ? ` (also ${p.also})` : ""}. The figures are
+    their whole record here; the best moments are their three highest innings and two best bowling figures here.</p>
+  {d.rule ? <p>{d.rule}</p> : null}
+  <p>Here: {p.figures}; inducted {p.date}.</p>
+</>;
+
+export const nextIn = (d: HallPage): ReactNode => {
+  const r = d.next?.[0];
+  return <>
+    <p>The players not yet in who are closest to a way in: How close is how far along the nearest way they are; Still needs is what's left.</p>
+    {d.rule ? <p>{d.rule}</p> : null}
+    {r ? <p>First row: {r.player} ({r.team}), {r.share}% of the way; needs {r.needs}.</p> : null}
+  </>;
+};
+
+export const hallBars = (d: HallPage): ReactNode => chartNote(d.bars, d.tab === "Player of the Match"
+  ? <>Player of the Match awards in the competitions picked (one per scorecard), the twelve most drawn; the small figure is the awards as a share
+      of the matches they played here.</>
+  : d.tab === "Batting duos"
+    ? <>The pairs with the most runs together, from stands where the scorecard shows who batted together; the small figure is how many stands.</>
+    : <>Each player's runs and wickets in one match added up, every wicket worth the competition's runs per wicket; only players who both scored
+        runs and took a wicket in the match are listed. Click a bar for the match.</>);
+
+export const big = (d: HallPage): ReactNode => gridNote("Player of the Match awards in knockout games (finals included) and in finals alone, the most finals first.", d.big ?? null);
+
+export const duos = (d: HallPage): ReactNode => gridNote("Every pair's stands together, where the scorecard shows who batted together.", d.table, extraOf(d.table),
+  { Avg: "runs per stand that was broken", Best: "their highest stand (* unbroken)", "50+": "stands of 50 or more", "100+": "stands of 100 or more" });
+
+export const firsts = (d: HallPage): ReactNode => {
+  const e = d.events?.[0];
+  return <>
+    <p>Every first in {d.team}'s career and its players': the first match and win in each format and against each side, the first series and
+      titles, big totals and chases; the players' first fifties, hundreds, five-fors, big stands, awards, No. 1 rankings and Hall of fame entries.
+      Pick “The team's firsts” or “Its players' firsts” above to see one kind.</p>
+    {e ? <p>The first: {e.date}, {e.what} {e.who}.</p> : null}
+  </>;
+};

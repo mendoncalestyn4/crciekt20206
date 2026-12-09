@@ -544,13 +544,13 @@ def _rank_players(career, ticked, what, mine) -> dict:
         t = table(["#", "Player", "Team", "Rating", "Inns", "Formats", "Each one"], rows, num=[0, 3, 4, 5],
                   hi=[r.team in set(mine) for r in c.itertuples()])
         top = c.head(10)
-        return dict(rule=how_rule + " Several competitions ticked: each player's rating where he is ranked, combined by "
-                                    "his innings in each, so the format he plays most counts most.",
+        return dict(rule=how_rule + " Several competitions ticked: each player's rating where they are ranked, "
+                                    "combined by their innings in each, so the format they play most counts most.",
                     combined=True, table=t, bars=dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2),
                                                                  text=f"{r.rating:.2f}", hi=r.team in set(mine))
                                                             for r in top.itertuples()],
                                                       **SG.lines(f"The top 10 {word} across {' + '.join(ticked)}, each "
-                                                                 "player's ratings combined by his innings in each.",
+                                                                 "player's ratings combined by their innings in each.",
                                                                  SG.best_line(zip(c.player, c.rating), fmt=lambda v: f"{v:.2f}"),
                                                                  "One ranking across formats, so an all-format star can be "
                                                                  "compared with a specialist.")))

@@ -66,3 +66,10 @@ export function chartNote(x: { is_?: string; shows?: ReactNode; best?: string; b
     {extra}
   </>;
 }
+
+/** How a game's excitement rating out of 10 is made (ccstats/excitement.py): the Records, Matches and Season pages. */
+export const EXCITEMENT = <>The excitement rating, out of 10, is worked out within each competition: the finish up to 7 (a tie, a 1-run or
+  1-wicket or last-ball win 7, a tie with a super over 8; a chase counts the wickets and balls it had left, whichever was tighter; a draw with the
+  last pair holding on up to 7), a comeback up to 2 (how far behind the winners were at their worst), the stakes up to 1 (a final or series
+  decider 1, a semi-final, qualifier or eliminator 0.7, levelling a series or another knockout 0.5) and big moments up to ½ (a hundred, a big
+  haul, both sides scoring big, a big chase). A game shortened by rain is judged on its margin only.</>;
