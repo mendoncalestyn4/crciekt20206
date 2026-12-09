@@ -358,6 +358,13 @@ def _day(d) -> str:
     return f"{t.day} {t:%b %Y}"
 
 
+def with_team(player, team) -> str:
+    """A player's name with their team in brackets, unless the name already carries it (a name split between two
+    teams in one competition is shown as "A Sharma (Sunrisers Hyderabad)")."""
+    player, team = str(player), str(team)
+    return player if not team or f"({team})" in player else f"{player} ({team})"
+
+
 def best_line(rows, fmt=lambda v: f"{v:,.0f}", lower: bool = False, mine: str | None = None, minimum=None) -> str:
     """The "Who's best" line under a chart (your choice of 14 November): the top of all with its number; a chart where
     lower is better names the lowest; ties name up to three, then "and N others"; `minimum` (name, value -> bool) is

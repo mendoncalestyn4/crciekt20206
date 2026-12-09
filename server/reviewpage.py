@@ -226,7 +226,7 @@ def _mvp(career, section, season, how) -> dict:
                        for r in mvp.head(10).itertuples()]
         a, b = mvp.iloc[0], mvp.iloc[1] if len(mvp) > 1 else None
         best_pm = mvp[mvp.matches >= max(3, int(mvp.matches.max() * 0.5))].sort_values("per_match", ascending=False)
-        res["shows"] = (f"{a.player} ({a.team}) lead on {a.points:.0f} points from {a.matches} matches"
+        res["shows"] = (f"{SG.with_team(a.player, a.team)} lead on {a.points:.0f} points from {a.matches} matches"
                         + (f", {a.points - b.points:.0f} ahead of {b.player}" if b is not None else "")
                         + (f". Best per match among regulars: {best_pm.iloc[0].player} on {best_pm.iloc[0].per_match:.1f}"
                            if len(best_pm) else "") + ".")

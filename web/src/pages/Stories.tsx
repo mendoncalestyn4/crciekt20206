@@ -11,6 +11,7 @@ import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
+import * as NS from "../notes/stories";
 
 export const PLAYER_PAGES = [{ label: "Find a player", to: "/players" }, { label: "Player stories", to: "/players/stories" },
   { label: "Compare players", to: "/players/compare" }];
@@ -80,73 +81,73 @@ export function Stories() {
         {bvb && <div className="note">Tick several competitions to add their meetings up (Tests and ODIs, say); each league stays on its own unless ticked.</div>}</Tile>
 
         {tab === T_[0] && <>
-          <Tile span={12} title="Batters" right="last 5 innings (oldest first), against their own average">{d.bat ? <Grid t={d.bat} /> : none(d.bat_none)}</Tile>
-          <Tile span={12} title="Bowlers" right="last 5 innings, wickets per innings against their own">{d.bowl ? <Grid t={d.bowl} /> : none(d.bowl_none)}</Tile>
+          <Tile span={12} title="Batters" right="last 5 innings (oldest first), against their own average" note={NS.table(NS.WHAT.formBat, d.bat, undefined, d.note)}>{d.bat ? <Grid t={d.bat} /> : none(d.bat_none)}</Tile>
+          <Tile span={12} title="Bowlers" right="last 5 innings, wickets per innings against their own" note={NS.table(NS.WHAT.formBowl, d.bowl, undefined, d.note)}>{d.bowl ? <Grid t={d.bowl} /> : none(d.bowl_none)}</Tile>
           {d.note && <div className="note" style={{ gridColumn: "span 12" }}>{d.note}</div>}
         </>}
 
         {tab === T_[1] && <>
-          <Tile span={6} title="Milestone watch" right="all seasons">{d.miles ? <Grid t={d.miles} /> : none(d.miles_none)}</Tile>
-          <Tile span={6} title="Record watch" right="could fall">{d.records ? <Noted t={d.records} /> : none(d.records_none)}</Tile>
+          <Tile span={6} title="Milestone watch" right="all seasons" note={NS.table(NS.WHAT.miles, d.miles)}>{d.miles ? <Grid t={d.miles} /> : none(d.miles_none)}</Tile>
+          <Tile span={6} title="Record watch" right="could fall" note={NS.table(NS.WHAT.records, d.records)}>{d.records ? <Noted t={d.records} /> : none(d.records_none)}</Tile>
         </>}
 
-        {tab === T_[2] && d.parts?.map((p) => <Tile key={p.title} span={12} title={p.title} right="their team's win % in those games and in the rest">
+        {tab === T_[2] && d.parts?.map((p) => <Tile key={p.title} span={12} title={p.title} right="their team's win % in those games and in the rest" note={NS.table(NS.WHAT.fire, p.table, { "Win % then": "their team's win % in the matches they did it", "Win % otherwise": "their team's win % in their other matches", Lift: "how much higher, in percentage points" })}>
           {p.table ? <Grid t={p.table} /> : none(p.none)}</Tile>)}
 
         {tab === T_[3] && <>
-          <Tile span={12} title="Best innings in a losing side">{d.bat ? <Grid t={d.bat} /> : none()}</Tile>
-          <Tile span={12} title="Best bowling in a losing side">{d.bowl ? <Grid t={d.bowl} /> : none()}</Tile>
+          <Tile span={12} title="Best innings in a losing side" note={NS.table(NS.WHAT.heroesBat, d.bat)}>{d.bat ? <Grid t={d.bat} /> : none()}</Tile>
+          <Tile span={12} title="Best bowling in a losing side" note={NS.table(NS.WHAT.heroesBowl, d.bowl)}>{d.bowl ? <Grid t={d.bowl} /> : none()}</Tile>
         </>}
 
         {tab === T_[4] && <>
-          <Tile span={6} title="One-man shows" right="in one innings">{d.one ? <Grid t={d.one} /> : none()}</Tile>
-          <Tile span={6} title="Who carries their team" right="5+ innings">
+          <Tile span={6} title="One-man shows" right="in one innings" note={NS.table(NS.WHAT.one, d.one, { Share: "their runs as a share of the team total" })}>{d.one ? <Grid t={d.one} /> : none()}</Tile>
+          <Tile span={6} title="Who carries their team" right="5+ innings" note={d.share ? NS.share(d) : undefined}>
             {d.share ? <><SignedBars rows={d.share.rows} colour={t.blue} /><Explain {...three(d.share)} /></> : none(d.share_none)}</Tile>
         </>}
 
         {tab === T_[5] && <>
-          <Tile span={4} title="Nervous nineties" right="out for 90-99">{d.nineties ? <Grid t={d.nineties} /> : none("Nobody yet.")}</Tile>
-          <Tile span={4} title="Pairs" right="0 twice in a match">{d.pairs ? <Grid t={d.pairs} /> : none("Nobody yet (only possible in two-innings matches).")}</Tile>
-          <Tile span={4} title="Not out" right="most unbeaten">{d.not_outs ? <Grid t={d.not_outs} /> : none("Nobody yet.")}</Tile>
+          <Tile span={4} title="Nervous nineties" right="out for 90-99" note={NS.table(NS.WHAT.nineties, d.nineties)}>{d.nineties ? <Grid t={d.nineties} /> : none("Nobody yet.")}</Tile>
+          <Tile span={4} title="Pairs" right="0 twice in a match" note={NS.table(NS.WHAT.pairs, d.pairs, { Pairs: "matches out for 0 twice" })}>{d.pairs ? <Grid t={d.pairs} /> : none("Nobody yet (only possible in two-innings matches).")}</Tile>
+          <Tile span={4} title="Not out" right="most unbeaten" note={NS.table(NS.WHAT.notOuts, d.not_outs, { "%": "the share of their innings unbeaten" })}>{d.not_outs ? <Grid t={d.not_outs} /> : none("Nobody yet.")}</Tile>
         </>}
 
-        {tab === T_[6] && <Tile span={12} title="The innings after a hundred" right="do they kick on or come back down?">{d.after ? <Grid t={d.after} /> : none(d.after_none)}</Tile>}
+        {tab === T_[6] && <Tile span={12} title="The innings after a hundred" right="do they kick on or come back down?" note={NS.table(NS.WHAT.after, d.after, { "Next innings": "their score in the innings after each hundred", "Avg overall": "their batting average in every innings here" })}>{d.after ? <Grid t={d.after} /> : none(d.after_none)}</Tile>}
 
         {[16, 17, 18, 19].map((i) => tab === T_[i] && <Fragment key={i}>
-          <Tile span={12} title={`${T_[i]} · batting`} right={PATTERN_SUB[i - 16]}>{d.bat ? <Noted t={d.bat} /> : none(d.bat_none)}</Tile>
-          <Tile span={12} title={`${T_[i]} · bowling`} right={PATTERN_SUB[i - 16]}>{d.bowl ? <Noted t={d.bowl} /> : none(d.bowl_none)}</Tile>
+          <Tile span={12} title={`${T_[i]} · batting`} right={PATTERN_SUB[i - 16]} note={NS.pattern(d, "bat", d.bat)}>{d.bat ? <Noted t={d.bat} /> : none(d.bat_none)}</Tile>
+          <Tile span={12} title={`${T_[i]} · bowling`} right={PATTERN_SUB[i - 16]} note={NS.pattern(d, "bowl", d.bowl)}>{d.bowl ? <Noted t={d.bowl} /> : none(d.bowl_none)}</Tile>
           {d.note && <Tile span={12}><div className="note"><T>{d.note}</T></div></Tile>}
         </Fragment>)}
 
         {tab === T_[7] && <>
-          <Tile span={12} title="Batting partners" right="stands together (2+)">{d.bat ? <Noted t={d.bat} /> : none("No pairs yet.")}</Tile>
-          <Tile span={12} title="Bowling partners" right="both bowled in the same innings (3+)">{d.bowl ? <Grid t={d.bowl} /> : none("No pairs yet.")}</Tile>
-          <Tile span={12} title="Partnership chemistry" right="named pairs (3+ stands) against the average stand for the same wickets">{d.chem ? <Noted t={d.chem} /> : none(d.chem_none)}</Tile>
-          <Tile span={12} title="Strike-rate pressure" right="how fast their partners score with them (top-7 batters)">{d.pressure ? <Noted t={d.pressure} /> : none(d.pressure_none)}</Tile>
+          <Tile span={12} title="Batting partners" right="stands together (2+)" note={NS.table(NS.WHAT.batPairs, d.bat, { Avg: "runs per stand that was broken", Best: "their highest stand (* unbroken)", "50+": "stands of 50 or more", "30+": "stands of 30 or more", "100+": "stands of 100 or more" })}>{d.bat ? <Noted t={d.bat} /> : none("No pairs yet.")}</Tile>
+          <Tile span={12} title="Bowling partners" right="both bowled in the same innings (3+)" note={NS.table(NS.WHAT.bowlPairs, d.bowl, { Inns: "innings they both bowled in", Wkts: "their wickets added together", "Wkts/inns": "their wickets together per innings", Econ: "their runs per over together" })}>{d.bowl ? <Grid t={d.bowl} /> : none("No pairs yet.")}</Tile>
+          <Tile span={12} title="Partnership chemistry" right="named pairs (3+ stands) against the average stand for the same wickets" note={NS.table(NS.WHAT.chem, d.chem, { Expected: "what the average pair makes for the same wickets here", Chemistry: "their average stand against expected, in %" })}>{d.chem ? <Noted t={d.chem} /> : none(d.chem_none)}</Tile>
+          <Tile span={12} title="Strike-rate pressure" right="how fast their partners score with them (top-7 batters)" note={NS.table(NS.WHAT.pressure, d.pressure, { Effect: "their partners' strike rate with them against otherwise, in %" })}>{d.pressure ? <Noted t={d.pressure} /> : none(d.pressure_none)}</Tile>
         </>}
 
-        {tab === T_[8] && <Tile span={12} title="Player of the Series" right="most impact over each bilateral series">{d.series ? <Noted t={d.series} /> : none(d.series_none)}</Tile>}
+        {tab === T_[8] && <Tile span={12} title="Player of the Series" right="most impact over each bilateral series" note={NS.table(NS.WHAT.series, d.series)}>{d.series ? <Noted t={d.series} /> : none(d.series_none)}</Tile>}
 
-        {tab === T_[9] && <Tile span={12} title={`Biggest upsets in ${d.sec}`} right="wins the ratings gave the least chance (all seasons)">{d.upsets ? <Noted t={d.upsets} /> : none(d.upsets_none)}</Tile>}
+        {tab === T_[9] && <Tile span={12} title={`Biggest upsets in ${d.sec}`} right="wins the ratings gave the least chance (all seasons)" note={NS.table(NS.WHAT.upsets, d.upsets, { "Their chance": "the winner's chance before the game, from the two ratings" })}>{d.upsets ? <Noted t={d.upsets} /> : none(d.upsets_none)}</Tile>}
 
         {tab === T_[10] && <>
           {d.fast_note && <div className="note" style={{ gridColumn: "span 12" }}>{d.fast_note}</div>}
-          {d.fast ? d.fast.map((g) => <Tile key={g.title} span={6} title={g.title} right={g.right}><Grid t={g.table} /></Tile>) : <Tile span={12}>{none(d.fast_none)}</Tile>}
+          {d.fast ? d.fast.map((g) => <Tile key={g.title} span={6} title={g.title} right={g.right} note={NS.table(NS.WHAT.fast, g.table, { Took: "how many innings (or matches) it took", Reached: "the day they got there" }, d.fast_note)}><Grid t={g.table} /></Tile>) : <Tile span={12}>{none(d.fast_none)}</Tile>}
         </>}
 
         {tab === T_[11] && (d.top ? <>
-          <Tile span={12} title="Biggest single-match impact"><Grid t={d.top} /></Tile>
-          {d.per && <Tile span={12} title="Most impact per match" right="regulars only"><SignedBars rows={d.per.rows} colour={t.blue} /><Explain {...three(d.per)} /></Tile>}</>
+          <Tile span={12} title="Biggest single-match impact" note={NS.table(NS.WHAT.impactTop, d.top, { Did: "their runs and wickets in the match" })}><Grid t={d.top} /></Tile>
+          {d.per && <Tile span={12} title="Most impact per match" right="regulars only" note={NS.perMatch(d)}><SignedBars rows={d.per.rows} colour={t.blue} /><Explain {...three(d.per)} /></Tile>}</>
           : <Tile span={12}>{none(d.impact_none)}</Tile>)}
 
         {tab === T_[12] && <>
-          <Tile span={7} title={`Badges earned in ${d.sec}`} right="newest first">{d.badges ? <Grid t={d.badges} /> : none(d.badges_none)}</Tile>
-          <Tile span={5} title="How common each badge is here">{d.common && <Grid t={d.common} />}
+          <Tile span={7} title={`Badges earned in ${d.sec}`} right="newest first" note={NS.table(NS.WHAT.badges, d.badges, undefined, d.badge_note)}>{d.badges ? <Grid t={d.badges} /> : none(d.badges_none)}</Tile>
+          <Tile span={5} title="How common each badge is here" note={NS.table(NS.WHAT.common, d.common, undefined, d.badge_note)}>{d.common && <Grid t={d.common} />}
             <div className="note">{d.badge_note}</div>
             {d.team_badges?.map((x) => <div key={x} className="plain" style={{ marginTop: 8 }}><T>{x}</T></div>)}</Tile>
         </>}
 
-        {bvb && <Tile span={12} title={d.batter && d.bowler ? `${d.batter} v ${d.bowler}` : d.one_title ?? "Batter v bowler"} right={d.where}>
+        {bvb && <Tile span={12} title={d.batter && d.bowler ? `${d.batter} v ${d.bowler}` : d.one_title ?? "Batter v bowler"} right={d.where} note={d.kpis ? NS.bvbBoth(d) : d.one ? NS.table(NS.WHAT.bvbOne, d.one) : undefined}>
           {d.pick && none(d.pick)}
           {d.one_none && none(d.one_none)}
           {d.one && <><div className="plain" style={{ marginBottom: 8 }}>Most dismissals first; pick one above for every innings between them.</div><Grid t={d.one} /></>}
@@ -158,15 +159,15 @@ export function Stories() {
 
         {tab === T_[15] && <>
           {d.breakers_note && <div className="note" style={{ gridColumn: "span 12" }}>{d.breakers_note}</div>}
-          <Tile span={12} title="Partnership breakers" right="bowlers who ended the most stands of 50 and more">
+          <Tile span={12} title="Partnership breakers" right="bowlers who ended the most stands of 50 and more" note={NS.breakersTile(d)}>
             {d.breakers ? <><Grid t={d.breakers} /><Explain {...three(d)} /></> : none(d.breakers_none)}</Tile>
-          {d.biggest && <Tile span={12} title="The biggest stands broken" right="and who broke them"><Grid t={d.biggest} /></Tile>}
+          {d.biggest && <Tile span={12} title="The biggest stands broken" right="and who broke them" note={NS.table(NS.WHAT.biggest, d.biggest)}><Grid t={d.biggest} /></Tile>}
         </>}
 
         {tab === T_[14] && <>
           {d.clutch_note && <div className="note" style={{ gridColumn: "span 12" }}>{d.clutch_note}</div>}
-          <Tile span={12} title="Batters in big games" right="average then against average otherwise (top-7 batters)">{d.bat ? <Grid t={d.bat} /> : none(d.bat_none)}</Tile>
-          <Tile span={12} title="Bowlers in big games" right="wickets per innings then against otherwise">{d.bowl ? <Grid t={d.bowl} /> : none(d.bowl_none)}</Tile>
+          <Tile span={12} title="Batters in big games" right="average then against average otherwise (top-7 batters)" note={NS.table(NS.WHAT.clutchBat, d.bat, { Lift: "how much higher their average is in big games, in %" }, d.clutch_note)}>{d.bat ? <Grid t={d.bat} /> : none(d.bat_none)}</Tile>
+          <Tile span={12} title="Bowlers in big games" right="wickets per innings then against otherwise" note={NS.table(NS.WHAT.clutchBowl, d.bowl, { Otherwise: "wickets per innings in every other game", Lift: "how much higher their wickets per innings is in big games, in %" }, d.clutch_note)}>{d.bowl ? <Grid t={d.bowl} /> : none(d.bowl_none)}</Tile>
         </>}
       </div>
     </>

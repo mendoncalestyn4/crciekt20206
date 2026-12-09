@@ -1,0 +1,86 @@
+// The ⓘ notes of Player stories (stage 6): how each box is worked out (checked against server/storiespage.py and the
+// engine's players.py, playerdeep.py, teamdeep.py, patterns.py and breakers.py), with the page's own numbers.
+import type { ReactNode } from "react";
+import type { GridT, NGrid, StoriesPage } from "../api";
+import { chartNote, gridNote } from "./common";
+
+const extraOf = (t?: { note?: string } | null, more?: string) =>
+  t?.note || more ? <>{t?.note ? <p>{t.note}</p> : null}{more ? <p>{more}</p> : null}</> : null;
+
+/** A table on Stories: what it is, then its columns, first row and the server's own note. */
+export const table = (what: ReactNode, t: NGrid | GridT | null | undefined, own?: Record<string, string>, more?: string): ReactNode =>
+  t ? gridNote(what, t, extraOf(t as NGrid, more), own) : undefined;
+
+const IMPACT = "Impact: runs, plus each wicket worth the competition's runs per wicket (no fielding counts)";
+
+export const WHAT: Record<string, ReactNode> = {
+  formBat: <>Batters who usually bat in the top 7, with 6+ innings: their last 5 scores (oldest first, * not out), their average over those 5 and
+    their average here. ▲ means the last 5 average is 25%+ above their own average, ▼ 25%+ below.</>,
+  formBowl: <>Bowlers with 6+ innings: their last 5 figures, wickets per innings over those 5 against their own, and their economy over those 5.
+    ▲ / ▼: 25%+ above or below their own wickets per innings.</>,
+  miles: <>Players close to their next round number in every season of this competition: runs and wickets (within 12%), matches (within 10%) or
+    one hundred away. Closest first.</>,
+  records: <>Records that could fall soon: the career runs and wickets records (anyone within 15% of the holder) and, while a season is going, the
+    season records (within 25%).</>,
+  fire: <>Their team's win % in the matches where they made the big score (or took the haul) above, against every other match they played; Lift is
+    the difference. A draw counts as not won. Players with 3+ such games.</>,
+  heroesBat: <>The highest scores made in a losing side (fewer balls first when level). Click a row for the match.</>,
+  heroesBowl: <>The best bowling figures in a losing side (most wickets, then fewest runs). Click a row for the match.</>,
+  one: <>The innings that made up the biggest share of the team's total (the batter's runs ÷ the whole total, extras included), from scores big
+    enough to count: 25+ in T20, 40+ in one-day, 50+ in multi-day cricket.</>,
+  nineties: <>Out between 90 and 99 (a not-out in the nineties doesn't count), most often first, with the scores.</>,
+  pairs: <>Out for 0 in both innings of the same match: only possible in two-innings matches.</>,
+  notOuts: <>The most not-outs, with how many innings they batted and the share unbeaten.</>,
+  after: <>Every batter's innings straight after each of their hundreds here: the scores, their average in those innings and their average
+    overall. Do they kick on or come back down?</>,
+  batPairs: <>Pairs who batted together in 2+ stands, from innings where the scorecard shows who batted together.</>,
+  bowlPairs: <>Two bowlers who both bowled in the same innings (3+ times): their wickets and runs added together in those innings.</>,
+  chem: <>Named pairs with 3+ stands: their average stand against what the average pair makes for the same wickets here, so openers are compared
+    with opening stands. Chemistry: how much more (or less) they make, in %.</>,
+  pressure: <>White-ball cricket, batters who usually bat in the top 7 with 3+ named stands: how fast their partners score in innings they bat
+    together, against the same partners' strike rate in their other innings. The slowest first, then the fastest.</>,
+  series: <>For every bilateral series, the player with the most impact over the whole series, newest first. {IMPACT}.</>,
+  upsets: <>Wins by the side the team ratings (Elo) gave the least chance just before the game, least likely first. Their chance comes from the gap
+    between the two ratings, as on Rankings.</>,
+  fast: <>The quickest players to each milestone here, counted in innings (in matches in multi-day cricket, as Test records are), every season
+    counted.</>,
+  impactTop: <>The biggest single-match impact: runs, plus in white-ball cricket half the runs above (or below) what the competition's strike rate
+    would have made off the same balls; bowling, each wicket worth the competition's runs per wicket, plus in white-ball cricket the runs kept
+    below its economy; in T20 reaching 50 adds 15 and 100 another 10. No fielding counts.</>,
+  badges: <>Every badge earned here, newest first. Click a row for the match.</>,
+  common: <>How many times each badge has been earned here, the most common first.</>,
+  clutchBat: <>Batters who usually bat in the top 7: their average in big games against every other game; Lift is how much higher, in %. 3+ innings
+    each way.</>,
+  clutchBowl: <>Bowlers' wickets per innings in big games against every other game, with their average (multi-day) or economy (white-ball) in big
+    games; Lift is how much higher, in %. 3+ innings each way.</>,
+  breakers: <>Bowlers ranked by the stands of 50 and more they ended (the wicket that broke the stand was theirs), with the biggest such stand and
+    the average size.</>,
+  biggest: <>The biggest stands ended by a bowler, and who broke them.</>,
+  bvbOne: <>Every opponent met, most dismissals first: innings in which the two met, how often the bowler got the batter out, and the batter's runs
+    in those innings.</>,
+  meetings: <>Every innings in which the two met, with the batter's score, how they were out and the bowler's figures in that innings.</>,
+};
+
+/** The four patterns (bouncing back, series starters, settling in, early and late). */
+export const pattern = (d: StoriesPage, side: "bat" | "bowl", t?: NGrid): ReactNode => table(<>{side === "bat"
+  ? "Each batter's average in this situation against the other innings, with how many innings in it."
+  : "Each bowler's bowling average (runs a wicket) in this situation against the other matches, with how many matches in it."} {d.note}</>, t);
+
+export const share = (d: StoriesPage): ReactNode => chartNote(d.share,
+  <>Each batter's runs as a share of their team's total in the innings they batted (5+ innings), the twelve highest drawn. An even share across
+    11 batters would be about 9%. Hover a bar for their runs, the team's runs and how many innings.</>);
+
+export const perMatch = (d: StoriesPage): ReactNode => chartNote(d.per,
+  <>Each regular's impact averaged over their matches (regulars: at least as many matches as half the players here, and 3+), the twelve highest
+    drawn. Hover a bar for how many matches.</>, <p>{WHAT.impactTop}</p>);
+
+export const breakersTile = (d: StoriesPage): ReactNode => table(<>{WHAT.breakers} {d.breakers_note}</>, d.breakers,
+  { "Stands broken": "stands of 50+ they ended", Biggest: "the biggest of those stands", "Avg stand": "the average size of the stands they ended" },
+  d.best ? `${d.best_label ?? "Top"}: ${d.best}.` : undefined);
+
+export const bvbBoth = (d: StoriesPage): ReactNode => <>
+  <p>{d.batter} against {d.bowler}: every innings in which {d.bowler} bowled at {d.batter}'s side while {d.batter} batted. The scorecards don't say
+    which bowler each run came off, so the runs are the batter's whole innings; the average is those runs in the innings they got out ÷ the times
+    out. Verdict: bowler on top with a dismissal in 40%+ of the meetings, batter on top with none in 3+.</p>
+  {d.kpis ? <p>Here: {d.kpis.map((k) => `${k.k} ${k.v}`).join(" · ")}. {d.verdict}</p> : null}
+</>;

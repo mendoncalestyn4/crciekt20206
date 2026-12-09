@@ -143,3 +143,12 @@ def test_odd_addresses(career, q):
 def test_empty_career():
     d = SP.stories_page(Career.build("Empty", []), {}, [])
     assert d["none"] and d["choices"] == []
+
+
+def test_a_name_that_already_carries_its_team_is_not_given_it_twice():
+    # a name split between two teams in one competition is shown with its team ("A Sharma (Sunrisers Hyderabad)"):
+    # a line naming the player and the team gives the team once
+    from server.styleguide import with_team
+    assert with_team("A Sharma (Sunrisers Hyderabad)", "Sunrisers Hyderabad") == "A Sharma (Sunrisers Hyderabad)"
+    assert with_team("A Sharma", "Sunrisers Hyderabad") == "A Sharma (Sunrisers Hyderabad)"
+    assert with_team("A Sharma", "") == "A Sharma"
