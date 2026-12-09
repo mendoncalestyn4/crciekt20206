@@ -1,5 +1,5 @@
 // The page's building blocks: tiles, the hero panel, numbers and names in their fonts, won / lost lamps, logos.
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Outcome } from "../api";
 import { useShell } from "../shell/Shell";
@@ -9,6 +9,8 @@ import { useTheme } from "../theme";
 import { sc, ts } from "./look";
 import { T } from "../shell/names";
 import { ab, fmtOf } from "../format";
+import { gridNote } from "../notes/common";
+import type { GridT } from "../api";
 
 /** A number in Space Grotesk, gold: px is the mock-up's size (the approved scale is applied). */
 export function Num({ v, px, style, how }: { v: ReactNode; px: number; style?: CSSProperties; how?: string }) {
@@ -47,6 +49,26 @@ export function Lamps({ seq }: { seq: Outcome[] }) {
 }
 
 /** A tile in the 12-column grid: span columns wide, an optional title (and a hint on the right). */
+/** The tables a tile holds (any `t` with columns and rows among its children, a few levels down). */
+function tablesIn(children: ReactNode, depth = 0, out: GridT[] = []): GridT[] {
+  if (depth > 5) return out;
+  Children.forEach(children, (c) => {
+    if (!isValidElement(c)) return;
+    const pr = c.props as { t?: GridT & { note?: string }; children?: ReactNode };
+    if (pr.t && Array.isArray(pr.t.cols) && Array.isArray(pr.t.rows)) out.push(pr.t);
+    else if (pr.children) tablesIn(pr.children, depth + 1, out);
+  });
+  return out;
+}
+
+/** A tile with no note of its own that holds tables: each table's note from its own columns, first row and remark
+ *  (stage 6: nothing on the site without its explanation; read straight from the table, so never wrong). */
+function autoNote(children: ReactNode): ReactNode {
+  const ts_ = tablesIn(children).filter((t) => t.rows.length);
+  if (!ts_.length) return null;
+  return <>{ts_.map((t, i) => <div key={i}>{gridNote(null, t, (t as { note?: string }).note ? <p>{(t as { note?: string }).note}</p> : null)}</div>)}</>;
+}
+
 export function Tile({ span, rows, title, right, className, style, children, note }: {
   span: number; rows?: number; title?: ReactNode; right?: ReactNode; className?: string; style?: CSSProperties; children?: ReactNode;
   /** the full explanation behind the ⓘ beside the title (stage 6: every column and number, with this page's own numbers) */
@@ -55,7 +77,8 @@ export function Tile({ span, rows, title, right, className, style, children, not
   const box = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
-  const notes = useNotesOn() && note != null && note !== false;
+  const said = note != null && note !== false ? note : title != null ? autoNote(children) : null;
+  const notes = useNotesOn() && said != null;
   // "save picture": on every tile that holds a chart (the styles show it only there, when you point at the tile)
   const save = () => {
     const el = box.current;
@@ -68,7 +91,7 @@ export function Tile({ span, rows, title, right, className, style, children, not
       <button className="savepic" onClick={save} title="Save this tile as a picture" aria-label="Save picture">{saving ? "Saving…" : "⤓ Save picture"}</button>
       {title != null && <div className="tt"><span className="tl">{title}{notes && <button className={`nb${open ? " on" : ""}`} aria-expanded={open}
         aria-label="What this shows" title="What this shows" onClick={() => setOpen((x) => !x)}>ⓘ</button>}</span>{right != null && <span className="tr">{right}</span>}</div>}
-      {notes && open && <div className="tnote" role="note">{note}</div>}
+      {notes && open && <div className="tnote" role="note">{said}</div>}
       {children}
     </div>
   );
