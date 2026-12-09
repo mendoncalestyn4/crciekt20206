@@ -1,0 +1,61 @@
+// Notes shared by every page (stage 6): the note for a table the server makes, from its own columns and rows: what the
+// box shows, what each column means, and the first row read out in words, so every table's note carries the page's
+// own numbers.
+import type { ReactNode } from "react";
+import type { GridT } from "../api";
+import { STAT_WORDS } from "../format";
+
+/** Headings whose meaning isn't plain from the word itself (the rest: Team, Player, Date... say what they are). */
+export const COLUMN_WORDS: Record<string, string> = {
+  "Bdry balls %": "the share of balls faced that went for 4 or 6", "Balls/bdry": "balls faced per boundary",
+  "Balls/out": "balls faced per dismissal", "Bdry runs %": "the share of runs scored in 4s and 6s",
+  "Runs above avg": "runs above what the average batter here would have made off the same balls (in multi-day cricket, for the same times out)",
+  "Runs saved": "runs kept below the average bowler here (and wickets taken above the usual, each worth 8 runs in T20 and 14 in one-day cricket)",
+  "Rank %": "where they rank, as a percentage: 100 is the best", "Impact": "match impact: runs and wickets, each measured against the competition's usual",
+  "Expected": "what the team ratings (Elo) said beforehand", "50+": "scores of 50 or more", "100+": "scores of 100 or more",
+  "W–L": "won–lost", "Won–drawn–lost": "won–drawn–lost", "Pts/game": "points per game", "RR for": "runs scored per over",
+  "RR against": "runs conceded per over", "v average": "against the average here (+ better)", "Runs v average": "runs against the average here",
+  "Wkts/inns": "wickets per innings", "Avg v them": "average against them", "Avg overall": "average against everyone",
+  "SR v them": "strike rate against them", "SR overall": "strike rate against everyone", "Econ v them": "economy against them",
+  "Econ overall": "economy against everyone", "Inns v them": "innings against them", "Innings v them": "innings against them",
+  "Dot %": "dot balls as a share of balls bowled (printed on T20 and Hundred cards)", "PCT %": "percentage of points won (the World Test Championship's measure)",
+  "Lift": "how much higher the win % is when they play", "Win % then": "win % in the matches with them", "Win % otherwise": "win % in the matches without them",
+  "Partners' SR with them": "their partners' strike rate batting with them", "Partners' SR otherwise": "the same partners' strike rate with anyone else",
+  "Upsets": "wins by the side the ratings said would lose", "When 65%+ sure": "how often the favourite won when the ratings gave them 65% or more",
+  "Home even": "the score batting first at home that gave an even game", "Home 70%": "the score batting first at home that won 70% of the time",
+  "Away even": "the even-game score away", "Away 70%": "the 70% score away", "Neutral even": "the even-game score on a neutral ground",
+  "Neutral 70%": "the 70% score on a neutral ground", "Elo going in": "the team rating just before the match",
+  "Thrashing": "won or lost by a big margin for the format", "Comfortable": "a clear but not huge margin", "Scrape": "a close finish",
+  "Avg stand": "the average partnership", "Unbroken": "partnerships still going at the end", "Stands broken (50+)": "partnerships of 50 or more they ended",
+  "Chased (won/played)": "chases won of chases played", "Defended (won/played)": "totals defended of times defending",
+  "Rating at the end": "the team rating at the end of the season", "Near the top": "seasons near the top of the team ratings",
+};
+
+const meaning = (c: string) => COLUMN_WORDS[c] ?? STAT_WORDS[c];
+
+const cellText = (v: string | number | null | undefined) => (v == null || v === "" ? "–" : String(v));
+
+/** A table's note: `what` it shows, the columns whose meaning isn't plain, and its first row in words. */
+export function gridNote(what: ReactNode, g: GridT | null | undefined, extra?: ReactNode): ReactNode {
+  const cols = (g?.cols ?? []).filter((c) => c && meaning(c));
+  const row = g?.rows?.[0];
+  return <>
+    {what ? <p>{what}</p> : null}
+    {cols.length ? <p>{cols.map((c, i) => <span key={c}>{i ? "; " : ""}<b>{c}</b>: {meaning(c)}</span>)}.</p> : null}
+    {g && row ? <p>First row: {g.cols.map((c, i) => (c ? `${c} ${cellText(row[i])}` : cellText(row[i]))).join(" · ")}.</p> : null}
+    {extra}
+  </>;
+}
+
+/** A chart's note from its own lines (what it is, and the page's own figure), with how to read it. */
+export function chartNote(x: { is_?: string; shows?: ReactNode; best?: string; best_label?: string } | null | undefined,
+  read: ReactNode, extra?: ReactNode): ReactNode {
+  if (!x) return null;
+  const own = x.best ? `${x.best_label ?? "Top"}: ${x.best}` : typeof x.shows === "string" ? x.shows : "";
+  return <>
+    {x.is_ ? <p>{x.is_}</p> : null}
+    <p>{read}</p>
+    {own ? <p>Here: {own}</p> : null}
+    {extra}
+  </>;
+}
