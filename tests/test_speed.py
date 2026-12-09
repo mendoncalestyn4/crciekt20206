@@ -456,3 +456,34 @@ def test_a_career_built_again_with_new_matches_is_the_one_built_from_scratch():
     for name in ("matches", "innings", "batting", "bowling", "fielding", "fow", "problems", "corrections", "guesses",
                  "auto_joins", "auto_splits"):
         pd.testing.assert_frame_equal(getattr(step, name), getattr(whole, name), obj=name)
+
+
+def test_new_matches_taken_in_the_quick_way_are_checked_against_a_full_redo(tmp_path, monkeypatch):
+    # the check after new matches (quickcheck.py): once the site is idle, a helper reads the career afresh, keeping
+    # nothing, and works out My team and the first players' pages; each equals the quick way's to the last character
+    monkeypatch.setenv("STATS_PACK_HELPERS", "1")
+    store, folder, held = make_pc(tmp_path, n=len(FIXTURES) - 2, team="India")
+    from server.app import create_app
+    live = Live(create_app(store, watch_every=0.5))
+    try:
+        end = time.time() + 600
+        while time.time() < end and live.json("/api/warmup")["busy"]:
+            time.sleep(0.5)
+        import shutil
+        for f in FIXTURES[-2:]:
+            shutil.copy2(f, folder / f.name)
+        n = live.json("/api/career")["matches"]
+        while time.time() < end and live.json("/api/career")["matches"] == n:
+            time.sleep(0.5)
+        state = None
+        while time.time() < end:
+            w = live.json("/api/warmup")
+            state = live.app.state.check if hasattr(live.app.state, "check") else None
+            if not w["busy"] and state is not None and not state["busy"] and not state["due"]:
+                break
+            time.sleep(0.5)
+        assert state is not None and state["ran"] >= 1 and state.get("compared", 0) >= 2, state
+        probs = live.json("/api/problems")
+        assert not [p for p in probs.get("problems", []) if "check after new matches" in str(p)], probs
+    finally:
+        live.stop()

@@ -8,12 +8,14 @@ automatically, and a career can be saved as one small "career pack" zip.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import hashlib
 import io
 import json
 import pickle
 import re
+import threading
 import time
 import zipfile
 from dataclasses import MISSING, dataclass, field, fields
@@ -251,7 +253,7 @@ class Career:
                 # each card is read once, ever: what was read is kept under the card's own name and text (keep.py),
                 # so adding a match, or starting again, reads only the cards not read before; a fresh copy each time
                 key = hashlib.sha1(f"{source}\0{text}".encode("utf-8", "surrogatepass")).hexdigest()
-                if key in _READ:             # (read in the build before this one: the same card, never changed)
+                if key in _READ and not fresh():   # (read in the build before: the same card, never changed)
                     m = _READ[key]
                 elif key in read:
                     m = pickle.loads(read[key])
@@ -592,7 +594,7 @@ def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes) -> list[di
     used: dict = {}
     for m, fmt in zip(parsed, formats):
         card = getattr(m, "card_key", None)          # (each match's appearances kept between builds, like _ROWS)
-        got = _JOIN_ROWS.get((card, fmt, fp)) if card else None
+        got = _JOIN_ROWS.get((card, fmt, fp)) if card and not fresh() else None
         if got is None:
             got = []
             for inn in m.innings:
@@ -630,7 +632,7 @@ def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes)
     used: dict = {}
     for m, (section, season) in zip(parsed, where):
         card = getattr(m, "card_key", None)          # (each match's names kept between builds, like _ROWS)
-        every = _SPLIT_NAMES.get((card, fp)) if card else None
+        every = _SPLIT_NAMES.get((card, fp)) if card and not fresh() else None
         if every is None:
             every = []
             for inn in m.innings:
@@ -666,11 +668,28 @@ _JOIN_ROWS: dict = {}  # each match's appearances for the automatic joins, likew
 _SPLIT_NAMES: dict = {}   # each match's names for the automatic splits, likewise
 _READ: dict = {}      # each card as read in the latest build (a read card is never changed after it's read)
 _CHECKED: dict = {}   # each card's problems by its overs limit (validate_match: the card alone decides them)
+_FRESH = threading.local()   # .on: this thread builds from scratch, nothing kept between builds used (the checks)
+
+
+def fresh() -> bool:
+    return bool(getattr(_FRESH, "on", False))
+
+
+@contextlib.contextmanager
+def from_scratch():
+    """Build careers in this thread from scratch: no card, row, name or check kept from an earlier build is used (the
+    weekly recheck and the check after new matches compare the quick way with this)."""
+    old = fresh()
+    _FRESH.on = True
+    try:
+        yield
+    finally:
+        _FRESH.on = old
 
 
 def _checked(m, quota) -> list:
     card = getattr(m, "card_key", None)
-    if not card:
+    if not card or fresh():
         return validate_match(m, quota)
     key = (card, quota)
     if key not in _CHECKED:
@@ -834,7 +853,7 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     for i, (m, c) in enumerate(zip(parsed, cls)):
         card = getattr(m, "card_key", None)     # (the card's own name and text: set when it's read, Career.build)
         key = (card, repr(c), seasons[i], series[i], stages[i], divisions[i], fix_print)
-        rows = _ROWS.get(key) if card else None
+        rows = _ROWS.get(key) if card and not fresh() else None
         if rows is None:
             rows = _match_rows(m, c, seasons[i], series[i], stages[i], divisions[i], fixes)
         if card:

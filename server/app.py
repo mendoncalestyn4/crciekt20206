@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import shutil
 import hashlib
 import json
 import threading
@@ -39,7 +40,7 @@ from ccstats.competitions import ordered as in_order
 from . import analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
 from .cache import _stamp as cache_stamp, kept, put as cache_put, ready as cache_ready, save as save_kept
 from .progress import progressive
-from . import warmers
+from . import quickcheck, warmers
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
 
@@ -1192,6 +1193,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     # ------------------------------------------------------------------ getting every page ready (the speed work)
     WARM = {"done": 0, "total": 0, "busy": False, "gen": 0, "career": ""}
     HELPERS: list = [None]   # the helper processes at work right now, if any (stopped at once when the site closes)
+    CHECK = dict(due=False, pool=None, busy=False, ran=0)   # the check after new matches (quickcheck.py)
 
     def _ask(path: str) -> None:
         """A page answered here in the server, exactly as the browser asks for it (its answer is then kept)."""
@@ -1310,6 +1312,63 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             pass
         if WARM["gen"] == gen:
             WARM["busy"] = False
+            if CHECK["due"] and quickcheck.due():
+                CHECK["due"] = False
+                CHECK["busy"] = True
+                _quick_check(c, gen)
+
+    def _quick_check(c, gen: int) -> None:
+        """New matches were taken in the quick way: your pages worked out again from scratch on a spare core and
+        compared (quickcheck.py). A difference throws the saved work away and is noted in Settings → Problems."""
+        from concurrent.futures import ProcessPoolExecutor
+        import multiprocessing as mp
+        try:
+            mine = site.my_teams(c)
+            teams = myteam.teams_by_latest(c, mine)[:3]
+            s = site.settings(c.name)
+            notes, sched = site.notes(c), list(s.fixtures) if s else []
+            players = [x for k, x in _plan(c) if k == "player"][:3]
+            CHECK["busy"] = True
+            with ProcessPoolExecutor(1, mp_context=mp.get_context("spawn"), initializer=quickcheck.start) as pool:
+                CHECK["pool"] = pool
+                got = pool.submit(quickcheck.pages, str(site.store.root), c.name, mine, notes, sched, teams,
+                                  players).result()
+            if WARM["gen"] != gen or site.career() is not c:      # (new matches meanwhile: checked after those)
+                return
+            CHECK["compared"] = len(got)
+            differ = []
+            sig = json.dumps([sorted(notes.items()), sched, mine], sort_keys=True, default=str)
+            for label, fresh in got.items():     # (the very answers the pages are sent: kept as _myteam and player_ keep them)
+                if label.startswith("My team: "):
+                    t = label[len("My team: "):]
+                    quick = kept(c, ("myteam", t, "", sig), lambda: myteam.page(c, t, "", mine, notes, sched))
+                else:
+                    p = label[len("Player page: "):]
+                    picks = playerpage.picks(c, p, "", "")
+                    quick = kept(c, ("player", p) + picks, lambda: playerpage.page(c, p, *picks))
+                if quickcheck.same_text(quick) != fresh:
+                    differ.append(label)
+            if differ:
+                _throw_away_saved_work(c.name)
+                for label in differ:
+                    problems.add("server", "check after new matches", f"{label} differed from a full redo: put right "
+                                 "(every page worked out afresh)", career=c.name)
+        except Exception:  # noqa: BLE001 - the check is a safety net: one that can't run never stops the site
+            pass
+        finally:
+            CHECK["pool"], CHECK["busy"] = None, False
+            CHECK["ran"] += 1
+
+    def _throw_away_saved_work(name: str) -> None:
+        """Every saved sum and answer thrown away, so every page is worked out afresh (the full redo wins)."""
+        from ccstats import loader as LD
+        KEEP.reset()
+        for cache in (LD._ROWS, LD._JOIN_ROWS, LD._SPLIT_NAMES, LD._READ, LD._CHECKED, styleguide._LINES):
+            cache.clear()
+        shutil.rmtree(site.store.root / "kept", ignore_errors=True)
+        with contextlib.suppress(OSError):
+            (site.store._dir(name) / "career.ready.pickle").unlink()
+        site.forget(name)
 
     def _helped(c, names: list, n_help: int, gen: int) -> None:
         """The long tail of player pages on the helpers (warmers.py), in small batches, each answer kept as it comes;
@@ -1390,6 +1449,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                             if not f["reason"].startswith("incomplete scorecard"):
                                 problems.add("scorecard", f["file"], f["reason"], career=e["career"])
                 # a new start, new matches, or another career opened: get every page ready (again)
+                if any(e.get("type") == "matches" for e in found):
+                    CHECK["due"] = True        # (taken in the quick way: checked against a full redo once idle)
                 if first or any(e.get("type") == "matches" for e in found) or (site.current() or "") != WARM["career"]:
                     if first:   # the alerts start from where things stand now (nothing old pops up)
                         def prime():
@@ -1436,6 +1497,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     await task
             WARM["gen"] += 1   # the warm-up stops
             stop_helpers()     # (and its helpers, at once)
+            pool = CHECK["pool"]
+            if pool is not None:   # (and the check after new matches)
+                for proc in list((getattr(pool, "_processes", None) or {}).values()):
+                    with contextlib.suppress(Exception):
+                        proc.terminate()
             with contextlib.suppress(Exception):   # what's been worked out is kept for the next start
                 c = site.career()
                 if c is not None:
@@ -1523,6 +1589,6 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     app = Starlette(routes=routes, lifespan=lifespan, exception_handlers={Exception: crashed},
                     middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=HOSTS), Middleware(Squeeze),
                                 Middleware(Watch, problems=problems, site=site)])
-    app.state.site, app.state.hub = site, hub
+    app.state.site, app.state.hub, app.state.check = site, hub, CHECK
     app.state.windows = lambda: len(hub._queues)     # open Stats Pack windows (each keeps one event stream)
     return app

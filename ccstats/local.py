@@ -657,7 +657,9 @@ def recheck(store: CareerStore, name: str) -> list[str]:
     d = store._dir(name)
     raw = (d / "career.stats-pack.zip").read_bytes()
     kept_copy = _ready_copy(d, raw)
-    fresh = Career.from_pack(raw)
+    from .loader import from_scratch
+    with from_scratch():        # (nothing kept between builds used: a true fresh read)
+        fresh = Career.from_pack(raw)
     out = []
     for t in ("matches", "innings", "batting", "bowling", "fow"):
         a, b = getattr(kept_copy, t), getattr(fresh, t)
