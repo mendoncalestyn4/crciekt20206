@@ -593,3 +593,19 @@ def test_cards_read_before_still_reach_the_disk(kept_dir):
     KEEP.save()
     files = list(kept_dir.glob("memo-parsed-*.pickle"))
     assert len(files) == 1 and len(KEEP.memo("parsed")) >= len(FIXTURES) - 5
+
+
+def test_the_stand_breakers_table_is_worked_out_once_for_every_bowler(monkeypatch):
+    # (9 December) each bowler's Player page worked out every big stand's breaker in the competition again (5 s a
+    # page on the owner's save after new matches)
+    from ccstats import breakers as BR
+    c = build(FIXTURES)
+    ids = c.matches[c.matches.section == c.matches.section.mode().iloc[0]].match_id
+    calls = []
+    real = BR._broken
+    monkeypatch.setattr(BR, "_broken", lambda *a: calls.append(1) or real(*a))
+    first = BR.broken(c, ids)
+    for p in sorted(set(c.bowling.player))[:20]:
+        BR.of_player(c, ids, p)
+    first.loc[:, "runs"] = -1                  # what a caller does to its copy never reaches the kept table
+    assert calls == [1] and (BR.broken(c, list(ids)).runs >= BR.MIN_STAND).all()

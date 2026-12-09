@@ -17,12 +17,28 @@ COLUMNS = ["match_id", "innings_no", "team", "bowler", "batter", "wicket", "runs
 
 def broken(career, ids, min_stand: int = MIN_STAND) -> pd.DataFrame:
     """One row per stand of `min_stand`+ ended by a bowler: the bowling side (`team`), the bowler, the batter he got
-    out, the wicket and the stand's runs."""
+    out, the wicket and the stand's runs. Worked out once per career for the same matches (every bowler's Player page
+    reads the same table)."""
+    from . import keep as KEEP
+    key = frozenset(map(str, ids))
+    return KEEP.on_career(career, ("breakers", min_stand, key), lambda: _broken(career, key, min_stand)).copy()
+
+
+def _broken(career, ids, min_stand: int) -> pd.DataFrame:
     s = P.stands(career, ids)
     if s.empty:
         return pd.DataFrame(columns=COLUMNS)
+    # only the innings with a big stand the scorecard names both batters of (the others can't add a row)
+    big = s[(s.runs >= min_stand) & ~s.unbroken.astype(bool) & s.known.astype(bool)]
+    keys = set(zip(big.match_id, big.innings_no))
+    s = s[[k in keys for k in zip(s.match_id, s.innings_no)]]
     bat = career.batting
-    out = bat[bat.out.astype(bool)].set_index(["match_id", "innings_no", "player"])
+    b_out = bat[bat.out.astype(bool) & bat.match_id.isin({k[0] for k in keys})]
+    out: dict = {}   # (match, innings, batter) -> his first row's bowler and how out
+    for k, bowler, how in zip(zip(b_out.match_id, b_out.innings_no, b_out.player),
+                              b_out["bowler"] if "bowler" in b_out else [""] * len(b_out),
+                              b_out["how_out"] if "how_out" in b_out else [""] * len(b_out)):
+        out.setdefault(k, (bowler, how))
     rows = []
     for (mid, no), g in s.groupby(["match_id", "innings_no"], sort=False):
         g = g.sort_values("wicket")
@@ -34,13 +50,12 @@ def broken(career, ids, min_stand: int = MIN_STAND) -> pd.DataFrame:
             if nxt is not None and nxt[5]:
                 gone = [b for b in (b1, b2) if b not in (nxt[3], nxt[4])]
             else:
-                gone = [b for b in (b1, b2) if (mid, no, b) in out.index]
-            if len(gone) != 1 or (mid, no, gone[0]) not in out.index:
+                gone = [b for b in (b1, b2) if (mid, no, b) in out]
+            if len(gone) != 1 or (mid, no, gone[0]) not in out:
                 continue
-            r = out.loc[(mid, no, gone[0])]
-            r = r.iloc[0] if isinstance(r, pd.DataFrame) else r
-            bowler = str(r.get("bowler", "") or "")
-            if not bowler or "run out" in str(r.get("how_out", "")).lower() or " or " in bowler:
+            bowler, how = out[(mid, no, gone[0])]
+            bowler = str(bowler or "") if bowler == bowler else ""
+            if not bowler or "run out" in str(how).lower() or " or " in bowler:
                 continue
             rows.append((mid, no, opp, bowler, gone[0], int(w), int(runs)))
     return pd.DataFrame(rows, columns=COLUMNS)

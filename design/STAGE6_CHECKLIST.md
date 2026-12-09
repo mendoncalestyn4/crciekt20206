@@ -6,19 +6,39 @@ says go. Order (the owner's answer): speed, then sizes, then notes; the size pic
 picks while the speed work goes on, and the notes are built once per kind of box (the owner's picks of 3 December).
 
 ## A. Speed (as fast as reasonably possible; every number exactly the same)
-- [ ] 1. Saved work kept after an update (each saved sum stamped with only the code it uses; the read-in scorecards
+- [x] 1. Saved work kept after an update (each saved sum stamped with only the code it uses; the read-in scorecards
       kept unless the code that reads them changes), from the parked patch `design/parked/stage6_speed_first_open.patch`
-- [ ] 2. The page you open goes first (the background getting-ready waits)
-- [ ] 3. The slowest sums made quicker (timed on a copy of the owner's career; every page in section 24's list)
-- [ ] 4. The page shown at once, each heavy chart saying "working…" until its numbers are final (no number shown before
-      it's final)
-- [ ] 5. Scorecards read on all the computer's cores (full speed always, also while the game runs: the owner's answer)
-- [ ] 6. Smaller answers sent to the browser
-- [ ] 7. The heavy sums for a new match done the moment the save folder changes
-- [ ] Pages never grow slower the longer you play (the long run's slowdown, found with `tools/deeptest/deep8d.py`)
+      — ✓ `ccstats/keep.py` (version_of per module, on_disk, by_matches); tests/test_speed.py: heavy sums survive a
+      restart and an update to other code, worked out afresh when their own code changes, never shared between
+      different scorecards, the read-in scorecards kept across an update, and (9 December) cards read before still
+      reach the disk
+- [x] 2. The page you open goes first (the background getting-ready waits) — ✓ server/app.py (ASKING: the warm-up
+      waits while a page is being answered); at a start, every player of your teams is ready before anyone else's
+      (checked on the new save: all 161 first, ~231 s from a fresh start)
+- [x] 3. The slowest sums made quicker (timed on a copy of the owner's career; every page in section 24's list) — ✓
+      excitement ratings on all cores (Tests 17 s -> 7 s), partnerships from plain lists (2.7 s -> 1.0 s), text
+      lookups each item once (one lookup 2.3 s -> 0.02 s, `ccstats/fastisin.py`), games, collapses, tracked fixtures,
+      team report and the rankings window worked out once; each checked equal to the old answers on the owner's save
+- [x] 4. The page shown at once, each heavy chart saying "working…" until its numbers are final (no number shown before
+      it's final) — ✓ server/progress.py and `Working` in web/src/kit/base.tsx; My team's first tiles in under a
+      second on the old save, the rest filling in; tests/test_progress.py
+- [x] 5. Scorecards read on all the computer's cores (full speed always, also while the game runs: the owner's answer)
+      — ✓ ccstats/readcards.py; tests/test_speed.py: read on all cores gives exactly what reading one at a time gives;
+      a few new cards are read without helpers
+- [x] 6. Smaller answers sent to the browser — ✓ every answer squeezed (gzip) and written compactly; measured on the
+      owner's save: the biggest page 69 kB as sent (Players), My team 14 kB, most pages under 10 kB
+- [x] 7. The heavy sums for a new match done the moment the save folder changes — ✓ the folder checked every 2 s, the
+      new cards taken in the quick way (checked against a full redo: tests/test_speed.py), then your team's pages got
+      ready at once; sums kept by their own matches, so only what the new match touches is worked out again. The
+      play-20-matches test on the new save: My team ready in about 0.3 s after each new match
+- [x] Pages never grow slower the longer you play (the long run's slowdown, found with `tools/deeptest/deep8d.py`) —
+      ✓ deep8d on the new save, 20 matches added one at a time (with other checks running): no page grew steadily
+      slower from the first matches to the last (My team 0.33 s -> 0.24 s, Records 24 s -> 19 s, a player 7.6 s ->
+      8.7 s, the rest within noise); then Records 17 s -> 4.8 s and Rankings 14 s -> 7.9 s after new matches (9 December)
 - [ ] The very first page after a cold start (187 s on the owner's save) and every first open in section 24 timed
       before and after, the seconds reported
-- [ ] No limit on the saved work's disk space (the owner's answer)
+- [x] No limit on the saved work's disk space (the owner's answer) — ✓ nothing in keep.py trims the saved work; only
+      the server log is moved aside past 1 MB
 - [ ] Checks: every page on a copy of the owner's career worked out the fast way and from scratch, every number equal;
       a saved sum used only for exactly the same scorecards, Data check choices and code; the frozen copy of the
       owner's save (stage 5) equal; a speed guard test; the full tests and the Windows run
