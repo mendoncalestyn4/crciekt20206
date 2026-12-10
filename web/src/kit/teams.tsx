@@ -152,7 +152,7 @@ export function TwoScatter({ points, a, slope, x, y }: { points: Dot[]; a: strin
         ...named.map((p, k) => ({ type: "line", silent: true, symbol: "none", z: 1, data: [at(k), [p.x, p.y]],
           lineStyle: { color: p.team === a ? t.led : t.blue, width: 1, opacity: 0.6 } })),
         { type: "scatter", silent: true, symbolSize: 0, z: 5, data: named.map((p, k) => ({ value: at(k),
-          label: { show: true, position: "left", formatter: `${p.player} · ${ab(p.team)}`, color: p.team === a ? t.led : t.blue, fontFamily: "Bebas Neue", fontSize: ts(13) } })) },
+          label: { show: true, position: "left", formatter: who(p.player, p.team), color: p.team === a ? t.led : t.blue, fontFamily: "Bebas Neue", fontSize: ts(13) } })) },
         ...teams.map((tm) => ({ name: tm, type: "scatter", symbolSize: 13, z: tm === a ? 4 : 3,
           itemStyle: { color: tm === a ? t.led : t.blue, borderColor: t.tile, borderWidth: 2 },
           data: points.filter((p) => p.team === tm).map((p) => ({ value: [p.x, p.y], d: p })) })),
@@ -163,15 +163,23 @@ export function TwoScatter({ points, a, slope, x, y }: { points: Dot[]; a: strin
   return <EChart option={option} height={440} label={`${y} against ${x.toLowerCase()}`} />;
 }
 
+/** A player's name on a chart with their side ("J Root · ENG"); a name split by team already carries it in brackets
+ *  ("P Sharma (Australia)"), so it isn't added twice (found at 1440 wide: the label ran past the chart's edge). */
+function who(player: string, team: string): string {
+  return player.includes(`(${team})`) ? player : `${player} · ${ab(team)}`;
+}
+
 /** Every player of both sides as a bar either side of nought, coloured by team (A gold, B blue). */
 export function TeamBars({ rows, a }: { rows: TeamBarRow[]; a: string }) {
   const t = useTheme();
   const option = useMemo<Option>(() => {
     const L = look(t), vals = rows.map((r) => r.value), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), pad = (hi - lo) * 0.22 || 1;
     return {
-      grid: { left: 16, right: 12, top: 4, bottom: 4, containLabel: true },
+      // (room beside the names: the chart measures a long name a few pixels short, found at 1440 wide on the owner's
+      // save, "P Sharma (Australia)" 4 pixels past the edge)
+      grid: { left: 28, right: 12, top: 4, bottom: 4, containLabel: true },
       xAxis: { show: false, min: lo - (lo < 0 ? pad : 0), max: hi + pad },
-      yAxis: { type: "category", inverse: true, data: rows.map((r) => `${r.player} · ${ab(r.team)}`), axisLine: { show: false }, axisTick: { show: false },
+      yAxis: { type: "category", inverse: true, data: rows.map((r) => who(r.player, r.team)), axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(12), margin: 8 } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `<b>${r.player}</b> · ${r.team}<br/>${r.note.join("<br/>")}` : ""; } },
       series: [{ type: "bar", barWidth: "62%",
