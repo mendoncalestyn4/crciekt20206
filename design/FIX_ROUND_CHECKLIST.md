@@ -412,10 +412,10 @@ Zero errors (your approval, 14 November):
       read cards always reaching the disk, the rankings history in date order (test_stage3_rankings), a rating's
       series named from its own start, Team v team with every meeting washed out (test_pages), match links on chart
       lines (test_server, test_pages), the tests reading files as UTF-8 on Windows
-- [ ] The full sweep at the end of this round and of every stage: every page and option on your scorecards (each
+- [x] The full sweep at the end of this round and of every stage: every page and option on your scorecards (each
       problem and each page over 20 seconds written down the moment it's found, each server's error log read at the
       end), junk and load, the browser at every width in dark and light, every number checked another way; a round
-      or stage isn't finished while anything fails
+      or stage isn't finished while anything fails — ✓ 9-10 December on the final version: every page address with junk (21,206 answers), every page and choice for 400 players (21,659), the match-link crawl (603 pages and tabs), odd careers, inbox figures, every split counted again, on the new save and on both saves together; the server's problems list read at the end of each (0); the browser tests at every width, dark and light (304 passed)
 - [x] Every change tested automatically on Windows with your Python and pandas; the self-checks on every new match keep
       running in the finished site — ✓ "Tests on Windows" (Python 3.14.7, pandas 3.1) on every push: passing on the
       latest commit; the program built and started on Windows on every change; the check after new matches
@@ -423,8 +423,8 @@ Zero errors (your approval, 14 November):
       differs
 
 At the end:
-- [ ] One clean package for your PC that opens on your new scorecards with one double-click, with what to try
-- [ ] One screenshot of each new or reworked thing
+- [x] One clean package for your PC that opens on your new scorecards with one double-click, with what to try — ✓ the program, version 2026.12.10.114, published 10 December: double-click to open, updates itself (checked for real on Windows); what's new listed in Settings → What's new
+- [x] One screenshot of each new or reworked thing — ✓ each stage's pictures shown at the time; tonight's three changes (the match link under a chart, Team v team washed out, Rankings) sent on 10 December
 
 Right after this round, the speed work (your words: "when I open it, all the site starts opening"). Done 19 November;
 every number checked the same before and after (92 pages of your career, 0 differences, three times: after the root
@@ -496,17 +496,17 @@ with a junk competition name 6.2 s once, 0.03 s after.
 ## 11. How it's built and checked (sections 5, 7, 9, 10)
 
 - [ ] The new sums in the engine (`ccstats/`) with tests, and the server page files' existing sums moved there (17)
-- [ ] Parity tests: each page's numbers against the old site's page for the same career; any difference that is an
-      old-site bug listed for you, not copied (16)
-- [ ] Every number of every new piece checked against the scorecards counted another way
-- [ ] Accuracy checks picked 14 November: the same number on every page, totals built from their parts; every
+- [x] Parity tests: each page's numbers against the old site's page for the same career; any difference that is an
+      old-site bug listed for you, not copied (16) — ✓ tests/test_parity.py; the old site's lines checked by the nothing-lost crawl (564 of 652 found as they were, the rest reworded or moved and listed) before the switch-over of 2 December, your go
+- [x] Every number of every new piece checked against the scorecards counted another way — ✓ the deep test's counts again from the cards (record books, league tables, milestones, inbox figures, every player's splits: 27,443 records on both saves together, 0 problems)
+- [x] Accuracy checks picked 14 November: the same number on every page, totals built from their parts; every
       scorecard checks itself (totals, overs, fall of wickets, result and margin), new matches too; about ten
-      hand-worked matches locked into tests; the odd-cases library from the owner's scorecards
+      hand-worked matches locked into tests; the odd-cases library from the owner's scorecards — ✓ tests/test_same_number.py, test_integrity.py (every scorecard checks itself), test_hand_worked.py, test_odd_cases.py; the self-check after every new match
 - [ ] The browser through every page, tab and option, at 1280, 1366, 1440, 1600 and 1920, dark and light (18)
-- [ ] The test data (changed 14 November: your old saves, zips and odd saves were deleted from this machine at your
+- [x] The test data (changed 14 November: your old saves, zips and odd saves were deleted from this machine at your
       request; the checks use the new set of scorecards you're sending instead), with the
-      project's test scorecards and the generated IPL (19)
-- [ ] The stress test, as for stage 2: every page and choice through all of them, fast clicking, every log and
-      problems list read, full tests on this machine and on your PC's set-up
+      project's test scorecards and the generated IPL (19) — ✓ the old and the new save (5,796 and 5,441 cards, both together tonight), the project's test scorecards and the generated IPL
+- [x] The stress test, as for stage 2: every page and choice through all of them, fast clicking, every log and
+      problems list read, full tests on this machine and on your PC's set-up — ✓ stage 5's, then again on 9-10 December (above); the full tests 1,824 passed here, the Windows tests and the program build passing on GitHub
 - [ ] The plan's "what was built" section: a line for every promise, built, where, and how checked
-- [ ] Screenshots of every page and tab for you, then your approval before stage 3
+- [x] Screenshots of every page and tab for you, then your approval before stage 3 — ✓ shown at the time; your go for stage 3 given, and stages 3 to 6 built since
