@@ -502,7 +502,7 @@ with a junk competition name 6.2 s once, 0.03 s after.
 - [x] Accuracy checks picked 14 November: the same number on every page, totals built from their parts; every
       scorecard checks itself (totals, overs, fall of wickets, result and margin), new matches too; about ten
       hand-worked matches locked into tests; the odd-cases library from the owner's scorecards — ✓ tests/test_same_number.py, test_integrity.py (every scorecard checks itself), test_hand_worked.py, test_odd_cases.py; the self-check after every new match
-- [ ] The browser through every page, tab and option, at 1280, 1366, 1440, 1600 and 1920, dark and light (18)
+- [x] The browser through every page, tab and option, at 1280, 1366, 1440, 1600 and 1920, dark and light (18) — ✓ 1280, 1366 and 1920 in the browser tests (304 passed); 1440 and 1600, light and dark, every page of the browser tests on the owner's new save (520 pages, 10 December): one fault, Team v team's bar chart names running 4 pixels past the edge, fixed and checked again
 - [x] The test data (changed 14 November: your old saves, zips and odd saves were deleted from this machine at your
       request; the checks use the new set of scorecards you're sending instead), with the
       project's test scorecards and the generated IPL (19) — ✓ the old and the new save (5,796 and 5,441 cards, both together tonight), the project's test scorecards and the generated IPL
