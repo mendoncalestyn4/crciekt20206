@@ -1832,7 +1832,7 @@ first) are what this needs. The aim: a new match never makes the page you're on 
 ## 26. Stage 6: what was built
 
 Every promise of stage 6 (section 8's row 6, sections 24 and 25), each built, where it is, and how it was checked. The
-full list with every detail is `design/STAGE6_CHECKLIST.md`; version 2026.12.10.114 (published 10 December) carries
+full list with every detail is `design/STAGE6_CHECKLIST.md`; version 2026.12.10.117 (published 10 December) carries
 all of it.
 
 **Speed (every number exactly the same)**
@@ -1878,5 +1878,7 @@ all of it.
   always reaching the disk; Rankings after a season played again (the history now walks the dates); Team v team when
   every meeting at a ground was washed out; a rating's series named from its own start; match links on chart lines;
   the tests reading files as UTF-8 on Windows; the real update test waiting for GitHub's list.
-- Published: version 2026.12.10.114, the real update test passing on Windows (the version before found it, backed
+- Both saves as one career, every page and choice: 22,075 answers, 0 problems; every page at 1440 and 1600 in light
+  and dark (one Team v team label fixed).
+- Published: version 2026.12.10.114, then 2026.12.10.117 with the label fix, the real update test passing on Windows (the version before found it, backed
   the career up, installed it, reopened with the career intact).

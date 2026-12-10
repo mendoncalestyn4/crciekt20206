@@ -83,12 +83,19 @@ picks while the speed work goes on, and the notes are built once per kind of box
       for one table
 
 ## D. Final checks
-- [ ] The stage 6 stress test: every check run again on the final version, here and on Windows (full tests, the frozen
-      copies, the new-user checks, every page of the owner's save with the logos at every width)
+- [x] The stage 6 stress test: every check run again on the final version, here and on Windows (full tests, the frozen
+      copies, the new-user checks, every page of the owner's save with the logos at every width) — ✓ 9-10 December:
+      full tests 1,824 passed here; the Windows tests, the frozen copies and the new-user checks (German dates, two
+      cores, a nearly full disk) passing on GitHub; the new save: junk addresses 21,206, every page and choice for 400
+      players 21,659, the match-link crawl 603 pages and tabs, every page at 1440 and 1600 in light and dark (520 pages,
+      one label fixed); both saves as one career (11,237 matches): five batches against a full redo 0 different, every
+      split 27,443 records, junk 21,206, every page and choice 22,075, the match-link crawl 606: 0 problems; the
+      server's problems list empty after each
 - [x] A new version of the program published with everything (the owner's answer: only after stage 6), and the
-      update from today's version checked on Windows — ✓ 10 December: version 2026.12.10.114 published (built and
+      update from today's version checked on Windows — ✓ 10 December: version 2026.12.10.114, then 2026.12.10.117 with the last fix, published (built and
       started on GitHub's Windows machine, the new-user checks with German dates and two cores, the nearly-full disk);
       the real update test there: the version before found it by itself, backed the career up, installed it and
       reopened as 2026.12.10.114 with the career as it was. The owner's own update from the 27 November version: on
       their PC
-- [ ] This checklist ticked, each line with where it is and how it was checked
+- [x] This checklist ticked, each line with where it is and how it was checked — ✓ 10 December; the plan's section 26
+      has the same, a line for every promise
