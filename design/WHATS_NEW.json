@@ -1,9 +1,10 @@
 [
   {
-    "date": "",
+    "version": "2026.12.10.114",
+    "date": "10 Dec 2026",
     "notes": [
-      "Every box has a small ⓘ beside its title: what it shows, every column and number, with your own numbers (Settings → Size → Notes hides them).",
-      "Everything is 10% smaller so more fits on the screen (Settings → Size: 100, 90, 80 or 70%), the logos kept at the sizes you picked.",
+      "Every box has a small ⓘ beside its title: what it shows, every column and number, with your own numbers (Settings → Colours → Notes hides them).",
+      "Everything is 10% smaller so more fits on the screen (Settings → Colours → Size: 100, 90, 80 or 70%), the logos kept at the sizes you picked.",
       "Much faster: pages appear at once and fill in, your teams and their players are ready first, your saved work survives updates, and after new matches only what they change is worked out again.",
       "After new matches the site checks itself against a full redo on a spare core; anything different is put right by itself and listed in Settings → Problems.",
       "Every match named anywhere opens its match page, the Best innings, spell, match and win lines under the charts too.",

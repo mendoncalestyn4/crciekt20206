@@ -43,15 +43,23 @@ picks while the speed work goes on, and the notes are built once per kind of box
       finished, My team 0.3 s after each new match
 - [x] No limit on the saved work's disk space (the owner's answer) — ✓ nothing in keep.py trims the saved work; only
       the server log is moved aside past 1 MB
-- [ ] Checks: every page on a copy of the owner's career worked out the fast way and from scratch, every number equal;
+- [x] Checks: every page on a copy of the owner's career worked out the fast way and from scratch, every number equal;
       a saved sum used only for exactly the same scorecards, Data check choices and code; the frozen copy of the
-      owner's save (stage 5) equal; a speed guard test; the full tests and the Windows run
+      owner's save (stage 5) equal; a speed guard test; the full tests and the Windows run — ✓ 9 December: the new
+      save opened from a career grown in batches against one made from scratch, 238 answers, 0 different; the old and
+      the new save together, the old added in five batches, each batch's pages against a fresh read: 0 different;
+      tests/test_speed.py (a changed card or choice never given old answers, sums never shared between scorecards or
+      between counting fielding or not, the speed guard); the frozen copies equal (only the new match links moved,
+      saved again with the reason); the full tests 1,824 passed; the Windows tests and the program build passing
 
 ## B. Sizes
 - [x] Pictures of the site at different sizes (fonts, numbers, tiles, gaps; the match summary and the Player of the
       Match panel named by the owner), for the owner to pick from — ✓ 3 December: four pages at 100/90/80/70%; the owner picked 90%
-- [ ] The picked size (90%) everywhere, with a choice in Settings (100, 90, 80, 70%), logos keeping their size next to the text, checked at every screen width (fit and
-      alignment rules) in every look
+- [x] The picked size (90%) everywhere, with a choice in Settings (100, 90, 80, 70%), logos keeping their size next to the text, checked at every screen width (fit and
+      alignment rules) in every look — ✓ Settings → Colours → Size (100, 90, 80, 70%; 90 to start), kept with the
+      program's settings; tests/test_web.py `test_the_size_picked_in_settings` and the logo sizes per place
+      (`test_each_places_logos_at_the_size_picked`); the fit and alignment rules in the browser tests at every width,
+      dark and light (304 passed, 9 December), and on the owner's save at 1280 to 2560
 
 ## C. A note for every section
 - [x] Every section on every page (the innings-by-innings tile's sections too) gets a note behind a small ⓘ beside its
@@ -63,7 +71,7 @@ picks while the speed work goes on, and the notes are built once per kind of box
       the only boxes without a note are the pickers at the top of pages and boxes with nothing to show
 - [x] The three lines under each chart (What it is / Who's best / What it's for) stay; the ⓘ adds the rest — ✓ the
       lines are untouched; each chart's note adds how it's read and worked out
-- [x] A switch in Settings to hide the notes (on to start) — ✓ Settings → Size → Notes (Show / Hide), kept with the
+- [x] A switch in Settings to hide the notes (on to start) — ✓ Settings → Colours → Notes (Show / Hide), kept with the
       program's settings (`/api/program` "notes"); tested in `tests/test_program.py`
 - [x] Every note checked against what the page shows (no note saying a number the page doesn't), for every team and
       competition kind; no fielding anywhere — ✓ every rule a note states was read from the server and engine code
@@ -77,6 +85,10 @@ picks while the speed work goes on, and the notes are built once per kind of box
 ## D. Final checks
 - [ ] The stage 6 stress test: every check run again on the final version, here and on Windows (full tests, the frozen
       copies, the new-user checks, every page of the owner's save with the logos at every width)
-- [ ] A new version of the program published with everything (the owner's answer: only after stage 6), and the
-      update from today's version checked on Windows
+- [x] A new version of the program published with everything (the owner's answer: only after stage 6), and the
+      update from today's version checked on Windows — ✓ 10 December: version 2026.12.10.114 published (built and
+      started on GitHub's Windows machine, the new-user checks with German dates and two cores, the nearly-full disk);
+      the real update test there: the version before found it by itself, backed the career up, installed it and
+      reopened as 2026.12.10.114 with the career as it was. The owner's own update from the 27 November version: on
+      their PC
 - [ ] This checklist ticked, each line with where it is and how it was checked
