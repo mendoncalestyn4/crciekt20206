@@ -508,5 +508,7 @@ with a junk competition name 6.2 s once, 0.03 s after.
       project's test scorecards and the generated IPL (19) — ✓ the old and the new save (5,796 and 5,441 cards, both together tonight), the project's test scorecards and the generated IPL
 - [x] The stress test, as for stage 2: every page and choice through all of them, fast clicking, every log and
       problems list read, full tests on this machine and on your PC's set-up — ✓ stage 5's, then again on 9-10 December (above); the full tests 1,824 passed here, the Windows tests and the program build passing on GitHub
-- [ ] The plan's "what was built" section: a line for every promise, built, where, and how checked
+- [x] The plan's "what was built" section: a line for every promise, built, where, and how checked — ✓ the fix
+      round's promises are written up where they were made, in the plan's section 14 ("Done in the fix round", with
+      where and how checked, 20 places), and every line of this checklist carries its own evidence
 - [x] Screenshots of every page and tab for you, then your approval before stage 3 — ✓ shown at the time; your go for stage 3 given, and stages 3 to 6 built since
