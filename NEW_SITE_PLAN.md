@@ -1828,3 +1828,55 @@ first) are what this needs. The aim: a new match never makes the page you're on 
   the program open and its first page on screen within a few seconds (not 3 minutes); any page you open showing at
   once (well under a second once worked out, a "working…" only where a chart is still being worked out); a new
   match never making the page you're on wait. Every number stays exactly the same; times before and after reported.
+
+## 26. Stage 6: what was built
+
+Every promise of stage 6 (section 8's row 6, sections 24 and 25), each built, where it is, and how it was checked. The
+full list with every detail is `design/STAGE6_CHECKLIST.md`; version 2026.12.10.114 (published 10 December) carries
+all of it.
+
+**Speed (every number exactly the same)**
+- Saved work kept after an update: each saved sum stamped with only the code it uses, the read-in scorecards kept
+  unless the code that reads them changes (`ccstats/keep.py`). Checked: tests/test_speed.py (kept across an update to
+  other code, worked out afresh when their own code changes, never shared between scorecards, nor between counting
+  fielding or not).
+- The page you open goes first, and at a start your teams and all their players before anyone else (`server/app.py`,
+  the warm-up waits while a page is asked). Checked on the new save: all 161 of your players ready first.
+- The slowest sums made quicker: excitement ratings on all cores, partnerships, series marks in yearly blocks, the
+  stand-breakers table once per career, text lookups each item once (`ccstats/fastisin.py`), the rankings history in
+  one pass. Checked: each equal to the old answers on the owner's saves before it went in.
+- Pages shown at once, each heavy part saying "Working it out…" until final (`server/progress.py`, `Working`).
+  Checked: tests/test_progress.py.
+- Scorecards read on all cores (`ccstats/readcards.py`). Checked: the same as reading one at a time (test_speed).
+- Smaller answers: every answer squeezed; the biggest page 69 kB as sent on the owner's save.
+- New matches taken in at once, only what they change worked out again, then checked against a full redo on a spare
+  core (`server/quickcheck.py`; a difference throws the saved work away, is noted in Settings → Problems, and says
+  where it differs). Checked: tests/test_speed.py; the old and the new save together, five batches, 0 differences.
+- Pages never grow slower the longer you play: deep8d on the new save, 20 matches one at a time, no steady growth.
+- Times, before and after: My team on a fresh start 187 s -> 42 s (first tiles 0.9 s); after a restart every page
+  about 0.1-0.2 s; after 25 new matches My team 25 -> 18 s, Records 17 -> 5 s, Rankings 14 -> 8 s, and My team 0.3 s
+  once the getting-ready has finished.
+- No limit on the saved work's disk space.
+
+**Sizes**
+- 90% everywhere to start, with Settings → Colours → Size (100, 90, 80, 70%); logos at the sizes picked for each
+  place; a 12-pixel floor for the smallest words. Checked: the browser tests' fit and alignment rules at every width,
+  dark and light, and the size and logo tests (tests/test_web.py).
+
+**Notes**
+- Every box has an ⓘ beside its title with a full explanation and the owner's own numbers (`web/src/notes/`; a box
+  holding a table or chart gets its note from it, `kit/base.tsx`); Settings → Colours → Notes hides them. Checked: every
+  ⓘ opened on every page of the owner's save; every rule a note states read from the server and engine code first.
+
+**Final checks (9-10 December)**
+- Full tests: 1,824 passed here; the Windows tests and the program build passing on GitHub.
+- The new save: every page address with junk 21,206 answers, every page and choice for 400 players 21,659 answers,
+  inbox figures 130 messages, odd careers, the match-link crawl of 603 pages and tabs.
+- The old and the new save as one career (11,237 matches, the owner's idea): batches against a full redo, every
+  player's splits (27,443 records), junk addresses (21,206), odd careers, inbox figures, the match-link crawl (606).
+- Found and fixed, each with a test failing on the old code: kept sums named by whether fielding counts; read cards
+  always reaching the disk; Rankings after a season played again (the history now walks the dates); Team v team when
+  every meeting at a ground was washed out; a rating's series named from its own start; match links on chart lines;
+  the tests reading files as UTF-8 on Windows; the real update test waiting for GitHub's list.
+- Published: version 2026.12.10.114, the real update test passing on Windows (the version before found it, backed
+  the career up, installed it, reopened with the career intact).
