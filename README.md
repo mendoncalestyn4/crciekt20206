@@ -27,14 +27,14 @@ In Cricket Captain 2026: **Options → Autosave scorecards → On**. The game th
 Nothing else to install: no Python, no browser set-up.
 
 ### 3 · Start it
-Double-click **`Stats Pack.exe`** in the folder you extracted. It opens in its own window in a couple of seconds.
+Open the **Cricket Captain Stats Pack** folder you extracted and double-click **`Cricket Captain Stats Pack.exe`** (keep the whole folder together). It opens in its own window in a couple of seconds.
 
 - If Windows says **"Windows protected your PC"**, click **More info → Run anyway** (the program isn't signed, so
   Windows asks once).
 - Only one copy runs: opening it again brings the open window forward.
 - Closing the window closes the program (after a minute, once everything is saved).
 
-Tip: right-click `Stats Pack.exe` → **Send to → Desktop (create shortcut)**.
+Tip: right-click `Cricket Captain Stats Pack.exe` → **Send to → Desktop (create shortcut)**.
 
 ### 4 · Connect your career
 The first time, the site asks for your career: your Scorecards folder is usually found for you (if not, pick it),
@@ -173,7 +173,7 @@ scorecards are read apply to matches you already have.
 | New matches don't appear | Check **Autosave scorecards** is on in the game, and that **Settings → Careers** shows the right Scorecards folder. |
 | A logo is missing | The game has no picture for that team (Namibia and Herat, for example): add one in the game. |
 | A box says something couldn't be shown | The rest of the site still works. **Settings → Problems** lists what went wrong, to send so it can be fixed. |
-| The window doesn't open | Wait a few seconds and double-click `Stats Pack.exe` again (it brings the open one forward). |
+| The window doesn't open | Wait a few seconds and double-click `Cricket Captain Stats Pack.exe` again (it brings the open one forward). |
 
 ---
 

@@ -1,6 +1,7 @@
 [
   {
-    "date": "",
+    "version": "2026.12.10.117",
+    "date": "10 Dec 2026",
     "notes": [
       "Team v team: long names fit inside the bar charts, and a name already showing its team in brackets isn't given it twice.",
       "Checked before it went out: every page at 1440 and 1600 wide in light and dark, and your two saves together as one career."
