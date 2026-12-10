@@ -68,6 +68,15 @@ def main() -> int:
     Watcher(store).create("Update check", folder)
     before = sorted(store.names())
     env = dict(os.environ, STATS_PACK_HOME=str(home))
+    # GitHub's list of releases can still name the version before for a few minutes after a new one goes out (the
+    # real update test of 10 December started the old version within seconds and was told "nothing newer"): the old
+    # version is started once GitHub lists the new one, as it will be when you next open the program
+    from desktop import updates as UP
+
+    def listed():
+        rel = json.loads(UP._fetch(UP.API, 20))
+        return rel.get("tag_name") == f"v{expect}" or None
+    wait(f"GitHub to list v{expect} as the newest release", listed, 900)
     subprocess.Popen([str(exe), "--no-window"], env=env, cwd=exe.parent)
     lock = home / "running.json"
     first = wait("the old version started", lambda: json.loads(lock.read_text()) if lock.is_file() else None, 120)
