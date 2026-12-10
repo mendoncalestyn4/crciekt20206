@@ -1,8 +1,23 @@
 [
-  {"date": "", "notes": [
-    "The Stats Pack is now its own program, Cricket Captain Stats Pack: double-click it, no Python and no setting up.",
-    "It opens in its own window, keeps to one copy, and closes by itself a minute after you close its window.",
-    "Updates arrive by themselves: an Update button appears when a new version is out, and your careers are backed up first.",
-    "A short tour of every section the first time it opens (Settings → What's new → Show me around again)."
-  ]}
+  {
+    "date": "",
+    "notes": [
+      "Every box has a small ⓘ beside its title: what it shows, every column and number, with your own numbers (Settings → Size → Notes hides them).",
+      "Everything is 10% smaller so more fits on the screen (Settings → Size: 100, 90, 80 or 70%), the logos kept at the sizes you picked.",
+      "Much faster: pages appear at once and fill in, your teams and their players are ready first, your saved work survives updates, and after new matches only what they change is worked out again.",
+      "After new matches the site checks itself against a full redo on a spare core; anything different is put right by itself and listed in Settings → Problems.",
+      "Every match named anywhere opens its match page, the Best innings, spell, match and win lines under the charts too.",
+      "Put right after checks on your two saves: runs printed straight after a long dismissal, Rankings after a season played again, Team v team when every meeting at a ground was washed out, and a rating's series named from its own start."
+    ]
+  },
+  {
+    "version": "2026.11.27.47",
+    "date": "27 Nov 2026",
+    "notes": [
+      "The Stats Pack is now its own program, Cricket Captain Stats Pack: double-click it, no Python and no setting up.",
+      "It opens in its own window, keeps to one copy, and closes by itself a minute after you close its window.",
+      "Updates arrive by themselves: an Update button appears when a new version is out, and your careers are backed up first.",
+      "A short tour of every section the first time it opens (Settings → What's new → Show me around again)."
+    ]
+  }
 ]
