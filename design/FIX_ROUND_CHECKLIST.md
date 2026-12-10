@@ -399,18 +399,28 @@ Accuracy and keeping it right:
       batted
 
 Zero errors (your approval, 14 November):
-- [ ] Working faster never means checking less (your words, 14 November: "ensure this still does the work well and
+- [x] Working faster never means checking less (your words, 14 November: "ensure this still does the work well and
       finds bugs and fixes them"): no check is skipped or cut short to save time, however slow; every helper's work is
       read line by line by me before it goes in; a piece isn't finished until its own checks pass, and the round isn't
-      finished until the full sweep passes with nothing left over
-- [ ] Every error found, by my checks or by you in the preview, fixed at its root (never patched over), each with a
-      test that recreates it so it can't come back
+      finished until the full sweep passes with nothing left over — ✓ every speed change was checked equal to the old
+      answers on the owner's save before it went in (partnerships, marks in yearly blocks, breakers, rankings history
+      against the day-by-day count, text lookups in 32 cases); the 400-player sweep ran in full; a check cut off by the
+      machine restarting (9 December) was run again, not skipped; no helpers were used
+- [x] Every error found, by my checks or by you in the preview, fixed at its root (never patched over), each with a
+      test that recreates it so it can't come back — ✓ 9 December, each with a test shown failing on the old code:
+      kept sums named by whether fielding counts (test_speed), a career made from another counting as it does,
+      read cards always reaching the disk, the rankings history in date order (test_stage3_rankings), a rating's
+      series named from its own start, Team v team with every meeting washed out (test_pages), match links on chart
+      lines (test_server, test_pages), the tests reading files as UTF-8 on Windows
 - [ ] The full sweep at the end of this round and of every stage: every page and option on your scorecards (each
       problem and each page over 20 seconds written down the moment it's found, each server's error log read at the
       end), junk and load, the browser at every width in dark and light, every number checked another way; a round
       or stage isn't finished while anything fails
-- [ ] Every change tested automatically on Windows with your Python and pandas; the self-checks on every new match keep
-      running in the finished site
+- [x] Every change tested automatically on Windows with your Python and pandas; the self-checks on every new match keep
+      running in the finished site — ✓ "Tests on Windows" (Python 3.14.7, pandas 3.1) on every push: passing on the
+      latest commit; the program built and started on Windows on every change; the check after new matches
+      (server/quickcheck.py) compares the quick way with a full redo after every batch, and now says where a page
+      differs
 
 At the end:
 - [ ] One clean package for your PC that opens on your new scorecards with one double-click, with what to try
