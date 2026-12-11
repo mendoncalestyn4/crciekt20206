@@ -231,7 +231,7 @@ def test_one_copy_only(live, tmp_path):
     PG.lock_file(tmp_path).write_text(json.dumps({"port": s.port, "pid": 1}))
     assert PG.running(tmp_path)["port"] == s.port                   # the copy already running answers
     status, b = post(s, action="focus")
-    assert status == 200 and b["windows"] == 0                     # no window open: a new one would be opened
+    assert status == 200 and b["windows"] == 0 and not b["opening"]   # no window open: a new one would be opened
     PG.lock_file(tmp_path).write_text(json.dumps({"port": 1, "pid": 1}))
     assert PG.running(tmp_path) is None                            # an old file left by a copy that stopped
 
@@ -292,3 +292,37 @@ def test_the_plain_reasons_for_not_starting():
     assert "disk is full" in happened and "free some space" in todo
     happened, todo = PG.plain_reason(RuntimeError("odd"))
     assert "something unexpected" in happened and "open it again" in todo
+
+
+def test_a_second_copy_started_while_the_first_is_starting_never_starts_its_own(tmp_path, monkeypatch):
+    # (found by the owner, 10 December: opened four times during a slow first start after an update, four copies
+    # started, each with its own window) the first copy locks a file the moment it starts; a second can't, so it waits
+    # for the first to answer and brings its window forward instead
+    import subprocess
+    import sys
+    monkeypatch.setenv("STATS_PACK_HOME", str(tmp_path))
+    holder = subprocess.Popen([sys.executable, "-c", "import sys, time; sys.path.insert(0, '.'); "
+                               "from desktop import program as PG; assert PG.first_copy(); print('held', flush=True); "
+                               "time.sleep(30)"], stdout=subprocess.PIPE, text=True,
+                              env={**__import__("os").environ, "STATS_PACK_HOME": str(tmp_path)})
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert PG.first_copy() is False                       # the first copy is still there: this one steps aside
+        assert PG.wait_for_first(tmp_path, seconds=1) is None    # (not answering yet: it waits, then says so)
+    finally:
+        holder.kill()
+        holder.wait()
+    assert PG.first_copy() is True                            # once it's gone, the lock is free again
+
+
+def test_a_window_on_its_way_counts_as_open(live):
+    # the first copy asked for its window a moment ago and it hasn't shown yet: opening the program again opens no
+    # second window
+    import time
+    s, _, prog = live
+    status, b = post(s, action="focus")
+    assert status == 200 and b == {"windows": 0, "opening": False}
+    prog.window_asked = time.time()
+    assert post(s, action="focus")[1] == {"windows": 0, "opening": True}
+    prog.window_asked = time.time() - 120                   # asked long ago and never shown: a window is opened
+    assert post(s, action="focus")[1]["opening"] is False

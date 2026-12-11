@@ -93,6 +93,51 @@ def lock_file(home: Path) -> Path:
     return home / "running.json"
 
 
+_START_LOCK: list = []   # (the open lock file, held for as long as this copy runs)
+
+
+def start_lock_path() -> Path:
+    """The file the first copy locks the moment it starts (only Python's own modules: no waiting for the rest to
+    load): inside STATS_PACK_HOME when that's set (the checks), else in Windows' own temporary folder for you."""
+    import tempfile
+    env = os.environ.get("STATS_PACK_HOME")
+    base = Path(env) if env else Path(tempfile.gettempdir())
+    return base / "Cricket Captain Stats Pack.starting.lock"
+
+
+def first_copy() -> bool:
+    """Whether this is the only copy starting or running: it locks a file that stays locked until it ends (Windows
+    lets go of it by itself even if it stops suddenly). Found by the owner on 10 December: opened four times while
+    the first copy was still starting (the first start after an update is slow), four copies started, each with its
+    window, because a copy only said it was running once its site answered."""
+    path = start_lock_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        f = open(path, "a+b")   # noqa: SIM115 - held open on purpose
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    _START_LOCK.append(f)
+    return True
+
+
+def wait_for_first(home: Path, seconds: float = 180) -> dict | None:
+    """Opened again while the first copy is still starting: wait for it to answer (it then shows its window)."""
+    end = time.time() + seconds
+    while time.time() < end:
+        d = running(home)
+        if d:
+            return d
+        time.sleep(0.5)
+    return None
+
+
 def running(home: Path) -> dict | None:
     """The copy already running ({port, pid}), if it answers."""
     try:
@@ -113,7 +158,8 @@ def bring_back(d: dict, home: Path, page: str) -> None:
         req = urllib.request.Request(base + "/api/program", data=json.dumps({"action": "focus"}).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=3) as r:
-            if json.loads(r.read()).get("windows", 0) > 0:
+            said = json.loads(r.read())
+            if said.get("windows", 0) > 0 or said.get("opening"):   # (its own window is on its way: no second one)
                 return
     except Exception:  # noqa: BLE001
         pass
@@ -132,6 +178,7 @@ class Program:
         self.state = {"busy": False, "error": "", "said": ""}
         self.started = time.time()
         self.ever_connected = False
+        self.window_asked = 0.0   # when this copy opened its own window (it takes a few seconds to show)
 
     def look_for_update(self, tries: int = 3, wait: float = 20.0) -> None:
         """Looked for each time the program opens (your answer of 26 November); a look that couldn't reach GitHub
@@ -307,6 +354,9 @@ def run(argv=None) -> int:
     ap.add_argument("--update-failed", action="store_true")
     args = ap.parse_args(argv)
     page = args.open if args.open.startswith("/") else ""
+    # one copy only, from the very first moment (before the slow part of starting): a copy opened again while the
+    # first is starting waits for it, then brings its window forward
+    alone = args.check or first_copy()
     if sys.stderr is None or sys.stdout is None:   # the program has no black window: what it would print goes to a file
         try:
             from ccstats.local import home_dir
@@ -324,6 +374,11 @@ def run(argv=None) -> int:
         home.mkdir(parents=True, exist_ok=True)
         page = page or last_page(home)
         other = None if args.check else running(home)
+        if other is None and not alone:
+            other = wait_for_first(home)
+            if other is None:
+                message(NAME, "The Stats Pack is still starting: its window opens by itself in a moment.")
+                return 0
         if other:
             bring_back(other, home, page)
             return 0
@@ -367,6 +422,7 @@ def run(argv=None) -> int:
                 return
             threading.Thread(target=prog.look_for_update, daemon=True).start()
             if not args.no_window:
+                prog.window_asked = time.time()
                 open_window(url, home)
             if args.update_failed:
                 message(NAME, "The update couldn't be put in place, so the version you had is still here. "

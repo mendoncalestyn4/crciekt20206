@@ -1177,7 +1177,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         action = str(b.get("action", ""))
         if action == "focus":      # the program opened again while it runs: the open window comes forward
             hub.publish({"type": "focus"})
-            return _json({"windows": len(hub._queues)})
+            n = len(hub._queues)
+            # (its own window was asked for a moment ago and hasn't shown yet: no second window is opened)
+            asked = float(getattr(program, "window_asked", 0) or 0) if program else 0.0
+            return _json({"windows": n, "opening": bool(n == 0 and asked and time.time() - asked < 60)})
         if action == "page":       # the page you're on: the program opens on it next time
             page = str(b.get("page", ""))
             if not page.startswith("/") or page.startswith("/api") or len(page) > 400:
