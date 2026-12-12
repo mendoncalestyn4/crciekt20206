@@ -956,3 +956,15 @@ small { font-size: max(var(--fmin), 0.83em); }
 .tnote p { margin: 0 0 6px; }
 .tnote p:last-child { margin-bottom: 0; }
 .tnote b { font-weight: 600; }
+
+/* Settings → All features (12 December): each feature a row, its name, what it's for and where it is */
+.featsearch { width: 100%; box-sizing: border-box; font-size: 18px; padding: 12px 14px; }
+.feathits { margin-top: 10px; }
+.featlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.featrow { width: 100%; text-align: left; cursor: pointer; display: grid; grid-template-columns: minmax(200px, 1fr) 2.2fr minmax(200px, 1fr);
+  gap: 4px 18px; align-items: baseline; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--edge); background: var(--page);
+  color: var(--ink); font: 400 16px/1.4 Inter; }
+.featrow:hover, .featrow:focus-visible { border-color: var(--led); outline: none; }
+.featrow b { font-weight: 600; }
+.featwhat { color: var(--ink); }
+.featwhere { color: var(--dim); font-size: 15px; }

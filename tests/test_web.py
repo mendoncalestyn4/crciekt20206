@@ -26,7 +26,7 @@ CHROME = chrome()
 PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bethell", "/players/J Bethell?view=overview",
          "/players/J Bethell?view=bowling", "/players/J Bethell?view=story", "/players/K Rabada", "/matches", "/teams", "/teams?tab=How they win", "/teams?tab=Season",
          "/teams?tab=Squad&venue=home", "/teams/England", "/teams/vs",
-         "/teams/vs?which=any", "/teams/preview", "/teams/preview?tab=About them", "/teams/preview?tab=Your best XI v them", "/teams/planner", "/teams/planner?tab=Batting order", "/teams/planner?tab=Partnerships", "/teams/rivalries", "/seasons", "/seasons?event=Indian Premier League&season=2026", "/seasons?event=T20 Blast&season=2026", "/seasons?event=Indian Premier League&season=2026&tab=Tournament", "/seasons?event=ODIs (bilateral series)&season=2026&tab=Tournament", "/players/S Gill?series=s:ODI-9|e:Indian Premier League~2026", "/players/S Gill?opps=West Indies", "/seasons/season", "/seasons/season?view=month", "/seasons/season?team=All teams", "/seasons/season?tab=Series tracker", "/seasons/season?tab=Season progress", "/seasons/review", "/seasons/review?points=ipl", "/seasons/honours", "/seasons/honours?tab=Trophy cabinets", "/seasons/honours?group=All", "/seasons/honours?tab=Trophy cabinets&group=All", "/players/Nobody Here", "/fixtures", "/fixtures?tab=Add matches", "/fixtures?tab=Change or delete",
+         "/teams/vs?which=any", "/teams/preview", "/teams/preview?tab=About them", "/teams/preview?tab=Your best XI v them", "/teams/planner", "/teams/planner?tab=Batting order", "/teams/planner?tab=Partnerships", "/teams/rivalries", "/seasons", "/seasons?event=Indian Premier League&season=2026", "/seasons?event=T20 Blast&season=2026", "/seasons?event=Indian Premier League&season=2026&tab=Tournament", "/seasons?event=ODIs (bilateral series)&season=2026&tab=Tournament", "/players/S Gill?series=s:ODI-9|e:Indian Premier League~2026", "/players/S Gill?opps=West Indies", "/seasons/season", "/seasons/season?view=month", "/seasons/season?team=All teams", "/seasons/season?tab=Series tracker", "/seasons/season?tab=Season progress", "/seasons/review", "/seasons/review?points=ipl", "/seasons/honours", "/seasons/honours?tab=Trophy cabinets", "/seasons/honours?group=All", "/settings?tab=All features", "/seasons/honours?tab=Trophy cabinets&group=All", "/players/Nobody Here", "/fixtures", "/fixtures?tab=Add matches", "/fixtures?tab=Change or delete",
          "/fixtures?tab=Series", "/fixtures?tab=Calendar", "/fixtures?tab=WTC race", "/fixtures?tab=Milestones", "/fixtures?tab=Goals",
          "/settings?tab=Your teams", "/settings?tab=Backups", "/settings?tab=Logos", "/settings?tab=Colours", "/settings?tab=Problems",
          "/settings/data-check", "/settings/data-check?tab=Player with two names", "/settings/data-check?tab=Games left out",
@@ -849,5 +849,94 @@ def test_the_add_matches_calendar_opens_on_the_month_picked(browser, site):
         pop.locator(".dp-d", has_text="3").first.click()
         assert "Adds:" in form.text_content() and said == [], said
         assert fit_problems(pg) == []
+    finally:
+        pg.close()
+
+
+def _features(pg):
+    """Every feature listed on Settings → All features: (name, where it opens)."""
+    return pg.evaluate("[...document.querySelectorAll('.featrow')].map(b => [b.querySelector('b').textContent, b.dataset.to])")
+
+
+def test_all_features_lists_every_page_and_tab_and_each_opens_there(browser, site):
+    """Your answers of 12 December: Settings → All features lists every feature with what it's for and where it is,
+    and clicking one opens it. Every tab each page has is in the list, and every entry opens its own page and tab."""
+    from urllib.parse import urlsplit, parse_qs
+    live, _ = site
+    pg, said = open_page(browser, site, "/settings?tab=All features")
+    try:
+        feats = _features(pg)
+        assert said == [] and len(feats) > 100 and fit_problems(pg) == []
+        opens = []
+        for name, to in feats:
+            if not to:
+                continue
+            u = urlsplit(to)
+            opens.append((name, to, u.path, (parse_qs(u.query).get("tab") or [None])[0]))
+        team = live.json("/api/career")["my_teams"][0]
+        pages = {"/api/team": f"/teams/{team}", "/api/fixtures": "/fixtures", "/api/honours": "/seasons/honours", "/api/hall": "/leaders/hall",
+                 "/api/rankings": "/leaders/rankings", "/api/insights": "/insights", "/api/analytics": "/insights/analytics",
+                 "/api/competition": "/seasons", "/api/season": "/seasons/season", "/api/planner": "/teams/planner",
+                 "/api/settings": "/settings", "/api/datacheck": "/settings/data-check", "/api/stories": "/players/stories",
+                 "/api/preview": "/teams/preview"}
+        for api, path in pages.items():
+            d = live.json(api)
+            tabs = d.get("tabs") or next(v["tabs"] for v in d.values() if isinstance(v, dict) and "tabs" in v)
+            for i, t in enumerate(tabs):
+                ok = any(p == path and (tab == t or (i == 0 and tab is None)) for _, _, p, tab in opens)
+                assert ok, f"{path} tab {t!r} isn't in All features"
+        for route in ("/", "/inbox", "/players", "/players/compare", "/matches", "/teams/vs", "/teams/rivalries", "/teams/leaders",
+                      "/seasons/review", "/leaders", "/leaders/records"):
+            assert any(p == route for _, _, p, _ in opens), f"{route} isn't in All features"
+        # each one opens there: its page, with its tab picked, and nothing wrong
+        from urllib.parse import unquote
+        for name, to, path, tab in opens:
+            pg.goto(live.url(unquote(to)), wait_until="networkidle")      # (live.url encodes the address itself)
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+            if tab:
+                on = pg.evaluate("[...document.querySelectorAll('.itabs button.on')].map(b => b.textContent.trim())")
+                # (About them is labelled with the opponent's name: "About West Indies")
+                assert any(o.startswith(tab) or (tab == "About them" and o.startswith("About ")) for o in on), (name, to, on)
+            assert "not found" not in pg.locator("main").inner_text()[:300].lower(), (name, to)
+        assert said == [], said
+    finally:
+        pg.close()
+
+
+def test_the_feature_search_understands_other_words_and_mistakes(browser, site):
+    """Your answers of 12 December: the search is built in and understands spelling mistakes, other words for the same
+    thing and phrases, and suggests the closest when nothing matches; the search at the top finds features too."""
+    pg, said = open_page(browser, site, "/settings?tab=All features")
+    try:
+        def top(q, n=3):
+            pg.fill(".featsearch", q)
+            pg.wait_for_timeout(100)
+            return pg.evaluate("[...document.querySelectorAll('.feathits .featrow b')].map(e => e.textContent)")[:n]
+        assert top("trophys", 1) == ["Honours · Trophy cabinets"]                       # a spelling mistake
+        assert "Honours · Trophy cabinets" in top("cups", 2)                            # another word for it
+        assert top("start again", 1) == ["Settings · Careers"]                          # a phrase
+        assert top("dark mode", 1) == ["Settings · Colours"]
+        assert top("elo", 1) == ["Rankings · Team ratings"]
+        assert top("calender", 2)[0] in ("Season · Calendar", "Fixtures · Calendar")
+        assert top("deleet career", 1) == ["Settings · Careers"]
+        assert top("who to bring in", 2)[-1] == "Scouting" or "Scouting" in top("scouting", 1)
+        assert top("how to win the toss", 1) == ["Analytics · Bat or bowl first?"]
+        assert "Planner · Partnerships" in top("partnrships", 3)
+        assert top("zzqxv") == [] and "Nothing like" in pg.locator(".feathits").inner_text()
+        pg.fill(".featsearch", "trophys")
+        pg.keyboard.press("Enter")                                                       # Enter opens the first
+        pg.wait_for_selector("body[data-ready='1']")
+        assert "/seasons/honours" in pg.url and "Trophy" in pg.url.replace("%20", " ")
+        # the search at the top finds features as well as players and teams
+        pg.keyboard.press("Control+k")
+        pg.fill(".finder input", "trophies")
+        pg.wait_for_timeout(150)
+        assert pg.locator(".finder li .kind", has_text="Feature").count() >= 1
+        pg.fill(".finder input", "Gil")
+        assert pg.locator(".finder li .what", has_text="S Gill").count() == 1             # players as before
+        pg.fill(".finder input", "Shubmn Gil")                                           # a name spelt wrong: the closest
+        pg.wait_for_timeout(150)
+        assert "Closest" in pg.locator(".finder").inner_text()
+        assert said == [], said
     finally:
         pg.close()

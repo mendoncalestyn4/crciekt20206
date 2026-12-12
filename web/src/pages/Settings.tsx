@@ -10,6 +10,7 @@ import { Pick, Tile } from "../kit/base";
 import { Md } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
+import { FeaturesTab } from "./Features";
 
 type CareerRow = { name: string; folder: string; updated: string; size: string; current: boolean; backups: number; last_backup: string };
 export type SettingsPage = { tabs: string[]; first: boolean; current: string; scorecards_help: string; detected: string; browse: boolean;
@@ -55,7 +56,8 @@ export function Settings() {
   const d = q.data;
   if (!d) return <>{head}<div className="empty">Reading your settings…</div></>;
   if (d.first) return <>{head}<div className="grid"><FirstStart d={d} /></div></>;
-  const tabs = program.data?.program ? [...d.tabs, "What's new"] : d.tabs;   // What's new: only in the program
+  // What's new: only in the program, just before All features (always last)
+  const tabs = program.data?.program ? [...d.tabs.filter((t) => t !== "All features"), "What's new", "All features"] : d.tabs;
   const on = tabs.includes(tab) ? tab : (problems.data?.count ?? 0) > 0 && !tab ? "Problems" : d.tabs[0]!;
   const set = (t: string) => go(`/settings?${new URLSearchParams({ ...(t !== d.tabs[0] ? { tab: t } : {}), ...(nation ? { nation } : {}) }).toString()}`);
   return (
@@ -71,6 +73,7 @@ export function Settings() {
         {on === "Your teams" && <TeamsTab d={d} />}
         {on === "Backups" && <BackupsTab d={d} />}
         {on === "Logos" && <LogosTab d={d} />}
+        {on === "All features" && <FeaturesTab />}
         {on === "Colours" && <Tile span={12} note={<p>The site wears your first national side's colours (the night look when you have none). Preview any other side's colours here: nothing is saved, and colours never change a number.</p>} title="Colours">
           <div className="plain">The site wears your first national side's colours (the night look when you play as none). Preview another
             side's colours here: nothing is saved.</div>
