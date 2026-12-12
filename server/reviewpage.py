@@ -7,6 +7,8 @@ winners season by season, and each team's trophy cabinet. Every number comes fro
 
 from __future__ import annotations
 
+from ccstats import competitions as CO
+
 from ccstats import extras as E
 from ccstats import mvp as MV
 from ccstats import seasonal as SN
@@ -255,9 +257,25 @@ def honours(career, q: dict, mine: list[str]) -> dict:
         out["none"] = ("No competition has been decided yet. Champions appear once a final is played (or, for a league with "
                        "no final like the County Championship, once the season is over).")
         return out
+    # whose titles (your answer of 12 December): every team, national sides, franchise leagues or domestic
+    # competitions (only the groups this career has), opening on national sides; then one competition of the group.
+    # In the agreed order: Tests, ODIs, T20Is, then franchise, then domestic, most matches first within each
+    m = career.matches
+    level = {**m.groupby("section")["level"].first().to_dict(), **m.groupby("event")["level"].first().to_dict()}
+    h = h.assign(group=h.section.map(level).fillna(""))
+    there = [g for g in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if g in set(h.group)]
+    groups = ["All"] + there
+    group = q.get("group") if q.get("group") in groups else (there[0] if there else "All")
+    h = h if group == "All" else h[h.group == group]
+    rank = CO.event_rank(m)
+    comps = sorted(h.section.unique(), key=lambda x: rank.get(x, (9, 0, 0, 0, str(x))))
+    comp = q.get("comp") if q.get("comp") in comps else ""
+    if comp:
+        h = h[h.section == comp]
+    out.update(groups=groups if len(there) > 1 else [], group=group, comps=comps, comp=comp)
     if tab == "Honours board":
         boards = []
-        for section in h.drop_duplicates("section").section:
+        for section in comps if not comp else [comp]:
             g = h[h.section == section]
             t = table(["Season", "Champions", "How", "Runners-up", "Most runs", "Most wickets", "Player of the final"],
                       [[str(s), ("🏆 " + c) if "so far" not in w else c, w, ru or "", tr or "", tw or "", fp or ""]

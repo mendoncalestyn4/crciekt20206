@@ -52,7 +52,7 @@ export function DatePick({ value, min, max, open, label, onChange }: {
   const first = (new Date(Math.floor(at / 12), at % 12, 1).getDay() + 6) % 7;
   return (
     <div className="dp" ref={box}>
-      <button type="button" className={`typed dp-btn${value ? "" : " empty"}`} aria-label={label} aria-expanded={shown}
+      <button type="button" className={`dp-btn${value ? "" : " empty"}`} aria-label={label} aria-expanded={shown}
         onClick={() => setShown(!shown)}>{value ? said(value) : "Pick a date"} <span aria-hidden>📅</span></button>
       {shown && <div className="dp-pop" role="dialog" aria-label={label}>
         <div className="dp-h">

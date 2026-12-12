@@ -846,7 +846,10 @@ table.fxt td :is(img, .lgslot) { vertical-align: middle; flex: none; }
 .dates label { display: grid; gap: 4px; font: 400 18px 'Bebas Neue'; letter-spacing: .08em; color: var(--dim); }
 /* the date picker that opens on the month picked (Fixtures → Add matches) */
 .dp { position: relative; font: 500 16px/1.3 Inter; letter-spacing: 0; color: var(--ink); }
-.dp-btn { min-width: 170px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+.dp-btn { min-width: 190px; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; font: 500 16px Inter; background: var(--page); color: var(--ink); border: 1px solid var(--edge); border-radius: 10px;
+  padding: 8px 12px; }
+.dp-btn[aria-expanded="true"] { border-color: var(--led); }
 .dp-btn.empty { color: var(--dim); }
 .dp-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 300px; background: var(--page);
   border: 1px solid var(--edge); border-radius: 12px; padding: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }

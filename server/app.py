@@ -1046,7 +1046,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 c, ("player", name) + picks(c), lambda into, shown: playerpage.page(c, name, *picks(c), into, shown),
                 playerpage.pending, busy=_busy))()
         except KeyError:
-            return _error(f"{name or 'That player'} hasn't batted or bowled in this career.", 404)
+            # (an old link, or another career's player: said on the page as a normal answer, like a team not in this
+            # career, never a failed request; found 12 December)
+            return _json({"absent": f"{name or 'That player'} hasn't batted or bowled in this career (an old link, "
+                                    "or a player from another career)."})
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def player_filtered_(request: Request):

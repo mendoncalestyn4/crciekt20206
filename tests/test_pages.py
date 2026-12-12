@@ -226,8 +226,8 @@ def test_the_pages_answer(live):
     assert names == sorted(names) and p in names and len(names) == len(landing["players"])
     page = live.json(f"/api/player?name={p}")
     assert page["player"] == p and page["missing"] == {}
-    status, _, body = live.get("/api/player?name=Nobody At All")
-    assert status == 404 and b"hasn't batted or bowled" in body
+    status, _, body = live.get("/api/player?name=Nobody At All")     # (said as a normal answer: 12 December)
+    assert status == 200 and "hasn't batted or bowled" in live.json("/api/player?name=Nobody At All")["absent"]
     # the attributes and scout report come with the page (for the competition picked)
     assert "profile" in page and (page["profile"] is None or {"attributes", "report", "show", "other"} <= set(page["profile"]))
     st, _, body = live.get("/api/demo")                  # the demo is gone (approved 31 October)
@@ -689,15 +689,43 @@ def test_every_season_review_and_the_honours(every):
             parts = [x.get("year"), x.get("season_review"), x.get("mvp")]
             assert all(p is None or p["missing"] == {} for p in parts), (c["key"], [p["missing"] for p in parts if p])
             assert (x.get("year") is not None) == (c["section"] == "International cricket")
-    h = E.honours(every.app.state.site.career())
-    board = every.json("/api/honours")
-    assert [b["title"] for b in board["boards"]] == list(h.drop_duplicates("section").section)
+    c = every.app.state.site.career()
+    h = E.honours(c)
+    board = every.json("/api/honours?group=All")
+    assert sorted(b["title"] for b in board["boards"]) == sorted(h.drop_duplicates("section").section)
     first = board["boards"][0]
     g = h[h.section == first["title"]]
     assert [r[1].replace("🏆 ", "") for r in first["rows"]] == list(g.champions)
-    cab = every.json("/api/honours?tab=Trophy cabinets")["cabinet"]
+    cab = every.json("/api/honours?tab=Trophy cabinets&group=All")["cabinet"]
     won = h[~h.how.str.contains("so far")].explode("champion_teams")
     assert sum(r[1] for r in cab["rows"]) == len(won)
+
+
+def test_honours_pick_whose_titles(every):
+    """Your answers of 12 December: Trophy cabinets and the Honours board pick All, International, Franchise or Domestic
+    (only the groups the career has), opening on International, then one competition of the group, in the agreed
+    order; every title is in exactly one group."""
+    from ccstats import competitions as CO, extras as E
+    c = every.app.state.site.career()
+    h = E.honours(c)
+    level = {**c.matches.groupby("section")["level"].first().to_dict(), **c.matches.groupby("event")["level"].first().to_dict()}
+    won = h[~h.how.str.contains("so far")].assign(group=lambda x: x.section.map(level)).explode("champion_teams")
+    d = every.json("/api/honours?tab=Trophy cabinets")
+    there = [x for x in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if x in set(won.group) | set(h.section.map(level))]
+    assert d["groups"] == ["All"] + there and d["group"] == there[0] == CO.INTERNATIONAL
+    total = 0
+    for grp in there:
+        x = every.json(f"/api/honours?tab=Trophy cabinets&group={grp}")
+        n = sum(r[1] for r in x["cabinet"]["rows"]) if x["cabinet"] else 0
+        assert n == len(won[won.group == grp]), grp
+        total += n
+        rank = CO.event_rank(c.matches)
+        assert x["comps"] == sorted(x["comps"], key=lambda e: rank.get(e, (9, 0, 0, 0, e)))     # the agreed order
+        one = x["comps"][0]
+        y = every.json(f"/api/honours?group={grp}&comp={one}")
+        assert [b["title"] for b in y["boards"]] == [one] and y["comp"] == one
+    assert total == len(won)
+    assert every.json("/api/honours?group=Nonsense")["group"] == CO.INTERNATIONAL      # a junk address: the usual page
 
 
 def test_team_record_carry_usual_and_the_score_to_aim_are_the_engines(every):
