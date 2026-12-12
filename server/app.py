@@ -1227,6 +1227,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     # ------------------------------------------------------------------ getting every page ready (the speed work)
     WARM = {"done": 0, "total": 0, "busy": False, "gen": 0, "career": ""}
+    WARM_LOCK = threading.Lock()
     HELPERS: list = [None]   # the helper processes at work right now, if any (stopped at once when the site closes)
     CHECK = dict(due=False, pool=None, busy=False, ran=0)   # the check after new matches (quickcheck.py)
 
@@ -1366,7 +1367,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             if first or tail:
                 ready = {p for p in first + tail if _player_ready(c, p)}
                 first, tail = [p for p in first if p not in ready], [p for p in tail if p not in ready]
-                WARM["done"] += len(ready)
+                _count(gen, len(ready))
         # the helpers start once your team's own page is ready (your answer of 12 December: My team first, then its
         # players, then everyone else; starting them at once took the cores My team needed): your teams' other players
         # first, then the sums every page shares, then everyone else, while this core does your squad, the possible
@@ -1387,7 +1388,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 _do(c, kind, x)
             except Exception:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
                 pass
-            WARM["done"] += 1
+            _count(gen, 1)
             if i % 25 == 24:
                 try:
                     save_kept(c, every=120)
@@ -1402,7 +1403,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         except Exception:  # noqa: BLE001
             pass
         if WARM["gen"] == gen:
-            WARM["busy"] = False
+            WARM["done"], WARM["busy"] = WARM["total"], False     # (a page made ready by another step counts too)
             if CHECK["due"] and quickcheck.due():
                 CHECK["due"] = False
                 CHECK["busy"] = True
@@ -1500,14 +1501,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     # 12 December: the bar said ready while a player's page wasn't)
                     batch = fu_batch.get(fu, ())
                     missed += [p for p in batch if p not in back]
-                    WARM["done"] += len(batch) - sum(p not in back for p in batch)
+                    _count(gen, len(batch) - sum(p not in back for p in batch))
                     if got % 10 == 0:
                         save_kept(c, every=120)
             HELPERS[0] = None
             _here(c, missed, gen)
         except Exception:  # noqa: BLE001 - no helpers (a locked-down PC): the rest is done here, one at a time
             HELPERS[0] = None
-            _here(c, [p for p in names if not _player_ready(c, p)], gen, recount=True)
+            _here(c, [p for p in names if not _player_ready(c, p)], gen)
         finally:
             HELPERS[0] = None
 
@@ -1517,10 +1518,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         except Exception:  # noqa: BLE001 - a name that can't be picked is worked out (and said) when asked for
             return False
 
-    def _here(c, names: list, gen: int, recount: bool = False) -> None:
+    def _here(c, names: list, gen: int) -> None:
         """Player pages worked out on the server itself, one at a time, stepping aside while a page is being asked for."""
-        if recount:      # (after a helper failed part-way: what's ready already counts, the rest is counted as done)
-            WARM["done"] = max(0, WARM["total"] - len(names))
         for p in names:
             if WARM["gen"] != gen or site.career() is not c:
                 return
@@ -1530,7 +1529,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 _do(c, "player", p)
             except Exception:  # noqa: BLE001
                 pass
-            WARM["done"] += 1
+            _count(gen, 1)
+
+    def _count(gen: int, n: int) -> None:
+        """Steps done for the getting-ready bar, counted only for the round they belong to: a round started again (new
+        matches) never has the old round's last steps added to it (found 12 December: the bar went past its total, so
+        it could say ready too early), and never more than its total."""
+        with WARM_LOCK:
+            if WARM["gen"] == gen:
+                WARM["done"] = min(WARM["total"], WARM["done"] + n)
 
     def stop_helpers() -> None:
         """Closing (or new matches): the helpers stop now, mid-batch if need be. Their work is only a head start, and

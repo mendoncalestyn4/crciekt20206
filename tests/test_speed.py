@@ -159,6 +159,7 @@ def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch
         end = time.time() + 600
         while time.time() < end:
             w = live.json("/api/warmup")
+            assert w["done"] <= w["total"], w        # (the bar never goes past its total: found 12 December)
             if w["total"] and not w["busy"]:
                 return w
             time.sleep(0.3)
