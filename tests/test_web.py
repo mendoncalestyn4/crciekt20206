@@ -923,6 +923,15 @@ def test_the_feature_search_understands_other_words_and_mistakes(browser, site):
         assert top("how to win the toss", 1) == ["Analytics · Bat or bowl first?"]
         assert "Planner · Partnerships" in top("partnrships", 3)
         assert top("zzqxv") == [] and "Nothing like" in pg.locator(".feathits").inner_text()
+        # odd things typed never break it, and every search is instant (each, typed in full, under a tenth of a second)
+        for junk in ["   ", "!!!", "x" * 500, "🏏🏆", "'; drop table", "1234567890", "the the the", "a b c d e f g h i j k l m n o p",
+                     "trophy " * 60, "ÄÖÜ éèê"]:
+            took = pg.evaluate("""(q) => { const box = document.querySelector('.featsearch');
+              const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              const t = performance.now(); set.call(box, q); box.dispatchEvent(new Event('input', { bubbles: true }));
+              return performance.now() - t; }""", junk)
+            assert took < 100, (junk[:20], took)
+        assert pg.locator(".t", has_text="All features").count() >= 1
         pg.fill(".featsearch", "trophys")
         pg.keyboard.press("Enter")                                                       # Enter opens the first
         pg.wait_for_selector("body[data-ready='1']")
