@@ -122,6 +122,30 @@ def test_every_page_answers_in_under_a_second_once_ready(tmp_path, monkeypatch):
         live.stop()
 
 
+def test_ready_means_ready_even_when_a_helper_skips_a_page(tmp_path, monkeypatch):
+    """Found by the speed guard under load (12 December): a batch of players a helper didn't hand back still counted
+    as ready, so the bar finished while some players' pages weren't. Now the server works them out itself, and the
+    bar only counts what is really ready."""
+    monkeypatch.setenv("STATS_PACK_HELPERS", "2")
+    monkeypatch.setenv("STATS_PACK_HELPERS_SKIP", "J Bethell|K Rabada")     # two pages the helpers never hand back
+    store, folder, _ = make_pc(tmp_path, n=len(FIXTURES), team="India")
+    from server.app import create_app
+    live = Live(create_app(store, watch_every=0.5))
+    try:
+        end = time.time() + 600
+        while time.time() < end:
+            w = live.json("/api/warmup")
+            if w["total"] and not w["busy"]:
+                break
+            time.sleep(0.5)
+        assert w["total"] > 0 and w["done"] == w["total"], w
+        c = live.app.state.site.career()
+        names = sorted(set(c.batting.player) | set(c.bowling.player))
+        assert [p for p in names if not C.ready(c, ("player", p) + PP.picks(c, p, "", ""))] == []
+    finally:
+        live.stop()
+
+
 def test_the_ready_to_read_copy_of_a_career_is_the_career_itself(tmp_path):
     """The second start reads the career from its ready-to-read copy: identical to reading it afresh; and a career
     whose file changed (a new match) is read afresh, never from the old copy."""

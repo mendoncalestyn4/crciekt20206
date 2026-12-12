@@ -77,8 +77,11 @@ def players(names: list[str], stamp: str) -> list:
     c = _site.career()
     if c is None or _stamp(c) != stamp:
         return []
+    skip = set(filter(None, os.environ.get("STATS_PACK_HELPERS_SKIP", "").split("|")))   # (set by the tests only)
     out = []
     for p in names:
+        if p in skip:
+            continue
         try:
             picks = playerpage.picks(c, p, "", "")
             out.append((("player", p) + picks, playerpage.page(c, p, *picks)))

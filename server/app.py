@@ -1472,31 +1472,52 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     pool.submit(warmers.sums, k + 1, n_help + 1, stamp, mine_)
                 fu_batch.update({pool.submit(warmers.players, b, stamp): b for b in batches[len(mine_b):]})
                 futs = list(fu_batch)
-                got = 0
+                got, missed = 0, []
                 for fu in as_completed(futs):
                     if WARM["gen"] != gen or site.career() is not c:
                         stop_helpers()           # (new matches, or closing: never wait for the rest)
                         return
+                    back = set()
                     for key, value in fu.result():
                         cache_put(c, key, value)
+                        back.add(key[1])
                     got += 1
-                    WARM["done"] += len(fu_batch.get(fu, ()))
+                    # only what came back counts as ready: a page a helper couldn't hand back (it skipped it, or its
+                    # career wasn't the server's) is worked out here below (found by the speed guard under load,
+                    # 12 December: the bar said ready while a player's page wasn't)
+                    batch = fu_batch.get(fu, ())
+                    missed += [p for p in batch if p not in back]
+                    WARM["done"] += len(batch) - sum(p not in back for p in batch)
                     if got % 10 == 0:
                         save_kept(c, every=60)
+            HELPERS[0] = None
+            _here(c, missed, gen)
         except Exception:  # noqa: BLE001 - no helpers (a locked-down PC): the rest is done here, one at a time
             HELPERS[0] = None
-            for p in names:
-                if WARM["gen"] != gen or site.career() is not c:
-                    return
-                while ASKING[0] > 0 and WARM["gen"] == gen:
-                    time.sleep(0.05)
-                try:
-                    _do(c, "player", p)
-                except Exception:  # noqa: BLE001
-                    pass
-                WARM["done"] += 1
+            _here(c, [p for p in names if not _player_ready(c, p)], gen, recount=True)
         finally:
             HELPERS[0] = None
+
+    def _player_ready(c, p: str) -> bool:
+        try:
+            return cache_ready(c, ("player", p) + playerpage.picks(c, p, "", ""))
+        except Exception:  # noqa: BLE001 - a name that can't be picked is worked out (and said) when asked for
+            return False
+
+    def _here(c, names: list, gen: int, recount: bool = False) -> None:
+        """Player pages worked out on the server itself, one at a time, stepping aside while a page is being asked for."""
+        if recount:      # (after a helper failed part-way: what's ready already counts, the rest is counted as done)
+            WARM["done"] = max(0, WARM["total"] - len(names))
+        for p in names:
+            if WARM["gen"] != gen or site.career() is not c:
+                return
+            while ASKING[0] > 0 and WARM["gen"] == gen:
+                time.sleep(0.05)
+            try:
+                _do(c, "player", p)
+            except Exception:  # noqa: BLE001
+                pass
+            WARM["done"] += 1
 
     def stop_helpers() -> None:
         """Closing (or new matches): the helpers stop now, mid-batch if need be. Their work is only a head start, and
