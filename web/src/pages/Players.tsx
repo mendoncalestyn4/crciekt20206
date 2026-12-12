@@ -102,14 +102,16 @@ export function PlayerView() {
   // the filters (your request of 1 December): any of his series and opponents, ticked together
   const series = (params.get("series") ?? "").split("|").filter(Boolean), opps = (params.get("opps") ?? "").split("|").filter(Boolean);
   const filtering = series.length > 0 || opps.length > 0;
-  const fq = useQuery({ queryKey: ["player_filtered", pick, section, season, series.join("|"), opps.join("|")], retry: false, enabled: filtering,
-    queryFn: () => get<PlayerFiltered>(`/api/player_filtered?name=${encodeURIComponent(pick)}&section=${encodeURIComponent(section)}&season=${encodeURIComponent(season)}&series=${encodeURIComponent(series.join("|"))}&opps=${encodeURIComponent(opps.join("|"))}`) });
   const q = useQuery({ queryKey: ["player", pick, section, season], retry: false,
     queryFn: () => get<PlayerPage>(`/api/player?name=${encodeURIComponent(pick)}&section=${encodeURIComponent(section)}&season=${encodeURIComponent(season)}`) });
-  useReady(Boolean((q.data || q.error) && (!filtering || fq.data || fq.error)), `${pick}|${section}|${season}|${view}|${series.join("|")}|${opps.join("|")}`);
+  // (a name not in this career, from an old link: its page says so, and nothing more is asked about it)
+  const fq = useQuery({ queryKey: ["player_filtered", pick, section, season, series.join("|"), opps.join("|")], retry: false,
+    enabled: filtering && Boolean(q.data) && !q.data?.absent,
+    queryFn: () => get<PlayerFiltered>(`/api/player_filtered?name=${encodeURIComponent(pick)}&section=${encodeURIComponent(section)}&season=${encodeURIComponent(season)}&series=${encodeURIComponent(series.join("|"))}&opps=${encodeURIComponent(opps.join("|"))}`) });
+  useReady(Boolean((q.data || q.error) && (!filtering || q.data?.absent || fq.data || fq.error)), `${pick}|${section}|${season}|${view}|${series.join("|")}|${opps.join("|")}`);
   const set = (k: string, v: string) => { if (k === "section" || k === "season") remember({ [k]: v }); const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); if (k === "section") p.delete("season"); setParams(p); };
   const clear = () => { const p = new URLSearchParams(params); ["season", "series", "opps"].forEach((k) => p.delete(k)); remember({ season: "" }); setParams(p); };
-  if (q.error) return <><Head title="Players" crumb={pick} /><div className="grid"><Tile span={12}><Missing why={String(q.error)} />
+  if (q.error || q.data?.absent) return <><Head title="Players" crumb={pick} /><div className="grid"><Tile span={12}><Missing why={q.data?.absent ?? String(q.error)} />
     <Link className="btn quiet" to={`/players${keep}`}>Find a player</Link></Tile></div></>;
   if (!q.data) return <><Head title="Players" crumb={`${pick} · working out the numbers…`} /><div className="empty">Working out {pick}'s numbers…</div></>;
   const d = q.data, c = d.card, b = d.batting, w = d.bowling, st = d.story;

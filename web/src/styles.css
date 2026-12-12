@@ -740,6 +740,7 @@ a.lkrow:hover, a.mlk:hover { background: var(--tile2); }
   border: 1px solid var(--edge); color: var(--ink); }
 .seg button.on { background: var(--led); border-color: var(--led); color: var(--led-ink); }
 .field.multi { align-items: flex-start; }
+.field.honpick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px; }
 .field.multi > label { padding-top: 1px; min-width: 150px; }
 .field.multi .ticks { margin: 2px 0 0; }
 .tick.none { cursor: default; color: var(--dim); font-style: italic; }

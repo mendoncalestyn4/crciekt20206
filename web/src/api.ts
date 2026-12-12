@@ -286,6 +286,8 @@ export type PlayerFiltered = { player: string; series: string[]; opponents: stri
 export type PlayerPage = {
   /** the parts still being worked out (a page sent before it's whole: server/progress.py) */
   working?: string[];
+  /** a name not in this career (an old link): said why, and nothing else comes with it */
+  absent?: string;
   player: string; teams: string[]; matches: number; missing: Record<string, string>;
   filters?: { series: { key: string; label: string; matches: number }[]; opponents: string[] } | null;
   /** how they do in four situations, each ticked competition on its own (your requests of 1 December) */
@@ -515,7 +517,9 @@ export type WrapSlide = { key: string; kicker: string; head: string; big: string
 export type Wrap = { none: string; formats: string[]; format: string; teams: string[]; team: string; section?: string; season?: string;
   slides?: WrapSlide[]; note?: string ; view?: string };
 export type HonoursPage = { tabs: string[]; tab: string; none: string; boards?: (GridT & { title: string })[]; note?: string;
-  cabinet?: GridT | null; cabinet_none?: string };
+  cabinet?: GridT | null; cabinet_none?: string;
+  /** which teams' titles (your answer of 12 December): All, International, Franchise, Domestic, then one competition */
+  groups?: string[]; group?: string; comps?: string[]; comp?: string };
 
 // ---------------------------------------------------------------- stage 3: Leaders and records
 export type SbsBar = { player: string; team: string; value: number; text: string; hi: boolean; sub?: string; id?: string };
