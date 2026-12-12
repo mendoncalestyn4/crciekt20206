@@ -128,17 +128,21 @@ SMALL_WORDS = """() => { const z = parseFloat(getComputedStyle(document.document
   return out.slice(0, 8); }"""
 
 
-@pytest.mark.parametrize("which", ["empty", "one match"])
+@pytest.mark.parametrize("which", ["empty", "one match", "picked team waiting"])
 def test_a_brand_new_career_opens_cleanly(browser, tmp_path_factory, which):
     """Found by the stress test on made-up saves: with no matches, the Scouting tab asked about a team that didn't exist
     (a failed request and a browser error); with one match, a long match name was cut short and ran into the next
-    column, and a one-season rank label sat on the season's name. Every page must open cleanly and fit."""
+    column, and a one-season rank label sat on the season's name. Every page must open cleanly and fit. Found by the
+    fresh-career check (12 December): a picked team still waiting for its first match had Selection and Scouting ask
+    about it all the same (a failed request in the console)."""
     files = [] if which == "empty" else FIXTURES[:1]
-    store, folder, _ = make_pc(tmp_path_factory.mktemp("new"), team="England" if which == "empty" else "Worcestershire",
-                               files=files)
+    team = {"empty": "England", "one match": "Worcestershire", "picked team waiting": "Bermuda"}[which]
+    store, folder, _ = make_pc(tmp_path_factory.mktemp("new"), team=team, files=files)
     live = Live(create_app(store, web=WEB, watch_every=0))
     try:
-        paths = ["/", "/?view=scouting", "/inbox", "/players", "/matches", "/settings"]
+        paths = ["/", "/?view=scouting", "/?view=selection", "/inbox", "/players", "/matches", "/settings"]
+        if which == "picked team waiting":
+            assert live.json("/api/myteam").get("waiting"), "the picked team should be waiting for its first match"
         if files:
             mid = live.json("/api/matches")["matches"][0]["id"]
             first = live.json("/api/names")["names"]

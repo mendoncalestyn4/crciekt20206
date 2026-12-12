@@ -33,8 +33,8 @@ export function MyTeam() {
     queryFn: () => get<Data>(`/api/myteam?team=${encodeURIComponent(team)}&section=${encodeURIComponent(section)}`), retry: false });
   const box = useInbox();
   // Scouting asks for the team My team settled on (yours, or the one picked), and only once there is one: a career
-  // with no matches yet has no team to scout
-  const scTeam = q.data?.missing.everything ? "" : q.data?.team ?? "";
+  // with no matches yet has no team to scout, and nor does a picked team still waiting for its first match
+  const scTeam = q.data?.missing.everything || q.data?.waiting ? "" : q.data?.team ?? "";
   const sc = useQuery({ queryKey: ["scouting", scTeam, career?.name], enabled: Boolean(career) && scouting && Boolean(scTeam), retry: false,
     queryFn: () => get<ScoutingPage>(`/api/scouting?team=${encodeURIComponent(scTeam)}`) });
   const sel = useQuery({ queryKey: ["selection", scTeam, career?.name], enabled: Boolean(career) && selecting && Boolean(scTeam), retry: false,
