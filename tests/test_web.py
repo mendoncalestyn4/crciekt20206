@@ -811,3 +811,43 @@ def test_a_charts_hover_is_on_the_bar_under_the_mouse_at_every_size(browser, sit
         finally:
             pg.close()
     live.request("/api/program", json.dumps({"action": "size", "size": 90}).encode(), "application/json")
+
+
+def test_the_add_matches_calendar_opens_on_the_month_picked(browser, site):
+    """Your answers of 12 December: pick the month and year, and each match's calendar opens on that month (it can go
+    one month on, never before); each later match opens after the one before it, its earlier days not pickable."""
+    pg, said = open_page(browser, site, "/fixtures?tab=Add matches")
+    try:
+        form = pg.locator(".t", has=pg.locator(".droplab", has_text="What are you adding?")).last
+
+        def pick(label, text):
+            form.locator(".drop", has=pg.locator(".droplab", has_text=label)).locator(".dropbtn").click()
+            form.locator(f".dropmenu[aria-label='{label}'] .droprow button", has_text=text).first.click()
+        pick("How many matches", "3")
+        pick("Month", "November")
+        form.locator(".drop", has=pg.locator(".droplab", has_text="Year")).locator(".dropbtn").click()
+        years = form.locator(".dropmenu[aria-label='Year'] .droprow button")
+        y = years.nth(2).text_content().strip()
+        years.nth(2).click()
+        form.locator("label.tick", has_text="I know the dates").click()
+        first = form.locator(".dp").nth(0)
+        first.locator(".dp-btn").click()
+        pop = first.locator(".dp-pop")
+        assert pop.locator(".dp-h b").text_content() == f"November {y}"
+        assert pop.locator("[aria-label='Month before']").is_disabled()       # never before the month picked
+        pop.locator(".dp-d", has_text="20").first.click()
+        assert first.locator(".dp-btn").text_content().startswith(f"20 Nov {y}")
+        second = form.locator(".dp").nth(1)
+        second.locator(".dp-btn").click()
+        pop = second.locator(".dp-pop")
+        assert pop.locator(".dp-h b").text_content() == f"November {y}"     # opens after the match before it
+        assert pop.locator(f"[aria-label='20 Nov {y}']").is_disabled()
+        assert not pop.locator(f"[aria-label='21 Nov {y}']").is_disabled()
+        pop.locator("[aria-label='Month after']").click()
+        assert pop.locator(".dp-h b").text_content() == f"December {y}"
+        assert pop.locator("[aria-label='Month after']").is_disabled()        # one month on, no further
+        pop.locator(".dp-d", has_text="3").first.click()
+        assert "Adds:" in form.text_content() and said == [], said
+        assert fit_problems(pg) == []
+    finally:
+        pg.close()

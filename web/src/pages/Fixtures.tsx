@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type GridT, type CalMonth, type Outcome, post } from "../api";
 import { Explain, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
 import { MonthGrid } from "../kit/calendar";
+import { DatePick, dayAfter, endOfNextMonth, firstOf } from "../kit/datepick";
 import { EChart } from "../kit/EChart";
 import { look, ts } from "../kit/look";
 import { Grid, Md } from "../kit/teams";
@@ -300,14 +301,23 @@ function SeriesForm({ d, run, busy, start, onDone, change }: { d: Page; run: Run
         {!national && !comps.length && <Pick label="Format" value={fmt} options={d.formats ?? []} set={setFmt} />}
         <Pick label="How many matches" value={n} options={["1", "2", "3", "4", "5", "6", "7"]} set={setN} />
         <Pick label="Where" value={venue} options={WHERE} set={setVenue} />
-        {!(know && dates.some(Boolean)) && <Pick label="Month" value={month} options={MONTHS.map((m, i) => ({ v: String(i + 1), label: m }))} set={setMonth} />}
-        {!(know && dates.some(Boolean)) && <Pick label="Year" value={year} options={years.map(String)} set={setYear} />}
+        <Pick label="Month" value={month} options={MONTHS.map((m, i) => ({ v: String(i + 1), label: m }))} set={(v) => { setMonth(v); setDates([]); }} />
+        <Pick label="Year" value={year} options={years.map(String)} set={(v) => { setYear(v); setDates([]); }} />
       </div>
       <div className="field"><label className={`tick ${know ? "on" : ""}`}><input type="checkbox" checked={know} onChange={(e) => setKnow(e.target.checked)} /> I know the dates</label>
-        <span className="note" style={{ marginTop: 0 }}>Type the date of each match from the game's fixture list. Leave any you don't know empty: it's worked out from the match before it.</span></div>
-      {know && <div className="dates">{Array.from({ length: Number(n) }, (_, j) => (
-        <label key={j}>{ordinal(j + 1)} {fmtNow}<input className="typed" type="date" value={dates[j] ?? ""}
-          onChange={(e) => { const next = [...dates]; next[j] = e.target.value; setDates(next); }} /></label>))}</div>}
+        <span className="note" style={{ marginTop: 0 }}>Pick the month and year above first: each calendar opens on that month (and can go one month on), and each later match opens after the one before it. Leave any you don't know empty: it's worked out from the match before it.</span></div>
+      {know && <div className="dates">{Array.from({ length: Number(n) }, (_, j) => {
+        // your answers of 12 December: the first match from the month picked to the end of the next one; each later
+        // match from the day after the match before it (the nearest one with a date) to the end of the month after it
+        const start = firstOf(mm(Number(year), Number(month)));
+        const prev = dates.slice(0, j).filter(Boolean).pop();
+        const lo = prev ? dayAfter(prev) : start, hi = endOfNextMonth(prev ?? start);
+        return <label key={j}>{ordinal(j + 1)} {fmtNow}<DatePick value={dates[j] ?? ""} min={lo} max={hi} open={lo}
+          label={`Date of the ${ordinal(j + 1)} ${fmtNow}`}
+          onChange={(v) => { const next = [...dates]; next[j] = v;
+            for (let k = j + 1; k < next.length; k++) if (v && next[k] && next[k]! <= v) next[k] = "";   // (later ones go after it)
+            setDates(next); }} /></label>;
+      })}</div>}
       {pv?.wrong ? <div className="saidbad">{pv.wrong}</div> : pv?.series && <div className="note">{change ? "Becomes" : "Adds"}: <b>{pv.series}</b>
         {pv.n > 1 ? ` (${pv.n} matches${pv.given ? `, ${pv.given} with a date` : ""})` : ""}.{pv.given && !change ? " The month comes from the first date you gave." : ""}</div>}
       <div className="field">
