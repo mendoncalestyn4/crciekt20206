@@ -52,6 +52,15 @@ export function MyTeam() {
   const asked = d.asked ? <Tile span={12} title="Not in this career"><div className="plain"><b>{d.asked}</b> hasn't played in this career (an old
     link, or a team from another career), so this is {d.team ? <><b>{d.team}</b>'s page</> : "the career as it is"}.</div></Tile> : null;
   if (miss.everything) return <><Head title={greeting()} crumb={d.team || "My team"} /><div className="grid">{asked}<Tile span={12}><Missing why={miss.everything} /></Tile></div></>;
+  // your teams are picked, but none has a match in the career yet: their page waits for it (never another team's)
+  if (d.waiting) return <><Head title={greeting()} crumb={`${d.team} · your team · waiting for the first match`} /><div className="grid">{asked}
+    <Tile span={12} title={`Waiting for ${d.waiting.teams.join(" and ")}'s first match`}
+      note={<p>Your teams are picked, but none of them has a match in this career yet ({d.waiting.matches} match{d.waiting.matches === 1 ? "" : "es"} read so
+        far, all of other teams). This page fills in by itself as soon as their first match is in. What the career shows about why it isn't yet is listed here.</p>}
+      right={<Link className="btn sm" to={`/settings/data-check${keep}`}>Open Data check →</Link>}>
+      {d.waiting.lines.map((t) => <div key={t} className="plain">👉 {t}</div>)}
+      <div className="note">Picked the wrong team? Change it in <Link to={`/settings?tab=Your%20teams${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Settings → Your teams</Link>.</div>
+    </Tile></div></>;
   const cal = d.season, rs: Result[] = cal?.results ?? [];
   const news = (box.q.data?.messages ?? []).filter((m) => m.team === d.team && !m.read);
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;

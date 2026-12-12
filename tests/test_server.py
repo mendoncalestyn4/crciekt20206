@@ -336,3 +336,27 @@ def test_a_best_win_opens_its_match():
     rk = found(LP.rankings_page(c, {"section": sec, "tab": "Team ratings", "team": team}, [team]), [])
     assert all(m.winner[y["best_id"]] == team for y in rk if y["best"] != "No wins yet.")
     assert seen
+
+
+def test_a_team_picked_before_its_first_match_waits_for_it_on_my_team(pc):
+    """Found by the owner (12 December): a new career, Australia picked, its first match not counted yet, and My team
+    showed Bangladesh (the team with the most matches). A picked team is never swapped for another: My team waits for
+    its first match and says what the career shows about why it isn't in."""
+    store, folder, _ = pc
+    _, s = store.load_settings("My career")
+    s.my_teams = ["Bermuda"]
+    store.save_settings(s)
+    live = Live(create_app(store, watch_every=0))
+    try:
+        d = live.json("/api/myteam")
+        assert d["team"] == "Bermuda" and d["mine"] is True and d["waiting"]["teams"] == ["Bermuda"]
+        assert "No match of Bermuda is in this career yet" in d["waiting"]["lines"][0]
+        assert live.json("/api/career")["my_teams_picked"] == ["Bermuda"]
+    finally:
+        live.stop()
+    # a side whose name holds the picked one (a tour side, an A team) is pointed out
+    s.my_teams = ["Eng"]
+    store.save_settings(s)
+    from server import myteam as MYT
+    c = store.load("My career")[0]
+    assert any("under England" in x for x in MYT.waiting(c, ["Eng"])["lines"])

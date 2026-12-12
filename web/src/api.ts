@@ -198,6 +198,8 @@ export type MyTeam = {
   /** the parts still being worked out (a page sent before it's whole: server/progress.py) */
   working?: string[];
   teams: string[]; team: string; mine: boolean; asked?: string; datacheck?: string[]; missing: Record<string, string>; sections?: string[]; section?: string;
+  /** your teams are picked but none has a match in the career yet, and why (server/myteam.py waiting) */
+  waiting?: { teams: string[]; lines: string[]; matches: number };
   banner?: { tiles: BannerTile[]; caption: string; lines?: Three } | null; ticker?: Result[] | null;
   latest?: { result: Result; kicker: string; name: string; report: string } | null;
   after?: { opponent: string; date: string; lines: { k: string; text: string; up: boolean | null }[]; news: string[];

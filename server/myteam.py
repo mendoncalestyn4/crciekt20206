@@ -39,6 +39,38 @@ def pct(v) -> str:
     return "–" if v is None or not np.isfinite(v) else f"{v:.0f}%"
 
 
+def waiting(career, teams: list[str]) -> dict:
+    """Your teams are picked but none has a match in the career yet (found by the owner, 12 December: a new career,
+    Australia picked, its first match not counted, and My team showed Bangladesh instead). What's known about why, from
+    the career itself: a match of theirs set aside, scorecards that couldn't be read or were still being saved, a team
+    whose name holds theirs (a tour side), else simply that their first match will appear once the game saves it."""
+    played = set(career.matches.home) | set(career.matches.away)
+    lines: list[str] = []
+    lo = getattr(career, "leftovers", None)
+    if lo is not None and len(lo):
+        theirs = lo[lo.home.isin(teams) | lo.away.isin(teams)]
+        for r in theirs.itertuples():
+            lines.append(f"{r.home} v {r.away} ({pd.Timestamp(r.date):%d %b %Y}) was set aside: {r.reason}. "
+                         "Count it again in Settings → Data check → Games left out.")
+    bad = [r for r in (getattr(career, "report", None) or []) if getattr(r, "status", "") == "failed"]
+    saving = [r for r in bad if str(r.message).startswith("incomplete scorecard")]
+    other = [r for r in bad if r not in saving]
+    if saving:
+        lines.append(f"{len(saving)} scorecard{'s are' if len(saving) != 1 else ' is'} still being saved by the game "
+                     f"({', '.join(r.source.split('/')[-1] for r in saving[:3])}): read again by themselves once finished.")
+    if other:
+        lines.append(f"{len(other)} scorecard{'s' if len(other) != 1 else ''} couldn't be read "
+                     f"({', '.join(r.source.split('/')[-1] for r in other[:3])}): listed in Settings → Data check → Scorecards.")
+    alike = sorted(t for t in played for p in teams if t != p and p.lower() in t.lower())
+    if alike:
+        lines.append(f"Matches here are under {', '.join(alike[:4])}: if that's your side, pick it too in "
+                     "Settings → Your teams.")
+    if not lines:
+        lines.append(f"No match of {' or '.join(teams)} is in this career yet: the first one shows here by itself a "
+                     "few seconds after the game saves it (Autosave scorecards on in the game's options).")
+    return dict(teams=list(teams), lines=lines, matches=int(len(career.matches)))
+
+
 def teams_by_latest(career, mine: list[str]) -> list[str]:
     """Your teams with a match, the one that played last first (My team opens on it)."""
     last = {}

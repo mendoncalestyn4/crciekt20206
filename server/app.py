@@ -688,6 +688,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         if team and team not in order and team not in set(c.matches.home) | set(c.matches.away):
             # an old link (another career's team, or one you've since changed): your own team instead, and said so
             asked, team = team, ""
+        picked = site.my_teams(c, unplayed=True)
+        if not order and picked and (not team or team in picked):
+            # your teams are picked but none has played here yet: never another team's page instead, and said why
+            return dict(teams=picked, team=picked[0], mine=True, asked=asked, missing={},
+                        waiting=myteam.waiting(c, picked))
         team = team or (order[0] if order else styleguide.pick_team(c, []) or "")
         if not team:
             return dict(teams=[], team="", mine=False, asked=asked, missing={"everything": styleguide.NO_MATCHES})
