@@ -1,5 +1,13 @@
 [
   {
+    "notes": [
+      "My team waits for your team: with your team picked but no match of theirs in the career yet, My team says so and why (never another team's page), and shows your team by itself once its first match is saved.",
+      "Opening the program again while it's already open brings the open window forward instead of starting a second copy.",
+      "Put right: the progress bar could finish while a few players' pages weren't quite ready.",
+      "Checked before it went out: new careers from 1 to 300 matches, your own steps (Delete everything, a new career, picking Australia, matches arriving one at a time), every page and tab in the browser, every Settings and Data check action with its undo, and every match page of your two saves."
+    ]
+  },
+  {
     "version": "2026.12.10.117",
     "date": "10 Dec 2026",
     "notes": [
