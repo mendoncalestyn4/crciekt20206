@@ -38,3 +38,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 09 December 2026 (the 20-season career): A series' points note reads "this series' runs per wicket", not "this series's"
 - 09 December 2026: a chart line naming one match carries its id so it opens the match (best innings, spell, match, win, run of 5)
 - 09 December 2026 (the 20-season career): a chart line naming one match carries its id so it opens the match; a rating's series named from its own start
+- 12 December 2026: Honours opens on International titles with the group and competition picks; Add matches how-to says to pick each date from its calendar (owner, 12 December)
+- 12 December 2026 (the 20-season career): Honours opens on International titles with the group and competition picks; Add matches how-to wording (owner, 12 December)
