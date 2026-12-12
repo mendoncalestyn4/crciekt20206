@@ -1882,3 +1882,27 @@ all of it.
   and dark (one Team v team label fixed).
 - Published: version 2026.12.10.114, then 2026.12.10.117 with the label fix, the real update test passing on Windows (the version before found it, backed
   the career up, installed it, reopened with the career intact).
+
+## 27. 12 December: the owner's requests and fixes
+
+Asked and answered before building (the owner's answers in brackets); each line: built, where, how it was checked.
+
+- **Add matches calendar** (open on the month and year picked, may go one month on; later matches open after the
+  one before; also in Change a series, not the match-by-match table or tournaments): built, Fixtures → Add matches and
+  ✏️ Change (`web/src/kit/datepick.tsx`); checked by `test_the_add_matches_calendar_opens_on_the_month_picked` and a
+  screenshot on the owner's save.
+- **Honours: whose titles** (buttons All · International · Franchise · Domestic, then one competition; opens on
+  International; both Trophy cabinets and the Honours board): built, Seasons → Honours (`server/reviewpage.py`
+  honours); checked by `test_honours_pick_whose_titles` (each group's titles add up to every title, agreed order, one
+  competition's board), the browser pages, and screenshots.
+- **Opening again redid the getting ready** (the owner's bug): the check for kept pages ran before they were read
+  back, so the helpers worked every player out again. Fixed in `server/cache.py` ready and `server/app.py` warm;
+  checked by `test_opening_again_never_works_out_again_what_was_kept` (failing before) and on a 2,000-game slice of
+  the owner's save: reopening ready in 14 seconds against 9½ minutes for the first start.
+- **My team first, then its players, then everyone** (the owner): the helpers start once My team is ready.
+- **The bar** counts only its own round's steps, never past its total; closing waits up to 3 minutes for saving
+  (was 40 seconds); the answers file is written in one go; saved every 2 minutes while getting ready.
+- **Extras** (the owner: do it all tonight): Data check changes about three times faster (the backup checks its
+  parts instead of rebuilding the career; the open career is reused), `test_a_change_starts_from_the_open_career_and_keeps_it_open`;
+  each competition's match ratings got ready right after your team; an old link to a player not in the career is
+  said on the page as a normal answer (browser page `/players/Nobody Here`, no console error).
