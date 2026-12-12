@@ -1276,6 +1276,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 if p not in set(squad)]
         # every other player of your teams next, before any other page (on the helpers, their very first job)
         steps += [("mine", p) for p in ever]
+        # each competition's match ratings next (every match page needs its competition's: the first match opened in
+        # Tests, ODIs or T20Is took 8 to 16 seconds when they came after every page; found 12 December), in the agreed
+        # order, before your team's own pages and every other page
+        steps += [("ratings", sec) for sec in in_order(c.matches, c.matches.section.unique())]
         # your team's own pages first (each opens on your team), then every other page
         steps += [("ask", u) for u in ("/api/team", "/api/team?tab=How%20they%20win", "/api/team?tab=Season",
                                        "/api/team?tab=Squad", "/api/fixtures", "/api/fixtures?tab=Series",
@@ -1287,7 +1291,6 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                                        "/api/hall", "/api/hall?tab=Firsts", "/api/insights",
                                        "/api/insights?tab=Score%20to%20aim%20for", "/api/analytics",
                                        "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders")]
-        steps += [("ratings", sec) for sec in sorted(c.matches.section.unique())]
         # every competition, and each of its seasons: the parts every player's page there shares, worked out through
         # its top run-scorer's page there, so the first player you open in any competition or season is quick too
         m = c.matches

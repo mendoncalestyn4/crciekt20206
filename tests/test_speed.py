@@ -106,7 +106,9 @@ def test_every_page_answers_in_under_a_second_once_ready(tmp_path, monkeypatch):
         slow = []
         for path in ["/api/myteam", "/api/players", "/api/matches", "/api/team", "/api/teamvteam", "/api/preview",
                      "/api/planner", "/api/competition", "/api/season", "/api/review", "/api/honours",
-                     "/api/rivalries", "/api/inbox", "/api/player?name=J Bethell", "/api/player?name=K Rabada"]:
+                     "/api/rivalries", "/api/inbox", "/api/player?name=J Bethell", "/api/player?name=K Rabada"] + [
+                     # the first match page of each competition too (its match ratings are got ready early: 12 December)
+                     "/api/match/" + mid for mid in live.app.state.site.career().matches.groupby("section").match_id.first()]:
             t = time.time()
             live.json(path)
             if time.time() - t > 1.0:
