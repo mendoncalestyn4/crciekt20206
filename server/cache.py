@@ -89,17 +89,21 @@ def save(career, every: float = 0) -> bool:
     with _lock:
         values = dict(box["values"])
         box["new"], box["saved"] = False, time.time()
-    keep = {}
-    for k, v in values.items():
-        try:
-            pickle.dumps(v, protocol=pickle.HIGHEST_PROTOCOL)
-            keep[k] = v
-        except Exception:   # noqa: BLE001
-            pass
     KEEP.DIR.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-    with open(tmp, "wb") as fh:
-        pickle.dump({"stamp": _stamp(career), "values": keep}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    try:     # written in one go (half the time of trying each answer first: closing on a big career is quicker)
+        with open(tmp, "wb") as fh:
+            pickle.dump({"stamp": _stamp(career), "values": values}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    except (pickle.PicklingError, TypeError, AttributeError):   # an answer that can't be written: the rest are
+        keep = {}
+        for k, v in values.items():
+            try:
+                pickle.dumps(v, protocol=pickle.HIGHEST_PROTOCOL)
+                keep[k] = v
+            except Exception:   # noqa: BLE001
+                pass
+        with open(tmp, "wb") as fh:
+            pickle.dump({"stamp": _stamp(career), "values": keep}, fh, protocol=pickle.HIGHEST_PROTOCOL)
     os.replace(tmp, f)
     old = sorted(KEEP.DIR.glob("answers-*.pickle"), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP_FILES:]
     for p in old:
@@ -127,8 +131,14 @@ def put(career, key, value) -> None:
 
 
 def ready(career, key) -> bool:
-    """Whether an answer is already kept (in memory or read back from disk)."""
+    """Whether an answer is already kept (in memory or read back from disk). The kept answers are read back from disk
+    first if they haven't been yet (asked before anything else, it said no to pages kept from the last start: the
+    helpers then worked them all out again, found 12 December)."""
+    stamp = (id(career.matches), len(career.matches), getattr(career, "count_fielding", True))
     box = getattr(career, "_kept", None)
+    if box is None or box["stamp"] != stamp:
+        kept(career, ("_box",), lambda: True)
+        box = getattr(career, "_kept", None)
     return box is not None and key in box["values"]
 
 

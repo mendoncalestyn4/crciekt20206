@@ -31,7 +31,9 @@ NAME = "Cricket Captain Stats Pack"
 IDLE_STOP = 60        # seconds after the last window closes
 FIRST_WAIT = 180      # seconds to wait for the first window before giving up on it
 SAY_WHY_AFTER = 20    # seconds: still not closed, so what each part is doing goes into program.log
-CLOSE_ANYWAY_AFTER = 40   # seconds: by then it has stopped answering and kept its work, so it closes regardless
+CLOSE_ANYWAY_AFTER = 180  # seconds: by then it has stopped answering and kept its work, so it closes regardless
+                          # (was 40: saving a big career's work could take longer on a slow PC, and was cut off,
+                          # so the next start worked it all out again; found 12 December)
 
 
 def build_info() -> dict:

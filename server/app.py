@@ -1360,18 +1360,29 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             last = max(i for i, (k, _) in enumerate(steps) if k != "player")   # everyone else comes after it
             tail = [x for _, x in steps[last + 1:]]
             steps = steps[:last + 1]
-        # the helpers start at once on the other cores (your teams' other players first, then the sums every page
-        # shares, then everyone else), while this core does your team, your squad, the possible newcomers and every
-        # page as it first opens
+            # a page already kept from an earlier start is ready: never handed to a helper to work out again (found
+            # 12 December: after closing and opening again, the helpers worked out every player's page afresh, so the
+            # getting-ready bar ran again for many minutes)
+            if first or tail:
+                ready = {p for p in first + tail if _player_ready(c, p)}
+                first, tail = [p for p in first if p not in ready], [p for p in tail if p not in ready]
+                WARM["done"] += len(ready)
+        # the helpers start once your team's own page is ready (your answer of 12 December: My team first, then its
+        # players, then everyone else; starting them at once took the cores My team needed): your teams' other players
+        # first, then the sums every page shares, then everyone else, while this core does your squad, the possible
+        # newcomers and every page as it first opens
         helping = (threading.Thread(target=_helped, args=(c, first + tail, n_help, gen, len(first)), daemon=True)
                    if first or tail else None)
-        if helping:
+        mine_at = max((i for i, (k, _) in enumerate(steps) if k == "myteam"), default=-1)
+        if helping and mine_at < 0:
             helping.start()
         for i, (kind, x) in enumerate(steps):
             while ASKING[0] > 0 and WARM["gen"] == gen:
                 time.sleep(0.05)
             if WARM["gen"] != gen or site.career() is not c:   # new matches or another career: started again
                 return
+            if helping and i == mine_at + 1 and mine_at >= 0:
+                helping.start()
             try:
                 _do(c, kind, x)
             except Exception:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
@@ -1379,9 +1390,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             WARM["done"] += 1
             if i % 25 == 24:
                 try:
-                    save_kept(c, every=60)
+                    save_kept(c, every=120)
                 except Exception:  # noqa: BLE001 - a full disk: kept in memory, worked out again next start
                     pass
+        if helping and not helping.is_alive() and helping.ident is None:   # (a plan with nothing after My team)
+            helping.start()
         if helping:
             helping.join()
         try:
@@ -1489,7 +1502,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     missed += [p for p in batch if p not in back]
                     WARM["done"] += len(batch) - sum(p not in back for p in batch)
                     if got % 10 == 0:
-                        save_kept(c, every=60)
+                        save_kept(c, every=120)
             HELPERS[0] = None
             _here(c, missed, gen)
         except Exception:  # noqa: BLE001 - no helpers (a locked-down PC): the rest is done here, one at a time
@@ -1576,7 +1589,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     # pages worked out as you open them are kept on disk too (at most once a minute)
                     c = site.career()
                     if c is not None:
-                        await anyio.to_thread.run_sync(lambda: save_kept(c, every=60))
+                        await anyio.to_thread.run_sync(lambda: save_kept(c, every=120))
                     if ASKING[0] == 0 and not DCSTATE["busy"]:   # the weekly full recheck, only while idle
                         asyncio.get_running_loop().run_in_executor(None, _weekly_recheck)
                 hub.publish({"type": "checked", "at": time.time(), "folders": len(site.folders())})

@@ -146,6 +146,52 @@ def test_ready_means_ready_even_when_a_helper_skips_a_page(tmp_path, monkeypatch
         live.stop()
 
 
+def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch):
+    """Found 12 December (the owner: "once I exit the loading already done won't happen again, but it was happening
+    again"): after closing and opening again, every player's page was handed to the helper cores to work out afresh.
+    Opened again, nothing kept is worked out a second time, and the bar is full at once."""
+    monkeypatch.setenv("STATS_PACK_HELPERS", "2")
+    store, folder, _ = make_pc(tmp_path, team="India", files=FIXTURES[:8])
+    from server import playerpage
+    from server.app import create_app
+
+    def ready(live):
+        end = time.time() + 600
+        while time.time() < end:
+            w = live.json("/api/warmup")
+            if w["total"] and not w["busy"]:
+                return w
+            time.sleep(0.3)
+        raise AssertionError(f"never ready: {w}")
+    live = Live(create_app(store, watch_every=0.5))
+    try:
+        ready(live)
+    finally:
+        live.stop()                                   # closing keeps what was worked out
+    # opened again: what is handed to the helper cores, and what is worked out here, are both noted
+    import concurrent.futures as CF
+    handed: list = []
+
+    class Pool(CF.ProcessPoolExecutor):
+        def submit(self, fn, *a, **k):
+            handed.append(getattr(fn, "__name__", str(fn)))
+            return super().submit(fn, *a, **k)
+    monkeypatch.setattr(CF, "ProcessPoolExecutor", Pool)
+    made = []
+    real = playerpage.page
+    monkeypatch.setattr(playerpage, "page", lambda *a, **k: (made.append(a[1]), real(*a, **k))[1])
+    t = time.time()
+    live = Live(create_app(store, watch_every=0.5))
+    try:
+        w = ready(live)
+        assert w["done"] == w["total"]
+        assert made == [], f"worked out again: {made[:5]}"
+        assert "players" not in handed, "players' pages handed to the helpers again"
+        assert time.time() - t < 60
+    finally:
+        live.stop()
+
+
 def test_the_ready_to_read_copy_of_a_career_is_the_career_itself(tmp_path):
     """The second start reads the career from its ready-to-read copy: identical to reading it afresh; and a career
     whose file changed (a new match) is read afresh, never from the old copy."""
