@@ -9,6 +9,7 @@ installing a new version of the site never touches them.
 from __future__ import annotations
 
 import copy
+import io
 import json
 import os
 import shutil
@@ -182,6 +183,16 @@ def read_json(path: Path, fresh: bool = False):
 
 def _slug(name: str) -> str:
     return re.sub(r"[^\w\- ]+", "_", name).strip() or "career"
+
+
+def _parts_read_back(data: bytes) -> bool:
+    """Every part of a career file opens and reads back undamaged (each part checked against its own checksum)."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            return zf.testzip() is None
+    except (zipfile.BadZipFile, OSError, ValueError):
+        return False
 
 
 class CareerStore:
@@ -421,7 +432,10 @@ class CareerStore:
             made = self.backup(name, now, note)
             try:
                 got = made.read_bytes()
-                if got == want and Career.is_pack(got) and len(Career.from_pack(got).matches) >= 0:
+                # read back as the same career: the very bytes of the career's own file, a career file, and every
+                # part of it opening with nothing damaged (each part's own check). Rebuilding the whole career from it
+                # as well took 9 seconds on a big career for nothing more (12 December): its bytes are the career's.
+                if got == want and Career.is_pack(got) and _parts_read_back(got):
                     return made, ""
             except Exception:  # noqa: BLE001 - a backup that can't be read back: made again
                 pass

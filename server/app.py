@@ -525,10 +525,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             made, why = site.store.checked_backup(name, note="before-data-check")
             if why:
                 problems.add("server", "backups", why, career=name)
-            career, settings = site.store.load(name)
+            # the career already open (never read from disk again), changed, saved, and kept open as it is
+            career = site.raw(name)
+            settings = site.settings(name)
+            if career is None or settings is None:
+                career, settings = site.store.load(name)
             new = career.with_fixes(fixes)
             site.store.save(new, settings)
-            site.forget(name)
+            site.keep(name, new)
             DCSTATE.update(busy=False, done=message, error="", at=time.time())
             hub.publish({"type": "datacheck", "career": name, "message": message})
             asyncio.run_coroutine_threadsafe(_rewarm(), LOOP[0]) if LOOP[0] else None

@@ -116,6 +116,27 @@ def test_leave_out_and_count_back(pc):
     assert len(store.load("My career")[0].matches) == n
 
 
+def test_a_change_starts_from_the_open_career_and_keeps_it_open(pc, monkeypatch):
+    """Found 12 December (a change took about 40 seconds on the owner's old save): the career was read from disk
+    again before the change and again after it, and the backup was rebuilt into a whole career to check it. Now the
+    change starts from the career already open, keeps the changed one open, and the backup checks its parts."""
+    s, store = pc
+    site = s.app.state.site
+    c = site.career()
+    mid = c.matches.match_id.iloc[0]
+    reads = []
+    real = store.load
+    monkeypatch.setattr(store, "load", lambda name: (reads.append(name), real(name))[1])
+    monkeypatch.setattr(Career, "from_pack", classmethod(lambda cls, data: (_ for _ in ()).throw(AssertionError("rebuilt"))))
+    s.post("/api/datacheck", dict(action="leave_out", match_id=mid))
+    assert wait_done(s)["error"] == ""
+    after = site.career()
+    assert reads == [] and mid not in set(after.matches.match_id) and mid in after.fixes.exclude
+    assert any("before-data-check" in f.name for f, _ in store.backups("My career"))
+    monkeypatch.undo()
+    assert mid in store.load("My career")[0].fixes.exclude          # (saved as well)
+
+
 def test_shared_name_split_by_itself_undone_and_split_again(tmp_path):
     """Two different players printed the same way, for two teams in one competition and season: kept apart by
     themselves; undoing it keeps them as one (your choice, saved); splitting again puts it back."""

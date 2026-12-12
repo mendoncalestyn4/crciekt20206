@@ -95,6 +95,22 @@ class Site:
         self.current_name = name
         L.write_atomic(self.store.root / "last.json", json.dumps({"career": name}))
 
+    def raw(self, name: str) -> Career | None:
+        """The career as read (before your schedule's home and away), from memory when it's open: a Data check
+        change starts from it instead of reading it from disk again."""
+        self.career(name)
+        with self._lock:
+            hit = self._careers.get(name)
+            return hit[1] if hit is not None else None
+
+    def keep(self, name: str, career: Career) -> None:
+        """A career just saved (a Data check change): kept in memory as it is, never read back from disk again."""
+        career.count_fielding = False
+        career.name = name
+        with self._lock:
+            self._careers[name] = (self._sig(name), career)
+            self._venues.pop(name, None)
+
     def forget(self, name: str) -> None:
         """Drop a career from memory (its file changed under us, e.g. after a sync)."""
         with self._lock:
