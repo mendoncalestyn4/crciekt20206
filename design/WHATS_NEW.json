@@ -1,6 +1,7 @@
 [
   {
     "notes": [
+      "Settings → All features: every feature of the site, what it's for and where it is, one click to open it, with a search that understands other words and spelling mistakes (the search at the top finds features too).",
       "Opening the program again no longer gets everything ready again: what was worked out before is read back, so the bar fills in seconds (it redid every player before).",
       "My team is ready first, then your players, then everyone else; each format's first match page is ready early too.",
       "Fixtures → Add matches: pick the month and year, and each match's calendar opens on that month (one month on allowed); each later match opens after the one before.",

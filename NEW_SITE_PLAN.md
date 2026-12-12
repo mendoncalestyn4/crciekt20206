@@ -1906,3 +1906,10 @@ Asked and answered before building (the owner's answers in brackets); each line:
   parts instead of rebuilding the career; the open career is reused), `test_a_change_starts_from_the_open_career_and_keeps_it_open`;
   each competition's match ratings got ready right after your team; an old link to a player not in the career is
   said on the page as a normal answer (browser page `/players/Nobody Here`, no console error).
+- **Settings → All features** (asked first: a Settings tab; a click opens it; the top search finds features too; the
+  search built in, no internet): built (`web/src/features.ts`, `web/src/kit/smart.ts`, `web/src/pages/Features.tsx`,
+  the top search in `web/src/shell/Finder.tsx`), 113 features; checked by
+  `test_all_features_lists_every_page_and_tab_and_each_opens_there` (every tab of every page listed, every entry
+  opens its page and tab) and `test_the_feature_search_understands_other_words_and_mistakes` (misspellings, other
+  words, phrases, odd input, each search under a tenth of a second); every feature opened on the owner's save in
+  light and the night look (224 openings, 0 problems).
