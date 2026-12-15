@@ -1500,9 +1500,12 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool) -> di
             views.append(dict(
                 key="newball", label="New ball",
                 cols=[_col("innings", "Inns"), _col("overs", "Overs", "x"), _col("wickets", "Wkts"),
+                      _col("per_innings", "Wkts an inns", "n", 2), _col("strike_rate", "SR", "n", 1, "Balls a wicket"),
+                      _col("top_pct", "Top 3", "n", 0, "Share of their wickets that were nos. 1 to 3", "%"),
                       *swap(avg_econ("usual", "The usual", "Main bowlers doing that job here"))],
-                rows=SG.rows(nb, ["slot", "label", "innings", "overs", "wickets", "average", "usual_average", "avg_vs_usual",
-                                  "economy", "usual_economy", "econ_vs_usual", "small"]),
+                rows=SG.rows(nb, ["slot", "label", "innings", "overs", "wickets", "per_innings", "strike_rate", "top_pct",
+                                  "average", "usual_average", "avg_vs_usual", "economy", "usual_economy", "econ_vs_usual", "small"]),
+                verdict=BI.new_ball_verdict(nb, t20),
                 shows=(("Never opened the bowling here. " if "new" not in set(nb.slot) else "")
                        + " ".join((f"{r['label']}: {lead_val} {fmt(r[lead_val], lead_dec)} in {count(r['innings'], 'innings', 'innings')} "
                                    f"against the usual {fmt(r['usual_' + lead_val], lead_dec)} ({words(r[('econ' if t20 else 'avg') + '_vs_usual'], lead_dec)})."

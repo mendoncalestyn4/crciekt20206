@@ -200,6 +200,7 @@ export function PlayerView() {
             ["Strike rate", f1(b.kpis.strike_rate), b.kpis.strike_rate == null ? undefined : howOf(`${b.kpis.runs} runs ÷ ${b.kpis.balls} balls × 100 = ${f1(b.kpis.strike_rate)}`, b.kpis.innings)],
             ["High score", b.kpis.high_score], ["100s / 50s", `${b.kpis.hundreds} / ${b.kpis.fifties}`]]} note={NP.batKpiNote(b, scope)} />
             : <Tile span={12}><div className="plain">No innings in {scope}: tick another format above. Their batting everywhere is below.</div></Tile>}
+          {b && <Glance kind="bat" d={d} />}
           {c && c.last10.length > 1 && <Tile span={12} title={`Last ${c.last10.length} innings`} right="every competition" note={NP.lastInningsNote(c)}>
             <div className="row2" style={{ flexWrap: "wrap", gap: 10 }}><span className="l5" style={{ height: 40 }}>{c.last10.map((r, i) => (
               <i key={i} className={r >= 50 ? "g" : ""} style={{ height: Math.max(3, Math.min(40, (r / Math.max(...c.last10, 1)) * 40)) }} title={String(r)} />))}</span>
@@ -220,6 +221,7 @@ export function PlayerView() {
             ["Strike rate", f1(w.kpis.strike_rate), w.kpis.strike_rate == null ? undefined : howOf(`${w.kpis.balls} balls ÷ ${w.kpis.wickets} wickets = ${f1(w.kpis.strike_rate)}`, w.kpis.innings)],
             ["Best", w.kpis.best], ["4+ hauls", w.kpis.hauls]]} note={NP.bowlKpiNote(w, scope)} />
             : <Tile span={12}><div className="plain">Hasn't bowled in {scope}: tick another format above. Their bowling everywhere is below.</div></Tile>}
+          {w && <Glance kind="bowl" d={d} />}
           <Tile span={12} title="Bowling · every competition" note={NP.recordNote("bowl")}>
             {d.bowl_table ? <RecordTable t={d.bowl_table} /> : <Missing why={d.missing.bowl_table ?? "Hasn't bowled."} />}
             <div className="note">Same columns in every competition. Maidens are only printed on longer-format scorecards and dot balls only on T20 and
@@ -351,6 +353,33 @@ export function PlayerView() {
   );
 }
 
+/** Where to use them, at a glance near the top of the Batting and Bowling tabs (the owner, 15 December: the best
+ *  position, first or second innings and new ball or later were there but far down the page): each line with a
+ *  button down to its full box. */
+function Glance({ kind, d }: { kind: "bat" | "bowl"; d: PlayerPage }) {
+  const down = (title: string) => {
+    const t = [...document.querySelectorAll(".t .tt")].find((e) => (e.textContent ?? "").startsWith(title));
+    t?.closest(".t")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const inn = kind === "bat" ? d.bat_innings : d.bowl_innings;
+  const normal = inn?.views.find((v) => v.key === "normal");
+  const nb = inn?.views.find((v) => v.key === "newball");
+  const pos = kind === "bat" ? d.batting?.positions : null;
+  const lines: [string, string, string][] = [];
+  if (pos?.best_position) lines.push(["Where to bat them", pos.best ?? `best at no. ${pos.best_position}`, "At each batting position"]);
+  if (normal?.shows) lines.push([kind === "bat" ? "First or second innings" : "Bowling first or second", normal.shows, "Innings by innings"]);
+  if (nb) lines.push(["New ball or later", nb.verdict || nb.shows, "Innings by innings"]);
+  if (!lines.length) return null;
+  return (
+    <Tile span={12} title={kind === "bat" ? "Where to bat them" : "When to bowl them"} right="at a glance" note={<p>The short answer from the boxes further down this tab, each with a button to the full box.</p>}>
+      {lines.map(([k, v, to]) => (
+        <div key={k} className="row2 glance" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
+          <b>{k}:</b><span className="plain" style={{ flex: 1, minWidth: 260 }}>{v}</span>
+          <button className="btn quiet sm" onClick={() => down(to)}>See it ↓</button></div>))}
+    </Tile>
+  );
+}
+
 /** The parts of the page each tab shows (server/playerpage.py PIECES): a tab waits until all of them are in. */
 const TAB_PARTS: Record<string, string[]> = {
   Overview: ["card", "winners", "share", "profile", "each.profile", "marks", "journey"],
@@ -401,6 +430,7 @@ function InningsTile({ x, sfx = "" }: { x: ByInnings; sfx?: string }) {
           {v.cols.map((c) => <Cell key={c.k} c={c} v={r[c.k]} />)}</tr>)}
           {v.total && <tr className="tot" data-parts={v.total_parts ? JSON.stringify(v.total_parts) : undefined}><td><Name p="All" px={19} /></td>{v.cols.map((c) => <Cell key={c.k} c={c} v={v.total![c.k]} />)}</tr>}</tbody></table>
       {x.note && v.key !== "normal" && <div className="note">{x.note}</div>}
+      {v.verdict && <div className="plain"><b>{v.verdict}</b></div>}
       <Explain shows={v.shows} for_={v.for_} />
       {x.rule && <div className="note">{x.rule}</div>}
     </Tile>

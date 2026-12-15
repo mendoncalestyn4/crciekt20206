@@ -271,16 +271,45 @@ def new_ball(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, 
     sl = slots(career, ids, kind) if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
     me, main = w[w.player == name], w[w.main]
+    # who they got out in each innings (for the share of top-order wickets: nos. 1 to 3)
+    got = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.out & (career.batting.bowler == name)]
+    top_at = got.assign(top=got.position <= 3).groupby(["match_id", "innings_no"]).top.sum()
     rows = []
     for key, lab, pick in (("new", "Opening the bowling", lambda d: d.order <= 2), ("later", "Later on", lambda d: d.order > 2)):
         g = me[pick(me)]
         if g.empty:
             continue
         f, u = _figs(g), _figs(main[pick(main)])
+        top = int(top_at.reindex(pd.MultiIndex.from_frame(g[["match_id", "innings_no"]])).fillna(0).sum())
         rows.append(dict(slot=key, label=lab, innings=f["innings"], overs=f["overs"], wickets=f["wickets"],
                          average=f["average"], economy=f["economy"], usual_average=u["average"], usual_economy=u["economy"],
+                         strike_rate=f["balls"] / f["wickets"] if f["wickets"] else np.nan,
+                         per_innings=f["wickets"] / f["innings"] if f["innings"] else np.nan,
+                         top_pct=100 * top / f["wickets"] if f["wickets"] else np.nan,
                          small=f["innings"] < SMALL))
     return pd.DataFrame(rows)
+
+
+def new_ball_verdict(nb: pd.DataFrame, t20: bool) -> str:
+    """One line: are they a new-ball bowler, better later, or the same either way (the owner, 15 December). Judged on
+    the average (economy in T20), each against the usual for that job, from enough innings both ways."""
+    if nb.empty:
+        return ""
+    by = nb.set_index("slot")
+    lead, usual = ("economy", "usual_economy") if t20 else ("average", "usual_average")
+    if "new" not in by.index:
+        return "Verdict: they have only come on later so far; never tried with the new ball here."
+    if "later" not in by.index:
+        return "Verdict: a new-ball bowler; they have always opened the bowling here."
+    n, l = by.loc["new"], by.loc["later"]
+    if n.small or l.small or pd.isna(n[lead]) or pd.isna(l[lead]):
+        return f"Verdict: not enough innings both ways yet ({SMALL} or more each, with wickets)."
+    rel_n, rel_l = (n[usual] - n[lead]) / n[usual], (l[usual] - l[lead]) / l[usual]   # + is better than the usual
+    if rel_n - rel_l >= 0.1:
+        return "Verdict: give them the new ball; they're better opening the bowling than coming on later."
+    if rel_l - rel_n >= 0.1:
+        return "Verdict: bring them on later; they're better first change or after than with the new ball."
+    return "Verdict: as good either way; use them where the side needs them."
 
 
 def dots(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w: pd.DataFrame | None = None) -> pd.DataFrame:

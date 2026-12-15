@@ -1539,3 +1539,27 @@ def test_player_tags_say_what_kind_of_player_and_why(every):
     p = c.batting.groupby("player").match_id.nunique().idxmax()
     d = every.json(f"/api/player?name={p}")
     assert d["role"] is not None and isinstance(d["role"].get("more"), list)
+
+
+def test_new_ball_or_later_says_its_verdict(every):
+    """The owner, 15 December: should a bowler take the new ball or come on later. The New ball view shows the strike
+    rate, wickets an innings and the share of top-order wickets each way, and a one-line verdict."""
+    import pandas as pd
+    from ccstats import byinnings as BI
+    nb = pd.DataFrame([dict(slot="new", average=20.0, usual_average=30.0, economy=4.0, usual_economy=5.0, small=False),
+                       dict(slot="later", average=33.0, usual_average=33.0, economy=5.0, usual_economy=5.0, small=False)])
+    assert "new ball" in BI.new_ball_verdict(nb, False).lower()
+    nb.loc[0, "average"], nb.loc[1, "average"] = 32.0, 22.0
+    assert "later" in BI.new_ball_verdict(nb, False).lower()
+    assert "only come on later" in BI.new_ball_verdict(nb[nb.slot == "later"], False)
+    c = every.app.state.site.career()
+    w = c.bowling[(c.bowling.balls > 0)].groupby("player").match_id.nunique().sort_values(ascending=False)
+    seen = False
+    for p in w.index[:15]:
+        d = every.json(f"/api/player?name={p}")
+        for v in (d.get("bowl_innings") or {}).get("views", []):
+            if v["key"] == "newball":
+                seen = True
+                assert v["verdict"].startswith("Verdict:")
+                assert {"per_innings", "strike_rate", "top_pct"} <= {c_["k"] for c_ in v["cols"]}
+    assert seen
