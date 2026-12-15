@@ -14,7 +14,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import deep as D
 from ccstats import leaders as L
-from ccstats.stats import Scope, ordinal
+from ccstats.stats import KIND, Scope, ordinal
 
 from . import styleguide as SG
 from .cache import kept
@@ -55,6 +55,8 @@ def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
     picked_venues = [v for v in L.VENUES if v in set(_list(q, "venues"))]
     picked_opps = [t for t in teams if t in set(_list(q, "opps"))]                     # stage 5: against these teams
     result = q.get("result", "") if q.get("result", "") in RESULTS else ""            # stage 5: wins, defeats, chases
+    innings_all = innings_choices(here, disc)                                          # 15 Dec: 1st/2nd, Tests 1st to 4th
+    picked_innings = [i for i in innings_all if i["id"] in set(_list(q, "inns"))]
     single = q.get("single") == "1" and disc == "Batting"
     picked_groups = [g for g in L.GROUPS if g in set(_list(q, "pos"))] if disc == "Batting" and not single else []
     picked_single = sorted({int(x) for x in _list(q, "posn") if x.isdigit() and 1 <= int(x) <= 11}) if single else []
@@ -67,7 +69,8 @@ def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
     only = tuple(sorted(set(_list(q, "only"))))
     scope = Scope(sections=ticked, seasons=picked_seasons, events=picked_events,
                   positions=L.positions_of(picked_groups, picked_single),
-                  venues=[L.VENUES[v] for v in picked_venues], teams=picked_teams, opponents=picked_opps, result=result)
+                  venues=[L.VENUES[v] for v in picked_venues], teams=picked_teams, opponents=picked_opps, result=result,
+                  innings=[int(i["id"]) for i in picked_innings])
     key = ("statbystat", repr(scope), disc, q.get("stat", ""), view, top, minimum, only, q.get("measure", ""),
            q.get("find", ""), tuple(mine))
     picks = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
@@ -75,10 +78,11 @@ def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
                  events=events, picked_events=picked_events, teams=teams, picked_teams=picked_teams,
                  venues=list(L.VENUES), picked_venues=picked_venues, groups=L.GROUPS if disc == "Batting" else [], picked_groups=picked_groups,
                  single=single, picked_single=picked_single, view=view, tops=list(TOPS), top=top,
-                 picked_opps=picked_opps, results=[dict(id=k, label=v) for k, v in RESULTS.items()], result=result)
+                 picked_opps=picked_opps, results=[dict(id=k, label=v) for k, v in RESULTS.items()], result=result,
+                 innings=innings_all, picked_innings=[i["id"] for i in picked_innings])
     body = kept(career, key, lambda: _board(career, scope, disc, q, view, top, minimum, only, mine, ticked,
                                             picked_events, picked_seasons, picked_teams, picked_venues,
-                                            picked_groups, picked_single))
+                                            picked_groups, picked_single, picked_innings))
     return SG.clean({**picks, **body})
 
 
@@ -95,6 +99,25 @@ def _where(groups, single, venues) -> str:
     return where
 
 
+def innings_choices(matches, disc: str) -> list[dict]:
+    """Which innings of the match can be picked: in one-day and T20 cricket batting (or bowling) first or second; once
+    a Test or first-class competition is ticked, the 1st to the 4th innings."""
+    four = matches.format.map(lambda f: KIND.get(f, "t20")).eq("multi").any() if len(matches) else False
+    if four:
+        return [dict(id=str(n), label=f"{ordinal(n)} innings") for n in (1, 2, 3, 4)]
+    verb = "Batting" if disc == "Batting" else "Bowling"
+    return [dict(id="1", label=f"{verb} first"), dict(id="2", label=f"{verb} second")]
+
+
+def _innings_said(picked: list[dict]) -> str:
+    """", batting first" or ", in the 1st / 3rd innings": the innings picked, as the page says them."""
+    if not picked:
+        return ""
+    if picked[0]["label"].endswith("innings"):
+        return ", in the " + " / ".join(i["label"] for i in picked)
+    return ", " + " / ".join(i["label"].lower() for i in picked)
+
+
 def _against(scope) -> str:
     """", against Australia / England, in wins": the stage 5 filters as the page says them."""
     out = ""
@@ -106,7 +129,7 @@ def _against(scope) -> str:
 
 
 def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, events, seasons, teams, venues,
-           groups, single) -> dict:
+           groups, single, innings=()) -> dict:
     best = view == "Best"
     b = L.board(career, scope, disc, q.get("stat", ""), best=best, minimum=minimum, only=only,
                 measure=q.get("measure", "all"))
@@ -119,7 +142,7 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
                      minimum=dict(options=[dict(v=v, label="Anyone" if v == 0 else f"{v}+ {unit}") for v in b.options],
                                   value=b.minimum),
                      names=names, find=find, only=[p for p in only if p in set(names)])
-    where = _where(groups, single, venues) + _against(scope)
+    where = _where(groups, single, venues) + _innings_said(list(innings)) + _against(scope)
     title = " + ".join(ticked) + (" (each against its own average)" if len(ticked) > 1 else "")
     if events:
         title += " · " + ", ".join(events)

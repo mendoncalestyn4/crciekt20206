@@ -43,6 +43,7 @@ class Scope:
     how_out: list[str] = field(default_factory=list)  # batting only: innings ending this way ("not out" included)
     opponents: list[str] = field(default_factory=list)  # only rows against these teams (empty = any) (stage 5)
     result: str = ""  # only rows in matches the player's side "won", "lost", or was "chasing" in (stage 5)
+    innings: list[int] = field(default_factory=list)  # only these innings of the match, 1-4 (empty = any); the baseline too
     only: tuple = ()  # only these matches (empty = any): an April-to-March year of one competition, when formats are ticked together
 
     def match_ids(self, matches: pd.DataFrame) -> pd.Index:
@@ -215,6 +216,8 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
         bat = bat[bat.position.isin(scope.positions)]
     if scope.how_out:  # innings that ended this way only (the baseline too)
         bat = bat[bat.how_out.isin(scope.how_out)]
+    if scope.innings:  # these innings of the match only (the baseline too: a 4th innings is set against 4th innings)
+        bat = bat[bat.innings_no.isin(scope.innings)]
     bat_scope = bat
     if scope.team:
         bat_scope = bat_scope[bat_scope.team == scope.team]
@@ -263,6 +266,8 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
 
     # ---------------- bowling
     all_bowl = _rows(career.bowling[career.bowling.match_id.isin(ids)], scope, matches)
+    if scope.innings:  # bowling in these innings of the match only (the baseline too)
+        all_bowl = all_bowl[all_bowl.innings_no.isin(scope.innings)]
     bowl = all_bowl
     if scope.team:
         bowl = bowl[bowl.team == scope.team]

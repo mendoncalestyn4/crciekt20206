@@ -14,7 +14,7 @@ import pytest
 from ccstats import deep as D
 from ccstats.competitions import ordered as in_order
 from ccstats.loader import Career
-from ccstats.stats import Scope, player_tables, rank, stat_definitions
+from ccstats.stats import KIND, Scope, player_tables, rank, stat_definitions
 from server import leaderspage as LP
 from serverkit import FIXTURES
 
@@ -229,3 +229,41 @@ def test_records_timeline_best_games_and_junk(career):
         assert x["ticked"] and x["season"] == "" and x["top"] == "10" and x["team"] in x["teams"]
         assert x["timeline"]["pick"] in x["timeline"]["names"]
     assert not any("catch" in t["title"].lower() for g in d["groups"] for t in g["tables"])   # no fielding records
+
+
+def test_the_innings_pick_counts_only_that_innings_of_the_match(career):
+    """15 Dec, the owner: figures batting or bowling first or second, and in Tests the 1st to the 4th innings apart.
+    The leader's runs and wickets with an innings picked, added up again from those innings only; the choices follow
+    the format; the page says which innings it is counting."""
+    kinds = career.matches.groupby("section").format.first()
+    seen_four = seen_two = False
+    for sec in _sections(career):
+        four = KIND.get(kinds[sec]) == "multi"
+        d = LP.stat_by_stat(career, dict(section=sec, disc="Batting", stat="runs", min="0"), [])
+        ids = [i["id"] for i in d["innings"]]
+        assert ids == (["1", "2", "3", "4"] if four else ["1", "2"])
+        if not four:
+            assert [i["label"] for i in d["innings"]] == ["Batting first", "Batting second"]
+            b = LP.stat_by_stat(career, dict(section=sec, disc="Bowling", stat="wickets", min="0"), [])
+            assert [i["label"] for i in b["innings"]] == ["Bowling first", "Bowling second"]
+        m = set(career.matches[career.matches.section == sec].match_id)
+        for n in ids:
+            d = LP.stat_by_stat(career, dict(section=sec, disc="Batting", stat="runs", min="0", inns=n), [])
+            assert d["picked_innings"] == [n]
+            if d.get("bars"):
+                top = d["bars"]["rows"][0]
+                b = career.batting[career.batting.match_id.isin(m) & career.batting.did_bat & (career.batting.innings_no == int(n))]
+                assert top["value"] == b[b.player == top["player"]].runs.sum() == b.groupby("player").runs.sum().max()
+                said = d["statdef"]["note"]
+                assert (f"in the {n}" in said) if four else (("batting first" if n == "1" else "batting second") in said)
+                seen_four |= four
+                seen_two |= not four
+            w = LP.stat_by_stat(career, dict(section=sec, disc="Bowling", stat="wickets", min="0", inns=n), [])
+            if w.get("bars"):
+                top = w["bars"]["rows"][0]
+                b = career.bowling[career.bowling.match_id.isin(m) & (career.bowling.innings_no == int(n))]
+                assert top["value"] == b[b.player == top["player"]].wickets.sum() == b.groupby("player").wickets.sum().max()
+    assert seen_four and seen_two
+    # junk in the address is ignored
+    sec = _sections(career)[0]
+    assert LP.stat_by_stat(career, dict(section=sec, inns="9|x"), [])["picked_innings"] == []

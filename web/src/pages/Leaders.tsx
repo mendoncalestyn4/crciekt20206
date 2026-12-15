@@ -41,7 +41,7 @@ export function LeadersHead({ on, crumb }: { on: number; crumb: ReactNode }) {
 }
 
 const KEYS = ["section", "seasons", "disc", "events", "teams", "venues", "pos", "single", "posn", "view", "top", "min", "find", "only", "stat", "measure",
-  "opps", "result"];
+  "opps", "result", "inns"];
 
 export function StatByStat() {
   const { career, noCareer, nation } = useShell();
@@ -86,6 +86,8 @@ export function StatByStat() {
             <Drop label="Against" all={d.teams} on={d.picked_opps ?? []} set={(v) => set({ opps: join(v) })} none="Every opponent" />
             {d.results && <Drop label="Result" all={d.results.map((r) => r.id || "all")} on={[d.result || "all"]} multi={false} keepOne
               say={(x) => d.results!.find((r) => (r.id || "all") === x)?.label ?? x} set={(v) => set({ result: v[0] === "all" ? "" : v[0]! })} />}
+            {d.innings && <Drop label="Innings" all={d.innings.map((i) => i.id)} on={d.picked_innings ?? []} none="Every innings"
+              say={(x) => d.innings!.find((i) => i.id === x)?.label ?? x} set={(v) => set({ inns: join(v) })} />}
             {d.disc === "Batting" && <>
               <Drop label="Batting positions" all={[...d.groups, ...Array.from({ length: 11 }, (_, i) => `No. ${i + 1}`)]}
                 on={d.single ? d.picked_single.map((n) => `No. ${n}`) : d.picked_groups} none="Every position"
