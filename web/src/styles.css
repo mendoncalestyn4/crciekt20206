@@ -973,3 +973,6 @@ small { font-size: max(var(--fmin), 0.83em); }
 .ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin-top: 6px; }
 details.more { margin-top: 12px; }
 details.more > summary { cursor: pointer; color: var(--soft); font: 500 15px Inter; }
+/* Match page · how the plan went: ✓ green, ✗ red */
+.plan-review td.mk { font-weight: 700; text-align: center; width: 32px; }
+.plan-review td.mk.ok { color: var(--win); } .plan-review td.mk.bad { color: var(--loss); }

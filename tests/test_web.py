@@ -983,13 +983,11 @@ def test_going_from_player_to_player_never_copies_a_box(browser, site):
 QUIET_ASKS = ("/api/warmup", "/api/problems", "/api/events", "/api/health", "/api/program")
 
 
-def test_every_kind_of_page_back_and_forth_then_left_open_and_scrolled(browser, site):
+def test_every_kind_of_page_back_and_forth_shows_every_box_once(browser, site):
     """The whole kind of bug behind the endless player page (15 December, "avoid the same kind of error again"), on
     every kind of page: going back and forth between pages of the same kind (another team, player, match, competition,
-    tab) shows every box once and the same boxes as the page opened fresh; a page left open once it's whole asks the
-    server nothing more (news and getting-ready lines aside); scrolling down never jumps back up."""
+    tab) shows every box once and the same boxes as the page opened fresh."""
     import collections
-    from urllib.parse import urlsplit
     live, _ = site
     c = live.app.state.site.career()
     m = c.matches
@@ -1034,6 +1032,22 @@ def test_every_kind_of_page_back_and_forth_then_left_open_and_scrolled(browser, 
         assert said == [], said
     finally:
         pg.close()
+    assert bad == [], bad
+
+
+@pytest.mark.weekly
+def test_every_page_left_open_stops_asking_and_scrolls_without_jumping(browser, site):
+    """The rest of that kind, on every page (the weekly run and before each version, so a normal run stays fast): a page
+    left open once it's whole asks the server nothing more (news and getting-ready lines aside), and scrolling down
+    never jumps back up."""
+    import collections
+    from urllib.parse import urlsplit
+    live, _ = site
+
+    def ready(pg):
+        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        pg.wait_for_timeout(300)
+    bad = []
     for u in PAGES:
         pg = browser.new_page(viewport={"width": 1440, "height": 900})
         asked: list[str] = []

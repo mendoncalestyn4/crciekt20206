@@ -265,7 +265,18 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         if c:
             sides.append(dict(team=side, best=[dict(player=p, figures=f) for p, f, _ in c["best"]],
                               worst=[dict(player=p, figures=f) for p, f, _ in c["worst"]]))
+    plans = []
+    for side in [t for t in mine if t in (row.home, row.away)]:
+        try:   # how the plan went (15 December): the match plan as it was before this match, against what happened
+            from ccstats import matchplan as MPL
+            from .cache import aim_fits
+            pv = kept(career, ("plan_review", match_id, side), lambda s_=side: MPL.plan_review(career, match_id, s_, aim_fits(career)))
+        except Exception as e:  # noqa: BLE001 - never stops the match page
+            pv = dict(team=side, none=f"Couldn't be worked out ({type(e).__name__}: {e})")
+        if pv:
+            plans.append(pv)
     return SG.clean(dict(
+        plans=plans,
         id=match_id, kicker=f"{name_of(row)}{series} · {row.date:%d %b %Y}", name=name_of(row), series=series.strip(" ·"),
         date=row.date, section=row.section, event=row.event, stage=row.stage or "", home=row.home, away=row.away,
         home_score=SG.score_of(career, match_id, row.home), away_score=SG.score_of(career, match_id, row.away),

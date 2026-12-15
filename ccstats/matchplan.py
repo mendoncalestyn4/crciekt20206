@@ -602,3 +602,114 @@ def _bowl_line(r) -> str:
         return ""
     w = int(r.wickets)
     return f"{w} wkt{'' if w == 1 else 's'}, econ {r.economy:.2f}"
+
+
+# --------------------------------------------------------------------------- how the plan went
+EARLY = {"t20": 15, "one": 20, "multi": 25}   # a batter "got early": out for fewer than this
+
+
+def plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
+    """After a match: the match plan as it would have looked before it (worked out again from that competition's
+    earlier games only) against what happened. Each point says what the plan said and how it went, marked ✓ (went the
+    plan's way), ✗ (didn't) or · (no call to judge). `fit_for(length)` hands over the score-to-aim fit (the one curve
+    of totals against wins is learned from every game of that length). None when there were too few games before it
+    (fewer than 3 of the competition, or the side's first game here)."""
+    mm = career.matches.set_index("match_id")
+    if match_id not in mm.index:
+        return None
+    r = mm.loc[match_id]
+    if team not in (r.home, r.away) or r.result_type == "no result":
+        return None
+    opp = r.away if r.home == team else r.home
+    m = career.matches
+    before = m[(m.section == r.section) & (m.date < r.date)]
+    mine_before = before[(before.home == team) | (before.away == team)]
+    if len(before) < 3 or mine_before.empty:
+        return None
+    ids = list(before.match_id)
+    kind = KIND.get(r.format, "t20")
+    venue = "neutral" if bool(r.neutral) else "home" if r.home == team else "away"
+    points: list[dict] = []
+    res = "won" if r.winner == team else "lost" if r.winner == opp else "drawn" if r.result_type == "draw" else "tied"
+
+    def point(what: str, said: str, went: str, mark: str):
+        points.append(dict(what=what, said=said, went=went, mark=mark))
+
+    # the toss
+    t = toss(career, ids, team, opp)[venue]
+    bf = r.batted_first == team
+    if t["call"] == "either":
+        point("Toss", "Either way: no clear edge.", f"{team} {'batted' if bf else 'bowled'} first and {res}.", "·")
+    else:
+        followed = (t["call"] == "bat") == bf
+        call = "Bat first" if t["call"] == "bat" else "Bowl first"
+        point("Toss", f"{call}.", f"{team} {'batted' if bf else 'bowled'} first ({'as the plan said' if followed else 'not as the plan said'}) "
+                                  f"and {res}.", "✓" if followed and res == "won" else "✗" if followed and res == "lost" else "·")
+    # the score to make / keep them to
+    inn = career.innings[career.innings.match_id == match_id]
+    first = inn[inn.innings_no == 1]
+    total = int(first.runs.iloc[0]) if len(first) else None
+    if total is not None:
+        if kind == "multi":
+            s = scores_multi(career, ids, team, opp)[venue]
+            if bf and s["won_with"] is not None:
+                ok = total >= s["won_with"]
+                point("Score to make", f"About {s['won_with']:.0f} in the first innings (what won batting first there).",
+                      f"{team} made {total}.", "✓" if ok else "✗")
+            elif not bf and s["lost_with"] is not None:
+                ok = total <= s["lost_with"]
+                point("Total to keep them to", f"Under {s['lost_with']:.0f} in their first innings.", f"{opp} made {total}.",
+                      "✓" if ok else "✗")
+        elif fit_for is not None:
+            from .aim import LENGTH
+            sl = scores_limited(fit_for(LENGTH.get(r.format, "t20")), r.section, team, opp).get(venue)
+            if sl:
+                if bf:
+                    ok = total >= sl["even"]
+                    point("Score to make", f"{sl['even']} for an even game, {sl['seventy']} for a 70% chance.",
+                          f"{team} made {total}.", "✓" if ok else "✗")
+                else:
+                    ok = total < sl["keep_even"]
+                    point("Total to keep them to", f"Under {sl['keep_even']} for an even chase, {sl['keep_seventy']} for a 70% chance.",
+                          f"{opp} made {total}.", "✓" if ok else "✗")
+    # their batters to get early, and their weakest
+    bar = EARLY[kind]
+    b = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]
+    k = key_players(career, ids, opp)
+
+    def scores_of(p):
+        x = b[b.player == p]
+        return x, " & ".join(f"{int(v)}{'' if o else '*'}" for v, o in zip(x.runs, x.out))
+    for label, d, want in (("Their key batters", k["key"], "early"), ("Their weakest batters", k["weak"], "early")):
+        for p in d.player:
+            x, said = scores_of(p)
+            if x.empty:
+                point(label, f"Get {p} {want}.", f"{p} didn't bat (or didn't play).", "·")
+                continue
+            got = bool((x.out & (x.runs < bar)).all())
+            point(label, f"Get {p} early.", f"{p} made {said}.", "✓" if got else "✗" if x.runs.max() >= 2 * bar else "·")
+    # your players who had to prove themselves
+    pr = must_prove(career, ids, team)
+    w = career.bowling[(career.bowling.match_id == match_id) & (career.bowling.balls > 0)]
+    for p in pr.player:
+        x, said = scores_of(p)
+        y = w[w.player == p]
+        if x.empty and y.empty:
+            point("Had to prove themselves", f"{p}.", f"{p} didn't play.", "·")
+            continue
+        bits = ([f"made {said}"] if len(x) else []) + ([f"took {int(y.wickets.sum())}/{int(y.runs.sum())}"] if len(y) else [])
+        good = (len(x) and x.runs.max() >= 2 * bar) or (len(y) and y.wickets.sum() >= (3 if kind != "multi" else 4))
+        bad = (len(x) == 0 or x.runs.max() < bar) and (len(y) == 0 or y.wickets.sum() == 0)
+        point("Had to prove themselves", f"{p}.", f"{p} {' and '.join(bits)}.", "✓" if good else "✗" if bad else "·")
+    # the suggested XI against the side picked
+    xi = suggested_xi(career, ids, team)
+    if xi["xi"]:
+        picked = set(career.batting[(career.batting.match_id == match_id) & (career.batting.team == team)].player)
+        same = [x["player"] for x in xi["xi"] if x["player"] in picked]
+        point("Suggested XI", f"{', '.join(x['player'] for x in xi['xi'])}.", f"{len(same)} of the 11 played.", "·")
+    judged = [p for p in points if p["mark"] != "·"]
+    hits = sum(p["mark"] == "✓" for p in judged)
+    return dict(match_id=match_id, team=team, opp=opp, result=res, venue=venue, points=points, hits=hits, judged=len(judged),
+                line=(f"{hits} of {len(judged)} call{'' if len(judged) == 1 else 's'} the plan made went its way" if judged
+                      else "No call of the plan to judge")
+                + f"; {team} {res}.")

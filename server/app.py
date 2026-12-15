@@ -38,7 +38,7 @@ from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
 from . import seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
-from .cache import _stamp as cache_stamp, kept, put as cache_put, ready as cache_ready, save as save_kept
+from .cache import _stamp as cache_stamp, aim_fits, kept, put as cache_put, ready as cache_ready, save as save_kept
 from .progress import progressive
 from . import quickcheck, warmers
 from .site import Site
@@ -1099,10 +1099,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         msgs, working = [], False
         for t in teams:
             if at_once and not cache_ready(c, ("inbox", t)):
-                progressive(c, ("inbox", t), lambda into, shown, t=t: DP.inbox(c, t), [], busy=_busy, wait=0)
+                progressive(c, ("inbox", t), lambda into, shown, t=t: DP.inbox(c, t, fit_for=aim_fits(c)), [], busy=_busy, wait=0)
                 working = True
                 continue
-            msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t))
+            msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t, fit_for=aim_fits(c)))
         msgs = [dict(m, read=m["id"] in state["read"]) for m in msgs if m["id"] not in state["removed"]]
         msgs.sort(key=lambda m: m["date"], reverse=True)   # stable: within a day, each team's own order
         out = dict(teams=teams, messages=styleguide.clean(msgs), unread=sum(not m["read"] for m in msgs))

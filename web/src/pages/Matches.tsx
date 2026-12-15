@@ -159,6 +159,18 @@ export function MatchView() {
               <div className="note">By match impact (as on the player pages): runs, with a strike-rate part in white-ball cricket; wickets worth the
                 competition's runs per wicket, with an economy part (no fielding is counted). Did least: of those who batted in the top seven or bowled.</div>
             </Tile>))}
+          {(d.plans ?? []).map((p) => (
+            <Tile span={12} key={`plan-${p.team}`} title={`📋 ${p.team}: how the plan went`} right={p.line ? `${p.hits} of ${p.judged} calls went its way` : undefined}
+              note={<p>The match plan of Opponent preview as it would have looked before this match (worked out again from this competition's earlier
+                games only), each point against what happened: ✓ went the plan's way, ✗ didn't, · nothing to judge (the plan said either way, or the
+                player didn't play). A batter is got early when out for under {"15 in T20 cricket, 20 in one-day cricket, 25 in multi-day cricket"}; a player
+                who had to prove themselves did so with twice that or 3 wickets (4 in multi-day cricket).</p>}>
+              {p.none ? <div className="plain">{p.none}</div> : <>
+                <div className="plain"><b><T>{p.line ?? ""}</T></b></div>
+                <table className="c plan-review"><thead><tr><th></th><th>The plan</th><th>Said</th><th>What happened</th></tr></thead><tbody>
+                  {(p.points ?? []).map((x, i) => <tr key={`${x.what}-${i}`}><td className={`mk ${x.mark === "✓" ? "ok" : x.mark === "✗" ? "bad" : ""}`}>{x.mark}</td>
+                    <td>{x.what}</td><td><T>{x.said}</T></td><td><T>{x.went}</T></td></tr>)}</tbody></table></>}
+            </Tile>))}
         </>}
         {tab === 1 && <Scorecard m={m} />}
         {tab === 2 && <>

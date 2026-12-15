@@ -109,8 +109,12 @@ def _result(career, team: str, ids) -> dict:
                 last=str(by_played(career, m).match_id.iloc[-1]) if len(m) else "")
 
 
-def inbox(career, team: str, series: int = 8) -> list[dict]:
-    """The latest news for `team`, newest first: {date, kind, title, body, player, match}."""
+PLAN_MATCHES = 5   # how the plan went: a message for each of the side's last 5 matches
+
+
+def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
+    """The latest news for `team`, newest first: {date, kind, title, body, player, match}. `fit_for` hands the
+    score-to-aim fit to "how the plan went" (matchplan.plan_review)."""
     rep = team_report(career, team)[:series]
     if not rep:
         return []
@@ -160,7 +164,21 @@ def inbox(career, team: str, series: int = 8) -> list[dict]:
             msgs.append(dict(date=when, kind="milestone", title=f"{r.player} needs {r.needed:,} for {r.next:,} {r.what}",
                              section=section, series=s["label"], player=r.player, match="",
                              body=f"{r.next:,} {r.what} in {section}: {r.needed:,} to go."))
-    rank = {"result": 0, "struggling": 1, "knocking": 2, "milestone": 3}
+    # how the plan went, after each of the side's last few matches (15 December)
+    from . import matchplan as MPL
+    last = career.matches[(career.matches.home == team) | (career.matches.away == team)].sort_values(["date", "match_id"]).tail(PLAN_MATCHES)
+    for r in last.itertuples():
+        try:
+            pv = MPL.plan_review(career, r.match_id, team, fit_for)
+        except Exception:  # noqa: BLE001 - one match that can't be judged never stops the news
+            pv = None
+        if not pv or not pv["judged"]:
+            continue
+        bits = [f"{p['what']}: {p['said'].rstrip('.')} → {p['went']}" for p in pv["points"] if p["mark"] != "·"][:3]
+        msgs.append(dict(date=str(r.date)[:10], kind="plan", title=f"How the plan went v {pv['opp']}: {pv['hits']} of {pv['judged']}",
+                         section=r.section, series="", player="", match=r.match_id,
+                         body=f"{pv['line']} " + " ".join(f"{b}" for b in bits)))
+    rank = {"result": 0, "plan": 1, "struggling": 2, "knocking": 3, "milestone": 4}
     msgs.sort(key=lambda x: (x["date"], -rank[x["kind"]]), reverse=True)
     for x in msgs:   # the same message keeps its id from one look to the next, so read and removed ones stay so
         x["team"] = team

@@ -174,3 +174,43 @@ def test_a_weak_spot_is_never_the_tail_anywhere(career):
                 ["South Africa"], ["South Africa"], [])
     rows = d["body"]["weak_spot"]["rows"] if d["body"].get("weak_spot") else []
     assert all(int(r["label"].split()[0][:-2]) <= 6 for r in rows)
+
+
+def test_how_the_plan_went_judges_the_plan_made_before_the_match(career):
+    """15 December: after a match, the match plan as it would have looked before it (from the competition's earlier
+    games only) against what happened; on the match page for your teams and in the Inbox."""
+    from ccstats import aim as AIM
+    from ccstats import depth as DP
+    from server import matchpage
+    fits = {}
+    fit_for = lambda n: fits.setdefault(n, AIM.model(career, n))   # noqa: E731
+    seen = 0
+    for sec in ("ODIs", "Indian Premier League", "Tests"):
+        ids, m = _sec(career, sec)
+        r = m.sort_values("date").iloc[-1]
+        pv = MP.plan_review(career, r.match_id, r.home, fit_for)
+        if pv is None:
+            continue
+        seen += 1
+        before = m[m.date < r.date]
+        # the plan is the one made before: the same calls as worked out from the earlier games alone
+        t = MP.toss(career, list(before.match_id), r.home, r.away)[pv["venue"]]
+        toss = next(p for p in pv["points"] if p["what"] == "Toss")
+        assert toss["said"].startswith({"bat": "Bat first", "bowl": "Bowl first", "either": "Either"}[t["call"]])
+        first = career.innings[(career.innings.match_id == r.match_id) & (career.innings.innings_no == 1)].runs.iloc[0]
+        for p in pv["points"]:
+            assert p["mark"] in ("✓", "✗", "·")
+            if p["what"] in ("Score to make", "Total to keep them to"):
+                assert f"made {first}." in p["went"]
+        assert pv["judged"] == sum(p["mark"] != "·" for p in pv["points"])
+        assert pv["hits"] == sum(p["mark"] == "✓" for p in pv["points"])
+        page = matchpage.page(career, r.match_id, [r.home], {})
+        assert [x["team"] for x in page["plans"]] == [r.home]
+        assert matchpage.page(career, r.match_id, ["Nobody"], {})["plans"] == []
+    assert seen >= 2
+    # never before a side's first game here, nor for a side not in the match
+    m = career.matches.sort_values("date")
+    assert MP.plan_review(career, m.match_id.iloc[0], m.home.iloc[0]) is None
+    assert MP.plan_review(career, m.match_id.iloc[-1], "Nobody") is None
+    msgs = [x for x in DP.inbox(career, "India", fit_for=fit_for) if x["kind"] == "plan"]
+    assert msgs and all(x["match"] and x["title"].startswith("How the plan went v ") for x in msgs)

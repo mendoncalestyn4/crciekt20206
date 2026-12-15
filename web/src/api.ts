@@ -154,6 +154,8 @@ export type WicketStep = { wicket: number; score: number; start: number; stand: 
 export type Wickets = { innings: { innings_no: number; team: string; total: string; all_out: boolean; label: string; steps: WicketStep[] }[];
   par: { wicket: number; par: number; innings: number }[] | null; section: string; shows: string; for_: string;
   is_: string; best: string; best_label: string; best_id?: string };
+export type PlanReview = { team: string; opp?: string; none?: string; line?: string; hits?: number; judged?: number;
+  points?: { what: string; said: string; went: string; mark: string }[] };
 export type MatchPage = {
   id: string; kicker: string; name: string; series: string; date: string; section: string; event: string; stage: string;
   home: string; away: string; home_score: string; away_score: string; result: string; player_of_match: string; rain: string; corrected?: string[]; guessed?: string[];
@@ -161,6 +163,8 @@ export type MatchPage = {
   checked?: { ok: boolean; problems: string[]; checks: string[]; unclear?: string[] };
   source: string; note: string; match: Match; report: string; excitement: Excitement | null; win: WinChance | null; wickets: Wickets;
   sides: { team: string; best: { player: string; figures: string }[]; worst: { player: string; figures: string }[] }[];
+  /** how the plan went (15 December): the match plan as it was before the match, against what happened */
+  plans?: PlanReview[];
   top_scores: { player: string; team: string; score: string; balls: number }[];
   best_bowling: { player: string; team: string; figures: string; overs: string }[];
 };
@@ -337,7 +341,7 @@ export type ScoutReport = { verdict: string; role?: string; overall?: number; ma
 export type DepthPlayer = { player: string; starts: boolean; rating: number | null; spinner: boolean; marks: number[]; games: number };
 export type Depth = { section: string; series: string; pool?: string; roles: { role: string; usual: number; starters: DepthPlayer[]; backups: DepthPlayer[];
   waiting: { player: string; side: string; gain: number | null; clears: boolean; bat: string; bowl: string; raw_bat: string; raw_bowl: string }[] }[] };
-export type InboxMsg = { date: string; kind: "result" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
+export type InboxMsg = { date: string; kind: "result" | "plan" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
   series: string; player: string; match: string };
 export type InboxItem = InboxMsg & { id: string; team: string; read: boolean };
 export type InboxPage = {

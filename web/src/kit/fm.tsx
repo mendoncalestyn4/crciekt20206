@@ -53,7 +53,7 @@ export function DepthRow({ p }: { p: DepthPlayer }) {
     </div>);
 }
 
-const ICON: Record<InboxMsg["kind"], string> = { result: "🏏", struggling: "⚠️", knocking: "🚪", milestone: "🎯" };
+const ICON: Record<InboxMsg["kind"], string> = { result: "🏏", plan: "📋", struggling: "⚠️", knocking: "🚪", milestone: "🎯" };
 
 /** One inbox message: new ones lit, read ones shaded; `onRemove` shows the ✕, `onOpen` marks it read. */
 export function Msg({ m, keep, read, onOpen, onRemove }: { m: InboxMsg; keep: string; read?: boolean; onOpen?: () => void; onRemove?: () => void }) {
