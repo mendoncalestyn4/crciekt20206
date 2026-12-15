@@ -192,6 +192,8 @@ export function PlayerView() {
         </>}
 
         {tab === "Batting" && <>
+          {/* each box below has a name of its own: three boxes sharing one ("ODIs") were copied on every redraw while the
+              page filled in, so the page grew without end and jumped while scrolling (your photo of 14 December) */}
           {b ? <KP items={[["Innings", b.kpis.innings], ["Runs", b.kpis.runs.toLocaleString("en-GB")],
             ["Average", f2(b.kpis.average), b.kpis.average == null ? undefined : howOf(`${b.kpis.runs} runs ÷ ${b.kpis.outs} times out = ${f2(b.kpis.average)}`, b.kpis.innings)],
             ["Strike rate", f1(b.kpis.strike_rate), b.kpis.strike_rate == null ? undefined : howOf(`${b.kpis.runs} runs ÷ ${b.kpis.balls} balls × 100 = ${f1(b.kpis.strike_rate)}`, b.kpis.innings)],
@@ -206,9 +208,9 @@ export function PlayerView() {
             {d.bat_table ? <RecordTable t={d.bat_table} /> : <Missing why={d.missing.bat_table} />}
             <div className="note">Same columns in every competition. Hover a column name for what it means.</div></Tile>
           {d.formats && <FormatsTile f={d.formats} kind="bat" />}
-          <CountriesTile key={d.ticked.join("|")} d={d} kind="bat" />
-          <BigTile key={d.ticked.join("|")} d={d} kind="bat" />
-          <BounceTile key={d.ticked.join("|")} d={d} kind="bat" />
+          <CountriesTile key={`countries-bat-${d.ticked.join("|")}`} d={d} kind="bat" />
+          <BigTile key={`big-bat-${d.ticked.join("|")}`} d={d} kind="bat" />
+          <BounceTile key={`bounce-bat-${d.ticked.join("|")}`} d={d} kind="bat" />
         </>}
         {tab === "Bowling" && <>
           {w ? <KP items={[["Wickets", w.kpis.wickets],
@@ -222,9 +224,9 @@ export function PlayerView() {
             <div className="note">Same columns in every competition. Maidens are only printed on longer-format scorecards and dot balls only on T20 and
               Hundred scorecards, so one of them is blank.</div></Tile>
           {d.formats && <FormatsTile f={d.formats} kind="bowl" />}
-          <CountriesTile key={d.ticked.join("|")} d={d} kind="bowl" />
-          <BigTile key={d.ticked.join("|")} d={d} kind="bowl" />
-          <BounceTile key={d.ticked.join("|")} d={d} kind="bowl" />
+          <CountriesTile key={`countries-bowl-${d.ticked.join("|")}`} d={d} kind="bowl" />
+          <BigTile key={`big-bowl-${d.ticked.join("|")}`} d={d} kind="bowl" />
+          <BounceTile key={`bounce-bowl-${d.ticked.join("|")}`} d={d} kind="bowl" />
         </>}
 
         {tab === "Batting" && b && <>
