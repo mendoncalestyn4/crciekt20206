@@ -314,7 +314,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                     openers=[r["player"] for r in x["xi"] if r["role"] == "opener"],
                     note=(f"Balanced like {poss(me)} recent XIs ({_n(sh['matches'], 'match', 'matches')}: their last two series "
                           f"here, or last 10 games): {sh['bowlers']} who bowl" + (", a keeper" if sh["keeper"] else "")
-                          + ". Picked from the players of those games on their whole record here (batting on "
+                          + ". Picked from your side as it is now (your last series, or last 5 games; the rest of those games only to fill a gap) on their whole record here (batting on "
                           + ("average" if multi else "average × strike rate") + ", bowling as in the tables above), then "
                           "put in batting order: the openers, the rest by where they usually bat. New ball: the two of them "
                           "who took it most."))

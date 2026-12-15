@@ -506,9 +506,9 @@ def series_state(career, ids, me: str, opp: str, upcoming: pd.DataFrame | None =
 # --------------------------------------------------------------------------- the suggested XI
 def suggested_xi(career, ids, me: str) -> dict:
     """An XI for the next match, balanced like the side's recent XIs: as many players who bowl, a keeper if they've
-    played one, picked on their record here among the players of their last two series (or last 10 games), then put
-    in batting order: the openers, the rest by their usual position; and the new-ball pair (who took it most and
-    best)."""
+    played one, picked on their record here from the side as it is now (current_side: their last series, or last 5
+    games), with the rest of their last two series (or last 10 games) only to fill a gap; then put in batting order:
+    the openers, the rest by their usual position; and the new-ball pair (who took it most and best)."""
     from .marks import series_key
     from .scouting import _keepers_in
     ids = set(ids)
@@ -527,6 +527,8 @@ def suggested_xi(career, ids, me: str) -> dict:
     b = career.batting[career.batting.match_id.isin(recent) & (career.batting.team == me)]
     w = career.bowling[career.bowling.match_id.isin(recent) & (career.bowling.team == me) & (career.bowling.balls >= 12)]
     pool = list(b.player.unique())
+    # the side as it is now (their last series, or last 5 games) first; the rest of the recent games only to fill a gap
+    cur = set(current_side(career, ids, me).player)
     # the shape of their recent XIs: how many bowled, whether one kept
     per = w.groupby("match_id").player.nunique()
     n_bowl = int(round(per.median())) if len(per) else 5
@@ -547,10 +549,10 @@ def suggested_xi(career, ids, me: str) -> dict:
     picked: list[str] = []
     why: dict[str, str] = {}
     # bowlers first: the best `n_bowl` who bowl (those who also bat in the top 7 count as all-rounders)
-    bowl_pool = sorted([p for p in pool if p in bowls or bowl_r(p) > 0], key=lambda p: (-bowl_r(p), -games.get(p, 0), p))
+    bowl_pool = sorted([p for p in pool if p in bowls or bowl_r(p) > 0], key=lambda p: (p not in cur, -bowl_r(p), -games.get(p, 0), p))
     keeper = None
     if kept_xi:
-        ks = sorted([p for p in pool if p in keepers], key=lambda p: (-games.get(p, 0), -bat_r(p), p))
+        ks = sorted([p for p in pool if p in keepers], key=lambda p: (p not in cur, -games.get(p, 0), -bat_r(p), p))
         keeper = ks[0] if ks else None
     if keeper:
         picked.append(keeper)
@@ -563,11 +565,11 @@ def suggested_xi(career, ids, me: str) -> dict:
             why[p] = "bowler" if pos(p) > 7 else "all-rounder"
     # then the batters: openers (those who opened most), then the best of the rest
     opened = b[b.position <= 2].groupby("player").size()
-    op = sorted([p for p in pool if p not in picked and opened.get(p, 0) >= 1], key=lambda p: (-opened.get(p, 0), -bat_r(p), p))[:2]
+    op = sorted([p for p in pool if p not in picked and opened.get(p, 0) >= 1], key=lambda p: (p not in cur, -opened.get(p, 0), -bat_r(p), p))[:2]
     for p in op:
         picked.append(p)
         why[p] = "opener"
-    rest = sorted([p for p in pool if p not in picked], key=lambda p: (-bat_r(p), -games.get(p, 0), p))
+    rest = sorted([p for p in pool if p not in picked], key=lambda p: (p not in cur, -bat_r(p), -games.get(p, 0), p))
     for p in rest:
         if len(picked) >= 11:
             break
