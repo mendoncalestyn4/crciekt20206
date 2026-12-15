@@ -40,10 +40,13 @@ document.addEventListener("mousedown", (e) => {
 }, true);
 
 // a page sent before it's whole (stage 6: its first parts at once, the rest marked "working", server/progress.py) is
-// asked for again every half second until every part is in
+// asked for again until every part is in: every half second for the first five seconds, then every second, then every
+// two (found 15 December: on a career still getting ready a page went on asking twice a second for minutes, each
+// answer redrawing it)
 const stillWorking = (data: unknown) => Array.isArray((data as { working?: unknown } | undefined)?.working);
+export const askAgainIn = (asked: number) => (asked < 10 ? 500 : asked < 30 ? 1000 : 2000);
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false,
-  refetchInterval: (q) => (stillWorking(q.state.data) ? 500 : false) } } });
+  refetchInterval: (q) => (stillWorking(q.state.data) ? askAgainIn(q.state.dataUpdateCount) : false) } } });
 watchForProblems(queries);
 // a page counts as ready only when nothing it asked for is still on its way (ready.ts): a part of a page that arrives
 // later (the player page's tiles) redraws its chart, so "ready" before then was too early; nor while a page is still
