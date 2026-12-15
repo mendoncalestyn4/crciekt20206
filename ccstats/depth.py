@@ -19,6 +19,7 @@ import pandas as pd
 
 from . import attributes as AT
 from . import scouting as SC
+from . import marks as MK
 from .marks import series_key, series_marks, team_report
 from .players import milestone_watch
 from .records import by_played
@@ -56,7 +57,7 @@ def squad_depth(career, team: str, section: str) -> dict:
 
     def row(p, starts, rating, spinner=False, games=0):
         hist = mine[mine.player == p].assign(o=lambda d: d.series.map(order)).sort_values("o")
-        return dict(player=p, starts=starts, rating=rating, spinner=spinner, marks=[int(x) for x in hist.mark.head(3)],
+        return dict(player=p, starts=starts, rating=rating, spinner=spinner, marks=[round(float(x), 1) for x in hist.mark.head(3)],
                     games=games)
     for name, roles, job, group, usual in ROLES:
         if roles is None:
@@ -130,7 +131,7 @@ def inbox(career, team: str, series: int = 8) -> list[dict]:
         top = s["players"][0]
         msgs.append(dict(date=when, kind="result", title=title, section=section, series=s["label"], player="",
                          match=r["last"],
-                         body=f"{s['label']}. Best by marks: {top['player']} {top['mark']}/10 ({top['line']})."))
+                         body=f"{s['label']}. Best by marks: {top['player']} {MK.said(top['mark'])}/10 ({top['line']})."))
         # advice only for the latest series in each competition: it uses today's domestic numbers
         if section in advised:
             continue

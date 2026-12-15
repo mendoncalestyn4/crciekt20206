@@ -41,6 +41,7 @@ import numpy as np
 import pandas as pd
 
 from .analysis import role_labels
+from . import marks as MK
 from .marks import series_key, series_marks
 from .players import SHRINK
 from .records import by_played
@@ -497,14 +498,14 @@ def struggling(career, team: str, target: str, at: int = 0) -> list[dict]:
             continue
         his = s[(s.player == r.player) & s.series.isin(before)]
         his = his.set_index("series").reindex([x for x in mine if x in set(his.series)])
-        marks = [int(x) for x in his.mark[:3]]
+        marks = [round(float(x), 1) for x in his.mark[:3]]
         if len(marks) == 3 and np.mean(marks) <= POOR and max(marks) <= POOR + 1:
-            why = f"poor for three series running: {', '.join(f'{x}/10' for x in marks)} (latest first)"
+            why = f"poor for three series running: {', '.join(f'{MK.said(x)}/10' for x in marks)} (latest first)"
         elif len(marks) >= 2 and max(marks[:2]) <= POOR:
-            why = f"poor for two series running: {', '.join(f'{x}/10' for x in marks[:2])} (latest first)"
+            why = f"poor for two series running: {', '.join(f'{MK.said(x)}/10' for x in marks[:2])} (latest first)"
         else:
             continue
-        out.append(dict(player=r.player, mark=int(r.mark), marks=marks, why=why, line=r.line, series=now,
+        out.append(dict(player=r.player, mark=round(float(r.mark), 1), marks=marks, why=why, line=r.line, series=now,
                         label=r.label, role=role))
     return out
 

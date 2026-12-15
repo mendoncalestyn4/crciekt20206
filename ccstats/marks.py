@@ -20,6 +20,7 @@ career (every team's, not just yours), on a bell curve: 5 or 6 is a usual series
 
 from __future__ import annotations
 
+import re
 from statistics import NormalDist
 
 import numpy as np
@@ -34,6 +35,16 @@ CATCH = 0.25           # a catch or stumping, in wickets
 SETTLE = 1.0           # matches at the usual level added to every player's series
 ALL_ROUND = 0.35       # how much a good second string (an all-rounder's) adds to the first
 MIN_REFERENCE = 30     # player-series needed in a format to mark against it; fewer and the format kind is used
+# the owner's fairer marks (15 December): what a wicket is worth by who it was, ending a big stand, runs when the rest
+# failed, and the match situation; and how high one or two matches can take a series
+POSITION_WORTH = ((3, 1.3), (6, 1.15), (7, 1.0))   # no. 1-3, 4-6, 7; the tail (8-11) 0.6
+TAIL_WORTH = 0.6
+SET_WORTH = 200        # a set batter is worth more: + his score / 200 (a hundred-maker half as much again), up to 100
+QUALITY_MEAN = {"multi": 1.17, "one": 1.22, "t20": 1.18}   # the usual wicket's worth (measured on the owner's saves)
+STAND_BONUS = ((100, 0.5), (50, 0.25))   # ending a stand of 100+ adds half a wicket, 50+ a quarter
+RESCUE = 0.2           # top score in a total below the match's usual: a fifth more for the runs
+WON, WON_CLOSE = 1.08, 1.15   # a performance in a win counts 8% more, in a close win 15%
+CAP = {1: 8.5, 2: 9.3}         # the highest mark one or two matches can give (three or more: 10)
 PLURAL = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
 COLUMNS = ["series", "team", "player", "games", "value", "settled", "mark", "rank", "of", "reference", "label", "start",
            "end", "format", "runs", "outs", "balls", "hundreds", "fifties", "wickets", "conceded", "balls_bowled",
@@ -91,15 +102,98 @@ def match_values(career, ids=None) -> pd.DataFrame:
                 on=["match_id", "team"], how="inner")
     speed = np.where(d.white, SPEED * (d.runs - d.balls * d.rpb.fillna(0)), 0.0)
     saved = np.where(d.white, (d.balls_bowled * d.rpb.fillna(0) - d.conceded) / d.rpw, 0.0)
+    # the owner's fairer marks (15 December)
+    worth = _wicket_worth(career, ids, m)
+    d = d.merge(worth, on=key, how="left")
+    d[["worth", "stands"]] = d[["worth", "stands"]].fillna(0.0)
+    d["took_w"] = np.where(d.worth > 0, d.worth, d.wickets) + d.stands   # wickets as they were worth
+    rescue = _rescues(career, ids)
+    d = d.merge(rescue, on=key, how="left")
+    d["rescue"] = d.rescue.fillna(False).astype(bool)
+    sit = _situation(m)
+    d["situation"] = [sit.get((mid, t), 1.0) for mid, t in zip(d.match_id, d.team)]
+    # the plain share of the match (each rule above, as it was) and, for the marks, as the owner's fairer rules weigh it
     d["bat"] = (d.runs + speed) * d.bat_div * d.weight
     d["bowl"] = (d.wickets + saved) * d.bowl_div * d.weight
+    # (the lifts are for what helped: a slow innings or an expensive spell, below nothing, is never made worse by them)
+    bat_f = (d.runs + speed) * np.where(d.rescue, 1 + RESCUE, 1.0) * d.bat_div * d.weight
+    bowl_f = (d.took_w + saved) * d.bowl_div * d.weight
+    d["bat_fair"] = np.where(bat_f > 0, bat_f * d.situation, d.bat)
+    d["bowl_fair"] = np.where(bowl_f > 0, bowl_f * d.situation, bowl_f)
     d["field"] = CATCH * d.dismissals * d.bowl_div * d.weight
     d["value"] = d.bat + d.bowl + d.field
     return d.reset_index(drop=True)
 
 
+def said(mark) -> str:
+    """A mark as it's written: "7.4", and a whole one "5" (not "5.0")."""
+    return f"{float(mark):.1f}".rstrip("0").rstrip(".")
+
+
+def _wicket_worth(career, ids, m: pd.DataFrame) -> pd.DataFrame:
+    """Each bowler's wickets in a match as they were worth (the owner's fairer marks): a top-order wicket more than a
+    tail-ender's, a set batter's more than a new one's, scaled so the usual wicket is still one; and a quarter of a
+    wicket for ending a stand of 50 (half for 100). Columns match_id, team (the bowling side), player, worth, stands."""
+    b = career.batting[career.batting.match_id.isin(ids) & career.batting.out]
+    b = b[b.bowler.fillna("").ne("")]
+    kind = b.match_id.map(m.set_index("match_id").format.map(KIND))
+    pos = b.position.fillna(11)
+    pw = np.select([pos <= POSITION_WORTH[0][0], pos <= POSITION_WORTH[1][0], pos == POSITION_WORTH[2][0]],
+                   [POSITION_WORTH[0][1], POSITION_WORTH[1][1], POSITION_WORTH[2][1]], TAIL_WORTH)
+    mean = pd.to_numeric(kind.map(QUALITY_MEAN), errors="coerce").fillna(1.18).to_numpy(dtype=float)
+    q = pw * (1 + np.minimum(b.runs.fillna(0).to_numpy(dtype=float), 100) / SET_WORTH) / mean
+    w = (b.assign(q=q).groupby(["match_id", "opposition", "bowler"]).q.sum().reset_index()
+         .rename(columns={"opposition": "team", "bowler": "player", "q": "worth"}))
+    from .breakers import broken
+    br = broken(career, ids) if getattr(career, "fow", None) is not None else pd.DataFrame()   # (no fall of wickets: none)
+    if len(br):
+        br = br.assign(bonus=np.select([br.runs >= STAND_BONUS[0][0], br.runs >= STAND_BONUS[1][0]],
+                                       [STAND_BONUS[0][1], STAND_BONUS[1][1]], 0.0))
+        st = br.groupby(["match_id", "team", "bowler"]).bonus.sum().reset_index().rename(columns={"bowler": "player", "bonus": "stands"})
+        w = w.merge(st, on=["match_id", "team", "player"], how="outer")
+    else:
+        w["stands"] = 0.0
+    return w
+
+
+def _rescues(career, ids) -> pd.DataFrame:
+    """Top score in an innings whose total was below the match's usual innings (runs when the rest failed): match_id,
+    team, player, rescue."""
+    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+    inn = career.innings[career.innings.match_id.isin(ids)]
+    usual = inn.groupby("match_id").runs.mean()
+    tot = inn.set_index(["match_id", "innings_no"]).runs
+    b = b.assign(total=tot.reindex(pd.MultiIndex.from_frame(b[["match_id", "innings_no"]])).values,
+                 usual=b.match_id.map(usual).values)
+    top = b.groupby(["match_id", "innings_no"]).runs.transform("max")
+    total = pd.to_numeric(b.total, errors="coerce").to_numpy(dtype=float)
+    usual = pd.to_numeric(b.usual, errors="coerce").to_numpy(dtype=float)
+    hit = b[(b.runs == top).to_numpy() & (b.runs >= 20).to_numpy() & (total < usual)]
+    return hit.groupby(["match_id", "team", "player"]).size().gt(0).rename("rescue").reset_index()
+
+
+def _situation(m: pd.DataFrame) -> dict:
+    """{(match_id, team): weight}: the winners' performances count 8% more, in a close win 15% (won by 20 runs or
+    fewer, or by 2 wickets or fewer)."""
+    out = {}
+    for r in m.itertuples():
+        win = getattr(r, "winner", None)
+        if not isinstance(win, str) or not win:
+            continue
+        res = str(getattr(r, "result", "") or "").lower()
+        close = False
+        x = re.search(r"by (\d+) (run|wicket)", res)
+        if x:
+            n, what = int(x.group(1)), x.group(2)
+            close = (what == "run" and n <= 20) or (what == "wicket" and n <= 2)
+        out[(r.match_id, win)] = WON_CLOSE if close else WON
+    return out
+
+
 def _mark(z: np.ndarray) -> np.ndarray:
-    return np.clip(np.floor(5.5 + 2 * z + 0.5), 1, 10).astype(int)
+    """Out of 10 to one decimal: 5.5 the usual series, two marks a step of the bell curve (the owner's fairer marks
+    show the decimal, 15 December)."""
+    return np.round(np.clip(5.5 + 2 * z, 1, 10), 1)
 
 
 def _ordinal(n: int) -> str:
@@ -199,7 +293,9 @@ def _series_marks(career, ids) -> pd.DataFrame:
     best, other = np.maximum(zb, zw), np.minimum(zb, zw)
     s["z"] = best + ALL_ROUND * np.clip(other, 0, None)
     s["settled"] = s.z
-    s["mark"] = _mark(s.z.to_numpy())
+    # one match can't make a 10 (the owner, 15 December: "maybe 8 or 9"): at most 8.5 from one match, 9.3 from two
+    cap = s.games.map(CAP).fillna(10.0).to_numpy()
+    s["mark"] = np.minimum(_mark(s.z.to_numpy()), cap)
     s["rank"] = s.groupby(["series", "team"]).z.rank(method="first", ascending=False, na_option="bottom").astype(int)
     s["of"] = s.groupby(["series", "team"]).player.transform("size")
     return s[COLUMNS].sort_values(["start", "series", "team", "rank"]).reset_index(drop=True)
@@ -226,7 +322,7 @@ def _marks_part(career, ids) -> pd.DataFrame:
     pos = career.batting[career.batting.match_id.isin(v.match_id)].groupby(["match_id", "team", "player"]).position.min()
     v = v.join(pos, on=["match_id", "team", "player"])
     g = v.groupby(["series", "team", "player"])
-    s = g.agg(games=("match_id", "nunique"), bat=("bat", "sum"), bowl=("bowl", "sum"), field=("field", "sum"),
+    s = g.agg(games=("match_id", "nunique"), bat=("bat_fair", "sum"), bowl=("bowl_fair", "sum"), field=("field", "sum"),
               value=("value", "sum"), runs=("runs", "sum"), outs=("outs", "sum"), balls=("balls", "sum"),
               hundreds=("hundreds", "sum"), fifties=("fifties", "sum"), wickets=("wickets", "sum"),
               conceded=("conceded", "sum"), balls_bowled=("balls_bowled", "sum"), dismissals=("dismissals", "sum"),

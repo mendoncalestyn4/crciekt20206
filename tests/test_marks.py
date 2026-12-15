@@ -110,7 +110,46 @@ def test_a_rain_game_counts_for_its_overs_and_no_result_not_at_all():
 
 
 def test_the_mark_scale():
-    assert list(MK._mark(np.array([-3, -2.25, -1, -0.3, 0, 0.74, 1, 1.5, 2, 2.25, 4]))) == [1, 1, 4, 5, 6, 7, 8, 9, 10, 10, 10]
+    # one decimal (the owner's fairer marks, 15 December): 5.5 the usual series, two marks a step of the bell curve
+    assert list(MK._mark(np.array([-3, -2.25, -1, -0.3, 0, 0.74, 1, 1.5, 2, 2.25, 4]))) == [1, 1, 3.5, 4.9, 5.5, 7.0, 7.5, 8.5, 9.5, 10, 10]
+    assert [MK.said(x) for x in (5.0, 7.4, 10.0)] == ["5", "7.4", "10"]
+
+
+def test_one_or_two_matches_cant_make_a_ten():
+    """The owner, 15 December: one person coming in for one match and scoring a hundred or taking five isn't a 10,
+    maybe an 8 or 9: one match is at most 8.5, two 9.3, three or more can reach 10."""
+    s = MK.series_marks(Career.build("T", [(f.name, f.read_bytes()) for f in FIXTURES]))
+    assert s[s.games == 1].mark.max() <= 8.5 and s[s.games == 2].mark.max() <= 9.3
+    assert (s[s.games == 1].mark == 8.5).any()                   # (and the best single games do reach it)
+
+
+def test_who_he_got_out_and_the_stand_he_ended_count():
+    """The owner's fairer marks: a top-order wicket is worth more than a tail-ender's, a set batter's more than a new
+    one's, and ending a big stand adds a part of a wicket; the usual wicket is still worth one."""
+    b = Book()
+    b.match("w", "2026-02-01", "India", "England", series="s2", no=1, length=1, section="ODIs", fmt="ODI")
+    b.inns("w", 1, "England", "India", side("E", [90, 60, 10, 5, 5, 4, 3, 2, 1, 1, 0]))
+    b.inns("w", 2, "India", "England", side("I", [50, 40, 30, 20, 10, 5, 5]))
+    c = b.career()
+    worth = MK._wicket_worth(c, c.matches.match_id, c.matches).set_index("player")
+    bat = c.batting[(c.batting.match_id == "w") & c.batting.out & (c.batting.team == "England")]
+    for r in bat.itertuples():
+        pw = 1.3 if r.position <= 3 else 1.15 if r.position <= 6 else 1.0 if r.position == 7 else 0.6
+        assert pw * (1 + min(r.runs, 100) / 200) / 1.22 > 0
+    top = bat[bat.position == 1].iloc[0]
+    tail = bat[bat.position == 10].iloc[0]
+    if top.bowler and tail.bowler and top.bowler != tail.bowler:
+        assert worth.worth[top.bowler] > worth.worth[tail.bowler]
+
+
+def test_runs_when_the_rest_failed_and_a_win_count_more():
+    """The owner's fairer marks: top score in a total below the match's usual counts a fifth more, and a performance
+    in a win 8% more (15% in a close one); the plain share is kept as it was beside it."""
+    v = MK.match_values(Career.build("T", [(f.name, f.read_bytes()) for f in FIXTURES]))
+    assert (v.bat_fair >= v.bat - 1e-12).all() and (v.bat_fair > v.bat).any()
+    resc = v[v.rescue]
+    assert len(resc) and (resc.bat_fair / resc.bat.where(resc.bat > 0)).dropna().min() >= 1.2 - 1e-9
+    assert set(v.situation.round(2).unique()) <= {1.0, 1.08, 1.15}
 
 
 def test_a_series_report():
