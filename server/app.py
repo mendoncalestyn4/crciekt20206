@@ -37,7 +37,7 @@ from ccstats.colours import TEAM_COLOURS
 from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
-from . import seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
+from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
 from .cache import _stamp as cache_stamp, aim_fits, kept, put as cache_put, ready as cache_ready, save as save_kept
 from .progress import progressive
 from . import quickcheck, warmers
@@ -1103,6 +1103,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 working = True
                 continue
             msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t, fit_for=aim_fits(c)))
+        s_ = site.settings(c.name)
+        sched = list(s_.fixtures) if s_ else []
+        for t in teams:   # selection alerts before your next series (15 December)
+            try:
+                msgs += kept(c, ("selection_alert", t, repr(sched)), lambda t=t: matchplanpage.selection_messages(c, sched, t))
+            except Exception:  # noqa: BLE001 - an alert that can't be worked out never stops the inbox
+                pass
         msgs = [dict(m, read=m["id"] in state["read"]) for m in msgs if m["id"] not in state["removed"]]
         msgs.sort(key=lambda m: m["date"], reverse=True)   # stable: within a day, each team's own order
         out = dict(teams=teams, messages=styleguide.clean(msgs), unread=sum(not m["read"] for m in msgs))

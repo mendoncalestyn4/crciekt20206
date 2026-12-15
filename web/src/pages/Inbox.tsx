@@ -9,7 +9,7 @@ import { Msg } from "../kit/fm";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 
-const KINDS = [["all", "Everything"], ["result", "Results"], ["plan", "How the plan went"], ["struggling", "Who to replace"], ["knocking", "Knocking on the door"],
+const KINDS = [["all", "Everything"], ["result", "Results"], ["selection", "Selection"], ["plan", "How the plan went"], ["struggling", "Who to replace"], ["knocking", "Knocking on the door"],
   ["milestone", "Milestones"]] as const;
 
 export function useInbox() {

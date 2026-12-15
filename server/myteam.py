@@ -354,6 +354,22 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
                      record=r.record, holder=f"{r.holder}, {r.record_value:,}", now=f"{r.now:,}") for r in w.head(8).itertuples()]
     piece("reach", reach)
 
+    def projections():                          # season projections (15 December): your players at today's rate
+        info = E.season_in_progress(career, section)
+        if info is None:
+            return None
+        pace = kept(career, ("on_pace", section), lambda: E.on_pace(career, section))
+        pace = pace[pace.team == team]
+        cur, now, full = info
+        rows = [dict(player=r.player, what=r.what, so_far=int(r.so_far), matches=int(r.matches), projected=int(r.projected),
+                     record=int(r.record), holder=r.record_holder, beats=bool(r.beats_record))
+                for what in ("runs", "wickets") for r in pace[pace.what == what].head(5).itertuples()]
+        return dict(season=str(cur), rows=rows,
+                    note=(f"{section} {cur} is under way ({now} of about {full} games). Each player's runs and wickets so far, "
+                          f"carried on at the same rate per {team} game for the games {team} played last season; ★ would "
+                          "beat the competition's season record."))
+    piece("projections", projections)
+
     def era():                                  # your current era (stage 5): only while it lasts, otherwise nothing
         from ccstats import eras as ER
         ranks = kept(career, ("era_ranks", section), lambda: ER.season_ranks(career, section))

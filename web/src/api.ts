@@ -190,6 +190,9 @@ export type SectionBlock = {
   stars: { bat: { player: string; runs: number; average: number | null; form: string }[]; bowl: { player: string; wickets: number; economy: number | null }[] } | null;
   alerts: string[] | null; headlines: string[] | null; milestones: { player: string; chasing: string; needs: string }[] | null;
   reach?: { player: string; needs: string; record: string; holder: string; now: string }[] | null;
+  /** season projections (15 December): your players' runs and wickets at today's rate, while the season is under way */
+  projections?: { season: string; note: string; rows: { player: string; what: string; so_far: number; matches: number; projected: number;
+    record: number; holder: string; beats: boolean }[] } | null;
   era?: { text: string; link: string } | null;
   lines_runs?: Three | null; lines_wickets?: Three | null;
   how_you_win: { first: { pct: string; won: number; decided: number }; second: { word: string; pct: string; won: number; decided: number }; extra: string } | null;
@@ -341,7 +344,7 @@ export type ScoutReport = { verdict: string; role?: string; overall?: number; ma
 export type DepthPlayer = { player: string; starts: boolean; rating: number | null; spinner: boolean; marks: number[]; games: number };
 export type Depth = { section: string; series: string; pool?: string; roles: { role: string; usual: number; starters: DepthPlayer[]; backups: DepthPlayer[];
   waiting: { player: string; side: string; gain: number | null; clears: boolean; bat: string; bowl: string; raw_bat: string; raw_bowl: string }[] }[] };
-export type InboxMsg = { date: string; kind: "result" | "plan" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
+export type InboxMsg = { date: string; kind: "result" | "plan" | "selection" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
   series: string; player: string; match: string };
 export type InboxItem = InboxMsg & { id: string; team: string; read: boolean };
 export type InboxPage = {

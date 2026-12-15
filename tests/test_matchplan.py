@@ -214,3 +214,47 @@ def test_how_the_plan_went_judges_the_plan_made_before_the_match(career):
     assert MP.plan_review(career, m.match_id.iloc[-1], "Nobody") is None
     msgs = [x for x in DP.inbox(career, "India", fit_for=fit_for) if x["kind"] == "plan"]
     assert msgs and all(x["match"] and x["title"].startswith("How the plan went v ") for x in msgs)
+
+
+def test_selection_alert_before_the_next_series(career):
+    """15 December: before your next series (your schedule, or the rest of one under way), an Inbox message with the
+    suggested XI, in and out against your last XI, the openers and new ball, and their batters to get early."""
+    from server import matchplanpage as MPP
+    from ccstats import fixtures as FX
+    up = FX.upcoming(career, [], ("India",))
+    msgs = MPP.selection_messages(career, [], "India")
+    if up.empty:
+        assert msgs == []
+        return
+    (x,) = msgs
+    assert x["kind"] == "selection" and x["title"].startswith("Before ") and x["team"] == "India"
+    sec = "ODIs" if up.iloc[0]["format"] == "ODI" else x["section"]
+    ids, m = _sec(career, sec)
+    xi = MP.suggested_xi(career, ids, "India")
+    assert "Suggested XI: " + ", ".join(r["player"] for r in xi["xi"]) + "." in x["body"]
+    last = m[(m.home == "India") | (m.away == "India")].sort_values(["date", "match_id"]).match_id.iloc[-1]
+    played = set(career.batting[(career.batting.match_id == last) & (career.batting.team == "India")].player)
+    for p in sorted(played - {r["player"] for r in xi["xi"]}):
+        assert p in x["body"].split("out ")[1]
+    # the same message keeps its id from one look to the next (read and removed stay so)
+    assert MPP.selection_messages(career, [], "India")[0]["id"] == x["id"]
+
+
+def test_season_projections_are_your_players_on_pace(career):
+    """15 December: My team → Season projections, your players' runs and wickets at today's rate (Leaders' on-pace
+    figures, your side only), only while the season is under way."""
+    from ccstats import extras as E
+    from server import myteam
+    for sec in career.matches.section.unique():
+        m = career.matches[career.matches.section == sec]
+        team = m.home.value_counts().index[0]
+        b = myteam.section_block(career, team, sec, {}, [])
+        assert "projections" not in b["missing"], b["missing"]
+        info = E.season_in_progress(career, sec)
+        if info is None:
+            assert b["projections"] is None
+            continue
+        pace = E.on_pace(career, sec)
+        pace = pace[pace.team == team]
+        want = [(r.player, r.what, int(r.projected)) for w in ("runs", "wickets") for r in pace[pace.what == w].head(5).itertuples()]
+        assert [(r["player"], r["what"], r["projected"]) for r in b["projections"]["rows"]] == want

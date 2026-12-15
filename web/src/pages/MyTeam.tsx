@@ -246,6 +246,14 @@ export function MyTeam() {
               <tr key={r.player + r.record}><td><PName p={r.player} px={22} /></td>
                 <td><span className="why">needs {r.needs} to pass {r.record}</span><div className="how">record: {r.holder} · now {r.now}</div></td></tr>))}</tbody></table>
           </Tile>}
+          {b.projections && b.projections.rows.length > 0 && <Tile span={6} title="📈 Season projections" right={`${b.projections.season} · at today's rate`}
+            note={<p>{b.projections.note}</p>}>
+            <table className="c"><thead><tr><th>Player</th><th className="r">So far</th><th className="r">On course for</th><th className="r">Season record</th></tr></thead>
+              <tbody>{b.projections.rows.map((r) => <tr key={`${r.player}-${r.what}`}><td><PName p={r.player} px={21} /></td>
+                <td className="r"><span className="tn dimn">{r.so_far} {r.what}</span></td>
+                <td className="r"><span className="tn">{r.beats ? "★ " : ""}{r.projected} {r.what}</span></td>
+                <td className="r"><span className="how">{r.record ? `${r.record} · ${r.holder}` : "–"}</span></td></tr>)}</tbody></table>
+            <div className="note">{b.projections.note}</div></Tile>}
           <Tile span={6} title="Rivals at a glance" right="most-played opponents here" note={N.rivalsNote(d)}>
             {b.rivals?.rows.length ? <table className="c"><thead><tr><th>Opponent</th><th className="r">Played</th><th className="r">Record</th><th className="r">Win %</th></tr></thead>
               <tbody>{b.rivals.rows.map((r) => <tr key={r.opponent}><td><span className="cell"><Logo team={r.opponent} size={40} room={b.rivals!.rows.map((y) => y.opponent)} /><Name p={`${r.favourite ? "⭐ " : r.bogey ? "👻 " : ""}${r.opponent}`} px={21} /></span></td>

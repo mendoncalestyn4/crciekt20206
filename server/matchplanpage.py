@@ -352,3 +352,57 @@ def weak_spots(career, ids, me: str) -> list[str]:
         lines.append(f"{r.player} (no. {r.pos:.0f}) is below the usual batter there: average {fmt(r.average, 1)}"
                      + ("" if MP.kind_of(career, ids) == "multi" else f", SR {fmt(r.sr, 1)}") + f"; last 5: {r.last}.")
     return lines or ["Nothing stands out: no part of your side is clearly below the usual here."]
+
+
+def selection_messages(career, sched: list, team: str) -> list[dict]:
+    """Selection alerts (15 December): before your next series (from your schedule, or the rest of a series under
+    way), one Inbox message with the suggested XI against the one you picked last time (in and out), the openers and
+    new-ball pair, your players who must prove themselves and their batters to get early."""
+    import hashlib
+    from ccstats import fixtures as FX
+    from .previewpage import FMT_SECTION
+    up = FX.upcoming(career, sched, (team,))
+    if up is None or up.empty:
+        return []
+    nx = up.iloc[0]
+    m = career.matches
+    fmt_, opp = nx["format"], nx["opponent"]
+    if fmt_ in FMT_SECTION and FMT_SECTION[fmt_] in set(m.section):
+        section = FMT_SECTION[fmt_]
+    else:
+        x = m[(m.format == fmt_) & ((m.home == team) | (m.away == team))].sort_values("date")
+        if x.empty:
+            return []
+        section = x.section.iloc[-1]
+    here = m[m.section == section]
+    ids = list(here.match_id)
+    mine = here[(here.home == team) | (here.away == team)].sort_values(["date", "match_id"])
+    if mine.empty:
+        return []
+    xi = MP.suggested_xi(career, ids, team)
+    if not xi["xi"]:
+        return []
+    last = set(career.batting[(career.batting.match_id == mine.match_id.iloc[-1]) & (career.batting.team == team)].player)
+    names = [x["player"] for x in xi["xi"]]
+    ins, outs = [p for p in names if p not in last], sorted(last - set(names))
+    series = str(nx["series"]).replace(FX.AUTO, "").strip() or f"{fmt_} v {opp}"
+    bits = [f"Suggested XI: {', '.join(names)}."]
+    if ins or outs:
+        bits.append(f"Against your last XI: in {', '.join(ins) or 'nobody'}; out {', '.join(outs) or 'nobody'}.")
+    ob = [x["player"] for x in xi["xi"] if x["role"] == "opener"]
+    nb = [x["player"] for x in xi["new_ball"]]
+    if ob or nb:
+        bits.append(f"Openers {' and '.join(ob) or '–'}; new ball {' and '.join(nb) or '–'}.")
+    pr = MP.must_prove(career, ids, team)
+    if len(pr):
+        bits.append(f"Must prove themselves: {', '.join(pr.player)}.")
+    if opp in set(here.home) | set(here.away):
+        k = MP.key_players(career, ids, opp)
+        if len(k["key"]):
+            bits.append(f"{poss(opp)} batters to get early: {', '.join(k['key'].player)}.")
+    bits.append("Opponent preview → Match plan has the whole plan.")
+    when = str(mine.date.iloc[-1])[:10]
+    title = f"Before {series}: your XI"
+    return [dict(date=when, kind="selection", title=title, section=section, series=series, player="", match="",
+                 body=" ".join(bits), team=team,
+                 id=hashlib.sha1(f"{team}|{when}|selection|{title}".encode()).hexdigest()[:12])]
