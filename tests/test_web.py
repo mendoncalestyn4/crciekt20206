@@ -949,3 +949,81 @@ def test_the_feature_search_understands_other_words_and_mistakes(browser, site):
         assert said == [], said
     finally:
         pg.close()
+
+
+def test_going_from_player_to_player_never_copies_a_box(browser, site):
+    """Found 14 December (the owner's photo: "it keeps on repeating, endless"): three boxes on the Batting and Bowling
+    tabs shared one name, so every time the formats behind the page changed (going from one player to another, or
+    another format) React left copies of two of them behind: the page grew without end and jumped while scrolling.
+    Going back and forth many times, every box is on the page once."""
+    import collections
+    live, _ = site
+    c = live.app.state.site.career()
+    b = c.batting.merge(c.matches[["match_id", "section"]], on="match_id")
+    two = b[b.section.isin(["Tests", "ODIs"])].groupby("player").section.nunique()
+    p = two[two == 2].index[0]
+    q = b[b.section == "T20Is"].player.iloc[0]
+    pg, said = open_page(browser, site, f"/players/{p}?view=batting&section=Tests")
+    try:
+        stops = [(p, "Tests"), (p, "ODIs"), (q, ""), (p, "Tests"), (q, ""), (p, "ODIs")] * 2
+        for view in ("batting", "bowling"):
+            for who, sec in stops:
+                to = f"/players/{who}?view={view}" + (f"&section={sec}" if sec else "")
+                pg.evaluate("(u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }", to)
+                pg.wait_for_function("document.querySelectorAll('.t .tt').length > 5 && document.body.dataset.ready === '1'", timeout=60000)
+                pg.wait_for_timeout(200)
+                titles = pg.evaluate("[...document.querySelectorAll('.t .tt')].map(e => e.textContent.replace('ⓘ', '').trim())")
+                twice = {t: n for t, n in collections.Counter(titles).items() if n > 1}
+                assert twice == {}, (to, twice)
+        assert said == [], said
+    finally:
+        pg.close()
+
+
+@pytest.fixture(scope="module")
+def dev_site(tmp_path_factory):
+    """The site built in development mode (React's own checks on, the ones a normal build leaves out), on the test
+    career; skipped where the site can't be built (no npm)."""
+    import shutil, subprocess, os
+    npm = shutil.which("npm")
+    if not npm or not (WEB.parent / "node_modules").is_dir():
+        pytest.skip("the site can't be built here (no npm or no web/node_modules)")
+    out = tmp_path_factory.mktemp("devdist")
+    env = dict(os.environ, NODE_ENV="development")
+    r = subprocess.run([npm, "exec", "--", "vite", "build", "--mode", "development", "--minify", "false", "--outDir", str(out)],
+                       cwd=WEB.parent, env=env, capture_output=True, text=True, timeout=600, shell=os.name == "nt")
+    assert r.returncode == 0, r.stderr[-2000:]
+    store, folder, _ = make_pc(tmp_path_factory.mktemp("devpc"), team="India", files=[f for f in FIXTURES if f not in LATEST])
+    s = Live(create_app(store, web=out, watch_every=0))
+    yield s, folder
+    s.stop()
+
+
+def test_no_page_has_boxes_sharing_a_name(browser, dev_site):
+    """The kind of error behind the endless player page (15 December): boxes side by side sharing a name (React's
+    key) are copied or dropped on a redraw. React itself says so in a development build: every page and every tab,
+    and going from player to player and format to format, without one such warning."""
+    live, _ = dev_site
+    c = live.app.state.site.career()
+    b = c.batting.merge(c.matches[["match_id", "section"]], on="match_id")
+    two = b[b.section.isin(["Tests", "ODIs"])].groupby("player").section.nunique()
+    p = two[two == 2].index[0]
+    warned: dict = {}
+    pg = browser.new_page(viewport={"width": 1440, "height": 900})
+    here = [""]
+    pg.on("console", lambda m: warned.setdefault(m.text.split("\n")[0][:140], set()).add(here[0])
+          if ("same key" in m.text or "unique \"key\"" in m.text) else None)
+    try:
+        for path in PAGES:
+            here[0] = path
+            pg.goto(live.url(path), wait_until="networkidle")
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+        for view in ("batting", "bowling", "story", ""):
+            for sec in ("Tests", "ODIs", "Tests"):
+                here[0] = f"/players/{p}?view={view}&section={sec}"
+                pg.evaluate("(u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }", here[0])
+                pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+                pg.wait_for_timeout(300)
+    finally:
+        pg.close()
+    assert warned == {}, {k: sorted(v)[:4] for k, v in warned.items()}
