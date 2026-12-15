@@ -383,7 +383,7 @@ export type TeamBody = {
   race?: ({ options: string[]; picked?: string; none: string; lines: RaceLine[] } & Explained) | null; halves?: GridT | null;
   has_series?: boolean; multi?: boolean; first_blood?: GridT | null; deciders?: GridT | null; second_innings?: GridT | null;
   follow_on?: GridT | null;
-  best_xi?: NGrid | null;
+  best_xi?: NGrid | null; by_innings_bat?: NGrid | null; by_innings_bowl?: NGrid | null;
   changes?: { right: string; steps: { title: string; ins: GridT; outs: GridT }[]; none: string; note: string } | null;
   results?: GridT | null;
 };

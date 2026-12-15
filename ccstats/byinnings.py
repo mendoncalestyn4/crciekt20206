@@ -348,3 +348,78 @@ def _mark(d: pd.DataFrame) -> pd.DataFrame:
         else:
             d.loc[ok.index, "same"] = True
     return d
+
+
+def squad(career, ids, team: str, kind: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """A side's players innings by innings (asked for 15 December, the Team page's Squad tab): batting, one row a player
+    with innings, runs, average and strike rate in each innings of the match (batting first and second in one-day and
+    T20 cricket, the 1st to the 4th in Tests), their usual and best batting position, and the innings they do best in
+    (settled against the usual there, named only from SMALL innings in two innings or more); bowling the same with
+    wickets, average and economy. Most innings first."""
+    from .attributes import BEST_FROM
+    nums = [1, 2, 3, 4] if kind == "multi" else [1, 2]
+    k = SHRINK[kind]
+    ids = set(ids)
+    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & career.batting.innings_no.isin(nums)]
+    pool = b.groupby("innings_no").agg(runs=("runs", "sum"), outs=("out", "sum"))
+    usual = pool.runs / pool.outs.replace(0, np.nan)
+    pos_pool = b.groupby("position").agg(runs=("runs", "sum"), outs=("out", "sum"))
+    pos_usual = pos_pool.runs / pos_pool.outs.replace(0, np.nan)
+    me = b[b.team == team]
+    rows = []
+    for player, g in me.groupby("player", sort=False):
+        r = dict(player=player, innings=len(g), runs=int(g.runs.sum()))
+        edges = {}
+        for n in nums:
+            s = g[g.innings_no == n]
+            runs, outs, balls = int(s.runs.sum()), int(s.out.sum()), int(s.balls.sum())
+            r[f"inns{n}"], r[f"runs{n}"] = len(s), runs
+            r[f"avg{n}"] = _avg(runs, outs)
+            r[f"sr{n}"] = runs / balls * 100 if balls else np.nan
+            u = usual.get(n, np.nan)
+            if len(s) >= SMALL and np.isfinite(u) and u:
+                edges[n] = ((runs + k * u) / (outs + k) - u) / u
+        r["best"] = max(edges, key=edges.get) if len(edges) >= 2 else None
+        pos = g.groupby("position").agg(n=("runs", "size"), runs=("runs", "sum"), outs=("out", "sum"))
+        r["usual_position"] = int(pos.n.idxmax())
+        ok = pos[pos.n >= BEST_FROM]
+        if len(ok) >= 2:
+            u = pos_usual.reindex(ok.index)
+            edge = ((ok.runs + k * u) / (ok.outs + k) - u) / u
+            r["best_position"] = int(edge.idxmax()) if edge.notna().any() else None
+        else:
+            r["best_position"] = None
+        rows.append(r)
+    bat = pd.DataFrame(rows)
+    if len(bat):
+        bat = bat.sort_values(["innings", "runs"], ascending=False, kind="stable").reset_index(drop=True)
+
+    w = career.bowling[career.bowling.match_id.isin(ids) & career.bowling.innings_no.isin(nums) & (career.bowling.balls > 0)]
+    wp = w.groupby("innings_no").agg(runs=("runs", "sum"), wickets=("wickets", "sum"), balls=("balls", "sum"))
+    w_avg = wp.runs / wp.wickets.replace(0, np.nan)
+    w_econ = wp.runs / wp.balls.replace(0, np.nan) * 6
+    rows = []
+    for player, g in w[w.team == team].groupby("player", sort=False):
+        r = dict(player=player, innings=len(g), wickets=int(g.wickets.sum()))
+        edges = {}
+        for n in nums:
+            s = g[g.innings_no == n]
+            runs, wkts, balls = int(s.runs.sum()), int(s.wickets.sum()), int(s.balls.sum())
+            r[f"inns{n}"], r[f"wkts{n}"] = len(s), wkts
+            r[f"avg{n}"] = _avg(runs, wkts)
+            r[f"econ{n}"] = runs / balls * 6 if balls else np.nan
+            if len(s) >= SMALL:
+                if kind == "t20":
+                    u = w_econ.get(n, np.nan)
+                    if np.isfinite(u) and u:
+                        edges[n] = (u - (runs + ECON_SETTLE_BALLS * u / 6) / (balls + ECON_SETTLE_BALLS) * 6) / u
+                else:
+                    u = w_avg.get(n, np.nan)
+                    if np.isfinite(u) and u:
+                        edges[n] = (u - (runs + k * u) / (wkts + k)) / u
+        r["best"] = max(edges, key=edges.get) if len(edges) >= 2 else None
+        rows.append(r)
+    bowl = pd.DataFrame(rows)
+    if len(bowl):
+        bowl = bowl.sort_values(["innings", "wickets"], ascending=False, kind="stable").reset_index(drop=True)
+    return bat, bowl

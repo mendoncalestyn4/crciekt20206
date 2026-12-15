@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ccstats import aim as AIM
+from ccstats import byinnings as BI
 from ccstats import partnerships as PS
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
@@ -981,6 +982,81 @@ def squad_tab(career, section, season, team, venue) -> dict:
                                      outs=table(["Player", "Mat", "Runs", "Wkts"], rows(outs), num={1, 2, 3})))
         return out
     P("changes", changes)
+
+    # 15 Dec, the owner: each player batting and bowling first or second (Tests: the 1st to the 4th innings), and the
+    # batting position they do best at
+    kinds = {kind_of(here[here.section == s_]) for s_ in here.section.unique()}
+    kind = next(iter(kinds)) if len(kinds) == 1 else None
+
+    def made():
+        return kept(career, ("squad_innings", tuple(tids), team, kind), lambda: BI.squad(career, tids, team, kind))
+
+    four = kind == "multi"
+    nums = [1, 2, 3, 4] if four else [1, 2]
+    mixed = "Tick formats of one kind for this (Tests and first-class apart from one-day and T20 cricket): their innings aren't the same thing."
+
+    def head_(n, bowl):
+        return f"{ordinal(n)} inns" if four else f"{'Bowl' if bowl else 'Bat'} {'1st' if n == 1 else '2nd'}"
+
+    def best_said(n, bowl):
+        if n is None:
+            return "–"
+        return f"{ordinal(n)} innings" if four else f"{'Bowling' if bowl else 'Batting'} {'first' if n == 1 else 'second'}"
+
+    def bat_innings():
+        title = f"Batting innings by innings · {team}"
+        if kind is None:
+            return dict(title=title, none=mixed)
+        bat, _ = made()
+        if bat.empty:
+            return dict(title=title, none="Nobody has batted for them here yet.")
+        cols = ["Player", "Usual spot", "Best spot", "Inns"]
+        for n in nums:
+            cols += [f"{head_(n, False)} avg"] + ([] if four else [f"{head_(n, False)} SR"])
+        cols += ["Best innings"]
+        rows = []
+        for r in bat.itertuples():
+            row = [r.player, f"No. {r.usual_position}", f"No. {r.best_position}" if pd.notna(r.best_position) else "–", int(r.innings)]
+            for n in nums:
+                row.append(_f(getattr(r, f"avg{n}"), 1) if getattr(r, f"inns{n}") else "–")
+                if not four:
+                    row.append(_f(getattr(r, f"sr{n}"), 1) if getattr(r, f"inns{n}") else "–")
+            rows.append(row + [best_said(r.best, False)])
+        out = table(cols, rows, num=set(range(3, len(cols) - 1)))
+        out.update(title=title, note=(
+            "Their average (and strike rate in one-day and T20 cricket) in each innings of the match. Usual spot: where "
+            "they batted most; best spot: where they beat the average batter at that spot by the most (from 2 innings "
+            f"there). Best innings: where they beat the usual for that innings by the most, named once they have "
+            f"{BI.SMALL} innings or more in two of them, settled as everywhere on the site so one big score doesn't decide it."))
+        return out
+    P("by_innings_bat", bat_innings)
+
+    def bowl_innings():
+        title = f"Bowling innings by innings · {team}"
+        if kind is None:
+            return dict(title=title, none=mixed)
+        _, bowl = made()
+        if bowl.empty:
+            return dict(title=title, none="Nobody has bowled for them here yet.")
+        cols = ["Player", "Inns", "Wkts"]
+        for n in nums:
+            cols += [f"{head_(n, True)} avg"] + ([] if four else [f"{head_(n, True)} econ"])
+        cols += ["Best innings"]
+        rows = []
+        for r in bowl.itertuples():
+            row = [r.player, int(r.innings), int(r.wickets)]
+            for n in nums:
+                row.append(_f(getattr(r, f"avg{n}"), 1) if getattr(r, f"inns{n}") else "–")
+                if not four:
+                    row.append(_f(getattr(r, f"econ{n}"), 2) if getattr(r, f"inns{n}") else "–")
+            rows.append(row + [best_said(r.best, True)])
+        out = table(cols, rows, num=set(range(1, len(cols) - 1)))
+        out.update(title=title, note=(
+            "Their bowling average (and economy in one-day and T20 cricket) in each innings of the match. Best innings: "
+            "where they beat the usual for that innings by the most (economy in T20 cricket, average otherwise), named "
+            f"once they have {BI.SMALL} innings or more in two of them, settled so one big haul doesn't decide it."))
+        return out
+    P("by_innings_bowl", bowl_innings)
     return P.out
 
 

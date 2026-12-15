@@ -250,6 +250,8 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
   </>;
   if (tab === "Squad") return <>
     <GridTile g={b.best_xi} title="Best XI" span={12} keep={keep} missing={m.best_xi} />
+    <GridTile g={b.by_innings_bat} title="Batting innings by innings" span={12} keep={keep} missing={m.by_innings_bat} />
+    <GridTile g={b.by_innings_bowl} title="Bowling innings by innings" span={12} keep={keep} missing={m.by_innings_bowl} />
     <Tile span={12} title="Who came in and who went out" right={b.changes?.right} note={b.changes && !b.changes.none ? <p>Season to season: the players who first played for them in each season (🟢 in) and those who didn't play again after the season before (🔴 out), with their figures. {b.changes.note}</p> : undefined}>
       {!b.changes ? <Missing why={m.changes} /> : b.changes.none ? <div className="plain">{b.changes.none}</div> : <>
         {b.changes.steps.map((s) => (

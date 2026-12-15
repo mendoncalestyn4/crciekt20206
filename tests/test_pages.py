@@ -1563,3 +1563,44 @@ def test_new_ball_or_later_says_its_verdict(every):
                 assert v["verdict"].startswith("Verdict:")
                 assert {"per_innings", "strike_rate", "top_pct"} <= {c_["k"] for c_ in v["cols"]}
     assert seen
+
+
+def test_squad_shows_each_player_innings_by_innings(career):
+    """15 Dec, the owner: on the Team page's Squad tab, each player batting and bowling first or second (Tests: the 1st
+    to the 4th innings), their usual and best batting position. Every average counted again from the scorecards."""
+    from ccstats.stats import KIND
+    seen = set()
+    for sec in career.matches.section.unique():
+        m = career.matches[career.matches.section == sec]
+        four = KIND.get(m.format.iloc[0]) == "multi"
+        team = m.home.value_counts().index[0]
+        t = TPG.squad_tab(career, sec, "All seasons", team, "all")
+        bat, bowl = t["by_innings_bat"], t["by_innings_bowl"]
+        assert not t["missing"], t["missing"]
+        ids = set(m.match_id)
+        b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.team == team)]
+        w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team) & (career.bowling.balls > 0)]
+        nums = [1, 2, 3, 4] if four else [1, 2]
+        heads = [f"{['1st', '2nd', '3rd', '4th'][n - 1]} inns avg" if four else f"Bat {'1st' if n == 1 else '2nd'} avg" for n in nums]
+        assert all(h in bat["cols"] for h in heads)
+        assert ("4th inns avg" in bowl["cols"]) == four and ("Bowl 2nd econ" in bowl["cols"]) == (not four)
+        for row in bat["rows"][:6]:
+            me = b[b.player == row[0]]
+            assert row[1] == f"No. {me.position.value_counts().idxmax()}"
+            for n, h in zip(nums, heads):
+                g = me[me.innings_no == n]
+                cell = row[bat["cols"].index(h)]
+                assert cell == ("–" if g.empty or not g.out.sum() else f"{g.runs.sum() / g.out.sum():.1f}")
+        for row in bowl["rows"][:6]:
+            me = w[w.player == row[0]]
+            assert row[2] == me.wickets.sum()
+            h = "1st inns avg" if four else "Bowl 1st avg"
+            g = me[me.innings_no == 1]
+            assert row[bowl["cols"].index(h)] == ("–" if g.empty or not g.wickets.sum() else f"{g.runs.sum() / g.wickets.sum():.1f}")
+        assert bat["rows"] and bowl["rows"]
+        seen.add(four)
+    assert seen == {True, False}
+    # formats of different kinds ticked together: said plainly, not mixed
+    secs = list(career.matches.groupby("section").format.first().pipe(lambda s: [s[s.map(KIND) == "multi"].index[0], s[s.map(KIND) != "multi"].index[0]]))
+    t = TPG.squad_tab(career, "|".join(secs), "All seasons", career.matches.home.iloc[0], "all")
+    assert "one kind" in t["by_innings_bat"]["none"] and "one kind" in t["by_innings_bowl"]["none"]
