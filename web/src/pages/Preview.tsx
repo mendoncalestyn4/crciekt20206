@@ -5,16 +5,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { type Explained, get, type GridT, type HowTheyPlay as HowTheyPlayT, type NGrid, type Outcome, type PreviewPage, remember } from "../api";
-import { Explain, Lamps, Logo, Missing, Num, Pick, PName, three, Tile } from "../kit/base";
+import { Explain, Lamps, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { LeaderBars, ShareRing } from "../kit/charts";
 import { BatFirstSides, VenueRecord } from "../kit/season";
-import { Grid, Md, SignedBars } from "../kit/teams";
+import { Grid, SignedBars } from "../kit/teams";
 import { ab, dayY } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
 import { TEAM_PAGES } from "./Teams";
+import { MatchPlan } from "./MatchPlan";
 
 const WHERE = ["Home", "Away", "Neutral"];
 
@@ -51,7 +52,23 @@ export function Preview() {
   if (!d) return <>{head}<div className="empty">Sizing up the opposition…</div></>;
   const h = d.head, b = d.body, m = b?.missing ?? {}, me = d.mine === "—" ? "" : d.mine;
   const w = where || h?.where_default || "Neutral";
-  const pr = h?.predicted?.[w];
+  const aim = h ? <div style={{ marginTop: 8 }}>{h.aim ? (h.aim.none ? <div className="plain">{h.aim.none}</div> : (() => {
+              const a = h.aim.venues[w];
+              if (!a) return null;
+              if (h.aim.kind === "multi") return <><div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}>
+                  {a.line ? <b><T>{a.line}</T></b> : <T>{a.none || ""}</T>}</span></div>
+                {a.games && <><div className="glabel">Every game against them here · newest first</div><Grid t={a.games} keep={keep} /></>}
+                <div className="note">{h.aim.note}</div></>;
+              return <><div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}><b>{a.line}</b></span></div>
+                {a.warn && <div className="plain">⚠️ {a.warn}</div>}
+                {h.aim.few && <div className="plain">⚠️ {h.aim.few}</div>}
+                <div className="plain"><T>{a.they || ""}</T></div>
+                <div className="glabel">How sure it is</div>
+                <div className="plain"><T>{h.aim.rests || ""}</T> {h.aim.sure}</div>
+                {a.meetings ? <><div className="glabel">Your games against them here · newest first</div><Grid t={a.meetings} keep={keep} /></>
+                  : <div className="plain">You haven't played them here yet.</div>}
+                <div className="note">{h.aim.note}</div></>;
+            })()) : <Missing why={h.missing.aim} />}</div> : null;
   return (
     <>
       {head}
@@ -80,44 +97,10 @@ export function Preview() {
             </div>
             <div className="note">{h.caption}</div>
           </Tile>
-          {me && <Tile span={7} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
-            {pr ? <><div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}><b>{pr.line}</b></span>
-              <div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{WHERE.map((x) => (
-                <button key={x} className={x === w ? "on" : ""} onClick={() => setWhere(x)}>{x}</button>))}</div></div>
-              <Grid t={pr.steps} /><div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
-          {me && <Tile span={5} title={`📋 Game plan for ${me} v ${d.opp}`} note={h.plan ? NP.plan(d) : undefined}>
-            {h.plan ? (h.plan.length ? <ul className="dots plan">{h.plan.map((x) => <li key={x}><Md s={x} /></li>)}</ul>
-              : <div className="plain">Nothing stands out yet: not enough games for a clear pattern. Play a few more and it fills in.</div>) : <Missing why={h.missing.plan} />}</Tile>}
-          {h.form && h.form.map((f) => <Tile key={f.team} span={me ? 6 : 12} title={`🔥 ${f.team} in form`} right="their last 5 against their own usual" note={NP.form(f)}>
-            {f.rows.length ? <table className="c"><tbody>{f.rows.map((r) => (
-              <tr key={r.player}><td><PName p={r.player} px={21} /></td><td><span className="why">{r.what}: {r.line}</span><div className="how">last 5: {r.last}</div></td>
-                <td className="r"><span className="tn">{r.lift}</span></td></tr>))}</tbody></table>
-              : <div className="note">Nobody playing above their usual in their last 5 right now.</div>}</Tile>)}
-          {h.reach && h.reach.length > 0 && <Tile span={12} title="🏁 Records within reach in this match" right="one good match away, either side" note={NP.reach(d)}>
-            <ul className="dots">{h.reach.map((r) => <li key={r.text}><T>{r.text}</T></li>)}</ul></Tile>}
-          {me && <Tile span={12} title={h.aim?.kind === "multi" ? "🎯 First-innings totals that won, drew and lost" : "🎯 The score to aim for batting first"} note={NP.aim(d, w)}>
-            {h.aim ? (h.aim.none ? <div className="plain">{h.aim.none}</div> : (() => {
-              const a = h.aim.venues[w];
-              const where = <div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{WHERE.map((x) => (
-                <button key={x} className={x === w ? "on" : ""} onClick={() => setWhere(x)}>{x}</button>))}</div>;
-              if (!a) return null;
-              if (h.aim.kind === "multi") return <><div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}>
-                  {a.line ? <b><T>{a.line}</T></b> : <T>{a.none || ""}</T>}</span>{where}</div>
-                {a.games && <><div className="glabel">Every game against them here · newest first</div><Grid t={a.games} keep={keep} /></>}
-                <div className="note">{h.aim.note}</div></>;
-              return <><div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}><b>{a.line}</b></span>{where}</div>
-                {a.warn && <div className="plain">⚠️ {a.warn}</div>}
-                {h.aim.few && <div className="plain">⚠️ {h.aim.few}</div>}
-                <div className="plain"><T>{a.they || ""}</T></div>
-                <div className="glabel">How sure it is</div>
-                <div className="plain"><T>{h.aim.rests || ""}</T> {h.aim.sure}</div>
-                {a.meetings ? <><div className="glabel">Your games against them here · newest first</div><Grid t={a.meetings} keep={keep} /></>
-                  : <div className="plain">You haven't played them here yet.</div>}
-                <div className="note">{h.aim.note}</div></>;
-            })()) : <Missing why={h.missing.aim} />}</Tile>}
           <div className="itabs">{d.tabs.map((x, i) => (
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i === 0 ? "" : x })}>{x === "About them" ? `About ${d.opp}` : x}</button>))}</div>
           {!b ? null : b.none ? <Tile span={12}><div className="plain">{b.none}</div></Tile> : <>
+            {d.tab === "Match plan" && <MatchPlan d={d} w={w} setWhere={setWhere} keep={keep} aim={aim} toTab={(t) => set({ tab: t })} />}
             {d.tab === "Head to head" && <>
               {b.h2h === null ? <Tile span={12}><Missing why={m.h2h} /></Tile> : b.h2h && (b.h2h.never ? <Tile span={12} title="Head to head" note={<p>Every meeting between your team and {d.opp} in this competition, with the record, how the games were won and each side's key players. They haven't met here yet, so their own record against everyone is shown below instead.</p>}>
                 <div className="plain"><b><T>{b.h2h.never}</T></b></div>{b.h2h.other && <div className="note">{b.h2h.other}</div>}</Tile> : null)}
@@ -176,7 +159,7 @@ export function Preview() {
               })}
               <Tile span={6} title="🔑 Key wicket" note={b.key_wicket ? NP.keyWicket(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>The batter whose score decides their results</div>
                 {b.key_wicket ? <Grid t={b.key_wicket} /> : m.key_wicket ? <Missing why={m.key_wicket} /> : <div className="plain">Not enough games yet.</div>}</Tile>
-              <Tile span={6} title="🩹 Weak spot" note={b.weak_spot ? NP.weakSpot(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their average stand for each wicket v every team here</div>
+              <Tile span={6} title="🩹 Weak spot" note={b.weak_spot ? NP.weakSpot(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their average stand for the 1st to 6th wickets v every team here</div>
                 {b.weak_spot ? <><SignedBars rows={b.weak_spot.rows} /><Explain {...three(b.weak_spot)} /></>
                   : m.weak_spot ? <Missing why={m.weak_spot} /> : <div className="plain">Not enough innings yet.</div>}</Tile>
               <Tile span={6} title="🎯 Attack to target" note={b.attack ? NP.attack(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their regular bowlers, most expensive first</div>

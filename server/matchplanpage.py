@@ -1,0 +1,354 @@
+"""Opponent preview → Match plan (the owner's order of 15 December): the first tab of the preview. In order: their
+form and the predicted result; the toss; the score to make batting first and what to keep them to bowling first; their
+key batters to get early and their weakest (top 6); their usual totals; the average where the match is; their best and
+weakest bowlers and lower order; your players who must prove themselves; head to head; ideas for the match; the series;
+a suggested XI; records within reach. Each part on its own (one that fails is named, the rest still show), worked out
+by ccstats.matchplan from the matches picked (one format)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from ccstats import matchplan as MP
+from ccstats import preview as PV
+from ccstats.stats import ordinal, poss
+
+from .cache import aim_fits, kept
+from .teampage import _n, fmt, table
+
+WHERE = {"home": "Home", "away": "Away", "neutral": "Neutral"}
+
+
+def _ground(v: str, me: str, opp: str) -> str:
+    """Where the match is, said plainly: a nation's country, a club's own ground."""
+    from ccstats.fixtures import NATIONS
+    if v == "neutral":
+        return "on neutral grounds"
+    t = me if v == "home" else opp
+    return f"in {t}" if t in NATIONS else f"at {poss(t)} ground"
+
+
+def _r(x) -> str:
+    return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:.0f}"
+
+
+def _rec(r: dict) -> str:
+    return f"won {r['won']} of {r['played']} ({r['pct']:.0f}%)" if r["played"] else "no games yet"
+
+
+def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
+    """The tab. The parts first made for the top of the page (form, predicted result, the score to aim for in full,
+    game plan, records within reach) are shown in their places in this tab from there, worked out once."""
+    from .previewpage import _parts
+    out, part = _parts()
+    ids = list(ids)
+    one = career.matches[career.matches.match_id.isin(set(ids))].section.nunique() == 1
+    mixed = "Pick one format for the match plan: formats are never mixed."
+    kind = MP.kind_of(career, ids)
+    multi = kind == "multi"
+    second = "batting second" if multi else "chasing"
+    out["kind"] = kind
+
+    def side_of(team):
+        return kept(career, ("mp_keys", tuple(ids), team), lambda: MP.key_players(career, ids, team))
+
+    # ---- 2. the toss
+    def toss():
+        if not one:
+            return dict(none=mixed)
+        if not me:
+            return dict(none="Pick your team above for the toss call.")
+        t = MP.toss(career, ids, me, opp)
+        res = {}
+        for v, x in t.items():
+            call = {"bat": "Bat first", "bowl": "Bowl first", "either": "Either: no clear edge"}[x["call"]]
+            lines = [f"{me} {_ground(v, me, opp)}: batting first {_rec(x['mine']['first'])}, {second} {_rec(x['mine']['second'])}.",
+                     f"{opp} {_ground(v, me, opp)}: batting first {_rec(x['theirs']['first'])}, {second} {_rec(x['theirs']['second'])}.",
+                     (f"Every side {_ground(v, me, opp)}: batting first won {x['ground']['first_won']} of {x['ground']['played']} "
+                      f"({x['ground']['pct']:.0f}%)." if x["ground"]["played"] else f"No games {_ground(v, me, opp)} yet.")]
+            res[WHERE[v]] = dict(call=call, kind=x["call"], lean=x["lean"], lines=lines,
+                                 few=x["games"] < 10)
+        return dict(venues=res, note=(
+            "Each record is settled toward 50% (5 games' worth added) so a few games can't decide it; draws count as games "
+            f"not won. The call leans on three things: your record batting first against {second} at this kind of ground, "
+            f"theirs (batting first means they bat second), and how often batting first wins there. Bat or bowl first once "
+            f"the lean is {MP.CALL_EDGE:.0f} points or more; otherwise either."))
+    part("toss", toss)
+
+    # ---- 3. the score to make, and what to keep them to
+    def scores():
+        if not one:
+            return dict(none=mixed)
+        if not me:
+            return dict(none="Pick your team above for the scores to aim for.")
+        res = {}
+        if multi:
+            s = MP.scores_multi(career, ids, me, opp)
+            for v, x in s.items():
+                g = _ground(v, me, opp)
+                bat = (f"Sides batting first {g} who won made {_r(x['won_with'])} in their first innings (the middle one of "
+                       f"{_n(x['won_n'], 'game')})." if x["won_n"] else f"No side batting first has won {g} yet.")
+                bowl = (f"Keep them under {_r(x['lost_with'])}: the first innings sides batting first {g} lost or drew with "
+                        f"(the middle one of {_n(x['lost_n'], 'game')})." if x["lost_n"] else
+                        f"No side batting first has lost or drawn {g} yet.")
+                avgs = (f"Usual 1st innings {g}: {_r(x['first'])}; 2nd innings: {_r(x['second'])}."
+                        if x["first"] is not None else "")
+                res[WHERE[v]] = dict(bat=bat, bowl=bowl, also=avgs, games=x["games"])
+            return dict(venues=res, kind="multi")
+        m = career.matches[career.matches.match_id.isin(set(ids))]
+        section = m.section.iloc[0]
+        from ccstats.aim import LENGTH
+        fit = aim_fits(career)(LENGTH.get(m.format.mode().iloc[0], "t20"))
+        s = MP.scores_limited(fit, section, me, opp)
+        if not s:
+            return dict(none="No finished games here yet to work it out from.")
+        for v, x in s.items():
+            res[WHERE[v]] = dict(bat=f"Batting first, make {x['even']} for an even game, {x['seventy']} for a 70% chance.",
+                                 bowl=f"Bowling first, keep them under {x['keep_even']} for an even chase, "
+                                      f"{x['keep_seventy']} for a 70% chance of chasing it.", also="", games=x["games"])
+        return dict(venues=res, kind="limited", note=(
+            "From every finished game here where a side batted first (the score to aim for, below): how the chance of "
+            f"winning rises with the total, then how well {me} bowl and {opp} bat, and the other way round for keeping them "
+            "to a total."))
+    part("scores", scores)
+
+    # ---- 4. their key batters to get early and their weakest (top 6, the players they pick now)
+    def bat_rows(d):
+        cols = ["Player", "Usually", "Inns", "Runs", "Avg"] + ([] if multi else ["SR"]) + ["Last 5", "Usually out"]
+        rows = [[r.player, f"No. {r.pos:.0f}", int(r.innings), int(r.runs), fmt(r.average, 1)] + ([] if multi else [fmt(r.sr, 1)])
+                + [r.last, f"{r.how} ({r.how_pct:.0f}%)" if r.how else "–"] for r in d.itertuples()]
+        return table(cols, rows, num={2, 3, 4} | (set() if multi else {5}))
+
+    def key_batters():
+        if not one:
+            return dict(none=mixed)
+        k = side_of(opp)
+        if k["top"].empty:
+            return dict(none=f"None of {poss(opp)} top 6 now has {MP.MIN_INNS} innings here yet.")
+        return dict(key=bat_rows(k["key"]), weak=bat_rows(k["weak"]) if len(k["weak"]) else None,
+                    note=(f"{poss(opp)} top 6 as they pick it now (their last series here, or their last 5 games), each "
+                          "judged against the average batter at the positions they bat"
+                          + (" on average" if multi else " on average × strike rate") +
+                          f", settled ({MP.SETTLE_INNS} innings of the usual added). Key: the better half; weakest: those "
+                          "below the usual. Usually out: how most of their dismissals came."))
+    part("key_batters", key_batters)
+
+    # ---- 5. their usual totals
+    def their_totals():
+        if not one:
+            return dict(none=mixed)
+        t = MP.their_totals(career, ids, me or "", opp)
+        res = {}
+        for v in ("home", "away", "neutral", "all"):
+            x = t[v]
+            where = "everywhere" if v == "all" else _ground(v, me or opp, opp) if me else ""
+            lines = []
+            if multi:
+                if x["bat_first_n"] or x["second_n"]:
+                    lines.append(f"Their 1st innings: {_r(x['bat_first'])} batting first ({_n(x['bat_first_n'], 'game')}), "
+                                 f"{_r(x['second'])} batting second ({_n(x['second_n'], 'game')}).")
+                if x["keep_to_n"]:
+                    lines.append(f"Sides batting first against them make {_r(x['keep_to'])} ({_n(x['keep_to_n'], 'game')}).")
+            else:
+                lines.append(f"Batting first they make {_r(x['bat_first'])} ({_n(x['bat_first_n'], 'game')})."
+                             if x["bat_first_n"] else "They haven't batted first here yet.")
+                lines.append(f"Bowling first they keep sides to {_r(x['keep_to'])} ({_n(x['keep_to_n'], 'game')})."
+                             if x["keep_to_n"] else "They haven't bowled first here yet.")
+            res["All" if v == "all" else WHERE[v]] = dict(where=where, lines=lines, games=x["games"])
+        return dict(venues=res, note="Average totals in the 1st innings of the match (rain-hit games left out); venues "
+                                     "from your side, so your home is their away.")
+    part("their_totals", their_totals)
+
+    # ---- 6. the average where the match is
+    def venue_avg():
+        if not one:
+            return dict(none=mixed)
+        t = MP.venue_average(career, ids, me or opp, opp)
+        res = {}
+        for v, x in t.items():
+            g = _ground(v, me or opp, opp)
+            if not x["games"]:
+                res[WHERE[v]] = dict(line=f"No finished games {g} yet.", games=0)
+                continue
+            a, b = ("1st innings", "2nd innings") if multi else ("batting first", "chasing")
+            res[WHERE[v]] = dict(line=f"Every side {g}: {a} {_r(x['inns1'])}, {b} {_r(x['inns2'])} ({_n(x['games'], 'game')}).",
+                                 games=x["games"])
+        return dict(venues=res, note="The scorecards don't name the ground, so the venue is its host: games in your country "
+                                     "(or at your ground) for home, theirs for away, every neutral game for neutral; any two sides.")
+    part("venue_avg", venue_avg)
+
+    # ---- 7. their best and weakest bowlers, and the rest of their batting
+    def bowl_rows(d):
+        cols = ["Player", "Spells", "Wkts", "Avg", "Econ"] + (["SR"] if multi else []) + ["New ball", "Last 5"]
+        rows = [[r.player, int(r.spells), int(r.wickets), fmt(r.average, 1), fmt(r.economy, 2)] + ([fmt(r.strike_rate, 1)] if multi else [])
+                + [f"{r.new_ball:.0f}%", r.last] for r in d.itertuples()]
+        return table(cols, rows, num={1, 2, 3, 4} | ({5} if multi else set()))
+
+    def best_worst():
+        if not one:
+            return dict(none=mixed)
+        k = side_of(opp)
+        if k["bowlers"].empty and k["rest"].empty:
+            return dict(none=f"{poss(opp)} players now haven't enough games here yet.")
+        return dict(best_bowl=bowl_rows(k["best_bowl"]) if len(k["best_bowl"]) else None,
+                    weak_bowl=bowl_rows(k["weak_bowl"]) if len(k["weak_bowl"]) else None,
+                    rest=bat_rows(k["rest"][k["rest"].pos <= 8].head(4)) if len(k["rest"]) and (k["rest"].pos <= 8).any() else None,
+                    note=("Bowlers judged against every bowler here on "
+                          + ({"t20": "economy", "one": "average × economy", "multi": "average × strike rate"}[kind])
+                          + f", settled; from {MP.MIN_SPELLS} spells. New ball: the share of their spells they were one of "
+                            "the first two on. Their lower order: their nos. 7 and 8, best first."))
+    part("best_worst", best_worst)
+
+    # ---- 8. your players who must prove themselves
+    def prove():
+        if not one:
+            return dict(none=mixed)
+        if not me:
+            return dict(none="Pick your team above to see this.")
+        d = kept(career, ("mp_prove", tuple(ids), me), lambda: MP.must_prove(career, ids, me))
+        if d.empty:
+            return dict(none=f"Nobody in {poss(me)} side now had a poor last series here.", rows=None)
+        return dict(none="", rows=table(["Player", "Why"], [[r.player, r.why] for r in d.itertuples()]),
+                    note=f"Your side now, with a series mark under {MP.PROVE_MARK} (Seasons → Series marks) or their last 5 "
+                         "innings or spells under half their usual.")
+    part("prove", prove)
+
+    # ---- 9. head to head, in short
+    def h2h():
+        if not me:
+            return dict(none="Pick your team above for your history against them.")
+        mt = PV.meetings(career, ids, me, opp)
+        r = mt["record"]
+        if not r["played"]:
+            return dict(none=f"{me} and {opp} haven't met in {where_note} yet.")
+        return dict(none="", line=f"{me} {_n(r['won'], 'win')}, {opp} {_n(r['lost'], 'win')}" + (f", {r['drawn']} drawn" if r.get("drawn") else "")
+                    + f" in {_n(r['played'], 'meeting')}.", last5=list(mt["last5"]))
+    part("h2h_short", h2h)
+
+    # ---- 10. ideas
+    def ideas():
+        if not one:
+            return dict(none=mixed)
+        groups = []
+        ct = MP.collapses_and_tail(career, ids, opp)
+        lines = []
+        if ct["innings"]:
+            lines.append(f"{opp} have collapsed (4 or more wickets for 30 or fewer) {ct['collapses']} time"
+                         f"{'s' if ct['collapses'] != 1 else ''} in {_n(ct['innings'], 'innings', 'innings')}.")
+        if ct["tail"] is not None and ct["tail_all"]:
+            d = ct["tail"] / ct["tail_all"] - 1
+            said = ("longer than usual: keep attacking after the 7th wicket" if d >= 0.15 else
+                    "shorter than usual: the 7th wicket opens the end" if d <= -0.15 else "about the usual")
+            lines.append(f"Their tail adds {ct['tail']:.0f} after the 7th wicket when bowled out, against {ct['tail_all']:.0f} "
+                         f"for every side ({said}; {_n(ct['tail_n'], 'innings', 'innings')}).")
+        if lines:
+            groups.append(dict(title="Collapses and their tail", lines=lines))
+        k = side_of(opp)
+        sc = MP.scorers(career, ids, opp, list(k["side"].player))
+        lines = []
+        if len(sc["fast"]):
+            lines.append("Fast scorers: " + ", ".join(f"{r.player} (SR {r.sr:.0f}, usual {r.usual_sr:.0f})" for r in sc["fast"].head(4).itertuples())
+                         + ". Attack them early, set fields to stop the boundaries.")
+        if len(sc["anchors"]):
+            lines.append("Anchors: " + ", ".join(f"{r.player} (avg {r.average:.1f}, SR {r.sr:.0f})" for r in sc["anchors"].head(4).itertuples())
+                         + ". Dry up the runs: they hold the innings together.")
+        if lines:
+            groups.append(dict(title="Fast scorers and anchors", lines=lines))
+        op = MP.openers(career, ids, opp)
+        lines = []
+        if op["stand"] is not None:
+            lines.append(f"Their opening stand averages {op['stand']:.0f} (every side {op['stand_all']:.0f})"
+                         + (f"; most often {op['pair']} ({_n(op['pair_n'], 'stand')}, average {op['pair_avg']:.0f})." if op["pair"] else "."))
+        if op["new_ball"]:
+            lines.append("Their new ball: " + ", ".join(
+                f"{x['player']} ({_n(x['spells'], 'spell')}, {_n(x['wickets'], 'wicket')}"
+                + (f", economy {x['economy']:.2f}" if x["economy"] is not None else "") + ")" for x in op["new_ball"]) + ".")
+        if lines:
+            groups.append(dict(title="Their openers, both ways", lines=lines))
+        if me:
+            mm = PV.matchups(career, ids, me, opp, everywhere=True, current_only=True)
+            lines = [f"{r.bowler} has got {r.player} out {_n(int(r.dismissals), 'time')}." for r in mm["their_bowlers"].head(3).itertuples()]
+            lines += [f"Your {r.bowler} has got {r.player} out {_n(int(r.dismissals), 'time')}." for r in mm["our_bowlers"].head(3).itertuples()]
+            if lines:
+                groups.append(dict(title="Who gets whom out (every match they've met)", lines=lines))
+            mine_side = list(MP.current_side(career, ids, me).player)
+            ba = MP.bowl_at(career, ids, me, opp, list(k["top"].player), mine_side)
+            if ba:
+                groups.append(dict(title="Who to bowl at whom", lines=[f"{x['bowler']} at {x['batter']}: {x['why']}." for x in ba]))
+            groups.append(dict(title=f"Your own weak spots", lines=weak_spots(career, ids, me)))
+            bp = MP.best_pairs(career, ids, me, mine_side)
+            lines = [f"Opening: {x['pair']}, {x['average']:.0f} a stand ({_n(x['stands'], 'stand')}, best {x['best']})." for x in bp["opening"]]
+            lines += [f"New ball: {x['pair']}, {x['wpi']:.1f} wickets an innings, economy {x['economy']:.2f} ({_n(x['innings'], 'innings', 'innings')})."
+                      for x in bp["new_ball"]]
+            if lines:
+                groups.append(dict(title="Your best opening and new-ball pairs", lines=lines))
+        return dict(groups=[g for g in groups if g["lines"]])
+    part("ideas", ideas)
+
+    # ---- 11. the series
+    def series():
+        if not me:
+            return None
+        s = MP.series_state(career, ids, me, opp)
+        if not s:
+            return None
+        return dict(live=s["live"], line=(f"{s['state']}, {_n(s['left'], 'game')} to play (game {s['played'] + 1} of {s['length']})."
+                                          if s["live"] else f"Last series between them: {s['state']}."),
+                    games=s["games"])
+    part("series", series)
+
+    # ---- 12. a suggested XI
+    def xi():
+        if not one:
+            return dict(none=mixed)
+        if not me:
+            return dict(none="Pick your team above for a suggested XI.")
+        x = MP.suggested_xi(career, ids, me)
+        if x["none"]:
+            return dict(none=x["none"])
+        t = table(["No.", "Player", "Role", "Batting here", "Bowling here"],
+                  [[r["no"], r["player"], r["role"], r["bat"] or "–", r["bowl"] or "–"] for r in x["xi"]], num={0})
+        sh = x["shape"]
+        return dict(none="", table=t, new_ball=[n["player"] for n in x["new_ball"]],
+                    openers=[r["player"] for r in x["xi"] if r["role"] == "opener"],
+                    note=(f"Balanced like {poss(me)} recent XIs ({_n(sh['matches'], 'match', 'matches')}: their last two series "
+                          f"here, or last 10 games): {sh['bowlers']} who bowl" + (", a keeper" if sh["keeper"] else "")
+                          + ". Picked from the players of those games on their whole record here (batting on "
+                          + ("average" if multi else "average × strike rate") + ", bowling as in the tables above), then "
+                          "put in batting order: the openers, the rest by where they usually bat. New ball: the two of them "
+                          "who took it most."))
+    part("suggested", xi)
+    return out
+
+
+def weak_spots(career, ids, me: str) -> list[str]:
+    """The preview turned on your own team: your weakest stand, your most expensive regular bowler, your collapses
+    and tail, your weakest batters in the top 6."""
+    lines = []
+    ws = PV.weak_spot(career, ids, me)
+    ws = ws[ws.stands >= 3] if len(ws) else ws
+    if len(ws):
+        r = ws.sort_values("vs").iloc[0]
+        if r.vs < 0:
+            lines.append(f"Your {ordinal(int(r.wicket))} wicket stand averages {r.average:.0f}, against {r['all']:.0f} for every "
+                         f"side here.")
+    at = PV.attack_to_target(career, ids, me)
+    if len(at):
+        r = at.iloc[0]
+        key = at.attrs["key"]
+        v, v0 = r[key], at.attrs[key]
+        if np.isfinite(v) and v > v0:
+            lines.append(f"{r.player} is your most expensive regular bowler: "
+                         + (f"economy {v:.2f} against {v0:.2f}." if key == "economy" else f"average {v:.1f} against {v0:.1f}."))
+    ct = MP.collapses_and_tail(career, ids, me)
+    if ct["innings"] and ct["collapses"]:
+        lines.append(f"You have collapsed (4 or more wickets for 30 or fewer) {_n(ct['collapses'], 'time')} in "
+                     f"{_n(ct['innings'], 'innings', 'innings')}.")
+    if ct["tail"] is not None and ct["tail_all"] and ct["tail"] < ct["tail_all"]:
+        lines.append(f"Your tail adds {ct['tail']:.0f} after the 7th wicket, against {ct['tail_all']:.0f} for every side.")
+    k = MP.key_players(career, ids, me)
+    for r in k["weak"].itertuples():
+        lines.append(f"{r.player} (no. {r.pos:.0f}) is below the usual batter there: average {fmt(r.average, 1)}"
+                     + ("" if MP.kind_of(career, ids) == "multi" else f", SR {fmt(r.sr, 1)}") + f"; last 5: {r.last}.")
+    return lines or ["Nothing stands out: no part of your side is clearly below the usual here."]

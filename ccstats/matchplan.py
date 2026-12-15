@@ -1,0 +1,604 @@
+"""The match plan (the owner's Opponent preview of 15 December, rebuilt in his order): before a match against a side,
+what to do at the toss, the score to make batting first and what to keep them to bowling first, their key and weakest
+batters and bowlers among the players they pick now, the average where the match is, your players who must prove
+themselves, ideas for the match (their collapses and tail, fast scorers and anchors, their openers and new-ball pair,
+who gets whom out and who to bowl at whom, your own weak spots, your best opening and new-ball pairs), the state of the
+series and a suggested XI. Everything is worked out from the matches given (one format), so the same plan can be made
+again as it would have looked before any match (`before`), which is how "how the plan went" is judged afterwards.
+
+Venues are always from your side: "home" is a match in your country (or at your ground), "away" in theirs, "neutral"
+anywhere else. The scorecards don't name the ground, so a venue is its host: the home side's country or ground."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from .stats import KIND
+
+VENUES = ("home", "away", "neutral")
+FLIP = {"home": "away", "away": "home", "neutral": "neutral"}
+SETTLE_GAMES = 5        # a record of a few games is settled toward 50% by this many games' worth
+CALL_EDGE = 6.0         # percentage points in favour before the toss call is more than "either"
+SETTLE_INNS = 5         # innings' worth of the usual added before a player is compared (so 2 good innings don't decide it)
+MIN_INNS = 3            # innings in this format before a batter is judged
+MIN_SPELLS = 3          # spells before a bowler is judged
+PROVE_MARK = 4.0        # a last-series mark below this (in 2 games or more): must prove themselves
+LEAN = 0.5              # last 5 innings under half their usual: out of form
+
+
+def kind_of(career, ids) -> str:
+    m = career.matches[career.matches.match_id.isin(set(ids))]
+    return KIND.get(m.format.mode().iloc[0], "t20") if len(m) else "t20"
+
+
+def _played(m: pd.DataFrame) -> pd.DataFrame:
+    """Games that finished with a result (or a draw): rain-ruined and abandoned games left out."""
+    ok = m.result_type.isin(["win", "draw", "tie"]) & ~m.rain.astype(bool) & m.batted_first.astype(bool)
+    return m[ok]
+
+
+def venue_from(m: pd.DataFrame, team: str) -> pd.Series:
+    """home / away / neutral for each match, from `team`'s side."""
+    return pd.Series(np.where(m.neutral.astype(bool), "neutral", np.where(m.home == team, "home", "away")), index=m.index)
+
+
+def hosted(m: pd.DataFrame, me: str, opp: str, venue: str) -> pd.DataFrame:
+    """Every game (any two sides) at the kind of venue of this match: in your country for home, theirs for away, on
+    neutral grounds for neutral."""
+    if venue == "neutral":
+        return m[m.neutral.astype(bool)]
+    host = me if venue == "home" else opp
+    return m[~m.neutral.astype(bool) & (m.home == host)]
+
+
+def _settled(won: int, n: int) -> float:
+    return (won + SETTLE_GAMES * 0.5) / (n + SETTLE_GAMES) * 100
+
+
+def _rec(g: pd.DataFrame, team: str, first: bool) -> dict:
+    x = g[(g.batted_first == team) == first]
+    won = int((x.winner == team).sum())
+    return dict(played=len(x), won=won, pct=won / len(x) * 100 if len(x) else None, settled=_settled(won, len(x)))
+
+
+# --------------------------------------------------------------------------- the toss
+def toss(career, ids, me: str, opp: str) -> dict:
+    """For each venue: bat or bowl first, from this format at this kind of venue for both teams. Your record batting
+    first and second there, theirs at the same ground (your home is their away), and how often the side batting first
+    wins at such grounds, each settled toward 50% so a few games can't decide it; the call is made once the lean is
+    more than CALL_EDGE points. Draws count as games not won."""
+    m = _played(career.matches[career.matches.match_id.isin(set(ids))])
+    out = {}
+    for v in VENUES:
+        mine = m[((m.home == me) | (m.away == me))]
+        mine = mine[venue_from(mine, me) == v]
+        theirs = m[((m.home == opp) | (m.away == opp))]
+        theirs = theirs[venue_from(theirs, opp) == FLIP[v]]
+        ground = hosted(m, me, opp, v)
+        a1, a2 = _rec(mine, me, True), _rec(mine, me, False)
+        b1, b2 = _rec(theirs, opp, True), _rec(theirs, opp, False)
+        bf = int((ground.winner == ground.batted_first).sum())
+        g_pct = _settled(bf, len(ground))
+        # batting first means they bat second: good for you when you win more batting first and they win less chasing
+        lean = (a1["settled"] - a2["settled"]) / 2 + (b1["settled"] - b2["settled"]) / 2 + (g_pct - 50)
+        call = "bat" if lean >= CALL_EDGE else "bowl" if lean <= -CALL_EDGE else "either"
+        out[v] = dict(call=call, lean=round(float(lean), 1), mine=dict(first=a1, second=a2), theirs=dict(first=b1, second=b2),
+                      ground=dict(played=len(ground), first_won=bf, pct=bf / len(ground) * 100 if len(ground) else None),
+                      games=len(mine) + len(theirs) + len(ground))
+    return out
+
+
+# --------------------------------------------------------------------------- totals
+def _first_totals(career, g: pd.DataFrame, innings_no: int = 1) -> pd.DataFrame:
+    """The totals of that innings of the match in these games, with who batted and whether they won."""
+    inn = career.innings[career.innings.match_id.isin(set(g.match_id)) & (career.innings.innings_no == innings_no)]
+    w = g.set_index("match_id").winner
+    return inn.assign(won=inn.team.values == w.reindex(inn.match_id).values)
+
+
+def venue_average(career, ids, me: str, opp: str) -> dict:
+    """The average where the match is (any two sides): the 1st and 2nd innings of the match (in one-day and T20
+    cricket batting first and chasing), and how often batting first won there."""
+    m = _played(career.matches[career.matches.match_id.isin(set(ids))])
+    out = {}
+    for v in VENUES:
+        g = hosted(m, me, opp, v)
+        row = dict(games=len(g))
+        for n in (1, 2):
+            t = _first_totals(career, g, n)
+            row[f"inns{n}"] = float(t.runs.mean()) if len(t) else None
+            row[f"inns{n}_n"] = int(len(t))
+        out[v] = row
+    return out
+
+
+def scores_multi(career, ids, me: str, opp: str) -> dict:
+    """Tests and first-class cricket, by venue: batting first, the 1st-innings total sides batting first made in the
+    games they won there (the middle one), and the usual 1st innings; bowling first, the 1st-innings total sides batting
+    first lost or drew with (keep them under it), and the usual 2nd innings."""
+    m = _played(career.matches[career.matches.match_id.isin(set(ids))])
+    out = {}
+    for v in VENUES:
+        g = hosted(m, me, opp, v)
+        t1 = _first_totals(career, g, 1)
+        won = t1[t1.won]
+        notwon = t1[~t1.won]
+        t2 = _first_totals(career, g, 2)
+        out[v] = dict(games=len(g), won_with=_mid(won.runs), won_n=len(won), lost_with=_mid(notwon.runs), lost_n=len(notwon),
+                      first=_avg(t1.runs), second=_avg(t2.runs))
+    return out
+
+
+def scores_limited(fit: dict | None, section: str, me: str, opp: str) -> dict:
+    """One-day and T20 cricket, by venue, from the score-to-aim fit (ccstats.aim): batting first, the total for an even
+    game and for a 70% chance; bowling first, the total to keep them under for an even chase and for a 70% chance of
+    chasing it (their side of the same fit: how well they bat first, how well you chase)."""
+    from . import aim as AIM
+    out = {}
+    if fit is None or section not in fit["secs"]:
+        return out
+    for v in VENUES:
+        mine = AIM.targets(fit, section, me, opp, v)
+        theirs = AIM.targets(fit, section, opp, me, FLIP[v])
+        even_t, seventy_t = theirs["even"], theirs["seventy"]
+        out[v] = dict(even=int(round(mine["even"])), seventy=int(round(mine["seventy"])),
+                      keep_even=int(round(even_t)), keep_seventy=int(round(2 * even_t - seventy_t)),
+                      games=int(mine["games"]))
+    return out
+
+
+def their_totals(career, ids, me: str, opp: str) -> dict:
+    """Their usual total batting first and what they keep sides to bowling first (the 1st innings of the match), by
+    venue from your side (your home is their away), and everywhere; in multi-day cricket their 1st and 2nd innings."""
+    m = _played(career.matches[career.matches.match_id.isin(set(ids))])
+    theirs = m[(m.home == opp) | (m.away == opp)]
+    vs = venue_from(theirs, opp)
+    out = {}
+    for v in VENUES + ("all",):
+        g = theirs if v == "all" else theirs[vs == FLIP[v]]
+        t1 = _first_totals(career, g, 1)
+        t2 = _first_totals(career, g, 2)
+        out[v] = dict(games=len(g), bat_first=_avg(t1[t1.team == opp].runs), bat_first_n=int((t1.team == opp).sum()),
+                      keep_to=_avg(t1[t1.team != opp].runs), keep_to_n=int((t1.team != opp).sum()),
+                      second=_avg(t2[t2.team == opp].runs), second_n=int((t2.team == opp).sum()),
+                      second_keep=_avg(t2[t2.team != opp].runs), second_keep_n=int((t2.team != opp).sum()))
+    return out
+
+
+def _avg(x: pd.Series) -> float | None:
+    return float(x.mean()) if len(x) else None
+
+
+def _mid(x: pd.Series) -> float | None:
+    return float(x.median()) if len(x) else None
+
+
+# --------------------------------------------------------------------------- the side as it is now
+def current_side(career, ids, team: str) -> pd.DataFrame:
+    """The players they pick now: those in their last series here (or, in a league, their last 5 games), with the
+    games they played in it and their usual batting position there; a series of one game so far takes in the one
+    before too. Ordered by batting position."""
+    from .marks import series_key
+    m = career.matches[career.matches.match_id.isin(set(ids)) & ((career.matches.home == team) | (career.matches.away == team))]
+    cols = ["player", "games", "pos", "bowled"]
+    if m.empty:
+        return pd.DataFrame(columns=cols)
+    m = m.sort_values(["date", "match_id"])
+    sid = m.series_id.astype(object).fillna("").astype(str)
+    if sid.iloc[-1]:
+        order = list(dict.fromkeys(series_key(m)[::-1]))
+        take = set(m[series_key(m) == order[0]].match_id)
+        if len(take) < 2 and len(order) > 1:
+            take |= set(m[series_key(m) == order[1]].match_id)
+    else:
+        take = set(m.match_id.tail(5))
+    b = career.batting[career.batting.match_id.isin(take) & (career.batting.team == team)]
+    w = career.bowling[career.bowling.match_id.isin(take) & (career.bowling.team == team) & (career.bowling.balls > 0)]
+    d = b.groupby("player").agg(games=("match_id", "nunique"), pos=("position", "median"))
+    d["bowled"] = w.groupby("player").match_id.nunique().reindex(d.index).fillna(0).astype(int)
+    d = d.reset_index().sort_values(["pos", "games", "player"], ascending=[True, False, True]).reset_index(drop=True)
+    d.attrs["matches"] = len(take)
+    return d[cols]
+
+
+def _usual_bat(b: pd.DataFrame) -> pd.DataFrame:
+    """Everyone's average and strike rate at each position in these innings."""
+    pool = b.groupby("position").agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
+    pool["avg"] = pool.runs / pool.outs.replace(0, np.nan)
+    pool["sr"] = pool.runs / pool.balls.replace(0, np.nan) * 100
+    return pool
+
+
+def batters(career, ids, team: str, players: list[str] | None = None) -> pd.DataFrame:
+    """Each batter's figures here against the usual at the positions they batted at, settled (a few innings at the
+    usual added): `rating` 1.0 is the usual; in multi-day cricket it's on average alone, otherwise average × strike
+    rate (as the site's best XI). With their last 5 scores, how they usually get out, and their usual position."""
+    kind = kind_of(career, ids)
+    b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
+    pool = _usual_bat(b)
+    me = b[b.team == team]
+    if players is not None:
+        me = me[me.player.isin(players)]
+    dates = career.matches.set_index("match_id").date
+    rows = []
+    for p, g in me.groupby("player"):
+        g = g.assign(d=g.match_id.map(dates)).sort_values(["d", "innings_no"])
+        n = len(g)
+        runs, outs, balls = int(g.runs.sum()), int(g.out.sum()), int(g.balls.sum())
+        ua, us = pool.avg.reindex(g.position).to_numpy(), pool.sr.reindex(g.position).to_numpy()
+        # the usual at the positions they batted at (a position nobody has been out at yet has no average: left out)
+        u_avg = float(np.nanmean(ua)) if np.isfinite(ua).any() else np.nan
+        u_sr = float(np.nanmean(us)) if np.isfinite(us).any() else np.nan
+        ok_a, ok_s = np.isfinite(u_avg) and u_avg > 0, np.isfinite(u_sr) and u_sr > 0
+        set_avg = (runs + SETTLE_INNS * u_avg) / (outs + SETTLE_INNS) if ok_a else np.nan
+        set_sr = (runs + SETTLE_INNS * 20 * u_sr / 100) / (balls + SETTLE_INNS * 20) * 100 if ok_s else np.nan
+        if not ok_a or (kind != "multi" and not ok_s):
+            rating = np.nan
+        else:
+            rating = set_avg / u_avg if kind == "multi" else (set_avg / u_avg) * (set_sr / u_sr)
+        last = g.tail(5)
+        how = g[g.out].how_out.astype(str).str.lower()
+        how = how.where(~how.str.startswith("c"), "caught").replace({"lbw": "lbw", "b": "bowled"})
+        top_how = how.value_counts()
+        rows.append(dict(player=p, innings=n, runs=runs, outs=outs, balls=balls, average=runs / outs if outs else np.nan,
+                         sr=runs / balls * 100 if balls else np.nan, usual_avg=u_avg, usual_sr=u_sr, rating=float(rating),
+                         pos=float(g.position.median()), last=" ".join(f"{int(r)}{'' if o else '*'}" for r, o in zip(last.runs, last.out)),
+                         last_avg=last.runs.sum() / max(int(last.out.sum()), 1),
+                         how=top_how.index[0] if len(top_how) else "", how_pct=float(top_how.iloc[0] / top_how.sum() * 100) if len(top_how) else None))
+    return pd.DataFrame(rows)
+
+
+def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.DataFrame:
+    """Each bowler's figures here against everyone's, settled: `rating` 1.0 is the usual; T20 on economy, one-day on
+    average × economy, multi-day on average × strike rate. With how often they took the new ball (first two on) and
+    their last 5 spells."""
+    kind = kind_of(career, ids)
+    w = career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.balls > 0)]
+    w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
+    R, W, B = w.runs.sum(), max(w.wickets.sum(), 1), max(w.balls.sum(), 1)
+    u_avg, u_econ, u_sr = R / W, R / B * 6, B / W
+    me = w[w.team == team]
+    if players is not None:
+        me = me[me.player.isin(players)]
+    dates = career.matches.set_index("match_id").date
+    rows = []
+    k = SETTLE_INNS * 30    # balls of the usual added
+    for p, g in me.groupby("player"):
+        g = g.assign(d=g.match_id.map(dates)).sort_values(["d", "innings_no"])
+        runs, wk, balls = int(g.runs.sum()), int(g.wickets.sum()), int(g.balls.sum())
+        s_runs, s_balls, s_wk = runs + k * u_econ / 6, balls + k, wk + k / u_sr
+        s_avg, s_econ, s_sr = s_runs / s_wk, s_runs / s_balls * 6, s_balls / s_wk
+        if kind == "t20":
+            rating = u_econ / s_econ
+        elif kind == "one":
+            rating = (u_avg / s_avg) * (u_econ / s_econ)
+        else:
+            rating = (u_avg / s_avg) * (u_sr / s_sr)
+        last = g.tail(5)
+        rows.append(dict(player=p, spells=len(g), wickets=wk, runs=runs, balls=balls,
+                         average=runs / wk if wk else np.nan, economy=runs / balls * 6, strike_rate=balls / wk if wk else np.nan,
+                         rating=float(rating), new_ball=float((g.order <= 2).mean() * 100),
+                         wpi=wk / len(g), last=" ".join(f"{int(a)}-{int(b)}" for a, b in zip(last.wickets, last.runs)),
+                         last_wpi=float(last.wickets.mean())))
+    return pd.DataFrame(rows)
+
+
+def key_players(career, ids, team: str) -> dict:
+    """Their key and weakest batters in the top 6 and bowlers, among the players they pick now (current_side), each
+    judged on its whole record here (MIN_INNS innings, MIN_SPELLS spells)."""
+    side = current_side(career, ids, team)
+    names = list(side.player)
+    bt = batters(career, ids, team, names)
+    bw = bowlers(career, ids, team, names)
+    top6 = set(side[side.pos <= 6].player)
+    bt = bt[bt.innings >= MIN_INNS] if len(bt) else bt
+    bw = bw[bw.spells >= MIN_SPELLS] if len(bw) else bw
+    top = bt[bt.player.isin(top6)].sort_values("rating", ascending=False) if len(bt) else bt
+    rest = bt[~bt.player.isin(top6)].sort_values("rating", ascending=False) if len(bt) else bt
+    bw = bw.sort_values("rating", ascending=False) if len(bw) else bw
+    n = len(top)
+    key = top.head(min(3, max(1, (n + 1) // 2))) if n else top
+    weak = top.iloc[len(key):].tail(2).iloc[::-1] if n > len(key) else top.iloc[0:0]
+    weak = weak[weak.rating < 1.0] if len(weak) else weak
+    nb = len(bw)
+    best_bowl = bw.head(min(2, nb)) if nb else bw
+    weak_bowl = bw.iloc[len(best_bowl):].tail(2).iloc[::-1] if nb > len(best_bowl) else bw.iloc[0:0]
+    weak_bowl = weak_bowl[weak_bowl.rating < 1.0] if len(weak_bowl) else weak_bowl
+    return dict(side=side, batters=bt, bowlers=bw, top=top, rest=rest, key=key, weak=weak, best_bowl=best_bowl,
+                weak_bowl=weak_bowl)
+
+
+# --------------------------------------------------------------------------- your players to watch
+def must_prove(career, ids, me: str) -> pd.DataFrame:
+    """Your players in the side now whose last series here was a poor one: a series mark under PROVE_MARK (Seasons →
+    Series marks), or their last 5 innings or spells under half their usual."""
+    from . import marks as MK
+    side = current_side(career, ids, me)
+    cols = ["player", "why", "mark", "series"]
+    if side.empty:
+        return pd.DataFrame(columns=cols)
+    ids = set(ids)
+    s = MK.series_marks(career)
+    m = career.matches[career.matches.match_id.isin(ids)]
+    keys = set(MK.series_key(m))
+    s = s[(s.team == me) & s.series.isin(keys) & s.player.isin(set(side.player))]
+    rows = []
+    last = s.sort_values("end").groupby("player").tail(1).set_index("player") if len(s) else s
+    bt = batters(career, ids, me, list(side.player))
+    bw = bowlers(career, ids, me, list(side.player))
+    bt = bt.set_index("player") if len(bt) else bt
+    bw = bw.set_index("player") if len(bw) else bw
+    for p in side.player:
+        why = []
+        mark = float(last.loc[p, "mark"]) if p in getattr(last, "index", []) else None
+        label = str(last.loc[p, "label"]) if mark is not None else ""
+        if mark is not None and mark < PROVE_MARK and int(last.loc[p, "games"]) >= 2:
+            why.append(f"marked {MK.said(mark)}/10 in {label} ({last.loc[p, 'line']})")
+        if p in getattr(bt, "index", []) and bt.loc[p, "innings"] >= 10 and bt.loc[p, "pos"] <= 7:
+            r = bt.loc[p]
+            if np.isfinite(r.average) and r.last_avg < LEAN * r.average:
+                why.append(f"last 5 innings {r['last']} (averaging {r.last_avg:.1f}, usually {r.average:.1f})")
+        if p in getattr(bw, "index", []) and bw.loc[p, "spells"] >= 10 and bw.loc[p, "wpi"] > 0:
+            r = bw.loc[p]
+            if r.last_wpi < LEAN * r.wpi:
+                why.append(f"last 5 spells {r['last']} ({r.last_wpi:.1f} wickets a spell, usually {r.wpi:.1f})")
+        if why:
+            rows.append(dict(player=p, why="; ".join(why), mark=mark, series=label))
+    return pd.DataFrame(rows, columns=cols)
+
+
+# --------------------------------------------------------------------------- ideas
+def collapses_and_tail(career, ids, team: str) -> dict:
+    """How often they collapse (4 or more wickets for 30 runs or fewer) and how much their tail adds: runs from the
+    fall of the 7th wicket to the end of the innings, theirs against everyone's, when bowled out."""
+    from .extras import opponent_preview
+    ids = set(ids)
+    inn = career.innings[career.innings.match_id.isin(ids)]
+    fow = career.fow[career.fow.match_id.isin(ids)] if getattr(career, "fow", None) is not None else None
+    out = dict(collapses=0, innings=int((inn.team == team).sum()), tail=None, tail_all=None, tail_n=0)
+    try:
+        out["collapses"] = int(opponent_preview(career, list(ids), team)["collapses"])
+    except Exception:  # noqa: BLE001 - a side with no games here
+        pass
+    if fow is None or fow.empty:
+        return out
+    seven = fow[fow.wicket == 7].set_index(["match_id", "innings_no"]).score
+    done = inn[inn.all_out].set_index(["match_id", "innings_no"])
+    both = done.join(seven.rename("at7"), how="inner")
+    both["added"] = both.runs - both.at7
+    mine = both[both.team == team]
+    out.update(tail=float(mine.added.mean()) if len(mine) else None, tail_all=float(both.added.mean()) if len(both) else None,
+               tail_n=int(len(mine)))
+    return out
+
+
+def scorers(career, ids, team: str, players: list[str]) -> dict:
+    """Their batters in the side now, fast scorers (strike rate 10% or more above the usual at their position) and
+    anchors (10% or more below, with an average at least the usual)."""
+    bt = batters(career, ids, team, players)
+    if bt.empty:
+        return dict(fast=bt, anchors=bt)
+    bt = bt[(bt.innings >= MIN_INNS) & (bt.pos <= 7)]
+    fast = bt[bt.sr >= 1.1 * bt.usual_sr].sort_values("sr", ascending=False)
+    anchors = bt[(bt.sr <= 0.9 * bt.usual_sr) & (bt.average >= bt.usual_avg)].sort_values("average", ascending=False)
+    return dict(fast=fast, anchors=anchors)
+
+
+def openers(career, ids, team: str) -> dict:
+    """Their openers both ways: the opening stand (their usual against everyone's, and their most used pair) and their
+    new-ball bowlers (the first two on), with their figures in those spells."""
+    from .partnerships import stands
+    ids = set(ids)
+    s = stands(career, ids)
+    first = s[(s.wicket == 1)] if len(s) else s
+    out = dict(stand=None, stand_all=None, pair=None, pair_n=0, pair_avg=None, new_ball=[])
+    if len(first):
+        mine = first[first.team == team] if "team" in first.columns else first.iloc[0:0]
+        out.update(stand=float(mine.runs.mean()) if len(mine) else None, stand_all=float(first.runs.mean()))
+        if len(mine):
+            pairs = mine.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(mine.batter1, mine.batter2)])
+            top = pairs.groupby("pair").runs.agg(["size", "mean"]).sort_values(["size", "mean"], ascending=False)
+            out.update(pair=top.index[0], pair_n=int(top["size"].iloc[0]), pair_avg=float(top["mean"].iloc[0]))
+    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
+    w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
+    nb = w[(w.team == team) & (w.order <= 2)]
+    for p, g in nb.groupby("player"):
+        out["new_ball"].append(dict(player=p, spells=len(g), wickets=int(g.wickets.sum()),
+                                    economy=float(g.runs.sum() / g.balls.sum() * 6) if g.balls.sum() else None))
+    out["new_ball"].sort(key=lambda x: -x["spells"])
+    out["new_ball"] = out["new_ball"][:3]
+    return out
+
+
+def bowl_at(career, ids, me: str, opp: str, their_batters: list[str], my_players: list[str]) -> list[dict]:
+    """Who to bowl at whom: for each of their batters, the bowler of yours who has got them out most often anywhere in
+    the career (twice or more, cheapest first), else your bowler who takes the most wickets of batters at that position
+    here."""
+    b = career.batting[career.batting.did_bat & career.batting.player.isin(their_batters) & career.batting.out
+                       & career.batting.bowler.isin(my_players) & (career.batting.how_out != "run out")]
+    got = b.groupby(["player", "bowler"]).agg(n=("runs", "size"), runs=("runs", "sum")).reset_index()
+    ids = set(ids)
+    here = career.batting[career.batting.match_id.isin(ids) & career.batting.out & (career.batting.how_out != "run out")
+                          & career.batting.bowler.isin(my_players)]
+    pos = career.batting[career.batting.match_id.isin(ids) & career.batting.player.isin(their_batters)
+                         & career.batting.did_bat].groupby("player").position.median()
+    out = []
+    for p in their_batters:
+        g = got[(got.player == p) & (got.n >= 2)].sort_values(["n", "runs"], ascending=[False, True])
+        if len(g):
+            r = g.iloc[0]
+            out.append(dict(batter=p, bowler=r.bowler, why=f"has got {p} out {int(r.n)} time{'s' if r.n != 1 else ''}"))
+            continue
+        if p not in pos.index:
+            continue
+        lo, hi = (1, 3) if pos[p] <= 3 else (4, 7) if pos[p] <= 7 else (8, 11)
+        x = here[here.position.between(lo, hi)].groupby("bowler").size().sort_values(ascending=False)
+        if len(x):
+            out.append(dict(batter=p, bowler=x.index[0], why=f"takes the most wickets of nos. {lo} to {hi} here ({int(x.iloc[0])})"))
+    return out
+
+
+def best_pairs(career, ids, team: str, players: list[str] | None = None) -> dict:
+    """Your best opening pair (the most runs a stand, from 3 stands together) and best new-ball pair (the two
+    bowlers first on together: wickets and economy in those innings, from 3 innings)."""
+    from .partnerships import stands
+    ids = set(ids)
+    out = dict(opening=[], new_ball=[])
+    s = stands(career, ids)
+    if len(s) and "team" in s.columns:
+        f = s[(s.wicket == 1) & (s.team == team)]
+        if players is not None:
+            f = f[f.batter1.isin(players) & f.batter2.isin(players)]
+        if len(f):
+            f = f.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(f.batter1, f.batter2)])
+            t = f.groupby("pair").runs.agg(["size", "mean", "max"])
+            t = t[t["size"] >= 3].sort_values("mean", ascending=False)
+            out["opening"] = [dict(pair=k, stands=int(r["size"]), average=float(r["mean"]), best=int(r["max"]))
+                              for k, r in t.head(3).iterrows()]
+    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
+    w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
+    nb = w[(w.team == team) & (w.order <= 2)]
+    if players is not None:
+        nb = nb[nb.player.isin(players)]
+    if len(nb):
+        g = nb.groupby(["match_id", "innings_no"])
+        both = g.filter(lambda x: len(x) == 2)
+        if len(both):
+            k = both.groupby(["match_id", "innings_no"]).agg(pair=("player", lambda x: " & ".join(sorted(x))),
+                                                              wickets=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum"))
+            t = k.groupby("pair").agg(innings=("wickets", "size"), wickets=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum"))
+            t = t[t.innings >= 3]
+            t["wpi"] = t.wickets / t.innings
+            t["economy"] = t.runs / t.balls.replace(0, np.nan) * 6
+            t = t.sort_values(["wpi", "economy"], ascending=[False, True])
+            out["new_ball"] = [dict(pair=k_, innings=int(r.innings), wickets=int(r.wickets), wpi=float(r.wpi),
+                                    economy=float(r.economy)) for k_, r in t.head(3).iterrows()]
+    return out
+
+
+# --------------------------------------------------------------------------- the series
+def series_state(career, ids, me: str, opp: str, upcoming: pd.DataFrame | None = None) -> dict | None:
+    """When the next match between them is part of a series: how it stands (wins each, drawn, games left), from the
+    games of that series already played; else the last series between them, finished."""
+    m = career.matches[career.matches.match_id.isin(set(ids))]
+    both = m[((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me))].sort_values(["date", "match_id"])
+    sid = both.series_id.astype(object).fillna("").astype(str)
+    both = both[sid != ""]
+    if both.empty:
+        return None
+    last = both.iloc[-1]
+    s = both[both.series_id == last.series_id]
+    length = int(last.series_length) if pd.notna(last.series_length) else len(s)
+    a, b_ = int((s.winner == me).sum()), int((s.winner == opp).sum())
+    drawn = int(len(s) - a - b_)
+    left = max(length - len(s), 0)
+    if a > b_:
+        state = f"{me} lead {a}–{b_}" if left else f"{me} won the series {a}–{b_}"
+    elif b_ > a:
+        state = f"{opp} lead {b_}–{a}" if left else f"{opp} won the series {b_}–{a}"
+    else:
+        state = f"level at {a}–{b_}" if left else f"series drawn {a}–{b_}"
+    return dict(series=str(last.series_id), played=len(s), length=length, left=left, mine=a, theirs=b_, drawn=drawn,
+                state=state, live=bool(left), games=list(s.match_id))
+
+
+# --------------------------------------------------------------------------- the suggested XI
+def suggested_xi(career, ids, me: str) -> dict:
+    """An XI for the next match, balanced like the side's recent XIs: as many players who bowl, a keeper if they've
+    played one, picked on their record here among the players of their last two series (or last 10 games), then put
+    in batting order: the openers, the rest by their usual position; and the new-ball pair (who took it most and
+    best)."""
+    from .marks import series_key
+    from .scouting import _keepers_in
+    ids = set(ids)
+    m = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == me) | (career.matches.away == me))]
+    out = dict(xi=[], new_ball=[], shape={}, none="")
+    if m.empty:
+        out["none"] = f"{me} haven't played here yet."
+        return out
+    m = m.sort_values(["date", "match_id"])
+    sid = m.series_id.astype(object).fillna("").astype(str)
+    if sid.iloc[-1]:
+        order = list(dict.fromkeys(series_key(m)[::-1]))[:2]
+        recent = set(m[series_key(m).isin(order)].match_id)
+    else:
+        recent = set(m.match_id.tail(10))
+    b = career.batting[career.batting.match_id.isin(recent) & (career.batting.team == me)]
+    w = career.bowling[career.bowling.match_id.isin(recent) & (career.bowling.team == me) & (career.bowling.balls >= 12)]
+    pool = list(b.player.unique())
+    # the shape of their recent XIs: how many bowled, whether one kept
+    per = w.groupby("match_id").player.nunique()
+    n_bowl = int(round(per.median())) if len(per) else 5
+    keepers = _keepers_in(career, recent) | _keepers_in(career, ids)
+    kept_xi = bool(set(b.player) & keepers)
+    bt = batters(career, ids, me, pool)
+    bw = bowlers(career, ids, me, pool)
+    bt = bt.set_index("player") if len(bt) else pd.DataFrame(columns=["rating", "innings", "pos"])
+    bw = bw.set_index("player") if len(bw) else pd.DataFrame(columns=["rating", "spells", "new_ball"])
+    games = b.groupby("player").match_id.nunique()
+    bowls = set(w.player)
+    def bat_r(p):
+        return float(bt.loc[p, "rating"]) if p in bt.index and bt.loc[p, "innings"] >= 2 else 0.0
+    def bowl_r(p):
+        return float(bw.loc[p, "rating"]) if p in bw.index and bw.loc[p, "spells"] >= 2 else 0.0
+    def pos(p):
+        return float(bt.loc[p, "pos"]) if p in bt.index else 11.0
+    picked: list[str] = []
+    why: dict[str, str] = {}
+    # bowlers first: the best `n_bowl` who bowl (those who also bat in the top 7 count as all-rounders)
+    bowl_pool = sorted([p for p in pool if p in bowls or bowl_r(p) > 0], key=lambda p: (-bowl_r(p), -games.get(p, 0), p))
+    keeper = None
+    if kept_xi:
+        ks = sorted([p for p in pool if p in keepers], key=lambda p: (-games.get(p, 0), -bat_r(p), p))
+        keeper = ks[0] if ks else None
+    if keeper:
+        picked.append(keeper)
+        why[keeper] = "keeps wicket"
+    for p in bowl_pool:
+        if len([x for x in picked if x in bowls or bowl_r(x) > 0]) >= n_bowl:
+            break
+        if p not in picked:
+            picked.append(p)
+            why[p] = "bowler" if pos(p) > 7 else "all-rounder"
+    # then the batters: openers (those who opened most), then the best of the rest
+    opened = b[b.position <= 2].groupby("player").size()
+    op = sorted([p for p in pool if p not in picked and opened.get(p, 0) >= 1], key=lambda p: (-opened.get(p, 0), -bat_r(p), p))[:2]
+    for p in op:
+        picked.append(p)
+        why[p] = "opener"
+    rest = sorted([p for p in pool if p not in picked], key=lambda p: (-bat_r(p), -games.get(p, 0), p))
+    for p in rest:
+        if len(picked) >= 11:
+            break
+        picked.append(p)
+        why[p] = "batter, bowls too" if p in bowls else "batter"
+    # batting order: openers first (the one who opens most on strike), then by usual position
+    first = [p for p in op]
+    later = sorted([p for p in picked if p not in first], key=lambda p: (pos(p), -bat_r(p), p))
+    xi = first + later
+    for i, p in enumerate(xi, 1):
+        r_b = bt.loc[p] if p in bt.index else None
+        r_w = bw.loc[p] if p in bw.index else None
+        out["xi"].append(dict(no=i, player=p, role=why[p], games=int(games.get(p, 0)),
+                              bat=_bat_line(r_b, kind_of(career, ids)), bowl=_bowl_line(r_w)))
+    # new ball: of the bowlers picked, the two who took it most, then by rating
+    nb = sorted([p for p in xi if p in bw.index], key=lambda p: (-float(bw.loc[p, "new_ball"]) * min(1, bw.loc[p, "spells"] / 5), -bowl_r(p), p))[:2]
+    out["new_ball"] = [dict(player=p, share=float(bw.loc[p, "new_ball"]), spells=int(bw.loc[p, "spells"])) for p in nb]
+    out["shape"] = dict(bowlers=n_bowl, keeper=bool(keeper), matches=len(recent))
+    return out
+
+
+def _bat_line(r, kind: str) -> str:
+    if r is None or not r.innings:
+        return ""
+    avg = f"at {r.average:.1f}" if np.isfinite(r.average) else "never out"
+    n = int(r.runs)
+    return f"{n} run{'' if n == 1 else 's'} {avg}" + ("" if kind == "multi" or not np.isfinite(r.sr) else f", SR {r.sr:.0f}")
+
+
+def _bowl_line(r) -> str:
+    if r is None:
+        return ""
+    w = int(r.wickets)
+    return f"{w} wkt{'' if w == 1 else 's'}, econ {r.economy:.2f}"

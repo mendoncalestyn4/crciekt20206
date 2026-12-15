@@ -52,6 +52,7 @@ def test_weak_spot_counts_stands_the_same_way(season):
     for team in sorted(set(s.team)):
         ws = PV.weak_spot(season, ids, team)
         mine = P.by_wicket(s[s.team == team]).set_index("wicket").average.dropna()
+        mine = mine[mine.index <= PV.WEAK_UPTO]   # the 1st to 6th wickets only (the owner, 15 December)
         assert list(ws.wicket) == list(mine.index)
         for r in ws.itertuples():
             assert r.average == pytest.approx(mine[r.wicket]) and r.all == pytest.approx(every[r.wicket])

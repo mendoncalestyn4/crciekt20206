@@ -1,0 +1,127 @@
+// Opponent preview → Match plan (the owner's order of 15 December): their form and the predicted result, the toss,
+// the score to make and what to keep them to, their key and weakest batters, their usual totals, the average where the
+// match is, their bowlers and lower order, your players who must prove themselves, head to head, ideas for the match,
+// the series, a suggested XI and records within reach. One pick for where the match is drives every venue part.
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import type { NGrid, Outcome, PlanWhere, PreviewPage } from "../api";
+import { Lamps, Missing, PName, Tile } from "../kit/base";
+import { Grid, Md } from "../kit/teams";
+import { T } from "../shell/names";
+import * as NP from "../notes/preview";
+
+type P = PreviewPage;
+export const WHERE = ["Home", "Away", "Neutral"];
+
+/** The Home / Away / Neutral buttons. */
+export function WherePick({ w, set }: { w: string; set: (x: string) => void }) {
+  return <div className="itabs" style={{ gridColumn: "auto", margin: 0 }}>{WHERE.map((x) => (
+    <button key={x} className={x === w ? "on" : ""} onClick={() => set(x)}>{x}</button>))}</div>;
+}
+
+const Lines = ({ x }: { x?: PlanWhere }) => x ? <>
+  {x.line && <div className="plain"><T>{x.line}</T></div>}
+  {(x.lines ?? []).map((l) => <div key={l} className="plain"><T>{l}</T></div>)}
+</> : <div className="plain">Nothing here yet.</div>;
+
+const CALL_ICON: Record<string, string> = { bat: "🏏", bowl: "🎯", either: "🪙" };
+
+export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
+  d: P; w: string; setWhere: (x: string) => void; keep: string; aim: ReactNode; toTab: (t: string) => void;
+}) {
+  const h = d.head!, b = d.body!, m = b.missing ?? {}, me = d.mine === "—" ? "" : d.mine;
+  const pr = h.predicted?.[w];
+  const multi = b.kind === "multi";
+  return <>
+    <Tile span={12} title="Where is the match?">
+      <div className="field" style={{ marginTop: 0 }}><WherePick w={w} set={setWhere} />
+        <span className="plain">{w === "Home" ? `in your country (or at your ground)` : w === "Away" ? `in ${d.opp}'s` : "on a neutral ground"}: every part below that depends on the venue follows this.</span></div>
+    </Tile>
+
+    {/* 1. the opponent's form, and the predicted result */}
+    {h.form && h.form.map((f) => <Tile key={f.team} span={me ? 6 : 12} title={`🔥 ${f.team} in form`} right="their last 5 against their own usual" note={NP.form(f)}>
+      {f.rows.length ? <table className="c"><tbody>{f.rows.map((r) => (
+        <tr key={r.player}><td><PName p={r.player} px={21} /></td><td><span className="why">{r.what}: {r.line}</span><div className="how">last 5: {r.last}</div></td>
+          <td className="r"><span className="tn">{r.lift}</span></td></tr>))}</tbody></table>
+        : <div className="note">Nobody playing above their usual in their last 5 right now.</div>}</Tile>)}
+    {me && <Tile span={12} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
+      {pr ? <><div className="plain"><b>{pr.line}</b></div><Grid t={pr.steps} /><div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
+
+    {/* 2. the toss */}
+    <Tile span={6} title="🪙 At the toss" note={b.toss?.note ? <p>{b.toss.note}</p> : undefined}>
+      {!b.toss ? <Missing why={m.toss} /> : b.toss.none ? <div className="plain">{b.toss.none}</div> : (() => {
+        const x = b.toss.venues?.[w];
+        return x ? <><div className="hl" style={{ fontSize: 30 }}>{CALL_ICON[x.kind ?? "either"]} {x.call}</div>
+          <Lines x={{ lines: x.lines }} />{x.few && <div className="note">Few games behind this: treat it as a lean, not a rule.</div>}</> : null;
+      })()}</Tile>
+
+    {/* 3. the score to make, and what to keep them to */}
+    <Tile span={6} title={multi ? "🎯 First-innings totals here" : "🎯 Score to make, total to keep them to"} note={b.scores?.note ? <p>{b.scores.note}</p> : undefined}>
+      {!b.scores ? <Missing why={m.scores} /> : b.scores.none ? <div className="plain">{b.scores.none}</div> : (() => {
+        const x = b.scores.venues?.[w];
+        return x ? <><div className="plain"><b><T>{x.bat ?? ""}</T></b></div><div className="plain"><b><T>{x.bowl ?? ""}</T></b></div>
+          {x.also && <div className="plain"><T>{x.also}</T></div>}</> : null;
+      })()}
+      {me && <details className="more"><summary>More: how sure it is, and every game against them here</summary>{aim}</details>}
+    </Tile>
+
+    {/* 4. their key batters to get early, and their weakest (top 6) */}
+    <Tile span={12} title={`🔑 ${d.opp}: batters to get early, and their weakest`} right="their top 6 as they pick it now" note={b.key_batters?.note ? <p>{b.key_batters.note}</p> : undefined}>
+      {!b.key_batters ? <Missing why={m.key_batters} /> : b.key_batters.none ? <div className="plain"><T>{b.key_batters.none}</T></div> : <>
+        <div className="k3">Get them early</div>{b.key_batters.key && <Grid t={b.key_batters.key} keep={keep} />}
+        <div className="k3" style={{ marginTop: 12 }}>Their weakest</div>
+        {b.key_batters.weak ? <Grid t={b.key_batters.weak} keep={keep} /> : <div className="plain">None of their top 6 is below the usual batter here.</div>}
+        <div className="note">{b.key_batters.note}</div></>}</Tile>
+
+    {/* 5. their usual totals, 6. the average where the match is */}
+    <Tile span={6} title={`📊 ${d.opp}: their usual totals`} note={b.their_totals?.note ? <p>{b.their_totals.note}</p> : undefined}>
+      {!b.their_totals ? <Missing why={m.their_totals} /> : b.their_totals.none ? <div className="plain">{b.their_totals.none}</div> : <>
+        <div className="glabel">{b.their_totals.venues?.[w]?.where || w}</div><Lines x={b.their_totals.venues?.[w]} />
+        <div className="glabel">Everywhere</div><Lines x={b.their_totals.venues?.All} /></>}</Tile>
+    <Tile span={6} title="🏟️ The average where the match is" note={b.venue_avg?.note ? <p>{b.venue_avg.note}</p> : undefined}>
+      {!b.venue_avg ? <Missing why={m.venue_avg} /> : b.venue_avg.none ? <div className="plain">{b.venue_avg.none}</div> : <Lines x={b.venue_avg.venues?.[w]} />}</Tile>
+
+    {/* 7. their best and weakest bowlers, and the rest of their batting */}
+    <Tile span={12} title={`🎳 ${d.opp}: their best and weakest`} right="bowlers, then their lower order" note={b.best_worst?.note ? <p>{b.best_worst.note}</p> : undefined}>
+      {!b.best_worst ? <Missing why={m.best_worst} /> : b.best_worst.none ? <div className="plain"><T>{b.best_worst.none}</T></div> : <>
+        <div className="k3">Best bowlers: play them carefully</div>{b.best_worst.best_bowl ? <Grid t={b.best_worst.best_bowl} keep={keep} /> : <div className="plain">No regular bowlers yet.</div>}
+        <div className="k3" style={{ marginTop: 12 }}>Weakest bowlers: go after them</div>{b.best_worst.weak_bowl ? <Grid t={b.best_worst.weak_bowl} keep={keep} /> : <div className="plain">None of their bowlers is below the usual here.</div>}
+        {b.best_worst.rest && <><div className="k3" style={{ marginTop: 12 }}>Their lower order (nos. 7 and 8)</div><Grid t={b.best_worst.rest} keep={keep} /></>}
+        <div className="note">{b.best_worst.note}</div></>}</Tile>
+
+    {/* 8. your players who must prove themselves */}
+    {me && <Tile span={12} title={`⚠️ ${me}: players who must prove themselves`} right="a poor last series or a lean run" note={b.prove?.note ? <p>{b.prove.note}</p> : undefined}>
+      {!b.prove ? <Missing why={m.prove} /> : b.prove.none ? <div className="plain"><T>{b.prove.none}</T></div> : <>{b.prove.rows && <Grid t={b.prove.rows} keep={keep} />}
+        <div className="note">{b.prove.note}</div></>}</Tile>}
+
+    {/* 9. head to head, in short */}
+    {me && <Tile span={b.series ? 6 : 12} title="🤝 Head to head">
+      {!b.h2h_short ? <Missing why={m.h2h_short} /> : b.h2h_short.none ? <div className="plain"><T>{b.h2h_short.none}</T></div> : <>
+        <div className="field" style={{ marginTop: 0 }}><span className="plain" style={{ flex: 1 }}><T>{b.h2h_short.line ?? ""}</T></span>
+          {b.h2h_short.last5 && <Lamps seq={b.h2h_short.last5 as Outcome[]} />}</div></>}
+      <button className="btn quiet sm" onClick={() => toTab("Head to head")}>Every meeting and who gets whom out →</button></Tile>}
+
+    {/* 11. the series */}
+    {b.series && <Tile span={6} title="🏆 The series">
+      <div className="plain"><b><T>{b.series.line}</T></b></div>
+      <div className="field">{b.series.games.map((id, i) => <Link key={id} className="lk" to={`/matches/${id}${keep}`}>Game {i + 1} →</Link>)}</div></Tile>}
+
+    {/* 10. ideas for the match */}
+    <Tile span={12} title="💡 Ideas for the match" note={h.plan ? NP.plan(d) : undefined}>
+      {h.plan && h.plan.length > 0 && <><div className="k3">The game plan</div><ul className="dots plan">{h.plan.map((x) => <li key={x}><Md s={x} /></li>)}</ul></>}
+      {!b.ideas ? <Missing why={m.ideas} /> : b.ideas.none ? <div className="plain">{b.ideas.none}</div> : <div className="ideas">
+        {(b.ideas.groups ?? []).map((g) => <div key={g.title}><div className="k3">{g.title}</div>
+          <ul className="dots">{g.lines.map((l) => <li key={l}><T>{l}</T></li>)}</ul></div>)}</div>}</Tile>
+
+    {/* 12. a suggested XI */}
+    {me && <Tile span={12} title={`📝 Suggested XI for ${me}`} right="batting order, openers, new ball" note={b.suggested?.note ? <p>{b.suggested.note}</p> : undefined}>
+      {!b.suggested ? <Missing why={m.suggested} /> : b.suggested.none ? <div className="plain"><T>{b.suggested.none}</T></div> : <>
+        <div className="plain">Openers: <b><T>{(b.suggested.openers ?? []).join(" and ") || "–"}</T></b> · New ball: <b><T>{(b.suggested.new_ball ?? []).join(" and ") || "–"}</T></b></div>
+        {b.suggested.table && <Grid t={b.suggested.table as NGrid} keep={keep} />}
+        <div className="note">{b.suggested.note}</div></>}</Tile>}
+
+    {/* 13. records within reach, last */}
+    {h.reach && h.reach.length > 0 && <Tile span={12} title="🏁 Records within reach in this match" right="one good match away, either side" note={NP.reach(d)}>
+      <ul className="dots">{h.reach.map((r) => <li key={r.text}><T>{r.text}</T></li>)}</ul></Tile>}
+  </>;
+}

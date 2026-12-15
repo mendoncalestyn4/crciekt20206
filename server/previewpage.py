@@ -34,7 +34,7 @@ from ccstats.stats import num, signed_pct
 INTL = "Internationals"
 FMT_SECTION = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
 ONE = {"Tests": "a Test", "ODIs": "an ODI", "T20Is": "a T20I"}
-TABS = ["Head to head", "About them", "Side by side", "Your best XI v them"]
+TABS = ["Match plan", "Head to head", "About them", "Side by side", "Your best XI v them"]
 
 
 def _sig(career, ids):
@@ -687,7 +687,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         best_, worst_ = ws.sort_values("vs").iloc[-1], ws.sort_values("vs").iloc[0]
         return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{signed_pct(v)} · {a:.0f} v {b:.0f}", note=f"{int(n)} stands")
                           for w, v, a, b, n in zip(ws.wicket, ws.vs, ws.average, ws["all"], ws.stands)],
-                    is_="Their average stand for each wicket here, above (blue) or below (red) every team's average for that wicket.",
+                    is_="Their average stand for each of the 1st to 6th wickets here (after that it's the tail), above (blue) or below (red) every team's average for that wicket.",
                     best_label="Weakest stand",
                     best=f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {worst_['all']:.0f} runs)",
                     shows=f"Their {ordinal(int(best_.wicket))} wicket stand is {signed_pct(best_.vs)} against every team's "
@@ -885,4 +885,6 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
     return out
 
 
-TAB_FN = {"Head to head": head_to_head, "About them": about_them, "Side by side": side_by_side, "Your best XI v them": best_xi}
+from .matchplanpage import match_plan  # noqa: E402
+
+TAB_FN = {"Match plan": match_plan, "Head to head": head_to_head, "About them": about_them, "Side by side": side_by_side, "Your best XI v them": best_xi}

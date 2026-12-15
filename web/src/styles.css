@@ -968,3 +968,8 @@ small { font-size: max(var(--fmin), 0.83em); }
 .featrow b { font-weight: 600; }
 .featwhat { color: var(--ink); }
 .featwhere { color: var(--dim); font-size: 15px; }
+
+/* Opponent preview · Match plan (15 Dec): the ideas in two columns, "More" folded away under the scores */
+.ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin-top: 6px; }
+details.more { margin-top: 12px; }
+details.more > summary { cursor: pointer; color: var(--soft); font: 500 15px Inter; }

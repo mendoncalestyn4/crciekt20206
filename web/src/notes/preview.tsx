@@ -126,8 +126,8 @@ export const keyWicket = (b: Body): ReactNode => gridNote(<>Their batters (5+ in
   b.key_wicket);
 
 export const weakSpot = (b: Body): ReactNode => chartNote(b.weak_spot,
-  <>Their average stand for each wicket here (runs of every stand, unbroken ones included, ÷ the stands that were broken) against every team's
-    average for the same wicket, in %; 2+ stands needed. Hover a bar for the two averages and how many stands.</>);
+  <>Their average stand for each of the 1st to 6th wickets here (runs of every stand, unbroken ones included, ÷ the stands that were broken) against every team's
+    average for the same wicket, in %; 2+ stands needed. The stands after the 6th wicket are the tail's, so they are never called a weak spot. Hover a bar for the two averages and how many stands.</>);
 
 export const attack = (b: Body): ReactNode => gridNote(<>Their regular bowlers (60+ balls here), most expensive first: by economy in limited-overs
   cricket, by average in multi-day cricket.</>, b.attack, b.attack?.note ? <p>{b.attack.note}</p> : null);

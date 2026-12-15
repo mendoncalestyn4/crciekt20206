@@ -1,0 +1,176 @@
+"""Opponent preview → Match plan (the owner's order of 15 December): every number counted again another way from the
+scorecards on the test career, and the whole tab worked out for every competition with no part missing."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from ccstats import matchplan as MP
+from ccstats.loader import Career
+from server import previewpage as PP
+from serverkit import FIXTURES
+
+
+@pytest.fixture(scope="module")
+def career():
+    c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
+    c.count_fielding = False   # as the new site opens it
+    return c
+
+
+def _sec(career, s):
+    m = career.matches[career.matches.section == s]
+    return list(m.match_id), m
+
+
+def test_the_toss_call_is_the_three_records_settled(career):
+    ids, m = _sec(career, "Indian Premier League")
+    me, opp = "Gujarat Titans", "Punjab Kings"
+    t = MP.toss(career, ids, me, opp)
+    ok = m[m.result_type.isin(["win", "draw", "tie"]) & ~m.rain & m.batted_first.astype(bool)]
+
+    def rec(team, venue, first):
+        g = ok[(ok.home == team) | (ok.away == team)]
+        v = np.where(g.neutral, "neutral", np.where(g.home == team, "home", "away"))
+        g = g[(v == venue) & ((g.batted_first == team) == first)]
+        return int((g.winner == team).sum()), len(g)
+    for venue in MP.VENUES:
+        x = t[venue]
+        flip = MP.FLIP[venue]
+        s = lambda w, n: (w + 2.5) / (n + 5) * 100   # noqa: E731
+        a1, a2 = s(*rec(me, venue, True)), s(*rec(me, venue, False))
+        b1, b2 = s(*rec(opp, flip, True)), s(*rec(opp, flip, False))
+        host = ok[ok.neutral] if venue == "neutral" else ok[~ok.neutral & (ok.home == (me if venue == "home" else opp))]
+        g = s(int((host.winner == host.batted_first).sum()), len(host))
+        lean = (a1 - a2) / 2 + (b1 - b2) / 2 + (g - 50)
+        assert x["lean"] == round(lean, 1)
+        assert x["call"] == ("bat" if lean >= MP.CALL_EDGE else "bowl" if lean <= -MP.CALL_EDGE else "either")
+
+
+def test_the_totals_are_counted_again_from_the_innings(career):
+    ids, m = _sec(career, "Tests")
+    me, opp = "South Africa", "Australia"
+    inn = career.innings
+    ok = m[m.result_type.isin(["win", "draw", "tie"]) & ~m.rain]
+    va = MP.venue_average(career, ids, me, opp)
+    for venue in MP.VENUES:
+        host = ok[ok.neutral] if venue == "neutral" else ok[~ok.neutral & (ok.home == (me if venue == "home" else opp))]
+        for n in (1, 2):
+            x = inn[inn.match_id.isin(host.match_id) & (inn.innings_no == n)].runs
+            assert va[venue][f"inns{n}"] == (float(x.mean()) if len(x) else None)
+    tt = MP.their_totals(career, ids, me, opp)["all"]
+    theirs = ok[(ok.home == opp) | (ok.away == opp)]
+    first = inn[inn.match_id.isin(theirs.match_id) & (inn.innings_no == 1)]
+    assert tt["bat_first"] == (first[first.team == opp].runs.mean() if (first.team == opp).any() else None)
+    assert tt["keep_to"] == (first[first.team != opp].runs.mean() if (first.team != opp).any() else None)
+
+
+def test_their_side_is_the_last_series_and_key_batters_are_top_six(career):
+    ids, m = _sec(career, "Tests")
+    side = MP.current_side(career, ids, "Australia")
+    mine = m[(m.home == "Australia") | (m.away == "Australia")].sort_values("date")
+    last = mine.series_id.iloc[-1]
+    games = set(mine[mine.series_id == last].match_id)
+    if len(games) < 2:
+        prev = [s for s in mine.series_id if s != last]
+        games |= set(mine[mine.series_id == prev[-1]].match_id) if prev else set()
+    b = career.batting[career.batting.match_id.isin(games) & (career.batting.team == "Australia")]
+    assert set(side.player) == set(b.player)
+    k = MP.key_players(career, ids, "Australia")
+    top6 = set(side[side.pos <= 6].player)
+    assert set(k["key"].player) <= top6 and set(k["weak"].player) <= top6
+    if len(k["key"]) and len(k["weak"]):
+        assert k["key"].rating.min() >= k["weak"].rating.max()
+    assert (k["weak"].rating < 1).all()
+
+
+def test_the_series_state_counts_the_series_so_far(career):
+    ids, m = _sec(career, "Tests")
+    s = MP.series_state(career, ids, "South Africa", "Australia")
+    g = m[m.series_id == s["series"]]
+    assert s["played"] == len(g) and s["mine"] == int((g.winner == "South Africa").sum())
+    assert s["left"] == int(g.series_length.iloc[0]) - len(g)
+    assert s["state"].startswith(("South Africa lead", "Australia lead", "level"))
+
+
+def test_the_suggested_xi_is_eleven_from_the_recent_side_balanced_like_it(career):
+    for sec in ("Tests", "ODIs", "Indian Premier League"):
+        ids, m = _sec(career, sec)
+        me = m.home.iloc[-1]
+        x = MP.suggested_xi(career, ids, me)
+        names = [r["player"] for r in x["xi"]]
+        assert len(names) == len(set(names)) == 11, (sec, names)
+        assert [r["no"] for r in x["xi"]] == list(range(1, 12))
+        mine = m[(m.home == me) | (m.away == me)]
+        assert set(names) <= set(career.batting[career.batting.match_id.isin(mine.match_id) & (career.batting.team == me)].player)
+        bowled = set(career.bowling[career.bowling.match_id.isin(mine.match_id) & (career.bowling.team == me) & (career.bowling.balls >= 12)].player)
+        assert len(set(names) & bowled) >= x["shape"]["bowlers"] or len(bowled) < x["shape"]["bowlers"]
+        assert [r["role"] for r in x["xi"][:2]] == ["opener", "opener"]
+        assert {n["player"] for n in x["new_ball"]} <= set(names) and len(x["new_ball"]) <= 2
+
+
+def test_who_to_bowl_at_whom_needs_two_dismissals_or_says_the_position(career):
+    ids, m = _sec(career, "Tests")
+    k = MP.key_players(career, ids, "Australia")
+    mine = list(MP.current_side(career, ids, "South Africa").player)
+    for x in MP.bowl_at(career, ids, "South Africa", "Australia", list(k["top"].player), mine):
+        assert x["bowler"] in mine
+        if x["why"].startswith("has got"):
+            b = career.batting
+            n = int((b.out & (b.player == x["batter"]) & (b.bowler == x["bowler"]) & (b.how_out != "run out")).sum())
+            assert n >= 2 and f"out {n} times" in x["why"]
+        else:
+            assert "takes the most wickets of nos." in x["why"]
+
+
+@pytest.mark.parametrize("sec,fmt", [("Internationals", "Tests"), ("Internationals", "ODIs"), ("Internationals", "T20Is"),
+                                     ("Indian Premier League", ""), ("T20 Blast", ""), ("Ranji Trophy", "")])
+def test_the_match_plan_tab_is_first_and_every_part_is_there(career, sec, fmt):
+    m = career.matches[career.matches.section == (fmt or sec)].sort_values("date")
+    me, opp = m.home.iloc[-1], m.away.iloc[-1]
+    d = PP.page(career, dict(section=sec, format=fmt, mine=me, opp=opp), [me], [me], [])
+    assert d["tabs"][0] == d["tab"] == "Match plan"
+    b = d["body"]
+    assert b["missing"] == {}, b["missing"]
+    for k in ("toss", "scores", "key_batters", "their_totals", "venue_avg", "best_worst", "prove", "h2h_short", "ideas", "suggested"):
+        assert b.get(k) is not None, k
+    for k in ("toss", "venue_avg", "their_totals"):
+        assert set(b[k]["venues"]) >= {"Home", "Away", "Neutral"}
+    # no fielding anywhere on the new site
+    import json
+    text = json.dumps(b)
+    assert "ct/st" not in text and "catches" not in text.lower()
+    # the parts that used to sit above the tabs are still worked out for it (nothing lost)
+    for k in ("form", "predicted", "aim", "plan", "reach"):
+        assert k in d["head"]
+    # without your team: their side of the plan still shows, yours says to pick your team
+    d = PP.page(career, dict(section=sec, format=fmt, mine="—", opp=opp), [me], [me], [])
+    assert d["body"]["missing"] == {}
+    assert "Pick your team" in d["body"]["toss"]["none"]
+
+
+def test_a_weak_spot_is_never_the_tail_anywhere(career):
+    """15 December, the owner ("weakest spot 7th, seriously? so low; 1-6th; make this logic everywhere it is used"): a
+    weak stand is one of the 1st to 6th wickets, in the engine and so in every place that names one: About them's
+    chart, the game plan, your own weak spots in the match plan."""
+    import re
+    from ccstats import preview as PV
+    from server import matchplanpage as MPP
+    for sec in career.matches.section.unique():
+        ids, m = _sec(career, sec)
+        for team in sorted(set(m.home) | set(m.away)):
+            ws = PV.weak_spot(career, ids, team)
+            assert ws.empty or ws.wicket.max() <= 6, (sec, team)
+            other = m[(m.home == team) | (m.away == team)]
+            opp = next((t for t in set(other.home) | set(other.away) if t != team), None)
+            if opp is None:
+                continue
+            lines = PV.game_plan(career, ids, team, opp) + MPP.weak_spots(career, ids, team)
+            for line in lines:
+                for n in re.findall(r"(\d+)(?:st|nd|rd|th) wicket(?: stand|\.)", line):   # a weak stand named
+                    assert int(n) <= 6, line
+    d = PP.page(career, dict(section="Internationals", format="Tests", mine="South Africa", opp="Australia", tab="About them"),
+                ["South Africa"], ["South Africa"], [])
+    rows = d["body"]["weak_spot"]["rows"] if d["body"].get("weak_spot") else []
+    assert all(int(r["label"].split()[0][:-2]) <= 6 for r in rows)

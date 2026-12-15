@@ -196,14 +196,20 @@ def key_wicket(career, ids, team: str, min_innings: int = 5) -> pd.DataFrame:
     return d.dropna(subset=["gap"]).sort_values("gap", ascending=False).reset_index(drop=True)
 
 
+WEAK_UPTO = 6   # a weak spot is one of the 1st to 6th wickets: the batting, never the tail (the owner, 15 December)
+
+
 def weak_spot(career, ids, team: str) -> pd.DataFrame:
-    """Their average stand for each wicket against the competition's average for that wicket (both counted the same
-    way: unbroken stands' runs in, over the stands that were broken; see partnerships.by_wicket)."""
+    """Their average stand for each of the 1st to 6th wickets against the competition's average for that wicket (both
+    counted the same way: unbroken stands' runs in, over the stands that were broken; see partnerships.by_wicket). The
+    stands after the 6th wicket are the tail's, so they are never called a weak spot (anywhere it's used: the game
+    plan, About them, the match plan, your own weak spots)."""
     from . import partnerships as P
     s = P.stands(career, ids)
     mine = P.by_wicket(s[s.team == team])[["wicket", "average", "stands"]]
     allw = P.by_wicket(s)[["wicket", "average"]].rename(columns={"average": "all"})
     d = mine.merge(allw, on="wicket", how="left").dropna(subset=["average"]).reset_index(drop=True)
+    d = d[d.wicket <= WEAK_UPTO].reset_index(drop=True)
     d["vs"] = (d.average - d["all"]) / d["all"].replace(0, np.nan) * 100
     return d
 

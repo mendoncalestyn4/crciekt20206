@@ -980,6 +980,84 @@ def test_going_from_player_to_player_never_copies_a_box(browser, site):
         pg.close()
 
 
+QUIET_ASKS = ("/api/warmup", "/api/problems", "/api/events", "/api/health", "/api/program")
+
+
+def test_every_kind_of_page_back_and_forth_then_left_open_and_scrolled(browser, site):
+    """The whole kind of bug behind the endless player page (15 December, "avoid the same kind of error again"), on
+    every kind of page: going back and forth between pages of the same kind (another team, player, match, competition,
+    tab) shows every box once and the same boxes as the page opened fresh; a page left open once it's whole asks the
+    server nothing more (news and getting-ready lines aside); scrolling down never jumps back up."""
+    import collections
+    from urllib.parse import urlsplit
+    live, _ = site
+    c = live.app.state.site.career()
+    m = c.matches
+    players = list(c.batting.groupby("player").match_id.nunique().sort_values(ascending=False).index[:2])
+    teams = list(m.home.value_counts().index[:3])
+    mids = list(m.sort_values("date").match_id.iloc[[-1, 0]])
+    secs = list(m.section.value_counts().index[:2])
+    fams = {
+        "player": [f"/players/{p}?view={v}" for p in players for v in ("", "batting", "bowling")],
+        "team": [f"/teams/{t}?section={s}" for t in teams[:2] for s in secs],
+        "match": [f"/matches/{x}" + v for x in mids for v in ("", "?view=scorecard")],
+        "stat": [f"/leaders?section={s}" for s in secs],
+        "records": [f"/leaders/records?section={s}" for s in secs],
+        "competition": [f"/seasons?event={e}" for e in list(m.event.value_counts().index[:2])],
+        "vs": [f"/teams/vs?a={teams[0]}&b={teams[1]}", f"/teams/vs?a={teams[1]}&b={teams[2]}"],
+        "preview": [f"/teams/preview?opp={t}" for t in teams[1:]],
+        "honours": ["/seasons/honours", "/seasons/honours?tab=Trophy cabinets"],
+        "rankings": ["/leaders/rankings", "/leaders/rankings?tab=Team ratings"],
+        "marks": ["/seasons/marks", f"/seasons/marks?group=All"],
+        "myteam": ["/", "/?view=scouting"],
+    }
+    titles = "[...document.querySelectorAll('.t .tt')].map(e => e.textContent.replace('ⓘ','').trim())"
+
+    def ready(pg):
+        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        pg.wait_for_timeout(300)
+    bad = []
+    pg, said = open_page(browser, site, "/")
+    try:
+        fresh = {}
+        for fam, urls in fams.items():
+            for u in urls:
+                pg.goto(live.url(u), wait_until="networkidle"); ready(pg)
+                fresh[u] = collections.Counter(pg.evaluate(titles))
+            pg.goto(live.url(urls[0]), wait_until="networkidle"); ready(pg)
+            for u in (urls * 2)[1:]:
+                pg.evaluate("(x) => { history.pushState({}, '', x); dispatchEvent(new PopStateEvent('popstate')); }", u)
+                ready(pg)
+                got = collections.Counter(pg.evaluate(titles))
+                if got != fresh[u]:
+                    bad.append((fam, u, dict((got - fresh[u]) + (fresh[u] - got))))
+        assert said == [], said
+    finally:
+        pg.close()
+    for u in PAGES:
+        pg = browser.new_page(viewport={"width": 1440, "height": 900})
+        asked: list[str] = []
+        pg.on("request", lambda r: asked.append(urlsplit(r.url).path) if "/api/" in r.url else None)
+        try:
+            pg.goto(live.url(u), wait_until="networkidle"); ready(pg)
+            asked.clear()
+            pg.wait_for_timeout(3000)
+            more = [a for a in asked if not a.startswith(QUIET_ASKS)]
+            if more:
+                bad.append(("asks again", u, collections.Counter(more).most_common(3)))
+            last = 0
+            for _ in range(8):
+                pg.mouse.wheel(0, 500)
+                pg.wait_for_timeout(100)
+                y = pg.evaluate("window.scrollY")
+                if y < last - 40:
+                    bad.append(("jumps", u, y, last))
+                last = y
+        finally:
+            pg.close()
+    assert bad == [], bad
+
+
 @pytest.fixture(scope="module")
 def dev_site(tmp_path_factory):
     """The site built in development mode (React's own checks on, the ones a normal build leaves out), on the test

@@ -414,8 +414,20 @@ export type DangerMan = { player: string; points: number; matches: number; role:
   innings: { id: string; date: string; opp: string; text: string }[]; spells: { id: string; date: string; opp: string; text: string }[] };
 export type HowTheyPlay = { none: string; season?: string; this?: string; last?: string; showing_last?: boolean; matches?: number;
   note?: string; summary?: string; bowling?: string[]; batting?: string[]; parts?: GridT; rules?: string };
+/** One venue's lines in the match plan (Home / Away / Neutral, or All). */
+export type PlanWhere = { line?: string; lines?: string[]; call?: string; kind?: string; lean?: number; few?: boolean; bat?: string; bowl?: string;
+  also?: string; where?: string; games?: number };
+type PlanVenues = { none?: string; venues?: Record<string, PlanWhere>; note?: string; kind?: string };
 export type PreviewBody = {
   missing: Record<string, string>; none?: string; how?: HowTheyPlay | null;
+  kind?: string; toss?: PlanVenues | null; scores?: PlanVenues | null; their_totals?: PlanVenues | null; venue_avg?: PlanVenues | null;
+  key_batters?: { none?: string; key?: GridT; weak?: GridT | null; note?: string } | null;
+  best_worst?: { none?: string; best_bowl?: GridT | null; weak_bowl?: GridT | null; rest?: GridT | null; note?: string } | null;
+  prove?: { none?: string; rows?: GridT | null; note?: string } | null;
+  h2h_short?: { none?: string; line?: string; last5?: string[] } | null;
+  ideas?: { none?: string; groups?: { title: string; lines: string[] }[] } | null;
+  series?: { live: boolean; line: string; games: string[] } | null;
+  suggested?: { none?: string; table?: GridT; new_ball?: string[]; openers?: string[]; note?: string } | null;
   danger?: ({ none: string; season?: string; note?: string; men: DangerMan[] } & Partial<Explained>) | null;
   big_players?: ((GridT & Explained & { none: "" }) | { none: string }) | null;
   by_country?: ({ none: string; venues: Record<string, (GridT & { none: ""; place: string }) | { none: string; place: string }> } & Partial<Explained>) | null;
