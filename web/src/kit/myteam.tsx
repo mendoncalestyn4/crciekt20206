@@ -15,7 +15,7 @@ export function Mark({ v, big }: { v: number; big?: boolean }) {
 }
 
 /** Every player who played in the series, best first: the mark, what they did, and their best match. */
-export function MarksTable({ r, keep }: { r: ReportCard; keep: string }) {
+export function MarksTable({ r, keep }: { r: Pick<ReportCard, "players">; keep: string }) {
   return (
     <table className="c marks"><thead><tr><th className="r">#</th><th>Player</th><th className="r">Mark</th><th>In the series</th><th>Best match</th></tr></thead>
       <tbody>{r.players.map((p) => (

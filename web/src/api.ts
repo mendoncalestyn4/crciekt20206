@@ -521,6 +521,14 @@ export type HonoursPage = { tabs: string[]; tab: string; none: string; boards?: 
   /** which teams' titles (your answer of 12 December): All, International, Franchise, Domestic, then one competition */
   groups?: string[]; group?: string; comps?: string[]; comp?: string };
 
+/** Seasons · Series marks (15 December) */
+export type SeriesMarkRow = { player: string; mark: number; said: string; games: number; line: string; best: string; best_match: string; rank: number; of: number };
+export type SeriesMarksPage = { groups: string[]; group: string; comps: string[]; comp: string; series: { v: string; label: string; mine: boolean }[];
+  pick: string; none: string; body?: { label: string; format: string; start: string; end: string; note: string;
+    sides: { team: string; mine: boolean; rows: SeriesMarkRow[] }[];
+    team: { player: string; team: string; role: string; said: string; line: string }[];
+    improved: { player: string; team: string; rise: number; now: string; before: string; before_label: string } | null } };
+
 // ---------------------------------------------------------------- stage 3: Leaders and records
 export type SbsBar = { player: string; team: string; value: number; text: string; hi: boolean; sub?: string; id?: string };
 export type SbsDot = { title: string; x_label: string; y_label: string; line: "slope" | "flat"; value: number | null; better_below: boolean;

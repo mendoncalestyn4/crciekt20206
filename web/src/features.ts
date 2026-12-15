@@ -165,6 +165,8 @@ export const FEATURES: Feature[] = [
     "champions winners trophies titles cups honours board history"),
   F("Seasons", "Honours · Trophy cabinets", "How many titles each team has won and which; pick International, Franchise or Domestic, then one competition.", "Seasons → Honours → Trophy cabinets", `/seasons/honours?tab=${encodeURIComponent("Trophy cabinets")}`,
     "trophy trophies cabinet titles cups won champions"),
+  F("Seasons", "Series marks", "Every series or tournament played, kept: every player's mark out of 10 (both sides, best first, with what they did and their best match), the team of the series and the most improved player. Pick whose series, the competition, then the series.", "Seasons → Series marks", "/seasons/marks",
+    "series marks ratings rating out of ten report card who played how team of the series most improved player ratings"),
   // ---------------------------------------------------------------- Fixtures
   ...[["Schedule and next match", "Your schedule: this season's matches, the next match, a preview of any opponent and every fixture ticked off as it's played."],
     ["Add matches", "Put a series or tournament in your schedule; pick the month and year and each match's date from its calendar, or type a whole year."],

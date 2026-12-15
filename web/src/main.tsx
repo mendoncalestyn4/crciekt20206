@@ -15,6 +15,7 @@ import { Competitions } from "./pages/Competitions";
 import { Season } from "./pages/Season";
 import { Review } from "./pages/Review";
 import { Honours } from "./pages/Honours";
+import { SeriesMarks } from "./pages/SeriesMarks";
 import { HallOfFame, Rankings, Records, StatByStat } from "./pages/Leaders";
 import { MyTeam } from "./pages/MyTeam";
 import { PlayersHome, PlayerView } from "./pages/Players";
@@ -84,6 +85,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/seasons/season" element={<Season />} />
             <Route path="/seasons/review" element={<Review />} />
             <Route path="/seasons/honours" element={<Honours />} />
+            <Route path="/seasons/marks" element={<SeriesMarks />} />
             <Route path="/inbox" element={<Inbox />} />
             <Route path="/fixtures" element={<LogoScale k={2.5}><Fixtures /></LogoScale>} />
             <Route path="/players" element={<PlayersHome />} />

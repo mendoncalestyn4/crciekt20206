@@ -37,7 +37,7 @@ from ccstats.colours import TEAM_COLOURS
 from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
-from . import analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
+from . import seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
 from .cache import _stamp as cache_stamp, kept, put as cache_put, ready as cache_ready, save as save_kept
 from .progress import progressive
 from . import quickcheck, warmers
@@ -950,6 +950,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         data = await _with_career(lambda c: reviewpage.honours(c, q, site.my_teams(c)))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
+    async def seriesmarks_(request: Request):
+        """Series marks: every series played, every player's mark out of 10 (the owner's request of 15 December)."""
+        q = dict(request.query_params)
+        data = await _with_career(lambda c: seriesmarkspage.page(c, q, myteam.teams_by_latest(c, site.my_teams(c))))()
+        return _json(data) if data is not None else _error("No career is open yet.", 404)
+
     async def rivalries_(request: Request):
         """Rivalries: every pair of teams that have met in a competition, and one of them close up."""
         q = dict(request.query_params)
@@ -1697,6 +1703,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         Route("/api/preview", preview_),
         Route("/api/planner", planner_),
         Route("/api/rivalries", rivalries_),
+        Route("/api/seriesmarks", seriesmarks_),
         Route("/api/statbystat", statbystat_),
         Route("/api/records", records_),
         Route("/api/rankings", rankings_),

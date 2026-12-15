@@ -1487,3 +1487,26 @@ def test_team_v_team_where_every_meeting_was_washed_out_says_so():
         d = TVT.page(c, "The Hundred", "", "Trent Rockets", "Southern Brave", "each", ground, [])
         assert "abandoned without a ball bowled" in d["none"], d["none"]
         assert "nan" not in json.dumps(d)
+
+
+def test_series_marks_page(every):
+    """Seasons · Series marks (the owner's request of 15 December): every series played, both sides' marks best first,
+    the team of the series (eleven, from both sides) and the most improved; picked by group, competition and series;
+    one match at most 8.5."""
+    from ccstats import marks as MK
+    c = every.app.state.site.career()
+    s = MK.series_marks(c)
+    d = every.json("/api/seriesmarks?group=All")
+    assert d["series"] and d["pick"] in {x["v"] for x in d["series"]}
+    for x in d["series"][:6]:
+        one = every.json(f"/api/seriesmarks?group=All&series={x['v']}")
+        b = one["body"]
+        got = s[s.series == x["v"]]
+        assert sorted(r["player"] + "|" + side["team"] for side in b["sides"] for r in side["rows"]) == \
+            sorted(got.player + "|" + got.team)
+        for side in b["sides"]:
+            marks = [r["mark"] for r in side["rows"]]
+            assert [r["rank"] for r in side["rows"]] == list(range(1, len(marks) + 1))
+            assert all(r["mark"] <= 8.5 for r in side["rows"] if r["games"] == 1)
+        assert len(b["team"]) == min(11, len(got))
+    assert every.json("/api/seriesmarks?series=nonsense")["pick"] in {x["v"] for x in d["series"]} | {""}

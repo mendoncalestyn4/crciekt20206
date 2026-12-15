@@ -16,7 +16,7 @@ import { T } from "../shell/names";
 
 /** The Seasons section's pages, switched from the top of each. */
 export const SEASON_PAGES = [{ label: "Competitions", to: "/seasons" }, { label: "Season", to: "/seasons/season" },
-  { label: "Season review", to: "/seasons/review" }, { label: "Honours", to: "/seasons/honours" }];
+  { label: "Season review", to: "/seasons/review" }, { label: "Honours", to: "/seasons/honours" }, { label: "Series marks", to: "/seasons/marks" }];
 
 export function Competitions() {
   const { career, noCareer, nation } = useShell();
