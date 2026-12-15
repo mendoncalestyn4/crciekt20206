@@ -267,6 +267,19 @@ PIECES = ["card", "bat_table", "bowl_table", "formats", "share", "won", "winners
           "patterns", "batting", "bat_innings", "bowling", "bowl_innings", "story", "profile", "big", "countries", "bounce"]
 
 
+def _role(career, ids, player: str, kind: str, role) -> dict | None:
+    """The card's role and tags: where they bat and how much they bowl (analysis.role_labels), and what kind of batter
+    and bowler they are, each with the line that earned it (ccstats.tags: the owner's request of 15 December). Who
+    keeps wicket is worked out quietly and never shown."""
+    from ccstats import tags as TG
+    more = kept(career, ("tags", player, frozenset(map(str, ids))), lambda: TG.player_tags(career, ids, player, kind))
+    if role is None and not more:
+        return None
+    return SG.clean(dict(role=role.role if role is not None else "",
+                         tags=[t for t in role.tags if t != "Wicketkeeper"] if role is not None else [],
+                         usual_position=role.usual_position if role is not None else None, more=more))
+
+
 def pending(into: dict, done: bool = False) -> list[str]:
     """The parts of a player page still to come (progress.py): every part not in it yet, and with several formats
     ticked the blocks for each format not in yet. (batting, bowling and their innings are set to None
@@ -339,8 +352,7 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
         roles = kept(career, ("roles", section, season), lambda: A.role_labels(career, ids, kind).set_index("player"))
         role = roles.loc[player] if player in roles.index else None
         # (who keeps wicket is worked out quietly and never shown: no "Wicketkeeper" tag)
-        out["role"] = SG.clean(dict(role=role.role, tags=[t for t in role.tags if t != "Wicketkeeper"],
-                                    usual_position=role.usual_position)) if role is not None else None
+        out["role"] = _role(career, ids, player, kind, role)
         _tabs(out, role, inns, bat_all, bowl_all)
         out["batting"] = out["bowling"] = out["bat_innings"] = out["bowl_innings"] = None
     if shown:
@@ -688,8 +700,7 @@ def _several_frame(career, player, out, secs, season, season_of, bat_all, bowl_a
     if per:
         roles = kept(career, ("roles", main, season), lambda: A.role_labels(career, per[main]["ids"], kind).set_index("player"))
         role = roles.loc[player] if player in roles.index else None
-    out["role"] = SG.clean(dict(role=role.role, tags=[t for t in role.tags if t != "Wicketkeeper"],
-                                usual_position=role.usual_position)) if role is not None else None
+    out["role"] = _role(career, per[main]["ids"] if per else ids, player, kind, role)
     _tabs(out, role, inns, bat_all, bowl_all)
     return dict(label=label, ids=ids, per=per, inns=inns, spells=spells, one_length=one_length, main=main, kind=kind)
 

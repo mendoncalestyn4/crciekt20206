@@ -311,7 +311,8 @@ export type PlayerPage = {
   /** the formats ticked (one, or several counted together); one_length: they are all the same length of game */
   ticked: string[]; one_length?: boolean;
   each?: { bat_innings?: Each<ByInnings>[]; bowl_innings?: Each<ByInnings>[]; profile?: Each<NonNullable<PlayerPage["profile"]>>[] };
-  role: { role: string; tags: string[]; usual_position: number } | null;
+  /** where they bat and how much they bowl, and what kind of batter and bowler they are, each with why (15 December) */
+  role: { role: string; tags: string[]; usual_position: number | null; more?: { tag: string; why: string }[] } | null;
   tabs: string[]; open: string; batting: Batting | null; bowling: Bowling | null;
   bat_innings?: ByInnings | null; bowl_innings?: ByInnings | null;
   story: Story | null;

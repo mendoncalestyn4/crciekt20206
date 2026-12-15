@@ -1510,3 +1510,32 @@ def test_series_marks_page(every):
             assert all(r["mark"] <= 8.5 for r in side["rows"] if r["games"] == 1)
         assert len(b["team"]) == min(11, len(got))
     assert every.json("/api/seriesmarks?series=nonsense")["pick"] in {x["v"] for x in d["series"]} | {""}
+
+
+def test_player_tags_say_what_kind_of_player_and_why(every):
+    """The owner's request of 15 December: each batter and bowler on the player card gets tags saying how they are,
+    each with the line that earned it, and every tag given is true to its rule."""
+    from ccstats import tags as TG
+    from ccstats.stats import KIND
+    c = every.app.state.site.career()
+    m = c.matches
+    seen = set()
+    for sec in ("ODIs", "Tests", "Indian Premier League"):
+        ids = m[m.section == sec].match_id
+        kind = KIND[m[m.section == sec].format.iloc[0]]
+        w = c.bowling[c.bowling.match_id.isin(ids) & (c.bowling.balls > 0)]
+        w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
+        for p in set(c.batting[c.batting.match_id.isin(ids)].player):
+            for t in TG.player_tags(c, ids, p, kind):
+                seen.add(t["tag"])
+                assert t["why"]
+                me = w[w.player == p]
+                if t["tag"] == "New-ball bowler":
+                    assert (me.order <= 2).mean() >= 0.6 and len(me) >= 5
+                if t["tag"] == "Consistent":
+                    b = c.batting[c.batting.match_id.isin(ids) & (c.batting.player == p) & c.batting.did_bat]
+                    assert (b.runs >= (25 if kind == "multi" else 20)).mean() >= 0.6 and len(b) >= 5
+    assert {"New-ball bowler", "Comes on later"} & seen
+    p = c.batting.groupby("player").match_id.nunique().idxmax()
+    d = every.json(f"/api/player?name={p}")
+    assert d["role"] is not None and isinstance(d["role"].get("more"), list)

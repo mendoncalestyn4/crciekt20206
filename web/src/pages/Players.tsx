@@ -145,7 +145,8 @@ export function PlayerView() {
               set={(v) => set("opps", v.join("|"))} />}
             {(filtering || d.season !== "All seasons") && <div className="drop"><span className="droplab">&nbsp;</span>
               <button className="btn quiet" onClick={clear}>Clear filters</button></div>}</div>
-          {d.role && <span className="row2" style={{ gap: 8 }}>{[d.role.role, ...d.role.tags].map((x) => <span className="tag" key={x}>{x}</span>)}
+          {d.role && <span className="row2" style={{ gap: 8, flexWrap: "wrap" }}>{[d.role.role, ...d.role.tags].filter(Boolean).map((x) => <span className="tag" key={x}>{x}</span>)}
+            {(d.role.more ?? []).map((x) => <span className="tag kindtag" key={x.tag} title={x.why}>{x.tag}<span className="how"> · {x.why}</span></span>)}
             <span className="note" style={{ margin: 0 }}>from where they bat (usually no. {f0(d.role.usual_position)}) and how much they bowl</span></span>}
           <span className="note" style={{ margin: 0 }}>Tiles marked "every competition" cover the whole career; the rest are for {scope}: tick other formats (any ticked together are counted together) or pick a season above.</span>
         </div>
