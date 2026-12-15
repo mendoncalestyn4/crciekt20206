@@ -41,6 +41,11 @@ Read these at the start of every session. They come from the owner and hold unti
      yes to the automatic nothing-lost crawl (built in stage 5, run weekly so normal test runs stay as fast as now).**
   3. **Each stage's "what was built" section in the plan has a line for every promise:** built, where, and how it was
      checked.
+- **Avoid the same kind of error again** (15 December, the owner: "please try to avoid these errors in the future"):
+  every bug found gets, besides its own test, a check that catches its whole kind on every page, run on every
+  version (on Windows too). Standing checks: no two boxes side by side share a name (they were copied on every
+  redraw: the endless repeating player page); a page left open stops asking the server once it's whole; the heaviest
+  pages scroll at 60 frames a second.
 - **No input from the owner** (14 November: "I don't do any input, only you do it"): suggest only things that run by
   themselves or that Claude does; never ideas that need the owner's screenshots, files or regular effort.
 - Explain in plain words, not code words.
