@@ -13,7 +13,13 @@ is on the site and how it was checked.
       never jumps (`test_every_page_left_open_stops_asking_and_scrolls_without_jumping`, weekly and before each version).
       Checked by hand first on the save slice: 0 findings in every family; the test passed (14 min).
 - [x] Pages still filling in ease off asking (½ s for 5 s, then 1 s, then 2 s): `askAgainIn` in web/src/main.tsx.
-- [ ] Smooth: the heaviest pages scroll at 60 frames a second (measured, fixed, kept as a check).
+- [x] Smooth: the heaviest pages scroll at 60 frames a second (measured, fixed, kept as a check). Measured on the save
+      slice at a quarter speed: no frame over 16.7 ms once ready. While the site got ready, frames dropped: every
+      progress step (every 2 s) gave the settings every page reads a new copy, so each page redrew in full (16-22% of it
+      at every step); fixed (web/src/shell/Shell.tsx), now only the menu redraws (1-2%), and no frame drops while getting
+      ready either. Also: tables are explained again only where they changed. Checks:
+      `test_a_page_left_open_never_redraws_itself_in_full` (every run; fails on the old site) and
+      `test_the_heaviest_pages_scroll_at_60_frames_a_second` (weekly and before each version).
 
 ## Opponent preview, rebuilt in the owner's order (main tab; other tabs stay)
 All in Teams → Opponent preview → Match plan (the first tab, `server/matchplanpage.py`, `ccstats/matchplan.py`,

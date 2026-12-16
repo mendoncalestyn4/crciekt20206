@@ -46,8 +46,8 @@ Read these at the start of every session. They come from the owner and hold unti
 - **Avoid the same kind of error again** (15 December, the owner: "please try to avoid these errors in the future"):
   every bug found gets, besides its own test, a check that catches its whole kind on every page, run on every
   version (on Windows too). Standing checks: no two boxes side by side share a name (they were copied on every
-  redraw: the endless repeating player page); a page left open stops asking the server once it's whole; the heaviest
-  pages scroll at 60 frames a second.
+  redraw: the endless repeating player page); a page left open stops asking the server once it's whole, and never redraws
+  itself in full (only the menu); the heaviest pages scroll at 60 frames a second, while the site gets ready too.
 - **No input from the owner** (14 November: "I don't do any input, only you do it"): suggest only things that run by
   themselves or that Claude does; never ideas that need the owner's screenshots, files or regular effort.
 - Explain in plain words, not code words.

@@ -1072,6 +1072,49 @@ def test_every_page_left_open_stops_asking_and_scrolls_without_jumping(browser, 
     assert bad == [], bad
 
 
+REDRAWS_HOOK = """(() => {
+  // React's own devtools hook: after each change it hands over the tree; count the parts that were drawn again
+  window.__redraws = [];
+  // (as React's own devtools tell a redrawn part: a part React went into this time, whose children it didn't simply
+  // keep, that did its work; a part it skipped keeps its old marks, so its children aren't looked at)
+  const walk = (f) => { let all = 0, drawn = 0; const st = [[f, true]]; while (st.length) { const [x, entered] = st.pop(); if (!x) continue; all++;
+    const into = entered && !(x.alternate && x.child === x.alternate.child);
+    if (entered && x.alternate && (x.flags & 1)) drawn++;
+    if (x.child) st.push([x.child, into]); if (x.sibling) st.push([x.sibling, entered]); } return [all, drawn]; };
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, renderers: new Map(), inject() { return 1; },
+    onCommitFiberRoot(id, root) { try { window.__redraws.push(walk(root.current)); } catch (e) {} },
+    onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, checkDCE() {}, onScheduleFiberRoot() {} };
+})()"""
+
+
+def test_a_page_left_open_never_redraws_itself_in_full(browser, site):
+    """15 December: every progress-bar step (every 2 seconds while the site gets ready) gave the settings every page
+    reads a new copy, so every page was drawn again in full and dropped frames while scrolling. The whole kind: on the
+    heaviest pages, left open for 7 seconds (the bar, the news and the Inbox count asking meanwhile), no change draws
+    more than a small part of the page again."""
+    live, _ = site
+    c = live.app.state.site.career()
+    bat = c.batting.groupby("player").runs.sum().sort_values(ascending=False).index[0]
+    team = c.matches.home.value_counts().index[0]
+    bad = []
+    for u in ["/", f"/players/{bat}?view=batting", f"/teams/{team}", "/leaders/records", "/teams/preview"]:
+        pg = browser.new_page(viewport={"width": 1600, "height": 900})
+        try:
+            pg.add_init_script(REDRAWS_HOOK)
+            pg.goto(live.url(u), wait_until="networkidle")
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+            pg.wait_for_timeout(1500)
+            pg.evaluate("window.__redraws = []")
+            pg.wait_for_timeout(7000)
+            r = pg.evaluate("window.__redraws")
+            worst = max((d / a for a, d in r if a), default=0)
+            if worst > 0.05:     # (fixed: the menu alone, 1-2%; before the fix 16-22% at every step)
+                bad.append((u, r[:5]))
+        finally:
+            pg.close()
+    assert bad == [], bad
+
+
 FRAMES_JS = """async () => {
   const frames = []; let last = performance.now(); let run = true;
   const tick = (t) => { frames.push(t - last); last = t; if (run) requestAnimationFrame(tick); };

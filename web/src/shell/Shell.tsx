@@ -2,7 +2,7 @@
 // and your team's colours.
 import { Daily, TeamsAsk } from "../pages/Settings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useSearchParams } from "react-router";
 import { ApiError, get, post, type CareerInfo, type InboxPage, type Live, type ProblemsPage, type Theme } from "../api";
 import { ab, dayY, STAT_WORDS } from "../format";
@@ -163,10 +163,13 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("resize", again);
   }, []);
 
+  // what every page reads from here, made again only when it changes (15 December: made afresh at every redraw of the
+  // menu, each progress-bar step every 2 seconds redrew every page in full, mid-scroll)
+  const noCareer = career.error instanceof ApiError && career.error.status === 404;
+  const shared = useMemo<Shared>(() => ({ career: career.data ?? null, noCareer, openFinder: () => setFinder(true), nation,
+    logos: { teams: new Set(logos.data?.teams ?? []), comps: new Set(logos.data?.comps ?? []) } }), [career.data, noCareer, nation, logos.data]);
   if (!theme.data || !logos.data) return theme.error ? <div className="main"><div className="empty">The stats server isn't answering: {String(theme.error)}</div></div> : null;
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
-  const shared: Shared = { career: career.data ?? null, noCareer: career.error instanceof ApiError && career.error.status === 404,
-    openFinder: () => setFinder(true), nation, logos: { teams: new Set(logos.data.teams), comps: new Set(logos.data.comps) } };
   return (
     <ThemeProvider theme={theme.data}>
       <ShellContext.Provider value={shared}><NamesProvider on={Boolean(career.data)}>

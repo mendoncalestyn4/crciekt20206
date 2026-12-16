@@ -2,6 +2,7 @@
   {
     "notes": [
       "Put right: the player page no longer repeats its boxes without end or jumps while you scroll (three boxes shared one name, so they were copied every time you went from one player or format to another). Every kind of page is now checked for this, going back and forth, left open and scrolled.",
+      "Smoother: a page no longer redraws itself every two seconds while the site gets ready (only the menu does), so scrolling stays at 60 frames a second, even then.",
       "Pages still filling in ask for the rest less often (half a second at first, then once a second, then every two), and stop asking once they're whole.",
       "Opponent preview → Match plan (the first tab), in your order: both sides' form and the predicted result; bat or bowl first at the toss for this kind of ground; the score to make batting first and what to keep them to bowling first (Tests: the first-innings totals that won there and the 1st and 2nd innings averages); their batters to get early and their weakest (their top 6 as picked now); their usual totals; the average where the match is; their best and weakest bowlers; your players who must prove themselves; head to head; ideas for the match; the series; a suggested XI; records within reach.",
       "Ideas for the match: their collapses and tail, fast scorers and anchors, their openers both ways, who gets whom out, who to bowl at whom, your own weak spots, and your best opening and new-ball pairs.",
