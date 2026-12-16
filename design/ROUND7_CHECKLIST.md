@@ -90,3 +90,12 @@ Check-ins every 10 minutes (the owner, 16 December).
       and the one run started again), while the deep owner-like check of the older save ("Save 2040") runs here,
       every bug it finds fixed at the root with its test.
 - [x] The guide's version line, What's new, this checklist; the program and the guide sent to the owner (2026.12.16.159).
+
+## Last super stress test (16 December, the owner's ask)
+- [x] The owner's whole new save from nothing, the folder watched: 120 fast page switches while it got ready with 150
+      new matches arriving (one saved in two halves): 0 errors; all 5,365 matches in; 115 pages opened whole and looked
+      at as screenshots: no errors, wrong words or server errors.
+- [x] Found and fixed (each with its test or rule): logos rescanned the Scorecards folder on every logo; "No. 7.0" in
+      the Squad tab (every page now checked for a decimal position); best format and best batting spot from too few
+      games (Planner included); a long series name squeezed in its picker (a fit rule for every page); two wordings.
+- [x] Full Windows tests (normal and weekly) passed; version 2026.12.16.165 published and sent.
