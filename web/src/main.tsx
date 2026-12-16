@@ -52,7 +52,9 @@ watchForProblems(queries);
 // a page counts as ready only when nothing it asked for is still on its way (ready.ts): a part of a page that arrives
 // later (the player page's tiles) redraws its chart, so "ready" before then was too early; nor while a page is still
 // filling in its parts
-window.fetchingNow = () => queries.isFetching() + queries.getQueryCache().findAll().filter((q) => stillWorking(q.state.data)).length;
+// (only what the page on screen asks for: a page left while it was still filling in is never asked again, so counting
+// it kept every later page from being "ready" and fitted: found 16 December going from page to page)
+window.fetchingNow = () => queries.isFetching() + queries.getQueryCache().findAll({ type: "active" }).filter((q) => stillWorking(q.state.data)).length;
 
 // Charts measure their words before drawing them: the fonts are loaded first, or the measures would be the stand-in
 // font's and labels would touch (as the mock-ups did it).

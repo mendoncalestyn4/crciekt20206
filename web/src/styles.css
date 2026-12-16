@@ -80,8 +80,10 @@ a { color: inherit; }
 /* numbers (Space Grotesk, gold) and names (Bebas Neue) */
 .nm { font-family: 'Space Grotesk'; font-weight: 700; letter-spacing: -.02em; color: var(--led); line-height: .95;
   font-variant-numeric: tabular-nums; }
-.pn { font-family: 'Bebas Neue'; font-weight: 400; letter-spacing: .045em; word-spacing: .08em; line-height: 1;
-  white-space: nowrap; }
+/* a name stays on one line where there's room and wraps where there isn't, never running into what's beside it
+   (16 December: "P Singh (Punjab Kings)", a name split by team, ran over the Match-winners list on the owner's save) */
+.pn { font-family: 'Bebas Neue'; font-weight: 400; letter-spacing: .045em; word-spacing: .08em; line-height: 1.05;
+  white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .s { color: var(--dim); font-size:  18.1px; margin-top: 6px; line-height: 1.5; }
 .s b { color: var(--led); }
 .up { color: var(--win) !important; } .down { color: var(--loss) !important; }

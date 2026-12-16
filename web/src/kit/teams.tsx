@@ -78,7 +78,10 @@ export function SignedBars({ rows, colour, height }: { rows: SignedBar[]; colour
 }
 
 /** Each team's league position after every match day: the picked team in gold, the rest grey; hover for points. */
-export function PositionRace({ lines, team, height = 380 }: { lines: RaceLine[]; team: string; height?: number }) {
+export function PositionRace({ lines, team, height }: { lines: RaceLine[]; team: string; height?: number }) {
+  // each position at least 22px apart, so the teams' names at the line ends never touch (16 December: a T20I season of
+  // 20 sides on the owner's save had them 14px apart, written over each other)
+  const tall = height ?? Math.max(380, lines.length * 22 + 56);
   const t = useTheme();
   const [box, w] = useWidth();
   const option = useMemo<Option>(() => {
@@ -107,7 +110,7 @@ export function PositionRace({ lines, team, height = 380 }: { lines: RaceLine[];
     };
   }, [t, lines, team, w]);
   if (!lines.length) return <div className="empty">No table for this one.</div>;
-  return <div ref={box}><EChart option={option} height={height} label="League race" /></div>;
+  return <div ref={box}><EChart option={option} height={tall} label="League race" /></div>;
 }
 
 /** The tale of the tape: each measure's two figures pulling apart from the middle, team A left, team B right, the

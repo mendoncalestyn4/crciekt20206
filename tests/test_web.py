@@ -1078,6 +1078,38 @@ def test_every_page_left_open_stops_asking_and_scrolls_without_jumping(browser, 
     assert bad == [], bad
 
 
+def test_leaving_a_page_still_filling_in_never_holds_up_the_next(browser, tmp_path):
+    """Found 16 December: a page counted as whole only when nothing anywhere was still filling in, the pages already
+    left included, which are never asked again once closed: after leaving a page part-way, every later page waited
+    for ever (and was never fitted). On a site just started (everything still being worked out), leave each page at
+    once for the next: each next page is whole within a minute."""
+    store, _, _ = make_pc(tmp_path, team="India", files=[f for f in FIXTURES if f not in LATEST])
+    live = Live(create_app(store, web=WEB, watch_every=0))
+    try:
+        pg = browser.new_page(viewport={"width": 1440, "height": 900})
+        try:
+            pg.goto(live.url("/"))
+            left = 0
+            for u in ["/leaders/records", "/teams/preview", "/inbox", "/seasons/marks", "/players", "/"]:
+                # left once part of it is on screen but some of it is still being worked out
+                try:
+                    pg.wait_for_function("document.querySelectorAll('.t').length > 0 && document.body.dataset.ready !== '1'"
+                                         " && (window.fetchingNow?.() ?? 0) > 0", timeout=8000, polling=50)
+                    left += 1
+                except Exception:  # noqa: BLE001 - (this one was whole at once)
+                    pass
+                pg.evaluate("(x) => { history.pushState({}, '', x); dispatchEvent(new PopStateEvent('popstate')); }", u)
+            assert left >= 1, "no page was left part-way: the test didn't test anything"
+            pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+            for u in ["/leaders", "/teams/preview?tab=About them", "/players"]:
+                pg.evaluate("(x) => { history.pushState({}, '', x); dispatchEvent(new PopStateEvent('popstate')); }", u)
+                pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        finally:
+            pg.close()
+    finally:
+        live.stop()
+
+
 REDRAWS_HOOK = """(() => {
   // React's own devtools hook: after each change it hands over the tree; count the parts that were drawn again
   window.__redraws = [];
