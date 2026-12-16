@@ -11,6 +11,8 @@ anywhere else. The scorecards don't name the ground, so a venue is its host: the
 
 from __future__ import annotations
 
+import functools
+
 import numpy as np
 import pandas as pd
 
@@ -27,6 +29,30 @@ PROVE_MARK = 4.0        # a last-series mark below this (in 2 games or more): mu
 LEAN = 0.5              # last 5 innings under half their usual: out of form
 
 
+def _h(a):
+    """A value that can be a key: lists, sets and columns of names as a tuple (sets in a set order)."""
+    if a is None or isinstance(a, (str, int, float, bool)):
+        return a
+    if isinstance(a, (set, frozenset)):
+        return frozenset(a)
+    return tuple(a)
+
+
+def _remembered(f):
+    """Worked out once per career for the same matches, team and players (16 December: a plan and the Inbox's reviews
+    of how plans went asked for the same side, batters and bowlers two or three times over); a table is handed out as
+    a copy, so whoever changes theirs never changes the next one's."""
+    from .keep import on_career
+
+    @functools.wraps(f)
+    def g(career, ids, *args):
+        key = ("matchplan", f.__name__, frozenset(ids), *(_h(a) for a in args))
+        v = on_career(career, key, lambda: f(career, ids, *args))
+        return v.copy() if isinstance(v, pd.DataFrame) else v
+    return g
+
+
+@_remembered
 def kind_of(career, ids) -> str:
     m = career.matches[career.matches.match_id.isin(set(ids))]
     return KIND.get(m.format.mode().iloc[0], "t20") if len(m) else "t20"
@@ -175,6 +201,7 @@ def _mid(x: pd.Series) -> float | None:
 
 
 # --------------------------------------------------------------------------- the side as it is now
+@_remembered
 def current_side(career, ids, team: str) -> pd.DataFrame:
     """The players they pick now: those in their last series here (or, in a league, their last 5 games), with the
     games they played in it and their usual batting position there; a series of one game so far takes in the one
@@ -217,6 +244,7 @@ def _usual_bat(b: pd.DataFrame) -> pd.DataFrame:
     return pool
 
 
+@_remembered
 def batters(career, ids, team: str, players: list[str] | None = None) -> pd.DataFrame:
     """Each batter's figures here against the usual at the positions they batted at, settled (a few innings at the
     usual added): `rating` 1.0 is the usual; in multi-day cricket it's on average alone, otherwise average × strike
@@ -256,6 +284,7 @@ def batters(career, ids, team: str, players: list[str] | None = None) -> pd.Data
     return pd.DataFrame(rows, columns=BAT_COLS)
 
 
+@_remembered
 def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.DataFrame:
     """Each bowler's figures here against everyone's, settled: `rating` 1.0 is the usual; T20 on economy, one-day on
     average × economy, multi-day on average × strike rate. With how often they took the new ball (first two on) and

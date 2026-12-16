@@ -115,16 +115,24 @@ def _first_innings_all(career) -> pd.DataFrame:
 def _fit(z: np.ndarray, sec: np.ndarray, n_sec: int, y: np.ndarray, start=None, ridge: float = 1.0) -> np.ndarray:
     """Chance of winning = 1 / (1 + e^-(slope × z + level of the competition)): one slope, a level for each competition
     (kept near nought with a small pull, so a competition with few games leans on the rest). Newton's method."""
+    # (the rows are one total and one competition each, so the sums are worked out per competition straight away
+    # rather than through a table of noughts: the same steps, many times faster, 16 December)
     w = np.zeros(1 + n_sec) if start is None else start.copy()
-    X = np.zeros((len(z), 1 + n_sec))
-    X[:, 0] = z
-    X[np.arange(len(z)), 1 + sec] = 1.0
     pen = np.full(1 + n_sec, ridge)
     pen[0] = 0.0
+    zz = z * z
     for _ in range(60):
-        p = 1 / (1 + np.exp(-np.clip(X @ w, -30, 30)))
-        g = X.T @ (y - p) - pen * w
-        H = (X * (p * (1 - p))[:, None]).T @ X + np.diag(pen) + 1e-9 * np.eye(len(w))
+        p = 1 / (1 + np.exp(-np.clip(w[0] * z + w[1:][sec], -30, 30)))
+        r = y - p
+        q = p * (1 - p)
+        g = np.empty(1 + n_sec)
+        g[0] = r @ z
+        g[1:] = np.bincount(sec, r, n_sec)
+        g -= pen * w
+        H = np.diag(pen + 1e-9)
+        H[0, 0] += q @ zz
+        H[0, 1:] = H[1:, 0] = np.bincount(sec, q * z, n_sec)
+        H[1:, 1:] += np.diag(np.bincount(sec, q, n_sec))
         step = np.linalg.solve(H, g)
         w = w + step
         if np.max(np.abs(step)) < 1e-9:

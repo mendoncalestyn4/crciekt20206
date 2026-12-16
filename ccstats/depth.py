@@ -121,7 +121,9 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
     m = career.matches.assign(series=series_key(career.matches))
     msgs = []
     advised: set = set()
+    from .keep import give_way
     for i, s in enumerate(rep):
+        give_way()
         ids = m[m.series == s["series"]].match_id
         g = m[m.series == s["series"]]
         section = g.section.iloc[0]
@@ -140,6 +142,7 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
         if section in advised:
             continue
         advised.add(section)
+        give_way()
         try:
             for r in SC.replacements(career, team, section):
                 pick = r["picks"][0] if r["picks"] else None
@@ -168,6 +171,7 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
     from . import matchplan as MPL
     last = career.matches[(career.matches.home == team) | (career.matches.away == team)].sort_values(["date", "match_id"]).tail(PLAN_MATCHES)
     for r in last.itertuples():
+        give_way()
         try:
             pv = MPL.plan_review(career, r.match_id, team, fit_for)
         except Exception:  # noqa: BLE001 - one match that can't be judged never stops the news

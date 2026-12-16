@@ -351,6 +351,15 @@ def _save_disk() -> None:
 
 
 _oc_lock = threading.Lock()
+GIVE_WAY: list = [None]   # set by the server (progress.py): how work done behind the page you're on waits for it
+
+
+def give_way() -> None:
+    """A point where work done behind the page you're on (the Inbox's news) stops while a page is being worked out for
+    you, and goes on once it's whole (16 December). Called only where that work holds nothing a page could need."""
+    f = GIVE_WAY[0]
+    if f is not None:
+        f()
 
 
 def on_career(career, key, make):

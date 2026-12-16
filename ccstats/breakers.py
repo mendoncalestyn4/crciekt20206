@@ -30,34 +30,36 @@ def _broken(career, ids, min_stand: int) -> pd.DataFrame:
         return pd.DataFrame(columns=COLUMNS)
     # only the innings with a big stand the scorecard names both batters of (the others can't add a row)
     big = s[(s.runs >= min_stand) & ~s.unbroken.astype(bool) & s.known.astype(bool)]
-    keys = set(zip(big.match_id, big.innings_no))
-    s = s[[k in keys for k in zip(s.match_id, s.innings_no)]]
+    keys = set(zip(big.match_id.tolist(), big.innings_no.tolist()))
+    s = s[[k in keys for k in zip(s.match_id.tolist(), s.innings_no.tolist())]]
     bat = career.batting
     b_out = bat[bat.out.astype(bool) & bat.match_id.isin({k[0] for k in keys})]
     out: dict = {}   # (match, innings, batter) -> his first row's bowler and how out
-    for k, bowler, how in zip(zip(b_out.match_id, b_out.innings_no, b_out.player),
-                              b_out["bowler"] if "bowler" in b_out else [""] * len(b_out),
-                              b_out["how_out"] if "how_out" in b_out else [""] * len(b_out)):
+    bowlers = b_out["bowler"].tolist() if "bowler" in b_out else [""] * len(b_out)
+    hows = b_out["how_out"].tolist() if "how_out" in b_out else [""] * len(b_out)
+    for k, bowler, how in zip(zip(b_out.match_id.tolist(), b_out.innings_no.tolist(), b_out.player.tolist()), bowlers, hows):
         out.setdefault(k, (bowler, how))
+    # one pass over every stand in order (16 December: a group at a time was most of the time the series marks took)
+    s = s.sort_values(["match_id", "innings_no", "wicket"], kind="stable")
+    cols = [s[c].tolist() for c in ("match_id", "innings_no", "wicket", "runs", "unbroken", "batter1", "batter2", "known",
+                                    "opposition")]
+    rows_all = list(zip(*cols))
     rows = []
-    for (mid, no), g in s.groupby(["match_id", "innings_no"], sort=False):
-        g = g.sort_values("wicket")
-        pairs = list(zip(g.wicket, g.runs, g.unbroken, g.batter1, g.batter2, g.known, g.opposition))
-        for i, (w, runs, unbroken, b1, b2, known, opp) in enumerate(pairs):
-            if unbroken or runs < min_stand or not known:
-                continue
-            nxt = pairs[i + 1] if i + 1 < len(pairs) else None
-            if nxt is not None and nxt[5]:
-                gone = [b for b in (b1, b2) if b not in (nxt[3], nxt[4])]
-            else:
-                gone = [b for b in (b1, b2) if (mid, no, b) in out]
-            if len(gone) != 1 or (mid, no, gone[0]) not in out:
-                continue
-            bowler, how = out[(mid, no, gone[0])]
-            bowler = str(bowler or "") if bowler == bowler else ""
-            if not bowler or "run out" in str(how).lower() or " or " in bowler:
-                continue
-            rows.append((mid, no, opp, bowler, gone[0], int(w), int(runs)))
+    for i, (mid, no, w, runs, unbroken, b1, b2, known, opp) in enumerate(rows_all):
+        if unbroken or runs < min_stand or not known:
+            continue
+        nxt = rows_all[i + 1] if i + 1 < len(rows_all) and rows_all[i + 1][0] == mid and rows_all[i + 1][1] == no else None
+        if nxt is not None and nxt[7]:
+            gone = [b for b in (b1, b2) if b not in (nxt[5], nxt[6])]
+        else:
+            gone = [b for b in (b1, b2) if (mid, no, b) in out]
+        if len(gone) != 1 or (mid, no, gone[0]) not in out:
+            continue
+        bowler, how = out[(mid, no, gone[0])]
+        bowler = str(bowler or "") if bowler == bowler else ""
+        if not bowler or "run out" in str(how).lower() or " or " in bowler:
+            continue
+        rows.append((mid, no, opp, bowler, gone[0], int(w), int(runs)))
     return pd.DataFrame(rows, columns=COLUMNS)
 
 

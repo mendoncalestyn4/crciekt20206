@@ -241,10 +241,24 @@ def _series_marks(career, ids) -> pd.DataFrame:
         began = m.date.groupby(key).transform("min").dt.year.fillna(0).astype(int)   # (no date: one block)
         groups = [ids_s for _, ids_s in m.groupby([m.section, began], sort=True).match_id]
         got = {}
+        # (16 December: from nothing, 98 competitions each worked out its matches' values on its own, 17 s on the
+        # owner's save; every match's values in one go take under a second and are the same, row for row. So once a
+        # few competitions need working out (a first start, an update), the rest share one pass over every match;
+        # after new matches only the one or two that changed are worked out, each on its own as before)
+        missed, every = [0], {}
+
+        def part(ids_s):
+            missed[0] += 1
+            if missed[0] < 3:
+                return _marks_part(career, ids_s)
+            if "parts" not in every:   # every series summed up in one go (a series is in one block only)
+                every["parts"] = _marks_part(career, m.match_id, match_values(career, None))
+            mine = set(key[m.match_id.isin(set(ids_s))])
+            p = every["parts"]
+            return p[p.series.isin(mine)].reset_index(drop=True) if len(p) else p
         for i in spread(range(len(groups))):     # (each core from its own starting point; put back in order below)
             ids_s = groups[i]
-            got[i] = by_matches(career, "marks_part", ids_s, lambda ids_s=ids_s: _marks_part(career, ids_s),
-                                ("ccstats.marks",))
+            got[i] = by_matches(career, "marks_part", ids_s, lambda ids_s=ids_s: part(ids_s), ("ccstats.marks",))
         parts = [got[i] for i in range(len(groups))]
         parts = [x for x in parts if len(x)]
         if not parts:
@@ -301,7 +315,7 @@ def _series_marks(career, ids) -> pd.DataFrame:
     return s[COLUMNS].sort_values(["start", "series", "team", "rank"]).reset_index(drop=True)
 
 
-def _marks_part(career, ids) -> pd.DataFrame:
+def _marks_part(career, ids, every: pd.DataFrame | None = None) -> pd.DataFrame:
     """The series (and tournaments) in these matches summed up player by player, before they're marked: games, the
     shares of each match, runs, wickets and the rest, the reference they're marked against, the best bowling and the
     match he did most in, the line of figures and the series' label. Worked out from these matches only."""
@@ -309,7 +323,11 @@ def _marks_part(career, ids) -> pd.DataFrame:
     if m.empty:
         return pd.DataFrame()
     m = m.assign(series=series_key(m))
-    v = match_values(career, m.match_id)
+    if every is None:
+        v = match_values(career, m.match_id)
+    else:   # these matches' rows of every match's values (the same rows, in the same order: match, team, player)
+        v = every[every.match_id.isin(set(m.match_id))]
+        v = v.sort_values(["match_id", "team", "player"], kind="stable").reset_index(drop=True)
     if v.empty:
         return pd.DataFrame()
     meta = m.set_index("match_id")[["series", "date", "format", "level", "section", "event", "season",

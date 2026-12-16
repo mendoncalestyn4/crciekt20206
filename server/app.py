@@ -725,7 +725,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         from ccstats import datacheck as DCK
         if at_once and not cache_ready(c, ("dc-summary",)):
             # (worked out beside the page, never holding it up: the page asks again until it's in)
-            progressive(c, ("dc-summary",), lambda into, shown: DCK.summary(c), [], busy=_busy, wait=0)
+            progressive(c, ("dc-summary",), lambda into, shown: DCK.summary(c), [], busy=_busy, wait=0, behind=True)
             return {**data, "mine": team in mine, "asked": asked, "datacheck": [],
                     "working": list(data.get("working") or []) + ["datacheck"]}
         try:
@@ -1102,19 +1102,24 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         teams = myteam.teams_by_latest(c, site.my_teams(c)) or [t for t in [styleguide.pick_team(c, [])] if t]
         state = site.inbox_state(c)
         msgs, working = [], False
-        for t in teams:
-            if at_once and not cache_ready(c, ("inbox", t)):
-                progressive(c, ("inbox", t), lambda into, shown, t=t: DP.inbox(c, t, fit_for=aim_fits(c)), [], busy=_busy, wait=0)
-                working = True
-                continue
-            msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t, fit_for=aim_fits(c)))
         s_ = site.settings(c.name)
         sched = list(s_.fixtures) if s_ else []
-        for t in teams:   # selection alerts before your next series (15 December)
-            try:
-                msgs += kept(c, ("selection_alert", t, repr(sched)), lambda t=t: matchplanpage.selection_messages(c, sched, t))
-            except Exception:  # noqa: BLE001 - an alert that can't be worked out never stops the inbox
-                pass
+
+        def alert(t):     # selection alerts before your next series (15 December)
+            def make():
+                try:
+                    return matchplanpage.selection_messages(c, sched, t)
+                except Exception:  # noqa: BLE001 - an alert that can't be worked out never stops the inbox
+                    return []
+            return kept(c, ("selection_alert", t, repr(sched)), make)
+        for t in teams:
+            if at_once and not (cache_ready(c, ("inbox", t)) and cache_ready(c, ("selection_alert", t, repr(sched)))):
+                # (worked out behind the page you're on: 16 December)
+                progressive(c, ("inbox-all", t, repr(sched)), lambda into, shown, t=t: (alert(t), kept(c, ("inbox", t), lambda: DP.inbox(c, t, fit_for=aim_fits(c))))[1],
+                            [], busy=_busy, wait=0, behind=True)
+                working = True
+                continue
+            msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t, fit_for=aim_fits(c))) + alert(t)
         msgs = [dict(m, read=m["id"] in state["read"]) for m in msgs if m["id"] not in state["removed"]]
         msgs.sort(key=lambda m: m["date"], reverse=True)   # stable: within a day, each team's own order
         out = dict(teams=teams, messages=styleguide.clean(msgs), unread=sum(not m["read"] for m in msgs))
