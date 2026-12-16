@@ -202,6 +202,13 @@ def current_side(career, ids, team: str) -> pd.DataFrame:
     return d[cols]
 
 
+# (an empty table keeps its columns: a side with nobody who has batted or bowled here yet, found on the owner's save)
+BAT_COLS = ["player", "innings", "runs", "outs", "balls", "average", "sr", "usual_avg", "usual_sr", "rating", "pos", "last",
+            "last_avg", "how", "how_pct"]
+BOWL_COLS = ["player", "spells", "wickets", "runs", "balls", "average", "economy", "strike_rate", "rating", "new_ball", "wpi",
+             "last", "last_wpi"]
+
+
 def _usual_bat(b: pd.DataFrame) -> pd.DataFrame:
     """Everyone's average and strike rate at each position in these innings."""
     pool = b.groupby("position").agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
@@ -246,7 +253,7 @@ def batters(career, ids, team: str, players: list[str] | None = None) -> pd.Data
                          pos=float(g.position.median()), last=" ".join(f"{int(r)}{'' if o else '*'}" for r, o in zip(last.runs, last.out)),
                          last_avg=last.runs.sum() / max(int(last.out.sum()), 1),
                          how=top_how.index[0] if len(top_how) else "", how_pct=float(top_how.iloc[0] / top_how.sum() * 100) if len(top_how) else None))
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=BAT_COLS)
 
 
 def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.DataFrame:
@@ -281,7 +288,7 @@ def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.Data
                          rating=float(rating), new_ball=float((g.order <= 2).mean() * 100),
                          wpi=wk / len(g), last=" ".join(f"{int(a)}-{int(b)}" for a, b in zip(last.wickets, last.runs)),
                          last_wpi=float(last.wickets.mean())))
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=BOWL_COLS)
 
 
 def key_players(career, ids, team: str) -> dict:

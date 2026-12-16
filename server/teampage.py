@@ -999,8 +999,9 @@ def squad_tab(career, section, season, team, venue) -> dict:
         return f"{ordinal(n)} inns" if four else f"{'Bowl' if bowl else 'Bat'} {'1st' if n == 1 else '2nd'}"
 
     def best_said(n, bowl):
-        if n is None:
+        if n is None or pd.isna(n):   # (no best yet: a column of numbers holds it as NaN, found on the owner's save)
             return "–"
+        n = int(n)
         return f"{ordinal(n)} innings" if four else f"{'Bowling' if bowl else 'Batting'} {'first' if n == 1 else 'second'}"
 
     def bat_innings():

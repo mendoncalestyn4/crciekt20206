@@ -258,3 +258,23 @@ def test_season_projections_are_your_players_on_pace(career):
         pace = pace[pace.team == team]
         want = [(r.player, r.what, int(r.projected)) for w in ("runs", "wickets") for r in pace[pace.what == w].head(5).itertuples()]
         assert [(r["player"], r["what"], r["projected"]) for r in b["projections"]["rows"]] == want
+
+
+def test_sides_with_little_cricket_never_break_the_plan_or_the_squad(career):
+    """Found on the owner's save (16 December): "How the plan went" failed when the other side had nobody who had batted
+    there yet (an empty table without its columns), and the Squad tab's innings by innings failed when some players
+    had a best innings and others not (a missing one held as NaN). The whole kind: every side in every competition, the
+    plan, the review of every match and the Squad tables, nothing missing."""
+    from server import teampage as TPG
+    empty = MP.batters(career, [], "Nobody")
+    assert list(empty.columns) == MP.BAT_COLS and list(MP.bowlers(career, [], "Nobody").columns) == MP.BOWL_COLS
+    k = MP.key_players(career, [], "Nobody")
+    assert k["key"].empty and list(k["key"].player) == []
+    for sec in career.matches.section.unique():
+        ids, m = _sec(career, sec)
+        for team in sorted(set(m.home) | set(m.away)):
+            t = TPG.squad_tab(career, sec, "All seasons", team, "all")
+            assert not t["missing"], (sec, team, t["missing"])
+        for r in m.sort_values("date").itertuples():
+            for side in (r.home, r.away):
+                MP.plan_review(career, r.match_id, side)     # never fails, whatever the sides have played
