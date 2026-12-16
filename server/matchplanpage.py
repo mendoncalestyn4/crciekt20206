@@ -200,7 +200,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                     note=("Bowlers judged against every bowler here on "
                           + ({"t20": "economy", "one": "average × economy", "multi": "average × strike rate"}[kind])
                           + f", settled; from {MP.MIN_SPELLS} spells. New ball: the share of their spells they were one of "
-                            "the first two on. Their lower order: their nos. 7 and 8, best first."))
+                            "the first two on. Their lower order: the rest of the side they pick now who usually bat no. 8 or higher, outside their top 6, best first."))
     part("best_worst", best_worst)
 
     # ---- 8. your players who must prove themselves

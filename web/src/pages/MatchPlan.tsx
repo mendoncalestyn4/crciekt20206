@@ -91,7 +91,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
       {!b.best_worst ? <Missing why={m.best_worst} /> : b.best_worst.none ? <div className="plain"><T>{b.best_worst.none}</T></div> : <>
         <div className="k3">Best bowlers: play them carefully</div>{b.best_worst.best_bowl ? <Grid t={b.best_worst.best_bowl} keep={keep} /> : <div className="plain">No regular bowlers yet.</div>}
         <div className="k3" style={{ marginTop: 12 }}>Weakest bowlers: go after them</div>{b.best_worst.weak_bowl ? <Grid t={b.best_worst.weak_bowl} keep={keep} /> : <div className="plain">None of their bowlers is below the usual here.</div>}
-        {b.best_worst.rest && <><div className="k3" style={{ marginTop: 12 }}>Their lower order (nos. 7 and 8)</div><Grid t={b.best_worst.rest} keep={keep} /></>}
+        {b.best_worst.rest && <><div className="k3" style={{ marginTop: 12 }}>Their lower order (the rest of their side, up to no. 8)</div><Grid t={b.best_worst.rest} keep={keep} /></>}
         <div className="note">{b.best_worst.note}</div></>}</Tile>
 
     {/* 8. your players who must prove themselves */}
