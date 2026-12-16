@@ -105,6 +105,12 @@ def test_every_page_opens_cleanly_and_fits(browser, site, path):
     try:
         assert said == [], said
         assert fit_problems(pg) == []
+        # every folded part opened fits too (16 December: the score to aim for, folded under the match plan's scores)
+        if pg.evaluate("document.querySelectorAll('details:not([open])').length"):
+            pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+            pg.wait_for_timeout(300)
+            assert fit_problems(pg) == [], "opened"
+            pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = false)")
         assert pg.evaluate(f"(\n{ALIGN}\n)()") == []
         assert pg.locator("nav.rail a.nav").count() == 10   # with the Inbox
         broken = pg.evaluate("[...document.images].filter(i => i.complete && i.naturalWidth === 0 && i.style.display !== 'none').length")

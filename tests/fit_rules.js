@@ -12,6 +12,11 @@
   const pieces = [];
   for (const el of document.querySelectorAll("body *")) {
     if (el.closest("svg") || ["SCRIPT", "STYLE"].includes(el.tagName)) continue;
+    // a folded part (closed <details>) isn't on screen: only its summary line is (the open one is checked open)
+    const fold = el.closest("details:not([open])");
+    if (fold && !el.closest("summary")) continue;
+    // an open dropdown list sits on top of the page by design (its box lets it show: .t:has(.drop))
+    if (el.closest(".dropmenu")) continue;
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (!own) continue;
     const st = getComputedStyle(el);
