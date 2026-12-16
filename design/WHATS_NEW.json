@@ -1,6 +1,14 @@
 [
   {
     "notes": [
+      "Logos show at once: each one looked through the game's whole Scorecards folder, so pages with many logos showed some late.",
+      "Squad tab: batting spots read No. 7, never No. 7.0.",
+      "A player's best format and best batting spot need enough games there: 3 tour matches or 2 innings at the top no longer beat 159 Tests or 234 innings elsewhere (Planner batting order too).",
+      "A long series name gets room in its picker; the top-order hunter tag says it counts the wickets the scorecards name the bowler for; the match plan's lower-order heading says what it lists."
+    ]
+  },
+  {
+    "notes": [
       "Put right: the player page no longer repeats its boxes without end or jumps while you scroll (three boxes shared one name, so they were copied every time you went from one player or format to another). Every kind of page is now checked for this, going back and forth, left open and scrolled.",
       "Faster first page after an update: My team now shows in full in about 25 seconds instead of a minute and a half (the Inbox's news is worked out after the page you're on, never beside it, and several slow sums are much quicker).",
       "Smoother: a page no longer redraws itself every two seconds while the site gets ready (only the menu does), so scrolling stays at 60 frames a second, even then.",
