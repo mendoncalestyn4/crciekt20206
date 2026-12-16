@@ -48,7 +48,7 @@ def player_tags(career, ids, player: str, kind: str) -> list[dict]:
         if len(got) >= MIN_WKTS:
             top, tail = (got.position <= 3).mean(), (got.position >= 8).mean()
             if top >= 0.45:
-                out.append(dict(tag="Top-order hunter", why=f"{top:.0%} of their {len(got)} wickets were nos. 1 to 3"))
+                out.append(dict(tag="Top-order hunter", why=f"{top:.0%} of the {len(got)} wickets the scorecards name them for were nos. 1 to 3"))
             elif tail >= 0.45:
                 out.append(dict(tag="Cleans up the tail", why=f"{tail:.0%} of their {len(got)} wickets were nos. 8 to 11"))
         if getattr(career, "fow", None) is not None:

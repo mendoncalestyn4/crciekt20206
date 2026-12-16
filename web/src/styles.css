@@ -792,6 +792,9 @@ td.bold .tn, td.bold { font-weight: 800; }
 .drops .drops.one { display: contents; }
 .drops + .field, .drops + .note { margin-top: 14px; }
 .drops .drop.wide { grid-column: span 2; }
+/* one pick whose names are long (a series: both sides, the score and where it stands) gets the room for them, never
+   five lines in a narrow box (16 December) */
+.drops.long { grid-template-columns: minmax(232px, 720px); }
 /* (the player page's choices in one row that wraps when they don't all fit: with Series, Opponent and Clear filters too it
    ran 20px past a 1280 screen on the owner's save) */
 .drops.row { display: flex; flex-wrap: wrap; width: 100%; }

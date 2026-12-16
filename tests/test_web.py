@@ -720,9 +720,12 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         past = ('<div class="t" style="width:120px"><span class="tl">Past</span>'
                 '<div style="white-space:nowrap;width:400px">a sentence far too long for this little tile</div></div>')
         wide = '<div style="width:1200px">wide</div>'
-        pg.set_content(style + on_top + past + wide)
+        squeezed = ('<div class="t" style="width:200px"><span class="tl">Squeezed</span><button class="dropbtn" style="width:150px">'
+                    '<span>New Zealand v Bangladesh · Bangladesh 1–0 New Zealand · Bangladesh lead · 1 of 2 played</span></button></div>')
+        pg.set_content(style + on_top + past + wide + squeezed)
         kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
         assert ("overlap", "On top") in kinds and ("edge", "Past") in kinds and ("wide", "page") in kinds, kinds
+        assert ("squeezed", "Squeezed") in kinds, kinds          # a pick's name on 5 lines (16 December)
     finally:
         pg.close()
 

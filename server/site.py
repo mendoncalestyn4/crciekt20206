@@ -28,6 +28,7 @@ class Site:
         self._careers: dict[str, tuple[tuple, Career]] = {}   # name -> (file signature, career)
         self._venues: dict[str, tuple[tuple, Career]] = {}    # name -> (schedule, career with its home / away)
         self._logos: tuple[tuple, LG.LogoBook] | None = None
+        self._logos_looked: tuple[float, tuple] = (0.0, ())   # when the logo folders were last looked in, and which
         self.current_name: str | None = self.store.last_used()
         self.checked_at: float = 0.0
 
@@ -249,11 +250,21 @@ class Site:
         folders = [s.folder for n in self.names() if (s := self.settings(n)) and s.folder]
         return LG.places(chosen, folders, self.store.root)
 
+    LOGOS_EVERY = 5.0   # seconds: the logo folders are looked in again at most this often
+
     def logos(self) -> LG.LogoBook:
-        """Which picture goes with which name, matched again when a file or folder changes."""
-        found = LG.find(self.logo_places())
+        """Which picture goes with which name, matched again when a file or folder changes (looked for at most every
+        LOGOS_EVERY seconds: every logo on a page looked through the game's Scorecards folder, thousands of files, so
+        a page asking for dozens of logos at once showed some of them late, found 16 December)."""
+        places = tuple(str(p) for p in self.logo_places())
+        with self._lock:
+            at, where = self._logos_looked
+            if self._logos is not None and where == places and time.time() - at < self.LOGOS_EVERY:
+                return self._logos[1]
+        found = LG.find([Path(p) for p in places])
         stamp = LG.stamp(found)
         with self._lock:
+            self._logos_looked = (time.time(), places)
             if self._logos is None or self._logos[0] != stamp:
                 self._logos = (stamp, LG.LogoBook(found))
             return self._logos[1]

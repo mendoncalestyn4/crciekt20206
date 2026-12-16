@@ -447,6 +447,9 @@ def judged_on(role) -> str:
     return "bat"
 
 
+BEST_FROM = 10   # matches in a format before it can be a player's best ahead of a shorter one
+
+
 def format_score(job: str, bat_vs: float, matches: int, bowl_vs: float, wickets: int) -> tuple[float, str]:
     """How far above the average player there they are at their job (in %), and which side it came from ("bat" or
     "bowl"; "" for none). Batting counts from 3 matches, bowling from 5 wickets; "both" takes the better (batting if
@@ -500,9 +503,17 @@ def all_formats(career, player: str) -> pd.DataFrame:
         r["job"] = judged_on(roles_in(career, sec).get(player))
         r["score"], r["judged"] = format_score(r["job"], r["bat_vs"], r["matches"], r["bowl_vs"], r["wickets"])
         rows.append(r)
-    d = pd.DataFrame(rows)
+    return pick_best(pd.DataFrame(rows))
+
+
+def pick_best(d: pd.DataFrame) -> pd.DataFrame:
+    """`best`: the format with the highest score among those with BEST_FROM matches or more, when there are any (16
+    December: 3 tour matches at +136% were "best" over 159 Tests); a player with none that long is judged on the
+    short ones."""
     if len(d) and d.score.notna().any():
-        d["best"] = d.score == d.score.max()
+        long_ = d[d.matches >= BEST_FROM]
+        pool = long_ if long_.score.notna().any() else d
+        d["best"] = d.index.isin(pool.index[pool.score == pool.score.max()])
     else:
         d["best"] = False
     return d

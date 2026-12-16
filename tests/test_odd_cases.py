@@ -194,3 +194,17 @@ def test_a_game_abandoned_without_a_ball_is_nobodys_match_but_stays_in_the_resul
     assert c.batting.empty and c.bowling.empty
     b, w, _, _ = player_tables(c, Scope())
     assert b.empty or not b.player.isin(xi).any()
+
+
+def test_a_few_tour_matches_are_never_a_players_best_format_over_a_long_one():
+    """16 December, the owner's save: M Gates' best format was Tour matches (3 matches, +136%) over 159 Tests."""
+    import numpy as np
+    import pandas as pd
+    from ccstats.playerdeep import pick_best
+    d = pick_best(pd.DataFrame(dict(section=["Tests", "ODIs", "Tour matches"], matches=[159, 160, 3],
+                                    score=[60.0, 53.0, 136.0])))
+    assert list(d.section[d.best]) == ["Tests"]
+    short = pick_best(pd.DataFrame(dict(section=["T20 Blast", "Tour matches"], matches=[4, 3], score=[10.0, 30.0])))
+    assert list(short.section[short.best]) == ["Tour matches"]           # nothing long: the short ones decide
+    none = pick_best(pd.DataFrame(dict(section=["Tests"], matches=[2], score=[np.nan])))
+    assert not none.best.any()

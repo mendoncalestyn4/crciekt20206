@@ -270,3 +270,22 @@ def test_your_finalised_logos_are_built_in_and_looked_for_last(tmp_path):
         assert p is not None and book.style(p) == look, name
     assert book.team("Pamir Legends").name == "maiwandem.png" and book.team("Maiwand Champions").name == "pamirem.png"
     assert book.team("Namibia") is None and book.team("Herat") is None   # no picture in the game's files: none shown
+
+
+def test_a_page_full_of_logos_looks_in_the_logo_folders_once(tmp_path, monkeypatch):
+    """16 December: every logo asked for looked through the logo folders again, the game's Scorecards folder (thousands
+    of files) among them, so a page asking for dozens at once showed some late. They are looked in at most every
+    few seconds; a logo changed in the game still shows within them."""
+    from ccstats.local import CareerStore
+    from server.site import Site
+    site = Site(CareerStore(tmp_path / "home"))
+    looked = []
+    real = LG.find
+    monkeypatch.setattr(LG, "find", lambda places: looked.append(1) or real(places))
+    first = site.logos()
+    for _ in range(50):
+        assert site.logos() is first
+    assert len(looked) == 1
+    monkeypatch.setattr(site, "LOGOS_EVERY", 0.0)       # the few seconds gone by: looked in again
+    site.logos()
+    assert len(looked) == 2

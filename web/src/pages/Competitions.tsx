@@ -97,7 +97,7 @@ export function Competitions() {
           {m.series ? <Tile span={12} title="Series"><Missing why={m.series} /></Tile> : d.series && <>
             <Tile span={12} title="Series"><Grid t={d.series.table} />{d.series.table.note && <div className="note">{d.series.table.note}</div>}</Tile>
             <Tile span={12} title="One series, match by match">
-              <div className="drops"><Pick label="Series" value={String(d.series_pick ?? 0)} options={d.series.each.map((s, i) => ({ v: String(i), label: s.label }))}
+              <div className="drops long"><Pick label="Series" value={String(d.series_pick ?? 0)} options={d.series.each.map((s, i) => ({ v: String(i), label: s.label }))}
                 set={(v) => set({ series: v })} /></div>
               {(() => { const e = d.series!.each[d.series_pick ?? 0], one = d.series_one, l = one?.ladder;
                 if (!e) return null;

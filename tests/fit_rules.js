@@ -3,6 +3,8 @@
 //   cut      - text cut short inside its own box
 //   overlap  - two pieces of text drawn on top of each other
 //   wide     - the page wider than the window
+//   squeezed - a pick's chosen name wrapped onto more than 3 lines in a narrow box (16 December: a series' name on
+//              5 lines in Seasons → one series)
 () => {
   const out = [], T = 1.5;                                   // allow 1.5px for rounding
   const label = el => (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
@@ -62,6 +64,11 @@
       return w > 3 && h > 3 && w * h > 0.12 * Math.min(a.width * a.height, b.width * b.height);
     }));
     if (hit) out.push({type: "overlap", where: titleOf(t), what: "'" + label(ps[i].el) + "' and '" + label(ps[j].el) + "'"});
+  }
+  for (const sp of document.querySelectorAll(".dropbtn > span")) {
+    const range = document.createRange(); range.selectNodeContents(sp);
+    const lines = new Set([...range.getClientRects()].filter(q => q.width >= 1).map(q => Math.round(q.top)));
+    if (lines.size > 3) out.push({type: "squeezed", where: titleOf(tileOf(sp)), what: label(sp)});
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push({type: "wide", where: "page", what: document.documentElement.scrollWidth + "px"});
   return out;
