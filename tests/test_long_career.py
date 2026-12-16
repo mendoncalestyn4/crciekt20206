@@ -10,6 +10,7 @@ matches of every kind (tests/longcareer.py) read exactly as your scorecards are.
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import sys
@@ -59,7 +60,10 @@ def test_every_card_reads_cleanly_and_every_season_is_there(career, files):
     assert (first["min"].dt.year > 2030).sum() > 500 and (first["max"].dt.year < 2040).sum() > 500
 
 
-@pytest.mark.parametrize("check", [n for n in dir(SN) if n.startswith("test_")])
+# (the checks run on a career: one that builds its own small league, taking no career, has nothing to say about 20
+# seasons, 16 December)
+@pytest.mark.parametrize("check", [n for n in dir(SN) if n.startswith("test_")
+                                   and "career" in inspect.signature(getattr(SN, n)).parameters])
 def test_the_same_number_everywhere_on_20_seasons(career, check):
     getattr(SN, check)(career)
 
