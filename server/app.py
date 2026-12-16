@@ -724,8 +724,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         # Data check, only when something needs you (your answer 17): a small line on My team
         from ccstats import datacheck as DCK
         if at_once and not cache_ready(c, ("dc-summary",)):
-            # (worked out beside the page, never holding it up: the page asks again until it's in)
-            progressive(c, ("dc-summary",), lambda into, shown: DCK.summary(c), [], busy=_busy, wait=0, behind=True)
+            # (worked out once the page is whole, never holding it up: the page asks again until it's in; before the
+            # Inbox's news, which waits for it: 16 December)
+            if not data.get("working"):
+                progressive(c, ("dc-summary",), lambda into, shown: DCK.summary(c), [], busy=_busy, wait=0)
             return {**data, "mine": team in mine, "asked": asked, "datacheck": [],
                     "working": list(data.get("working") or []) + ["datacheck"]}
         try:

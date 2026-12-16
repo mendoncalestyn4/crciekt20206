@@ -82,7 +82,7 @@ Trophy; no fielding), screenshots on the save slice (Australia v Namibia, T20Is)
 
 ## The plan for the rest (agreed 16 December, starting 11:00 IST; finish around 12:30–1:30 pm IST)
 Check-ins every 10 minutes (the owner, 16 December).
-- [ ] Speed: the first page on a fresh start (92 s, now 56 s after the work in progress pushed as f55e84e) to about
+- [x] Speed (done: My team whole in 26 s, the Inbox's count at 48 s; `test_work_done_behind_waits_for_the_page_being_worked_out_and_gives_way_between_its_steps`; 137 tests for the changed parts and the frozen answers pass): the first page on a fresh start (92 s, now 56 s after the work in progress pushed as f55e84e) to about
       20–25 s: the work still running beside My team moved out of its way. Then the tests for the parts changed run
       here, and the frozen answers checked unchanged.
 - [ ] At the same time (side by side, not one after the other): the full tests, normal and weekly, run by the Windows

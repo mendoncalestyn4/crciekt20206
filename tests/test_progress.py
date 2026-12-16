@@ -83,3 +83,57 @@ def test_every_part_of_my_team_is_named_for_the_working_marks():
     text = (Path(__file__).resolve().parent.parent / "server" / "myteam.py").read_text(encoding="utf-8")
     body = text[text.index("def page(career, team"):text.index("def scouting(")]
     assert re.findall(r'piece\("(\w+)"', body) == myteam.PIECES
+
+
+def test_work_done_behind_waits_for_the_page_being_worked_out_and_gives_way_between_its_steps():
+    """16 December: on a fresh start the Inbox's news, worked out beside My team, made My team take 71 seconds instead
+    of 18. News started `behind` waits while a page is worked out for you, and one already started stops at its next
+    step (ccstats.keep.give_way) until the page is whole."""
+    from ccstats.keep import give_way
+    c, order, gate = Career(), [], threading.Event()
+
+    def page(into, shown):
+        shown()
+        order.append("page starts")
+        gate.wait(5)
+        order.append("page whole")
+        return {"x": 1}
+
+    def news(into, shown):
+        order.append("news step 1")
+        give_way()
+        order.append("news step 2")
+        return []
+
+    progressive(c, ("page",), page, ["x"], wait=0.1)                       # a page being worked out for you
+    progressive(c, ("news",), news, [], wait=0, behind=True)               # news asked for meanwhile
+    time.sleep(0.3)
+    assert order == ["page starts"]                                         # it waits for the page
+    gate.set()
+    progressive(c, ("news",), news, [], wait=3, behind=True)
+    assert order == ["page starts", "page whole", "news step 1", "news step 2"]
+
+    c2, order2, gate2, started = Career(), [], threading.Event(), threading.Event()
+
+    def news2(into, shown):
+        order2.append("news step 1")
+        started.set()
+        time.sleep(0.2)                                                     # meanwhile a page is opened
+        give_way()
+        order2.append("news step 2")
+        return []
+
+    def page2(into, shown):
+        shown()
+        gate2.wait(5)
+        order2.append("page whole")
+        return {"x": 1}
+
+    progressive(c2, ("news",), news2, [], wait=0, behind=True)
+    started.wait(2)
+    progressive(c2, ("page",), page2, ["x"], wait=0.05)
+    time.sleep(0.5)
+    assert order2 == ["news step 1"]                                        # stopped at its next step
+    gate2.set()
+    progressive(c2, ("news",), news2, [], wait=3, behind=True)
+    assert order2 == ["news step 1", "page whole", "news step 2"]
