@@ -33,10 +33,12 @@ export function sumFor(stat: string, v: string, p: Parts, bowling: boolean): str
   return "";
 }
 
-/** Give every average, strike rate and economy in every table its sum on hover (run again whenever the page
- *  changes: a sum this wrote is written afresh, so it always matches the figures on screen). */
-export function explainTables(root: ParentNode = document): void {
-  for (const t of root.querySelectorAll<HTMLTableElement>("main table")) {
+/** Give every average, strike rate and economy in these tables (every table on the page by default) its sum on hover
+ *  (run again on a table whenever it changes: a sum this wrote is written afresh, so it always matches the figures on
+ *  screen). Only tables in the page itself (`main`) are explained. */
+export function explainTables(tables?: Iterable<HTMLTableElement>): void {
+  for (const t of tables ?? document.querySelectorAll<HTMLTableElement>("main table")) {
+    if (!t.isConnected || !t.closest("main")) continue;
     const head = [...t.querySelectorAll("thead th")].map((h) => (h.textContent ?? "").replace(/[▾▴]/g, "").trim());
     if (!head.some((h) => h === "Avg" || h === "SR" || h === "Econ")) continue;
     // a bowling table (wickets and overs or balls: "Wkts" and "Overs", or a scorecard's "W" with "O" or "B"), or the

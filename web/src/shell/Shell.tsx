@@ -85,18 +85,35 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [loc.pathname, loc.search]);
 
   // on every page: every table heading that's a short stat name shows its meaning on hover (one list: STAT_WORDS),
-  // and every average, strike rate and economy in a table the sum behind it (howto.ts); done again after each change
+  // and every average, strike rate and economy in a table the sum behind it (howto.ts); done again for a table each
+  // time it changes, and only for the tables that changed (15 December: going over every table on the page at every
+  // change anywhere, even the getting-ready bar's count, cost frames while scrolling a long page)
   useEffect(() => {
-    const name = () => {
-      document.querySelectorAll<HTMLTableCellElement>("th:not([title])").forEach((th) => {
-        const w = STAT_WORDS[(th.textContent ?? "").replace(/[▾▴]/g, "").trim()];
-        if (w) th.title = w;
-      });
-      explainTables();
+    const name = (tables: Iterable<HTMLTableElement>) => {
+      for (const t of tables) {
+        t.querySelectorAll<HTMLTableCellElement>("th:not([title])").forEach((th) => {
+          const w = STAT_WORDS[(th.textContent ?? "").replace(/[▾▴]/g, "").trim()];
+          if (w) th.title = w;
+        });
+      }
+      explainTables(tables);
     };
-    name();
+    name(document.querySelectorAll<HTMLTableElement>("table"));
     let queued = 0;
-    const watch = new MutationObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; name(); }); });
+    const touched = new Set<HTMLTableElement>();
+    const watch = new MutationObserver((recs) => {
+      for (const r of recs) {
+        const at = r.target instanceof Element ? r.target : r.target.parentElement;
+        const t = at?.closest("table");
+        if (t) touched.add(t as HTMLTableElement);
+        else r.addedNodes.forEach((a) => {
+          if (!(a instanceof Element)) return;
+          if (a instanceof HTMLTableElement) touched.add(a);
+          a.querySelectorAll<HTMLTableElement>("table").forEach((x) => touched.add(x));
+        });
+      }
+      if (touched.size && !queued) queued = requestAnimationFrame(() => { queued = 0; const ts = [...touched]; touched.clear(); name(ts); });
+    });
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     return () => { watch.disconnect(); cancelAnimationFrame(queued); };
   }, []);

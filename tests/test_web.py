@@ -1072,6 +1072,48 @@ def test_every_page_left_open_stops_asking_and_scrolls_without_jumping(browser, 
     assert bad == [], bad
 
 
+FRAMES_JS = """async () => {
+  const frames = []; let last = performance.now(); let run = true;
+  const tick = (t) => { frames.push(t - last); last = t; if (run) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const h = document.documentElement.scrollHeight;
+  for (let y = 0; y < Math.min(h, 12000); y += 120) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 16)); }
+  for (let y = Math.min(h, 12000); y > 0; y -= 240) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 16)); }
+  run = false; await new Promise(r => setTimeout(r, 50));
+  frames.shift();
+  return { n: frames.length, slow: frames.filter(f => f > 17.5).length, stutter: frames.filter(f => f > 34).length };
+}"""
+
+
+@pytest.mark.weekly
+def test_the_heaviest_pages_scroll_at_60_frames_a_second(browser, site):
+    """15 December, the owner ("all site should be smooth like 60/120 fps"): the heaviest pages scrolled down and up
+    with every frame timed, on a PC slowed to half this one's speed: no frame takes twice a 60-a-second frame (a
+    visible stutter) and nearly all take one. (Measured on the owner's save slice at a quarter speed on 15 December:
+    no frame over 16.7 ms on any of them.)"""
+    live, _ = site
+    c = live.app.state.site.career()
+    bat = c.batting.groupby("player").runs.sum().sort_values(ascending=False).index[0]
+    bowl = c.bowling.groupby("player").wickets.sum().sort_values(ascending=False).index[0]
+    team = c.matches.home.value_counts().index[0]
+    bad = []
+    for u in ["/", f"/players/{bat}?view=batting", f"/players/{bowl}?view=bowling", f"/players/{bat}?view=story",
+              f"/teams/{team}", "/leaders/records", "/teams/preview", "/settings?tab=All features", "/seasons/marks"]:
+        pg = browser.new_page(viewport={"width": 1600, "height": 900})
+        try:
+            pg.goto(live.url(u), wait_until="networkidle")
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+            pg.wait_for_timeout(500)
+            cdp = pg.context.new_cdp_session(pg)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": 2})
+            r = pg.evaluate(FRAMES_JS)
+            if r["stutter"] or r["slow"] > max(2, r["n"] // 20):
+                bad.append((u, r))
+        finally:
+            pg.close()
+    assert bad == [], bad
+
+
 @pytest.fixture(scope="module")
 def dev_site(tmp_path_factory):
     """The site built in development mode (React's own checks on, the ones a normal build leaves out), on the test

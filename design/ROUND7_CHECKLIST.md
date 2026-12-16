@@ -7,52 +7,69 @@ is on the site and how it was checked.
 - [x] Player page repeating its boxes without end and jumping while scrolling: three boxes shared one name (React's
       key), copied on every change of the formats behind the page (going from player to player). Fixed with a name each.
       Checked: old site 1→7 copies in eight switches, fixed site always 1; React's own warnings 14 → 0.
-- [ ] Never again, the whole kind: React's development check on every page and tab (`test_no_page_has_boxes_sharing_a_name`),
+- [x] Never again, the whole kind: React's development check on every page and tab (`test_no_page_has_boxes_sharing_a_name`),
       going from player to player (`test_going_from_player_to_player_never_copies_a_box`), every kind of page back
-      and forth, idle pages stop asking, scrolling never jumps (the churn check, made a test).
-- [ ] Pages still filling in ease off asking (½ s for 5 s, then 1 s, then 2 s).
+      and forth (`test_every_kind_of_page_back_and_forth_shows_every_box_once`), idle pages stop asking and scrolling
+      never jumps (`test_every_page_left_open_stops_asking_and_scrolls_without_jumping`, weekly and before each version).
+      Checked by hand first on the save slice: 0 findings in every family; the test passed (14 min).
+- [x] Pages still filling in ease off asking (½ s for 5 s, then 1 s, then 2 s): `askAgainIn` in web/src/main.tsx.
 - [ ] Smooth: the heaviest pages scroll at 60 frames a second (measured, fixed, kept as a check).
 
 ## Opponent preview, rebuilt in the owner's order (main tab; other tabs stay)
-- [ ] The opponent: their record (won, lost) in this format, and their current form.
-- [ ] Toss: bat or bowl first, from this format at this kind of venue (home, away, neutral) for both teams.
-- [ ] Batting first: the score to aim for; bowling first: what to keep them to (by venue; Tests: 1st and 2nd innings).
-- [ ] Their key batters to get early, and their weakest batters (top 6 only), from their current players.
-- [ ] Their average first-innings score, and what they keep teams to bowling first.
-- [ ] The average where the match is (home or away in this format; Tests 1st and 2nd innings).
-- [ ] Their best and weakest batters and bowlers to keep an eye on.
-- [ ] Your players in the recent XI who need to prove themselves (very poor last series).
-- [ ] Head to head.
-- [ ] Collapses and their tail; fast scorers v anchors; their openers both ways; who gets whom out.
-- [ ] Series state (when the match is part of a series).
-- [ ] Records within reach, last.
-- [ ] How the plan went, after the match (match page and Inbox).
-- [ ] Suggested XI: batting order, openers, the new-ball pair, balanced like the recent XIs.
-- [ ] Who to bowl at whom; your own weak spots; best new-ball and opening pairs.
+All in Teams → Opponent preview → Match plan (the first tab, `server/matchplanpage.py`, `ccstats/matchplan.py`,
+`web/src/pages/MatchPlan.tsx`); one Home / Away / Neutral pick drives every venue part. Checked: `tests/test_matchplan.py`
+(every number counted again from the scorecards; every part there for Tests, ODIs, T20Is, IPL, T20 Blast, Ranji
+Trophy; no fielding), screenshots on the save slice (Australia v Namibia, T20Is).
+- [x] The opponent: their record and last 5 (the banner above the tabs) and current form (both sides "in form").
+- [x] Toss: bat or bowl first, from this format at this kind of venue for both teams ("At the toss").
+- [x] Batting first: the score to aim for; bowling first: what to keep them to, by venue; Tests: the first-innings
+      totals that won there and the 1st and 2nd innings averages ("Score to make, total to keep them to"; the full
+      score-to-aim box folded under "More").
+- [x] Their key batters to get early, and their weakest (top 6 only, their side as picked now: last series or last 5).
+- [x] Their average first-innings score, and what they keep teams to bowling first ("their usual totals").
+- [x] The average where the match is ("The average where the match is"; Tests 1st and 2nd innings).
+- [x] Their best and weakest bowlers, and their lower order ("their best and weakest").
+- [x] Your players in the recent XI who need to prove themselves (a series mark under 4.0 in 2+ games, or a lean last 5).
+- [x] Head to head (in short, with a button to the Head to head tab).
+- [x] Collapses and their tail; fast scorers v anchors; their openers both ways; who gets whom out ("Ideas for the match").
+- [x] Series state ("The series", when the next match is part of one).
+- [x] Records within reach, last.
+- [x] How the plan went, after the match: the match page ("how the plan went", for your teams) and the Inbox (one
+      message for each of your last 5 matches). Checked: `test_how_the_plan_went_judges_the_plan_made_before_the_match`.
+- [x] Suggested XI: batting order, openers, the new-ball pair, balanced like the recent XIs, from the side as it is now
+      (matched 7.5 of 11 picked on average over Australia's last matches in the save slice).
+- [x] Who to bowl at whom; your own weak spots; best new-ball and opening pairs ("Ideas for the match").
+- [x] (Asked during the round) A weak spot is only ever one of the 1st to 6th wickets, everywhere it's named
+      (`ccstats/preview.py` WEAK_UPTO; `test_a_weak_spot_is_never_the_tail_anywhere`).
 
 ## Player figures
 - [x] Best batting position: Batting tab, "At each batting position" (already built; ★ marks the best).
 - [x] By innings: Batting and Bowling tabs, "Innings by innings" (already built; Tests 1st-4th, one-day 1st/2nd).
 - [x] New ball or later: Bowling tab, Innings by innings → New ball (already built).
-- [ ] A short "where to bat / when to bowl" summary near the top of the Batting and Bowling tabs, linking down.
-- [ ] New ball view: strike rate, wickets an innings, top-order wickets, and a one-line verdict.
-- [ ] Leaders → Stat by stat: a pick for the innings (1st-4th) and the batting position.
-- [ ] Team pages (Squad): each player by innings and by position.
+- [x] A short "where to bat / when to bowl" summary near the top of the Batting and Bowling tabs, linking down ("Where
+      to bat them", "When to bowl them").
+- [x] New ball view: strike rate, wickets an innings, top-order wickets, and a one-line verdict
+      (`test_new_ball_or_later_says_its_verdict`).
+- [x] Leaders → Stat by stat: a pick for the innings (batting/bowling first or second; Tests 1st-4th), next to the
+      batting position pick (`test_the_innings_pick_counts_only_that_innings_of_the_match`).
+- [x] Team pages (Squad): each player by innings and by position ("Batting innings by innings", "Bowling innings by
+      innings"; `test_squad_shows_each_player_innings_by_innings`).
 
 ## Series marks
-- [ ] Fairer marks: one match at most 8.5, two 9.3; quality of wickets, breaking partnerships, runs when others failed,
-      match situation.
-- [ ] Seasons → Series marks: every series played, every player's mark with why, both teams.
-- [ ] Player page: every series of a player with the new marks.
-- [ ] Team of the series and the most improved player.
+- [x] Fairer marks: one match at most 8.5, two 9.3; quality of wickets, breaking partnerships, runs when others failed,
+      match situation (`ccstats/marks.py`; `tests/test_marks.py`).
+- [x] Seasons → Series marks: every series played, every player's mark with why, both teams (`test_series_marks_page`).
+- [x] Player page: every series of a player with the new marks (one decimal: "Marks out of 10 · every series").
+- [x] Team of the series and the most improved player (Series marks page).
 
 ## Player tags
-- [ ] On the player page card: what kind of batter and bowler each is.
+- [x] On the player page card: what kind of batter and bowler each is, each with why
+      (`test_player_tags_say_what_kind_of_player_and_why`).
 
 ## More ideas picked
-- [ ] Selection alerts in the Inbox before a series.
-- [ ] Season projections for your players.
+- [x] Selection alerts in the Inbox before a series (`test_selection_alert_before_the_next_series`).
+- [x] Season projections for your players (My team → "Season projections"; `test_season_projections_are_your_players_on_pace`).
 
 ## At the end
-- [ ] Settings → All features lists every new page and part; What's new; the guide.
-- [ ] Full tests, the checks on the owner's saves, Windows, one version published, the program and guide sent.
+- [x] Settings → All features lists every new page and part; What's new (design/WHATS_NEW.json).
+- [ ] The guide; full tests, the checks on the owner's saves, Windows, one version published, the program and guide sent.
