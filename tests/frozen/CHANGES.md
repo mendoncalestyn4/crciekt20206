@@ -44,3 +44,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 16 December 2026 (the 20-season career): 15 December round: fairer series marks and the rankings built on them; Match plan tab; weak spots 1st to 6th wickets; new-ball verdict; player tags; innings pick; Squad innings by innings; season projections; how the plan went
 - 16 December 2026: 16 December: team logos beside player names in tables (who_col/who_teams); Match plan tables carry their hover sums; rankings on the same fair marks as the player page
 - 16 December 2026 (the 20-season career): 16 December: team logos beside player names; Match plan hover sums; rankings on the same fair marks as the player page
+- 16 December 2026: 16 December stress test: the lower order's note says what it lists; batting spots and best format judged on enough innings and matches

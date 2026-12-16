@@ -772,12 +772,26 @@ def batting_order(career, ids, team: str, min_innings: int = 2) -> pd.DataFrame:
                                     "vs_avg"])
     if d.empty:
         return d.assign(best=[])
-    q = d[d.innings >= min_innings]
+    q = _settled_spots(d[d.innings >= min_innings])
     best = q.sort_values("vs_avg", ascending=False).groupby("player").head(1).set_index("player").group
     # "" where no group has enough innings (not fillna: with no one qualifying the column is numbers, not text)
     d["best"] = d.player.map(lambda p: best.get(p, ""))
     d.attrs["base"] = base_rpi.to_dict()
     return d
+
+
+SPOT_FROM = 5   # innings in a batting spot before it can beat a spot they've batted in far more
+
+
+def _settled_spots(d: pd.DataFrame) -> pd.DataFrame:
+    """Each player's spots with SPOT_FROM innings or more, when they have any (16 December, the owner's save: M Gates
+    was picked to open from 2 innings there, +108, over 234 innings at 4 and 5); a player with none that long keeps
+    the short ones."""
+    if d.empty:
+        return d
+    long_ = d.innings >= SPOT_FROM
+    has_long = long_.groupby(d.player).transform("any")
+    return d[long_ | ~has_long]
 
 
 def suggested_order(order: pd.DataFrame, recent_players: list[str] | None = None) -> pd.DataFrame:
@@ -788,7 +802,7 @@ def suggested_order(order: pd.DataFrame, recent_players: list[str] | None = None
     slots = [("1", "Openers (1-2)"), ("2", "Openers (1-2)"), ("3", "No. 3"), ("4", "4 and 5"), ("5", "4 and 5"),
              ("6", "6 and 7"), ("7", "6 and 7")]
     pool = order if not recent_players else order[order.player.isin(recent_players)]
-    pool = pool[pool.innings >= 2].sort_values(["vs_avg", "innings"], ascending=False)
+    pool = _settled_spots(pool[pool.innings >= 2]).sort_values(["vs_avg", "innings"], ascending=False)
     used: set[str] = set()
     rows = []
     for slot, grp in slots:

@@ -208,3 +208,16 @@ def test_a_few_tour_matches_are_never_a_players_best_format_over_a_long_one():
     assert list(short.section[short.best]) == ["Tour matches"]           # nothing long: the short ones decide
     none = pick_best(pd.DataFrame(dict(section=["Tests"], matches=[2], score=[np.nan])))
     assert not none.best.any()
+
+
+def test_two_innings_in_a_spot_never_beat_two_hundred_in_another():
+    """16 December, the owner's save: the Planner opened with M Gates from 2 innings there (+108) over his 234 at 4
+    and 5. Spots with 5 innings or more decide; a player with none that long keeps the short ones."""
+    import pandas as pd
+    from ccstats.players import suggested_order, _settled_spots
+    d = pd.DataFrame(dict(player=["Gates", "Gates", "Pope", "New"], group=["Openers (1-2)", "4 and 5", "Openers (1-2)", "No. 3"],
+                          innings=[2, 234, 40, 3], vs_avg=[107.9, 7.3, 5.0, 12.0]))
+    assert set(map(tuple, _settled_spots(d)[["player", "group"]].values)) == {
+        ("Gates", "4 and 5"), ("Pope", "Openers (1-2)"), ("New", "No. 3")}
+    order = suggested_order(d)
+    assert order[order.player == "Gates"].group.iloc[0] == "4 and 5"
