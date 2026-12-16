@@ -118,7 +118,9 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         cols = ["Player", "Usually", "Inns", "Runs", "Avg"] + ([] if multi else ["SR"]) + ["Last 5", "Usually out"]
         rows = [[r.player, f"No. {r.pos:.0f}", int(r.innings), int(r.runs), fmt(r.average, 1)] + ([] if multi else [fmt(r.sr, 1)])
                 + [r.last, f"{r.how} ({r.how_pct:.0f}%)" if r.how else "–"] for r in d.itertuples()]
-        return table(cols, rows, num={2, 3, 4} | (set() if multi else {5}))
+        # (each average and strike rate with its sum on hover, as everywhere on the site)
+        return table(cols, rows, num={2, 3, 4} | (set() if multi else {5}),
+                     parts=[dict(runs=int(r.runs), outs=int(r.outs), bf=int(r.balls), inns=int(r.innings)) for r in d.itertuples()])
 
     def key_batters():
         if not one:
@@ -183,7 +185,8 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         cols = ["Player", "Spells", "Wkts", "Avg", "Econ"] + (["SR"] if multi else []) + ["New ball", "Last 5"]
         rows = [[r.player, int(r.spells), int(r.wickets), fmt(r.average, 1), fmt(r.economy, 2)] + ([fmt(r.strike_rate, 1)] if multi else [])
                 + [f"{r.new_ball:.0f}%", r.last] for r in d.itertuples()]
-        return table(cols, rows, num={1, 2, 3, 4} | ({5} if multi else set()))
+        return table(cols, rows, num={1, 2, 3, 4} | ({5} if multi else set()),
+                     parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.spells)) for r in d.itertuples()])
 
     def best_worst():
         if not one:

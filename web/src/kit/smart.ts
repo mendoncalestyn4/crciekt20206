@@ -123,18 +123,22 @@ export function search<T>(list: Indexed<T>[], query: string, most = 12): { hits:
   const words = q.words;
   if (!words.length && !q.groups.size) return { hits: [], closest: false };
   // a phrase of the search ("start again") counts once for its meaning
+  // each different word worked out once, however often it's typed, and at most 16 of them (16 December: a long
+  // pasted text made the search slow): the score is the same as working out every word one by one
+  const times = new Map<string, number>();
+  for (const w of words) if (times.has(w) || times.size < 16) times.set(w, (times.get(w) ?? 0) + 1);
   const scored = list.map((e) => {
     let total = 0, named = 0, missed = 0;
-    for (const w of words) {
+    for (const [w, k] of times) {
       const g = GROUP.get(w);
       const inName = wordScore(w, g, e.name), inRest = wordScore(w, g, e.rest);
       const s = Math.max(inName * 1.4, inRest);
-      if (s === 0) missed += 1;
-      total += s;
-      named += inName > 0 ? 1 : 0;
+      if (s === 0) missed += k;
+      total += s * k;
+      named += inName > 0 ? k : 0;
     }
     for (const g of q.groups) if (e.name.groups.has(g) || e.rest.groups.has(g)) total += 1.5;
-    const n = Math.max(1, words.length);
+    const n = Math.max(1, [...times.values()].reduce((a, b) => a + b, 0));
     // every word matching counts most: a search of three words wants all three
     return { item: e.item, score: total / n - missed * 0.9 + (named === n ? 0.6 : 0) };
   }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
