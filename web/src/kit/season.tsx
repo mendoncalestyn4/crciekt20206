@@ -149,7 +149,11 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const cols = Math.max(1, Math.min(rs.length, Math.floor((w + 6) / 52) || rs.length));   // a cell at least 46px wide
+  // a cell at least 46px wide, and wide enough for its longest label (16 December: "CSA One-Day D1" ran into the next
+  // cells on the owner's save): about 7px a letter at this size
+  const label = Math.max(0, ...rs.map((r) => Math.max(fmtOf(r.section).length, ab(r.opp).length)));
+  const cell = Math.max(52, Math.ceil(label * 7.2) + 12);
+  const cols = Math.max(1, Math.min(rs.length, Math.floor((w + 6) / cell) || rs.length));
   useLayoutEffect(() => {   // each bracket spans exactly its matches' lamps, a piece on each line they're on
     const el = strip.current;
     if (!el || !w) return;

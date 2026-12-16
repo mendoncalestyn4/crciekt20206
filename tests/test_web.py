@@ -11,6 +11,7 @@ import re
 import shutil
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from server.app import create_app
@@ -1108,6 +1109,32 @@ def test_leaving_a_page_still_filling_in_never_holds_up_the_next(browser, tmp_pa
             pg.close()
     finally:
         live.stop()
+
+
+@pytest.mark.weekly
+def test_every_competitions_team_pages_fit(browser, site):
+    """16 December, from the deep check on the owner's save: a long competition name ("CSA One-Day D1") ran over its
+    neighbours in Runs of results, and a long name or many sides elsewhere. The whole kind: for every competition, the
+    team with most games there, every tab of its team page, light and night: nothing spills, nothing out of line."""
+    live, _ = site
+    c = live.app.state.site.career()
+    m = c.matches
+    tabs = ["Overview", "How they win", "Opponents and stages", "Season", "Series and Tests", "Squad", "Results",
+            "Then and now", "Eras"]
+    bad = []
+    for sec in m.section.unique():
+        here = m[m.section == sec]
+        team = pd.concat([here.home, here.away]).value_counts().index[0]
+        for i, tab in enumerate(tabs):
+            u = f"/teams/{team}?section={sec}&tab={tab}" + ("&nation=none" if i % 2 else "")
+            pg, said = open_page(browser, site, u, width=1440)
+            try:
+                f, a = fit_problems(pg), pg.evaluate(f"(\n{ALIGN}\n)()")
+                if f or a or said:
+                    bad.append((u, f[:2], a[:2], said[:2]))
+            finally:
+                pg.close()
+    assert bad == [], bad
 
 
 REDRAWS_HOOK = """(() => {
