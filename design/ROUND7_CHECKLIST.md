@@ -78,7 +78,7 @@ Trophy; no fielding), screenshots on the save slice (Australia v Namibia, T20Is)
 
 ## At the end
 - [x] Settings → All features lists every new page and part; What's new (design/WHATS_NEW.json).
-- [ ] The guide; full tests, the checks on the owner's saves, Windows, one version published, the program and guide sent.
+- [x] The guide; full tests, the checks on the owner's saves, Windows, one version published (2026.12.16.159), the program and guide sent.
 
 ## The plan for the rest (agreed 16 December, starting 11:00 IST; finish around 12:30–1:30 pm IST)
 Check-ins every 10 minutes (the owner, 16 December).
@@ -89,4 +89,4 @@ Check-ins every 10 minutes (the owner, 16 December).
       build on GitHub, testing and publishing in one run (publish only once every test passes; a failure is fixed
       and the one run started again), while the deep owner-like check of the older save ("Save 2040") runs here,
       every bug it finds fixed at the root with its test.
-- [ ] The guide's version line, What's new, this checklist; the program and the guide sent to the owner.
+- [x] The guide's version line, What's new, this checklist; the program and the guide sent to the owner (2026.12.16.159).

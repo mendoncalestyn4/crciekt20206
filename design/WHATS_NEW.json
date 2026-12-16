@@ -18,7 +18,9 @@
       "Leaders → Stat by stat: pick the innings (batting or bowling first or second; in Tests the 1st to the 4th).",
       "Team page → Squad: each player batting and bowling innings by innings, with their usual and best batting spot.",
       "My team: season projections, your players' runs and wickets at today's rate while the season is on."
-    ]
+    ],
+    "version": "2026.12.16.159",
+    "date": "16 Dec 2026"
   },
   {
     "version": "2026.12.12.137",
