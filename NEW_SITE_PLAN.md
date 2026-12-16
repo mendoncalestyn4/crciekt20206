@@ -1913,3 +1913,33 @@ Asked and answered before building (the owner's answers in brackets); each line:
   opens its page and tab) and `test_the_feature_search_understands_other_words_and_mistakes` (misspellings, other
   words, phrases, odd input, each search under a tenth of a second); every feature opened on the owner's save in
   light and the night look (224 openings, 0 problems).
+
+## 28. 15 December: the owner's bugs and features (the full checklist: design/ROUND7_CHECKLIST.md)
+
+Asked and answered before building; the owner then gave the go ("do everything now", one version at the end, no
+helpers). Each line: built, where, how it was checked.
+
+- **The endless player page** (boxes repeating, jumping while scrolling): three boxes shared one name, copied at every
+  change of format behind the page; fixed (`web/src/pages/Players.tsx`). The whole kind checked on every version:
+  React's own check on every page and tab, going from player to player, every kind of page back and forth, idle pages
+  stop asking and never jump (weekly). Pages still filling in ask less often (`askAgainIn`, `web/src/main.tsx`).
+- **Smooth, 60 frames a second**: measured on the owner's save slice at a quarter speed, no frame over 16.7 ms once
+  ready; while getting ready every page redrew in full every 2 s (the shared settings made afresh at each progress
+  step), fixed in `web/src/shell/Shell.tsx`; tables explained again only where they change. Checks:
+  `test_a_page_left_open_never_redraws_itself_in_full` (fails on the old site) and the weekly frame timing.
+- **Opponent preview → Match plan** (the first tab; the other tabs stay), in the owner's order, with one Home / Away
+  / Neutral pick: form and predicted result, toss, score to make and total to keep them to (Tests: first-innings
+  totals that won, 1st and 2nd innings averages), their key and weakest top 6 as picked now, their usual totals, the
+  venue average, their best and weakest bowlers and lower order, your players who must prove themselves, head to
+  head, ideas (collapses and tail, fast scorers and anchors, their openers both ways, who gets whom out, who to bowl
+  at whom, your weak spots, your best opening and new-ball pairs, the game plan), the series, a suggested XI,
+  records within reach (`ccstats/matchplan.py`, `server/matchplanpage.py`, `web/src/pages/MatchPlan.tsx`);
+  `tests/test_matchplan.py`. A weak spot is only one of the 1st to 6th wickets everywhere (the owner, during the round).
+- **How the plan went** (match page and Inbox) and **selection alerts** before a series (Inbox); **season
+  projections** (My team).
+- **Player figures**: where to bat / when to bowl at the top of the Batting and Bowling tabs; the new-ball view's
+  verdict; Stat by stat's innings pick; the Squad tab innings by innings with the usual and best batting spot.
+- **Series marks**: fairer (8.5 / 9.3 caps, wicket quality, stands, rescues, wins), one decimal; Seasons → Series
+  marks with team of the series and most improved; player tags on the card.
+- **On the owner's save** (5,365 matches): every new part for each of the owner's teams in every competition; two
+  bugs found and fixed at the root with tests (an opponent with no batting yet; a player without a best innings).
