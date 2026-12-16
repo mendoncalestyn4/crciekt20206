@@ -32,14 +32,18 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   const num = new Set(t.num), badge = new Set(t.badges ?? []);
   const { logos } = useShell();
   const slot = badge.size > 0 && t.rows.some((r) => [...badge].some((j) => String(r[j] ?? "").split(" v ").some((x) => logos.teams.has(x))));
+  // names with their team's logo (whoteams.py): when any row's team has one, every name keeps its room, so they line up
+  const whoSlot = t.who_col != null && (t.who_teams ?? []).some((x) => x != null && logos.teams.has(x));
   return (
     <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}</tr></thead>
       <tbody>{t.rows.map((r, i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{r.map((v, j) => {
           const text = v == null ? "–" : String(v);
           const link = j === 0 ? t.links[i] : null;
-          const who = j === t.who_col ? t.who_teams?.[i] : null;
-          if (who && v != null) return <td key={j}><span className="badged"><span className="slot"><Logo team={who} size={WHO_LOGO} /></span><span className="why"><T>{text}</T></span></span></td>;
+          if (whoSlot && j === t.who_col && v != null) {
+            const who = t.who_teams?.[i];
+            return <td key={j}><span className="badged"><span className="slot">{who ? <Logo team={who} size={WHO_LOGO} /> : null}</span><span className="why"><T>{text}</T></span></span></td>;
+          }
           if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} /></Link>
             : <Badged text={text} slot={slot} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
