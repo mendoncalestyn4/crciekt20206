@@ -641,6 +641,8 @@ SAME_NAMES = """() => {
   const text = document.querySelector('main')?.innerText ?? '';
   // "None" only as a stray value, never the word starting a sentence ("None of their players...", "None finished yet")
   for (const m of text.matchAll(/\\b(NaN|undefined|null|Infinity)\\b|\\bNone\\b(?! [a-z])/g)) out.push(`the word ${m[0]} on the page: "${text.slice(Math.max(0, m.index - 50), m.index + 30).replace(/\\s+/g, ' ')}"`);
+  // a batting position is a whole number ("No. 7", never "No. 7.0": the Squad tab, 16 December)
+  for (const m of text.matchAll(/\\bNo\\. \\d+\\.\\d/g)) out.push(`a position as a decimal: "${text.slice(Math.max(0, m.index - 30), m.index + 20).replace(/\\s+/g, ' ')}"`);
   for (const t of document.querySelectorAll('main table')) {
     const head = [...t.querySelectorAll('thead th')].map((h) => h.textContent.replace(/[▾▴]/g, '').trim());
     t.querySelectorAll('thead th').forEach((th) => { const h = th.textContent.replace(/[▾▴]/g, '').trim();

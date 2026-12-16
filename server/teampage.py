@@ -1017,7 +1017,8 @@ def squad_tab(career, section, season, team, venue) -> dict:
         cols += ["Best innings"]
         rows = []
         for r in bat.itertuples():
-            row = [r.player, f"No. {r.usual_position}", f"No. {r.best_position}" if pd.notna(r.best_position) else "–", int(r.innings)]
+            row = [r.player, f"No. {int(r.usual_position)}" if pd.notna(r.usual_position) else "–",
+                   f"No. {int(r.best_position)}" if pd.notna(r.best_position) else "–", int(r.innings)]   # (never "No. 7.0")
             for n in nums:
                 row.append(_f(getattr(r, f"avg{n}"), 1) if getattr(r, f"inns{n}") else "–")
                 if not four:
