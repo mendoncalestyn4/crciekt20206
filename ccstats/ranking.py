@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from .analysis import BOWLER_BALLS
-from .marks import MIN_REFERENCE, SETTLE, _mark, match_values, series_key
+from .marks import CAP, MIN_REFERENCE, SETTLE, _mark, match_values, series_key
 from .records import by_played
 from .stats import KIND
 
@@ -63,7 +63,8 @@ def _states(career) -> pd.DataFrame:
     v = v.join(pos, on=["match_id", "team", "player"]).join(inns, on=["match_id", "team", "player"]).join(
         binns, on=["match_id", "team", "player"])
     v[["bat_inns", "bowl_inns"]] = v[["bat_inns", "bowl_inns"]].fillna(0).astype(int)
-    v["bat_v"], v["bowl_v"] = v.bat + v.field, v.bowl + v.field
+    # the Player page's fair values (who was got out, stands ended, runs when the rest failed, the result: marks.py)
+    v["bat_v"], v["bowl_v"] = v.bat_fair + v.field, v.bowl_fair + v.field
     v["batted"] = (v.balls > 0) | (v.outs > 0)
     v = by_played(career, v)   # the order the matches were played
     key = ["series", "team", "player"]
@@ -122,7 +123,8 @@ def _states(career) -> pd.DataFrame:
                 share = part.kind.map(BOWLER_BALLS).astype(float).to_numpy() / 2
                 keep = (part.balls_bowled / part.games).to_numpy() >= share
                 keep |= (part.balls_bowled.to_numpy() > 0) & ~part.batted.to_numpy()
-            st.loc[idx, out] = np.where(keep, _mark(z), np.nan)
+            cap = part.games.map(CAP).fillna(10.0).to_numpy()     # (one or two matches can't make a 10: marks.py)
+            st.loc[idx, out] = np.where(keep, np.minimum(_mark(z), cap), np.nan)
     return st[cols].reset_index(drop=True)
 
 
@@ -462,8 +464,8 @@ def breakdown(career, section: str, player: str, what: str, date=None) -> tuple[
     for r, a in zip(last.itertuples(), age):
         w = r.games * 0.5 ** (a / HALF_LIFE_DAYS)
         rows.append(dict(series=labels.get((r.series, r.team), r.series), games=int(r.games), weight=float(w),
-                         bat=None if r.bat_mark != r.bat_mark else int(r.bat_mark),
-                         bowl=None if r.bowl_mark != r.bowl_mark else int(r.bowl_mark)))
+                         bat=None if r.bat_mark != r.bat_mark else round(float(r.bat_mark), 1),   # (one decimal, as the marks)
+                         bowl=None if r.bowl_mark != r.bowl_mark else round(float(r.bowl_mark), 1)))
     def avg(k):
         x = [(r[k], r["weight"]) for r in rows if r[k] is not None]
         return sum(v * w for v, w in x) / sum(w for _, w in x) if x else None

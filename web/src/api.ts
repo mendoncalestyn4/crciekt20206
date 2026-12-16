@@ -353,7 +353,9 @@ export type InboxPage = {
 
 // ------------------------------------------------------------------ Teams (stage 2)
 export type GridT = { cols: string[]; rows: (string | number | null)[][]; num: number[]; hi: boolean[]; links: (string | null)[]; dim?: boolean[]; bold?: number;
-  badges?: number[]; parts?: (Parts | null)[] };   // badges: the columns that name teams ("India", or "India v Australia"), each shown with its badge
+  badges?: number[]; parts?: (Parts | null)[];
+  /** a column of names (players, pairs) shown with their team's badge: who_teams[i] is row i's team */
+  who_col?: number; who_teams?: (string | null)[] };   // badges: the columns that name teams ("India", or "India v Australia"), each shown with its badge
 /** The numbers a row's average, strike rate or economy is made from, when the row doesn't show them (web/src/howto.ts):
  *  batting runs, times out, balls faced and innings; bowling runs, balls, wickets and innings; `what` names what the average is
  *  over when it isn't times out ("stands"). */

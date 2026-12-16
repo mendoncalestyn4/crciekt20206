@@ -25,6 +25,9 @@ export function Badged({ text, slot = false }: { text: string; slot?: boolean })
     {i < sides.length - 1 && <i className="vs">v</i>}</span>)}</span>;
 }
 
+/** How big a team's badge is beside a player's name in a table (the owner picks it from screenshots, 16 December). */
+export const WHO_LOGO = 36;
+
 export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   const num = new Set(t.num), badge = new Set(t.badges ?? []);
   const { logos } = useShell();
@@ -35,6 +38,8 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{r.map((v, j) => {
           const text = v == null ? "–" : String(v);
           const link = j === 0 ? t.links[i] : null;
+          const who = j === t.who_col ? t.who_teams?.[i] : null;
+          if (who && v != null) return <td key={j}><span className="badged"><span className="slot"><Logo team={who} size={WHO_LOGO} /></span><span className="why"><T>{text}</T></span></span></td>;
           if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} /></Link>
             : <Badged text={text} slot={slot} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>

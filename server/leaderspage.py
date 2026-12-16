@@ -377,6 +377,9 @@ def _records(career, ids, top: int, ticked, season) -> dict:
             g.update(title=name, near=(("🤝 " if near.startswith("shared") else "😬 Near miss · ") + near) if near else "",
                      short=per_season)
             g["links"] = [] if per_season else list(t.match_id)
+            # the team beside each name in "Who" (16 December, the owner: "whenever player names are there, their
+            # team logos"): the side they played for in that record (a team's own record: the team)
+            g.update(who_col=1, who_teams=[str(x) if isinstance(x, str) and x else None for x in t.team])
             tables.append(g)
         if tables:
             groups.append(dict(group=group, tables=tables))

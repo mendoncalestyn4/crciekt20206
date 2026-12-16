@@ -40,7 +40,7 @@ from ccstats.competitions import ordered as in_order
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
 from .cache import _stamp as cache_stamp, aim_fits, kept, put as cache_put, ready as cache_ready, save as save_kept
 from .progress import progressive
-from . import quickcheck, warmers
+from . import quickcheck, warmers, whoteams
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
 
@@ -100,6 +100,11 @@ def _json(data, status: int = 200) -> JSONResponse:
         try:
             problems.note_failed_parts(data, where, site.current() or "")
         except Exception:  # noqa: BLE001 - noting a problem must never become one
+            pass
+    if req is not None and status == 200 and isinstance(data, dict):
+        try:   # team logos beside player names in every table (16 December): server/whoteams.py
+            data = whoteams.annotate(data, req[2].career(), req[0])
+        except Exception:  # noqa: BLE001 - a logo never stops a page
             pass
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})
 

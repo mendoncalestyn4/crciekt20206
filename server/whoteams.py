@@ -1,0 +1,115 @@
+"""Team logos beside player names in every table (16 December, the owner: "whenever in records and stuff player names
+are there please add their team logos"; medium, the size of the logos in the Against column, in every table).
+
+Done once for every page as its answer is sent (server/app.py _json): any table (a dict with "cols" and "rows") with a
+column of player names gets `who_col` and `who_teams`, the team each row's player played for there, which the browser
+draws beside the name (web/src/kit/teams.tsx Grid). Which team, in order:
+  1. a table that already names the team per row (the record books: the side in that record) keeps its own;
+  2. a table with a Team column already shows that team's logo in the row: nothing is added;
+  3. otherwise the team the player last played for in the competitions the page is about (the address's `section`,
+     or the page's own), else his national side if he has one, else his latest team anywhere."""
+
+from __future__ import annotations
+
+import threading
+from urllib.parse import parse_qs, urlsplit
+
+PLAYER_COLUMNS = {"Player", "Batter", "Bowler", "Name", "Keeper", "Captain", "Who", "Holder"}
+TEAM_COLUMNS = {"Team", "Side"}
+_LOCK = threading.Lock()
+_CACHE: dict = {}
+
+
+def _lookup(career) -> dict:
+    """{(player, section): team, (player, None): latest team, (player, "intl"): national side}, kept per career."""
+    key = (id(career), len(career.matches))
+    with _LOCK:
+        if key in _CACHE:
+            return _CACHE[key]
+    m = career.matches[["match_id", "date", "section", "level"]]
+    rows = career.batting[["match_id", "team", "player"]].merge(m, on="match_id")
+    rows = rows.sort_values(["date", "match_id"])
+    out: dict = {}
+    for p, sec, team, lvl in zip(rows.player, rows.section, rows.team, rows.level):
+        out[(p, sec)] = team
+        out[(p, None)] = team
+        if lvl == "International":
+            out[(p, "intl")] = team
+    with _LOCK:
+        _CACHE.clear()
+        _CACHE[key] = out
+    return out
+
+
+def _sections(data: dict, where: str) -> list[str]:
+    q = parse_qs(urlsplit(where).query)
+    secs = []
+    for k in ("section", "format", "event"):
+        for v in q.get(k, []):
+            secs += [x for x in v.split("|") if x]
+    for k in ("section", "format"):
+        v = data.get(k) if isinstance(data, dict) else None
+        if isinstance(v, str) and v:
+            secs += [x for x in v.split("|") if x]
+    t = data.get("ticked") if isinstance(data, dict) else None
+    if isinstance(t, list):
+        secs += [x for x in t if isinstance(x, str)]
+    return list(dict.fromkeys(secs))
+
+
+def _team(look: dict, name: str, secs: list[str]) -> str | None:
+    for s in secs:
+        t = look.get((name, s))
+        if t:
+            return t
+    return look.get((name, "intl")) or look.get((name, None))
+
+
+def _clean_name(v) -> str:
+    s = str(v).replace("🆕", "").strip()
+    return s
+
+
+def annotate(data, career, where: str):
+    """The same answer with `who_col` / `who_teams` added to every table of player names (a copy where anything is
+    added; the kept answer itself is never changed)."""
+    if career is None or not isinstance(data, (dict, list)):
+        return data
+    look = None
+    secs = _sections(data, where) if isinstance(data, dict) else []
+
+    def walk(x, secs_here):
+        nonlocal look
+        if isinstance(x, list):
+            new = [walk(y, secs_here) for y in x]
+            return new if any(a is not b for a, b in zip(new, x)) else x
+        if not isinstance(x, dict):
+            return x
+        local = secs_here
+        if isinstance(x.get("section"), str) and x.get("section"):
+            local = [s for s in x["section"].split("|") if s] + secs_here
+        changed = {}
+        cols, rows = x.get("cols"), x.get("rows")
+        if (isinstance(cols, list) and isinstance(rows, list) and rows and "who_teams" not in x
+                and not any(c in TEAM_COLUMNS for c in cols if isinstance(c, str))):
+            j = next((i for i, c in enumerate(cols) if c in PLAYER_COLUMNS), None)
+            if j is not None and j not in set(x.get("num") or []):
+                if look is None:
+                    look = _lookup(career)
+                teams = []
+                for r in rows:
+                    name = _clean_name(r[j]) if isinstance(r, list) and len(r) > j and r[j] is not None else ""
+                    teams.append(_team(look, name, local) if name else None)
+                if any(teams):
+                    changed.update(who_col=j, who_teams=teams)
+        for k, v in x.items():
+            if isinstance(v, (dict, list)):
+                nv = walk(v, local)
+                if nv is not v:
+                    changed[k] = nv
+        return {**x, **changed} if changed else x
+
+    try:
+        return walk(data, secs)
+    except Exception:   # noqa: BLE001 - a logo never stops a page
+        return data

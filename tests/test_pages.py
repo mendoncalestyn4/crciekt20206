@@ -546,7 +546,7 @@ def test_opponent_preview_numbers_are_the_engines(career):
         pairs = (here.home + "|" + here.away).value_counts()
         for pair in pairs.index[:2]:
             me, opp = pair.split("|")
-            d = PG.page(career, {"section": PG.INTL, "format": sec, "mine": me, "opp": opp}, [me], [me], [])
+            d = PG.page(career, {"section": PG.INTL, "format": sec, "mine": me, "opp": opp, "tab": "Head to head"}, [me], [me], [])
             assert not d["none"], d["none"]
             ids = here.match_id
             rec = A.team_record(E.opponent_preview(career, ids, opp)["matches"])
@@ -886,7 +886,7 @@ def test_opponent_preview_shows_their_own_record_batting_first_and_where(every):
     done = 0
     for section, fmt, me in (("Internationals", "ODIs", "England"), ("Internationals", "Tests", "England"),
                              ("Indian Premier League", "", "")):
-        q = f"/api/preview?section={section}" + (f"&format={fmt}" if fmt else "")
+        q = f"/api/preview?tab=Head to head&section={section}" + (f"&format={fmt}" if fmt else "")   # (Match plan opens first)
         d = every.json(q)
         me = me or d["mine"]
         sec = fmt or section
@@ -1604,3 +1604,35 @@ def test_squad_shows_each_player_innings_by_innings(career):
     secs = list(career.matches.groupby("section").format.first().pipe(lambda s: [s[s.map(KIND) == "multi"].index[0], s[s.map(KIND) != "multi"].index[0]]))
     t = TPG.squad_tab(career, "|".join(secs), "All seasons", career.matches.home.iloc[0], "all")
     assert "one kind" in t["by_innings_bat"]["none"] and "one kind" in t["by_innings_bowl"]["none"]
+
+
+def test_player_names_in_tables_carry_their_team(every):
+    """16 December, the owner: every table with player names shows each player's team logo beside the name (medium).
+    The record books give the side in that record; any other table of names the team the player last played for in the
+    competition the page is about (his national side on an international page); a table that already has a Team column
+    is left as it is (its logo is in the row already)."""
+    c = every.app.state.site.career()
+    b = c.batting.merge(c.matches[["match_id", "section", "date"]], on="match_id").sort_values(["date", "match_id"])
+    last = b.groupby(["player", "section"]).team.last()
+    seen = 0
+    for sec in ("ODIs", "T20Is", "Indian Premier League"):
+        d = every.json(f"/api/records?section={sec}")
+        rec = [t for g in d["groups"] for t in g["tables"] if t["title"] == "Highest individual scores"][0]
+        assert rec["who_col"] == 1 and len(rec["who_teams"]) == len(rec["rows"])
+        for row, team in zip(rec["rows"], rec["who_teams"]):
+            name = row[1].replace("🆕", "").strip()
+            assert team in set(b[(b.player == name) & (b.section == sec)].team)
+        # a table with a Team column keeps that logo in the row: nothing added (Stat by stat)
+        st = every.json(f"/api/statbystat?section={sec}")["table"]
+        assert "Team" in st["cols"] and "who_teams" not in st
+    # the match plan's batters to get early: all theirs, so all their logo
+    for sec, fmt in (("Internationals", "ODIs"), ("Indian Premier League", "")):
+        mm = c.matches[c.matches.section == (fmt or sec)].sort_values("date")
+        d = every.json(f"/api/preview?section={sec}&mine={mm.home.iloc[-1]}&opp={mm.away.iloc[-1]}" + (f"&format={fmt}" if fmt else ""))
+        kb = d["body"]["key_batters"].get("key")
+        if not kb or not kb["rows"]:      # (their top 6 haven't 3 innings each yet)
+            continue
+        assert kb["who_col"] == 0 and set(kb["who_teams"]) == {d["opp"]}, kb["who_teams"]
+        for row, team in zip(kb["rows"], kb["who_teams"]):
+            seen += (row[0], fmt or sec) in last.index and last[(row[0], fmt or sec)] == team
+    assert seen >= 4

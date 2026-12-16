@@ -5,12 +5,17 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { NGrid, Outcome, PlanWhere, PreviewPage } from "../api";
-import { Lamps, Missing, PName, Tile } from "../kit/base";
+import { Lamps, Logo, Missing, PName, Tile } from "../kit/base";
 import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
 
 type P = PreviewPage;
+
+/** A tile's title with the team's badge in front (only teams that have one). */
+export function Titled({ team, text }: { team: string; text: string }) {
+  return <span className="row2" style={{ gap: 10 }}><Logo team={team} size={40} />{text}</span>;
+}
 export const WHERE = ["Home", "Away", "Neutral"];
 
 /** The Home / Away / Neutral buttons. */
@@ -39,7 +44,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     </Tile>
 
     {/* 1. the opponent's form, and the predicted result */}
-    {h.form && h.form.map((f) => <Tile key={f.team} span={me ? 6 : 12} title={`🔥 ${f.team} in form`} right="their last 5 against their own usual" note={NP.form(f)}>
+    {h.form && h.form.map((f) => <Tile key={f.team} span={me ? 6 : 12} title={<Titled team={f.team} text={`${f.team} in form`} />} right="their last 5 against their own usual" note={NP.form(f)}>
       {f.rows.length ? <table className="c"><tbody>{f.rows.map((r) => (
         <tr key={r.player}><td><PName p={r.player} px={21} /></td><td><span className="why">{r.what}: {r.line}</span><div className="how">last 5: {r.last}</div></td>
           <td className="r"><span className="tn">{r.lift}</span></td></tr>))}</tbody></table>
@@ -66,7 +71,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     </Tile>
 
     {/* 4. their key batters to get early, and their weakest (top 6) */}
-    <Tile span={12} title={`🔑 ${d.opp}: batters to get early, and their weakest`} right="their top 6 as they pick it now" note={b.key_batters?.note ? <p>{b.key_batters.note}</p> : undefined}>
+    <Tile span={12} title={<Titled team={d.opp} text={`${d.opp}: batters to get early, and their weakest`} />} right="their top 6 as they pick it now" note={b.key_batters?.note ? <p>{b.key_batters.note}</p> : undefined}>
       {!b.key_batters ? <Missing why={m.key_batters} /> : b.key_batters.none ? <div className="plain"><T>{b.key_batters.none}</T></div> : <>
         <div className="k3">Get them early</div>{b.key_batters.key && <Grid t={b.key_batters.key} keep={keep} />}
         <div className="k3" style={{ marginTop: 12 }}>Their weakest</div>
@@ -74,7 +79,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
         <div className="note">{b.key_batters.note}</div></>}</Tile>
 
     {/* 5. their usual totals, 6. the average where the match is */}
-    <Tile span={6} title={`📊 ${d.opp}: their usual totals`} note={b.their_totals?.note ? <p>{b.their_totals.note}</p> : undefined}>
+    <Tile span={6} title={<Titled team={d.opp} text={`${d.opp}: their usual totals`} />} note={b.their_totals?.note ? <p>{b.their_totals.note}</p> : undefined}>
       {!b.their_totals ? <Missing why={m.their_totals} /> : b.their_totals.none ? <div className="plain">{b.their_totals.none}</div> : <>
         <div className="glabel">{b.their_totals.venues?.[w]?.where || w}</div><Lines x={b.their_totals.venues?.[w]} />
         <div className="glabel">Everywhere</div><Lines x={b.their_totals.venues?.All} /></>}</Tile>
@@ -82,7 +87,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
       {!b.venue_avg ? <Missing why={m.venue_avg} /> : b.venue_avg.none ? <div className="plain">{b.venue_avg.none}</div> : <Lines x={b.venue_avg.venues?.[w]} />}</Tile>
 
     {/* 7. their best and weakest bowlers, and the rest of their batting */}
-    <Tile span={12} title={`🎳 ${d.opp}: their best and weakest`} right="bowlers, then their lower order" note={b.best_worst?.note ? <p>{b.best_worst.note}</p> : undefined}>
+    <Tile span={12} title={<Titled team={d.opp} text={`${d.opp}: their best and weakest`} />} right="bowlers, then their lower order" note={b.best_worst?.note ? <p>{b.best_worst.note}</p> : undefined}>
       {!b.best_worst ? <Missing why={m.best_worst} /> : b.best_worst.none ? <div className="plain"><T>{b.best_worst.none}</T></div> : <>
         <div className="k3">Best bowlers: play them carefully</div>{b.best_worst.best_bowl ? <Grid t={b.best_worst.best_bowl} keep={keep} /> : <div className="plain">No regular bowlers yet.</div>}
         <div className="k3" style={{ marginTop: 12 }}>Weakest bowlers: go after them</div>{b.best_worst.weak_bowl ? <Grid t={b.best_worst.weak_bowl} keep={keep} /> : <div className="plain">None of their bowlers is below the usual here.</div>}
@@ -90,7 +95,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
         <div className="note">{b.best_worst.note}</div></>}</Tile>
 
     {/* 8. your players who must prove themselves */}
-    {me && <Tile span={12} title={`⚠️ ${me}: players who must prove themselves`} right="a poor last series or a lean run" note={b.prove?.note ? <p>{b.prove.note}</p> : undefined}>
+    {me && <Tile span={12} title={<Titled team={me} text={`${me}: players who must prove themselves`} />} right="a poor last series or a lean run" note={b.prove?.note ? <p>{b.prove.note}</p> : undefined}>
       {!b.prove ? <Missing why={m.prove} /> : b.prove.none ? <div className="plain"><T>{b.prove.none}</T></div> : <>{b.prove.rows && <Grid t={b.prove.rows} keep={keep} />}
         <div className="note">{b.prove.note}</div></>}</Tile>}
 
@@ -114,7 +119,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
           <ul className="dots">{g.lines.map((l) => <li key={l}><T>{l}</T></li>)}</ul></div>)}</div>}</Tile>
 
     {/* 12. a suggested XI */}
-    {me && <Tile span={12} title={`📝 Suggested XI for ${me}`} right="batting order, openers, new ball" note={b.suggested?.note ? <p>{b.suggested.note}</p> : undefined}>
+    {me && <Tile span={12} title={<Titled team={me} text={`Suggested XI for ${me}`} />} right="batting order, openers, new ball" note={b.suggested?.note ? <p>{b.suggested.note}</p> : undefined}>
       {!b.suggested ? <Missing why={m.suggested} /> : b.suggested.none ? <div className="plain"><T>{b.suggested.none}</T></div> : <>
         <div className="plain">Openers: <b><T>{(b.suggested.openers ?? []).join(" and ") || "–"}</T></b> · New ball: <b><T>{(b.suggested.new_ball ?? []).join(" and ") || "–"}</T></b></div>
         {b.suggested.table && <Grid t={b.suggested.table as NGrid} keep={keep} />}

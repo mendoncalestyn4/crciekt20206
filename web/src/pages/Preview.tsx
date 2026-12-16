@@ -15,7 +15,7 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
 import { TEAM_PAGES } from "./Teams";
-import { MatchPlan } from "./MatchPlan";
+import { MatchPlan, Titled } from "./MatchPlan";
 
 const WHERE = ["Home", "Away", "Neutral"];
 
@@ -209,10 +209,6 @@ export function Preview() {
   );
 }
 
-/** A tile's title with the team's badge in front (only teams that have one). */
-function Titled({ team, text }: { team: string; text: string }) {
-  return <span className="row2" style={{ gap: 10 }}><Logo team={team} size={40} />{text}</span>;
-}
 
 /** "India's", "West Indies'" */
 const poss = (t: string) => (t.endsWith("s") ? `${t}'` : `${t}'s`);
