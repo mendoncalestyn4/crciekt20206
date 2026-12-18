@@ -50,6 +50,9 @@ Read these at the start of every session. They come from the owner and hold unti
   itself in full (only the menu); the heaviest pages scroll at 60 frames a second, while the site gets ready too.
 - **No input from the owner** (14 November: "I don't do any input, only you do it"): suggest only things that run by
   themselves or that Claude does; never ideas that need the owner's screenshots, files or regular effort.
+- **Overlap, never wait for checks** (18 December, the owner: "over lap never wait for tests move on to the next and fix
+  them later"): run tests, stress runs and Windows checks in the background while building the next piece; fix what
+  they find as soon as they report, before the round is called finished.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
