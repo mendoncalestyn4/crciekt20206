@@ -46,3 +46,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 16 December 2026 (the 20-season career): 16 December: team logos beside player names; Match plan hover sums; rankings on the same fair marks as the player page
 - 16 December 2026: 16 December stress test: the lower order's note says what it lists; batting spots and best format judged on enough innings and matches
 - 16 December 2026 (the 20-season career): 16 December stress test: the lower order's note says what it lists; batting spots and best format judged on enough innings and matches
+- 18 December 2026: 18 December, honest chances (round 8, fix 1): the notes beside rating-based chances say how well the ratings predict results in each competition; an upset is a win the ratings gave under 40%

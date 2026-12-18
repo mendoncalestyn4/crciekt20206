@@ -388,7 +388,8 @@ def _outlook(career, team, tracked) -> dict | None:
                         "Shows which games to rest players for and which to go all out in. Green: easy (you win 60% or "
                         "more of the games that end in a result), grey: even, red: hard (40% or less); in a Test the "
                         "draws are left out of that, so a 35% win chance with many draws can still be even. Each game's "
-                        "chance is the same one Opponent preview gives (Elo ratings, form, head to head and venue).",
+                        "chance is the same one Opponent preview gives (Elo ratings, form, head to head and venue), "
+                        "weighed by how well the ratings have predicted results in each competition in your career.",
                         best_label="Hardest"))
     out["shows"] = (f"{int((ch.level == 'easy').sum())} easy, {int((ch.level == 'even').sum())} even and "
                     f"{int((ch.level == 'hard').sum())} hard; the hardest is v {hardest.opponent} ({hardest.when}, "

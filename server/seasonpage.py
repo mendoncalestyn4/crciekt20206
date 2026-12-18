@@ -277,7 +277,7 @@ def _series(career, team) -> dict:
             wa, wb = int((g.winner == a).sum()), int((g.winner == b).sum())
             elo, _ = R.team_elo(career, r.section)
             e = elo.set_index("team").elo
-            p = 1 / (1 + 10 ** ((e.get(b, 1500) - e.get(a, 1500)) / 400))
+            p = R.win_chance(e.get(a, 1500), e.get(b, 1500), R.chance_scale(career, r.section)["scale"])
             dr = WP.draw_rate(career, m[m.section == r.section].match_id) if r.section == "Tests" else 0.0
             odds = WP.series_odds(p * (1 - dr), dr, wa, wb, int(r.length - r.played))
             rows.append([f"{r.start:%d %b %Y}", r.section, r.teams, r.score, f"{r.played} of {r.length}",
@@ -285,7 +285,9 @@ def _series(career, team) -> dict:
                          + f"{b} {odds['B']:.0f}%", r.top_runs, r.top_wickets])
         out["live"] = table(["Started", "Format", "Series", "Score", "Played", "Series chances", "Top runs", "Top wickets"], rows)
         out["live"]["note"] = ("Series chances: every way the games left could go, each game won by the side with the higher "
-                               "Elo rating more often (and drawn as often as Tests here are drawn).")
+                               "Elo rating more often (and drawn as often as Tests here are drawn), weighed by how well the "
+                               "ratings have predicted results in each format in your career: "
+                               + " ".join(R.chance_line(career, x) for x in dict.fromkeys(live.section)))
     out["done"] = table(["Started", "Format", "Series", "Score", "Result", "Top runs", "Top wickets"],
                         [[f"{r.start:%d %b %Y}", r.section, r.teams, r.score, r.result, r.top_runs, r.top_wickets]
                          for r in done.itertuples()],

@@ -307,25 +307,30 @@ def predict(career, ids, mine: str, opp: str, venue: str = "neutral") -> dict:
     that are all shown: Elo ratings, then recent form, head to head, and home
     ground, each nudge capped so none can swing it far on its own."""
     from . import teamplay as TP
-    from .rankings import team_elo
+    from .rankings import chance_scale, team_elo
     m = career.matches[career.matches.match_id.isin(ids)]
     secs = m.section.unique()
     ra = rb = 1500.0
+    scale = 1.0
     if len(secs) == 1:
         table, _ = team_elo(career, secs[0])
         e = table.set_index("team").elo
         ra, rb = float(e.get(mine, 1500.0)), float(e.get(opp, 1500.0))
+        scale = chance_scale(career, secs[0])["scale"]   # weighed by how well the ratings predict results here
     from .records import by_played
     g = by_played(career, TP.games(career, ids))  # the last 5 played, not the last 5 dates
-    return _chance(career, ids, g, ra, rb, mine, opp, venue)
+    return _chance(career, ids, g, ra, rb, mine, opp, venue, scale)
 
 
-def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: str) -> dict:
-    """The steps of `predict` from the two ratings and the games (in the order played) it's based on."""
+def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: str, scale: float = 1.0) -> dict:
+    """The steps of `predict` from the two ratings and the games (in the order played) it's based on. `scale`: how
+    far the ratings' chances are trusted in this competition (rankings.chance_scale)."""
     from . import teamplay as TP
+    from .rankings import win_chance
     steps = []
-    p = 1 / (1 + 10 ** ((rb - ra) / 400))
-    steps.append(("Ratings", f"Elo {ra:.0f} v {rb:.0f}", p * 100))
+    p = win_chance(ra, rb, scale)
+    steps.append(("Ratings", f"Elo {ra:.0f} v {rb:.0f}" + ("" if abs(scale - 1) < 0.05 else
+                                                           " (weighed by how well ratings predict results here)"), p * 100))
     last = {t: g[g.team == t].tail(5) for t in (mine, opp)}
     wa, wb = int((last[mine].outcome == "W").sum()), int((last[opp].outcome == "W").sum())
     adj = float(np.clip((wa - wb) * 0.015, -0.06, 0.06))
@@ -357,7 +362,7 @@ def chances_before(career, team: str) -> pd.DataFrame:
     from . import teamplay as TP
     from .keep import on_career
     from .records import by_played
-    from .rankings import team_elo
+    from .rankings import chance_scale, team_elo
 
     def make():
         m = career.matches
@@ -385,7 +390,8 @@ def chances_before(career, team: str) -> pd.DataFrame:
                 row = g_all[(g_all.match_id == r.match_id) & (g_all.team == team)]
                 venue = row.venue.iloc[0] if len(row) else "neutral"
                 outcome = row.outcome.iloc[0] if len(row) else ""
-                c = _chance(career, earlier, g, ra, rb, team, opp, venue)
+                # (weighed as it would have been then: from the games before this one only)
+                c = _chance(career, earlier, g, ra, rb, team, opp, venue, chance_scale(career, sec, before=r.date)["scale"])
                 rows.append(dict(match_id=r.match_id, date=r.date, format=r.format, section=sec, opponent=opp,
                                  venue=venue, win=c["win"], draw=c["draw"], lose=c["lose"], outcome=outcome))
         cols = ["match_id", "date", "format", "section", "opponent", "venue", "win", "draw", "lose", "outcome"]

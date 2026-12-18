@@ -263,10 +263,16 @@ def carried(career, ids, min_innings: int = 5) -> tuple[pd.DataFrame, pd.DataFra
 # --------------------------------------------------------------------------- #
 
 
+UPSET_BELOW = 40   # % : a win the ratings gave less than this (weighed for the competition) is an upset
+
+
 def upsets(career, section: str, top: int = 15) -> pd.DataFrame:
-    """Wins by the side with the much lower Elo rating going in, least likely first."""
-    from .rankings import team_elo
+    """Wins by the side with the much lower Elo rating going in, least likely first: the chance weighed by how well the
+    ratings predict results in this competition (rankings.chance_scale, 18 December), and an upset only under
+    UPSET_BELOW% (in a competition where the ratings barely predict results, no win is a shock)."""
+    from .rankings import chance_scale, team_elo, win_chance
     _, hist = team_elo(career, section)
+    scale = chance_scale(career, section)["scale"]
     if hist.empty:
         return pd.DataFrame(columns=["match_id", "date", "winner", "loser", "winner_elo", "loser_elo", "chance", "result"])
     m = career.matches.set_index("match_id")
@@ -282,11 +288,11 @@ def upsets(career, section: str, top: int = 15) -> pd.DataFrame:
         if a.empty or b.empty:
             continue
         rw, rl = float(a.before.iloc[0]), float(b.before.iloc[0])
-        chance = 1 / (1 + 10 ** ((rl - rw) / 400)) * 100
+        chance = win_chance(rw, rl, scale) * 100
         rows.append(dict(match_id=mid, date=a.date.iloc[0], winner=w, loser=b.team.iloc[0], winner_elo=rw, loser_elo=rl,
                          chance=chance, result=m.result.get(mid, "")))
     d = pd.DataFrame(rows, columns=["match_id", "date", "winner", "loser", "winner_elo", "loser_elo", "chance", "result"])
-    return d[d.chance < 50].sort_values("chance").head(top).reset_index(drop=True)
+    return d[d.chance < UPSET_BELOW].sort_values("chance").head(top).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #

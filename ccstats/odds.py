@@ -14,6 +14,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .rankings import win_chance
+
 ODDS_COLUMNS = ["group", "team", "played", "points", "left", "rating", "top", "playoffs", "title"]
 
 
@@ -53,7 +55,7 @@ def _fixtures_left(teams: list[str], played: dict[str, int], games: int, met: di
 
 def _beats(rng, elo: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Winners of knockout games between side indices a and b (one per simulation)."""
-    p = 1 / (1 + 10 ** ((elo[b] - elo[a]) / 400))
+    p = win_chance(elo[a], elo[b])
     return np.where(rng.random(len(a)) < p, a, b)
 
 
@@ -196,6 +198,11 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
     if before is None and S.m.knockout.any():
         return dict(base, state="league over")
     rating = _rating_at(career, S.section, before, S.elo)
+    # each gap weighed by how well the ratings have predicted results in this competition (rankings.chance_scale,
+    # 18 December: franchise leagues' ratings barely do, so their odds lean toward an open race)
+    from .rankings import ELO_START, chance_scale
+    w = chance_scale(career, S.section, before=before)["scale"]
+    rating = {t: ELO_START + w * (v - ELO_START) for t, v in rating.items()}
     met: dict[tuple, int] = {}
     for h, a in zip(league.home, league.away):
         k = tuple(sorted((h, a)))
@@ -222,7 +229,7 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
         loc = {t: i for i, t in enumerate(teams)}
         for a, b in fx:
             ia, ib = loc[a], loc[b]
-            pa = (1 - S.other) / (1 + 10 ** ((rating.get(b, 1500.0) - rating.get(a, 1500.0)) / 400))
+            pa = (1 - S.other) * win_chance(rating.get(a, 1500.0), rating.get(b, 1500.0))
             u = rng.random(sims)
             a_won, b_won = u < pa, (u >= pa) & (u < 1 - S.other)
             neither = ~(a_won | b_won)

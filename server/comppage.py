@@ -10,6 +10,7 @@ import pandas as pd
 
 from ccstats import odds as OD
 from ccstats import players as PL
+from ccstats import rankings as R
 from ccstats import seasonal as SN
 from ccstats import tables as T
 from ccstats import teamplay as TP
@@ -375,7 +376,7 @@ def _race(career, event, season, q, mine) -> dict:
                        "per team above and who has met whom least. Ties on points go to wins, then net run rate."
                        + (" The knockouts are played the way this competition plays them." if ko else "")
                        + " The chart shows each side's chance after every match day; sides that never had a 5% chance "
-                       "are left out.")
+                       "are left out. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))
         return res
     part("race", race)
     return out

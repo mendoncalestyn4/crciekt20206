@@ -107,7 +107,14 @@ def rating_history(career, section: str, players: list[str], kind: str = "battin
 
 
 def team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(current table, history).  History has one row per team per match."""
+    """(current table, history).  History has one row per team per match. Worked out once per career (kept until its
+    matches change); each caller gets its own copy, so changing one never changes the next."""
+    from .keep import on_career
+    table, hist = on_career(career, ("team_elo", section), lambda: _team_elo(career, section))
+    return table.copy(), hist.copy()
+
+
+def _team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     m = career.matches[career.matches.section == section].sort_values(["date", "match_id"])
     rating: dict[str, float] = {}
     peak: dict[str, float] = {}
@@ -132,6 +139,124 @@ def team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
                          columns=["team", "elo", "played", "peak"]).sort_values("elo", ascending=False).reset_index(drop=True)
     table.index = table.index + 1
     return table, pd.DataFrame(hist, columns=["match_id", "date", "team", "before", "after", "opponent", "result"])
+
+
+# --------------------------------------------------------------------------- honest chances (18 December)
+# How far to trust the team ratings' chances in each competition, from how well they have predicted results there in
+# this career. Checked on the owner's saves (18 December), in games where one side was rated 100 or more above the
+# other: internationals, the ratings said 71% and the favourite won 70-72%; domestic, said 67% and won 74-79%;
+# franchise leagues, said 65-67% and won only 40-50% (resetting the ratings each season didn't help). So each
+# competition's chances are weighed by its own record: the rating gap is multiplied by `scale` before it becomes a
+# chance (1: as the ratings say; 0: a toss-up; above 1: stronger than the ratings alone).
+CAL_MIN = 100                                      # games with a winner before a record decides the weighing
+CAL_GRID = np.round(np.arange(0.0, 1.5001, 0.05), 2)   # never more than half as strong again as the ratings say
+KIND_WORDS = {"International": "international cricket", "Franchise": "franchise leagues",
+              "Domestic": "domestic competitions", "Tour": "tour matches"}
+
+
+def win_chance(ra: float, rb: float, scale: float = 1.0) -> float:
+    """The chance (0-1) that the side rated `ra` beats the side rated `rb`, the gap weighed by `scale`. Every chance
+    the site gives from the team ratings comes from here (the ratings' own update in _team_elo aside)."""
+    return 1 / (1 + 10 ** (-scale * (ra - rb) / 400))
+
+
+def _rated_games(career, section: str) -> pd.DataFrame:
+    """Every game in the section with a winner: its date, the gap between the two ratings before it (the first-named
+    side's minus the other's) and whether the first-named side won."""
+    from .keep import on_career
+
+    def make():
+        _, h = team_elo(career, section)
+        cols = ["date", "gap", "won"]
+        if h.empty:
+            return pd.DataFrame(columns=cols)
+        m = career.matches.set_index("match_id")
+        h = h[h.match_id.map(m.result_type) == "win"]
+        a = h.drop_duplicates("match_id", keep="first").set_index("match_id")
+        b = h.drop_duplicates("match_id", keep="last").set_index("match_id").reindex(a.index)
+        ok = a.team.to_numpy() != b.team.to_numpy()
+        a, b = a[ok], b[ok]
+        won = (a.index.map(m.winner) == a.team.to_numpy())
+        return pd.DataFrame(dict(date=a.date.to_numpy(), gap=(a.before - b.before).to_numpy(dtype=float),
+                                 won=np.asarray(won, dtype=float)), columns=cols)
+    return on_career(career, ("rated_games", section), make)
+
+
+def _fit_scale(gap: np.ndarray, won: np.ndarray) -> float:
+    """The weighing that makes the chances match what happened most closely (the most likely, tried in steps of
+    0.05 from 0 to 2)."""
+    best_s, best = 1.0, -np.inf
+    for s in CAL_GRID:
+        p = np.clip(1 / (1 + 10 ** (-s * gap / 400)), 1e-9, 1 - 1e-9)
+        ll = float(np.sum(won * np.log(p) + (1 - won) * np.log(1 - p)))
+        if ll > best + 1e-9:
+            best, best_s = ll, float(s)
+    return best_s
+
+
+def kind_of_section(career, section: str) -> str:
+    """International, Franchise, Domestic or Tour: the level its matches are played at."""
+    lv = career.matches.level[career.matches.section == section]
+    return str(lv.mode().iloc[0]) if len(lv) else ""
+
+
+def chance_scale(career, section: str, before=None) -> dict:
+    """How far to trust the team ratings' chances in this competition: {scale, games, fav_won, basis, kind, section}.
+    The weighing is fitted on the games with a winner in this career: the competition's own once it has CAL_MIN of
+    them ("own"), else every competition of its kind together (the kind's name), else none ("few": scale 1).
+    `fav_won`: how often the side rated higher won those games (%). `before`: from the games before that date only,
+    as the chance would have been worked out then."""
+    from .keep import on_career
+    cut = None if before is None else pd.Timestamp(before).normalize()
+
+    def make():
+        kind = kind_of_section(career, section)
+
+        def games(secs):
+            parts = [_rated_games(career, s_) for s_ in secs]
+            parts = [x for x in parts if len(x)]
+            g = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["date", "gap", "won"])
+            return g if cut is None else g[g.date < cut]
+        own = games([section])
+        m = career.matches
+        same = [s_ for s_ in m.section.unique() if kind_of_section(career, s_) == kind] if kind else [section]
+        pool = games(same)
+
+        def fav_of(g):
+            gap, won = g.gap.to_numpy(dtype=float), g.won.to_numpy(dtype=float)
+            called = gap != 0
+            return float(np.mean(np.where(gap[called] > 0, won[called], 1 - won[called])) * 100) if called.any() else np.nan
+
+        def fit(g):
+            return _fit_scale(g.gap.to_numpy(dtype=float), g.won.to_numpy(dtype=float))
+        if len(own) >= CAL_MIN:
+            # its own record, leaning on its kind's until it has plenty of games (182 Ranji Trophy games alone asked
+            # for chances twice as strong as the ratings': the owner's save, 18 December)
+            s_own = fit(own)
+            s = s_own if len(pool) <= len(own) else (len(own) * s_own + CAL_MIN * fit(pool)) / (len(own) + CAL_MIN)
+            return dict(scale=round(float(s), 2), games=int(len(own)), fav_won=fav_of(own), basis="own", kind=kind,
+                        section=section)
+        if len(pool) >= CAL_MIN:
+            return dict(scale=fit(pool), games=int(len(pool)), fav_won=fav_of(pool), basis=kind, kind=kind,
+                        section=section)
+        return dict(scale=1.0, games=int(len(own)), fav_won=fav_of(own), basis="few", kind=kind, section=section)
+    return on_career(career, ("chance_scale", section, cut), make)
+
+
+def chance_line(career, section: str) -> str:
+    """The plain line beside a chance from the ratings: how well the ratings have predicted results here, and so how
+    their chances are used."""
+    c = chance_scale(career, section)
+    if c["basis"] == "few":
+        return (f"Too few games with a winner in {section} yet ({c['games']} of the {CAL_MIN} needed) to check how well "
+                "the team ratings predict results there: their chances are used as they are.")
+    where = section if c["basis"] == "own" else KIND_WORDS.get(c["kind"], "these competitions") + " together"
+    said = f"In {where}, the side rated higher has won {c['fav_won']:.0f}% of the {c['games']:,} games with a winner in your career"
+    if c["scale"] < 0.8:
+        return said + ", so the chances here are pulled toward 50–50."
+    if c["scale"] > 1.2:
+        return said + ", more often than the ratings alone say, so the chances here are a little stronger."
+    return said + ", so the ratings' chances are used as they are."
 
 
 # --------------------------------------------------------------------------- every team by runs and wickets

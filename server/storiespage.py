@@ -264,11 +264,16 @@ def _series(career, ids) -> dict:
 def _upsets(career, sec) -> dict:
     up = PL.upsets(career, sec)
     if up.empty:
-        return dict(upsets_none="No upsets yet.", sec=sec)
+        from ccstats import rankings as R
+        few = R.chance_scale(career, sec)["scale"] < 0.8
+        return dict(upsets_none=(f"No upsets: a win the ratings gave under {PL.UPSET_BELOW}% counts as one. "
+                                 + R.chance_line(career, sec)) if few else "No upsets yet.", sec=sec)
     t = table(["Match", "Winner", "Beat", "Their chance", "Elo going in"],
               [[f"{r.date:%d %b %Y}", r.winner, r.loser, f"{r.chance:.0f}%", f"{r.winner_elo:.0f} v {r.loser_elo:.0f}"]
                for r in up.itertuples()], num=[3], links=list(up.match_id))
-    t["note"] = "Chance from the two teams' ratings (Elo) before the game (see Rankings)."
+    from ccstats import rankings as R
+    t["note"] = (f"Chance from the two teams' ratings (Elo) before the game (see Rankings); an upset is a win they gave under "
+                 f"{PL.UPSET_BELOW}%. " + R.chance_line(career, sec))
     return dict(upsets=t, sec=sec)
 
 

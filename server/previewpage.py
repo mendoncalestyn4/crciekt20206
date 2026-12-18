@@ -195,6 +195,9 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
     if me:
         def predicted():
             res = {}
+            from ccstats import rankings as R
+            secs = list(career.matches[career.matches.match_id.isin(ids)].section.unique())
+            honest = (" " + R.chance_line(career, secs[0])) if len(secs) == 1 else ""
             for where in ("Home", "Away", "Neutral"):
                 pr = WP.predict(career, ids, me, opp, where.lower())
                 parts = [f"{me} {pr['win']:.0f}%"] + ([f"draw {pr['draw']:.0f}%"] if pr["multi"] else []) + [f"{opp} {pr['lose']:.0f}%"]
@@ -204,7 +207,7 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
                                   note="Built in steps: the Elo chance first, then small nudges for recent form, head to head "
                                        "and home ground, each capped so no single one can swing it far."
                                        + (" In multi-day cricket the draw share comes from how often games here are drawn."
-                                          if pr["multi"] else ""))
+                                          if pr["multi"] else "") + honest)
             return res
         part("predicted", predicted)
         part("plan", lambda: list(PV.game_plan(career, ids, me, opp)))
