@@ -593,6 +593,8 @@ export type RecordsPage = {
   choices: { section: string; matches: number }[]; ticked: string[]; section: string; seasons: string[]; season: string; tops: string[];
   top: string; teams: string[]; team: string; none?: string; where?: string; groups?: { group: string; tables: RecTable[] }[]; caption?: string;
   pace?: { title: string; parts: PacePart[]; note: string } | null;
+  /** milestone races (round 8, idea 20; ccstats/races.py) */
+  races?: { rows: Race[]; note: string; none: string } | null;
   stands?: { wicket: number; rows: { place: number; runs: string; who: string; team: string; against: string; date: string; id: string }[] }[];
   games?: BestGame[]; runs?: NGrid; streaks?: ({ results: Result[]; streaks: Run[] } & Explained) | null;
   timeline?: { names: string[]; none?: string; pick?: string; unit?: string; end?: string;
@@ -719,3 +721,7 @@ export type Era = { name: string; first: string; last: string; seasons: string[]
 /** One dry spell (ccstats/dryspells.py): the innings or spells since a landmark, against the longest wait ever. */
 export type DrySpell = { what: string; noun: string; now: number; longest: number; unit: string; last: string; last_id: string;
   record: boolean; never: boolean; text: string };
+
+/** A milestone race (ccstats/races.py): runners closing on the same landmark, best placed first. */
+export type Race = { section: string; text: string; close: boolean; leader: string; what: string; landmark: number;
+  runners: { player: string; team: string; total: number; need: number; games: number | null }[] };

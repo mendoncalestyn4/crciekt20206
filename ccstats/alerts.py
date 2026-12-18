@@ -121,6 +121,17 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
         for line in milestones_reached(career, sec_ids, r.match_id):
             if any(line.startswith(p + " ") for p in ours):
                 say(f"mile|{r.match_id}|{line}", "milestone", "Milestone reached", f"{line} ({r.section}).")
+        # milestone races (round 8, idea 20): won here by one of yours, or one of yours in a race that's now close
+        from . import races as RA
+        label = {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}.get(r.section) or (
+            "" if " · " in r.section else r.section)
+        for line in RA.won_now(career, sec_ids, r.match_id, label):
+            if any(line.startswith(p + " ") for p in ours):
+                say(f"racewon|{r.match_id}|{line}", "milestone", "Race won", f"{line}.")
+        if r.match_id == new[new.section == r.section].sort_values(["date", "match_id"]).match_id.iloc[-1]:
+            for x in RA.races(career, sec_ids, label).itertuples():
+                if x.close and any(y["player"] in ours for y in x.runners):
+                    say(f"raceclose|{r.section}|{x.what}|{x.landmark}", "milestone", "A close race", x.text)
         # dry spells (round 8, idea 22): once a wait becomes their longest ever here (and is ALERT_MIN or more), said
         # once for that wait (its key is the last fifty, wicket... it's counted from)
         from . import dryspells as DS

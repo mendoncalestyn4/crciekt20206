@@ -342,9 +342,24 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         mw = mw[mw.player.isin(names)]
         rw = PL.record_watch(career, section)
         rw = rw[rw.chaser.isin(names)]
+        # milestone races your players are in (round 8, idea 20)
+        from ccstats import races as RA
+        from .leaderspage import race_label
+        sec_ids = career.matches[career.matches.section == section].match_id
+        races = kept(career, ("races", section), lambda: RA.races(career, sec_ids, race_label(section)))
+        race_rows = []
+        for r in races.itertuples():
+            for x in r.runners:
+                if x["player"] in names:
+                    others = [y["player"] for y in r.runners if y["player"] != x["player"]]
+                    race_rows.append(dict(player=x["player"], chasing=f"race to {r.landmark:,} {r.what} v {', '.join(others)}",
+                                          needs=f"needs {x['need']:,}" + (f", about {x['games']} more match"
+                                                                          f"{'es' if x['games'] != 1 else ''}"
+                                                                          if x["games"] is not None else "")
+                                          + (": ahead" if x["player"] == r.leader else f": {r.leader} ahead")))
         return ([dict(player=r.player, chasing=f"{r.next:,} {r.what}", needs=f"needs {r.needed:,}") for r in mw.head(6).itertuples()]
                 + [dict(player=r.chaser, chasing=f"{r.record} record ({r.record_value:,})", needs=f"needs {r.needed:,}")
-                   for r in rw.itertuples()])
+                   for r in rw.itertuples()] + race_rows)
     piece("milestones", milestones)
 
     def reach():                                # records within reach (stage 5): one good match away

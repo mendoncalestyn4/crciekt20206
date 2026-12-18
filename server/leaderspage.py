@@ -326,6 +326,12 @@ RECORD_GROUPS = [("Team", ["Highest team totals", "Lowest completed totals", "Bi
 RECORD_TOPS = ("5", "10", "20")
 
 
+def race_label(section: str) -> str:
+    """How a competition is named in a race ("Test" runs, "Indian Premier League" wickets): the international formats
+    by their one-word name, a competition by its name, a division or group by none."""
+    return {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}.get(section) or ("" if " · " in section else section)
+
+
 def records_page(career, q: dict, mine: list[str]) -> dict:
     """The record books for the competitions picked (the old site's Records page, views/records.py), with what
     stage 3 adds (your answers of 13 November): the best stand for each wicket, the best games ever by the excitement
@@ -388,6 +394,21 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                       "anyone else has come (it can be the record holder's own next best). Partnerships come from the "
                       "fall of wickets; * means unbroken at the end of the innings. The fastest fifties and hundreds "
                       "can't be worked out because scorecards don't record when each run was scored.")
+    # milestone races (round 8, idea 20): each competition on its own, the whole career (not one season)
+    from ccstats import races as RA
+    races = []
+    if not season:
+        for sec in ticked:
+            sec_ids = m[m.section == sec].match_id
+            for r in RA.races(career, sec_ids, race_label(sec)).itertuples():
+                races.append(dict(section=sec, text=r.text, close=bool(r.close), leader=r.leader,
+                                  runners=r.runners, what=r.what, landmark=int(r.landmark)))
+    out["races"] = dict(rows=races, note=(
+        "Two or more players who've played here in the last year, closing on the same landmark (a round thousand runs or "
+        f"fifty wickets that fewer than {RA.RARE} players have reached here), and who gets there first at the rate "
+        f"they're going (their runs or wickets a match over their last {RA.PACE_GAMES} matches here). 🏁 close: the "
+        f"first two need {RA.CLOSE_GAMES} matches or fewer."), none=(
+        "No races here right now." if not season else "Races are for the whole career: clear the season to see them."))
     # on pace for: one competition, its season still going
     out["pace"] = None
     if len(ticked) == 1 and not season:

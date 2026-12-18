@@ -394,3 +394,46 @@ def test_dry_spells_count_the_wait_and_the_longest_ever():
     assert DS.line(dict(r, now=0, longest=1, unit="spells", noun="a wicket")) == \
         "A wicket in their latest spell (their longest wait: 1 spell)."
     assert DS.line(dict(r, never=True, now=8)) == "No fifty yet in 8 innings."
+
+
+# --------------------------------------------------------------------------- 20 milestone races
+def _race_book(n: int = 10, last: int | None = None) -> Book:
+    b = Book()
+    for k in range(n):
+        mid = f"r{k}"
+        b.match(mid, f"2030-0{1 + k // 28}-{1 + k % 28:02d}", "Eng", "Ind", winner="Eng")
+        b.inns(mid, 1, "Eng", "Ind", [("A1", 95, 150, True), ("A2", 90, 140, True)])
+        b.inns(mid, 2, "Ind", "Eng", [("B1", 30, 60, True)])
+    if last is not None:
+        b.match("rz", "2030-03-01", "Eng", "Ind", winner="Eng")
+        b.inns("rz", 1, "Eng", "Ind", [("A1", last, 90, True), ("A2", 0, 3, True)])
+        b.inns("rz", 2, "Ind", "Eng", [("B1", 30, 60, True)])
+    return b
+
+
+def test_a_milestone_race_and_who_gets_there_first_at_their_pace():
+    """Two players closing on a landmark nobody has reached here (A1 950, A2 900 Test runs, 95 and 90 a match):
+    A1 needs 1 more match, A2 2, so it's close; a third far off isn't in it. Then A1 passes 1,000 with A2 on 900:
+    the race is won, and said so."""
+    from ccstats import races as RA
+    c = _career(_race_book())
+    d = RA.races(c, c.matches.match_id, "Test")
+    assert len(d) == 1 and d.iloc[0].landmark == 1000 and d.iloc[0].leader == "A1" and d.iloc[0].close
+    assert [(x["player"], x["total"], x["need"], x["games"]) for x in d.iloc[0].runners] == \
+        [("A1", 950, 50, 1), ("A2", 900, 100, 2)]
+    assert d.iloc[0].text == ("Race to 1,000 Test runs: A1 950 v A2 900. At their usual pace (A1 about 1 more match; "
+                              "A2 about 2 more matches), A1 gets there first.")
+    c = _career(_race_book(last=60))
+    assert RA.won_now(c, c.matches.match_id, "rz", "Test") == ["A1 wins the race to 1,000 Test runs (A2 is on 900)"]
+    assert RA.won_now(c, c.matches.match_id, "r3", "Test") == []
+
+
+def test_no_race_to_a_landmark_many_have_reached():
+    """1,000 County Championship runs is no race: a landmark RARE or more players have reached here isn't one."""
+    from ccstats import races as RA
+    b = _race_book()
+    for k, p in enumerate(["C1", "C2", "C3", "C4", "C5"]):
+        b.match(f"old{k}", f"2029-06-{k + 1:02d}", "Eng", "Ind", winner="Eng")
+        b.inns(f"old{k}", 1, "Ind", "Eng", [(p, 1200, 1500, True)])
+    c = _career(b)
+    assert RA.races(c, c.matches.match_id, "Test").empty

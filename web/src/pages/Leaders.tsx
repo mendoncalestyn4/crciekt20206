@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { dayY } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { get, type HallPage, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
-import { Drop, Explain, MatchLink, Missing, Pick, Tile } from "../kit/base";
+import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
+import { Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile } from "../kit/base";
 import { DotSpread, PaceBars, RankBars, RecordSteps, TimeLines } from "../kit/leaders";
 import { BestTable } from "../kit/match";
 import { StrengthPanel, Streaks } from "../kit/season";
@@ -192,6 +192,9 @@ export function Records() {
               <Explain is_={p.is_} best={p.best} best_label={p.best_label} best_id={p.best_id} for_={p.for_ ?? ""} /></>}</div>))}</div>
           <div className="note">{d.pace.note}</div>
         </Tile>}
+        {d.races && <Tile span={12} title="🏁 Races" right="closing on the same landmark" note={<p>{d.races.note}</p>}>
+          {d.races.rows.length ? d.races.rows.map((r) => <RaceRow key={`${r.section}|${r.what}|${r.landmark}`} r={r} several={d.ticked.length > 1} />)
+            : <div className="plain">{d.races.none}</div>}</Tile>}
         {(d.groups ?? []).map((g) => <RecordGroup key={g.group} g={g} keep={keep} where={d.where} />)}
         {d.stands && d.stands.length > 0 && <Tile span={12} title="The best stand for each wicket" right="click a wicket for its top 5" note={NL.stands(d)}>
           <div className="scrollx"><table className="c"><thead><tr><th>Wicket</th><th className="r">Stand</th><th>Batters</th><th>Team</th><th>Against</th><th>Date</th><th /></tr></thead>
@@ -437,5 +440,20 @@ export function HallOfFame() {
         </Tile>}
       </div>
     </>
+  );
+}
+
+/** One milestone race: the landmark, each runner with their total, what they still need and the matches it takes at
+ *  their pace, the one there first lit. */
+function RaceRow({ r, several }: { r: Race; several: boolean }) {
+  const unit = r.what === "runs" ? "runs" : "wickets";
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div className="plain"><b>{r.close ? "🏁 " : ""}Race to {r.landmark.toLocaleString("en-GB")} {unit}</b>{several ? ` · ${r.section}` : ""}</div>
+      <table className="c"><tbody>{r.runners.map((x) => (
+        <tr key={x.player} className={x.player === r.leader ? "hi" : undefined}><td><Logo team={x.team} size={20} /> <PName p={x.player} px={18} /></td>
+          <td className="r"><span className="tn">{x.total.toLocaleString("en-GB")}</span></td>
+          <td><span className="how">needs {x.need.toLocaleString("en-GB")}{x.games != null ? `: about ${x.games} more match${x.games === 1 ? "" : "es"} at their pace` : ": no recent " + unit}</span></td></tr>))}</tbody></table>
+    </div>
   );
 }
