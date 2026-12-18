@@ -2,8 +2,8 @@
 // the player of the match, the report and its excitement rating, the win chance through the match, your side's best
 // and worst, your notes, the scorecard one innings at a time, and every innings wicket by wicket.
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { get, type BestGames, type Finder, type MatchPage, remember } from "../api";
 import { Drop, Explain, Logo, Missing, Name, Pick, PName, Tile } from "../kit/base";
 import { MatchSummary, Scorecard } from "../kit/blocks";
@@ -101,6 +101,13 @@ export function MatchView() {
   const setTab = (i: number) => { const p = new URLSearchParams(params); if (i) p.set("view", VIEWS[i]!); else p.delete("view"); setParams(p); };
   const q = useQuery({ queryKey: ["match", pick], queryFn: () => get<MatchPage>(`/api/match/${encodeURIComponent(pick)}`), retry: false });
   useReady(Boolean(q.data || q.error), `${pick}|${tab}`);
+  // opened from the Inbox's "How the plan went" (#plan): straight to the plan review, once the match is in
+  const hash = useLocation().hash;
+  useEffect(() => {
+    if (hash !== "#plan" || !q.data) return;
+    const wait = window.setTimeout(() => document.getElementById("plan")?.scrollIntoView({ block: "start" }), 120);
+    return () => window.clearTimeout(wait);
+  }, [hash, q.data]);
   if (q.error) return <><Head title="Matches" crumb="No such match" /><div className="grid"><Tile span={12}><Missing why={String(q.error)} />
     <Link className="btn quiet" to={`/matches${keep}`}>Find a match</Link></Tile></div></>;
   if (!q.data) return <><Head title="Matches" crumb="Opening the match…" /><div className="empty">Working out the match…</div></>;
@@ -160,17 +167,23 @@ export function MatchView() {
               <div className="note">By match impact (as on the player pages): runs, with a strike-rate part in white-ball cricket; wickets worth the
                 competition's runs per wicket, with an economy part (no fielding is counted). Did least: of those who batted in the top seven or bowled.</div>
             </Tile>))}
-          {(d.plans ?? []).map((p) => (
-            <Tile span={12} key={`plan-${p.team}`} title={`📋 ${p.team}: how the plan went`} right={p.line ? `${p.hits} of ${p.judged} calls went its way` : undefined}
+          {(d.plans ?? []).map((p, k) => (
+            <Tile span={12} key={`plan-${p.team}`} id={k === 0 ? "plan" : undefined} title={`📋 ${p.team}: how the plan went`} right={p.line ? `${p.hits} of ${p.judged} calls went its way` : undefined}
               note={<p>The match plan of Opponent preview as it would have looked before this match (worked out again from this competition's earlier
                 games only), each point against what happened: ✓ went the plan's way, ✗ didn't, · nothing to judge (the plan said either way, or the
-                player didn't play). A batter is got early when out for under {"15 in T20 cricket, 20 in one-day cricket, 25 in multi-day cricket"}; a player
-                who had to prove themselves did so with twice that or 3 wickets (4 in multi-day cricket).</p>}>
+                player didn't play). A batter is got early when out for under {"15 in T20 cricket, 20 in one-day cricket, 25 in multi-day cricket"} (in a
+                two-innings match: out both times for under that in each innings on average), and has hurt you with twice that; a player who had to
+                prove themselves did so with an innings of twice that or 3 wickets (4 in multi-day cricket), and didn't with an innings out for under
+                it and no wicket (a low score not out is neither). Under each call that didn't work: what went wrong and how to do better.</p>}>
               {p.none ? <div className="plain">{p.none}</div> : <>
                 <div className="plain"><b><T>{p.line ?? ""}</T></b></div>
-                <table className="c plan-review"><thead><tr><th></th><th>The plan</th><th>Said</th><th>What happened</th></tr></thead><tbody>
-                  {(p.points ?? []).map((x, i) => <tr key={`${x.what}-${i}`}><td className={`mk ${x.mark === "✓" ? "ok" : x.mark === "✗" ? "bad" : ""}`}>{x.mark}</td>
-                    <td>{x.what}</td><td><T>{x.said}</T></td><td><T>{x.went}</T></td></tr>)}</tbody></table></>}
+                {([["✗", "Didn't work · and how to do better"], ["✓", "Worked"], ["·", "Nothing to judge"]] as const).map(([mk, head]) => {
+                  const rows = (p.points ?? []).filter((x) => x.mark === mk);
+                  return rows.length ? <div key={mk} style={{ marginTop: 10 }}><div className="glabel">{head} ({rows.length})</div>
+                    <table className="c plan-review"><thead><tr><th></th><th>The plan</th><th>Said</th><th>What happened</th></tr></thead><tbody>
+                      {rows.map((x, i) => <tr key={`${x.what}-${i}`}><td className={`mk ${x.mark === "✓" ? "ok" : x.mark === "✗" ? "bad" : ""}`}>{x.mark}</td>
+                        <td>{x.what}</td><td><T>{x.said}</T></td><td><T>{x.went}</T>{x.tip && <div className="how" style={{ marginTop: 4 }}>💡 <T>{x.tip}</T></div>}</td></tr>)}</tbody></table></div> : null;
+                })}</>}
             </Tile>))}
         </>}
         {tab === 1 && <Scorecard m={m} />}

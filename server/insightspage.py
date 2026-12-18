@@ -655,7 +655,6 @@ def _rain_games(career, sec, mine, fits=None) -> dict:
 def _predictions(career, sec, mine, fits=None) -> dict:
     """The prediction record (idea 5): the team ratings' chances against what happened, and your match plans."""
     from ccstats import bigpicture as BP
-    from ccstats import rankings as R
     p = BP.prediction_bands(career, sec)
     tiles = []
     if not p["games"]:
@@ -664,7 +663,7 @@ def _predictions(career, sec, mine, fits=None) -> dict:
         rows = [[r["band"], r["games"], _pc(r["said"]), _pc(r["happened"])] for r in p["rows"]]
         tiles.append(_tile("The chances against what happened", [
             f"The favourite (the side with the better chance before the game) won {p['right']:.0f}% of the {p['games']:,} "
-            f"games with a winner in {sec}.", R.chance_line(career, sec)],
+            f"games with a winner in {sec}."],
             table(["The favourite's chance", "Games", "Said (on average)", "Happened"], rows, num={1, 2, 3}),
             note="Each game's chance is the one the site would have given before it: the team ratings as they stood, "
                  "weighed for how well they'd predicted results in this competition up to that year. When 'said' and "

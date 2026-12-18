@@ -657,6 +657,7 @@ def _games(career, ids):
 
 def how_they_win(career, section, season, team, venue) -> dict:
     ids, here, tids, _, base_kind = where(career, section, season, team, venue)
+    section_raw = section
     section = named(section)
     games_all = _games(career, ids)
     multi = TP.is_multi(games_all)
@@ -690,12 +691,18 @@ def how_they_win(career, section, season, team, venue) -> dict:
         from ccstats import recipe as RCP
         rows = kept(career, ("recipe_t", tuple(tids), team), lambda: RCP.recipe(career, tids, team))
         title = "Their winning recipe"
+        every = ""
+        if not rows and season not in ("", "All seasons"):
+            # one season is rarely 10 games each way: then every season of the competitions picked, and said so
+            _, _, all_tids, _, _ = where(career, section_raw, "", team, venue)
+            rows = kept(career, ("recipe_t", tuple(all_tids), team), lambda: RCP.recipe(career, all_tids, team))
+            every = f" (every season: {season} alone has too few games)"
         if not rows:
             return dict(title=title, none=f"Fewer than {RCP.RECIPE_MIN} games each way for any ingredient yet.")
         out = table(["Ingredient", "Won with it", "Games", "Won without", "Games", "Difference"],
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
                       f"{r['diff']:+.0f} pts"] for r in rows], num={1, 2, 3, 4, 5})
-        out.update(title=title, right=f"{team}: what changes their results most in {section}",
+        out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",
                    note=f"Each of {team}'s games here with a result (draws count as not won), split by whether it "
                         f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "
                         "first-innings total here; extras are counted against the usual for a side here.")

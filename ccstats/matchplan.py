@@ -680,8 +680,24 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     points: list[dict] = []
     res = "won" if r.winner == team else "lost" if r.winner == opp else "drawn" if r.result_type == "draw" else "tied"
 
-    def point(what: str, said: str, went: str, mark: str):
-        points.append(dict(what=what, said=said, went=went, mark=mark))
+    def point(what: str, said: str, went: str, mark: str, tip: str = ""):
+        points.append(dict(what=what, said=said, went=went, mark=mark, tip=tip))
+
+    def nemesis(p: str) -> str:
+        """Your bowlers who have got `p` out most here before this match (the owner, 18 December: "how can I improve
+        it"), as words."""
+        bb = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.player == p) & career.batting.out]
+        mine_bowlers = set(career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.team == team)].player)
+        n = bb[bb.bowler.isin(mine_bowlers)].bowler.value_counts().head(2)
+        if len(n):
+            return (f"Your bowlers who have got {p} out most here: "
+                    + ", ".join(f"{b} ({_times(k)})" for b, k in n.items())
+                    + f": have them ready when {p} comes in.")
+        inns = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.player == p)
+                              & career.batting.did_bat & (career.batting.opposition == team)]
+        outs = int(inns.out.sum())
+        return (f"None of your bowlers has got {p} out here yet" + (f": {p} averages {inns.runs.sum() / outs:.0f} against you."
+                                                                     if outs else "."))
 
     # the toss
     t = toss(career, ids, team, opp)[venue]
@@ -691,23 +707,52 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     else:
         followed = (t["call"] == "bat") == bf
         call = "Bat first" if t["call"] == "bat" else "Bowl first"
+        g = t.get("ground", {})
+        tip = ""
+        if followed and res == "lost":
+            tip = (f"The call leaned {abs(t['lean']):.0f} points toward {'batting' if t['call'] == 'bat' else 'bowling'} first "
+                   f"(your record, theirs" + (f", and these grounds, where batting first won {g['pct']:.0f}% of {g['played']}"
+                                              if g.get("pct") is not None else "") + "). One loss doesn't overturn it; "
+                   "if the toss call keeps failing (How your plans have gone, in Opponent preview), go the other way.")
+        elif not followed and res == "lost":
+            tip = f"Not as the plan said, and {team} lost: next time, {call.lower()}."
         point("Toss", f"{call}.", f"{team} {'batted' if bf else 'bowled'} first ({'as the plan said' if followed else 'not as the plan said'}) "
-                                  f"and {res}.", "✓" if followed and res == "won" else "✗" if followed and res == "lost" else "·")
+                                  f"and {res}.", "✓" if followed and res == "won" else "✗" if followed and res == "lost" else "·", tip)
     # the score to make / keep them to
     inn = career.innings[career.innings.match_id == match_id]
     first = inn[inn.innings_no == 1]
     total = int(first.runs.iloc[0]) if len(first) else None
+    first_bat = career.batting[(career.batting.match_id == match_id) & (career.batting.innings_no == 1)
+                               & career.batting.did_bat].sort_values("position")
+
+    def short_tip(target: int) -> str:
+        """Batting first and short: how the innings went (the owner, 18 December: "how can I improve it")."""
+        top = first_bat.head(3)
+        best = first_bat.sort_values("runs", ascending=False).head(1)
+        tops = ", ".join(f"{x.player} {int(x.runs)}{'' if x.out else '*'}" for x in top.itertuples())
+        start = (" The start cost you: the top three made under a third of the runs." if top.runs.sum() < total / 3 else
+                 " The top three did their share: the middle and lower order were short.")
+        return (f"{target - total} short of {target}. The top three: {tops}."
+                + (f" {best.player.iloc[0]} top-scored with {int(best.runs.iloc[0])}." if len(best) else "") + start)
+
+    def over_tip(limit: int) -> str:
+        """Bowling first and they made too many: who did it, and who of yours gets them out."""
+        best = first_bat.sort_values("runs", ascending=False).head(1)
+        if best.empty:
+            return f"{total - limit} over the {limit}."
+        p, runs = best.player.iloc[0], int(best.runs.iloc[0])
+        return f"{total - limit} over the {limit}: {p} made {runs}. " + nemesis(p)
     if total is not None:
         if kind == "multi":
             s = scores_multi(career, ids, team, opp)[venue]
             if bf and s["won_with"] is not None:
                 ok = total >= s["won_with"]
                 point("Score to make", f"About {s['won_with']:.0f} in the first innings (what won batting first there).",
-                      f"{team} made {total}.", "✓" if ok else "✗")
+                      f"{team} made {total}.", "✓" if ok else "✗", "" if ok else short_tip(int(round(s["won_with"]))))
             elif not bf and s["lost_with"] is not None:
                 ok = total <= s["lost_with"]
                 point("Total to keep them to", f"Under {s['lost_with']:.0f} in their first innings.", f"{opp} made {total}.",
-                      "✓" if ok else "✗")
+                      "✓" if ok else "✗", "" if ok else over_tip(int(round(s["lost_with"]))))
         elif fit_for is not None:
             from .aim import LENGTH
             sl = scores_limited(fit_for(LENGTH.get(r.format, "t20")), r.section, team, opp).get(venue)
@@ -715,11 +760,11 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
                 if bf:
                     ok = total >= sl["even"]
                     point("Score to make", f"{sl['even']} for an even game, {sl['seventy']} for a 70% chance.",
-                          f"{team} made {total}.", "✓" if ok else "✗")
+                          f"{team} made {total}.", "✓" if ok else "✗", "" if ok else short_tip(int(sl["even"])))
                 else:
                     ok = total < sl["keep_even"]
                     point("Total to keep them to", f"Under {sl['keep_even']} for an even chase, {sl['keep_seventy']} for a 70% chance.",
-                          f"{opp} made {total}.", "✓" if ok else "✗")
+                          f"{opp} made {total}.", "✓" if ok else "✗", "" if ok else over_tip(int(sl["keep_even"])))
     # their batters to get early, and their weakest
     bar = EARLY[kind]
     b = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]
@@ -734,8 +779,14 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
             if x.empty:
                 point(label, f"Get {p} {want}.", f"{p} didn't bat (or didn't play).", "·")
                 continue
-            got = bool((x.out & (x.runs < bar)).all())
-            point(label, f"Get {p} early.", f"{p} made {said}.", "✓" if got else "✗" if x.runs.max() >= 2 * bar else "·")
+            # judged on the whole match against the bar for each innings (a two-innings batter has two chances to
+            # hurt you and two to be got, so 171 & 8 failed, 12 & 29 worked; one innings: out under the bar worked,
+            # twice the bar failed)
+            n, runs = len(x), int(x.runs.sum())
+            got = bool(x.out.all()) and runs < bar * n
+            failed = not got and runs >= 2 * bar * n
+            point(label, f"Get {p} early.", f"{p} made {said}.", "✓" if got else "✗" if failed else "·",
+                  nemesis(p) if failed else "")
     # your players who had to prove themselves
     pr = must_prove(career, ids, team)
     w = career.bowling[(career.bowling.match_id == match_id) & (career.bowling.balls > 0)]
@@ -747,8 +798,12 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
             continue
         bits = ([f"made {said}"] if len(x) else []) + ([f"took {int(y.wickets.sum())}/{int(y.runs.sum())}"] if len(y) else [])
         good = (len(x) and x.runs.max() >= 2 * bar) or (len(y) and y.wickets.sum() >= (3 if kind != "multi" else 4))
-        bad = (len(x) == 0 or x.runs.max() < bar) and (len(y) == 0 or y.wickets.sum() == 0)
-        point("Had to prove themselves", f"{p}.", f"{p} {' and '.join(bits)}.", "✓" if good else "✗" if bad else "·")
+        # a low score not out (a few at the end, or the chase won) isn't a failure; it needs an innings out under the
+        # bar and nothing better, and no wicket from any bowling
+        bad = (not good and len(x) > 0 and bool((x.out & (x.runs < bar)).any()) and x.runs.max() < bar
+               and (len(y) == 0 or y.wickets.sum() == 0)) or (not good and len(x) == 0 and len(y) > 0 and y.wickets.sum() == 0)
+        point("Had to prove themselves", f"{p}.", f"{p} {' and '.join(bits)}.", "✓" if good else "✗" if bad else "·",
+              (f"{p} didn't take the chance. My team → Scouting lists who could come in." if bad else ""))
     # the suggested XI against the side picked
     xi = suggested_xi(career, ids, team)
     if xi["xi"]:
@@ -761,3 +816,64 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
                 line=(f"{hits} of {len(judged)} call{'' if len(judged) == 1 else 's'} the plan made went its way" if judged
                       else "No call of the plan to judge")
                 + f"; {team} {res}.")
+
+
+# --------------------------------------------------------------------------- how your plans have gone (18 December)
+PLAN_RECORD_GAMES = 5
+PLAN_TIPS = 4
+PLAN_KINDS = ["Toss", "Score to make", "Total to keep them to", "Their key batters", "Their weakest batters",
+              "Had to prove themselves"]
+
+
+def plans_record(career, ids, team: str, fit_for=None, last: int = PLAN_RECORD_GAMES) -> dict | None:
+    """The owner, 18 December: "make it like I can click and find which plans worked and which failed and how can I
+    improve it". The side's last `last` games here, each plan against what happened (plan_review: the same games
+    the Inbox's "How the plan went" judges): each game's calls, the record for each kind of call (worked, failed), and
+    the things to change (the newest failed call's tip of each kind, the kinds failing most first). None when
+    there's nothing to judge."""
+    m = career.matches[career.matches.match_id.isin(set(ids)) & ((career.matches.home == team) | (career.matches.away == team))]
+    m = m[m.result_type != "no result"].sort_values(["date", "match_id"]).tail(last)
+    games, kinds, failed_tips = [], {k: [0, 0] for k in PLAN_KINDS}, {k: [] for k in PLAN_KINDS}
+    for r in m.iloc[::-1].itertuples():
+        pv = plan_review(career, r.match_id, team, fit_for)
+        if not pv or not pv["judged"]:
+            continue
+        games.append(dict(match_id=r.match_id, date=f"{r.date:%d %b %Y}", opp=pv["opp"], result=pv["result"],
+                          hits=pv["hits"], judged=pv["judged"],
+                          worked=[p["what"] for p in pv["points"] if p["mark"] == "✓"],
+                          failed=[p["what"] for p in pv["points"] if p["mark"] == "✗"]))
+        when = f"v {pv['opp']}, {r.date:%d %b %Y}"
+        flat = []
+        for p in pv["points"]:
+            if p["what"] in kinds and p["mark"] in ("✓", "✗"):
+                kinds[p["what"]][0 if p["mark"] == "✓" else 1] += 1
+            if p["mark"] == "✗" and p.get("tip") and p["what"] in kinds:
+                flat.append(p)
+        # the players who didn't take their chance in one game: one line, not one each
+        proved = [p for p in flat if p["what"] == "Had to prove themselves"]
+        if proved:
+            names = [p["said"].rstrip(".") for p in proved]
+            failed_tips["Had to prove themselves"].append(dict(
+                what="Had to prove themselves", when=when,
+                tip=f"{_and(names)} didn't take the chance. My team → Scouting lists who could come in."))
+        for p in flat:
+            if p["what"] != "Had to prove themselves":
+                failed_tips[p["what"]].append(dict(what=p["what"], when=when, tip=p["tip"]))
+    if not games:
+        return None
+    rows = [dict(what=k, worked=v[0], failed=v[1]) for k, v in kinds.items() if v[0] + v[1]]
+    weakest = sorted((r for r in rows if r["failed"] > r["worked"]), key=lambda r: r["worked"] - r["failed"])
+    # the things to change: the newest tip of each kind that failed, the kinds failing most first (one each, so a game
+    # where three things went wrong doesn't crowd out the rest)
+    order = sorted((r for r in rows if r["failed"]), key=lambda r: (r["worked"] - r["failed"], PLAN_KINDS.index(r["what"])))
+    tips = [failed_tips[r["what"]][0] for r in order if failed_tips[r["what"]]][:PLAN_TIPS]
+    return dict(games=games, kinds=rows, tips=tips,
+                weakest=[f"{r['what']}: {r['failed']} of {r['worked'] + r['failed']} failed" for r in weakest[:2]])
+
+
+def _times(k: int) -> str:
+    return "once" if k == 1 else "twice" if k == 2 else f"{k} times"
+
+
+def _and(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]

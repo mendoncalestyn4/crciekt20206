@@ -107,6 +107,8 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
           {b.h2h_short.last5 && <Lamps seq={b.h2h_short.last5 as Outcome[]} />}</div></>}
       <button className="btn quiet sm" onClick={() => toTab("Head to head")}>Every meeting and who gets whom out →</button></Tile>}
 
+    {/* how your plans have gone (your request of 18 December): which calls worked, which failed, what to change */}
+    {me && b.plans_record && <PlansRecord r={b.plans_record} me={me} keep={keep} />}
     {/* last time v them (your request of 18 December) */}
     {me && b.last_time && <LastTimeTile t={b.last_time} me={me} opp={d.opp} keep={keep} />}
     {/* 11. the series */}
@@ -153,6 +155,33 @@ function LastTimeTile({ t, me, opp, keep }: { t: LastTime; me: string; opp: stri
           <table className="c"><tbody>{t.theirs.map((r) => row(r))}</tbody></table></div>
       </div>
       <div className="field">{t.games.map((id, i) => <Link key={id} className="lk" to={`/matches/${id}${keep}`}>Game {i + 1} →</Link>)}</div>
+    </Tile>
+  );
+}
+
+/** How your plans have gone (your request of 18 December): your last games here, each plan against what happened
+ *  (open any for every call, sorted into worked and failed with how to do better), the record of each kind of call,
+ *  and the things to change. */
+function PlansRecord({ r, me, keep }: { r: NonNullable<PreviewPage["body"]>["plans_record"] & object; me: string; keep: string }) {
+  const hits = r.games.reduce((a, g) => a + g.hits, 0), judged = r.games.reduce((a, g) => a + g.judged, 0);
+  return (
+    <Tile span={12} title={`📋 How your plans have gone · ${me}`} right={`${hits} of ${judged} calls worked in the last ${r.games.length} games`}
+      note={<p>Your last {r.games.length} games here, each match plan as it stood before the game (worked out again from the games before it) against what happened: ✓ a call that worked, ✗ one that didn't. Open a game for every call, sorted into what worked and what didn't, with how to do better under each one that failed. The record by kind of call shows which parts of the plan to trust and which to rethink.</p>}>
+      <div className="row2" style={{ gap: 26, flexWrap: "wrap", alignItems: "flex-start" }}>
+        <div style={{ flex: "3 1 520px" }}><div className="glabel">Game by game</div>
+          <table className="c"><tbody>{r.games.map((g) => (
+            <tr key={g.match_id}><td><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>v {g.opp} · {g.date}</Link><div className="how">{me} {g.result}</div></td>
+              <td className="r"><span className="tn"><b>{g.hits}</b></span><small> of {g.judged}</small></td>
+              <td><span className="how">{g.failed.length ? `✗ ${g.failed.join(", ")}` : "every call worked"}</span></td>
+              <td className="r"><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>every call →</Link></td></tr>))}</tbody></table></div>
+        <div style={{ flex: "2 1 320px" }}><div className="glabel">By kind of call</div>
+          <table className="c"><thead><tr><th>Call</th><th className="r">Worked</th><th className="r">Failed</th></tr></thead><tbody>{r.kinds.map((k) => (
+            <tr key={k.what} className={k.failed > k.worked ? "dimrow" : undefined}><td>{k.what}</td><td className="r"><span className="tn">{k.worked}</span></td>
+              <td className="r"><span className="tn">{k.failed}</span></td></tr>))}</tbody></table></div>
+      </div>
+      {(r.weakest.length > 0 || r.tips.length > 0) && <div style={{ marginTop: 10 }}><div className="glabel">What to change</div>
+        {r.weakest.map((x) => <div key={x} className="plain">⚠️ <T>{x}</T>: rethink this part of the plan.</div>)}
+        {r.tips.map((x) => <div key={`${x.what}|${x.when}`} className="plain" style={{ marginTop: 4 }}>💡 <b>{x.what}</b> <span className="how">({x.when})</span>: <T>{x.tip}</T></div>)}</div>}
     </Tile>
   );
 }

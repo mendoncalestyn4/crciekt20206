@@ -12,7 +12,6 @@ Each competition on its own; formats are never mixed."""
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from .stats import a_an

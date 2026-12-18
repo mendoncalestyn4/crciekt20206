@@ -316,6 +316,15 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                     games=s["games"], momentum=mom)
     part("series", series)
 
+    # ---- how your plans have gone (the owner, 18 December): your last games here, which calls worked and which
+    #      failed, and what to change
+    def plans_record():
+        if not me or not one:
+            return None
+        return kept(career, ("mp_plans_record", tuple(ids), me),
+                    lambda: MP.plans_record(career, ids, me, aim_fits(career)))
+    part("plans_record", plans_record)
+
     # ---- last time v them (the owner's request of 18 December): who played best when you last met
     def last_time():
         if not me or not one:

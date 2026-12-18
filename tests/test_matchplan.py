@@ -278,3 +278,107 @@ def test_sides_with_little_cricket_never_break_the_plan_or_the_squad(career):
         for r in m.sort_values("date").itertuples():
             for side in (r.home, r.away):
                 MP.plan_review(career, r.match_id, side)     # never fails, whatever the sides have played
+
+
+def _fits(career):
+    from ccstats import aim as AIM
+    fits = {}
+    return lambda n: fits.setdefault(n, AIM.model(career, n))
+
+
+def test_every_call_that_failed_says_how_to_do_better_and_judges_fairly(career):
+    """The owner, 18 December: "make it like I can click and find which plans worked and which failed and how can I
+    improve it". Every review of every side in every competition: a call that failed (their batters, the score, the
+    total, the players who had to prove themselves) always carries a tip, and no other call does (but the toss when
+    the side went against the plan and lost: next time, the plan's call). The whole kind of
+    the unfair judgement found on the owner's save (a two-innings batter judged failed for one big innings even when
+    the other was a duck, and never got unless both innings were): every batter is judged on the whole match against
+    the bar for each innings, and a low score not out is never a failure."""
+    fit_for = _fits(career)
+    tipped = {"Score to make", "Total to keep them to", "Their key batters", "Their weakest batters", "Had to prove themselves"}
+    seen = {"✗": 0, "multi": 0}
+    for sec in career.matches.section.unique():
+        ids, m = _sec(career, sec)
+        for r in m.sort_values("date").tail(12).itertuples():
+            for side in (r.home, r.away):
+                pv = MP.plan_review(career, r.match_id, side, fit_for)
+                if not pv:
+                    continue
+                kind = MP.KIND.get(r.format, "t20")
+                bar = MP.EARLY[kind]
+                b = career.batting[(career.batting.match_id == r.match_id) & career.batting.did_bat]
+                for p in pv["points"]:
+                    if p["mark"] == "✗" and p["what"] in tipped:
+                        assert p["tip"], p
+                        seen["✗"] += 1
+                    if p["mark"] != "✗":     # the one other tip: the toss went against the plan and the game was lost
+                        assert not p["tip"] or (p["what"] == "Toss" and "not as the plan said" in p["went"]
+                                                and pv["result"] == "lost"), p
+                    if p["what"] in ("Their key batters", "Their weakest batters") and p["mark"] != "·":
+                        name = p["said"][len("Get "):-len(" early.")]
+                        x = b[b.player == name]
+                        n, runs = len(x), int(x.runs.sum())
+                        want = "✓" if x.out.all() and runs < bar * n else "✗" if runs >= 2 * bar * n else "·"
+                        assert p["mark"] == want, (p, list(x.runs), list(x.out))
+                        seen["multi"] += n > 1
+                    if p["what"] == "Had to prove themselves" and p["mark"] == "✗":
+                        x = b[b.player == p["said"].rstrip(".")]
+                        assert x.empty or bool((x.out & (x.runs < bar)).any()), p    # never for low scores not out
+    assert seen["✗"] and seen["multi"]
+
+
+def test_how_your_plans_have_gone_counts_every_call_of_the_last_games(career):
+    """The Opponent preview's "How your plans have gone": the side's last five games here, newest first, each game's
+    calls as its review marks them; the record by kind is the sum of those; the things to change are one tip per kind
+    that failed, the kinds failing most first, each naming its game."""
+    fit_for = _fits(career)
+    seen = 0
+    for sec in career.matches.section.unique():
+        ids, m = _sec(career, sec)
+        team = m.home.value_counts().index[0]
+        r = MP.plans_record(career, ids, team, fit_for)
+        if r is None:
+            continue
+        seen += 1
+        mine = m[((m.home == team) | (m.away == team)) & (m.result_type != "no result")].sort_values(["date", "match_id"])
+        assert 0 < len(r["games"]) <= MP.PLAN_RECORD_GAMES
+        assert [g["match_id"] for g in r["games"]] == [x for x in mine.match_id.iloc[::-1].head(MP.PLAN_RECORD_GAMES)
+                                                       if (MP.plan_review(career, x, team, fit_for) or {}).get("judged")]
+        count = {}
+        for g in r["games"]:
+            pv = MP.plan_review(career, g["match_id"], team, fit_for)
+            assert (g["hits"], g["judged"]) == (pv["hits"], pv["judged"])
+            assert g["worked"] == [p["what"] for p in pv["points"] if p["mark"] == "✓"]
+            assert g["failed"] == [p["what"] for p in pv["points"] if p["mark"] == "✗"]
+            for p in pv["points"]:
+                if p["what"] in MP.PLAN_KINDS and p["mark"] != "·":
+                    count.setdefault(p["what"], [0, 0])[p["mark"] == "✗"] += 1
+        assert {k["what"]: [k["worked"], k["failed"]] for k in r["kinds"]} == count
+        assert [k["what"] for k in r["kinds"]] == [k for k in MP.PLAN_KINDS if k in count]
+        kinds = [t["what"] for t in r["tips"]]
+        assert len(kinds) == len(set(kinds)) <= MP.PLAN_TIPS
+        order = {k["what"]: k["worked"] - k["failed"] for k in r["kinds"]}
+        assert [order[k] for k in kinds] == sorted(order[k] for k in kinds)
+        for t in r["tips"]:
+            assert t["tip"] and t["when"].startswith("v ") and count[t["what"]][1] > 0
+        for w in r["weakest"]:
+            what, rest = w.split(": ")
+            assert count[what][1] > count[what][0] and rest == f"{count[what][1]} of {sum(count[what])} failed"
+    assert seen
+    assert MP.plans_record(career, [], "Nobody") is None
+
+
+def test_the_preview_shows_how_your_plans_have_gone_for_your_side_only(career):
+    """Opponent preview → Match plan: "How your plans have gone" is the record of the side picked as yours, in one
+    format; none without a side of yours or with formats combined."""
+    from server import matchplanpage as MPP
+    from server.cache import aim_fits
+    ids, m = _sec(career, "ODIs")
+    me = m.home.value_counts().index[0]
+    opp = next(t for t in m.away.value_counts().index if t != me)
+    out = MPP.match_plan(career, ids, me, opp, "", None, None)
+    assert out["plans_record"] == MP.plans_record(career, ids, me, aim_fits(career))
+    assert out["plans_record"] and out["plans_record"]["games"]
+    assert MPP.match_plan(career, ids, "", opp, "", None, None)["plans_record"] is None
+    both = list(career.matches[career.matches.section.isin(["ODIs", "Tests"])].match_id)
+    assert MPP.match_plan(career, both, me, opp, "", None, None)["plans_record"] is None

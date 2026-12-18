@@ -155,7 +155,7 @@ export type Wickets = { innings: { innings_no: number; team: string; total: stri
   par: { wicket: number; par: number; innings: number }[] | null; section: string; shows: string; for_: string;
   is_: string; best: string; best_label: string; best_id?: string };
 export type PlanReview = { team: string; opp?: string; none?: string; line?: string; hits?: number; judged?: number;
-  points?: { what: string; said: string; went: string; mark: string }[] };
+  points?: { what: string; said: string; went: string; mark: string; tip?: string }[] };
 export type MatchPage = {
   id: string; kicker: string; name: string; series: string; date: string; section: string; event: string; stage: string;
   home: string; away: string; home_score: string; away_score: string; result: string; player_of_match: string; rain: string; corrected?: string[]; guessed?: string[];
@@ -459,6 +459,9 @@ export type PreviewBody = {
   h2h_short?: { none?: string; line?: string; last5?: string[] } | null;
   ideas?: { none?: string; groups?: { title: string; lines: string[] }[] } | null;
   series?: { live: boolean; line: string; games: string[]; momentum?: string } | null;
+  /** your last games here, plan against what happened (the owner, 18 December) */
+  plans_record?: { games: { match_id: string; date: string; opp: string; result: string; hits: number; judged: number; worked: string[]; failed: string[] }[];
+    kinds: { what: string; worked: number; failed: number }[]; tips: { what: string; when: string; tip: string }[]; weakest: string[] } | null;
   /** what a first-innings lead has been worth here, multi-day only (round 8, idea 12) */
   lead_worth?: string | null;
   /** the last time you met them here, for picking the side (server/matchplanpage.py; ccstats/preview.last_time) */

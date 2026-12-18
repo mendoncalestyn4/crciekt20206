@@ -74,8 +74,10 @@ function autoNote(children: ReactNode): ReactNode {
         {t.for_ ? <p>{t.for_}</p> : null}</div>)}</>;
 }
 
-export function Tile({ span, rows, title, right, className, style, children, note }: {
+export function Tile({ span, rows, title, right, className, style, children, note, id }: {
   span: number; rows?: number; title?: ReactNode; right?: ReactNode; className?: string; style?: CSSProperties; children?: ReactNode;
+  /** where a link can open the page at (e.g. #plan) */
+  id?: string;
   /** the full explanation behind the ⓘ beside the title (stage 6: every column and number, with this page's own numbers) */
   note?: ReactNode;
 }) {
@@ -92,7 +94,7 @@ export function Tile({ span, rows, title, right, className, style, children, not
     savePicture(el, slugOf(el.querySelector(".tl")?.textContent ?? "chart")).catch(() => null).finally(() => setSaving(false));
   };
   return (
-    <div ref={box} className={`t ${className ?? ""}`} style={{ gridColumn: `span ${span}`, ...(rows ? { gridRow: `span ${rows}` } : {}), ...style }}>
+    <div ref={box} id={id} className={`t ${className ?? ""}`} style={{ gridColumn: `span ${span}`, ...(rows ? { gridRow: `span ${rows}` } : {}), ...style }}>
       <button className="savepic" onClick={save} title="Save this tile as a picture" aria-label="Save picture">{saving ? "Saving…" : "⤓ Save picture"}</button>
       {/* the ⓘ beside the title, not inside it: the title's own text stays only the title (read by "save picture" and the tests) */}
       {title != null && <div className="tt"><span className="tlw"><span className="tl">{title}</span>{notes && <button className={`nb${open ? " on" : ""}`}

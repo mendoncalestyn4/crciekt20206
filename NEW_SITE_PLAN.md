@@ -1989,3 +1989,14 @@ Tests for every piece: `tests/test_round8.py` (and `tests/test_excitement.py`).
   record, My team), **8 · Your career, wrapped** (Season review).
 - **A whole kind of wording bug** found by the rating's checks ("a eliminator", "a 8-wicket haul"): "a" or "an" is
   worked out before every changing word (`stats.a_an`, `aAn` on the pages), with a check over every sentence.
+- **How your plans have gone** (the owner, 18 December: "make it like I can click and find which plans worked and which
+  failed and how can I improve it"): Opponent preview → Match plan, a tile with your last 5 games there (each plan
+  against what happened), the record of each kind of call (worked, failed) and what to change (one tip per kind that
+  failed, the kinds failing most first) (`ccstats/matchplan.py` `plans_record`). Each game opens its match page at
+  the review, which is sorted into "Didn't work · and how to do better", "Worked" and "Nothing to judge", with a 💡
+  tip under every call that failed (who of your bowlers has got that batter out most; how the innings went when you
+  were short; the next time call of the toss); the Inbox's "How the plan went" links straight there ("every call →").
+  Found on the owner's save and fixed at the root: a two-innings batter was judged failed for one big innings and
+  never got unless out cheaply both times (now the whole match against the bar for each innings), and a low score not
+  out counted as failing to prove oneself. Checked: `tests/test_matchplan.py` (every failed call has a tip, every
+  batter judged by the rule, the record equals the sum of its games' reviews) and the feature sweep on both saves.

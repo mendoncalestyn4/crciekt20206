@@ -451,7 +451,7 @@ function RaceRow({ r, several }: { r: Race; several: boolean }) {
     <div style={{ marginBottom: 12 }}>
       <div className="plain"><b>{r.close ? "🏁 " : ""}Race to {r.landmark.toLocaleString("en-GB")} {unit}</b>{several ? ` · ${r.section}` : ""}</div>
       <table className="c"><tbody>{r.runners.map((x) => (
-        <tr key={x.player} className={x.player === r.leader ? "hi" : undefined}><td><Logo team={x.team} size={20} /> <PName p={x.player} px={18} /></td>
+        <tr key={x.player} className={x.player === r.leader ? "me" : undefined}><td><Logo team={x.team} size={20} /> <PName p={x.player} px={18} /></td>
           <td className="r"><span className="tn">{x.total.toLocaleString("en-GB")}</span></td>
           <td><span className="how">needs {x.need.toLocaleString("en-GB")}{x.games != null ? `: about ${x.games} more match${x.games === 1 ? "" : "es"} at their pace` : ": no recent " + unit}</span></td></tr>))}</tbody></table>
     </div>
