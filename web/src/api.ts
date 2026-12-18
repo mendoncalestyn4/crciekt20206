@@ -159,6 +159,8 @@ export type PlanReview = { team: string; opp?: string; none?: string; line?: str
 export type MatchPage = {
   id: string; kicker: string; name: string; series: string; date: string; section: string; event: string; stage: string;
   home: string; away: string; home_score: string; away_score: string; result: string; player_of_match: string; rain: string; corrected?: string[]; guessed?: string[];
+  /** a multi-day game's first-innings lead and what such leads have been worth (round 8, idea 12) */
+  lead?: string;
   /** the "checked ✓" mark: every sum on the scorecard checked against the others when it was read */
   checked?: { ok: boolean; problems: string[]; checks: string[]; unclear?: string[] };
   source: string; note: string; match: Match; report: string; excitement: Excitement | null; win: WinChance | null; wickets: Wickets;
@@ -452,7 +454,9 @@ export type PreviewBody = {
   prove?: { none?: string; rows?: GridT | null; note?: string } | null;
   h2h_short?: { none?: string; line?: string; last5?: string[] } | null;
   ideas?: { none?: string; groups?: { title: string; lines: string[] }[] } | null;
-  series?: { live: boolean; line: string; games: string[] } | null;
+  series?: { live: boolean; line: string; games: string[]; momentum?: string } | null;
+  /** what a first-innings lead has been worth here, multi-day only (round 8, idea 12) */
+  lead_worth?: string | null;
   /** the last time you met them here, for picking the side (server/matchplanpage.py; ccstats/preview.last_time) */
   last_time?: LastTime | null;
   suggested?: { none?: string; table?: GridT; new_ball?: string[]; openers?: string[]; note?: string } | null;
@@ -543,7 +547,7 @@ export type SeasonPage = { teams: string[]; team: string; tabs: string[]; tab: s
     runs_rank: number; wickets_rank: number; runs_top: string; wickets_top: string }[] };
   calendar?: { view: "season" | "month"; seasons: { key: string; label: string }[]; season: string; months: { key: string; label: string }[];
     month: string; today: string; grid: CalMonth[]; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; best_id?: string; };
-  series?: { none: string; live: (GridT & { note?: string }) | null; done: GridT | null; note?: string; tugs?: (Series & { title: string })[] };
+  series?: { none: string; live: (GridT & { note?: string; momentum?: string[] }) | null; done: GridT | null; note?: string; tugs?: (Series & { title: string })[] };
   progress?: { none: string; rows: { name: string; event: string; season: string; played: string; pct: number | null; stage: string; leader: string }[]; note?: string } };
 
 // ------------------------------------------------------------------ Seasons · Season review and Honours (stage 2)
@@ -635,8 +639,12 @@ export type HallPage = {
 export type InsightSide = { title: string; none?: string; label?: string; value?: string; small?: string; note?: string };
 export type HomeRow = { label: string; section: string; home: number; away: number; other: number; home_text: string; away_text: string; other_text: string };
 export type SeasonChart = { label: string; id: string; dec: number; points: { season: string; v: number; text: string; matches: number }[] } & Three;
+/** One tile of the round-8 Insights tabs (server/insightspage.py _tile): lines, a table, the note under its ⓘ. */
+export type InfoTile = { title: string; lines: string[]; table: GridT | null; note: string; right: string; none: string; span: number };
 export type InsightsPage = {
   choices: { section: string; matches: number }[]; tabs: string[]; tab: string; options?: string[]; section?: string; none?: string;
+  /** the round-8 tabs: first-innings lead, series momentum, rain games, prediction record */
+  tiles?: InfoTile[];
   seasons?: string[]; season?: string; what?: string; score?: number; default?: number; multi?: boolean;
   fading?: { title: string; sub: string; none?: string; note?: string;
     rows?: { player: string; team: string; what: string; now: string; before: string; drop: string; line: string; pick: string }[] };

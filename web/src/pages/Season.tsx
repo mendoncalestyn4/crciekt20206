@@ -73,6 +73,7 @@ export function Season() {
           </Tile>)}
           {sr && (sr.none ? <Tile span={12}><Missing why={sr.none} /></Tile> : <>
             {sr.live && <Tile span={12} title="Still going · each side's chance of winning the series"><Grid t={sr.live} />
+              {sr.live.momentum?.map((x) => <div key={x} className="plain" style={{ marginTop: 6 }}><T>{x}</T></div>)}
               {sr.live.note && <div className="note">{sr.live.note}</div>}</Tile>}
             {(sr.tugs ?? []).map((tg) => <Tile key={tg.id} span={6} title={`${tg.section} · ${tg.team} v ${tg.opp}`}
               right={tg.story.complete ? "finished" : "under way"}>

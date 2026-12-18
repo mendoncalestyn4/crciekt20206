@@ -48,6 +48,7 @@ function Typed({ id, label, value, min, max, set }: { id: string; label: string;
 
 export function Insights() {
   const { career, noCareer, nation } = useShell();
+  const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const t = useTheme();
   const [params] = useSearchParams();
   const go = useNavigate();
@@ -193,6 +194,15 @@ export function Insights() {
             {d.arc_top && <ArcTiles t={d.arc_top} note={d.arc_note} />}
             {d.arc_note && <div className="note" style={{ gridColumn: "span 12" }}>{d.arc_note}</div>}
           </>}
+        </>}
+
+        {/* round 8: first-innings lead, series momentum, rain games, the prediction record */}
+        {d.tiles && <>
+          <Tile span={12} className="pickbar"><div className="drops">{comp}</div></Tile>
+          {d.tiles.map((x) => <Tile key={x.title} span={x.span || 12} title={x.title} right={x.right || undefined} note={x.note ? <p>{x.note}</p> : undefined}>
+            {x.none ? <div className="plain">{x.none}</div> : <>
+              {x.lines.map((l, i) => <div key={i} className="plain" style={{ marginTop: i ? 6 : 0 }}><T>{l}</T></div>)}
+              {x.table && <div style={{ marginTop: x.lines.length ? 10 : 0 }}><Grid t={x.table} keep={keep} /></div>}</>}</Tile>)}
         </>}
       </div>
     </>

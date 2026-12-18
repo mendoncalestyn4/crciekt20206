@@ -42,7 +42,7 @@ type Extras = { past_title: string; past?: string[]; past_line?: string; past_no
   travel_worse?: { player: string; text: string }[]; travel_none?: string; note: string; is_goal: boolean };
 type Review = { use_more: { player: string; why: string }[]; drop: { player: string; why: string }[]; keep: string[]; table?: GridT; caption: string } | null;
 type SeriesBody = { none: string;
-  live: { series: string; opponent: string; lead: string; left: number; need: string; odds: Odds; scorelines: string; extras: Extras }[];
+  live: { series: string; opponent: string; lead: string; left: number; need: string; odds: Odds; scorelines: string; extras: Extras; momentum?: string }[];
   tournaments: { name: string; record: string; next: string; path?: { lines: string[]; by_wins: [number, number][]; caption: string }; over?: string }[];
   coming: { series: string; opponent: string; format: string; odds: Odds; scorelines: string; form: Record<string, Outcome[]>; h2h: string;
     watch: { team: string; matches: number; bat: [string, number][]; bowl: [string, number][] }[]; battles: string[]; pick: string[]; think: string[];
@@ -537,6 +537,7 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
       <Tile key={s.series} span={12} title={`🔴 Under way: ${s.series}`} right={<Logo team={s.opponent} size={40} />} note={<><p>A series being played now: the score, what you need from the games left, and your chance of winning, drawing or losing the series. Each game left is given its own chance (team ratings, form, head to head and venue), and every combination of results is counted.</p><p>Here: {s.lead} · {s.left} to play. {s.need}. Likeliest final scores: {s.scorelines}.</p></>}>
         <div className="plain">{s.lead} · {s.left} to play</div>
         <div className="plain"><b>{s.need}.</b> <OddsLine team={team} opp={s.opponent} o={s.odds} /></div>
+        {s.momentum && <div className="plain" style={{ marginTop: 6 }}>{s.momentum}</div>}
         <div className="note">Likeliest final scores: {s.scorelines}. Each game is worked out from the Elo ratings, form, head to head and venue (see Opponent preview); every combination of the games left is counted.</div>
         <Open title="More: past series, conditions, who travels well, records in reach, your note"><ExtrasBox d={d} s={s} x={s.extras} run={run} busy={busy} /></Open>
       </Tile>))}

@@ -23,10 +23,12 @@ from . import styleguide as SG
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
 from .teampage import _n, choices, fmt, pct, secs_of, table
-from ccstats.stats import signed_pct
+from ccstats.stats import a_an, signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
-        "Breakout players", "Innings by innings", "Career arc"]
+        "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games",
+        "Prediction record"]
+NEW8 = ("First-innings lead", "Series momentum", "Rain games", "Prediction record")   # round 8 (ideas 12, 6, 11, 5)
 EVERY = "Every team"
 CHASE_DEFAULTS = {"t20": (181, 60), "one": (281, 120), "multi": (250, 80)}   # the old site's starting target and score
 MINS = [3, 5, 8, 10]                                                          # breakouts: innings needed in both
@@ -49,12 +51,19 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
     m = career.matches
     every = [c["section"] for c in ch]
     kinds = kept(career, ("insights_kinds",), lambda: {s: kind_of(m[m.section == s]) for s in every})
-    options = [s for s in every if kinds.get(s) == "multi"] if tab == "Innings by innings" else every
+    if tab in ("Innings by innings", "First-innings lead"):
+        options = [s for s in every if kinds.get(s) == "multi"]
+    elif tab == "Series momentum":     # competitions with bilateral series
+        with_series = set(m[m.series_id != ""].section)
+        options = [s for s in every if s in with_series]
+    else:
+        options = every
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, options=options)
     if tab == "Home advantage":
         return SG.clean({**head, **kept(career, ("insights_home",), lambda: _home(career, every))})
     if not options:
-        return SG.clean({**head, "none": "No multi-day cricket (Tests or first-class) yet."})
+        return SG.clean({**head, "none": ("No bilateral series yet." if tab == "Series momentum" else
+                                          "No multi-day cricket (Tests or first-class) yet.")})
     asked = [s for s in secs_of(q.get("section", "")) if s in set(options)]
     sec = asked[0] if asked else options[0]
     head["section"] = sec
@@ -76,6 +85,11 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
         body = kept(career, ("insights_breakouts", sec, season, least, mine_t), lambda: _breakouts(career, sec, season, least, mine))
     elif tab == "Career arc":
         body = kept(career, ("insights_arc", sec, mine_t), lambda: _arc(career, sec, mine))
+    elif tab in NEW8:
+        from server.cache import aim_fits
+        fn = {"First-innings lead": _lead, "Series momentum": _momentum, "Rain games": _rain_games,
+              "Prediction record": _predictions}[tab]
+        body = kept(career, ("insights_r8", tab, sec, mine_t), lambda: fn(career, sec, mine, aim_fits(career)))
     else:
         body = kept(career, ("insights_innings", sec), lambda: _innings(career, sec))
     return SG.clean({**head, **body})
@@ -557,3 +571,115 @@ def _arc(career, sec, mine) -> dict:
                        "may have played for years before it, so they're measured against others like them, by seasons "
                        "since then.")
     return out
+
+
+# --------------------------------------------------------------------------- round 8: four more questions (ccstats/bigpicture.py)
+def _tile(title: str, lines=(), table_=None, note: str = "", right: str = "", none: str = "", span: int = 12) -> dict:
+    return dict(title=title, lines=[x for x in lines if x], table=table_, note=note, right=right, none=none, span=span)
+
+
+def _pc(v) -> str:
+    return f"{v:.0f}%"
+
+
+def _lead(career, sec, mine, fits=None) -> dict:
+    """What a first-innings lead is worth here (idea 12)."""
+    from ccstats import bigpicture as BP
+    ids = career.matches[career.matches.section == sec].match_id
+    t = BP.lead_table(career, ids)
+    if not t["rows"]:
+        return dict(tiles=[_tile("What a first-innings lead is worth", none="No game here has had both first innings yet.")])
+    rows = [[r["band"], r["games"], _pc(r["won"]), _pc(r["drawn"]), _pc(r["lost"])] for r in t["rows"]]
+    best = max(t["rows"], key=lambda r: r["won"])
+    small = t["rows"][0]
+    where = "every multi-day game in the career" if t["pooled"] else sec
+    lines = [f"In {where}, sides {best['band']} ahead on first innings won {best['won']:.0f}% of {best['games']} games; "
+             f"a lead of {small['band']} won {small['won']:.0f}% (and lost {small['lost']:.0f}%).",
+             (f"Too few games in {sec} with both first innings yet ({BP.LEAD_MIN} needed), so every multi-day game in "
+              "the career is counted together." if t["pooled"] else "")]
+    return dict(tiles=[_tile("What a first-innings lead is worth", lines, table(
+        ["First-innings lead", "Games", "Won", "Drawn", "Lost"], rows, num={1, 2, 3, 4}), right=f"{t['games']} games",
+        note="Every game here where both sides batted once: the side ahead after the first two innings, and how the "
+             "match ended for them. A follow-on counts from the lead it was enforced on. The match page of a multi-day "
+             "game says the same for its own lead.")])
+
+
+def _momentum(career, sec, mine, fits=None) -> dict:
+    """Series momentum (idea 6): where a series stood and how often the side ahead went on to win it."""
+    from ccstats import bigpicture as BP
+    ids = career.matches[career.matches.section == sec].match_id
+    rows = BP.momentum_table(career, ids)
+    if not rows:
+        return dict(tiles=[_tile("Series momentum", none=f"Fewer than {BP.MOMENTUM_MIN} finished series in any one spot here yet.")])
+    one = next((r for r in rows if r["length"] == 3 and r["up"] == 1 and r["down"] == 0), None)
+    lines = []
+    if one:
+        lines.append(f"In {sec}, sides 1–0 up in a 3-match series went on to win {one['won']:.0f}% of {one['series']} "
+                     f"series; from 0–1 down, {one['lost']:.0f}% came back to win it.")
+    level = next((r for r in rows if r["up"] == r["down"] and r["up"] > 0), None)
+    if level:
+        lines.append(f"Level at {level['up']}–{level['down']} in {a_an(level['length'])} {level['length']}-match series, the side named first "
+                     f"won {level['won']:.0f}%.")
+    return dict(tiles=[_tile("Series momentum", lines, table(
+        ["Where the series stood", "Series", "Went on to win", "Drawn", "Lost"],
+        [[r["state"], r["series"], _pc(r["won"]), _pc(r["drawn"]), _pc(r["lost"])] for r in rows], num={1, 2, 3, 4}),
+        note=f"Every bilateral series here played to the end: after each game but the last, where it stood, and how it "
+             f"ended for the side ahead (for a level series, the side named first). A spot needs {BP.MOMENTUM_MIN} series. "
+             "The series tracker (Seasons → Season), the Opponent preview's series and Fixtures → Series say the same "
+             "for a series in play.")])
+
+
+def _rain_games(career, sec, mine, fits=None) -> dict:
+    """Rain games (idea 11)."""
+    from ccstats import bigpicture as BP
+    ids = career.matches[career.matches.section == sec].match_id
+    r = BP.rain_games(career, ids, list(mine))
+    if not r.get("games"):
+        return dict(tiles=[_tile("Rain games", none=f"No game in {sec} has been shortened or washed out by rain yet.")])
+    lines = [f"{r['games']} of the games in {sec} ({r['share']:.0f}%) were hit by rain: {r['decided']} still had a "
+             f"winner ({r['rule']} decided by the rain rule) and {r['no_result']} had no result.",
+             (f"Of those with a winner, the side batting first won {r['first']} and the side chasing {r['second']}."
+              if r["decided"] else "")]
+    for t, x in r["yours"].items():
+        lines.append(f"{t} in rain games here: won {x['W']}, lost {x['L']}, no result {x['NR']}.")
+    games = table(["Date", "Match", "Result"], [[x["date"], x["match"], x["result"]] for x in r["rows"][:40]],
+                  links=[x["match_id"] for x in r["rows"][:40]])
+    return dict(tiles=[_tile("Rain games", lines, right=f"{r['games']} games",
+                             note="A game shortened by rain is one whose scorecard shows a revised target or overs, or a "
+                                  "no result; the rain rule is DLS (or the game's own). These games are left out of the "
+                                  "score-to-aim-for sums and judged on their margin by the excitement rating."),
+                       _tile("Every rain game here, newest first", table_=games,
+                             right=f"the newest 40 of {len(r['rows'])}" if len(r["rows"]) > 40 else "")])
+
+
+def _predictions(career, sec, mine, fits=None) -> dict:
+    """The prediction record (idea 5): the team ratings' chances against what happened, and your match plans."""
+    from ccstats import bigpicture as BP
+    from ccstats import rankings as R
+    p = BP.prediction_bands(career, sec)
+    tiles = []
+    if not p["games"]:
+        tiles.append(_tile("The chances against what happened", none="No game here with a winner yet."))
+    else:
+        rows = [[r["band"], r["games"], _pc(r["said"]), _pc(r["happened"])] for r in p["rows"]]
+        tiles.append(_tile("The chances against what happened", [
+            f"The favourite (the side with the better chance before the game) won {p['right']:.0f}% of the {p['games']:,} "
+            f"games with a winner in {sec}.", R.chance_line(career, sec)],
+            table(["The favourite's chance", "Games", "Said (on average)", "Happened"], rows, num={1, 2, 3}),
+            note="Each game's chance is the one the site would have given before it: the team ratings as they stood, "
+                 "weighed for how well they'd predicted results in this competition up to that year. When 'said' and "
+                 "'happened' are close, the chances can be trusted here."))
+    teams = [t for t in mine if t in set(career.matches[career.matches.section == sec][["home", "away"]].stack())]
+    if teams:
+        pr = BP.plan_record(career, sec, teams, fit_for=fits)
+        if pr:
+            lines = [f"Your match plans (Opponent preview → Match plan, as it stood before each game) in your last "
+                     f"{pr['games']} games here: {pr['hits']} of {pr['calls']} calls went their way."]
+            if pr["toss"]:
+                lines.append(f"The toss call: {pr['toss_hits']} of {pr['toss']} followed and won.")
+            if pr["score"]:
+                lines.append(f"The score to make (or keep them to): reached {pr['score_hits']} of {pr['score']} times.")
+            tiles.append(_tile("Your match plans", lines, note="Each call as it's judged in the Inbox's 'How the plan "
+                                                               "went': ✓ went the plan's way, ✗ didn't; calls with nothing "
+                                                               "to judge aren't counted."))
+    return dict(tiles=tiles)

@@ -67,6 +67,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
         return x ? <><div className="plain"><b><T>{x.bat ?? ""}</T></b></div><div className="plain"><b><T>{x.bowl ?? ""}</T></b></div>
           {x.also && <div className="plain"><T>{x.also}</T></div>}</> : null;
       })()}
+      {b.lead_worth && <div className="note"><T>{b.lead_worth}</T></div>}
       {me && <details className="more"><summary>More: how sure it is, and every game against them here</summary>{aim}</details>}
     </Tile>
 
@@ -111,6 +112,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     {/* 11. the series */}
     {b.series && <Tile span={6} title="🏆 The series">
       <div className="plain"><b><T>{b.series.line}</T></b></div>
+      {b.series.momentum && <div className="plain" style={{ marginTop: 6 }}><T>{b.series.momentum}</T></div>}
       <div className="field">{b.series.games.map((id, i) => <Link key={id} className="lk" to={`/matches/${id}${keep}`}>Game {i + 1} →</Link>)}</div></Tile>}
 
     {/* 10. ideas for the match */}

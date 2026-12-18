@@ -270,7 +270,8 @@ def _series(career, team) -> dict:
     live, done = sr[sr.played < sr.length], sr[sr.played >= sr.length]
     out: dict = dict(none="", live=None, done=None)
     if len(live):
-        rows = []
+        from ccstats import bigpicture as BP
+        rows, momentum = [], []
         for r in live.itertuples():
             g = m[m.match_id.isin(r.match_ids)]
             a, b = g.home.iloc[0], g.away.iloc[0]
@@ -283,11 +284,18 @@ def _series(career, team) -> dict:
             rows.append([f"{r.start:%d %b %Y}", r.section, r.teams, r.score, f"{r.played} of {r.length}",
                          f"{a} {odds['A']:.0f}% · " + (f"drawn {odds['level']:.0f}% · " if odds["level"] >= 0.5 else "")
                          + f"{b} {odds['B']:.0f}%", r.top_runs, r.top_wickets])
+            lead = a if wa > wb else b
+            ln = kept(career, ("momentum_line", r.section, int(r.length), max(wa, wb), min(wa, wb)),
+                      lambda r=r, wa=wa, wb=wb: BP.momentum_line(career, m[m.section == r.section].match_id, int(r.length),
+                                                                 max(wa, wb), min(wa, wb)))
+            if ln and wa != wb:
+                momentum.append(f"{r.teams} ({lead} {max(wa, wb)}–{min(wa, wb)} up): {ln}")
         out["live"] = table(["Started", "Format", "Series", "Score", "Played", "Series chances", "Top runs", "Top wickets"], rows)
         out["live"]["note"] = ("Series chances: every way the games left could go, each game won by the side with the higher "
                                "Elo rating more often (and drawn as often as Tests here are drawn), weighed by how well the "
                                "ratings have predicted results in each format in your career: "
                                + " ".join(R.chance_line(career, x) for x in dict.fromkeys(live.section)))
+        out["live"]["momentum"] = momentum   # how often sides in that spot went on to win (Insights → Series momentum)
     out["done"] = table(["Started", "Format", "Series", "Score", "Result", "Top runs", "Top wickets"],
                         [[f"{r.start:%d %b %Y}", r.section, r.teams, r.score, r.result, r.top_runs, r.top_wickets]
                          for r in done.itertuples()],

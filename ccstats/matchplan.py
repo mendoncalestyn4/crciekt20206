@@ -647,6 +647,16 @@ EARLY = {"t20": 15, "one": 20, "multi": 25}   # a batter "got early": out for fe
 
 
 def plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
+    """_plan_review, kept with the career until its matches change (the Inbox's "How the plan went" and Insights'
+    prediction record ask for the same matches; each takes about a second)."""
+    if not hasattr(career, "matches"):
+        return _plan_review(career, match_id, team, fit_for)
+    from .keep import on_career
+    return on_career(career, ("plan_review", match_id, team, fit_for is None),
+                     lambda: _plan_review(career, match_id, team, fit_for))
+
+
+def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     """After a match: the match plan as it would have looked before it (worked out again from that competition's
     earlier games only) against what happened. Each point says what the plan said and how it went, marked ✓ (went the
     plan's way), ✗ (didn't) or · (no call to judge). `fit_for(length)` hands over the score-to-aim fit (the one curve

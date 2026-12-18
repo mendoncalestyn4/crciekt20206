@@ -476,3 +476,66 @@ def test_the_inbox_puts_this_seasons_news_first_and_folds_the_rest():
             dict(id="3", team="Old", date="2031-05-01")]
     got, since = AL.this_season(c, msgs)
     assert [m["earlier"] for m in got] == [False, True, True] and since == "02 Jun 2030"
+
+
+# --------------------------------------------------------------------------- 12 first-innings lead · 6 series momentum · 11 rain · 5 predictions
+def test_what_a_first_innings_lead_is_worth():
+    """Each multi-day game with both first innings: the side ahead and how it ended for them, by the size of the lead
+    (under LEAD_MIN games here, every multi-day game in the career together)."""
+    from ccstats import bigpicture as BP
+    b = Book()
+    for mid, (x, y), winner, res in (("m1", (300, 150), "A", "win"), ("m2", (200, 260), "", "draw"),
+                                     ("m3", (250, 20), "B", "win")):
+        b.match(mid, f"2030-0{mid[1]}-01", "A", "B", section="Shield", fmt="First-class", level="Domestic", winner=winner,
+                result=res)
+        b.inns(mid, 1, "A", "B", [("a", x, 400, True)])
+        b.inns(mid, 2, "B", "A", [("b", y, 400, True)])
+    c = _career(b)
+    t = BP.lead_table(c, c.matches.match_id)
+    assert t["pooled"] and t["games"] == 3
+    assert [(r["band"], r["games"], r["won"], r["drawn"], r["lost"]) for r in t["rows"]] == [
+        ("50–99", 1, 0.0, 100.0, 0.0), ("100–199", 1, 100.0, 0.0, 0.0), ("200 or more", 1, 0.0, 0.0, 100.0)]
+
+
+def test_series_momentum_from_where_finished_series_stood():
+    """Five 3-match series won 2–1 by the side that won the first game: 1–0 up went on to win all 5; level at 1–1, the
+    side named first won all 5. A series not played to the end isn't counted."""
+    from ccstats import bigpicture as BP
+    b = Book()
+    for k in range(5):
+        for no, w in enumerate(("A", "B", "A"), start=1):
+            b.match(f"s{k}g{no}", f"203{k}-01-0{no}", "A", "B", section="ODIs", fmt="ODI", series=f"s{k}", no=no,
+                    length=3, winner=w)
+    b.match("open1", "2040-01-01", "A", "B", section="ODIs", fmt="ODI", series="open", no=1, length=3, winner="B")
+    c = _career(b)
+    rows = BP.momentum_table(c, c.matches.match_id)
+    assert [(r["state"], r["series"], r["won"]) for r in rows] == [("1–0 up in a 3-match series", 5, 100.0),
+                                                                    ("1–1 level in a 3-match series", 5, 100.0)]
+    assert BP.momentum_line(c, c.matches.match_id, 3, 1, 0, "A") == \
+        "Sides 1–0 up in a 3-match series here have gone on to win 100% of 5 series (good news for A)."
+    assert BP.momentum_line(c, c.matches.match_id, 3, 0, 1, "B").endswith("(so B have it to do).")
+    assert BP.momentum_line(c, c.matches.match_id, 3, 1, 1, "A") == ""
+
+
+def test_rain_games_and_the_prediction_record():
+    """Rain games: how many, decided by the rain rule, who won them, your record; the prediction record: the
+    favourite's chance said against what happened, each worked out before the game."""
+    from ccstats import bigpicture as BP
+    b = Book()
+    rows = [("r1", "A", "win", True, "A won by 20 runs (DLS)"), ("r2", "", "no result", True, "No result"),
+            ("r3", "B", "win", False, "B won by 5 wickets")]
+    for mid, w, res, rain, txt in rows:
+        b.match(mid, f"2031-02-0{mid[1]}", "A", "B", section="T20Is", fmt="T20I", winner=w, result=res, rain=rain)
+    c = _career(b)
+    c.matches["result"] = [r[4] for r in rows]
+    c.matches["batted_first"] = "A"
+    r = BP.rain_games(c, c.matches.match_id, ["A"])
+    assert (r["games"], r["decided"], r["rule"], r["first"], r["second"], r["no_result"]) == (2, 1, 1, 1, 0, 1)
+    assert r["yours"] == {"A": dict(W=1, L=0, NR=1)}
+    _league(Book(), "x", "International", 1, True, 1)   # (the helper builds; a real league below)
+    lb = _league(Book(), "Real", "International", 400, True, 7)
+    lc = _career(lb)
+    p = BP.prediction_bands(lc, "Real")
+    assert p["games"] > 300 and 50 <= p["right"] <= 100
+    assert sum(x["games"] for x in p["rows"]) == p["games"]
+    assert all(50 <= x["said"] <= 100 for x in p["rows"])

@@ -435,6 +435,20 @@ def _change(career, team, tracked, sched, ctx) -> dict:
 
 
 # --------------------------------------------------------------------------- Series
+def _momentum(career, team, s) -> str:
+    """How often sides in this series' spot went on to win it (round 8, idea 6; Insights → Series momentum)."""
+    from ccstats import bigpicture as BP
+    try:
+        length = int(s.get("total") or 0)
+    except (TypeError, ValueError):
+        return ""
+    if not length or s["won"] == s["lost"]:
+        return ""
+    ids = FX.format_ids(career, team, s["format"])
+    return kept(career, ("momentum_line", "fx", s["format"], length, s["won"], s["lost"], team),
+                lambda: BP.momentum_line(career, ids, length, int(s["won"]), int(s["lost"]), team))
+
+
 def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
     groups = FX.series_groups(tracked, team) if len(tracked) else []
     out: dict = dict(none="" if groups else "Add a series on the Add matches tab to see its chances, preview and report here.")
@@ -448,7 +462,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
         out["live"].append(dict(series=s["series"], opponent=s["opponent"], lead=f"{lead} {s['won']}–{s['lost']}"
                                 + (f" ({s['drawn']} drawn)" if s["drawn"] else ""), left=o["left"],
                                 need=o["need"].capitalize(), odds=_odds(o), scorelines=_scorelines(o),
-                                extras=_extras(career, team, s, notes, goals)))
+                                extras=_extras(career, team, s, notes, goals), momentum=_momentum(career, team, s)))
     out["tournaments"] = []
     for tu in PLN.tournaments_under_way(career, tracked, team):
         name = tu["series"].replace(FX.AUTO, "").split(" · ")[0]

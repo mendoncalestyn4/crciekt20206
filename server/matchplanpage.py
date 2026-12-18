@@ -113,6 +113,19 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
             "to a total."))
     part("scores", scores)
 
+    # ---- what a first-innings lead is worth here (round 8, idea 12): multi-day cricket only
+    def lead_worth():
+        if not multi or not one:
+            return None
+        from ccstats import bigpicture as BP
+        t = kept(career, ("lead_table", tuple(ids)), lambda: BP.lead_table(career, ids))
+        if not t["rows"]:
+            return None
+        bits = [f"{r['band']} ahead won {r['won']:.0f}%" for r in t["rows"]]
+        return (f"What a first-innings lead has been worth {'in every multi-day game' if t['pooled'] else 'here'}: "
+                + "; ".join(bits) + f" ({t['games']} games).")
+    part("lead_worth", lead_worth)
+
     # ---- 4. their key batters to get early and their weakest (top 6, the players they pick now)
     def bat_rows(d):
         cols = ["Player", "Usually", "Inns", "Runs", "Avg"] + ([] if multi else ["SR"]) + ["Last 5", "Usually out"]
@@ -296,9 +309,11 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         s = MP.series_state(career, ids, me, opp)
         if not s:
             return None
+        from ccstats import bigpicture as BP
+        mom = (BP.momentum_line(career, ids, s["length"], s["mine"], s["theirs"], me) if s["live"] else "")
         return dict(live=s["live"], line=(f"{s['state']}, {_n(s['left'], 'game')} to play (game {s['played'] + 1} of {s['length']})."
                                           if s["live"] else f"Last series between them: {s['state']}."),
-                    games=s["games"])
+                    games=s["games"], momentum=mom)
     part("series", series)
 
     # ---- last time v them (the owner's request of 18 December): who played best when you last met

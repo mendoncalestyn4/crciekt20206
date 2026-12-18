@@ -121,6 +121,7 @@ export function MatchView() {
             {d.checked?.unclear?.length ? <div className="note">Bowlers who share a name: {d.checked.unclear.join("; ")}.</div> : null}
             {d.guessed?.length ? <div className="note">✎ Figures put right by the site (the game's card didn't add up and couldn't say
               how, so the closest fair answer is used): {d.guessed.join("; ")}.</div> : null}</Tile>
+          {d.lead && <Tile span={12} title="📏 The first-innings lead" note={<p>What a lead like this one has been worth in this competition: how often the side that far ahead after both first innings went on to win (from Insights → First-innings lead).</p>}><div className="plain"><T>{d.lead}</T></div></Tile>}
           {d.rain && <Tile span={12} title="🌧️ Rain" note={<p>The scorecard shows this game was shortened by rain (a revised target or overs). Its first innings wasn't made over the full overs, so it's left out of the score-to-aim-for and total-band sums, and its excitement is judged on the margin only.</p>}><div className="plain">{d.rain}</div></Tile>}
           {d.corrected?.length ? <Tile span={12} title="✎ Scorecard put right" note={<p>The game's card didn't add up (a total, the extras or a bowler's figures disagree with the rest of the card). Where the card itself shows what happened, the site counts it that way, and every change is listed here so nothing is hidden.</p>}>
             <div className="plain">The game's scorecard didn't add up; the card itself shows what happened, so it's counted this way:</div>

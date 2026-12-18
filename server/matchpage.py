@@ -133,6 +133,21 @@ def best_games(career, section: str, team: str = "", top: int = BEST) -> dict:
         for r in d.itertuples()])
 
 
+def _lead(career, row, kind: str) -> str:
+    """A multi-day game's first-innings lead and what such a lead has been worth here (round 8, idea 12)."""
+    if kind != "multi":
+        return ""
+    from ccstats import bigpicture as BP
+    inn = career.innings[career.innings.match_id == row.match_id]
+    a, b = inn[inn.innings_no == 1], inn[inn.innings_no == 2]
+    if a.empty or b.empty or a.team.iloc[0] == b.team.iloc[0] or a.runs.iloc[0] == b.runs.iloc[0]:
+        return ""
+    first, second = a.iloc[0], b.iloc[0]
+    team, lead = (first.team, int(first.runs - second.runs)) if first.runs > second.runs else (second.team, int(second.runs - first.runs))
+    ids = career.matches[career.matches.section == row.section].match_id
+    return kept(career, ("lead_line", row.section, team, lead), lambda: BP.lead_line(career, ids, lead, team))
+
+
 def _rain(r) -> str:
     """Why a rain game looks odd, as the old site says it."""
     if not bool(r.rain):
@@ -283,7 +298,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         date=row.date, section=row.section, event=row.event, stage=row.stage or "", home=row.home, away=row.away,
         home_score=SG.score_of(career, match_id, row.home), away_score=SG.score_of(career, match_id, row.away),
         result=row.result + (f" (super over: {row.super_over})" if row.super_over else ""),
-        player_of_match=row.player_of_match or "", rain=_rain(row), source=row.source,
+        player_of_match=row.player_of_match or "", rain=_rain(row), source=row.source, lead=_lead(career, row, kind),
         checked=checked(career, match_id),
         corrected=list(career.corrections[career.corrections.match_id == match_id].correction)
         if hasattr(career, "corrections") else [],
