@@ -1,9 +1,9 @@
 // Seasons · Competitions (stage 2): one competition as it's run in one season: the league table, the title race, the
 // knockouts, every series and the World Test Championship, as the old site's Competitions page shows them.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { get, type CompPage, remember, type Tour } from "../api";
+import { get, type CompPage, type Hosts, post, remember, type Tour } from "../api";
 import { Explain, Logo, Missing, Pick, three, Tile } from "../kit/base";
 import { Bracket, OddsRace } from "../kit/comp";
 import { TvTable } from "../kit/blocks";
@@ -63,6 +63,7 @@ export function Competitions() {
           {d.tabs && d.tabs.length > 1 && <div className="itabs" style={{ marginTop: 12 }}>{d.tabs.map((x, i) => (
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i ? x : "" })}>{x}</button>))}</div>}
         </Tile>
+        {d.hosts && <HostsTile key={`${d.hosts.competition}|${d.hosts.year}|${d.hosts.hosts.join("|")}`} h={d.hosts} />}
         {d.tab === "Tournament" && !d.none && (d.tournament ? <TourTiles t={d.tournament} keep={keep} word="tournament" />
           : <Tile span={12}><Missing why="The tournament couldn't be worked out." /></Tile>)}
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : d.tab === "Tournament" ? null : <>
@@ -138,6 +139,44 @@ export function Competitions() {
 /** One tournament (or one series) at a glance (your request of 1 December): the best player, batter, bowler and
  *  all-rounder; every team ranked with its batting and bowling; who's batting and bowling best; the best openers,
  *  batting pairs and bowling pairs. */
+/** Who hosted a tournament played with no home side (your request of 18 December): up to three countries, saved with
+ *  the career. The hosts' games then count as home for them everywhere on the site. */
+function HostsTile({ h }: { h: Hosts }) {
+  const qc = useQueryClient();
+  const [picked, setPicked] = useState<string[]>(() => [...h.hosts, "", "", ""].slice(0, h.max));
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  const options = [{ v: "", label: "—" }, ...h.teams.map((t) => ({ v: t, label: t, note: "played in it" })),
+    ...h.others.map((t) => ({ v: t, label: t }))];
+  const now = picked.filter(Boolean);
+  const changed = now.join("|") !== h.hosts.join("|");
+  const save = (hosts: string[]) => {
+    setBusy(true);
+    post<{ message: string }>("/api/hosts", { competition: h.competition, year: h.year, hosts })
+      .then((r) => { setSaid(r.message); return qc.invalidateQueries(); })
+      .catch((e) => setSaid(String(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Tile span={12} title={`🏟️ Hosted in · ${h.competition} ${h.year}`} right={h.hosts.length ? h.hosts.join(" & ") : "neutral grounds"}
+      note={<><p>The scorecards can't say where a {h.competition} was played, so every game counts as on a neutral ground until you pick its hosts (up to {h.max}, for co-hosts). Then a host's games count as home for them and away for their opponents everywhere on the site (home and away records, home advantage, the toss, the score to aim for), and every game of it counts as played in the hosts' country in the records by country (the player page's country by country, who travels well).</p>{h.line ? <p>{h.line}</p> : null}</>}>
+      <div className="plain">{h.hosts.length
+        ? <>Hosted in {h.hosts.map((x, i) => <span key={x}>{i ? " & " : ""}<Logo team={x} size={22} /> <T>{x}</T></span>)}.</>
+        : "Not picked yet: every game counts as on a neutral ground."}</div>
+      <div className="drops">
+        {picked.map((v, i) => <Pick key={i} label={i ? `Co-host ${i}` : "Host"} value={v} options={options}
+          set={(x) => setPicked(picked.map((p, j) => (j === i ? x : p)))} />)}
+      </div>
+      <div className="field">
+        <button className="btn" disabled={busy || !changed} onClick={() => save(now)}>Save the hosts</button>
+        {h.hosts.length > 0 && <button className="btn quiet" disabled={busy} onClick={() => { setPicked(Array(h.max).fill("")); save([]); }}>Clear (neutral grounds)</button>}
+        {said && <span className="note" style={{ marginTop: 0 }}>{said}</span>}
+      </div>
+      {h.record && <><div className="plain" style={{ marginTop: 10 }}><b>Hosts at their own tournaments</b></div><Grid t={h.record} /></>}
+    </Tile>
+  );
+}
+
 function TourTiles({ t, keep, word }: { t: Tour; keep: string; word: string }) {
   const m = t.missing ?? {};
   const one = (key: keyof Tour, title: string, span = 12) => {

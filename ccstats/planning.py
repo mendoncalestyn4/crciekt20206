@@ -142,13 +142,22 @@ def projection(career, tracked: pd.DataFrame, team: str, start: pd.Timestamp, en
 
 
 # --------------------------------------------------------------------------- 7 · conditions where you're going
+def _played_in(career, games: pd.DataFrame, host: str) -> pd.Series:
+    """Which of these games were played in the host's country: its home games, and the neutral games of tournaments
+    it hosted (ccstats/hosts.py). Co-hosts ("South Africa & Zimbabwe"): every game played in any of them."""
+    from .moments import host_of
+    where = games.match_id.map(host_of(career)).fillna("")
+    places = set(host.split(" & ")) | {host}
+    return where.isin(places) | where.map(lambda w: bool(w) and bool(set(w.split(" & ")) & places))
+
+
 def conditions(career, host: str, fmt: str, min_games: int = 3) -> dict | None:
     """What cricket is like in the host's country in this format (their home games, not neutral ones), next to
     the format as a whole: the average first-innings score, how often batting first wins, runs per wicket and, in
     multi-day cricket, how often it's a draw. None if fewer than min_games there."""
     m = career.matches
     allg = m[m.format == fmt]
-    there = allg[(allg.home == host) & ~allg.neutral]
+    there = allg[_played_in(career, allg, host)]
     if len(there) < min_games:
         return None
 
@@ -172,7 +181,7 @@ def travellers(career, team: str, fmt: str, host: str | None = None, min_inns: i
     m = career.matches
     mine = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
     if host and host != team:
-        away_ids = set(mine[(mine.home == host) & ~mine.neutral].match_id)
+        away_ids = set(mine[_played_in(career, mine, host)].match_id)
         label = f"in {host}"
     else:
         away_ids = set(mine[(mine.away == team) & ~mine.neutral].match_id)

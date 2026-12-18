@@ -63,6 +63,7 @@ type Goals = { goals: { id: string; label: string; text: string; status: string;
 type Page = { tabs: string[]; tab: string; teams: string[]; team: string; how_to: string; none: string; national?: boolean; scheduled_any?: boolean;
   formats?: string[]; competitions?: { name: string; format: string; opponents: string[] }[]; opponents?: string[]; years?: number[];
   year_now?: number; month_now?: number; tournaments?: string[]; tournament_format?: Record<string, string>;
+  hosts_saved?: Record<string, string[]>; countries?: string[];
   history?: { id: string; what: string; at: string }[];
   body?: (Schedule & Change & SeriesBody & Cal & Wtc & Miles & Goals & { missing?: string }) };
 
@@ -342,7 +343,13 @@ function TournamentForm({ d, run, busy, start, onDone, change }: { d: Page; run:
   const [year, setYear] = useState(String(y0));
   const [month, setMonth] = useState(String(start?.month ? Number(start.month.slice(5, 7)) : d.month_now ?? 1));
   const [games, setGames] = useState(String(start?.games ?? 0));
-  const body = { kind: "tournament", name, format: fmt, month: mm(Number(year), Number(month)), games: Number(games) || 0 };
+  // where it's played (your request of 18 December): a tournament with no home side, up to 3 co-hosts
+  const neutral = ["Test", "ODI", "T20I"].includes(fmt);
+  const savedHosts = d.hosts_saved?.[`${name}|${year}`] ?? [];
+  const [hosts, setHosts] = useState<string[]>(() => [...savedHosts, "", "", ""].slice(0, 3));
+  const hostOptions = [{ v: "", label: "—" }, ...(d.countries ?? []).map((c) => ({ v: c, label: c }))];
+  const body = { kind: "tournament", name, format: fmt, month: mm(Number(year), Number(month)), games: Number(games) || 0,
+    ...(neutral ? { hosts: hosts.filter(Boolean) } : {}) };
   const pv = usePreview(d.team, body);
   const years = Array.from(new Set([...(d.years ?? []), y0])).sort();
   return (
@@ -356,6 +363,11 @@ function TournamentForm({ d, run, busy, start, onDone, change }: { d: Page; run:
         <label className="drop"><span className="droplab">Games you'll play (0 = don't know)</span>
           <input className="typed" type="number" min={0} max={15} value={games} onChange={(e) => setGames(e.target.value)} /></label>
       </div>
+      {neutral && <div className="drops">
+        {hosts.map((v, i) => <Pick key={i} label={i ? `Co-host ${i} (if any)` : "Hosted in"} value={v} options={hostOptions}
+          set={(x) => setHosts(hosts.map((h, j) => (j === i ? x : h)))} />)}
+      </div>}
+      {neutral && <div className="note">Where it's played: the hosts' games count as home for them and away for their opponents, and every game of it as played in the hosts' country. Leave it empty for neutral grounds. You can change it later on the tournament's page in Seasons.</div>}
       {pv?.series && <div className="note">{change ? "Becomes" : "Adds"}: <b>{pv.series}</b></div>}
       <div className="field">
         <button className="btn" disabled={busy || !name} onClick={() => void run(change ? { action: "change", series: change, ...body } : { action: "add_tournament", ...body }).then(() => onDone?.())}>

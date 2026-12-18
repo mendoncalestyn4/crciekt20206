@@ -172,7 +172,8 @@ def page(career, q: dict, mine: list[str], settings) -> dict:
                formats=ctx["formats"], competitions=ctx["competitions"], opponents=ctx["opponents"],
                years=ctx["years"], year_now=ctx["year_now"], month_now=ctx["month_now"],
                tournaments=FX.TOURNAMENTS, tournament_format=FX.TOURNAMENT_FORMAT,
-               history=_history(settings, team))
+               history=_history(settings, team), hosts_saved=dict(settings.hosts or {}) if settings else {},
+               countries=_countries(career))
     body = {"Schedule": lambda: _schedule(career, team, tracked, mine_rows, sched, notes, out["scheduled_any"], ctx),
             "Add matches": lambda: {},
             "Change or delete": lambda: _change(career, team, tracked, sched, ctx),
@@ -795,6 +796,31 @@ def _series_rows(team: str, b: dict) -> list[dict]:
     return rows
 
 
+def _countries(career) -> list[str]:
+    """Every country a tournament can be hosted in: the national sides the site knows and those in the career."""
+    from ccstats.competitions import COUNTRIES
+    nations = set(career.matches[career.matches.level == "International"][["home", "away"]].stack())
+    return sorted((set(COUNTRIES) | nations) - {"United Arab Emirates", "United States"})
+
+
+def _save_hosts(settings, b: dict) -> None:
+    """A tournament added or changed with its hosts picked (World Cups and the like, played with no home side):
+    kept with the career under its name and the year it starts (ccstats/hosts.py), so its games count as home for the
+    hosts when the scorecards arrive."""
+    from ccstats import hosts as HO
+    name = FX.canonical_tournament(str(b.get("name", "")).strip())
+    month = str(b.get("month", ""))
+    if not name or len(month) < 4 or not month[:4].isdigit():
+        return
+    box = dict(settings.hosts or {})
+    k, hosts = HO.key(name, int(month[:4])), HO.clean(b.get("hosts"))
+    if hosts:
+        box[k] = hosts
+    else:
+        box.pop(k, None)
+    settings.hosts = box
+
+
 def _tournament_rows(team: str, b: dict) -> list[dict]:
     name = FX.canonical_tournament(str(b.get("name", "")).strip())
     fmt_ = str(b.get("format", ""))
@@ -834,6 +860,8 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         if not added:
             raise Refused("That tournament is already in the schedule.")
         settings.fixtures = new
+        if "hosts" in b:
+            _save_hosts(settings, b)
         record(f"Added {rows[0]['series']}", [rows[0]["series"]], [])
         msg = f"Added {rows[0]['series']}"
     elif action == "preview":   # what the form would add, named as it will be saved (nothing saved)
@@ -865,6 +893,8 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         if old not in items:
             raise Refused("That series isn't in the schedule any more.")
         rows = _tournament_rows(team, b) if items[old]["kind"] == "tournament" else _series_rows(team, b)
+        if items[old]["kind"] == "tournament" and "hosts" in b:
+            _save_hosts(settings, b)
         others = [r for r in sched if not (r["team"] == team and r["series"] == old)]
         if any(r["team"] == team and r["series"] == rows[0]["series"] for r in others):
             raise Refused("You already have a series exactly like that in the schedule: change something, or delete one.")

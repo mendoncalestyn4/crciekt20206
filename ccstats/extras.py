@@ -485,7 +485,7 @@ def _honours(career) -> pd.DataFrame:
         got[i] = row
     rows = [dict(got[i]) for i in range(len(groups)) if got[i] is not None]
     return pd.DataFrame(rows, columns=["section", "season", "champions", "champion_teams", "runners_up", "how", "top_runs",
-                                       "top_wickets", "final_potm", "date"]) \
+                                       "top_wickets", "final_potm", "date", "hosts"]) \
         .sort_values(["date"], ascending=False).reset_index(drop=True)
 
 
@@ -519,8 +519,10 @@ def _honour_row(career, g, event, season, latest, knockouts: bool, scope) -> dic
         return None
     # the event's own matches only: a World Cup's top scorer, not the whole year's ODIs
     top_runs, top_wickets = _event_tops(career, scope).get((g.section.iloc[0], g.competition.iloc[0], season), ("", ""))
+    hosted = g.hosted_in[g.hosted_in != ""] if "hosted_in" in g else g.iloc[0:0]   # (ccstats/hosts.py)
     return dict(section=event, season=season, champions=champ, champion_teams=teams or [champ], runners_up=runner,
-                how=how, top_runs=top_runs, top_wickets=top_wickets, final_potm=potm, date=g.date.max())
+                how=how, top_runs=top_runs, top_wickets=top_wickets, final_potm=potm, date=g.date.max(),
+                hosts=str(hosted.iloc[0]) if len(hosted) else "")
 
 
 def trophy_cabinet(career, team: str) -> pd.DataFrame:

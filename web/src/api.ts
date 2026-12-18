@@ -458,6 +458,8 @@ export type PreviewBody = {
 export type PreviewPage = { choices: { section: string; matches: number }[]; section: string; formats: string[]; format: string;
   mine_opts: string[]; mine: string; opp: string; opp_opts: { team: string; label: string }[]; none: string; elsewhere: string[];
   tabs: string[]; tab: string; mine_note?: string; where_note?: string; mu?: boolean; cur?: boolean; htp?: string;
+  /** your next match is in a tournament whose hosts you picked (server/previewpage.py _hosted) */
+  hosted?: { title: string; lines: string[] } | null;
   head?: { missing: Record<string, string>; kpis: Fig[]; last5: string[]; caption: string; where_default: string;
     predicted?: Record<string, { line: string; steps: GridT; note: string }> | null; plan?: string[] | null;
     form?: { team: string; rows: { player: string; what: string; last: string; line: string; lift: string }[] }[] | null;
@@ -505,7 +507,11 @@ export type CompPage = { choices: { event: string; matches: number; seasons: str
   series_pick?: number;
   series_one?: { missing: Record<string, string>; team: string; ladder?: Series | null; xi?: (NGrid & { title: string }) | null; tournament?: Tour | null } | null;
   wtc?: { cycles: { key: string; label: string }[]; cycle: string; tables: Record<string, CompGrid>; note: string } | null;
-  race?: { missing: Record<string, string>; race?: CompRace | null } };
+  race?: { missing: Record<string, string>; race?: CompRace | null };
+  hosts?: Hosts | null };
+/** A tournament played with no home side, and who hosted it (server/comppage.py hosts_part; ccstats/hosts.py). */
+export type Hosts = { competition: string; year: number; hosts: string[]; teams: string[]; others: string[]; max: number;
+  record: GridT | null; line: string };
 
 // ------------------------------------------------------------------ Seasons · Season (stage 2)
 export type CalChip = { kind: "W" | "L" | "D" | "T" | "NR" | "UP" | "N"; text: string; tip: string; id: string | null; opp?: string;

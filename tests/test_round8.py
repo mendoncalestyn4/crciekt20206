@@ -219,3 +219,87 @@ def test_every_a_or_an_before_a_changing_word_is_worked_out():
     py = (ROOT / "ccstats" / "stats.py").read_text(encoding="utf-8")
     for words in ("one|once|uni|use|usu|eu|ufo|uk", "hour|honest|honour|heir"):
         assert words in ts and all(f'"{w}"' in py for w in words.split("|")), words
+
+
+# --------------------------------------------------------------------------- World Cup hosts (the owner's request)
+def _world_cup(book: Book, year: int = 2027):
+    """A made-up ODI World Cup: five games on neutral grounds, South Africa named second in one of theirs."""
+    games = [("wc1", "England", "India", "England"), ("wc2", "Australia", "South Africa", "South Africa"),
+             ("wc3", "South Africa", "England", "England"), ("wc4", "India", "Australia", "India"),
+             ("wc5", "South Africa", "India", "South Africa")]
+    for i, (mid, home, away, winner) in enumerate(games, start=1):
+        book.match(mid, f"{year}-10-0{i}", home, away, section="ODIs", fmt="ODI", level="International",
+                   competition="ODI World Cup", event="ODI World Cup", season=str(year), winner=winner, neutral=True,
+                   stage="Final" if mid == "wc5" else "")
+        book.inns(mid, 1, home, away, [("a", 200, 200, True)])
+        book.inns(mid, 2, away, home, [("b", 150, 200, True)])
+    book.match("bi1", f"{year}-12-01", "South Africa", "England", section="ODIs", fmt="ODI", level="International",
+               competition="ODI", winner="South Africa")
+    book.inns("bi1", 1, "South Africa", "England", [("a", 250, 250, True)])
+    return book
+
+
+def _wc_career():
+    c = _career(_world_cup(Book()))
+    c.matches["tiebreak_winner"] = ""
+    c.innings["home"] = [t == c.matches.set_index("match_id").home[mid] and not c.matches.set_index("match_id").neutral[mid]
+                         for mid, t in zip(c.innings.match_id, c.innings.team)]
+    return c
+
+
+def test_the_hosts_games_count_as_home_and_every_game_as_played_there():
+    """18 December, the owner: World Cups are neutral, but they have hosts. With South Africa picked for the 2027
+    ODI World Cup: their games are at home (the host named first), the others stay neutral but were played in South
+    Africa, the career as read is never changed, and without hosts nothing is copied."""
+    from ccstats import hosts as HO
+    from ccstats import moments as MO
+    c = _wc_career()
+    assert list(HO.hostable(c).competition) == ["ODI World Cup"]          # the bilateral ODI has a home side
+    assert HO.with_hosts(c, {}) is c and HO.with_hosts(c, {"ODI World Cup|2026": ["India"]}) is c
+    h = HO.with_hosts(c, {"ODI World Cup|2027": ["South Africa", "", "South Africa"]})
+    m = h.matches.set_index("match_id")
+    assert (m.home["wc2"], m.away["wc2"], bool(m.neutral["wc2"])) == ("South Africa", "Australia", False)
+    assert not m.neutral["wc3"] and not m.neutral["wc5"] and m.neutral["wc1"] and m.neutral["wc4"]
+    assert set(m.hosted_in[m.competition == "ODI World Cup"]) == {"South Africa"} and m.hosted_in["bi1"] == ""
+    inn = h.innings
+    assert set(inn[inn.home & inn.match_id.str.startswith("wc")].team) == {"South Africa"}
+    assert "hosted_in" not in c.matches and c.matches.set_index("match_id").neutral["wc2"]   # the base as it was
+    where = MO.host_of(h)
+    assert where["wc1"] == "South Africa" and where["bi1"] == "South Africa" and MO.host_of(c)["wc1"] == ""
+    assert HO.hosts_of(h, "ODI World Cup", "2027") == ["South Africa"]
+    rec = HO.host_record(h)
+    assert rec.iloc[0][["host", "games", "won", "lost", "finish"]].tolist() == ["South Africa", 3, 2, 1, "champions"]
+
+
+def test_hosts_are_saved_with_the_career_from_the_tournament_page_and_the_schedule():
+    """The tournament's page saves (and clears) its hosts; adding a tournament in Fixtures with its hosts keeps them
+    under its name and the year it starts, so the games count as home when their scorecards arrive."""
+    from server import comppage as CP
+    from server import fixturespage as FP
+    s = SimpleNamespace(hosts={})
+    assert CP.set_hosts(s, dict(competition="ODI World Cup", year=2027, hosts=["South Africa", "Zimbabwe"])) == \
+        "ODI World Cup 2027: hosted in South Africa & Zimbabwe"
+    assert s.hosts == {"ODI World Cup|2027": ["South Africa", "Zimbabwe"]}
+    CP.set_hosts(s, dict(competition="ODI World Cup", year=2027, hosts=[]))
+    assert s.hosts == {}
+    FP._save_hosts(s, dict(name="T20 World Cup", month="2028-02", hosts=["Australia"]))
+    assert s.hosts == {"T20 World Cup|2028": ["Australia"]}
+    with pytest.raises(ValueError):
+        CP.set_hosts(s, dict(competition="ODI World Cup", year="", hosts=["India"]))
+
+
+def test_every_copy_of_a_career_starts_without_the_old_copys_answers():
+    """Found building the hosts (18 December): a career copied with new home and away kept the old copy's saved
+    answers' stamp, so it could have shown the answers worked out before the change. The whole kind: every copy is
+    made by keep.copy_with, which carries none of them."""
+    from ccstats.keep import copy_with
+    c = _wc_career()
+    c._disk_stamp, c._kept, c._on_career, c._scouting = "old", {"x": 1}, {"y": 2}, {"z": 3}
+    c2 = copy_with(c, matches=c.matches.copy())
+    assert not [k for k in vars(c2) if k.startswith("_")] and c2.matches is not c.matches and c2.batting is c.batting
+    found = []
+    for f in list((ROOT / "ccstats").glob("*.py")) + list((ROOT / "server").glob("*.py")):
+        text = f.read_text(encoding="utf-8")
+        if re.search(r"copy\.copy\((career|c|c2|self\.career)\)", text) and f.name != "keep.py":
+            found.append(f.name)
+    assert not found, found

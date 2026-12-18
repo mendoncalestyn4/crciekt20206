@@ -876,7 +876,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             s = site.settings(c.name)
             sched = list(s.fixtures) if s else []
             order = myteam.teams_by_latest(c, site.my_teams(c))
-            return previewpage.page(c, q, site.my_teams(c, unplayed=True), order, sched, site.remembered(c))
+            return previewpage.page(c, q, site.my_teams(c, unplayed=True), order, sched, site.remembered(c),
+                                    hosts=dict(s.hosts or {}) if s else {})
         data = await _with_career(make)()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -921,6 +922,26 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             c, _with_memory(c, q, ("season",) if site.my_teams(c) else ("section", "season")),
             myteam.teams_by_latest(c, site.my_teams(c))))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
+
+    async def hosts_(request: Request):
+        """A tournament's hosts (ccstats/hosts.py): {competition, year, hosts: [up to 3 countries]}, saved with the
+        career; every page then counts the hosts' games as home for them."""
+        try:
+            body = await _body(request)
+        except ValueError as e:
+            return _error(str(e), 415)
+
+        def go():
+            if site.career() is None:
+                return None
+            return site.update_settings(lambda st: comppage.set_hosts(st, body))
+        try:
+            msg = await anyio.to_thread.run_sync(go)
+        except ValueError as e:
+            return _error(str(e), 400)
+        if msg is None:
+            return _error("No career is open yet.", 404)
+        return _json({"message": msg})
 
     async def competition_(request: Request):
         """Competitions: one competition as it's run in one season: league, title race, knockouts, series, WTC."""
@@ -1733,6 +1754,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         Route("/api/compare", compare_),
         Route("/api/teamleaders", team_leaders_),
         Route("/api/competition", competition_),
+        Route("/api/hosts", hosts_, methods=["POST"]),
         Route("/api/season", season_),
         Route("/api/review", review_),
         Route("/api/honours", honours_),

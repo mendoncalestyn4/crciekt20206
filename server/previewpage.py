@@ -41,8 +41,10 @@ def _sig(career, ids):
     return tuple(ids)
 
 
-def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: list, remembered: dict | None = None) -> dict:
-    """The pickers (with the defaults), the top of the page and one tab, or a plain reason there's nothing."""
+def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: list, remembered: dict | None = None,
+         hosts: dict | None = None) -> dict:
+    """The pickers (with the defaults), the top of the page and one tab, or a plain reason there's nothing. `hosts`:
+    the tournaments' hosts picked (CareerSettings.hosts), for a next match in a World Cup and the like."""
     m = career.matches
     if m.empty:   # a career made before any game was played
         return SG.clean(dict(choices=[], section="", formats=[], format="", mine_opts=[], mine="", opp="", opp_opts=[],
@@ -84,6 +86,9 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
                 pick, fmt_pick, mine, opp = sec_, fmt_ or fmt_pick, mine or start[0], opp or start[2]
                 if nxt is not None and nxt["venue"] in ("home", "away", "neutral"):
                     where_default = nxt["venue"].title()
+                elif nxt is not None and _next_hosts(nxt, hosts):   # a tournament with its hosts picked
+                    hs = _next_hosts(nxt, hosts)
+                    where_default = ("Home" if nxt["team"] in hs else "Away" if nxt["opponent"] in hs else "Neutral")
     group = m[m.section.isin(intl)] if pick == INTL else m[m.section == pick]
     formats = []
     if pick == INTL:
@@ -153,7 +158,13 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
                         if me and me not in fmt_teams else "")
     out["where_note"] = where_note
     key = (tuple(sections), me, opp)
-    out["head"] = kept(career, ("preview_head",) + key, lambda: _head(career, ids, me, opp, where_note, where_default))
+    out["head"] = dict(kept(career, ("preview_head",) + key, lambda: _head(career, ids, me, opp, where_note, where_default)),
+                       where_default=where_default)   # (decided now: the kept part is the same wherever it's played)
+    hs = _next_hosts(nxt, hosts) if nxt is not None else []
+    if hs and me and {nxt["team"], nxt["opponent"]} == {me, opp}:   # your next match, in a tournament with hosts
+        name = str(nxt["series"]).split(" · ")[0]
+        out["hosted"] = kept(career, ("preview_hosted", me, opp, str(nxt["format"]), tuple(hs), name),
+                             lambda: _hosted(career, me, opp, str(nxt["format"]), hs, name))
     tab = out["tab"]
     mu = q.get("mu", "") == "every"
     cur = q.get("cur", "") == "1"
@@ -163,6 +174,55 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
                            career, ids, me, opp, where_note, mu, cur))
     out["mu"], out["cur"], out["htp"] = mu, cur, "last" if last else ""
     return SG.clean(out)
+
+
+def _next_hosts(nxt, hosts: dict | None) -> list[str]:
+    """The hosts picked for the tournament of a schedule row (its name and the year it starts), or none."""
+    from ccstats import hosts as HO
+    if not hosts or nxt is None or str(nxt.get("opponent", "")) == "":
+        return []
+    name = FX.canonical_tournament(str(nxt.get("series", "")).split(" · ")[0])
+    month = str(nxt.get("month", "") or "")[:4]
+    anchor = nxt.get("anchor")
+    year = int(month) if month.isdigit() else (int(anchor.year) if anchor is not None and pd.notna(anchor) else None)
+    return HO.clean(hosts.get(HO.key(name, year), [])) if name and year else []
+
+
+def _hosted(career, me: str, opp: str, fmt_: str, hosts: list[str], name: str) -> dict:
+    """Your next match is in a tournament with its hosts picked (ccstats/hosts.py): where it's played, what the
+    conditions are like there (the hosts' home games and every game of tournaments played there), who of yours
+    travels well there, and the hosts' record at their own tournaments."""
+    from ccstats import hosts as HO
+    from ccstats import planning as PLN
+    label = " & ".join(hosts)
+    where = ("at home" if me in hosts else f"away, in {opp}" if opp in hosts else f"on neutral ground in {label}")
+    lines = [f"{me} v {opp} in the {name} is {where}: "
+             + ("your home record counts." if me in hosts else f"{poss(opp)} home record counts." if opp in hosts
+                else f"neither side is at home, so the conditions in {label} count.")]
+    cd = PLN.conditions(career, label, fmt_)
+    if cd:
+        th, ev = cd["there"], cd["everywhere"]
+        lines.append(f"Conditions in {label} ({th['games']} {fmt_} games there): first innings {fmt(th['first'], 0)} "
+                     f"(everywhere {fmt(ev['first'], 0)}), batting first wins {fmt(th['bat_first_win'], 0)}% "
+                     f"({fmt(ev['bat_first_win'], 0)}%), {fmt(th['runs_per_wicket'], 1)} runs a wicket "
+                     f"({fmt(ev['runs_per_wicket'], 1)}).")
+    else:
+        lines.append(f"Not enough {fmt_} games in {label} yet to say what conditions are like there.")
+    if me not in hosts:
+        tv = PLN.travellers(career, me, fmt_, host=label)
+        good = [f"{r.player} averages {fmt(r.avg_away, 1)} {tv['label']} ({fmt(r.avg_home, 1)} elsewhere)"
+                for r in tv["bat"].head(2).itertuples() if np.isfinite(r.diff) and r.diff >= 5]
+        good += [f"{r.player} takes wickets at {fmt(r.avg_away, 1)} {tv['label']} ({fmt(r.avg_home, 1)} elsewhere)"
+                 for r in tv["bowl"].head(2).itertuples() if np.isfinite(r.diff) and r.diff >= 3]
+        if good:
+            lines.append("Who travels well there: " + "; ".join(good) + ".")
+    rec = HO.host_record(career)
+    if len(rec):
+        won, games = int(rec.won.sum()), int(rec.games.sum())
+        titles = int((rec.finish == "champions").sum())
+        lines.append(f"Hosts at their own tournaments in this career: won {won} of {games} games"
+                     f" ({won / games * 100:.0f}%), {titles} title{'s' if titles != 1 else ''}." if games else "")
+    return dict(title=f"🏟️ {name} · hosted in {label}", lines=[x for x in lines if x])
 
 
 def _parts():

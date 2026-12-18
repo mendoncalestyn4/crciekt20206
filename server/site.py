@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from ccstats import fixtures as FX
+from ccstats import hosts as HO
 from ccstats import local as L
 from ccstats import logos as LG
 from ccstats.loader import Career
@@ -61,15 +62,22 @@ class Site:
             c = self._careers[name][1]
             s = self.settings(name)
             fx = s.fixtures if s is not None else []
-            if not fx:
+            hosts = dict(s.hosts or {}) if s is not None else {}
+            if not fx and not hosts:
                 return c
-            key = (json.dumps(fx, sort_keys=True, default=str), id(c))
+            key = (json.dumps(fx, sort_keys=True, default=str), json.dumps(hosts, sort_keys=True), id(c))
             v = self._venues.get(name)
             if v is None or v[0] != key:
-                try:
-                    adj = FX.with_venues(c, FX.track(c, fx))
-                except Exception:  # noqa: BLE001 - a schedule that can't be read must never stop the site
+                adj = c
+                try:     # the tournaments' hosts (ccstats/hosts.py), then the schedule's neutral series
+                    adj = HO.with_hosts(adj, hosts)
+                except Exception:  # noqa: BLE001 - hosts that can't be applied must never stop the site
                     adj = c
+                if fx:
+                    try:
+                        adj = FX.with_venues(adj, FX.track(adj, fx))
+                    except Exception:  # noqa: BLE001 - a schedule that can't be read must never stop the site
+                        pass
                 adj.count_fielding = False
                 self._venues[name] = (key, adj)
             return self._venues[name][1]

@@ -277,11 +277,17 @@ def honours(career, q: dict, mine: list[str]) -> dict:
         boards = []
         for section in comps if not comp else [comp]:
             g = h[h.section == section]
-            t = table(["Season", "Champions", "How", "Runners-up", "Most runs", "Most wickets", "Player of the final"],
+            hosted = "hosts" in g and (g.hosts.fillna("") != "").any()   # a tournament whose hosts you picked
+            t = table(["Season", "Champions", "How", "Runners-up", "Most runs", "Most wickets", "Player of the final"]
+                      + (["Hosted in"] if hosted else []),
                       [[str(s), ("🏆 " + c) if "so far" not in w else c, w, ru or "", tr or "", tw or "", fp or ""]
-                       for s, c, w, ru, tr, tw, fp in zip(g.season, g.champions, g.how, g.runners_up, g.top_runs,
-                                                          g.top_wickets, g.final_potm)],
+                       + ([ho or "not picked"] if hosted else [])
+                       for s, c, w, ru, tr, tw, fp, ho in zip(g.season, g.champions, g.how, g.runners_up, g.top_runs,
+                                                              g.top_wickets, g.final_potm,
+                                                              g.hosts.fillna("") if "hosts" in g else [""] * len(g))],
                       hi=[bool(set(ct) & set(mine)) for ct in g.champion_teams])
+            if hosted:
+                t["badges"] = [7]
             t["title"] = section
             boards.append(t)
         out["boards"] = boards

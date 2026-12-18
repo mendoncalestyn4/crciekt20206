@@ -89,6 +89,8 @@ export function Preview() {
           {d.elsewhere.length > 0 && <div className="field">{d.elsewhere.map((s) => (
             <button key={s} className="btn quiet" onClick={() => set({ format: s, opp: d.opp })}>Show {s}</button>))}</div>}</Tile> : h && <>
           {d.mine_note && <Tile span={12} title={me}><div className="plain">ℹ️ <T>{d.mine_note}</T></div></Tile>}
+          {d.hosted && <Tile span={12} title={d.hosted.title} note={<p>Your next match is in a tournament whose hosts you picked (on its page in Seasons, or when you added it in Fixtures): where it's played decides which home and away records count, and the conditions there. The conditions count the hosts' home games and every game of tournaments played there; who travels well compares your players there against everywhere else (from 3 innings each way).</p>}>
+            {d.hosted.lines.map((x, i) => <div key={i} className="plain" style={{ marginTop: i ? 6 : 0 }}><T>{x}</T></div>)}</Tile>}
           <Tile span={12} title={d.where_note ?? ""} note={NP.top(d)}>
             <div className="row2" style={{ gap: 26, flexWrap: "wrap" }}>
               <Logo team={d.opp} size={96} /><div className="hl" style={{ fontSize: 44 }}>{d.opp}</div>

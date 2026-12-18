@@ -75,9 +75,12 @@ def big_match(career, ids, players=None, team: str = "", big: set | None = None)
 
 
 def host_of(career) -> pd.Series:
-    """Match id -> where it was played: the home side (a national side is its country), or "" for a neutral ground."""
+    """Match id -> where it was played: the home side (a national side is its country); for a neutral game, the
+    tournament's hosts when they were picked ("South Africa", or "South Africa & Zimbabwe" for co-hosts: ccstats/hosts.py),
+    else "" (a neutral ground)."""
     m = career.matches
-    return pd.Series(np.where(m.neutral.astype(bool), "", m.home), index=m.match_id)
+    neutral_at = m["hosted_in"].fillna("") if "hosted_in" in m else ""
+    return pd.Series(np.where(m.neutral.astype(bool), neutral_at, m.home), index=m.match_id)
 
 
 def by_host(career, ids, players=None, team: str = "") -> pd.DataFrame:

@@ -127,6 +127,7 @@ class CareerSettings:
     alerts_seen: dict = field(default_factory=dict)  # the alerts already said (each is said once), and where things stood
     alert_log: list = field(default_factory=list)  # what happened, newest last: for the daily summary
     daily: dict = field(default_factory=dict)  # the daily summary: the day it was last shown
+    hosts: dict = field(default_factory=dict)  # tournaments' hosts: {"ODI World Cup|2027": ["South Africa"]} (hosts.py)
 
 
 def write_atomic(path: Path, data: str | bytes) -> None:

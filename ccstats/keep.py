@@ -362,6 +362,20 @@ def give_way() -> None:
         f()
 
 
+def copy_with(career, **tables):
+    """A copy of the career with some of its tables changed (home and away from your schedule or the tournament
+    hosts), carrying none of the base's kept answers, fingerprints or memos: they describe the base's tables, and a
+    copy reusing them would show the base's answers (its saved answers' file, its sums) for different tables. Every
+    copy of a career is made here (18 December)."""
+    import copy
+    c2 = copy.copy(career)
+    for k in [k for k in vars(c2) if k.startswith("_")]:
+        del c2.__dict__[k]
+    for k, v in tables.items():
+        setattr(c2, k, v)
+    return c2
+
+
 def on_career(career, key, make):
     """`make()` worked out once per career in memory (kept until its matches change): for a sum several pages ask for
     with the same matches. Two pages asking at once wait for one answer instead of working it out twice."""

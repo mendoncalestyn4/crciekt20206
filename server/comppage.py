@@ -84,6 +84,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
     out.update(event=event, season=season, tabs=TABS, tab=tab)
     sval = next(s for s in m[m.event == event].season.unique() if str(s) == season)
     ids = pd.Index(m[(m.event == event) & (m.season == sval)].match_id)
+    out["hosts"] = hosts_part(career, ids)
     if tab == "Tournament":    # (your request of 1 December: the whole tournament at a glance)
         out["tournament"] = kept(career, ("tournament", event, season), lambda: tournament(career, ids, f"{event} {season}"))
         return SG.clean(out)
@@ -104,6 +105,57 @@ def page(career, q: dict, mine: list[str]) -> dict:
     if body.get("race_on"):
         out["race"] = _race(career, event, sval, q, mine)
     return SG.clean(out)
+
+
+def hosts_part(career, ids) -> dict | None:
+    """A tournament played with no home side (a World Cup, the Champions Trophy...): who hosted it (the owner's pick,
+    ccstats/hosts.py), the countries to pick from (its own teams first), and the hosts' record at the tournaments
+    they hosted. None for a competition with home sides."""
+    from ccstats import hosts as HO
+    from ccstats.competitions import COUNTRIES
+    m = career.matches[career.matches.match_id.isin(ids)]
+    if m.empty:
+        return None
+    comp, season = str(m.competition.iloc[0]), str(m.season.iloc[0])
+    ed = HO.edition_of(career, comp, season)
+    if ed is None:
+        return None
+    now = HO.hosts_of(career, comp, season)
+    teams = list(ed["teams"])
+    nations = set(career.matches[career.matches.level == "International"][["home", "away"]].stack())
+    others = sorted((set(COUNTRIES) | nations) - set(teams) - {"United Arab Emirates", "United States"})
+    rec = HO.host_record(career)
+    rows = [[f"{r.competition} {r.year}", r.host, f"{r.won}–{r.lost}", r.finish] for r in rec.itertuples()]
+    line = ""
+    if len(rec):
+        won, games = int(rec.won.sum()), int(rec.games.sum())
+        titles = int((rec.finish == "champions").sum())
+        done = int((~rec.finish.isin(["under way"])).sum())
+        line = (f"Hosts at their own tournaments in this career: won {won} of {games} games"
+                f"{f' ({won / games * 100:.0f}%)' if games else ''}, {titles} title{'s' if titles != 1 else ''} in {done}.")
+    return dict(competition=comp, year=int(ed["year"]), hosts=now, teams=teams, others=others, max=HO.HOSTS_MAX,
+                record=table(["Tournament", "Host", "Won–lost", "How far"], rows) if rows else None, line=line)
+
+
+def set_hosts(settings, b: dict) -> str:
+    """Save (or clear) a tournament's hosts in the career's settings: {competition, year, hosts: [up to 3]}."""
+    from ccstats import hosts as HO
+    comp, year = str(b.get("competition", "")).strip(), b.get("year")
+    try:
+        year = int(year)
+    except (TypeError, ValueError):
+        raise ValueError("Pick the tournament's year.") from None
+    if not comp:
+        raise ValueError("Pick the tournament.")
+    hosts = HO.clean(b.get("hosts"))
+    box = dict(settings.hosts or {})
+    k = HO.key(comp, year)
+    if hosts:
+        box[k] = hosts
+    else:
+        box.pop(k, None)
+    settings.hosts = box
+    return (f"{comp} {year}: hosted in {' & '.join(hosts)}" if hosts else f"{comp} {year}: no hosts (neutral grounds)")
 
 
 def _parts():

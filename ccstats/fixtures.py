@@ -8,7 +8,6 @@ calendar, and home / away taken from your schedule."""
 
 from __future__ import annotations
 
-import copy
 import math
 import re
 import uuid
@@ -1002,12 +1001,11 @@ def with_venues(career, tracked: pd.DataFrame):
             changed = True
     if not changed:
         return career
-    c2 = copy.copy(career)
-    c2.matches = m
     inn = career.innings.copy()
     hm = m.set_index("match_id")
     inn["home"] = [(t == hm.home.get(mid)) and not bool(hm.neutral.get(mid, False)) for mid, t in zip(inn.match_id, inn.team)]
-    c2.innings = inn
+    from .keep import copy_with
+    c2 = copy_with(career, matches=m, innings=inn)
     c2._venue_base = career
     return c2
 
