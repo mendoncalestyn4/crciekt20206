@@ -116,6 +116,17 @@ def career_wrapped(career, team: str, section: str = "", ratings_for=None) -> di
             top = (key, dict(against=opp, score=f"{w}–{l}", format=str(g.format.iloc[0]), date=_date(g.date.min()),
                              id=str(g.sort_values("date").match_id.iloc[0])))
     out["best_series"] = top[1] if top else None
+    # records set: the record books' top places (each competition's own) that the team or one of its players holds now
+    from .records import records
+    held = []
+    for sec in sorted(mine.section.unique()):
+        rec = records(career, m[m.section == sec].match_id, top=1)
+        for name, t in rec.items():
+            mine_t = t[(t["rank"] == 1) & (t.team == team)]
+            for r in mine_t.itertuples():
+                who = "" if str(r.holder) == team else f"{r.holder}, "
+                held.append(f"{name} in {sec}: {who}{r.value}")
+    out["records"] = dict(count=len(held), list=held[:6]) if held else None
     return out
 
 

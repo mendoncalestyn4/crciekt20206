@@ -421,6 +421,10 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
             if x:
                 add("titles", "Titles", f"{x['count']} title{'s' if x['count'] != 1 else ''}", str(x["count"]),
                     "won", [", ".join(x["list"]) + (" and more" if x["count"] > len(x["list"]) else "")])
+            x = w.get("records")
+            if x:
+                add("records", "Records held", f"{x['count']} record{'s' if x['count'] != 1 else ''}", str(x["count"]),
+                    "held now", x["list"][:3] + ([f"and {x['count'] - 3} more"] if x["count"] > 3 else []))
             x = w.get("best_season")
             if x:
                 add("best_season", "The best season", f"{x['section']} {x['season']}",
@@ -435,7 +439,8 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
         if career_view:
             note = (f"Every match {team} have played in the career" + (" in every competition" if view == "careerall"
                                                                        else f" in {sec}")
-                    + ": the same slides as the season's, plus the titles, the best season (the highest win % from 5 "
+                    + ": the same slides as the season's, plus the titles, the records held now (the record books' top "
+                    "places, each competition's own), the best season (the highest win % from 5 "
                     "games, each competition and season on its own) and the best series (won by the widest margin). "
                     "Best game: each match on its own competition's excitement rating. Player of the career: impact "
                     "points added up, each competition against its own averages. * not out or unbroken.")
