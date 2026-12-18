@@ -20,6 +20,7 @@ import { useReady } from "../ready";
 import * as NP from "../notes/player";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
+import { EChart } from "../kit/EChart";
 import { T } from "../shell/names";
 
 const SHOWN = 40;
@@ -271,7 +272,9 @@ export function PlayerView() {
                   <td className="r"><span className="tn dimn">{r.fifties}</span></td><td className="r"><span className="tn dimn">{r.hundreds}</span></td>
                   <td className="r"><span className="tn dimn">{f1(r.all_average)}</span></td>
                   <td className="r"><span className="tn">{r.edge == null ? "–" : `${r.edge >= 0 ? "+" : ""}${rnd(r.edge)}%`}</span></td></tr>))}</tbody></table>
-            <Explain {...lines(x)} /></Box>)}
+            <Explain {...lines(x)} />
+            {x.years && <><div className="glabel" style={{ marginTop: 12 }}>Where they batted, season by season</div><PositionYears years={x.years} />
+              <div className="note">Each dot is a position they batted at that season, bigger for more innings there; the line joins their usual position each season (no. 1 at the top).</div></>}</Box>)}
           {per(b.each?.came_in, b.came_in, (ci, sfx) => <>
           <Box title={`Average by the situation they walked into${sfx}`} note={NP.cameInNote(ci)}><Sp s={ci} overall={ci.overall ?? b.splits.overall} /></Box>
           <Box title={`Best rescue innings${sfx}`} right={`came in 3+ down for ${ci.press} or fewer`} note={NP.rescueNote(ci.press)}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th>Against</th><th>Date</th></tr></thead>
@@ -588,4 +591,24 @@ function Dry({ rows }: { rows?: DrySpell[] | null }) {
   if (!rows?.length) return null;
   return <div className="note" style={{ marginTop: 8 }}><b>Dry spells</b> (in the order the games were played):{" "}
     {rows.map((r, i) => <span key={r.what}>{i ? " · " : ""}{r.record ? <b>{r.text}</b> : r.text}{r.last ? <span className="how"> Last: {r.last}.</span> : null}</span>)}</div>;
+}
+
+/** Batting position over the years (round 8, idea 17): the positions batted each season, dots sized by innings, the
+ *  usual position joined by a line, no. 1 at the top. */
+function PositionYears({ years }: { years: { season: string; usual: number; dots: { position: number; innings: number }[] }[] }) {
+  const t = useTheme();
+  const most = Math.max(1, ...years.flatMap((y) => y.dots.map((d) => d.innings)));
+  const option = {
+    grid: { left: 8, right: 16, top: 12, bottom: 8 },
+    tooltip: { trigger: "item", formatter: (p: { data: { value: [string, number]; n: number } }) => `${p.data.value[0]}: no. ${p.data.value[1]}, ${p.data.n} innings` },
+    xAxis: { type: "category", data: years.map((y) => y.season), axisLabel: { color: t.dim } },
+    yAxis: { type: "value", inverse: true, min: 1, max: 11, interval: 1, axisLabel: { color: t.dim, formatter: (v: number) => `no. ${v}` },
+      splitLine: { lineStyle: { color: t.split } } },
+    series: [
+      { type: "line", data: years.map((y) => [y.season, y.usual]), lineStyle: { color: t.led, width: 2 }, symbol: "none", silent: true, z: 2 },
+      { type: "scatter", z: 3, itemStyle: { color: t.led, opacity: 0.75 },
+        data: years.flatMap((y) => y.dots.map((d) => ({ value: [y.season, d.position], n: d.innings, symbolSize: 6 + 18 * Math.sqrt(d.innings / most) }))) },
+    ],
+  };
+  return <EChart option={option} height={240} label="Batting position each season" />;
 }

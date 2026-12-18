@@ -1148,9 +1148,17 @@ def _positions(career, ids, inns) -> dict | None:
         shows = f"Has batted twice or more only at no. {x['position']}, so there's no other position to compare it with."
     else:
         shows = "No position with 2 innings yet, so no best one to name."
+    # where they batted, season by season (round 8, idea 17): each position's innings, and the usual one
+    years = []
+    if "season" in inns:
+        for season, g in inns.groupby("season", sort=True):
+            n = g.position.value_counts()
+            years.append(dict(season=str(season), usual=int(n.index[0]),
+                              dots=[dict(position=int(p), innings=int(k)) for p, k in sorted(n.items())]))
     return dict(rows=[dict(label=f"No. {x['position']}", me=x["average"], all=x["all_average"], key=x["best"],
                            note=f"{x['innings']} innings, {num(x['runs'])} runs, strike rate {fmt(x['strike_rate'])}") for x in rows],
                 table=rows, best_position=best["position"] if best else None, shows=shows,
+                years=years if len(years) > 1 else None,
                 is_="Their average at each batting position here (gold), against the average batter at that position (grey).",
                 best_label="Best position",
                 best=(f"no. {best['position']}: {num(best['runs'])} runs"

@@ -258,7 +258,9 @@ export type Batting = {
   splits: { overall: number | null; stronger: string; rows: Split[] };
   positions: { rows: Pair[]; best_position: number | null; is_?: string; best?: string; best_label?: string; best_id?: string; shows: string; for_: string;
     table: { position: number; innings: number; runs: number; not_outs: number; average: number | null; strike_rate: number | null;
-      fifties: number; hundreds: number; high: string; all_average: number | null; edge: number | null; best: boolean; small: boolean; parts?: Parts }[] } | null;
+      fifties: number; hundreds: number; high: string; all_average: number | null; edge: number | null; best: boolean; small: boolean; parts?: Parts }[];
+    /** where they batted season by season (round 8, idea 17) */
+    years?: { season: string; usual: number; dots: { position: number; innings: number }[] }[] | null } | null;
   came_in: Split & { press: number; overall?: number | null; rescue: { at: string; score: string; balls: number; against: string; date: string }[] };
   consistency: { bar: number; past_bar_pct: number | null; single_figures_pct: number | null; golden_ducks: number; conversion_pct: number | null };
   nemesis: Split | null; streaks: { streak: string; longest: number; current: number }[];
