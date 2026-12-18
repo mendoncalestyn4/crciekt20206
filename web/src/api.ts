@@ -244,6 +244,8 @@ export type Batting = {
   kpis: { innings: number; runs: number; average: number | null; strike_rate: number | null; high_score: string; hundreds: number; fifties: number;
     outs: number; balls: number };
   form: FormT; compare: ({ pool: number; values: Record<string, number> } & Lines) | null;
+  /** dry spells (round 8, idea 22; ccstats/dryspells.py) */
+  dry?: DrySpell[] | null;
   runs_from: { fours: number; sixes: number; running: number; n4: number; n6: number; shows?: string; for_?: string; empty?: boolean } & Lines;
   seasons: Split; how_out: Split | null;
   danger: { key: string; rows: Pair[]; shows: string; for_: string } | null;
@@ -270,7 +272,7 @@ export type Each<X> = { section: string; data: X | null; missing?: string };
 export type Bowling = {
   kpis: { wickets: number; average: number | null; economy: number | null; strike_rate: number | null; best: string; hauls: number;
     runs: number; balls: number; innings: number };
-  form: FormT; seasons: Split; how_wickets: Split | null;
+  form: FormT; seasons: Split; how_wickets: Split | null; dry?: DrySpell[] | null;
   match_pattern: { none?: string; first: string; second: string; both: string; best: string; shows?: string; for_?: string } | null;
   with_without: { rows: { label: string; spells: number; wickets: number; economy: string; maidens: string; parts?: Parts }[]; shows?: string; for_?: string };
   breakers?: { text: string; for_: string };
@@ -713,3 +715,7 @@ export type Era = { name: string; first: string; last: string; seasons: string[]
   ranks: { season: string; rank: number; teams: number; rating: number }[]; matches: number; won: number; lost: number; other: number;
   win_pct: number | null; peak: number; peak_season: string; outside: string;
   runs: { player: string; value: number }[]; wickets: { player: string; value: number }[] };
+
+/** One dry spell (ccstats/dryspells.py): the innings or spells since a landmark, against the longest wait ever. */
+export type DrySpell = { what: string; noun: string; now: number; longest: number; unit: string; last: string; last_id: string;
+  record: boolean; never: boolean; text: string };

@@ -25,6 +25,7 @@ from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
 from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
+from ccstats import dryspells as DS
 from ccstats import stats as ST
 from ccstats.stats import Scope, bars_for, player_tables, poss
 from ccstats.competitions import ordered as in_order
@@ -1070,6 +1071,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     if out["chasing"] is not None and kind in ST.FINISH_RUNS:   # chases seen home with real runs (round 8, idea 13)
         out["chasing"].update(finished=int(b.get("chases_finished", 0) or 0), finish_runs=ST.FINISH_RUNS[kind])
     out["rotation"] = _rotation(career, section, season, ids, inns, b)
+    out["dry"] = _dry(DS.batting(career, ids, player))
     t = A.split_batting(inns, "opposition").sort_values("runs", ascending=False)
     out["against"] = dict(rows=bars(t, "opposition", "average", [f"{n} innings, {num(r)} runs, best {h}" for n, r, h in zip(t.innings, t.runs, t.high)]),
                           shows=split_shows(t[t.innings >= 2] if (t.innings >= 2).any() else t, "opposition", "average", avg, "innings")
@@ -1079,6 +1081,11 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                                                            else x + " (2+ innings)")(split_best(t, "opposition", "average")),
                           for_="Shows which opponents they like and which ones keep them quiet.")
     return out
+
+
+def _dry(rows: list[dict]) -> list[dict] | None:
+    """Dry spells (round 8, idea 22: ccstats/dryspells.py) in words, for the Form part."""
+    return [dict(r, text=DS.line(r)) for r in rows] or None
 
 
 def _rotation(career, section, season, ids, inns, b) -> dict | None:
@@ -1347,6 +1354,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
                            best_label="Cheapest",
                            best=split_best(t.assign(overs=t.balls / 6), col, "economy", low_better=True, dec=2, count="overs")))
     out["splits"] = dict(overall=econ, rows=splits)
+    out["dry"] = _dry(DS.bowling(career, ids, player))
     return out
 
 

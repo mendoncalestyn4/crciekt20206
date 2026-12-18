@@ -121,6 +121,14 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
         for line in milestones_reached(career, sec_ids, r.match_id):
             if any(line.startswith(p + " ") for p in ours):
                 say(f"mile|{r.match_id}|{line}", "milestone", "Milestone reached", f"{line} ({r.section}).")
+        # dry spells (round 8, idea 22): once a wait becomes their longest ever here (and is ALERT_MIN or more), said
+        # once for that wait (its key is the last fifty, wicket... it's counted from)
+        from . import dryspells as DS
+        for p in ours:
+            for d in DS.batting(career, sec_ids, p) + DS.bowling(career, sec_ids, p):
+                if d["record"] and d["now"] >= DS.ALERT_MIN:
+                    say(f"dry|{p}|{r.section}|{d['what']}|{d['last_id']}", "slump", "A long wait",
+                        f"{p}, {r.section}: {DS.line(d)}")
         # career bests in this format, against their own earlier innings (5 at least)
         fmt_ids = set(m[(m.format == r.format) & (m.date <= r.date)].match_id)
         for p in ours:

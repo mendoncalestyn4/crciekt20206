@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PlayersHead } from "./Stories";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { get, type ByInnings, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
+import { get, type ByInnings, type DrySpell, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
 import { Drop, Explain, FormatTicks, Hero, howOf, Logo, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
 import { RingList } from "../kit/charts";
@@ -237,7 +237,7 @@ export function PlayerView() {
             <FormBars f={b.form} unit="runs" />
             <div className="legend"><span><i style={{ background: t.led }} />each innings (green: 50 or more)</span><span><i className="ln" style={{ background: t.led }} />average over the last {b.form.window} innings</span>
               <span><i className="ln" style={{ background: t.ink, opacity: 0.6 }} />their average over every innings shown</span></div>
-            <Explain {...lines(b.form)} /></Box>
+            <Explain {...lines(b.form)} /><Dry rows={b.dry} /></Box>
           {b.compare && <Box span={7} title={`How they compare · v ${b.compare.pool} batters here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
@@ -300,7 +300,7 @@ export function PlayerView() {
           <Box span={12} title="Form · wickets in every innings bowled" right="oldest first" note={NP.formBowlNote(w)}><FormBars f={w.form} unit="wickets" />
             <div className="legend"><span><i style={{ background: t.led }} />wickets in each innings (green: 4 or more)</span><span><i className="ln" style={{ background: t.led }} />wickets an innings over the last {w.form.window}</span>
               <span><i className="ln" style={{ background: t.ink, opacity: 0.6 }} />over everything shown</span></div>
-            <Explain {...lines(w.form)} /></Box>
+            <Explain {...lines(w.form)} /><Dry rows={w.dry} /></Box>
           <Box title="Season by season · wickets" note={NP.splitNote(w.seasons, "Their wickets in each season here, the latest first.")}><Sp s={w.seasons} dec={0} /></Box>
           <Box title="How they take wickets" note={NP.howOutNote(w.how_wickets, true)}>{w.how_wickets ? <><RingList items={w.how_wickets.rows.map((r, i) => [r.label, r.value ?? 0, pal[i % pal.length]!])} centre={String(w.kpis.wickets)} sub="wickets" />
             <Explain {...lines(w.how_wickets)} /></> : <div className="note">No wickets yet.</div>}</Box>
@@ -580,4 +580,12 @@ function FilteredTile({ f, error, keep }: { f?: PlayerFiltered; error: string; k
         everything.</div>
     </>}
   </Tile>;
+}
+
+/** Dry spells (round 8, idea 22): how long since their last fifty, hundred, wicket or haul here, against the longest
+ *  they have ever gone; the longest ever, right now, in bold. */
+function Dry({ rows }: { rows?: DrySpell[] | null }) {
+  if (!rows?.length) return null;
+  return <div className="note" style={{ marginTop: 8 }}><b>Dry spells</b> (in the order the games were played):{" "}
+    {rows.map((r, i) => <span key={r.what}>{i ? " · " : ""}{r.record ? <b>{r.text}</b> : r.text}{r.last ? <span className="how"> Last: {r.last}.</span> : null}</span>)}</div>;
 }

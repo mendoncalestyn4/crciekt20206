@@ -329,3 +329,68 @@ def test_last_time_v_them_marks_everyone_from_the_last_series_and_their_best_thr
     assert all(r["gone"] == (r["player"] not in now) for r in t["yours"])
     assert set(t["games"]) == set(m[m.series_id == s.series_id].match_id)
     assert PV.last_time(c, ids, s.home, "Nobody") is None
+
+
+# --------------------------------------------------------------------------- 13 finishers · 4 strike rotation
+def _chases():
+    """Two won chases: a T20 (the chasers' no. 4 25*, no. 9 5*) and an ODI (25* is short of the one-day 30), a T20
+    lost chasing, and a Test won in the 4th innings."""
+    b = Book()
+    for mid, fmt_, sec in (("t1", "T20", "Blast"), ("o1", "List A", "Cup"), ("t2", "T20", "Blast")):
+        b.match(mid, "2026-05-01" if mid != "t2" else "2026-05-08", "A", "B", section=sec, fmt=fmt_, level="Domestic",
+                winner="B" if mid != "t2" else "A")
+        b.inns(mid, 1, "A", "B", [("a1", 150, 120, True)])
+        b.inns(mid, 2, "B", "A", [("b1", 40, 30, True), ("b4", 25, 20, False), ("b9", 5, 4, False)])
+    b.match("x1", "2026-06-01", "A", "B", section="Shield", fmt="First-class", level="Domestic", winner="B")
+    for no, (team, opp) in enumerate((("A", "B"), ("B", "A"), ("A", "B"), ("B", "A")), start=1):
+        b.inns("x1", no, team, opp, [(f"{team}{no}", 100, 200, no != 4)])
+    return _career(b)
+
+
+def test_a_chase_seen_home_needs_real_runs_and_each_format_keeps_its_own_bar():
+    """18 December, the owner: finishers "only if they get enough runs". Not out at the end of a won white-ball chase
+    with 20+ in T20 (30+ one-day): the no. 4 on 25* in the T20 counts, the no. 9 on 5* doesn't; 25* in the one-day
+    game is short; a lost chase and a Test never count. The whole kind: each row by its own match's format, so T20s
+    and one-day games ticked together each keep their own bar."""
+    from ccstats import stats as ST
+    c = _chases()
+    bat = c.batting.assign(did_bat=True)
+    got = bat[ST.finished_chase(c, bat)]
+    assert list(zip(got.match_id, got.player)) == [("t1", "b4")]
+    assert not ST.finished_chase(c, bat[bat.match_id == "x1"]).any()
+
+
+def test_strike_rotation_and_chases_finished_in_every_batting_table():
+    """Runs off the balls that weren't fours or sixes per 100 such balls, and the chases finished, in the batting
+    table every page reads (Stat by stat, Compare players), the same as worked out by hand from the scorecards."""
+    from ccstats import stats as ST
+    from ccstats.loader import Career
+    from serverkit import FIXTURES
+    c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
+    for sec in ("ODIs", "T20 Blast", "Tests"):
+        b, _, _, base = ST.player_tables(c, ST.Scope(sections=[sec]))
+        raw = c.batting[c.batting.match_id.isin(c.matches[c.matches.section == sec].match_id) & c.batting.did_bat]
+        r = b.sort_values("runs").iloc[-1]
+        mine = raw[raw.player == r.player]
+        other = (mine.runs - 4 * mine.fours - 6 * mine.sixes).sum() / (mine.balls - mine.fours - mine.sixes).sum() * 100
+        assert r.rotation == pytest.approx(other)
+        assert int(b.chases_finished.sum()) == int(ST.finished_chase(c, raw).sum())
+        assert (b.chases_finished.sum() == 0) == (sec == "Tests")
+        assert any(s.id == "rotation" for s in ST.stat_definitions(base)["bat"])
+        assert any(s.id == "chases_finished" for s in ST.stat_definitions(base)["bat"]) == (sec != "Tests")
+
+
+# --------------------------------------------------------------------------- 22 dry spells
+def test_dry_spells_count_the_wait_and_the_longest_ever():
+    """The innings (or spells) since the last landmark and the longest wait ever, the one going on now included;
+    said in plain words, the longest ever right now only from 5."""
+    from ccstats import dryspells as DS
+    assert DS._run([True, False, False, True, False]) == (1, 2, 3)
+    assert DS._run([False] * 6) == (6, 6, -1)
+    assert DS._run([False, False, False, True]) == (0, 3, 3)
+    r = dict(what="Innings since a fifty", noun="a fifty", now=7, longest=19, unit="innings", never=False, record=False)
+    assert DS.line(r) == "7 innings since a fifty (their longest wait: 19)."
+    assert DS.line(dict(r, now=19, record=True)) == "19 innings since a fifty: their longest wait ever, right now."
+    assert DS.line(dict(r, now=0, longest=1, unit="spells", noun="a wicket")) == \
+        "A wicket in their latest spell (their longest wait: 1 spell)."
+    assert DS.line(dict(r, never=True, now=8)) == "No fifty yet in 8 innings."
