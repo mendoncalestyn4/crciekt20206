@@ -1943,3 +1943,49 @@ helpers). Each line: built, where, how it was checked.
   marks with team of the series and most improved; player tags on the card.
 - **On the owner's save** (5,365 matches): every new part for each of the owner's teams in every competition; two
   bugs found and fixed at the root with tests (an opponent with no batting yet; a player without a best innings).
+
+## 29. 18 December: round 8, the owner's picks (the full checklist: design/ROUND8_CHECKLIST.md)
+
+Picked by the owner from the audit (fix 1; ideas 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 17, 20, 22, 24), the owner's
+two requests, and the match rating rework ("ranked based on the whole match, not just the finish"; the owner picked
+twists and turns, the last pair's job, a shock result, super overs on top and league stakes). Built in one go, the
+checks run alongside (the owner, 18 December: "over lap never wait for tests"). Each line: built, where, how checked.
+Tests for every piece: `tests/test_round8.py` (and `tests/test_excitement.py`).
+
+- **Fix 1 · Honest chances**: every chance from the team ratings is weighed by how well they have predicted results in
+  that competition in the career (fitted on the games before, each competition from 100 decided games, else its kind;
+  `ccstats/rankings.py` `chance_scale`), with a line saying so; used by the predicted result, title and playoff odds,
+  series chances, upsets and goals. Checked: tested on both saves (franchise leagues near a coin toss, internationals
+  as they are); a check that no page turns a rating gap into a chance on its own.
+- **The match rating from the whole match** (`ccstats/excitement.py`): the finish up to 5 (a super over 6½, the top
+  finish; a win by wickets counts by what was still needed when the last wicket fell), twists and turns up to 2, a
+  comeback 1½, the stakes 1 (a late league or group game in the race to go through 0.7), big moments ½, a shock result
+  ½; shown on the match page (six parts), best games and the leaders' best games. Checked on 1,042 T20Is of the owner's
+  save with the same five matches as shown to the owner; super overs rank 2nd to 13th.
+- **World Cup hosts** (the owner's request): "Hosted in" (up to 3) on the tournament's page and in Fixtures → Add
+  matches, kept with the career (`ccstats/hosts.py`): hosts' games home for them everywhere, every game counted as
+  played there (country by country, conditions, who travels well), "Hosted in" on the honours board, the hosts'
+  record at their own tournaments, the Opponent preview's next match in one. Checked on the owner's save (South Africa
+  2027: 10 home games, semi-finals; Australia 2028: runners-up). Found on the way and fixed at the root: a copy of a
+  career kept the old copy's saved-answers stamp (`keep.copy_with`, with a check that every copy goes through it).
+- **Last time v them** (the owner's request): Opponent preview → Match plan: the last series (or tournament meetings)
+  against them, every one of your players by their mark out of 10, those not in your last 5 games marked, their best
+  three (`ccstats/preview.py` `last_time`). Checked on the owner's save in Tests, ODIs, T20Is and the IPL.
+- **13 · Finishers** and **4 · Strike rotation** (`ccstats/stats.py`): in every batting table, Stat by stat, Compare,
+  the player page (When chasing; a Strike rotation box against the usual at their position), Record books (Most chases
+  finished), the team record (who sees the chases home), tags Finisher / Busy runner / Stuck between boundaries. Each
+  chase judged by its own match's format (found and fixed: T20s and one-day games ticked together shared one bar).
+- **22 · Dry spells** (`ccstats/dryspells.py`): under the Form charts (top-seven batters and regular bowlers), an Inbox
+  note when one of yours becomes their longest ever.
+- **20 · Milestone races** (`ccstats/races.py`): rare landmarks only (fewer than 5 there), on the record books, My team
+  and the Inbox (close, won).
+- **24 · Recalls** (`ccstats/selection.py`): My team → Selection review, with the career's line (on the owner's save
+  27.0 in the first 3 games back against 29.5 usually).
+- **15 · Inbox tidy-up**: this season's news first, the rest under Earlier, the count this season's only.
+- **12, 6, 11, 5 · Insights** (`ccstats/bigpicture.py`): First-innings lead (with a line on multi-day match pages and
+  in the match plan), Series momentum (with a line on the series tracker, the Opponent preview and Fixtures → Series),
+  Rain games, Prediction record (with your match plans' calls; each plan review kept once for the Inbox and here).
+- **17 · Batting position over the years**, **7 · Debut classes** (Player stories), **14 · Your winning recipe** (team
+  record, My team), **8 · Your career, wrapped** (Season review).
+- **A whole kind of wording bug** found by the rating's checks ("a eliminator", "a 8-wicket haul"): "a" or "an" is
+  worked out before every changing word (`stats.a_an`, `aAn` on the pages), with a check over every sentence.
