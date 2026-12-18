@@ -1,87 +1,99 @@
 [
-  {
-    "notes": [
-      "Logos show at once: each one looked through the game's whole Scorecards folder, so pages with many logos showed some late.",
-      "Squad tab: batting spots read No. 7, never No. 7.0.",
-      "A player's best format and best batting spot need enough games there: 3 tour matches or 2 innings at the top no longer beat 159 Tests or 234 innings elsewhere (Planner batting order too).",
-      "A long series name gets room in its picker; the top-order hunter tag says it counts the wickets the scorecards name the bowler for; the match plan's lower-order heading says what it lists."
-    ],
-    "version": "2026.12.16.165",
-    "date": "16 Dec 2026"
-  },
-  {
-    "notes": [
-      "Put right: the player page no longer repeats its boxes without end or jumps while you scroll (three boxes shared one name, so they were copied every time you went from one player or format to another). Every kind of page is now checked for this, going back and forth, left open and scrolled.",
-      "Faster first page after an update: My team now shows in full in about 25 seconds instead of a minute and a half (the Inbox's news is worked out after the page you're on, never beside it, and several slow sums are much quicker).",
-      "Smoother: a page no longer redraws itself every two seconds while the site gets ready (only the menu does), so scrolling stays at 60 frames a second, even then.",
-      "Pages still filling in ask for the rest less often (half a second at first, then once a second, then every two), and stop asking once they're whole.",
-      "Team logos beside player names in tables (the medium size you picked): in the record books the side they played for in that record, elsewhere the team they play for in that competition.",
-      "Opponent preview → Match plan (the first tab), in your order: both sides' form and the predicted result; bat or bowl first at the toss for this kind of ground; the score to make batting first and what to keep them to bowling first (Tests: the first-innings totals that won there and the 1st and 2nd innings averages); their batters to get early and their weakest (their top 6 as picked now); their usual totals; the average where the match is; their best and weakest bowlers; your players who must prove themselves; head to head; ideas for the match; the series; a suggested XI; records within reach.",
-      "Ideas for the match: their collapses and tail, fast scorers and anchors, their openers both ways, who gets whom out, who to bowl at whom, your own weak spots, and your best opening and new-ball pairs.",
-      "A suggested XI before each match: balanced like your recent XIs, in batting order, with the openers and the new-ball pair.",
-      "How the plan went: after each of your matches, the plan as it was before the match against what happened (the toss, the score, their key batters, your players who had to prove themselves, the XI), on the match page and in the Inbox.",
-      "Selection alerts in the Inbox before your next series: the suggested XI, who comes in and goes out, the openers and new ball, and their batters to get early.",
-      "A weak spot is only ever one of the 1st to 6th wickets, never the tail, everywhere it's named.",
-      "Series marks are fairer and kept: one match can give at most 8.5 and two 9.3; who you got out counts (a top-order batter or a set batter more), ending a big stand, runs when the rest failed and a win (more for a close one) count more; marks have one decimal. Seasons → Series marks shows every series with both sides, the team of the series and the most improved player.",
-      "Player card tags say what kind of player each is, with why: consistent, boom or bust, converts, chaser; new-ball bowler or comes on later, top-order hunter or cleans up the tail, partnership breaker.",
-      "Player page: \"Where to bat them\" and \"When to bowl them\" at the top of the Batting and Bowling tabs; the new-ball view adds strike rate, wickets an innings, top-order wickets and a verdict.",
-      "Leaders → Stat by stat: pick the innings (batting or bowling first or second; in Tests the 1st to the 4th).",
-      "Team page → Squad: each player batting and bowling innings by innings, with their usual and best batting spot.",
-      "My team: season projections, your players' runs and wickets at today's rate while the season is on."
-    ],
-    "version": "2026.12.16.159",
-    "date": "16 Dec 2026"
-  },
-  {
-    "version": "2026.12.12.137",
-    "date": "12 Dec 2026",
-    "notes": [
-      "Settings → All features: every feature of the site, what it's for and where it is, one click to open it, with a search that understands other words and spelling mistakes (the search at the top finds features too).",
-      "Opening the program again no longer gets everything ready again: what was worked out before is read back, so the bar fills in seconds (it redid every player before).",
-      "My team is ready first, then your players, then everyone else; each format's first match page is ready early too.",
-      "Fixtures → Add matches: pick the month and year, and each match's calendar opens on that month (one month on allowed); each later match opens after the one before.",
-      "Seasons → Honours: pick whose titles to see (All, International, Franchise, Domestic), then one competition.",
-      "Data check changes are about three times quicker on a big career, and closing never cuts off saving on a slow PC."
-    ]
-  },
-  {
-    "version": "2026.12.12.126",
-    "date": "12 Dec 2026",
-    "notes": [
-      "My team waits for your team: with your team picked but no match of theirs in the career yet, My team says so and why (never another team's page), and shows your team by itself once its first match is saved.",
-      "Opening the program again while it's already open brings the open window forward instead of starting a second copy.",
-      "Put right: the progress bar could finish while a few players' pages weren't quite ready.",
-      "Checked before it went out: new careers from 1 to 300 matches, your own steps (Delete everything, a new career, picking Australia, matches arriving one at a time), every page and tab in the browser, every Settings and Data check action with its undo, and every match page of your two saves."
-    ]
-  },
-  {
-    "version": "2026.12.10.117",
-    "date": "10 Dec 2026",
-    "notes": [
-      "Team v team: long names fit inside the bar charts, and a name already showing its team in brackets isn't given it twice.",
-      "Checked before it went out: every page at 1440 and 1600 wide in light and dark, and your two saves together as one career."
-    ]
-  },
-  {
-    "version": "2026.12.10.114",
-    "date": "10 Dec 2026",
-    "notes": [
-      "Every box has a small ⓘ beside its title: what it shows, every column and number, with your own numbers (Settings → Colours → Notes hides them).",
-      "Everything is 10% smaller so more fits on the screen (Settings → Colours → Size: 100, 90, 80 or 70%), the logos kept at the sizes you picked.",
-      "Much faster: pages appear at once and fill in, your teams and their players are ready first, your saved work survives updates, and after new matches only what they change is worked out again.",
-      "After new matches the site checks itself against a full redo on a spare core; anything different is put right by itself and listed in Settings → Problems.",
-      "Every match named anywhere opens its match page, the Best innings, spell, match and win lines under the charts too.",
-      "Put right after checks on your two saves: runs printed straight after a long dismissal, Rankings after a season played again, Team v team when every meeting at a ground was washed out, and a rating's series named from its own start."
-    ]
-  },
-  {
-    "version": "2026.11.27.47",
-    "date": "27 Nov 2026",
-    "notes": [
-      "The Stats Pack is now its own program, Cricket Captain Stats Pack: double-click it, no Python and no setting up.",
-      "It opens in its own window, keeps to one copy, and closes by itself a minute after you close its window.",
-      "Updates arrive by themselves: an Update button appears when a new version is out, and your careers are backed up first.",
-      "A short tour of every section the first time it opens (Settings → What's new → Show me around again)."
-    ]
-  }
+ {
+  "notes": [
+   "A new match rating from the whole match, not just the finish: twists and turns (how far and how often the win chance swung), the finish (a win by wickets counts by what the last pair still had to make; a super over is the top finish), a comeback, the stakes (a late league game in the race to go through counts too), big moments and a shock result.",
+   "Honest chances everywhere: every chance from the team ratings is weighed by how well they have predicted results in that competition in your career (franchise leagues are pulled toward 50–50), with a line saying so.",
+   "World Cup hosts: pick who hosted a World Cup, the Champions Trophy and the like (up to 3 co-hosts) on its page in Seasons, or when adding it in Fixtures. The hosts' games then count as home for them everywhere, and \"Hosted in\" shows on the honours board.",
+   "Last time v them, in the Opponent preview's match plan: the last series against them, every one of your players by their mark out of 10 (those no longer in your side marked), and their best three.",
+   "Finishers (chases seen home with 20+ in T20, 30+ one-day), strike rotation (runs off the balls that weren't fours or sixes) and dry spells (innings since a fifty, spells since a wicket, against the longest ever) on the player page, Stat by stat, Compare, the record books and the tags.",
+   "Milestone races to rare landmarks (Record books, My team and the Inbox), recalls in My team's Selection review, and your winning recipe on the team record and My team.",
+   "Insights: First-innings lead, Series momentum, Rain games and Prediction record. Players → Player stories: Debut classes. The player page shows where they batted season by season.",
+   "Your career, wrapped (Season review), and an Inbox that opens on this season's news with older news under Earlier."
+  ]
+ },
+ {
+  "notes": [
+   "Logos show at once: each one looked through the game's whole Scorecards folder, so pages with many logos showed some late.",
+   "Squad tab: batting spots read No. 7, never No. 7.0.",
+   "A player's best format and best batting spot need enough games there: 3 tour matches or 2 innings at the top no longer beat 159 Tests or 234 innings elsewhere (Planner batting order too).",
+   "A long series name gets room in its picker; the top-order hunter tag says it counts the wickets the scorecards name the bowler for; the match plan's lower-order heading says what it lists."
+  ],
+  "version": "2026.12.16.165",
+  "date": "16 Dec 2026"
+ },
+ {
+  "notes": [
+   "Put right: the player page no longer repeats its boxes without end or jumps while you scroll (three boxes shared one name, so they were copied every time you went from one player or format to another). Every kind of page is now checked for this, going back and forth, left open and scrolled.",
+   "Faster first page after an update: My team now shows in full in about 25 seconds instead of a minute and a half (the Inbox's news is worked out after the page you're on, never beside it, and several slow sums are much quicker).",
+   "Smoother: a page no longer redraws itself every two seconds while the site gets ready (only the menu does), so scrolling stays at 60 frames a second, even then.",
+   "Pages still filling in ask for the rest less often (half a second at first, then once a second, then every two), and stop asking once they're whole.",
+   "Team logos beside player names in tables (the medium size you picked): in the record books the side they played for in that record, elsewhere the team they play for in that competition.",
+   "Opponent preview → Match plan (the first tab), in your order: both sides' form and the predicted result; bat or bowl first at the toss for this kind of ground; the score to make batting first and what to keep them to bowling first (Tests: the first-innings totals that won there and the 1st and 2nd innings averages); their batters to get early and their weakest (their top 6 as picked now); their usual totals; the average where the match is; their best and weakest bowlers; your players who must prove themselves; head to head; ideas for the match; the series; a suggested XI; records within reach.",
+   "Ideas for the match: their collapses and tail, fast scorers and anchors, their openers both ways, who gets whom out, who to bowl at whom, your own weak spots, and your best opening and new-ball pairs.",
+   "A suggested XI before each match: balanced like your recent XIs, in batting order, with the openers and the new-ball pair.",
+   "How the plan went: after each of your matches, the plan as it was before the match against what happened (the toss, the score, their key batters, your players who had to prove themselves, the XI), on the match page and in the Inbox.",
+   "Selection alerts in the Inbox before your next series: the suggested XI, who comes in and goes out, the openers and new ball, and their batters to get early.",
+   "A weak spot is only ever one of the 1st to 6th wickets, never the tail, everywhere it's named.",
+   "Series marks are fairer and kept: one match can give at most 8.5 and two 9.3; who you got out counts (a top-order batter or a set batter more), ending a big stand, runs when the rest failed and a win (more for a close one) count more; marks have one decimal. Seasons → Series marks shows every series with both sides, the team of the series and the most improved player.",
+   "Player card tags say what kind of player each is, with why: consistent, boom or bust, converts, chaser; new-ball bowler or comes on later, top-order hunter or cleans up the tail, partnership breaker.",
+   "Player page: \"Where to bat them\" and \"When to bowl them\" at the top of the Batting and Bowling tabs; the new-ball view adds strike rate, wickets an innings, top-order wickets and a verdict.",
+   "Leaders → Stat by stat: pick the innings (batting or bowling first or second; in Tests the 1st to the 4th).",
+   "Team page → Squad: each player batting and bowling innings by innings, with their usual and best batting spot.",
+   "My team: season projections, your players' runs and wickets at today's rate while the season is on."
+  ],
+  "version": "2026.12.16.159",
+  "date": "16 Dec 2026"
+ },
+ {
+  "version": "2026.12.12.137",
+  "date": "12 Dec 2026",
+  "notes": [
+   "Settings → All features: every feature of the site, what it's for and where it is, one click to open it, with a search that understands other words and spelling mistakes (the search at the top finds features too).",
+   "Opening the program again no longer gets everything ready again: what was worked out before is read back, so the bar fills in seconds (it redid every player before).",
+   "My team is ready first, then your players, then everyone else; each format's first match page is ready early too.",
+   "Fixtures → Add matches: pick the month and year, and each match's calendar opens on that month (one month on allowed); each later match opens after the one before.",
+   "Seasons → Honours: pick whose titles to see (All, International, Franchise, Domestic), then one competition.",
+   "Data check changes are about three times quicker on a big career, and closing never cuts off saving on a slow PC."
+  ]
+ },
+ {
+  "version": "2026.12.12.126",
+  "date": "12 Dec 2026",
+  "notes": [
+   "My team waits for your team: with your team picked but no match of theirs in the career yet, My team says so and why (never another team's page), and shows your team by itself once its first match is saved.",
+   "Opening the program again while it's already open brings the open window forward instead of starting a second copy.",
+   "Put right: the progress bar could finish while a few players' pages weren't quite ready.",
+   "Checked before it went out: new careers from 1 to 300 matches, your own steps (Delete everything, a new career, picking Australia, matches arriving one at a time), every page and tab in the browser, every Settings and Data check action with its undo, and every match page of your two saves."
+  ]
+ },
+ {
+  "version": "2026.12.10.117",
+  "date": "10 Dec 2026",
+  "notes": [
+   "Team v team: long names fit inside the bar charts, and a name already showing its team in brackets isn't given it twice.",
+   "Checked before it went out: every page at 1440 and 1600 wide in light and dark, and your two saves together as one career."
+  ]
+ },
+ {
+  "version": "2026.12.10.114",
+  "date": "10 Dec 2026",
+  "notes": [
+   "Every box has a small ⓘ beside its title: what it shows, every column and number, with your own numbers (Settings → Colours → Notes hides them).",
+   "Everything is 10% smaller so more fits on the screen (Settings → Colours → Size: 100, 90, 80 or 70%), the logos kept at the sizes you picked.",
+   "Much faster: pages appear at once and fill in, your teams and their players are ready first, your saved work survives updates, and after new matches only what they change is worked out again.",
+   "After new matches the site checks itself against a full redo on a spare core; anything different is put right by itself and listed in Settings → Problems.",
+   "Every match named anywhere opens its match page, the Best innings, spell, match and win lines under the charts too.",
+   "Put right after checks on your two saves: runs printed straight after a long dismissal, Rankings after a season played again, Team v team when every meeting at a ground was washed out, and a rating's series named from its own start."
+  ]
+ },
+ {
+  "version": "2026.11.27.47",
+  "date": "27 Nov 2026",
+  "notes": [
+   "The Stats Pack is now its own program, Cricket Captain Stats Pack: double-click it, no Python and no setting up.",
+   "It opens in its own window, keeps to one copy, and closes by itself a minute after you close its window.",
+   "Updates arrive by themselves: an Update button appears when a new version is out, and your careers are backed up first.",
+   "A short tour of every section the first time it opens (Settings → What's new → Show me around again)."
+  ]
+ }
 ]
