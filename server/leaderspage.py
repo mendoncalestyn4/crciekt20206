@@ -321,7 +321,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
 # --------------------------------------------------------------------------- Records
 RECORD_GROUPS = [("Team", ["Highest team totals", "Lowest completed totals", "Biggest wins by runs", "Innings wins"]),
                  ("Batting", ["Highest individual scores", "Most runs in a season", "Most sixes in an innings",
-                              "Highest partnerships"]),
+                              "Most chases finished", "Highest partnerships"]),
                  ("Bowling", ["Best bowling in an innings", "Best bowling in a match", "Most wickets in a season"])]
 RECORD_TOPS = ("5", "10", "20")
 

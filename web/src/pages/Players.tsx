@@ -287,7 +287,12 @@ export function PlayerView() {
           <Box title="When chasing" right="batting in the last innings" note={NP.chasingNote()}>{b.chasing ? <><Sub cols={2}>{([["Chases won", b.chasing.won_innings], ["Average in wins", f1(b.chasing.won_average)],
             ["Chases lost", b.chasing.lost_innings], ["Average in defeats", f1(b.chasing.lost_average)]] as [string, ReactNode][]).map(([k, v]) =>
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
-            <div className="note">Not out at the end of {plural(b.chasing.not_out_in_wins, "winning chase")}: still there when the runs were knocked off.</div></> : <div className="note">Hasn't batted in a chase here yet.</div>}</Box>
+            <div className="note">Not out at the end of {plural(b.chasing.not_out_in_wins, "winning chase")}: still there when the runs were knocked off.</div>
+            {b.chasing.finished != null && <div className="note"><b>Chases finished: {b.chasing.finished}</b> (not out at the end of a won chase with {b.chasing.finish_runs} or more of their own, so a tail-ender on 2* never counts){b.chasing.finished >= 5 ? ": a finisher." : "."}</div>}</> : <div className="note">Hasn't batted in a chase here yet.</div>}</Box>
+          {b.rotation && <Box title="Strike rotation" right="runs per 100 balls that weren't 4s or 6s" note={<p>How well they keep the score moving between boundaries: the runs off every ball they faced that wasn't a four or a six (ones, twos and threes, and the dots), per 100 such balls, against every batter at their usual position here. Shown from {b.rotation.min} such balls. The scorecards don't print each ball, so this is worked out from runs, balls, fours and sixes.</p>}>
+            <Sub cols={2}>{([["Them", b.rotation.enough ? f1(b.rotation.value) : "–"], [b.rotation.position ? `Usual for a no. ${b.rotation.position}` : "Usual here", f1(b.rotation.usual)]] as [string, ReactNode][]).map(([k, v]) =>
+              <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
+            <div className="note">{b.rotation.shows} From {b.rotation.runs.toLocaleString("en-GB")} runs off {b.rotation.balls.toLocaleString("en-GB")} such balls.</div></Box>}
           <Box span={12} title="Against each team" right="average" note={NP.splitNote(b.against, "Their batting average against each team here.")}><Sp s={b.against} overall={b.splits.overall} /></Box>
         </>}
 

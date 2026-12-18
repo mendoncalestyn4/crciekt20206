@@ -10,6 +10,7 @@ import pandas as pd
 
 MIN = 5            # innings (or spells) before a tag is given
 MIN_WKTS = 10      # wickets before a wicket tag is given
+FINISHER = 5       # chases seen home (stats.finished_chase) for the Finisher tag
 
 
 def player_tags(career, ids, player: str, kind: str) -> list[dict]:
@@ -35,6 +36,16 @@ def player_tags(career, ids, player: str, kind: str) -> list[dict]:
             a1, a2 = _avg(b[first]), _avg(b[~first])
             if (first.sum() >= 4 and (~first).sum() >= 4 and a1 and a2 and a2 >= 1.25 * a1):
                 out.append(dict(tag="Chaser", why=f"averages {a2:.1f} chasing against {a1:.1f} batting first"))
+            # round 8, idea 13: chases seen home with real runs of their own
+            from .stats import FINISH_RUNS, finished_chase
+            done = int(finished_chase(career, b).sum())
+            if done >= FINISHER:
+                out.append(dict(tag="Finisher", why=f"saw {done} won chases home, not out at the end with "
+                                                    f"{FINISH_RUNS[kind]} or more"))
+        # round 8, idea 4: strike rotation against the regulars here (from ROTATION_MIN balls that weren't 4s or 6s)
+        rot = _rotation_tag(career, ids, player)
+        if rot:
+            out.append(rot)
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
     w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
     me = w[w.player == player]
@@ -59,6 +70,27 @@ def player_tags(career, ids, player: str, kind: str) -> list[dict]:
             if len(mine) >= 3 and len(mine) / games >= 0.2:
                 out.append(dict(tag="Partnership breaker", why=f"ended {len(mine)} stands of 50 or more in {games} matches"))
     return out
+
+
+def _rotation_tag(career, ids, player: str) -> dict | None:
+    """'Busy runner' for the top quarter of the regulars here by strike rotation (runs per 100 balls that weren't
+    fours or sixes), 'Stuck between boundaries' for the bottom quarter; regulars have ROTATION_MIN such balls."""
+    from .stats import ROTATION_MIN
+    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+    d = pd.DataFrame(dict(player=b.player, ob=(b.balls - b.fours - b.sixes).clip(lower=0),
+                          orr=(b.runs - 4 * b.fours - 6 * b.sixes).clip(lower=0))).groupby("player").sum()
+    d = d[d.ob >= ROTATION_MIN]
+    if player not in d.index or len(d) < 8:
+        return None
+    rot = d.orr / d.ob * 100
+    me, hi, lo = rot[player], rot.quantile(0.75), rot.quantile(0.25)
+    if me >= hi:
+        return dict(tag="Busy runner", why=f"{me:.0f} runs per 100 balls that weren't fours or sixes, in the top quarter "
+                                           f"of the {len(d)} regulars here (usual {rot.median():.0f})")
+    if me <= lo:
+        return dict(tag="Stuck between boundaries", why=f"{me:.0f} runs per 100 balls that weren't fours or sixes, in the "
+                                                        f"bottom quarter of the {len(d)} regulars here (usual {rot.median():.0f})")
+    return None
 
 
 def _avg(b: pd.DataFrame) -> float | None:

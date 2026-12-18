@@ -789,10 +789,19 @@ def how_they_win(career, section, season, team, venue) -> dict:
                 [f"Won with {TP.COMFORT // 6} overs or more to spare", share(int(r.comfortable), int(r.chases)),
                  share(allx["comfy"], n)]]
         out = table(["", team, "Every team"], rows, num={1, 2})
+        # who finishes them (round 8, idea 13): not out at the end of a won chase with real runs of their own
+        from ccstats import stats as ST
+        from ccstats.players import kind_of_ids
+        kind = kind_of_ids(career, tids)
+        bt = career.batting[career.batting.match_id.isin(set(tids)) & (career.batting.team == team)
+                            & career.batting.did_bat]
+        fin = bt[ST.finished_chase(career, bt)].player.value_counts() if kind in ST.FINISH_RUNS else None
+        who = (f" Who sees their chases home (not out at the end with {ST.FINISH_RUNS[kind]} or more): "
+               + ", ".join(f"{p} {n}" for p, n in fin.head(5).items()) + "." if fin is not None and len(fin) else "")
         out.update(title=title, right=f"their winning chases in {section}, against every team's",
                    note="Balls to spare: the balls an innings has (300 in a one-day game, 120 in a T20, 100 in the "
                         "Hundred) less the balls the chase took; the last over is the last 6 balls (the Hundred's last "
-                        "5). A chase cut short by rain is left out: the cards don't print its shortened overs.")
+                        "5). A chase cut short by rain is left out: the cards don't print its shortened overs." + who)
         return out
     P("chases", chases)
     return P.out

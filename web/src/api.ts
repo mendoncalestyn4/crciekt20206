@@ -256,7 +256,11 @@ export type Batting = {
   came_in: Split & { press: number; overall?: number | null; rescue: { at: string; score: string; balls: number; against: string; date: string }[] };
   consistency: { bar: number; past_bar_pct: number | null; single_figures_pct: number | null; golden_ducks: number; conversion_pct: number | null };
   nemesis: Split | null; streaks: { streak: string; longest: number; current: number }[];
-  chasing: { won_innings: number; won_average: number | null; lost_innings: number; lost_average: number | null; not_out_in_wins: number } | null;
+  chasing: { won_innings: number; won_average: number | null; lost_innings: number; lost_average: number | null; not_out_in_wins: number;
+    finished?: number; finish_runs?: number } | null;
+  /** strike rotation (round 8, idea 4): runs per 100 balls that weren't fours or sixes, against the usual at their position */
+  rotation?: { value: number | null; balls: number; runs: number; enough: boolean; min: number; position: number | null;
+    usual: number | null; shows: string } | null;
   against: Split;
   /** formats ticked together: the parts shown one block per format (server/playerpage.py _several) */
   each?: Partial<{ [K in "positions" | "danger" | "funnel" | "came_in" | "consistency" | "streaks"]: Each<NonNullable<Batting[K]>>[] }>;

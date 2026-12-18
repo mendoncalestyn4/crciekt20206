@@ -79,6 +79,15 @@ def _records(career, ids, top: int = 10) -> dict[str, pd.DataFrame]:
     finish("Most runs in a season", season_runs, season_runs.player,
            [f"{r} ({n} inns, {s})" for r, n, s in zip(season_runs.runs, season_runs.inns, season_runs.season)],
            season_runs.runs, season_runs.team, [""] * len(season_runs))
+    # ---- chases seen home (round 8, idea 13): not out at the end of a won white-ball chase with real runs
+    from .stats import finished_chase
+    done = bat[finished_chase(career, bat)]
+    if len(done):
+        fc = done.sort_values("date").groupby("player").agg(n=("runs", "size"), team=("team", "last"), date=("date", "max"),
+                                                            match_id=("match_id", "last"), source=("source", "last"),
+                                                            best=("runs", "max")).reset_index()
+        finish("Most chases finished", fc, fc.player, [f"{n} (best {b}*)" for n, b in zip(fc.n, fc.best)],
+               fc.n, fc.team, [""] * len(fc))
     # ---- bowling
     fig = bowl.assign(k=bowl.wickets * 1000 - bowl.runs)
     finish("Best bowling in an innings", fig, fig.player,

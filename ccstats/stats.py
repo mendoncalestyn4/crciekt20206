@@ -176,10 +176,49 @@ class Baseline:
     has_dots: bool
     boundary_ball_rate: float = float("nan")   # balls faced that went for 4 or 6, per ball
     balls_per_out: float = float("nan")        # balls faced per dismissal
+    rotation: float = float("nan")             # runs per 100 balls that weren't fours or sixes (round 8, idea 4)
 
 
 def _safe(a, b):
     return a / b if b else np.nan
+
+
+# a chase seen home (round 8, idea 13; the owner, 18 December: "only if they get enough runs"): not out at the end of a
+# won white-ball chase with real runs of their own, so a bowler on 2* at the end never counts
+FINISH_RUNS = {"t20": 20, "one": 30}
+
+
+ROTATION_MIN = 100     # balls that weren't fours or sixes, before a batter's strike rotation is shown
+
+
+def rotation_by_position(career, ids) -> dict[int, float]:
+    """Strike rotation (runs per 100 balls that weren't fours or sixes) of every batter at each position in these
+    matches, for a position with 300 such balls or more: the usual a batter there is set against."""
+    b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
+    if b.empty:
+        return {}
+    d = pd.DataFrame(dict(pos=b.position, ob=(b.balls - b.fours - b.sixes).clip(lower=0),
+                          orr=(b.runs - 4 * b.fours - 6 * b.sixes).clip(lower=0))).groupby("pos").sum()
+    return {int(p): float(r.orr / r.ob * 100) for p, r in d.iterrows() if r.ob >= 300}
+
+
+def finished_chase(career, rows: pd.DataFrame, kind: str = "") -> pd.Series:
+    """For batting rows (did bat): True where the batter saw a chase home: the last innings of a match their side won
+    batting last, not out, with FINISH_RUNS or more for that match's format (each row by its own match's format, so
+    T20s and one-day games ticked together each keep their own bar). Never in multi-day cricket. (`kind` is unused:
+    kept so older callers still work.)"""
+    if rows.empty:
+        return pd.Series(False, index=rows.index)
+    m = career.matches.set_index("match_id")
+    need = rows.match_id.map(m.format).map(KIND).map(FINISH_RUNS)
+    if need.isna().all():
+        return pd.Series(False, index=rows.index)
+    inn = career.innings[career.innings.match_id.isin(set(rows.match_id))]
+    last = inn.groupby("match_id").innings_no.max()
+    won = rows.match_id.map(m.winner)
+    decided = rows.match_id.map(m.result_type).eq("win")       # (a tie settled by a super over isn't a chase seen home)
+    return (rows.innings_no.eq(rows.match_id.map(last)) & rows.team.eq(won) & decided & ~rows.out.astype(bool)
+            & (rows.runs >= need.fillna(np.inf)) & rows.innings_no.ge(2))
 
 
 def _teams_of(rows: pd.DataFrame, keys: list[str], index: pd.Index) -> list[str]:
@@ -259,6 +298,14 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     b["bdry_balls_pct"] = np.where(b.balls > 0, b.boundaries / b.balls.replace(0, np.nan) * 100, np.nan)
     b["balls_per_boundary"] = np.where(b.boundaries > 0, b.balls / b.boundaries.replace(0, np.nan), np.nan)
     b["balls_per_out"] = np.where(b.outs > 0, b.balls / b.outs.replace(0, np.nan), np.nan)
+    # strike rotation (round 8, idea 4): the runs off the balls that weren't fours or sixes, per 100 such balls
+    b["other_balls"] = (b.balls - b.boundaries).clip(lower=0)
+    b["other_runs"] = (b.runs - b.boundary_runs).clip(lower=0)
+    b["rotation"] = np.where(b.other_balls > 0, b.other_runs / b.other_balls.replace(0, np.nan) * 100, np.nan)
+    # chases seen home (round 8, idea 13)
+    fin = finished_chase(career, batted)
+    b["chases_finished"] = (batted[fin].groupby(keys).size().reindex(b.index).fillna(0).astype(int)
+                            if fin.any() else 0)
     b["runs_above_average"] = (b.runs - b.outs * base_avg) if kind == "multi" else (b.runs - b.balls * base_sr / 100)
     b["high_score_text"] = [
         "" if pd.isna(h) else f"{int(h)}{'' if o else '*'}" for h, o in zip(b.high_score, b.high_score_out)]
@@ -339,6 +386,8 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
         catches_per_match=_safe(f.catches.sum(), f.matches.sum()), has_dots=len(dots_known) > 0,
         boundary_ball_rate=_safe((all_batted.fours + all_batted.sixes).sum(), tot_balls),
         balls_per_out=_safe(tot_balls, all_batted.out.sum()),
+        rotation=_safe((all_batted.runs - 4 * all_batted.fours - 6 * all_batted.sixes).clip(lower=0).sum(),
+                       (all_batted.balls - all_batted.fours - all_batted.sixes).clip(lower=0).sum()) * 100,
     )
     return b, w, f, base
 
@@ -422,6 +471,20 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
              DotChart("outs", "balls", "Times out", "Balls faced", "slope", base.balls_per_out,
                       f"{_f1(base.balls_per_out)} balls a dismissal", "Stays in longer than average.",
                       "Gets out sooner than average.", "Has been out more often."), reference=base.balls_per_out),
+        Stat("rotation", "Strike rotation", "rotation", "high", 1,
+             "Runs off the balls that weren't fours or sixes, per 100 such balls: how well a batter keeps the score "
+             "moving between boundaries (ones, twos and threes). Higher is better.",
+             DotChart("other_balls", "other_runs", "Balls that weren't fours or sixes", "Runs off them", "slope",
+                      base.rotation / 100 if np.isfinite(base.rotation) else 0.0, f"{_f1(base.rotation)} per 100 balls",
+                      "Keeps the score moving between boundaries better than average.",
+                      "Gets stuck between boundaries more than average.", "Has faced more of those balls."),
+             reference=base.rotation),
+        *([Stat("chases_finished", "Chases finished", "chases_finished", "high", 0,
+                f"Won chases seen home: not out at the end with {FINISH_RUNS[k]} or more of their own (so a bowler on 2* at "
+                "the end never counts).",
+                DotChart("innings", "chases_finished", "Innings batted", "Chases finished", "slope", 0.0, "",
+                         "Sees chases home more often.", "Sees chases home less often.", "Has batted more often."))]
+          if k in FINISH_RUNS else []),
         Stat("ducks", "Ducks", "ducks", "low", 0, "Dismissed without scoring. Lower is better, so 'Best' shows the fewest.",
              DotChart("innings", "ducks", "Innings batted", "Ducks", "slope", base.duck_rate, "average duck rate",
                       "Out for nought more often than average.", "Out for nought less often than average.",

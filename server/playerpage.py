@@ -25,6 +25,7 @@ from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
 from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
+from ccstats import stats as ST
 from ccstats.stats import Scope, bars_for, player_tables, poss
 from ccstats.competitions import ordered as in_order
 
@@ -1066,6 +1067,9 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     ch = kept_ids(career, ("chasing", section, season), ids, lambda: E.chasing(career, ids, min_innings=1), "ccstats.extras")
     ch = ch[ch.player == player]
     out["chasing"] = None if ch.empty else SG.rows(ch, ["won_innings", "won_average", "lost_innings", "lost_average", "not_out_in_wins"])[0]
+    if out["chasing"] is not None and kind in ST.FINISH_RUNS:   # chases seen home with real runs (round 8, idea 13)
+        out["chasing"].update(finished=int(b.get("chases_finished", 0) or 0), finish_runs=ST.FINISH_RUNS[kind])
+    out["rotation"] = _rotation(career, section, season, ids, inns, b)
     t = A.split_batting(inns, "opposition").sort_values("runs", ascending=False)
     out["against"] = dict(rows=bars(t, "opposition", "average", [f"{n} innings, {num(r)} runs, best {h}" for n, r, h in zip(t.innings, t.runs, t.high)]),
                           shows=split_shows(t[t.innings >= 2] if (t.innings >= 2).any() else t, "opposition", "average", avg, "innings")
@@ -1074,6 +1078,32 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                           best_label="Best against", best=(lambda x: x if x == NOT_YET or not (t.innings >= 2).any()
                                                            else x + " (2+ innings)")(split_best(t, "opposition", "average")),
                           for_="Shows which opponents they like and which ones keep them quiet.")
+    return out
+
+
+def _rotation(career, section, season, ids, inns, b) -> dict | None:
+    """Strike rotation (round 8, idea 4): their runs off the balls that weren't fours or sixes, per 100 such balls,
+    against the usual at their batting position here; shown from ST.ROTATION_MIN such balls."""
+    balls = int(b.get("other_balls", 0) or 0)
+    if not balls:
+        return None
+    value = float(b.rotation) if pd.notna(b.get("rotation")) else None
+    by_pos = kept_ids(career, ("rotation_by_position", section, season), ids,
+                      lambda: ST.rotation_by_position(career, ids), "ccstats.stats")
+    pos = int(inns.position.mode().iloc[0]) if "position" in inns and len(inns) else None
+    usual = by_pos.get(pos) if pos else None
+    out = dict(value=SG.clean(value), balls=balls, runs=int(b.get("other_runs", 0) or 0), enough=balls >= ST.ROTATION_MIN,
+               min=ST.ROTATION_MIN, position=pos, usual=SG.clean(usual))
+    if not out["enough"]:
+        out["shows"] = f"Only {balls} balls that weren't fours or sixes so far: shown from {ST.ROTATION_MIN}."
+    elif usual:
+        diff = value - usual
+        out["shows"] = (f"{value:.1f} runs per 100 balls that weren't fours or sixes, against {usual:.1f} for a no. {pos} "
+                        f"here ({'+' if diff >= 0 else '−'}{abs(diff):.1f}): "
+                        + ("keeps the score moving between boundaries." if diff >= 5 else
+                           "gets stuck between boundaries." if diff <= -5 else "about the usual."))
+    else:
+        out["shows"] = f"{value:.1f} runs per 100 balls that weren't fours or sixes."
     return out
 
 
