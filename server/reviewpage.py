@@ -85,7 +85,7 @@ def review(career, q: dict, mine: list[str]) -> dict:
             pick = keys[0]
     section, season = pick.split("|", 1)
     out.update(pick=pick, section=section, season=season)
-    wview = "whole" if q.get("wview", "") == "whole" else ""
+    wview = q.get("wview", "") if q.get("wview", "") in ("whole", "career", "careerall") else ""
     out["wrapped"] = kept(career, ("wrapped", section, season, q.get("wteam", ""), q.get("wfmt", ""), tuple(mine), wview),
                           lambda: _wrapped(career, section, season, q.get("wteam", ""), q.get("wfmt", ""), mine, wview))
     if section == INTL:
@@ -350,7 +350,12 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
             yours = [t for t in mine if t in teams]
             team = yours[0] if yours else sorted(teams, key=lambda t: (-played[t], t))[0]
         whole = view == "whole"
-        if whole:   # the whole April-to-March season, every format together (the owner's exception, this view only)
+        career_view = view in ("career", "careerall")
+        if career_view:   # your career, wrapped (round 8, idea 8): this competition, or every one together
+            w = WR.career_wrapped(career, team, "" if view == "careerall" else sec,
+                                  ratings_for=lambda s_: matchpage.ratings(career, s_))
+            label = f"the whole career{'' if view == 'careerall' else ' in ' + sec}"
+        elif whole:   # the whole April-to-March season, every format together (the owner's exception, this view only)
             dates = sorted(here.date)
             year = SN.april_year(dates[len(dates) // 2])
             w = WR.whole_season_wrapped(career, year, team, ratings_for=lambda s_: matchpage.ratings(career, s_))
@@ -367,7 +372,8 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
         if r:
             bits = [f"won {r['won']}", f"lost {r['lost']}"] + ([f"drawn {r['drawn']}"] if r["drawn"] else []) \
                 + ([f"tied {r['tied']}"] if r["tied"] else []) + ([f"no result {r['no_result']}"] if r["no_result"] else [])
-            add("record", "The season", f"{team} · {label}", str(r["played"]), "matches" if r["played"] != 1 else "match",
+            add("record", "The career" if career_view else "The season", f"{team} · {label}", str(r["played"]),
+                "matches" if r["played"] != 1 else "match",
                 [_cap(", ".join(bits)), f"Win rate {r['win_pct']:.0f}%"])
         x = w.get("runs")
         if x:
@@ -407,19 +413,41 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
                 [x["result"], _cap(x["why"]), f"{x['date']} · the {ordinal(x['rank'])} best of {x['of']} here" if x.get("rank") else x["date"]], x["id"])
         x = w.get("player")
         if x:
-            add("player", "Player of the season", x["player"], f"{x['points']:.0f}", "impact points",
+            add("player", "Player of the career" if career_view else "Player of the season", x["player"],
+                f"{x['points']:.0f}", "impact points",
                 [f"{x['matches']} match{'es' if x['matches'] != 1 else ''} · batting {x['batting']:.0f}, bowling {x['bowling']:.0f}"])
+        if career_view:   # the career's own slides: titles, the best season, the best series
+            x = w.get("titles")
+            if x:
+                add("titles", "Titles", f"{x['count']} title{'s' if x['count'] != 1 else ''}", str(x["count"]),
+                    "won", [", ".join(x["list"]) + (" and more" if x["count"] > len(x["list"]) else "")])
+            x = w.get("best_season")
+            if x:
+                add("best_season", "The best season", f"{x['section']} {x['season']}",
+                    f"{x['won'] / x['played'] * 100:.0f}%", "won", [f"Won {x['won']} of {x['played']}"])
+            x = w.get("best_series")
+            if x:
+                add("best_series", "The best series", f"v {x['against']}", x["score"], "",
+                    [f"{x['format']} series · {x['date']}"], x["id"])
         note = ("Every figure is the team's own in this competition and season, from the scorecards as printed. "
                 "Best game: the excitement rating out of 10 (Matches page). Player of the season: the most impact "
                 "points (below). * not out or unbroken.")
-        if whole:
+        if career_view:
+            note = (f"Every match {team} have played in the career" + (" in every competition" if view == "careerall"
+                                                                       else f" in {sec}")
+                    + ": the same slides as the season's, plus the titles, the best season (the highest win % from 5 "
+                    "games, each competition and season on its own) and the best series (won by the widest margin). "
+                    "Best game: each match on its own competition's excitement rating. Player of the career: impact "
+                    "points added up, each competition against its own averages. * not out or unbroken.")
+        elif whole:
             note = (f"The whole April-to-March season, every format {team} played added up: "
                     + ", ".join(w.get("sections", [])) + ". Runs, wickets and records count across them all (this view "
                     "only: everywhere else formats are kept apart). Best game: each match on its own competition's "
                     "excitement rating. Player of the season: impact points added up over every competition, each "
                     "counted against its own competition's averages. * not out or unbroken.")
         return dict(none="" if slides else f"{team} haven't played here yet.", formats=formats, format=fmt, teams=teams,
-                    team=team, section=sec if not whole else "", season=season if not whole else w["season"], slides=slides,
-                    view="whole" if whole else "", note=note)
+                    team=team, section=sec if not (whole or view == "careerall") else "",
+                    season=("the whole career" if career_view else season if not whole else w["season"]), slides=slides,
+                    view=view if (whole or career_view) else "", note=note)
     part("wrapped", wrapped)
     return out

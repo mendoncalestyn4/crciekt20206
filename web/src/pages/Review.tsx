@@ -57,10 +57,11 @@ export function Review() {
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {Object.entries(miss).map(([k, v]) => <Tile key={k} span={12} title={k}><Missing why={v} /></Tile>)}
-          {wr && <Tile span={12} title="🎁 Your season, wrapped" note={<p>{poss(wr.team)} season in ten slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the season (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: this competition only, or the whole season in every format.</p>}>
+          {wr && <Tile span={12} title={wr.view === "career" || wr.view === "careerall" ? "🎁 Your career, wrapped" : "🎁 Your season, wrapped"} note={<p>{poss(wr.team)} season in ten slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the season (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: this competition only, the whole season in every format, or the whole career (in this competition or every one), which adds the titles, the best season and the best series.</p>}>
             <div className="drops">
               <Pick label="Team" value={wr.team} options={wr.teams} set={(v) => set({ wteam: v })} />
-              <Pick label="What it covers" value={wr.view ?? ""} options={[{ v: "", label: "This competition" }, { v: "whole", label: "The whole season, every format" }]}
+              <Pick label="What it covers" value={wr.view ?? ""} options={[{ v: "", label: "This competition" }, { v: "whole", label: "The whole season, every format" },
+                { v: "career", label: "Your career, this competition" }, { v: "careerall", label: "Your career, every competition" }]}
                 set={(v) => set({ wview: v })} />
               {wr.formats.length > 0 && !wr.view && <Pick label="Format" value={wr.format ?? ""} options={wr.formats.map((f) => ({ v: f, label: `${f}s` }))}
                 set={(v) => set({ wfmt: v })} />}

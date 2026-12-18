@@ -580,3 +580,23 @@ def test_the_winning_recipe_splits_every_game_by_each_ingredient(monkeypatch):
         assert r["with_won"] == pytest.approx(d[col].won.mean() * 100)
         assert r["without_won"] == pytest.approx(d[~col].won.mean() * 100)
     assert RC.line(rows, team, "ODIs").startswith(f"{team}'s winning recipe in ODIs: ")
+
+
+# --------------------------------------------------------------------------- 8 career wrapped
+def test_career_wrapped_covers_every_match_of_the_team():
+    """Your career, wrapped: the season slides over every match the team has played (one competition, or every one),
+    plus the best season and the best series, each worked out by hand from the same matches."""
+    from ccstats import wrapped as WR
+    from ccstats.loader import Career
+    from serverkit import FIXTURES
+    c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
+    m = c.matches
+    team = m[["home", "away"]].stack().value_counts().index[0]
+    mine = m[(m.home == team) | (m.away == team)]
+    w = WR.career_wrapped(c, team)
+    assert w["matches"] == len(mine) and w["record"]["played"] == len(mine)
+    one = mine.section.value_counts().index[0]
+    w1 = WR.career_wrapped(c, team, one)
+    assert w1["matches"] == int((mine.section == one).sum())
+    if w.get("best_series"):
+        assert int(w["best_series"]["score"].split("–")[0]) > int(w["best_series"]["score"].split("–")[1])

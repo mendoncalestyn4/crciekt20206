@@ -41,9 +41,19 @@ def whole_season_wrapped(career, year: int, team: str, ratings_for=None) -> dict
     year_of = april_seasons(m)
     mine = mine[mine.match_id.map(year_of) == year]
     ids = set(mine.match_id)
+    rt, mvp = _over(career, mine, team, ratings_for)
+    return _wrap(career, ids, team, rt, mvp, dict(section="", season=f"{year}–{str(year + 1)[-2:]}",
+                                                  sections=sorted(mine.section.unique())))
+
+
+def _over(career, mine: pd.DataFrame, team: str, ratings_for=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """For a team's matches across competitions: every match's excitement rating (each on its own competition's
+    rating) and the player of the period by impact points added up (each competition against its own averages)."""
+    m = career.matches
+    ids = set(mine.match_id)
     rate = ratings_for or (lambda sec: X.rate(career, m[m.section == sec].match_id))
     rt = pd.concat([rate(sec) for sec in sorted(mine.section.unique())]) if len(mine) else pd.DataFrame(columns=X.RATING_COLUMNS)
-    # impact points game by game (each competition's own averages), only this season's games: a season label isn't
+    # impact points game by game (each competition's own averages), only these games: a season label isn't
     # always April to March (Tests "2032" runs January to December)
     from .playerdeep import match_impact
     parts = []
@@ -61,8 +71,52 @@ def whole_season_wrapped(career, year: int, team: str, ratings_for=None) -> dict
                          fielding=mvp.player.map(g.field).fillna(0.0))
         mvp["points"] = mvp.batting + mvp.bowling + mvp.fielding
         mvp = mvp.sort_values(["points", "player"], ascending=[False, True]).reset_index(drop=True)
-    return _wrap(career, ids, team, rt, mvp, dict(section="", season=f"{year}–{str(year + 1)[-2:]}",
-                                                  sections=sorted(mine.section.unique())))
+    return rt, mvp
+
+
+def career_wrapped(career, team: str, section: str = "", ratings_for=None) -> dict:
+    """Your career, wrapped (round 8, idea 8): the season slides over every match `team` has played in the career (in
+    one competition, or every competition together), plus the titles, the best season and the best series."""
+    from .extras import trophy_cabinet
+    m = career.matches
+    mine = m[(m.home == team) | (m.away == team)]
+    if section:
+        mine = mine[mine.section == section]
+    rt, mvp = _over(career, mine, team, ratings_for)
+    out = _wrap(career, set(mine.match_id), team, rt, mvp,
+                dict(section=section, season="career", sections=sorted(mine.section.unique())))
+    if mine.empty:
+        return out
+    cab = trophy_cabinet(career, team)
+    if section and len(cab):     # (the honours name each competition as it's run: the ODI World Cup is in ODIs)
+        events = set(m[m.section == section].event)
+        cab = cab[cab.section.isin(events)]
+    won = cab[~cab.how.astype(str).str.contains("so far")] if len(cab) else cab
+    out["titles"] = dict(count=len(won), list=[f"{r.section} {r.season}" for r in won.itertuples()][:6]) if len(won) else None
+    # the best season: the highest win % from 5 games or more (each competition and season on its own)
+    best = None
+    for (sec, season), g in mine.groupby(["section", "season"]):
+        decided = g[g.result_type != "no result"]
+        if len(decided) < 5:
+            continue
+        w = int((decided.winner == team).sum())
+        key = (w / len(decided), len(decided))
+        if best is None or key > best[0]:
+            best = (key, dict(section=sec, season=str(season), won=w, played=len(decided)))
+    out["best_season"] = best[1] if best else None
+    # the best series: a bilateral series won by the widest margin (then the longest)
+    top = None
+    for sid, g in mine[mine.series_id != ""].groupby("series_id"):
+        opp = g.away.iloc[0] if g.home.iloc[0] == team else g.home.iloc[0]
+        w, l = int((g.winner == team).sum()), int((g.winner == opp).sum())
+        if w <= l:
+            continue
+        key = (w - l, w)
+        if top is None or key > top[0]:
+            top = (key, dict(against=opp, score=f"{w}–{l}", format=str(g.format.iloc[0]), date=_date(g.date.min()),
+                             id=str(g.sort_values("date").match_id.iloc[0])))
+    out["best_series"] = top[1] if top else None
+    return out
 
 
 def _wrap(career, ids: set, team: str, rt: pd.DataFrame, mvp: pd.DataFrame, base: dict) -> dict:
