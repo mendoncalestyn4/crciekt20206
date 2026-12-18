@@ -240,7 +240,9 @@ export function MyTeam() {
           <Tile span={6} title={`📰 ${d.team} headlines`} note={N.headlinesNote(d.team)}>{b.headlines?.length ? <ul className="dots">{b.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>
             : <div className="note">Nothing big in your recent games.</div>}</Tile>
           <Tile span={6} title="Milestones and records in sight" note={N.milestonesNote()}>{b.milestones?.length ? <table className="c"><tbody>{b.milestones.map((r) => (
-            <tr key={r.player + r.chasing}><td><PName p={r.player} px={22} /></td><td><span className="why">{r.chasing}</span></td><td className="r"><span className="tn">{r.needs}</span></td></tr>))}</tbody></table>
+            <tr key={r.player + r.chasing}><td><PName p={r.player} px={22} style={{ whiteSpace: "nowrap" }} /></td><td><span className="why">{r.chasing}</span></td>
+              {/* (a race's "needs 355, about 14 more matches: ahead": the pace under the number, so the names keep their room) */}
+              <td className="r"><span className="tn">{r.needs.split(", ")[0]}</span>{r.needs.includes(", ") && <div className="how" style={{ whiteSpace: "normal" }}>{r.needs.split(", ").slice(1).join(", ")}</div>}</td></tr>))}</tbody></table>
             : <div className="note">Nobody close to a milestone or a record right now.</div>}</Tile>
           {b.reach && b.reach.length > 0 && <Tile span={6} title="Records within reach" right="one good match away" note={N.reachNote()}>
             <table className="c"><tbody>{b.reach.map((r) => (
