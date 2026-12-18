@@ -610,6 +610,14 @@ def num(v) -> str:
     return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-9 else str(v)
 
 
+def round_half(x: float, places: int = 1) -> float:
+    """Rounded the way it's read: a 5 goes up (1.15 -> 1.2), where Python's round goes by the number as the computer
+    stores it (1.15 is kept as 1.1499... so round gives 1.1). Found 18 December: a match rating of 0.9 + 0.25 showed
+    1.1."""
+    from decimal import ROUND_HALF_UP, Decimal
+    return float(Decimal(repr(float(x))).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
+
+
 def a_an(word) -> str:
     """'a' or 'an' for the word or number that follows, by how it's said: an 8-wicket haul, an 11% chance, an 80-run
     stand, an eliminator, an all-rounder; a 1-run win, a 100-run stand, a one-day game, a unique. (18 December: the

@@ -37,7 +37,7 @@ import pandas as pd
 
 from . import partnerships as P
 from . import winprob as W
-from .stats import a_an, bars_for
+from .stats import a_an, bars_for, round_half
 
 FINISH, TWISTS, COMEBACK, STAKES, SHOW = 5.0, 2.0, 1.5, 1.0, 0.5
 # twists and turns: the total swing of the win chance (in points, the whole match) for full marks (about the top
@@ -354,7 +354,7 @@ def _row(r, inn, fow, series, top_score: int, top_haul: int, line, kind: str, ex
     parts = dict(finish=round(FINISH * f, 2), twists=round(TWISTS * t, 2), comeback=round(COMEBACK * c, 2),
                  stakes=round(STAKES * s, 2), show=round(SHOW * b, 2), shock=round(SHOCK * k, 2))
     return dict(match_id=r.match_id, date=r.date, section=r.section, home=r.home, away=r.away,
-                result=r.result, stage=r.stage, rating=round(min(10.0, sum(parts.values())), 1), **parts,
+                result=r.result, stage=r.stage, rating=round_half(min(10.0, sum(parts.values()))), **parts,
                 why=", ".join(x for x in (fw, tw, cw, sw, bw, kw) if x))
 
 

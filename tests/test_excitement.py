@@ -120,7 +120,8 @@ def test_the_test_scorecards(rated):
     d, c = rated
     assert len(d) == len(c.matches) and d.rating.between(0, 10).all()
     parts = d.finish + d.twists + d.comeback + d.stakes + d.show + d.shock
-    assert all(r == round(min(10.0, p), 1) for r, p in zip(d.rating, parts))
+    from ccstats.stats import round_half
+    assert all(r == round_half(min(10.0, p)) for r, p in zip(d.rating, parts))
     for sec, g in d.groupby("section"):   # ranked within each section, 1 the best
         assert g.loc[g.rating.idxmax(), "rank"] == 1 and (g["of"] == len(g)).all()
     # England's World Cup chase of 297 against South Africa: 301/9 with a ball to spare, the 9th wicket down at 287,
