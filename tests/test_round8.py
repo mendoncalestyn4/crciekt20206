@@ -558,3 +558,25 @@ def test_debut_classes_count_every_player_once_by_their_first_season():
         now = set(c.batting[c.batting.match_id.isin(c.matches[(c.matches.section == sec)
                                                               & (c.matches.season.astype(str) == latest)].match_id)].player)
         assert all(set(r["still"]) <= now for r in rows)
+
+
+# --------------------------------------------------------------------------- 14 the winning recipe
+def test_the_winning_recipe_splits_every_game_by_each_ingredient(monkeypatch):
+    """Each ingredient splits the team's games with a result into with and without (every game on one side), the
+    win % of each worked out by hand, biggest difference first."""
+    from ccstats import recipe as RC
+    from ccstats.loader import Career
+    from serverkit import FIXTURES
+    c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
+    monkeypatch.setattr(RC, "RECIPE_MIN", 1)
+    ids = c.matches[c.matches.section == "ODIs"].match_id
+    team = c.matches[c.matches.section == "ODIs"][["home", "away"]].stack().value_counts().index[0]
+    d = RC.ingredients(c, ids, team)
+    rows = RC.recipe(c, ids, team)
+    assert rows and [abs(r["diff"]) for r in rows] == sorted((abs(r["diff"]) for r in rows), reverse=True)
+    for r in rows:
+        col = d[r["key"]]
+        assert r["with_n"] + r["without_n"] == len(d)
+        assert r["with_won"] == pytest.approx(d[col].won.mean() * 100)
+        assert r["without_won"] == pytest.approx(d[~col].won.mean() * 100)
+    assert RC.line(rows, team, "ODIs").startswith(f"{team}'s winning recipe in ODIs: ")

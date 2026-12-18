@@ -685,6 +685,23 @@ def how_they_win(career, section, season, team, venue) -> dict:
         return out
     P("bat_first", bat_first)
 
+    def recipe():
+        # (round 8, idea 14: the few things that change their results most, with and without)
+        from ccstats import recipe as RCP
+        rows = kept(career, ("recipe_t", tuple(tids), team), lambda: RCP.recipe(career, tids, team))
+        title = "Their winning recipe"
+        if not rows:
+            return dict(title=title, none=f"Fewer than {RCP.RECIPE_MIN} games each way for any ingredient yet.")
+        out = table(["Ingredient", "Won with it", "Games", "Won without", "Games", "Difference"],
+                    [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
+                      f"{r['diff']:+.0f} pts"] for r in rows], num={1, 2, 3, 4, 5})
+        out.update(title=title, right=f"{team}: what changes their results most in {section}",
+                   note=f"Each of {team}'s games here with a result (draws count as not won), split by whether it "
+                        f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "
+                        "first-innings total here; extras are counted against the usual for a side here.")
+        return out
+    P("recipe", recipe)
+
     def close():
         cg = kept(career, ("close", tuple(tids), team), lambda: TP.close_games(career, tids, team))
         out = table(["", "Record", "Win %"], [["Close games", TP.wdl(cg["close"]), pct(cg["close"]["win_pct"])],

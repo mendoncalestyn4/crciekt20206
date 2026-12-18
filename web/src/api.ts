@@ -199,7 +199,9 @@ export type SectionBlock = {
     record: number; holder: string; beats: boolean }[] } | null;
   era?: { text: string; link: string } | null;
   lines_runs?: Three | null; lines_wickets?: Three | null;
-  how_you_win: { first: { pct: string; won: number; decided: number }; second: { word: string; pct: string; won: number; decided: number }; extra: string } | null;
+  how_you_win: { first: { pct: string; won: number; decided: number }; second: { word: string; pct: string; won: number; decided: number }; extra: string;
+    /** the winning recipe's top ingredient (round 8, idea 14) */
+    recipe?: string } | null;
   rivals: { rows: { opponent: string; played: number; record: string; win_pct: string; favourite: boolean; bogey: boolean }[];
     next: { team: string; note: string }[] } | null;
   trophies: { section: string; season: string; how: string; runners_up: string }[] | null;
@@ -405,7 +407,7 @@ export type TeamBody = {
   discipline?: ({ rows: { player: string; team: string; extras: number; note: string }[]; every: boolean } & Explained) | null;
   every_team?: NGrid | null;
   bat_first?: NGrid | null; close?: (NGrid & { games: GridT | null }) | null; start?: NGrid | null; targets?: NGrid | null;
-  dominance?: NGrid | null; comebacks?: NGrid | null; chases?: NGrid | null;
+  dominance?: NGrid | null; comebacks?: NGrid | null; chases?: NGrid | null; recipe?: NGrid | null;
   stages?: GridT | null; bounce?: GridT | null; opponents?: GridT | null; fortress?: NGrid | null; revenge?: GridT | null;
   race?: ({ options: string[]; picked?: string; none: string; lines: RaceLine[] } & Explained) | null; halves?: GridT | null;
   has_series?: boolean; multi?: boolean; first_blood?: GridT | null; deciders?: GridT | null; second_innings?: GridT | null;

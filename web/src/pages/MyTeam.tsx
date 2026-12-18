@@ -215,7 +215,8 @@ export function MyTeam() {
               {sq.some((x) => x.wickets > 0) && b.lines_wickets && <Explain {...b.lines_wickets} />}</Tile>
             <Tile span={4} title="How you win" note={N.howWinNote(b.how_you_win?.second.word ?? "chasing")}>{b.how_you_win ? <>
               <div className="plain">Batting first <b>{b.how_you_win.first.pct}</b> ({b.how_you_win.first.won} of {b.how_you_win.first.decided}) · {b.how_you_win.second.word} <b>{b.how_you_win.second.pct}</b> ({b.how_you_win.second.won} of {b.how_you_win.second.decided}).</div>
-              {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}</> : <Missing why="No decided games here yet." />}</Tile>
+              {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}
+              {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>
             <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${b.section} ${b.season}`} note={N.squadNote()}>
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games.</div></Tile>

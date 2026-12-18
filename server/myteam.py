@@ -409,9 +409,13 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         won = g[g.outcome == "W"]
         extra = (f"Your lowest total defended: {int(won.first_score.min())}. Your typical winning total batting first: "
                  f"{int(won.first_score.median())}." if len(won) >= 2 and not avg["multi"] else "")
+        # the winning recipe (round 8, idea 14): the one ingredient that changes your results most here
+        from ccstats import recipe as RCP
+        sec_ids = career.matches[career.matches.section == section].match_id
+        rec = kept(career, ("recipe", section, team), lambda: RCP.recipe(career, sec_ids, team))
         return dict(first=dict(pct=pct(r.bf_win_pct), won=int(r.bf_won), decided=int(r.bf_decided)),
                     second=dict(word=second, pct=pct(r.ch_win_pct), won=int(r.ch_won), decided=int(r.ch_decided)),
-                    extra=extra)
+                    extra=extra, recipe=RCP.line(rec, team, section))
     piece("how_you_win", how_you_win)
 
     def rivals():

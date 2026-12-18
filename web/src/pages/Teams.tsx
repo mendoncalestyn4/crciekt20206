@@ -209,6 +209,7 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
   </>;
   if (tab === "How they win") return <>
     <GridTile g={b.bat_first} title="Batting first or chasing" span={12} keep={keep} missing={m.bat_first} />
+    <GridTile g={b.recipe} title="Their winning recipe" span={12} keep={keep} missing={m.recipe} />
     <Tile span={6} title="Close games" note={b.close ? gridNote("Their record in close games: won by under 10 runs in a T20 (20 in one-day cricket, 50 in a Test) or by 1 or 2 wickets, or tied; then those games.", b.close) : undefined}>
       {b.close?.right && <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.close.right[0]!.toUpperCase() + b.close.right.slice(1)}</div>}
       {b.close ? <><Grid t={b.close} keep={keep} />{b.close.games && <Grid t={b.close.games} keep={keep} />}</> : <Missing why={m.close} />}</Tile>
