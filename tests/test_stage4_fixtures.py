@@ -339,8 +339,8 @@ def test_every_tab_on_the_demo_league_and_odd_input(league, tmp_path):
     c, _ = league
     team = sorted(set(c.matches.home))[0]
 
-    class S:   # settings as saved
-        fixtures, goals, notes, forecasts, fixture_changes = [], [], {}, {}, []
+    class S:   # settings as saved (with the World Cup hosts of round 8)
+        fixtures, goals, notes, forecasts, fixture_changes, hosts = [], [], {}, {}, [], {}
     for tab in FP.TABS:
         d = FP.page(c, dict(tab=tab, team=team), [team], S())
         assert json.dumps(d) and "missing" not in d.get("body", {}), (tab, d.get("body"))
@@ -355,7 +355,7 @@ def test_parity_with_the_current_sites_fixtures_page(career):
     sched = FX.make_series(team, "India", "Test", 3, "home", "2031-01") + FX.make_series(team, "Australia", "ODI", 3, "away", "2031-03")
 
     class S:
-        fixtures, goals, notes, forecasts, fixture_changes = sched, [], {}, {}, []
+        fixtures, goals, notes, forecasts, fixture_changes, hosts = sched, [], {}, {}, [], {}
     tracked = FX.track(career, sched, auto=(team,))
     d = FP.page(career, dict(tab="Schedule", team=team), [team], S())["body"]
     sm = FX.summary(tracked, team)

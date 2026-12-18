@@ -268,10 +268,13 @@ def test_a_tournament_in_the_inbox_counts_only_the_team_s_games():
 
 
 def test_the_inbox_reads_and_removes_and_remembers(live):
-    """Messages have ids; marking one read and removing another is saved with the career (a fresh look still knows)."""
+    """Messages have ids; marking one read and removing another is saved with the career (a fresh look still knows).
+    Only this season's news counts as unread (round 8: older news is folded under Earlier)."""
     box = live.json("/api/inbox")
-    assert box["messages"] and box["unread"] == len(box["messages"])
-    a, b = box["messages"][0]["id"], box["messages"][1]["id"]
+    assert box["messages"] and box["unread"] == sum(not m["earlier"] for m in box["messages"])
+    now = [m for m in box["messages"] if not m["earlier"]]
+    assert len(now) >= 2
+    a, b = now[0]["id"], now[1]["id"]
     st, _, body = live.post("/api/inbox", {"read": [a], "remove": [b]})
     assert st == 200
     after = json.loads(body)
