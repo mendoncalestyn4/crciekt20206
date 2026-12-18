@@ -463,6 +463,25 @@ def test_a_recall_is_a_return_after_missing_three_of_the_sides_games():
     assert d[d.player == "T"].empty
 
 
+
+def test_a_recall_is_judged_on_what_the_player_does_for_the_side():
+    """Found on the owner's save (18 December): a bowler who also makes a few runs was judged on his runs alone. B bats
+    20 a time and takes 2 wickets a game, misses 3 games, comes back making 30 but taking none: both shown, one above
+    and one below their usual."""
+    from server import myteam as MT
+    b = Book()
+    for k in range(9):
+        mid = f"g{k}"
+        b.match(mid, f"2030-01-{k + 1:02d}", "Eng", "Ind", winner="Eng")
+        plays = k not in (2, 3, 4)
+        b.inns(mid, 1, "Eng", "Ind", [("S", 25, 40, True)] + ([("B", 30 if k >= 5 else 20, 30, True)] if plays else [("T", 5, 9, True)]))
+        b.inns(mid, 2, "Ind", "Eng", [("I1", 30, 60, True)])
+        b.bowl(mid, 2, "Eng", "Ind", [("B", 60, 30, 0 if k >= 5 else 2)] if plays else [("T", 60, 30, 1)])
+    c = _career(b)
+    (row,) = [r for r in MT._recalls(c, "Eng", "Tests") if r["player"] == "B"]
+    assert "runs at" in row["did"] and "wicket" in row["did"] and row["better"] == "mixed", row
+
+
 # --------------------------------------------------------------------------- 15 the Inbox tidy-up
 def test_the_inbox_puts_this_seasons_news_first_and_folds_the_rest():
     """News from before the career's last 12 months, or about a team that hasn't played in them, is Earlier (and not

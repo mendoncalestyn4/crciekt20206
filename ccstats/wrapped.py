@@ -120,7 +120,7 @@ def career_wrapped(career, team: str, section: str = "", ratings_for=None) -> di
     from .records import records
     held = []
     for sec in sorted(mine.section.unique()):
-        rec = records(career, m[m.section == sec].match_id, top=1)
+        rec = records(career, m[m.section == sec].match_id, top=10)   # (the record books' own lists, kept once for both)
         for name, t in rec.items():
             mine_t = t[(t["rank"] == 1) & (t.team == team)]
             for r in mine_t.itertuples():

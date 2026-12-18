@@ -180,7 +180,7 @@ export type SelectionPage = { team: string; rules: string; recall_line?: string;
   dropped: { player: string; did: string; date: string; id: string; left_out: string; next_id: string }[]; more_dropped: number;
   kept: { player: string; did: string; date: string; id: string; kept_for: string; next_id: string }[]; more_kept: number;
   /** recalls (round 8, idea 24): brought back after missing 3+ of the side's games, newest first */
-  recalls?: { player: string; missed: number; date: string; id: string; did: string; better: boolean }[] }[] };
+  recalls?: { player: string; missed: number; date: string; id: string; did: string; better: "at least" | "below" | "mixed" }[] }[] };
 export type Advice = { player: string; role: string; why: string; verdict: string; elsewhere?: string; own: { bat: string; bowl: string; raw_bat: string; raw_bowl: string }; picks: Pick[] };
 export type ReportCard = { series: string; label: string; format: string; among: string; section: string; start: string; end: string; players: MarkRow[];
   earlier: { label: string; series: string; format: string; top: { player: string; mark: number }[] }[]; advice: Advice[] };

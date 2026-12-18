@@ -585,18 +585,25 @@ def _recalls(career, team: str, section: str, n: int = 8) -> list[dict]:
     out = []
     for r in d.itertuples():
         avg = lambda runs, outs: f"{runs / outs:.1f}" if outs else "never out"   # noqa: E731
-        bowled = r.back_wkts or r.usual_wkts
-        batted = r.back_inns and r.usual_inns >= 3 and (r.usual_runs / max(r.usual_inns, 1) >= 15 or not bowled)
+        # judged on what they do for the side: batting (15 or more a time usually), bowling (a wicket a game or more
+        # usually, or any wicket back), or both for one who does both (found on the owner's save, 18 December: a
+        # bowler who also makes a few runs was judged on his runs alone)
+        per_usual = r.usual_wkts / r.usual_games if r.usual_games else 0.0
+        bowled = bool(r.back_wkts or per_usual >= 0.5)
+        batted = bool(r.back_inns and r.usual_inns >= 3 and (r.usual_runs / max(r.usual_inns, 1) >= 15 or not bowled))
+        games = f"{r.back_games} game{'s' if r.back_games != 1 else ''}"
+        parts, verdicts = [], []
         if batted:
-            did = (f"{r.back_runs} runs at {avg(r.back_runs, r.back_outs)} in {r.back_games} game{'s' if r.back_games != 1 else ''}"
-                   f" back (usual {avg(r.usual_runs, r.usual_outs)})")
-            better = (r.back_outs and r.usual_outs and r.back_runs / r.back_outs >= r.usual_runs / r.usual_outs)
-        elif bowled:
-            per_now, per_usual = r.back_wkts / r.back_games, (r.usual_wkts / r.usual_games if r.usual_games else 0)
-            did = (f"{r.back_wkts} wicket{'s' if r.back_wkts != 1 else ''} in {r.back_games} game{'s' if r.back_games != 1 else ''}"
-                   f" back ({per_now:.1f} a game; usual {per_usual:.1f})")
-            better = per_now >= per_usual
-        else:
+            parts.append(f"{r.back_runs} runs at {avg(r.back_runs, r.back_outs)} (usual {avg(r.usual_runs, r.usual_outs)})")
+            verdicts.append(bool(r.back_outs and r.usual_outs and r.back_runs / r.back_outs >= r.usual_runs / r.usual_outs)
+                            or (not r.back_outs and r.back_runs > 0))
+        if bowled:
+            per_now = r.back_wkts / r.back_games
+            parts.append(f"{r.back_wkts} wicket{'s' if r.back_wkts != 1 else ''} ({per_now:.1f} a game; usual {per_usual:.1f})")
+            verdicts.append(per_now >= per_usual)
+        if not parts:
             continue
-        out.append(dict(player=r.player, missed=int(r.missed), date=r.date, id=r.match_id, did=did, better=bool(better)))
+        did = " and ".join(parts) + f" in {games} back"
+        better = "at least" if all(verdicts) else "below" if not any(verdicts) else "mixed"
+        out.append(dict(player=r.player, missed=int(r.missed), date=r.date, id=r.match_id, did=did, better=better))
     return out

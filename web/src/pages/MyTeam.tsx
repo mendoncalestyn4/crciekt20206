@@ -360,7 +360,7 @@ function Selection({ s, error, team, keep }: { s?: SelectionPage; error: unknown
           {x.recalls && x.recalls.length > 0 && <div style={{ marginTop: 10 }}><div className="glabel">Brought back · newest first</div>
             <table className="c"><tbody>{x.recalls.map((r) => (
               <tr key={r.player + r.id}><td><PName p={r.player} px={20} /></td><td><Link className="why lk" to={`/matches/${r.id}${keep}`}>back {dayY(r.date)} after missing {r.missed} game{r.missed === 1 ? "" : "s"}</Link>
-                <div className="how">{r.did}{r.better ? ": at least their usual" : ": below their usual"}</div></td></tr>))}</tbody></table></div>}</>}
+                <div className="how">{r.did}{r.better === "at least" ? ": at least their usual" : r.better === "below" ? ": below their usual" : ": one above their usual, one below"}</div></td></tr>))}</tbody></table></div>}</>}
       </Tile>))}
   </>;
 }
