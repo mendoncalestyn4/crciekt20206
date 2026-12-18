@@ -4,7 +4,7 @@
 // the series, a suggested XI and records within reach. One pick for where the match is drives every venue part.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import type { NGrid, Outcome, PlanWhere, PreviewPage } from "../api";
+import type { LastTime, NGrid, Outcome, PlanWhere, PreviewPage } from "../api";
 import { Lamps, Logo, Missing, PName, Tile } from "../kit/base";
 import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
@@ -106,6 +106,8 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
           {b.h2h_short.last5 && <Lamps seq={b.h2h_short.last5 as Outcome[]} />}</div></>}
       <button className="btn quiet sm" onClick={() => toTab("Head to head")}>Every meeting and who gets whom out →</button></Tile>}
 
+    {/* last time v them (your request of 18 December) */}
+    {me && b.last_time && <LastTimeTile t={b.last_time} me={me} opp={d.opp} keep={keep} />}
     {/* 11. the series */}
     {b.series && <Tile span={6} title="🏆 The series">
       <div className="plain"><b><T>{b.series.line}</T></b></div>
@@ -129,4 +131,26 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     {h.reach && h.reach.length > 0 && <Tile span={12} title="🏁 Records within reach in this match" right="one good match away, either side" note={NP.reach(d)}>
       <ul className="dots">{h.reach.map((r) => <li key={r.text}><T>{r.text}</T></li>)}</ul></Tile>}
   </>;
+}
+
+/** The last time you met them (your request of 18 December): every one of your players by their mark out of 10, with
+ *  what they did, those not in your side now marked; and their best three. */
+function LastTimeTile({ t, me, opp, keep }: { t: LastTime; me: string; opp: string; keep: string }) {
+  const row = (r: { player: string; mark: number; did: string; games: number }, gone?: boolean) => (
+    <tr key={r.player} className={gone ? "dimrow" : undefined}><td><PName p={r.player} px={19} />{gone && <span className="how"> · not in your side now</span>}</td>
+      <td><span className="why">{r.did}</span>{r.games > 1 && <div className="how">{r.games} games</div>}</td>
+      <td className="r"><span className="tn"><b>{r.mark.toFixed(1)}</b></span><small> / 10</small></td></tr>);
+  return (
+    <Tile span={12} title={<Titled team={opp} text={`🔁 Last time v ${opp}`} />} right={t.result}
+      note={<><p>{t.label}: how each player did, for picking your side. Marks out of 10 are {t.how}: 5 is an ordinary series, 8 or more one of the best; one match can't make more than 8.5, two 9.3. Players who haven't played in your last 5 games here are marked “not in your side now”.</p></>}>
+      <div className="plain"><b><T>{t.label}</T></b> · <T>{t.result}</T></div>
+      <div className="row2" style={{ gap: 26, flexWrap: "wrap", alignItems: "flex-start" }}>
+        <div style={{ flex: "2 1 420px" }}><div className="plain" style={{ marginTop: 8 }}><b>{me}</b></div>
+          <table className="c"><tbody>{t.yours.map((r) => row(r, r.gone))}</tbody></table></div>
+        <div style={{ flex: "1 1 300px" }}><div className="plain" style={{ marginTop: 8 }}><b>{opp}: their best 3</b></div>
+          <table className="c"><tbody>{t.theirs.map((r) => row(r))}</tbody></table></div>
+      </div>
+      <div className="field">{t.games.map((id, i) => <Link key={id} className="lk" to={`/matches/${id}${keep}`}>Game {i + 1} →</Link>)}</div>
+    </Tile>
+  );
 }

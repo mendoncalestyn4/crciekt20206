@@ -372,3 +372,53 @@ def game_plan(career, ids, mine: str, opp: str) -> list[str]:
         r = mu["our_bowlers"].iloc[0]
         lines.append(f"**Your weapon: {r.bowler}** has got {r.player} out {r.dismissals} time{'' if r.dismissals == 1 else 's'}.")
     return lines
+
+
+# --------------------------------------------------------------------------- #
+# last time v them (the owner's request of 18 December)
+# --------------------------------------------------------------------------- #
+
+LAST_TIME_NOW = 5    # "in your side now": played in one of your last this many games here
+
+
+def last_time(career, ids, me: str, opp: str) -> dict | None:
+    """The last time you met them here, for picking the side: the last series between you (so far, if it's under
+    way), or in a tournament the meetings in the last one you met in. Every one of your players by their mark out of
+    10 (ccstats/marks.py) with what they did, those not in your last LAST_TIME_NOW games here marked, and their best
+    three. None when you haven't met them here."""
+    from . import marks as MK
+    m = career.matches[career.matches.match_id.isin(set(ids))]
+    met = m[((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me))].sort_values(["date", "match_id"])
+    if met.empty:
+        return None
+    last = met.iloc[-1]
+    if last.series_id:
+        games = met[met.series_id == last.series_id]
+        every = MK.series_marks(career)          # (the whole career's marks: the same as on the Series marks page)
+        marks = every[(every.series == last.series_id) & every.team.isin([me, opp])]
+        length = int(last.series_length) if pd.notna(last.series_length) else len(games)
+        won = {t: int((games.winner == t).sum()) for t in (me, opp)}
+        under_way = len(games) < length and games.date.max() >= m.date.max() - pd.Timedelta(days=60)
+        a, b = won[me], won[opp]
+        result = (f"{me} {'lead' if under_way else 'won'} {a}–{b}" if a > b else
+                  f"{opp} {'lead' if under_way else 'won'} {b}–{a}" if b > a else
+                  f"{'level' if under_way else 'drawn'} {a}–{b}")
+        what = f"{len(games)}-match series" + (" (so far)" if under_way else "") if length > 1 else "one-off match"
+        label = f"The last series v {opp}: {what}, {games.date.min():%b %Y}"
+        how = "marked against every series in the competition (the Series marks page's marks)"
+    else:
+        games = met[(met.event == last.event) & (met.season == last.season)]
+        marks = MK.series_marks(career, games.match_id)
+        marks = marks[marks.team.isin([me, opp])]
+        result = "; ".join(str(r.result) for r in games.itertuples())
+        label = (f"The last time you met {opp}: {last.event} {last.season}"
+                 + (f", {len(games)} games" if len(games) > 1 else f", {last.date:%d %b %Y}"))
+        how = "marked against everyone in those games"
+    now = recent_xi(career, ids, me, games=LAST_TIME_NOW)
+    mine = marks[marks.team == me].sort_values(["mark", "player"], ascending=[False, True])
+    theirs = marks[marks.team == opp].sort_values(["mark", "player"], ascending=[False, True]).head(3)
+    return dict(label=label, result=result, how=how, games=list(games.match_id),
+                yours=[dict(player=r.player, mark=round(float(r.mark), 1), did=r.line, games=int(r.games),
+                            gone=r.player not in now) for r in mine.itertuples()],
+                theirs=[dict(player=r.player, mark=round(float(r.mark), 1), did=r.line, games=int(r.games))
+                        for r in theirs.itertuples()])

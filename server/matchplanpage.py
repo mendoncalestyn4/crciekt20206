@@ -301,6 +301,13 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                     games=s["games"])
     part("series", series)
 
+    # ---- last time v them (the owner's request of 18 December): who played best when you last met
+    def last_time():
+        if not me or not one:
+            return None
+        return kept(career, ("mp_last_time", tuple(ids), me, opp), lambda: PV.last_time(career, ids, me, opp))
+    part("last_time", last_time)
+
     # ---- 12. a suggested XI
     def xi():
         if not one:

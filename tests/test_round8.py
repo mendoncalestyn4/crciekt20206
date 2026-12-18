@@ -303,3 +303,29 @@ def test_every_copy_of_a_career_starts_without_the_old_copys_answers():
         if re.search(r"copy\.copy\((career|c|c2|self\.career)\)", text) and f.name != "keep.py":
             found.append(f.name)
     assert not found, found
+
+
+# --------------------------------------------------------------------------- Last time v them (the owner's request)
+def test_last_time_v_them_marks_everyone_from_the_last_series_and_their_best_three():
+    """18 December, the owner: "when I faced them last time who played the best, to choose them". The last series
+    between the sides here (or the last tournament meetings): each of your players by their mark out of 10 (the
+    Series marks page's), best first, those not in your last 5 games here marked; their best three. Nothing when the
+    sides haven't met."""
+    from ccstats import marks as MK
+    from ccstats import preview as PV
+    from ccstats.loader import Career
+    from serverkit import FIXTURES
+    c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
+    m = c.matches
+    s = m[m.series_id != ""].sort_values("date").iloc[-1]
+    ids = m[m.section == s.section].match_id
+    t = PV.last_time(c, ids, s.home, s.away)
+    marks = MK.series_marks(c)
+    mine = marks[(marks.series == s.series_id) & (marks.team == s.home)]
+    assert [r["player"] for r in t["yours"]] == list(mine.sort_values(["mark", "player"], ascending=[False, True]).player)
+    assert [r["mark"] for r in t["yours"]] == sorted((r["mark"] for r in t["yours"]), reverse=True)
+    assert len(t["theirs"]) <= 3 and all(r["mark"] <= 10 for r in t["theirs"])
+    now = PV.recent_xi(c, ids, s.home, games=PV.LAST_TIME_NOW)
+    assert all(r["gone"] == (r["player"] not in now) for r in t["yours"])
+    assert set(t["games"]) == set(m[m.series_id == s.series_id].match_id)
+    assert PV.last_time(c, ids, s.home, "Nobody") is None
