@@ -339,7 +339,7 @@ function Selection({ s, error, team, keep }: { s?: SelectionPage; error: unknown
   if (!s) return <div className="empty" style={{ gridColumn: "span 12" }}>Going through {team}'s team sheets…</div>;
   return <>
     <Tile span={12} title={`Selection review · ${s.team}`}><div className="plain">Every XI {s.team} picked, straight from the scorecards.</div>
-      <div className="note">{s.rules}</div></Tile>
+      <div className="note">{s.rules}</div>{s.recall_rule && <div className="note">{s.recall_rule}{s.recall_line ? ` ${s.recall_line}` : ""}</div>}</Tile>
     {s.sections.map((x) => (
       <Tile key={x.section} span={12} title={fmtOf(x.section)} right={`${x.matches} match${x.matches === 1 ? "" : "es"}`}>
         {x.none ? <div className="plain">{x.none}</div> : <>
@@ -355,7 +355,11 @@ function Selection({ s, error, team, keep }: { s?: SelectionPage; error: unknown
                 <tr key={r.player + r.id + r.did}><td><PName p={r.player} px={20} /></td><td><span className="why">{r.did}</span>
                   <div className="how">still picked <Link className="lk" to={`/matches/${r.next_id}${keep}`}>{dayY(r.kept_for)}</Link></div></td></tr>))}</tbody></table>
                 : <div className="note">Nobody kept through a poor run.</div>}</div>
-          </div></>}
+          </div>
+          {x.recalls && x.recalls.length > 0 && <div style={{ marginTop: 10 }}><div className="glabel">Brought back · newest first</div>
+            <table className="c"><tbody>{x.recalls.map((r) => (
+              <tr key={r.player + r.id}><td><PName p={r.player} px={20} /></td><td><Link className="why lk" to={`/matches/${r.id}${keep}`}>back {dayY(r.date)} after missing {r.missed} game{r.missed === 1 ? "" : "s"}</Link>
+                <div className="how">{r.did}{r.better ? ": at least their usual" : ": below their usual"}</div></td></tr>))}</tbody></table></div>}</>}
       </Tile>))}
   </>;
 }

@@ -437,3 +437,27 @@ def test_no_race_to_a_landmark_many_have_reached():
         b.inns(f"old{k}", 1, "Ind", "Eng", [(p, 1200, 1500, True)])
     c = _career(b)
     assert RA.races(c, c.matches.match_id, "Test").empty
+
+
+# --------------------------------------------------------------------------- 24 recalls
+def test_a_recall_is_a_return_after_missing_three_of_the_sides_games():
+    """R plays the first 2 games, misses 3, comes back for 4: a recall after 3 missed, their first 3 games back
+    (60 runs, out 3 times: 20.0) against the rest (80 in 2 games and 40 in the last: 40.0). S plays every game: no
+    recall. A gap of 2 games isn't one."""
+    from ccstats import selection as SEL
+    b = Book()
+    r_runs = {0: 40, 1: 40, 5: 10, 6: 20, 7: 30, 8: 40}
+    for k in range(9):
+        mid = f"g{k}"
+        b.match(mid, f"2030-01-{k + 1:02d}", "Eng", "Ind", winner="Eng")
+        bats = [("S", 25, 40, True)] + ([("R", r_runs[k], 50, True)] if k in r_runs else [("T", 5, 9, True)])
+        b.inns(mid, 1, "Eng", "Ind", bats)
+        b.inns(mid, 2, "Ind", "Eng", [("I1", 30, 60, True)])
+    c = _career(b)
+    d = SEL.recalls(c)
+    mine = d[(d.team == "Eng") & (d.player == "R")]
+    assert len(mine) == 1 and mine.iloc[0].missed == 3 and mine.iloc[0].match_id == "g5"
+    assert (mine.iloc[0].back_runs, mine.iloc[0].back_outs, mine.iloc[0].usual_runs, mine.iloc[0].usual_outs) == (60, 3, 120, 3)
+    assert d[d.player == "S"].empty
+    # T played g2-g4 only and once before? no: T's games are g2, g3, g4: no gap of 3 between them
+    assert d[d.player == "T"].empty

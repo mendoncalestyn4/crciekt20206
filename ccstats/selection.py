@@ -86,3 +86,81 @@ def review(career, team: str, section: str) -> dict:
     others = [c for c in (changes(career, m.match_id, t) for t in teams) if c is not None]
     out["others"] = sum(others) / len(others) if others else None
     return out
+
+
+# --------------------------------------------------------------------------- recalls (round 8, idea 24)
+RECALL_GAP = 3       # the side's games missed before coming back counts as a recall
+RECALL_GAMES = 3     # their first games back, set against their usual
+
+
+def _recalls(career) -> pd.DataFrame:
+    """Every recall in the career: a player back in a side after missing RECALL_GAP or more of its games in a
+    competition, with their batting in their first RECALL_GAMES games back (runs, outs) and everywhere else for that
+    side there (the usual). One row per recall."""
+    from .records import by_played
+    cols = ["team", "section", "player", "match_id", "missed", "back_runs", "back_outs", "back_inns", "usual_runs",
+            "usual_outs", "usual_inns", "back_wkts", "back_conceded", "back_games", "usual_wkts", "usual_games"]
+    m = career.matches
+    b = career.batting
+    if b.empty:
+        return pd.DataFrame(columns=cols)
+    order = by_played(career, m[["match_id"]].copy()).match_id.tolist()
+    pos = {mid: i for i, mid in enumerate(order)}
+    sec = m.set_index("match_id").section
+    xi = b[["match_id", "team", "player"]].drop_duplicates().assign(section=lambda d: d.match_id.map(sec),
+                                                                   o=lambda d: d.match_id.map(pos))
+    # the side's own games in each competition, numbered in the order played
+    games = xi[["team", "section", "match_id", "o"]].drop_duplicates(["team", "match_id"]).sort_values("o")
+    games["n"] = games.groupby(["team", "section"]).cumcount()
+    xi = xi.merge(games[["team", "match_id", "n"]], on=["team", "match_id"]).sort_values(["team", "section", "player", "n"])
+    g = xi.groupby(["team", "section", "player"])
+    xi["missed"] = (xi.n - g.n.shift(1) - 1).fillna(-1).astype(int)
+    xi["k"] = g.cumcount()
+    back = xi[xi.missed >= RECALL_GAP]
+    if back.empty:
+        return pd.DataFrame(columns=cols)
+    bat = b[b.did_bat].groupby(["match_id", "team", "player"]).agg(runs=("runs", "sum"), outs=("out", "sum"),
+                                                                   inns=("runs", "size"))
+    bowl = career.bowling.groupby(["match_id", "team", "player"]).agg(wkts=("wickets", "sum"), conceded=("runs", "sum"))
+    xi = xi.join(bat, on=["match_id", "team", "player"]).join(bowl, on=["match_id", "team", "player"]).fillna(
+        {"runs": 0, "outs": 0, "inns": 0, "wkts": 0, "conceded": 0})
+    # each appearance's recall (the latest one in its run of appearances) and how many games after it, all at once:
+    # the first RECALL_GAMES games back are those 0 to RECALL_GAMES - 1 after it
+    keys = ["team", "section", "player"]
+    xi["rid"] = (xi.missed >= RECALL_GAP).cumsum().where(xi.missed >= RECALL_GAP)
+    xi["rid"] = xi.groupby(keys).rid.ffill()
+    xi["after"] = xi.k - xi.groupby(["rid"]).k.transform("min")
+    first = xi[xi.rid.notna() & (xi.after < RECALL_GAMES)]
+    agg = first.groupby("rid").agg(back_runs=("runs", "sum"), back_outs=("outs", "sum"), back_inns=("inns", "sum"),
+                                   back_wkts=("wkts", "sum"), back_conceded=("conceded", "sum"),
+                                   back_games=("match_id", "size"))
+    tot = xi.assign(games=1).groupby(keys)[["runs", "outs", "inns", "wkts", "games"]].sum()
+    d = xi[xi.missed >= RECALL_GAP][keys + ["match_id", "missed", "rid"]].join(agg, on="rid").join(tot, on=keys)
+    d["usual_runs"] = d.runs - d.back_runs
+    d["usual_outs"] = d.outs - d.back_outs
+    d["usual_inns"] = d.inns - d.back_inns
+    d["usual_wkts"] = d.wkts - d.back_wkts
+    d["usual_games"] = d.games - d.back_games
+    for c in cols[4:]:
+        d[c] = d[c].astype(int)
+    return d[cols].reset_index(drop=True)
+
+
+def recalls(career) -> pd.DataFrame:
+    """_recalls, kept with the career until its matches change."""
+    from .keep import on_career
+    return on_career(career, ("recalls",), lambda: _recalls(career)).copy()
+
+
+def recall_line(career) -> str:
+    """The career's line: batters brought back average X in their first games back against Y usually."""
+    d = recalls(career)
+    d = d[(d.back_inns > 0) & (d.usual_outs > 0)]
+    if d.back_outs.sum() == 0 or len(d) < 10:
+        return ""
+    back = d.back_runs.sum() / d.back_outs.sum()
+    usual = d.usual_runs.sum() / d.usual_outs.sum()
+    diff = (back - usual) / usual * 100
+    return (f"Across the career, {len(d):,} batters brought back after missing {RECALL_GAP} or more of their side's "
+            f"games averaged {back:.1f} in their first {RECALL_GAMES} games back, against {usual:.1f} usually "
+            f"({'+' if diff >= 0 else '−'}{abs(diff):.0f}%).")

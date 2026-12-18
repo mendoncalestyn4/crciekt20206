@@ -546,6 +546,7 @@ def selection(career, team: str) -> dict:
                    kept=[dict(player=x["player"], did=x["did"], date=x["date"], id=x["match_id"], kept_for=x["kept_for"],
                               next_id=x["next_id"]) for x in r["kept"][:12]],
                    more_dropped=max(0, len(r["dropped"]) - 12), more_kept=max(0, len(r["kept"]) - 12))
+        row["recalls"] = _recalls(career, team, sec)
         if r["matches"] < 2:
             row["none"] = "Fewer than two matches here yet: nothing to compare."
         elif r["changes"] is not None:
@@ -561,4 +562,37 @@ def selection(career, team: str) -> dict:
              f"the next match. A poor run: {SEL2.RUN} innings in a row under {SEL2.POOR_RUNS['one']} (under "
              f"{SEL2.POOR_RUNS['t20']} in T20s), or {SEL2.RUN} bowling matches in a row without a wicket, and still picked. "
              "The scorecards don't say why (an injury, a rest, a new series): this is what happened, for you to judge.")
-    return SG.clean(dict(team=team, sections=out, rules=rules))
+    return SG.clean(dict(team=team, sections=out, rules=rules, recall_line=SEL.recall_line(career),
+                         recall_rule=(f"Brought back: in the side again after missing {SEL.RECALL_GAP} or more of its games "
+                                      f"here; their first {SEL.RECALL_GAMES} games back against the rest of their games "
+                                      "for the side here (their usual).")))
+
+
+def _recalls(career, team: str, section: str, n: int = 8) -> list[dict]:
+    """The side's recalls here (round 8, idea 24), newest first: who came back, after how many games, and how their
+    first games back went against their usual."""
+    from ccstats import selection as SEL
+    d = SEL.recalls(career)
+    d = d[(d.team == team) & (d.section == section)]
+    if d.empty:
+        return []
+    date = career.matches.set_index("match_id").date
+    d = d.assign(date=d.match_id.map(date)).sort_values("date", ascending=False).head(n)
+    out = []
+    for r in d.itertuples():
+        avg = lambda runs, outs: f"{runs / outs:.1f}" if outs else "never out"   # noqa: E731
+        bowled = r.back_wkts or r.usual_wkts
+        batted = r.back_inns and r.usual_inns >= 3 and (r.usual_runs / max(r.usual_inns, 1) >= 15 or not bowled)
+        if batted:
+            did = (f"{r.back_runs} runs at {avg(r.back_runs, r.back_outs)} in {r.back_games} game{'s' if r.back_games != 1 else ''}"
+                   f" back (usual {avg(r.usual_runs, r.usual_outs)})")
+            better = (r.back_outs and r.usual_outs and r.back_runs / r.back_outs >= r.usual_runs / r.usual_outs)
+        elif bowled:
+            per_now, per_usual = r.back_wkts / r.back_games, (r.usual_wkts / r.usual_games if r.usual_games else 0)
+            did = (f"{r.back_wkts} wicket{'s' if r.back_wkts != 1 else ''} in {r.back_games} game{'s' if r.back_games != 1 else ''}"
+                   f" back ({per_now:.1f} a game; usual {per_usual:.1f})")
+            better = per_now >= per_usual
+        else:
+            continue
+        out.append(dict(player=r.player, missed=int(r.missed), date=r.date, id=r.match_id, did=did, better=bool(better)))
+    return out
