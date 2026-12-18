@@ -177,13 +177,15 @@ export function MatchView() {
                 it and no wicket (a low score not out is neither). Under each call that didn't work: what went wrong and how to do better.</p>}>
               {p.none ? <div className="plain">{p.none}</div> : <>
                 <div className="plain"><b><T>{p.line ?? ""}</T></b></div>
-                {([["✗", "Didn't work · and how to do better"], ["✓", "Worked"], ["·", "Nothing to judge"]] as const).map(([mk, head]) => {
-                  const rows = (p.points ?? []).filter((x) => x.mark === mk);
-                  return rows.length ? <div key={mk} style={{ marginTop: 10 }}><div className="glabel">{head} ({rows.length})</div>
-                    <table className="c plan-review"><thead><tr><th></th><th>The plan</th><th>Said</th><th>What happened</th></tr></thead><tbody>
-                      {rows.map((x, i) => <tr key={`${x.what}-${i}`}><td className={`mk ${x.mark === "✓" ? "ok" : x.mark === "✗" ? "bad" : ""}`}>{x.mark}</td>
-                        <td>{x.what}</td><td><T>{x.said}</T></td><td><T>{x.went}</T>{x.tip && <div className="how" style={{ marginTop: 4 }}>💡 <T>{x.tip}</T></div>}</td></tr>)}</tbody></table></div> : null;
-                })}</>}
+                <table className="c plan-review" style={{ marginTop: 6 }}>
+                  <colgroup><col style={{ width: 36 }} /><col style={{ width: "17%" }} /><col style={{ width: "27%" }} /><col /></colgroup>
+                  <thead><tr><th></th><th className="lead">The plan</th><th>Said</th><th>What happened</th></tr></thead><tbody>
+                  {([["✗", "Didn't work · and how to do better"], ["✓", "Worked"], ["·", "Nothing to judge"]] as const).flatMap(([mk, head]) => {
+                    const rows = (p.points ?? []).filter((x) => x.mark === mk);
+                    return rows.length ? [<tr key={`h-${mk}`} className="grp"><td colSpan={4}><div className="glabel" style={{ margin: "6px 0 0" }}>{head} ({rows.length})</div></td></tr>,
+                      ...rows.map((x, i) => <tr key={`${mk}-${x.what}-${i}`}><td className={`mk ${x.mark === "✓" ? "ok" : x.mark === "✗" ? "bad" : ""}`}>{x.mark}</td>
+                        <td className="lead">{x.what}</td><td><T>{x.said}</T></td><td><T>{x.went}</T>{x.tip && <div className="how" style={{ marginTop: 4 }}>💡 <T>{x.tip}</T></div>}</td></tr>)] : [];
+                  })}</tbody></table></>}
             </Tile>))}
         </>}
         {tab === 1 && <Scorecard m={m} />}

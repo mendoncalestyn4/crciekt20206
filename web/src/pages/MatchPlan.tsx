@@ -169,19 +169,26 @@ function PlansRecord({ r, me, keep }: { r: NonNullable<PreviewPage["body"]>["pla
       note={<p>Your last {r.games.length} games here, each match plan as it stood before the game (worked out again from the games before it) against what happened: ✓ a call that worked, ✗ one that didn't. Open a game for every call, sorted into what worked and what didn't, with how to do better under each one that failed. The record by kind of call shows which parts of the plan to trust and which to rethink.</p>}>
       <div className="row2" style={{ gap: 26, flexWrap: "wrap", alignItems: "flex-start" }}>
         <div style={{ flex: "3 1 520px" }}><div className="glabel">Game by game</div>
-          <table className="c"><tbody>{r.games.map((g) => (
+          <table className="c why"><tbody>{r.games.map((g) => (
             <tr key={g.match_id}><td><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>v {g.opp} · {g.date}</Link><div className="how">{me} {g.result}</div></td>
               <td className="r"><span className="tn"><b>{g.hits}</b></span><small> of {g.judged}</small></td>
-              <td><span className="how">{g.failed.length ? `✗ ${g.failed.join(", ")}` : "every call worked"}</span></td>
+              <td><span className="how">{g.failed.length ? `✗ ${counted(g.failed)}` : "every call worked"}</span></td>
               <td className="r"><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>every call →</Link></td></tr>))}</tbody></table></div>
         <div style={{ flex: "2 1 320px" }}><div className="glabel">By kind of call</div>
           <table className="c"><thead><tr><th>Call</th><th className="r">Worked</th><th className="r">Failed</th></tr></thead><tbody>{r.kinds.map((k) => (
-            <tr key={k.what} className={k.failed > k.worked ? "dimrow" : undefined}><td>{k.what}</td><td className="r"><span className="tn">{k.worked}</span></td>
-              <td className="r"><span className="tn">{k.failed}</span></td></tr>))}</tbody></table></div>
+            <tr key={k.what}><td>{k.failed > k.worked ? <b>{k.what}</b> : k.what}</td><td className="r"><span className="tn">{k.worked}</span></td>
+              <td className="r"><span className="tn" style={k.failed > k.worked ? { color: "var(--loss)", fontWeight: 700 } : undefined}>{k.failed}</span></td></tr>))}</tbody></table></div>
       </div>
       {(r.weakest.length > 0 || r.tips.length > 0) && <div style={{ marginTop: 10 }}><div className="glabel">What to change</div>
-        {r.weakest.map((x) => <div key={x} className="plain">⚠️ <T>{x}</T>: rethink this part of the plan.</div>)}
+        {r.weakest.map((x) => <div key={x.what} className="plain">⚠️ <b>{x.what}</b> failed {x.failed} of {x.of}: <T>{x.advice}</T></div>)}
         {r.tips.map((x) => <div key={`${x.what}|${x.when}`} className="plain" style={{ marginTop: 4 }}>💡 <b>{x.what}</b> <span className="how">({x.when})</span>: <T>{x.tip}</T></div>)}</div>}
     </Tile>
   );
+}
+
+/** "Score to make, Had to prove themselves, Had to prove themselves" as "Score to make · Had to prove themselves ×2" */
+function counted(xs: string[]): string {
+  const n = new Map<string, number>();
+  for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1);
+  return [...n].map(([x, k]) => (k > 1 ? `${x} ×${k}` : x)).join(" · ");
 }

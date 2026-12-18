@@ -125,6 +125,7 @@ export function search<T>(list: Indexed<T>[], query: string, most = 12): { hits:
   // a phrase of the search ("start again") counts once for its meaning
   // each different word worked out once, however often it's typed, and at most 16 of them (16 December: a long
   // pasted text made the search slow): the score is the same as working out every word one by one
+  const phrase = words.length >= 2 && words.length <= 6 ? ` ${words.join(" ")} ` : "";
   const times = new Map<string, number>();
   for (const w of words) if (times.has(w) || times.size < 16) times.set(w, (times.get(w) ?? 0) + 1);
   const scored = list.map((e) => {
@@ -139,8 +140,11 @@ export function search<T>(list: Indexed<T>[], query: string, most = 12): { hits:
     }
     for (const g of q.groups) if (e.name.groups.has(g) || e.rest.groups.has(g)) total += 1.5;
     const n = Math.max(1, [...times.values()].reduce((a, b) => a + b, 0));
+    // the search's words together, in order, as the item says them ("win the toss") beat the same words far apart
+    // (18 December: the match plan's "toss" and "went on to win" tied with Bat or bowl first?)
+    const together = phrase && (` ${e.name.words.join(" ")} `.includes(phrase) || ` ${e.rest.words.join(" ")} `.includes(phrase)) ? 0.5 : 0;
     // every word matching counts most: a search of three words wants all three
-    return { item: e.item, score: total / n - missed * 0.9 + (named === n ? 0.6 : 0) };
+    return { item: e.item, score: total / n - missed * 0.9 + (named === n ? 0.6 : 0) + together };
   }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   const good = scored.filter((x) => x.score >= 1.8);
   return good.length ? { hits: good.slice(0, most), closest: false } : { hits: scored.slice(0, 5), closest: scored.length > 0 };

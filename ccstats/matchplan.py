@@ -735,13 +735,18 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         return (f"{target - total} short of {target}. The top three: {tops}."
                 + (f" {best.player.iloc[0]} top-scored with {int(best.runs.iloc[0])}." if len(best) else "") + start)
 
+    k = key_players(career, ids, opp)
+    judged_bat = set(k["key"].player) | set(k["weak"].player)
+
     def over_tip(limit: int) -> str:
-        """Bowling first and they made too many: who did it, and who of yours gets them out."""
+        """Bowling first and they made too many: who did it, and who of yours gets them out (unless that batter is
+        one of the plan's, whose own row says so)."""
         best = first_bat.sort_values("runs", ascending=False).head(1)
         if best.empty:
             return f"{total - limit} over the {limit}."
         p, runs = best.player.iloc[0], int(best.runs.iloc[0])
-        return f"{total - limit} over the {limit}: {p} made {runs}. " + nemesis(p)
+        return (f"{total - limit} over the {limit}: {p} made {runs}"
+                + (f" (see {p} below)." if p in judged_bat else ". " + nemesis(p)))
     if total is not None:
         if kind == "multi":
             s = scores_multi(career, ids, team, opp)[venue]
@@ -768,7 +773,6 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     # their batters to get early, and their weakest
     bar = EARLY[kind]
     b = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]
-    k = key_players(career, ids, opp)
 
     def scores_of(p):
         x = b[b.player == p]
@@ -821,6 +825,15 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
 # --------------------------------------------------------------------------- how your plans have gone (18 December)
 PLAN_RECORD_GAMES = 5
 PLAN_TIPS = 4
+# what to do about a kind of call that has failed more often than it worked
+PLAN_ADVICE = {
+    "Toss": "the toss call has gone wrong more often than right here: try the other call.",
+    "Score to make": "your totals batting first keep falling short of what wins here: bat deeper, or aim higher from the start.",
+    "Total to keep them to": "they keep making more than the total that wins here: an extra bowler, or your best bowlers at their best batters.",
+    "Their key batters": "their best batters keep making big scores: open the bowling at them with the bowlers who have got them out before (the tips below).",
+    "Their weakest batters": "even their weaker batters keep getting runs: attack them early rather than wait for the mistake.",
+    "Had to prove themselves": "the players who had to prove themselves keep failing: time to look at others (My team → Scouting).",
+}
 PLAN_KINDS = ["Toss", "Score to make", "Total to keep them to", "Their key batters", "Their weakest batters",
               "Had to prove themselves"]
 
@@ -868,7 +881,8 @@ def plans_record(career, ids, team: str, fit_for=None, last: int = PLAN_RECORD_G
     order = sorted((r for r in rows if r["failed"]), key=lambda r: (r["worked"] - r["failed"], PLAN_KINDS.index(r["what"])))
     tips = [failed_tips[r["what"]][0] for r in order if failed_tips[r["what"]]][:PLAN_TIPS]
     return dict(games=games, kinds=rows, tips=tips,
-                weakest=[f"{r['what']}: {r['failed']} of {r['worked'] + r['failed']} failed" for r in weakest[:2]])
+                weakest=[dict(what=r["what"], failed=r["failed"], of=r["worked"] + r["failed"], advice=PLAN_ADVICE[r["what"]])
+                         for r in weakest[:2]])
 
 
 def _times(k: int) -> str:

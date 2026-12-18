@@ -362,10 +362,11 @@ def test_how_your_plans_have_gone_counts_every_call_of_the_last_games(career):
         for t in r["tips"]:
             assert t["tip"] and t["when"].startswith("v ") and count[t["what"]][1] > 0
         for w in r["weakest"]:
-            what, rest = w.split(": ")
-            assert count[what][1] > count[what][0] and rest == f"{count[what][1]} of {sum(count[what])} failed"
+            assert count[w["what"]][1] > count[w["what"]][0]
+            assert (w["failed"], w["of"], w["advice"]) == (count[w["what"]][1], sum(count[w["what"]]), MP.PLAN_ADVICE[w["what"]])
     assert seen
     assert MP.plans_record(career, [], "Nobody") is None
+    assert set(MP.PLAN_ADVICE) == set(MP.PLAN_KINDS)    # every kind of call has its advice
 
 
 def test_the_preview_shows_how_your_plans_have_gone_for_your_side_only(career):

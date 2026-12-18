@@ -461,7 +461,7 @@ export type PreviewBody = {
   series?: { live: boolean; line: string; games: string[]; momentum?: string } | null;
   /** your last games here, plan against what happened (the owner, 18 December) */
   plans_record?: { games: { match_id: string; date: string; opp: string; result: string; hits: number; judged: number; worked: string[]; failed: string[] }[];
-    kinds: { what: string; worked: number; failed: number }[]; tips: { what: string; when: string; tip: string }[]; weakest: string[] } | null;
+    kinds: { what: string; worked: number; failed: number }[]; tips: { what: string; when: string; tip: string }[]; weakest: { what: string; failed: number; of: number; advice: string }[] } | null;
   /** what a first-innings lead has been worth here, multi-day only (round 8, idea 12) */
   lead_worth?: string | null;
   /** the last time you met them here, for picking the side (server/matchplanpage.py; ccstats/preview.last_time) */
