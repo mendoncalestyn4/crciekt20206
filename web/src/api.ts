@@ -144,9 +144,9 @@ export type FinderItem = { id: string; label: string; date: string; home: string
 export type Finder = { section: string; ticked: string[]; name: string; team: string; sections: string[]; teams: string[]; matches: FinderItem[];
   scores?: { results: Result[]; summary: Scores; team: string } | null };
 export type BestGame = { id: string; rating: number; rank: number; of: number; home: string; away: string; date: string;
-  section: string; event: string; name: string; result: string; why: string; finish: number; comeback: number; stakes: number; show: number };
+  section: string; event: string; name: string; result: string; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number };
 export type BestGames = { section: string; team: string; rows: BestGame[] };
-export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; comeback: number; stakes: number; show: number; lines?: Three };
+export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; lines?: Three };
 export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string };
 export type WinChance = { none?: string; team1: string; team2: string; multi: boolean; starts: number[]; points: WinPoint[]; shows: string; for_: string;
   is_?: string; best?: string; best_label?: string; best_id?: string };

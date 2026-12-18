@@ -79,10 +79,10 @@ export function MatchesHome() {
         <Tile span={12} title={`Best games · ${d.name}${d.team !== "All teams" ? ` · ${d.team}` : ""}`} right="rated 0–10 for excitement" note={<p>The most exciting games here{d.team !== "All teams" ? ` of ${d.team}` : ""}, best first. {EXCITEMENT}</p>}>
           {best.data ? (best.data.rows.length ? <BestTable rows={best.data.rows} showSection={all || several} keep={keep} /> : <Missing why="No matches here yet." />)
             : <div className="empty">Rating every match…</div>}
-          <div className="note">Out of 10: the finish up to 7 (a tie, a 1-run, 1-wicket or last-ball win is 7, a super over 8, and a draw
-            with the last pair holding on up to 7), a comeback up to 2 (read from the scorecard: the runs still needed against what the
-            wickets left usually add), the stakes up to 1 (a final or series decider; a semi-final 0.7; levelling a series 0.5), and big
-            moments up to ½ (a hundred, a big haul, both sides scoring big, a big chase). Ranked within each competition.</div>
+          <div className="note">Out of 10, from the whole match: the finish up to 5 (a tie, a 1-run or last-ball win is 5, a super over 6½),
+            twists and turns up to 2 (how far and how often the win chance swung), a comeback up to 1½, the stakes up to 1 (a final or
+            series decider; a semi-final, or a late league game in the race to go through, 0.7; levelling a series 0.5), big moments up
+            to ½ and a shock result up to ½. The rating stops at 10. Ranked within each competition.</div>
         </Tile>
       </div>
     </>

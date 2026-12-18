@@ -34,6 +34,20 @@ export const ord = (n: number) => {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
   return n + (s[(v - 20) % 10] ?? s[v] ?? "th");
 };
+/** 'a' or 'an' for the word or number that follows, by how it's said (ccstats/stats.a_an): an 8-wicket haul, an
+ *  eliminator, a one-day game. */
+export const aAn = (word: string | number) => {
+  const w = String(word).trim(), digits = /^[\d,]+/.exec(w)?.[0].replace(/,/g, "");
+  if (digits) {
+    let n = Number(digits);
+    while (n >= 1000) n = Math.floor(n / 1000);
+    return n === 8 || n === 11 || n === 18 || (n >= 80 && n <= 89) || (n >= 800 && n <= 899) ? "an" : "a";
+  }
+  const low = w.toLowerCase();
+  if (/^(one|once|uni|use|usu|eu|ufo|uk)/.test(low)) return "a";
+  if (/^(hour|honest|honour|heir)/.test(low)) return "an";
+  return /^[aeiou]/.test(low) ? "an" : "a";
+};
 /** balls as overs: 51 -> '8.3' */
 export const overs = (b: number) => `${Math.floor(b / 6)}${b % 6 ? "." + (b % 6) : ""}`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

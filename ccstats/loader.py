@@ -31,6 +31,11 @@ from . import keep as KEEP
 from .readback import read_back
 from .parser import Innings, Match, ScorecardError, parse_scorecard, validate_match
 
+
+def _a_an(word) -> str:
+    from .stats import a_an     # (here, so the loader doesn't load the stats module before it's needed)
+    return a_an(word)
+
 MULTI_DAY = {TEST, FIRST_CLASS}
 SUB_RE = re.compile(r"^(sub|substitute)\b", re.I)  # "c Sub b Cook": taken by a substitute fielder
 
@@ -941,7 +946,7 @@ def _one_row_per_key(frames: dict[str, pd.DataFrame]) -> None:
             continue
         for mid in (df[dup].match_id.unique() if "match_id" in df else []):
             extra.append(dict(match_id=mid, source=source.get(mid, ""),
-                              problem=f"a {name} line appears twice in this scorecard; it is counted once"))
+                              problem=f"{_a_an(name)} {name} line appears twice in this scorecard; it is counted once"))
         if name == "bowling":
             nums = ["balls", "runs", "wickets", "maidens", "dots"]
             first = df.drop_duplicates(keys).set_index(keys)

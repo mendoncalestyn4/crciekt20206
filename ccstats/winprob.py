@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from .stats import KIND
-from .stats import poss
+from .stats import a_an, poss
 
 BAND = {"t20": 10, "one": 20, "multi": 30}  # runs either side of the lead counted as 'similar'
 MIN_GAMES = 8
@@ -477,7 +477,7 @@ def match_rating(career, match_id: str, line: pd.DataFrame | None = None) -> tup
         why.append("a hundred")
     if (w.wickets >= bar["headline_haul"]).any():
         pts += 0.5
-        why.append(f"a {int(w.wickets.max())}-wicket haul")
+        why.append(f"{a_an(int(w.wickets.max()))} {int(w.wickets.max())}-wicket haul")
     inn = career.innings[career.innings.match_id == match_id]
     if kind != "multi" and len(inn) == 2 and inn.runs.min() >= (180 if kind == "t20" else 320):
         pts += 1
@@ -519,8 +519,8 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
             s += f" after sliding from {c0.from_score} to {c0.to_score}"
             if len(big) and big.runs.iloc[0] >= 50 and big.end.iloc[0] > end_score:
                 b0 = big.iloc[0]
-                s += (f", rescued by a {b0.runs}-run stand between {b0.batter1} and {b0.batter2}" if b0.known
-                      else f", rescued by a {b0.runs}-run stand")
+                s += (f", rescued by {a_an(b0.runs)} {b0.runs}-run stand between {b0.batter1} and {b0.batter2}"
+                      if b0.known else f", rescued by {a_an(b0.runs)} {b0.runs}-run stand")
     else:
         s += lead_by
     sents.append(s + ".")

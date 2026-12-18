@@ -434,7 +434,8 @@ def _records(career, ids, top: int, ticked, season) -> dict:
         out["games"] = [SG.clean(dict(id=r.match_id, rating=r.rating, rank=r.rank, of=r.of, home=r.home, away=r.away,
                                       date=r.date, section=r.section, event=meta.event[r.match_id],
                                       name=MP.name_of(meta.loc[r.match_id]), result=r.result, why=r.why, finish=r.finish,
-                                      comeback=r.comeback, stakes=r.stakes, show=r.show)) for r in d.itertuples()]
+                                      twists=r.twists, comeback=r.comeback, stakes=r.stakes, show=r.show,
+                                      shock=r.shock)) for r in d.itertuples()]
     else:
         out["games"] = []
     # every team's longest runs (answer 10)

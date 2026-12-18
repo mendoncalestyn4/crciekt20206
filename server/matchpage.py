@@ -128,7 +128,8 @@ def best_games(career, section: str, team: str = "", top: int = BEST) -> dict:
     return dict(section=section, team=team or "All teams", rows=[SG.clean(dict(
         id=r.match_id, rating=r.rating, rank=r.rank, of=r.of, home=r.home, away=r.away, date=r.date,
         section=r.section, event=meta.event[r.match_id], name=name_of(meta.loc[r.match_id]),
-        result=r.result, why=r.why, finish=r.finish, comeback=r.comeback, stakes=r.stakes, show=r.show))
+        result=r.result, why=r.why, finish=r.finish, twists=r.twists, comeback=r.comeback, stakes=r.stakes, show=r.show,
+        shock=r.shock))
         for r in d.itertuples()])
 
 
@@ -246,11 +247,12 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     ex = None
     if match_id in rt.index:
         x = rt.loc[match_id]
-        ex = SG.clean(dict(rating=x.rating, rank=x["rank"], of=x["of"], why=x.why, finish=x.finish,
-                           comeback=x.comeback, stakes=x.stakes, show=x.show))
+        ex = SG.clean(dict(rating=x.rating, rank=x["rank"], of=x["of"], why=x.why, finish=x.finish, twists=x.twists,
+                           comeback=x.comeback, stakes=x.stakes, show=x.show, shock=x.shock))
         # the part that added the most to the rating (its own points, as the rating adds them up)
-        parts = [("The finish", x.finish), ("A comeback", x.comeback), ("The stakes", x.stakes), ("Big moments", x.show)]
-        ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and its four "
+        parts = [("The finish", x.finish), ("Twists and turns", x.twists), ("A comeback", x.comeback),
+                 ("The stakes", x.stakes), ("Big moments", x.show), ("A shock result", x.shock)]
+        ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and its six "
                                "parts each out of 10.",
                                SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.1f} of the {x.rating:.1f}",
                                             minimum=lambda _, v: v > 0) or "nothing stood out",

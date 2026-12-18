@@ -38,7 +38,7 @@ TWO = innings(("A", 160, 7, 120), ("B", 161, 7, 120))
     (dict(margin_wickets=6), innings(("A", 160, 7, 120), ("B", 161, 4, 90)), "t20", math.exp(-30 / 6), ""),  # 30 balls left: easy
     (dict(margin_wickets=1), innings(("A", 160, 7, 120), ("B", 161, 9, 102)), "t20", 1.0, "won by 1 wicket"),
     (dict(result_type="tie", winner=""), TWO, "t20", 1.0, "tied"),
-    (dict(result_type="tie", winner="", super_over="B"), TWO, "t20", 8 / 7, "tied, and a super over"),
+    (dict(result_type="tie", winner="", super_over="B"), TWO, "t20", X.SUPER_OVER, "tied, and a super over"),
     (dict(innings_win=True, margin_runs=50), TWO, "multi", 0.0, ""),
 ])
 def test_the_finish(kw, inn, kind, want, words):
@@ -103,6 +103,11 @@ def test_the_stakes():
     assert X.stakes(match(series_length=3, series_match_no=2, winner="A"), series) == (0.0, "")
     assert X.stakes(match(knockout=True, stage="Final"), None) == (1.0, "a final")
     assert X.stakes(match(knockout=True, stage="Semi-final"), None) == (0.7, "a semi-final")
+    assert X.stakes(match(knockout=True, stage="Eliminator"), None) == (0.7, "an eliminator")   # not "a eliminator"
+    # a league game in the race to go through counts as much as a semi-final; a series decider still more
+    race = (0.7, "a late league game in the race to go through")
+    assert X.stakes(match(), None, race) == race
+    assert X.stakes(match(series_length=3, series_match_no=3, winner="A"), series, race) == (1.0, "a series decider")
 
 
 @pytest.fixture(scope="module")
@@ -114,19 +119,25 @@ def rated():
 def test_the_test_scorecards(rated):
     d, c = rated
     assert len(d) == len(c.matches) and d.rating.between(0, 10).all()
-    parts = d.finish + d.comeback + d.stakes + d.show
+    parts = d.finish + d.twists + d.comeback + d.stakes + d.show + d.shock
     assert all(r == round(min(10.0, p), 1) for r, p in zip(d.rating, parts))
     for sec, g in d.groupby("section"):   # ranked within each section, 1 the best
         assert g.loc[g.rating.idxmax(), "rank"] == 1 and (g["of"] == len(g)).all()
-    # England's World Cup chase of 297 against South Africa: 301/9 with a ball to spare, the 9th wicket down at 287
+    # England's World Cup chase of 297 against South Africa: 301/9 with a ball to spare, the 9th wicket down at 287,
+    # so the last pair had 10 to make (half of the one-day game's 20 for the full 1-wicket finish): 1 wicket counts
+    # 0.75, the ball left e^-1/15, so 1 - (1 - 0.75)(1 - e^-1/15) of the finish's 5
     eng = d[(d.result == "England won by 1 wicket")].iloc[0]
-    assert eng.finish == 7.0 and "won by 1 wicket with 1 ball left" in eng.why and "287/9 needing 10" in eng.why
-    # the World Cup final: 2 wickets and 6 balls left, so 1 - (1 - 0.75)(1 - e^-6/15) of the finish
+    assert eng.finish == pytest.approx(5 * (1 - 0.25 * (1 - math.exp(-1 / 15))), abs=0.01)
+    assert "won by 1 wicket with 1 ball left, the last pair making 10" in eng.why and "287/9 needing 10" in eng.why
+    # the World Cup final: 2 wickets and 6 balls left, 39 still needed at 256/8 (the ninth-wicket pair's full job),
+    # so 1 - (1 - 0.75)(1 - e^-6/15) of the finish
     final = d[(d.result == "Australia won by 2 wickets") & (d.stage == "Final")].iloc[0]
-    assert final.finish == pytest.approx(7 * (1 - 0.25 * (1 - math.exp(-6 / 15))), abs=0.01) and final.stakes == 1.0
+    assert final.finish == pytest.approx(5 * (1 - 0.25 * (1 - math.exp(-6 / 15))), abs=0.01) and final.stakes == 1.0
+    assert "the ninth-wicket pair making 39" in final.why
     # a drawn Ranji semi-final (Karnataka through on more wickets left): Gujarat held on with 8 down
     semi = d[d.result == "Karnataka won on more wickets left"].iloc[0]
-    assert (semi.finish, semi.stakes) == (4.9, 0.7) and "drawn with 8 down" in semi.why
+    assert (semi.finish, semi.stakes) == (3.5, 0.7) and "drawn with 8 down" in semi.why
+    assert d.why.str.contains("an eliminator").any() and not d.why.str.contains(r"\ba eliminator").any()
     # a section of two matches: the win-chance model's "0%" comes from one other game, so it isn't a comeback
     assert not d.why.str.contains("from 0%").any()
     assert np.isfinite(d.rating).all()

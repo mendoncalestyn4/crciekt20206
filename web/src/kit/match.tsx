@@ -83,12 +83,15 @@ export function WicketClimb({ inn, par, height = 330 }: { inn: Wickets["innings"
   return <EChart option={option} height={height} label={`${inn.label} wicket by wicket`} />;
 }
 
-/** The excitement rating: the number out of 10, where it ranks, its four parts and the reasons. Each part is shown out of
- *  10 too (your choice, 14 November): the finish counts up to 7 of the overall, a comeback 2, the stakes 1 and big
- *  moments ½, so a part's mark is its share of that times 10; the overall is unchanged. */
+/** The excitement rating: the number out of 10, where it ranks, its six parts and the reasons. Each part is shown out of
+ *  10 too (your choice, 14 November): the whole match counts (your answer of 18 December: "ranked based on the whole
+ *  match, not just the finish"): the finish up to 5 of the overall (a super over 6½), twists and turns 2, a comeback 1½,
+ *  the stakes 1, big moments ½ and a shock result ½, so a part's mark is its share of that times 10 (a super over's
+ *  finish shows as 10). */
 export function ExcitementPanel({ ex, section }: { ex: Excitement; section: string }) {
-  const parts: [string, number][] = [["The finish", (ex.finish / 7) * 10], ["A comeback", (ex.comeback / 2) * 10],
-    ["The stakes", (ex.stakes / 1) * 10], ["Big moments", (ex.show / 0.5) * 10]];
+  const parts: [string, number][] = [["The finish", (ex.finish / 5) * 10], ["Twists and turns", ((ex.twists ?? 0) / 2) * 10],
+    ["A comeback", (ex.comeback / 1.5) * 10], ["The stakes", (ex.stakes / 1) * 10], ["Big moments", (ex.show / 0.5) * 10],
+    ["A shock result", ((ex.shock ?? 0) / 0.5) * 10]];
   return (
     <div className="exc" data-chart>
       <div className="exc-n"><Num v={f1(ex.rating)} px={64} /><span className="of">/ 10</span>
@@ -97,7 +100,7 @@ export function ExcitementPanel({ ex, section }: { ex: Excitement; section: stri
         <div className="pbar small" key={k}><span className="k2">{k}</span>
           <span className="tr2"><span className="fill" style={{ width: `${Math.min(100, v * 10)}%` }} /></span>
           <span className="v"><b>{f1(Math.min(10, v))}</b><small> / 10</small></span></div>))}</div>
-      <div className="note" style={{ gridColumn: "1 / -1" }}>The finish counts most: up to 7 of the 10, then a comeback up to 2, the stakes up to 1 and big moments up to ½.</div>
+      <div className="note" style={{ gridColumn: "1 / -1" }}>The whole match counts: the finish up to 5 of the 10, twists and turns (how far and how often the win chance swung, wicket by wicket) up to 2, a comeback up to 1½, the stakes up to 1, big moments up to ½ and a shock result up to ½ (the rating stops at 10).</div>
       {ex.why && <div className="note" style={{ gridColumn: "1 / -1" }}>Why: <T>{ex.why}</T>.</div>}
     </div>
   );

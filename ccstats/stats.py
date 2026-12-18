@@ -547,6 +547,29 @@ def num(v) -> str:
     return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-9 else str(v)
 
 
+def a_an(word) -> str:
+    """'a' or 'an' for the word or number that follows, by how it's said: an 8-wicket haul, an 11% chance, an 80-run
+    stand, an eliminator, an all-rounder; a 1-run win, a 100-run stand, a one-day game, a unique. (18 December: the
+    match rating said "a eliminator" and "a 8-wicket haul".)"""
+    w = str(word).strip()
+    digits = ""
+    for ch in w.replace(",", ""):
+        if not ch.isdigit():
+            break
+        digits += ch
+    if digits:
+        n = int(digits)
+        while n >= 1000:           # said by its leading group: eleven thousand, eighty thousand, eight million
+            n //= 1000
+        return "an" if n in (8, 11, 18) or 80 <= n <= 89 or 800 <= n <= 899 else "a"
+    low = w.lower()
+    if low.startswith(("one", "once", "uni", "use", "usu", "eu", "ufo", "uk")):
+        return "a"                 # said with a "w" or "y" sound
+    if low.startswith(("hour", "honest", "honour", "heir")):
+        return "an"
+    return "an" if low[:1] in ("a", "e", "i", "o", "u") else "a"
+
+
 def ordinal(n) -> str:
     """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th, 21st, 22nd, 101st."""
     n = int(n)

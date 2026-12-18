@@ -16,6 +16,7 @@ import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import * as NI from "../notes/insights";
+import { aAn } from "../format";
 
 export const INSIGHT_PAGES = [{ label: "Insights", to: "/insights" }, { label: "Analytics", to: "/insights/analytics" }];
 
@@ -86,7 +87,7 @@ export function Insights() {
           <Tile span={12} className="pickbar"><div className="drops">
             {comp}
             {d.seasons && <Pick label="Season" value={d.season ?? ""} options={[{ v: "", label: "All seasons" }, ...d.seasons]} set={(v) => set({ season: v })} />}
-            {d.score != null && <Typed id="in-score" label={`Type a ${d.what}`} value={d.score} min={0} max={1500} set={(v) => set({ score: v })} />}
+            {d.score != null && <Typed id="in-score" label={`Type ${aAn(d.what)} ${d.what}`} value={d.score} min={0} max={1500} set={(v) => set({ score: v })} />}
             {d.teams && <Pick label="Only this team's games" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} />}
           </div></Tile>
           {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>

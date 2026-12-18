@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, bars_for
+from .stats import KIND, a_an, bars_for
 
 GAME_COLUMNS = ["match_id", "date", "section", "event", "season", "format", "kind", "knockout", "stage", "series_id",
                 "team", "opponent", "venue", "outcome", "batted_first", "first_score", "target", "own_first",
@@ -367,9 +367,16 @@ def after_result(career, ids, team: str = "", venue: str = "all") -> pd.DataFram
     y = pd.concat(rows)
     if venue != "all":
         y = y[y.venue == venue]
-    return pd.DataFrame([dict(after=f"After a {OUTCOME_WORD[k].replace('won', 'win').replace('lost', 'loss').replace('drawn', 'draw')}",
+    return pd.DataFrame([dict(after=f"After {_after(OUTCOME_WORD[k])}",
                               **record(y[y.prev == k])) for k in ("W", "L", "D") if (y.prev == k).any()],
                         columns=["after", "played", "won", "lost", "drawn", "tied", "no_result", "win_pct", "decided"])
+
+
+
+def _after(word: str) -> str:
+    """'a win', 'a loss', 'a draw': an outcome word ('won', 'lost', 'drawn') as a noun, with its article."""
+    noun = word.replace("won", "win").replace("lost", "loss").replace("drawn", "draw")
+    return f"{a_an(noun)} {noun}"
 
 
 def revenge(career, ids, team: str, venue: str = "all") -> dict:

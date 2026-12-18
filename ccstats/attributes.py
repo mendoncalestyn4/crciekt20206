@@ -31,7 +31,7 @@ import pandas as pd
 from .analysis import role_labels, team_strength
 from .players import SHRINK
 from .stats import KIND, bars_for
-from .stats import signed_pct
+from .stats import a_an, signed_pct
 
 ENOUGH_INNS = {"multi": 8, "one": 5, "t20": 5}
 ENOUGH_BALLS = {"multi": 600, "one": 180, "t20": 90}
@@ -241,7 +241,7 @@ def scout_report(career, section: str, name: str) -> dict:
         who = "all-rounder"
         ov = (a["bat_overall"] + a["bowl_overall"]) / 2
     verdict = (f"One of the best {who}s in {section}" if ov >= 15 else f"A good, reliable {who} at this level" if ov >= 12
-               else f"A squad {who}: does a job in {section}" if ov >= 8 else f"Struggling as a {who} at this level")
+               else f"A squad {who}: does a job in {section}" if ov >= 8 else f"Struggling as {a_an(who)} {who} at this level")
     strengths, weaknesses = [], []
     for job in jobs:
         for x in a[job]:

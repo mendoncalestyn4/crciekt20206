@@ -71,11 +71,16 @@ export function chartNote(x: { is_?: string; shows?: ReactNode; best?: string; b
 }
 
 /** How a game's excitement rating out of 10 is made (ccstats/excitement.py): the Records, Matches and Season pages. */
-export const EXCITEMENT = <>The excitement rating, out of 10, is worked out within each competition: the finish up to 7 (a tie, a 1-run or
-  1-wicket or last-ball win 7, a tie with a super over 8; a chase counts the wickets and balls it had left, whichever was tighter; a draw with the
-  last pair holding on up to 7), a comeback up to 2 (how far behind the winners were at their worst), the stakes up to 1 (a final or series
-  decider 1, a semi-final, qualifier or eliminator 0.7, levelling a series or another knockout 0.5) and big moments up to ½ (a hundred, a big
-  haul, both sides scoring big, a big chase). A game shortened by rain is judged on its margin only.</>;
+export const EXCITEMENT = <>The excitement rating, out of 10, is worked out within each competition from the whole match: the finish up to 5
+  (a tie, a 1-run or last-ball win 5, a tie and a super over 6½; a chase counts the wickets and balls it had left, whichever was tighter, and a
+  win by wickets counts by what was still needed when the last wicket fell: the last pair making 12 in a T20, 20 in a one-day game or 30 in a
+  Test is the full finish; a draw with the last pair holding on up to 5), twists and turns up to 2 (how far the win chance swung, wicket by
+  wicket, all match, and how often the favourite changed), a comeback up to 1½ (how far behind the winners were at their worst), the stakes
+  up to 1 (a final or series decider 1; a semi-final, qualifier or eliminator 0.7; a league or group game near the end between two sides in the
+  race to go through, or for the title, 0.7, from the points table before it; levelling a series or another knockout 0.5), big moments up to ½ (a
+  hundred, a big haul, both sides scoring big, a big chase) and a shock result up to ½ (the winners' chance before the game from the team
+  ratings, weighed for the competition: under 35% a shock, 15% or less the full ½). The rating stops at 10. A game shortened by rain is
+  judged on its margin only.</>;
 
 /** How a report card's grades are given (ccstats/myteam.report_card): My team and Season review. */
 export const GRADES = <><b>Results</b>: A 70% or more of games with a result won, B 55%, C 45%, D 30%, E less. <b>Batting</b>: runs per
