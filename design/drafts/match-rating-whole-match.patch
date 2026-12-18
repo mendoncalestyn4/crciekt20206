@@ -1,0 +1,175 @@
+diff --git a/ccstats/excitement.py b/ccstats/excitement.py
+index 2f4d73f..b815ba5 100644
+--- a/ccstats/excitement.py
++++ b/ccstats/excitement.py
+@@ -1,12 +1,17 @@
+-"""How exciting a match was, 0 to 10, with the reasons: the new site's rating (NEW_SITE_PLAN.md, section 14).
++"""How exciting a match was, 0 to 10, with the reasons: the new site's rating (NEW_SITE_PLAN.md, section 14), judged on
++the whole match, not just its finish (the owner's answer of 18 December: "ranked based on the whole match, not just
++the finish"; on the owner's save, 4 in 10 of the games whose win chance swung most were rated under 3).
+ 
+ The old site's score (winprob.match_rating) gave the tightest normal finish only 3 or 4 points and missed what
+ the scorecard shows plainly, so a 1-wicket Test win after trailing by 115 on first innings scored 4.1. This one:
+ 
+-  the finish     up to 7   a tie 7, a tie and a super over 8; a 1-run, 1-wicket or last-ball win 7; otherwise
+-                           smoothly less (a chase counts its wickets in hand and its balls left, whichever was
+-                           tighter); a draw with the last pair holding on, or the chasers just short, up to 7
+-  a comeback     up to 2   how far behind the winners were at their worst. Read from the scorecard: in the last
++  the finish     up to 5   a tie 5, a tie and a super over a little more; a 1-run, 1-wicket or last-ball win 5;
++                           otherwise smoothly less (a chase counts its wickets in hand and its balls left, whichever
++                           was tighter, and a 1-wicket win counts for less the more balls were left); a draw with the
++                           last pair holding on, or the chasers just short, up to 5
++  twists and     up to 2   the swings of the whole match: how far the win chance moved, wicket by wicket (only the
++  turns                    points the win-chance model judged from enough matches), and how often the favourite changed
++  a comeback     up to 1½  how far behind the winners were at their worst. Read from the scorecard: in the last
+                            innings, the runs still needed against what the wickets left usually add (from the
+                            section's own partnerships); in a Test, a first-innings deficit turned round; or, where
+                            the win-chance model sees one (from 8 matches or more), the winner's chance under 25%
+@@ -27,7 +32,11 @@ from . import partnerships as P
+ from . import winprob as W
+ from .stats import bars_for
+ 
+-FINISH, COMEBACK, STAKES, SHOW = 7.0, 2.0, 1.0, 0.5
++FINISH, TWISTS, COMEBACK, STAKES, SHOW = 5.0, 2.0, 1.5, 1.0, 0.5
++# twists and turns: the total swing of the win chance (in points, the whole match) for full marks (about the top
++# tenth of games on the owner's save), and the changes of favourite for full marks
++SWING_FULL = {"t20": 200.0, "one": 200.0, "multi": 260.0}
++FLIPS_FULL = 6
+ BALLS = {"T20": 120, "T20I": 120, "The Hundred": 100, "ODI": 300, "List A": 300}
+ RUN_SCALE = {"t20": 8, "one": 15, "multi": 40}      # the margin (above 1 run) that leaves about a third of the finish
+ WICKETS_LEFT = {1: 1.0, 2: 0.75, 3: 0.5, 4: 0.3, 5: 0.15}
+@@ -89,6 +98,9 @@ def finish(r, inn: pd.DataFrame, kind: str) -> tuple[float, str]:
+         if kind != "multi" and r.format in BALLS and not bool(getattr(r, "rain", False)) and len(inn) == 2:
+             left = max(BALLS[r.format] - int(inn.balls.iloc[-1]), 0)
+             bl = math.exp(-left / (BALLS[r.format] * 0.05))      # T20: 3 balls left keep 0.61, 6 balls 0.37
++            # a 1- or 2-wicket win with overs to spare isn't a last-ball finish (18 December: a 1-wicket T20 win with
++            # 20 balls left scored the full finish): the wickets count for less the more balls were left
++            wk *= 0.55 + 0.45 * math.exp(-left / (BALLS[r.format] * 0.1))
+         f = 1 - (1 - wk) * (1 - bl)                               # tight on wickets or on balls; both, tighter still
+         words = f"won by {int(r.margin_wickets)} wicket{'s' if r.margin_wickets > 1 else ''}"
+         if left is not None and left <= BALLS[r.format] * 0.05:
+@@ -147,6 +159,24 @@ def comeback(r, inn: pd.DataFrame, fow: pd.DataFrame, kind: str, expected: dict[
+     return best, (f"a comeback ({words})" if best >= 0.2 else "")
+ 
+ 
++def twists(line: pd.DataFrame | None, kind: str) -> tuple[float, str]:
++    """0 to 1: the twists and turns of the whole match, from the win-chance line (wicket by wicket, only the points
++    judged from enough matches): how far the chances moved in all, and how often the favourite changed."""
++    if line is None or line.empty:
++        return 0.0, ""
++    ok = line[line.n >= W.MIN_GAMES]
++    cols = [c for c in ("W", "D", "L", "T") if c in ok.columns]
++    if len(ok) < 3 or not cols:
++        return 0.0, ""
++    p = ok[cols].astype(float).fillna(0.0).to_numpy()
++    swing = float(np.abs(np.diff(p, axis=0)).sum() / 2)     # how far the chances moved, step by step (points)
++    flips = int((np.diff(p.argmax(axis=1)) != 0).sum())     # the favourite changing
++    t = min(1.0, 0.65 * swing / SWING_FULL[kind] + 0.35 * min(1.0, flips / FLIPS_FULL))
++    if t < 0.25:
++        return t, ""
++    return t, (f"the favourite changed {flips} times" if flips >= 3 else f"the win chance swung {swing:.0f} points")
++
++
+ def model_low(line: pd.DataFrame | None) -> tuple[float, str] | None:
+     """The winner's lowest chance on the win-chance line, counting only the points the model judged from enough
+     matches (in a section of two matches it says 0% from one other game, which means nothing)."""
+@@ -196,8 +226,8 @@ def big_moments(r, inn: pd.DataFrame, top_score: int, top_haul: int, kind: str)
+     return min(1.0, len(bits) / 2), ", ".join(bits)
+ 
+ 
+-RATING_COLUMNS = ["match_id", "date", "section", "home", "away", "result", "stage", "rating", "finish", "comeback",
+-                  "stakes", "show", "why", "rank", "of"]
++RATING_COLUMNS = ["match_id", "date", "section", "home", "away", "result", "stage", "rating", "finish", "twists",
++                  "comeback", "stakes", "show", "why", "rank", "of"]
+ 
+ 
+ LINES_FEW = 150    # fewer matches than this are rated here (starting helpers costs a second or two)
+@@ -206,14 +236,15 @@ LINES_FEW = 150    # fewer matches than this are rated here (starting helpers co
+ def _row(r, inn, fow, series, top_score: int, top_haul: int, line, kind: str, expected: dict) -> dict:
+     """One match rated: its parts, the words for them, and the total."""
+     f, fw = finish(r, inn, kind)
++    t, tw = twists(line, kind)
+     c, cw = comeback(r, inn, fow, kind, expected, line)
+     s, sw = stakes(r, series)
+     b, bw = big_moments(r, inn, top_score, top_haul, kind)
+-    parts = dict(finish=round(FINISH * f, 2), comeback=round(COMEBACK * c, 2), stakes=round(STAKES * s, 2),
+-                 show=round(SHOW * b, 2))
++    parts = dict(finish=round(FINISH * f, 2), twists=round(TWISTS * t, 2), comeback=round(COMEBACK * c, 2),
++                 stakes=round(STAKES * s, 2), show=round(SHOW * b, 2))
+     return dict(match_id=r.match_id, date=r.date, section=r.section, home=r.home, away=r.away,
+                 result=r.result, stage=r.stage, rating=round(min(10.0, sum(parts.values())), 1), **parts,
+-                why=", ".join(x for x in (fw, cw, sw, bw) if x))
++                why=", ".join(x for x in (fw, tw, cw, sw, bw) if x))
+ 
+ 
+ def _rows_batch(states, kind, expected, jobs: list) -> list:
+diff --git a/web/src/api.ts b/web/src/api.ts
+index 51b943f..f3cc7f6 100644
+--- a/web/src/api.ts
++++ b/web/src/api.ts
+@@ -144,9 +144,9 @@ export type FinderItem = { id: string; label: string; date: string; home: string
+ export type Finder = { section: string; ticked: string[]; name: string; team: string; sections: string[]; teams: string[]; matches: FinderItem[];
+   scores?: { results: Result[]; summary: Scores; team: string } | null };
+ export type BestGame = { id: string; rating: number; rank: number; of: number; home: string; away: string; date: string;
+-  section: string; event: string; name: string; result: string; why: string; finish: number; comeback: number; stakes: number; show: number };
++  section: string; event: string; name: string; result: string; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number };
+ export type BestGames = { section: string; team: string; rows: BestGame[] };
+-export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; comeback: number; stakes: number; show: number; lines?: Three };
++export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; lines?: Three };
+ export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string };
+ export type WinChance = { none?: string; team1: string; team2: string; multi: boolean; starts: number[]; points: WinPoint[]; shows: string; for_: string;
+   is_?: string; best?: string; best_label?: string; best_id?: string };
+diff --git a/web/src/kit/match.tsx b/web/src/kit/match.tsx
+index 1bcd2ee..00b33b7 100644
+--- a/web/src/kit/match.tsx
++++ b/web/src/kit/match.tsx
+@@ -83,12 +83,13 @@ export function WicketClimb({ inn, par, height = 330 }: { inn: Wickets["innings"
+   return <EChart option={option} height={height} label={`${inn.label} wicket by wicket`} />;
+ }
+ 
+-/** The excitement rating: the number out of 10, where it ranks, its four parts and the reasons. Each part is shown out of
+- *  10 too (your choice, 14 November): the finish counts up to 7 of the overall, a comeback 2, the stakes 1 and big
+- *  moments ½, so a part's mark is its share of that times 10; the overall is unchanged. */
++/** The excitement rating: the number out of 10, where it ranks, its five parts and the reasons. Each part is shown out of
++ *  10 too (your choice, 14 November): the whole match counts (your answer of 18 December: "ranked based on the whole
++ *  match, not just the finish"): the finish up to 5 of the overall, twists and turns 2, a comeback 1½, the stakes 1 and
++ *  big moments ½, so a part's mark is its share of that times 10; the overall is unchanged. */
+ export function ExcitementPanel({ ex, section }: { ex: Excitement; section: string }) {
+-  const parts: [string, number][] = [["The finish", (ex.finish / 7) * 10], ["A comeback", (ex.comeback / 2) * 10],
+-    ["The stakes", (ex.stakes / 1) * 10], ["Big moments", (ex.show / 0.5) * 10]];
++  const parts: [string, number][] = [["The finish", (ex.finish / 5) * 10], ["Twists and turns", ((ex.twists ?? 0) / 2) * 10],
++    ["A comeback", (ex.comeback / 1.5) * 10], ["The stakes", (ex.stakes / 1) * 10], ["Big moments", (ex.show / 0.5) * 10]];
+   return (
+     <div className="exc" data-chart>
+       <div className="exc-n"><Num v={f1(ex.rating)} px={64} /><span className="of">/ 10</span>
+@@ -97,7 +98,7 @@ export function ExcitementPanel({ ex, section }: { ex: Excitement; section: stri
+         <div className="pbar small" key={k}><span className="k2">{k}</span>
+           <span className="tr2"><span className="fill" style={{ width: `${Math.min(100, v * 10)}%` }} /></span>
+           <span className="v"><b>{f1(Math.min(10, v))}</b><small> / 10</small></span></div>))}</div>
+-      <div className="note" style={{ gridColumn: "1 / -1" }}>The finish counts most: up to 7 of the 10, then a comeback up to 2, the stakes up to 1 and big moments up to ½.</div>
++      <div className="note" style={{ gridColumn: "1 / -1" }}>The whole match counts: the finish up to 5 of the 10, twists and turns (how far and how often the win chance swung, wicket by wicket) up to 2, a comeback up to 1½, the stakes up to 1 and big moments up to ½.</div>
+       {ex.why && <div className="note" style={{ gridColumn: "1 / -1" }}>Why: <T>{ex.why}</T>.</div>}
+     </div>
+   );
+diff --git a/web/src/notes/common.tsx b/web/src/notes/common.tsx
+index ed23da0..d9440f4 100644
+--- a/web/src/notes/common.tsx
++++ b/web/src/notes/common.tsx
+@@ -71,11 +71,12 @@ export function chartNote(x: { is_?: string; shows?: ReactNode; best?: string; b
+ }
+ 
+ /** How a game's excitement rating out of 10 is made (ccstats/excitement.py): the Records, Matches and Season pages. */
+-export const EXCITEMENT = <>The excitement rating, out of 10, is worked out within each competition: the finish up to 7 (a tie, a 1-run or
+-  1-wicket or last-ball win 7, a tie with a super over 8; a chase counts the wickets and balls it had left, whichever was tighter; a draw with the
+-  last pair holding on up to 7), a comeback up to 2 (how far behind the winners were at their worst), the stakes up to 1 (a final or series
+-  decider 1, a semi-final, qualifier or eliminator 0.7, levelling a series or another knockout 0.5) and big moments up to ½ (a hundred, a big
+-  haul, both sides scoring big, a big chase). A game shortened by rain is judged on its margin only.</>;
++export const EXCITEMENT = <>The excitement rating, out of 10, is worked out within each competition from the whole match: the finish up to 5
++  (a tie, a 1-run or last-ball win 5, a tie with a super over a little more; a chase counts the wickets and balls it had left, whichever was
++  tighter, and a 1-wicket win counts for less the more balls were left; a draw with the last pair holding on up to 5), twists and turns up to 2
++  (how far the win chance swung, wicket by wicket, all match, and how often the favourite changed), a comeback up to 1½ (how far behind the
++  winners were at their worst), the stakes up to 1 (a final or series decider 1, a semi-final, qualifier or eliminator 0.7, levelling a series
++  or another knockout 0.5) and big moments up to ½ (a hundred, a big haul, both sides scoring big, a big chase). A game shortened by rain is judged on its margin only.</>;
+ 
+ /** How a report card's grades are given (ccstats/myteam.report_card): My team and Season review. */
+ export const GRADES = <><b>Results</b>: A 70% or more of games with a result won, B 55%, C 45%, D 30%, E less. <b>Batting</b>: runs per
