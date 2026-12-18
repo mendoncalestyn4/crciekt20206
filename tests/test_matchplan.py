@@ -214,6 +214,16 @@ def test_how_the_plan_went_judges_the_plan_made_before_the_match(career):
     assert MP.plan_review(career, m.match_id.iloc[-1], "Nobody") is None
     msgs = [x for x in DP.inbox(career, "India", fit_for=fit_for) if x["kind"] == "plan"]
     assert msgs and all(x["match"] and x["title"].startswith("How the plan went v ") for x in msgs)
+    # the message says which calls worked and which didn't (18 December), as the match's review marks them
+    for x in msgs:
+        pv = MP.plan_review(career, x["match"], "India", fit_for)
+        bad = [p["what"] for p in pv["points"] if p["mark"] == "✗"]
+        good = [p["what"] for p in pv["points"] if p["mark"] == "✓"]
+        assert ("Didn't work: " in x["body"]) == bool(bad) and ("Worked: " in x["body"]) == bool(good)
+        for w in set(bad):
+            n = bad.count(w)
+            assert (f"{w} ×{n}" if n > 1 else w) in x["body"].split("Didn't work: ")[1].split(".")[0]
+        assert x["body"].startswith(pv["line"])
 
 
 def test_selection_alert_before_the_next_series(career):

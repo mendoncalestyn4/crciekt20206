@@ -170,7 +170,7 @@ function PlansRecord({ r, me, keep }: { r: NonNullable<PreviewPage["body"]>["pla
       <div className="row2" style={{ gap: 26, flexWrap: "wrap", alignItems: "flex-start" }}>
         <div style={{ flex: "3 1 520px" }}><div className="glabel">Game by game</div>
           <table className="c why"><tbody>{r.games.map((g) => (
-            <tr key={g.match_id}><td><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>v {g.opp} · {g.date}</Link><div className="how">{me} {g.result}</div></td>
+            <tr key={g.match_id}><td style={{ whiteSpace: "nowrap" }}><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>v {g.opp} · {g.date}</Link><div className="how">{me} {g.result}</div></td>
               <td className="r"><span className="tn"><b>{g.hits}</b></span><small> of {g.judged}</small></td>
               <td><span className="how">{g.failed.length ? `✗ ${counted(g.failed)}` : "every call worked"}</span></td>
               <td className="r"><Link className="lk" to={`/matches/${g.match_id}${keep}#plan`}>every call →</Link></td></tr>))}</tbody></table></div>

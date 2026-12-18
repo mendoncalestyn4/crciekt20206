@@ -746,7 +746,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
             return f"{total - limit} over the {limit}."
         p, runs = best.player.iloc[0], int(best.runs.iloc[0])
         return (f"{total - limit} over the {limit}: {p} made {runs}"
-                + (f" (see {p} below)." if p in judged_bat else ". " + nemesis(p)))
+                + (" (one of the batters the plan named: see that call)." if p in judged_bat else ". " + nemesis(p)))
     if total is not None:
         if kind == "multi":
             s = scores_multi(career, ids, team, opp)[venue]

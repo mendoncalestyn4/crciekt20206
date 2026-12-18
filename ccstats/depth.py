@@ -178,13 +178,25 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
             pv = None
         if not pv or not pv["judged"]:
             continue
-        bits = [f"{p['what']}: {p['said'].rstrip('.')} → {p['went']}" for p in pv["points"] if p["mark"] != "·"][:3]
+        # which calls worked and which didn't, at a glance (the owner, 18 December: "find which plans worked and which
+        # failed"); every call, and how to do better, a click away on the match page
+        bad = _counted([p["what"] for p in pv["points"] if p["mark"] == "✗"])
+        good = _counted([p["what"] for p in pv["points"] if p["mark"] == "✓"])
+        body = (f"{pv['line']}" + (f" Didn't work: {bad}." if bad else "") + (f" Worked: {good}." if good else "")
+                + (" Every call, and how to do better: open the match." if bad else " Every call: open the match."))
         msgs.append(dict(date=str(r.date)[:10], kind="plan", title=f"How the plan went v {pv['opp']}: {pv['hits']} of {pv['judged']}",
-                         section=r.section, series="", player="", match=r.match_id,
-                         body=f"{pv['line']} " + " ".join(f"{b}" for b in bits)))
+                         section=r.section, series="", player="", match=r.match_id, body=body))
     rank = {"result": 0, "plan": 1, "struggling": 2, "knocking": 3, "milestone": 4}
     msgs.sort(key=lambda x: (x["date"], -rank[x["kind"]]), reverse=True)
     for x in msgs:   # the same message keeps its id from one look to the next, so read and removed ones stay so
         x["team"] = team
         x["id"] = hashlib.sha1(f"{team}|{x['date']}|{x['kind']}|{x['title']}".encode()).hexdigest()[:12]
     return msgs
+
+
+def _counted(xs: list[str]) -> str:
+    """["Toss", "Had to prove themselves", "Had to prove themselves"] as "Toss, Had to prove themselves ×2"."""
+    n: dict[str, int] = {}
+    for x in xs:
+        n[x] = n.get(x, 0) + 1
+    return ", ".join(f"{x} ×{k}" if k > 1 else x for x, k in n.items())
