@@ -28,7 +28,7 @@ from ccstats.stats import num
 TABS = ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", "Carried the team", "Quirks",
         "After a hundred", "Pairs", "Player of the Series", "Upsets", "Fastest to", "Match impact", "Badges",
         "Batter v bowler", "Clutch", "Partnership breakers", "Bouncing back", "Series starters", "Settling in",
-        "Early and late"]
+        "Early and late", "Debut classes"]
 
 
 def _pct_s(v) -> str:
@@ -72,7 +72,8 @@ def _tab(career, tab, ticked, season, mine, *extra) -> dict:
           TABS[12]: lambda: _badges(career, ids, sec, mine, hi), TABS[13]: lambda: _bvb(career, ids, ticked, *extra),
           TABS[14]: lambda: _clutch(career, ids, hi), TABS[15]: lambda: _breakers(career, ids, hi),
           TABS[16]: lambda: _pattern(career, ids, "bounce", hi), TABS[17]: lambda: _pattern(career, ids, "starters", hi),
-          TABS[18]: lambda: _pattern(career, all_ids, "settling", hi), TABS[19]: lambda: _pattern(career, ids, "halves", hi)}
+          TABS[18]: lambda: _pattern(career, all_ids, "settling", hi), TABS[19]: lambda: _pattern(career, ids, "halves", hi),
+          TABS[20]: lambda: _debuts(career, sec, mine)}
     return fn[tab]()
 
 
@@ -494,3 +495,25 @@ def _pattern(career, ids, situation: str, hi) -> dict:
         out[side]["note"] = ("Difference: their average in it less the other (higher is better)." if side == "bat" else
                              "Difference: the other average less theirs in it (fewer runs a wicket is better, so higher is better).")
     return out
+
+
+# --------------------------------------------------------------------------- debut classes (round 8, idea 7)
+def _debuts(career, sec, mine) -> dict:
+    """Each season's debut class here, newest first: how many, who's still playing, the best of each."""
+    from ccstats import debuts as DB
+    rows = DB.classes(career, sec)
+    if not rows:
+        return dict(classes=None, classes_none="No matches here yet.")
+    mine_s = set(mine)
+    t = table(["Class", "Debuts", "Still playing", "Most runs", "Most wickets", "Best marks"],
+              [[r["season"] + (" (already playing)" if r["first"] else ""), r["debuts"], len(r["still"]),
+                r["best_runs"], r["best_wickets"], r["best_marks"]] for r in rows], num={1, 2},
+              hi=[any(r["teams"].get(p) in mine_s for p in r["still"]) for r in rows])
+    t["note"] = (f"Every player here by the season of their first match in {sec}. The first season in the career is "
+                 "everyone already playing when your career began, not a class. Still playing: played in the latest "
+                 f"season here. Best marks: the highest average mark out of 10 over {DB.MARKS_FROM} or more series (or "
+                 "tournaments). Lit: a class with one of your players still playing.")
+    still = [dict(season=r["season"], players=[dict(player=p, team=r["teams"].get(p, ""), mine=r["teams"].get(p) in mine_s)
+                                               for p in r["still"]][:30], more=max(0, len(r["still"]) - 30))
+             for r in rows if r["still"] and not r["first"]]
+    return dict(classes=t, still=still)

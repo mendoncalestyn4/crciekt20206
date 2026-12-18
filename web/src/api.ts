@@ -686,6 +686,8 @@ export type AnalyticsPage = {
 
 /** Player stories (stage 3, server/storiespage.py): the 15 tabs; each fills only its own part. */
 export type StoriesPage = {
+  /** debut classes (round 8, idea 7) */
+  classes?: NGrid | null; classes_none?: string; still?: { season: string; players: { player: string; team: string; mine: boolean }[]; more: number }[];
   choices: { section: string; matches: number }[]; tabs: string[]; tab: string; ticked?: string[]; section?: string; seasons?: string[];
   season?: string; none?: string; note?: string; sec?: string;
   bat?: NGrid; bowl?: NGrid; bat_none?: string; bowl_none?: string;
