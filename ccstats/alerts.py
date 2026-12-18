@@ -276,3 +276,21 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
                         out.append((f"slumpbowl|{p}|{sec}|{per.index[-dry]}", "slump", "A lean spell",
                                     f"{p} has gone {dry} matches in a row without a wicket in {sec}."))
     return out
+
+
+def this_season(career, msgs: list[dict]) -> tuple[list[dict], str]:
+    """The Inbox tidy-up (round 8, idea 15): each message marked `earlier` when it's from before the career's last 12
+    months, or about a team that hasn't played in them (its news goes under Earlier, not counted as new); and the date
+    this season's news starts from."""
+    m = career.matches
+    if m.empty:
+        return [dict(x, earlier=False) for x in msgs], ""
+    cut = m.date.max() - pd.Timedelta(days=365)
+    last = pd.concat([m[["home", "date"]].rename(columns={"home": "team"}),
+                      m[["away", "date"]].rename(columns={"away": "team"})]).groupby("team").date.max()
+    out = []
+    for x in msgs:
+        when = pd.to_datetime(x.get("date"), errors="coerce")
+        gone = x.get("team") in last.index and last[x.get("team")] < cut
+        out.append(dict(x, earlier=bool((pd.notna(when) and when < cut) or gone)))
+    return out, f"{cut + pd.Timedelta(days=1):%d %b %Y}"

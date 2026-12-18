@@ -27,6 +27,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from ccstats import alerts as ALERTS
 from ccstats import depth as DP
 from ccstats import datacheck
 from ccstats.local import RECHECK_EVERY, recheck
@@ -1145,7 +1146,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             msgs += kept(c, ("inbox", t), lambda: DP.inbox(c, t, fit_for=aim_fits(c))) + alert(t)
         msgs = [dict(m, read=m["id"] in state["read"]) for m in msgs if m["id"] not in state["removed"]]
         msgs.sort(key=lambda m: m["date"], reverse=True)   # stable: within a day, each team's own order
-        out = dict(teams=teams, messages=styleguide.clean(msgs), unread=sum(not m["read"] for m in msgs))
+        # the tidy-up (round 8, idea 15): this season's news (the career's last 12 months) first, the rest folded under
+        # Earlier; a team you haven't played for in over a season has all its news there; only this season's count
+        msgs, since = ALERTS.this_season(c, msgs)
+        out = dict(teams=teams, messages=styleguide.clean(msgs), since=since,
+                   unread=sum(not m["read"] and not m["earlier"] for m in msgs))
         if working:     # (no count until every team's news is in)
             out.update(unread=0, working=["messages"])
         return out

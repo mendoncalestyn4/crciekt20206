@@ -354,10 +354,16 @@ export type Depth = { section: string; series: string; pool?: string; roles: { r
   waiting: { player: string; side: string; gain: number | null; clears: boolean; bat: string; bowl: string; raw_bat: string; raw_bowl: string }[] }[] };
 export type InboxMsg = { date: string; kind: "result" | "plan" | "selection" | "struggling" | "knocking" | "milestone"; title: string; body: string; section: string;
   series: string; player: string; match: string };
-export type InboxItem = InboxMsg & { id: string; team: string; read: boolean };
+export type InboxItem = InboxMsg & { id: string; team: string; read: boolean;
+  /** before this season (the career's last 12 months), or about a team you haven't played for in it (round 8, idea 15) */
+  earlier?: boolean };
 export type InboxPage = {
   /** still being worked out for one of your teams (server/progress.py) */
-  working?: string[]; teams: string[]; messages: InboxItem[]; unread: number };
+  working?: string[]; teams: string[]; messages: InboxItem[];
+  /** this season's unread messages only */
+  unread: number;
+  /** the date this season's news starts from */
+  since?: string };
 
 // ------------------------------------------------------------------ Teams (stage 2)
 export type GridT = { cols: string[]; rows: (string | number | null)[][]; num: number[]; hi: boolean[]; links: (string | null)[]; dim?: boolean[]; bold?: number;

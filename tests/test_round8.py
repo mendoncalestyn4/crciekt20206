@@ -461,3 +461,18 @@ def test_a_recall_is_a_return_after_missing_three_of_the_sides_games():
     assert d[d.player == "S"].empty
     # T played g2-g4 only and once before? no: T's games are g2, g3, g4: no gap of 3 between them
     assert d[d.player == "T"].empty
+
+
+# --------------------------------------------------------------------------- 15 the Inbox tidy-up
+def test_the_inbox_puts_this_seasons_news_first_and_folds_the_rest():
+    """News from before the career's last 12 months, or about a team that hasn't played in them, is Earlier (and not
+    counted as new)."""
+    from ccstats import alerts as AL
+    b = Book()
+    b.match("a", "2030-01-01", "Old", "Eng", winner="Eng")
+    b.match("b", "2031-06-01", "Eng", "Ind", winner="Eng")
+    c = _career(b)
+    msgs = [dict(id="1", team="Eng", date="2031-05-01"), dict(id="2", team="Eng", date="2030-03-01"),
+            dict(id="3", team="Old", date="2031-05-01")]
+    got, since = AL.this_season(c, msgs)
+    assert [m["earlier"] for m in got] == [False, True, True] and since == "02 Jun 2030"
