@@ -5,6 +5,8 @@
 //   wide     - the page wider than the window
 //   squeezed - a pick's chosen name wrapped onto more than 3 lines in a narrow box (16 December: a series' name on
 //              5 lines in Seasons → one series)
+//   split    - a name broken in the middle of a word ("MALONE / Y": 18 December, My team's milestones, where a long
+//              line beside it squeezed the name's column to a letter or two)
 () => {
   const out = [], T = 1.5;                                   // allow 1.5px for rounding
   const label = el => (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
@@ -69,6 +71,20 @@
     const range = document.createRange(); range.selectNodeContents(sp);
     const lines = new Set([...range.getClientRects()].filter(q => q.width >= 1).map(q => Math.round(q.top)));
     if (lines.size > 3) out.push({type: "squeezed", where: titleOf(tileOf(sp)), what: label(sp)});
+  }
+  for (const el of document.querySelectorAll(".pn")) {
+    if (el.closest("details:not([open]), .dropmenu")) continue;
+    const text = el.textContent || "", node = [...el.childNodes].find(n => n.nodeType === 3);
+    if (!node || !el.offsetParent) continue;
+    let at = 0;
+    for (const w of node.textContent.split(/(\s+)/)) {
+      if (w.trim().length > 1) {
+        const rg = document.createRange(); rg.setStart(node, at); rg.setEnd(node, at + w.length);
+        const tops = new Set([...rg.getClientRects()].filter(q => q.width >= 1).map(q => Math.round(q.top)));
+        if (tops.size > 1) { out.push({type: "split", where: titleOf(tileOf(el)), what: text.trim().slice(0, 40)}); break; }
+      }
+      at += w.length;
+    }
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push({type: "wide", where: "page", what: document.documentElement.scrollWidth + "px"});
   return out;

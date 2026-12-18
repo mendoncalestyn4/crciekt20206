@@ -82,8 +82,10 @@ a { color: inherit; }
   font-variant-numeric: tabular-nums; }
 /* a name stays on one line where there's room and wraps where there isn't, never running into what's beside it
    (16 December: "P Singh (Punjab Kings)", a name split by team, ran over the Match-winners list on the owner's save) */
+/* (break-word, not anywhere: a word is broken only when it can't fit at all, so a table never squeezes a name's
+   column to a letter or two: 18 December, "R MALONE / Y" in My team's milestones) */
 .pn { font-family: 'Bebas Neue'; font-weight: 400; letter-spacing: .045em; word-spacing: .08em; line-height: 1.05;
-  white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  white-space: normal; min-width: 0; overflow-wrap: break-word; }
 .s { color: var(--dim); font-size:  18.1px; margin-top: 6px; line-height: 1.5; }
 .s b { color: var(--led); }
 .up { color: var(--win) !important; } .down { color: var(--loss) !important; }

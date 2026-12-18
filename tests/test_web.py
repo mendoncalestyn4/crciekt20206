@@ -728,6 +728,13 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
         assert ("overlap", "On top") in kinds and ("edge", "Past") in kinds and ("wide", "page") in kinds, kinds
         assert ("squeezed", "Squeezed") in kinds, kinds          # a pick's name on 5 lines (16 December)
+        # a name split mid-word by a squeezed column (18 December: "R MALONE / Y" in My team's milestones); a name
+        # wrapping between its words is fine
+        split = ('<div class="t" style="width:30px"><span class="tl">Split</span><span class="pn" style="overflow-wrap:anywhere">R Maloney</span></div>'
+                 '<div class="t" style="width:90px"><span class="tl">Between</span><span class="pn">Garden Route Badgers</span></div>')
+        pg.set_content(style + split)
+        kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
+        assert ("split", "Split") in kinds and ("split", "Between") not in kinds, kinds
     finally:
         pg.close()
 
