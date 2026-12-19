@@ -303,12 +303,154 @@ def fits_result(played: list, res: str):
     return None
 
 
+def suffixed_batting(inn: dict) -> list[str]:
+    """The name each batting line counts under: the second of two printed alike in one side is "(2)"."""
+    seen: Counter = Counter()
+    out = []
+    for b in inn["bat"]:
+        seen[b["name"]] += 1
+        out.append(b["name"] if seen[b["name"]] == 1 else f"{b['name']} ({seen[b['name']]})")
+    return out
+
+
+def suffixed_bowling(inn: dict) -> list[str]:
+    """Two bowlers printed alike: the one who bowled more is "(2)" (taken to bat lower, as the batting list's (2))."""
+    by: dict = {}
+    for j, w in enumerate(inn["bowl"]):
+        by.setdefault(w["name"], []).append(j)
+    out = [""] * len(inn["bowl"])
+    for name, idx in by.items():
+        for n, j in enumerate(sorted(idx, key=lambda j: inn["bowl"][j]["balls"] or 0), start=1):
+            out[j] = name if n == 1 else f"{name} ({n})"
+    return out
+
+
+def totals_check(c, kept_cards: dict, rename, fixed: set) -> dict:
+    """Every player's totals in every competition, from the cards as read here, against the site's player tables:
+    matches, innings, runs, balls, outs, not outs, fours, sixes, fifties, hundreds, ducks, the highest score (and
+    whether it was not out); innings bowled, balls, runs, wickets, maidens or dots, 4- and 5-wicket innings, the
+    best innings and the best match. A game abandoned without a ball counts for nobody; a side that never batted
+    counts its bowlers as playing. Players in a game the site put right (Data check) are listed apart."""
+    from ccstats.stats import Scope, player_tables
+    sec_of = dict(zip(c.matches.match_id, c.matches.section))
+    per_sec: dict = {}
+    touched: set = set()          # (section, player) in a game the site put right
+    for mid, (inns, no_ball, teams) in kept_cards.items():
+        if no_ball:
+            continue
+        sec = sec_of.get(mid)
+        S_ = per_sec.setdefault(sec, dict(bat={}, bowl={}, bm={}))
+        batted_teams = {x["team"] for x in inns}
+        for inn in inns:
+            other = next(iter(teams - {inn["team"]}), "")
+            for b, nm in zip(inn["bat"], suffixed_batting(inn)):
+                who = rename(nm, inn["team"])
+                if str(mid) in fixed:
+                    touched.add((sec, who))
+                r = S_["bat"].setdefault(who, dict(m=set(), inns=0, runs=0, balls=0, outs=0, fours=0, sixes=0,
+                                                   f50=0, h100=0, ducks=0, hs=None))
+                r["m"].add(mid)
+                if b["batted"]:
+                    r["inns"] += 1
+                    r["runs"] += b["runs"]
+                    r["balls"] += b["balls"]
+                    r["outs"] += b["out"]
+                    r["fours"] += b["fours"]
+                    r["sixes"] += b["sixes"]
+                    r["f50"] += 50 <= b["runs"] < 100
+                    r["h100"] += b["runs"] >= 100
+                    r["ducks"] += b["runs"] == 0 and b["out"]
+                    key = (b["runs"], not b["out"])
+                    if r["hs"] is None or key > r["hs"]:
+                        r["hs"] = key
+            for w, nm in zip(inn["bowl"], suffixed_bowling(inn)):
+                if w.get("unread"):
+                    continue
+                who = rename(nm, other)
+                if str(mid) in fixed:
+                    touched.add((sec, who))
+                if other not in batted_teams:       # a side that never batted: its bowlers played
+                    S_["bat"].setdefault(who, dict(m=set(), inns=0, runs=0, balls=0, outs=0, fours=0, sixes=0,
+                                                   f50=0, h100=0, ducks=0, hs=None))["m"].add(mid)
+                if not w["balls"]:
+                    continue
+                r = S_["bowl"].setdefault(who, dict(inns=0, balls=0, runs=0, wkts=0, hauls=0, fives=0, best=None))
+                r["inns"] += 1
+                r["balls"] += w["balls"]
+                r["runs"] += w["runs"]
+                r["wkts"] += w["wkts"]
+                r["hauls"] += w["wkts"] >= 4
+                r["fives"] += w["wkts"] >= 5
+                key = (w["wkts"], -w["runs"])
+                if r["best"] is None or key > r["best"]:
+                    r["best"] = key
+                bm = S_["bm"].setdefault((who, mid), [0, 0])
+                bm[0] += w["wkts"]
+                bm[1] += w["runs"]
+    out = Counter()
+    first: list = []
+    in_corrected: list = []
+
+    def differ(sec, who, what, mine, site):
+        row = dict(section=sec, player=who, what=what, cards=mine, site=site)
+        if (sec, who) in touched:
+            in_corrected.append(row)
+        else:
+            out["differences"] += 1
+            if len(first) < 300:
+                first.append(row)
+    for sec, S_ in per_sec.items():
+        bat, bowl, _, _ = player_tables(c, Scope(sections=[sec]))
+        bat = bat.set_index("player")
+        bowl = bowl.set_index("player")
+        best_match: dict = {}
+        for (who, _mid), (wk, rn) in S_["bm"].items():
+            if who not in best_match or (wk, -rn) > best_match[who]:
+                best_match[who] = (wk, -rn)
+        out["sections"] += 1
+        if set(S_["bat"]) != set(bat.index):
+            for who in sorted(set(S_["bat"]) ^ set(bat.index))[:20]:
+                differ(sec, who, "player in the batting table", who in S_["bat"], who in bat.index)
+        for who, r in S_["bat"].items():
+            if who not in bat.index:
+                continue
+            out["batting totals"] += 1
+            x = bat.loc[who]
+            hs_site = None if not x.innings else (int(x.high_score), not bool(x.high_score_out))
+            for what, mine, site in (("matches", len(r["m"]), int(x.matches)), ("innings", r["inns"], int(x.innings)),
+                                     ("runs", r["runs"], int(x.runs)), ("balls", r["balls"], int(x.balls)),
+                                     ("outs", r["outs"], int(x.outs)), ("not outs", r["inns"] - r["outs"], int(x.not_outs)),
+                                     ("fours", r["fours"], int(x.fours)), ("sixes", r["sixes"], int(x.sixes)),
+                                     ("fifties", r["f50"], int(x.fifties)), ("hundreds", r["h100"], int(x.hundreds)),
+                                     ("ducks", r["ducks"], int(x.ducks)), ("highest score", r["hs"], hs_site)):
+                if mine != site:
+                    differ(sec, who, what, mine, site)
+        if set(S_["bowl"]) != set(bowl.index):
+            for who in sorted(set(S_["bowl"]) ^ set(bowl.index))[:20]:
+                differ(sec, who, "player in the bowling table", who in S_["bowl"], who in bowl.index)
+        for who, r in S_["bowl"].items():
+            if who not in bowl.index:
+                continue
+            out["bowling totals"] += 1
+            x = bowl.loc[who]
+            bm = best_match[who]
+            for what, mine, site in (("innings bowled", r["inns"], int(x.innings)), ("balls bowled", r["balls"], int(x.balls)),
+                                     ("runs conceded", r["runs"], int(x.runs)), ("wickets", r["wkts"], int(x.wickets)),
+                                     ("4-wicket innings", r["hauls"], int(x.hauls)), ("5-wicket innings", r["fives"], int(x.five_fors)),
+                                     ("best innings", f"{r['best'][0]}/{-r['best'][1]}", x.best),
+                                     ("best match", f"{bm[0]}/{-bm[1]}", x.best_match)):
+                if mine != site:
+                    differ(sec, who, what, mine, site)
+    return dict(out, first=first, in_corrected=in_corrected[:100], corrected_rows=len(in_corrected))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cards", required=True)
     ap.add_argument("--home", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
+    ap.add_argument("--agg", action="store_true", help="also every player's totals in every competition")
     a = ap.parse_args()
     sys.path.insert(0, a.repo)
     from ccstats.local import CareerStore
@@ -346,6 +488,7 @@ def main() -> None:
         return name
 
     names = Counter()
+    kept_cards: dict = {}
     diffs: list = []
     sums_bad: list = []
     counts = Counter()
@@ -398,6 +541,7 @@ def main() -> None:
             counts["abandoned without a ball"] += 1
             if rows_of.get(mid, 0):
                 diff(0, "players counted in a game abandoned without a ball", 0, rows_of[mid])
+        kept_cards[mid] = (main_inns, no_ball, {card["home"], card["away"]})
         if site_inns is None:
             if main_inns:
                 diff(0, "innings", len(main_inns), 0)
@@ -507,8 +651,9 @@ def main() -> None:
                     counts["sides that never batted"] += 1
                     if not want <= got and not all(any(g.startswith(w_) for g in got) for w_ in want):
                         diff(0, f"{other}'s bowlers as did-not-bat lines", sorted(want), sorted(got))
+    agg = totals_check(c, kept_cards, rename, fixed) if a.agg else {}
     by_kind = Counter(re.sub(r"^[^:]+: ", "", d["what"]) for d in diffs)
-    report = dict(counts=counts, differences=len(diffs), by_kind=by_kind.most_common(),
+    report = dict(counts=counts, differences=len(diffs), by_kind=by_kind.most_common(), totals=agg,
                   not_corrected=[d for d in diffs if not d["corrected"]][:600],
                   corrected=[d for d in diffs if d["corrected"]][:200],
                   own_sums_failing=len(sums_bad), own_sums=sums_bad[:400],
@@ -521,6 +666,8 @@ def main() -> None:
           "cards not adding up", len(sums_bad), "innings order differs", len(orders), "of which ambiguous",
           len(order_ambiguous), "left out and listed", len(listed))
     print("rows read:", dict(READ_AT))
+    if agg:
+        print("totals:", {k: v for k, v in agg.items() if k not in ("first", "in_corrected")})
     for k, v in by_kind.most_common(20):
         print(f"  {v:6d}  {k}")
 
