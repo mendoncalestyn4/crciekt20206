@@ -22,9 +22,15 @@ I come back to work (scheduled check-ins every few hours), I read it and carry o
   and the test scorecards.
 - **Done by me in this session only** (no helpers). Long checks run in the background while I work on the next one;
   anything they find is fixed before the day is called finished.
-- **A short note each evening:** what was checked, what was found, what was fixed.
+- **A short note each evening:** what was checked, what was found, what was fixed (the owner's pick, 19 December).
+- **One update at the end** (the owner's pick): every fix of the week published once, on day 7; earlier only if a bug
+  could lose or damage a career.
+- **Check-ins every 3 hours** (the owner's pick): a scheduled task named "Deep check check-in", deleted on day 7.
+- **Light on your usage limits:** the checking programs run by themselves on this machine; only my own work in each
+  check-in counts toward your plan's usage, so a check-in where nothing was found only reads the summaries, restarts
+  anything stopped and ends; the long work is saved for bugs to fix.
 
-## Everything I can check (25 kinds)
+## Everything I can check (37 kinds)
 
 ### A. The numbers are right
 1. **A second count from the scorecards.** A separate small reader of the raw scorecard files, sharing nothing with
@@ -98,23 +104,51 @@ I come back to work (scheduled check-ins every few hours), I read it and carry o
 25. **Speed watch.** Every page, the getting-ready after an update and after a new match, timed each day against
     today's numbers. Pass: nothing slower.
 
+### G. More ways (the owner: "What else can we do … find ways? Screenshot checking?")
+26. **Screenshots compared.** A screenshot of every page kept today as the baseline; after every fix, every page shot
+    again and compared pixel by pixel. Pass: nothing changed that the fix didn't mean to change.
+27. **What's drawn is what was sent.** Every number visible on the screen (charts' labels and hover boxes included)
+    compared with the figures the page was given; every chart's bars and points against the table beside it.
+28. **Readable everywhere.** Every word's colour against its background, light and dark (nothing faint or invisible),
+    nothing smaller than the agreed size, nothing hidden behind something else.
+29. **Checking the checks.** Small deliberate mistakes put into the code one at a time (an average divided by innings
+    instead of outs, a win counted for the loser, a season off by one); every one must be caught by a test. One that
+    slips through shows a blind spot, and a test is written for it.
+30. **Random careers.** Thousands of random but valid made-up careers through the second count (1) and the rules (4).
+31. **Everything, not samples.** Every player's page (thousands), every team in every competition and season, every
+    preview pairing: opened and checked.
+32. **The same answers on your PC's setup.** Every page's answer on Windows with your Python and pandas versions
+    compared with the answers here. Pass: identical.
+33. **A robot let loose.** Random clicking, typing, going back and forward, changing sizes, for hours. Pass: no error.
+34. **Pages left open.** Pages left open for a day while matches arrive: they update, never get stuck, and the browser's
+    memory stays steady.
+35. **Every scorecard's own sums.** For every card of both saves: batters' runs and extras make the total, bowlers' runs
+    and byes make the total, wickets match the falls; and what the site does with a card that doesn't add up.
+36. **The code read through.** The checking tools that read code for mistakes run over all of it; the parts no test ever
+    runs are found and given tests.
+37. **The calendar.** The season changing on 1 April, leap days, the year's end, matches dated ahead: "this season", the
+    Inbox and the weekly backups at each.
+
 ## Day by day (times in IST)
 
 - **Day 0 · Sat 19 Dec (today):** set up. The week's checking tools written into the repository (tools/deepcheck/,
-  never with your data); room made on the disk; today's numbers kept as the baseline (every page's speed, the counts);
-  the week-long run (13) started in the background.
-- **Day 1 · Sun 20 Dec:** the numbers, part 1: the second count from the scorecards (1), matches worked by hand (2),
-  rare situations on purpose (8).
-- **Day 2 · Mon 21 Dec:** the numbers, part 2: the same number everywhere (3), sums and rules (4), formats ticked
-  together (7).
+  never with your data); room made on the disk; today's numbers kept as the baseline (every page's speed, the counts,
+  a screenshot of every page for 26); the week-long run (13) started in the background; the map of code no test runs
+  (36) started.
+- **Day 1 · Sun 20 Dec:** the numbers, part 1: every scorecard's own sums (35), the second count from the scorecards
+  (1), matches worked by hand (2), rare situations on purpose (8); random careers (30) in the background.
+- **Day 2 · Mon 21 Dec:** the numbers, part 2: everything opened, not samples (31), the same number everywhere (3),
+  sums and rules (4), formats ticked together (7).
 - **Day 3 · Tue 22 Dec:** saved answers and order: the 30 new matches compared with from-scratch every time (5), the
-  order never matters (6), the same answers twice. Windows run.
+  order never matters (6), the same answers twice, the calendar (37); the same answers on your PC's setup (32)
+  with the Windows run.
 - **Day 4 · Wed 23 Dec:** it never breaks: broken scorecards (9), odd page picks (10), every change undone (11),
-  safety (12).
-- **Day 5 · Thu 24 Dec:** heavy stress: pulling the plug (14), disk trouble (15), huge careers (16), floods (17); the
-  week-long run's halfway report (13). Windows run.
-- **Day 6 · Fri 25 Dec:** pages and words: every page, tab and pick in the browser (18 to 21), every sentence (22, 23),
-  screenshots looked at.
+  safety (12); checking the checks (29) and the code read through (36) start, running into day 6.
+- **Day 5 · Thu 24 Dec:** heavy stress: pulling the plug (14), disk trouble (15), huge careers (16), floods (17); pages
+  left open (34); the week-long run's halfway report (13). Windows run.
+- **Day 6 · Fri 25 Dec:** pages and words: every page, tab and pick in the browser (18 to 21), screenshots compared
+  (26), what's drawn is what was sent (27), readable everywhere (28), the robot let loose (33), every sentence
+  (22, 23), screenshots looked at.
 - **Day 7 · Sat 26 Dec:** the program and Windows: install and update from older versions (24), speed watch (25), the
   full tests and weekly ones on Windows; the final report; one update published with every fix of the week, with the
   guide, if anything was fixed.
@@ -130,13 +164,13 @@ they ever vanish the checks carry on with the made-up careers and the test score
 
 ## Status board
 
-- [ ] Day 0 · set up: tools in tools/deepcheck/, disk room, baseline numbers, the week-long run started
-- [ ] Day 1 · 1 second count · 2 matches by hand · 8 rare situations
-- [ ] Day 2 · 3 same number everywhere · 4 sums and rules · 7 formats together
-- [ ] Day 3 · 5 saved answers never out of date · 6 order never matters · Windows
-- [ ] Day 4 · 9 broken scorecards · 10 odd picks · 11 every change undone · 12 safety
-- [ ] Day 5 · 14 pulling the plug · 15 disk trouble · 16 huge careers · 17 floods · 13 halfway · Windows
-- [ ] Day 6 · 18 every page in the browser · 19 every link · 20 smoothness · 21 screenshots · 22 words · 23 features list
+- [ ] Day 0 · set up: tools in tools/deepcheck/, disk room, baseline numbers and screenshots, the week-long run started, the code map (36)
+- [ ] Day 1 · 35 scorecards' own sums · 1 second count · 2 matches by hand · 8 rare situations · 30 random careers
+- [ ] Day 2 · 31 everything opened · 3 same number everywhere · 4 sums and rules · 7 formats together
+- [ ] Day 3 · 5 saved answers never out of date · 6 order never matters · 37 calendar · 32 your PC's setup · Windows
+- [ ] Day 4 · 9 broken scorecards · 10 odd picks · 11 every change undone · 12 safety · 29 and 36 start
+- [ ] Day 5 · 14 pulling the plug · 15 disk trouble · 16 huge careers · 17 floods · 34 pages left open · 13 halfway · Windows
+- [ ] Day 6 · 18 every page in the browser · 19 every link · 20 smoothness · 21 screenshots · 26 compared · 27 drawn = sent · 28 readable · 33 robot · 22 words · 23 features list
 - [ ] Day 7 · 24 Windows install and updates · 25 speed watch · full tests on Windows · final report · update published
 
 ## For when you're back
