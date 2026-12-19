@@ -119,16 +119,28 @@ def win_when(career, ids, min_times: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     haul = sp.groupby(["match_id", "player"]).wickets.max()
     hauls = set(haul[haul >= bar["haul"]].index)
     res = []
+    teams = played.groupby("player").team.agg(lambda t: " / ".join(sorted(set(t))))
     for flagset, label in ((big, "fifty"), (hauls, "three_wkts")):
+        # every player at once (19 December: player by player, it was a second or more of each season's parts)
+        p = played.assign(flag=[(a, b) in flagset for a, b in zip(played.match_id, played.player)],
+                          w=(played.result == "W").astype(int), l_=(played.result == "L").astype(int),
+                          d_=(played.result == "D").astype(int))
+        yes = p[p.flag].groupby("player")[["w", "l_", "d_"]].agg(["sum", "size"])
+        no = p[~p.flag].groupby("player")[["w", "l_", "d_"]].sum()
+        names = sorted(yes.index[yes[("w", "size")] >= min_times]) if len(yes) else []
+        games = p.groupby("player").size()
+
+        def pct(w, lo, dr):
+            n = w + lo + (dr if multi else 0)
+            return w / n * 100 if n else np.nan
         rows = []
-        p = played.assign(flag=[(a, b) in flagset for a, b in zip(played.match_id, played.player)])
-        for player, g in p.groupby("player"):
-            yes, no = g[g.flag], g[~g.flag]
-            if len(yes) < min_times:
-                continue
-            rows.append(dict(player=player, team=" / ".join(sorted(set(g.team))), times=len(yes),
-                             won_when=int((yes.result == "W").sum()), pct_when=_win_pct(yes.result, multi),
-                             other_games=len(no), pct_other=_win_pct(no.result, multi)))
+        for player in names:
+            y = yes.loc[player]
+            o = no.loc[player] if player in no.index else pd.Series({"w": 0, "l_": 0, "d_": 0})
+            rows.append(dict(player=player, team=teams[player], times=int(y[("w", "size")]),
+                             won_when=int(y[("w", "sum")]), pct_when=pct(y[("w", "sum")], y[("l_", "sum")], y[("d_", "sum")]),
+                             other_games=int(games[player] - y[("w", "size")]),
+                             pct_other=pct(o["w"], o["l_"], o["d_"])))
         d = pd.DataFrame(rows, columns=["player", "team", "times", "won_when", "pct_when", "other_games", "pct_other"])
         d["lift"] = d.pct_when - d.pct_other
         d = d.sort_values(["pct_when", "times"], ascending=False).reset_index(drop=True)

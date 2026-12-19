@@ -69,7 +69,7 @@ def sums(which: int, of: int, stamp: str, mine: list[str]) -> int:
     return done
 
 
-def players(names: list[str], stamp: str) -> list:
+def players(names: list, stamp: str) -> list:
     """Each player's page as the server first opens it: [(key, answer)]; nothing if the career isn't the one the
     server is getting ready (a new match arrived meanwhile)."""
     from . import playerpage
@@ -79,11 +79,14 @@ def players(names: list[str], stamp: str) -> list:
         return []
     skip = set(filter(None, os.environ.get("STATS_PACK_HELPERS_SKIP", "").split("|")))   # (set by the tests only)
     out = []
-    for p in names:
+    for x in names:
+        # a name (the page as it first opens), or (name, competition, season): that competition and season's shared
+        # parts, worked out through its top run-scorer's page (19 December: on the helpers, not one at a time)
+        p, sec, season = x if isinstance(x, tuple) else (x, "", "")
         if p in skip:
             continue
         try:
-            picks = playerpage.picks(c, p, "", "")
+            picks = playerpage.picks(c, p, sec, season)
             out.append((("player", p) + picks, playerpage.page(c, p, *picks)))
         except Exception:   # noqa: BLE001 - a page that can't be worked out here is worked out when it's asked for
             pass

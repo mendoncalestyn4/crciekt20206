@@ -184,20 +184,43 @@ def _rated_games(career, section: str) -> pd.DataFrame:
 
 def _fit_scale(gap: np.ndarray, won: np.ndarray) -> float:
     """The weighing that makes the chances match what happened most closely (the most likely, tried in steps of
-    0.05 from 0 to 2)."""
+    0.05 from 0 to 1.5). Every step is tried at once (19 December: one step at a time was most of a slow page)."""
+    gap, won = np.asarray(gap, dtype=float), np.asarray(won, dtype=float)
+    p = np.clip(1 / (1 + 10 ** (-CAL_GRID[:, None] * gap[None, :] / 400)), 1e-9, 1 - 1e-9)
+    lls = np.sum(won * np.log(p) + (1 - won) * np.log(1 - p), axis=1)
     best_s, best = 1.0, -np.inf
-    for s in CAL_GRID:
-        p = np.clip(1 / (1 + 10 ** (-s * gap / 400)), 1e-9, 1 - 1e-9)
-        ll = float(np.sum(won * np.log(p) + (1 - won) * np.log(1 - p)))
+    for s, ll in zip(CAL_GRID, lls):   # (the first step as good as the best, as before)
         if ll > best + 1e-9:
-            best, best_s = ll, float(s)
+            best, best_s = float(ll), float(s)
     return best_s
+
+
+def _section_kinds(career) -> dict:
+    """Every competition's level (kind_of_section), worked out once for the career."""
+    from .keep import on_career
+
+    def make():
+        lv = career.matches[["section", "level"]]
+        return {sec: str(g.mode().iloc[0]) for sec, g in lv.groupby("section", sort=False)["level"]}
+    return on_career(career, ("section_kinds",), make)
 
 
 def kind_of_section(career, section: str) -> str:
     """International, Franchise, Domestic or Tour: the level its matches are played at."""
-    lv = career.matches.level[career.matches.section == section]
-    return str(lv.mode().iloc[0]) if len(lv) else ""
+    return _section_kinds(career).get(section, "")
+
+
+def _pooled_games(career, secs: tuple) -> pd.DataFrame:
+    """These competitions' rated games together, oldest first (kept: a chance weighed "as it stood then" cuts it at a
+    date, one cut for each match: 19 December, the same games were put together again for each one)."""
+    from .keep import on_career
+
+    def make():
+        parts = [_rated_games(career, s_) for s_ in secs]
+        parts = [x for x in parts if len(x)]
+        g = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["date", "gap", "won"])
+        return g.sort_values("date", kind="stable").reset_index(drop=True)
+    return on_career(career, ("pooled_games", secs), make)
 
 
 def chance_scale(career, section: str, before=None) -> dict:
@@ -213,13 +236,11 @@ def chance_scale(career, section: str, before=None) -> dict:
         kind = kind_of_section(career, section)
 
         def games(secs):
-            parts = [_rated_games(career, s_) for s_ in secs]
-            parts = [x for x in parts if len(x)]
-            g = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["date", "gap", "won"])
-            return g if cut is None else g[g.date < cut]
+            g = _pooled_games(career, tuple(secs))
+            return g if cut is None else g.iloc[:int(np.searchsorted(g.date.to_numpy(), np.datetime64(cut), side="left"))]
         own = games([section])
-        m = career.matches
-        same = [s_ for s_ in m.section.unique() if kind_of_section(career, s_) == kind] if kind else [section]
+        kinds = _section_kinds(career)
+        same = [s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section]
         pool = games(same)
 
         def fav_of(g):

@@ -96,7 +96,9 @@ def _cache_of(st_: pd.DataFrame) -> dict:
 
 
 def _index(st_: pd.DataFrame) -> dict:
-    """The states grouped by (innings, side batting) as numpy arrays, built once per table."""
+    """The states grouped by (innings, side batting) as numpy arrays, built once per table: each group in match order
+    (a match's rows together), with the usual result of the innings counted once (each match once, rain games left
+    out) and each match's own result, so a chance that leaves one match out takes it off at once."""
     cache = _cache_of(st_)
     idx = cache.get("index")
     if idx is None:
@@ -104,11 +106,24 @@ def _index(st_: pd.DataFrame) -> dict:
         codes = {"W": 0, "D": 1, "L": 2, "T": 3}
         mids = pd.factorize(st_.match_id)[0] if len(st_) else np.array([], dtype=int)
         for key, g in st_.assign(_m=mids).groupby(["innings_no", "t1_batting"]):
+            g = g.sort_values("_m", kind="stable")   # (already so: the rows are made match by match)
             rain = g.rain.to_numpy(dtype=bool) if "rain" in g else np.zeros(len(g), dtype=bool)
-            idx[key] = (g.wickets.to_numpy(), g.lead.to_numpy(dtype=float), g.outcome.map(codes).to_numpy(),
-                        g._m.to_numpy(), g.match_id.to_numpy(), rain)
+            oc, mi, mid = g.outcome.map(codes).to_numpy(), g._m.to_numpy(), g.match_id.to_numpy()
+            dry = np.flatnonzero(~rain)
+            first = dry[_starts(mi[dry])]
+            own = {m_: int(o) for m_, o in zip(mid[first], oc[first])}
+            idx[key] = (g.wickets.to_numpy(), g.lead.to_numpy(dtype=float), oc, mi, mid, rain,
+                        np.bincount(oc[first], minlength=4), len(first), own)
         cache["index"] = idx
     return idx
+
+
+def _starts(x: np.ndarray) -> np.ndarray:
+    """Where each run of equal values starts in `x` (sorted): the first row of each match (np.unique without the
+    sorting: 19 December, the sorting was most of every chance worked out)."""
+    if not len(x):
+        return np.array([], dtype=int)
+    return np.flatnonzero(np.r_[True, x[1:] != x[:-1]])
 
 
 def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, lead: float, kind: str,
@@ -118,12 +133,16 @@ def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, l
     grp = _index(st_).get((innings_no, bool(t1_batting)))
     if grp is None:
         return empty
-    wk, ld, oc, mi, mid, rain = grp
+    wk, ld, oc, mi, mid, rain, counts, n_all, own = grp
     # a game shortened by rain was decided by its own overs and the rain rule: it says nothing about full games
     keep = ~rain if exclude is None else (mid != exclude) & ~rain
     # the usual result for this innings (each match once), for pulling small samples towards
-    _, first = np.unique(mi[keep], return_index=True)
-    prior = np.bincount(oc[keep][first], minlength=4) / max(len(first), 1)
+    gone = own.get(exclude) if exclude is not None else None
+    if gone is not None:
+        counts = counts.copy()
+        counts[gone] -= 1
+        n_all -= 1
+    prior = counts / max(n_all, 1)
     # widen the runs either side (up to 1.6^4 times the usual band), then the wickets either side, until enough
     # matches are alike; each wider wicket spread starts again from the usual band of runs (it used to carry on from
     # the widest, so the band grew to thousands of runs), and the band and wickets given back are the ones used
@@ -134,7 +153,7 @@ def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, l
         b = base
         for step in range(5):
             cand = pool & (np.abs(ld - lead) <= b)
-            n_matches = len(np.unique(mi[cand]))
+            n_matches = len(_starts(mi[cand]))
             if n_matches >= MIN_GAMES or step == 4:
                 break
             b *= 1.6
@@ -143,8 +162,7 @@ def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, l
             break
     if sel is None or not sel.any():
         return empty
-    _, firsts = np.unique(mi[sel], return_index=True)  # one state per match
-    outs = oc[sel][firsts]
+    outs = oc[sel][_starts(mi[sel])]  # one state per match
     n = len(outs)
     c = np.bincount(outs, minlength=4)
     k = PRIOR_WEIGHT

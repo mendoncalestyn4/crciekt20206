@@ -122,7 +122,21 @@ def played_order(career) -> pd.DataFrame:
     scorecards with dates far ahead (a tour later in the year), so the date alone
     doesn't say what you played last: the time the game saved each file does.
     Files saved together keep their date order; a match with no file time (an
-    upload) goes with the newest saved match dated on or before it."""
+    upload) goes with the newest saved match dated on or before it. Kept with the career for these very matches and
+    file times (19 December: worked out again on each of My team's 117 asks, 7 of its first 35 seconds)."""
+    times = getattr(career, "times", None) or {}
+    key = (len(career.matches), len(times), hash(tuple(times.items())))
+    cached = getattr(career, "_played_order", None)
+    if cached is None or cached[0] != key or cached[2] is not career.matches:
+        cached = (key, _played_order(career), career.matches)
+        try:
+            career._played_order = cached
+        except AttributeError:
+            pass
+    return cached[1].copy(deep=False)
+
+
+def _played_order(career) -> pd.DataFrame:
     m = career.matches.sort_values(["date", "match_id"]).reset_index(drop=True)
     times = getattr(career, "times", {}) or {}
     t = m.source.map(times).astype(float)

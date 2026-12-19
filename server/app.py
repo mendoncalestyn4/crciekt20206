@@ -1285,6 +1285,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     # ------------------------------------------------------------------ getting every page ready (the speed work)
     WARM = {"done": 0, "total": 0, "busy": False, "gen": 0, "career": ""}
+    # how long each kind of step took in the last round (19 December, the owner: "That's too slow, how can we make it
+    # faster": where the time goes, so the slowest are worked on, not guessed); asked with /api/warmup?detail=1
+    WARM_TIMES: dict = {"kinds": {}, "slow": [], "started": 0.0, "main": None, "helpers": None, "gen": 0}
     WARM_LOCK = threading.Lock()
     HELPERS: list = [None]   # the helper processes at work right now, if any (stopped at once when the site closes)
     CHECK = dict(due=False, pool=None, busy=False, ran=0)   # the check after new matches (quickcheck.py)
@@ -1411,6 +1414,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return
         steps = _plan(c)
         WARM.update(done=0, total=len(steps), busy=True, career=c.name)
+        WARM_TIMES.update(kinds={}, slow=[], started=time.time(), main=None, helpers=None, mine=None, comp=None, gen=gen)
         # everyone else's player pages (the long tail) go to helpers on the other cores, if there are any
         n_help = warmers.helpers()
         tail: list = []
@@ -1418,17 +1422,23 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         if n_help:
             # your teams' other players, and everyone else after them, go to the helpers
             first = [x for k, x in steps if k == "mine"]
-            steps = [(k, x) for k, x in steps if k != "mine"]
+            # each competition's and season's shared parts too (19 December: about 520 of them, 3 seconds each, one
+            # after another here were most of the getting-ready after an update, 27 of its minutes): on the helpers,
+            # after your teams' players and before everyone else, as they came here
+            comp = [x for k, x in steps if k == "player_in"]
+            steps = [(k, x) for k, x in steps if k not in ("mine", "player_in")]
             last = max(i for i, (k, _) in enumerate(steps) if k != "player")   # everyone else comes after it
             tail = [x for _, x in steps[last + 1:]]
             steps = steps[:last + 1]
             # a page already kept from an earlier start is ready: never handed to a helper to work out again (found
             # 12 December: after closing and opening again, the helpers worked out every player's page afresh, so the
             # getting-ready bar ran again for many minutes)
-            if first or tail:
-                ready = {p for p in first + tail if _player_ready(c, p)}
-                first, tail = [p for p in first if p not in ready], [p for p in tail if p not in ready]
+            if first or comp or tail:
+                ready = [x for x in first + comp + tail if _item_ready(c, x)]
+                done_ = set(map(repr, ready))
+                first, comp, tail = ([x for x in xs if repr(x) not in done_] for xs in (first, comp, tail))
                 _count(gen, len(ready))
+            tail = comp + tail
         # the helpers start once your team's own page is ready (your answer of 12 December: My team first, then its
         # players, then everyone else; starting them at once took the cores My team needed): your teams' other players
         # first, then the sums every page shares, then everyone else, while this core does your squad, the possible
@@ -1445,10 +1455,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 return
             if helping and i == mine_at + 1 and mine_at >= 0:
                 helping.start()
+            t_step = time.time()
             try:
                 _do(c, kind, x)
             except Exception:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
                 pass
+            _timed(gen, kind, x, time.time() - t_step)
             _count(gen, 1)
             if i % 25 == 24:
                 try:
@@ -1457,8 +1469,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     pass
         if helping and not helping.is_alive() and helping.ident is None:   # (a plan with nothing after My team)
             helping.start()
+        if WARM_TIMES["gen"] == gen:
+            WARM_TIMES["main"] = round(time.time() - WARM_TIMES["started"], 1)
         if helping:
             helping.join()
+        if WARM_TIMES["gen"] == gen:
+            WARM_TIMES["helpers"] = round(time.time() - WARM_TIMES["started"], 1)
         try:
             save_kept(c)
         except Exception:  # noqa: BLE001
@@ -1548,6 +1564,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 fu_batch.update({pool.submit(warmers.players, b, stamp): b for b in batches[len(mine_b):]})
                 futs = list(fu_batch)
                 got, missed = 0, []
+                mine_set = set(names[:first])
+                left = {"mine": first, "comp": sum(1 for x in names if isinstance(x, tuple))}
                 for fu in as_completed(futs):
                     if WARM["gen"] != gen or site.career() is not c:
                         stop_helpers()           # (new matches, or closing: never wait for the rest)
@@ -1561,15 +1579,21 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     # career wasn't the server's) is worked out here below (found by the speed guard under load,
                     # 12 December: the bar said ready while a player's page wasn't)
                     batch = fu_batch.get(fu, ())
-                    missed += [p for p in batch if p not in back]
-                    _count(gen, len(batch) - sum(p not in back for p in batch))
+                    left["mine"] -= sum(1 for x in batch if x in mine_set)
+                    left["comp"] -= sum(1 for x in batch if isinstance(x, tuple))
+                    for k_ in ("mine", "comp"):     # (when your players, and every competition and season, were in)
+                        if left[k_] <= 0 and WARM_TIMES.get(k_) is None and WARM_TIMES["gen"] == gen:
+                            WARM_TIMES[k_] = round(time.time() - WARM_TIMES["started"], 1)
+                    name = lambda x: x[0] if isinstance(x, tuple) else x   # noqa: E731
+                    missed += [x for x in batch if name(x) not in back]
+                    _count(gen, len(batch) - sum(name(x) not in back for x in batch))
                     if got % 10 == 0:
                         save_kept(c, every=120)
             HELPERS[0] = None
             _here(c, missed, gen)
         except Exception:  # noqa: BLE001 - no helpers (a locked-down PC): the rest is done here, one at a time
             HELPERS[0] = None
-            _here(c, [p for p in names if not _player_ready(c, p)], gen)
+            _here(c, [x for x in names if not _item_ready(c, x)], gen)
         finally:
             HELPERS[0] = None
 
@@ -1577,6 +1601,16 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             return cache_ready(c, ("player", p) + playerpage.picks(c, p, "", ""))
         except Exception:  # noqa: BLE001 - a name that can't be picked is worked out (and said) when asked for
+            return False
+
+    def _item_ready(c, x) -> bool:
+        """A player's page (a name), or a player's page in one competition and season ((name, competition, season)),
+        kept already."""
+        if not isinstance(x, tuple):
+            return _player_ready(c, x)
+        try:
+            return cache_ready(c, ("player", x[0]) + playerpage.picks(c, *x))
+        except Exception:  # noqa: BLE001
             return False
 
     def _here(c, names: list, gen: int) -> None:
@@ -1587,10 +1621,23 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             while ASKING[0] > 0 and WARM["gen"] == gen:
                 time.sleep(0.05)
             try:
-                _do(c, "player", p)
+                _do(c, "player_in" if isinstance(p, tuple) else "player", p)
             except Exception:  # noqa: BLE001
                 pass
             _count(gen, 1)
+
+    def _timed(gen: int, kind: str, x, took: float) -> None:
+        """One step's time, added to its kind's (and the slowest steps kept, for /api/warmup?detail=1)."""
+        if WARM_TIMES["gen"] != gen:
+            return
+        k = WARM_TIMES["kinds"].setdefault(kind, [0.0, 0])
+        k[0] += took
+        k[1] += 1
+        slow = WARM_TIMES["slow"]
+        slow.append((round(took, 2), kind, str(x)[:80]))
+        if len(slow) > 60:
+            slow.sort(reverse=True)
+            del slow[40:]
 
     def _count(gen: int, n: int) -> None:
         """Steps done for the getting-ready bar, counted only for the round they belong to: a round started again (new
@@ -1616,7 +1663,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     async def warmup_(request: Request):
         """How far getting every page ready has got (the progress bar)."""
-        return _json(dict(done=WARM["done"], total=WARM["total"], busy=WARM["busy"]))
+        out = dict(done=WARM["done"], total=WARM["total"], busy=WARM["busy"])
+        if request.query_params.get("detail"):
+            out["took"] = {k: [round(v[0], 1), v[1]] for k, v in WARM_TIMES["kinds"].items()}
+            out["slow"] = sorted(WARM_TIMES["slow"], reverse=True)[:25]
+            out["main"], out["helpers"] = WARM_TIMES["main"], WARM_TIMES["helpers"]
+            out["mine"], out["comp"] = WARM_TIMES.get("mine"), WARM_TIMES.get("comp")
+            out["since"] = round(time.time() - WARM_TIMES["started"], 1) if WARM_TIMES["started"] else None
+        return _json(out)
 
     async def watch_loop():
         first = True

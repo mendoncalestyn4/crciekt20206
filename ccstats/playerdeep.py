@@ -113,20 +113,25 @@ def fastest(career, ids) -> pd.DataFrame:
         played = career.batting[career.batting.match_id.isin(ids)][["match_id", "team", "player"]].drop_duplicates()
         played = played.assign(date=played.match_id.map(dates)).sort_values(["date", "match_id"])
     rows = []
+    # every player at once (19 December: player by player, it was most of each season's shared parts): each player's
+    # running total in the order they played, and the first innings (or match) it reached each milestone
     for what, d, col in (("runs", inn, "runs"), ("wickets", sp, "wickets")):
-        tot = d.groupby(["player", "match_id"])[col].sum()
-        for p, g in d.groupby("player"):
-            if ms["unit"] == "matches":
-                per = played[played.player == p]
-                per = per.assign(v=[tot.get((p, x), 0) for x in per.match_id])[["v", "date", "team"]]
-            else:
-                per = g.assign(v=g[col])[["v", "date", "team"]]
-            run = per.v.cumsum().to_numpy()
-            for target in ms[what]:
-                hit = np.argmax(run >= target) if (run >= target).any() else None
-                if hit is not None:
-                    rows.append(dict(what=what, milestone=target, player=p, team=per.team.iloc[hit],
-                                     taken=int(hit + 1), date=per.date.iloc[hit]))
+        if d.empty:
+            continue
+        if ms["unit"] == "matches":
+            tot = d.groupby(["player", "match_id"])[col].sum().rename("v").reset_index()
+            per = played.merge(tot, on=["player", "match_id"], how="left")
+            per["v"] = per.v.fillna(0)
+        else:
+            per = d[["player", "date", "team"]].assign(v=d[col].to_numpy())
+        per = per[["player", "v", "date", "team"]].reset_index(drop=True)
+        g = per.groupby("player", sort=False)
+        per["taken"] = g.cumcount() + 1
+        per["run"] = g.v.cumsum()
+        for target in ms[what]:
+            hit = per[per.run >= target].drop_duplicates("player").sort_values("player", kind="stable")
+            rows += [dict(what=what, milestone=target, player=r.player, team=r.team, taken=int(r.taken), date=r.date)
+                     for r in hit.itertuples()]
     df = pd.DataFrame(rows, columns=["what", "milestone", "player", "team", "taken", "date"])
     df["rank"] = df.groupby(["what", "milestone"]).taken.rank(method="min").astype(int) if len(df) else []
     df = df.sort_values(["what", "milestone", "taken", "date"]).reset_index(drop=True)
