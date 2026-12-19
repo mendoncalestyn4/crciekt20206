@@ -184,6 +184,12 @@ they ever vanish the checks carry on with the made-up careers and the test score
    that could have (not bowled out and not past the other side's runs). Its own test, the whole kind checked on every
    test card and on both saves (every four-innings game in an order that fits its result: 87 and 119 games moved, all
    fit). Commit cf07de4.
+2. **A partnership the scorecard can't name read " & : 21"** (day 1, hovering the match page's charts). The
+   scorecard gives the fall of wickets but not who was out at each, so about a third of stands can't be named; the
+   match page's partnership chart then showed blank names around "&". It now says "6th wicket (the scorecard can't
+   tell who)", as the team page and the season wrap already did. Its own test, and the whole kind: every chart's
+   tooltips on a match page (all three tabs), a player's page and a team's page swept with the mouse, none with a
+   name missing, nothing after a colon, or undefined/null/NaN (fails on the old build). Commit 84be659.
 - [ ] Day 2 · 31 everything opened · 3 same number everywhere · 4 sums and rules · 7 formats together
 - [ ] Day 3 · 5 saved answers never out of date · 6 order never matters · 37 calendar · 32 your PC's setup · Windows
 - [ ] Day 4 · 9 broken scorecards · 10 odd picks · 11 every change undone · 12 safety · 29 and 36 start
