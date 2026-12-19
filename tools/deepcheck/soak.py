@@ -1,17 +1,19 @@
 """The deep check's week-long run (design/DEEP_CHECK_PLAN.md, check 13): the site run as the program runs it, for days,
-on a career made from a copy of a save's scorecards with the newest ones held back; they arrive one at a time every few
-minutes (some saved in two halves, as the game sometimes does), while a robot browses fast (a browser going from page
-to page, and three threads asking the server for the pages it has seen, all at once). Everything is written down:
-errors in the browser, server errors, pages that never came, how long each took, how long each new match took to be
-in, and the server's memory, threads and open files every minute.
+on a career made from a copy of a save's scorecards with the newest ones held back. They arrive as they do when you
+play: a few matches in a row (a burst of 2 to 8, a quarter to a whole minute apart, some saved in two halves as the
+game sometimes does), then a break of half an hour to an hour. A robot browses like a person (a browser going from page
+to page with pauses, scrolling, opening tabs and links), and every three hours a ten-minute flood asks the server for
+every page it has seen, three at a time, as fast as it answers (check 17). Everything is written down: errors in the
+browser, server errors, pages that never came, how long each took, how long each new match took to be in, how long the
+site took to be ready again after each burst, and the server's memory, threads and open files every minute.
 
 It picks up where it was after a restart (its state is in <work>/state.json), so the check-ins only start it again.
 
     python -I tools/deepcheck/soak.py --cards <scorecards dir> --work <work dir> --web web/dist
-        [--hold 1200] [--every 300] [--hours 150]
+        [--hold 1200] [--every 45] [--hours 150]
 
-Read <work>/summary.json for how it's going. Pass: no errors of any kind, every match in within two minutes, memory and
-page times on the last day like the first."""
+Read <work>/summary.json for how it's going. Pass: no errors of any kind, every match in within two minutes, ready
+again within ten minutes of each burst, pages fast once ready, memory and page times on the last day like the first."""
 
 from __future__ import annotations
 
@@ -53,6 +55,7 @@ class Log:
         self.pages = deque(maxlen=5000)       # (when, url, seconds)
         self.api = deque(maxlen=20000)        # (when, path, seconds, status)
         self.cards = []                        # (card, seconds to be in)
+        self.ready = []                        # after each burst: how long until the site said ready again
         self.minutes = 0
 
     def problem(self, kind: str, where: str, what: str) -> None:
@@ -114,7 +117,9 @@ def main() -> None:
     ap.add_argument("--work", required=True)
     ap.add_argument("--web", required=True)
     ap.add_argument("--hold", type=int, default=1200)
-    ap.add_argument("--every", type=float, default=300)
+    ap.add_argument("--every", type=float, default=45, help="minutes between bursts of new matches, on average")
+    ap.add_argument("--flood-every", type=float, default=180, help="minutes between floods")
+    ap.add_argument("--flood-for", type=float, default=10, help="minutes each flood lasts")
     ap.add_argument("--hours", type=float, default=150)
     a = ap.parse_args()
     work = Path(a.work)
@@ -160,46 +165,78 @@ def main() -> None:
         c = site.career()
         return 0 if c is None else len(c.matches)
 
-    # ---- the new matches, one at a time
+    flood = threading.Event()        # set while a flood is on
+
+    def warm_now() -> dict:
+        try:
+            return live.json("/api/warmup")
+        except Exception:  # noqa: BLE001
+            return {}
+
+    # ---- the new matches, in bursts, as when you play a few matches in a row
+    def add_one(src: Path, rnd: random.Random) -> None:
+        before = matches_now()
+        t0 = now()
+        try:
+            if rnd.random() < 0.2:      # saved in two halves, the second a moment later
+                data = src.read_bytes()
+                (game / src.name).write_bytes(data[: len(data) // 2])
+                time.sleep(1.5)
+                (game / src.name).write_bytes(data)
+            else:
+                shutil.copy2(src, game / src.name)
+        except OSError as e:
+            log.problem("feeder", src.name, repr(e))
+        while matches_now() == before and now() - t0 < 300 and not stop.is_set():
+            time.sleep(1)
+        took = round(now() - t0, 1)
+        log.cards.append((src.name, took))
+        if matches_now() == before:
+            log.problem("new match not in", src.name, f"not in the career after {took} s (matches {before})")
+        elif took > 120:
+            log.problem("new match slow", src.name, f"{took} s to be in")
+
     def feeder():
         rnd = random.Random(state.get("next", 0))
         while not stop.is_set():
-            k = state.get("next", 0)
             held = state.get("held", [])
-            if k >= len(held):
+            if state.get("next", 0) >= len(held):
                 stop.wait(60)
                 continue
-            stop.wait(a.every)
+            stop.wait(rnd.uniform(a.every * 60 * 2 / 3, a.every * 60 * 4 / 3))
             if stop.is_set():
                 return
-            src = Path(held[k])
-            before = matches_now()
+            n = rnd.randint(2, 8)
+            flooded = flood.is_set()
+            for j in range(n):
+                k = state.get("next", 0)
+                if k >= len(held) or stop.is_set():
+                    break
+                if j:
+                    stop.wait(rnd.uniform(15, 60))
+                add_one(Path(held[k]), rnd)
+                state["next"] = k + 1
+                save_state()
+            # how long until the site says ready again
             t0 = now()
-            try:
-                if rnd.random() < 0.2:      # saved in two halves, the second a moment later
-                    data = src.read_bytes()
-                    (game / src.name).write_bytes(data[: len(data) // 2])
-                    time.sleep(1.5)
-                    (game / src.name).write_bytes(data)
-                else:
-                    shutil.copy2(src, game / src.name)
-            except OSError as e:
-                log.problem("feeder", src.name, repr(e))
-            while matches_now() == before and now() - t0 < 300 and not stop.is_set():
-                time.sleep(1)
+            while not stop.is_set() and now() - t0 < 1800:
+                w = warm_now()
+                flooded = flooded or flood.is_set()
+                if w and not w.get("busy"):
+                    break
+                time.sleep(2)
             took = round(now() - t0, 1)
-            log.cards.append((src.name, took))
-            if matches_now() == before:
-                log.problem("new match not in", src.name, f"not in the career after {took} s (matches {before})")
-            elif took > 120:
-                log.problem("new match slow", src.name, f"{took} s to be in")
-            state["next"] = k + 1
-            save_state()
+            log.ready.append(dict(at=time.strftime("%Y-%m-%d %H:%M"), cards=n, seconds=took, flood=flooded))
+            if took > 600 and not flooded:
+                log.problem("ready slow after new matches", f"{n} new matches", f"{took} s to be ready again")
 
-    # ---- the server asked for the pages' answers, three at a time
+    # ---- every few hours, a flood: the server asked for every page it has seen, three at a time, flat out
     def hammer(seed: int):
         rnd = random.Random(seed)
         while not stop.is_set():
+            if not flood.is_set():
+                stop.wait(5)
+                continue
             with api_lock:
                 path = rnd.choice(api_seen) if api_seen else "/api/myteam"
             t0 = now()
@@ -219,14 +256,21 @@ def main() -> None:
                 log.problem("server error", path, f"status {status}")
             stop.wait(rnd.uniform(0.2, 2.0))
 
+    def flooder():
+        while not stop.is_set():
+            stop.wait(a.flood_every * 60)
+            if stop.is_set():
+                return
+            flood.set()
+            state["floods"] = state.get("floods", 0) + 1
+            stop.wait(a.flood_for * 60)
+            flood.clear()
+
     # ---- a line a minute
     def monitor():
         while not stop.is_set():
             stop.wait(60)
-            try:
-                w = live.json("/api/warmup")
-            except Exception:  # noqa: BLE001
-                w = {}
+            w = warm_now()
             recent = [x for x in list(log.pages) if x[0] > now() - 600]
             api_recent = [x for x in list(log.api) if x[0] > now() - 600]
             pts = sorted(x[2] for x in recent)
@@ -236,18 +280,21 @@ def main() -> None:
                        pages_10min=len(pts), page_p50=round(pts[len(pts) // 2], 2) if pts else None,
                        page_p95=round(pts[int(len(pts) * .95)], 2) if pts else None, api_10min=len(ats),
                        api_p95=round(ats[int(len(ats) * .95)], 2) if ats else None,
-                       problems=state.get("problem_count", 0))
+                       problems=state.get("problem_count", 0), flood=flood.is_set(), floods=state.get("floods", 0))
             log.minute(row)
             state["elapsed"] = elapsed0 + now() - started
             save_state()
             summary = dict(row, started_runs=state.get("starts"), made_in=state.get("made_in"),
                            cards_in=len(log.cards), slowest_cards=sorted(log.cards, key=lambda x: -x[1])[:5],
+                           ready_after_bursts=log.ready[-20:],
+                           slowest_ready=sorted(log.ready, key=lambda x: -x["seconds"])[:5],
                            problems_listed=log.problems[-30:], problem_kinds=sorted({p["kind"] for p in log.problems}))
             (work / "summary.json").write_text(json.dumps(summary, indent=1))
             if state["elapsed"] >= a.hours * 3600:
                 stop.set()
 
-    threads = [threading.Thread(target=feeder, daemon=True), threading.Thread(target=monitor, daemon=True)]
+    threads = [threading.Thread(target=feeder, daemon=True), threading.Thread(target=monitor, daemon=True),
+               threading.Thread(target=flooder, daemon=True)]
     threads += [threading.Thread(target=hammer, args=(i,), daemon=True) for i in range(3)]
     for t in threads:
         t.start()
@@ -274,6 +321,22 @@ def main() -> None:
             if "/api/" in r.url and r.status >= 500:
                 log.problem("server error", here[0], f"{r.status} {r.url.split('/api/')[-1][:120]}")
         pg.on("response", seen)
+
+        def look(pg, u: str, took: float, busy: bool) -> None:
+            """A page that came: its words and how long it took, judged by what the site was doing meanwhile."""
+            if flood.is_set():
+                if took > 120:
+                    log.problem("page slow in a flood", u, f"{took:.1f} s")
+            elif busy:
+                if took > 60:
+                    log.problem("page slow while getting ready", u, f"{took:.1f} s")
+            elif took > 15:
+                log.problem("page slow", u, f"{took:.1f} s")
+            txt = pg.evaluate("document.querySelector('main')?.innerText ?? ''")
+            for mt in BAD.finditer(txt):
+                log.problem("page words", u, mt.group(0))
+            if not txt.strip():
+                log.problem("page empty", u, "nothing in it")
         while not stop.is_set():
             if now() - urls_at > 1800 or not urls:       # the pages again every half hour, as the career grows
                 try:
@@ -289,24 +352,35 @@ def main() -> None:
                 urls_at = now()
             u = rnd.choice(urls)
             here[0] = u
+            busy = bool(warm_now().get("busy"))
             t0 = now()
             try:
                 pg.goto(live.url(u), timeout=120000)
                 pg.wait_for_function("document.body.dataset.ready === '1'", timeout=180000)
                 took = now() - t0
                 log.pages.append((now(), u, took))
-                if took > 30:
-                    log.problem("page slow", u, f"{took:.1f} s")
-                txt = pg.evaluate("document.querySelector('main')?.innerText ?? ''")
-                for mt in BAD.finditer(txt):
-                    log.problem("page words", u, mt.group(0))
-                if not txt.strip():
-                    log.problem("page empty", u, "nothing in it")
-                if rnd.random() < 0.3:
+                look(pg, u, took, busy)
+                r = rnd.random()
+                if r < 0.3:
                     pg.mouse.wheel(0, rnd.choice([800, 2000, 6000]))
+                elif r < 0.55:
+                    # a tab or a link on the page, as a person would click
+                    links = pg.evaluate("""[...document.querySelectorAll('main a[href^="/"], main [role=tab]')]
+                                           .map((e, i) => i).slice(0, 400)""")
+                    if links:
+                        i = rnd.choice(links)
+                        el = pg.locator('main a[href^="/"], main [role=tab]').nth(i)
+                        busy = bool(warm_now().get("busy"))
+                        t0 = now()
+                        el.click(timeout=15000)
+                        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=180000)
+                        here[0] = pg.url.split(str(live.port), 1)[-1]
+                        took = now() - t0
+                        log.pages.append((now(), here[0], took))
+                        look(pg, here[0], took, busy)
             except Exception as e:  # noqa: BLE001
-                log.problem("page never came", u, str(e).splitlines()[0][:300])
-            stop.wait(rnd.uniform(0.3, 4.0))
+                log.problem("page never came", here[0], str(e).splitlines()[0][:300])
+            stop.wait(rnd.uniform(2.0, 15.0))
         b.close()
     live.stop()
     state["elapsed"] = elapsed0 + now() - started

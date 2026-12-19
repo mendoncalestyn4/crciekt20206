@@ -164,8 +164,26 @@ they ever vanish the checks carry on with the made-up careers and the test score
 
 ## Status board
 
-- [ ] Day 0 · set up: tools in tools/deepcheck/, disk room, baseline numbers and screenshots, the week-long run started, the code map (36)
-- [ ] Day 1 · 35 scorecards' own sums · 1 second count · 2 matches by hand · 8 rare situations · 30 random careers
+- [x] Day 0 · set up: tools in tools/deepcheck/ (second count, week-long run, screenshots, page list), disk room (45 GB
+  free), baseline numbers (yesterday's speed of all 308 pages) and screenshots (305 pages, no errors), the week-long run
+  started (restarted the same day to behave like real use: matches in bursts, a person's pauses, a ten-minute flood every
+  three hours; the first version asked nonstop, so the site never got the quiet moments it uses to get ready), the
+  code map (36) running
+- [ ] Day 1 · [x] 35 scorecards' own sums · [x] 1 second count · 2 matches by hand · 8 rare situations · 30 random careers
+  - 35 and 1, done on day 0 on both saves (11,162 cards; 308,660 batting lines, 142,904 bowling lines, 227,655 falls of
+    wickets, every total, extra, result, margin and player of the match): no difference left but the 16 the site
+    already puts right and lists on Data check (a batter the game reprints "retired hurt", runs or balls the game left
+    off the bowlers), each looked at. Found one bug (below).
+
+### Found and fixed
+
+1. **Follow-on games kept in the wrong order** (day 0, second count). In 8 drawn games on the 2039 save (and none on
+   the 2038 save) the side batting second followed on and then declared; the site kept the innings in the printed order
+   (team by team), so their declaration, the fourth innings and the chase went to the wrong side (team pages'
+   follow-on and declaration counts, fourth-innings figures). Root fix: in a draw the side batting last is the one
+   that could have (not bowled out and not past the other side's runs). Its own test, the whole kind checked on every
+   test card and on both saves (every four-innings game in an order that fits its result: 87 and 119 games moved, all
+   fit). Commit cf07de4.
 - [ ] Day 2 · 31 everything opened · 3 same number everywhere · 4 sums and rules · 7 formats together
 - [ ] Day 3 · 5 saved answers never out of date · 6 order never matters · 37 calendar · 32 your PC's setup · Windows
 - [ ] Day 4 · 9 broken scorecards · 10 odd picks · 11 every change undone · 12 safety · 29 and 36 start
