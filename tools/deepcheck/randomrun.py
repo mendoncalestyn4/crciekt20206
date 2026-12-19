@@ -128,6 +128,7 @@ def main() -> None:
     ap.add_argument("--years", type=int, default=3)
     ap.add_argument("--limit", type=int, default=0, help="open only the first N pages (0: all)")
     ap.add_argument("--no-pages", action="store_true")
+    ap.add_argument("--beyond", action="store_true", help="cards with what the game never prints (byes, leg-byes)")
     a = ap.parse_args()
     lo, _, hi = a.seeds.partition("-")
     seeds = range(int(lo), int(hi or lo) + 1)
@@ -141,7 +142,8 @@ def main() -> None:
         cards = d / "cards"
         t = time.time()
         subprocess.run([sys.executable, "-I", str(HERE / "makecareer.py"), "--seed", str(seed), "--out", str(cards),
-                        "--scale", str(a.scale), "--years", str(a.years)], check=True, capture_output=True)
+                        "--scale", str(a.scale), "--years", str(a.years)] + (["--beyond"] if a.beyond else []),
+                       check=True, capture_output=True)
         info = json.loads((d / "cards.json").read_text())
         made = time.time() - t
         took = build(cards, d / "home", info["my_teams"])

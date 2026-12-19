@@ -174,6 +174,12 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             return {}
 
+    def getting_ready() -> bool:
+        """The site is getting ready: busy, or not yet started on it (just after a start, before the getting-ready
+        has its plan, /api/warmup says 0 of 0 and not busy: a page then was judged as on a ready site)."""
+        w = warm_now()
+        return bool(w.get("busy")) or not w.get("total")
+
     # ---- the new matches, in bursts, as when you play a few matches in a row
     def add_one(src: Path, rnd: random.Random) -> None:
         before = matches_now()
@@ -353,7 +359,7 @@ def main() -> None:
                 urls_at = now()
             u = rnd.choice(urls)
             here[0] = u
-            busy = bool(warm_now().get("busy"))
+            busy = getting_ready()
             t0 = now()
             try:
                 pg.goto(live.url(u), timeout=120000)
@@ -371,7 +377,7 @@ def main() -> None:
                     if links:
                         i = rnd.choice(links)
                         el = pg.locator('main a[href^="/"], main [role=tab]').nth(i)
-                        busy = bool(warm_now().get("busy"))
+                        busy = getting_ready()
                         t0 = now()
                         el.click(timeout=15000)
                         pg.wait_for_function("document.body.dataset.ready === '1'", timeout=180000)
