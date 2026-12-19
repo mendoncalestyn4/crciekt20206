@@ -832,6 +832,65 @@ def test_a_charts_hover_is_on_the_bar_under_the_mouse_at_every_size(browser, sit
     live.request("/api/program", json.dumps({"action": "size", "size": 90}).encode(), "application/json")
 
 
+# words a tooltip must never be left with: a name missing either side of "&", nothing after a colon, the browser's
+# words for a missing value (found by the deep check, 19 December: a partnership the scorecard can't name read " & : 21")
+TIP_GAPS = re.compile(r"(^|[\s(])&\s*(:|$|\))|&\s{2,}|\bundefined\b|\bnull\b|\bNaN\b|^\s*:|:\s*$|\(\s*\)", re.M)
+
+
+def chart_tooltips(pg, steps: int = 14) -> list[str]:
+    """Every chart on the page swept with the mouse, left to right at three heights: what each tooltip said."""
+    said: list[str] = []
+    n = pg.evaluate("document.querySelectorAll('[data-chart]').length")
+    for i in range(n):
+        box = pg.evaluate("""(i) => { const s = document.querySelectorAll('[data-chart]')[i]; if (!s) return null;
+            s.scrollIntoView({block: 'center'}); const r = s.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }""", i)
+        if not box or box[2] < 60 or box[3] < 60:
+            continue
+        pg.wait_for_timeout(200)
+        x, y, w, h = box
+        for k in range(1, steps):
+            for fy in (0.55, 0.8, 0.9):
+                pg.mouse.move(x + w * k / steps, y + h * fy)
+                pg.wait_for_timeout(40)
+                tip = pg.evaluate("""() => { const t = [...document.querySelectorAll('[data-chart] div')].find(d => d.style.zIndex === '9999999'
+                    && getComputedStyle(d).display !== 'none' && d.innerText.trim()); return t ? t.innerText : null; }""")
+                if tip:
+                    said.append(tip)
+    return said
+
+
+def test_every_charts_tooltips_read_whole(browser, site):
+    """The whole kind: on a match page with partnerships the scorecard can't name, a player's page and a team's page,
+    every chart's tooltips are swept with the mouse, and none reads with a gap: no "&" with a name missing, no colon
+    with nothing after it, never "undefined", "null" or "NaN"."""
+    live, _ = site
+    c = live.app.state.site.career()
+    m = c.matches.set_index("source")
+    mid = m.loc["30_jan_2026-krc_v_kar_fc_league.txt"].match_id
+    from ccstats import partnerships as PS
+    st = PS.stands(c, [mid])
+    assert (~st.known).sum() >= 2          # (the match has stands the card can't name)
+    seen, bad, unnamed = 0, [], 0
+    for path, tabs in ((f"/matches/{mid}", ("Summary", "Scorecard", "Wicket by wicket")), ("/players/S Gill", ("",)),
+                       ("/teams/India?section=Tests", ("",))):
+        pg, said = open_page(browser, site, path)
+        try:
+            for tab in tabs:
+                if tab:
+                    pg.get_by_role("button", name=tab, exact=True).first.click()
+                    pg.wait_for_selector("body[data-ready='1']")
+                    pg.wait_for_timeout(500)
+                tips = chart_tooltips(pg)
+                seen += len(tips)
+                bad += [(path, tab, t[:120]) for t in tips if TIP_GAPS.search(t)]
+                unnamed += sum("can't tell who" in t for t in tips)
+            assert said == [], (path, said)
+        finally:
+            pg.close()
+    assert seen >= 20 and not bad, (seen, bad[:8])
+    assert unnamed, "the match page's unnamed stands were never hovered"
+
+
 def test_the_add_matches_calendar_opens_on_the_month_picked(browser, site):
     """Your answers of 12 December: pick the month and year, and each match's calendar opens on that month (it can go
     one month on, never before); each later match opens after the one before it, its earlier days not pickable."""

@@ -109,6 +109,11 @@ export function RankTrack({ banner, height = 276 }: { banner: Banner[]; height?:
   return <EChart option={option} height={height} label="Where the team ranks" />;
 }
 
+/** A stand's two batters, or its wicket when the scorecard can't tell who they were (it gives the fall of wickets but
+ *  not who was out at each: about a third of stands; found by the deep check, 19 December, as " & : 21"). */
+export const standWho = (s: { batter1: string; batter2: string; wicket: number }) =>
+  s.batter1 && s.batter2 ? `${s.batter1} & ${s.batter2}` : `${ord(s.wicket)} wicket (the scorecard can't tell who)`;
+
 /** Runs added for each wicket; gold = still together at the end. */
 export function PartnershipBars({ stands, height = 300 }: { stands: Stand[]; height?: number }) {
   const t = useTheme();
@@ -116,7 +121,7 @@ export function PartnershipBars({ stands, height = 300 }: { stands: Stand[]; hei
     const L = look(t);
     return {
       grid: { left: 34, right: 10, top: 30, bottom: 28 },
-      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const s = stands[p.dataIndex]; return s ? `${s.batter1} & ${s.batter2}: ${s.runs}${s.unbroken ? "*" : ""}` : ""; } },
+      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const s = stands[p.dataIndex]; return s ? `${standWho(s)}: ${s.runs}${s.unbroken ? "*" : ""}` : ""; } },
       xAxis: { type: "category", data: stands.map((s) => ord(s.wicket)), ...L.AX, splitLine: { show: false } },
       yAxis: { ...L.AX, axisLine: { show: false } },
       series: [{ type: "bar", barWidth: "56%", data: stands.map((s) => ({ value: s.runs, itemStyle: { color: s.unbroken ? t.gold : t.led, borderRadius: 0 } })),

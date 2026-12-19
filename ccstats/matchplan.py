@@ -432,8 +432,9 @@ def openers(career, ids, team: str) -> dict:
     if len(first):
         mine = first[first.team == team] if "team" in first.columns else first.iloc[0:0]
         out.update(stand=float(mine.runs.mean()) if len(mine) else None, stand_all=float(first.runs.mean()))
-        if len(mine):
-            pairs = mine.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(mine.batter1, mine.batter2)])
+        named = mine[mine.known] if len(mine) else mine      # (a stand the scorecard can't name is no pair)
+        if len(named):
+            pairs = named.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(named.batter1, named.batter2)])
             top = pairs.groupby("pair").runs.agg(["size", "mean"]).sort_values(["size", "mean"], ascending=False)
             out.update(pair=top.index[0], pair_n=int(top["size"].iloc[0]), pair_avg=float(top["mean"].iloc[0]))
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
