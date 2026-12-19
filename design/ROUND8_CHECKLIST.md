@@ -11,7 +11,8 @@ rate and share; logos beside names; the fit and alignment checks; no fielding an
 check for its whole kind; screenshots on the owner's save looked at before calling it done.
 
 Status (19 December): every piece built, tested and checked on the owner's saves; ticked below with where it is.
-Left: the guide, every test on Windows, one version published and sent.
+Published as version 2026.12.19.196 (every test, the weekly ones too, passing on Windows; the update from the
+version before tested for real), the program and guide sent.
 
 ## Fix 1 · Honest chances
 - [x] Each kind of competition's chances corrected by how well the team ratings have predicted results there in this
@@ -115,8 +116,8 @@ Left: the guide, every test on Windows, one version published and sent.
 ## At the end
 - [x] Settings → All features and What's new (web/src/features.ts, design/WHATS_NEW.json); NEW_SITE_PLAN.md
       section 29, a line for every item above (built, where, how checked).
-- [ ] The guide (How to use Stats Pack.txt): the new pieces and the version line.
-- [ ] Every test (and the weekly ones) on Windows; the owner's saves through every new part; one version published
+- [x] The guide (How to use Stats Pack.txt): the new pieces and the version line (2026.12.19.196).
+- [x] Every test (and the weekly ones) on Windows; the owner's saves through every new part; one version published
       and the program and guide sent.
 
 ## Added during the round (the owner's requests)
