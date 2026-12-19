@@ -937,14 +937,30 @@ def _check_margin(match: Match) -> None:
                                  f"rain rule (DLS); the totals differ by {diff}.")
 
 
+def bowled_out(inn: Innings) -> bool:
+    """Bowled out: ten wickets down, or nobody left to come in.  The game prints "(9 wkts, …)" when a batter retired
+    hurt and couldn't come back, but with one batter not out and nobody else to bat the innings is over: that's all
+    out, not a declaration (a side declaring at 9 down has two batters not out)."""
+    if inn.all_out or inn.wickets >= 10:
+        return True
+    left = sum(1 for b in inn.batting if b.how_out in ("not out", "dnb"))  # still able to bat
+    return bool(inn.batting) and left < 2
+
+
 def _fix_follow_on(match: Match) -> None:
     """Put the innings in the order they were batted.
 
     The game lists a four-innings match in team order (A, B, A, B) even when
     B followed on, so the order in the file is then A, B, A, B although the
     batting order was A, B, B, A.  The result settles it: a side that wins
-    "by N wickets" batted last, a side that loses "by N runs" batted last,
-    and in a draw the side batting last is the one not bowled out."""
+    "by N wickets" batted last, a side that loses "by N runs" batted last.
+    In a draw the side batting last wasn't bowled out and didn't pass the
+    other side's runs (it would have won), and in a tie it was bowled out
+    level; when only A could have batted last, B followed on.  (Found by the
+    deep check, 19 December: eight drawn games on the owner's save where the
+    side following on declared its second innings were kept in the printed
+    order, so the declaration, the fourth innings and the chase went to the
+    wrong side.)"""
     inns = match.innings
     if len(inns) != 4 or inns[0].team != inns[2].team or inns[1].team == inns[0].team:
         return
@@ -956,8 +972,15 @@ def _fix_follow_on(match: Match) -> None:
         last = match.winner
     elif match.result_type == "win" and match.margin_runs is not None:
         last = b1.team if match.winner == a1.team else a1.team
-    elif match.result_type in ("draw", "") and not a2.all_out and b2.all_out:
-        last = a1.team
+    elif match.result_type in ("draw", "tie", ""):
+        a_runs, b_runs = a1.total + a2.total, b1.total + b2.total
+
+        def could_bat_last(runs: int, other: int, inn: Innings) -> bool:
+            if match.result_type == "tie":
+                return runs == other and bowled_out(inn)
+            return runs <= other and not bowled_out(inn)
+        if could_bat_last(a_runs, b_runs, a2) and not could_bat_last(b_runs, a_runs, b2):
+            last = a1.team
     if last == a1.team:
         b2.follow_on = True
         match.innings = [a1, b1, b2, a2]

@@ -29,7 +29,7 @@ from .competitions import (EXHIBITION, FIRST_CLASS, INTERNATIONAL, INTERNATIONAL
                            assign_series, classify, event_of, fix_playoff_stages, section_of)
 from . import keep as KEEP
 from .readback import read_back
-from .parser import Innings, Match, ScorecardError, parse_scorecard, validate_match
+from .parser import Innings, Match, ScorecardError, bowled_out, parse_scorecard, validate_match
 
 
 def _a_an(word) -> str:
@@ -974,13 +974,8 @@ def _super_over_text(m: Match) -> str:
 
 
 def _all_out(inn) -> bool:
-    """Bowled out: ten wickets down, or nobody left to come in.  The game prints "(9 wkts, …)" when a batter retired
-    hurt and couldn't come back, but with one batter not out and nobody else to bat the innings is over: that's all
-    out, not a declaration (a side declaring at 9 down has two batters not out)."""
-    if inn.all_out or inn.wickets >= 10:
-        return True
-    left = sum(1 for b in inn.batting if b.how_out in ("not out", "dnb"))  # still able to bat
-    return bool(inn.batting) and left < 2
+    """Bowled out (the parser's rule, which the follow-on order uses too)."""
+    return bowled_out(inn)
 
 
 # balls each side is allowed in a full limited-overs game

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from ccstats.loader import Career
-from ccstats.parser import Match, parse_scorecard
+from ccstats.parser import Match, parse_scorecard, validate_match
 from ccstats.stats import Scope, player_tables
 
 FIXTURES = sorted((Path(__file__).parent / "fixtures").glob("*.txt"))
@@ -171,6 +171,94 @@ def test_follow_on_chase_is_not_a_declaration(career):
     inn = career.innings.merge(career.matches[["match_id", "source"]])
     chase = inn[(inn.source == "9_sep_2026-eng_v_pak_3rd_tst.txt") & (inn.team == "England") & (inn.team_innings == 2)].iloc[0]
     assert chase.innings_no == 4 and not chase.declared
+
+
+def _drawn_follow_on(england_second: str = "55") -> str:
+    """The 3rd Test made into a draw: Pakistan follow on and declare at 282/9 (M Abbas doesn't bat), and England's
+    second innings ends 55/6 (J Archer 2*), short of the 59 they needed; with "59" England's 59/6 stays as printed."""
+    t = (Path(__file__).parent / "fixtures" / "9_sep_2026-eng_v_pak_3rd_tst.txt").read_text()
+    swaps = [("M Abbas         c Brook b Archer          0    5    -   -", "M Abbas         "),
+             ("TOTAL: (all out, 84.5 overs)              282", "TOTAL: (9 wkts, 84.5 overs)               282"),
+             ("J Archer        18.5   4     48     2     2.55", "J Archer        18.5   4     48     1     2.55"),
+             ("6-173  7-217  8-217  9-281  10-282", "6-173  7-217  8-217  9-281  "),
+             ("England won by 4 wickets", "Match drawn")]
+    if england_second == "55":
+        swaps += [("J Archer        not out                   6    5    1   -",
+                   "J Archer        not out                   2    3    -   -"),
+                  ("TOTAL: (6 wkts, 18.2 overs)               59", "TOTAL: (6 wkts, 18.2 overs)               55"),
+                  ("N Ali           2      0     10     1     5.00", "N Ali           2      0     6      1     3.00")]
+    for a, b in swaps:
+        assert t.count(a) == 1, a
+        t = t.replace(a, b)
+    return t
+
+
+def test_a_drawn_follow_on_where_the_side_following_on_declared_is_put_in_batting_order():
+    """England 347, Pakistan 123 and 282/9, England 55/6, drawn. Printed in team order, Pakistan would have batted
+    last 405 against 402 and won, so they can't have: they followed on and declared, and England batted last and
+    finished 4 short of the 59 they needed (found by the deep check, 19 December: eight such games on the owner's save
+    were kept in the printed order, so the declaration and the fourth innings went to the wrong side)."""
+    m = parse_scorecard(_drawn_follow_on(), "9_sep_2026-eng_v_pak_3rd_tst.txt")
+    assert m.result_type == "draw" and not validate_match(m)
+    assert [(i.team, i.total) for i in m.innings] == [("England", 347), ("Pakistan", 123), ("Pakistan", 282), ("England", 55)]
+    assert m.innings[2].follow_on and [i.number for i in m.innings] == [1, 2, 3, 4]
+    c = Career.build("drawn follow-on", [("9_sep_2026-eng_v_pak_3rd_tst.txt", _drawn_follow_on().encode())])
+    inn = c.innings.sort_values("innings_no")
+    assert list(zip(inn.team, inn.declared)) == [("England", False), ("Pakistan", False), ("Pakistan", True), ("England", False)]
+    from ccstats import teamplay as TP
+    fo = TP.follow_on_and_declarations(c, list(c.matches.match_id)).set_index("situation")
+    assert fo.loc["Enforced the follow-on", "times"] == 1 and fo.loc["Made to follow on", "times"] == 1
+    assert fo.loc["Declared in the 3rd innings", "times"] == 1 and "Declared in the 4th innings" not in fo.index
+
+
+def test_a_drawn_game_the_printed_order_explains_stays_as_printed():
+    """The same draw with England 59/6: printed in team order Pakistan batted last and fell 2 short, which fits; with
+    England last they'd have passed Pakistan, which doesn't. So nothing is moved."""
+    m = parse_scorecard(_drawn_follow_on("59"), "9_sep_2026-eng_v_pak_3rd_tst.txt")
+    assert [(i.team, i.total) for i in m.innings] == [("England", 347), ("Pakistan", 123), ("England", 59), ("Pakistan", 282)]
+    assert not any(i.follow_on for i in m.innings)
+
+
+ALL_CARDS = list({f.name: f for d in sorted(Path(__file__).parent.glob("fixtures*")) if d.is_dir()
+                  for f in sorted(d.glob("*.txt"))}.values())
+
+
+def _fits(innings, m) -> bool | None:
+    """Written apart from the parser: whether four innings in this order fit the result. The side batting last chases
+    the other side's runs: a win by wickets is the side batting last getting there, a win by runs is the side batting
+    last bowled out short by the margin, a draw is the side batting last not bowled out and not past the other side, a
+    tie is bowled out level."""
+    last = innings[-1]
+    mine = sum(i.total for i in innings if i.team == last.team)
+    theirs = sum(i.total for i in innings if i.team != last.team)
+    out = last.all_out or last.wickets >= 10 or (
+        bool(last.batting) and sum(b.how_out in ("not out", "dnb") for b in last.batting) < 2)
+    if m.result_type == "win" and m.margin_wickets is not None:
+        return m.winner == last.team and mine > theirs
+    if m.result_type == "win" and m.margin_runs is not None and not m.margin_note:
+        return m.winner != last.team and out and theirs - mine == m.margin_runs
+    if m.result_type == "draw":
+        return not out and mine <= theirs
+    if m.result_type == "tie":
+        return out and mine == theirs
+    return None
+
+
+def test_every_four_innings_game_on_every_test_card_is_kept_in_an_order_that_fits_its_result():
+    """The whole kind (deep check, 19 December): every four-innings game in every test folder, in the order the site
+    keeps, fits its result. The deep check runs the same on the owner's saves (tools/deepcheck/recount.py)."""
+    seen, bad = 0, []
+    made = [("drawn follow-on", _drawn_follow_on()), ("drawn, as printed", _drawn_follow_on("59"))]
+    for name, text in made + [(f.name, f.read_text(errors="replace")) for f in ALL_CARDS]:
+        try:
+            m = parse_scorecard(text, name)
+        except Exception:  # noqa: BLE001  (the broken-card folders are checked elsewhere)
+            continue
+        if len(m.innings) == 4:
+            seen += 1
+            if _fits(m.innings, m) is False:
+                bad.append(name)
+    assert seen >= 5 and not bad, bad
 
 
 def test_a_rain_affected_margin_is_kept_as_printed():
