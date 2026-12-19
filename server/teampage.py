@@ -783,7 +783,8 @@ def how_they_win(career, section, season, team, venue) -> dict:
         cb = cb_all[cb_all.winner == team]
         against = cb_all[cb_all.loser == team]
         out = table(["Match", "Against", "Lowest chance", "When", "Result"],
-                    [[f"{r.date:%d %b %Y}", r.loser, f"{r.low:.0f}%", r.at, r.result] for r in cb.itertuples()],
+                    [[f"{r.date:%d %b %Y}", r.loser, f"{r.low:.0f}%", WP.point_words(r.at)[:1].upper() + WP.point_words(r.at)[1:],
+                      r.result] for r in cb.itertuples()],
                     num={2}, links=list(cb.match_id))
         out["right"] = f"{team} wins from a losing position (their chance fell under 25%)"
         out["note"] = (f"{len(cb)} comeback win{'s' if len(cb) != 1 else ''} for {team}, and {len(against)} game"

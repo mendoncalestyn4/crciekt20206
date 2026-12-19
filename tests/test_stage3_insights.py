@@ -213,8 +213,12 @@ def test_chase_calculator_counted_again(career, sec):
         assert 0 <= lo <= down <= hi <= 9
         if c["n"]:
             inns = 4 if kind == "multi" else 2
-            lead = (target - 1) - now
-            x = st[(st.innings_no == inns) & ~st.t1_batting.astype(bool) & (st.wickets >= lo) & (st.wickets <= hi) & ((st.lead - lead).abs() <= c["band"])]
+            # every chase in that innings, whichever side batted first (after a follow-on the side batting first
+            # chases), each seen from the side batting: its runs less the other side's (deep check, 19 December)
+            chasers = now - (target - 1)
+            t1b = st.t1_batting.astype(bool)
+            own = st.lead.where(t1b, -st.lead)
+            x = st[(st.innings_no == inns) & (st.wickets >= lo) & (st.wickets <= hi) & ((own - chasers).abs() <= c["band"])]
             if "rain" in x:
                 x = x[~x.rain.astype(bool)]
             assert x.match_id.nunique() == c["n"]

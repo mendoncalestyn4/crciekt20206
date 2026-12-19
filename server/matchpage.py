@@ -173,10 +173,10 @@ def _win_chance(career, row, line, kind: str) -> dict | None:
     pts = W.line_points(line, row.result, multi)
     starts = [i for i, lab in enumerate(line.label) if lab.startswith("Start of innings") and i]
     sw, low = W.biggest_swing(line), W.lowest_for_winner(line)
-    shows = (f"The biggest swing came at {sw['at']}: {poss(t1)} chance went from {sw['before']:.0f}% to "
+    shows = (f"The biggest swing came {sw['where']}: {poss(t1)} chance went from {sw['before']:.0f}% to "
              f"{sw['after']:.0f}%." if sw else "")
     if low:
-        shows += f" The winner's lowest point was {low[0]:.0f}% at {low[1]}."
+        shows += f" The winner's lowest point was {low[0]:.0f}% at {W.point_words(low[1])}."
     return dict(team1=t1, team2=t2, multi=multi, starts=starts,
                 points=[SG.clean(dict(label=p.label, W=p.W, D=(p.D + (p.T if pd.notna(p.T) else 0)) if multi else p.D,
                                       L=p.L, note=p.note)) for p in pts.itertuples()],
@@ -184,7 +184,7 @@ def _win_chance(career, row, line, kind: str) -> dict | None:
                 is_=(f"{poss(t1)} chance of winning" + (", drawing and losing" if multi else "") + " at the start of each "
                      "innings and after every wicket, from how similar games ended."),
                 best_label="Biggest swing",
-                best=(f"at {sw['at']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else
+                best=(f"{sw['where']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else
                       "Not enough similar games yet."),
                 for_=(f"Shows how the game swung. Each point is how often {row.section} games in the same spot (same "
                       "innings, same wickets down, a similar lead) ended in a win" + (", draw or defeat" if multi else "")

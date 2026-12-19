@@ -95,25 +95,39 @@ def _cache_of(st_: pd.DataFrame) -> dict:
     return c
 
 
+FLIP = np.array([2, 1, 0, 3])   # the other side's result: a win is their defeat (W D L T as 0 1 2 3)
+
+
 def _index(st_: pd.DataFrame) -> dict:
-    """The states grouped by (innings, side batting) as numpy arrays, built once per table: each group in match order
-    (a match's rows together), with the usual result of the innings counted once (each match once, rain games left
-    out) and each match's own result, so a chance that leaves one match out takes it off at once."""
+    """The states grouped by innings as numpy arrays, built once per table, each seen from the side batting: its lead
+    (its runs less the other side's) and its result. Each group in match order (a match's rows together), with the
+    usual result of the innings counted once (each match once, rain games left out) and each match's own result, so a
+    chance that leaves one match out takes it off at once.
+
+    A side batting 4th is chasing whichever side batted first (after a follow-on it's the side that batted first), and
+    a side batting 3rd bats on a lead or a deficit with the other side to bat last either way, so the two orders count
+    together (found by the deep check, 19 December: grouped by which side batted first, a follow-on's last two innings
+    had only other follow-ons to go by, 8 to 14 games, and its line jumped 30 points on a wicket)."""
     cache = _cache_of(st_)
     idx = cache.get("index")
     if idx is None:
         idx = {}
         codes = {"W": 0, "D": 1, "L": 2, "T": 3}
         mids = pd.factorize(st_.match_id)[0] if len(st_) else np.array([], dtype=int)
-        for key, g in st_.assign(_m=mids).groupby(["innings_no", "t1_batting"]):
+        for key, g in st_.assign(_m=mids).groupby("innings_no"):
             g = g.sort_values("_m", kind="stable")   # (already so: the rows are made match by match)
             rain = g.rain.to_numpy(dtype=bool) if "rain" in g else np.zeros(len(g), dtype=bool)
-            oc, mi, mid = g.outcome.map(codes).to_numpy(), g._m.to_numpy(), g.match_id.to_numpy()
+            t1b = g.t1_batting.to_numpy(dtype=bool)
+            oc1 = g.outcome.map(codes).to_numpy()
+            oc = np.where(t1b, oc1, FLIP[oc1])                       # the side batting's result
+            lead = g.lead.to_numpy(dtype=float)
+            ld = np.where(t1b, lead, -lead)                          # the side batting's lead
+            mi, mid = g._m.to_numpy(), g.match_id.to_numpy()
             dry = np.flatnonzero(~rain)
             first = dry[_starts(mi[dry])]
             own = {m_: int(o) for m_, o in zip(mid[first], oc[first])}
-            idx[key] = (g.wickets.to_numpy(), g.lead.to_numpy(dtype=float), oc, mi, mid, rain,
-                        np.bincount(oc[first], minlength=4), len(first), own)
+            idx[int(key)] = (g.wickets.to_numpy(), ld, oc, mi, mid, rain, np.bincount(oc[first], minlength=4),
+                             len(first), own)
         cache["index"] = idx
     return idx
 
@@ -128,12 +142,14 @@ def _starts(x: np.ndarray) -> np.ndarray:
 
 def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, lead: float, kind: str,
            exclude: str | None = None) -> dict:
-    """{W, D, L, T (% for the side batting first), n (matches used), band, wickets_used}."""
+    """{W, D, L, T (% for the side batting first), n (matches used), band, wickets_used}: from the games that reached
+    the same innings with the side batting as many wickets down and a similar lead, each seen from its side batting."""
     empty = dict(W=np.nan, D=np.nan, L=np.nan, T=np.nan, n=0, band=BAND[kind], wickets_used=(wickets, wickets))
-    grp = _index(st_).get((innings_no, bool(t1_batting)))
+    grp = _index(st_).get(int(innings_no))
     if grp is None:
         return empty
     wk, ld, oc, mi, mid, rain, counts, n_all, own = grp
+    lead = float(lead) if t1_batting else -float(lead)     # the side batting's lead, as the states are kept
     # a game shortened by rain was decided by its own overs and the rain rule: it says nothing about full games
     keep = ~rain if exclude is None else (mid != exclude) & ~rain
     # the usual result for this innings (each match once), for pulling small samples towards
@@ -166,7 +182,9 @@ def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, l
     n = len(outs)
     c = np.bincount(outs, minlength=4)
     k = PRIOR_WEIGHT
-    pc = {o: (c[i] + k * prior[i]) / (n + k) * 100 for i, o in enumerate("WDLT")}
+    pc = {o: (c[i] + k * prior[i]) / (n + k) * 100 for i, o in enumerate("WDLT")}   # for the side batting
+    if not t1_batting:                                                               # for the side batting first
+        pc = dict(W=pc["L"], D=pc["D"], L=pc["W"], T=pc["T"])
     return dict(**pc, n=n, band=band, wickets_used=used_w)
 
 
@@ -214,13 +232,41 @@ def _as_drawn(ch: pd.Series) -> pd.Series:
 
 
 def biggest_swing(line: pd.DataFrame) -> dict | None:
-    """The step where the side batting first's chance moved most, on the line as drawn."""
+    """The step where the side batting first's chance moved most, on the line as drawn: `at` the point it was measured
+    at, `since` the real point before it, and `where` the stretch in words. The chance is worked out at the start of
+    each innings and after every wicket, so a swing measured at a wicket happened in the stand before it (found by the
+    deep check, 19 December: "the turning point came at India 164/7: South Africa's chance went from 95% to 66%", as
+    if India losing a wicket had cost South Africa; it was India's stand of 67 since 97/6)."""
     w = _as_drawn(line.W).to_numpy()
     if len(w) < 2 or not np.isfinite(w).any():
         return None
     diffs = np.diff(w)
     i = int(np.argmax(np.abs(diffs)))
-    return dict(at=line.label.iloc[i + 1], before=w[i], after=w[i + 1], change=diffs[i])
+    real = pd.Series(line.W, dtype=float).to_numpy()
+    j = i
+    while j > 0 and not np.isfinite(real[j]):   # (a blank keeps the point before it: the stretch starts there)
+        j -= 1
+    since, at = str(line.label.iloc[j]), str(line.label.iloc[i + 1])
+    return dict(at=at, since=since, where=_stretch(since, at), before=w[i], after=w[i + 1], change=diffs[i])
+
+
+def point_words(label: str) -> str:
+    """A point of the line as said in a sentence: 'Start of innings 2 (India)' is 'the start of India's innings'
+    (found by the deep check, 19 December: "the winner's lowest point was 52% at Start of innings 1 (Sri Lanka)");
+    'India 97/6' stays as it is."""
+    import re
+    m = re.match(r"Start of innings \d+ \((.+)\)$", str(label))
+    return f"the start of {poss(m[1])} innings" if m else str(label)
+
+
+def _stretch(since: str, at: str) -> str:
+    """'between India 97/6 and 164/7', 'between the start of India's innings and India 22/4'."""
+    import re
+    a, b = point_words(since), point_words(at)
+    ma, mb = re.match(r"(.+) (\d+/\d+)$", since), re.match(r"(.+) (\d+/\d+)$", at)
+    if ma and mb and ma[1] == mb[1]:
+        b = mb[2]                                # (the same side: its name once)
+    return f"between {a} and {b}"
 
 
 def lowest_for_winner(line: pd.DataFrame) -> tuple[float, str] | None:
@@ -484,7 +530,7 @@ def match_rating(career, match_id: str, line: pd.DataFrame | None = None) -> tup
         low = lowest_for_winner(line)
         if low and np.isfinite(low[0]) and low[0] < 30:
             pts += 2.5 * (1 - low[0] / 30)
-            why.append(f"a comeback from {low[0]:.0f}% at {low[1]}")
+            why.append(f"a comeback from {low[0]:.0f}% at {point_words(low[1])}")
     if r.knockout:
         pts += 2 if r.stage == "Final" else 1
         why.append("a final" if r.stage == "Final" else "a knockout")
@@ -575,8 +621,8 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
         sw = biggest_swing(line)
         if sw and abs(sw["change"]) >= 15:
             team1 = line.attrs["team1"]
-            sents.append(f"The turning point came at {sw['at']}: {poss(team1)} chance went from {sw['before']:.0f}% to "
-                         f"{sw['after']:.0f}%.")
+            sents.append(f"The turning point came {sw['where']}: {poss(team1)} chance went from {sw['before']:.0f}% "
+                         f"to {sw['after']:.0f}%.")
     sents.append(f"{res}." if not res.endswith(".") else res)
     if r.player_of_match:
         sents.append(f"Player of the Match: {r.player_of_match}.")

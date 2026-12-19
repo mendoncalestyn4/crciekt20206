@@ -51,3 +51,6 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 19 December 2026 (the 20-season career): Round 8 (18-19 December): the match rating from the whole match, honest chances, the new columns and pieces, the plan review's fairer judging
 - 19 December 2026: 19 December: the Upsets tab with no upsets says where the chance comes from and what counts as an upset, as it does with them (found by the weekly nothing-lost crawl)
 - 19 December 2026 (the 20-season career): 19 December: the Upsets tab with no upsets says where the chance comes from (the weekly nothing-lost crawl)
+- 19 December 2026: Deep check, 19 December: every 3rd and 4th innings counts together for the win chance, seen from the side batting (a follow-on's chase counted with every other chase): the Tests chase calculator goes by 6 chases, not 5
+- 19 December 2026: Deep check, 19 December: a point of the win-chance line is said in words (the comebacks' When: "The start of India's innings", not "Start of innings 1 (India)")
+- 19 December 2026 (the 20-season career): Deep check, 19 December: every 3rd and 4th innings counts together for the win chance, seen from the side batting (a follow-on's chase counted with every other chase); a swing said over the stretch it happened in; a line's points said in words
