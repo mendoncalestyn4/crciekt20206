@@ -1,0 +1,322 @@
+"""The deep check's week-long run (design/DEEP_CHECK_PLAN.md, check 13): the site run as the program runs it, for days,
+on a career made from a copy of a save's scorecards with the newest ones held back; they arrive one at a time every few
+minutes (some saved in two halves, as the game sometimes does), while a robot browses fast (a browser going from page
+to page, and three threads asking the server for the pages it has seen, all at once). Everything is written down:
+errors in the browser, server errors, pages that never came, how long each took, how long each new match took to be
+in, and the server's memory, threads and open files every minute.
+
+It picks up where it was after a restart (its state is in <work>/state.json), so the check-ins only start it again.
+
+    python -I tools/deepcheck/soak.py --cards <scorecards dir> --work <work dir> --web web/dist
+        [--hold 1200] [--every 300] [--hours 150]
+
+Read <work>/summary.json for how it's going. Pass: no errors of any kind, every match in within two minutes, memory and
+page times on the last day like the first."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import re
+import shutil
+import sys
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import deque
+from pathlib import Path
+
+REPO = Path(os.environ.get("REPO", Path(__file__).resolve().parents[2]))
+sys.path[:0] = [str(REPO), str(REPO / "tests"), str(Path(__file__).resolve().parent)]
+
+BAD = re.compile(r".{0,40}\b(?:NaN|undefined|Infinity|Couldn't be worked out|Something went wrong|Traceback)\b.{0,40}")
+MY_TEAMS = ["England", "Gujarat Titans", "Titans"]
+
+
+def now() -> float:
+    return time.time()
+
+
+class Log:
+    """The run's notebook: a line a minute (log.jsonl), every problem (problems.jsonl) and the summary (summary.json)."""
+
+    def __init__(self, work: Path, state: dict):
+        self.work, self.state = work, state
+        self.lock = threading.Lock()
+        self.problems: list = []
+        self.seen: set = set()
+        self.pages = deque(maxlen=5000)       # (when, url, seconds)
+        self.api = deque(maxlen=20000)        # (when, path, seconds, status)
+        self.cards = []                        # (card, seconds to be in)
+        self.minutes = 0
+
+    def problem(self, kind: str, where: str, what: str) -> None:
+        key = (kind, where[:80], what[:120])
+        with self.lock:
+            self.state.setdefault("problem_count", 0)
+            self.state["problem_count"] += 1
+            if key in self.seen:
+                return
+            self.seen.add(key)
+            row = dict(at=time.strftime("%Y-%m-%d %H:%M:%S"), kind=kind, where=where[:200], what=what[:600])
+            self.problems.append(row)
+            with open(self.work / "problems.jsonl", "a") as fh:
+                fh.write(json.dumps(row) + "\n")
+
+    def minute(self, row: dict) -> None:
+        with open(self.work / "log.jsonl", "a") as fh:
+            fh.write(json.dumps(row) + "\n")
+
+
+def proc_status() -> dict:
+    out = {}
+    try:
+        for line in open("/proc/self/status"):
+            if line.startswith(("VmRSS:", "Threads:")):
+                k, v = line.split(":", 1)
+                out[k] = int(v.split()[0])
+        out["fds"] = len(os.listdir("/proc/self/fd"))
+    except OSError:
+        pass
+    return dict(rss_mb=round(out.get("VmRSS", 0) / 1024), threads=out.get("Threads", 0), fds=out.get("fds", 0))
+
+
+def make_career(cards_dir: Path, work: Path, hold: int, state: dict) -> None:
+    """The career from every card but the newest `hold`, as the program makes one, your teams picked."""
+    from ccstats.local import CareerStore, Watcher
+    home, game = work / "home", work / "game"
+    shutil.rmtree(home, ignore_errors=True)
+    shutil.rmtree(game, ignore_errors=True)
+    game.mkdir(parents=True)
+    cards = sorted(cards_dir.glob("*.txt"), key=lambda f: (f.stat().st_mtime, f.name))
+    held = cards[-hold:] if hold else []
+    for f in cards[:len(cards) - len(held)]:
+        shutil.copy2(f, game / f.name)
+    t = now()
+    store = CareerStore(home)
+    Watcher(store).create("Soak", game)
+    _, s = store.load_settings("Soak")
+    s.my_teams = MY_TEAMS
+    s.teams_asked = True
+    store.save_settings(s)
+    state.update(made=True, held=[str(f) for f in held], next=0, made_in=round(now() - t), cards=len(cards),
+                 elapsed=0.0, starts=0, problem_count=0)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cards", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--web", required=True)
+    ap.add_argument("--hold", type=int, default=1200)
+    ap.add_argument("--every", type=float, default=300)
+    ap.add_argument("--hours", type=float, default=150)
+    a = ap.parse_args()
+    work = Path(a.work)
+    work.mkdir(parents=True, exist_ok=True)
+    sf = work / "state.json"
+    state = json.loads(sf.read_text()) if sf.is_file() else {}
+
+    def save_state():
+        tmp = sf.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state, indent=1))
+        os.replace(tmp, sf)
+    if not state.get("made"):
+        make_career(Path(a.cards), work, a.hold, state)
+        save_state()
+    state["starts"] = state.get("starts", 0) + 1
+    save_state()
+    log = Log(work, state)
+    if (work / "problems.jsonl").is_file():
+        for line in open(work / "problems.jsonl"):
+            try:
+                r = json.loads(line)
+                log.problems.append(r)
+                log.seen.add((r["kind"], r["where"][:80], r["what"][:120]))
+            except ValueError:
+                pass
+
+    from playwright.sync_api import sync_playwright
+    from serverkit import Live, chrome
+    from server.app import create_app
+    from ccstats.local import CareerStore
+    import pages as PG
+
+    live = Live(create_app(CareerStore(work / "home"), web=Path(a.web), watch_every=2))
+    site = live.app.state.site
+    game = work / "game"
+    stop = threading.Event()
+    started = now()
+    elapsed0 = state.get("elapsed", 0.0)
+    api_seen: list = []
+    api_lock = threading.Lock()
+
+    def matches_now() -> int:
+        c = site.career()
+        return 0 if c is None else len(c.matches)
+
+    # ---- the new matches, one at a time
+    def feeder():
+        rnd = random.Random(state.get("next", 0))
+        while not stop.is_set():
+            k = state.get("next", 0)
+            held = state.get("held", [])
+            if k >= len(held):
+                stop.wait(60)
+                continue
+            stop.wait(a.every)
+            if stop.is_set():
+                return
+            src = Path(held[k])
+            before = matches_now()
+            t0 = now()
+            try:
+                if rnd.random() < 0.2:      # saved in two halves, the second a moment later
+                    data = src.read_bytes()
+                    (game / src.name).write_bytes(data[: len(data) // 2])
+                    time.sleep(1.5)
+                    (game / src.name).write_bytes(data)
+                else:
+                    shutil.copy2(src, game / src.name)
+            except OSError as e:
+                log.problem("feeder", src.name, repr(e))
+            while matches_now() == before and now() - t0 < 300 and not stop.is_set():
+                time.sleep(1)
+            took = round(now() - t0, 1)
+            log.cards.append((src.name, took))
+            if matches_now() == before:
+                log.problem("new match not in", src.name, f"not in the career after {took} s (matches {before})")
+            elif took > 120:
+                log.problem("new match slow", src.name, f"{took} s to be in")
+            state["next"] = k + 1
+            save_state()
+
+    # ---- the server asked for the pages' answers, three at a time
+    def hammer(seed: int):
+        rnd = random.Random(seed)
+        while not stop.is_set():
+            with api_lock:
+                path = rnd.choice(api_seen) if api_seen else "/api/myteam"
+            t0 = now()
+            status = 0
+            try:
+                # (the path as the browser asked for it, already in web form: never quoted twice)
+                with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{path}", timeout=300) as r:
+                    status = r.status
+                    r.read()
+            except urllib.error.HTTPError as e:
+                status = e.code
+            except Exception as e:  # noqa: BLE001
+                log.problem("api failed", path, repr(e)[:300])
+            took = now() - t0
+            log.api.append((now(), path, took, status))
+            if status >= 500:
+                log.problem("server error", path, f"status {status}")
+            stop.wait(rnd.uniform(0.2, 2.0))
+
+    # ---- a line a minute
+    def monitor():
+        while not stop.is_set():
+            stop.wait(60)
+            try:
+                w = live.json("/api/warmup")
+            except Exception:  # noqa: BLE001
+                w = {}
+            recent = [x for x in list(log.pages) if x[0] > now() - 600]
+            api_recent = [x for x in list(log.api) if x[0] > now() - 600]
+            pts = sorted(x[2] for x in recent)
+            ats = sorted(x[2] for x in api_recent)
+            row = dict(at=time.strftime("%Y-%m-%d %H:%M"), hours=round((elapsed0 + now() - started) / 3600, 2),
+                       matches=matches_now(), arrived=state.get("next", 0), warm=w, **proc_status(),
+                       pages_10min=len(pts), page_p50=round(pts[len(pts) // 2], 2) if pts else None,
+                       page_p95=round(pts[int(len(pts) * .95)], 2) if pts else None, api_10min=len(ats),
+                       api_p95=round(ats[int(len(ats) * .95)], 2) if ats else None,
+                       problems=state.get("problem_count", 0))
+            log.minute(row)
+            state["elapsed"] = elapsed0 + now() - started
+            save_state()
+            summary = dict(row, started_runs=state.get("starts"), made_in=state.get("made_in"),
+                           cards_in=len(log.cards), slowest_cards=sorted(log.cards, key=lambda x: -x[1])[:5],
+                           problems_listed=log.problems[-30:], problem_kinds=sorted({p["kind"] for p in log.problems}))
+            (work / "summary.json").write_text(json.dumps(summary, indent=1))
+            if state["elapsed"] >= a.hours * 3600:
+                stop.set()
+
+    threads = [threading.Thread(target=feeder, daemon=True), threading.Thread(target=monitor, daemon=True)]
+    threads += [threading.Thread(target=hammer, args=(i,), daemon=True) for i in range(3)]
+    for t in threads:
+        t.start()
+
+    # ---- the robot in the browser
+    rnd = random.Random(1000 + state.get("starts", 0))
+    urls: list = []
+    urls_at = 0.0
+    with sync_playwright() as p:
+        b = p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))
+        pg = b.new_page(viewport={"width": 1600, "height": 900})
+        here = [""]
+        pg.on("console", lambda m: log.problem("browser error", here[0], m.text) if m.type == "error" else None)
+        pg.on("pageerror", lambda e: log.problem("page error", here[0], str(e)))
+
+        def seen(r):
+            if "/api/" in r.url and not any(x in r.url for x in ("/api/events", "/api/warmup", "/api/health")):
+                path = "/api/" + r.url.split("/api/", 1)[1]
+                with api_lock:
+                    if path not in api_seen:
+                        api_seen.append(path)
+                        if len(api_seen) > 3000:
+                            api_seen.pop(rnd.randrange(len(api_seen)))
+            if "/api/" in r.url and r.status >= 500:
+                log.problem("server error", here[0], f"{r.status} {r.url.split('/api/')[-1][:120]}")
+        pg.on("response", seen)
+        while not stop.is_set():
+            if now() - urls_at > 1800 or not urls:       # the pages again every half hour, as the career grows
+                try:
+                    c = site.career()
+                    urls = PG.all_urls(c, site.my_teams(c)) if c is not None else ["/"]
+                    m = c.matches
+                    urls += [f"/matches/{x}" for x in m.match_id.sample(min(40, len(m)), random_state=rnd.randrange(10**6))]
+                    pl = c.batting.player.drop_duplicates()
+                    urls += [f"/players/{x}" for x in pl.sample(min(40, len(pl)), random_state=rnd.randrange(10**6))]
+                except Exception as e:  # noqa: BLE001
+                    log.problem("robot", "page list", repr(e))
+                    urls = ["/"]
+                urls_at = now()
+            u = rnd.choice(urls)
+            here[0] = u
+            t0 = now()
+            try:
+                pg.goto(live.url(u), timeout=120000)
+                pg.wait_for_function("document.body.dataset.ready === '1'", timeout=180000)
+                took = now() - t0
+                log.pages.append((now(), u, took))
+                if took > 30:
+                    log.problem("page slow", u, f"{took:.1f} s")
+                txt = pg.evaluate("document.querySelector('main')?.innerText ?? ''")
+                for mt in BAD.finditer(txt):
+                    log.problem("page words", u, mt.group(0))
+                if not txt.strip():
+                    log.problem("page empty", u, "nothing in it")
+                if rnd.random() < 0.3:
+                    pg.mouse.wheel(0, rnd.choice([800, 2000, 6000]))
+            except Exception as e:  # noqa: BLE001
+                log.problem("page never came", u, str(e).splitlines()[0][:300])
+            stop.wait(rnd.uniform(0.3, 4.0))
+        b.close()
+    live.stop()
+    state["elapsed"] = elapsed0 + now() - started
+    state["finished"] = state["elapsed"] >= a.hours * 3600
+    save_state()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:  # noqa: BLE001 - written down for the check-in, then out
+        Path(sys.argv[sys.argv.index("--work") + 1], "crash.txt").write_text(traceback.format_exc())
+        raise
