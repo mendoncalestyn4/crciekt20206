@@ -485,7 +485,8 @@ def after_hundred(career, ids, min_hundreds: int = 1) -> pd.DataFrame:
     """The innings straight after each hundred (in these matches), against the batter's average."""
     inn = innings(career, ids)
     rows = []
-    for p, g in inn.groupby("player"):
+    hundreds = set(inn.player[inn.runs >= 100])   # (only those with a hundred: 19 December, every player was gone through)
+    for p, g in inn[inn.player.isin(hundreds)].groupby("player"):
         g = g.reset_index(drop=True)
         idx = list(g.index[g.runs >= 100])
         nxt = [i + 1 for i in idx if i + 1 < len(g)]

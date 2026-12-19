@@ -277,20 +277,33 @@ def chasing(career, ids, min_innings: int = 2) -> pd.DataFrame:
     win = m.set_index("match_id").winner
     b["result"] = np.where(b.match_id.map(win) == b.team, "won", np.where(b.match_id.map(win) == "", "other", "lost"))
     b = b[b.result != "other"]
-    rows = []
-    for p, g in b.groupby("player"):
-        if len(g) < min_innings:
-            continue
-        won, lost = g[g.result == "won"], g[g.result == "lost"]
-        def avg(x):
-            return x.runs.sum() / x.out.sum() if x.out.sum() else np.nan
-        rows.append(dict(player=p, team=" / ".join(sorted(set(g.team))), innings=len(g), runs=int(g.runs.sum()),
-                         average=avg(g), strike_rate=g.runs.sum() / g.balls.sum() * 100 if g.balls.sum() else np.nan,
-                         won_innings=len(won), won_average=avg(won), not_out_in_wins=int((~won.out).sum()),
-                         lost_innings=len(lost), lost_average=avg(lost)))
-    return pd.DataFrame(rows, columns=["player", "team", "innings", "runs", "average", "strike_rate", "won_innings",
-                                       "won_average", "not_out_in_wins", "lost_innings", "lost_average"]) \
-        .sort_values("runs", ascending=False).reset_index(drop=True)
+    cols = ["player", "team", "innings", "runs", "average", "strike_rate", "won_innings", "won_average",
+            "not_out_in_wins", "lost_innings", "lost_average"]
+    if b.empty:
+        return pd.DataFrame(columns=cols)
+    # every player at once (19 December: player by player, a second of each competition's and season's parts)
+    b = b.assign(out_=b.out.astype(bool).astype(int), notout=(~b.out.astype(bool)).astype(int))
+    g = b.groupby("player")
+    a = pd.DataFrame({"innings": g.size(), "runs": g.runs.sum(), "outs": g.out_.sum(), "balls": g.balls.sum(),
+                      "team": g.team.agg(lambda t: " / ".join(sorted(set(t))))})
+    w = b[b.result == "won"].groupby("player").agg(won_innings=("runs", "size"), won_runs=("runs", "sum"),
+                                                   won_outs=("out_", "sum"), not_out_in_wins=("notout", "sum"))
+    lo = b[b.result == "lost"].groupby("player").agg(lost_innings=("runs", "size"), lost_runs=("runs", "sum"),
+                                                     lost_outs=("out_", "sum"))
+    a = a.join(w).join(lo).fillna({k: 0 for k in ("won_innings", "won_runs", "won_outs", "not_out_in_wins",
+                                                    "lost_innings", "lost_runs", "lost_outs")})
+    a = a[a.innings >= min_innings]
+
+    def avg(runs, outs):
+        return np.where(outs > 0, runs / outs.where(outs > 0, 1), np.nan)
+    out = pd.DataFrame({"player": a.index, "team": a.team.to_numpy(), "innings": a.innings.astype(int).to_numpy(),
+                        "runs": a.runs.astype(int).to_numpy(), "average": avg(a.runs, a.outs),
+                        "strike_rate": np.where(a.balls > 0, a.runs / a.balls.where(a.balls > 0, 1) * 100, np.nan),
+                        "won_innings": a.won_innings.astype(int).to_numpy(), "won_average": avg(a.won_runs, a.won_outs),
+                        "not_out_in_wins": a.not_out_in_wins.astype(int).to_numpy(),
+                        "lost_innings": a.lost_innings.astype(int).to_numpy(), "lost_average": avg(a.lost_runs, a.lost_outs)},
+                       columns=cols)
+    return out.sort_values("runs", ascending=False).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #

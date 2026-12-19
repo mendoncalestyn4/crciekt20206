@@ -99,7 +99,7 @@ def test_every_page_answers_in_under_a_second_once_ready(tmp_path, monkeypatch):
         end = time.time() + 600
         while time.time() < end:
             w = live.json("/api/warmup")
-            if w["total"] and not w["busy"]:
+            if w["total"] and not w["busy"] and not w["background"]:   # (everyone else's pages too: 19 December)
                 break
             time.sleep(0.5)
         assert w["total"] > 0 and w["done"] == w["total"], w
@@ -137,7 +137,7 @@ def test_ready_means_ready_even_when_a_helper_skips_a_page(tmp_path, monkeypatch
         end = time.time() + 600
         while time.time() < end:
             w = live.json("/api/warmup")
-            if w["total"] and not w["busy"]:
+            if w["total"] and not w["busy"] and not w["background"]:   # (everyone else's pages too: 19 December)
                 break
             time.sleep(0.5)
         assert w["total"] > 0 and w["done"] == w["total"], w
@@ -162,7 +162,7 @@ def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch
         while time.time() < end:
             w = live.json("/api/warmup")
             assert w["done"] <= w["total"], w        # (the bar never goes past its total: found 12 December)
-            if w["total"] and not w["busy"]:
+            if w["total"] and not w["busy"] and not w["background"]:   # (everyone else's pages too: 19 December)
                 return w
             time.sleep(0.3)
         raise AssertionError(f"never ready: {w}")
@@ -191,6 +191,39 @@ def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch
         assert made == [], f"worked out again: {made[:5]}"
         assert "players" not in handed, "players' pages handed to the helpers again"
         assert time.time() - t < 60
+    finally:
+        live.stop()
+
+
+def test_ready_once_your_pages_and_every_page_are_then_everyone_else_in_the_background(tmp_path, monkeypatch):
+    """The owner's pick of 19 December ("Ready at 5 min"): the site says ready once your team, your players, every
+    page and every competition and season are; everyone else's player pages are then made in the background (never
+    counted in the bar), and every one of them is made in the end."""
+    monkeypatch.setenv("STATS_PACK_HELPERS", "2")
+    store, folder, _ = make_pc(tmp_path, n=len(FIXTURES), team="India")
+    from server.app import create_app
+    live = Live(create_app(store, watch_every=0.5))
+    try:
+        end, seen_ready = time.time() + 600, None
+        while time.time() < end:
+            w = live.json("/api/warmup?detail=1")
+            if w["total"] and not w["busy"] and seen_ready is None:
+                seen_ready = w
+                c = live.app.state.site.career()
+                india = sorted(set(c.batting[c.batting.team == "India"].player))
+                # at ready: every India player's page is in, and each competition's top run-scorer's page there
+                assert [p for p in india if not C.ready(c, ("player", p) + PP.picks(c, p, "", ""))] == []
+                for sec in c.matches.section.unique():
+                    ids = c.matches[c.matches.section == sec].match_id
+                    top = c.batting[c.batting.match_id.isin(ids)].groupby("player").runs.sum().idxmax()
+                    assert C.ready(c, ("player", top) + PP.picks(c, top, sec, "")), sec
+            if seen_ready is not None and not w["background"]:
+                break
+            time.sleep(0.3)
+        assert seen_ready is not None and seen_ready["done"] == seen_ready["total"] and seen_ready["ready"] is not None
+        c = live.app.state.site.career()
+        names = sorted(set(c.batting.player) | set(c.bowling.player))
+        assert [p for p in names if not C.ready(c, ("player", p) + PP.picks(c, p, "", ""))] == []
     finally:
         live.stop()
 
