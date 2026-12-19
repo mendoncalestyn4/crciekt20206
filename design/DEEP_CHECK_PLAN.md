@@ -26,9 +26,9 @@ I come back to work (scheduled check-ins every few hours), I read it and carry o
 - **One update at the end** (the owner's pick): every fix of the week published once, on day 7; earlier only if a bug
   could lose or damage a career.
 - **Check-ins every 3 hours** (the owner's pick): a scheduled task named "Deep check check-in", deleted on day 7.
-- **Light on your usage limits:** the checking programs run by themselves on this machine; only my own work in each
-  check-in counts toward your plan's usage, so a check-in where nothing was found only reads the summaries, restarts
-  anything stopped and ends; the long work is saved for bugs to fix.
+- **Finding and fixing bugs is the goal, not saving usage** (the owner, 19 December: "ensure saving limits isn't the
+  goal, finding and fixing bugs is"): every check-in does real checking work (the next checks of the day, reading
+  every result, digging into anything odd), and usage is never a reason to skip, shorten or put off a check.
 
 ## Everything I can check (37 kinds)
 
