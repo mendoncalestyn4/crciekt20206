@@ -48,7 +48,9 @@ def test_fifteen_tabs_in_order(career):
                          "Quirks", "After a hundred", "Pairs", "Player of the Series", "Upsets", "Fastest to", "Match impact",
                          "Badges", "Batter v bowler", "Clutch", "Partnership breakers",
                          # (your requests of 1 December: plan section 24)
-                         "Bouncing back", "Series starters", "Settling in", "Early and late"]
+                         "Bouncing back", "Series starters", "Settling in", "Early and late",
+                         # (round 8, idea 7: 18 December)
+                         "Debut classes"]
     order = [x["section"] for x in choices(career)]
     assert d["ticked"] == [order[0]]
     # only Batter v bowler adds competitions up

@@ -227,10 +227,13 @@ export function ScoreRows({ results, scores, narrow }: { results: Result[]; scor
       {scores && <div className="db-sum">{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
         {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue }}>{scores.avg_conceded}</b></div>}
         <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div></div>}
+      {/* one grid for every row and the axis (19 December: the side's column fits its longest name, the same in every
+          row, so the tracks line up) */}
+      <div className="db-grid" style={cols}>
       {lines.map(({ r, o, th, k, n }) => {
         const a = o ? x(o.runs) : null, b = th ? x(th.runs) : null;
         return (
-          <div className="db-row" style={cols} key={`${r.id}-${k}`}>
+          <div className="db-row" key={`${r.id}-${k}`}>
             <MatchLink id={r.id} className="db-when lkrow"><b>{day(r.date)}</b>{n > 1 ? `${ord(k + 1)} inns` : `${fmtOf(r.section)}${r.no ? ` ${r.no}` : ""}`}</MatchLink>
             <span className="db-who"><Lamp o={r.outcome} />{!narrow && <Logo team={r.opp} size={36} />}<Name p={narrow ? ab(r.opp) : r.opp} px={16} /></span>
             <div className="db-trk">
@@ -241,7 +244,8 @@ export function ScoreRows({ results, scores, narrow }: { results: Result[]; scor
             </div>
           </div>);
       })}
-      <div className="db-axis" style={cols}><span /><span /><div><span>{lo < 0 ? "" : lo}</span><span>{(lo + hi) / 2 < 0 ? "" : Math.round((lo + hi) / 2)}</span><span>{hi}</span></div></div>
+      <div className="db-axis"><span /><span /><div><span>{lo < 0 ? "" : lo}</span><span>{(lo + hi) / 2 < 0 ? "" : Math.round((lo + hi) / 2)}</span><span>{hi}</span></div></div>
+      </div>
     </div>
   );
 }

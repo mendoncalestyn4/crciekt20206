@@ -357,7 +357,10 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .goes b { font: 400 22px 'Bebas Neue'; letter-spacing: .08em; color: var(--led); display: block; }
 .goes span { font: 500 15px/1.45 Inter; color: var(--soft); }
 /* our score v theirs */
-.db-row { display: grid; grid-template-columns: 70px 190px minmax(0, 1fr); gap: 14px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--edge); }
+/* every row on one grid (the side's column at least 190px, wider when a bigger logo needs it, the same in every row:
+   never a name split mid-word, 19 December) */
+.db-grid { display: grid; grid-template-columns: 70px minmax(190px, min-content) minmax(0, 1fr); column-gap: 14px; }
+.db-row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--edge); }
 .db-when { font: 600 14px/1.25 Inter; color: var(--dim); }
 .db-when b { display: block; color: var(--ink); }
 .db-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -368,7 +371,7 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .db-trk .dot { position: absolute; top: 7px; width: 17px; height: 17px; border-radius: 50%; margin-left: -8px; border: 2px solid var(--tile); }
 .db-trk .v { position: absolute; top: 3px; font: 700 17px/24px 'Space Grotesk'; white-space: nowrap; }
 .db-trk .v.rain { left: 0; top: -14px; font: 600 max(var(--fmin), 11px) Inter; color: var(--dim); }
-.db-axis { display: grid; grid-template-columns: 70px 190px minmax(0, 1fr); gap: 14px; margin-top: 6px; }
+.db-axis { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; margin-top: 6px; }
 .db-axis div { display: flex; justify-content: space-between; font: 500 max(var(--fmin), 13px) Inter; color: var(--dim); }
 .db-sum { display: flex; gap: 24px; margin: 4px 0 12px; flex-wrap: wrap; }
 .db-sum div { font: 400 20px 'Bebas Neue'; letter-spacing: .08em; color: var(--dim); }
