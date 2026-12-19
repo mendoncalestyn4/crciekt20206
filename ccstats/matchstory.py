@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .stats import poss
+from .stats import poss, series_winners
 
 BALLS = {"T20": 120, "T20I": 120, "ODI": 300, "List A": 300, "The Hundred": 100}   # a full innings, by format
 WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
@@ -205,7 +205,7 @@ def series_story(career, ids, team: str) -> dict:
     if len(others) != 1 or m.series_id.nunique() != 1:
         raise ValueError("give the matches of one series between two teams")
     opp = others.pop()
-    seq = ["W" if w == team else "L" if w == opp else "D" for w in m.winner]
+    seq = ["W" if w == team else "L" if w == opp else "D" for w in series_winners(m)]   # (a super-over win counts)
     nw, nl = seq.count("W"), seq.count("L")
     length = m.series_length.dropna()
     complete = not len(length) or len(m) >= int(length.max())

@@ -572,6 +572,23 @@ def rank(table: pd.DataFrame, stat: Stat, best: bool = True, minimum: tuple[str,
     return t.sort_values([stat.column, tiebreak, "player"], ascending=[ascending, tb_ascending, True])
 
 
+def series_winner(winner, result_type, tiebreak_winner) -> str:
+    """Who a match counts as won by in a series score: its winner, or in a tie settled by a super over the super over's
+    winner, as cricket counts it (India's 5–0 over New Zealand in 2020 had two super-over wins). The match itself stays a
+    tie in the records. Found by the deep check, 19 December: a series South Africa led 1–0 after a super-over win was
+    told as "level at 0–0"."""
+    w = winner if isinstance(winner, str) else ""
+    if w:
+        return w
+    tb = tiebreak_winner if isinstance(tiebreak_winner, str) else ""
+    return tb if result_type == "tie" else ""
+
+
+def series_winners(matches) -> list:
+    """series_winner for each row of a matches table, in order."""
+    return [series_winner(w, r, t) for w, r, t in zip(matches.winner, matches.result_type, matches.tiebreak_winner)]
+
+
 def poss(name) -> str:
     """"England's", "West Indies'" (a name ending in s takes just the apostrophe)."""
     name = str(name)

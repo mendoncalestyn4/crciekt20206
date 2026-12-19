@@ -16,7 +16,7 @@ import functools
 import numpy as np
 import pandas as pd
 
-from .stats import KIND
+from .stats import KIND, series_winners
 
 VENUES = ("home", "away", "neutral")
 FLIP = {"home": "away", "away": "home", "neutral": "neutral"}
@@ -527,7 +527,8 @@ def series_state(career, ids, me: str, opp: str, upcoming: pd.DataFrame | None =
     last = both.iloc[-1]
     s = both[both.series_id == last.series_id]
     length = int(last.series_length) if pd.notna(last.series_length) else len(s)
-    a, b_ = int((s.winner == me).sum()), int((s.winner == opp).sum())
+    sw = series_winners(s)            # (a super-over win counts in a series)
+    a, b_ = sw.count(me), sw.count(opp)
     drawn = int(len(s) - a - b_)
     left = max(length - len(s), 0)
     if a > b_:

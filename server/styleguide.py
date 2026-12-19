@@ -25,7 +25,7 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import poss
+from ccstats.stats import poss, series_winners
 
 FORMAT_WORD = {"T20Is": "T20I", "ODIs": "ODI", "Tests": "Test"}
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
@@ -293,8 +293,10 @@ def series_of(career, sid: str, team: str) -> dict:
     played = in_played_order(career, results(career, team, ids))
     won = lost = 0
     progress = []
+    counts_for = dict(zip(m.match_id, series_winners(m)))   # (a super-over win counts in a series)
     for r in played:   # the series score after each match
-        won, lost = won + (r["outcome"] == "W"), lost + (r["outcome"] == "L")
+        who = counts_for.get(r["id"], "")
+        won, lost = won + (who == team), lost + (who not in ("", team))
         progress.append(dict(won=won, lost=lost))
     last = played[-1]
     before = progress[-2] if len(progress) > 1 else None

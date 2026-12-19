@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, a_an, bars_for
+from .stats import KIND, a_an, bars_for, series_winners
 
 GAME_COLUMNS = ["match_id", "date", "section", "event", "season", "format", "kind", "knockout", "stage", "series_id",
                 "team", "opponent", "venue", "outcome", "batted_first", "first_score", "target", "own_first",
@@ -416,6 +416,7 @@ def _series_games(career, ids) -> pd.DataFrame:
     # sorted once (each series' rows then come in date order: the same as sorting each series on its own)
     g = g[g.series_id != ""].sort_values(["date", "match_id"])
     series_length = dict(zip(career.matches.match_id, career.matches.series_length))
+    counts_for = dict(zip(career.matches.match_id, series_winners(career.matches)))   # (a super-over win counts)
     by_series: dict = {}
     for r in g.itertuples(index=False):     # (one pass: each series' rows, in date order)
         if pd.notna(r.series_id):
@@ -437,7 +438,7 @@ def _series_games(career, ids) -> pd.DataFrame:
         final_w = {t: 0 for t in teams}
         for r in x:
             first_row.setdefault((r.match_id, r.team), r)
-            if r.outcome == "W":
+            if counts_for.get(r.match_id) == r.team:
                 won.add((r.match_id, r.team))
                 final_w[r.team] += 1
         series_winner = "" if final_w[teams[0]] == final_w[teams[1]] else max(teams, key=final_w.get)

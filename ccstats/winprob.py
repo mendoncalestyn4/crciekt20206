@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from .stats import KIND
-from .stats import a_an, poss
+from .stats import a_an, poss, series_winners
 
 BAND = {"t20": 10, "one": 20, "multi": 30}  # runs either side of the lead counted as 'similar'
 MIN_GAMES = 8
@@ -629,7 +629,8 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     if r.series_id:
         sm = career.matches[(career.matches.series_id == r.series_id) & (career.matches.date <= r.date)]
         a, b = r.home, r.away
-        wa, wb_ = int((sm.winner == a).sum()), int((sm.winner == b).sum())
+        sw = series_winners(sm)       # (a super-over win counts in a series)
+        wa, wb_ = sw.count(a), sw.count(b)
         if len(sm) > 1 or (pd.notna(r.series_length) and r.series_length > 1):
             ahead, up, down = (a, wa, wb_) if wa >= wb_ else (b, wb_, wa)
             left = int(r.series_length) - len(sm) if pd.notna(r.series_length) else None

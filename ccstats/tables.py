@@ -9,6 +9,7 @@ import pandas as pd
 
 from . import analysis as A
 from . import competitions as C
+from .stats import series_winners
 
 LIMITED = {"T20", "T20I", "ODI", "List A", "The Hundred"}
 KNOCKOUT_ORDER = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
@@ -238,7 +239,8 @@ def series_table(career, ids) -> pd.DataFrame:
     for sid, g in m.groupby("series_id", sort=False):
         g = g.sort_values("date")
         a, b = g.home.iloc[0], g.away.iloc[0]
-        wa, wb = int((g.winner == a).sum()), int((g.winner == b).sum())
+        sw = series_winners(g)        # (a super-over win counts in a series)
+        wa, wb = sw.count(a), sw.count(b)
         length = int(g.series_length.max()) if g.series_length.notna().any() else len(g)
         bat = career.batting[career.batting.match_id.isin(g.match_id)].groupby("player").runs.sum()
         bowl = career.bowling[career.bowling.match_id.isin(g.match_id)].groupby("player").wickets.sum()
