@@ -2000,3 +2000,18 @@ Tests for every piece: `tests/test_round8.py` (and `tests/test_excitement.py`).
   never got unless out cheaply both times (now the whole match against the bar for each innings), and a low score not
   out counted as failing to prove oneself. Checked: `tests/test_matchplan.py` (every failed call has a tip, every
   batter judged by the rule, the record equals the sum of its games' reviews) and the feature sweep on both saves.
+- **Speed of the whole site** (the owner, 19 December: "fix the speeds of the whole site … tell me how much faster"):
+  every page of the owner's save (308 pages) timed with the old code and the new, opened as the program does
+  (`scratchpad speedsweep2.py`: the getting-ready in the background, then closed and opened again). After an update:
+  ready in 4 min 38 s instead of 22 min 4 s, My team in 1 min 20 s instead of 1 min 42 s; a normal start: ready in 30 s
+  instead of 63 s, My team in 5 s instead of 10 s. Pages once ready: as before (most under 2 seconds; the slowest, the
+  Opponent preview, 4 to 6 seconds the first time after an update). Found and fixed at the root: the getting-ready
+  made each competition's and season's shared parts one at a time (27 minutes: now on the helpers), the chance
+  weighing was redone for every match (543 times on one page), the order played re-sorted on every ask, and four
+  sums went player by player (fastest to milestones, team wins when a player fires, batting in chases, the innings
+  after a hundred: each now for every player at once, 5 to 8 times faster, the same answers checked on the owner's
+  save). The owner's pick ("Ready at 5 min"): the bar is full once your team, your players, every page and every
+  competition and season are; everyone else's player pages are made after, in the background. How long each kind
+  of step takes is at /api/warmup?detail=1. Checked: tests/test_speed.py (a new test of the pick), the comparisons
+  of old and new answers on the owner's save.
+
