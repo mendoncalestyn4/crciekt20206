@@ -35,7 +35,8 @@ def take(a) -> None:
     import pages as PG
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    live = Live(create_app(CareerStore(Path(a.home)), web=Path(a.web), watch_every=0))
+    from snap import own_pages
+    live = Live(create_app(CareerStore(Path(a.home)), web=own_pages(Path(a.web), out / "dist"), watch_every=0))
     if a.size != 100:
         live.request("/api/program", json.dumps({"action": "size", "size": a.size}).encode(), "application/json")
     c = live.app.state.site.career()

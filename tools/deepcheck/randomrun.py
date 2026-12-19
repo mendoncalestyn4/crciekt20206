@@ -132,6 +132,8 @@ def main() -> None:
     lo, _, hi = a.seeds.partition("-")
     seeds = range(int(lo), int(hi or lo) + 1)
     work = Path(a.work)
+    from snap import own_pages
+    web = own_pages(Path(a.web), work / "dist")
     for seed in seeds:
         d = work / f"seed-{seed}"
         shutil.rmtree(d, ignore_errors=True)
@@ -148,7 +150,7 @@ def main() -> None:
                             capture_output=True, text=True)
         rec = json.loads((d / "recount.json").read_text()) if (d / "recount.json").is_file() else {}
         res = results(d / "home", info["facts"])
-        pages, n_pages = ([], 0) if a.no_pages else crawl(d / "home", Path(a.web), info["my_teams"], a.limit)
+        pages, n_pages = ([], 0) if a.no_pages else crawl(d / "home", web, info["my_teams"], a.limit)
         seen = set()
         pages = [x for x in pages if (x["kind"], x["where"], x["what"]) not in seen
                  and not seen.add((x["kind"], x["where"], x["what"]))]

@@ -152,7 +152,8 @@ def main() -> None:
     from ccstats.local import CareerStore
     import pages as PG
 
-    live = Live(create_app(CareerStore(work / "home"), web=Path(a.web), watch_every=2))
+    from snap import own_pages
+    live = Live(create_app(CareerStore(work / "home"), web=own_pages(Path(a.web), work / "dist"), watch_every=2))
     site = live.app.state.site
     game = work / "game"
     stop = threading.Event()
