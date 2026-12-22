@@ -104,6 +104,14 @@ def fit_problems(pg) -> list[dict]:
     return pg.evaluate(f"(\n{FIT}\n)()")
 
 
+def wrong_words(pg) -> list[str]:
+    """What a page says wrongly, its hovers and its charts included: "1 matches", "T20Is games" (23 December)."""
+    from test_small_careers import FORMATS_AS_WORDS, ONE_OF_MANY
+    words = pg.evaluate("""() => [document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title),
+        ...[...document.querySelectorAll('svg title, svg text')].map(e => e.textContent)]""")
+    return [w[max(0, m.start() - 40):m.end() + 20] for w in words for r in (ONE_OF_MANY, FORMATS_AS_WORDS) for m in r.finditer(w)]
+
+
 @pytest.mark.parametrize("path", PAGES)
 def test_every_page_opens_cleanly_and_fits(browser, site, path):
     pg, said = open_page(browser, site, path)
@@ -121,6 +129,7 @@ def test_every_page_opens_cleanly_and_fits(browser, site, path):
         broken = pg.evaluate("[...document.images].filter(i => i.complete && i.naturalWidth === 0 && i.style.display !== 'none').length")
         assert broken == 0
         assert pg.evaluate(SMALL_WORDS) == []
+        assert wrong_words(pg) == []
     finally:
         pg.close()
 
@@ -165,12 +174,7 @@ def test_a_brand_new_career_opens_cleanly(browser, tmp_path_factory, which):
                 try:
                     assert said == [], (path, width, said)
                     assert fit_problems(pg) == [], (path, width, fit_problems(pg))
-                    # (the pages' own words count right for one too, hovers included: "1 match", never "1 matches")
-                    from test_small_careers import ONE_OF_MANY
-                    words = pg.evaluate("""() => [document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title),
-                        ...[...document.querySelectorAll('svg title, svg text')].map(e => e.textContent)]""")
-                    wrong = [w[max(0, m.start() - 40):m.end() + 20] for w in words for m in ONE_OF_MANY.finditer(w)]
-                    assert wrong == [], (path, width, wrong[:8])
+                    assert wrong_words(pg) == [], (path, width, wrong_words(pg)[:8])
                 finally:
                     pg.close()
     finally:

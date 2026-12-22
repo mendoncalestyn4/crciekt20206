@@ -32,7 +32,7 @@ ONE_OF_MANY = re.compile(r"(?<![\w.,–/\-*:+×≥])(?<!\d & )(?<!\d\* & )(?<!Di
 
 
 # (and a format in front of another word: "T20I games", never "T20Is games")
-FORMATS_AS_WORDS = re.compile(r"\b(?:T20Is|ODIs|Tests) (?:games|matches|chases|innings|players|teams|batters|bowlers|record|average|series|wins)\b")
+FORMATS_AS_WORDS = re.compile(r"\b(?:T20Is|ODIs|Tests) (?:games?|match(?:es)?|chases?|innings|players?|teams?|batters?|bowlers?|records?|average|series|wins?)\b")
 
 
 def words_of(x, where=""):

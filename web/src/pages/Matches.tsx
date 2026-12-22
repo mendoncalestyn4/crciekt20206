@@ -124,7 +124,7 @@ export function MatchView() {
   return (
     <>
       <Head title="Matches" crumb={d.kicker} chips={TABS} on={tab} onChip={setTab} />
-      <div className="back"><Link to={`/matches?section=${encodeURIComponent(d.section)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>← Every {d.section} match</Link></div>
+      <div className="back"><Link to={`/matches?section=${encodeURIComponent(d.section)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>← Every {FORMAT[d.section] ?? d.section} match</Link></div>
       <div className="grid">
         {tab === 0 && <>
           <Tile span={12}><MatchSummary m={m} />
