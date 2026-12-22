@@ -23,11 +23,12 @@ from . import styleguide as SG
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
 from .teampage import _n, choices, fmt, pct, secs_of, table
+from ccstats.competitions import ordered as in_order
 from ccstats.stats import a_an, signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games",
-        "Prediction record"]
+        "Prediction record", "Month by month", "Next landmark"]
 NEW8 = ("First-innings lead", "Series momentum", "Rain games", "Prediction record")   # round 8 (ideas 12, 6, 11, 5)
 EVERY = "Every team"
 CHASE_DEFAULTS = {"t20": (181, 60), "one": (281, 120), "multi": (250, 80)}   # the old site's starting target and score
@@ -61,6 +62,9 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, options=options)
     if tab == "Home advantage":
         return SG.clean({**head, **kept(career, ("insights_home",), lambda: _home(career, every))})
+    if tab == "Month by month":        # one side's season in every format (22 December: 7D), so no competition to pick
+        args = (str(q.get("team", "")), str(q.get("season", "")), str(q.get("formats", "")))
+        return SG.clean({**head, **kept(career, ("insights_months",) + args + (tuple(mine),), lambda: _months(career, *args, mine))})
     if not options:
         return SG.clean({**head, "none": ("No bilateral series yet." if tab == "Series momentum" else
                                           "No multi-day cricket (Tests or first-class) yet.")})
@@ -85,6 +89,9 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
         body = kept(career, ("insights_breakouts", sec, season, least, mine_t), lambda: _breakouts(career, sec, season, least, mine))
     elif tab == "Career arc":
         body = kept(career, ("insights_arc", sec, mine_t), lambda: _arc(career, sec, mine))
+    elif tab == "Next landmark":
+        args = ("wickets" if q.get("what") == "wickets" else "runs", str(q.get("team", "")), "closest" if q.get("order") == "closest" else "most")
+        body = kept(career, ("insights_landmarks", sec) + args + (mine_t,), lambda: _landmarks(career, sec, *args, mine))
     elif tab in NEW8:
         from server.cache import aim_fits
         fn = {"First-innings lead": _lead, "Series momentum": _momentum, "Rain games": _rain_games,
@@ -682,3 +689,82 @@ def _predictions(career, sec, mine, fits=None) -> dict:
                                                                "went': ✓ went the plan's way, ✗ didn't; calls with nothing "
                                                                "to judge aren't counted."))
     return dict(tiles=tiles)
+
+
+# --------------------------------------------------------------------------- 22 December: month by month (7D), next landmark (13D)
+def _said_record(rs: list[dict]) -> str:
+    """"3 won, 2 lost, 1 drawn": only what there is of the last kinds."""
+    n = lambda o: sum(r["outcome"] == o for r in rs)   # noqa: E731
+    return ", ".join([f"{n('W')} won", f"{n('L')} lost"] + [f"{n(o)} {w}" for o, w in (("D", "drawn"), ("T", "tied"), ("NR", "no result")) if n(o)])
+
+
+def _months(career, team, season, formats, mine) -> dict:
+    """One side's season, April to March, each month a pile of its matches: wins (and draws) above, defeats below."""
+    from ccstats import seasonal as SN
+    m = career.matches
+    count = m.home.value_counts().add(m.away.value_counts(), fill_value=0)
+    teams = [t for t in mine if t in count.index]
+    teams += [t for t in sorted(count.index, key=lambda t: (-count[t], t)) if t not in teams]
+    team = team if team in set(teams) else teams[0]
+    rs = SG.results(career, team)
+    year_of = SN.april_seasons(m[m.match_id.isin([r["id"] for r in rs])])   # (a tournament goes whole to its season)
+    years = sorted({int(year_of[r["id"]]) for r in rs}, reverse=True)
+    label = {y: f"{y}–{str(y + 1)[2:]}" for y in years}
+    y = next((k for k, v in label.items() if v == season), years[0])
+    here = SG.in_played_order(career, [r for r in rs if year_of[r["id"]] == y])
+    every = in_order(career.matches, {r["section"] for r in here})
+    ticked = [s for s in every if s in set(formats.split("|"))]
+    if ticked and len(ticked) < len(every):
+        here = [r for r in here if r["section"] in set(ticked)]
+    else:
+        ticked = []
+    piles: dict[str, list[dict]] = {}
+    for r in here:
+        piles.setdefault(r["date"][:7], []).append(r)
+    months = [dict(month=k, matches=x, said=_said_record(x)) for k, x in sorted(piles.items())]
+    margin = lambda x: (sum(r["outcome"] == "W" for r in x["matches"]) - sum(r["outcome"] == "L" for r in x["matches"]))   # noqa: E731
+    name = lambda x: MONTHS[int(x["month"][5:]) - 1]   # noqa: E731
+    best = max(months, key=lambda x: (margin(x), len(x["matches"])))
+    worst = min(months, key=lambda x: (margin(x), -len(x["matches"])))
+    clean = [name(x) for x in months if not any(r["outcome"] == "L" for r in x["matches"])]
+    tell = [f"{name(best)}: {best['said']}"]
+    if margin(worst) < margin(best):
+        tell.append(f"the worst, {name(worst)}: {worst['said']}")
+    return dict(teams=teams, team=team, seasons=[label[k] for k in years], season=label[y], formats=every, ticked=ticked, months=months,
+                record=_said_record(here), unbeaten=SG.listed(clean) if clean and len(clean) < len(months) else "",
+                **SG.lines(f"Every match of {poss(team)} {label[y]} season (April to March), month by month: wins above the line, "
+                           "defeats below it.", "; ".join(tell),
+                           "Shows which part of the year went well and which didn't, and who it was against.", "Best month"))
+
+
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def _landmarks(career, sec, what, team, order, mine) -> dict:
+    """How far each player is from the next 500 runs or 50 wickets here (ccstats/landmarks.py)."""
+    from ccstats import landmarks as LM
+    ids = career.matches[career.matches.section == sec].match_id
+    d = LM.next_landmarks(career, ids, what)
+    step = LM.EVERY[what]
+    teams = [t for t in mine if t in set(d.team)] + [t for t in sorted(set(d.team)) if t not in set(mine)]
+    team = team if team in set(teams) else ""
+    if team:
+        d = d[d.team == team]
+    out = dict(what_=what, teams=[EVERY] + teams, team=team or EVERY, order=order, step=step)
+    if d.empty:
+        return dict(out, land_none=f"Nobody {'of ' + team + ' ' if team else ''}who has played here in the last year has "
+                                   f"{'made a run' if what == 'runs' else 'taken a wicket'} in {sec} yet.")
+    near = d.sort_values(["inns", "need", "total"], ascending=[True, True, False]).iloc[0]
+    if order == "closest":
+        d = d.sort_values(["inns", "need", "total"], ascending=[True, True, False])
+    unit = lambda n: what if n != 1 else what[:-1]   # noqa: E731
+    top = d.head(12)
+    lead = d.sort_values("total", ascending=False).iloc[0]
+    away = lambda r: "the next innings" if r.inns == 1 else f"about {int(r.inns)} innings"   # noqa: E731
+    said = lambda r: f"{r.player}, {int(r.need)} {unit(int(r.need))} from {int(r.landmark):,} ({away(r)})"   # noqa: E731
+    return dict(out, landmarks=[dict(player=r.player, team=r.team, total=int(r.total), innings=int(r.innings), start=int(r.start), landmark=int(r.landmark),
+                                     need=int(r.need), inns=int(r.inns), closest=r.player == near.player) for r in top.itertuples()],
+                land_of=len(d),
+                **SG.lines(f"How far each player is from the next {step} {what} in {sec}, and about how many innings that should "
+                           "take at their usual rate there.", said(near) + (f". The leader, {said(lead)}" if lead.player != near.player else ""),
+                           "Shows which landmark is coming up next, whose it is and when.", "Closest"))

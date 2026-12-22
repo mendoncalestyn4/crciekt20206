@@ -15,9 +15,10 @@ from ccstats import analysis as A
 from ccstats import deep as D
 from ccstats import leaders as L
 from ccstats import whobatted as WB
-from ccstats.stats import KIND, Scope, ordinal
+from ccstats.stats import KIND, Scope, ordinal, poss
 
 from . import styleguide as SG
+from . import whoteams as WT
 from .cache import kept
 from .teampage import choices, fmt, secs_of, table
 from ccstats.stats import signed_pct
@@ -129,6 +130,25 @@ def _against(scope) -> str:
     return out
 
 
+def _places(values: list[float], decimals: int) -> list[tuple[int, float]]:
+    """(place, how far behind the leader) for figures listed best first, as they're printed: two that read the same share
+    a place, and the gap is the one between the printed figures (never 0.1 off what the reader can work out)."""
+    shown = [round(v, decimals) for v in values]
+    out: list[tuple[int, float]] = []
+    for i, v in enumerate(shown):
+        out.append((out[-1][0] if i and v == shown[i - 1] else i + 1, round(abs(shown[0] - v), decimals)))
+    return out
+
+
+def _podium_line(r, disc: str, column: str) -> str:
+    """What stands under a name on the podium: how many innings the figure rests on, and the other headline figure."""
+    n = int(r.innings)
+    said = f"{n:,} innings"
+    if disc == "Bowling":
+        return said + (f" · {int(r.wickets):,} wickets" if column != "wickets" else f" · average {fmt(r.average, 1)}" if pd.notna(r.average) and np.isfinite(r.average) else "")
+    return said + (f" · {int(r.runs):,} runs" if column != "runs" else f" · average {fmt(r.average, 1)}" if pd.notna(r.average) and np.isfinite(r.average) else " · never out")
+
+
 def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, events, seasons, teams, venues,
            groups, single, innings=()) -> dict:
     best = view == "Best"
@@ -192,11 +212,14 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     word = "best" if best else "worst"
     # a figure that is itself a % against the average ("runs: % v own season average") says so: "-66%", never "-66"
     pct_unit = "%" if ": % v " in stat.label else ""
+    placed = _places([float(x) for x in shown[stat.column]], stat.decimals)
+    look = WT.lookup(career)      # (a player of several teams stands under the badge of the latest)
     out["bars"] = dict(
         title=f"{view} {min(n_top, len(pool))} · {stat.label}",
         rows=[dict(player=r.player, team=r.teams, value=float(getattr(r, stat.column)),
-                   text=_value(float(getattr(r, stat.column)), stat.decimals), hi=r.player == find)
-              for r in shown.itertuples()],
+                   text=_value(float(getattr(r, stat.column)), stat.decimals), hi=r.player == find, place=k,
+                   badge=WT.team_of(look, r.player, ticked), behind=_value(back, stat.decimals), **({"line": _podium_line(r, disc, stat.column)} if k <= 3 else {}))
+              for r, (k, back) in zip(shown.itertuples(), placed)],
         reference=ref if ref is not None and np.isfinite(ref) else None,
         decimals=stat.decimals, lower=lower,
         **SG.lines(f"Every qualifying player in {title}{where} ranked on {stat.label.lower()}, the {word} "
@@ -692,6 +715,51 @@ def _strength_of(career, team, ids, where) -> dict | None:
                 shows=f"In {where}, {rec(up, 'above')}; {rec(down, 'below')}.")
 
 
+def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
+    """Every team's place by rating at the end of each season (22 December: 15A; the last point is now), for today's top
+    ten and yours: places among every team rated by then. A career of one or two seasons is cut into match days instead."""
+    m = career.matches[career.matches.section == sec]
+    ends = m.groupby("season").date.max().sort_values()
+    if len(ends) >= 3:
+        points = [(str(s), d) for s, d in ends.items()]
+        by = "season"
+    else:
+        days = sorted(hist.date.unique())
+        if len(days) < 2:
+            return None
+        n = min(10, len(days))
+        points = [(f"{pd.Timestamp(d).day} {pd.Timestamp(d):%b}", pd.Timestamp(d))
+                  for d in dict.fromkeys(days[round(i * (len(days) - 1) / (n - 1))] for i in range(n))]
+        by = "day"
+    h = hist.sort_values(["date"], kind="stable")
+    ranks, rates = [], []
+    for _, d in points[:-1]:
+        now = h[h.date <= d].groupby("team").after.last().sort_values(ascending=False)
+        ranks.append({t: i + 1 for i, t in enumerate(now.index)})
+        rates.append({t: round(float(v)) for t, v in now.items()})
+    ranks.append({t: i + 1 for i, t in enumerate(elo.team)})             # (now: the table beside it, to the place)
+    rates.append({t: round(float(v)) for t, v in zip(elo.team, elo.elo)})
+    own = next((t for t in elo.team if t in set(mine)), None)
+    top = list(elo.team[:10])
+    shown = top + ([own] if own and own not in top else [])
+    rivals = [t for t in (follow or shown) if t != own and t in shown][:3]
+    teams = [dict(team=t, ranks=[r.get(t) for r in ranks], ratings=[r.get(t) for r in rates], mine=t == own, follow=t in rivals)
+             for t in shown]
+    who = own or shown[0]
+    mine_r = [(r[who], lab) for r, (lab, _) in zip(ranks, points) if who in r]
+    best = min(mine_r, key=lambda x: x[0])
+    said = (lambda lab: f"after {lab}") if by == "season" else (lambda lab: f"on {lab}")
+    end = mine_r[-1][0]
+    return dict(labels=[a for a, _ in points], by=by, of=len(elo), teams=teams,
+                **SG.lines(f"Each team's place by rating (Elo) in {sec} " + ("at the end of every season (the last: now)" if by == "season"
+                                                                              else "through the career") + ", 1st at the top.",
+                           (f"{who}, {ordinal(best[0])} all along" if all(r == best[0] for r, _ in mine_r) else
+                            f"{who}, {ordinal(best[0])} {'now' if best[1] == points[-1][0] else said(best[1])}"
+                            + ("" if best[1] == points[-1][0] else f"; {ordinal(end)} now")),
+                           "Shows who climbed and who fell over the years, and where a side stands beside its rivals.",
+                           best_label=f"{poss(who)} highest"))
+
+
 def _rank_teams(career, sec, teams, team, mine) -> dict:
     from ccstats import rankings as R
     from ccstats import teamdeep as TD
@@ -718,6 +786,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                                    f"{rise.team} at {rise.peak:.0f} (now {rise.elo:.0f})",
                                    "Shows each team's strength over time: rising lines are teams on a run.",
                                    best_label="The highest anyone has been"))
+    out["race"] = _rank_race(career, sec, elo, hist, picked if teams else [], mine)
     out["note"] = (f"Every team starts at 1500. The winner takes points from the loser: up to {R.ELO_K:g} in a league match "
                    f"and {R.ELO_K_KNOCKOUT:g} in a knockout, more for beating a stronger side. A draw or tie moves the two "
                    "sides towards each other. Points are only swapped, so the average stays at 1500.")

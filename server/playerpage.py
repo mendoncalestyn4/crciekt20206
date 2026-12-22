@@ -8,6 +8,8 @@ with itself), as on the old site.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -978,7 +980,13 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     form["shows"] = (f"{len(inns)} innings. Their last {n} average {recent:.1f} against {fmt(avg)} overall "
                      f"({signed_pct((recent - avg) / avg * 100)})." if avg else f"{len(inns)} innings, never dismissed.")
     form["for_"] = "Shows whether they are in form right now, not just how good they are over the whole career."
-    form["is_"] = f"Their runs in every innings here, oldest first; the line is their average over the last {form['window']}."
+    form["is_"] = "Every innings here as a building, oldest first, as tall as the runs made; the lit gold ones are fifties or more."
+    form["seasons"] = [str(x) for x in inns.season]            # (the skyline is cut into seasons underneath)
+    n50, n100 = int((inns.runs >= 50).sum()), int((inns.runs >= 100).sum())
+    big = [f"{n50 - n100} {'fifty' if n50 - n100 == 1 else 'fifties'}"] * (n50 > n100) + [f"{n100} hundred{'' if n100 == 1 else 's'}"] * (n100 > 0)
+    form["tell"] = (f"{SG.listed(big) if big else 'No fifties yet'} in {len(inns)} innings"
+                    + (f", a score of 50 or more about every {len(inns) / n50:.1f}" if n50 > 1 else "") + "."
+                    + (f" The last {n} average {recent:.1f}, against {fmt(avg)} over every innings here." if avg and len(inns) > n else ""))
     top_i = inns.assign(_k=inns.runs * 2 + ~inns.out).sort_values("_k").iloc[-1]
     form["best_label"] = "Best innings"
     form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls} v {top_i.opposition}, {top_i.date:%d %b %Y}"
@@ -1177,23 +1185,48 @@ def _danger(career, ids, player, dz: pd.DataFrame | None = None) -> dict | None:
         return None
     key_zone = PD.KEY_ZONE.get(dz.attrs.get("kind"))
     key_label = PD.zone_label(*key_zone) if key_zone else None
+    n = dz.attrs["dismissals"]
+    state = _band_states(dz, n)
     key = ""
     if key_label in set(dz.zone):
-        kz = dz[dz.zone == key_label].iloc[0]
-        key = (f"Got in, out before 50 ({key_label}): {kz.pct:.0f}% of their dismissals ({int(kz.outs)} of {dz.attrs['dismissals']}), "
-               f"every batter here {kz.all_pct:.0f}%" + (" · a weak spot" if kz.pct >= kz.all_pct + 5 else
-                                                         " · better than most" if kz.pct <= kz.all_pct - 5 else ""))
-    worst = dz.assign(gap=dz.pct - dz.all_pct).sort_values("gap", ascending=False).iloc[0]
-    return dict(key=key, rows=[dict(label=r.zone, me=SG.clean(r.pct), all=SG.clean(r.all_pct), note=f"{int(r.outs)} dismissals",
-                                    key=r.zone == key_label) for r in dz.itertuples()],
-                shows=f"{dz.pct.iloc[0]:.0f}% of their {dz.attrs['dismissals']} dismissals come before 10 (every batter here: "
-                      f"{dz.all_pct.iloc[0]:.0f}%). Their most dangerous band compared with others is {worst.zone}: "
-                      f"{worst.pct:.0f}% against {worst.all_pct:.0f}%.",
+        at = list(dz.zone).index(key_label)
+        kz = dz.iloc[at]
+        key = (f"Got in, out before 50 ({key_label}): {kz.pct:.0f}% of their dismissals ({int(kz.outs)} of {n}), "
+               f"every batter here {kz.all_pct:.0f}%" + (" · a weak spot" if state[at] in ("hot", "more") else
+                                                         " · better than most" if state[at] == "safer" else ""))
+    hot = dz[[x == "hot" for x in state]]
+    worst = hot.iloc[0] if len(hot) else None
+    return dict(key=key, dismissals=n,
+                rows=[dict(label=r.zone, me=SG.clean(r.pct), all=SG.clean(r.all_pct), note=f"{int(r.outs)} dismissal{'' if int(r.outs) == 1 else 's'}",
+                           key=r.zone == key_label, state=x) for r, x in zip(dz.itertuples(), state)],
+                shows=f"{dz.pct.iloc[0]:.0f}% of their {n} dismissals come before 10 (every batter here: "
+                      f"{dz.all_pct.iloc[0]:.0f}%)." + (f" The danger zone is {worst.zone}: {worst.pct:.0f}% against {worst.all_pct:.0f}%."
+                                                        if worst is not None else ""),
                 is_="The share of their dismissals at each score, against every batter here.",
-                best_label="Most dangerous for them",
-                best=f"{worst.zone}: {worst.pct:.0f}% of their dismissals, every batter here {worst.all_pct:.0f}%",
+                best_label="The danger zone",
+                best=f"{worst.zone}: {worst.pct:.0f}% of their dismissals, every batter here {worst.all_pct:.0f}%" if worst is not None else
+                     ("none: nowhere under 50 do they get out clearly more often than every batter here" if n >= 10 else
+                      f"too early to say after {n} dismissal{'' if n == 1 else 's'}"),
                 for_="Shows when to attack this batter (or when to protect your own): a big share early means they're vulnerable "
                      "before they're set. The bands follow the format.")
+
+
+def _band_states(dz: pd.DataFrame, n: int) -> list[str]:
+    """How each band of scores compares with every batter's (22 December: the danger meter): "hot" the danger zone, the
+    band under 50 where they get out most above the usual share; "more", "safer", "same" for the others under 50;
+    "big", "small", "same" from 50 on, where being out there is a good innings. Only a gap bigger than chance alone would
+    give for that many dismissals (one standard error, and at least 3 points) counts as a difference."""
+    out = []
+    for r in dz.itertuples():
+        high = int(re.match(r"\d+", r.zone).group()) >= 50
+        p = 0.0 if pd.isna(r.all_pct) else r.all_pct / 100
+        need = max(3.0, 100 * (max(p * (1 - p), 0.01) / n) ** 0.5)
+        gap = r.pct - 100 * p
+        out.append(("big" if high else "more") if gap >= need else ("small" if high else "safer") if gap <= -need else "same")
+    more = [(r.pct - (0 if pd.isna(r.all_pct) else r.all_pct), i) for i, (r, x) in enumerate(zip(dz.itertuples(), out)) if x == "more"]
+    if more and n >= 10:      # (a handful of dismissals names no danger zone)
+        out[max(more, key=lambda q: (q[0], -q[1]))[1]] = "hot"
+    return out
 
 
 def _funnel(career, ids, player, fn: pd.DataFrame | None = None) -> dict | None:

@@ -40,6 +40,20 @@ def profile(r) -> list[str]:
             f"runs above average {'+' if (g('runs_above_average') or 0) > 0 else ''}{_num(g('runs_above_average'))}"]
 
 
+def _edge(label: str, a: str, b: str) -> dict:
+    """How much better one side is on a measure, from the two figures as they're printed: points for a win %, a share of
+    the lower figure for the rest ("63%"). `edge` is the same number, for the bar's length."""
+    x, y = float(a.replace(",", "")), float(b.replace(",", ""))
+    gap = abs(x - y)
+    if not gap:
+        return dict(edge=0.0, gap="level")
+    if label.startswith("Win %"):
+        return dict(edge=gap, gap=f"{gap:.0f} point{'' if round(gap) == 1 else 's'}")
+    low = min(abs(x), abs(y))
+    share = 100 * gap / low if low else 100.0
+    return dict(edge=share, gap=f"{share:.0f}%" if share >= 1 else "under 1%")
+
+
 def page(career, section: str, season: str, a: str, b: str, which: str, ground: str, mine: list[str]) -> dict:
     """The pickers' state (with the defaults: team A your team, team B the side it has met most; against each other if
     they have met, else against anyone), and everything below them, or a plain reason there's nothing."""
@@ -189,16 +203,18 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
             a_wins += a_better
             b_wins += b_better
             got.append(dict(label=label, a=va / top, b=vb / top, at=fmt(va, d), bt=fmt(vb, d), a_better=a_better,
-                            b_better=b_better))
+                            b_better=b_better, **_edge(label, fmt(va, d), fmt(vb, d))))
         verdict = (f"Level: {a_wins} measures each." if a_wins == b_wins else
                    f"{a if a_wins > b_wins else b} come out ahead on {max(a_wins, b_wins)} of {a_wins + b_wins} measures.")
+        # the biggest lead of the first side at the top, the other side's biggest at the bottom (22 December: 14B)
+        got.sort(key=lambda r: -r["edge"] if r["a_better"] else r["edge"] if r["b_better"] else 0)
         return dict(rows=got, verdict=verdict,
-                    is_=f"{a} and {b} side by side on each measure; the tick marks the better side.", best_label="Ahead",
+                    is_=f"Which side is better on each measure, {a} to the left and {b} to the right, and by how much.", best_label="Ahead",
                     best=(f"level, {a_wins} measures each" if a_wins == b_wins else
                           f"{a if a_wins > b_wins else b}, better on {max(a_wins, b_wins)} of {a_wins + b_wins} measures"),
                     shows=f"{a} are better on {a_wins} of {a_wins + b_wins} measures, {b} on {b_wins}.",
-                    for_="A quick verdict on which side is stronger, measure by measure. The longer bar is the bigger number; "
-                         "the tick marks the better team (for runs conceded and economy, lower is better).")
+                    for_="A quick verdict on which side is stronger, measure by measure: the longer the bar, the bigger the lead "
+                         "(for runs conceded and economy, lower is better).")
     part("tape", tape)
 
     def meetings():

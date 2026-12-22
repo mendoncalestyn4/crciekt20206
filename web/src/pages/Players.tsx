@@ -14,6 +14,7 @@ import { MatchWinners } from "../kit/season";
 import { Grid } from "../kit/teams";
 import { Mark } from "../kit/myteam";
 import { AttrGrid, ScoutText } from "../kit/fm";
+import { DangerMeter, Skyline } from "../kit/playercharts";
 import { FormBars, Funnel, ImpactBars, PairedBars, RankLines, RecordTable, SplitBars } from "../kit/player";
 import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, rnd, fx } from "../format";
 import { useReady } from "../ready";
@@ -235,10 +236,8 @@ export function PlayerView() {
 
         {tab === "Batting" && b && <>
           <Box span={12} title="Form · every innings" right="oldest first" note={NP.formBatNote(b)}>
-            <FormBars f={b.form} unit="runs" />
-            <div className="legend"><span><i style={{ background: t.led }} />each innings (green: 50 or more)</span><span><i className="ln" style={{ background: t.led }} />average over the last {b.form.window} innings</span>
-              <span><i className="ln" style={{ background: t.ink, opacity: 0.6 }} />their average over every innings shown</span></div>
-            <Explain {...lines(b.form)} /><Dry rows={b.dry} /></Box>
+            <Skyline f={b.form} />
+            {b.form.tell && <div className="plain">{b.form.tell}</div>}<Explain {...lines(b.form)} /><Dry rows={b.dry} /></Box>
           {b.compare && <Box span={7} title={`How they compare · v ${b.compare.pool} batters here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
@@ -248,11 +247,11 @@ export function PlayerView() {
           <Box title="Season by season · runs" note={NP.splitNote(b.seasons, "Their runs in each season here, the latest first.")}><Sp s={b.seasons} dec={0} /></Box>
           <Box title="How they get out" note={NP.howOutNote(b.how_out)}>{b.how_out ? <><RingList items={b.how_out.rows.map((r, i) => [r.label, r.value ?? 0, pal[i % pal.length]!])} centre={String(b.how_out.rows.reduce((a, r) => a + (r.value ?? 0), 0))} sub="dismissals" />
             <Explain {...lines(b.how_out)} /></> : <div className="note">Never dismissed.</div>}</Box>
-          {per(b.each?.danger, b.danger, (x, sfx) => <Box title={`Danger zones${sfx}`} right="when they get out" note={NP.dangerNote(x)}>{x.key && <div className="keyz">⭐ {x.key}</div>}
-            <PairedBars rows={x.rows} me={d.player} unit="%" dec={0} /><Explain {...lines(x)} /></Box>,
-            <Box title="Danger zones" right="when they get out"><div className="note">Never dismissed here.</div></Box>)}
-          {per(b.each?.funnel, b.funnel, (x, sfx) => <Box title={`Conversion${sfx}`} right="% of innings reaching each score" note={NP.funnelNote(x)}><Funnel rows={x.rows} />{x.extra && <div className="plain">{x.extra}</div>}
-            <Explain {...lines(x)} /></Box>, <Box title="Conversion" right="% of innings reaching each score"><div className="note">No innings yet.</div></Box>)}
+          {per(b.each?.danger, b.danger, (x, sfx) => <Box span={12} title={`Danger zones${sfx}`} right="where the wickets fall" note={NP.dangerNote(x)}>{x.key && <div className="keyz">⭐ {x.key}</div>}
+            <DangerMeter rows={x.rows} /><Explain {...lines(x)} /></Box>,
+            <Box span={12} title="Danger zones" right="where the wickets fall"><div className="note">Never dismissed here.</div></Box>)}
+          {per(b.each?.funnel, b.funnel, (x, sfx) => <Box span={b.each?.funnel?.length ? 6 : 12} title={`Conversion${sfx}`} right="% of innings reaching each score" note={NP.funnelNote(x)}><Funnel rows={x.rows} />{x.extra && <div className="plain">{x.extra}</div>}
+            <Explain {...lines(x)} /></Box>, <Box span={12} title="Conversion" right="% of innings reaching each score"><div className="note">No innings yet.</div></Box>)}
           <Box span={12} title={`Every season in ${d.section}`} right="the same columns as the table at the top" note={NP.seasonTableNote()}><RecordTable t={b.season_table} /></Box>
           {per(d.each?.bat_innings, d.bat_innings, (x, sfx) => <InningsTile x={x} sfx={sfx} />)}
           <div className="part"><span className="tl2" style={{ fontSize: 32 }}>Average in different situations</span>

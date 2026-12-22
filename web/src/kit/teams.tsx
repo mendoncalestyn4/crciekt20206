@@ -113,28 +113,24 @@ export function PositionRace({ lines, team, height }: { lines: RaceLine[]; team:
   return <div ref={box}><EChart option={option} height={tall} label="League race" /></div>;
 }
 
-/** The tale of the tape: each measure's two figures pulling apart from the middle, team A left, team B right, the
- * better one solid with a tick (lower is better for runs conceded and economy). */
-export function TapeBars({ rows, a, b }: { rows: TapeRow[]; a: string; b: string }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t);
-    const side = (k: "a" | "b") => rows.map((r) => ({ value: k === "a" ? -Math.abs(r.a) : Math.abs(r.b),
-      itemStyle: { borderRadius: 0, color: alpha(k === "a" ? t.led : t.blue, (k === "a" ? r.a_better : r.b_better) ? 1 : 0.4) },
-      label: { formatter: k === "a" ? `${r.a_better ? "✓ " : ""}${r.at}` : `${r.bt}${r.b_better ? " ✓" : ""}` } }));
-    return {
-      legend: { top: 0, textStyle: { color: t.ink, fontFamily: "Inter", fontSize: ts(11) }, data: [a, b] },
-      grid: { left: 6, right: 12, top: 34, bottom: 4, containLabel: true },
-      xAxis: { show: false, min: -1.75, max: 1.75 },
-      yAxis: { type: "category", inverse: true, data: rows.map((r) => r.label), axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(13), margin: 10 } },
-      tooltip: { ...L.TT, formatter: (p: { seriesName: string; dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.label}<br/>${a}: ${r.at}<br/>${b}: ${r.bt}` : ""; } },
-      series: (["a", "b"] as const).map((k) => ({ name: k === "a" ? a : b, type: "bar", stack: "tape", barWidth: "56%", itemStyle: { color: k === "a" ? t.led : t.blue },
-        data: side(k), label: { show: true, position: k === "a" ? "left" : "right", ...L.VAL(14), color: t.ink } })),
-    };
-  }, [t, rows, a, b]);
+/** The tale of the tape (chart 14B of 22 December): one bar for each measure, pointing at the better side and as long as
+ *  its lead, which it says; the two figures at the ends. The left side's biggest lead at the top, the right side's at the
+ *  bottom. */
+export function WhoIsBetter({ rows, a, b }: { rows: TapeRow[]; a: string; b: string }) {
   if (!rows.length) return <div className="empty">Not enough games yet.</div>;
-  return <EChart option={option} height={60 + rows.length * 42} label="Tale of the tape" />;
+  const most = Math.max(...rows.map((r) => r.edge), 1);
+  // (the measure's own words, short: "(batting)" and "(bowling)" say nothing the words around them don't)
+  const say = (s: string) => s.replace(/ \((batting|bowling)\)$/, "");
+  const bar = (r: TapeRow, on: boolean, k: "a" | "b") => <span className={`wb-b ${k}`}>{on && <><i style={{ width: `calc((100% - 92px) * ${Math.max(r.edge / most, 0.02)})` }} /><b>{r.gap}</b></>}</span>;
+  return (
+    <div className="wb" data-chart>
+      <div className="wb-h"><Logo team={a} size={50} fallback exact /><b className="a">◀ {a} better</b><b className="b">{b} better ▶</b><Logo team={b} size={50} fallback exact /></div>
+      {rows.map((r) => (
+        <div className="wb-r" key={r.label}><span className={`n a${r.a_better ? " on" : ""}`}>{r.at}</span>{bar(r, r.a_better, "a")}
+          <span className="pill2">{say(r.label)}{!r.a_better && !r.b_better ? <small> · level</small> : null}</span>
+          {bar(r, r.b_better, "b")}<span className={`n b${r.b_better ? " on" : ""}`}>{r.bt}</span></div>))}
+    </div>
+  );
 }
 
 /** Two teams' players as dots (team A gold, team B blue), with the competition's average rate as a dashed line and the

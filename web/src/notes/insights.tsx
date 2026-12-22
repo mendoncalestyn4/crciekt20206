@@ -175,3 +175,18 @@ export const toss = (d: AnalyticsPage): ReactNode => d.toss && <>
 </>;
 
 export const tossTeams = (d: AnalyticsPage): ReactNode => gridNote("Each team's own win % batting first and the other way, decided games only (in brackets).", d.teams_table, extraOf(d.teams_table));
+
+export const months = (d: InsightsPage): ReactNode => <>
+  <p>One side's season, April to March, as piles of matches. Above the line are the wins (green) and any draws, ties and no results (grey); under it
+    the defeats (red). Each block says who it was against and the format, the first match of the month nearest the line; click one to open it.</p>
+  <p>Pick any team and any season, and tick formats to see only those. A tournament belongs whole to the season most of it was played in, so
+    an IPL starting on 29 March stays with April. Months without a match are left out.</p>
+  <p>{d.team} {d.season}: <b>{d.record}</b>.</p>
+</>;
+
+export const landmarks = (d: InsightsPage): ReactNode => <>
+  <p>Landmarks here are every {d.step} {d.what_}. Each road runs from the last landmark a player passed to the next one; the knob is where they are now.
+    "About 13 inns" is what they still need divided by their usual {d.what_} an innings in {d.section} (their whole record here). With fewer than 10 innings,
+    the missing ones are counted at the usual rate here, so one big game doesn't promise too much.</p>
+  <p>Only players who have played here in the last year of the competition are counted. Change the order to see who's closest.</p>
+</>;

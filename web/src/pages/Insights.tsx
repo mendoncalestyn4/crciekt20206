@@ -6,8 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type AnalyticsPage, type ArcTable, type InsightsPage, type NGrid, type Quad, remember } from "../api";
-import { Explain, Missing, Num, Pick, Tile, three } from "../kit/base";
+import { Drop, Explain, Missing, Num, Pick, Tile, three } from "../kit/base";
 import { PName } from "../kit/base";
+import { LandmarkRoads, MonthPiles } from "../kit/insightcharts";
 import { ArcLines, HomeBars, Quadrant, SeasonLine } from "../kit/insights";
 import { BatFirstSides, MatchWinners, StrengthPanel } from "../kit/season";
 import { Grid, SignedBars } from "../kit/teams";
@@ -27,7 +28,7 @@ export function InsightsHead({ on, crumb }: { on: number; crumb: string }) {
   return <Head title="Insights" crumb={crumb} chips={INSIGHT_PAGES.map((p) => p.label)} on={on} onChip={(i) => go(`${INSIGHT_PAGES[i]!.to}${keep}`)} />;
 }
 
-const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "min"];
+const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "min", "formats", "what", "order"];
 
 /** A number typed into the page: sent once you stop typing (or press Enter), so a three-figure score isn't asked for
  *  three times on the way. */
@@ -61,7 +62,7 @@ export function Insights() {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
     if ("section" in changes) Object.assign(next, { season: "", score: "", target: "", now: "" });
-    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", min: "" });
+    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", min: "", formats: "", what: "", order: "" });
     if (nation) next.nation = nation;
     go(`/insights?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -194,6 +195,31 @@ export function Insights() {
             {d.arc_top && <ArcTiles t={d.arc_top} note={d.arc_note} />}
             {d.arc_note && <div className="note" style={{ gridColumn: "span 12" }}>{d.arc_note}</div>}
           </>}
+        </>}
+
+        {/* 22 December: a side's season month by month, and each player's next landmark */}
+        {d.months && <>
+          <Tile span={12} className="pickbar"><div className="drops">
+            {d.teams && <Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v, season: "", formats: "" })} />}
+            {d.seasons && <Pick label="Season" value={d.season ?? ""} options={d.seasons} set={(v) => set({ season: v, formats: "" })} />}
+            {d.formats && d.formats.length > 1 && <Drop label="Formats" all={d.formats} on={d.ticked ?? []} none="Every format" set={(v) => set({ formats: v.join("|") })} />}
+          </div></Tile>
+          <Tile span={12} title={`Month by month · ${d.team} ${d.season}`} right="wins on top, defeats underneath" note={NI.months(d)}>
+            <MonthPiles months={d.months} />
+            <div className="plain"><b>{d.record}</b> in all{d.unbeaten ? `; not a defeat in ${d.unbeaten}` : ""}.</div>
+            <Explain is_={d.is_} best={d.best} best_label={d.best_label} for_={d.for_} /></Tile>
+        </>}
+        {d.what_ && <>
+          <Tile span={12} className="pickbar"><div className="drops">
+            {comp}
+            <Pick label="Landmark" value={d.what_} options={[{ v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" }]} set={(v) => set({ what: v === "runs" ? "" : v })} />
+            {d.teams && <Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} />}
+            <Pick label="Order" value={d.order ?? "most"} options={[{ v: "most", label: `Most ${d.what_} first` }, { v: "closest", label: "Closest first" }]} set={(v) => set({ order: v === "most" ? "" : v })} />
+          </div></Tile>
+          <Tile span={12} title={`Next landmark · ${d.section}`} right="how far away is it?" note={d.landmarks ? NI.landmarks(d) : undefined}>
+            {d.landmarks ? <><LandmarkRoads rows={d.landmarks} what={d.what_} />
+              {(d.land_of ?? 0) > d.landmarks.length && <div className="note">The first {d.landmarks.length} of {d.land_of} players who have played here in the last year.</div>}
+              <Explain is_={d.is_} best={d.best} best_label={d.best_label} for_={d.for_} /></> : <div className="plain">{d.land_none}</div>}</Tile>
         </>}
 
         {/* round 8: first-innings lead, series momentum, rain games, the prediction record */}

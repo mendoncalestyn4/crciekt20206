@@ -466,6 +466,69 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .rkey i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .rkey b { color: var(--ink); }
 
+.sky + .plain { margin: 12px 0 2px; }
+
+/* Insights · month by month (7D): each month a pile of matches either side of the line */
+.mp { display: grid; grid-template-rows: auto auto auto auto; margin: 10px 0 14px; justify-content: center; }
+.mp-c { display: grid; grid-template-rows: subgrid; grid-row: span 4; border-radius: 14px; padding: 12px 0 10px; min-width: 0; } .mp-c:nth-child(even) { background: var(--tile2); }
+.mp-c .up, .mp-c .dn { display: flex; flex-direction: column; gap: 5px; padding: 0 8px; align-items: center; } .mp-c .up { justify-content: flex-end; padding-bottom: 8px; } .mp-c .dn { padding-top: 8px; }
+.mp-c .mo { text-align: center; font: 400 29px/1 'Bebas Neue'; letter-spacing: .04em; padding: 8px 0 6px; border: solid var(--edge); border-width: 2px 0; }
+.mp-c .sa { text-align: center; font: 700 14.5px/1.3 Inter; color: var(--dim); padding: 14px 4px 0; align-self: end; }
+.mp-b > span { white-space: nowrap; } .mp-b { width: 100%; max-width: 150px; min-height: 37px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; padding: 5px 6px; border-radius: 8px; font: 700 14.5px/1.15 Inter; text-align: center; text-decoration: none; background: var(--e); color: var(--ei); }
+.mp-b.W { background: var(--w); color: var(--wi); } .mp-b.L { background: var(--l); color: var(--li); } .mp-b:hover { outline: 3px solid var(--led); outline-offset: 1px; }
+
+/* Insights · next landmark (13D): a road to the next flag */
+.lm { margin: 8px 0 12px; display: grid; gap: 6px; }
+.lm-r { display: grid; grid-template-columns: 50px minmax(150px, 250px) 62px minmax(120px, 1fr) 34px 196px; align-items: center; gap: 0 12px; padding: 8px 16px; border-radius: 13px; border: 2px solid transparent; } .lm-r:nth-child(odd) { background: var(--tile2); } .lm-r.near { border-color: var(--led); }
+.lm-r small { display: block; font: 600 14px/1.35 Inter; color: var(--dim); } .lm-r .pn { line-height: 1; } .lm-r.near .who small { color: var(--led); }
+.lm-r .from { text-align: right; font: 700 17px 'Space Grotesk'; color: var(--dim); }
+.lm-r .road { position: relative; height: 20px; border-radius: 10px; background: var(--track); } .lm-r .road i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--led); min-width: 10px; }
+.lm-r .road b { position: absolute; top: -6px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; border: 6px solid var(--led); background: var(--tile); box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
+.lm-r .flag { width: 34px; height: 44px; } .lm-r .flag path { fill: var(--gold); stroke: var(--gold); stroke-width: 3; }
+.lm-r .to b { font: 700 22px/1.1 'Space Grotesk'; color: var(--gold); }
+
+/* Leaders · the podium (13A) */
+.pod { display: grid; gap: 22px 40px; margin: 10px 0 12px; } .pod.beside { grid-template-columns: minmax(0, 2.15fr) minmax(300px, 1fr); }
+.pod-s { display: flex; align-items: flex-end; justify-content: center; gap: 8px; min-height: 410px; }
+.pod-p { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; --m1: #b9744a; --m2: #8a4d2c; } .pod-p.p1 { --m1: #cf9a22; --m2: #946608; } .pod-p.p2 { --m1: #a3acbc; --m2: #5d687f; }
+.pod-p .disc { display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: #fff; border: 6px solid var(--m1); box-shadow: 0 4px 12px rgb(0 0 0 / .16); margin-bottom: 12px; } .pod-p .disc :is(img.lg, .lgx) { margin: 0; }
+.pod-p .pn { line-height: 1; white-space: nowrap; } .pod-p .nm { margin: 7px 0 10px; }
+.pod-p .blk { width: 100%; border-radius: 16px 16px 0 0; background: linear-gradient(180deg, var(--m1), var(--m2) 118px); color: #fff; padding: 10px 8px 0; }
+.pod-p .blk b { display: block; font: 400 80px/.92 'Bebas Neue'; } .pod-p .blk small { display: block; font: 700 14.5px/1.3 Inter; margin-top: 7px; }
+.pod-p.hi .blk { outline: 4px solid var(--led); outline-offset: 3px; } .pod-p.hi .pn { color: var(--led); }
+.pod-l .cols { columns: 3; column-gap: 40px; }
+.pod-r { display: flex; align-items: center; gap: 6px; padding: 7px 6px; border-radius: 10px; break-inside: avoid; min-width: 0; }
+.pod-r > i { flex: none; width: 34px; font: 700 18px 'Space Grotesk'; font-style: normal; color: var(--dim); } .pod-r > span { flex: 1; min-width: 0; }
+.pod-r .pn { font-family: Inter; font-weight: 700; letter-spacing: 0; word-spacing: 0; font-size: 16.5px !important; line-height: 1.2; } .pod-r small { display: block; font: 500 14px/1.3 Inter; color: var(--dim); }
+.pod-r > b { flex: none; font: 700 21px 'Space Grotesk'; color: var(--led); } .pod-r.hi { background: color-mix(in srgb, var(--led) 16%, transparent); }
+.pod-a { grid-column: 1 / -1; font: 500 15px Inter; color: var(--dim); } .pod-a b { color: var(--ink); }
+
+/* Leaders · the rank race (15A) */
+.rrace { position: relative; margin: 6px 0 10px; } .rrace svg { display: block; } .rrace path, .rrace g { transition: opacity .15s; }
+.rr-t { position: absolute; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 14px; border-radius: 23px; cursor: default; white-space: nowrap; outline: none; }
+.rr-t b { font: 400 24px/1 'Bebas Neue'; letter-spacing: .02em; } .rr-t small { margin-left: auto; font: 600 14px 'Space Grotesk'; color: var(--dim); }
+.rr-t.lit { background: color-mix(in srgb, var(--ink) 9%, transparent); } .rr-t.mine { background: var(--led); color: var(--led-ink); } .rr-t.mine small { color: inherit; }
+
+/* Team v team · who's better, and by how much (14B) */
+.wb { margin: 14px 0 12px; } .wb-h { display: grid; grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1fr) 78px; align-items: center; margin-bottom: 10px; }
+.wb-h b { font: 400 29px/1.05 'Bebas Neue'; letter-spacing: .02em; } .wb-h .a { color: var(--led); text-align: right; padding-right: 150px; } .wb-h .b { color: var(--blue); padding-left: 150px; } .wb-h :is(img, .lgx):last-child { justify-self: end; margin: 0; }
+.wb-r { display: grid; grid-template-columns: 78px minmax(0, 1fr) 246px minmax(0, 1fr) 78px; align-items: center; height: 48px; border-radius: 10px; padding: 0 16px; } .wb-r:nth-child(even) { background: var(--tile2); }
+.wb-r .n { font: 700 20px 'Space Grotesk'; color: var(--dim); } .wb-r .n.b { text-align: right; } .wb-r .n.a.on { color: var(--led); } .wb-r .n.b.on { color: var(--blue); }
+.wb-r .pill2 { text-align: center; font: 700 15.5px/1.1 Inter; padding: 9px 8px; margin: 0 8px; border-radius: 18px; background: var(--tile); border: 1.5px solid var(--edge); } .wb-r .pill2 small { font: inherit; color: var(--dim); font-weight: 500; }
+.wb-b { display: flex; align-items: center; gap: 10px; min-width: 0; } .wb-b.a { flex-direction: row-reverse; } .wb-b i { display: block; height: 27px; border-radius: 7px; background: var(--led); } .wb-b.b i { background: var(--blue); }
+.wb-b b { font: 700 18px 'Space Grotesk'; white-space: nowrap; color: var(--led); } .wb-b.b b { color: var(--blue); }
+.meets.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+
+/* Players · the danger meter (12A): a box for each part of an innings */
+.dms { display: grid; gap: 14px; margin: 10px 0 16px; }
+.dm { display: flex; flex-direction: column; min-width: 0; padding-bottom: 16px; border-radius: 18px; background: var(--tile2); border: 1px solid var(--edge); overflow: hidden; text-align: center; }
+.dm.hot { background: var(--tile); border: 5px solid color-mix(in srgb, var(--c) 88%, #000); box-shadow: 0 5px 16px rgb(0 0 0 / .16); margin: -4px 0; }
+.dm-h { font: 400 28px/1 'Bebas Neue'; letter-spacing: .03em; padding: 14px 6px 12px; white-space: nowrap; }
+.dm-o { font: 400 28px/1 'Bebas Neue'; letter-spacing: .02em; margin: 20px 6px 0; }
+.dm-n { font: 700 60px/1 'Space Grotesk'; letter-spacing: -.02em; color: var(--c); margin: 12px 0 14px; }
+.dm-b { display: block; height: 13px; border-radius: 7px; background: var(--track); margin: 0 20px 10px; overflow: hidden; } .dm-b i { display: block; height: 100%; border-radius: 7px; }
+.dm-t { font: 500 15px/1.5 Inter; color: var(--dim); text-align: left; margin: 4px 20px 0; } .dm-t b { font-weight: 700; }
+
 /* My team · the form battery (8E): a row for each format, five cells in a case, the charge beside it */
 .batts { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 24px 26px; align-items: center; margin: 14px 0 6px; container-type: inline-size; }
 .batt-n .pn { display: block; line-height: 1; max-width: 190px; }

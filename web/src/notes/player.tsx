@@ -115,9 +115,14 @@ export function batKpiNote(b: Batting, scope: string): ReactNode {
 }
 
 export function formBatNote(b: Batting): ReactNode {
-  return <P>Every innings oldest first: each bar is the runs (green: 50 or more). The solid line is their average over the last
-    {" "}{b.form.window} innings (runs ÷ times out in them), drawn once there are {b.form.window}; the faint line is their average over
-    everything shown{b.form.overall != null ? <> ({f1(b.form.overall)})</> : null}. Point at a bar for the match.</P>;
+  return <>
+    <P>Every innings here as a building in a skyline, oldest on the left: as tall as the runs made. The lit gold towers are scores of 50
+      or more (a hundred is brighter, with a ★), pale ones 30 to 49, dark ones under 30. The three tallest are named; the seasons are
+      marked underneath. Towers close together mean a good run, a stretch of low roofs a lean one.</P>
+    <P>Point at a building for the match, the balls and the average over the last {b.form.window} innings (runs ÷ times out) at that moment;
+      click one to open its match. Over every innings shown they average{" "}
+      {b.form.overall != null ? <b>{f1(b.form.overall)}</b> : "–"}.</P>
+  </>;
 }
 
 export function compareNote(b: Batting): ReactNode {
@@ -151,10 +156,14 @@ export function howOutNote(s: Split | null | undefined, wickets = false): ReactN
   </>;
 }
 
-export function dangerNote(x: { shows?: string; key?: string }): ReactNode {
+export function dangerNote(x: { shows?: string; key?: string; dismissals?: number }): ReactNode {
   return <>
-    <P>The share of their dismissals in each band of scores (the bands fit the format) against every batter here: a big bar
-      early means they're vulnerable before they're set. ⭐ marks the band that matters most in this format.</P>
+    <P>One box for each part of an innings (the bands fit the format). The big number is the share of their dismissals that came there; the
+      two bars and the line under them set it against every batter here. Green is good: out cheaply less often than most, or past
+      fifty more often. Orange is a band where they get out more than most, and the red outline is the danger zone, the one under 50 where the gap is widest.</P>
+    <P>A gap only counts when it's bigger than chance would give{x.dismissals ? <> for {x.dismissals} dismissals</> : null} (and at least 3 points); the
+      rest are "about the same". With fewer than 10 dismissals no danger zone is named. ★ marks the band that matters most in T20 (20–49:
+      in, but out before fifty).</P>
     {here(x)}
   </>;
 }

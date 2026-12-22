@@ -20,7 +20,7 @@ _LOCK = threading.Lock()
 _CACHE: dict = {}
 
 
-def _lookup(career) -> dict:
+def lookup(career) -> dict:
     """{(player, section): team, (player, None): latest team, (player, "intl"): national side}, kept per career."""
     key = (id(career), len(career.matches))
     with _LOCK:
@@ -57,7 +57,9 @@ def _sections(data: dict, where: str) -> list[str]:
     return list(dict.fromkeys(secs))
 
 
-def _team(look: dict, name: str, secs: list[str]) -> str | None:
+def team_of(look: dict, name: str, secs: list[str]) -> str | None:
+    """The team a player last played for in the first of these competitions they played in, else their national side,
+    else their latest team."""
     for s in secs:
         t = look.get((name, s))
         if t:
@@ -95,11 +97,11 @@ def annotate(data, career, where: str):
             j = next((i for i, c in enumerate(cols) if c in PLAYER_COLUMNS), None)
             if j is not None and j not in set(x.get("num") or []):
                 if look is None:
-                    look = _lookup(career)
+                    look = lookup(career)
                 teams = []
                 for r in rows:
                     name = _clean_name(r[j]) if isinstance(r, list) and len(r) > j and r[j] is not None else ""
-                    teams.append(_team(look, name, local) if name else None)
+                    teams.append(team_of(look, name, local) if name else None)
                 if any(teams):
                     changed.update(who_col=j, who_teams=teams)
         for k, v in x.items():

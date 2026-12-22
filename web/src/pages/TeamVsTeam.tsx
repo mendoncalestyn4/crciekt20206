@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type TvtPage, remember } from "../api";
 import { Explain, FormatTicks, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { BatFirstSides } from "../kit/season";
-import { Grid, TapeBars, TeamBars, TwoScatter } from "../kit/teams";
+import { Grid, TeamBars, TwoScatter, WhoIsBetter } from "../kit/teams";
 import { dayY, NO_MATCHES } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -76,17 +76,19 @@ export function TeamVsTeam() {
                 <div className="kpis">{tl.figures.map((f) => <div key={f.k}><span>{f.k}</span><Num v={f.v} px={30} style={f.up ? { color: "var(--win)" } : undefined} /></div>)}</div></div>
               <div className="note">{tl.sub}</div>
             </Tile>)) : <Tile span={12}><Missing why={m.tiles} /></Tile>}
-          <Tile span={7} title="Tale of the tape">
-            {b.tape ? <><div className="plain"><b>{b.tape.verdict}</b></div><TapeBars rows={b.tape.rows} a={p.a} b={p.b} />
+          <Tile span={12} title="Tale of the tape" right="who's better, and by how much" note={b.tape ? <><p>One bar for each measure, pointing at the side that's better and as long as its lead: {p.a} to the left in gold,
+            {" "}{p.b} to the right in blue. The lead is a share of the lower figure (171 against 105 is 63% more); for a win % it's the difference in points. The figures themselves are at the two ends. For runs conceded per wicket and economy the lower figure
+            is the better one.</p><p>{p.a}'s biggest lead is at the top, {p.b}'s at the bottom. Here: {b.tape.shows}</p></> : undefined}>
+            {b.tape ? <><div className="plain"><b>{b.tape.verdict}</b></div><WhoIsBetter rows={b.tape.rows} a={p.a} b={p.b} />
               <Explain {...three(b.tape)} /></> : <Missing why={m.tape} />}</Tile>
-          <Tile span={5} title="Head to head" note={b.meetings && !b.meetings.none ? <><p>Every meeting between the two in this competition, newest first (the first 8, the rest a click away); click one for its scorecard.</p><p>Here: {b.meetings.line}</p></> : undefined}>
+          <Tile span={12} title="Head to head" note={b.meetings && !b.meetings.none ? <><p>Every meeting between the two in this competition, newest first (the first 8, the rest a click away); click one for its scorecard.</p><p>Here: {b.meetings.line}</p></> : undefined}>
             {!b.meetings ? <Missing why={m.meetings} /> : b.meetings.none ? <div className="plain"><T>{b.meetings.none}</T></div> : <>
               <div className="plain"><b><T>{b.meetings.line}</T></b></div>
-              <div className="meets">{b.meetings.rows.slice(0, 8).map((r) => (
+              <div className="meets two">{b.meetings.rows.slice(0, 8).map((r) => (
                 <Link key={r.id} to={`/matches/${r.id}${keep}`} className="meet"><b>{dayY(r.date)}</b>{r.stage ? ` · ${r.stage}` : ""} · {r.match}
                   <span className="how">{r.result}</span></Link>))}</div>
               {b.meetings.rows.length > 8 && (all
-                ? <div className="meets">{b.meetings.rows.slice(8).map((r) => (
+                ? <div className="meets two">{b.meetings.rows.slice(8).map((r) => (
                   <Link key={r.id} to={`/matches/${r.id}${keep}`} className="meet"><b>{dayY(r.date)}</b>{r.stage ? ` · ${r.stage}` : ""} · {r.match}
                     <span className="how">{r.result}</span></Link>))}</div>
                 : <button className="btn quiet" style={{ marginTop: 10 }} onClick={() => setAll(true)}>All {b.meetings.rows.length} meetings</button>)}</>}

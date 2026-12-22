@@ -115,7 +115,7 @@ export function EChart({ option, height, width, label }: { option: Option; heigh
     // bar or point that is one match (its data item says which: `match`) opens that match (every match clickable)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     c.on("click", (p: any) => {
-      const match = p.data && typeof p.data === "object" ? p.data.match : undefined;
+      const match = p.data && typeof p.data === "object" ? p.data.match : p.info?.match;   // (`info`: a name drawn on the chart)
       if (typeof match === "string" && match) { go.current(match); return; }
       const player = [p.value, p.name, p.seriesName].find((v) => typeof v === "string" && known.current.has(v));
       const ev = p.event?.event as MouseEvent | undefined;

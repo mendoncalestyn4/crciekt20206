@@ -6,6 +6,7 @@ import { dayY } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
 import { Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile } from "../kit/base";
+import { Podium, RankRaceChart } from "../kit/leadercharts";
 import { DotSpread, PaceBars, RankBars, RecordSteps, TimeLines } from "../kit/leaders";
 import { BestTable } from "../kit/match";
 import { StrengthPanel, Streaks } from "../kit/season";
@@ -73,7 +74,7 @@ export function StatByStat() {
     <>
       {head}
       <div className="grid">
-        <div className="intro">Pick a competition and a stat. The left chart ranks players on that one stat; the right chart shows where every qualifying player sits.</div>
+        <div className="intro">Pick a competition and a stat. The podium ranks players on that one stat; the chart under it shows where every qualifying player sits.</div>
         <Tile span={12} className="pickbar">
           <div className="drops">
             <Drop label="Competition" all={d.choices.map((c) => c.section)} on={d.ticked} set={(v) => set({ section: join(v) })} keepOne
@@ -121,11 +122,12 @@ export function StatByStat() {
           {d.found && <div className="plain" style={{ marginTop: 8 }}><T>{d.found}</T></div>}
         </Tile>}
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
-          {d.bars && <Tile span={6} title={d.bars.title} note={NL.sbsBars(d)}>
-            <RankBars rows={d.bars.rows} reference={d.bars.reference} decimals={d.bars.decimals} best={best} />
+          {d.bars && <Tile span={12} title={d.bars.title} right={best ? "the podium" : undefined} note={NL.sbsBars(d)}>
+            {best ? <Podium rows={d.bars.rows} reference={d.bars.reference} decimals={d.bars.decimals} />
+              : <RankBars rows={d.bars.rows} reference={d.bars.reference} decimals={d.bars.decimals} best={false} />}
             <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} />
           </Tile>}
-          {d.dots && <Tile span={6} title={d.dots.title} note={NL.sbsDots(d)}>
+          {d.dots && <Tile span={12} title={d.dots.title} note={NL.sbsDots(d)}>
             <DotSpread d={d.dots} best={best} />
             <Explain is_={d.dots.is_} best={d.dots.best} best_label={d.dots.best_label} best_id={d.dots.best_id} for_={d.dots.for_} />
             <ul className="keylist">{d.dots.explain.map(([k, s]) => <li key={s} className={k}><T>{s}</T></li>)}</ul>
@@ -331,6 +333,9 @@ export function Rankings() {
           {d.reigns && <Tile span={6} title="No. 1 reigns" right="newest first" note={NL.reigns(d)}><Grid t={d.reigns} />{d.reigns.note && <div className="note">{d.reigns.note}</div>}</Tile>}
         </>}
         {d.tab === d.tabs[2] && !d.none && <>
+          {d.race && <Tile span={12} title="The rank race" right={d.race.by === "season" ? "place by rating, season by season" : "place by rating, through the career"} note={NL.rankRace(d)}>
+            <RankRaceChart race={d.race} />
+            <Explain is_={d.race.is_} best={d.race.best} best_label={d.race.best_label} best_id={d.race.best_id} for_={d.race.for_} /></Tile>}
           {d.elo && <Tile span={5} title="Team ratings now" right="above or below 1500" note={NL.elo(d)}><SignedBars rows={d.elo.rows} />
             <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
           {d.lines && !Array.isArray(d.lines) && <Tile span={7} title="Ratings over time" right="every match moves both teams" note={NL.eloLines(d)}>

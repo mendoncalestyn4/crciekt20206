@@ -71,6 +71,7 @@ const INS_WORDS: Record<string, string> = {
   "Career arc": "career arc peak decline age curve",
   "First-innings lead": "first innings lead ahead behind follow on", "Series momentum": "series momentum 1-0 up come back lead",
   "Rain games": "rain dls duckworth lewis washed out no result weather", "Prediction record": "prediction predicted chances favourite accuracy right wrong calls",
+  "Month by month": "month monthly season calendar piles april may best worst month wins defeats", "Next landmark": "landmark milestone next 500 runs 50 wickets how far away closest round number",
 };
 const ANA_WORDS: Record<string, string> = {
   "Runs above expected": "runs above expected value", "Fair averages": "adjusted averages fair", "What wins games": "wins games decide factors",
@@ -205,7 +206,9 @@ export const FEATURES: Feature[] = [
     ["First-innings lead", "What a first-innings lead is worth: how often the side ahead won, by the size of the lead (multi-day)."],
     ["Series momentum", "How often a side 1–0 up (2–0, 2–1…) went on to win the series, by series length."],
     ["Rain games", "Rain-hit games: how many, how many the rain rule decided, who wins them and your record in them."],
-    ["Prediction record", "The site's chances against what happened, and how your match plans' calls went."]].map(([t, w]) => F("Insights", `Insights · ${t}`, w!, `Insights → ${t}`,
+    ["Prediction record", "The site's chances against what happened, and how your match plans' calls went."],
+    ["Month by month", "Any team's season as piles of matches: wins on top, defeats underneath, month by month, in every format."],
+    ["Next landmark", "How far each player is from the next 500 runs or 50 wickets, and about how many innings away."]].map(([t, w]) => F("Insights", `Insights · ${t}`, w!, `Insights → ${t}`,
       `/insights${t === "Is this total enough?" ? "" : `?tab=${encodeURIComponent(t!)}`}`, "insights " + (INS_WORDS[t!] ?? ""))),
   ...[["Runs above expected", "Each batter against the average batter in the same spot."],
     ["Fair averages", "Averages put on the same footing across conditions and opponents."],

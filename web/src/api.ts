@@ -251,7 +251,11 @@ export type Pair = { label: string; me: number | null; all: number | null; note?
 export type Split = { title?: string; rows: Bar[]; shows: string; for_: string };
 /** The three lines under a chart (design/CHART_LINES.md), written by the server; `shows` is the older second line. */
 export type Lines = { is_?: string; best?: string; best_label?: string; best_id?: string; shows?: string; for_?: string };
-export type FormT = { values: number[]; rolling: (number | null)[]; labels: string[]; ids?: string[]; window: number; overall: number | null; shows: string; for_: string };
+export type FormT = { values: number[]; rolling: (number | null)[]; labels: string[]; ids?: string[]; window: number; overall: number | null; shows: string; for_: string;
+  /** batting only: each innings' season, and the skyline's own sentence */
+  seasons?: string[]; tell?: string };
+/** A band of the danger meter: `state` against every batter there (server/playerpage.py _band_states). */
+export type Band = Pair & { state: "hot" | "more" | "safer" | "same" | "big" | "small" };
 /** The standard batting or bowling table: `first` is "section" or "season", every other column a number as printed. */
 export type RecordTableT = { cols: string[]; first: string; help: Record<string, string>; rows: Record<string, string | number | null>[] };
 export type PlayersLanding = {
@@ -267,7 +271,7 @@ export type Batting = {
   dry?: DrySpell[] | null;
   runs_from: { fours: number; sixes: number; running: number; n4: number; n6: number; shows?: string; for_?: string; empty?: boolean } & Lines;
   seasons: Split; how_out: Split | null;
-  danger: { key: string; rows: Pair[]; shows: string; for_: string } | null;
+  danger: { key: string; dismissals: number; rows: Band[]; shows: string; for_: string } | null;
   funnel: { rows: { mark: number; pct: number | null; all_pct: number | null; highlight: boolean }[]; extra: string; shows: string; for_: string } | null;
   season_table: RecordTableT;
   splits: { overall: number | null; stronger: string; rows: Split[] };
@@ -433,7 +437,7 @@ export type TeamBody = {
  *  seasons: the competition's own, or April-to-March years when several are ticked; played: the team's competitions. */
 export type TeamPage = { choices: TeamChoice[]; played?: string[]; page: { section: string; ticked: string[]; name: string; seasons: string[];
   season: string; team: string; venue: string; tab: string; tabs: string[]; head: TeamHead; body: TeamBody | null } | null };
-export type TapeRow = { label: string; a: number; b: number; at: string; bt: string; a_better: boolean; b_better: boolean };
+export type TapeRow = { label: string; a: number; b: number; at: string; bt: string; a_better: boolean; b_better: boolean; edge: number; gap: string };
 export type Dot = { player: string; team: string; x: number; y: number; note: string[] };
 export type TeamBarRow = { player: string; team: string; value: number; note: string[] };
 export type TvtBody = {
@@ -601,7 +605,12 @@ export type SeriesMarksPage = { groups: string[]; group: string; comps: string[]
     improved: { player: string; team: string; rise: number; now: string; before: string; before_label: string } | null } };
 
 // ---------------------------------------------------------------- stage 3: Leaders and records
-export type SbsBar = { player: string; team: string; value: number; text: string; hi: boolean; sub?: string; id?: string };
+export type SbsBar = { player: string; team: string; value: number; text: string; hi: boolean; sub?: string; id?: string;
+  /** Stat by stat only: the place (level ones share it), how far behind the leader, and the podium's own line */
+  place?: number; behind?: string; line?: string; badge?: string | null };
+/** Every team's place by rating at the end of each season (server/leaderspage.py _rank_race) */
+export type RankRaceT = { labels: string[]; by: "season" | "day"; of: number;
+  teams: { team: string; ranks: (number | null)[]; ratings: (number | null)[]; mine: boolean; follow: boolean }[] } & Explained;
 export type SbsDot = { title: string; x_label: string; y_label: string; line: "slope" | "flat"; value: number | null; better_below: boolean;
   decimals: number; points: { player: string; team: string; x: number; y: number; ranked: boolean; named: boolean; hi: boolean }[];
   explain: [string, string][] } & Explained;
@@ -642,7 +651,7 @@ export type RankingsPage = {
   players?: string[]; picked?: string[]; lines?: { player: string; points: { date: string; rating: number; rank: number }[] }[] |
     ({ teams: { team: string; points: { date: string; elo: number; id: string }[] }[] } & Explained);
   peaks?: { rows: SbsBar[] } & Explained; reigns?: NGrid; is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string;
-  teams?: string[]; elo?: { rows: SignedBar[] } & Explained; note?: string; units?: NGrid; team?: string;
+  teams?: string[]; elo?: { rows: SignedBar[] } & Explained; race?: RankRaceT | null; note?: string; units?: NGrid; team?: string;
   strength?: ({ rows: Strength[]; lanes: string[] } & Explained) | null;
   date?: string; first?: string; last?: string; ends?: { label: string; date: string }[];
 };
@@ -679,7 +688,12 @@ export type InsightsPage = {
   parts?: ({ title: string; sub: string; none?: string; rows?: SignedBar[] } & Partial<Three>)[]; note?: string;
   innings?: { rows: SignedBar[] } & Three; innings_none?: string; lead?: NGrid; lead_none?: string; follow?: NGrid; follow_none?: string;
   arc_none?: string; arc_charts?: ArcChart[]; arc_mine?: ArcTable; arc_top?: ArcTable; arc_note?: string;
-};
+  /** month by month: a side's season in piles of matches; `formats` it played, `ticked` the ones picked (none: every one) */
+  months?: { month: string; matches: Result[]; said: string }[]; formats?: string[]; ticked?: string[]; record?: string; unbeaten?: string;
+  /** next landmark: how far each player is from the next `step` runs or wickets here */
+  what_?: "runs" | "wickets"; order?: "most" | "closest"; step?: number; landmarks?: Landmark[]; land_none?: string; land_of?: number;
+} & Explained;
+export type Landmark = { player: string; team: string; total: number; innings: number; start: number; landmark: number; need: number; inns: number; closest: boolean };
 export type ArcPoint = { n: number; label: string; v: number; text: string; players: number };
 export type ArcChart = { id: string; title: string; sub: string; none?: string; lines: { name: string; points: ArcPoint[] }[] } & Partial<Three>;
 export type ArcRow = { player: string; team: string; what: string; seasons: number; own: string; usual: string; diff: string;

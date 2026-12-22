@@ -12,18 +12,19 @@ const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : n
 const defOf = (d: StatByStat) => d.statdef ? <p><b>{d.statdef.label}</b>: {d.statdef.definition} {d.statdef.note}</p> : null;
 
 export const sbsBars = (d: StatByStat): ReactNode => chartNote(d.bars,
-  <>Every player who qualifies with the picks above, ranked on this one stat; the {d.view === "Best" ? "best" : "worst"} {d.top === "all" ? "" : d.top} are drawn.
-    {d.bars?.reference != null ? " The dashed line is the average player here." : ""}{d.ticked.length > 1 ? " The competitions picked are counted together, each player measured against each competition's own average." : ""} Find
-    a player above to light up their bar.</>, defOf(d));
+  <>Every player who qualifies with the picks above, ranked on this one stat; the {d.view === "Best" ? "best" : "worst"} {d.top === "all" ? "" : d.top} are
+    drawn. {d.view === "Best" ? "The first three stand on the podium, with the innings the figure rests on; the others are listed with how far they are behind the leader. Players level on the figure share a place." : ""}
+    {d.bars?.reference != null ? (d.view === "Best" ? " The average player's figure is underneath." : " The dashed line is the average player here.") : ""}{d.ticked.length > 1 ? " The competitions picked are counted together, each player measured against each competition's own average." : ""} Find
+    a player above to light them up.</>, defOf(d));
 
 export const sbsDots = (d: StatByStat): ReactNode => d.dots && <>
   {d.dots.is_ ? <p>{d.dots.is_}</p> : null}
   <p>Each dot is one qualifying player: up is {d.dots.y_label.toLowerCase()}, across is {d.dots.x_label.toLowerCase()} (how much the figure rests on).
-    The dashed line is the average player; the shaded side is the better side. The coloured dots are the players ranked on the left.</p>
+    The dashed line is the average player; the shaded side is the better side. The coloured dots are the players ranked above.</p>
   {d.dots.shows ? <p>Here: {d.dots.shows}</p> : null}
 </>;
 
-export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figures of the players ranked on the left, the ranked figure in bold.
+export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figures of the players ranked above, the ranked figure in bold.
   {d.disc === "Batting" ? " Runs above avg: runs above what the average batter here would have made off the same balls." : " Runs saved: runs kept below the average bowler here, wickets above the usual counted in runs."}</>,
   d.table, extraOf(d.table));
 
@@ -104,6 +105,11 @@ export const reigns = (d: RankingsPage): ReactNode => gridNote("Every spell at N
 export const elo = (d: RankingsPage): ReactNode => chartNote(d.elo,
   <>Each team's rating (Elo) now, as its gap from the 1500 every team starts on (blue above, red below); the rating itself is in brackets. Hover a
     bar for matches played and the best it reached.</>, d.note ? <p>{d.note}</p> : null);
+
+export const rankRace = (d: RankingsPage): ReactNode => d.race ? chartNote(d.race,
+  <>Each line is a team's place by rating (Elo), {d.race.by === "season" ? "worked out at the end of every season; the last point is now" : "on days spread through the career; the last point is now"}. 1st is at the
+    top. It shows today's top ten{d.race.teams.some((x) => x.mine) ? " and your team, in bold gold with its place on the line" : ""}; places count every rated team ({d.race.of} now). Three rivals are coloured:
+    pick others with Teams above. Point at any team, or its name on the right, to follow it alone. The number beside a name is its rating now.</>) : null;
 
 export const eloLines = (d: RankingsPage): ReactNode => !Array.isArray(d.lines) && d.lines ? chartNote(d.lines,
   <>Each line is a team's rating (Elo) after every match it played; the 1500 line is where every team starts. Pick the teams to draw above; it
