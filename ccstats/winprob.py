@@ -20,7 +20,7 @@ import weakref
 import numpy as np
 import pandas as pd
 
-from .stats import counted, KIND
+from .stats import counted, KIND, never_began
 from .stats import a_an, poss, series_winners
 
 BAND = {"t20": 10, "one": 20, "multi": 30}  # runs either side of the lead counted as 'similar'
@@ -572,7 +572,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     col = col[col.innings_no == first.innings_no]
     big = stands[(stands.innings_no == first.innings_no)].sort_values("runs", ascending=False).head(1)
     top1 = bat[bat.innings_no == first.innings_no].sort_values("runs", ascending=False).head(1)
-    s = f"{first.team} made {tot(first)}"
+    s = "Not a ball was bowled" if never_began(first) else f"{first.team} made {tot(first)}"
     lead_by = (f", led by {poss(top1.player.iloc[0])} {top1.runs.iloc[0]}{'' if top1.out.iloc[0] else '*'}"
                if len(top1) and top1.runs.iloc[0] >= 30 else "")
     if len(col):
@@ -613,6 +613,9 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     for i in inn.iloc[1:].itertuples():
         t = bat[bat.innings_no == i.innings_no].sort_values("runs", ascending=False).head(1)
         lead = f", led by {poss(t.player.iloc[0])} {t.runs.iloc[0]}{'' if t.out.iloc[0] else '*'}" if len(t) and t.runs.iloc[0] >= 30 else ""
+        if never_began(i):          # (an abandoned game: the card lists the innings as 0/0 in 0 overs)
+            sents.append(f"{i.team} never got to bat.")
+            continue
         sents.append(f"{i.team} replied with {tot(i)}{lead}." if i.innings_no == 2 else f"{i.team} then made {tot(i)}{lead}.")
         if best and best[0] == int(i.innings_no):
             sents.append(best[1])

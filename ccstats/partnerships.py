@@ -142,6 +142,8 @@ def _all_stands(career) -> pd.DataFrame:
                                 did.runs.tolist(), did.out.tolist()):
         orders.setdefault((mid, no), []).append((p, int(x), bool(o)))
     batted = set(zip(bat.match_id.tolist(), bat.innings_no.tolist()))
+    # (an innings the scorecard lists that never began, an abandoned game's "0/0, 0 overs", has no stand: 23 December)
+    inn = inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]
     cols = [inn[c].tolist() for c in ("match_id", "innings_no", "team", "opposition", "runs", "all_out")]
     # each innings' shape (the order, the falls and the total) when the stands can be worked out from it
     shapes: dict = {}

@@ -648,6 +648,11 @@ def counted(k, one: str, many: str | None = None) -> str:
     return f"{k:,} {one if k == 1 else many}"
 
 
+def never_began(inns) -> bool:
+    """An innings the scorecard lists though not a ball of it was bowled: an abandoned game's "0/0, 0 overs"."""
+    return not (int(inns.balls) or int(inns.runs) or int(inns.wickets))
+
+
 def round_half(x: float, places: int = 1) -> float:
     """Rounded the way it's read: a 5 goes up (1.15 -> 1.2), where Python's round goes by the number as the computer
     stores it (1.15 is kept as 1.1499... so round gives 1.1). Found 18 December: a match rating of 0.9 + 0.25 showed

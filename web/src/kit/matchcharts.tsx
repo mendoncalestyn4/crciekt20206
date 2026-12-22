@@ -132,10 +132,11 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
 
 type Side = { team: string; stands: Stand[]; card: Card };
 
-/** The innings of both sides in one round (their 1st, or their 2nd), the side that batted first in the match on the left. */
+/** The innings of both sides in one round (their 1st, or their 2nd), the side that batted first in the match on the left;
+ *  an innings that never began (an abandoned game lists "0/0, 0 overs") is no side. */
 export function round(cards: Card[], stands: Stand[], n: number): Side[] {
   const first = cards[0]?.team;
-  return cards.filter((c) => (c.team_innings ?? 1) === n).sort((a, b) => Number(a.team !== first) - Number(b.team !== first))
+  return cards.filter((c) => (c.team_innings ?? 1) === n && (c.balls > 0 || c.runs > 0 || c.wickets > 0)).sort((a, b) => Number(a.team !== first) - Number(b.team !== first))
     .map((c) => ({ team: c.team, card: c, stands: stands.filter((s) => s.innings_no === c.innings_no) }));
 }
 

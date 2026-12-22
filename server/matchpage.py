@@ -218,8 +218,11 @@ def _two_sides(card: dict) -> dict:
         return {}
     first = cards[0]["team"]
     out: dict = {}
+    began = lambda c: bool(c["balls"] or c["runs"] or c["wickets"])   # noqa: E731  (an abandoned game lists 0/0, 0 overs)
     for n in sorted({int(c.get("team_innings") or 1) for c in cards}):
-        two = sorted((c for c in cards if int(c.get("team_innings") or 1) == n), key=lambda c: c["team"] != first)
+        here = sorted((c for c in cards if int(c.get("team_innings") or 1) == n), key=lambda c: c["team"] != first)
+        two = [c for c in here if began(c)]
+        never = "".join(f"; {c['team']} never got to bat" for c in here if not began(c)) if two else ""
         st = {c["team"]: {x["wicket"]: x for x in card["stands"] if x["innings_no"] == c["innings_no"]} for c in two}
         name = [c["team"] for c in two]
         big = max(((x["runs"], -x["wicket"], t, x) for t in name for x in st[t].values()), key=lambda q: q[:2], default=None)
@@ -245,14 +248,14 @@ def _two_sides(card: dict) -> dict:
                     f"{x if won[x] > won[y] else y} won {'the one partnership' if both == 1 else f'{max(won.values())} of the {both} partnerships'} both sides had")
             face += f"; the biggest was {said_big}"
         else:
-            face = f"the biggest was {said_big}" if big else ""
-        race = ""
+            face = f"the biggest was {said_big}{never}" if big else "not a ball was bowled"
+        race = "not a ball was bowled"
         if len(two) == 2:
             race = (f"{name[0] if gap[1] > 0 else name[1]} were {abs(gap[1])} run{'' if abs(gap[1]) == 1 else 's'} ahead at "
                     f"{gap[0]} down, the widest gap" if gap else "never apart at the same number of wickets down")
             race += f"; {name[0]} finished on {two[0]['total_text']}, {name[1]} on {two[1]['total_text']}"
         elif two:
-            race = f"{name[0]} finished on {two[0]['total_text']}"
+            race = f"{name[0]} finished on {two[0]['total_text']}{never}"
         outs = [(b_["runs"], c["team"], b_) for c in two for b_ in c["bat"] if b_["out"]]
         top = max(outs, key=lambda q: q[0], default=None)
         fell = f"{top[2]['player']}, out for {top[0]} ({top[2]['how_out']}), {top[1]}" if top else "nobody was out"
@@ -268,7 +271,7 @@ def _two_sides(card: dict) -> dict:
 
 
 def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
-    """Wicket by wicket: every innings as a climbing bar per wicket (the score at the fall, the stand, who was in),
+    """Wicket by wicket: every innings as a climbing line, a dot a wicket (the score at the fall, the stand, who was in),
     the par (the usual score at each wicket in the section) and the biggest stand."""
     st = PT.stands(career, [mid])
     out = []
@@ -297,8 +300,7 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
                f"{b.team}, {b.runs / max(tot, 1) * 100:.0f}% of their runs in the match.")
         best = f"{b.runs}{'*' if b.unbroken else ''} for the {n}{PT.suffix(n)} wicket{who} ({b.team})"
     return dict(innings=out, par=par, section=row.section, shows=big,
-                is_="Each wicket as a bar climbing from the score when that stand began to the score when it fell, innings by "
-                    "innings.", best_label="Biggest stand", best=best,
+                is_="Every innings as a line climbing from the score at one wicket to the score at the next.", best_label="Biggest stand", best=best,
                 for_="Shows how each innings was built and where it fell apart, wicket by wicket.")
 
 
@@ -345,7 +347,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
                  ("The stakes", x.stakes), ("Big moments", x.show), ("A shock result", x.shock)]
         ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and what each of "
                                "its six parts gave.",
-                               SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.1f} of the {x.rating:.1f}",
+                               SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.{1 if v >= 1 else 2}f} of the {x.rating:.1f}",
                                             minimum=lambda _, v: v > 0) or "nothing stood out",
                                "Finds the games worth reliving, and says what made them.", "Counted most")
     bat = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]

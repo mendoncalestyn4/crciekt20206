@@ -2102,7 +2102,7 @@ their columns out of line (renamed, and `tests/test_styles.py` catches the whole
 Older ones the last checks turned up on 23 December, each with a check for its whole kind:
 - **"Save picture"** broke titles and names over two lines at the site's 90% ("by 87 / runs") and left out what the style
   sheet draws. The copy is now laid out at the page's own size. `test_a_saved_picture_is_the_tile_as_it_looks` lays each
-  saved tile over the page itself (every chart tile of thirteen pages and tabs, at two sizes; the rest in the weekly run).
+  saved tile over the page itself (every chart tile of four pages on every run, of twelve pages and tabs at two sizes in the weekly run).
 - **"1 matches", "1 wickets", "1 stands"** in 44 places on a career's first matches: one shared rule (`counted` on the server,
   `plural` on the pages). `tests/test_small_careers.py` reads every answer of tiny careers; weekly, every test scorecard as
   a career of its own (all 56 clean).

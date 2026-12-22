@@ -28,8 +28,12 @@ export function howOf(sum: string, innings?: number | null): string {
 }
 
 /** A player or team name in Bebas Neue. */
+/** A name's words, a hyphened one kept whole: "Tour matches · First-class" turns its line before First-class, never
+ *  inside it (where a line may turn at a hyphen). */
+export const whole = (p: string): ReactNode => (/\S-\S/.test(p) ? p.split(/(\s+)/).map((w, i) => (w.includes("-") ? <span key={i} style={{ whiteSpace: "nowrap" }}>{w}</span> : w)) : p);
+
 export function Name({ p, px, style }: { p: string; px: number; style?: CSSProperties }) {
-  return <span className="pn" style={{ fontSize: ts(px), ...style }}>{p}</span>;
+  return <span className="pn" style={{ fontSize: ts(px), ...style }}>{whole(p)}</span>;
 }
 
 /** A player's name: tapping it opens the player menu (their page, batting, bowling, story; shell/PlayerMenu.tsx).

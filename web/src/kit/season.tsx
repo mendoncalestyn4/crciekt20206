@@ -8,6 +8,8 @@ import { useTheme } from "../theme";
 import { useShell } from "../shell/Shell";
 import { Lamp, Logo, MatchLink, Name, Num, PName } from "./base";
 import { FormLine, StrengthDots } from "./charts";
+import { floor } from "./look";
+import { useFonts, wide } from "./measure";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pct = (w: number, n: number) => (n ? `${rnd((w / n) * 100)}%` : "–");
@@ -149,10 +151,13 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // a cell at least 46px wide, and wide enough for its longest label (16 December: "CSA One-Day D1" ran into the next
-  // cells on the owner's save): about 7px a letter at this size
-  const label = Math.max(0, ...rs.map((r) => Math.max(fmtOf(r.section).length, ab(r.opp).length)));
-  const cell = Math.max(52, Math.ceil(label * 7.2) + 12);
+  // a cell wide enough for its longest label (16 December: "CSA One-Day D1" ran into the next cells on the owner's save),
+  // measured at the size the labels have on this page: they never go under 12 pixels on screen, so at the site's 70%
+  // they take more of its width (23 December: the dates ran into each other)
+  useFonts();
+  const px = Math.max(floor(), 11);
+  const label = Math.max(0, ...rs.flatMap((r) => [fmtOf(r.section), ab(r.opp), day(r.date)].map((x) => wide(x, px, 600))));
+  const cell = Math.max(52, Math.ceil(label) + 8);
   const cols = Math.max(1, Math.min(rs.length, Math.floor((w + 6) / cell) || rs.length));
   useLayoutEffect(() => {   // each bracket spans exactly its matches' lamps, a piece on each line they're on
     const el = strip.current;

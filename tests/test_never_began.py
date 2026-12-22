@@ -1,0 +1,85 @@
+"""An innings the scorecard lists though not a ball of it was bowled (an abandoned game prints "0 wkts, 0 overs"). Found
+looking at the 15 new charts on the owner's save, 23 December (29 such games): the side "replied with 0/0", it had a
+partnership of 0* that "can't tell who" and lost the partnerships 1-0, and the race drew it a line along the floor."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from ccstats import partnerships as PT
+from ccstats.loader import Career
+from server import matchpage as MP
+
+SEP, RULE = "*" * 60, "-" * 60
+CARD = Path(__file__).parent / "fixtures" / "16_may_2026-klk_v_gjt_ipl.txt"
+
+
+def unbegun(team: str, xi: list[str]) -> list[str]:
+    """A side's innings as the game prints it when it never began."""
+    return [f"{team} - 1st Innings              R    B    4s  6s", RULE, *[f"{p:<16}" for p in xi], RULE,
+            "Extras:                                   0", "TOTAL: (0 wkts, 0 overs)                  0", "", SEP, "",
+            "                O      D     R      W     Econ", RULE, RULE, "Fall of Wickets:", "", "", "", SEP]
+
+
+XI = ["A Rahane", "S Narine", "R Raghuvanshi", "R Ravindra", "A Roy", "R Singh", "R Powell", "V Arora", "U Malik", "V C'avarthy", "H Rana"]
+
+
+@pytest.fixture(scope="module")
+def one_side():
+    """Gujarat batted, then the rain came: Kolkata's innings is on the card, not a ball of it bowled."""
+    lines = CARD.read_text(encoding="utf-8").splitlines()
+    cut = lines.index(SEP, 30)                       # after Gujarat's innings and Kolkata's bowling
+    text = "\n".join([*lines[:cut], SEP, SEP, "", *unbegun("Kolkata Knight Riders", XI), "Match abandoned", SEP, ""])
+    return Career.build("Rain", [("rain.txt", text.encode())])
+
+
+@pytest.fixture(scope="module")
+def nobody():
+    """Abandoned before a ball was bowled."""
+    text = "\n".join([SEP, "Gujarat Titans v Kolkata Knight Riders", "Indian Premier League - 20 May 2026", SEP, "",
+                      *unbegun("Gujarat Titans", XI), "Match abandoned", SEP, ""])
+    return Career.build("No ball", [("noball.txt", text.encode())])
+
+
+def page(c):
+    mid = c.matches.match_id.iloc[0]
+    d = MP.page(c, mid, ["Kolkata Knight Riders"], {})
+    return mid, d, json.loads(json.dumps(d, default=str))
+
+
+def test_a_side_that_never_batted_has_no_stand_and_no_reply(one_side):
+    mid, d, _ = page(one_side)
+    assert len(one_side.innings) == 2 and one_side.innings.balls.min() == 0
+    st = PT.stands(one_side, [mid])
+    assert set(st.team) == {"Gujarat Titans"} and len(st) >= 2
+    said = d["report"]
+    assert "Kolkata Knight Riders never got to bat." in said and "replied" not in said and "0/0" not in said
+    two = d["two_sides"]["1"]
+    for part in ("face", "race"):
+        assert two[part]["best"].endswith("; Kolkata Knight Riders never got to bat"), two[part]
+        assert "0/0" not in two[part]["best"] and " won " not in two[part]["best"]
+    assert two["fell"]["best"].endswith("Gujarat Titans")
+    # the race has a line for Gujarat only (the page leaves out an innings without a stand)
+    steps = {i["team"]: len(i["steps"]) for i in d["wickets"]["innings"]}
+    assert steps["Kolkata Knight Riders"] == 0 and steps["Gujarat Titans"] >= 2
+
+
+def test_a_game_without_a_ball_says_so(nobody):
+    mid, d, _ = page(nobody)
+    assert PT.stands(nobody, [mid]).empty
+    assert d["report"].startswith("Not a ball was bowled. ") and "0/0" not in d["report"]
+    two = d["two_sides"]["1"]
+    assert two["face"]["best"] == two["race"]["best"] == "not a ball was bowled" and two["fell"]["best"] == "nobody was out"
+    assert not any(i["steps"] for i in d["wickets"]["innings"]) and d["wickets"]["best"] == ""
+
+
+def test_what_counted_most_reads_as_the_meter_does(one_side):
+    """The meter says "+0.25" for a part under one point; the line under it said "0.2 of the 0.3"."""
+    from pathlib import Path as P
+    src = (P(__file__).resolve().parent.parent / "server" / "matchpage.py").read_text(encoding="utf-8")
+    assert "{v:.{1 if v >= 1 else 2}f} of the" in src
+    ts = (P(__file__).resolve().parent.parent / "web" / "src" / "kit" / "matchcharts.tsx").read_text(encoding="utf-8")
+    assert "p.v >= 1 ? f1(p.v) : f2(p.v)" in ts

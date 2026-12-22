@@ -191,7 +191,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
   const [i, setI] = useState(0);
   const n = nth(m), c = m.cards[i];
   if (!c) return <Missing why="This match has no innings." />;
-  const opp = m.cards.find((x) => x.team !== c.team)?.team ?? "";
+  const opp = c.team === m.home ? m.away : m.home;
   const stars = starsOf(c);
   const pom = m.pom?.player ?? "";
   const mark = (p: string) => <>{stars.has(p) && <span className="star" title="The best in this innings">★</span>}
@@ -221,7 +221,8 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
               <tr><td><span className="pn" style={{ fontSize: ts(21) }}>Total</span><div className="how">{c.length ?? `${c.overs} over${String(c.overs) === "1" ? "" : "s"}`} · {c.extras_text ?? `extras ${c.extras}`}</div></td>
                 <td className="r" colSpan={5}><Num v={sc_(c)} px={34} /></td></tr></tbody></table>
           {dnb.length > 0 && <div className="note">Did not bat: {dnb.join(", ")}{dnb.includes(pom) ? " (🏆 the player of the match)" : ""}</div>}
-          <div className="note">Fall of wickets (the stand in brackets): {falls.join(", ") || "none"}</div>
+          {/* (each fall kept whole: "5-74 (+19)" never turns its line at the hyphen) */}
+          <div className="note">Fall of wickets (the stand in brackets): {falls.length ? falls.map((x, k) => <span key={x}><span style={{ whiteSpace: "nowrap" }}>{x}{k < falls.length - 1 ? "," : ""}</span>{" "}</span>) : "none"}</div>
         </Tile>
         <Tile span={5} title={`Bowling · ${opp}`} note={<p>The bowling card as printed: each bowler's {balls ? "balls" : "overs"}, {dots ? "dot balls (a T20 card has no maidens)" : "maidens"}, runs, wickets and economy (runs per over). ★ the best bowler of the innings; 🏆 the player of the match, shaded where they earned it.</p>}>
           <table className="c"><thead><tr><th>Bowler</th><th className="r">{balls ? "B" : "O"}</th><th className="r" title={dots ? "Dot balls" : "Maidens"}>{dots ? "0s" : "M"}</th><th className="r">R</th><th className="r">W</th><th className="r">Econ</th></tr></thead>
@@ -236,12 +237,12 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
           for that wicket and the two batters. The bigger one of the two is bright with a ★; the box in the middle counts who won more of them. * still together at the end.</p>
           <p>≈ marks the most likely pair: the scorecard gives the score at each wicket but not who was out, so where several pairs fit, the runs and balls of each batter say which is likeliest
           (point at the bar for how sure). Where no pair is likely enough, it says who it could have been.</p></>}>
-          <FaceToFace sides={two} mine={mine} first={first} second={second} />
-          <div className="note">★ the bigger stand of the two · * still together at the end{two.some((s) => s.stands.some((x) => x.likely)) ? " · ≈ the most likely pair (the scorecard doesn't say who was out at each wicket)" : ""}</div>
+          {two.length ? <FaceToFace sides={two} mine={mine} first={first} second={second} /> : <Missing why="Not a ball was bowled." />}
+          <div className="note">{two.length > 1 ? "★ the bigger stand of the two · " : ""}* still together at the end{two.some((s) => s.stands.some((x) => x.likely)) ? " · ≈ the most likely pair (the scorecard doesn't say who was out at each wicket)" : ""}</div>
           {say && <Explain {...say.face} />}
         </Tile>
         <Tile span={12} title="How they got out, and who" right={two.some((s) => s.card.wickets > 0) ? "inside: how · outside: who, and how many" : undefined} note={<p>Inside: this round's wickets by how they fell, as the scorecard prints each dismissal, with the number of wickets in the middle. Outside: every batter who got out, reaching out as far as the runs they had made, with who got them. The biggest wicket of each innings has a dark edge.</p>}>
-          <TwoRings sides={two} mine={mine} first={first} second={second} />
+          {two.length ? <TwoRings sides={two} mine={mine} first={first} second={second} /> : <Missing why="Not a ball was bowled." />}
           {say && <Explain {...say.fell} />}
         </Tile>
       </div>

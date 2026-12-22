@@ -120,7 +120,7 @@ export function MatchView() {
   const first = m.cards[0]?.team ?? d.home, second = first === d.home ? d.away : d.home;
   const rounds = [...new Set(m.cards.map((c) => c.team_innings ?? 1))].sort((a, b) => a - b);
   const roundOf = (n: number) => { const no = new Map(m.cards.map((c) => [c.innings_no, c.team_innings ?? 1]));
-    return d.wickets.innings.filter((i) => no.get(i.innings_no) === n).sort((a, b) => Number(a.team !== first) - Number(b.team !== first)); };
+    return d.wickets.innings.filter((i) => no.get(i.innings_no) === n && i.steps.length).sort((a, b) => Number(a.team !== first) - Number(b.team !== first)); };
   return (
     <>
       <Head title="Matches" crumb={d.kicker} chips={TABS} on={tab} onChip={setTab} />
@@ -212,7 +212,7 @@ export function MatchView() {
           {rounds.map((n) => { const inns = roundOf(n); return (
             <Tile span={12} key={n} title={`The race, wicket by wicket${rounds.length > 1 ? ` · ${ord(n)} innings` : ""}`} right={inns.length > 1 ? "both innings on one chart" : undefined}
               note={<p>Both sides' score at the fall of each wicket on one chart (the card has no overs, so wickets are the clock): the higher line was ahead with the same wickets down, and where the gap was widest it is marked. * not all out. The grey dashed line is the usual score at each wicket in {d.wickets.section}. Point at a wicket for the stand and who was in.</p>}>
-              {inns.some((i) => i.steps.length) ? <RaceChart inns={inns} par={d.wickets.par} mine={career?.my_teams ?? []} first={first} second={second} /> : <Missing why="No wickets fell and no stand to show." />}
+              {inns.some((i) => i.steps.length) ? <RaceChart inns={inns} par={d.wickets.par} mine={career?.my_teams ?? []} first={first} second={second} /> : <Missing why="Not a ball was bowled." />}
               {d.two_sides?.[String(n)] && <Explain {...d.two_sides[String(n)]!.race} />}
             </Tile>); })}
           <Tile span={12} title="How to read it" note={<p>How to read the wicket-by-wicket charts above, and where the usual score comes from.</p>}>
