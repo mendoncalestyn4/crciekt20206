@@ -74,7 +74,7 @@ check that catches its whole kind on every page, on Windows too.
 | 40 ⭐ | **My own eyes.** I look at a screenshot of every page. | Anything odd a robot can't judge | long |
 | 41 | **Screenshots compared.** Every page before and after each fix, pixel by pixel. | A fix that breaks something else | medium |
 | 42 ⭐ | **What's drawn is what was sent.** Every number on the screen, hover boxes too, against the figures the page was given. | A chart that draws a wrong bar | medium |
-| 43 | **Readable everywhere.** Every word's colour against its background in all 32 looks (every national side's and the night look), nothing under 12 pixels. | Faint or tiny words | medium |
+| 43 | **Readable everywhere.** Every word's colour against its background in all 32 looks (every national side's and the night look), nothing under 12 pixels. (Known already: the 12-pixel floor holds at 100% and 90%; at 80% and 70% ordinary words are 10 to 11.9 pixels, as everything there is evenly smaller. Say if they should stop shrinking at 12.) | Faint or tiny words | medium |
 | 44 ⭐ | **Charts squeezed and stretched.** Every chart at 12 widths from a small laptop to a big screen. | Labels on top of each other | medium |
 | 45 ⭐ | **Charts with extreme numbers.** One match, 900 innings, a score of 400, all out for 0, everything level. | A chart that only works on normal numbers | medium |
 | 46 | **Colour-blind eyes.** Every chart seen as the three kinds of colour blindness see it. | Two sides that look the same | short |

@@ -472,13 +472,14 @@ def unlike(shot: bytes, saved: Path) -> float:
 
 
 SAVED = ["/", "/matches/MID", "/matches/MID?view=scorecard", "/teams/vs?a=India&b=England"]
+RATINGS = "/leaders/rankings?tab=Team ratings&section=ODIs"
 
 
 @pytest.mark.parametrize("size,screen,paths", [
     (90, 1, SAVED),
-    pytest.param(100, 1, [*SAVED, "/matches/MID?view=wickets", "/players/S Gill", "/teams", "/statbystat", "/rankings"], marks=pytest.mark.weekly),
-    pytest.param(90, 1, ["/matches/MID?view=wickets", "/players/S Gill", "/teams", "/statbystat", "/rankings", "/insights?tab=Month by month",
-                         "/insights?tab=Next landmark", "/season?tab=Series tracker"], marks=pytest.mark.weekly)])
+    pytest.param(100, 1, [*SAVED, "/matches/MID?view=wickets", "/players/S Gill", "/teams", "/leaders", RATINGS], marks=pytest.mark.weekly),
+    pytest.param(90, 1, ["/matches/MID?view=wickets", "/players/S Gill", "/teams", "/leaders", RATINGS, "/insights?tab=Month by month",
+                         "/insights?tab=Next landmark", "/seasons/season?tab=Series tracker"], marks=pytest.mark.weekly)])
 def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, screen, paths):
     """Found checking the 15 charts (23 December): at the site's 90% a saved picture broke titles and names over two
     lines ("by 87 / runs", "R / MALONEY") and left out what the style sheet draws (a scoreboard's legs, a battery's
@@ -493,7 +494,7 @@ def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, 
             pg.goto(live.url(path.replace("MID", mid)), wait_until="networkidle")
             pg.wait_for_selector("body[data-ready='1']", timeout=60000)
             pg.wait_for_timeout(700)
-            tiles = pg.locator(".t:has([data-chart])")
+            tiles, before = pg.locator(".t:has([data-chart])"), seen
             for i in range(tiles.count()):
                 t = tiles.nth(i)
                 if not t.is_visible() or not t.locator("> .savepic").count():
@@ -509,6 +510,7 @@ def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, 
                 seen += 1
                 if (off := unlike(shot, f)) > 0.3:
                     bad.append((path, name, off))
+            assert seen > before, f"no chart on {path}: is that still its address?"
     finally:
         pg.close()
         live.request("/api/program", json.dumps({"action": "size", "size": 90}).encode(), "application/json")
