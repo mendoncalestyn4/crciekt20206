@@ -198,12 +198,13 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
             if not (np.isfinite(va) and np.isfinite(vb)):
                 continue
             top = max(abs(va), abs(vb)) or 1
-            a_better = bool(va != vb and ((better == "high") == (va > vb)))
-            b_better = bool(va != vb and not a_better)
+            lead = _edge(label, fmt(va, d), fmt(vb, d))      # (two figures that read the same are level: nobody's better by a hair)
+            a_better = bool(lead["edge"] and ((better == "high") == (va > vb)))
+            b_better = bool(lead["edge"] and not a_better)
             a_wins += a_better
             b_wins += b_better
             got.append(dict(label=label, a=va / top, b=vb / top, at=fmt(va, d), bt=fmt(vb, d), a_better=a_better,
-                            b_better=b_better, **_edge(label, fmt(va, d), fmt(vb, d))))
+                            b_better=b_better, **lead))
         verdict = (f"Level: {counted(a_wins, 'measure')} each." if a_wins == b_wins else
                    f"{a if a_wins > b_wins else b} come out ahead on {max(a_wins, b_wins)} of {a_wins + b_wins} measures.")
         # the biggest lead of the first side at the top, the other side's biggest at the bottom (22 December: 14B)

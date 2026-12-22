@@ -586,7 +586,39 @@ def series_winner(winner, result_type, tiebreak_winner) -> str:
 
 def series_winners(matches) -> list:
     """series_winner for each row of a matches table, in order."""
-    return [series_winner(w, r, t) for w, r, t in zip(matches.winner, matches.result_type, matches.tiebreak_winner)]
+    none = [""] * len(matches)        # (a table without these columns, as some are made by hand: the winners as they are)
+    return [series_winner(w, r, t) for w, r, t in zip(matches.winner, matches.get("result_type", none), matches.get("tiebreak_winner", none))]
+
+
+def series_score(matches, team) -> tuple[int, int, int]:
+    """(won, lost, the rest) for `team` in these matches of a series, as cricket counts one (series_winner). Every
+    function that says a series score counts it here or with series_winners, never from the matches' own winners
+    (tests/test_series_super_over.py reads the code for that): on 19 December the rule went into six places and ten
+    more were missed, among them the last series against a side, the goals and the Hall of fame's first series win."""
+    who = series_winners(matches)
+    won = who.count(team)
+    lost = sum(w not in ("", team) for w in who)
+    return won, lost, len(who) - won - lost
+
+
+def left_in_series(matches) -> int:
+    """How many matches of a series are still to come after these, from what the cards say ("2nd ODI (of 3)": 1); 0 when
+    no card says. (Only the series a side's latest match belongs to can still be going on: with a later one played, the
+    rest simply isn't here.)"""
+    if "series_match_no" not in matches or "series_length" not in matches:
+        return 0
+    no, of = pd.to_numeric(matches.series_match_no, errors="coerce").max(), pd.to_numeric(matches.series_length, errors="coerce").max()
+    return max(0, int(of) - int(no)) if pd.notna(no) and pd.notna(of) else 0
+
+
+def rest_said(matches) -> str:
+    """The matches of a series that nobody won, each as what it was: "1 drawn", "1 tied, 2 no result"; "" with none (a
+    washed-out one-day game was said as "drawn", 23 December)."""
+    n = {"drawn": 0, "tied": 0, "no result": 0}
+    for w, r in zip(series_winners(matches), matches.get("result_type", [""] * len(matches))):
+        if not w:
+            n["drawn" if r == "draw" else "tied" if r == "tie" else "no result"] += 1
+    return ", ".join(f"{v} {k}" for k, v in n.items() if v)
 
 
 def poss(name) -> str:

@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import type { MyTeam, Result } from "../api";
 import { poss } from "./common";
+import { seriesPlaces } from "../kit/teamcharts";
 import { f1, rnd, plural } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
@@ -158,7 +159,7 @@ export function tugNote(d: MyTeam): ReactNode {
   return <>
     <P>Your latest series, against {t.opp}, as TV shows it when a series ends: the score in the middle, the {t.story.complete ? "winners ringed in gold" : "side ahead lit up"},
       and who was at home. Under it, every match: both totals (the winner's line lit), the margin, the series score after it, and ★ the player of
-      the match with what they did. Click a result to open its match.{t.story.complete ? null : " Matches still to come wait for their score."}</P>
+      the match with what they did. Click a result to open its match.{seriesPlaces(t).left ? " Matches still to come wait for their score." : null}{seriesPlaces(t).missing ? " A match whose scorecard isn't in the folder keeps its place, so the score may be short of it." : null}</P>
     <P>Along the bottom, the most runs and the most wickets in the series (both sides), and the player of the series: the most impact
       over it (runs, plus each wicket worth what a wicket usually costs here), the same pick as on the Competitions and Stories pages.</P>
   </>;

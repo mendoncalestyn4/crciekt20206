@@ -109,7 +109,7 @@ export const elo = (d: RankingsPage): ReactNode => chartNote(d.elo,
 export const rankRace = (d: RankingsPage): ReactNode => d.race ? chartNote(d.race,
   <>Each line is a team's place by rating (Elo), {d.race.by === "season" ? "worked out at the end of every season; the last point is now" : "on days spread through the career; the last point is now"}. 1st is at the
     top. It shows today's top ten{d.race.teams.some((x) => x.mine) ? " and your team, in bold gold with its place on the line" : ""}; places count every rated team ({d.race.of} now). Three rivals are coloured:
-    pick others with Teams above. Point at any team, or its name on the right, to follow it alone. The number beside a name is its rating now.</>) : null;
+    pick others with Teams to draw above (one from below the top ten gets a line underneath). Point at any team, or its name on the right, to follow it alone. The number beside a name is its rating now.</>) : null;
 
 export const eloLines = (d: RankingsPage): ReactNode => !Array.isArray(d.lines) && d.lines ? chartNote(d.lines,
   <>Each line is a team's rating (Elo) after every match it played; the 1500 line is where every team starts. Pick the teams to draw above; it

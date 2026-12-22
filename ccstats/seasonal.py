@@ -12,7 +12,7 @@ import pandas as pd
 
 from . import records as RC
 from .players import innings, kind_of_ids, spells
-from .stats import counted, bars_for, counts_fielding
+from .stats import counted, bars_for, counts_fielding, rest_said, series_score
 
 # --------------------------------------------------------------------------- #
 # 104 · record timeline
@@ -526,9 +526,10 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
         sg = sg[sg.team == team].sort_values("no")
         if mid in set(sg.match_id):
             sg = sg[sg.no <= int(sg[sg.match_id == mid].no.iloc[0])]
-        w_, l_, d_ = int((sg.outcome == "W").sum()), int((sg.outcome == "L").sum()), int((sg.outcome == "D").sum())
+        there = m[m.match_id.isin(set(sg.match_id))]
+        w_, l_, _ = series_score(there, team)
         length = int(r.series_length) if pd.notna(r.series_length) else len(sg)
-        out["series"] = dict(won=w_, lost=l_, drawn=d_, played=len(sg), length=length, opponent=out["opponent"])
+        out["series"] = dict(won=w_, lost=l_, rest=rest_said(there), played=len(sg), length=length, opponent=out["opponent"])
     # first-innings lead in a multi-day game
     if kind == "multi":
         inn = career.innings[career.innings.match_id == mid]
@@ -644,7 +645,7 @@ def _series_won(t: pd.DataFrame) -> dict:
         if pd.notna(length) and len(g) < int(length):
             continue                     # still being played
         a, b = g.home.iloc[0], g.away.iloc[0]
-        wa, wb = int((g.winner == a).sum()), int((g.winner == b).sum())
+        wa, wb, _ = series_score(g, a)
         if wa != wb:
             w = a if wa > wb else b
             won[w] = won.get(w, 0) + 1

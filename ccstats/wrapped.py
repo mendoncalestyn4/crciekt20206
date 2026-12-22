@@ -11,6 +11,7 @@ from . import analysis as A
 from . import excitement as X
 from . import mvp as MV
 from . import partnerships as PS
+from .stats import left_in_series, series_score
 
 SLIDES = ["record", "runs", "wickets", "score", "bowling", "stand", "streak", "win", "game", "player"]
 
@@ -108,8 +109,8 @@ def career_wrapped(career, team: str, section: str = "", ratings_for=None) -> di
     top = None
     for sid, g in mine[mine.series_id != ""].groupby("series_id"):
         opp = g.away.iloc[0] if g.home.iloc[0] == team else g.home.iloc[0]
-        w, l = int((g.winner == team).sum()), int((g.winner == opp).sum())
-        if w <= l:
+        w, l, _ = series_score(g, team)
+        if w <= l or left_in_series(g) >= w - l:      # (1–0 up with two to play isn't a series won)
             continue
         key = (w - l, w)
         if top is None or key > top[0]:

@@ -450,8 +450,9 @@ def _series_games(career, ids) -> pd.DataFrame:
                 dead = wins[t] > wins[o] + left or wins[o] > wins[t] + left
                 decider = not dead and left == 1 and wins[t] == wins[o] and length > 1  # level, one to play
                 row = first_row[(mid, t)]
+                counts = "W" if (mid, t) in won else "L" if (mid, o) in won else row.outcome   # (in the series' score)
                 rows.append(dict(series_id=sid, match_id=mid, no=no, length=length, team=t, opponent=o,
-                                 outcome=row.outcome, kind=row.kind, score_before=f"{wins[t]}–{wins[o]}",
+                                 outcome=row.outcome, counts=counts, kind=row.kind, score_before=f"{wins[t]}–{wins[o]}",
                                  first=no == 1, decider=decider, dead=bool(dead), complete=complete,
                                  series_won=series_winner == t, series_lost=series_winner == o,
                                  series_drawn=complete and series_winner == "", date=row.date))
@@ -459,7 +460,7 @@ def _series_games(career, ids) -> pd.DataFrame:
                 if (mid, t) in won:
                     wins[t] += 1
     return _typed(pd.DataFrame(rows, columns=["series_id", "match_id", "no", "length", "team", "opponent", "outcome",
-                                              "kind", "score_before", "first", "decider", "dead", "complete",
+                                              "counts", "kind", "score_before", "first", "decider", "dead", "complete",
                                               "series_won", "series_lost", "series_drawn", "date"]))
 
 
@@ -471,7 +472,7 @@ def first_blood(career, ids, team: str = "") -> pd.DataFrame:
         s = s[s.team == team]
     rows = []
     for k, label in (("W", "Won the first match"), ("L", "Lost the first match"), ("D", "Drew the first match")):
-        x = s[s.outcome == k]
+        x = s[s.counts == k]
         if len(x):
             rows.append(dict(start=label, series=len(x), won=int(x.series_won.sum()), drawn=int(x.series_drawn.sum()),
                              lost=int(x.series_lost.sum()),

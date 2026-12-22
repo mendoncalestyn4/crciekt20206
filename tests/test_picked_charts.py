@@ -208,7 +208,7 @@ def test_the_podium_places_gaps_and_badges(career):
 
 
 # ------------------------------------------------------------------ 14B who's better, and by how much
-def test_who_is_better_says_the_gap_the_reader_can_work_out(career):
+def test_who_is_better_says_the_gap_the_reader_can_work_out(career, monkeypatch):
     from server import tvtpage as TV
     assert TV._edge("Avg score batting first", "171", "105") == dict(edge=pytest.approx(62.857, abs=1e-3), gap="63%")
     assert TV._edge("Win %", "40", "60") == dict(edge=20.0, gap="20 points") and TV._edge("Win % chasing", "50", "51")["gap"] == "1 point"
@@ -224,6 +224,21 @@ def test_who_is_better_says_the_gap_the_reader_can_work_out(career):
             assert r["a_better"] == ((x < y) if r["label"] in lower else (x > y)), r
         lean.append(r["edge"] if r["a_better"] else -r["edge"] if r["b_better"] else 0)
     assert lean == sorted(lean, reverse=True)       # the left side's biggest lead on top, the right side's at the bottom
+    # two figures that read the same are level, whatever's behind the last digit: neither side is better by it, and the
+    # count of measures says the same (23 December: 2.301 v 2.302 was a lead that said "level")
+    level, as_printed = 0, TV.fmt
+    monkeypatch.setattr(TV, "fmt", lambda v, d=0, *a, **k: as_printed(v, 0, *a, **k))    # (printed to the whole number, many pairs read the same)
+    ipl = career.matches[career.matches.section == "Indian Premier League"]
+    teams = sorted(set(ipl.home))[:5]
+    for i, a in enumerate(teams):
+        for b in teams[i + 1:]:
+            t = TV.page(career, "Indian Premier League", "", a, b, "", "all", [])["body"]["tape"]
+            for r in t["rows"]:
+                assert (r["at"] == r["bt"]) == (r["gap"] == "level") == (not r["a_better"] and not r["b_better"]), r
+                level += r["gap"] == "level"
+            won = [sum(r[k] for r in t["rows"]) for k in ("a_better", "b_better")]
+            assert t["shows"] == f"{a} are better on {won[0]} of {sum(won)} measures, {b} on {won[1]}."
+    assert level >= 5, "too few figures read the same here: nothing was checked"
 
 
 # ------------------------------------------------------------------ 15A the rank race
@@ -283,6 +298,28 @@ def test_the_rank_race_is_the_ratings_season_by_season(career):
     # a single match day has nothing to race over
     first = SimpleNamespace(matches=m1[m1.date == m1.date.min()])
     assert LP._rank_race(first, sec, *R._team_elo(first, sec), [], []) is None
+
+
+def test_a_rival_from_below_the_top_ten_is_drawn_when_picked():
+    """Found on 23 December: picking West Indies (13th in T20Is on the owner's save) did nothing."""
+    from types import SimpleNamespace
+    import pandas as pd
+    from server import leaderspage as LP
+    teams, days = [f"Side {i:02d}" for i in range(1, 15)], pd.to_datetime(["2026-06-01", "2027-06-01", "2028-06-01"])
+    m = pd.DataFrame(dict(section="S", season=["2026", "2027", "2028"], date=days))
+    hist = pd.DataFrame([dict(date=d, team=t, after=1700.0 - 10 * ((i + 3 * k) % 14)) for k, d in enumerate(days) for i, t in enumerate(teams)])
+    elo = hist[hist.date == days[-1]].sort_values("after", ascending=False).rename(columns=dict(after="elo"))[["team", "elo"]].reset_index(drop=True)
+    now = list(elo.team)
+
+    def race(follow, mine):
+        r = LP._rank_race(SimpleNamespace(matches=m), "S", elo, hist, follow, mine)
+        return [t["team"] for t in r["teams"]], {t["team"] for t in r["teams"] if t["follow"]}, r
+    shown, coloured, r = race([now[12], now[1]], [now[11]])
+    assert shown == [*now[:10], now[11], now[12]] and coloured == {now[1], now[12]}
+    assert [t["ranks"][-1] for t in r["teams"]] == [*range(1, 11), 12, 13]        # their real places
+    assert race([], [now[11]])[:2] == ([*now[:10], now[11]], set(now[:3]))        # nobody picked: the top ten and yours
+    assert race([now[13], now[12], now[11], now[10]], [])[:2] == ([*now[:10], *now[11:14]], set(now[11:14]))      # three at most
+    assert race([now[11]], [now[11]])[:2] == ([*now[:10], now[11]], set())        # your own side is never a rival
 
 
 # ------------------------------------------------------------------ 7D month by month

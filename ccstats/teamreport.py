@@ -13,6 +13,7 @@ import pandas as pd
 
 from . import fixtures as FX
 from .playerdeep import match_impact
+from .stats import series_score
 
 
 def _line(r) -> str:
@@ -138,7 +139,8 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
         inn = career.innings[career.innings.match_id.isin(mids)]
         mine, theirs = inn[inn.team == team], inn[inn.team != team]
         decided = int(((g.winner != "") & g.winner.notna()).sum())
-        return dict(games=len(g), won=int((g.winner == team).sum()), lost=int(((g.winner != team) & (g.winner != "")).sum()),
+        won, lost, _ = series_score(g, team)       # (the series' score: a super-over win counts)
+        return dict(games=len(g), won=won, lost=lost,
                     win_pct=float((g.winner == team).sum() / decided * 100) if decided else np.nan,
                     rpw_for=float(mine.runs.sum() / max(mine.wickets.sum(), 1)) if len(mine) else np.nan,
                     rpw_against=float(theirs.runs.sum() / max(theirs.wickets.sum(), 1)) if len(theirs) else np.nan)

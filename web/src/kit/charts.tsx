@@ -2,7 +2,7 @@
 // engine's numbers. Heights are the mock-up's with the approved 20% extra room for the bigger words.
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Banner, Bar, Elo, Form, Result, Strength } from "../api";
-import { ab, day, dayer, fmtOf, ord, rnd } from "../format";
+import { ab, day, dayer, fmtOf, ord, rnd, seriesWord } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
@@ -200,7 +200,7 @@ export function FormLine({ results, form, big = false, height }: { results: Resu
     if (form.worst != null && form.worst !== now && form.worst !== form.best) marks.push(mk(form.worst, "worst"));
     const cats = results.map((r) => `${ab(r.opp)}\n${day(r.date)}`), side = big ? { left: 60, right: 128 } : { left: 6, right: 6 };
     const lamp = (o: string) => (o === "W" ? t.win : o === "L" ? t.loss : t.grey);
-    const word = (g: Form["groups"][number]) => `v ${ab(g.opp)} · ${g.won > g.lost ? "won" : g.won < g.lost ? "lost" : "drew"} ${g.won}–${g.lost}`;
+    const word = (g: Form["groups"][number]) => `v ${ab(g.opp)} · ${seriesWord(g)}`;
     // a series' name only where it has room: left to right, one that would touch the name before it is left off
     // (its bar stays; many one-match series in a season would otherwise run into each other)
     const slot = (Math.max(width, 300) - side.left - side.right) / Math.max(n, 1);

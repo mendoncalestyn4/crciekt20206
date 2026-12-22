@@ -55,6 +55,9 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  *  as `counted` on the server). Every counted word on a page goes through it: a one-match career said "1 matches". */
 export const plural = (n: number, one: string, many = /(innings|inns|series)$/.test(one) ? one : /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies`
   : /(ch|sh|ss|x)$/.test(one) ? `${one}es` : `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+/** A series' score in words, from one side: "won 2–1", "lost 0–3", "drew 1–1"; one that can still be caught is only led. */
+export const seriesWord = (s: { won: number; lost: number; left?: number }) => `${s.left && s.left >= Math.abs(s.won - s.lost)
+  ? (s.won > s.lost ? "lead" : s.won < s.lost ? "trail" : "level") : s.won > s.lost ? "won" : s.won < s.lost ? "lost" : "drew"} ${s.won}–${s.lost}`;
 export const initials = (p: string) => p.split(" ").map((x) => x[0] ?? "").join("").slice(0, 2);
 
 // short names: a country's usual three letters, a franchise's initials ('Chennai Super Kings' -> CSK)

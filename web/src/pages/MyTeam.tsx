@@ -12,8 +12,8 @@ import { DepthRow, Msg } from "../kit/fm";
 import { AdviceList, AfterLines, Grades, MarksTable, NextUp } from "../kit/myteam";
 import { useInbox } from "./Inbox";
 import { MatchWinners, ScoreSum, Streaks, VenueRecord } from "../kit/season";
-import { FormBattery, ScoreBoards, SeriesTV } from "../kit/teamcharts";
-import { dayY, f0, f1, f2, fmtOf, ord, rnd } from "../format";
+import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
+import { dayY, f0, f1, f2, fmtOf, ord, rnd, seriesWord } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md } from "../kit/teams";
@@ -167,7 +167,7 @@ export function MyTeam() {
             match's scores, one line each →</Link></div>
           {d.scores?.lines && <Explain {...d.scores.lines} />}</>}</Tile>}
         {wk("tug") && <Tile span={12} title="Series score"><Working /></Tile>}
-        {d.tug && <Tile span={12} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "the end-of-series graphic" : "under way"} note={N.tugNote(d)}>
+        {d.tug && <Tile span={12} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "the end-of-series graphic" : seriesPlaces(d.tug).left ? "under way" : "over, with a scorecard missing"} note={N.tugNote(d)}>
           <SeriesTV s={d.tug} team={d.team} />{d.tug.tv && <Explain {...d.tug.tv} />}</Tile>}
         {wk("venues") && <Tile span={6} title="Home, away and neutral"><Working /></Tile>}
         {d.venues && <Tile span={d.series || wk("series") ? 6 : 12} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
@@ -177,7 +177,7 @@ export function MyTeam() {
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={44} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
-              <span className="tag">{s.tournament ? `${s.won}–${s.lost}` : s.won > s.lost ? `won ${s.won}–${s.lost}` : s.won < s.lost ? `lost ${s.won}–${s.lost}` : `drew ${s.won}–${s.lost}`}</span></div>))}</div>
+              <span className="tag">{s.tournament ? `${s.won}–${s.lost}` : seriesWord(s)}</span></div>))}</div>
         </Tile>}
         {wk("winners") && <Tile span={12} title="Match-winners"><Working /></Tile>}
         {d.winners && <Tile span={12} title="Match-winners" right="your players of the match in your wins" note={N.winnersNote(d)}><MatchWinners w={d.winners} />

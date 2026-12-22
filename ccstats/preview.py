@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import teamplay as TP
 from .players import kind_of_ids
-from .stats import ordinal
+from .stats import ordinal, series_score
 
 
 def _score_text(career, mid: str, team: str) -> str:
@@ -397,9 +397,8 @@ def last_time(career, ids, me: str, opp: str) -> dict | None:
         every = MK.series_marks(career)          # (the whole career's marks: the same as on the Series marks page)
         marks = every[(every.series == last.series_id) & every.team.isin([me, opp])]
         length = int(last.series_length) if pd.notna(last.series_length) else len(games)
-        won = {t: int((games.winner == t).sum()) for t in (me, opp)}
+        a, b, _ = series_score(games, me)
         under_way = len(games) < length and games.date.max() >= m.date.max() - pd.Timedelta(days=60)
-        a, b = won[me], won[opp]
         result = (f"{me} {'lead' if under_way else 'won'} {a}–{b}" if a > b else
                   f"{opp} {'lead' if under_way else 'won'} {b}–{a}" if b > a else
                   f"{'level' if under_way else 'drawn'} {a}–{b}")

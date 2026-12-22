@@ -34,7 +34,7 @@ PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bet
          "/settings/data-check?tab=Scorecards", "/settings/data-check?tab=Copies", "/settings/data-check?tab=Your changes", "/leaders", "/leaders?disc=Bowling&section=ODIs|T20Is&stat=runs_saved",
          "/leaders?pos=Openers (1-2)&view=Worst&measure=season", "/leaders/records",
          "/leaders/records?section=ODIs|T20Is&season=2026&top=5", "/leaders/rankings", "/leaders/rankings?tab=Rankings history",
-         "/leaders/rankings?tab=Team ratings&section=ODIs", "/leaders/rankings?tab=Teams by runs and wickets&section=ODIs|T20Is",
+         "/leaders/rankings?tab=Team ratings&section=ODIs", "/leaders/rankings?tab=Team ratings&section=ODIs&teams=West Indies|India", "/leaders/rankings?tab=Teams by runs and wickets&section=ODIs|T20Is",
          "/leaders/rankings?section=Tests|ODIs|T20Is&what=all-round", "/leaders/hall", "/leaders/hall?tab=Player of the Match",
          "/leaders/hall?tab=Batting duos&section=ODIs|T20Is", "/leaders/hall?tab=All-round matches", "/leaders/hall?tab=Firsts&team=India",
          "/insights", "/insights?tab=Score to aim for&section=ODIs", "/insights?tab=Score to aim for&section=Tests",
@@ -352,6 +352,42 @@ def test_a_name_in_a_sentence_or_on_a_chart_opens_the_player_menu(browser, site)
         assert not [x for x in said if x.startswith("error")], said
     finally:
         pg.close()
+
+
+def test_every_name_in_the_partnership_chart_is_a_player_you_can_open(browser, site):
+    """The batters of a stand, on one line or two ("Pandya with" / "Gaikwad, Jurel or another"): each name opens that
+    player's menu and "another" is never one of them (23 December: on two lines the names couldn't be clicked)."""
+    live, _ = site
+    ids = live.app.state.site.career().matches.match_id
+    every = [live.json(f"/api/match/{i}")["match"] for i in ids]
+    cards = [d for d in every if any("another" in (s["who"] or "") for s in d["stands"])][:1]
+    assert cards, "no stand here has more than three possible partners"
+    # (a long name on a bar of a middling length is what goes on two lines)
+    def middling(d):
+        most = max((s["runs"] for s in d["stands"]), default=0)
+        return max([len(s["who"] or "") for s in d["stands"] if 0.38 * most <= s["runs"] <= 0.6 * most and " with " in (s["who"] or "")], default=0)
+    cards += [d for d in sorted(every, key=middling, reverse=True) if d not in cards][:2]
+    lines = {1: 0, 2: 0}
+    for d in cards:
+        have = {x["player"] for c in d["cards"] for x in c["bat"]}
+        for width in (1440, 560):        # (a narrow window puts the longer ones on two lines)
+            pg, said = open_page(browser, site, f"/matches/{d['id']}?view=scorecard", width=width)
+            try:
+                pg.wait_for_selector(".drawn svg g text", timeout=30000)
+                stands = pg.evaluate("""() => [...document.querySelectorAll('.drawn svg g')].filter((g) => g.querySelector(':scope > title'))
+                    .map((g) => ({ said: g.querySelector('title').textContent, words: [...g.querySelectorAll(':scope > text')].slice(1)
+                      .map((t) => ({ text: t.textContent, names: [...t.querySelectorAll('[data-player]')].map((x) => x.dataset.player) })) }))""")
+                assert stands
+                for x in stands:
+                    names = [n for w in x["words"] for n in w["names"]]
+                    assert set(names) <= have and all(w["names"] for w in x["words"]) and all(n in x["said"] for n in names), x
+                    lines[len(x["words"])] += 1
+                pg.locator(".drawn svg [data-player]").first.click()
+                pg.wait_for_selector(".pm-pop")
+                assert not [y for y in said if y.startswith("error")], said
+            finally:
+                pg.close()
+    assert lines[1] and lines[2], f"the names were never on two lines here: {lines}"
 
 
 def test_search_finds_a_player_and_opens_their_page(browser, site):

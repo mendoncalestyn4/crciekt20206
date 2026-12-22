@@ -31,6 +31,7 @@ MOST = 1024      # orders looked at (ten wickets can't give more)
 WEIGHT = 0.5     # how much of the comparison counts (runs and balls say partly the same thing), from the played innings
 KAPPA = 2.4      # how lumpy runs are (ones, fours and sixes): the spread of a stand's runs between its two batters
 NEWER = 0.2      # at a wicket the newer batter is a little likelier to be the one out, all else level (the same)
+ANOTHER, OTHERS = "another", "others"      # (never a player: the pages split these words from the names)
 ENOUGH = 0.60    # a pair is named as the most likely from this chance on; under it, who it could have been is said
 
 
@@ -189,11 +190,14 @@ def words(g: dict | None) -> dict:
     if g["chance"] >= ENOUGH:
         return dict(who=f"≈ {a} & {b}", likely=True, chance=pc,
                     why=f"the most likely pair, {pc}% sure: the scorecard gives the score at each wicket, not who was out")
-    names = g["others"][:3]
+    # (three at most are named; when more could have been in, the last word says so: "A with B, C or another")
+    more = len(g["others"]) > 3
+    names = g["others"][:2 if more and g["sure"] else 3] + ([ANOTHER if g["sure"] else OTHERS] if more else [])
     said = " or ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else "".join(names)
     who = f"{g['sure'][0]} with {said}" if g["sure"] else "two of " + " and ".join([", ".join(names[:-1]), names[-1]])
     return dict(who=who, likely=True, chance=pc,
-                why="the scorecard gives the score at each wicket, not who was out: these are the ones who fit")
+                why="the scorecard gives the score at each wicket, not who was out: these are the "
+                    + ("likeliest of the ones who fit" if more else "ones who fit"))
 
 
 def name_stands(career, rows) -> list[dict]:

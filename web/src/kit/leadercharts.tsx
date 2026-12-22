@@ -49,22 +49,26 @@ export function RankRaceChart({ race }: { race: RankRaceT }) {
   useFonts();
   const [over, setOver] = useState("");
   const rows = Math.min(10, Math.max(...race.teams.map((x) => x.ranks[x.ranks.length - 1] ?? 1).filter((r) => r <= 10), Math.min(race.of, 10)));
-  const low = race.teams.some((x) => x.ranks.some((r) => r != null && r > rows)), lines = rows + (low ? 1 : 0);
-  const step = 48, top = 28, left = 74, name = Math.max(...race.teams.map((x) => wide(x.team.toUpperCase(), 24, 400, "Bebas Neue"))) * 1.04, right = Math.min(360, Math.ceil(name) + 156);
-  const n = race.labels.length, H = top + lines * step + 26, plot = Math.max(120, (w || 1100) - left - right);
+  // below the top ten: a line for each team shown that's there now (yours, a rival you picked), and one for the years when others were
+  const under = (i: number) => race.teams.filter((q) => (q.ranks[i] ?? 0) > rows).sort((a, b) => a.ranks[i]! - b.ranks[i]!).map((q) => q.team);
+  const lower = race.labels.map((_, i) => under(i)), n = race.labels.length, now = lower[n - 1]?.length ?? 0;
+  const lines = rows + Math.max(now, lower.some((q) => q.length) ? 1 : 0);
+  const step = 48, top = 28, left = 74, name = Math.max(...race.teams.map((x) => wide(x.team.toUpperCase(), 24, 400, "Bebas Neue"))) * 1.04, right = Math.min(now ? 410 : 360, Math.ceil(name) + (now ? 206 : 156));
+  const H = top + lines * step + 26, plot = Math.max(120, (w || 1100) - left - right);
   const x = (i: number) => left + (n > 1 ? (i / (n - 1)) * plot : plot / 2), y = (k: number) => top + (Math.min(k, lines) - 0.5) * step - 4;
+  const at = (q: RankRaceT["teams"][number], i: number) => { const r = q.ranks[i]!; return y(r <= rows ? r : rows + 1 + Math.max(0, lower[i]!.indexOf(q.team))); };
   const hues = [t.blue, t.teal, t.violet], rivals = race.teams.filter((q) => q.follow).map((q) => q.team);
   const colour = (q: RankRaceT["teams"][number]) => (q.mine ? t.led : q.follow ? hues[rivals.indexOf(q.team)] ?? t.blue : t.dark ? alpha(t.grey, 0.55) : "#b7c1d4");
   const f = sc(14), every = Math.max(1, Math.ceil((Math.max(...race.labels.map((s) => wide(s, f, 600))) + 12) / (plot / Math.max(1, n - 1))));
   const order = [...race.teams].sort((a, b) => Number(a.team === over) - Number(b.team === over) || Number(a.mine) - Number(b.mine) || Number(a.follow) - Number(b.follow));
-  const place = (k: number) => <text key={k} x={0} y={y(k)} dominantBaseline="central" fontFamily="Bebas Neue" fontSize={24} letterSpacing=".02em" fill={k <= 3 ? t.gold : t.dim}>{k > rows ? "lower" : ord(k)}</text>;
+  const place = (k: number) => <text key={k} x={0} y={y(k)} dominantBaseline="central" fontFamily="Bebas Neue" fontSize={24} letterSpacing=".02em" fill={k <= 3 ? t.gold : t.dim}>{k > rows + 1 ? "" : k > rows ? "lower" : ord(k)}</text>;
   return (
     <div ref={box} className="rrace" data-chart style={{ height: H }}>
       {w > 0 && <svg width={w} height={H} role="img" aria-label="Each team's place by rating">
         {Array.from({ length: lines }, (_, i) => (i % 2 ? null : <rect key={i} x={left - 12} y={y(i + 1) - 24} width={plot + 24} height={48} rx={10} fill={t.dark ? alpha(t.ink, 0.05) : t.page} />))}
         {Array.from({ length: lines }, (_, i) => place(i + 1))}
         {order.map((q) => {
-          const pts = q.ranks.map((r, i) => (r == null ? null : ([x(i), y(r)] as [number, number]))).map((p, i) => ({ p, i })).filter((p): p is { p: [number, number]; i: number } => p.p != null);
+          const pts = q.ranks.map((r, i) => (r == null ? null : ([x(i), at(q, i)] as [number, number]))).map((p, i) => ({ p, i })).filter((p): p is { p: [number, number]; i: number } => p.p != null);
           const lit = q.team === over, bold = q.mine || lit, col = lit && !q.mine && !q.follow ? t.ink : colour(q);
           return (
             <g key={q.team} opacity={over && !lit && !q.mine ? 0.35 : 1} onMouseEnter={() => setOver(q.team)} onMouseLeave={() => setOver("")}>
@@ -77,10 +81,10 @@ export function RankRaceChart({ race }: { race: RankRaceT }) {
         })}
         {race.labels.map((s, i) => ((n - 1 - i) % every ? null : <text key={s + i} x={x(i)} y={H - 10} textAnchor="middle" fontFamily="Inter" fontWeight={600} fontSize={f} fill={t.dim}>{s}</text>))}
       </svg>}
-      {w > 0 && race.teams.map((q) => { const r = q.ranks[q.ranks.length - 1] ?? rows; return (
-        <span key={q.team} className={`rr-t${q.mine ? " mine" : ""}${q.team === over ? " lit" : ""}`} style={{ top: y(r) - 23, left: left + plot + 22, width: right - 24 }} tabIndex={0} title={`${q.team}: ${ord(r)} now, rated ${q.ratings[q.ratings.length - 1]}`}
+      {w > 0 && race.teams.map((q) => { const r = q.ranks[n - 1] ?? rows; return (
+        <span key={q.team} className={`rr-t${q.mine ? " mine" : ""}${q.team === over ? " lit" : ""}`} style={{ top: (q.ranks[n - 1] == null ? y(rows) : at(q, n - 1)) - 23, left: left + plot + 22, width: right - 24 }} tabIndex={0} title={`${q.team}: ${ord(r)} now, rated ${q.ratings[n - 1]}`}
           onMouseEnter={() => setOver(q.team)} onMouseLeave={() => setOver("")} onFocus={() => setOver(q.team)} onBlur={() => setOver("")}>
-          <Logo team={q.team} size={34} exact on={q.mine && !t.dark ? "dark" : undefined} fallback /><b>{q.team}</b><small>{q.ratings[q.ratings.length - 1]}</small></span>); })}
+          <Logo team={q.team} size={34} exact on={q.mine && !t.dark ? "dark" : undefined} fallback /><b>{q.team}</b><small>{r > rows ? `${ord(r)} · ` : ""}{q.ratings[n - 1]}</small></span>); })}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .records import by_played
-from .stats import counted, KIND
+from .stats import counted, KIND, series_score
 
 BARS = {"t20": dict(runs=1500, wickets=75, pom=10), "one": dict(runs=2500, wickets=100),
         "multi": dict(runs=4000, wickets=150)}
@@ -231,7 +231,7 @@ def _firsts(career, team: str) -> pd.DataFrame:
     for sid, g in m[m.series_id != ""].groupby("series_id", sort=False):
         g = g.sort_values("date")
         length = int(g.series_length.max()) if g.series_length.notna().any() else len(g)
-        won, lost = int(g.won.sum()), int((g.winner == g.opp).sum())
+        won, lost, _ = series_score(g, team)
         if len(g) < length or won <= lost:
             continue
         last = g.iloc[-1]

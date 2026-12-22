@@ -13,7 +13,7 @@ import pandas as pd
 
 from . import fixtures as FX
 from . import teamplay as TP
-from .stats import poss
+from .stats import poss, rest_said, series_score
 
 EASY, HARD = 60.0, 40.0  # your share of the decided results: 60% or more easy, 40% or less hard
 
@@ -225,16 +225,14 @@ def series_history(career, team: str, opp: str, fmt: str) -> dict:
     rows = []
     for sid, g in x.groupby(x.series_id.where(x.series_id != "", x.match_id), sort=False):
         g = g.sort_values("date")
-        w, lo = int((g.winner == team).sum()), int((g.winner == opp).sum())
-        d = len(g) - w - lo
+        w, lo, d = series_score(g, team)
         first = g.iloc[0]
         venue = "neutral" if first.neutral else ("home" if first.home == team else "away")
         length = int(pd.to_numeric(g.series_length, errors="coerce").max()) if \
             pd.to_numeric(g.series_length, errors="coerce").notna().any() else len(g)
         result = ("under way" if len(g) < length and max(w, lo) <= length // 2 else
                   "won" if w > lo else "lost" if lo > w else "drawn")
-        score = f"{w}–{lo}" + (f" ({d} drawn)" if d and fmt in ("Test", "First-class") else
-                              f" ({d} no result)" if d else "")
+        score = f"{w}–{lo}" + (f" ({rest_said(g)})" if d else "")
         rows.append(dict(series_id=sid, start=first.date, season=first.season, venue=venue, games=len(g), won=w,
                          lost=lo, other=d, result=result, score=score))
     rows.sort(key=lambda r: r["start"])

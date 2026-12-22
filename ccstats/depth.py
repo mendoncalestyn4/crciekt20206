@@ -23,7 +23,7 @@ from . import marks as MK
 from .marks import series_key, series_marks, team_report
 from .players import milestone_watch
 from .records import by_played
-from .stats import signed_pct
+from .stats import left_in_series, rest_said, series_score, signed_pct
 
 # (name, roles, job, the Scouting group that fills it, how many usually play)
 ROLES = [("Openers", {"Opener"}, "bat", "Openers", 2),
@@ -92,18 +92,15 @@ def squad_depth(career, team: str, section: str) -> dict:
     return dict(section=section, series=series, roles=out, pool=pool)
 
 
-OTHER = {"draw": "drawn", "tie": "tied", "no result": "no result"}
-
-
 def _result(career, team: str, ids) -> dict:
-    """The team's own games in a series or tournament (a tournament holds everyone's): won, lost, the rest by kind
-    ("1 drawn, 1 no result"), the opponent when it was one side all through, and the last game's id as played."""
+    """The team's own games in a series or tournament (a tournament holds everyone's): won and lost as a series or a
+    table counts them (a super-over win is a win), the rest by kind ("1 drawn, 1 no result"), how many are still to come
+    in the series, the opponent when it was one side all through, and the last game's id as played."""
     m = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))]
-    won, lost = int((m.winner == team).sum()), int((m.loser == team).sum())
-    rest = m[(m.winner != team) & (m.loser != team)].result_type.map(lambda k: OTHER.get(k, "other")).value_counts()
+    won, lost, _ = series_score(m, team)
     opp = pd.concat([m.home, m.away])
     opp = opp[opp != team]
-    return dict(won=won, lost=lost, other=", ".join(f"{n} {k}" for k, n in rest.items()),
+    return dict(won=won, lost=lost, other=rest_said(m), left=left_in_series(m),
                 opp=opp.iloc[0] if len(opp) and opp.nunique() == 1 else "",
                 bilateral=bool((m.series_id.astype(object).fillna("").astype(str) != "").all()) and len(m) > 0,
                 last=str(by_played(career, m).match_id.iloc[-1]) if len(m) else "")
@@ -130,8 +127,12 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
         when = str(s["end"])[:10]
         r = _result(career, team, ids)
         if r["opp"] and r["bilateral"]:
-            word = "won" if r["won"] > r["lost"] else "lost" if r["lost"] > r["won"] else "drawn"
-            title = f"Series {word} {r['won']}–{r['lost']} v {r['opp']}" + (f" ({r['other']})" if r["other"] else "")
+            ahead = (r["won"] > r["lost"]) - (r["lost"] > r["won"])
+            other = f" ({r['other']})" if r["other"] else ""
+            # (the latest one may still be being played: it's led, never "won" after its first match, until the lead is out of reach)
+            left = r["left"] if i == 0 else 0
+            title = (f"{r['won']}–{r['lost']} {('level', 'up', 'down')[ahead]} v {r['opp']}" if left >= abs(r["won"] - r["lost"]) and left else
+                     f"Series {('drawn', 'won', 'lost')[ahead]} {r['won']}–{r['lost']} v {r['opp']}") + (f", {left} to play" if left else "") + other
         else:
             title = f"{s['label']}: {r['won']} won, {r['lost']} lost" + (f", {r['other']}" if r["other"] else "")
         top = s["players"][0]

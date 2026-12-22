@@ -26,7 +26,7 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import FORMAT_WORD, as_word, poss, series_winners
+from ccstats.stats import FORMAT_WORD, as_word, poss, series_winner
 
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
 NO_MATCHES = ("No matches in this career yet. Play a match in Cricket Captain (with Autosave scorecards on in Options) "
@@ -140,11 +140,13 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
         opp = r.away if r.home == team else r.home
         outcome = ("W" if r.winner == team else "L" if r.winner == opp else
                    "NR" if r.result_type == "no result" else "T" if r.result_type == "tie" else "D")
+        who = series_winner(r.winner, r.result_type, r.tiebreak_winner)
         inn = inns.get(r.match_id)
         first = inn[0].team if inn else (r.batted_first or "")
         pom = r.player_of_match or ""
+        # `counts`: how the match counts in its series' score (a tie won in the super over is a win there, a tie in the records)
         out.append(dict(id=r.match_id, date=clean(r.date), section=r.section, event=r.event, opp=opp, outcome=outcome,
-                        result=r.result, us=_score(inn, team), them=_score(inn, opp),
+                        counts="W" if who == team else "L" if who else "", result=r.result, us=_score(inn, team), them=_score(inn, opp),
                         no=clean(r.series_match_no), of=clean(r.series_length), series=r.series_id,
                         headline=MS.pom_headline(career, r.match_id),
                         margin_runs=clean(r.margin_runs), margin_wickets=clean(r.margin_wickets),
@@ -295,10 +297,8 @@ def series_of(career, sid: str, team: str) -> dict:
     played = in_played_order(career, results(career, team, ids))
     won = lost = 0
     progress = []
-    counts_for = dict(zip(m.match_id, series_winners(m)))   # (a super-over win counts in a series)
-    for r in played:   # the series score after each match
-        who = counts_for.get(r["id"], "")
-        won, lost = won + (who == team), lost + (who not in ("", team))
+    for r in played:   # the series score after each match (a super-over win counts in a series)
+        won, lost = won + (r["counts"] == "W"), lost + (r["counts"] == "L")
         progress.append(dict(won=won, lost=lost))
     last = played[-1]
     before = progress[-2] if len(progress) > 1 else None
@@ -347,14 +347,14 @@ def _series_best(team: str, opp: str, progress: list[dict], done: bool) -> tuple
 def _series_shows(team: str, opp: str, played: list[dict], progress: list[dict], decider: bool, done: bool) -> str:
     """"India won the series 3–1 against West Indies (1 drawn). The 5th match was the decider." from the ladder."""
     won, lost, n, of = progress[-1]["won"], progress[-1]["lost"], len(played), played[-1]["of"]
-    other = n - won - lost
+    other = [r for r in played if not r["counts"]]      # (nobody won these: said as what each was)
     if done:
         head = (f"{team} won the series {won}–{lost} against {opp}" if won > lost else
                 f"{team} lost the series {won}–{lost} to {opp}" if won < lost else f"The series with {opp} was level, {won}–{lost}")
     else:   # under way: how far through, when the game says how many there are
         head = (f"{team} lead {opp} {won}–{lost}" if won > lost else f"{team} trail {opp} {won}–{lost}" if won < lost
                 else f"{team} and {opp} are level, {won}–{lost}") + (f" after {n} of {of} matches" if of else f" after {n}")
-    extra = f" ({other} {'match' if other == 1 else 'matches'} drawn, tied or with no result)" if other else ""
+    extra = f" ({said_rest(other)})" if other else ""
     out = head + extra + "."
     if decider:
         out += f" The last match, the {_ordinal(n)}, was the decider."
@@ -456,10 +456,23 @@ def _record(rs: list[dict]) -> dict:
                 other=len(o) - o.count("W") - o.count("L") - o.count("D"))
 
 
+def said_rest(rs: list[dict]) -> str:
+    """"1 drawn, 2 no result": the matches nobody won, each as what it was; "" when there are none."""
+    n = lambda o: sum(r["outcome"] == o for r in rs)   # noqa: E731
+    return ", ".join(f"{n(o)} {w}" for o, w in (("D", "drawn"), ("T", "tied"), ("NR", "no result")) if n(o))
+
+
 def said_record(rs: list[dict]) -> str:
     """"3 won, 2 lost, 1 drawn": only what there is of the last kinds."""
     n = lambda o: sum(r["outcome"] == o for r in rs)   # noqa: E731
-    return ", ".join([f"{n('W')} won", f"{n('L')} lost"] + [f"{n(o)} {w}" for o, w in (("D", "drawn"), ("T", "tied"), ("NR", "no result")) if n(o)])
+    return ", ".join([x for x in (f"{n('W')} won", f"{n('L')} lost", said_rest(rs)) if x])
+
+
+def still_to_come(rs: list[dict]) -> int:
+    """How many matches of a series are still to come after these (its latest ones, in played order): what the game
+    printed on the last card ("2nd ODI (of 3)": 1); 0 when it doesn't say."""
+    last = rs[-1] if rs else {}
+    return max(0, int(last["of"]) - int(last["no"])) if last.get("of") and last.get("no") else 0
 
 
 FORM_GAMES = 5   # the form line: the share of the last five matches won
@@ -492,8 +505,10 @@ def form(rs: list[dict], n: int = FORM_GAMES) -> dict:
         else:
             groups.append(dict(series=r["series"], opp=r["opp"], start=i, end=i))
     for g in groups:
-        o = [x["outcome"] for x in rs[g["start"]: g["end"] + 1]]
-        g.update(won=o.count("W"), lost=o.count("L"))
+        here = rs[g["start"]: g["end"] + 1]
+        o = [x.get("counts", x["outcome"]) for x in here]      # (the series' score: a super-over win counts)
+        # (one still being played is led, not won: only the last one can be)
+        g.update(won=o.count("W"), lost=o.count("L"), left=still_to_come(here) if g["end"] == len(rs) - 1 else 0)
     top = rs[best] if best is not None else None
     return dict(n=n, pct=pct, best=best, worst=worst, trend=trend, groups=groups,
                 lines=lines(f"The share of the last {n} matches won, after each match in order.",

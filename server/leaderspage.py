@@ -718,7 +718,8 @@ def _strength_of(career, team, ids, where) -> dict | None:
 
 def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
     """Every team's place by rating at the end of each season (22 December: 15A; the last point is now), for today's top
-    ten and yours: places among every team rated by then. A career of one or two seasons is cut into match days instead."""
+    ten, yours and the rivals picked, wherever they stand: places among every team rated by then. A career of one or two
+    seasons is cut into match days instead."""
     m = career.matches[career.matches.section == sec]
     ends = m.groupby("season").date.max().sort_values()
     if len(ends) >= 3:
@@ -741,9 +742,11 @@ def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
     ranks.append({t: i + 1 for i, t in enumerate(elo.team)})             # (now: the table beside it, to the place)
     rates.append({t: round(float(v)) for t, v in zip(elo.team, elo.elo)})
     own = next((t for t in elo.team if t in set(mine)), None)
-    top = list(elo.team[:10])
-    shown = top + ([own] if own and own not in top else [])
-    rivals = [t for t in (follow or shown) if t != own and t in shown][:3]
+    # (a rival picked from outside the top ten is drawn too: picking it did nothing, found on 23 December)
+    picked = [t for t in follow if t != own and t in set(elo.team)][:3]
+    keep = {*elo.team[:10], *picked, *([own] if own else [])}
+    shown = [t for t in elo.team if t in keep]
+    rivals = picked if follow else [t for t in shown if t != own][:3]
     teams = [dict(team=t, ranks=[r.get(t) for r in ranks], ratings=[r.get(t) for r in rates], mine=t == own, follow=t in rivals)
              for t in shown]
     who = own or shown[0]

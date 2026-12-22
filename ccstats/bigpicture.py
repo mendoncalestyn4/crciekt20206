@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .stats import counted, a_an
+from .stats import counted, a_an, series_winners
 
 LEAD_BANDS = [(1, 49, "1–49"), (50, 99, "50–99"), (100, 199, "100–199"), (200, 10_000, "200 or more")]
 LEAD_MIN = 20          # games with a first-innings lead before a competition's own figures are used
@@ -90,9 +90,9 @@ def _series_states(career, ids) -> pd.DataFrame:
         a, b = g.home.iloc[0], g.away.iloc[0]
         wins = {a: 0, b: 0}
         states = []
-        for r in g.itertuples():
-            if r.winner in wins:
-                wins[r.winner] += 1
+        for who in series_winners(g):
+            if who in wins:
+                wins[who] += 1
             states.append((wins[a], wins[b]))
         final = states[-1]
         for k, (wa, wb) in enumerate(states[:-1], start=1):

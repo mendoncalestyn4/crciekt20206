@@ -58,6 +58,8 @@ export type Outcome = "W" | "L" | "D" | "T" | "NR";
 export type Innings = { runs: number; wkts: number; all_out: boolean; declared: boolean };
 export type Result = {
   id: string; date: string; section: string; event: string; opp: string; outcome: Outcome; result: string; us: string;
+  /** how it counts in its series' score: a tie won in the super over is a win there */
+  counts?: "W" | "L" | "";
   them: string; no: number | null; of: number | null; series: string; headline: string;
   margin_runs: number | null; margin_wickets: number | null; innings_win: boolean; rain: boolean; batted_first: boolean;
   venue: "home" | "away" | "neutral"; host: string; ours: Innings[]; theirs: Innings[]; pom: string; pom_team: string;
@@ -66,7 +68,7 @@ export type Record_ = { played: number; won: number; lost: number; drawn: number
 /** The form line (server/styleguide.py form()): the share of the last n won after each match, and so on. */
 export type Form = { n: number; pct: (number | null)[]; best: number | null; worst: number | null;
   trend: { now: number | null; prev: number | null; word: "" | "up" | "down" | "level" } | null;
-  groups: { series: string; opp: string; start: number; end: number; won: number; lost: number }[]; lines?: Three };
+  groups: { series: string; opp: string; start: number; end: number; won: number; lost: number; left?: number }[]; lines?: Three };
 /** A shared piece's three lines under its chart (design/CHART_LINES.md), kept under its own `lines` key. */
 export type Three = { is_: string; best: string; best_label?: string; best_id?: string; for_: string };
 export type Run = { o: Outcome; start: number; end: number };
@@ -199,7 +201,7 @@ export type ReportCard = { series: string; label: string; format: string; among:
   earlier: { label: string; series: string; format: string; top: { player: string; mark: number }[] }[]; advice: Advice[] };
 export type BannerTile = Banner & { position: [string, string, number, number] | null };
 export type SeriesItem = { key: string; opp: string; event: string; section: string; start: string; end: string; won: number; lost: number;
-  other: number; played: number; tournament: boolean };
+  other: number; played: number; tournament: boolean; /** matches still to come */ left?: number };
 export type SectionBlock = {
   section: string; season: string; missing: Record<string, string>;
   so_far: { last5: Outcome[]; line: string; card: { subject: string; grade: string; why: string }[] } | null;

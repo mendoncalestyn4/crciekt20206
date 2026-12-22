@@ -92,16 +92,29 @@ export function ScoreBoards({ results, team }: { results: Result[]; team: string
   );
 }
 
+/** Where each match of a series sits (the number on its card, or its order when the cards don't number them all), how
+ *  long the series is, how many matches are still to come, and how many were played but have no scorecard here. */
+export function seriesPlaces(s: Series) {
+  const n = s.matches.length, numbered = s.matches.every((m) => m.no != null) && new Set(s.matches.map((m) => m.no)).size === n;
+  const at = s.matches.map((m, i) => (numbered ? m.no! : i + 1)), last = Math.max(0, ...at), of = Math.max(last, ...s.matches.map((m) => m.of ?? 0));
+  return { at, of, last, left: of - last, missing: last - n };
+}
+
 /** Chart 10: the series as TV shows it when it ends: the score, every match with its player of the match, the leading
  *  players. While it's still going: who leads, and the matches to come. */
 export function SeriesTV({ s, team }: { s: Series; team: string }) {
   const [box, w] = useWidth();
-  const n = s.matches.length, of = Math.max(n, ...s.matches.map((m) => m.of ?? 0)), done = s.story.complete;
-  const won = s.story.won, lost = s.story.lost, drawn = n - won - lost, left = of - n;
+  const { at, of, last, left, missing } = seriesPlaces(s), done = s.story.complete, won = s.story.won, lost = s.story.lost;
   const kind = FORMAT[s.section] ?? fmtOf(s.section), what = of === 1 ? `one-off ${kind}` : `${kind} series`;
   const lead = won > lost ? team : lost > won ? s.opp : "";
-  const line = lead ? `${lead} ${done ? "win" : "lead"} the ${what}` : done ? (of === 1 ? `The ${what} is ${s.story.results[0] === "D" ? "drawn" : "level"}` : `The ${what} is shared`) : `All level in the ${what}`;
-  const more = [drawn && n > 1 ? `${drawn} drawn` : "", !done && left > 0 ? `${left} to play` : ""].filter(Boolean).join(" · ");
+  // the matches nobody won, each as what it was (a washed-out one-day game isn't "drawn")
+  const rest = (["D", "T", "NR"] as const).map((o) => s.story.results.filter((x) => x === o).length), [drawn, tied, washed] = rest as [number, number, number];
+  const line = lead ? `${lead} ${done ? "win" : !left ? "were ahead in" : Math.abs(won - lost) > left ? "have won" : "lead"} the ${what}`
+    : !done ? (left ? `All level in the ${what}` : `Level in the ${what}`)
+    : of === 1 ? (drawn ? `The ${what} is drawn` : tied ? `The ${what} is tied` : `The ${what} has no result`)
+    : washed === s.matches.length ? `No result in the ${what}` : `The ${what} is shared`;
+  const more = [...(of > 1 ? [drawn && `${drawn} drawn`, tied && `${tied} tied`, washed && washed < s.matches.length && `${washed} no result`] : []),
+    left && `${left} to play`, missing && `${plural(missing, "scorecard")} missing`].filter(Boolean).join(" · ");
   const hosts = new Set(s.matches.map((m) => (m.venue === "home" ? team : m.venue === "away" ? m.host || s.opp : "")));
   const role = (name: string) => (done && name === lead ? "the winners" : hosts.size === 1 && !hosts.has("") ? (hosts.has(name) ? "the hosts" : "the visitors")
     : hosts.size === 1 ? "on neutral ground" : "home and away");
@@ -120,15 +133,16 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
   };
   let a = 0, b = 0;
   const steps = s.progress.map((p) => { const who = p.won > a ? team : p.lost > b ? s.opp : ""; a = p.won; b = p.lost; return { ...p, who }; });
-  const card = (i: number) => {
-    const r = s.matches[i], st = steps[i], star = s.stars?.[i];
-    if (!r || !st) return <div className="tv-c none" key={`to${i}`}><span className="h"><b>{ord(i + 1)} {kind}</b></span><span className="next">still to come</span></div>;
+  const card = (place: number) => {
+    const i = at.indexOf(place + 1), r = s.matches[i], st = steps[i], star = s.stars?.[i];
+    if (!r || !st) return <div className="tv-c none" key={`to${place}`}><span className="h"><b>{ord(place + 1)} {kind}</b></span>
+      <span className="next">{place + 1 < last ? "no scorecard" : "still to come"}</span></div>;
     const mine = (name: string, score: string) => (
       <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} room={[team, s.opp]} exact /><span>{wide(name, 17, 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
     const how = by(r);
     return (
       <div className={`tv-c ${st.who === team ? "us" : st.who ? "them" : ""}`} key={r.id}>
-        <span className="h"><b>{of > 1 ? `${ord(r.no ?? i + 1)} ${kind}` : kind}</b><small>{day(r.date)}</small></span>
+        <span className="h"><b>{of > 1 ? `${ord(place + 1)} ${kind}` : kind}</b><small>{day(r.date)}</small></span>
         {mine(team, r.us)}{mine(r.opp, r.them)}
         <span className="res"><MatchLink id={r.id} className="lk">{st.who ? `${st.who} ${how.startsWith("by") ? how : "in the super over"}` : how}</MatchLink>{of > 1 && <small title="the series after this match">{st.won}–{st.lost}</small>}</span>
         {star && <span className="tv-star">★ <PName p={star.player} px={16} style={{ fontSize: "inherit" }} /> {star.text}</span>}

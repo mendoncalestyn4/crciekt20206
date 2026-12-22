@@ -106,11 +106,11 @@ check that catches its whole kind on every page, on Windows too.
 | No. | What it does | What it catches | Size |
 |---|---|---|---|
 | 59 ⭐ | **Small mistakes put in on purpose,** one at a time; every one must be caught by a test. | Blind spots in the tests | long |
-| 60 | **The code read through.** Tools that read code for mistakes over all of it, and tests for the parts no test ever runs. | Bugs waiting in rare paths | long |
+| 60 ⭐ | **The code read through.** Tools that read code for mistakes over all of it, and tests for the parts no test ever runs. Begun on 23 December on the new charts' code only: it found series scores that left out a super-over win in 16 places, so I'd now put it with the first ones. | Bugs waiting in rare paths | long |
 | 61 | **Everything, not samples.** Every player's page, every team in every season, every preview pairing opened and checked, and a robot clicking at random for hours. | The one page in 10,000 that breaks | long |
 
 ## What I'd pick
 
-If it were my choice: the twelve with a ⭐ first (1, 3, 11, 12, 37, 40, 42, 44, 45, 52, 53, 59). They cover everything that
+If it were my choice: the thirteen with a ⭐ first (1, 3, 11, 12, 37, 40, 42, 44, 45, 52, 53, 59, 60). They cover everything that
 is new: the fifteen charts, the names, the season pickers. Then A as a whole, then C and F before the next update goes to
 the PC. The rest after that.

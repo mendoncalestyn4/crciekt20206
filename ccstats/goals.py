@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import counted, ordinal
+from .stats import counted, ordinal, series_score
 
 TEAM_KINDS = {
     "title": "Win a title",
@@ -285,7 +285,7 @@ def _away_series(career, team: str, fmt: str, year: int) -> list[dict]:
         length = int(length) if pd.notna(length) and length else len(s)
         if length < 2:
             continue
-        w, lo = int((s.outcome == "W").sum()), int((s.outcome == "L").sum())
+        w, lo, _ = series_score(m.loc[list(s.match_id)], team)
         out.append(dict(opponent=s.opponent.iloc[0], won=w, lost=lo, played=len(s), length=length,
                         done=len(s) >= length or w > length // 2 or lo > length // 2))
     return out

@@ -2117,6 +2117,27 @@ Older ones the last checks turned up on 23 December, each with a check for its w
 - The scoreboards' sum left out draws; the battery's "75% of the last 5 won" says "3 won, 1 lost, 1 drawn in the last 5
   (75%)", as the share is wins against defeats.
 
+**The new charts' code read through once more (23 December, before the morning message)** found what no test had:
+- **A super-over win was still missing from the series score** in sixteen more places than the six put right on 19 December:
+  the last series against a side, My team's list of series and the line after a match, the form line, the goals, the season page's series
+  chances, the Hall of fame's first series win, the best series in the career's wrap, the badges, the Inbox, the review of a
+  series, series history, Series momentum, how series went after winning the first match, which side a series is told from,
+  and what a match was worth in its series. On the owner's save 10 of 878 series
+  scores were wrong there, 5 of them the result itself. One rule now (`stats.series_score`), and two checks for the whole
+  kind in `tests/test_series_super_over.py`: the same tours twice, once with games won in a super over and once with the
+  same games won outright, where everything that says a series score must say the same; and the code itself read, where no
+  function may count a series by itself (it finds them all in the old code).
+- **A series still being played was called "won"** after its first match (the Inbox, My team's list, the form line). It's led
+  until it can't be caught ("1–0 up, 2 to play"; "won 2–0, 1 to play").
+- **A washed-out one-day match was called drawn** in the series graphic, the series' story and the series history. Each match
+  nobody won is now said as what it was. With a scorecard missing, the graphic numbered the cards wrongly and said "still to
+  come" for a series that was over; every match has its own place now, a missing one "no scorecard" (`tests/test_web_series.py`).
+- **The rank race ignored a rival picked from below the top ten** (West Indies, 13th, on the owner's save). It gets a line of its
+  own underneath, with its real place.
+- **Who batted together:** where more than three partners fit (2 stands in 100) the words end in "or another". On two lines, the
+  names in the partnership chart couldn't be clicked; now they can.
+- **The tale of the tape** gave a lead for two figures that read the same ("7.71 v 7.71"); they're level now.
+
 **Still to do:**
 1. The deep checks: the owner chooses from `design/CHECK_LIST.md` (61 kinds).
 2. The features: the owner chooses from `design/FEATURE_IDEAS.md`.

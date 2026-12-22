@@ -107,7 +107,11 @@ def test_how_a_stand_is_said():
     assert most["who"] == "≈ A & B" and most["likely"] and most["chance"] == 87 and "87% sure" in most["why"]
     one = W.words(dict(pair=("A", "B"), chance=0.5, sure=["A"], others=["B", "C"]))
     assert one["who"] == "A with B or C" and one["likely"] and "not who was out" in one["why"]
-    assert W.words(dict(pair=("A", "B"), chance=0.4, sure=["A"], others=["B", "C", "D", "E"]))["who"] == "A with B, C or D"
+    assert W.words(dict(pair=("A", "B"), chance=0.4, sure=["A"], others=["B", "C", "D"]))["who"] == "A with B, C or D"
+    # more than three fit: the words never sound as if it could only be those named (23 December)
+    many = W.words(dict(pair=("A", "B"), chance=0.4, sure=["A"], others=["B", "C", "D", "E"]))
+    assert many["who"] == "A with B, C or another" and "likeliest" in many["why"]
+    assert W.words(dict(pair=("A", "B"), chance=0.4, sure=[], others=["A", "B", "C", "D"]))["who"] == "two of A, B, C and others"
     assert W.words(dict(pair=("A", "B"), chance=0.4, sure=[], others=["B", "A", "C"]))["who"] == "two of B, A and C"
     assert W.words(None)["who"] == "" and W.words(None)["why"]
     # never 100% unless it's certain

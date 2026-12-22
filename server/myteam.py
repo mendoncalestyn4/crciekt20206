@@ -171,7 +171,7 @@ def after(career, team: str) -> dict | None:
         s = am["series"]
         lead = "level" if s["won"] == s["lost"] else "lead" if s["won"] > s["lost"] else "trail"
         left = s["length"] - s["played"]
-        score = f"{s['won']}–{s['lost']}" + (f" ({s['drawn']} drawn)" if s["drawn"] else "")
+        score = f"{s['won']}–{s['lost']}" + (f" ({s['rest']})" if s["rest"] else "")
         if left > 0:
             lines.append(dict(k="Series", text=f"you {lead} {score} v {s['opponent']}, {left} to play", up=None))
         else:
@@ -291,8 +291,10 @@ def _tug(career, rs_season: list[dict], team: str) -> dict | None:
 
 
 def series_list(rs_season: list[dict], team: str) -> list[dict]:
-    """This season's series and tournaments, newest first: who against, where, the score."""
+    """This season's series and tournaments, newest first: who against, where, the score (a super-over win counts), and
+    for a series still being played how many matches are to come."""
     out: dict[str, dict] = {}
+    latest = max(rs_season, key=lambda r: (r["date"], r["no"] or 0), default=None)
     for r in rs_season:
         key = r["series"] or f"{r['event']}"
         s = out.setdefault(key, dict(key=key, opp=r["opp"] if r["series"] else "", event=r["event"], section=r["section"],
@@ -300,7 +302,9 @@ def series_list(rs_season: list[dict], team: str) -> list[dict]:
                                      tournament=not r["series"]))
         s["end"] = max(s["end"], r["date"])
         s["played"] += 1
-        s["won" if r["outcome"] == "W" else "lost" if r["outcome"] == "L" else "other"] += 1
+        s["won" if r["counts"] == "W" else "lost" if r["counts"] == "L" else "other"] += 1
+    for s in out.values():     # (only the series their latest match belongs to can still be going on)
+        s["left"] = SG.still_to_come([latest]) if latest["series"] and latest["series"] == s["key"] else 0
     return sorted(out.values(), key=lambda s: s["end"], reverse=True)
 
 

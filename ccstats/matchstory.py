@@ -205,12 +205,14 @@ def series_story(career, ids, team: str) -> dict:
     if len(others) != 1 or m.series_id.nunique() != 1:
         raise ValueError("give the matches of one series between two teams")
     opp = others.pop()
-    seq = ["W" if w == team else "L" if w == opp else "D" for w in series_winners(m)]   # (a super-over win counts)
+    # (a super-over win counts; a match nobody won is a draw, a tie or no result, and is said so)
+    seq = ["W" if w == team else "L" if w == opp else {"draw": "D", "tie": "T"}.get(r, "NR")
+           for w, r in zip(series_winners(m), m.result_type)]
     nw, nl = seq.count("W"), seq.count("L")
     length = m.series_length.dropna()
     complete = not len(length) or len(m) >= int(length.max())
     level_before = seq[:-1].count("W") == seq[:-1].count("L")
-    decider = complete and len(seq) > 1 and level_before and seq[-1] != "D"
+    decider = complete and len(seq) > 1 and level_before and seq[-1] in ("W", "L")
     groups: list[list] = []
     for o in seq:
         if groups and groups[-1][0] == o:
@@ -219,7 +221,7 @@ def series_story(career, ids, team: str) -> dict:
             groups.append([o, 1])
     parts = []
     for i, (o, n) in enumerate(groups):
-        verb = {"W": "won", "L": "lost"}.get(o, "drew")
+        verb = {"W": "won", "L": "lost", "D": "drew", "T": "tied"}.get(o, "had no result in")
         count = f" {WORDS.get(n, n)}" if n > 1 else ""
         if i == len(groups) - 1 and n == 1 and decider and i:
             parts.append(f"{verb} the decider")
@@ -237,7 +239,7 @@ def series_story(career, ids, team: str) -> dict:
                 else f"{team} and {opp} level at {nw}–{nl}")
     elif nw > nl:
         head = (f"{team} win the decider to take the series {nw}–{nl}" if decider
-                else f"{team} sweep {opp} {nw}–0" if nl == 0 and nw > 1 else f"{team} beat {opp} {nw}–{nl}")
+                else f"{team} sweep {opp} {nw}–0" if nw == len(seq) > 1 else f"{team} beat {opp} {nw}–{nl}")
     elif nl > nw:
         head = f"{opp} take the series {nl}–{nw}"
     else:

@@ -21,7 +21,7 @@ from ccstats.competitions import ordered as in_order
 from . import styleguide as SG
 from .cache import kept
 from .teampage import table
-from ccstats.stats import counted
+from ccstats.stats import counted, series_score
 
 TABS = ["Calendar", "Series tracker", "Season progress"]
 SEASON_MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]   # April to March
@@ -276,7 +276,7 @@ def _series(career, team) -> dict:
         for r in live.itertuples():
             g = m[m.match_id.isin(r.match_ids)]
             a, b = g.home.iloc[0], g.away.iloc[0]
-            wa, wb = int((g.winner == a).sum()), int((g.winner == b).sum())
+            wa, wb, _ = series_score(g, a)          # (a super-over win counts in a series)
             elo, _ = R.team_elo(career, r.section)
             e = elo.set_index("team").elo
             p = R.win_chance(e.get(a, 1500), e.get(b, 1500), R.chance_scale(career, r.section)["scale"])

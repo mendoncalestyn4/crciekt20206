@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .players import innings, kind_of_ids, spells
-from .stats import KIND, fielding_credits
+from .stats import KIND, fielding_credits, series_score
 
 # --------------------------------------------------------------------------- #
 # 89 · danger zones
@@ -377,7 +377,7 @@ def team_achievements(career, team: str) -> pd.DataFrame:
     s = series_games(career, m[(m.home == team) | (m.away == team)].match_id)
     s = s[s.team == team]
     for sid, g in s.groupby("series_id"):
-        if g.complete.all() and len(g) >= 3 and (g.outcome == "W").all():
+        if g.complete.all() and len(g) >= 3 and series_score(m[m.match_id.isin(set(g.match_id))], team)[0] == len(g):
             sec = m.set_index("match_id").section.get(g.match_id.iloc[0], "")
             rows.append(dict(badge=f"Clean sweep {len(g)}–0", detail=f"v {g.opponent.iloc[0]}, {sec}", date=g.date.max()))
     for (ev, se), g in m[~m.knockout & ((m.home == team) | (m.away == team))].groupby(["event", "season"]):

@@ -37,7 +37,7 @@ import pandas as pd
 
 from . import partnerships as P
 from . import winprob as W
-from .stats import a_an, bars_for, round_half
+from .stats import a_an, bars_for, round_half, series_score, series_winner
 
 FINISH, TWISTS, COMEBACK, STAKES, SHOW = 5.0, 2.0, 1.5, 1.0, 0.5
 # twists and turns: the total swing of the win chance (in points, the whole match) for full marks (about the top
@@ -226,10 +226,11 @@ def stakes(r, series: pd.DataFrame | None, race: tuple[float, str] | None = None
         return 0.5, "a knockout"
     if series is not None and len(series) and pd.notna(r.series_length) and r.series_length > 1:
         before = series[series.series_match_no < r.series_match_no]
-        a, b = int((before.winner == r.home).sum()), int((before.winner == r.away).sum())
+        a, b, _ = series_score(before, r.home)
         if r.series_match_no == r.series_length and a == b:
             return 1.0, "a series decider"
-        if r.winner and ((r.winner == r.home and a + 1 == b) or (r.winner == r.away and b + 1 == a)):
+        who = series_winner(r.winner, getattr(r, "result_type", ""), getattr(r, "tiebreak_winner", ""))
+        if who and ((who == r.home and a + 1 == b) or (who == r.away and b + 1 == a)):
             return 0.5, "levelled the series"
     return 0.0, ""
 

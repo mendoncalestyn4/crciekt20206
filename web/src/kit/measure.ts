@@ -59,6 +59,14 @@ export function shortNames(names: string[]): (name: string) => string {
   return (n) => ((count.get(last(n))?.size ?? 1) > 1 ? n : last(n));
 }
 
+/** How a stand's batters are said ("≈ A & B", "A with B, C or another", "two of A, B and C"), or one line of it, in its
+ *  pieces: each player's name, and the words between them. */
+const BETWEEN = /(≈ |two of | & | &$| with | with$| or another$| and others$| or |, |,$| and | and$)/;
+export const whoParts = (who: string) => who.split(BETWEEN).filter(Boolean).map((x) => ({ x, name: !BETWEEN.test(x) }));
 /** "≈ A Sharma & H Gopal" with the names said short: "≈ Sharma & Gopal". */
-export const shortWho = (who: string, say: (name: string) => string) =>
-  who.split(/(≈ | & | with | or |, | and |two of )/).map((x) => (/^(≈ | & | with | or |, | and |two of |)$/.test(x) ? x : say(x))).join("");
+export const shortWho = (who: string, say: (name: string) => string) => whoParts(who).map(({ x, name }) => (name ? say(x) : x)).join("");
+/** The same on two lines, broken after the word between the batters: ["A with", "B or C"]; null when there's nowhere to break. */
+export function twoLines(who: string): [string, string] | null {
+  const cut = [" with ", " & ", who.endsWith(" and others") ? ", " : " and "].find((c) => who.includes(c)), i = cut ? who.lastIndexOf(cut) : -1;
+  return cut && i > 0 ? [who.slice(0, i) + cut.trimEnd(), who.slice(i + cut.length)] : null;
+}

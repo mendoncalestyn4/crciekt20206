@@ -20,7 +20,7 @@ from ccstats.competitions import event_rank
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import counted, num
+from ccstats.stats import counted, num, series_score
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
@@ -97,7 +97,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
         e = each[i]
         g = m[m.series_id == e["id"]]
         sides = [g.home.iloc[0], g.away.iloc[0]]
-        wins = {t: int((g.winner == t).sum()) for t in sides}
+        wins = {t: series_score(g, t)[0] for t in sides}
         # told from your side when you play in it, else from the side that won (or leads) it
         side = next((t for t in mine if t in sides), None) or max(sides, key=lambda t: (wins[t], t == sides[0]))
         out["series_pick"] = i

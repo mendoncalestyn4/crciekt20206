@@ -10,7 +10,7 @@ import { T } from "../shell/names";
 import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc } from "./look";
-import { inkOn, numWide, shortNames, shortWho, useFonts, wide } from "./measure";
+import { inkOn, numWide, shortNames, shortWho, twoLines, useFonts, whoParts, wide } from "./measure";
 import type { Theme } from "../api";
 
 /** The colour of each side: mine gold, theirs blue; neither (or both) mine: the side batting first gold. */
@@ -141,12 +141,11 @@ export function round(cards: Card[], stands: Stand[], n: number): Side[] {
 }
 
 /** A stand's batters inside a drawing: each name opens the player menu; "≈" is the most likely pair. */
-function Who({ s, say }: { s: Stand; say: (n: string) => string }) {
-  const who = s.who || (s.batter1 && s.batter2 ? `${s.batter1} & ${s.batter2}` : "");
+function Who({ who, say }: { who: string; say: (n: string) => string }) {
   if (!who) return <>can't tell who</>;
-  return <>{who.split(/(≈ | & | with | or |, | and |two of )/).map((x, i) => (/^(≈ | & | with | or |, | and |two of |)$/.test(x) ? x
-    : <tspan key={i} data-player={x} className="svgname">{say(x)}</tspan>))}</>;
+  return <>{whoParts(who).map(({ x, name }, i) => (name ? <tspan key={i} data-player={x} className="svgname">{say(x)}</tspan> : x))}</>;
 }
+const whoOf = (s: Stand) => s.who || (s.batter1 && s.batter2 ? `${s.batter1} & ${s.batter2}` : "");
 
 /** Chart 2: each wicket's partnership side by side, the bigger one of the two bright with a ★, and the stands won. */
 export function FaceToFace({ sides, mine, first, second }: { sides: Side[]; mine: string[]; first: string; second: string }) {
@@ -163,10 +162,8 @@ export function FaceToFace({ sides, mine, first, second }: { sides: Side[]; mine
   const pn = sc(14), pv = sc(19), sm = sc(12.5);
   type Lab = { s: Stand; words: string; num: string; nw: number; lw: number; two: [string, string] | null; tw: number };
   const lab = (s: Stand, star: boolean): Lab => {
-    const words = shortWho(s.who || (s.batter1 && s.batter2 ? `${s.batter1} & ${s.batter2}` : "can't tell who"), say), num = `${s.runs}${s.unbroken ? "*" : ""}`;
-    const cut = words.includes(" with ") ? " with " : " & ", i = words.indexOf(cut);
-    const two: [string, string] | null = i > 0 ? [words.slice(0, i) + cut.trimEnd(), words.slice(i + cut.length)] : null;
-    return { s, words, num, nw: numWide(num, pv) + (star ? pv * 1.15 : 0), lw: wide(words, pn), two, tw: two ? Math.max(wide(two[0], sm), wide(two[1], sm)) : 1e9 };
+    const who = whoOf(s), words = who ? shortWho(who, say) : "can't tell who", num = `${s.runs}${s.unbroken ? "*" : ""}`, two = twoLines(who);
+    return { s, words, num, nw: numWide(num, pv) + (star ? pv * 1.15 : 0), lw: wide(words, pn), two, tw: two ? Math.max(...two.map((x) => wide(shortWho(x, say), sm))) : 1e9 };
   };
   const starred = (k: number, left: boolean) => { const x = A.get(k), y = B.get(k); return Boolean(x && y && (left ? x.runs > y.runs : y.runs > x.runs)); };
   const all = [...A.values()].map((s) => lab(s, starred(s.wicket, true))).concat([...B.values()].map((s) => lab(s, starred(s.wicket, false))));
@@ -188,14 +185,14 @@ export function FaceToFace({ sides, mine, first, second }: { sides: Side[]; mine
     const ink = inside && bright ? inkOn(col) : inside ? t.ink : t.dim, vc = inside && bright ? inkOn(col) : inside ? t.ink : bright ? col : t.dim, faint = bright ? 1 : 0.38;
     const numX = left ? (inside ? x0 + 12 : x0 - 10) : inside ? x0 + len - 12 : x0 + len + 10, numA = left === inside ? "start" : "end";
     const wx = left ? (inside ? x0 + len - 12 : x0 - 18 - l.nw) : inside ? x0 + 12 : x0 + len + 18 + l.nw, wa = left ? "end" : "start";
-    const twoLines = how.endsWith("2") && l.two;
+    const onTwo = how.endsWith("2") && l.two;
     const tip = `${s.who || "the scorecard can't tell who"}: ${s.runs}${s.unbroken ? "*" : ""} for the ${ord(s.wicket)} wicket${s.why ? ` (${s.why})` : ""}`;
     return (
       <g key={`${left}${s.wicket}`}><title>{tip}</title>
         <rect x={x0} y={y} width={len} height={bar} rx={Math.min(8, len / 2)} fill={col} opacity={faint} />
         <text x={numX} y={cy} dominantBaseline="central" textAnchor={numA} fontFamily={NUMF} fontWeight={700} fontSize={pv} fill={vc}>{l.num}{star ? " ★" : ""}</text>
-        {twoLines ? l.two!.map((x, i) => <text key={i} x={wx} y={cy + (i ? 1 : -1) * sm * 0.6} dominantBaseline="central" textAnchor={wa} fontFamily="Inter" fontWeight={600} fontSize={sm} fill={ink}>{x}</text>)
-          : <text x={wx} y={cy} dominantBaseline="central" textAnchor={wa} fontFamily="Inter" fontWeight={600} fontSize={pn} fill={ink}><Who s={s} say={say} /></text>}
+        {onTwo ? l.two!.map((x, i) => <text key={i} x={wx} y={cy + (i ? 1 : -1) * sm * 0.6} dominantBaseline="central" textAnchor={wa} fontFamily="Inter" fontWeight={600} fontSize={sm} fill={ink}><Who who={x} say={say} /></text>)
+          : <text x={wx} y={cy} dominantBaseline="central" textAnchor={wa} fontFamily="Inter" fontWeight={600} fontSize={pn} fill={ink}><Who who={whoOf(s)} say={say} /></text>}
       </g>);
   };
   const big = sc(34), fit = (team: string) => (wide(team.toUpperCase(), big, 400, "Bebas Neue") <= mid - 80 ? team : ab(team));
