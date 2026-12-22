@@ -4,8 +4,12 @@ The owner, 19 December (before a week's holiday): "I want a deep deep deep check
 stress and very very strict and very precise checking … a plan which can last 7 days." And: "What all checking can u
 do?"
 
-This file is the plan, the status board for the week, and the place where each day's results are written. Each time
-I come back to work (scheduled check-ins every few hours), I read it and carry on from the board.
+**Stopped on 22 December, the owner's word ("Stop the dep checks what I asked you to do"). Never start it again unless
+the owner asks.** Days 0 and 1 were mostly done (the board below); the four bugs found are fixed. Still open from it: one
+complete run of every test on the last fix (49c37a2), before the next program update; and a no-result game says the side
+that never batted "replied with 0/0" (wording, not fixed yet).
+
+This file is the plan, the status board for the week, and the place where each day's results are written.
 
 ## The rules for the week
 
@@ -169,7 +173,7 @@ they ever vanish the checks carry on with the made-up careers and the test score
   started (restarted the same day to behave like real use: matches in bursts, a person's pauses, a ten-minute flood every
   three hours; the first version asked nonstop, so the site never got the quiet moments it uses to get ready), the
   code map (36) running
-- [ ] Day 1 · [x] 35 scorecards' own sums · [x] 1 second count · 2 matches by hand · 8 rare situations · 30 random careers
+- [ ] Day 1 (stopped here) · [x] 35 scorecards' own sums · [x] 1 second count (both saves) · 2 matches by hand (some) · 8 rare situations · [x] 30 random careers (8 made, no differences)
   - 35 and 1, done on day 0 on both saves (11,162 cards; 308,660 batting lines, 142,904 bowling lines, 227,655 falls of
     wickets, every total, extra, result, margin and player of the match): no difference left but the 16 the site
     already puts right and lists on Data check (a batter the game reprints "retired hurt", runs or balls the game left
@@ -190,6 +194,15 @@ they ever vanish the checks carry on with the made-up careers and the test score
    tell who)", as the team page and the season wrap already did. Its own test, and the whole kind: every chart's
    tooltips on a match page (all three tabs), a player's page and a team's page swept with the mouse, none with a
    name missing, nothing after a colon, or undefined/null/NaN (fails on the old build). Commit 84be659.
+3. **The win chance after a follow-on, and two sentences about it** (day 1, matches by hand). In 8 to 14 games with a
+   follow-on, the last two innings had only other follow-ons to learn from, so the line jumped 30 points on one wicket.
+   Every chase now counts together, seen from the side batting. "The turning point came at India 164/7" read as if a
+   wicket had cost the side bowling: it now names the stretch ("between India 97/6 and 164/7"); and "Start of innings 1"
+   is said in words. Tests for each, and every match page of the test career swept. Commit 2bd073c.
+4. **A super-over win didn't count in the series score** (day 1, matches by hand). South Africa won a tied T20I in the
+   super over and the report said "level at 0–0". One rule now counts it in every series score: the match report, the
+   series list, the match plan, the series story and the team page. Its own test, every one of those places against a
+   separate count. Commit 49c37a2 (its own and related tests passed; the full run is still to do).
 - [ ] Day 2 · 31 everything opened · 3 same number everywhere · 4 sums and rules · 7 formats together
 - [ ] Day 3 · 5 saved answers never out of date · 6 order never matters · 37 calendar · 32 your PC's setup · Windows
 - [ ] Day 4 · 9 broken scorecards · 10 odd picks · 11 every change undone · 12 safety · 29 and 36 start

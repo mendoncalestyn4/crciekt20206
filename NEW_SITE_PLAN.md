@@ -2015,3 +2015,40 @@ Tests for every piece: `tests/test_round8.py` (and `tests/test_excitement.py`).
   of step takes is at /api/warmup?detail=1. Checked: tests/test_speed.py (a new test of the pick), the comparisons
   of old and new answers on the owner's save.
 
+## 30. 22 December: the new chart ideas, the owner's picks and the to-do list
+
+The owner: "Okay let's do 15 … the order should be original followed by their ideas", "make the charts informative and
+something I can understand". Fifteen charts, each sent as pictures: the chart as it is now first, then its ideas, labelled.
+**Pictures only: nothing on the site changes until the owner picks.** They are drawn with the owner's save, so they stay
+out of the repository.
+
+| Chart | Ideas sent |
+|---|---|
+| 1 Win chance through the match | 1A Tug of war, 1B The swings, numbered, 1C The match in chapters, 1D Press play: the replay |
+| 2 Partnerships | 2A How each total was built, 2B Face to face, 2C Who was in, when, 2D Against the usual stand |
+| 3 Wicket by wicket | 3A The race, 3B Against the usual innings, 3C Collapses and fightbacks, 3D The ladder |
+| 4 Bowling (a table today) | 4A The bowlers' duel, 4B The bowling card, drawn, 4C Who got whom, 4D Today against their usual |
+| 5 Excitement rating | 5A The excitement meter, 5B Where it ranks, 5C The match's heartbeat, 5D What kind of thriller |
+| 6 How they got out | 6A The two-ring donut, 6B The wicket wall, 6C Face to face, 6D Against how wickets usually fall |
+| 7 Season record (My team) | 7A The season wheel, 7B The road of the season, 7C Season rings, 7D Month by month |
+| 8 Form (My team) | 8A How hot is the form, 8B The form race, 8C The form wall, 8D Is it getting better?; new ones asked for: 8E The form battery, 8F The form market, 8G Who's hot in the world, 8H Bat or ball: what's behind it? |
+| 9 Our score v theirs (My team) | 9A Above water or under it, 9B The winning line, 9C The scoreboards, 9D What do we usually make? |
+| 10 Series score (My team) | 10A Tug of war, 10B The series as a journey, 10C Every series this season, 10D How close was each match?; new ones asked for: 10E The series on TV, 10F Who was going to win it?, 10G Who was better at what?, 10H Where the trophy has been |
+| 11 Every innings (player page) | 11A The innings skyline, 11B Season by season, 11C The best and worst patches, 11D Out of every 10 innings; plain ones asked for: 11J Every innings, plain and simple, 11G The scorebook |
+| 12 Danger zones (player page) | 12A The danger meter, 12B How far do they get?, 12C Every dismissal, as a ball, 12D What gets them out, and when |
+| 13 The best 10 (Leaders) | 13A The podium, 13B The race to the top, 13C How they got there, 13D Next landmark |
+| 14 Tale of the tape (Team v team) | 14A The scoreboard, 14B Who's better, and by how much, 14C The shape of each side, 14D The meetings |
+| 15 Team ratings over time (Rankings) | 15A The rank race, 15B England's story, 15C The table, and who's moving, 15D Who would England beat? |
+
+**Picked so far:** 11A, the original skyline ("11 a the original one not this new one I choose"). The owner then asked for
+"something plain and more informative" and was sent 11J and 11G: 11A stands unless they say otherwise. The other picks
+come together in one message ("I'll pick and send all the picks together").
+
+**To do, asked for by the owner:**
+1. Partnerships: fix "can't tell who" ("Add a fix, how to fix can't tell in partnership, add that todo later"). First
+   count how often it happens and whether anything else on the card settles it; then show what is certain (who must have
+   been in, and the possible partners). To ask: is a "most likely" pair fine if it says so?
+2. Leaders: pick the seasons ("In most runs and whatever it is add an option to even select seasons, add this todo with
+   the other one"), on most runs and every other leader list. To ask: the default, and one season or several.
+3. The charts the owner picks.
+4. Then the owner's own new ideas ("I have more more more better ideas, let's fix this and then move there").
