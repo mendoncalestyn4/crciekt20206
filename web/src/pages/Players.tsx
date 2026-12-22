@@ -55,7 +55,7 @@ export function PlayersHome() {
           {typed && <div className="plist">{hits.slice(0, SHOWN).map((p) => (
             <Link key={p.player} className="pli" to={`/players/${encodeURIComponent(p.player)}${keep}`}>
               <span className="cslot">{/* always there, so the name keeps its own column when a team has no logo */}<Logo team={p.team} size={40} /></span><Name p={p.player} px={22} />
-              <span className="how">{p.teams.join(" · ")}</span><span className="how">{plural(p.matches, "match", "matches")} · {p.sections.slice(0, 3).map(fmtOf).join(", ")}</span></Link>))}
+              <span className="how">{p.teams.join(" · ")}</span><span className="how">{plural(p.matches, "match")} · {p.sections.slice(0, 3).map(fmtOf).join(", ")}</span></Link>))}
             {!hits.length && <div className="empty">Nobody fits "{typed}".</div>}
             {hits.length > SHOWN && <div className="note">and {hits.length - SHOWN} more: type more of the name.</div>}</div>}
           {!typed && <div className="note">Every player who has batted or bowled in this career is here; your squads are below.</div>}
@@ -142,7 +142,7 @@ export function PlayerView() {
             <Pick label="Season" value={d.season || "All seasons"} options={d.seasons} set={(v) => set("season", v === "All seasons" ? "" : v)} />
             {d.filters && d.filters.series.length > 0 && <Drop label="Series" all={d.filters.series.map((x) => x.key)} on={series} none="Any series"
               set={(v) => set("series", v.join("|"))} say={(k) => d.filters!.series.find((x) => x.key === k)?.label ?? k}
-              note={(k) => plural(d.filters!.series.find((x) => x.key === k)?.matches ?? 0, "match", "matches")} />}
+              note={(k) => plural(d.filters!.series.find((x) => x.key === k)?.matches ?? 0, "match")} />}
             {d.filters && d.filters.opponents.length > 0 && <Drop label="Opponent" all={d.filters.opponents} on={opps} none="Any opponent"
               set={(v) => set("opps", v.join("|"))} />}
             {(filtering || d.season !== "All seasons") && <div className="drop"><span className="droplab">&nbsp;</span>
@@ -198,8 +198,8 @@ export function PlayerView() {
           {/* each box below has a name of its own: three boxes sharing one ("ODIs") were copied on every redraw while the
               page filled in, so the page grew without end and jumped while scrolling (your photo of 14 December) */}
           {b ? <KP items={[["Innings", b.kpis.innings], ["Runs", b.kpis.runs.toLocaleString("en-GB")],
-            ["Average", f2(b.kpis.average), b.kpis.average == null ? undefined : howOf(`${b.kpis.runs} runs ÷ ${b.kpis.outs} times out = ${f2(b.kpis.average)}`, b.kpis.innings)],
-            ["Strike rate", f1(b.kpis.strike_rate), b.kpis.strike_rate == null ? undefined : howOf(`${b.kpis.runs} runs ÷ ${b.kpis.balls} balls × 100 = ${f1(b.kpis.strike_rate)}`, b.kpis.innings)],
+            ["Average", f2(b.kpis.average), b.kpis.average == null ? undefined : howOf(`${plural(b.kpis.runs, "run")} ÷ ${plural(b.kpis.outs, "time")} out = ${f2(b.kpis.average)}`, b.kpis.innings)],
+            ["Strike rate", f1(b.kpis.strike_rate), b.kpis.strike_rate == null ? undefined : howOf(`${plural(b.kpis.runs, "run")} ÷ ${plural(b.kpis.balls, "ball")} × 100 = ${f1(b.kpis.strike_rate)}`, b.kpis.innings)],
             ["High score", b.kpis.high_score], ["100s / 50s", `${b.kpis.hundreds} / ${b.kpis.fifties}`]]} note={NP.batKpiNote(b, scope)} />
             : <Tile span={12}><div className="plain">No innings in {scope}: tick another format above. Their batting everywhere is below.</div></Tile>}
           {b && <Glance kind="bat" d={d} />}
@@ -218,9 +218,9 @@ export function PlayerView() {
         </>}
         {tab === "Bowling" && <>
           {w ? <KP items={[["Wickets", w.kpis.wickets],
-            ["Average", f2(w.kpis.average), w.kpis.average == null ? undefined : howOf(`${w.kpis.runs} runs ÷ ${w.kpis.wickets} wickets = ${f2(w.kpis.average)}`, w.kpis.innings)],
-            ["Economy", f2(w.kpis.economy), w.kpis.economy == null ? undefined : howOf(`${w.kpis.runs} runs ÷ ${w.kpis.balls} balls × 6 = ${f2(w.kpis.economy)} an over`, w.kpis.innings)],
-            ["Strike rate", f1(w.kpis.strike_rate), w.kpis.strike_rate == null ? undefined : howOf(`${w.kpis.balls} balls ÷ ${w.kpis.wickets} wickets = ${f1(w.kpis.strike_rate)}`, w.kpis.innings)],
+            ["Average", f2(w.kpis.average), w.kpis.average == null ? undefined : howOf(`${plural(w.kpis.runs, "run")} ÷ ${plural(w.kpis.wickets, "wicket")} = ${f2(w.kpis.average)}`, w.kpis.innings)],
+            ["Economy", f2(w.kpis.economy), w.kpis.economy == null ? undefined : howOf(`${plural(w.kpis.runs, "run")} ÷ ${plural(w.kpis.balls, "ball")} × 6 = ${f2(w.kpis.economy)} an over`, w.kpis.innings)],
+            ["Strike rate", f1(w.kpis.strike_rate), w.kpis.strike_rate == null ? undefined : howOf(`${plural(w.kpis.balls, "ball")} ÷ ${plural(w.kpis.wickets, "wicket")} = ${f1(w.kpis.strike_rate)}`, w.kpis.innings)],
             ["Best", w.kpis.best], ["4+ hauls", w.kpis.hauls]]} note={NP.bowlKpiNote(w, scope)} />
             : <Tile span={12}><div className="plain">Hasn't bowled in {scope}: tick another format above. Their bowling everywhere is below.</div></Tile>}
           {w && <Glance kind="bowl" d={d} />}
@@ -242,7 +242,7 @@ export function PlayerView() {
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
           <Box span={b.compare ? 5 : 6} title="Where the runs come from" note={NP.runsFromNote(b)}><RingList items={[["Fours", b.runs_from.fours, pal[0]!], ["Sixes", b.runs_from.sixes, pal[1]!], ["Running", b.runs_from.running, pal[2]!]]}
-            centre={String(b.kpis.runs)} sub="runs" /><div className="note">{plural(b.runs_from.n4, "four")} and {plural(b.runs_from.n6, "six", "sixes")}.</div>
+            centre={String(b.kpis.runs)} sub="runs" /><div className="note">{plural(b.runs_from.n4, "four")} and {plural(b.runs_from.n6, "six")}.</div>
             {b.runs_from.empty ? <div className="note">No runs yet.</div> : <Explain {...lines(b.runs_from)} />}</Box>
           <Box title="Season by season · runs" note={NP.splitNote(b.seasons, "Their runs in each season here, the latest first.")}><Sp s={b.seasons} dec={0} /></Box>
           <Box title="How they get out" note={NP.howOutNote(b.how_out)}>{b.how_out ? <><RingList items={b.how_out.rows.map((r, i) => [r.label, r.value ?? 0, pal[i % pal.length]!])} centre={String(b.how_out.rows.reduce((a, r) => a + (r.value ?? 0), 0))} sub="dismissals" />
@@ -294,7 +294,7 @@ export function PlayerView() {
           {b.rotation && <Box title="Strike rotation" right="runs per 100 balls that weren't 4s or 6s" note={<p>How well they keep the score moving between boundaries: the runs off every ball they faced that wasn't a four or a six (ones, twos and threes, and the dots), per 100 such balls, against every batter at their usual position here. Shown from {b.rotation.min} such balls. The scorecards don't print each ball, so this is worked out from runs, balls, fours and sixes.</p>}>
             <Sub cols={2}>{([["Them", b.rotation.enough ? f1(b.rotation.value) : "–"], [b.rotation.position ? `Usual for a no. ${b.rotation.position}` : "Usual here", f1(b.rotation.usual)]] as [string, ReactNode][]).map(([k, v]) =>
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
-            <div className="note">{b.rotation.shows} From {b.rotation.runs.toLocaleString("en-GB")} runs off {b.rotation.balls.toLocaleString("en-GB")} such balls.</div></Box>}
+            <div className="note">{b.rotation.shows} From {plural(b.rotation.runs, "run")} off {plural(b.rotation.balls, "such ball")}.</div></Box>}
           <Box span={12} title="Against each team" right="average" note={NP.splitNote(b.against, "Their batting average against each team here.")}><Sp s={b.against} overall={b.splits.overall} /></Box>
         </>}
 
@@ -416,7 +416,7 @@ function Slot({ r }: { r: InningsMarks }) {
   const [main, kind] = r.label.split(", ");
   return <td><Name p={`${r.best ? "★ " : r.weakest ? "▼ " : ""}${main}`} px={19} />
     {(kind || r.small) && <div className="how">{kind && <span style={{ color: "var(--ink)" }}>{kind}</span>}{kind && r.small ? " · " : ""}
-      {r.small && `only ${plural(r.innings, "innings", "innings")}`}</div>}</td>;
+      {r.small && `only ${plural(r.innings, "innings")}`}</div>}</td>;
 }
 
 function Cell({ c, v }: { c: InningsCol; v: unknown }) {
@@ -569,7 +569,7 @@ function FormatsTile({ f, kind }: { f: NonNullable<PlayerPage["formats"]>; kind:
 function FilteredTile({ f, error, keep }: { f?: PlayerFiltered; error: string; keep: string }) {
   if (error) return <Tile span={12} title="His record with these filters"><Missing why={error} /></Tile>;
   if (!f) return <Tile span={12} title="His record with these filters"><div className="empty">Working it out…</div></Tile>;
-  return <Tile span={12} title="His record with these filters" right={f.none ? undefined : plural(f.matches, "match", "matches")} note={NP.filteredNote()}>
+  return <Tile span={12} title="His record with these filters" right={f.none ? undefined : plural(f.matches, "match")} note={NP.filteredNote()}>
     <div className="plain"><T>{f.said}</T></div>
     {f.none ? <Missing why={f.none} /> : <>
       {f.batting && <><div className="glabel">Batting</div><Grid t={f.batting} keep={keep} /></>}

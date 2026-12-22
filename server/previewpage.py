@@ -23,7 +23,7 @@ from ccstats import seasonal as SN
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import ordinal, poss
+from ccstats.stats import counted, ordinal, poss
 from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
@@ -202,7 +202,7 @@ def _hosted(career, me: str, opp: str, fmt_: str, hosts: list[str], name: str) -
     cd = PLN.conditions(career, label, fmt_)
     if cd:
         th, ev = cd["there"], cd["everywhere"]
-        lines.append(f"Conditions in {label} ({th['games']} {fmt_} games there): first innings {fmt(th['first'], 0)} "
+        lines.append(f"Conditions in {label} ({counted(th['games'], f'{fmt_} game')} there): first innings {fmt(th['first'], 0)} "
                      f"(everywhere {fmt(ev['first'], 0)}), batting first wins {fmt(th['bat_first_win'], 0)}% "
                      f"({fmt(ev['bat_first_win'], 0)}%), {fmt(th['runs_per_wicket'], 1)} runs a wicket "
                      f"({fmt(ev['runs_per_wicket'], 1)}).")
@@ -220,7 +220,7 @@ def _hosted(career, me: str, opp: str, fmt_: str, hosts: list[str], name: str) -
     if len(rec):
         won, games = int(rec.won.sum()), int(rec.games.sum())
         titles = int((rec.finish == "champions").sum())
-        lines.append(f"Hosts at their own tournaments in this career: won {won} of {games} games"
+        lines.append(f"Hosts at their own tournaments in this career: won {won} of {counted(games, 'game')}"
                      f" ({won / games * 100:.0f}%), {titles} title{'s' if titles != 1 else ''}." if games else "")
     return dict(title=f"🏟️ {name} · hosted in {label}", lines=[x for x in lines if x])
 
@@ -351,11 +351,11 @@ def _aim(career, ids, me, opp) -> dict:
         if v["they_set"] is not None:
             they = (f"{opp} set {v['they_set']} batting first against {me} {_ground(where, me)}, in their one game."
                     if v["they_set_n"] == 1 else
-                    f"{opp} usually set {v['they_set']} batting first against {me} {_ground(where, me)} ({v['they_set_n']} games).")
+                    f"{opp} usually set {v['they_set']} batting first against {me} {_ground(where, me)} ({counted(v['they_set_n'], 'game')}).")
         elif v.get("they_usual") is not None:
             they = (f"{opp} have never batted first against {me} {_ground(where, me)}. Against everyone, {_ground(where, opp, True)}, "
                     + (f"they set {v['they_usual']} in their one game." if v["they_usual_n"] == 1 else
-                       f"they usually set {v['they_usual']} ({v['they_usual_n']} games)."))
+                       f"they usually set {v['they_usual']} ({counted(v['they_usual_n'], 'game')})."))
         else:
             they = f"{opp} haven't batted first {_ground(where, opp, True)} in these games yet."
         meet = v["meetings"]
@@ -473,7 +473,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
             k = mt["key"][team]
             rows, dim = [], []
             for x in k["runs"].itertuples():
-                rows.append([x.player, f"{num(x.runs)} runs", f"{x.innings} inns, best {x.best}"])
+                rows.append([x.player, counted(x.runs, "run"), f"{x.innings} inns, best {x.best}"])
                 dim.append(x.player not in k["current"])
             for x in k["wickets"].itertuples():
                 rows.append([x.player, _n(x.wickets, "wkt"), f"economy {fmt(x.economy, 2)}"])
@@ -713,8 +713,8 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
                         notes=[f"{i} innings · average {fmt(a, 1)} · strike rate {fmt(s, 1)} · best {b}"
                                for i, a, s, b in zip(top.innings, top.average, top.strike_rate, top.best)],
                         is_=f"Runs by {poss(opp)} batters in their last 10 games here, the top six.",
-                        best=SG.best_line(zip(pv["batters"].player, pv["batters"].runs), fmt=lambda v: f"{v:,.0f} runs" + (f" ({v / tot * 100:.0f}% of theirs)" if tot else "")),
-                        shows=f"{top.player.iloc[0]} has {num(top.runs.iloc[0])} runs in their last 10 games, {share:.0f}% of the "
+                        best=SG.best_line(zip(pv["batters"].player, pv["batters"].runs), fmt=lambda v: counted(v, "run") + (f" ({v / tot * 100:.0f}% of theirs)" if tot else "")),
+                        shows=f"{top.player.iloc[0]} has {counted(top.runs.iloc[0], 'run')} in their last 10 games, {share:.0f}% of the "
                               f"{num(tot)} runs {poss(opp)} batters made in that time.",
                         for_="Who is scoring for them right now: the batters to plan for and get out early.")
         totw = pv["bowlers"].wickets.sum()
@@ -726,7 +726,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
                     best=SG.best_line(zip(pv["bowlers"].player, pv["bowlers"].wickets),
                                       fmt=lambda v: f"{v:,.0f} wicket{'s' if v != 1 else ''}" + (f" ({v / totw * 100:.0f}% of theirs)" if totw else ""),
                                       minimum=lambda _, v: v > 0),
-                    shows=f"{top.player.iloc[0]} has {int(top.wickets.iloc[0])} wickets in their last 10 games, {share:.0f}% of "
+                    shows=f"{top.player.iloc[0]} has {counted(top.wickets.iloc[0], 'wicket')} in their last 10 games, {share:.0f}% of "
                           f"the {int(totw)} {opp} took.",
                     for_="Who is taking their wickets right now: the bowlers to see off or play carefully.")
     part("batters", lambda: in_form("batters"))
@@ -748,7 +748,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         if ws.empty:
             return None
         best_, worst_ = ws.sort_values("vs").iloc[-1], ws.sort_values("vs").iloc[0]
-        return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{signed_pct(v)} · {a:.0f} v {b:.0f}", note=f"{int(n)} stands")
+        return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{signed_pct(v)} · {a:.0f} v {b:.0f}", note=counted(n, "stand"))
                           for w, v, a, b, n in zip(ws.wicket, ws.vs, ws.average, ws["all"], ws.stands)],
                     is_="Their average stand for each of the 1st to 6th wickets here (after that it's the tail), above (blue) or below (red) every team's average for that wicket.",
                     best_label="Weakest stand",
@@ -853,13 +853,13 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         dep = pv["depth"]
         if not dep.runs.sum():
             return None
-        out_ = dict(rows=[dict(label=g, value=s, note=f"{num(r)} runs", runs=int(r)) for g, s, r in zip(dep.group, dep.share, dep.runs)],
+        out_ = dict(rows=[dict(label=g, value=s, note=counted(r, "run"), runs=int(r)) for g, s, r in zip(dep.group, dep.share, dep.runs)],
                     shows="", for_="")
         if len(dep):
             d0 = dep.sort_values("share", ascending=False).iloc[0]
-            out_["shows"] = f"{d0.share:.0f}% of their runs come from the {d0.group.lower()} ({num(d0.runs)} runs)."
+            out_["shows"] = f"{d0.share:.0f}% of their runs come from the {d0.group.lower()} ({counted(d0.runs, 'run')})."
             out_.update(is_="Their runs here by where they bat, as a share of all their runs.", best_label="Most runs from",
-                        best=f"the {d0.group.lower()}, {d0.share:.0f}% ({d0.runs:,} runs)")
+                        best=f"the {d0.group.lower()}, {d0.share:.0f}% ({counted(d0.runs, 'run')})")
             out_["for_"] = ("If most runs come from the top order, early wickets hurt them most; if the middle or tail score "
                             "a lot, keep attacking after the top order is gone.")
         return out_

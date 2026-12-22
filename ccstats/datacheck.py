@@ -14,6 +14,7 @@ import pandas as pd
 
 from . import checks
 from .loader import Fixes
+from .stats import counted
 
 
 # --------------------------------------------------------------------------- the lists
@@ -73,9 +74,10 @@ def summary(career) -> dict:
         todo.append(f"**{len(failed)} file{'s' if len(failed) != 1 else ''}** in the folder "
                     f"{'aren' if len(failed) != 1 else 'isn'}'t a scorecard the site can read → the Scorecards tab")
     else:
-        fine.append(f"✅ All {len(career.matches):,} scorecards add up")
+        fine.append("✅ The one scorecard adds up" if len(career.matches) == 1 else f"✅ All {len(career.matches):,} scorecards add up")
     if len(auto):
-        fine.append(f"✅ {auto.player.nunique()} names shared by different players kept apart by themselves → the Shared names tab")
+        fine.append(f"✅ {counted(auto.player.nunique(), 'name')} shared by different players kept apart by "
+                    f"{'itself' if auto.player.nunique() == 1 else 'themselves'} → the Shared names tab")
     if not len(shared) and not len(auto) and not len(two):
         fine.append("✅ No name is used by two players")
     if not len(merges) and (joined is None or not len(joined)):   # (a joined pair has its own line above)
@@ -132,7 +134,7 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         have = {(x["player"], x["team"]) for x in f.splits}
         f.splits += [{"player": r.player, "team": t, "new_name": f"{r.player} ({t})"}
                      for r in rows.itertuples() for t in r.separate if (r.player, t) not in have]
-        return f, (f"Done: {len(rows)} names now belong to one player each." if b.get("all") else
+        return f, (f"Done: {counted(len(rows), 'name')} now {'belongs to one player' if len(rows) == 1 else 'belong to one player each'}." if b.get("all") else
                    f"Done: {rows.player.iloc[0]} at {rows.keep.iloc[0]} and the others are now separate players.")
     if action == "split_country":           # a name at teams of two countries: two players (only by your click)
         tc = checks.two_countries(career)

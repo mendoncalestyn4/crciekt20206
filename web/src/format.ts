@@ -51,8 +51,10 @@ export const aAn = (word: string | number) => {
 /** balls as overs: 51 -> '8.3' */
 export const overs = (b: number) => `${Math.floor(b / 6)}${b % 6 ? "." + (b % 6) : ""}`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** '1 hundred', '3 hundreds', '1 six', '2 sixes' */
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** A number and the word for what it counts: '1 match', '3 matches', '1,204 runs', '1 fifty', '2 innings' (the same rules
+ *  as `counted` on the server). Every counted word on a page goes through it: a one-match career said "1 matches". */
+export const plural = (n: number, one: string, many = /(innings|inns|series)$/.test(one) ? one : /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies`
+  : /(ch|sh|ss|x)$/.test(one) ? `${one}es` : `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 export const initials = (p: string) => p.split(" ").map((x) => x[0] ?? "").join("").slice(0, 2);
 
 // short names: a country's usual three letters, a franchise's initials ('Chennai Super Kings' -> CSK)

@@ -636,7 +636,8 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
     if team is not None and rs:
         rec = f"won {out['won']} and lost {out['lost']}" + (f", drew {out['drawn']}" if out["drawn"] else "") + \
             (f", {out['other']} tied or with no result" if out["other"] else "")
-        shows = f"{where or f'In these {len(rs)} matches'} {team} {rec}."
+        these = "In this one match" if len(rs) == 1 else f"In these {len(rs)} matches"
+        shows = f"{where or these} {team} {rec}."
         if single:
             if out["avg_made"] is not None:
                 shows += (f" Leaving out games shortened by rain, they averaged {out['avg_made']} and the other side "

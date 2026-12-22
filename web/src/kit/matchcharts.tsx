@@ -4,7 +4,7 @@
 // first is gold.
 import { useMemo } from "react";
 import type { Card, Chapter, Excitement, Stand, WicketStep, Wickets, WinChance } from "../api";
-import { ab, cap, f1, f2, ord, rnd } from "../format";
+import { ab, cap, f1, f2, ord, rnd, plural } from "../format";
 import { useTheme } from "../theme";
 import { T } from "../shell/names";
 import { alpha, useWidth } from "./charts";
@@ -233,7 +233,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
       if (a != null && b != null && a !== b && (!gap || Math.abs(a - b) > gap.hi - gap.lo)) gap = { x, hi: Math.max(a, b), lo: Math.min(a, b) };
     }
     const show = gap && ((gap.hi - gap.lo) / top) * H >= 44 ? gap : null;
-    const words = show ? `${show.hi - show.lo} runs apart at ${show.x} down` : "", pill = wide(words, sc(13.5), 700) + 30;
+    const words = show ? `${plural(show.hi - show.lo, "run")} apart at ${show.x} down` : "", pill = wide(words, sc(13.5), 700) + 30;
     const plot = Math.max(1, w - 100), X = (x: number) => (plot * x) / 10, Y = (y: number) => (y / top) * H;
     // where the note goes: beside the gap's line, on the side and at the height where it covers none of the lines
     const lines = [...pts.map((p) => p.map((q) => [q.x, q.y] as const)), [[0, 0] as const, ...[...usual].map(([x, y]) => [x, y] as const)]];
@@ -297,9 +297,9 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
   const [box, w] = useWidth();
   const cols = [t.led, t.blue, t.win, t.warm, t.violet, t.teal];
   const parts = PARTS.map(([name, key, most], i) => ({ name, most, v: Number(ex[key] ?? 0), col: cols[i]!, why: ex.whys?.[i] ?? "" }));
-  const size = Math.min(w, 430), r = Math.max(80, size / 2 - 58), th = Math.max(26, r * 0.2), cx = size / 2, cy = r + 46, big = Math.round(r * 0.4), H = cy + 26 + big;
+  const size = Math.min(w, 430), r = Math.max(80, size / 2 - 58), th = Math.max(26, r * 0.2), cx = size / 2, cy = r + 46, big = Math.round(r * 0.4), H = cy + 26 + Math.ceil(big * 1.22);
   const ang = (v: number) => Math.PI - (Math.min(v, 10) / 10) * Math.PI, pt = (v: number, rr: number): [number, number] => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
-  const arc = (a: number, b: number, r1: number, r2: number) => { const [x1, y1] = pt(a, r1), [x2, y2] = pt(b, r1), [x3, y3] = pt(b, r2), [x4, y4] = pt(a, r2); return `M ${x1} ${y1} A ${r1} ${r1} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${r2} ${r2} 0 0 0 ${x4} ${y4} Z`; };
+  const arc = (a: number, b: number, r1: number, r2: number) => { const [x1, y1] = pt(a, r1), [x2, y2] = pt(b, r1), [x3, y3] = pt(b, r2), [x4, y4] = pt(a, r2); return `M${x1} ${y1} A${r1} ${r1} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r2} ${r2} 0 0 0 ${x4} ${y4} Z`; };
   let from = 0;
   const arcs = parts.filter((p) => p.v > 0).map((p) => { const a = Math.min(10, from), b = Math.min(10, from + p.v); from += p.v; return { ...p, a, b }; }).filter((p) => p.b > p.a);
   const usual = ex.usual ?? null, [ux, uy] = pt(usual ?? 0, r - th - 5), [ux2, uy2] = pt(usual ?? 0, r + 4), [nx, ny] = pt(ex.rating, r - th - 12);
@@ -314,8 +314,8 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
         {usual != null && <line x1={ux} y1={uy} x2={ux2} y2={uy2} stroke={t.ink} strokeWidth={4} strokeLinecap="round"><title>{`a usual ${what}: ${f1(usual)}`}</title></line>}
         <line x1={cx} y1={cy} x2={nx} y2={ny} stroke={t.gold} strokeWidth={7} strokeLinecap="round" /><circle cx={cx} cy={cy} r={13} fill={t.gold} stroke={t.tile} strokeWidth={4} />
         {/* (under the needle's hub, where no needle can ever cross it, whatever the rating) */}
-        <text x={cx} y={cy + 20 + big * 0.86} textAnchor="middle"><tspan fontFamily={NUMF} fontWeight={700} fontSize={big} fill={t.led}>{f1(ex.rating)}</tspan>
-          <tspan dx={8} fontFamily="Inter" fontWeight={600} fontSize={sc(15)} fill={t.dim}>out of 10</tspan></text>
+        <text x={cx} y={cy + 20 + big * 0.86} textAnchor="middle"><tspan fontFamily={NUMF} fontWeight={700} fontSize={big} fill={t.led}>{f1(ex.rating)}</tspan>{" "}
+          <tspan dx={3} fontFamily="Inter" fontWeight={600} fontSize={sc(15)} fill={t.dim}>out of 10</tspan></text>
       </svg>}
       <div className="earned"><div className="k3">What earned it</div>
         {parts.map((p) => (

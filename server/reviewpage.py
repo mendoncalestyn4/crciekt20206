@@ -13,7 +13,7 @@ from ccstats import extras as E
 from ccstats import mvp as MV
 from ccstats import seasonal as SN
 from ccstats import wrapped as WR
-from ccstats.stats import ordinal
+from ccstats.stats import counted, ordinal
 from ccstats.competitions import section_rank
 
 from . import matchpage
@@ -224,18 +224,18 @@ def _mvp(career, section, season, how) -> dict:
                                fmt(r.points, 0), fmt(r.per_match, 1)] for i, r in enumerate(top.itertuples(), start=1)],
                              num={0, 3, 4, 5, 6, 7})
         res["bars"] = [dict(player=r.player, team=r.team, value=round(float(r.points)),
-                            note=f"{r.matches} matches · batting {r.batting:.0f}, bowling {r.bowling:.0f}")
+                            note=f"{counted(r.matches, 'match')} · batting {r.batting:.0f}, bowling {r.bowling:.0f}")
                        for r in mvp.head(10).itertuples()]
         a, b = mvp.iloc[0], mvp.iloc[1] if len(mvp) > 1 else None
         best_pm = mvp[mvp.matches >= max(3, int(mvp.matches.max() * 0.5))].sort_values("per_match", ascending=False)
-        res["shows"] = (f"{SG.with_team(a.player, a.team)} lead on {a.points:.0f} points from {a.matches} matches"
+        res["shows"] = (f"{SG.with_team(a.player, a.team)} leads on {counted(a.points, 'point')} from {counted(a.matches, 'match')}"
                         + (f", {a.points - b.points:.0f} ahead of {b.player}" if b is not None else "")
                         + (f". Best per match among regulars: {best_pm.iloc[0].player} on {best_pm.iloc[0].per_match:.1f}"
                            if len(best_pm) else "") + ".")
         res["for_"] = "One number for who mattered most this season, with bat and ball together."
         res.update(is_="The top ten players by " + ("IPL MVP points" if how_ == "ipl" else "impact points") + " this season, "
                        "bat and ball together.",
-                   best=SG.best_line(zip(mvp.player, mvp.points), fmt=lambda v: f"{v:,.0f} points"))
+                   best=SG.best_line(zip(mvp.player, mvp.points), fmt=lambda v: counted(v, "point")))
         res["note"] = ("IPL MVP points, as the IPL counts them, without fielding: 3.5 a wicket, 1 a dot ball, 2.5 a four "
                        "and 3.5 a six (the IPL also gives 2.5 a catch and a stumping; no fielding is counted here)."
                        if how_ == "ipl" else
@@ -387,7 +387,7 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
         x = w.get("score")
         if x:
             add("score", "Highest score", x["player"], f"{x['runs']}{'*' if x['notout'] else ''}", "runs",
-                [f"off {x['balls']} balls" + (" · not out" if x["notout"] else ""), f"v {x['against']} · {x['date']}"], x["id"])
+                [f"off {counted(x['balls'], 'ball')}" + (" · not out" if x["notout"] else ""), f"v {x['against']} · {x['date']}"], x["id"])
         x = w.get("bowling")
         if x:
             add("bowling", "Best bowling", x["player"], f"{x['wickets']}/{x['runs']}", "",

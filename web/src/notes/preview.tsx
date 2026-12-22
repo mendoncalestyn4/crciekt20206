@@ -2,7 +2,7 @@
 // engine's preview.py, winprob.py, aim.py, reach.py, moments.py and howtheyplay.py), with the page's own numbers.
 import type { ReactNode } from "react";
 import type { GridT, PreviewPage } from "../api";
-import { dayY } from "../format";
+import { dayY, plural } from "../format";
 import { chartNote, gridNote, poss } from "./common";
 
 type P = PreviewPage;
@@ -104,7 +104,7 @@ export const matchups = (b: Body): ReactNode => {
 };
 
 export const how = (b: Body): ReactNode => b.how && !b.how.none ? <>
-  <p>{b.how.summary ? `${b.how.summary} ` : ""}Their bowling and batting {b.how.showing_last ? "last season" : "this season"} ({b.how.season}, {b.how.matches} matches)
+  <p>{b.how.summary ? `${b.how.summary} ` : ""}Their bowling and batting {b.how.showing_last ? "last season" : "this season"} ({b.how.season}, {plural(b.how.matches ?? 0, "match")})
     read in plain words from their own figures against the competition's average; with fewer than 5 matches this season, last season is a click
     away.</p>
   {b.how.rules ? <p>{b.how.rules}</p> : null}

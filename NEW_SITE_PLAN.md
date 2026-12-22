@@ -2067,11 +2067,40 @@ on until everything here is finished), and, for the analyst's feature ideas: "ke
 how it helps, and keep it all saved, I'll choose the ones I want" (saved in `design/FEATURE_IDEAS.md`; nothing in it is
 built until the owner picks).
 
-**To do, asked for by the owner:**
-1. Partnerships: fix "can't tell who" ("Add a fix, how to fix can't tell in partnership, add that todo later"). First
-   count how often it happens and whether anything else on the card settles it; then show what is certain (who must have
-   been in, and the possible partners). To ask: is a "most likely" pair fine if it says so?
-2. Leaders: pick the seasons ("In most runs and whatever it is add an option to even select seasons, add this todo with
-   the other one"), on most runs and every other leader list. To ask: the default, and one season or several.
-3. The charts the owner picked (the table above): being built now, with about 60 kinds of checks.
+**What was built, 22–23 December (a line for every pick):**
+
+| Pick | Where it is | What it does, and what stayed | How it was checked |
+|---|---|---|---|
+| 1 (1A + 1C) | Match → Summary, "Win chance through the match" | The tug of war (your side gold above the middle), cut into numbered chapters shaded in the colour of the side that won each, a card under it for each chapter. Over several days a draw counts half, with its own strip when a draw was likely. `ccstats/chapters.py`, `ChapterChart` | 1,085 matches of all three formats: at most 7 chapters (8 over several days), never across innings, no title twice; `tests/test_chapters.py` |
+| 2B | Match → Scorecard, "Partnerships, face to face" | Every wicket's stand of both sides side by side, ★ on the bigger one, ≈ on a most likely pair | the fall of wickets counted again; `tests/test_whobatted.py` |
+| 3A | Match → Wicket by wicket, "The race" | Both sides' score at each wicket on one chart, with the usual score there | the same tests |
+| 4 | stays as it is | | |
+| 5A | Match → Summary, "Excitement rating" | The dial, what earned it, and a notch for a usual match. The number stands under the needle, so no needle ever crosses it | `tests/test_excitement.py` |
+| 6A | Match → Scorecard, "How they got out, and who" | Inside how, outside who, as far out as their runs; no fielder named | pictures at two widths, light and dark |
+| 7 | My team stays; 7D is a new tab in Insights, "Month by month" | Any team, any season, any formats ticked: wins above the line, defeats below | every match of the season there once; `tests/test_picked_charts.py` |
+| 8E | My team, "Form · the battery" | One full-width tile for all formats (Tests, ODIs, T20Is first): five cells, wins first, a draw half full; the share won, charging, draining or holding, and the season's best (the form line's "best" is kept as that number) | counted again from the results; short careers, ties and no results pictured |
+| 9C | My team, "Our score v theirs" | The last six matches as scoreboards; the averages, wins and defeats stay above; every match, one line each, is a click away on Matches | long Test scores, super over, rain and long names pictured |
+| 10E | My team, "Series score" | The end-of-series graphic: score, hosts and visitors, every match with the player of the match and the series score after it, most runs, most wickets, player of the series; under way: who leads and what's to come | the player of the match's figures counted again from the cards; 1, 3 and 5 matches pictured |
+| 11A | Player → Batting, "Form · every innings" | The skyline as first drawn: fifties lit, the three tallest named, the seasons underneath; a hundred gets a ★. The average over the last 10 shows when pointing, and in the sentence under it; the dry spells stay | every innings in its season; 1 to 700 innings and a triple hundred pictured |
+| 12A | Player → Batting, "Danger zones" | A box for each part of an innings against every batter. Only a gap bigger than chance would give is called out, and only under 50 can be the danger zone (before, a great player's 50+ could be "most dangerous") | `tests/test_picked_charts.py`, on made-up and real cards |
+| 13A | Leaders → Stat by stat (Best) | The podium, "still chasing" with how far behind, level players on one step; works for lower-is-better figures; "Worst" keeps its bars | places and gaps from the printed figures; counted again |
+| 13D | Insights, new tab "Next landmark" | Every 500 runs or 50 wickets, any competition, runs or wickets, any team, most first or closest first; about how many innings away | each number worked out again |
+| 14B | Teams → Team v team, "Tale of the tape" | One bar a measure towards the better side, saying by how much | the gap is the one between the printed figures |
+| 15A | Leaders → Rankings → Team ratings, "The rank race" | Every season's places, yours in gold with its place, three rivals coloured (pick them), point at a team to follow it. The rating lines after every match stay under it | places counted again after every season's last game |
+
+**The two fixes:** (1) *who batted together*: `ccstats/whobatted.py` works out the most likely pair where the card doesn't settle
+it, marked ≈ and never contradicting the card; every list of stands uses it (match page, Records, team pages, Hall of
+fame, the Inbox's records). About two in three stands are certain, one in five now has a most likely pair, one in ten says
+who it could be. The statistics (pairs, averages) still count certain stands only. (2) *seasons in the leader lists*: tick
+any seasons (none ticked: all of them) in the Record books, Teams by runs and wickets, the Hall of fame lists, Team leaders
+and Rivalries; Stat by stat already had it.
+
+**Found on the way and fixed:** the Records page stopped on some careers for an hour of this work (the best stands had lost
+their innings number; never published); the TV graphic's style shared a short name with the site's tables and pushed
+their columns out of line (renamed, and `tests/test_styles.py` catches the whole kind); badges and tags under 12 pixels.
+
+**Still to do:**
+1. The deep checks: the owner chooses from `design/CHECK_LIST.md` (61 kinds).
+2. The features: the owner chooses from `design/FEATURE_IDEAS.md`.
+3. The update to the PC, on the owner's word.
 4. Then the owner's own new ideas ("I have more more more better ideas, let's fix this and then move there").

@@ -16,6 +16,7 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { poss } from "../notes/common";
 import { useTheme } from "../theme";
+import { plural } from "../format";
 
 type Three = { is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string; shows?: string };
 type Chance = { win: number; draw: number; lose: number; multi?: boolean; level?: string; icon?: string };
@@ -605,7 +606,7 @@ function Predictions({ p }: { p: NonNullable<SeriesBody["predictions"]> }) {
       xAxis: { type: "value", max: 100, show: false },
       yAxis: { type: "category", inverse: true, data: p.bars.map((x) => x.label), axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(22) },
         axisTick: { show: false }, axisLine: { show: false } },
-      tooltip: { ...L.TT, formatter: (q: { dataIndex: number }) => `${p.bars[q.dataIndex]?.label}: right ${Math.round(p.bars[q.dataIndex]?.value ?? 0)}% of ${p.bars[q.dataIndex]?.n} games` },
+      tooltip: { ...L.TT, formatter: (q: { dataIndex: number }) => `${p.bars[q.dataIndex]?.label}: right ${Math.round(p.bars[q.dataIndex]?.value ?? 0)}% of ${plural(p.bars[q.dataIndex]?.n ?? 0, "game")}` },
       series: [{ type: "bar", barWidth: "58%", data: p.bars.map((x) => ({ value: x.value, itemStyle: { color: L.MINE } })),
         label: { show: true, position: "right", ...L.VAL(24), formatter: (q: { value: number }) => `${Math.round(q.value)}%` } }],
     };

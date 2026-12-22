@@ -15,6 +15,7 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { EXCITEMENT, GRADES, gridNote, poss } from "../notes/common";
 import { SEASON_PAGES } from "./Competitions";
+import { plural } from "../format";
 
 function Xi({ xi, span = 12 }: { xi: XiGrid; span?: number }) {
   return <Tile span={span} title={xi.title}>{"none" in xi ? <Missing why={xi.none} /> : <><Grid t={xi} />{xi.note && <div className="note">{xi.note}</div>}</>}</Tile>;
@@ -81,7 +82,7 @@ export function Review() {
             <Tile span={12}><div className="note">{yr.note}</div></Tile>
           </>}
           {rv && <>
-            <Tile span={12} title={rv.title} note={<p>{rv.complete ? "The finished season" : "The season so far (it completes itself once the final, or the last game, is in)"}: {rv.matches} matches; champions {rv.champion}.</p>}>
+            <Tile span={12} title={rv.title} note={<p>{rv.complete ? "The finished season" : "The season so far (it completes itself once the final, or the last game, is in)"}: {plural(rv.matches, "match")}; champions {rv.champion}.</p>}>
               {!rv.complete && <div className="plain">This season isn't finished yet, so this is the review so far. It completes itself once the
                 final (or the last game) is in.</div>}
               <div className="kpis"><div><span>Matches</span><Num v={rv.matches} px={44} /></div>
@@ -117,7 +118,7 @@ export function Review() {
               <div className="note">{mv.note}</div></>}
           </Tile>}
           {d.winners?.winners && d.winners.winners.players.length > 0 && <Tile span={12} title={`Match-winners · ${d.winners.winners.team}`}
-            right={`${d.winners.winners.wins} wins · the player of the match in each`}>
+            right={`${plural(d.winners.winners.wins, "win")} · the player of the match in each`}>
             <MatchWinners w={d.winners.winners} />
             {d.winners.winners.lines && <Explain {...d.winners.winners.lines} />}
             {!d.winners.winners.yours && <div className="note">Your team didn't play here, so it's the side with the most wins.</div>}</Tile>}

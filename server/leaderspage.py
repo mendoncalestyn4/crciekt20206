@@ -15,7 +15,7 @@ from ccstats import analysis as A
 from ccstats import deep as D
 from ccstats import leaders as L
 from ccstats import whobatted as WB
-from ccstats.stats import KIND, Scope, ordinal, poss
+from ccstats.stats import counted, KIND, Scope, ordinal, poss
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -145,8 +145,8 @@ def _podium_line(r, disc: str, column: str) -> str:
     n = int(r.innings)
     said = f"{n:,} innings"
     if disc == "Bowling":
-        return said + (f" · {int(r.wickets):,} wickets" if column != "wickets" else f" · average {fmt(r.average, 1)}" if pd.notna(r.average) and np.isfinite(r.average) else "")
-    return said + (f" · {int(r.runs):,} runs" if column != "runs" else f" · average {fmt(r.average, 1)}" if pd.notna(r.average) and np.isfinite(r.average) else " · never out")
+        return said + (f" · {counted(r.wickets, 'wicket')}" if column != "wickets" else f" · average {fmt(r.average, 1)}" if pd.notna(r.average) and np.isfinite(r.average) else "")
+    return said + (f" · {counted(r.runs, 'run')}" if column != "runs" else f" · average {fmt(r.average, 1)}" if pd.notna(r.average) and np.isfinite(r.average) else " · never out")
 
 
 def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, events, seasons, teams, venues,
@@ -173,7 +173,7 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
         title += " · for " + ", ".join(teams)
     pool, ranked = b.pool, b.ranked
     out["statdef"] = dict(label=stat.label, definition=stat.definition,
-                          note=f"{title}{where}: {len(pool)} players qualify "
+                          note=f"{title}{where}: {counted(len(pool), 'player')} qualif{'ies' if len(pool) == 1 else 'y'} "
                                f"({'anyone' if not b.minimum else f'{b.minimum}+ {unit}'}). "
                                f"{'Higher is better.' if stat.better == 'high' else 'Lower is better.'}")
     if pool.empty:
@@ -228,8 +228,8 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
                                 lower=lower == best) + (vs if len(pool) else ""),
                    f"{stat.definition} Ranks who is {word} at this one thing.",
                    best_label="Who's best" if best else "Who's worst"),
-        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals)}{pct_unit}{vs}. {len(pool)} players "
-              "qualify.")
+        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals)}{pct_unit}{vs}. {counted(len(pool), 'player')} "
+              f"qualif{'ies' if len(pool) == 1 else 'y'}.")
     # where everyone sits
     d = stat.dot
     share, _ = L.better_side(b)
@@ -451,7 +451,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                 parts.append(dict(
                     what=what, record=float(rec) if rec == rec and rec else None,
                     rows=[dict(player=r.player, team=r.team, value=int(r.projected), now=int(r.so_far), matches=int(r.matches),
-                               beats=bool(r.beats_record), note=f"now {int(r.so_far)} in {int(r.matches)} matches · "
+                               beats=bool(r.beats_record), note=f"now {int(r.so_far)} in {counted(r.matches, 'match')} · "
                                f"record: {r.record_holder or '–'}") for r in p.itertuples()],
                     **SG.lines(f"Each player's projected {what} for {ticked[0]} {cur}, against the season record (the "
                                "dashed line).",
@@ -747,17 +747,15 @@ def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
     teams = [dict(team=t, ranks=[r.get(t) for r in ranks], ratings=[r.get(t) for r in rates], mine=t == own, follow=t in rivals)
              for t in shown]
     who = own or shown[0]
-    mine_r = [(r[who], lab) for r, (lab, _) in zip(ranks, points) if who in r]
-    best = min(mine_r, key=lambda x: x[0])
-    said = (lambda lab: f"after {lab}") if by == "season" else (lambda lab: f"on {lab}")
-    end = mine_r[-1][0]
+    mine_r = [(r[who], i) for i, r in enumerate(ranks) if who in r]
+    best, at = min(mine_r, key=lambda x: x[0])                            # (the earliest, when they got there more than once)
+    end = ranks[-1][who]
+    highest = (f"{ordinal(best)} all along" if all(r == best for r, _ in mine_r) else f"{ordinal(best)} now" if best == end
+               else f"{ordinal(best)} {'after' if by == 'season' else 'on'} {points[at][0]}; {ordinal(end)} now")
     return dict(labels=[a for a, _ in points], by=by, of=len(elo), teams=teams,
                 **SG.lines(f"Each team's place by rating (Elo) in {sec} " + ("at the end of every season (the last: now)" if by == "season"
                                                                               else "through the career") + ", 1st at the top.",
-                           (f"{who}, {ordinal(best[0])} all along" if all(r == best[0] for r, _ in mine_r) else
-                            f"{who}, {ordinal(best[0])} {'now' if best[1] == points[-1][0] else said(best[1])}"
-                            + ("" if best[1] == points[-1][0] else f"; {ordinal(end)} now")),
-                           "Shows who climbed and who fell over the years, and where a side stands beside its rivals.",
+                           highest, "Shows who climbed and who fell over the years, and where a side stands beside its rivals.",
                            best_label=f"{poss(who)} highest"))
 
 
@@ -772,7 +770,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
     e0, e1 = elo.iloc[0], elo.iloc[-1]
     out = dict(teams=all_teams, picked=picked,
                elo=dict(rows=[dict(label=f"{r.team} ({r.elo:.0f})", value=round(r.elo - 1500, 1), text=f"{r.elo - 1500:+.0f}",
-                                   note=f"{r.played} matches · best {r.peak:.0f}") for r in elo.itertuples()],
+                                   note=f"{counted(r.played, 'match')} · best {r.peak:.0f}") for r in elo.itertuples()],
                         **SG.lines(f"Every team's rating (Elo) in {sec} now, above (blue) or below (red) the 1500 every team "
                                    "starts on.", f"{e0.team}, {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)})",
                                    "The strongest teams right now, allowing for who they beat: beating a top side counts "
@@ -896,11 +894,11 @@ def _inducted(career, sec, mine) -> dict:
     plaques = []
     for r in ind.iloc[::-1].itertuples():   # the newest first
         pl = H.plaque(career, sec, r.player, bowler_first="wickets" in r.route and "runs" not in r.route)
-        figs = [f"{int(r.matches)} matches"]
+        figs = [counted(r.matches, "match")]
         if r.runs:
-            figs.append(f"{int(r.runs):,} runs" + (f" at {fmt(pl['average'], 2)}" if pl["average"] is not None else ""))
+            figs.append(counted(r.runs, "run") + (f" at {fmt(pl['average'], 2)}" if pl["average"] is not None else ""))
         if r.wickets:
-            figs.append(f"{int(r.wickets)} wickets" + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
+            figs.append(counted(r.wickets, "wicket") + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
         if r.pom:
             figs.append(f"{int(r.pom)} Player of the Match")
         plaques.append(dict(player=r.player, team=r.team, date=f"{r.date:%d %b %Y}", id=r.match_id, route=r.route,
@@ -923,11 +921,11 @@ def _pom(career, ids, where) -> dict:
     return dict(bars=dict(rows=[dict(player=r.player, team=r.team, value=int(r.awards), text=str(int(r.awards)),
                                      sub=f"{r.rate:.0f}% of games" if r.rate == r.rate else "", hi=False) for r in top.itertuples()],
                           **SG.lines(f"Player of the Match awards in {where}, the most first.",
-                                     SG.best_line(zip(p.player, p.awards), fmt=lambda v: f"{v:.0f} awards"),
+                                     SG.best_line(zip(p.player, p.awards), fmt=lambda v: counted(v, "award")),
                                      "Who wins matches on their own most often. Rate = awards as a share of the matches "
                                      "they played here.", best_label="Most awards"),
-                          shows=f"{t0.player} has {int(t0.awards)} award{'s' if t0.awards != 1 else ''} in {int(t0.matches)} "
-                                f"matches: {t0.rate:.0f}% of their games, {int(t0.knockouts)} of them in knockouts."),
+                          shows=f"{t0.player} has {counted(t0.awards, 'award')} in {counted(t0.matches, 'match')}: "
+                                f"{t0.rate:.0f}% of their games, {int(t0.knockouts)} of them in knockouts."),
                 big=table(["Player", "Team", "Knockouts", "Finals"],
                           [[r.player, r.team, int(r.knockouts), int(r.finals)] for r in big.itertuples()], num=[2, 3])
                 if len(big) else None,
@@ -950,9 +948,9 @@ def _duos(career, ids, where, mine) -> dict:
                  "partnership average on the site; * = unbroken.")
     top = d.head(10)
     return dict(table=t, bars=dict(rows=[dict(player=r.pair, team=r.team, value=int(r.runs), text=f"{int(r.runs):,}",
-                                              sub=f"{int(r.stands)} stands", hi=r.team in set(mine)) for r in top.itertuples()],
+                                              sub=counted(r.stands, "stand"), hi=r.team in set(mine)) for r in top.itertuples()],
                                    **SG.lines(f"The batting pairs with the most runs together in {where}.",
-                                              SG.best_line(zip(d.pair, d.runs), fmt=lambda v: f"{v:,.0f} runs"),
+                                              SG.best_line(zip(d.pair, d.runs), fmt=lambda v: counted(v, "run")),
                                               "The partnerships a side is built on: who bats best together.",
                                               best_label="Most runs together")))
 

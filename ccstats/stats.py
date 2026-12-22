@@ -627,6 +627,18 @@ def num(v) -> str:
     return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-9 else str(v)
 
 
+def counted(k, one: str, many: str | None = None) -> str:
+    """A number and the word for what it counts: '1 match', '2 matches', '1,204 runs', '1 fifty', '3 innings'. Every
+    sentence that counts something goes through it (22 December: a one-match career said "1 matches" and "1 wickets"
+    in 44 places)."""
+    k = int(round(float(k)))
+    if many is None:
+        same = one.endswith(("innings", "inns", "series"))
+        many = (one if same else one[:-1] + "ies" if one.endswith("y") and one[-2:-1] not in "aeiou" else
+                one + "es" if one.endswith(("ch", "sh", "ss", "x")) else one + "s")
+    return f"{k:,} {one if k == 1 else many}"
+
+
 def round_half(x: float, places: int = 1) -> float:
     """Rounded the way it's read: a 5 goes up (1.15 -> 1.2), where Python's round goes by the number as the computer
     stores it (1.15 is kept as 1.1499... so round gives 1.1). Found 18 December: a match rating of 0.9 + 0.25 showed

@@ -4,6 +4,7 @@ import type { ArcChart, CompareChart, HomeRow, Quad, QuadPoint, SeasonChart } fr
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
+import { plural } from "../format";
 
 /** Black or white, whichever reads better on a bar of this colour (so the % inside shows in every team's look). */
 const inkOn = (hex: string) => {
@@ -168,7 +169,7 @@ export function ArcLines({ c }: { c: ArcChart }) {
       yAxis: { type: "value", boundaryGap: ["18%", "18%"], ...L.AX },
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesIndex: number; dataIndex: number }) => {
         const ln = c.lines[p.seriesIndex], x = ln?.points[p.dataIndex];
-        return x && ln ? `<b>${ln.name}</b><br/>${x.label}: ${x.text}<br/>${x.n === 1 ? `${x.players} players` : `${x.players} players' change from the season before`}` : ""; } },
+        return x && ln ? `<b>${ln.name}</b><br/>${x.label}: ${x.text}<br/>${x.n === 1 ? plural(x.players, "player") : `${x.players} players' change from the season before`}` : ""; } },
       series: c.lines.map((ln, i) => ({
         name: ln.name, type: "line", symbol: "circle", symbolSize: 8, labelLayout: { hideOverlap: true }, lineStyle: { width: 2.5, color: colours[i % 2] }, itemStyle: { color: colours[i % 2] },
         data: ln.points.map((p) => p.v),

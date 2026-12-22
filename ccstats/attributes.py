@@ -30,7 +30,7 @@ import pandas as pd
 
 from .analysis import role_labels, team_strength
 from .players import SHRINK
-from .stats import KIND, bars_for
+from .stats import counted, KIND, bars_for
 from .stats import a_an, signed_pct
 
 ENOUGH_INNS = {"multi": 8, "one": 5, "t20": 5}
@@ -177,7 +177,7 @@ def _text(name: str, r, t: dict) -> str:
         "Wicket-taking": lambda: (f"a wicket every {num(r.raw_bpw, 0)} balls" if np.isfinite(r.raw_bpw) else "no wicket yet"),
         "Control": lambda: f"{r.economy:.2f} runs an over",
         "Pressure": lambda: f"{r.pressure:.0f}% dot balls" if t["dots"] else f"{r.pressure:.0f} maidens per 100 overs",
-        "Top-order hunter": lambda: f"{int(r.top3)} of their {int(r.wickets)} wickets are the top three",
+        "Top-order hunter": lambda: f"{int(r.top3)} of their {counted(r.wickets, 'wicket')} are the top three",
         "Match-winning spells": lambda: f"{bars['haul']}+ wickets in {int(r.hauls)} of {int(r.innings)} innings",
         "bowl:Against the best": lambda: f"average {num(r.raw_strong)} against the stronger half",
     }
@@ -258,11 +258,11 @@ def scout_report(career, section: str, name: str) -> dict:
         from .analysis import nemesis
         n = nemesis(career, ids, name)
         if len(n) and n.dismissals.iloc[0] >= 3:
-            notes.append(f"Has fallen to {n.bowler.iloc[0]} {int(n.dismissals.iloc[0])} times: keep them apart.")
+            notes.append(f"Has fallen to {n.bowler.iloc[0]} {counted(n.dismissals.iloc[0], 'time')}: keep them apart.")
         bp = best_position(career, ids, name)
         if bp:
             avg = f"average {bp['average']:.1f}" if bp["average"] is not None else "never out"
-            notes.append(f"Best at no. {bp['position']}: {int(bp['runs']):,} runs, {avg} there in {bp['innings']} innings, against "
+            notes.append(f"Best at no. {bp['position']}: {counted(bp['runs'], 'run')}, {avg} there in {bp['innings']} innings, against "
                          f"{bp['all_average']:.1f} for the average no. {bp['position']} here"
                          + (" (only a few innings there)" if bp["small"] else "")
                          + (f"; over a longer run, no. {bp['proven']['position']} ({signed_pct(bp['proven']['edge'])} in "

@@ -9,7 +9,7 @@ import { Bracket, OddsRace } from "../kit/comp";
 import { TvTable } from "../kit/blocks";
 import { Ladder } from "../kit/season";
 import { Grid } from "../kit/teams";
-import { f1, f2, overs } from "../format";
+import { f1, f2, overs, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -56,7 +56,7 @@ export function Competitions() {
           <div className="plain">A competition as it's run: the ODI World Cup on its own, every bilateral ODI series together, each
             County Championship division apart.</div>
           {d.choices.length > 0 && <div className="drops">
-            <Pick label="Competition" value={d.event} options={d.choices.map((c) => ({ v: c.event, label: c.event, note: `${c.matches} matches` }))} set={(v) => set({ event: v })} />
+            <Pick label="Competition" value={d.event} options={d.choices.map((c) => ({ v: c.event, label: c.event, note: plural(c.matches, "match") }))} set={(v) => set({ event: v })} />
             <Pick label="Season" value={d.season} options={ch?.seasons ?? []} set={(v) => set({ season: v })} />
             {d.event && <div className="drop"><Logo comp={d.event} size={44} /></div>}
           </div>}

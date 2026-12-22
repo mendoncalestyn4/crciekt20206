@@ -2,7 +2,7 @@
 // for each page (as Teams has). Every number comes from the server (server/leaderspage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { dayY } from "../format";
+import { dayY, plural } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
 import { Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile } from "../kit/base";
@@ -78,7 +78,7 @@ export function StatByStat() {
         <Tile span={12} className="pickbar">
           <div className="drops">
             <Drop label="Competition" all={d.choices.map((c) => c.section)} on={d.ticked} set={(v) => set({ section: join(v) })} keepOne
-              note={(x) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`} />
+              note={(x) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match")} />
             <Drop label="Discipline" all={d.discs} on={[d.disc]} set={(v) => set({ disc: v[0]! })} multi={false} keepOne />
             <Drop label="Seasons" all={d.seasons} on={d.picked_seasons} set={(v) => set({ seasons: join(v) })} none="All seasons" />
             {d.events.length > 1 && <Drop label="Competitions inside" all={d.events} on={d.picked_events} set={(v) => set({ events: join(v) })} none="All of them" />}
@@ -179,7 +179,7 @@ export function Records() {
         <Tile span={12} className="pickbar">
           <div className="drops">
             <Drop label="Competition" all={d.choices.map((c) => c.section)} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne
-              note={(x) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`} />
+              note={(x) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match")} />
             <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" />
             <Pick label="Show" value={d.top} options={d.tops.map((x) => ({ v: x, label: `Top ${x}` }))} set={(v) => set({ top: v })} />
           </div>
@@ -276,7 +276,7 @@ export function Rankings() {
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const one = d.tab === d.tabs[1] || d.tab === d.tabs[2];
   const comps = d.choices.map((c) => c.section);
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const join = (v: string[]) => v.join("|");
   return (
     <>
@@ -392,7 +392,7 @@ export function HallOfFame() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const comps = d.choices.map((c) => c.section);
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const firsts = d.tab === "Firsts", ind = d.tab === "Inductions";
   const events = (d.events ?? []).filter((e) => kind === "all" || e.kind === kind);
   const years = [...new Set(events.map((e) => e.year))];

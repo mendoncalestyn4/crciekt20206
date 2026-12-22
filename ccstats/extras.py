@@ -343,7 +343,8 @@ def all_round_matches(career, ids, top: int = 20) -> pd.DataFrame:
     t = t.merge(m[["match_id", "date", "home", "away", "winner", "section"]], on="match_id")
     t["against"] = np.where(t.team == t.home, t.away, t.home)
     t["won"] = t.winner == t.team
-    t["figures"] = [f"{s} runs & {int(w)}/{int(c)}" for s, w, c in zip(t.scores, t.wickets, t.conceded)]
+    # ("0 & 8 runs & 5/40": both innings of a two-innings match)
+    t["figures"] = [f"{s} run{'' if s == '1' else 's'} & {int(w)}/{int(c)}" for s, w, c in zip(t.scores, t.wickets, t.conceded)]
     out = t.sort_values(["score", "date"], ascending=[False, True]).head(top).reset_index(drop=True)
     out.attrs["wicket_value"] = rpw
     return out[["player", "team", "against", "date", "figures", "runs", "wickets", "score", "won", "match_id"]]

@@ -10,6 +10,7 @@ import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { poss } from "../notes/common";
 import { TEAM_PAGES } from "./Teams";
+import { plural } from "../format";
 
 const KEYS = ["section", "season", "teams"];
 
@@ -51,7 +52,7 @@ export function TeamLeaders() {
   if (!q.data) return <>{head}<div className="empty">Finding each team's leaders…</div></>;
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   return (
     <>
       {head}

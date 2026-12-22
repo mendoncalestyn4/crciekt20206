@@ -20,7 +20,7 @@ from ccstats.competitions import event_rank
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import num
+from ccstats.stats import counted, num
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
@@ -131,7 +131,7 @@ def hosts_part(career, ids) -> dict | None:
         won, games = int(rec.won.sum()), int(rec.games.sum())
         titles = int((rec.finish == "champions").sum())
         done = int((~rec.finish.isin(["under way"])).sum())
-        line = (f"Hosts at their own tournaments in this career: won {won} of {games} games"
+        line = (f"Hosts at their own tournaments in this career: won {won} of {counted(games, 'game')}"
                 f"{f' ({won / games * 100:.0f}%)' if games else ''}, {titles} title{'s' if titles != 1 else ''} in {done}.")
     return dict(competition=comp, year=int(ed["year"]), hosts=now, teams=teams, others=others, max=HO.HOSTS_MAX,
                 record=table(["Tournament", "Host", "Won–lost", "How far"], rows) if rows else None, line=line)
@@ -277,7 +277,7 @@ def _body(career, event, season, ids) -> dict:
         pos = PL.player_of_series(career, ids).set_index("series_id")
         t = table(["Started", "Series", "Score", "Result", "Drawn", "Most runs", "Most wickets", "Player of the Series"],
                   [[f"{r.start:%d %b %Y}", r.teams, r.score, r.result, int(r.drawn), r.top_runs, r.top_wickets,
-                    f"{pos.player[r.series_id]} ({num(pos.runs[r.series_id])} runs, {pos.wickets[r.series_id]} wkts)"
+                    f"{pos.player[r.series_id]} ({counted(pos.runs[r.series_id], 'run')}, {counted(pos.wickets[r.series_id], 'wkt')})"
                     if r.series_id in pos.index else "–"] for r in ser.itertuples()], num={4})
         t["badges"] = [1]
         t["note"] = ("Player of the Series: the most impact over the series (runs, plus each wicket worth the section's "
@@ -458,7 +458,7 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
                 rows.append([label, "–", "–", "No one yet" if key != "all_rounder" else
                              "No one has a quarter of their points from both batting and bowling", "–"])
                 continue
-            rows.append([label, x["player"], x["team"], f"{num(x['runs'])} runs, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
+            rows.append([label, x["player"], x["team"], f"{counted(x['runs'], 'run')}, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
                          f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
         t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
         whose = f"{word}'" if word.endswith("s") else f"{word}'s"      # (this series' runs, this tournament's)

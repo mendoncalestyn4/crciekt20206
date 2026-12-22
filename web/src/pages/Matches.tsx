@@ -10,7 +10,7 @@ import { MatchSummary, Scorecard } from "../kit/blocks";
 import { ScoreRows } from "../kit/season";
 import { BestTable, NoteBox } from "../kit/match";
 import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
-import { fmtOf, NO_MATCHES, ord } from "../format";
+import { fmtOf, NO_MATCHES, ord, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, poss } from "../notes/common";
@@ -187,7 +187,7 @@ export function MatchView() {
                 competition's runs per wicket, with an economy part (no fielding is counted). Did least: of those who batted in the top seven or bowled.</div>
             </Tile>))}
           {(d.plans ?? []).map((p, k) => (
-            <Tile span={12} key={`plan-${p.team}`} id={k === 0 ? "plan" : undefined} title={`📋 ${p.team}: how the plan went`} right={p.line ? `${p.hits} of ${p.judged} calls went its way` : undefined}
+            <Tile span={12} key={`plan-${p.team}`} id={k === 0 ? "plan" : undefined} title={`📋 ${p.team}: how the plan went`} right={p.line ? `${p.hits} of ${plural(p.judged ?? 0, "call")} went its way` : undefined}
               note={<p>The match plan of Opponent preview as it would have looked before this match (worked out again from this competition's earlier
                 games only), each point against what happened: ✓ went the plan's way, ✗ didn't, · nothing to judge (the plan said either way, or the
                 player didn't play). A batter is got early when out for under {"15 in T20 cricket, 20 in one-day cricket, 25 in multi-day cricket"} (in a

@@ -218,7 +218,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
                 <td className="r"><span className="tn">{x.runs}{x.out ? "" : "*"}</span><span className="inl" style={{ width: x.runs / 1.6 }} /></td>
                 <td className="r"><span className="tn dimn">{x.balls}</span></td><td className="r"><span className="tn dimn">{x.fours}</span></td>
                 <td className="r"><span className="tn dimn">{x.sixes}</span></td><td className="r"><span className="tn dimn">{f0((x.runs / Math.max(x.balls, 1)) * 100)}</span></td></tr>))}
-              <tr><td><span className="pn" style={{ fontSize: ts(21) }}>Total</span><div className="how">{c.length ?? `${c.overs} overs`} · {c.extras_text ?? `extras ${c.extras}`}</div></td>
+              <tr><td><span className="pn" style={{ fontSize: ts(21) }}>Total</span><div className="how">{c.length ?? `${c.overs} over${String(c.overs) === "1" ? "" : "s"}`} · {c.extras_text ?? `extras ${c.extras}`}</div></td>
                 <td className="r" colSpan={5}><Num v={sc_(c)} px={34} /></td></tr></tbody></table>
           {dnb.length > 0 && <div className="note">Did not bat: {dnb.join(", ")}{dnb.includes(pom) ? " (🏆 the player of the match)" : ""}</div>}
           <div className="note">Fall of wickets (the stand in brackets): {falls.join(", ") || "none"}</div>

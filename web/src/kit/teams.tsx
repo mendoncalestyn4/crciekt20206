@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
-import { ab, fx } from "../format";
+import { ab, fx, plural } from "../format";
 import { T } from "../shell/names";
 import { Logo } from "./base";
 import { useShell } from "../shell/Shell";
@@ -94,7 +94,7 @@ export function PositionRace({ lines, team, height }: { lines: RaceLine[]; team:
     return {
       grid: { left: 64, right: 120, top: 16, bottom: 40 },
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesName: string; data: [number, number, number | null, number] }) =>
-        `${p.seriesName}: ${p.data[1]} of ${teams} after match day ${p.data[0]}${p.data[2] != null ? ` · ${p.data[2]} points` : ""} · ${p.data[3]} played` },
+        `${p.seriesName}: ${p.data[1]} of ${teams} after match day ${p.data[0]}${p.data[2] != null ? ` · ${plural(Number(p.data[2]), "point")}` : ""} · ${p.data[3]} played` },
       xAxis: { type: "value", min: 1, max: rounds, interval: step, name: "Match day", nameLocation: "middle", nameGap: 26, ...L.AX,
         nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, splitLine: { show: false } },
       yAxis: { type: "value", inverse: true, min: 1, max: teams, interval: 1, name: "Position", nameLocation: "middle", nameRotate: 90, nameGap: 34, ...L.AX,

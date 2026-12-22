@@ -20,7 +20,7 @@ import weakref
 import numpy as np
 import pandas as pd
 
-from .stats import KIND
+from .stats import counted, KIND
 from .stats import a_an, poss, series_winners
 
 BAND = {"t20": 10, "one": 20, "multi": 30}  # runs either side of the lead counted as 'similar'
@@ -406,7 +406,7 @@ def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: st
     if hrec["decided"] >= 3 and np.isfinite(hrec["win_pct"]):
         adj = float(np.clip((hrec["win_pct"] - 50) / 100 * 0.1, -0.05, 0.05))
         p = float(np.clip(p + adj, 0.03, 0.97))
-        steps.append(("Head to head", f"{TP.wdl(hrec)} in {hrec['played']} meetings", adj * 100))
+        steps.append(("Head to head", f"{TP.wdl(hrec)} in {counted(hrec['played'], 'meeting')}", adj * 100))
     if venue in ("home", "away"):
         home = g[(g.venue == "home")]
         hw = TP.record(home)["win_pct"]
@@ -579,7 +579,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
         c0 = col.iloc[0]
         end_score = int(c0.to_score.split("/")[0])
         if end_score >= first.runs - 5:  # the slide came at the very end of the innings
-            s += f"{lead_by}, losing {c0.wickets} wickets for {c0.runs} at the end"
+            s += f"{lead_by}, losing {counted(c0.wickets, 'wicket')} for {c0.runs} at the end"
         else:
             s += f" after sliding from {c0.from_score} to {c0.to_score}"
             if len(big) and big.runs.iloc[0] >= 50 and big.end.iloc[0] > end_score:

@@ -667,7 +667,7 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
                 cut = cut_rate * games if cut_rate is not None else r.points
                 wins = int(np.ceil(max(cut - r.points, 0) / win))
                 need = (f"about {wins} win{'s' if wins != 1 else ''} from {left_}" if wins <= left_ else
-                        f"all {left_} wins and help from others") if left_ else "needs others to slip up"
+                        ("a win" if left_ == 1 else f"all {left_} wins") + " and help from others") if left_ else "needs others to slip up"
             rows.append(dict(group=grp, position=int(r.position), team=r.team, played=int(r.played), points=r.points,
                              left=left_, max_points=mx, status=status, need=need))
     return pd.DataFrame(rows)

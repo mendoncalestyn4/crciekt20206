@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import ordinal
+from .stats import counted, ordinal
 
 TEAM_KINDS = {
     "title": "Win a title",
@@ -372,7 +372,7 @@ def _average(career, goal: dict) -> dict:
         n, runs, outs = len(b), int(b.runs.sum()), int(b.out.astype(bool).sum())
         avg = runs / outs if outs else np.nan
         shown = f"{avg:.2f}" if np.isfinite(avg) else "no average yet (never out)"
-        text = f"Averaging {shown} from {n} innings ({runs:,} runs)"
+        text = f"Averaging {shown} from {n} innings ({counted(runs, 'run')})"
         enough = n >= MIN_INNINGS
         good = np.isfinite(avg) and avg >= target
         done = (avg / target if np.isfinite(avg) and target else (1.0 if runs and not outs else 0.0))
@@ -381,7 +381,7 @@ def _average(career, goal: dict) -> dict:
         n, runs, wk = b.match_id.nunique(), int(b.runs.sum()), int(b.wickets.sum())
         avg = runs / wk if wk else np.nan
         shown = f"{avg:.2f}" if np.isfinite(avg) else "no average yet (no wickets)"
-        text = f"Averaging {shown} from {n} match{'es' if n != 1 else ''} ({wk} wickets)"
+        text = f"Averaging {shown} from {n} match{'es' if n != 1 else ''} ({counted(wk, 'wicket')})"
         enough = n >= MIN_INNINGS
         good = np.isfinite(avg) and avg <= target
         done = target / avg if np.isfinite(avg) and avg else 0.0

@@ -19,7 +19,7 @@ from ccstats import teamdeep as TD
 from ccstats import teamplay as TP
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
-from ccstats.stats import Scope, bars_for, kind_of, ordinal, player_tables, poss
+from ccstats.stats import counted, Scope, bars_for, kind_of, ordinal, player_tables, poss
 from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
@@ -51,9 +51,7 @@ def signed(v, decimals: int = 0) -> str:
     return f"{v:+.{decimals}f}"
 
 
-def _n(k, one: str, many: str | None = None) -> str:
-    k = int(k)
-    return f"{k} {one if k == 1 else (many or one + 's')}"
+_n = counted    # ("1 match", "2 matches")
 
 
 def say(word: str) -> str:
@@ -319,7 +317,7 @@ def overview(career, section, season, team, venue) -> dict:
         return dict(**three, title=f"{team} against the average team in {section}", right=f"% better or worse than the average of "
                     f"all {len(tbl)} teams", rows=[{k: r[k] for k in ("label", "value", "text", "note")} for r in rows],
                     shows=f"{team} are " + ", and ".join(parts) + "." if parts else "Not enough games yet.",
-                    for_=f"Shows at a glance where {team} are strong and weak against the other {len(tbl) - 1} teams. Each "
+                    for_=f"Shows at a glance where {team} are strong and weak against the other {'team' if len(tbl) == 2 else f'{len(tbl) - 1} teams'}. Each "
                          "bar is how much better (+, blue) or worse (−, red) they are than the average team; for runs "
                          "conceded and economy lower is better, so conceding less shows blue.")
     P("vs_average", vs_average)
@@ -334,14 +332,14 @@ def overview(career, section, season, team, venue) -> dict:
                               f"{fmt(r.strike_rate, 1)}") for r in mb.itertuples()], shows="", for_="")
         if len(mb):
             team_runs = bat_t[bat_t.team == team].runs.sum()
-            out["shows"] = (f"{mb.player.iloc[0]} has {num(mb.runs.iloc[0])} runs, {mb.runs.iloc[0] / team_runs * 100:.0f}% of "
-                            f"{poss(team)} {num(team_runs)} runs; the top {len(mb)} together make "
+            out["shows"] = (f"{mb.player.iloc[0]} has {counted(mb.runs.iloc[0], 'run')}, {mb.runs.iloc[0] / team_runs * 100:.0f}% of "
+                            f"{poss(team)} {counted(team_runs, 'run')}; the top {len(mb)} together make "
                             f"{mb.runs.sum() / team_runs * 100:.0f}%.")
             out["for_"] = "Who carries the batting, and how much the team leans on its top run-scorers."
             allb = bat_t[bat_t.team == team]
             out.update(is_=f"Runs by {poss(team)} players here, the top six.",
                        best=SG.best_line(zip(allb.player, allb.runs),
-                                         fmt=lambda v: f"{v:,.0f} runs ({v / team_runs * 100:.0f}% of the team's)"))
+                                         fmt=lambda v: f"{counted(v, 'run')} ({v / team_runs * 100:.0f}% of the team's)"))
         return out
     P("top_bat", top_bat)
 
@@ -352,7 +350,7 @@ def overview(career, section, season, team, venue) -> dict:
                               f"economy {fmt(r.economy, 2)}") for r in mw.itertuples()], shows="", for_="")
         if len(mw):
             team_w = bowl_t[bowl_t.team == team].wickets.sum()
-            out["shows"] = (f"{mw.player.iloc[0]} has {int(mw.wickets.iloc[0])} wickets, "
+            out["shows"] = (f"{mw.player.iloc[0]} has {counted(mw.wickets.iloc[0], 'wicket')}, "
                             f"{mw.wickets.iloc[0] / team_w * 100:.0f}% of {poss(team)} {int(team_w)}; the top {len(mw)} "
                             f"take {mw.wickets.sum() / team_w * 100:.0f}%.")
             out["for_"] = "Who takes the wickets, and whether the attack is spread or rests on one or two bowlers."
@@ -375,7 +373,7 @@ def overview(career, section, season, team, venue) -> dict:
                                    lambda: pd.concat([A.batting_depth(career, i, t).assign(team=t)
                                                       for t in _teams(career, s_, career.matches[career.matches.match_id.isin(set(i))])[0]]))
                               .groupby("group", sort=False).share.mean(), weight[s_]) for s_, i in each_sec]).reindex(ref.index)
-        out = dict(rows=[dict(label=g, value=s, note=f"{num(r)} runs · average team {ref.get(g, 0):.0f}%", runs=int(r),
+        out = dict(rows=[dict(label=g, value=s, note=f"{counted(r, 'run')} · average team {ref.get(g, 0):.0f}%", runs=int(r),
                               ref=float(ref.get(g, 0))) for g, s, r in zip(dep.group, dep.share, dep.runs)], shows="", for_="")
         if len(dep) and dep.runs.sum():
             top_g = dep.sort_values("share", ascending=False).iloc[0]
@@ -393,16 +391,16 @@ def overview(career, section, season, team, venue) -> dict:
         pw = A.partnership_by_wicket(career, tm.match_id, team)
         pw = pw[pw.average.notna()]
         best_txt = [f"{int(b)}{'*' if u else ''}" for b, u in zip(pw.best, pw.best_unbroken)]
-        out = dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=a, note=f"{int(n)} stands · best {b}")
+        out = dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=a, note=f"{counted(n, 'stand')} · best {b}")
                          for w, a, n, b in zip(pw.wicket, pw.average, pw.stands, best_txt)], shows="", for_="")
         if len(pw):
             i_ = pw.average.idxmax()
             b_ = pw.loc[i_]
             out["shows"] = (f"Their best stand is for the {ordinal(int(b_.wicket))} wicket: {b_.average:.1f} runs on "
-                            f"average over {int(b_.stands)} stands (best {best_txt[list(pw.index).index(i_)]})."
+                            f"average over {counted(b_.stands, 'stand')} (best {best_txt[list(pw.index).index(i_)]})."
                             + (f" The opening stand averages {pw.average.iloc[0]:.1f}." if int(pw.wicket.iloc[0]) == 1 else ""))
             out.update(is_=f"{poss(team)} average partnership for each wicket here.", best_label="Best stand",
-                       best=f"the {ordinal(int(b_.wicket))} wicket, {b_.average:.1f} runs on average over {int(b_.stands)} stands")
+                       best=f"the {ordinal(int(b_.wicket))} wicket, {b_.average:.1f} runs on average over {counted(b_.stands, 'stand')}")
             out["for_"] = ("Shows which partnerships hold the innings together and where it tends to fall apart. An "
                            "unbroken stand (*) counts its runs; the average is over the stands that were broken, as a "
                            "batting average is over the times out.")
@@ -549,8 +547,8 @@ def overview(career, section, season, team, venue) -> dict:
         return dict(rows=rows, team_runs=int(tr), team_wickets=int(tw),
                     is_=f"{poss(team)} runs off the bat, the top six run-scorers and everyone else, beside every player's share "
                         "of the runs and of the wickets.",
-                    best=SG.best_line(zip(sh.player, sh.runs), fmt=lambda v: f"{v:,.0f} runs ({v / tr * 100:.0f}%)" if tr else f"{v:,.0f} runs"),
-                    shows=f"All {len(sh)} players {team} used in {scope_words}: {num(tr)} runs off the bat and {tw} wickets "
+                    best=SG.best_line(zip(sh.player, sh.runs), fmt=lambda v: f"{counted(v, 'run')} ({v / tr * 100:.0f}%)" if tr else f"{v:,.0f} runs"),
+                    shows=f"All {counted(len(sh), 'player')} {team} used in {scope_words}: {counted(tr, 'run')} off the bat and {counted(tw, 'wicket')} "
                           f"between them. The top five run-scorers make {top.run_share.sum():.0f}% of the runs.",
                     for_="Everyone's part, not only the main players: who chips in, and how much rests on a few. Click a "
                          "column to sort by it.")
@@ -637,8 +635,9 @@ def overview(career, section, season, team, venue) -> dict:
             avg_x = disc.extras_per_match.mean()
             out["shows"] = (f"{team} give away {fmt(r.extras_per_match, 1)} extras a match ({fmt(r.wides_per_match, 1)} "
                             f"wides, {fmt(r.no_balls_per_match, 1)} no-balls), "
-                            f"{signed_pct((r.extras_per_match - avg_x) / avg_x * 100)} against the average of {fmt(avg_x, 1)}: "
-                            f"{int(list(disc.team).index(team)) + 1} of {len(disc)} for discipline.")
+                            + (f"{signed_pct((r.extras_per_match - avg_x) / avg_x * 100)} against the average of {fmt(avg_x, 1)}: "
+                               f"{int(list(disc.team).index(team)) + 1} of {len(disc)} for discipline." if avg_x else
+                               "and nobody here has given one away yet."))
         out.update(is_="Extras each team gives away per match here, fewest first.", best_label="Fewest extras",
                    best=SG.best_line(zip(disc.team, disc.extras_per_match), lower=True, mine=team,
                                      fmt=lambda v: f"{v:.1f} a match"))
@@ -918,8 +917,8 @@ def season_tab(career, section, season, team, venue, race: str = "") -> dict:
                                                   played=int(r.played)) for _, r in g.sort_values("round").iterrows()])
                         for t, g in rc.groupby("team", sort=False)]
         mine = rc[rc.team == team].sort_values("round")
-        out["shows"] = (f"{team} are {int(mine.position.iloc[-1])} of {rc.team.nunique()} after {int(mine.played.iloc[-1])} "
-                        f"games; their best was {int(mine.position.min())} and their lowest {int(mine.position.max())}.")
+        out["shows"] = (f"{team} are {int(mine.position.iloc[-1])} of {rc.team.nunique()} after {counted(mine.played.iloc[-1], 'game')}; "
+                        f"their best was {int(mine.position.min())} and their lowest {int(mine.position.max())}.")
         final = rc.sort_values("round").groupby("team").tail(1)
         leaders = list(final[final.position == final.position.min()].team)
         pos = int(mine.position.iloc[-1])
@@ -1192,7 +1191,7 @@ def eras_tab(career, section, season, team, venue) -> dict:
         g = m[(m.section == sec) & ((m.home == team) | (m.away == team)) & (m.result_type != "no result")]
         for e in found:
             outside = g[~g.season.astype(str).isin(e["seasons"])]
-            e["outside"] = (f"{(outside.winner == team).mean() * 100:.0f}% in their other seasons here ({len(outside)} games)"
+            e["outside"] = (f"{(outside.winner == team).mean() * 100:.0f}% in their other seasons here ({counted(len(outside), 'game')})"
                             if len(outside) else "")
         top = ER.top_of(int(ranks.teams.max())) if len(ranks) else ER.TOP
         blocks.append(dict(

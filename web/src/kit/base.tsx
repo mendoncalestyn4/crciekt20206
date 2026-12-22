@@ -162,7 +162,7 @@ export function Logo({ team, comp, size, fallback, room, on, exact }: { team?: s
     return room && room.some((x) => logos.teams.has(x)) ? <span className="lgslot" style={{ width: size, height: size }} /> : null;
   }
   const src = `/api/logo/${team ? "team" : "comp"}/${encodeURIComponent(name)}.png?size=${size}&page=${on ?? (t.dark ? "dark" : "light")}`;
-  return <img className="lg" src={src} width={size} height={size} alt="" title={name} onError={() => setGone(true)} />;
+  return <img className="lg" src={src} width={size} height={size} alt="" title={name} data-exact={exact ? "" : undefined} onError={() => setGone(true)} />;
 }
 
 /** A match named anywhere opens its match page when clicked (your request of 14 November: every match clickable),

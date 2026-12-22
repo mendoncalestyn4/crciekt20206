@@ -6,6 +6,7 @@
 // page's own tables) is left alone.
 import type { Parts } from "./api";
 import { howOf } from "./kit/base";
+import { plural } from "./format";
 
 const num = (s: string | undefined): number | undefined => {
   if (s == null) return undefined;
@@ -17,19 +18,18 @@ const ballsOf = (overs: string | undefined): number | undefined => {
   const m = /^(\d+)(?:\.(\d))?$/.exec((overs ?? "").trim());
   return m ? Number(m[1]) * 6 + Number(m[2] ?? 0) : undefined;
 };
-const n = (x: number) => x.toLocaleString("en-GB");
 
 /** The sum behind one figure (`stat` "Avg", "SR" or "Econ", batting or bowling), or "" when the numbers it's made
  *  from aren't known. */
 export function sumFor(stat: string, v: string, p: Parts, bowling: boolean): string {
   if (!bowling) {
-    if (stat === "Avg" && p.runs != null && p.outs) return `${n(p.runs)} runs ÷ ${n(p.outs)} ${p.what === "stands" ? "broken stands" : "times out"} = ${v}`;
-    if (stat === "SR" && p.runs != null && p.bf) return `${n(p.runs)} runs ÷ ${n(p.bf)} balls × 100 = ${v}`;
+    if (stat === "Avg" && p.runs != null && p.outs) return `${plural(p.runs, "run")} ÷ ${p.what === "stands" ? plural(p.outs, "broken stand") : `${plural(p.outs, "time")} out`} = ${v}`;
+    if (stat === "SR" && p.runs != null && p.bf) return `${plural(p.runs, "run")} ÷ ${plural(p.bf, "ball")} × 100 = ${v}`;
     return "";
   }
-  if (stat === "Avg" && p.bruns != null && p.wkts) return `${n(p.bruns)} runs ÷ ${n(p.wkts)} wickets = ${v}`;
-  if (stat === "Econ" && p.bruns != null && p.bballs) return `${n(p.bruns)} runs ÷ ${n(p.bballs)} balls × 6 = ${v} an over`;
-  if (stat === "SR" && p.bballs && p.wkts) return `${n(p.bballs)} balls ÷ ${n(p.wkts)} wickets = ${v}`;
+  if (stat === "Avg" && p.bruns != null && p.wkts) return `${plural(p.bruns, "run")} ÷ ${plural(p.wkts, "wicket")} = ${v}`;
+  if (stat === "Econ" && p.bruns != null && p.bballs) return `${plural(p.bruns, "run")} ÷ ${plural(p.bballs, "ball")} × 6 = ${v} an over`;
+  if (stat === "SR" && p.bballs && p.wkts) return `${plural(p.bballs, "ball")} ÷ ${plural(p.wkts, "wicket")} = ${v}`;
   return "";
 }
 

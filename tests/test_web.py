@@ -165,6 +165,12 @@ def test_a_brand_new_career_opens_cleanly(browser, tmp_path_factory, which):
                 try:
                     assert said == [], (path, width, said)
                     assert fit_problems(pg) == [], (path, width, fit_problems(pg))
+                    # (the pages' own words count right for one too, hovers included: "1 match", never "1 matches")
+                    from test_small_careers import ONE_OF_MANY
+                    words = pg.evaluate("""() => [document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title),
+                        ...[...document.querySelectorAll('svg title, svg text')].map(e => e.textContent)]""")
+                    wrong = [w[max(0, m.start() - 40):m.end() + 20] for w in words for m in ONE_OF_MANY.finditer(w)]
+                    assert wrong == [], (path, width, wrong[:8])
                 finally:
                     pg.close()
     finally:
@@ -794,11 +800,16 @@ def test_each_places_logos_at_the_size_picked(browser, site, path, k):
                 i.className + ' ' + i.getAttribute('src') + ' ' + i.naturalWidth + ' ' + !!i.offsetParent),
                 slots: document.querySelectorAll('.lgslot, .lgx').length, ready: document.body.dataset.ready,
                 text: document.querySelector('.grid')?.innerText.slice(0, 300)})"""))
-        got = pg.evaluate("""() => [...document.querySelectorAll('img.lg')].filter(i => i.offsetParent).map(i => +i.getAttribute('width'))""")
+        # (a badge that is part of a drawing, in a disc or on a scoreboard, has the drawing's own size: 22 December)
+        got = pg.evaluate("""() => [...document.querySelectorAll('img.lg:not([data-exact])')].filter(i => i.offsetParent).map(i => +i.getAttribute('width'))""")
         assert got, "no logos on the page"
+        drawn = pg.evaluate("""() => [...document.querySelectorAll('img.lg[data-exact]')].filter(i => i.offsetParent).map(i => {
+            const r = i.getBoundingClientRect(), p = i.parentElement.getBoundingClientRect();   // inside its own disc or line
+            return r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1 ? '' : i.title; })""")
+        assert not any(drawn), drawn
         base = {12, 26, 28, 32, 36, 38, 40, 44, 48, 52, 64, 82, 96, 124, 180}
         assert all(any(abs(w - round(b * k)) <= 1 for b in base) for w in got), (k, sorted(set(got)))
-        gap = pg.evaluate("getComputedStyle(document.querySelector('img.lg')).marginRight")
+        gap = pg.evaluate("getComputedStyle(document.querySelector('img.lg:not([data-exact])')).marginRight")
         assert gap == "6px"
         assert pg.evaluate(f"(\n{FIT}\n)()") == []
         assert said == []
@@ -873,7 +884,7 @@ def test_every_charts_tooltips_read_whole(browser, site):
     mid = m.loc["30_jan_2026-krc_v_kar_fc_league.txt"].match_id
     from ccstats import partnerships as PS
     st = PS.stands(c, [mid])
-    assert (~st.known).sum() >= 2          # (the match has stands the card can't name)
+    assert (~st.known).sum() >= 2          # (the match has stands the card can't name for certain: "≈" most likely, "X with...")
     seen, bad, unnamed = 0, [], 0
     for path, tabs in ((f"/matches/{mid}", ("Summary", "Scorecard", "Wicket by wicket")), ("/players/S Gill", ("",)),
                        ("/teams/India?section=Tests", ("",))):
@@ -884,15 +895,16 @@ def test_every_charts_tooltips_read_whole(browser, site):
                     pg.get_by_role("button", name=tab, exact=True).first.click()
                     pg.wait_for_selector("body[data-ready='1']")
                     pg.wait_for_timeout(500)
-                tips = chart_tooltips(pg)
+                # (and the hovers of the charts drawn by the site itself: the partnerships, the skyline... 22 December)
+                tips = chart_tooltips(pg) + pg.evaluate("[...document.querySelectorAll('[data-chart] svg title')].map(x => x.textContent.trim())")
                 seen += len(tips)
                 bad += [(path, tab, t[:120]) for t in tips if TIP_GAPS.search(t)]
-                unnamed += sum("can't tell who" in t for t in tips)
+                unnamed += sum("for the" in t and ("≈" in t or " with " in t or "can't tell who" in t) for t in tips)
             assert said == [], (path, said)
         finally:
             pg.close()
     assert seen >= 20 and not bad, (seen, bad[:8])
-    assert unnamed, "the match page's unnamed stands were never hovered"
+    assert unnamed >= 2, "the match page's stands the card can't name were never hovered"
 
 
 def test_the_add_matches_calendar_opens_on_the_month_picked(browser, site):

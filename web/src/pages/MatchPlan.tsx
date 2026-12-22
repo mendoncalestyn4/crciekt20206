@@ -9,6 +9,7 @@ import { Lamps, Logo, Missing, PName, Tile } from "../kit/base";
 import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
+import { plural } from "../format";
 
 type P = PreviewPage;
 
@@ -165,8 +166,8 @@ function LastTimeTile({ t, me, opp, keep }: { t: LastTime; me: string; opp: stri
 function PlansRecord({ r, me, keep }: { r: NonNullable<PreviewPage["body"]>["plans_record"] & object; me: string; keep: string }) {
   const hits = r.games.reduce((a, g) => a + g.hits, 0), judged = r.games.reduce((a, g) => a + g.judged, 0);
   return (
-    <Tile span={12} title={`📋 How your plans have gone · ${me}`} right={`${hits} of ${judged} calls worked in the last ${r.games.length} games`}
-      note={<p>Your last {r.games.length} games here, each match plan as it stood before the game (worked out again from the games before it) against what happened: ✓ a call that worked, ✗ one that didn't. Open a game for every call, sorted into what worked and what didn't, with how to do better under each one that failed. The record by kind of call shows which parts of the plan to trust and which to rethink.</p>}>
+    <Tile span={12} title={`📋 How your plans have gone · ${me}`} right={`${hits} of ${plural(judged, "call")} worked in the last ${plural(r.games.length, "game")}`}
+      note={<p>Your last {plural(r.games.length, "game")} here, each match plan as it stood before the game (worked out again from the games before it) against what happened: ✓ a call that worked, ✗ one that didn't. Open a game for every call, sorted into what worked and what didn't, with how to do better under each one that failed. The record by kind of call shows which parts of the plan to trust and which to rethink.</p>}>
       <div className="row2" style={{ gap: 26, flexWrap: "wrap", alignItems: "flex-start" }}>
         <div style={{ flex: "3 1 520px" }}><div className="glabel">Game by game</div>
           <table className="c why"><tbody>{r.games.map((g) => (

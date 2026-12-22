@@ -17,7 +17,7 @@ from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import ordinal, poss
+from ccstats.stats import counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -242,7 +242,7 @@ def _two_sides(card: dict) -> dict:
         if both:
             x, y = name
             face = (f"level, {won[x]} each" if won[x] == won[y] else
-                    f"{x if won[x] > won[y] else y} won {max(won.values())} of the {both} partnerships both sides had")
+                    f"{x if won[x] > won[y] else y} won {'the one partnership' if both == 1 else f'{max(won.values())} of the {both} partnerships'} both sides had")
             face += f"; the biggest was {said_big}"
         else:
             face = f"the biggest was {said_big}" if big else ""
@@ -319,7 +319,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     first_team = inns.team.iloc[0] if len(inns) else ""
     for c, r in zip(card["cards"], inns.itertuples()):
         tot = f"{r.runs} all out" if r.all_out else f"{r.runs}/{r.wickets}{' declared' if r.declared else ''}"
-        length = f"{r.balls} balls" if r.counted_in_balls else f"{c['overs']} overs"
+        length = counted(r.balls, "ball") if r.counted_in_balls else f"{c['overs']} overs"
         c.update(team_innings=int(r.team_innings), length=length, total_text=tot, extras_text=_extras_text(r),
                  counted_in_balls=bool(r.counted_in_balls),
                  followed_on=bool(r.team_innings == 2 and r.innings_no == 3 and r.team != first_team),
@@ -384,5 +384,5 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         top_scores=[dict(player=r.player, team=r.team, score=f"{r.runs}{'' if r.out else '*'}", balls=int(r.balls))
                     for r in top_bat.itertuples()],
         best_bowling=[dict(player=r.player, team=r.team, figures=f"{r.wickets}/{r.runs}",
-                           overs=f"{r.balls} balls" if r.counted_in_balls else SG.overs(r.balls))
+                           overs=counted(r.balls, "ball") if r.counted_in_balls else SG.overs(r.balls))
                       for r in top_bowl.itertuples()]))

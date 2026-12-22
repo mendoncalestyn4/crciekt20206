@@ -255,13 +255,17 @@ def test_the_rank_race_is_the_ratings_season_by_season(career):
             level = int((abs(upto - upto[t["team"]]) <= 1e-9).sum())
             assert higher < t["ranks"][k] <= higher + level and t["ratings"][k] == round(float(upto[t["team"]]))
     mine = [t for t in race["teams"] if t["mine"]][0]["ranks"]
-    assert race["best"].startswith(f"{own}, ") and race["best_label"].endswith(" highest")
-    assert str(min(mine)) in race["best"].split(",")[1] and (min(mine) == mine[-1] or race["best"].endswith(" now"))
+    # (the name is said once, in the label: "England's highest: 2nd after 2026; 8th now")
+    from ccstats.stats import ordinal, poss
+    top, now_ = min(mine), mine[-1]
+    assert race["best_label"] == f"{poss(own)} highest" and own not in race["best"]
+    assert race["best"] == (f"{ordinal(top)} all along" if set(mine) == {top} else f"{ordinal(top)} now" if top == now_
+                            else f"{ordinal(top)} after {race['labels'][mine.index(top)]}; {ordinal(now_)} now")
     # the teams picked are the coloured ones, never your own; with no side of yours nobody is gold
     race = LP._rank_race(c, sec, elo, hist, [shown[4], own, shown[7]], [own])
     assert {t["team"] for t in race["teams"] if t["follow"]} == {shown[4], shown[7]}
     race = LP._rank_race(c, sec, elo, hist, [], [])
-    assert not any(t["mine"] for t in race["teams"]) and race["best"].startswith(shown[0])
+    assert not any(t["mine"] for t in race["teams"]) and race["best_label"] == f"{poss(shown[0])} highest"
     # one season: cut into match days, the last point the ratings now
     m1 = career.matches[career.matches.section == sec]
     from types import SimpleNamespace

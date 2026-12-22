@@ -12,7 +12,7 @@ import pandas as pd
 
 from ccstats import matchplan as MP
 from ccstats import preview as PV
-from ccstats.stats import ordinal, poss
+from ccstats.stats import counted, ordinal, poss
 
 from .cache import aim_fits, kept
 from .teampage import _n, fmt, table
@@ -123,7 +123,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
             return None
         bits = [f"{r['band']} ahead won {r['won']:.0f}%" for r in t["rows"]]
         return (f"What a first-innings lead has been worth {'in every multi-day game' if t['pooled'] else 'here'}: "
-                + "; ".join(bits) + f" ({t['games']} games).")
+                + "; ".join(bits) + f" ({counted(t['games'], 'game')}).")
     part("lead_worth", lead_worth)
 
     # ---- 4. their key batters to get early and their weakest (top 6, the players they pick now)

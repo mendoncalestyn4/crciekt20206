@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .stats import a_an
+from .stats import counted, a_an
 
 LEAD_BANDS = [(1, 49, "1–49"), (50, 99, "50–99"), (100, 199, "100–199"), (200, 10_000, "200 or more")]
 LEAD_MIN = 20          # games with a first-innings lead before a competition's own figures are used
@@ -73,7 +73,7 @@ def lead_line(career, ids, lead: int, team: str) -> str:
         return ""
     where = "in every multi-day game in the career" if t["pooled"] else "here"
     return (f"{team} led by {lead} on first innings: sides {band[2]} ahead {where} won {row['won']:.0f}% "
-            f"(drew {row['drawn']:.0f}%) of {row['games']} games.")
+            f"(drew {row['drawn']:.0f}%) of {counted(row['games'], 'game')}.")
 
 
 # --------------------------------------------------------------------------- 6 · series momentum

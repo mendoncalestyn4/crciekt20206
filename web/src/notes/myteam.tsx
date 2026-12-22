@@ -4,16 +4,15 @@
 import type { ReactNode } from "react";
 import type { MyTeam, Result } from "../api";
 import { poss } from "./common";
-import { f1, rnd } from "../format";
+import { f1, rnd, plural } from "../format";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
 
 export function seasonNote(d: MyTeam, rs: Result[], label: string): ReactNode {
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
   const other = rs.length - won - lost;
   return <>
-    <P>{poss(d.team)} {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match", "matches")}</b>,
+    <P>{poss(d.team)} {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match")}</b>,
       {" "}<b>{won}</b> won and <b>{lost}</b> lost{other ? <>, and {other} drawn, tied or with no result</> : null}.</P>
     <P>The big number is won–lost. "Won" % is wins out of the games that had a winner: {won} ÷ {won + lost || 0}
       {won + lost ? <> = <b>{rnd((won / (won + lost)) * 100)}%</b></> : " (no decided games yet)"}; draws, ties and no
@@ -83,7 +82,7 @@ export function marksNote(d: MyTeam): ReactNode {
       that series ranks among every player's series in {r.among} in this career (batters against batters, bowlers against
       bowlers). <b>In the series</b>: their runs and average, and wickets and bowling average, in it. <b>Best match</b>: the
       match they did most in.</P>
-    {top ? <P>For example {top.player}: {top.line} in {plural(top.games, "match", "matches")}, best {top.best}, gets {top.mark === 8 ? "an" : "a"} {top.mark}
+    {top ? <P>For example {top.player}: {top.line} in {plural(top.games, "match")}, best {top.best}, gets {top.mark === 8 ? "an" : "a"} {top.mark}
       {top.mark >= 8 ? <> (8 or more is about the best one in seven series)</> : top.mark >= 5 ? <> (5–6 is a usual series)</> : null}.</P> : null}
     <P>How a match counts: its runs as a share of the side's runs and of the average side's; wickets as a share of the wickets
       the side took; speed and economy too in white-ball cricket; no fielding. A few matches at the usual level are added
@@ -168,7 +167,7 @@ export function tugNote(d: MyTeam): ReactNode {
 export function winnersNote(d: MyTeam): ReactNode {
   const w = d.winners;
   if (!w) return null;
-  return <P>Who won {poss(d.team)} matches this season: each player named player of the match in a win ({w.wins} wins
+  return <P>Who won {poss(d.team)} matches this season: each player named player of the match in a win ({plural(w.wins, "win")}
     {w.others ? <>, {w.others} of them by someone not listed</> : null}), with the matches they won and what they did in them.</P>;
 }
 
@@ -266,9 +265,9 @@ export function notesNote(): ReactNode {
 export function careerNote(d: MyTeam): ReactNode {
   const c = d.career;
   if (!c) return null;
-  return <P>The whole career, every team and competition: {plural(c.matches, "match", "matches")} in {plural(c.sections, "competition")}{" "}
-    over {plural(c.seasons, "season")}, {plural(c.players, "player")}, {c.runs.toLocaleString("en-GB")} runs and
-    {" "}{c.wickets.toLocaleString("en-GB")} wickets.</P>;
+  return <P>The whole career, every team and competition: {plural(c.matches, "match")} in {plural(c.sections, "competition")}{" "}
+    over {plural(c.seasons, "season")}, {plural(c.players, "player")}, {plural(c.runs, "run")} and
+    {" "}{plural(c.wickets, "wicket")}.</P>;
 }
 
 export function careerHeadlinesNote(): ReactNode {

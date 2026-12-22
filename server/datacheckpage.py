@@ -119,7 +119,8 @@ def _body(career, tab: str) -> dict:
                      "own page. Only a file that isn't a scorecard at all is listed here."),
             failed=failed, failed_line=(f"{len(failed)} file(s) couldn't be read as a scorecard (empty or broken), so "
                                         "they aren't in any stat." if failed else ""),
-            ok="" if failed else f"✓ All {len(career.matches):,} scorecards add up. Nothing needs you here.")
+            ok="" if failed else ("✓ The one scorecard adds up." if len(career.matches) == 1 else
+                                  f"✓ All {len(career.matches):,} scorecards add up.") + " Nothing needs you here.")
     if tab == "Copies":
         cp = DC.copies(career)
         return dict(explain=("**A match saved twice.** The same match (same teams, date and scores) saved under two file "

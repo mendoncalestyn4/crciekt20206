@@ -67,7 +67,7 @@ export function StyleGuide() {
         {!d.banner?.length && <Tile span={12} title="Season tiles"><Missing why={miss.banner} /></Tile>}
         <Tile span={4} title="Season" rows={2}>
           <div className="row2"><Logo team={team} size={124} /><div><Num v={`${won}–${lost}`} px={48} />
-            <div className="s"><b>{season.length}</b> matches · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
+            <div className="s"><b>{season.length}</b> {season.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
           {season.length ? <Ring won={won} lost={lost} other={season.length - won - lost} /> : <Missing why={miss.this_season} />}
           <Used on="My team" />
         </Tile>
@@ -88,7 +88,7 @@ export function StyleGuide() {
         </Tile>
 
         <Part title="The season" sub={`April to March, every format${cal ? ` (Apr ${cal.year} – Mar ${cal.year + 1})` : ""}: every match on its day, the form line, the runs of results.`} />
-        {cal ? <Tile span={12} title="The season · month by month" right={`${cal.results.length} matches`}>
+        {cal ? <Tile span={12} title="The season · month by month" right={plural(cal.results.length, "match")}>
           <MonthTiles cal={cal} /><Used on="Seasons (the season calendar)" /></Tile>
           : <Tile span={12} title="The season calendar"><Missing why={miss.calendar} /></Tile>}
         {/* the big form line from five matches (before that, the card above says when it starts) */}
@@ -177,7 +177,7 @@ export function StyleGuide() {
           <Tile span={4} title="Player of the series">
             {s.story.player_of_series ? <>
               <div className="row2" style={{ gap: 16 }}><Logo team={s.story.player_of_series.team} size={82} />
-                <div><Name p={s.story.player_of_series.player} px={46} /><div className="s" style={{ marginTop: 2 }}>{s.story.player_of_series.team} · {s.story.player_of_series.matches} matches</div></div></div>
+                <div><Name p={s.story.player_of_series.player} px={46} /><div className="s" style={{ marginTop: 2 }}>{s.story.player_of_series.team} · {plural(s.story.player_of_series.matches, "match")}</div></div></div>
               <div className="rule" /><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div><Num v={s.story.player_of_series.runs} px={64} /><div className="s">runs</div></div>
                 <div><Num v={s.story.player_of_series.wickets} px={64} /><div className="s">wickets</div></div></div>
@@ -213,7 +213,7 @@ export function StyleGuide() {
         {d.venues && cal?.results.length ? <Placed title={`Home, away and neutral · ${cal.year}`}
           goes={[["My team · stage 1", "Home and away this season."], ["Teams · stage 2", "Beside the home record (\"fortress\")."], ["Opponent preview · stage 2", "Your record in the country of your next match."]]}>
           <VenueRecord v={d.venues} team={team} /><div className="note">The scorecards don't name the ground, so it goes by the home side{d.venues.nation ? "'s country" : ""}.</div></Placed> : null}
-        {d.winners?.players.length ? <Placed title={`Match-winners · ${d.winners.wins} wins in ${cal?.year ?? d.season}`}
+        {d.winners?.players.length ? <Placed title={`Match-winners · ${plural(d.winners.wins, "win")} in ${cal?.year ?? d.season}`}
           goes={[["My team · stage 1", "With your stars: who wins you matches."], ["Players · stage 1", "On each player: the matches they won for you."], ["Seasons · season review · stage 2", "The season's match-winners, next to the MVPs."]]}>
           <MatchWinners w={d.winners} /></Placed> : null}
 

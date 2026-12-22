@@ -17,7 +17,7 @@ import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import * as NI from "../notes/insights";
-import { aAn } from "../format";
+import { aAn, plural } from "../format";
 
 export const INSIGHT_PAGES = [{ label: "Insights", to: "/insights" }, { label: "Analytics", to: "/insights/analytics" }];
 
@@ -73,7 +73,7 @@ export function Insights() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab;
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const comp = d.options && d.section ? <Pick label="Competition" value={d.section} options={d.options.map((c) => ({ v: c, label: c, note: note(c) }))}
     set={(v) => set({ section: v })} /> : null;
   return (
@@ -285,7 +285,7 @@ export function Analytics() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab, T_ = d.tabs;
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const none = (why?: string) => <div className="plain">{why}</div>;
   return (
     <>

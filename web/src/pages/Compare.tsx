@@ -13,6 +13,7 @@ import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import { gridNote, poss } from "../notes/common";
 import { PlayersHead } from "./Stories";
+import { plural } from "../format";
 
 const KEYS = ["section", "season", "disc", "players", "like"];
 
@@ -41,7 +42,7 @@ export function Compare() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const comps = d.choices.map((c) => c.section);
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const order = d.players ?? [];
   const pal = pickColours(t);
   const add = (p: string) => set({ players: [...order, p].join("|") });

@@ -18,7 +18,7 @@ from ccstats import arc as ARC
 from ccstats import insights as I
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
-from ccstats.stats import kind_of, ordinal, poss
+from ccstats.stats import counted, kind_of, ordinal, poss
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
@@ -297,7 +297,7 @@ def _chase(career, sec, target, now, down) -> dict:
     wtxt = f"{lo} down" if lo == hi else f"{lo}-{hi} down"
     near = (f"needing within {c['band']:.0f} runs of {need}" if c["band"] < need else
             "needing any number of runs: there aren't enough chases this close yet to narrow it down")
-    out["line"] = (f"Needing {need} with {10 - down} wickets left: from {c['n']} {sec} chases in the same spot ({wtxt}, "
+    out["line"] = (f"Needing {need} with {counted(10 - down, 'wicket')} left: from {counted(c['n'], f'{SG.FORMAT_WORD.get(sec, sec)} chase')} in the same spot ({wtxt}, "
                    f"{near}).")
     rows = []
     for w in sorted({max(0, down - 1), down, min(9, down + 1)}):
@@ -600,12 +600,12 @@ def _lead(career, sec, mine, fits=None) -> dict:
     best = max(t["rows"], key=lambda r: r["won"])
     small = t["rows"][0]
     where = "every multi-day game in the career" if t["pooled"] else sec
-    lines = [f"In {where}, sides {best['band']} ahead on first innings won {best['won']:.0f}% of {best['games']} games; "
+    lines = [f"In {where}, sides {best['band']} ahead on first innings won {best['won']:.0f}% of {counted(best['games'], 'game')}; "
              f"a lead of {small['band']} won {small['won']:.0f}% (and lost {small['lost']:.0f}%).",
              (f"Too few games in {sec} with both first innings yet ({BP.LEAD_MIN} needed), so every multi-day game in "
               "the career is counted together." if t["pooled"] else "")]
     return dict(tiles=[_tile("What a first-innings lead is worth", lines, table(
-        ["First-innings lead", "Games", "Won", "Drawn", "Lost"], rows, num={1, 2, 3, 4}), right=f"{t['games']} games",
+        ["First-innings lead", "Games", "Won", "Drawn", "Lost"], rows, num={1, 2, 3, 4}), right=counted(t['games'], 'game'),
         note="Every game here where both sides batted once: the side ahead after the first two innings, and how the "
              "match ended for them. A follow-on counts from the lead it was enforced on. The match page of a multi-day "
              "game says the same for its own lead.")])
@@ -651,7 +651,7 @@ def _rain_games(career, sec, mine, fits=None) -> dict:
         lines.append(f"{t} in rain games here: won {x['W']}, lost {x['L']}, no result {x['NR']}.")
     games = table(["Date", "Match", "Result"], [[x["date"], x["match"], x["result"]] for x in r["rows"][:40]],
                   links=[x["match_id"] for x in r["rows"][:40]])
-    return dict(tiles=[_tile("Rain games", lines, right=f"{r['games']} games",
+    return dict(tiles=[_tile("Rain games", lines, right=counted(r['games'], 'game'),
                              note="A game shortened by rain is one whose scorecard shows a revised target or overs, or a "
                                   "no result; the rain rule is DLS (or the game's own). These games are left out of the "
                                   "score-to-aim-for sums and judged on their margin by the excitement rating."),
@@ -680,11 +680,11 @@ def _predictions(career, sec, mine, fits=None) -> dict:
         pr = BP.plan_record(career, sec, teams, fit_for=fits)
         if pr:
             lines = [f"Your match plans (Opponent preview → Match plan, as it stood before each game) in your last "
-                     f"{pr['games']} games here: {pr['hits']} of {pr['calls']} calls went their way."]
+                     f"{counted(pr['games'], 'game')} here: {pr['hits']} of {counted(pr['calls'], 'call')} went their way."]
             if pr["toss"]:
                 lines.append(f"The toss call: {pr['toss_hits']} of {pr['toss']} followed and won.")
             if pr["score"]:
-                lines.append(f"The score to make (or keep them to): reached {pr['score_hits']} of {pr['score']} times.")
+                lines.append(f"The score to make (or keep them to): reached {pr['score_hits']} of {counted(pr['score'], 'time')}.")
             tiles.append(_tile("Your match plans", lines, note="Each call as it's judged in the Inbox's 'How the plan "
                                                                "went': ✓ went the plan's way, ✗ didn't; calls with nothing "
                                                                "to judge aren't counted."))

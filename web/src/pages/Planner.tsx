@@ -10,6 +10,7 @@ import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { TEAM_PAGES } from "./Teams";
+import { plural } from "../format";
 
 type Maybe = (GridT & { note?: string }) | { none: string } | null | undefined;
 
@@ -57,7 +58,7 @@ export function Planner() {
         <Tile span={12} title="Pick a competition and a team">
           <div className="plain">Everything here is for the next game: the numbers come from this competition only, and the season you pick.</div>
           <div className="drops">
-            <Pick label="Competition" value={d.section} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: `${c.matches} matches` }))}
+            <Pick label="Competition" value={d.section} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: plural(c.matches, "match") }))}
               set={(v) => set({ section: v })} />
             <Pick label="Season" value={d.season || "All seasons"} options={["All seasons", ...(ch?.seasons ?? [])]}
               set={(v) => set({ season: v === "All seasons" ? "" : v })} />

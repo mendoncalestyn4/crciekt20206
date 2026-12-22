@@ -8,6 +8,7 @@ import pandas as pd
 from . import partnerships as P
 from . import whobatted as WB
 from .analysis import _overs
+from .stats import counted
 
 
 def _label(m: pd.DataFrame) -> pd.DataFrame:
@@ -63,10 +64,10 @@ def _records(career, ids, top: int = 10) -> dict[str, pd.DataFrame]:
     w = m[(m.result_type == "win") & m.margin_runs.notna() & ~m.innings_win.fillna(False).astype(bool)].merge(
         lab[["match_id"]], on="match_id")
     w = w.assign(loser_=w.loser)
-    finish("Biggest wins by runs", w, w.winner, [f"{int(r)} runs" for r in w.margin_runs], w.margin_runs, w.winner, w.loser_)
+    finish("Biggest wins by runs", w, w.winner, [counted(r, "run") for r in w.margin_runs], w.margin_runs, w.winner, w.loser_)
     inns_w = m[(m.result_type == "win") & m.innings_win.fillna(False).astype(bool)]
     if len(inns_w):
-        finish("Innings wins", inns_w, inns_w.winner, [f"inns & {int(r)} runs" if pd.notna(r) else "an innings" for r in inns_w.margin_runs],
+        finish("Innings wins", inns_w, inns_w.winner, [f"inns & {counted(r, 'run')}" if pd.notna(r) else "an innings" for r in inns_w.margin_runs],
                inns_w.margin_runs.fillna(0), inns_w.winner, inns_w.loser)
     # ---- batting
     finish("Highest individual scores", bat, bat.player, [f"{r}{'' if o else '*'} ({b})" for r, o, b in zip(bat.runs, bat.out, bat.balls)],

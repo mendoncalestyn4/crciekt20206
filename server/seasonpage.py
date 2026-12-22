@@ -21,6 +21,7 @@ from ccstats.competitions import ordered as in_order
 from . import styleguide as SG
 from .cache import kept
 from .teampage import table
+from ccstats.stats import counted
 
 TABS = ["Calendar", "Series tracker", "Season progress"]
 SEASON_MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]   # April to March
@@ -173,12 +174,12 @@ def _calendar(career, team, q, sched) -> dict:
     else:
         out["caption"] = "Hover a day for its games; pick a team to see its results and fixtures to come."
         busiest = max(out.get("grid", []), key=lambda mo: mo["played"], default=None) if out["view"] == "season" else None
-        out["shows"] = f"{len(span)} matches in {when}." + (
-            f" The busiest month: {busiest['name']} {busiest['year']}, {busiest['played']} matches." if busiest and busiest["played"] else "")
+        out["shows"] = f"{counted(len(span), 'match')} in {when}." + (
+            f" The busiest month: {busiest['name']} {busiest['year']}, {counted(busiest['played'], 'match')}." if busiest and busiest["played"] else "")
         out.update(is_=f"Every match in {when} on its day" + (", month by month." if out["view"] == "season" else "."),
                    best_label="Busiest month" if out["view"] == "season" else "Matches",
-                   best=(f"{busiest['name']} {busiest['year']}, {busiest['played']} matches" if busiest and busiest["played"]
-                         else "No matches yet.") if out["view"] == "season" else f"{len(span)} matches")
+                   best=(f"{busiest['name']} {busiest['year']}, {counted(busiest['played'], 'match')}" if busiest and busiest["played"]
+                         else "No matches yet.") if out["view"] == "season" else counted(len(span), "match"))
         out["for_"] = "When the season's cricket falls: the busy months and the quiet ones."
     return out
 

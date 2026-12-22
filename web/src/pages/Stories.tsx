@@ -12,6 +12,7 @@ import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import * as NS from "../notes/stories";
+import { plural } from "../format";
 
 export const PLAYER_PAGES = [{ label: "Find a player", to: "/players" }, { label: "Player stories", to: "/players/stories" },
   { label: "Compare players", to: "/players/compare" }];
@@ -60,7 +61,7 @@ export function Stories() {
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab, T_ = d.tabs;
   const comps = d.choices.map((c) => c.section);
-  const note = (x: string) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`;
+  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const none = (why?: string) => <div className="plain">{why ?? "Nothing yet."}</div>;
   const bvb = tab === T_[13];
   return (

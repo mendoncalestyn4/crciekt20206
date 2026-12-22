@@ -12,7 +12,7 @@ import pandas as pd
 
 from . import records as RC
 from .players import innings, kind_of_ids, spells
-from .stats import bars_for, counts_fielding
+from .stats import counted, bars_for, counts_fielding
 
 # --------------------------------------------------------------------------- #
 # 104 · record timeline
@@ -203,7 +203,7 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
 def _bat_why(r, kind) -> str:
     sr = f", SR {r.sr:.0f}" if kind != "multi" and np.isfinite(r.sr) else ""
     where = f" (usually #{int(r.pos)})" if pd.notna(r.pos) else ""
-    return f"{r.runs:,} runs at {r.avg:.1f}{sr} in {r.inns} inns{where}"
+    return f"{counted(r.runs, 'run')} at {r.avg:.1f}{sr} in {r.inns} inns{where}"
 
 
 def _bowl_why(r, kind) -> str:
@@ -273,7 +273,7 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
             both = both.assign(ar=(both.bat_rpi / base["bat_rpi"]).clip(lower=0)
                                * (both.bowl_score / both.spells.clip(lower=1) / base["bowl_per_spell"]).clip(lower=0))
             got = take(both, ["ar", "wkts"], slot, n,
-                       lambda r: f"{r.runs:,} runs ({r.rpi:.1f} an inns) · " + _bowl_why(r, kind))
+                       lambda r: f"{counted(r.runs, 'run')} ({r.rpi:.1f} an inns) · " + _bowl_why(r, kind))
         else:
             got = take(bowl_ok[bowl_ok.wkts > 0], ["bowl_score", "wkts"], slot, n, lambda r: _bowl_why(r, kind))
         if got < n:  # not enough of that role: the best of the rest at what the slot needs
@@ -284,7 +284,7 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
             elif slot == "All-rounder":
                 rest = rest[(rest.inns > 0) & (rest.spells > 0)]
                 take(rest.assign(any_=rest.bat_rpi.rank(pct=True) + rest.bowl_score.rank(pct=True)), ["any_", "games"],
-                     slot + " (best available)", n - got, lambda r: f"{r.runs} runs · " + _bowl_why(r, kind))
+                     slot + " (best available)", n - got, lambda r: f"{counted(r.runs, 'run')} · " + _bowl_why(r, kind))
             else:
                 take(rest[rest.inns > 0], ["bat_rpi", "runs"], slot + " (best available)", n - got,
                      lambda r: _bat_why(r, kind))

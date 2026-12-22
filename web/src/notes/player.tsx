@@ -4,11 +4,9 @@
 import type { ReactNode } from "react";
 import type { Batting, Bowling, PlayerPage, Split, Story } from "../api";
 import { poss } from "./common";
-import { f1, f2 } from "../format";
+import { f1, f2, plural } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
-const n = (v: number) => v.toLocaleString("en-GB");
-const plural = (v: number, one: string, many = `${one}s`) => `${n(v)} ${v === 1 ? one : many}`;
 
 /** A split chart's own numbers (the server's line under it), when it has one. */
 const here = (s: { shows?: string } | null | undefined) => (s?.shows ? <P>Here: {s.shows}</P> : null);
@@ -16,7 +14,7 @@ const here = (s: { shows?: string } | null | undefined) => (s?.shows ? <P>Here: 
 export function cardNote(d: PlayerPage): ReactNode {
   const c = d.card;
   if (!c) return null;
-  return <P>{poss(d.player)} whole career, every competition together: {plural(c.matches, "match", "matches")}, {n(c.runs)} runs
+  return <P>{poss(d.player)} whole career, every competition together: {plural(c.matches, "match")}, {plural(c.runs, "run")}
     (best score {c.best_score}), {plural(c.wickets, "wicket")} (best bowling {c.best_bowling}) and {plural(c.badges, "badge")}.
     Best score has * when not out; best bowling is wickets/runs in one innings. Badges are special feats, listed below.</P>;
 }
@@ -35,7 +33,7 @@ export function shareNote(d: PlayerPage): ReactNode {
   const r = d.share?.[0];
   return <P>Each competition and season: their runs out of all the runs their side's batters made (extras belong to no one),
     and their wickets out of all the wickets the side took. Mat: their matches of the side's matches that season.
-    {r ? <> Latest: {r.season} {r.section}, {r.runs} of {r.team_runs} runs and {r.wickets} of {r.team_wickets} wickets.</> : null}</P>;
+    {r ? <> Latest: {r.season} {r.section}, {r.runs} of {plural(r.team_runs, "run")} and {r.wickets} of {plural(r.team_wickets, "wicket")}.</> : null}</P>;
 }
 
 export function attributesNote(section: string): ReactNode {
@@ -110,8 +108,8 @@ export function filteredNote(): ReactNode {
 // ------------------------------------------------------------------ batting
 export function batKpiNote(b: Batting, scope: string): ReactNode {
   const k = b.kpis;
-  return <P>Their batting in {scope}. Average: {n(k.runs)} runs ÷ {k.outs} times out = {f2(k.average)}. Strike rate: {n(k.runs)} runs
-    ÷ {n(k.balls)} balls × 100 = {f1(k.strike_rate)}. High score has * when not out. 100s / 50s: hundreds and fifties (50–99).</P>;
+  return <P>Their batting in {scope}. Average: {plural(k.runs, "run")} ÷ {plural(k.outs, "time")} out = {f2(k.average)}. Strike rate: {plural(k.runs, "run")}
+    ÷ {plural(k.balls, "ball")} × 100 = {f1(k.strike_rate)}. High score has * when not out. 100s / 50s: hundreds and fifties (50–99).</P>;
 }
 
 export function formBatNote(b: Batting): ReactNode {
@@ -135,7 +133,7 @@ export function compareNote(b: Batting): ReactNode {
 
 export function runsFromNote(b: Batting): ReactNode {
   const r = b.runs_from;
-  return <P>Their {n(b.kpis.runs)} runs split three ways: from fours ({r.n4} fours), from sixes ({r.n6} sixes) and from running
+  return <P>Their {plural(b.kpis.runs, "run")} split three ways: from fours ({plural(r.n4, "four")}), from sixes ({plural(r.n6, "six")}) and from running
     (everything else). The ring shows the shares.</P>;
 }
 
@@ -161,7 +159,7 @@ export function dangerNote(x: { shows?: string; key?: string; dismissals?: numbe
     <P>One box for each part of an innings (the bands fit the format). The big number is the share of their dismissals that came there; the
       two bars and the line under them set it against every batter here. Green is good: out cheaply less often than most, or past
       fifty more often. Orange is a band where they get out more than most, and the red outline is the danger zone, the one under 50 where the gap is widest.</P>
-    <P>A gap only counts when it's bigger than chance would give{x.dismissals ? <> for {x.dismissals} dismissals</> : null} (and at least 3 points); the
+    <P>A gap only counts when it's bigger than chance would give{x.dismissals ? <> for {plural(x.dismissals, "dismissal")}</> : null} (and at least 3 points); the
       rest are "about the same". With fewer than 10 dismissals no danger zone is named. ★ marks the band that matters most in T20 (20–49:
       in, but out before fifty).</P>
     {here(x)}
@@ -230,8 +228,8 @@ export function chasingNote(): ReactNode {
 // ------------------------------------------------------------------ bowling
 export function bowlKpiNote(w: Bowling, scope: string): ReactNode {
   const k = w.kpis;
-  return <P>Their bowling in {scope}. Average: {n(k.runs)} runs ÷ {k.wickets} wickets = {f2(k.average)}. Economy: {n(k.runs)} runs ÷
-    {" "}{n(k.balls)} balls × 6 = {f2(k.economy)} an over. Strike rate: {n(k.balls)} balls ÷ {k.wickets} wickets = {f1(k.strike_rate)}.
+  return <P>Their bowling in {scope}. Average: {plural(k.runs, "run")} ÷ {plural(k.wickets, "wicket")} = {f2(k.average)}. Economy: {plural(k.runs, "run")} ÷
+    {" "}{plural(k.balls, "ball")} × 6 = {f2(k.economy)} an over. Strike rate: {plural(k.balls, "ball")} ÷ {plural(k.wickets, "wicket")} = {f1(k.strike_rate)}.
     Best: wickets/runs in one innings. 4+ hauls: innings with four or more wickets.</P>;
 }
 

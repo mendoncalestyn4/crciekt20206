@@ -18,7 +18,7 @@ import pandas as pd
 
 from . import names as NM
 from .competitions import KNOWN
-from .stats import ordinal
+from .stats import counted, ordinal
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
 INTL = {"Test", "ODI", "T20I"}
@@ -1292,7 +1292,7 @@ def goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
             g = g[g.date.dt.year == int(year)]
         won = int(sum(_outcome(r, team) == "W" for r in g.itertuples()))
         done = min(won / target, 1.0) if target else 0.0
-        return dict(done=done, text=f"{won} of {target} {fmt} wins" + (f" in {year}" if year else ""),
+        return dict(done=done, text=f"{won} of {counted(target, f'{fmt} win')}" + (f" in {year}" if year else ""),
                     status="achieved" if done >= 1 else "under way")
     from . import goals as GL   # the kinds added in stage 4 (team and player goals)
     if kind in GL.KINDS:
@@ -1310,7 +1310,7 @@ def goal_label(goal: dict) -> str:
         return (f"{goal.get('player')}: {int(goal.get('target') or 0):,} {goal.get('format')} {goal.get('what')}"
                 + (f" in {goal['year']}" if goal.get("year") else " in their career"))
     if k == "wins":
-        return f"{goal.get('team')}: {goal.get('target')} {goal.get('format')} wins" + (f" in {goal['year']}" if goal.get("year") else "")
+        return f"{goal.get('team')}: {counted(int(goal.get('target') or 0), str(goal.get('format')) + ' win')}" + (f" in {goal['year']}" if goal.get("year") else "")
     from . import goals as GL
     if k in GL.KINDS:
         return GL.label(goal)

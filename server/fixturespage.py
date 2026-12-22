@@ -28,7 +28,7 @@ from ccstats import winprob as WP
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import poss
+from ccstats.stats import counted, poss
 from ccstats.stats import elo_move
 from ccstats.stats import num
 
@@ -384,7 +384,7 @@ def _outlook(career, team, tracked) -> dict | None:
                         level=r.level, tip=f"win {r.win:.0f}%" + (f" · draw {r.draw:.0f}%" if r.draw >= 0.5 else "")
                         + f" · lose {r.lose:.0f}%", team=r.opponent) for r in ch.itertuples()]
     hardest = ch.iloc[int(np.argmin(ch.win.to_numpy()))]
-    out.update(SG.lines(f"Your chance of winning each game left in the season, {len(ch)} games, easiest to hardest by colour.",
+    out.update(SG.lines(f"Your chance of winning each game left in the season, {counted(len(ch), 'game')}, easiest to hardest by colour.",
                         f"v {hardest.opponent} ({hardest.when}), {hardest.win:.0f}% to win",
                         "Shows which games to rest players for and which to go all out in. Green: easy (you win 60% or "
                         "more of the games that end in a result), grey: even, red: hard (40% or less); in a Test the "
@@ -520,7 +520,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
                              + (", exact score ✓" if f["exact"] else "") + ".")
         if rep["pos"] is not None:
             p = rep["pos"]
-            x["pos"] = dict(player=p.player, team=p.team, text=f"{num(int(p.runs))} runs, {int(p.wickets)} wickets")
+            x["pos"] = dict(player=p.player, team=p.team, text=f"{counted(p.runs, 'run')}, {counted(p.wickets, 'wicket')}")
         x["top_bat"] = [[pl, tm, int(v)] for (pl, tm), v in rep["top_bat"].items()]
         x["top_bowl"] = [[pl, tm, int(v)] for (pl, tm), v in rep["top_bowl"].items()]
         bits = []
@@ -553,7 +553,7 @@ def _scorelines(o) -> str:
 
 def _path_text(team, p) -> dict:
     where = f"{p['group']}" if p["group"] else "the table"
-    lines = [f"{p['position']}{_th(p['position'])} of {p['of']} in {where} with {p['points']:g} points, "
+    lines = [f"{p['position']}{_th(p['position'])} of {p['of']} in {where} with {p['points']:g} point{'s' if p['points'] != 1 else ''}, "
              f"{p['left']} league game{'s' if p['left'] != 1 else ''} left; the top {p['places']} go through."]
     ch = f"Chance of the knockouts **{p['playoffs']:.0f}%**"
     if np.isfinite(p["title"]):
@@ -669,11 +669,11 @@ def _predictions(career, team) -> dict | None:
              (f"{r['sure']:.0f}% of {r['sure_n']}" if r["sure_n"] else "–")] for r in pr["rows"]]
     best = max(pr["rows"], key=lambda r: (r["pct"], r["games"]))
     return dict(table=table(["Format", "Mat", "Favourite won", "Right", "Upsets", "When 65%+ sure"], rows, num=[1, 2, 3, 4]),
-                summary=f"Over {t['games']} {team} games with a winner, the side the chance favoured won {t['right']} "
+                summary=f"Over {counted(t['games'], f'{team} game')} with a winner, the side the chance favoured won {t['right']} "
                         f"({t['pct']:.0f}%).",
                 bars=[dict(label=r["format"], value=round(r["pct"], 1), n=r["games"]) for r in pr["rows"]],
                 **SG.lines(f"How often the side the site's chance favoured won {poss(team)} games, in each format.",
-                           f"{best['format']}, right {best['pct']:.0f}% of {best['games']} games",
+                           f"{best['format']}, right {best['pct']:.0f}% of {counted(best['games'], 'game')}",
                            "How far to trust the chances on this page: each game's chance is worked out exactly as "
                            "the site works it out, from only the matches played before it (the ratings, form and head "
                            "to head as they stood then). Games with no winner (draws, ties, no result) are left out. "
@@ -727,7 +727,7 @@ def _milestones(career, team, tracked, mine_rows) -> dict:
                       "fall in the matches you have left",
                 table=table(["Player", "Format", "Next milestone", "Still needs", "Per match", "Around"],
                             [[r.player, r.format, f"{r.next:,} {r.what}", f"{r.needed:,}", fmt(r.per_match, 1),
-                              r.when if r.within else f"needs about {r.games_needed} games; {r.games_left} left"]
+                              r.when if r.within else f"needs about {counted(r.games_needed, 'game')}; {r.games_left} left"]
                              for r in mc.head(25).itertuples()], num=[3, 4]),
                 caption="Per match: their average per match in that format so far (everyone who played in your last 5 "
                         "matches in it). 'Around' is the fixture they'd reach it in if they keep that rate: a guide, not "
@@ -900,7 +900,7 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         settings.fixtures = new
         names = list(dict.fromkeys(r["series"] for r in rows))
         record(f"Added {len(names)} from your typed lines", names, [])
-        msg = f"Added {added} matches"
+        msg = f"Added {counted(added, 'match')}"
     elif action == "change":
         old = str(b.get("series", ""))
         items = {it["series"]: it for it in FX.schedule_items(sched, team)}

@@ -46,8 +46,8 @@ export function Skyline({ f }: { f: FormT }) {
     const seasons = f.seasons ?? [], small = sc(13), under_ = { fontFamily: "Inter", fontWeight: 600, fontSize: small };
     const streets = seasons.reduce<{ s: string; a: number; b: number }[]>((a, s, i) => { const l = a[a.length - 1]; if (l && l.s === s) l.b = i; else a.push({ s, a: i, b: i }); return a; }, []);
     const top = [...v.keys()].sort((a, b) => v[b]! - v[a]! || b - a).slice(0, 3).filter((i) => v[i]! > 0);
-    // "90* off 61 v South Africa · 02 Feb 2036" -> "90* v South Africa, 2 Feb 2036"
-    const said = top.map((i) => (f.labels[i] ?? "").replace(/ off \d+/, "").replace(/ · 0?/, ", ")), name = sc(14), pad = 26;
+    // "90* off 61 v South Africa · 02 Feb 2036" -> "90* v South Africa, 02 Feb 2036" (the date as everywhere on the site)
+    const said = top.map((i) => (f.labels[i] ?? "").replace(/ off \d+/, "").replace(" · ", ", ")), name = sc(14), pad = 26;
     const at = placed(top.map(mid), said.map((s) => wide(s, name, 700) + pad), left, Math.max(w, 300) - 6);
     return {
       asDrawn: true,

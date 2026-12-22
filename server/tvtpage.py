@@ -12,7 +12,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
 from ccstats import teamplay as TP
-from ccstats.stats import WICKET_VALUE, Scope, player_tables, poss
+from ccstats.stats import counted, WICKET_VALUE, Scope, player_tables, poss
 
 from . import styleguide as SG
 from .cache import kept
@@ -33,7 +33,7 @@ def profile(r) -> list[str]:
         return [f"{int(g('innings'))} inns · {_n(g('wickets'), 'wicket')} · best {g('best')}",
                 f"average {_num(g('average'))} · economy {_num(g('economy'), 2)} · strike rate {_num(g('strike_rate'))}",
                 f"{_n(g('hauls'), 'four-for')} · runs saved {'+' if (g('runs_saved') or 0) > 0 else ''}{_num(g('runs_saved'))}"]
-    return [f"{int(g('innings'))} inns · {num(int(g('runs')))} runs · high score {g('high_score_text') or '–'}",
+    return [f"{int(g('innings'))} inns · {counted(g('runs'), 'run')} · high score {g('high_score_text') or '–'}",
             f"average {_num(g('average'))} · strike rate {_num(g('strike_rate'))}",
             f"{_n(g('hundreds'), 'hundred')} · {_n(g('fifties'), 'fifty', 'fifties')} · {_n(g('fours'), 'four')} · "
             f"{_n(g('sixes'), 'six', 'sixes')}",
@@ -204,13 +204,13 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
             b_wins += b_better
             got.append(dict(label=label, a=va / top, b=vb / top, at=fmt(va, d), bt=fmt(vb, d), a_better=a_better,
                             b_better=b_better, **_edge(label, fmt(va, d), fmt(vb, d))))
-        verdict = (f"Level: {a_wins} measures each." if a_wins == b_wins else
+        verdict = (f"Level: {counted(a_wins, 'measure')} each." if a_wins == b_wins else
                    f"{a if a_wins > b_wins else b} come out ahead on {max(a_wins, b_wins)} of {a_wins + b_wins} measures.")
         # the biggest lead of the first side at the top, the other side's biggest at the bottom (22 December: 14B)
         got.sort(key=lambda r: -r["edge"] if r["a_better"] else r["edge"] if r["b_better"] else 0)
         return dict(rows=got, verdict=verdict,
                     is_=f"Which side is better on each measure, {a} to the left and {b} to the right, and by how much.", best_label="Ahead",
-                    best=(f"level, {a_wins} measures each" if a_wins == b_wins else
+                    best=(f"level, {counted(a_wins, 'measure')} each" if a_wins == b_wins else
                           f"{a if a_wins > b_wins else b}, better on {max(a_wins, b_wins)} of {a_wins + b_wins} measures"),
                     shows=f"{a} are better on {a_wins} of {a_wins + b_wins} measures, {b} on {b_wins}.",
                     for_="A quick verdict on which side is stronger, measure by measure: the longer the bar, the bigger the lead "
@@ -313,7 +313,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
                     is_=f"Every batter of both sides: runs (up) against balls faced (across), {a} gold and {b} blue.",
                     best_label="Most runs",
                     best=SG.best_line(zip(pd.concat([bat_a.player, bat_b.player]), pd.concat([bat_a.runs, bat_b.runs])),
-                                      fmt=lambda v: f"{v:,.0f} runs"),
+                                      fmt=lambda v: counted(v, "run")),
                     shows=f"{fast(bat_a):.0f}% of {poss(a)} batters and {fast(bat_b):.0f}% of {poss(b)} score faster than the "
                           f"average of {fmt(ref_sr, 1)} per 100 balls here" + (" (each competition's own, weighted by the balls they faced in it)."
                           if len(secs_here) > 1 else "."),

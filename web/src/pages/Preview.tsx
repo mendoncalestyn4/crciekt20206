@@ -9,7 +9,7 @@ import { Explain, Lamps, Logo, Missing, Num, Pick, three, Tile } from "../kit/ba
 import { LeaderBars, ShareRing } from "../kit/charts";
 import { BatFirstSides, VenueRecord } from "../kit/season";
 import { Grid, SignedBars } from "../kit/teams";
-import { ab, dayY } from "../format";
+import { ab, dayY, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -76,7 +76,7 @@ export function Preview() {
         <Tile span={12} title="Pick your team and the team you're about to play">
           <div className="plain">Your history against them, who gets whom out, their form, their key players and weak spots, and a plan to beat them.</div>
           <div className="drops">
-            <Pick label="Competition" value={d.section} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: `${c.matches} matches` }))}
+            <Pick label="Competition" value={d.section} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: plural(c.matches, "match") }))}
               set={(v) => set({ section: v })} />
             {d.formats.length > 0 && <Pick label="Format" value={d.format} options={d.formats} set={(v) => set({ format: v })} />}
             <Pick label="Your team" value={d.mine} options={d.mine_opts} set={(v) => set({ mine: v })} />
@@ -139,7 +139,7 @@ export function Preview() {
                   off, so the runs are the batter's whole score in the innings that bowler got them out.</div>
               </Tile>}</>}
             {d.tab === "About them" && <>
-              <Tile span={12} title={<Titled team={d.opp} text={`How ${d.opp} play`} />} right={b.how?.season ? `${b.how.showing_last ? "last season" : "this season"} · ${b.how.season} · ${b.how.matches} matches` : ""} note={NP.how(b)}>
+              <Tile span={12} title={<Titled team={d.opp} text={`How ${d.opp} play`} />} right={b.how?.season ? `${b.how.showing_last ? "last season" : "this season"} · ${b.how.season} · ${plural(b.how.matches ?? 0, "match")}` : ""} note={NP.how(b)}>
                 {b.how ? <HowTheyPlay h={b.how} toggle={(last) => set({ htp: last ? "last" : "" })} /> : <Missing why={m.how} />}</Tile>
               <Tile span={12} title={<Titled team={d.opp} text={`${poss(d.opp)} danger men right now`} />} right={b.danger?.season ? `most impact points · ${b.danger.season}` : ""} note={NP.danger(b)}>
                 {b.danger ? (b.danger.none ? <div className="plain">{b.danger.none}</div> : <>

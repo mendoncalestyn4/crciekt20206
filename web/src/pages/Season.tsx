@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type SeasonPage } from "../api";
 import { Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
-import { f0, ord } from "../format";
+import { f0, ord, plural } from "../format";
 import { MonthGrid } from "../kit/calendar";
 import { TugOfWar } from "../kit/charts";
 import { Grid } from "../kit/teams";
@@ -54,7 +54,7 @@ export function Season() {
                     {r.runs_rank > 1 && <small>most: {r.runs_top}</small>}</span>
                   <span><Num v={ord(r.wickets_rank)} px={40} /><small>of {r.teams} by wickets ({r.wickets})</small>
                     {r.wickets_rank > 1 && <small>most: {r.wickets_top}</small>}</span></div>
-                <div className="note" style={{ marginTop: 4 }}>{r.matches} matches</div></div>))}</div>
+                <div className="note" style={{ marginTop: 4 }}>{plural(r.matches, "match")}</div></div>))}</div>
             {d.ranks.note && <div className="note">{d.ranks.note}</div>}</Tile>}
           <div className="itabs">{d.tabs.map((x, i) => (
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i === 0 ? "" : x })}>{x}</button>))}</div>

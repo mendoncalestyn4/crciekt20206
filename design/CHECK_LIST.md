@@ -1,0 +1,116 @@
+# The deep checks to choose from (61 kinds)
+
+The owner, 22 December: "instead of 37 checks I wanna do more 60 ish very deep check super stress checks", then "rest the
+checks, all the deep checks you tell me morning, we choose them and the features". So this is only the list.
+**Nothing here runs until the owner picks.** Pick by number ("1 to 12, 20, 33"), by letter ("all of A and D") or "all".
+
+How to read it:
+- **What it does** is what I would do, **What it catches** is the kind of bug it finds.
+- **Size:** *short* runs in minutes, *medium* takes an hour or two, *long* runs for many hours in the background.
+- **⭐** marks the ones I'd do first now, because fifteen charts and the "who batted together" names are new.
+- **Done before** says what the stopped check (19–22 December) had already finished. New charts mean it would run again on them.
+
+Every check has the same rule: the pass mark is zero. Every bug found is fixed at its root, gets its own test, and gets a
+check that catches its whole kind on every page, on Windows too.
+
+## A. The numbers are right
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 1 ⭐ | **A second count.** A separate small reader counts every player and team again straight from the scorecards, for both saves, and every page is compared with it. Done before, no difference left. | A wrong total anywhere | long |
+| 2 | **Matches worked by hand.** About 50 matches of every kind (ties, super overs, rain, follow-ons, declarations, innings wins), every figure checked line by line. Some done before; found 2 bugs. | A rule read wrongly | medium |
+| 3 ⭐ | **The same number everywhere.** Every fact shown on more than one page must be the same on all of them. | Two pages that disagree | medium |
+| 4 | **Sums and rules.** Won + lost + drawn = played, percentages from 0 to 100, points tables and net run rate worked out again, ranks in order. | Sums that can't be true | medium |
+| 5 | **Saved answers never out of date.** 30 more matches added one at a time; after each, every page is compared with the same page worked out from scratch. | A page showing yesterday's numbers | long |
+| 6 | **The order never matters.** The same scorecards read in another order, or all at once, give exactly the same answers. | Answers that depend on luck | medium |
+| 7 | **Formats ticked together.** Every mix of formats equals the separate formats added up. | A wrong mix | short |
+| 8 | **Rare situations on purpose.** Made-up cards: all out for 0, ten wickets in an innings, a tied super over, a hat-trick, a player for two teams, each with the answer worked out by hand. | Things that happen once in 1,000 games | medium |
+| 9 | **Every scorecard's own sums.** Batters and extras make the total, bowlers' runs make the total, wickets match the falls. Done before on 11,162 cards. | A card read wrongly | short |
+| 10 | **Random careers.** Thousands of random but possible careers put through checks 1 and 4. Partly done before. | Bugs no real save has met yet | long |
+| 11 ⭐ | **Every new chart counted again.** For every match, player and team of your save: the chapters, face to face, the race, the meter, the rings, the battery, the scoreboards, the skyline, the danger meter, the podium, the rank race, the months and the landmarks, each number drawn against the scorecards. | A wrong number inside a new chart | long |
+| 12 ⭐ | **Who batted together.** The most likely pairs checked against every card that settles it, and against thousands of made-up innings where the truth is known. | A name that can't be right | medium |
+| 13 | **Going back in time.** The career rebuilt as it was on 20 past dates: form, records, rankings and milestones must say what was true that day. | A page that looks into the future | medium |
+| 14 | **Swap the sides.** Team v team, previews and rivalries asked both ways round: everything must mirror. | A figure given to the wrong side | short |
+| 15 | **One match in, and only that changes.** Add one match and check exactly which numbers moved on every page, and by how much. | A match counted twice, or not at all | medium |
+| 16 | **Odd numbers looked at.** Every figure on the site compared with its usual range; the strangest 200 looked at one by one. | A number that is possible but silly | medium |
+| 17 | **Are the chances honest?** Every prediction against what happened, competition by competition: things said to be 70% should happen about 70% of the time. | Chances that are too sure | short |
+| 18 | **The rules of each competition.** Points, bonus points, net run rate, who goes through, tie-breaks, hosts and home games, one competition at a time. | A table in the wrong order | medium |
+| 19 | **Awards and team of the year, picked again** by separate code. | A wrong winner | short |
+
+## B. It never breaks
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 20 | **Broken scorecards.** Thousands of damaged copies of cards: cut short, doubled, odd letters, junk files in the folder. | A crash, or a half card counted | long |
+| 21 | **Every page with odd picks.** Wrong, missing or strange values in every address. | An error page | medium |
+| 22 | **Every change undone.** Everything you can change, done and undone: names joined or split, hosts, schedule, goals, notes, teams, sizes, backups. | Something that doesn't come back | medium |
+| 23 | **Safety.** Names that look like code or file paths never run or open anything; the site never leaves its own folders. | A dangerous file name | short |
+| 24 | **Two careers side by side.** Switching between careers fast, with pages open in both. | One career's numbers showing in the other | short |
+| 25 | **A career from nothing.** A new career grown one match at a time to 300, every page opened after each of the first 50. | Pages that only work on a big career | medium |
+| 26 | **Joined and split names.** After every Data check choice, the old name must be gone from every page. | An old name left behind | short |
+| 27 | **Every backup restored** and compared with the career it was made from. | A backup that isn't whole | short |
+
+## C. Super stress
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 28 | **The long run.** The site left running for days while matches arrive and a robot browses with many tabs. It ran from 19 to 22 December, until it was stopped. | Slowing down, memory filling up | long |
+| 29 | **Pulling the plug.** The program killed at 200 random moments: saving, backing up, updating. | A career damaged by a crash | medium |
+| 30 | **Trouble with the disk.** Full, read-only, slow, or the Scorecards folder vanishing and coming back. | Lost saves | medium |
+| 31 | **Huge careers.** 15,000 to 50,000 matches, 50 seasons and more. | Too slow or too big later on | long |
+| 32 | **Floods.** 500 cards at once, the same card ten times, cards dated far ahead. | A match counted twice | short |
+| 33 | **A weak computer.** Everything six times slower than normal, with two cores. | Pages that hang on a slow PC | medium |
+| 34 | **50 tabs at once,** all asking at the same time while a new match comes in. | Mixed-up or missing answers | short |
+| 35 | **Room on the disk over years.** How big the kept pages, backups and logs grow after 10,000 matches. | A folder that never stops growing | medium |
+| 36 | **Restarted under an open page.** The program closed and opened again while pages are open: they must recover by themselves. | A page stuck for ever | short |
+
+## D. The pages look right
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 37 ⭐ | **Every page, tab and pick in the browser,** all four sizes, light and dark, three window widths, every logo size. | Words cut, overlapping or out of line | long |
+| 38 | **Every link and button pressed.** Every name opens the right player, every match the right match. | Dead or wrong links | long |
+| 39 | **Smoothness.** The heaviest pages scroll at 60 frames a second and never jump. | Stutter | short |
+| 40 ⭐ | **My own eyes.** I look at a screenshot of every page. | Anything odd a robot can't judge | long |
+| 41 | **Screenshots compared.** Every page before and after each fix, pixel by pixel. | A fix that breaks something else | medium |
+| 42 ⭐ | **What's drawn is what was sent.** Every number on the screen, hover boxes too, against the figures the page was given. | A chart that draws a wrong bar | medium |
+| 43 | **Readable everywhere.** Every word's colour against its background in all 32 looks (every national side's and the night look), nothing under 12 pixels. | Faint or tiny words | medium |
+| 44 ⭐ | **Charts squeezed and stretched.** Every chart at 12 widths from a small laptop to a big screen. | Labels on top of each other | medium |
+| 45 ⭐ | **Charts with extreme numbers.** One match, 900 innings, a score of 400, all out for 0, everything level. | A chart that only works on normal numbers | medium |
+| 46 | **Colour-blind eyes.** Every chart seen as the three kinds of colour blindness see it. | Two sides that look the same | short |
+| 47 | **"Save picture" on every chart** compared with what's on the screen. | A saved picture with parts missing | short |
+| 48 | **Long and odd names** on every page and chart: the longest teams, two players with one surname, accents, apostrophes. | Names running over things | medium |
+| 49 | **Browser zoom from 80% to 150%** and Windows' own 125% and 150%. | A layout that falls apart when zoomed | medium |
+| 50 | **Edge and Firefox,** not only Chrome (on GitHub's Windows machines). | Something only one browser gets wrong | medium |
+| 51 | **Keyboard only.** Every page used without a mouse. | Parts you can't reach | short |
+
+## E. The words read right
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 52 ⭐ | **Every sentence on every page** collected and read: plurals, "a" or "an", doubled words, blanks, British spelling. | Bad English, "None", "1 matches" | long |
+| 53 ⭐ | **Words against numbers.** Every number in a sentence compared with the chart or table beside it. | A sentence that says something else than the chart | medium |
+| 54 | **All features, What's new, the tour and every ⓘ note** against what is really on the site. | Help that's out of date | short |
+
+## F. The program and Windows
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 55 | **On Windows:** a fresh install, and the update from each of the last five versions with careers, notes and settings intact. | An update that loses something | medium |
+| 56 | **Your PC's set-up.** Every page's answer on Windows with your Python, compared with the answers here. | A number that is different on your PC | medium |
+| 57 | **Speed watch.** Every page timed against the last numbers. | Something that got slower | medium |
+| 58 | **The calendar.** 1 April, leap days, the year's end, matches dated ahead. | "This season" being the wrong one | short |
+
+## G. Checking the checks
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 59 ⭐ | **Small mistakes put in on purpose,** one at a time; every one must be caught by a test. | Blind spots in the tests | long |
+| 60 | **The code read through.** Tools that read code for mistakes over all of it, and tests for the parts no test ever runs. | Bugs waiting in rare paths | long |
+| 61 | **Everything, not samples.** Every player's page, every team in every season, every preview pairing opened and checked, and a robot clicking at random for hours. | The one page in 10,000 that breaks | long |
+
+## What I'd pick
+
+If it were my choice: the twelve with a ⭐ first (1, 3, 11, 12, 37, 40, 42, 44, 45, 52, 53, 59). They cover everything that
+is new: the fifteen charts, the names, the season pickers. Then A as a whole, then C and F before the next update goes to
+the PC. The rest after that.

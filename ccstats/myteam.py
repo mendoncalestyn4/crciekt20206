@@ -9,7 +9,7 @@ import pandas as pd
 from . import teamplay as TP
 from .analysis import team_table
 from .records import played_order
-from .stats import Scope, counts_fielding
+from .stats import counted, Scope, counts_fielding
 
 
 def sections_of(career, team: str) -> list[str]:
@@ -156,8 +156,8 @@ def alerts(career, team: str, section: str, season: str) -> list[str]:
             per = r.runs / r.games
             if per > avg_runs * 1.3 or (r.wickets / r.games >= 1.5):
                 out.append(f"🪑 {r.player} isn't in your last 3 XIs but has "
-                           + (f"{r.runs} runs in {r.games} games" if per > avg_runs * 1.3 else
-                              f"{r.wickets} wickets in {r.games} games") + ".")
+                           + (f"{counted(r.runs, 'run')} in {counted(r.games, 'game')}" if per > avg_runs * 1.3 else
+                              f"{counted(r.wickets, 'wicket')} in {counted(r.games, 'game')}") + ".")
     return out
 
 

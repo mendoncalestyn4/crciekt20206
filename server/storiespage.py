@@ -17,7 +17,7 @@ import pandas as pd
 from ccstats import playerdeep as PD
 from ccstats import players as PL
 from ccstats import teamdeep as TD
-from ccstats.stats import poss
+from ccstats.stats import counted, poss
 
 from . import styleguide as SG
 from .cache import kept
@@ -316,7 +316,7 @@ def _impact(career, ids, sec, season, hi) -> dict:
         where = sec + (f" {season}" if season else "")
         mean = float(mi.impact.mean())
         white = mi.attrs.get("kind") != "multi"
-        out["per"] = dict(rows=[dict(label=r.player, value=round(float(r.avg), 1), text=f"{r.avg:.0f}", note=f"{r.matches} matches · {r.team}")
+        out["per"] = dict(rows=[dict(label=r.player, value=round(float(r.avg), 1), text=f"{r.avg:.0f}", note=f"{counted(r.matches, 'match')} · {r.team}")
                                 for r in g.itertuples()],
                           **SG.lines(f"Impact per match of the regulars in {where}: runs, plus each wicket worth the competition's "
                                      f"runs per wicket ({mi.attrs['rpw']:.0f})"
@@ -396,7 +396,7 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
             out["kpis"] = [dict(k="Innings met", v=str(bv["meetings"])), dict(k=f"{bowler.split()[-1]} got them out", v=str(bv["dismissals"])),
                            dict(k="Batter's runs in those innings", v=str(bv["runs"])),
                            dict(k="Average v this bowler", v=fmt(bv["runs_when_out"] / bv["dismissals"], 1) if bv["dismissals"] else "–",
-                                how=(f"{num(bv['runs_when_out'])} runs ÷ {bv['dismissals']} times out" if bv["dismissals"] else ""))]
+                                how=(f"{counted(bv['runs_when_out'], 'run')} ÷ {counted(bv['dismissals'], 'time')} out" if bv["dismissals"] else ""))]
             verdict = ("bowler on top" if bv["dismissals"] / bv["meetings"] >= 0.4 else
                        "batter on top" if bv["dismissals"] == 0 and bv["meetings"] >= 3 else "even")
             out["verdict"] = f"Verdict: {verdict} ({_n(bv['dismissals'], 'dismissal')} in {bv['meetings']} innings)."

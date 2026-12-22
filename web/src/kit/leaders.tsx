@@ -2,7 +2,7 @@
 // "where everyone sits" (every qualifying player against the average player's line, the better side shaded).
 import { useMemo } from "react";
 import type { SbsBar, SbsDot } from "../api";
-import { ab, fx } from "../format";
+import { ab, fx, plural } from "../format";
 import { useTheme } from "../theme";
 import { alpha } from "./charts";
 import { EChart, type Option } from "./EChart";
@@ -93,7 +93,7 @@ export function PaceBars({ rows, record }: { rows: { player: string; team: strin
       xAxis: { type: "value", show: false, max },
       yAxis: { type: "category", inverse: true, data: rows.map((r) => r.player), triggerEvent: true, axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(17), margin: 10, formatter: (v: string) => `${v}${rows.find((r) => r.player === v)?.beats ? " 🔥" : ""}` } },
-      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.player} (${r.team}): on course for ${r.value}, now ${r.now} in ${r.matches} matches` : ""; } },
+      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.player} (${r.team}): on course for ${r.value}, now ${r.now} in ${plural(r.matches, "match")}` : ""; } },
       series: [{ type: "bar", barWidth: "60%", data: rows.map((r) => ({ value: r.value, name: r.player, itemStyle: { color: r.beats ? t.led : t.blue, borderRadius: 0 } })),
         label: { show: true, position: "right", formatter: (p: { dataIndex: number }) => `{v|${rows[p.dataIndex]?.value ?? ""}}{t|now ${rows[p.dataIndex]?.now ?? ""}}`,
           rich: { v: { ...L.VAL(17) }, t: { fontFamily: "Inter", fontSize: ts(10), color: t.dim, padding: [0, 0, 0, 8] } } },
