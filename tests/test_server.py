@@ -116,7 +116,7 @@ def test_the_style_guide_numbers(live):
     st = d["star"]
     assert st["player"] == "H Brook" and st["runs"] == 128 == sum(i["runs"] for i in st["innings"])
     assert st["running"] + st["from4"] + st["from6"] == 128 and st["how_out"] == {"bowled": 1} and st["outs"] == 1
-    assert st["among"] == "ODIs batters, every season" and set(st["percentiles"]) >= {"Runs", "Average"}
+    assert st["among"] == "ODI batters, every season" and set(st["percentiles"]) >= {"Runs", "Average"}
     assert [r["runs"] for r in d["leaders"]["runs"][:3]] == [128, 127, 106]
     assert d["banner"][0]["record"]["won"] == 2 and d["banner"][0]["rank"] == 1
 
