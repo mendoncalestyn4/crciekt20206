@@ -83,3 +83,7 @@ def test_what_counted_most_reads_as_the_meter_does(one_side):
     assert "{v:.{1 if v >= 1 else 2}f} of the" in src
     ts = (P(__file__).resolve().parent.parent / "web" / "src" / "kit" / "matchcharts.tsx").read_text(encoding="utf-8")
     assert "p.v >= 1 ? f1(p.v) : f2(p.v)" in ts
+    # and no part ever says more than it could give: a tie and a super over earns 6½, over the 5 every other finish stops at
+    from ccstats.excitement import SUPER_OVER
+    assert SUPER_OVER * 5 == 6.5
+    assert 'Number(ex.finish ?? 0) > 5 ? "6½" : most' in ts

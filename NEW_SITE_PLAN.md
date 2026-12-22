@@ -2108,6 +2108,12 @@ Older ones the last checks turned up on 23 December, each with a check for its w
   a career of its own (all 56 clean).
 - **"T20Is games"** in six sentences, now "T20I games" (`as_word`).
 - A team page's **extras tile** couldn't be worked out while nobody had given an extra away yet.
+- **A side that never got to bat** (29 abandoned games on the owner's save list the second innings as 0/0 in 0 overs): it had a
+  partnership of 0* that "can't tell who" and lost the partnerships 1–0, the race drew it a line, and the report said it
+  "replied with 0/0". Such an innings has no stand any more, in any sum either (`tests/test_never_began.py`).
+- The meter said "+6.5 of 5" for a tie settled by a super over (now "of 6½") and "0.2 of the 0.3" under its own +0.25;
+  "How to read it" still described the old bars; the bowling card had no team name when only one innings was on the card.
+- At the 80% and 70% sizes: "First-class" broke at its hyphen, and the dates under the runs of results touched.
 - The scoreboards' sum left out draws; the battery's "75% of the last 5 won" says "3 won, 1 lost, 1 drawn in the last 5
   (75%)", as the share is wins against defeats.
 
