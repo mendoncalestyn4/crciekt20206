@@ -32,7 +32,7 @@ export function Podium({ rows, reference, decimals }: { rows: SbsBar[]; referenc
         </div>); })}</div>
       {rest.length > 0 && <div className="pod-l"><div className="k3">Still chasing</div>
         <div className={rest.length > 7 ? "cols" : ""}>{rest.map((r) => (
-          <div className={`pod-r${r.hi ? " hi" : ""}`} key={r.player}><i>{r.place}</i><Logo team={r.badge ?? r.team} size={34} fallback exact />
+          <div className={`pod-r${r.hi ? " hi" : ""}`} key={r.player}><i>{r.place}</i><Logo team={r.badge ?? r.team} size={34} room={rest.map((x) => x.badge ?? x.team)} exact />
             <span><PName p={r.player} px={17} /><small>{Number(r.behind?.replace(/,/g, "")) ? `${r.behind} behind` : "level with the leader"}</small></span><b>{r.text}</b></div>))}</div></div>}
       {reference != null && <div className="pod-a">The average player here: <b>{show(reference, Math.max(decimals, 1))}</b></div>}
     </div>

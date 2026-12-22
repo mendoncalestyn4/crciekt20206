@@ -20,7 +20,7 @@ from ccstats.stats import KIND, Scope, ordinal, poss
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
-from .teampage import choices, fmt, secs_of, table
+from .teampage import choices, fmt, seasons_said, secs_of, table, ticked_seasons
 from ccstats.stats import signed_pct
 from ccstats.stats import signed_whole
 from ccstats.stats import num
@@ -368,9 +368,10 @@ def records_page(career, q: dict, mine: list[str]) -> dict:
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
-    season = q.get("season", "") if q.get("season", "") in set(seasons) else ""
+    picked = ticked_seasons(q.get("season", ""), seasons)
+    season = seasons_said(picked)
     top = q.get("top") if q.get("top") in RECORD_TOPS else "10"
-    ids = tuple(sorted(Scope(sections=ticked, seasons=[season] if season else []).match_ids(m)))
+    ids = tuple(sorted(Scope(sections=ticked, seasons=picked).match_ids(m)))
     teams = sorted(set(here.home) | set(here.away))
     team = q.get("team", "") if q.get("team", "") in set(teams) else next((t for t in mine if t in set(teams)), teams[0] if teams else "")
     body = kept(career, ("records", ids, top), lambda: _records(career, ids, int(top), ticked, season))
@@ -378,7 +379,7 @@ def records_page(career, q: dict, mine: list[str]) -> dict:
     timeline = kept(career, ("records_timeline", ids, q.get("record", "")),
                     lambda: _timeline(career, ids, q.get("record", ""), ticked, season))
     return SG.clean(dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
-                         section="|".join(ticked), seasons=seasons, season=season, tops=list(RECORD_TOPS), top=top,
+                         section="|".join(ticked), seasons=seasons, season=season, picked_seasons=picked, tops=list(RECORD_TOPS), top=top,
                          teams=teams, team=team, **body, **extra, timeline=timeline))
 
 
@@ -432,7 +433,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
         f"fifty wickets that fewer than {RA.RARE} players have reached here), and who gets there first at the rate "
         f"they're going (their runs or wickets a match over their last {RA.PACE_GAMES} matches here). 🏁 close: the "
         f"first two need {RA.CLOSE_GAMES} matches or fewer."), none=(
-        "No races here right now." if not season else "Races are for the whole career: clear the season to see them."))
+        "No races here right now." if not season else "Races are for the whole career: clear the seasons to see them."))
     # on pace for: one competition, its season still going
     out["pace"] = None
     if len(ticked) == 1 and not season:
@@ -584,8 +585,8 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
         body = kept(career, ("rank_teams", ticked[0], teams, q.get("team", ""), tuple(mine)),
                     lambda: _rank_teams(career, ticked[0], teams, q.get("team", ""), mine))
     else:
-        body = kept(career, ("rank_totals", tuple(ticked), q.get("date", "")),
-                    lambda: _rank_totals(career, ticked, q.get("date", ""), mine))
+        body = kept(career, ("rank_totals", tuple(ticked), q.get("date", ""), q.get("seasons", ""), tuple(mine)),
+                    lambda: _rank_totals(career, ticked, q.get("date", ""), mine, q.get("seasons", "")))
     return SG.clean({**head, **body})
 
 
@@ -805,11 +806,16 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
     return out
 
 
-def _rank_totals(career, ticked, date, mine) -> dict:
+def _rank_totals(career, ticked, date, mine, seasons="") -> dict:
     """Every team ranked by runs (off the bat) and wickets, from the start of the career up to any date (answers 1,
-    4, 5, 6): a calendar opening on the latest match, and the end of each season to jump to."""
+    4, 5, 6): a calendar opening on the latest match, and the end of each season to jump to. `seasons`: only the ones
+    ticked (22 December)."""
     from ccstats import rankings as R
     m = career.matches[career.matches.section.isin(ticked)]
+    every = sorted(map(str, m.season.unique()), reverse=True)
+    picked = ticked_seasons(seasons, every)
+    if picked:
+        m = m[m.season.astype(str).isin(picked)]
     latest = m.date.max()
     try:
         upto = pd.Timestamp(date) if date else latest
@@ -818,6 +824,7 @@ def _rank_totals(career, ticked, date, mine) -> dict:
     upto = min(max(upto, m.date.min()), latest)
     ends = m.groupby("season").date.max().sort_values()
     out = dict(date=f"{upto:%Y-%m-%d}", first=f"{m.date.min():%Y-%m-%d}", last=f"{latest:%Y-%m-%d}",
+               seasons=every, picked_seasons=picked,
                ends=[dict(label=f"End of {s} season", date=f"{d:%Y-%m-%d}") for s, d in ends.items()][::-1])
     t = R.team_totals(career, m.match_id, upto)
     if t.empty:
@@ -829,7 +836,7 @@ def _rank_totals(career, ticked, date, mine) -> dict:
                          num=[0, 2, 3, 4, 5, 6, 7], hi=[r.team in set(mine) for r in t.itertuples()])
     out["table"]["note"] = ("Runs off the bat (extras are no one's, as in every share on the site); wickets: every "
                             "wicket that fell to them, run-outs included. Equal totals share a rank.")
-    where = " + ".join(ticked)
+    where = " + ".join(ticked) + (f" {seasons_said(picked)}" if picked else "")
     out["bars"] = dict(rows=[dict(player=r.team, team=r.team, value=int(r.runs), text=f"{int(r.runs):,}", hi=r.team in set(mine))
                              for r in t.head(12).itertuples()],
                        **SG.lines(f"Every team's runs off the bat in {where} up to {upto:%d %b %Y}, most first.",
@@ -856,12 +863,13 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
-    season = q.get("season", "") if q.get("season", "") in set(seasons) and tab in HALL_TABS[1:4] else ""
+    picked = ticked_seasons(q.get("season", ""), seasons) if tab in HALL_TABS[1:4] else []
+    season = seasons_said(picked)
     teams = sorted(set(m.home) | set(m.away))
     team = q.get("team", "") if q.get("team", "") in set(teams) else next((t for t in mine if t in set(teams)), teams[0])
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked, section="|".join(ticked),
-                tabs=HALL_TABS, tab=tab, seasons=seasons, season=season)
-    ids = tuple(sorted(Scope(sections=ticked, seasons=[season] if season else []).match_ids(m)))
+                tabs=HALL_TABS, tab=tab, seasons=seasons, season=season, picked_seasons=picked)
+    ids = tuple(sorted(Scope(sections=ticked, seasons=picked).match_ids(m)))
     where = " + ".join(ticked) + (f" {season}" if season else "")
     if tab == HALL_TABS[0]:
         body = kept(career, ("hall_ind", ticked[0], tuple(mine)), lambda: _inducted(career, ticked[0], mine))

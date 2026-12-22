@@ -53,7 +53,7 @@ def test_the_battery_is_in_the_agreed_order_and_says_the_best_form_now(career):
             top = max(now.values())
             assert said["best"] == f"{SG.listed([s for s in now if now[s] == top])}, {top}% of the last 5 won"
         else:
-            assert said["best"] == ""
+            assert said["best"] == "no format has a win or a defeat in 5 matches yet"
     assert MY.form_lines([]) is None
 
 
@@ -321,3 +321,81 @@ def test_the_next_landmark_and_how_many_innings_away(career):
     assert {r["team"] for r in one["landmarks"]} == {"Punjab Kings"} and one["what_"] == "wickets"
     none = IP.insights_page(career, dict(tab="Next landmark", section="junk", what="junk", order="junk", team="junk"), [])
     assert none["what_"] == "runs" and none["order"] == "most" and none["team"] == "Every team" and none["landmarks"]
+
+
+# ------------------------------------------------------------------ #39: any seasons in every leader list
+@pytest.fixture(scope="module")
+def three_seasons(career):
+    """The IPL games of the save three times over, a season apart, as a real career has them."""
+    import copy
+    import pandas as pd
+    c = copy.copy(career)
+    keep = set(career.matches[career.matches.section == "Indian Premier League"].match_id)
+    for name in ("matches", "innings", "batting", "bowling", "fow"):
+        t = getattr(career, name)
+        t = t[t.match_id.isin(keep)]
+        out = []
+        for y in range(3):
+            x = t.assign(match_id=[f"{i}-{y}" for i in t.match_id])
+            if name == "matches":
+                x = x.assign(date=t.date + pd.Timedelta(days=364 * y), season=str(2026 + y), source=[f"{s}-{y}" for s in t.source])
+            if y == 1 and name in ("batting", "innings"):      # (a season of its own: every score twice as big)
+                x = x.assign(runs=x.runs * 2)
+            out.append(x)
+        setattr(c, name, pd.concat(out, ignore_index=True))
+    return c
+
+
+def test_the_seasons_ticked(career):
+    from server.teampage import seasons_said, ticked_seasons
+    every = ["2028", "2027", "2026"]
+    assert ticked_seasons("2026|2028|junk", every) == ["2028", "2026"] and seasons_said(["2028", "2026"]) == "2026 and 2028"
+    assert ticked_seasons("", every) == [] and ticked_seasons("junk", every) == [] and ticked_seasons("2026|2027|2028", every) == []
+    assert ticked_seasons("2026", ["2026"]) == ["2026"] and seasons_said([]) == ""
+
+
+def test_every_leader_list_counts_only_the_seasons_ticked(three_seasons):
+    from server import leaderspage as LP
+    from server import leaderteams as LT
+    from server import rivalriespage as RV
+    c, sec = three_seasons, "Indian Premier League"
+    m = c.matches
+    season_of = dict(zip(m.match_id, m.season))
+    ask = {"": ["2026", "2027", "2028"], "2027": ["2027"], "2026|2028": ["2026", "2028"]}
+    for asked, there in ask.items():
+        picked = [s for s in ("2028", "2027", "2026") if s in there] if asked else []
+        ids = set(m[m.season.isin(there)].match_id)
+        bat = c.batting[c.batting.match_id.isin(ids)]
+        # the record books: every record from those seasons, and the best is the best of them
+        d = LP.records_page(c, dict(section=sec, season=asked), [])
+        assert d["picked_seasons"] == picked
+        tables = {t["title"]: t for g in d["groups"] for t in g["tables"]}
+        top = tables["Highest individual scores"]
+        assert {season_of[i] for i in top["links"]} <= set(there) and int(top["rows"][0][2].split("*")[0].split(" ")[0]) == int(bat.runs.max())
+        assert {season_of[r["id"]] for w in d["stands"] for r in w["rows"]} <= set(there)
+        assert (d["where"] == sec) if not asked else d["where"] == f"{sec} {' and '.join(there)}"
+        # every team by runs: the seasons' own totals
+        d = LP.rankings_page(c, dict(section=sec, tab="Teams by runs and wickets", seasons=asked), [])
+        got = {r["player"]: r["value"] for r in d["bars"]["rows"]}
+        assert got == {t: int(v) for t, v in bat.groupby("team").runs.sum().items()} and d["seasons"] == ["2028", "2027", "2026"] and d["picked_seasons"] == picked
+        assert d["last"] == f"{m[m.season.isin(there)].date.max():%Y-%m-%d}" and len(d["ends"]) == len(there)
+        # the Hall of fame's lists
+        d = LP.hall_page(c, dict(section=sec, tab="Player of the Match", season=asked), [])
+        pom = m[m.match_id.isin(ids)].player_of_match.value_counts()
+        assert d["bars"]["rows"][0]["value"] == int(pom.iloc[0]) and d["picked_seasons"] == picked
+        d = LP.hall_page(c, dict(section=sec, tab="Batting duos", season=asked), [])
+        assert d["picked_seasons"] == picked and (d.get("bars") or asked == "2027")   # (its doubled scores add up to no stand)
+        # each team's leaders
+        d = LT.page(c, dict(section=sec, season=asked, teams="Punjab Kings"), [])
+        own = bat[(bat.team == "Punjab Kings")].groupby("player").runs.sum().sort_values(ascending=False)
+        assert d["blocks"][0]["runs"][0]["value"] == int(own.iloc[0]) and d["blocks"][0]["team_runs"] == int(own.sum()) and d["picked_seasons"] == picked
+        # a rivalry's lists
+        d = RV.page(c, dict(section=sec, season=asked, pick=""), [])
+        a, b = d["pick"].split("|")
+        met = m[m.match_id.isin(ids) & (((m.home == a) & (m.away == b)) | ((m.home == b) & (m.away == a)))]
+        runs = c.batting[c.batting.match_id.isin(met.match_id)].groupby("player").runs.sum().max()
+        assert d["close"]["runs"]["rows"][0]["runs"] == int(runs) and d["picked_seasons"] == picked and "gone" not in d
+    # a pair that didn't meet in the seasons ticked is said, and another shown
+    once = m[m.season == "2026"].iloc[0]
+    d = RV.page(c, dict(section=sec, season="2027", pick="Nobody|Punjab Kings"), [])
+    assert d["gone"] == "Nobody v Punjab Kings didn't meet here in 2027, so another pair is shown." and d["pick"] != "Nobody|Punjab Kings" and once.home

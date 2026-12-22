@@ -36,7 +36,7 @@ export function TeamLeaders() {
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const set = (changes: Record<string, string>) => {
     if (changes.section) remember({ section: changes.section });
-    if (changes.season) remember({ season: changes.season });
+    if (changes.season && !changes.season.includes("|")) remember({ season: changes.season });   // (other pages show one season)
     const next: Record<string, string> = { ...want, ...changes };
     if ("section" in changes) {   // switching format keeps the ticked teams that play it (the server drops the rest)
       Object.assign(next, { season: "" });
@@ -59,7 +59,7 @@ export function TeamLeaders() {
         <div className="intro">Each team's two biggest contributors to its runs and to its wickets, just to see, not to compare.</div>
         <Tile span={12} className="pickbar"><div className="drops">
           <Pick label="Competition" value={d.section ?? ""} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: note(c.section) }))} set={(v) => set({ section: v })} />
-          <Pick label="Season" value={d.season ?? ""} options={[{ v: "", label: "All time" }, ...(d.seasons ?? [])]} set={(v) => set({ season: v })} />
+          <Drop label="Seasons" all={d.seasons ?? []} on={d.picked_seasons ?? []} none="All time" set={(v) => set({ season: v.join("|") })} />
           {d.teams && <Drop label="Teams" all={d.teams} on={d.picked ?? []} none="All teams" set={(v) => set({ teams: v.length ? v.join("|") : "all" })} />}
         </div><div className="note">{d.note}</div></Tile>
         {d.blocks?.map((b) => (

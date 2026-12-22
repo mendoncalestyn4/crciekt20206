@@ -530,6 +530,8 @@ export type PlannerPage = { choices: TeamChoice[]; section: string; season: stri
     plan?: Noneable<NGrid> | null; knocking?: Noneable<NGrid> | null; batting?: Noneable<GridT> | null; bowling?: Noneable<GridT> | null } };
 export type LeaderRow = { player: string; team: string; note: string } & Record<string, string | number>;
 export type RivalriesPage = { choices: TeamChoice[]; section: string; ticked: string[]; name: string; none: string; table?: NGrid; pairs: { key: string; label: string }[]; pick: string;
+  /** the seasons there are and the ones ticked (none: every one); `gone`: the pair asked for didn't meet in them */
+  seasons?: string[]; picked_seasons?: string[]; gone?: string;
   close?: { missing: Record<string, string>; a: string; b: string; runs?: ({ rows: LeaderRow[] } & Explained) | null;
     wickets?: ({ rows: LeaderRow[] } & Explained) | null; meetings?: GridT | null; streak?: { now: string; longest: string; note: string } } };
 
@@ -631,7 +633,7 @@ export type RecTable = GridT & { title: string; near: string; short: boolean };
 export type PacePart = { what: string; none?: string; record?: number | null;
   rows?: { player: string; team: string; value: number; now: number; matches: number; beats: boolean; note: string }[] } & Partial<Explained>;
 export type RecordsPage = {
-  choices: { section: string; matches: number }[]; ticked: string[]; section: string; seasons: string[]; season: string; tops: string[];
+  choices: { section: string; matches: number }[]; ticked: string[]; section: string; seasons: string[]; season: string; picked_seasons?: string[]; tops: string[];
   top: string; teams: string[]; team: string; none?: string; where?: string; groups?: { group: string; tables: RecTable[] }[]; caption?: string;
   pace?: { title: string; parts: PacePart[]; note: string } | null;
   /** milestone races (round 8, idea 20; ccstats/races.py) */
@@ -646,6 +648,7 @@ export type RankRow = { rank: number; player: string; team: string; rating: stri
 export type RankingsPage = {
   choices: { section: string; matches: number }[]; ticked: string[]; section: string; tabs: string[]; tab: string;
   kinds: { id: string; label: string }[]; what: string; none?: string; rule?: string; combined?: boolean; latest?: string;
+  seasons?: string[]; picked_seasons?: string[];
   rows?: RankRow[]; near?: { player: string; team: string; inns: number; rating: string; needs: string }[]; need?: number;
   table?: NGrid; bars?: { rows: SbsBar[] } & Explained;
   players?: string[]; picked?: string[]; lines?: { player: string; points: { date: string; rating: number; rank: number }[] }[] |
@@ -658,7 +661,7 @@ export type RankingsPage = {
 export type Plaque = { player: string; team: string; date: string; id: string; route: string; also: string; figures: string;
   moments: { what: string; date: string; id: string }[]; mine: boolean };
 export type HallPage = {
-  choices: { section: string; matches: number }[]; ticked: string[]; section: string; tabs: string[]; tab: string; seasons: string[]; season: string;
+  choices: { section: string; matches: number }[]; ticked: string[]; section: string; tabs: string[]; tab: string; seasons: string[]; season: string; picked_seasons?: string[];
   none?: string; rule?: string; plaques?: Plaque[]; next?: { player: string; team: string; share: number; needs: string }[];
   bars?: { rows: SbsBar[] } & Explained; big?: GridT | null; note?: string; table?: NGrid;
   teams?: string[]; team?: string; events?: { date: string; year: number; kind: string; what: string; who: string; id: string | null; section: string }[];
@@ -754,7 +757,7 @@ export type ComparePage = {
 /** Team leaders (stage 3, server/leaderteams.py). */
 export type TLRow = { player: string; share: string; value: number; matches: number; gone: boolean };
 export type TeamLeadersPage = {
-  choices: { section: string; matches: number }[]; section?: string; seasons?: string[]; season?: string; none?: string;
+  choices: { section: string; matches: number }[]; section?: string; seasons?: string[]; season?: string; picked_seasons?: string[]; none?: string;
   teams?: string[]; picked?: string[]; all?: boolean; note?: string;
   blocks?: { team: string; yours: boolean; runs: TLRow[]; wickets: TLRow[]; team_runs: number; team_wickets: number; matches: number; no_wickets?: string }[];
 };

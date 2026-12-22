@@ -92,6 +92,19 @@ def choices(career) -> dict:
     return kept(career, ("team_choices",), make)
 
 
+def ticked_seasons(asked: str, seasons: list[str]) -> list[str]:
+    """The seasons ticked in an address ("2036|2037"; the owner, 22 December: leader lists for any seasons), in the
+    page's own order and only ones there are. None ticked, or every one of several: all of them ([])."""
+    want = set(str(asked or "").split("|"))
+    got = [s for s in seasons if s in want]
+    return [] if len(got) > 1 and len(got) == len(seasons) else got
+
+
+def seasons_said(picked: list[str]) -> str:
+    """The seasons ticked, as a heading says them, the earliest first: "2036", "2036 and 2037", "2031, 2033 and 2038"."""
+    return SG.listed(sorted(picked))
+
+
 def secs_of(section: str) -> list[str]:
     """The competitions ticked: "Tests|ODIs" (your answer of 17 November: tick any, counted together)."""
     return [x for x in str(section).split("|") if x]

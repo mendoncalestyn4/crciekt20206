@@ -157,7 +157,8 @@ export function Logo({ team, comp, size, fallback, room, on, exact }: { team?: s
   if (!name || gone || !(team ? logos.teams : logos.comps).has(name)) {   // only the ones with a picture
     // where a logo always belongs (a match summary: found by you, 14 November, empty gaps where they go), a team the
     // game has no picture for gets a round badge with its short name instead
-    if (fallback && team) return <span className="lgx" style={{ width: size, height: size, fontSize: Math.round(size * 0.3) }} title={team}>{ab(team)}</span>;
+    // (never under 12px on screen: in a small one the letters set its width)
+    if (fallback && team) return <span className="lgx" style={{ minWidth: size, height: size, fontSize: `max(var(--fmin), ${Math.round(size * 0.3)}px)` }} title={team}>{ab(team)}</span>;
     return room && room.some((x) => logos.teams.has(x)) ? <span className="lgslot" style={{ width: size, height: size }} /> : null;
   }
   const src = `/api/logo/${team ? "team" : "comp"}/${encodeURIComponent(name)}.png?size=${size}&page=${on ?? (t.dark ? "dark" : "light")}`;

@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type LeaderRow, type RivalriesPage, remember } from "../api";
-import { Explain, FormatTicks, Missing, Pick, PName, Tile } from "../kit/base";
+import { Drop, Explain, Missing, Pick, PName, Tile } from "../kit/base";
+import { fmtOf } from "../format";
 import { Grid } from "../kit/teams";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -25,15 +26,15 @@ export function Rivalries() {
   const [params] = useSearchParams();
   const go = useNavigate();
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
-  const want = { section: params.get("section") ?? "", pick: params.get("pick") ?? "" };
+  const want = { section: params.get("section") ?? "", pick: params.get("pick") ?? "", season: params.get("season") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["rivalries", qs, career?.name], enabled: Boolean(career), retry: false,
     queryFn: () => get<RivalriesPage>(`/api/rivalries?${qs}`) });
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const set = (changes: Record<string, string>) => {
-    remember(changes);
+    if (!("season" in changes)) remember(changes);
     const next: Record<string, string> = { ...want, ...changes };
-    if ("section" in changes) next.pick = "";
+    if ("section" in changes) Object.assign(next, { pick: "", season: "" });
     if (nation) next.nation = nation;
     go(`/teams/rivalries?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -50,7 +51,9 @@ export function Rivalries() {
         <Tile span={12} title="Pick a competition">
           <div className="plain">Every pair of teams that have met, the record between them, and who has done best in those games. Several
             competitions ticked are counted together.</div>
-          <FormatTicks all={d.choices.map((x) => x.section)} on={d.ticked} set={(v) => set({ section: v.join("|") })} />
+          <div className="drops">{d.choices.length > 1 && <Drop label="Competition" all={d.choices.map((x) => x.section)} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne say={fmtOf} />}
+            {d.seasons && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} none="All seasons" set={(v) => set({ season: v.join("|") })} />}</div>
+          {d.gone && <div className="note">{d.gone}</div>}
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {d.table && <Tile span={12} title="The most played rivalries">

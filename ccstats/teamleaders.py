@@ -29,11 +29,12 @@ def gone(career, section: str, team: str) -> set[str]:
     return everyone - lately
 
 
-def leaders(career, section: str, season, team: str, n: int = 2) -> dict:
-    """runs and wickets: the top `n` rows each (player, share, value, matches, gone); team_runs, team_wickets."""
+def leaders(career, section: str, seasons, team: str, n: int = 2) -> dict:
+    """runs and wickets: the top `n` rows each (player, share, value, matches, gone); team_runs, team_wickets. `seasons`:
+    the seasons counted (None: every one)."""
     m = career.matches[career.matches.section == section]
-    if season is not None:
-        m = m[m.season == season]
+    if seasons is not None:
+        m = m[m.season.isin(seasons)]
     sh = team_shares(career, list(m.match_id), team)
     out = gone(career, section, team)
     def top(share, value):

@@ -442,7 +442,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .chaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 18px 10px; margin-top: 20px; }
 .chap { position: relative; display: flex; flex-direction: column; background: var(--tile2); border: 1px solid var(--edge); border-top-width: 6px; border-radius: 12px; padding: 12px 12px 10px; }
 .chap.big { border-width: 2px; border-top-width: 6px; padding: 12px 11px 9px; }
-.chap .chip { position: absolute; top: -17px; right: 10px; background: var(--gold); font: 700 13px/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 10px; padding: 5px 9px; }
+.chap .chip { position: absolute; top: -17px; right: 10px; background: var(--gold); font: 700 max(var(--fmin), 13px)/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 10px; padding: 5px 9px; }
 .chap .h { display: flex; align-items: center; gap: 9px; }
 .chap .n { flex: none; width: 27px; height: 27px; border-radius: 50%; font: 700 15px/27px 'Space Grotesk'; text-align: center; }
 .chap .ti { font: 400 24px/1 'Bebas Neue'; letter-spacing: .03em; color: var(--ink); }
@@ -548,7 +548,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .batt-c.L { border: 2px dashed color-mix(in srgb, var(--loss) 75%, var(--tile)); background: color-mix(in srgb, var(--loss) 8%, var(--tile)); color: color-mix(in srgb, var(--loss) 72%, var(--ink)); }
 .batt-c.L .disc { opacity: .72; }
 a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
-.batt-c .tag { position: absolute; top: -13px; right: 8px; background: var(--gold); color: var(--tile); font: 700 13px/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 11px; padding: 5px 10px; }
+.batt-c .tag { position: absolute; top: -13px; right: 8px; background: var(--gold); color: var(--tile); font: 700 max(var(--fmin), 13px)/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 11px; padding: 5px 10px; }
 .batt-r { display: flex; align-items: center; gap: 16px; min-width: 250px; }
 .batt-r .st { display: flex; align-items: center; gap: 7px; font: 400 29px/1 'Bebas Neue'; letter-spacing: .03em; color: var(--dim); }
 .batt-r .st.Charging { color: var(--win); } .batt-r .st.Draining { color: var(--loss); }
@@ -574,11 +574,11 @@ a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
 .sb-r { padding: 3px 8px 0; font: 400 21px/1.1 'Bebas Neue'; letter-spacing: .05em; color: #c9d5f2; } .sb-r.W { color: #7fe0b3; } .sb-r.L { color: #ff9f93; }
 
 /* My team · the series on TV (10E) */
-.tv { display: grid; gap: 16px; margin: 6px 0 8px; }
+.tvg { display: grid; gap: 16px; margin: 6px 0 8px; }
 .tv-b { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px 20px; padding: 24px 28px 20px; border-radius: 24px; color: #fff; overflow: hidden;
   background: repeating-linear-gradient(115deg, transparent 0 58px, rgb(255 255 255 / .045) 58px 92px) no-repeat right / 420px 100%, linear-gradient(135deg, var(--tv1), var(--tv2) 55%, var(--tv3)); }
-.tv .disc { flex: none; display: grid; place-items: center; background: #fff; border-radius: 50%; }
-.tv .disc :is(img.lg, .lgx) { margin: 0; }
+.tvg .disc { flex: none; display: grid; place-items: center; background: #fff; border-radius: 50%; }
+.tvg .disc :is(img.lg, .lgx) { margin: 0; }
 .tv-s { display: flex; align-items: center; gap: 20px; min-width: 0; } .tv-s.end { flex-direction: row-reverse; text-align: right; }
 .tv-s .disc { width: 118px; height: 118px; border: 6px solid transparent; background-clip: padding-box; } .tv-s .disc.won { border-color: #ffd36b; background-clip: border-box; }
 .tv-s b { display: block; font: 400 52px/1 'Bebas Neue'; letter-spacing: .02em; }
@@ -678,7 +678,7 @@ table.tv tr.dim td { opacity: .45; }
 .msg .msgt { font: 600 17px Inter; color: var(--ink); }
 .msg.struggling .msgt { color: var(--led); }
 .msg .how { margin-top: 2px; }
-.msg .md { font: 500 13.5px/1.5 Inter; color: var(--dim); text-align: right; }
+.msg .md { font: 500 max(var(--fmin), 13.5px)/1.5 Inter; color: var(--dim); text-align: right; }
 .msg.fresh { background: color-mix(in srgb, var(--led) 6%, transparent); border-radius: 8px; }
 
 /* ------------------------------------------------------------------ the player menu (any player's name) */
@@ -782,7 +782,7 @@ table.c tr.dimrow td { opacity: .45; }
 .ko-team b { font: 600 16px 'Space Grotesk'; white-space: nowrap; }
 .ko-team.win { color: var(--ink); font-weight: 700; }
 .ko-team.win b { color: var(--led); }
-.ko-res { font: 400 13.5px/1.35 Inter; color: var(--dim); margin-top: 4px; }
+.ko-res { font: 400 max(var(--fmin), 13.5px)/1.35 Inter; color: var(--dim); margin-top: 4px; }
 .champ { font: 400 30px 'Bebas Neue'; letter-spacing: .06em; color: var(--led); margin-top: 14px; }
 .glabel { font: 600 17px Inter; color: var(--ink); margin: 14px 0 4px; }
 
@@ -791,7 +791,7 @@ table.c tr.dimrow td { opacity: .45; }
 .cm { background: var(--tile2); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; min-width: 0; }
 .cm.quiet { opacity: .6; }
 .cm-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 16px Inter; color: var(--ink); }
-.cm-h span { font: 500 13.5px Inter; color: var(--dim); white-space: nowrap; }
+.cm-h span { font: 500 max(var(--fmin), 13.5px) Inter; color: var(--dim); white-space: nowrap; }
 .cm-n { margin: 6px 0 2px; font: 400 max(var(--fmin), 13px)/1.4 Inter; color: var(--soft); overflow-wrap: anywhere; }
 .cm-n .tocome { color: var(--led); }
 .cm-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 8px; }
@@ -880,7 +880,7 @@ table.c th.sortable { cursor: pointer; user-select: none; } table.c th.sortable.
 .tick input { accent-color: var(--gold); width: 15px; height: 15px; margin: 0; cursor: pointer; }
 
 /* a team the game has no logo picture for, where a logo always belongs (the match summary): its short name, round */
-.lgx { display: inline-grid; place-items: center; border-radius: 50%; background: var(--tile2); border: 1px solid var(--edge);
+.lgx { display: inline-grid; place-items: center; padding: 0 2px; border-radius: 999px; background: var(--tile2); border: 1px solid var(--edge);
   color: var(--ink); font-family: 'Bebas Neue'; letter-spacing: .04em; flex: none; }
 
 /* a row or line that opens its match: looks like the rest of the list, lights up when pointed at */

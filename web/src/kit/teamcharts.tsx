@@ -124,7 +124,7 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
     const r = s.matches[i], st = steps[i], star = s.stars?.[i];
     if (!r || !st) return <div className="tv-c none" key={`to${i}`}><span className="h"><b>{ord(i + 1)} {kind}</b></span><span className="next">still to come</span></div>;
     const mine = (name: string, score: string) => (
-      <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} fallback exact /><span>{wide(name, 17, 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
+      <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} room={[team, s.opp]} exact /><span>{wide(name, 17, 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
     const how = by(r);
     return (
       <div className={`tv-c ${st.who === team ? "us" : st.who ? "them" : ""}`} key={r.id}>
@@ -141,7 +141,7 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
   if (wk && wk.wickets > 0) lead3.push(["Most wickets", wk.player, wk.team, <>{wk.wickets} for {wk.runs}{level(s.most_wickets.slice(1).filter((x) => x.wickets === wk.wickets).map((x) => <PName key={x.player} p={x.player} px={15} style={{ fontSize: "inherit" }} />))}</>]);
   if (pos) lead3.push([done ? "Player of the series" : "Best player so far", pos.player, pos.team, [pos.runs ? plural(pos.runs, "run") : "", pos.wickets ? plural(pos.wickets, "wicket") : ""].filter(Boolean).join(" · ") || "the most impact"]);
   return (
-    <div className="tv" ref={box} data-chart>
+    <div className="tvg" ref={box} data-chart>
       <div className="tv-b">
         {side(team, false)}
         <div className="tv-m"><span className="score"><span className={lead === team || !lead ? "on" : ""}>{won}</span><i>–</i><span className={lead === s.opp || !lead ? "on" : ""}>{lost}</span></span></div>

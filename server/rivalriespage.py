@@ -8,7 +8,7 @@ from ccstats.stats import Scope
 
 from . import styleguide as SG
 from .cache import kept
-from .teampage import choices, fmt, named, secs_of, table
+from .teampage import choices, fmt, named, seasons_said, secs_of, table, ticked_seasons
 from ccstats.stats import num
 
 
@@ -21,9 +21,13 @@ def page(career, q: dict, mine: list[str]) -> dict:
     # the competitions ticked, in the agreed order (several are counted together: your answer of 17 November)
     ticked = [c["section"] for c in ch if c["section"] in set(secs_of(q.get("section", "")))] or [ch[0]["section"]]
     section = "|".join(ticked)
-    ids = Scope(sections=ticked).match_ids(m)
-    rv = kept(career, ("rivalries", section), lambda: E.rivalries(career, ids))
-    out = dict(choices=ch, section=section, ticked=ticked, name=named(section), none="", pairs=[], pick="")
+    # any seasons (22 December: every leader list): none ticked is all of them
+    seasons = sorted(map(str, m[m.section.isin(ticked)].season.unique()), reverse=True)
+    picked = ticked_seasons(q.get("season", ""), seasons)
+    ids = Scope(sections=ticked, seasons=picked).match_ids(m)
+    rv = kept(career, ("rivalries", section, tuple(picked)), lambda: E.rivalries(career, ids))
+    out = dict(choices=ch, section=section, ticked=ticked, name=named(section) + (f" {seasons_said(picked)}" if picked else ""), none="", pairs=[], pick="",
+               seasons=seasons, picked_seasons=picked)
     if rv.empty:
         out["none"] = "No matches here yet."
         return SG.clean(out)
@@ -40,11 +44,13 @@ def page(career, q: dict, mine: list[str]) -> dict:
     out["pairs"] = [dict(key=k, label=f"{a} v {b} ({p})") for k, a, b, p in zip(keys, rv.team_a, rv.team_b, rv.played)]
     pick = q.get("pick", "")
     if pick not in keys:   # one of your teams' rivalries first, else the most played
+        if picked and pick.count("|") == 1:
+            out["gone"] = f"{pick.replace('|', ' v ')} didn't meet here in {seasons_said(picked)}, so another pair is shown."
         pick = next((k for k in keys if set(k.split("|")) & set(mine)), keys[0])
     out["pick"] = pick
     a, b = pick.split("|")
     r = rv[(rv.team_a == a) & (rv.team_b == b)].iloc[0]
-    out["close"] = dict(kept(career, ("rivalry", section, pick), lambda: _close(career, ids, a, b)))   # a copy: the kept one stays as it is
+    out["close"] = dict(kept(career, ("rivalry", section, tuple(picked), pick), lambda: _close(career, ids, a, b)))   # a copy: the kept one stays as it is
     out["close"]["streak"] = dict(
         now=(f"{r.current_team} have won the last {r.current_n}" if r.current_n > 1 else
              f"{r.current_team} won the last one" if r.current_n == 1 else

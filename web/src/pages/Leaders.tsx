@@ -180,7 +180,7 @@ export function Records() {
           <div className="drops">
             <Drop label="Competition" all={d.choices.map((c) => c.section)} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne
               note={(x) => `${d.choices.find((c) => c.section === x)?.matches ?? ""} matches`} />
-            <Pick label="Season" value={d.season || "All seasons"} options={["All seasons", ...d.seasons]} set={(v) => set({ season: v === "All seasons" ? "" : v })} />
+            <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" />
             <Pick label="Show" value={d.top} options={d.tops.map((x) => ({ v: x, label: `Top ${x}` }))} set={(v) => set({ top: v })} />
           </div>
           <div className="note">The best (and worst) ever in the competitions picked; several are counted together. Anything set in your 10 most recent
@@ -246,7 +246,7 @@ function RecordGroup({ g, keep, where }: { g: NonNullable<RecordsPage["groups"]>
   );
 }
 
-const RK_KEYS = ["tab", "section", "what", "players", "teams", "team", "date"];
+const RK_KEYS = ["tab", "section", "what", "players", "teams", "team", "date", "seasons"];
 
 /** Rankings (stage 3): batters, bowlers and all-rounders on the marks out of 10, the rankings history, team ratings
  *  and every team ranked by runs and wickets up to any date. */
@@ -263,6 +263,8 @@ export function Rankings() {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
     if ("section" in changes || "what" in changes) Object.assign(next, { players: "", teams: "", team: "" });
+    if ("section" in changes || "seasons" in changes) next.date = "";   // (a date belongs to the seasons it was picked in)
+    if ("section" in changes) next.seasons = "";
     if (nation) next.nation = nation;
     go(`/leaders/rankings?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -290,6 +292,7 @@ export function Rankings() {
             {d.tab !== d.tabs[2] && d.tab !== d.tabs[3] && <Pick label="Ranking" value={d.what} options={d.kinds.map((k) => ({ v: k.id, label: k.label }))} set={(v) => set({ what: v })} />}
             {d.tab === d.tabs[1] && d.players && <Drop label="Players to draw" all={d.players} on={d.picked ?? []} set={(v) => set({ players: join(v) })} none="The top five now" />}
             {d.tab === d.tabs[2] && d.teams && <Drop label="Teams to draw" all={d.teams} on={d.picked ?? []} set={(v) => set({ teams: join(v) })} none="The top four" />}
+            {d.tab === d.tabs[3] && d.seasons && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ seasons: join(v) })} none="All seasons" />}
             {d.tab === d.tabs[3] && d.date && <div className="drop"><label className="droplab" htmlFor="rk-date">Up to</label>
               <input id="rk-date" className="typed" type="date" min={d.first} max={d.last} value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} /></div>}
             {d.tab === d.tabs[3] && d.ends && d.ends.length > 0 && <Pick label="Jump to" value={d.ends.find((e) => e.date === d.date)?.date ?? ""}
@@ -406,7 +409,7 @@ export function HallOfFame() {
               <Pick label="Show" value={kind} options={[{ v: "all", label: "Everything" }, { v: "team", label: "The team's firsts" }, { v: "player", label: "Its players' firsts" }]} set={setKind} /></>
               : ind ? <Pick label="Competition" value={d.ticked[0]!} options={comps.map((c) => ({ v: c, label: c, note: note(c) }))} set={(v) => set({ section: v })} />
               : <><Drop label="Competition" all={comps} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne note={note} />
-                <Pick label="Season" value={d.season || "All seasons"} options={["All seasons", ...d.seasons]} set={(v) => set({ season: v === "All seasons" ? "" : v })} /></>}
+                <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" /></>}
           </div>
           {ind && d.rule && <div className="note">{d.rule}</div>}
           {firsts && <div className="note">Every first in {d.team}'s career and its players': first match and win in each format, against each side, series and
