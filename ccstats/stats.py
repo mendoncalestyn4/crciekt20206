@@ -627,6 +627,15 @@ def num(v) -> str:
     return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-9 else str(v)
 
 
+FORMAT_WORD = {"T20Is": "T20I", "ODIs": "ODI", "Tests": "Test"}
+
+
+def as_word(section: str) -> str:
+    """A competition's name in front of another word: "T20I games", "ODI batters", "a Test record" (never "T20Is
+    games": 23 December); a league keeps its own name."""
+    return FORMAT_WORD.get(section, section)
+
+
 def counted(k, one: str, many: str | None = None) -> str:
     """A number and the word for what it counts: '1 match', '2 matches', '1,204 runs', '1 fifty', '3 innings'. Every
     sentence that counts something goes through it (22 December: a one-match career said "1 matches" and "1 wickets"

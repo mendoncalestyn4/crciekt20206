@@ -51,7 +51,13 @@ def test_the_battery_is_in_the_agreed_order_and_says_the_best_form_now(career):
         now = {f["section"]: f["form"]["trend"]["now"] for f in fs if f["form"]["trend"]}
         if now:
             top = max(now.values())
-            assert said["best"] == f"{SG.listed([s for s in now if now[s] == top])}, {top}% of the last 5 won"
+            tops = [f for f in fs if now.get(f["section"]) == top]
+            if len(tops) == 1:         # as the matches went, then the share: "3 won, 1 lost, 1 drawn in the last 5 (75%)"
+                o = [r["outcome"] for r in tops[0]["results"][-5:]]
+                assert said["best"].startswith(f"{tops[0]['section']}: {o.count('W')} won, {o.count('L')} lost") and said["best"].endswith(f"in the last 5 ({top}%)")
+                assert (f"{o.count('D')} drawn" in said["best"]) == ("D" in o)
+            else:
+                assert said["best"] == f"{SG.listed([f['section'] for f in tops])}, each on {top}%"
         else:
             assert said["best"] == "no format has a win or a defeat in 5 matches yet"
     assert MY.form_lines([]) is None

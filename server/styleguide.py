@@ -26,9 +26,8 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import poss, series_winners
+from ccstats.stats import FORMAT_WORD, as_word, poss, series_winners
 
-FORMAT_WORD = {"T20Is": "T20I", "ODIs": "ODI", "Tests": "Test"}
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
 NO_MATCHES = ("No matches in this career yet. Play a match in Cricket Captain (with Autosave scorecards on in Options) "
               "and this page fills in within about 20 seconds.")
@@ -226,10 +225,10 @@ def star(career, team: str, section: str, season: str) -> dict:
     innings = [dict(date=clean(d), opp=o, runs=int(r), balls=int(bl), out=bool(ou))
                for d, o, r, bl, ou in zip(mine.date, opp, mine.runs, mine.balls, mine.out)]
     bat, _, _, _ = player_tables(career, Scope(sections=[section], seasons=[season]))
-    pool, among = bat[bat.innings >= 3], f"{section} batters in {season}"
+    pool, among = bat[bat.innings >= 3], f"{as_word(section)} batters in {season}"
     if len(pool) < 8 or not (pool.player == p).any():   # too few this season to compare with: every season here
         bat, _, _, _ = player_tables(career, Scope(sections=[section]))
-        pool, among = bat[bat.innings >= 3], f"{section} batters, every season"
+        pool, among = bat[bat.innings >= 3], f"{as_word(section)} batters, every season"
     stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
              "Runs above average": "runs_above_average"}
     me = pool[pool.player == p]
@@ -455,6 +454,12 @@ def _record(rs: list[dict]) -> dict:
     o = [r["outcome"] for r in rs]
     return dict(played=len(o), won=o.count("W"), lost=o.count("L"), drawn=o.count("D"),
                 other=len(o) - o.count("W") - o.count("L") - o.count("D"))
+
+
+def said_record(rs: list[dict]) -> str:
+    """"3 won, 2 lost, 1 drawn": only what there is of the last kinds."""
+    n = lambda o: sum(r["outcome"] == o for r in rs)   # noqa: E731
+    return ", ".join([f"{n('W')} won", f"{n('L')} lost"] + [f"{n(o)} {w}" for o, w in (("D", "drawn"), ("T", "tied"), ("NR", "no result")) if n(o)])
 
 
 FORM_GAMES = 5   # the form line: the share of the last five matches won

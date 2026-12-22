@@ -24,7 +24,7 @@ export function MonthPiles({ months }: { months: { month: string; matches: Resul
           <div className="up">{m.matches.filter((r) => r.outcome !== "L").reverse().map(block)}</div>
           <div className="mo">{MONTHS[Number(m.month.slice(5)) - 1]}</div>
           <div className="dn">{m.matches.filter((r) => r.outcome === "L").map(block)}</div>
-          <div className="sa">{m.said}</div>
+          <div className="sa">{m.said.split(", ").map((x) => x.replace(/ /g, "\u00a0")).join(", ")}</div>
         </div>))}
     </div>
   );

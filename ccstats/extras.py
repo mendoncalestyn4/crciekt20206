@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from . import analysis as A
-from .stats import Scope, kind_of, player_tables
+from .stats import Scope, as_word, kind_of, player_tables
 
 
 
@@ -575,7 +575,7 @@ def headlines(career, n_matches: int = 10, limit: int = 8, max_records: int = 3,
     recs_by_src: dict[str, list[str]] = {}
     for src, msg in rec_lines:
         section, rest = msg.removeprefix("New record in ").split("! ", 1)
-        recs_by_src.setdefault(src, []).append(f"🏅 New {section} record · {rest}")
+        recs_by_src.setdefault(src, []).append(f"🏅 New {as_word(section)} record · {rest}")
     out: list[str] = []
     n_recs = 0
     for r in recent[::-1].itertuples():

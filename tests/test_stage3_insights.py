@@ -19,7 +19,7 @@ from ccstats import insights as I
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.loader import Career
-from ccstats.stats import Scope, kind_of, player_tables
+from ccstats.stats import Scope, as_word, counted, kind_of, player_tables
 from server import insightspage as IP
 from server.teampage import choices
 from serverkit import FIXTURES
@@ -227,7 +227,7 @@ def test_chase_calculator_counted_again(career, sec):
             assert d["won"]
         elif c["n"]:
             assert d["kpis"][0]["v"] == f"{c['win']:.0f}%"
-            assert "34588" not in d["line"] and f"from {c['n']} {sec} chases" in d["line"]
+            assert "34588" not in d["line"] and f"from {counted(c['n'], as_word(sec) + ' chase')} in the same spot" in d["line"]
     # the starting figures for each kind of cricket, as on the current site
     d = page(career, tab="Chase calculator", section=sec)
     assert (d["target"], d["now"], d["down"]) == ({**IP.CHASE_DEFAULTS}[kind] + (3,))

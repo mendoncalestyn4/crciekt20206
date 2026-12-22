@@ -10,7 +10,7 @@ import { MatchSummary, Scorecard } from "../kit/blocks";
 import { ScoreRows } from "../kit/season";
 import { BestTable, NoteBox } from "../kit/match";
 import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
-import { fmtOf, NO_MATCHES, ord, plural } from "../format";
+import { FORMAT, fmtOf, NO_MATCHES, ord, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, poss } from "../notes/common";
@@ -220,7 +220,7 @@ export function MatchView() {
               with a * is where an innings that wasn't all out ended.</div>
             {d.wickets.par ? <div className="plain">Grey dashed line: the usual score when each wicket falls in {d.wickets.section}. Above it is
               ahead of the game, below it behind. For a late wicket it comes only from the innings that got that far, so it stops where too
-              few do.</div> : <div className="plain">No usual line yet: too few {d.wickets.section} matches to say what's usual.</div>}
+              few do.</div> : <div className="plain">No usual line yet: too few {FORMAT[d.wickets.section] ?? d.wickets.section} matches to say what's usual.</div>}
             <div className="plain">The scorecard gives the score at each wicket but not the over, so this shows wickets, not overs.</div>
             {d.wickets.innings.some((i) => i.steps.length) && <Explain is_={d.wickets.is_} best={d.wickets.best} best_label={d.wickets.best_label} best_id={d.wickets.best_id} for_={d.wickets.for_} />}
           </Tile>

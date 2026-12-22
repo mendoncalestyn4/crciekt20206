@@ -458,6 +458,63 @@ def test_a_chart_tile_saves_itself_as_a_picture(browser, site, tmp_path):
     pg.close()
 
 
+def unlike(shot: bytes, saved: Path) -> float:
+    """How much of a tile's saved picture (%) differs from the tile on the page, edges softened. Laid out the same, a
+    tile comes to 0.2 at most (letters half a dot along); a heading or a name gone over to a second line, 0.4 to 1.1."""
+    import io
+
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = Image.open(io.BytesIO(shot)).convert("L")
+    b = Image.open(saved).convert("L").resize(a.size, Image.LANCZOS)
+    soft = lambda x: np.asarray(x.filter(ImageFilter.BoxBlur(2)), dtype=float)   # noqa: E731
+    return round(float((np.abs(soft(a) - soft(b)) > 45).mean() * 100), 3)
+
+
+SAVED = ["/", "/matches/MID", "/matches/MID?view=scorecard", "/teams/vs?a=India&b=England"]
+
+
+@pytest.mark.parametrize("size,screen,paths", [
+    (90, 1, SAVED),
+    pytest.param(100, 1, [*SAVED, "/matches/MID?view=wickets", "/players/S Gill", "/teams", "/statbystat", "/rankings"], marks=pytest.mark.weekly),
+    pytest.param(90, 1, ["/matches/MID?view=wickets", "/players/S Gill", "/teams", "/statbystat", "/rankings", "/insights?tab=Month by month",
+                         "/insights?tab=Next landmark", "/season?tab=Series tracker"], marks=pytest.mark.weekly)])
+def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, screen, paths):
+    """Found checking the 15 charts (23 December): at the site's 90% a saved picture broke titles and names over two
+    lines ("by 87 / runs", "R / MALONEY") and left out what the style sheet draws (a scoreboard's legs, a battery's
+    tip). The whole kind: every chart tile of these pages, saved with its own button, is laid over the page itself."""
+    live, _ = site
+    live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
+    pg = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True, device_scale_factor=screen)
+    mid = live.json("/api/matches")["matches"][0]["id"]
+    seen, bad = 0, []
+    try:
+        for path in paths:
+            pg.goto(live.url(path.replace("MID", mid)), wait_until="networkidle")
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+            pg.wait_for_timeout(700)
+            tiles = pg.locator(".t:has([data-chart])")
+            for i in range(tiles.count()):
+                t = tiles.nth(i)
+                if not t.is_visible() or not t.locator("> .savepic").count():
+                    continue
+                t.evaluate("t => t.scrollIntoView({block: 'center'})")
+                pg.mouse.move(1, 1)
+                pg.wait_for_timeout(250)
+                name, shot = t.evaluate("t => t.querySelector('.tl')?.textContent ?? ''"), t.screenshot()
+                with pg.expect_download(timeout=30000) as dl:
+                    t.locator("> .savepic").evaluate("b => b.click()")
+                f = tmp_path / f"{seen}.png"
+                dl.value.save_as(f)
+                seen += 1
+                if (off := unlike(shot, f)) > 0.3:
+                    bad.append((path, name, off))
+    finally:
+        pg.close()
+        live.request("/api/program", json.dumps({"action": "size", "size": 90}).encode(), "application/json")
+    assert seen >= 12 and not bad, (seen, bad)
+
+
 # --------------------------------------------------------------------------- the fix round's looks (14 November)
 def _match_id(site, home, date):
     live, _ = site

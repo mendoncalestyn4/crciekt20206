@@ -274,9 +274,13 @@ def form_lines(fs: list[dict]) -> dict | None:
     now = {f["section"]: f["form"]["trend"]["now"] for f in fs if f["form"]["trend"] and f["form"]["trend"]["now"] is not None}
     top = max(now.values(), default=None)
     n = SG.FORM_GAMES
-    best = f"no format has a win or a defeat in {n} matches yet" if top is None else f"{SG.listed([s for s, v in now.items() if v == top])}, {top}% of the last {n} won"
+    # (said as the matches went, then the share: "3 won, 1 lost, 1 drawn of the last 5" is 75%, wins against defeats)
+    tops = [f for f in fs if now.get(f["section"]) == top] if top is not None else []
+    best = (f"no format has a win or a defeat in {n} matches yet" if not tops else
+            f"{tops[0]['section']}: {SG.said_record(tops[0]['results'][-n:])} in the last {n} ({top}%)" if len(tops) == 1 else
+            f"{SG.listed([f['section'] for f in tops])}, each on {top}%")
     return SG.lines(f"Each format's last {n} matches as a battery: a win fills a cell, a draw half fills it, a defeat leaves it "
-                    "empty.", best, "Shows at a glance how each format is going, and whether it's getting better or worse.",
+                    "empty; the % is the share won of those with a winner.", best, "Shows at a glance how each format is going, and whether it's getting better or worse.",
                     "Best form now") if fs else None
 
 

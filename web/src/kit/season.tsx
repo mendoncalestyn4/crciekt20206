@@ -193,7 +193,8 @@ export function ScoreSum({ scores }: { scores: Scores }) {
   const t = useTheme();
   return <div className="db-sum">{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
     {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue }}>{scores.avg_conceded}</b></div>}
-    <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div></div>;
+    <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div>
+    {scores.drawn > 0 && <div>Drawn<b style={{ color: t.dim }}>{scores.drawn}</b></div>}{scores.other > 0 && <div>Tied or no result<b style={{ color: t.dim }}>{scores.other}</b></div>}</div>;
 }
 
 /** Our score and theirs, one row per match (a Test: one row per innings), joined by a green line when the team won

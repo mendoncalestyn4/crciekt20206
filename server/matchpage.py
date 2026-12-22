@@ -17,7 +17,7 @@ from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import as_word, counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -169,7 +169,7 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
     if len(line) <= 1:
         return None
     if not line.W.notna().any():
-        return dict(none=f"Win chance through the match: not enough other {row.section} games yet to compare this one with.")
+        return dict(none=f"Win chance through the match: not enough other {as_word(row.section)} games yet to compare this one with.")
     multi = kind == "multi"
     t1, t2 = line.attrs["team1"], line.attrs["team2"]
     pts = W.line_points(line, row.result, multi)
@@ -192,7 +192,7 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
                 best_label="Biggest swing",
                 best=(f"{sw['where']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else
                       "Not enough similar games yet."),
-                for_=(f"Shows how the game swung. Each point is how often {row.section} games in the same spot (same "
+                for_=(f"Shows how the game swung. Each point is how often {as_word(row.section)} games in the same spot (same "
                       "innings, same wickets down, a similar lead) ended in a win" + (", draw or defeat" if multi else "")
                       + ". The scorecards have no overs, so it uses runs and wickets only; hover a point for how many "
                       "games it rests on. The last point is the result."))

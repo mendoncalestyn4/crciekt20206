@@ -18,7 +18,7 @@ from ccstats import arc as ARC
 from ccstats import insights as I
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
-from ccstats.stats import counted, kind_of, ordinal, poss
+from ccstats.stats import as_word, counted, kind_of, ordinal, poss
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
@@ -297,7 +297,7 @@ def _chase(career, sec, target, now, down) -> dict:
     wtxt = f"{lo} down" if lo == hi else f"{lo}-{hi} down"
     near = (f"needing within {c['band']:.0f} runs of {need}" if c["band"] < need else
             "needing any number of runs: there aren't enough chases this close yet to narrow it down")
-    out["line"] = (f"Needing {need} with {counted(10 - down, 'wicket')} left: from {counted(c['n'], f'{SG.FORMAT_WORD.get(sec, sec)} chase')} in the same spot ({wtxt}, "
+    out["line"] = (f"Needing {need} with {counted(10 - down, 'wicket')} left: from {counted(c['n'], f'{as_word(sec)} chase')} in the same spot ({wtxt}, "
                    f"{near}).")
     rows = []
     for w in sorted({max(0, down - 1), down, min(9, down + 1)}):
@@ -692,12 +692,6 @@ def _predictions(career, sec, mine, fits=None) -> dict:
 
 
 # --------------------------------------------------------------------------- 22 December: month by month (7D), next landmark (13D)
-def _said_record(rs: list[dict]) -> str:
-    """"3 won, 2 lost, 1 drawn": only what there is of the last kinds."""
-    n = lambda o: sum(r["outcome"] == o for r in rs)   # noqa: E731
-    return ", ".join([f"{n('W')} won", f"{n('L')} lost"] + [f"{n(o)} {w}" for o, w in (("D", "drawn"), ("T", "tied"), ("NR", "no result")) if n(o)])
-
-
 def _months(career, team, season, formats, mine) -> dict:
     """One side's season, April to March, each month a pile of its matches: wins (and draws) above, defeats below."""
     from ccstats import seasonal as SN
@@ -721,7 +715,7 @@ def _months(career, team, season, formats, mine) -> dict:
     piles: dict[str, list[dict]] = {}
     for r in here:
         piles.setdefault(r["date"][:7], []).append(r)
-    months = [dict(month=k, matches=x, said=_said_record(x)) for k, x in sorted(piles.items())]
+    months = [dict(month=k, matches=x, said=SG.said_record(x)) for k, x in sorted(piles.items())]
     margin = lambda x: (sum(r["outcome"] == "W" for r in x["matches"]) - sum(r["outcome"] == "L" for r in x["matches"]))   # noqa: E731
     name = lambda x: MONTHS[int(x["month"][5:]) - 1]   # noqa: E731
     best = max(months, key=lambda x: (margin(x), len(x["matches"])))
@@ -731,7 +725,7 @@ def _months(career, team, season, formats, mine) -> dict:
     if margin(worst) < margin(best):
         tell.append(f"the worst, {name(worst)}: {worst['said']}")
     return dict(teams=teams, team=team, seasons=[label[k] for k in years], season=label[y], formats=every, ticked=ticked, months=months,
-                record=_said_record(here), unbeaten=SG.listed(clean) if clean and len(clean) < len(months) else "",
+                record=SG.said_record(here), unbeaten=SG.listed(clean) if clean and len(clean) < len(months) else "",
                 **SG.lines(f"Every match of {poss(team)} {label[y]} season (April to March), month by month: wins above the line, "
                            "defeats below it.", "; ".join(tell),
                            "Shows which part of the year went well and which didn't, and who it was against.", "Best month"))

@@ -19,7 +19,7 @@ from ccstats import teamdeep as TD
 from ccstats import teamplay as TP
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
-from ccstats.stats import counted, Scope, bars_for, kind_of, ordinal, player_tables, poss
+from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, player_tables, poss
 from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
@@ -176,7 +176,7 @@ def head(career, section: str, season: str, team: str, venue: str) -> dict:
     tbl = kept(career, ("team_table", tuple(ids), venue), lambda: A.team_table(career, ids, venue))
     if team not in set(tbl.team):
         if venue != "all" and here.neutral.all():
-            return dict(none=f"{section} matches are played at neutral venues, so there are no home or away games. "
+            return dict(none=f"{as_word(section)} matches are played at neutral venues, so there are no home or away games. "
                              "Choose Overall.", elsewhere=[])
         other = [v for v in ("Overall", "Home", "Away") if v != label]
         return dict(none=f"{team} haven't played {'at home' if venue == 'home' else 'away'} in {section}"

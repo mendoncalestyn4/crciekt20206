@@ -31,6 +31,10 @@ MANY = ("matches|games|wins|defeats|losses|draws|ties|dismissals|wickets|runs|fi
 ONE_OF_MANY = re.compile(r"(?<![\w.,–/\-*:+×≥])(?<!\d & )(?<!\d\* & )(?<!Division )1 (?:" + MANY + r")\b")
 
 
+# (and a format in front of another word: "T20I games", never "T20Is games")
+FORMATS_AS_WORDS = re.compile(r"\b(?:T20Is|ODIs|Tests) (?:games|matches|chases|innings|players|teams|batters|bowlers|record|average|series|wins)\b")
+
+
 def words_of(x, where=""):
     """Every sentence in an answer, with where it sits."""
     if isinstance(x, dict):
@@ -80,7 +84,7 @@ def look(files, tmp):
     said = [(u.split("?")[0], where, words) for u, v in got.items() for where, words in words_of(v)]
     lost = sorted({(a, b, w[:120]) for a, b, w in said if "Couldn't be worked out" in w})
     assert not lost, lost
-    wrong = sorted({(a, b, w[max(0, m.start() - 40):m.end() + 30]) for a, b, w in said for m in ONE_OF_MANY.finditer(w)})
+    wrong = sorted({(a, b, w[max(0, m.start() - 40):m.end() + 30]) for a, b, w in said for r in (ONE_OF_MANY, FORMATS_AS_WORDS) for m in r.finditer(w)})
     assert not wrong, wrong[:20]
 
 

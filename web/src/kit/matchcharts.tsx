@@ -262,7 +262,8 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
     };
     return {
       grid: { left: 10, right: 24, top: 52, bottom: 30 },
-      legend: { top: 0, right: 6, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: sc(22) }, itemWidth: 28, itemGap: 22, data: [...inns.map((i) => i.label), ...(usual.size ? ["usual"] : [])] },
+      legend: { top: 0, right: 6, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: sc(22) }, itemWidth: 28, itemGap: 22, data: [...inns.map((i) => i.label),   // (the usual line's key: dashes, as it's drawn)
+        ...(usual.size ? [{ name: "usual", icon: "path://M0 0h7v2.4h-7zM10.5 0h7v2.4h-7zM21 0h7v2.4h-7z" }] : [])] },
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { data: { tip?: string } }) => p.data?.tip ?? "" },
       xAxis: { type: "value", min: 0, max: 10, interval: 1, name: "wickets down", nameLocation: "middle", nameGap: 26, nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: sc(13) }, ...L.AX, axisLabel: { ...L.AX.axisLabel, fontSize: sc(14) } },
       yAxis: { type: "value", min: 0, max: top, interval: step, ...L.AX, axisLine: { show: false }, axisLabel: { ...L.AX.axisLabel, fontSize: sc(14) } },
@@ -278,7 +279,8 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
           lineStyle: { width: 4.5, color: col, ...L.glow(alpha(col, 0.35)) }, itemStyle: { color: col, borderColor: t.tile, borderWidth: 2.5 }, areaStyle: { color: fade(col, 0.2, 0) },
           label: { show: true, distance: 9, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: col, textBorderColor: t.tile, textBorderWidth: 3,
             formatter: (p: { value: number[]; data: { end?: boolean } }) => `${p.value[1]}${p.data.end ? "*" : ""}` } }; }),
-        ...(show && !beside ? [{ type: "line", name: "to the note", silent: true, symbol: "none", z: 6, data: [[show.x, noteY > show.hi ? show.hi + (32 / H) * top : show.lo - (32 / H) * top], [show.x, noteY]], lineStyle: { color: t.gold, width: 1.5, type: "dotted" } }] : []),
+        // (a line from the point to its note, unless the note sits right by it)
+        ...(show && !beside && (Math.abs(noteY - (noteY > show.hi ? show.hi : show.lo)) / top) * H > 56 ? [{ type: "line", name: "to the note", silent: true, symbol: "none", z: 6, data: [[show.x, noteY > show.hi ? show.hi + (32 / H) * top : show.lo - (32 / H) * top], [show.x, noteY]], lineStyle: { color: t.gold, width: 1.5, type: "dotted" } }] : []),
         ...(show ? [{ type: "line", name: "gap", silent: true, symbol: "none", z: 6, data: [[show.x, show.lo], [show.x, show.hi]], lineStyle: { color: t.gold, width: 3 },
           markPoint: { silent: true, symbol: "circle", symbolSize: 1, itemStyle: { color: "transparent" }, data: [{ coord: [show.x, noteY] }],
             label: { show: true, position: beside ? (toLeft ? "left" : "right") : "inside", distance: 12, color: inkOn(t.gold), backgroundColor: t.gold, borderRadius: 15, padding: [8, 14], fontFamily: "Inter", fontWeight: 700, fontSize: sc(13.5), formatter: words } } }] : [])],

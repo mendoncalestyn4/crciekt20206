@@ -12,7 +12,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
 from ccstats import teamplay as TP
-from ccstats.stats import counted, WICKET_VALUE, Scope, player_tables, poss
+from ccstats.stats import as_word, counted, WICKET_VALUE, Scope, player_tables, poss
 
 from . import styleguide as SG
 from .cache import kept
@@ -105,7 +105,7 @@ def page(career, section: str, season: str, a: str, b: str, which: str, ground: 
         return replace(base_scope, team=team, venue=venue_a if team == a else venue_b, opponent=other if h2h else "")
     ids_a, ids_b = scope_for(a, b).match_ids(m), scope_for(b, a).match_ids(m)
     if ground != "all" and here.neutral.all():
-        out["none"] = f"{named(section)} matches are played at neutral venues, so there are no home or away games. Choose All venues."
+        out["none"] = f"{' + '.join(map(as_word, secs_of(section)))} matches are played at neutral venues, so there are no home or away games. Choose All venues."
         return SG.clean(out)
     # (a match abandoned without a ball bowled has no players to compare: found on the owner's save, the Super Smash's
     # only meeting at one side's ground, washed out, gave "nan% of Auckland Aces' batters")
