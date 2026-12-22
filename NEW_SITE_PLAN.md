@@ -2040,9 +2040,32 @@ out of the repository.
 | 14 Tale of the tape (Team v team) | 14A The scoreboard, 14B Who's better, and by how much, 14C The shape of each side, 14D The meetings |
 | 15 Team ratings over time (Rankings) | 15A The rank race, 15B England's story, 15C The table, and who's moving, 15D Who would England beat? |
 
-**Picked so far:** 11A, the original skyline ("11 a the original one not this new one I choose"). The owner then asked for
-"something plain and more informative" and was sent 11J and 11G: 11A stands unless they say otherwise. The other picks
-come together in one message ("I'll pick and send all the picks together").
+**The owner's picks, 22 December (evening), all 15:** "Do these add these and do deep deep checks of this and instead of
+37 checks I wanna do more 60 ish very deep check super stress checks, screenshots everything to ensure I get everything
+perfect and fix everything and check every 5 mins during any background runs and fix it deeply correctly."
+
+| Chart | Pick (the owner's words) | So |
+|---|---|---|
+| 1 Win chance through the match | "merge a and c and show me" | 1A Tug of war and 1C The match in chapters made into one chart; its picture goes to the owner |
+| 2 Partnerships | "b" | 2B Face to face |
+| 3 Wicket by wicket | "a" | 3A The race |
+| 4 Bowling | "as it is" | stays a table, nothing changes |
+| 5 Excitement rating | "a" | 5A The excitement meter |
+| 6 How they got out | "a" | 6A The two-ring donut |
+| 7 Season record (My team) | "keep as it is but add 7 d in analysis" | the wheel on My team stays; 7D Month by month is added in Insights |
+| 8 Form (My team) | "e" | 8E The form battery |
+| 9 Our score v theirs (My team) | "c" | 9C The scoreboards |
+| 10 Series score (My team) | "e" | 10E The series on TV |
+| 11 Every innings (player page) | "a the original one not this new one I choose" | 11A The innings skyline, the first drawing |
+| 12 Danger zones (player page) | "a" | 12A The danger meter |
+| 13 The best 10 (Leaders) | "a (use 13 d in analysis and stuff)" | 13A The podium; 13D Next landmark is added in Insights |
+| 14 Tale of the tape (Team v team) | "b" | 14B Who's better, and by how much |
+| 15 Team ratings over time (Rankings) | "a" | 15A The rank race |
+
+Also asked: "ensure you resume when it resets and check it every 1 hour if you can resume" (the hourly scheduled task stays
+on until everything here is finished), and, for the analyst's feature ideas: "keep it all, explain it well what it does and
+how it helps, and keep it all saved, I'll choose the ones I want" (saved in `design/FEATURE_IDEAS.md`; nothing in it is
+built until the owner picks).
 
 **To do, asked for by the owner:**
 1. Partnerships: fix "can't tell who" ("Add a fix, how to fix can't tell in partnership, add that todo later"). First
@@ -2050,5 +2073,5 @@ come together in one message ("I'll pick and send all the picks together").
    been in, and the possible partners). To ask: is a "most likely" pair fine if it says so?
 2. Leaders: pick the seasons ("In most runs and whatever it is add an option to even select seasons, add this todo with
    the other one"), on most runs and every other leader list. To ask: the default, and one season or several.
-3. The charts the owner picks.
+3. The charts the owner picked (the table above): being built now, with about 60 kinds of checks.
 4. Then the owner's own new ideas ("I have more more more better ideas, let's fix this and then move there").
