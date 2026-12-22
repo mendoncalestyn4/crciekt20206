@@ -104,6 +104,12 @@ def tokens(nation: str | None) -> dict:
         for k in ("warm", "grey", "violet", "teal"):
             t[k] = _readable(FIXED[k], tile, 3.0)
         t["cream"] = t["violet"]
+    # the panels that look like a TV graphic or the ground's scoreboard (22 December: 9C, 10E): always dark, in the side's
+    # own main colour, deep enough for white and gold words on any part of them
+    # (on a dark page they go towards the page's own deep shade, so they never turn greenish beside it)
+    t["tv1"], end = _readable(main, "#ffffff", 7.0), t["deep"] if dark else "#070d1c"
+    t["tv2"], t["tv3"] = _mix(t["tv1"], end, 0.5), _mix(t["tv1"], end, 0.78)
+    t["board"] = _mix(t["tv3"], "#050914", 0.6)
     return t
 
 

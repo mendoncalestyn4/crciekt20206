@@ -14,6 +14,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import deep as D
 from ccstats import leaders as L
+from ccstats import whobatted as WB
 from ccstats.stats import KIND, Scope, ordinal
 
 from . import styleguide as SG
@@ -440,9 +441,9 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                                                  "season record (the dashed line).")
     # the best stand for each wicket (answer 8)
     st = L.stands_by_wicket(career, ids, top=5)
+    st = st.assign(who=[x["who"] or "(the card doesn't say who)" for x in WB.name_stands(career, st)])
     out["stands"] = [dict(wicket=int(w), rows=[dict(
-        place=int(r.place), runs=f"{int(r.runs)}{'*' if r.unbroken else ''}",
-        who=f"{r.batter1} & {r.batter2}" if r.known else "(the card doesn't say who)", team=r.team,
+        place=int(r.place), runs=f"{int(r.runs)}{'*' if r.unbroken else ''}", who=r.who, team=r.team,
         against=r.opposition, date=f"{r.date:%d %b %Y}", id=r.match_id) for r in g.itertuples()])
         for w, g in st.groupby("wicket")]
     # the best games ever, by the excitement rating (answer 9)

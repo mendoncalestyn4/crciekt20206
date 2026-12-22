@@ -43,6 +43,8 @@ export type Theme = {
   tile: string; tile2: string; edge: string; deep: string; track: string; meter: string; ppl: string; ppl_edge: string;
   split: string; other: string; ink: string; dim: string; soft: string; blue: string; gold: string; dimn: string;
   win: string; loss: string; orange: string; led: string; led_ink: string; warm: string; cream: string; grey: string; violet: string; teal: string;
+  /** the always-dark panels (the series on TV, the scoreboards), in the side's own colour */
+  tv1: string; tv2: string; tv3: string; board: string;
 };
 
 export type Careers = { careers: string[]; current: string | null; folders: string[] };
@@ -93,7 +95,10 @@ export type Figures = {
   bowl: { wickets: number; runs: number; balls: number; text: string } | null;
 };
 export type Pom = Figures & { player: string; team: string; headline: string; report: string };
-export type Stand = { innings_no: number; team: string; wicket: number; runs: number; unbroken: boolean; batter1: string; batter2: string };
+/** who batted together (ccstats/whobatted.py): `who` "A & B", "≈ A & B" (the most likely pair, `chance` % sure) or "A with B or C" */
+export type StandWho = { who?: string; likely?: boolean; chance?: number | null; why?: string };
+export type Stand = { innings_no: number; team: string; wicket: number; runs: number; start?: number; end?: number; unbroken: boolean;
+  batter1: string; batter2: string } & StandWho;
 export type Match = { id: string; date: string; section: string; event: string; home: string; away: string; result: string;
   no: number | null; of: number | null; cards: Card[]; pom: Pom | null; stands: Stand[] };
 export type Leader = { player: string; team: string; innings: number; runs?: number; balls: number; average: number | null;
@@ -114,6 +119,8 @@ export type Series = {
   story: { headline: string; deck: string; flow: string; won: number; lost: number; opponent: string; complete: boolean;
     results: Outcome[]; player_of_series: { player: string; team: string; runs: number; wickets: number; matches: number } | null };
   matches: Result[]; progress: { won: number; lost: number }[]; decider: boolean; shows?: string; for_?: string; lines?: Three;
+  /** the player of each match and what they did ("63 (37)", "56 & 143 · 5 for 61"), and the TV graphic's own three lines */
+  stars?: ({ player: string; team: string; text: string } | null)[]; tv?: Three;
   most_runs: { player: string; team: string; runs: number; balls: number; inns: number; outs: number; hs: number }[];
   most_wickets: { player: string; team: string; wickets: number; runs: number; balls: number; economy: number }[];
 };
@@ -146,11 +153,15 @@ export type Finder = { section: string; ticked: string[]; name: string; team: st
 export type BestGame = { id: string; rating: number; rank: number; of: number; home: string; away: string; date: string;
   section: string; event: string; name: string; result: string; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number };
 export type BestGames = { section: string; team: string; rows: BestGame[] };
-export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; lines?: Three };
-export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string };
-export type WinChance = { none?: string; team1: string; team2: string; multi: boolean; starts: number[]; points: WinPoint[]; shows: string; for_: string;
+export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; whys?: string[]; usual?: number; lines?: Three };
+/** `v`: the tug of war's number (the win chance of the side batting first; over several days a draw counts half) */
+export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string; v?: number | null; at?: string };
+/** one stretch of the match one side won (ccstats/chapters.py): from point `a` to point `b`; `{t}` in the title is `team`, `{x}` the side batting */
+export type Chapter = { a: number; b: number; no: number; side: number; gain: string; title: string; team: string; batting: string; words: string;
+  before: number; after: number; swing: boolean };
+export type WinChance = { none?: string; team1: string; team2: string; multi: boolean; starts: number[]; points: WinPoint[]; chapters?: Chapter[]; shows: string; for_: string;
   is_?: string; best?: string; best_label?: string; best_id?: string };
-export type WicketStep = { wicket: number; score: number; start: number; stand: number; unbroken: boolean; batters: string[] };
+export type WicketStep = { wicket: number; score: number; start: number; stand: number; unbroken: boolean; batters: string[] } & StandWho;
 export type Wickets = { innings: { innings_no: number; team: string; total: string; all_out: boolean; label: string; steps: WicketStep[] }[];
   par: { wicket: number; par: number; innings: number }[] | null; section: string; shows: string; for_: string;
   is_: string; best: string; best_label: string; best_id?: string };
@@ -161,6 +172,8 @@ export type MatchPage = {
   home: string; away: string; home_score: string; away_score: string; result: string; player_of_match: string; rain: string; corrected?: string[]; guessed?: string[];
   /** a multi-day game's first-innings lead and what such leads have been worth (round 8, idea 12) */
   lead?: string;
+  /** the lines under the charts with both sides' innings beside each other, for the 1st innings and the 2nd */
+  two_sides?: Record<string, { face: Three; race: Three; fell: Three }>;
   /** the "checked ✓" mark: every sum on the scorecard checked against the others when it was read */
   checked?: { ok: boolean; problems: string[]; checks: string[]; unclear?: string[] };
   source: string; note: string; match: Match; report: string; excitement: Excitement | null; win: WinChance | null; wickets: Wickets;
@@ -219,7 +232,7 @@ export type MyTeam = {
     form: { player: string; arrow: string; text: string }[]; match_id: string } | null;
   next_up?: { played: number; total: number; next: { what: string; venue: string; when: string; opponent: string;
     chance: { win: number; draw: number | null; lose: number } | null; aim?: string } | null; under_way: string[] } | null;
-  report?: ReportCard | null; season?: Calendar | null; forms?: { section: string; results: Result[]; form: Form }[] | null;
+  report?: ReportCard | null; season?: Calendar | null; forms?: { section: string; results: Result[]; form: Form }[] | null; form_lines?: Three | null;
   series?: SeriesItem[] | null; tug?: Series | null; venues?: Venues | null; winners?: Winners | null; scores?: Scores | null;
   history?: { season: string; section: string; played: number; won: number; lost: number; drawn: number; tied: number;
     no_result: number; win_pct: number | null; finish: string }[] | null;

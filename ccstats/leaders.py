@@ -141,10 +141,11 @@ def positions_of(groups: list[str], single: list[int]) -> list[int]:
 def stands_by_wicket(career, ids, top: int = 5) -> pd.DataFrame:
     """The best `top` stands for each wicket (1st to 10th) in these matches, from the fall of wickets as every
     partnership on the site is (an unbroken stand counts its runs): wicket, place, runs, unbroken, the two batters
-    (where the card says who they were), team, against, date, match_id. Equal stands share a place; the earlier one is
-    listed first."""
+    (where the card says who they were; whobatted.name_stands names the rest), team, against, date, match_id,
+    innings_no. Equal stands share a place; the earlier one is listed first."""
     from . import partnerships as P
-    cols = ["wicket", "place", "runs", "unbroken", "known", "batter1", "batter2", "team", "opposition", "date", "match_id"]
+    cols = ["wicket", "place", "runs", "unbroken", "known", "batter1", "batter2", "team", "opposition", "date", "match_id",
+            "innings_no"]
     st = P.stands(career, ids)
     if st.empty:
         return pd.DataFrame(columns=cols)

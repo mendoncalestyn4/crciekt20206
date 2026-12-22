@@ -26,9 +26,12 @@ const drawing = (d: number) => { window.chartsDrawing = Math.max(0, (window.char
 
 const wide = (v: unknown) => (typeof v === "string" ? v.replace(/ /g, " ") : v);   // a wider gap in a name
 
-/** The approved fit rules for one chart, `width` x `height` pixels (width 0 before it's measured). */
+/** The approved fit rules for one chart, `width` x `height` pixels (width 0 before it's measured). `asDrawn`: a chart
+ *  that places its own words and rings to fit (kit/matchcharts.tsx): left as it is. */
 export function adapt(input: Option, width = 0, height = 0): Option {
-  const opt: Option = { ...input };
+  const { asDrawn, ...given } = input;
+  if (asDrawn) return { animationDuration: 600, ...given };
+  const opt: Option = { ...given };
   const series = ([] as Option[]).concat(opt.series ?? []).filter(Boolean);
   const g = opt.grid;
   if (g && !Array.isArray(g) && !g.containLabel)

@@ -19,6 +19,7 @@ from ccstats import tables as TB
 from ccstats import matchstory as MS
 from ccstats import myteam as MT
 from ccstats import partnerships as PT
+from ccstats import whobatted as WB
 from ccstats import teamplay as TP
 from ccstats.colours import nation_of
 from ccstats.rankings import player_ratings, team_elo
@@ -186,7 +187,9 @@ def scorecard(career, match_id: str) -> dict:
                    bowl=f["bowl"], headline=MS.pom_headline(career, match_id), report=match_report(career, match_id))
     return clean(dict(id=match_id, date=r.date, section=r.section, event=r.event, home=r.home, away=r.away,
                       result=r.result, no=r.series_match_no, of=r.series_length, cards=cards, pom=pom,
-                      stands=rows(st, ["innings_no", "team", "wicket", "runs", "unbroken", "batter1", "batter2"])))
+                      stands=[dict(a, **b) for a, b in zip(
+                          rows(st, ["innings_no", "team", "wicket", "runs", "start", "end", "unbroken", "batter1", "batter2"]),
+                          WB.name_stands(career, st))]))
 
 
 def leaders(career, ids) -> dict:
@@ -302,17 +305,35 @@ def series_of(career, sid: str, team: str) -> dict:
     before = progress[-2] if len(progress) > 1 else None
     decider = bool(before and before["won"] == before["lost"] and last["of"] and last["no"] == last["of"])
     opp = story["opponent"]
+    best = _series_best(team, opp, progress, bool(story["complete"]))
     return dict(id=sid, section=m[m.series_id == sid].section.iloc[0], team=team, opp=opp, story=story,
-                matches=played, progress=progress, decider=decider,
+                matches=played, progress=progress, decider=decider, stars=[star_of(career, r) for r in played],
+                # the TV graphic's own three lines (22 December: 10E, on My team)
+                tv=lines("The graphic TV shows when a series ends: the score, every match with the player of the match, and "
+                         "the series' leading players.", best[0],
+                         "Shows who won it and how, who starred in each match, and who led the runs and the wickets.", best[1]),
                 shows=_series_shows(team, opp, played, progress, decider, bool(story["complete"])),
                 for_="How the series swung: the score after every match, so you can see when it was won or lost and "
                      "whether it went to a decider.",
-                lines=(lambda b: lines(f"The series score after every match, from {poss(team)} side.", b[0],
-                                       "How the series swung: the score after every match, so you can see when it was won "
-                                       "or lost and whether it went to a decider.", b[1]))(
-                    _series_best(team, opp, progress, bool(story["complete"]))),
+                lines=lines(f"The series score after every match, from {poss(team)} side.", best[0],
+                            "How the series swung: the score after every match, so you can see when it was won or lost and "
+                            "whether it went to a decider.", best[1]),
                 most_runs=rows(sb, ["player", "team", "runs", "balls", "inns", "outs", "hs"]),
                 most_wickets=rows(sw, ["player", "team", "wickets", "runs", "balls", "economy"]))
+
+
+def star_of(career, r: dict) -> dict | None:
+    """The player of a match and what they did, short: "63 (37)", "2 for 21", a Test's two innings "56 & 143 · 5 for 61"
+    (a small score or a single wicket is left out beside the other)."""
+    if not r["pom"]:
+        return None
+    f = MS.figures(career, r["id"], r["pom"])
+    bat, bowl, said = f["bat"], f["bowl"], []
+    if bat and (bat["runs"] >= 20 or not bowl or not bowl["wickets"]):
+        said.append(bat["text"] + (f" ({bat['balls']})" if bat["innings"] == 1 and bat["balls"] else ""))
+    if bowl and (bowl["wickets"] >= 2 or not said):
+        said.append(f"{bowl['wickets']} for {bowl['runs']}")
+    return dict(player=r["pom"], team=r["pom_team"], text=" · ".join(said))
 
 
 def _series_best(team: str, opp: str, progress: list[dict], done: bool) -> tuple[str, str]:
@@ -355,6 +376,12 @@ def lines(is_: str, best: str, for_: str, best_label: str | None = None, best_id
     carries its id (`best_id`), so it opens the match when clicked (every match named anywhere is clickable)."""
     return dict(is_=is_, best=best, for_=for_, **({"best_label": best_label} if best_label else {}),
                 **({"best_id": str(best_id)} if best_id else {}))
+
+
+def listed(names) -> str:
+    """"A", "A and B", "A, B and C"."""
+    names = [str(n) for n in names]
+    return " and ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else "".join(names)
 
 
 def _day(d) -> str:
@@ -594,11 +621,12 @@ def bat_first(career, team: str, ids) -> dict:
     return out
 
 
-def scores(rs: list[dict], team: str | None = None, where: str | None = None, rank: dict | None = None) -> dict:
+def scores(rs: list[dict], team: str | None = None, where: str | None = None, rank: dict | None = None, boards: int = 0) -> dict:
     """Our score and theirs: the average first innings each way (one-innings games, rain left out), won and lost; with
     `team`, the chart's "What it shows" line too (`where`: how it starts, "In these 14 matches" unless given).
     Formats are never mixed: the averages (and the highest total) are given only when the matches are all one
-    competition; across several (My team's season), each competition's averages are in the line instead."""
+    competition; across several (My team's season), each competition's averages are in the line instead. `boards`: the
+    chart is the ground's scoreboard for that many of the latest matches (My team), not a line for each match."""
     one = [r for r in rs if r["ours"] and r["theirs"] and not r["rain"] and len(r["ours"]) == 1]
     # each competition in the agreed order (`rank`: ccstats.competitions.section_rank), else A to Z
     secs = sorted({r["section"] for r in rs}, key=lambda s: (rank or {}).get(s, (9, 0, 0, s)))
@@ -632,8 +660,12 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
             b = max(((x["runs"], r) for r in rs if r["section"] == sec for x in r["ours"]), key=lambda t: t[0], default=None)
             if b:
                 tops.append(f"{b[0]} v {b[1]['opp']}" if single else f"{sec} {b[0]} v {b[1]['opp']}")
-        out["lines"] = lines(f"{poss(team)} total (gold) and the other side's (blue) in each match, joined green for a win and "
-                             "red for a defeat.", "; ".join(tops), out["for_"], "Highest total")
+        n = min(boards, len(rs))
+        out["lines"] = lines((f"The latest {f'{n} matches' if n > 1 else 'match'} on the ground's scoreboard: both sides' scores, "
+                              "the winner's line lit up.") if boards else
+                             f"{poss(team)} total (gold) and the other side's (blue) in each match, joined green for a win and "
+                             "red for a defeat.", "; ".join(tops), "Shows how the latest matches finished, and how far apart the "
+                             "two sides were." if boards else out["for_"], "Highest total this season" if boards else "Highest total")
     return out
 
 

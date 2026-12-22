@@ -1,0 +1,64 @@
+// How wide words are on screen, for the charts that place their own words (so nothing is ever cut or on top of something
+// else), and how players are said in a small space.
+import { useEffect, useState } from "react";
+import { NUMF } from "./look";
+
+let pen: CanvasRenderingContext2D | null = null;
+const kept = new Map<string, number>();
+
+/** The width of some words, in the page's own pixels, at a size, weight and typeface. */
+export function wide(words: string, px: number, weight = 600, face = "Inter"): number {
+  const key = `${weight} ${px} ${face} ${words}`;
+  const was = kept.get(key);
+  if (was != null) return was;
+  pen ??= document.createElement("canvas").getContext("2d");
+  if (!pen) return words.length * px * 0.62;
+  pen.font = `${weight} ${px}px '${face}', Inter, sans-serif`;
+  const w = pen.measureText(words).width;
+  if (kept.size > 6000) kept.clear();
+  // (kept only once the site's own typefaces are in: before that the measure is of another face)
+  if (document.fonts?.check?.(`${weight} ${px}px '${face}'`) ?? true) kept.set(key, w);
+  return w;
+}
+export const numWide = (words: string, px: number) => wide(words, px, 700, NUMF);
+
+const rgb = (hex: string) => [0, 2, 4].map((i) => parseInt(hex.replace("#", "").slice(i, i + 2), 16));
+const light = (hex: string) => {
+  const c = rgb(hex).map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+};
+/** The words on a coloured shape: white on a dark colour, dark on a light one (the night look's gold and blue are light). */
+export const inkOn = (hex: string): string => (1.05 / (light(hex) + 0.05) >= 3 ? "#ffffff" : "#0f1b2d");
+
+/** A colour deep enough for small white words on it (4.5 to 1); a light one that takes dark words stays as it is. */
+export function under(hex: string): string {
+  if (inkOn(hex) !== "#ffffff") return hex;
+  let c = hex;
+  for (let i = 1; i <= 20 && 1.05 / (light(c) + 0.05) < 4.5; i++)
+    c = `#${rgb(hex).map((v) => Math.round(v * (1 - i / 20)).toString(16).padStart(2, "0")).join("")}`;
+  return c;
+}
+
+/** Draws again once the site's typefaces are in, so nothing stays placed by another face's widths. */
+export function useFonts(): boolean {
+  const [ready, setReady] = useState(() => typeof document === "undefined" || document.fonts?.status === "loaded");
+  useEffect(() => {
+    if (ready) return;
+    let on = true;
+    void document.fonts?.ready.then(() => { if (on) { kept.clear(); setReady(true); } });
+    return () => { on = false; };
+  }, [ready]);
+  return ready;
+}
+
+/** How each player is said where there's little room: the surname, or the full name when two here share it. */
+export function shortNames(names: string[]): (name: string) => string {
+  const last = (n: string) => n.split(" ").slice(1).join(" ") || n;
+  const count = new Map<string, Set<string>>();
+  names.forEach((n) => { const s = last(n); count.set(s, (count.get(s) ?? new Set()).add(n)); });
+  return (n) => ((count.get(last(n))?.size ?? 1) > 1 ? n : last(n));
+}
+
+/** "≈ A Sharma & H Gopal" with the names said short: "≈ Sharma & Gopal". */
+export const shortWho = (who: string, say: (name: string) => string) =>
+  who.split(/(≈ | & | with | or |, | and |two of )/).map((x) => (/^(≈ | & | with | or |, | and |two of |)$/.test(x) ? x : say(x))).join("");

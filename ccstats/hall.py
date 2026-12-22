@@ -296,9 +296,14 @@ def _firsts(career, team: str) -> pd.DataFrame:
     if len(st):
         st = by_played(career, st[st.team == team]).assign(date=lambda x: x.match_id.map(by_id.date), section=lambda x: x.match_id.map(by_id.section))
         for r in st.itertuples():
-            who = f"{r.batter1} & {r.batter2}" if r.known else f"the {r.wicket}{P.suffix(r.wicket)} wicket"
             for n in (100, 200):
-                if r.runs >= n:
+                if r.runs >= n and ("stand", n) not in seen:      # (only the first of each counts)
+                    who = f"{r.batter1} & {r.batter2}" if r.known else f"the {r.wicket}{P.suffix(r.wicket)} wicket"
+                    if not r.known:   # (the most likely pair, marked ≈, where the card doesn't settle it)
+                        from .whobatted import name_stands
+                        said = name_stands(career, st[(st.match_id == r.match_id) & (st.innings_no == r.innings_no)
+                                                      & (st.wicket == r.wicket)])[0]
+                        who = said["who"] if said["who"].startswith("≈") else who
                     add(("stand", n), r.date, "player", f"First {n} partnership", f"{who}, {r.runs}{'*' if r.unbroken else ''} v {r.opposition}",
                         r.match_id, r.section)
     # 1,000 runs and 50 wickets in a format, the running totals in each competition

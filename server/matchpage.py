@@ -11,11 +11,13 @@ import pandas as pd
 
 from ccstats import excitement as X
 from ccstats import extras as E
+from ccstats import chapters as CH
 from ccstats import partnerships as PT
+from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import poss
+from ccstats.stats import ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -163,7 +165,7 @@ def _rain(r) -> str:
             "win chances of other games; the players' runs and wickets count as normal.")
 
 
-def _win_chance(career, row, line, kind: str) -> dict | None:
+def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) -> dict | None:
     if len(line) <= 1:
         return None
     if not line.W.notna().any():
@@ -172,17 +174,21 @@ def _win_chance(career, row, line, kind: str) -> dict | None:
     t1, t2 = line.attrs["team1"], line.attrs["team2"]
     pts = W.line_points(line, row.result, multi)
     starts = [i for i, lab in enumerate(line.label) if lab.startswith("Start of innings") and i]
-    sw, low = W.biggest_swing(line), W.lowest_for_winner(line)
+    sw, low = W.biggest_swing(line, multi), W.lowest_for_winner(line)
     shows = (f"The biggest swing came {sw['where']}: {poss(t1)} chance went from {sw['before']:.0f}% to "
              f"{sw['after']:.0f}%." if sw else "")
     if low:
         shows += f" The winner's lowest point was {low[0]:.0f}% at {W.point_words(low[1])}."
     return dict(team1=t1, team2=t2, multi=multi, starts=starts,
                 points=[SG.clean(dict(label=p.label, W=p.W, D=(p.D + (p.T if pd.notna(p.T) else 0)) if multi else p.D,
-                                      L=p.L, note=p.note)) for p in pts.itertuples()],
+                                      L=p.L, note=p.note, v=v, at=at))
+                        for p, v, at in zip(pts.itertuples(), CH.share(pts, multi), _at(line, inns, len(pts)))],
+                # the match in chapters (the owner's pick of 22 December: the tug of war and the chapters in one chart)
+                chapters=[SG.clean(c) for c in CH.chapters(pts, line, inns, PT.stands(career, [row.match_id]), bat, bowl, row, kind,
+                                                           sw["at"] if sw else "")] if inns is not None else [],
                 shows=shows or "Not enough similar games yet.",
-                is_=(f"{poss(t1)} chance of winning" + (", drawing and losing" if multi else "") + " at the start of each "
-                     "innings and after every wicket, from how similar games ended."),
+                is_=(f"{poss(t1)} chance of winning" + (" (a draw counting as half a win)" if multi else "") + " at the start of each "
+                     "innings and after every wicket, from how similar games ended, cut into the match's chapters."),
                 best_label="Biggest swing",
                 best=(f"{sw['where']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else
                       "Not enough similar games yet."),
@@ -190,6 +196,75 @@ def _win_chance(career, row, line, kind: str) -> dict | None:
                       "innings, same wickets down, a similar lead) ended in a win" + (", draw or defeat" if multi else "")
                       + ". The scorecards have no overs, so it uses runs and wickets only; hover a point for how many "
                       "games it rests on. The last point is the result."))
+
+
+def _at(line, inns, n: int) -> list[str]:
+    """Each point of the win-chance line in a few letters: the score at a wicket, an innings' closing score where it
+    ends (the next one's start is the same moment), "start" and "result"."""
+    closed = {} if inns is None else {int(r.innings_no): f"{int(r.runs)}" if r.all_out else f"{int(r.runs)}/{int(r.wickets)}"
+                                      for r in inns.itertuples()}
+    out = []
+    for no, wk, sc in zip(line.innings_no, line.wickets, line.score):
+        out.append(("start" if no == 1 else closed.get(int(no) - 1, "start")) if wk == 0 else
+                   f"{int(sc)}" if wk == 10 else f"{int(sc)}/{int(wk)}")
+    return out + ["result"] * (n - len(out))
+
+
+def _two_sides(card: dict) -> dict:
+    """The lines under the charts that put both sides' innings beside each other (22 December: partnerships face to face,
+    the race, how they got out), for each round of innings: the 1st innings of both sides, then the 2nd."""
+    cards = card["cards"]
+    if not cards:
+        return {}
+    first = cards[0]["team"]
+    out: dict = {}
+    for n in sorted({int(c.get("team_innings") or 1) for c in cards}):
+        two = sorted((c for c in cards if int(c.get("team_innings") or 1) == n), key=lambda c: c["team"] != first)
+        st = {c["team"]: {x["wicket"]: x for x in card["stands"] if x["innings_no"] == c["innings_no"]} for c in two}
+        name = [c["team"] for c in two]
+        big = max(((x["runs"], -x["wicket"], t, x) for t in name for x in st[t].values()), key=lambda q: q[:2], default=None)
+        won = {t: 0 for t in name}
+        both = 0
+        gap = None
+        if len(two) == 2:
+            a, b = st[name[0]], st[name[1]]
+            both = len(set(a) & set(b))
+            for w in set(a) & set(b):
+                if a[w]["runs"] != b[w]["runs"]:
+                    won[name[0] if a[w]["runs"] > b[w]["runs"] else name[1]] += 1
+            falls = [{x["wicket"]: x["end"] for x in s.values() if not x["unbroken"]} for s in (a, b)]
+            for w in sorted(set(falls[0]) & set(falls[1])):
+                d = falls[0][w] - falls[1][w]
+                if d and (gap is None or abs(d) > abs(gap[1])):
+                    gap = (w, d)
+        said_big = (f"{big[3]['runs']}{'*' if big[3]['unbroken'] else ''} for the {ordinal(big[3]['wicket'])} wicket"
+                    + (f" ({big[3]['who']})" if big[3].get("who") else "") + f", {big[2]}") if big else ""
+        if both:
+            x, y = name
+            face = (f"level, {won[x]} each" if won[x] == won[y] else
+                    f"{x if won[x] > won[y] else y} won {max(won.values())} of the {both} partnerships both sides had")
+            face += f"; the biggest was {said_big}"
+        else:
+            face = f"the biggest was {said_big}" if big else ""
+        race = ""
+        if len(two) == 2:
+            race = (f"{name[0] if gap[1] > 0 else name[1]} were {abs(gap[1])} run{'' if abs(gap[1]) == 1 else 's'} ahead at "
+                    f"{gap[0]} down, the widest gap" if gap else "never apart at the same number of wickets down")
+            race += f"; {name[0]} finished on {two[0]['total_text']}, {name[1]} on {two[1]['total_text']}"
+        elif two:
+            race = f"{name[0]} finished on {two[0]['total_text']}"
+        outs = [(b_["runs"], c["team"], b_) for c in two for b_ in c["bat"] if b_["out"]]
+        top = max(outs, key=lambda q: q[0], default=None)
+        fell = f"{top[2]['player']}, out for {top[0]} ({top[2]['how_out']}), {top[1]}" if top else "nobody was out"
+        out[n] = dict(
+            face=SG.lines("Each wicket's partnership for both sides, side by side; the bigger one of the two has the ★.", face,
+                          "Shows who won the batting pair by pair, and which stand made the difference.", "What it shows"),
+            race=SG.lines("Both sides' score at the fall of each wicket on one chart, with the usual score there.", race,
+                          "Shows who was ahead with the same wickets down, and where the innings pulled away.", "What it shows"),
+            fell=SG.lines("Inside, how each side's wickets fell; outside, every batter who got out, reaching out as far as the runs "
+                          "they had made.", fell,
+                          "Shows which wickets mattered, who took them and how.", "Biggest wicket"))
+    return out
 
 
 def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
@@ -200,8 +275,8 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
     for r in inns.itertuples():
         s = st[st.innings_no == r.innings_no].sort_values("wicket")
         steps = [dict(wicket=int(x.wicket), score=int(x.end), start=int(x.start), stand=int(x.runs),
-                      unbroken=bool(x.unbroken), batters=[x.batter1, x.batter2] if x.known else [])
-                 for x in s.itertuples()]
+                      unbroken=bool(x.unbroken), batters=[x.batter1, x.batter2] if x.known else [], **w)
+                 for x, w in zip(s.itertuples(), WB.name_stands(career, s))]
         total = f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}"
         out.append(dict(innings_no=int(r.innings_no), team=r.team, total=total, all_out=bool(r.all_out),
                         label=f"{r.team} {total}" + (" (2nd inns)" if r.team_innings == 2 else ""), steps=steps))
@@ -263,12 +338,13 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     if match_id in rt.index:
         x = rt.loc[match_id]
         ex = SG.clean(dict(rating=x.rating, rank=x["rank"], of=x["of"], why=x.why, finish=x.finish, twists=x.twists,
-                           comeback=x.comeback, stakes=x.stakes, show=x.show, shock=x.shock))
+                           comeback=x.comeback, stakes=x.stakes, show=x.show, shock=x.shock,
+                           whys=[str(q or "") for q in x.whys], usual=float(rt.rating.mean())))
         # the part that added the most to the rating (its own points, as the rating adds them up)
         parts = [("The finish", x.finish), ("Twists and turns", x.twists), ("A comeback", x.comeback),
                  ("The stakes", x.stakes), ("Big moments", x.show), ("A shock result", x.shock)]
-        ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and its six "
-                               "parts each out of 10.",
+        ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and what each of "
+                               "its six parts gave.",
                                SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.1f} of the {x.rating:.1f}",
                                             minimum=lambda _, v: v > 0) or "nothing stood out",
                                "Finds the games worth reliving, and says what made them.", "Counted most")
@@ -293,7 +369,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         if pv:
             plans.append(pv)
     return SG.clean(dict(
-        plans=plans,
+        plans=plans, two_sides={str(k): v for k, v in _two_sides(card).items()},
         id=match_id, kicker=f"{name_of(row)}{series} · {row.date:%d %b %Y}", name=name_of(row), series=series.strip(" ·"),
         date=row.date, section=row.section, event=row.event, stage=row.stage or "", home=row.home, away=row.away,
         home_score=SG.score_of(career, match_id, row.home), away_score=SG.score_of(career, match_id, row.away),
@@ -304,7 +380,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         if hasattr(career, "corrections") else [],
         guessed=list(career.guesses[career.guesses.match_id == match_id].guess) if hasattr(career, "guesses") else [],
         note=notes.get(row.source, ""), match=card, report=W.match_report(career, match_id, line), excitement=ex,
-        win=_win_chance(career, row, line, kind), wickets=_wickets(career, match_id, row, inns), sides=sides,
+        win=_win_chance(career, row, line, kind, inns, bat, bowl), wickets=_wickets(career, match_id, row, inns), sides=sides,
         top_scores=[dict(player=r.player, team=r.team, score=f"{r.runs}{'' if r.out else '*'}", balls=int(r.balls))
                     for r in top_bat.itertuples()],
         best_bowling=[dict(player=r.player, team=r.team, figures=f"{r.wickets}/{r.runs}",

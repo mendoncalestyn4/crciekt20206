@@ -334,7 +334,7 @@ def league_race(career, m: pd.DataFrame) -> dict:
 
 
 RATING_COLUMNS = ["match_id", "date", "section", "home", "away", "result", "stage", "rating", "finish", "twists",
-                  "comeback", "stakes", "show", "shock", "why", "rank", "of"]
+                  "comeback", "stakes", "show", "shock", "why", "whys", "rank", "of"]
 
 
 LINES_FEW = 150    # fewer matches than this are rated here (starting helpers costs a second or two)
@@ -355,7 +355,8 @@ def _row(r, inn, fow, series, top_score: int, top_haul: int, line, kind: str, ex
                  stakes=round(STAKES * s, 2), show=round(SHOW * b, 2), shock=round(SHOCK * k, 2))
     return dict(match_id=r.match_id, date=r.date, section=r.section, home=r.home, away=r.away,
                 result=r.result, stage=r.stage, rating=round_half(min(10.0, sum(parts.values()))), **parts,
-                why=", ".join(x for x in (fw, tw, cw, sw, bw, kw) if x))
+                why=", ".join(x for x in (fw, tw, cw, sw, bw, kw) if x),
+                whys=[fw, tw, cw, sw, bw, kw])   # (the reason of each part, in the order of the parts)
 
 
 def _rows_batch(states, kind, expected, jobs: list) -> list:

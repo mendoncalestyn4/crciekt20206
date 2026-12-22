@@ -1,11 +1,11 @@
 // The pieces that aren't charts: percentile bars, the last five innings, Broadcast's TV table, the latest-results
 // strip, top-player lists, the player of the match's card and story, the TV-style match summary, the scorecard.
 import { Fragment, useState, type ReactNode } from "react";
-import type { Card, Match, Parts, Pom, Result, SquadRow } from "../api";
-import { ab, cap, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score } from "../format";
+import type { Card, Match, MatchPage, Parts, Pom, Result, SquadRow } from "../api";
+import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score } from "../format";
 import { useTheme } from "../theme";
-import { Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from "./base";
-import { PartnershipBars, RingList } from "./charts";
+import { Explain, Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from "./base";
+import { FaceToFace, round, TwoRings } from "./matchcharts";
 import { ts } from "./look";
 import { T } from "../shell/names";
 
@@ -187,8 +187,7 @@ export function starsOf(c: { bat: { player: string; did_bat: boolean; runs: numb
  *  buttons to switch innings, the partnerships and how the wickets fell. A ★ marks the innings' best batter and bowler;
  *  the player of the match has a 🏆 by his name, and only the rows he earned it with are shaded: his batting when he
  *  made runs, his bowling when he took wickets. */
-export function Scorecard({ m }: { m: Match }) {
-  const t = useTheme();
+export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; lines?: MatchPage["two_sides"] }) {
   const [i, setI] = useState(0);
   const n = nth(m), c = m.cards[i];
   if (!c) return <Missing why="This match has no innings." />;
@@ -197,9 +196,9 @@ export function Scorecard({ m }: { m: Match }) {
   const pom = m.pom?.player ?? "";
   const mark = (p: string) => <>{stars.has(p) && <span className="star" title="The best in this innings">★</span>}
     {p === pom && <span className="pomk" title="Player of the match">🏆</span>}</>;
-  const kinds: Record<string, number> = {};
-  c.bat.filter((x) => x.out).forEach((x) => { kinds[x.how_out] = (kinds[x.how_out] ?? 0) + 1; });
-  const KC: Record<string, string> = { caught: t.led, bowled: t.warm, lbw: t.cream, "run out": t.win, stumped: t.grey };
+  // both sides' innings of the same round (their 1st, or their 2nd), beside each other in the two charts below
+  const round_ = c.team_innings ?? 1, two = round(m.cards, m.stands, round_), say = lines?.[String(round_)];
+  const first = m.cards[0]!.team, second = m.home === first ? m.away : m.home;
   const dots = c.bowl.every((x) => x.maidens == null) && c.bowl.some((x) => x.dots != null);
   const label = (k: number) => (isTest(m) ? `${m.cards[k]?.team} ${ORD[(n[k] ?? 1) - 1]} innings${m.cards[k]?.followed_on ? " (f/o)" : ""}` : `${ORD[(n[k] ?? 1) - 1]} innings · ${m.cards[k]?.team}`);
   const balls = Boolean(c.counted_in_balls);   // The Hundred counts balls, not overs
@@ -233,14 +232,17 @@ export function Scorecard({ m }: { m: Match }) {
                 <td className="r"><span className="tn dimn">{x.balls ? f2((x.runs / x.balls) * 6) : "–"}</span></td></tr>))}</tbody></table>
           <div className="note">★ the best batter and the best bowler in this innings · 🏆 the player of the match (shaded where they earned it).{dots ? " 0s: dot balls (a T20 card has no maidens)." : ""}</div>
         </Tile>
-        <Tile span={8} title="Partnerships · runs added for each wicket" note={<p>Each stand of this innings, from the fall of wickets: the runs added for that wicket and the two batters (where the card shows who batted together); * still together at the end.</p>}>
-          <PartnershipBars stands={m.stands.filter((s) => s.innings_no === c.innings_no)} />
-          <div className="note">* = still together at the end.</div>
+        <Tile span={12} title="Partnerships, face to face" right={two.length > 1 ? "who won each one" : undefined} note={<><p>Every wicket's partnership for both sides, side by side{isTest(m) ? ` (their ${ORD[round_ - 1]} innings: pick another innings above)` : ""}: the runs added
+          for that wicket and the two batters. The bigger one of the two is bright with a ★; the box in the middle counts who won more of them. * still together at the end.</p>
+          <p>≈ marks the most likely pair: the scorecard gives the score at each wicket but not who was out, so where several pairs fit, the runs and balls of each batter say which is likeliest
+          (point at the bar for how sure). Where no pair is likely enough, it says who it could have been.</p></>}>
+          <FaceToFace sides={two} mine={mine} first={first} second={second} />
+          <div className="note">★ the bigger stand of the two · * still together at the end{two.some((s) => s.stands.some((x) => x.likely)) ? " · ≈ the most likely pair (the scorecard doesn't say who was out at each wicket)" : ""}</div>
+          {say && <Explain {...say.face} />}
         </Tile>
-        <Tile span={4} title={`How ${c.team} fell`} note={<p>The wickets of this innings by how they fell, as the scorecard prints each dismissal (bowled, lbw, caught, run out and so on); the number in the middle is how many wickets fell.</p>}>
-          {Object.keys(kinds).length
-            ? <RingList items={Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => [cap(k), v, KC[k] ?? t.dim])} centre={String(c.wickets)} sub="wickets" />
-            : <div className="note" style={{ paddingTop: 100, textAlign: "center" }}>No wickets fell.</div>}
+        <Tile span={12} title="How they got out, and who" right={two.some((s) => s.card.wickets > 0) ? "inside: how · outside: who, and how many" : undefined} note={<p>Inside: this round's wickets by how they fell, as the scorecard prints each dismissal, with the number of wickets in the middle. Outside: every batter who got out, reaching out as far as the runs they had made, with who got them. The biggest wicket of each innings has a dark edge.</p>}>
+          <TwoRings sides={two} mine={mine} first={first} second={second} />
+          {say && <Explain {...say.fell} />}
         </Tile>
       </div>
     </>

@@ -107,14 +107,17 @@ export function earlierNote(): ReactNode {
     as the box above).</P>;
 }
 
-export function formNote(f: { section: string; form: { n: number; trend: { now: number | null; prev: number | null } | null } }): ReactNode {
-  const tr = f.form.trend;
+export function formNote(fs: NonNullable<MyTeam["forms"]>): ReactNode {
+  const f = fs.find((x) => x.form.trend?.now != null), n = f?.form.n ?? 5, tr = f?.form.trend;
   return <>
-    <P>{f.section}: after each match, the share of the last {f.form.n} matches won (wins and defeats only: draws and no
-      results leave it as it was), so the line rises with a good run and falls with a bad one; the first {f.form.n - 1}{" "}
-      matches are still building up.</P>
-    {tr && tr.now != null ? <P>Now: <b>{tr.now}%</b> of the last {f.form.n} won{tr.prev != null ? <>, against {tr.prev}% in the {f.form.n} before</> : null}.
-      The best and worst runs of {f.form.n} are marked; each series is shaded with its score.</P> : null}
+    <P>Each format is a battery with {n} cells, one for each of its last {n} matches this season. A win fills a cell, a draw (or a
+      tie) half fills it, and a defeat leaves it empty with a dashed edge; a game with no result stays blank. The wins are pushed to the left, so
+      you see the charge at a glance; "Latest" marks the newest match. Click a cell to open its match.</P>
+    <P>The big number is the share of those {n} won, counting only wins and defeats (draws and no results leave it as it is).
+      "Charging": more than the {n} matches before them; "draining": less; "holding": the same.
+      {f && tr ? <> {f.section} now: <b>{tr.now}%</b>{tr.prev != null ? <>, against {tr.prev}% in the {n} before</> : null}.</> : null} "Best this
+      season" is the highest it has been after any match, from the {n}th on.</P>
+    <P>Before {n} matches there's no share yet: the cells still to come say so.</P>
   </>;
 }
 
@@ -124,11 +127,13 @@ export function streaksNote(label: string): ReactNode {
 }
 
 export function scoresNote(rs: Result[]): ReactNode {
+  const n = Math.min(6, rs.length);
   return <>
-    <P>Your total against theirs in each of the latest {Math.min(14, rs.length)} matches, one line per match (a Test's
-      innings each on their own line): green when you won, red when you lost. Where the line sits shows how big the
-      margin was.</P>
-    <P>The averages are runs per innings this season: what you make and what you concede.</P>
+    <P>{n > 1 ? `The last ${n} matches, newest first, each` : "The latest match"} as the ground's big scoreboard: the format and which match of the series, the date, both sides'
+      scores (a Test's two innings together) and the result. The winner's line is lit up; a draw lights neither. "Rain" marks a
+      game shortened by rain. Click a board to open its match.</P>
+    <P>Won and lost are this season's, every format together. With one competition only, the averages are runs per innings:
+      what you make and what you concede (games shortened by rain left out).</P>
   </>;
 }
 
@@ -151,8 +156,13 @@ export function seriesListNote(): ReactNode {
 export function tugNote(d: MyTeam): ReactNode {
   const t = d.tug;
   if (!t) return null;
-  return <P>The latest series against {t.opp}, match by match: the line goes up when {d.team} win and down when {t.opp} do,
-    so above the middle you're ahead in the series and below it behind. {t.story.complete ? "The series is finished." : "The series is still going."}</P>;
+  return <>
+    <P>Your latest series, against {t.opp}, as TV shows it when a series ends: the score in the middle, the {t.story.complete ? "winners ringed in gold" : "side ahead lit up"},
+      and who was at home. Under it, every match: both totals (the winner's line lit), the margin, the series score after it, and ★ the player of
+      the match with what they did. Click a result to open its match.{t.story.complete ? null : " Matches still to come wait for their score."}</P>
+    <P>Along the bottom, the most runs and the most wickets in the series (both sides), and the player of the series: the most impact
+      over it (runs, plus each wicket worth what a wicket usually costs here), the same pick as on the Competitions and Stories pages.</P>
+  </>;
 }
 
 export function winnersNote(d: MyTeam): ReactNode {

@@ -17,6 +17,7 @@ from ccstats import extras as E
 from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
 from ccstats import teamplay as TP
+from ccstats import whobatted as WB
 from ccstats import winprob as WP
 from ccstats.stats import Scope, bars_for, kind_of, ordinal, player_tables, poss
 from ccstats.competitions import ordered as in_order
@@ -427,11 +428,10 @@ def overview(career, section, season, team, venue) -> dict:
         bs = PS.big_stands(career, tm.match_id, team)
         if bs.empty:
             return None
-        def pair(a, b):
-            return f"{a} & {b}" if a and b else "– (the scorecard can't tell who)"
+        who = [x["who"] or "– (the scorecard can't tell who)" for x in WB.name_stands(career, bs)]
         return table(["Date", "Against", "Wicket", "Stand", "Batters"],
-                     [[f"{d:%d %b %y}", o, ordinal(int(w)), f"{int(r)}{'*' if u else ''}", pair(a, b)]
-                      for d, o, w, r, u, a, b in zip(bs.date, bs.opposition, bs.wicket, bs.runs, bs.unbroken, bs.batter1, bs.batter2)],
+                     [[f"{d:%d %b %y}", o, ordinal(int(w)), f"{int(r)}{'*' if u else ''}", x]
+                      for d, o, w, r, u, x in zip(bs.date, bs.opposition, bs.wicket, bs.runs, bs.unbroken, who)],
                      num={3}, links=list(bs.match_id))
     P("big_stands", big_stands)
 

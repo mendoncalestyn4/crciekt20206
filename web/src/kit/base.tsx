@@ -140,14 +140,19 @@ export const useLogoScale = () => useContext(LogoScaleCtx);
 
 /** A team's emblem or a competition's logo, from your Cricket Captain files, in the look for this page. Nothing at
  *  all when there's no picture (never another team's). */
-export function Logo({ team, comp, size, fallback, room }: { team?: string; comp?: string; size: number; fallback?: boolean;
+export function Logo({ team, comp, size, fallback, room, on, exact }: { team?: string; comp?: string; size: number; fallback?: boolean;
+  /** what it's drawn on, when that isn't the page's own look: a white disc, or an always-dark panel (a scoreboard) */
+  on?: "light" | "dark";
+  /** drawn at this size whatever the page's own logo size is: inside a disc or a line made for it */
+  exact?: boolean;
   /** every team named in this table: when any of them has a picture, one without keeps the picture's room, so the names
    *  line up down the column (your request of 1 December: everything aligned) */
   room?: string[] }) {
   const t = useTheme();
   const { logos } = useShell();
   const [gone, setGone] = useState(false);
-  size = Math.round(size * useLogoScale());
+  const k = useLogoScale();
+  if (!exact) size = Math.round(size * k);
   const name = team ?? comp ?? "";
   if (!name || gone || !(team ? logos.teams : logos.comps).has(name)) {   // only the ones with a picture
     // where a logo always belongs (a match summary: found by you, 14 November, empty gaps where they go), a team the
@@ -155,7 +160,7 @@ export function Logo({ team, comp, size, fallback, room }: { team?: string; comp
     if (fallback && team) return <span className="lgx" style={{ width: size, height: size, fontSize: Math.round(size * 0.3) }} title={team}>{ab(team)}</span>;
     return room && room.some((x) => logos.teams.has(x)) ? <span className="lgslot" style={{ width: size, height: size }} /> : null;
   }
-  const src = `/api/logo/${team ? "team" : "comp"}/${encodeURIComponent(name)}.png?size=${size}&page=${t.dark ? "dark" : "light"}`;
+  const src = `/api/logo/${team ? "team" : "comp"}/${encodeURIComponent(name)}.png?size=${size}&page=${on ?? (t.dark ? "dark" : "light")}`;
   return <img className="lg" src={src} width={size} height={size} alt="" title={name} onError={() => setGone(true)} />;
 }
 

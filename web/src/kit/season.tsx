@@ -188,6 +188,14 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
 
 const score = (i: Innings | undefined) => (i ? `${i.runs}${i.all_out ? "" : `/${i.wkts}`}${i.declared ? "d" : ""}` : "");
 
+/** The averages (one competition only) with the wins and defeats, over the scores. */
+export function ScoreSum({ scores }: { scores: Scores }) {
+  const t = useTheme();
+  return <div className="db-sum">{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
+    {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue }}>{scores.avg_conceded}</b></div>}
+    <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div></div>;
+}
+
 /** Our score and theirs, one row per match (a Test: one row per innings), joined by a green line when the team won
  *  and red when it lost; the summary over it. Newest first. */
 export function ScoreRows({ results, scores, narrow }: { results: Result[]; scores?: Scores | null; narrow?: boolean }) {
@@ -224,9 +232,7 @@ export function ScoreRows({ results, scores, narrow }: { results: Result[]; scor
   };
   return (
     <div ref={box} data-chart>
-      {scores && <div className="db-sum">{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
-        {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue }}>{scores.avg_conceded}</b></div>}
-        <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div></div>}
+      {scores && <ScoreSum scores={scores} />}
       {/* one grid for every row and the axis (19 December: the side's column fits its longest name, the same in every
           row, so the tracks line up) */}
       <div className="db-grid" style={cols}>

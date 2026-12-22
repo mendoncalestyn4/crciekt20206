@@ -6,6 +6,7 @@ from __future__ import annotations
 import pandas as pd
 
 from . import partnerships as P
+from . import whobatted as WB
 from .analysis import _overs
 
 
@@ -208,6 +209,9 @@ def new_record_lines(career, sources: list[str], min_matches: int = 5) -> list[t
                 s_ = src.get(top_.match_id, "")
                 if s_ in sources:
                     who = f"{top_.batter1} & {top_.batter2}" if top_.known else top_.team
+                    if not top_.known:   # (the most likely pair, marked ≈, where the card doesn't settle it)
+                        said = WB.name_stands(career, g.head(1))[0]
+                        who = said["who"] if said["who"].startswith("≈") else who
                     out.append((s_, f"New record in {section}! Best {w}{P.suffix(w)}-wicket stand: {who} "
                                     f"{top_.runs}{'*' if top_.unbroken else ''} for {top_.team} v {top_.opposition}"))
     return out

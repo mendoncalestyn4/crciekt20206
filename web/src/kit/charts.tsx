@@ -1,7 +1,7 @@
 // The chart pieces, exactly as on the approved mock-up (idea 4: idea 1's charts in idea 2's look), drawn from the
 // engine's numbers. Heights are the mock-up's with the approved 20% extra room for the bigger words.
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { Banner, Bar, Elo, Form, Result, Stand, Strength } from "../api";
+import type { Banner, Bar, Elo, Form, Result, Strength } from "../api";
 import { ab, day, dayer, fmtOf, ord, rnd } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
@@ -107,28 +107,6 @@ export function RankTrack({ banner, height = 276 }: { banner: Banner[]; height?:
     };
   }, [t, banner]);
   return <EChart option={option} height={height} label="Where the team ranks" />;
-}
-
-/** A stand's two batters, or its wicket when the scorecard can't tell who they were (it gives the fall of wickets but
- *  not who was out at each: about a third of stands; found by the deep check, 19 December, as " & : 21"). */
-export const standWho = (s: { batter1: string; batter2: string; wicket: number }) =>
-  s.batter1 && s.batter2 ? `${s.batter1} & ${s.batter2}` : `${ord(s.wicket)} wicket (the scorecard can't tell who)`;
-
-/** Runs added for each wicket; gold = still together at the end. */
-export function PartnershipBars({ stands, height = 300 }: { stands: Stand[]; height?: number }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t);
-    return {
-      grid: { left: 34, right: 10, top: 30, bottom: 28 },
-      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const s = stands[p.dataIndex]; return s ? `${standWho(s)}: ${s.runs}${s.unbroken ? "*" : ""}` : ""; } },
-      xAxis: { type: "category", data: stands.map((s) => ord(s.wicket)), ...L.AX, splitLine: { show: false } },
-      yAxis: { ...L.AX, axisLine: { show: false } },
-      series: [{ type: "bar", barWidth: "56%", data: stands.map((s) => ({ value: s.runs, itemStyle: { color: s.unbroken ? t.gold : t.led, borderRadius: 0 } })),
-        label: { show: true, position: "top", ...L.VAL(18), formatter: (p: { value: number; dataIndex: number }) => p.value + (stands[p.dataIndex]?.unbroken ? "*" : "") } }],
-    };
-  }, [t, stands]);
-  return <EChart option={option} height={height} label="Partnerships" />;
 }
 
 /** Every team's rating through the season, the team lit up and named at the end of its line. */

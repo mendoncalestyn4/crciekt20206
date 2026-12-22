@@ -7,11 +7,12 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
 import { Explain, Lamps, Logo, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
 import { SquadTable, Story, Ticker, TopList } from "../kit/blocks";
-import { RankTrack, Ring , TugOfWar } from "../kit/charts";
+import { RankTrack, Ring } from "../kit/charts";
 import { DepthRow, Msg } from "../kit/fm";
 import { AdviceList, AfterLines, Grades, MarksTable, NextUp } from "../kit/myteam";
 import { useInbox } from "./Inbox";
-import { FormCard, MatchWinners, ScoreRows, Streaks, VenueRecord } from "../kit/season";
+import { MatchWinners, ScoreSum, Streaks, VenueRecord } from "../kit/season";
+import { FormBattery, ScoreBoards, SeriesTV } from "../kit/teamcharts";
 import { dayY, f0, f1, f2, fmtOf, ord, rnd } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
@@ -153,33 +154,31 @@ export function MyTeam() {
         </> : <Tile span={12} title="After the series · marks out of 10">{wk("report") ? <Working /> : <Missing why={miss.report ?? "No series yet."} />}</Tile>}
 
         {wk("forms") && <Tile span={12} title="Form"><Working /></Tile>}
-        {d.forms?.map((f) => (
-          <Tile key={f.section} span={d.forms!.length === 1 ? 12 : d.forms!.length === 2 ? 6 : 4} title={`Form · ${f.section}`} note={N.formNote(f)}>
-            <FormCard results={f.results} form={f.form} />{f.form.trend && f.form.lines && <Explain {...f.form.lines} />}</Tile>))}
+        {d.forms && d.forms.length > 0 && <Tile span={12} title="Form · the battery" right="five cells = the last five matches" note={N.formNote(d.forms)}>
+          <FormBattery forms={d.forms} />{d.form_lines && <Explain {...d.form_lines} />}</Tile>}
         {wk("season") && <><Tile span={12} title="Runs of results"><Working /></Tile>
-          <Tile span={7} title="Our score v theirs"><Working /></Tile></>}
+          <Tile span={12} title="Our score v theirs"><Working /></Tile></>}
         {rs.length > 0 && cal && <Tile span={12} title={`Runs of results · every format · ${label}`} note={N.streaksNote(label)}><Streaks cal={cal} />
           <div className="note">Every match in order; the longest runs marked; the run you're on at the end.</div>
           {cal.runs_lines && <Explain {...cal.runs_lines} />}</Tile>}
-        {rs.length > 0 && <Tile span={7} rows={2} title="Our score v theirs" right="this season" note={N.scoresNote(rs)}>
-          {wk("scores") ? <Working /> : <><ScoreRows results={rs.slice(-14)} scores={d.scores} />
-          <div className="note">Both totals on one line for each match (the latest {Math.min(14, rs.length)}); green won, red lost; a Test's innings each on its own line.</div>
+        {rs.length > 0 && <Tile span={12} title="Our score v theirs" right={rs.length > 1 ? `the last ${Math.min(6, rs.length)} matches, on the big screen` : "on the big screen"} note={N.scoresNote(rs)}>
+          {wk("scores") ? <Working /> : <>{d.scores && <ScoreSum scores={d.scores} />}<ScoreBoards results={rs.slice(-6).reverse()} team={d.team} />
+          <div className="note">Newest first; a board opens its match. <Link className="lk" to={`/matches?team=${encodeURIComponent(d.team)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Every
+            match's scores, one line each →</Link></div>
           {d.scores?.lines && <Explain {...d.scores.lines} />}</>}</Tile>}
-        {wk("venues") && <Tile span={5} title="Home, away and neutral"><Working /></Tile>}
-        {d.venues && <Tile span={5} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
+        {wk("tug") && <Tile span={12} title="Series score"><Working /></Tile>}
+        {d.tug && <Tile span={12} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "the end-of-series graphic" : "under way"} note={N.tugNote(d)}>
+          <SeriesTV s={d.tug} team={d.team} />{d.tug.tv && <Explain {...d.tug.tv} />}</Tile>}
+        {wk("venues") && <Tile span={6} title="Home, away and neutral"><Working /></Tile>}
+        {d.venues && <Tile span={d.series || wk("series") ? 6 : 12} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
           {d.venues.lines && <Explain {...d.venues.lines} />}</Tile>}
-        {wk("series") && <Tile span={5} title="Series this season"><Working /></Tile>}
-        {d.series && <Tile span={5} title="Series this season" note={N.seriesListNote()}>
+        {wk("series") && <Tile span={6} title="Series this season"><Working /></Tile>}
+        {d.series && <Tile span={d.venues || wk("venues") ? 6 : 12} title="Series this season" note={N.seriesListNote()}>
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={44} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
               <span className="tag">{s.tournament ? `${s.won}–${s.lost}` : s.won > s.lost ? `won ${s.won}–${s.lost}` : s.won < s.lost ? `lost ${s.won}–${s.lost}` : `drew ${s.won}–${s.lost}`}</span></div>))}</div>
         </Tile>}
-        {wk("tug") && <Tile span={7} title="Series score"><Working /></Tile>}
-        {d.tug && <Tile span={7} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "finished" : "under way"} note={N.tugNote(d)}>
-          <TugOfWar matches={d.tug.matches} progress={d.tug.progress} team={d.team} opp={d.tug.opp} height={300} />
-          <div className="note">Above the line {d.team} lead, below it {d.tug.opp} do.</div>
-          {d.tug.lines && <Explain {...d.tug.lines} />}</Tile>}
         {wk("winners") && <Tile span={12} title="Match-winners"><Working /></Tile>}
         {d.winners && <Tile span={12} title="Match-winners" right="your players of the match in your wins" note={N.winnersNote(d)}><MatchWinners w={d.winners} />
           {d.winners.lines && <Explain {...d.winners.lines} />}</Tile>}

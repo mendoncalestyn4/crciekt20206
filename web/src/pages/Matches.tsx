@@ -8,8 +8,9 @@ import { get, type BestGames, type Finder, type MatchPage, remember } from "../a
 import { Drop, Explain, Logo, Missing, Name, Pick, PName, Tile } from "../kit/base";
 import { MatchSummary, Scorecard } from "../kit/blocks";
 import { ScoreRows } from "../kit/season";
-import { BestTable, ExcitementPanel, NoteBox, WicketClimb, WinChanceChart } from "../kit/match";
-import { fmtOf, NO_MATCHES } from "../format";
+import { BestTable, NoteBox } from "../kit/match";
+import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
+import { fmtOf, NO_MATCHES, ord } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, poss } from "../notes/common";
@@ -89,6 +90,8 @@ export function MatchesHome() {
   );
 }
 
+/** one game of a competition, as said in "a usual T20I" */
+const ONE_OF: Record<string, string> = { Tests: "Test", ODIs: "ODI", T20Is: "T20I" };
 const TABS = ["Summary", "Scorecard", "Wicket by wicket"];
 const VIEWS = ["summary", "scorecard", "wickets"];
 
@@ -113,6 +116,11 @@ export function MatchView() {
   if (!q.data) return <><Head title="Matches" crumb="Opening the match…" /><div className="empty">Working out the match…</div></>;
   const d = q.data;
   const m = { ...d.match, pom: d.match.pom ? { ...d.match.pom, report: d.report } : null };
+  // both sides' innings beside each other: the 1st of each, then the 2nd; the side that batted first in the match first
+  const first = m.cards[0]?.team ?? d.home, second = first === d.home ? d.away : d.home;
+  const rounds = [...new Set(m.cards.map((c) => c.team_innings ?? 1))].sort((a, b) => a - b);
+  const roundOf = (n: number) => { const no = new Map(m.cards.map((c) => [c.innings_no, c.team_innings ?? 1]));
+    return d.wickets.innings.filter((i) => no.get(i.innings_no) === n).sort((a, b) => Number(a.team !== first) - Number(b.team !== first)); };
   return (
     <>
       <Head title="Matches" crumb={d.kicker} chips={TABS} on={tab} onChip={setTab} />
@@ -133,16 +141,27 @@ export function MatchView() {
           {d.corrected?.length ? <Tile span={12} title="✎ Scorecard put right" note={<p>The game's card didn't add up (a total, the extras or a bowler's figures disagree with the rest of the card). Where the card itself shows what happened, the site counts it that way, and every change is listed here so nothing is hidden.</p>}>
             <div className="plain">The game's scorecard didn't add up; the card itself shows what happened, so it's counted this way:</div>
             {d.corrected.map((x) => <div className="how" key={x}>{x}.</div>)}</Tile> : null}
-          <Tile span={7} title="Excitement rating · out of 10">
-            {d.excitement ? <><ExcitementPanel ex={d.excitement} section={d.section} />{d.excitement.lines && <Explain {...d.excitement.lines} />}</>
+          <Tile span={7} title="Excitement rating · out of 10" right={d.excitement ? `${ord(d.excitement.rank)} of ${d.excitement.of.toLocaleString("en-GB")}` : undefined}
+            note={<p>How exciting the match was, out of 10, against every other in {d.section}. The coloured arc is made of what earned it, each part as long as the points it gave; the needle is the rating and
+              the notch a usual game here. Beside it: each part's points, the most it can give, and why.</p>}>
+            {d.excitement ? <><ExcitementMeter ex={d.excitement} what={ONE_OF[d.section] ?? "game here"} />
+              <div className="note">The whole match counts: the finish up to 5 of the 10 (a tie and a super over 6½), twists and turns (how far and how often the win chance swung, wicket by
+                wicket) up to 2, a comeback up to 1½, the stakes up to 1, big moments up to ½ and a shock result up to ½ (the rating stops at 10).</div>{d.excitement.lines && <Explain {...d.excitement.lines} />}</>
               : <Missing why="Too few matches in this competition to rate yet." />}
             {!d.match.pom && <div className="deck" style={{ marginTop: 12 }}><T>{d.report}</T></div>}
           </Tile>
           <Tile span={5} title="📝 Your notes on this match" note={<p>Your own words about this match, kept with the career (and in its backups). Only you write here; nothing on the site changes it.</p>}><NoteBox mid={d.id} note={d.note} /></Tile>
-          {d.win && <Tile span={12} title="Win chance through the match" right={d.win.none ? undefined : `${d.win.multi ? "won / drawn / lost" : "chance"} for ${d.win.team1}`}>
+          {d.win && <Tile span={12} title="Win chance through the match" right={d.win.none ? undefined : `chance for ${d.win.team1}`}
+            note={d.win.none ? undefined : <><p>The match as a tug of war: the chance of {d.win.team1} (who batted first) winning, at the start of each innings and after every wicket, from how
+              games in the same spot ended. The gold and blue areas show who was ahead and by how much; the middle line is even.</p>
+              <p>The numbers on top are the chapters: the line is cut wherever it turned, never across two innings, and every chapter is shaded in the colour of the side that won it. Its card
+              says what happened, from the scorecard, and how far the chance moved. The chapter with the biggest single swing is marked. A batter is named only when the scorecard settles who was in.</p>
+              {d.win.multi && <p>Over several days a match can be drawn, so a draw counts as half a win here; point at any place for the chances of winning, drawing and losing.</p>}</>}>
             {d.win.none ? <Missing why={d.win.none} /> : <>
-              <WinChanceChart win={d.win} mine={career?.my_teams ?? []} />
-              <div className="note">At the start of each innings and after every wicket ({d.win.team1} batted first); dotted lines: a new innings. The last point is the result.</div>
+              <ChapterChart win={d.win} mine={career?.my_teams ?? []} />
+              <div className="note">At the start of each innings and after every wicket ({d.win.team1} batted first); dotted lines: a new innings; the last point is the result.
+                Above the middle {d.win.team1} were ahead, below it {d.win.team2}{d.win.multi ? `; a draw counts as half a win${hasDrawStrip(d.win) ? ", and the grey strip is the chance of one" : ""}` : ""}. The numbered
+                chapters: each stretch one side won, in its colour.</div>
               <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} best_id={d.win.best_id} for_={d.win.for_} /></>}
           </Tile>}
           <Tile span={6} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
@@ -188,19 +207,20 @@ export function MatchView() {
                   })}</tbody></table></>}
             </Tile>))}
         </>}
-        {tab === 1 && <Scorecard m={m} />}
+        {tab === 1 && <Scorecard m={m} mine={career?.my_teams ?? []} lines={d.two_sides} />}
         {tab === 2 && <>
-          {d.wickets.innings.map((inn) => (
-            <Tile span={6} key={inn.innings_no} title={`${inn.label} · wicket by wicket`} note={<p>Each bar is one wicket: it climbs from the score when the stand began to the score when the wicket fell, so its height is the stand. Gold: still together at the end; green: a stand of 50+. The grey dashed line is par, the usual score at each wicket in {d.wickets.section}. The card has no overs, so this goes by wickets.</p>}>
-              {inn.steps.length ? <WicketClimb inn={inn} par={d.wickets.par} /> : <Missing why="No wickets fell and no stand to show." />}
-            </Tile>))}
-          <Tile span={12} title="How to read it" note={<p>How to read the wicket-by-wicket charts above, and where par comes from.</p>}>
-            <div className="plain">Each bar is one wicket: it climbs from the score when that stand began to the score when the wicket fell, so its
-              height is the stand. A row of short bars is a collapse; one tall bar is a big stand that rebuilt the innings. Gold: still together
-              at the end. Green: a stand of 50 or more.</div>
-            {d.wickets.par ? <div className="plain">Grey dashed line: par, the usual score when each wicket falls in {d.wickets.section}. Above it is
-              ahead of the game, below it behind. A late wicket's par comes only from the innings that got that far, so it stops where too
-              few do.</div> : <div className="plain">No par line yet: too few {d.wickets.section} matches to say what's usual.</div>}
+          {rounds.map((n) => { const inns = roundOf(n); return (
+            <Tile span={12} key={n} title={`The race, wicket by wicket${rounds.length > 1 ? ` · ${ord(n)} innings` : ""}`} right={inns.length > 1 ? "both innings on one chart" : undefined}
+              note={<p>Both sides' score at the fall of each wicket on one chart (the card has no overs, so wickets are the clock): the higher line was ahead with the same wickets down, and where the gap was widest it is marked. * not all out. The grey dashed line is the usual score at each wicket in {d.wickets.section}. Point at a wicket for the stand and who was in.</p>}>
+              {inns.some((i) => i.steps.length) ? <RaceChart inns={inns} par={d.wickets.par} mine={career?.my_teams ?? []} first={first} second={second} /> : <Missing why="No wickets fell and no stand to show." />}
+              {d.two_sides?.[String(n)] && <Explain {...d.two_sides[String(n)]!.race} />}
+            </Tile>); })}
+          <Tile span={12} title="How to read it" note={<p>How to read the wicket-by-wicket charts above, and where the usual score comes from.</p>}>
+            <div className="plain">Each dot is a wicket: the score when it fell. A flat stretch is a collapse; a steep one is a big stand that rebuilt the innings. The last dot
+              with a * is where an innings that wasn't all out ended.</div>
+            {d.wickets.par ? <div className="plain">Grey dashed line: the usual score when each wicket falls in {d.wickets.section}. Above it is
+              ahead of the game, below it behind. For a late wicket it comes only from the innings that got that far, so it stops where too
+              few do.</div> : <div className="plain">No usual line yet: too few {d.wickets.section} matches to say what's usual.</div>}
             <div className="plain">The scorecard gives the score at each wicket but not the over, so this shows wickets, not overs.</div>
             {d.wickets.innings.some((i) => i.steps.length) && <Explain is_={d.wickets.is_} best={d.wickets.best} best_label={d.wickets.best_label} best_id={d.wickets.best_id} for_={d.wickets.for_} />}
           </Tile>

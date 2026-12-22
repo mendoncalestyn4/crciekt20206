@@ -262,11 +262,22 @@ def report_card(career, team: str) -> dict | None:
 
 
 def forms(career, team: str, rs_season: list[dict]) -> list[dict]:
-    """The form line in each format this season (oldest first), most played first."""
+    """The form in each format this season (its matches oldest first), in the agreed order of competitions."""
     by: dict[str, list[dict]] = {}
     for r in rs_season:
         by.setdefault(r["section"], []).append(r)
-    return [dict(section=s, results=x, form=SG.form(x)) for s, x in sorted(by.items(), key=lambda kv: -len(kv[1]))]
+    return [dict(section=s, results=by[s], form=SG.form(by[s])) for s in in_order(career.matches, by)]
+
+
+def form_lines(fs: list[dict]) -> dict | None:
+    """The form battery's three lines (22 December: 8E): the format in the best form now, equal ones together."""
+    now = {f["section"]: f["form"]["trend"]["now"] for f in fs if f["form"]["trend"] and f["form"]["trend"]["now"] is not None}
+    top = max(now.values(), default=None)
+    n = SG.FORM_GAMES
+    best = "" if top is None else f"{SG.listed([s for s, v in now.items() if v == top])}, {top}% of the last {n} won"
+    return SG.lines(f"Each format's last {n} matches as a battery: a win fills a cell, a draw half fills it, a defeat leaves it "
+                    "empty.", best, "Shows at a glance how each format is going, and whether it's getting better or worse.",
+                    "Best form now") if fs else None
 
 
 def _tug(career, rs_season: list[dict], team: str) -> dict | None:
@@ -437,7 +448,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
 
 # every part of the page, in the order they're worked out (a page sent before it's whole marks the rest "working":
 # server/progress.py)
-PIECES = ["season", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "series", "tug", "venues",
+PIECES = ["season", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "form_lines", "series", "tug", "venues",
           "winners", "scores", "history", "notes", "on_this_day", "block", "depth", "career"]
 
 
@@ -477,11 +488,12 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     piece("report", lambda: report_card(career, team))
     rs = (out.get("season") or {}).get("results", [])
     piece("forms", lambda: forms(career, team, rs))
+    piece("form_lines", lambda: form_lines(out.get("forms") or []))
     piece("series", lambda: series_list(rs, team))
     piece("tug", lambda: _tug(career, rs, team))
     piece("venues", lambda: SG.venues(rs, team))
     piece("winners", lambda: SG.match_winners(rs, team))
-    piece("scores", lambda: SG.scores(rs, team, "This season", section_rank(career.matches)))
+    piece("scores", lambda: SG.scores(rs, team, "This season", section_rank(career.matches), boards=6))
     piece("history", lambda: SG.rows(MT.history(career, team), ["season", "section", "played", "won", "lost", "drawn",
                                                                 "tied", "no_result", "win_pct", "finish"]))
 

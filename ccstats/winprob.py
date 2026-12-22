@@ -231,13 +231,14 @@ def _as_drawn(ch: pd.Series) -> pd.Series:
     return pd.Series(ch, dtype=float).reset_index(drop=True).ffill().bfill()
 
 
-def biggest_swing(line: pd.DataFrame) -> dict | None:
-    """The step where the side batting first's chance moved most, on the line as drawn: `at` the point it was measured
+def biggest_swing(line: pd.DataFrame, multi: bool = False) -> dict | None:
+    """The step where the side batting first's chance moved most, on the line as drawn (over several days a draw counts as
+    half a win, as in the match page's tug of war: 22 December, so the page and its sentence say the same numbers): `at` the point it was measured
     at, `since` the real point before it, and `where` the stretch in words. The chance is worked out at the start of
     each innings and after every wicket, so a swing measured at a wicket happened in the stand before it (found by the
     deep check, 19 December: "the turning point came at India 164/7: South Africa's chance went from 95% to 66%", as
     if India losing a wicket had cost South Africa; it was India's stand of 67 since 97/6)."""
-    w = _as_drawn(line.W).to_numpy()
+    w = _as_drawn(line.W + (line.D.fillna(0) + line["T"].fillna(0)) / 2 if multi else line.W).to_numpy()
     if len(w) < 2 or not np.isfinite(w).any():
         return None
     diffs = np.diff(w)
@@ -618,7 +619,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     # the result, and the turning point
     res = r.result
     if line is not None and len(line) > 2:
-        sw = biggest_swing(line)
+        sw = biggest_swing(line, KIND.get(r.format, "t20") == "multi")
         if sw and abs(sw["change"]) >= 15:
             team1 = line.attrs["team1"]
             sents.append(f"The turning point came {sw['where']}: {poss(team1)} chance went from {sw['before']:.0f}% "
