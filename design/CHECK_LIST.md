@@ -78,7 +78,7 @@ check that catches its whole kind on every page, on Windows too.
 | 44 ⭐ | **Charts squeezed and stretched.** Every chart at 12 widths from a small laptop to a big screen. | Labels on top of each other | medium |
 | 45 ⭐ | **Charts with extreme numbers.** One match, 900 innings, a score of 400, all out for 0, everything level. | A chart that only works on normal numbers | medium |
 | 46 | **Colour-blind eyes.** Every chart seen as the three kinds of colour blindness see it. | Two sides that look the same | short |
-| 47 | **"Save picture" on every chart** compared with what's on the screen. | A saved picture with parts missing | short |
+| 47 | **"Save picture" on every chart** compared with what's on the screen. Done on 23 December for the main pages: it found saved pictures breaking words over two lines, fixed, and the comparison is kept as a test. | A saved picture with parts missing | short |
 | 48 | **Long and odd names** on every page and chart: the longest teams, two players with one surname, accents, apostrophes. | Names running over things | medium |
 | 49 | **Browser zoom from 80% to 150%** and Windows' own 125% and 150%. | A layout that falls apart when zoomed | medium |
 | 50 | **Edge and Firefox,** not only Chrome (on GitHub's Windows machines). | Something only one browser gets wrong | medium |
@@ -88,7 +88,7 @@ check that catches its whole kind on every page, on Windows too.
 
 | No. | What it does | What it catches | Size |
 |---|---|---|---|
-| 52 ⭐ | **Every sentence on every page** collected and read: plurals, "a" or "an", doubled words, blanks, British spelling. | Bad English, "None", "1 matches" | long |
+| 52 ⭐ | **Every sentence on every page** collected and read: plurals, "a" or "an", doubled words, blanks, British spelling. Begun on 23 December on 56 one-match careers: "1 matches" and the like in 44 places, fixed. | Bad English, "None", "1 matches" | long |
 | 53 ⭐ | **Words against numbers.** Every number in a sentence compared with the chart or table beside it. | A sentence that says something else than the chart | medium |
 | 54 | **All features, What's new, the tour and every ⓘ note** against what is really on the site. | Help that's out of date | short |
 

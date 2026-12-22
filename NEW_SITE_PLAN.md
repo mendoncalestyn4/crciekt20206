@@ -2099,6 +2099,18 @@ and Rivalries; Stat by stat already had it.
 their innings number; never published); the TV graphic's style shared a short name with the site's tables and pushed
 their columns out of line (renamed, and `tests/test_styles.py` catches the whole kind); badges and tags under 12 pixels.
 
+Older ones the last checks turned up on 23 December, each with a check for its whole kind:
+- **"Save picture"** broke titles and names over two lines at the site's 90% ("by 87 / runs") and left out what the style
+  sheet draws. The copy is now laid out at the page's own size. `test_a_saved_picture_is_the_tile_as_it_looks` lays each
+  saved tile over the page itself (every chart tile of thirteen pages and tabs, at two sizes; the rest in the weekly run).
+- **"1 matches", "1 wickets", "1 stands"** in 44 places on a career's first matches: one shared rule (`counted` on the server,
+  `plural` on the pages). `tests/test_small_careers.py` reads every answer of tiny careers; weekly, every test scorecard as
+  a career of its own (all 56 clean).
+- **"T20Is games"** in six sentences, now "T20I games" (`as_word`).
+- A team page's **extras tile** couldn't be worked out while nobody had given an extra away yet.
+- The scoreboards' sum left out draws; the battery's "75% of the last 5 won" says "3 won, 1 lost, 1 drawn in the last 5
+  (75%)", as the share is wins against defeats.
+
 **Still to do:**
 1. The deep checks: the owner chooses from `design/CHECK_LIST.md` (61 kinds).
 2. The features: the owner chooses from `design/FEATURE_IDEAS.md`.

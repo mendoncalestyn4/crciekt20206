@@ -34,4 +34,11 @@ Where the lines live (how it was built, 17 November):
   match-winners, the series score) keep theirs under their own `lines` key (`record_lines` and `runs_lines` for the
   season ring and the runs of results), because `best` already means something else there; the page passes
   `{...x.lines}`.
-- Tests: `tests/test_chart_lines_players.py` and `tests/test_chart_lines_pages.py`.
+- The 15 picked charts (22 December): the form battery's lines are `form_lines` on My team's answer (`server/myteam.py`);
+  the end-of-series graphic's are under the series' `tv` key (`series_of` in `server/styleguide.py`); the match page's
+  partnerships, race and how-they-got-out ones are `two_sides` (`server/matchpage.py`); the rank race's sit on `race`,
+  the podium's on `bars` (`server/leaderspage.py`), and the two new Insights tabs' on the tab's own answer.
+- A sentence that counts goes through `counted` (server) or `plural` (pages): "1 match", "2 matches"; a format in front
+  of another word through `as_word`: "T20I games".
+- Tests: `tests/test_chart_lines_players.py`, `tests/test_chart_lines_pages.py`, `tests/test_picked_charts.py`, and
+  `tests/test_small_careers.py` for the wording on a career's first matches.

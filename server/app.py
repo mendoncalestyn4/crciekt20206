@@ -1343,7 +1343,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                                        "/api/statbystat?disc=Bowling", "/api/records",
                                        "/api/rankings", "/api/rankings?what=bowling", "/api/rankings?what=all-round",
                                        "/api/hall", "/api/hall?tab=Firsts", "/api/insights",
-                                       "/api/insights?tab=Score%20to%20aim%20for", "/api/analytics",
+                                       "/api/insights?tab=Score%20to%20aim%20for", "/api/insights?tab=Month%20by%20month",
+                                       "/api/insights?tab=Next%20landmark", "/api/analytics",
                                        "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders")]
         # every competition, and each of its seasons: the parts every player's page there shares, worked out through
         # its top run-scorer's page there, so the first player you open in any competition or season is quick too
