@@ -25,14 +25,14 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
   about a player are really true.
 - **On your save:** the regular batters' pages have 2,029 "best at…" lines. Only 100 of them (4.9%) are more than luck,
   and luck alone would give 5%. Once an opponent's strength is taken into account, no batter or bowler really has a
-  favourite opponent. What **is** real: how good a player is overall, how fast he starts, and a small home advantage in ODIs.
+  favourite opponent. What **is** real: how good a player is overall, how fast they start, and a small home advantage in ODIs.
 - **Where:** player pages, the opponent preview, Stories.
 
 ### N2 · Wins added (medium) ⭐
-- **What it does:** one number for every player: how many extra wins his batting and bowling have given his side, against a
+- **What it does:** one number for every player: how many extra wins their batting and bowling have given their side, against a
   usual player in the same position.
 - **How it helps:** batters, bowlers and all-rounders on one scale at last, for a match, a season or a whole career. The
-  answer to "who is really worth his place?".
+  answer to "who is really worth their place?".
 - **On your save:** it adds up: a side's players together match what the side really won (9 out of 10 on a scale where 10 is
   perfect). About 193 runs above the usual are worth one win in Tests, 150 in ODIs, 118 in T20Is. England's most valuable
   Test player ever: C Simmons, +17.3 wins in 145 Tests. Last two seasons in Tests: J Bethell +2.4 in only 10 games;
@@ -83,7 +83,7 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 - **Where:** My team, the team page (How they win), and a line on each match.
 
 ### N8 · Succession plan (medium)
-- **What it does:** who is near the end of his career, how likely each is to play another season, and who is next in line for
+- **What it does:** who is near the end of their career, how likely each is to play another season, and who is next in line for
   each job.
 - **How it helps:** you blood the next player before the old one goes, not after.
 - **On your save:** players carry on 94–98% of the time each season up to their 7th, 89% from the 8th to the 10th, and 78% after
@@ -165,11 +165,11 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
   normal; only 15% were still in it. One run of career average tells you about seven times as much as one run of recent form.
 
 ### B3 · Who gets whom out: only the real ones (small) ⭐
-- **Now:** "has got him out 6 times", with no word on how often they met.
+- **Now:** "has got them out 6 times", with no word on how often they met.
 - **Better:** shows how many times you would expect, and marks only the pairs beyond luck.
 - **How it helps:** you bowl the right bowler at the right batter instead of chasing a coincidence.
 - **On your save:** in Tests 118 pairs look like bunnies, and luck alone would make 110. In T20Is they are real more often: 34 against
-  17 by luck. D Hall has got S Banerjee out 5 times in 14 T20I meetings, when about 2.6 would be usual.
+  17 by luck. D Hall has got S Banerjee out 5 times in 14 T20I meetings, when 2 or 3 would be usual.
 
 ### B4 · Best pairs to bat together (small)
 - **Now:** Planner → Partnerships lists pairs by how many runs they have added.
@@ -187,7 +187,7 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 ### B6 · Plus or minus beside every name on the scorecard (small) ⭐
 - **Now:** runs, balls, fours, sixes, strike rate.
 - **Better:** also how far above or below the usual for that batting position, and for bowlers the runs they saved.
-- **How it helps:** you see at once who did more than his job. A 20 at no. 8 can be worth more than a 30 at no. 3.
+- **How it helps:** you see at once who did more than their job. A 20 at no. 8 can be worth more than a 30 at no. 3.
 - **On your save (your last T20I):** R Hardwick +16, F Birch +6; R Maloney −23, A Miller −18, M Rendell −14.
 
 ### B7 · Scouting that checks itself (medium)
@@ -219,7 +219,7 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 - **Better:** one list of who scores when the side is in trouble. That one is real: it comes out the same in both halves of their
   innings.
 - **How it helps:** who to have at the crease at 30 for 3.
-- **On your save:** in trouble, E Mumba makes 180% of his usual in Tests, K Malhotra 187% in ODIs, T Mills 155% in T20Is.
+- **On your save:** in trouble, E Mumba makes 180% of their usual in Tests, K Malhotra 187% in ODIs, T Mills 155% in T20Is.
 
 ---
 
