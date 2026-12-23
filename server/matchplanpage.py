@@ -10,12 +10,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from ccstats import knocking as KN
 from ccstats import matchplan as MP
 from ccstats import preview as PV
+from ccstats import worth as WO
 from ccstats.stats import counted, ordinal, poss
 
+from . import round9 as R9
 from .cache import aim_fits, kept
-from .teampage import _n, fmt, signed, table
+from .teampage import _n, fmt, table
 
 WHERE = {"home": "Home", "away": "Away", "neutral": "Neutral"}
 
@@ -336,18 +339,12 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
     def new_faces():
         if not me or not one:
             return None
-        from . import round9 as R9
         return kept(career, ("mp_new_faces", tuple(ids), me, opp), lambda: R9.new_faces(career, ids, me, opp))
     part("new_faces", new_faces)
 
     # ---- 12. a suggested XI
     part("suggested", lambda: suggested(career, ids, me, opp))
     return out
-
-
-def _worth(v: float) -> str:
-    """"+4.1", "-2.0"; nothing either way without a sign."""
-    return "0.0" if abs(v) < 0.05 else signed(v, 1)
 
 
 def suggested(career, ids, me: str, opp: str) -> dict:
@@ -368,10 +365,15 @@ def suggested(career, ids, me: str, opp: str) -> dict:
     for v in ("home", "away", "neutral"):
         a, b = (WP.predict(career, ids, me, opp, v, xi=e) for e in (names, None))
         if a.get("elevens"):
-            worth = {r["player"]: r["worth"] for r in a["elevens"]["mine"]["rows"]}
+            worth = {r["player"]: r for r in a["elevens"]["mine"]["rows"]}
             chance[WHERE[v]] = dict(win=a["win"], last=b["win"], moved=a["win"] - b["win"])
-    rows = [[r["no"], r["player"], r["role"], r["bat"] or "–", r["bowl"] or "–"] + ([_worth(worth.get(r["player"], 0.0))] if worth else []) for r in x["xi"]]
-    t = table(["No.", "Player", "Role", "Batting here", "Bowling here"] + (["Worth to the side"] if worth else []), rows, num={0, 5} if worth else {0})
+    book = WO.book(career, secs[0])
+
+    def value(p):
+        w, r = worth.get(p), book["rows"].get(p)
+        return R9.worth_said(KN.job_of(book["u"], r) if r is not None else "bat", w["bat"], w["bowl"]) if w else "–"
+    rows = [[r["no"], r["player"], r["role"], r["bat"] or "–", r["bowl"] or "–"] + ([value(r["player"])] if worth else []) for r in x["xi"]]
+    t = table(["No.", "Player", "Role", "Batting here", "Bowling here"] + (["Worth to the side"] if worth else []), rows, num={0})
     sh, multi = x["shape"], MP.kind_of(career, ids) == "multi"
     return dict(none="", table=t, chance=chance or None, section=secs[0], new_ball=[n["player"] for n in x["new_ball"]],
                 openers=[r["player"] for r in x["xi"] if r["role"] == "opener"],
@@ -380,7 +382,7 @@ def suggested(career, ids, me: str, opp: str) -> dict:
                       + ". Picked from your side as it is now (your last series, or last 5 games; the rest of those games only to fill a gap) on their whole record here (batting on "
                       + ("average" if multi else "average × strike rate") + ", bowling as in the tables above), then "
                       "put in batting order: the openers, the rest by where they usually bat. New ball: the two of them "
-                      "who took it most." + (" Worth to the side: runs a match against a usual player in the same place." if worth else "")))
+                      "who took it most." + (" Worth to the side: in runs a match against a usual player in the same place, a batter by what they add, a bowler by what they save." if worth else "")))
 
 
 def weak_spots(career, ids, me: str) -> list[str]:
@@ -457,7 +459,6 @@ def selection_messages(career, sched: list, team: str) -> list[dict]:
     pr = MP.must_prove(career, ids, team)
     if len(pr):
         bits.append(f"Must prove themselves: {', '.join(pr.player)}.")
-    from . import round9 as R9
     slump = R9.slump_line(career, section, team, set(names) | last)       # round 9: what usually follows a slump
     if slump:
         bits.append(slump)

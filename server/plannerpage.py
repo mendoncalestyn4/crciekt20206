@@ -4,8 +4,10 @@ partnerships work. Every number comes from the same engine functions with the sa
 
 from __future__ import annotations
 
+from ccstats import knocking as KN
 from ccstats import players as PL
 from ccstats import preview as PV
+from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
 from ccstats.stats import Scope
 
@@ -178,14 +180,20 @@ def _bowling(career, ids, team, section, picked) -> dict:
 
 def _knocking(career, ids, team, section, picked) -> dict:
     out, part = _parts()
-    part("door", lambda: R9.knocking(career, section, team, tuple(ids), picked))      # round 9: names that can be trusted
+    part("door", lambda: R9.knocking(career, section, team))      # round 9: names that can be trusted, for the side as it is now
 
     def kn_():
-        kn = PL.knocking(career, ids, team)
+        # (the season picked as it was; else the side's last two seasons, and only those still playing: 23 December, the
+        # list for all seasons named players last seen eight years before)
+        kn = PL.knocking(career, ids if picked else KN.lately(career, team, section), team)
+        if not picked:
+            kn = kn[kn.player.isin(SP.playing(career, section, team))]
+        when = "the season picked" if picked else "the last two seasons"
         if kn.empty:
-            return dict(none="Nobody on the fringes is outscoring the regulars right now.")
+            return dict(none=f"Nobody on the fringe {'did' if picked else 'has done'} better than the regulars in {when}.")
         t = table(["Player", "Mat", "Why"], [[r.player, int(r.games), r.why] for r in kn.itertuples()], num={1})
-        t["note"] = "Their plain averages, so a good game or two can put someone here: the list above is the one to trust."
+        t["note"] = (f"Played for {team} in under 40% of their matches in {when} and did better than the regulars when they did. These are plain averages, so a good game or two can put someone here: "
+                     "the list above is the one to trust.")
         return t
     part("knocking", kn_)
     return out

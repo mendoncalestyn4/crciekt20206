@@ -1,33 +1,52 @@
-"""Knocking on the door, trusted (round 9, B10; the owner's pick of 23 December): who outside the side would do better than
-the weakest regular in the same job.
+"""Knocking on the door, trusted (round 9, B10; the owner's pick of 23 December): who would do better than somebody in the
+side at the same job.
 
 The old list compared a player's plain average with the regulars', so two good games were enough to be on it. Here everyone
 is judged on what to expect of them (ccstats/worth.py): their record pulled towards the usual while it's short, and
 someone new to this level on what their other cricket says. So a name on the list is one worth picking.
 
-Two kinds of names: on the fringe (they've played for the side here lately, in under 40% of its games, and still play) and
-from outside it (players the Scouting page says can be picked, with enough cricket behind them). Each is set against the
-weakest regular doing the same job, in runs a match."""
+**In the team, and out of it** (the owner, 23 December: "confusing which one is in the team and which one should replace
+him"). The team is the side's last eleven, nothing vaguer. Everybody else still playing (ccstats/stillplaying.py) can
+knock: whoever has played for the side here in its last two seasons, and players from outside it (those the Scouting page
+says can be picked, with enough cricket behind them).
+
+**Like for like.** Everybody is set against somebody in the eleven whose place they could take, as the Scouting page has it:
+an opener for an opener, a bowler for a bowler, a keeper for a keeper, a spinner for a spinner (`can_take`). What the
+change is worth is the difference between the two elevens (worth.eleven), with the bat and with the ball apart, so this page
+and the XI lab always give the same answer. One man, one place: the biggest gain is given first, and somebody who'd help in
+several places is named where they'd help most.
+
+**Each in their own terms** (the owner, 23 December: "I can see Bumrah, a bowler, with one column being runs in a match"):
+a bowler by wickets and the runs given away, a batter by runs, an all-rounder by both."""
 
 from __future__ import annotations
 
-import pandas as pd
-
 from . import scouting as SC
+from . import stillplaying as SP
 from . import worth as W
 
-SHARE = 0.40         # games in the side to be a regular
-LEAST = 3            # games to be one, when the side has played only a few
-STILL = 365          # days since their last match anywhere: still playing
 LEVEL = {"multi": 2.0, "one": 0.7, "t20": 0.5}      # runs a match under which two players are as good as each other
+LEAST = 3            # innings or matches bowled in, here and elsewhere, before a name is worth putting forward
+BATS = 0.6           # an all-rounder's average against the usual of the top seven, at least (as the Scouting page's roles)
+TAKES = dict(SC.FITS, Bowler={"Bowler", "All-rounder"})      # whose place each role can take (a bowler's: on their bowling)
 
 
-def job_of(r) -> str:
-    """"both", "bowl" or "bat": what a player (a row of worth.levels) is in a side for."""
-    return ("both" if r.place <= 7 else "bowl") if r.bowls else "bat"
+def role_of(u: dict, r) -> str:
+    """What a player (a row of worth.levels; `u`: worth.usual) is in a side for, as the Scouting page names it, from where they
+    bat and whether they bowl (somebody who never bowls and bats at no. 8 or lower keeps wicket, nearly always)."""
+    if r.bowls:
+        return "All-rounder" if r.place <= 7.5 and r.avg >= BATS * float(u["slot"].avg.loc[1:7].mean()) else "Bowler"
+    return ("Opener" if r.place <= 2.5 else "Top order" if r.place <= 3 else "Middle order" if r.place <= 5 else
+            "Lower order" if u["kind"] == "multi" or r.place > 7.5 else "Finisher")
 
 
-def _score(r, job: str) -> float:
+def job_of(u: dict, r) -> str:
+    """"both", "bowl" or "bat": what they're judged on."""
+    return SC._job(role_of(u, r))
+
+
+def score(r, job: str) -> float:
+    """Runs a match better than the usual player at the job, in the place they bat in."""
     return r.bat_all if job == "bat" else r.bowl_all if job == "bowl" else r.bat_all + r.bowl_all
 
 
@@ -38,52 +57,125 @@ def said(r, job: str, kind: str) -> str:
     return bat if job == "bat" else bowl if job == "bowl" else f"{bat}; {bowl}"
 
 
-def look(career, ids, team: str, section: str, top: int = 12) -> dict:
-    """{rows, regulars, kind, games}: `rows` best first: {player, where ("" for the side's own fringe, else the side
-    they play for), job, games, of (the side's games), here (innings and spells here in the career), other (matches of
-    this kind elsewhere), expect (in words), against (the weakest regular in that job), theirs (in words), runs (a
-    match better)}; `regulars`: {job: {player, expect}} the weakest in each."""
-    ids = set(ids)
-    m = career.matches[career.matches.match_id.isin(ids)]
-    mine = set(m[(m.home == team) | (m.away == team)].match_id)
-    kind = W._kind(career, section)
-    out = dict(rows=[], regulars={}, kind=kind, games=len(mine))
-    if not mine:
-        return out
-    L = W.levels(career, section)
-    b = career.batting[career.batting.match_id.isin(mine) & (career.batting.team == team)]
-    games = b.groupby("player").match_id.nunique()
-    share = games / len(mine)
-    regular = [p for p in games.index if share[p] >= SHARE and games[p] >= min(LEAST, len(mine)) and p in L.index]
-    weakest: dict = {}
-    for p in regular:
-        r = L.loc[p]
-        j = job_of(r)
-        if j not in weakest or _score(r, j) < _score(L.loc[weakest[j]], j):
-            weakest[j] = p
-    out["regulars"] = {j: dict(player=p, expect=said(L.loc[p], j, kind)) for j, p in weakest.items()}
-    when = dict(zip(career.matches.match_id, career.matches.date))
-    seen = career.batting.assign(_d=career.batting.match_id.map(when)).groupby("player")._d.max()
-    still = career.matches.date.max() - pd.Timedelta(days=STILL)
+def expect(u: dict, r) -> dict:
+    """What to expect of a player here, in numbers: average, strike rate, bowling average, economy, and in a main bowler's
+    share of the overs the wickets and the runs given away a match."""
+    return dict(avg=float(r.avg), sr=float(r.rpb * 100), bowl_avg=float(r.bowl_avg), econ=float(r.bowl_rpb * 6), wkts=float(r.wpb * u["balls"]), given=float(r.bowl_rpb * u["balls"]))
 
-    def add(p, where):
-        r = L.loc[p]
-        j = job_of(r)
-        if j not in weakest or p in regular:
-            return
-        me = L.loc[weakest[j]]
-        gain = float(_score(r, j) - _score(me, j))
-        if gain >= LEVEL[kind]:
-            out["rows"].append(dict(player=p, where=where, job=j, games=int(games.get(p, 0)), of=len(mine), inns=int(r.inns), spells=int(r.spells),
-                                    other=int(r.other), new=bool(r.new), expect=said(r, j, kind), against=weakest[j], theirs=said(me, j, kind), runs=gain))
-    for p in games.index:
-        if p not in regular and p in L.index and seen.get(p, still) >= still:
-            add(p, "")
+
+def lately(career, team: str, section: str):
+    """The ids of the side's matches in its last two seasons here, as played."""
+    from .records import by_played
+    m = career.matches
+    order = by_played(career, m[(m.section == section) & ((m.home == team) | (m.away == team))])
+    return order[order.season.isin(list(dict.fromkeys(order.season[::-1]))[:SC.SEASONS])].match_id
+
+
+def pool(career, section: str, team: str) -> tuple[dict, dict]:
+    """(whoever has played for the side here in its last two seasons and still plays, and how many of its matches, those who
+    could come in from outside and the side each plays for): the names the page and the XI lab choose from."""
+    from .keep import on_career
+
+    def make():
+        L, u = W.levels(career, section), W.usual(career, section)
+        ids = set(lately(career, team, section))
+        b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
+        ok = SP.playing(career, section, team)
+        games = b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable")
+        own = {p: int(n) for p, n in games.items() if p in ok and p in L.index}
+        away: dict = {}
+        if section in SC.sections(career).index:
+            c = SC.candidates(career, team, section)
+            for p, r in (c.iterrows() if len(c) else ()):
+                if p not in games.index and p in L.index and SC._enough(r, job_of(u, L.loc[p])):
+                    away[p] = r["side"] if isinstance(r["side"], str) else ""
+        return own, away
+    return on_career(career, ("knocking_pool", section, team), make)
+
+
+def known(r, role: str) -> bool:
+    """Whether there's enough to go by to put a name forward: LEAST innings (or matches bowled in), here and elsewhere."""
+    return min([r.inns] * (role != "Bowler") + [r.spells] * (role in ("Bowler", "All-rounder"))) + r.other >= LEAST
+
+
+def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]:
+    """The changes to an eleven that would make it stronger, the most to gain first: {player (who goes out), role, job, keeps
+    (the only keeper), best, rows}; `rows`: everybody of `names` who'd do better there, best first: {player, role, keeps, bat,
+    bowl, gain (runs a match: with the bat, with the ball, together)}; `best`: the one named for the place, nobody named twice.
+
+    Better means at the job itself: a bowler's place goes only to somebody who bowls better, a batter's only to a better
+    batter, an all-rounder's to somebody better on the whole and worse at neither (23 December: a bowler was to go for
+    another who gave more away, because the other bats better). The rest of what they do counts in how much. Only an eleven
+    short of bowlers may have one in for a batter, and one with no keeper somebody who keeps."""
+    bk = W.book(career, section)
+    u, rows = bk["u"], bk["rows"]
+    keepers, spinners = SC._keepers(career), SC._spinners(career)
+    role = {p: role_of(u, rows[p]) for p in dict.fromkeys(list(xi) + list(names)) if p in rows}
+    behind = [p for p in xi if p in keepers]
+    was = W.eleven(bk, xi)
+    short, least = was["bowlers"] < u["main"], LEVEL[u["kind"]]
+
+    def better(p, q, bat, bowl) -> bool:
+        """Whether p, in q's place, does q's job better."""
+        if bat + bowl < least or (behind == [q] and p not in keepers):
+            return False
+        if role[p] in TAKES.get(role[q], ()):
+            job = SC._job(role[q])
+            if job != "bat" and q in spinners and p not in spinners:
+                return False
+            return bat >= least if job == "bat" else bowl >= least if job == "bowl" else min(bat, bowl) > -least
+        return bool(short and rows[p].bowls and not rows[q].bowls) or bool(not behind and p in keepers and not rows[q].bowls)
+    places, pairs = {}, []
+    for k, q in enumerate(xi):
+        if q not in role:
+            continue
+        got = []
+        for p in names:
+            if p in xi or p not in role or not known(rows[p], role[p]):
+                continue
+            new = W.eleven(bk, list(xi[:k]) + [p] + list(xi[k + 1:]))
+            bat, bowl = float(new["batting"] - was["batting"]), float(new["bowling"] - was["bowling"])
+            if better(p, q, bat, bowl):
+                got.append(dict(player=p, role=role[p], keeps=p in keepers, bat=bat, bowl=bowl, gain=bat + bowl))
+        if got:
+            got.sort(key=lambda r: (-r["gain"], r["player"]))
+            places[q] = dict(player=q, role=role[q], job=SC._job(role[q]), keeps=behind == [q], best=None, rows=got)
+            pairs += [(-r["gain"], k, r["player"], q) for r in got]
+    used: set = set()
+    for _, _, p, q in sorted(pairs):
+        if places[q]["best"] is None and p not in used:
+            places[q]["best"] = p
+            used.add(p)
+            if rows[p].bowls and role[p] not in TAKES.get(role[q], ()):
+                places[q]["job"] = "both"            # (a bowler in for a batter: judged on both)
+    out = [x for x in places.values() if x["best"]]
+    worth = lambda x: next(r["gain"] for r in x["rows"] if r["player"] == x["best"])   # noqa: E731
+    return sorted(out, key=lambda x: (-worth(x), x["player"]))
+
+
+def look(career, team: str, section: str, top: int = 6) -> dict:
+    """{places, kind, games (the side's in its last two seasons here), day, quiet}: `places`: `changes` to the side's last
+    eleven, with what to expect of everybody: each place and row also has now (`expect`), games (of those), of, inns,
+    spells, here (matches here in the career), other (matches of this kind elsewhere), new; and a row `where` ("" for
+    somebody who has played for the side lately, else the side they play for). `rows`: the one named first, then the next
+    best, `top` in all, `more` how many others."""
+    kind, ids = W._kind(career, section), lately(career, team, section)
+    out = dict(places=[], kind=kind, games=len(ids), day=None, quiet="")
+    if not len(ids):
+        return out
+    out["day"] = SP.day_of(career, section, team)
     if section in SC.sections(career).index:
-        pool = SC.candidates(career, team, section)
-        for p, c in (pool.iterrows() if len(pool) else ()):
-            if p not in games.index and p in L.index and SC._enough(c, {"both": "both", "bowl": "bowl", "bat": "bat"}[job_of(L.loc[p])]):
-                add(p, c["side"] if isinstance(c["side"], str) else "elsewhere")
-    out["rows"].sort(key=lambda r: (-r["runs"], r["player"]))
-    out["rows"] = out["rows"][:top]
+        out["quiet"] = SC.quiet(career, team, section)
+    L, u = W.levels(career, section), W.usual(career, section)
+    xi = (W.xis(career, section, team, 1) or [[]])[-1]
+    own, away = pool(career, section, team)
+    b = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.team == team)]
+    games = b.groupby("player").match_id.nunique()
+
+    def about(p):
+        r = L.loc[p]
+        return dict(now=expect(u, r), games=int(games.get(p, 0)), of=len(ids), inns=int(r.inns), spells=int(r.spells), here=int(r.games), other=int(r.other), new=bool(r.new))
+    for x in changes(career, section, team, xi, list(own) + list(away)):
+        rows = sorted(x["rows"], key=lambda r: (r["player"] != x["best"], -r["gain"], r["player"]))
+        out["places"].append(dict(x, **about(x["player"]), more=max(len(rows) - top, 0), rows=[dict(r, **about(r["player"]), where=away.get(r["player"], "")) for r in rows[:top]]))
     return out

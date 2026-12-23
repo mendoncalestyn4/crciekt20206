@@ -1,9 +1,9 @@
 // Round 9, the owner's 19 picks of 23 December (design/ROUND9_CHECKLIST.md): the parts the pages show them with. Every
 // number comes from the server (server/round9.py, server/xilab.py); this only draws it.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
-import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
+import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type DoorChange, type DoorT, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
   type PairsT, type ScoutCheckT, type SinceCupT, type SlumpsT, type StretchesT, type XRayT } from "../api";
 import { cap, f1, f2, fmtOf, ord, plural, rnd } from "../format";
 import { useShell } from "../shell/Shell";
@@ -378,4 +378,40 @@ export function ScoutCheck({ c }: { c: ScoutCheckT }) {
           <span className="pr-b"><i style={{ width: `${(b.average / most) * 100}%` }} /><u style={{ left: `${(b.usual / most) * 100}%` }} /></span><b className="nm" style={{ fontSize: 22 }}>{f1(b.average)}</b><small>usual {f1(b.usual)}</small></div>); })}</div>
       <Explain {...three(c.starts)} /></div>}
     {c.mine && <div style={{ marginTop: 14 }}><div className="k3">Your call-ups, one by one</div><Grid t={c.mine} />{c.mine.note && <div className="note">{c.mine.note}</div>}</div>}</>);
+}
+
+// --------------------------------------------------------------------------- B10 · knocking on the door
+/** The two sides of a change, wherever one is shown: out of the team (left), into it (right). */
+export function InOut({ way, children }: { way: "out" | "in"; children?: ReactNode }) {
+  const t = useTheme(), on = under(t.win);
+  return <span className={`io ${way}`} style={way === "in" ? { background: on, color: inkOn(on) } : undefined}><b>{way === "out" ? "▼ Out" : "▲ In"}</b>{children && <span>{children}</span>}</span>;
+}
+
+/** One change as a card (the owner, 23 December: "which one is in the team and which one should replace him, make that easier"): the one in the last eleven on the left, the one
+ *  who should come in on the right, their figures between them with the better of each pair lit, and what the change would do in one line. */
+function Change({ p, team, lab }: { p: DoorChange; team: string; lab: string }) {
+  const t = useTheme(), good = under(t.win), lit = { background: good, color: inkOn(good) };
+  return (
+    <div className="ch">
+      <div className="ch-h">
+        <div><InOut way="out">in the team now</InOut><span className="ch-n"><Logo team={team} size={34} exact /><PName p={p.player} px={30} /></span><small>{p.role}</small><small>{p.lately}</small></div>
+        <span className="ch-k"><b>{p.kind}</b><i aria-hidden="true">→</i></span>
+        <div className="r"><InOut way="in">should replace them</InOut><span className="ch-n"><PName p={p.into.player} px={30} /><Logo team={p.into.side} size={34} exact /></span><small>{p.into.role}</small><small>{p.into.lately}</small></div>
+      </div>
+      <div className="ch-t">{p.tape.map((x) => <div key={x.label}><b style={x.better === "out" ? lit : undefined}>{x.out}</b><span>{x.label}</span><b style={x.better === "in" ? lit : undefined}>{x.into}</b></div>)}</div>
+      <div className="ch-w"><T>{p.into.player}</T> would {p.gain}. <Link className="lk" to={lab}>Try it in the XI lab →</Link></div>
+      {p.others.length > 0 && <div className="ch-o"><b>Also better in <T>{p.player}</T>'s place, in runs a match:</b> {p.others.map((o, i) => <span key={o.player}>{i ? " · " : ""}<T>{o.player}</T> {f1(o.gain)}</span>)}{p.more > 0 && ` · and ${plural(p.more, "other")}`}</div>}
+      <details className="more"><summary>All the figures, and how much cricket they rest on</summary><Grid t={p.table} /></details>
+    </div>
+  );
+}
+
+/** Who should come in, and for whom: a card for each change, the most to gain first. */
+export function DoorChanges({ d, team, section, nation }: { d: DoorT; team: string; section: string; nation: string | null }) {
+  const lab = (xi: string) => `/teams/planner?tab=XI lab&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}&xi=${encodeURIComponent(xi)}${nat(nation)}`;
+  return (<>
+    {d.none ? <div className="plain"><T>{d.none}</T></div> : <div className="plain">{d.say}</div>}
+    {d.changes && <div className="chs">{d.changes.map((p) => <Change key={p.player} p={p} team={team} lab={lab(p.swap)} />)}</div>}
+    {d.quiet && <div className="note">{d.quiet}</div>}
+    {!d.none && <Explain {...three(d)} />}</>);
 }

@@ -13,18 +13,20 @@ both, a run more of domestic first-class average was worth 0.06 of a run in Test
 usual: 91% of it over their first ten innings in Tests, 85% in T20Is (`start`).
 
 **Players who do both.** A regular bowler who bats high isn't as good a bowler as a specialist (in the owner's Tests they
-average 46 with the ball from the top five and 41 from nos. 6 and 7, against 33 for all regular bowlers), and in short
-cricket not quite as good a batter as the others in those places. So the usual somebody starts from is that of players who
-do the same job from the same part of the order (`BANDS`).
+average 38 with the ball from nos. 6 and 7, against 33 for all regular bowlers; in T20Is 24, and 26 from the top five,
+against 23), and in short cricket not quite as good a batter as the others in those places (about nine tenths, from the top
+five). So the usual somebody starts from is that of players who do the same job from the same part of the order (`BANDS`).
 
 **In runs a match.** A batter is worth what they'd score above the usual batter in that place in the order, off the
 balls (in multi-day cricket: for the times out) that place usually gets, a wicket kept counting at what a wicket is worth.
-A side's five main bowlers share the overs evenly; each is worth the runs they'd save against the usual bowler. A side
-one bowler short gets those overs from a part-timer, at what part-timers usually give away.
+A side's main bowlers (five in short cricket, four in multi-day: `MAIN`) share the overs evenly; each is worth the runs
+they'd save against the usual regular bowler. A side one bowler short gets those overs from a part-timer, at what
+part-timers usually give away. Who is a bowler: the site's own rule for a role, by the balls bowled a match (`_regular`).
 
 An eleven's strength is the sum. How many points of win chance a run a match is worth comes from how far apart the two
-sides finish in this competition (`points_a_run`): one more run a match is worth 0.16 points in a Test, 0.5 in an ODI and
-0.7 in a T20I on the owner's save, and the strength of the two elevens has gone with winning at just that rate or more.
+sides finish in this competition, weighed by what a stronger or weaker eleven than usual has really been worth in its
+results (`points_a_run`): on the owner's save one more run a match is worth 0.05 points in a Test, 0.29 in an ODI and 0.66
+in a T20I.
 The team ratings already know how good a side usually is, so the predicted result adds only how much better or worse
 this eleven is than the ones that earned the rating (`usual_strength`)."""
 
@@ -33,6 +35,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .analysis import BOWLER_BALLS
 from .batorball import COST
 from .stats import KIND
 
@@ -46,8 +49,11 @@ RECORD = dict(avg=15, rate=400, bowl=25, econ=600)      # dismissals, balls face
 CARRY_MIN = 30           # players with a record at both before a career's own carry-over counts
 START = {"multi": 0.91, "one": 0.93, "t20": 0.85}       # a new batter's first ten innings against the usual (the owner's save)
 START_INNS, START_MIN = 10, 200      # those ten innings; how many of new batters' innings a career needs for its own figure
-MAIN = 5                 # a side's main bowlers
-PART = 1 / 3             # bowled in fewer than this share of their matches: a part-timer
+MAIN = {"multi": (4, 0.24), "one": (5, 0.20), "t20": (5, 0.20)}   # a side's main bowlers and how much of the bowling each does: this
+#                              is how sides pick in the owner's career (84% of Test elevens have four regular bowlers, who bowl 96%
+#                              of the overs, and 85% of one-day and T20 elevens five, who bowl 99%; a side one short has the others
+#                              bowl about a fifth)
+FEW = 2                  # matches' worth of what a player does elsewhere, in saying whether they bowl here
 PART_DEARER = (1.25, 1.10)   # a part-timer's average and economy against the regulars', at least (they're only ever brought
 #                              on when it suits, so their own few overs flatter them)
 ORDER = range(1, 12)
@@ -64,6 +70,13 @@ def _kind(career, section: str) -> str:
 
 
 SUMS = ["r", "b", "o", "inns", "wr", "wb", "ww", "spells", "games"]
+
+
+def _regular(d: pd.DataFrame, kind: str) -> pd.Series:
+    """Who's a regular bowler: enough balls a match, by the site's own rule for a player's role (10 overs in a multi-day
+    match, 4 in a one-day game, an over and a half in a T20). Everybody else who bowls is a part-timer (23 December:
+    counted by how often they bowled at all, an opener with an over or two in most Tests was a bowler)."""
+    return d.wb >= BOWLER_BALLS[kind] * d.games.clip(lower=1)
 
 
 def _kept(career, name: str, section: str, make):
@@ -128,8 +141,8 @@ def _usual(career, section: str) -> dict:
     place = pd.DataFrame(dict(avg=q.r / q.o.replace(0, np.nan), rpb=q.r / q.b.replace(0, np.nan), opb=q.o / q.b.replace(0, np.nan))).reindex(ORDER)
     # (a place nobody has filled yet, on a career's first matches: like its neighbours)
     slot, place = slot.interpolate(limit_direction="both"), place.interpolate(limit_direction="both")
-    reg = tot[tot.spells >= PART * tot.games]
-    part = tot[(tot.spells > 0) & (tot.spells < PART * tot.games)]
+    is_reg = _regular(tot, _kind(career, section))
+    reg, part = tot[is_reg], tot[(tot.spells > 0) & ~is_reg]
 
     def bowl(d):
         r, n, w = d.wr.sum(), d.wb.sum(), d.ww.sum()
@@ -159,8 +172,9 @@ def _usual(career, section: str) -> dict:
         of[k] = dict(avg=ba, rpb=br, wpb=br / ba, bat=float((g.r.sum() + top) / (want + top)) if o else 1.0, pace=float((g.r.sum() + fast) / (quick + fast)) if o else 1.0)
     bowls = pd.DataFrame({c: band.map(lambda k, c=c: of[k][c]) for c in ("avg", "rpb", "wpb", "bat", "pace")}, index=ORDER)
     bat = dict(avg=tot.r.sum() / max(tot.o.sum(), 1), rpb=tot.r.sum() / max(tot.b.sum(), 1), opb=tot.o.sum() / max(tot.b.sum(), 1))
+    main, share = MAIN[_kind(career, section)]
     return dict(kind=_kind(career, section), matches=len(ids), slot=slot.fillna(bat), place=place.fillna(bat), bowl=every, regular=regular, part=parts, bowls=bowls,
-                balls=every["balls"] / sides / MAIN, wickets=tot.ww.sum() / sides / MAIN)
+                main=main, balls=every["balls"] / sides * share, wickets=tot.ww.sum() / sides * share)
 
 
 def _start(u: dict, at: pd.Series, reg: pd.Series) -> dict:
@@ -194,7 +208,7 @@ def _elsewhere(career, section: str) -> pd.DataFrame:
             u = usual(career, s)
             d = _here(career, s)
             at = d.place.round().clip(1, 11)
-            f = _start(u, at, d.spells >= PART * d.games)
+            f = _start(u, at, _regular(d, u["kind"]))
             d["V"], d["O"] = d.r - d.o * f["avg"], d.o
             d["Q"], d["B"] = d.r - d.b * f["rpb"], d.b
             d["WV"], d["WQ"] = d.ww * f["bavg"] - d.wr, d.wb * f["brpb"] - d.wr
@@ -204,7 +218,7 @@ def _elsewhere(career, section: str) -> pd.DataFrame:
             return pd.DataFrame(columns=["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "pg", "spells", "inns", "place", "bowls"])
         d = pd.concat(parts).groupby(level=0).sum()
         d["place"] = d.pg / d.games.replace(0, np.nan)
-        d["bowls"] = d.spells >= PART * d.games
+        d["bowls"] = _regular(d, _kind(career, section))
         return d[~d.index.isin(shared)]
     return on_career(career, ("worth_elsewhere", section), make)
 
@@ -215,7 +229,7 @@ def carry(career, section: str) -> dict:
     def make():
         u, kind = usual(career, section), _kind(career, section)
         d = _here(career, section)
-        f = _start(u, d.place.round().clip(1, 11), d.spells >= PART * d.games)
+        f = _start(u, d.place.round().clip(1, 11), _regular(d, kind))
         here = pd.DataFrame(dict(avg=d.r - d.o * f["avg"], avg_n=d.o, rate=d.r - d.b * f["rpb"], rate_n=d.b,
                                  bowl=d.ww * f["bavg"] - d.wr, bowl_n=d.ww, econ=d.wb * f["brpb"] - d.wr, econ_n=d.wb))
         e = _elsewhere(career, section)
@@ -275,25 +289,50 @@ def start(career, section: str) -> dict:
     return dict(share=float(np.clip((len(d) * got + START_MIN * base) / (len(d) + START_MIN), 0.6, 1.1)), innings=int(len(d)), own=True)
 
 
+def _bowls_elsewhere(career, section: str) -> pd.Series:
+    """How much of a bowler each player is in all their other cricket, of any kind: the balls they bowl a match against what
+    makes somebody a bowler there (1 or more: a bowler). Names that are surely two men are left out."""
+    from .keep import on_career
+
+    def make():
+        from .scouting import countries
+        shared = countries(career)
+        shared = set(shared[shared.shared].player) if len(shared) else set()
+        parts = [pd.DataFrame(dict(x=d.wb / BOWLER_BALLS[_kind(career, s)], games=d.games)) for s, d in _totals(career).items() if s != section]
+        if not parts:
+            return pd.Series(dtype="float64")
+        d = pd.concat(parts).groupby(level=0).sum()
+        return (d.x / d.games)[lambda v: ~v.index.isin(shared)]
+    return on_career(career, ("worth_bowls_elsewhere", section), make)
+
+
 def levels(career, section: str) -> pd.DataFrame:
     """What to expect here of everyone who has played this kind of cricket: avg, rpb (runs a ball), opb (times out a
     ball), bowl_avg, bowl_rpb, wpb (wickets a ball), place (where they usually bat), bowls (a regular bowler), games, inns,
     spells (here), other (games of this kind elsewhere), new (nothing here yet)."""
-    return _kept(career, "worth_levels", section, lambda: _levels(career, section))
+    # (who bowls is told from all of their cricket, so these are kept under every match of the career)
+    from .keep import by_matches, on_career
+    return on_career(career, ("worth_levels", section), lambda: by_matches(
+        career, "worth_levels", career.matches.match_id, lambda: _levels(career, section), ("ccstats.worth", "ccstats.scouting"), extra=(section,)))
 
 
 def _levels(career, section: str) -> pd.DataFrame:
     u, k = usual(career, section), SETTLE[_kind(career, section)]
     d = _here(career, section)
     e = _elsewhere(career, section)
-    d = d.join(e[["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "place", "bowls"]].add_prefix("e_"), how="outer")
-    nums = [c for c in d.columns if c not in ("place", "e_place", "e_bowls")]
+    d = d.join(e[["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "place", "spells"]].add_prefix("e_"), how="outer")
+    nums = [c for c in d.columns if c not in ("place", "e_place")]
     d[nums] = d[nums].fillna(0)
     c = carry(career, section)
     d["other"] = d.e_games
     d["new"] = d.games == 0
     d["place"] = d.place.where(d.place.notna(), d.e_place).fillna(8.0)
-    d["bowls"] = np.where(d.games > 0, d.spells >= PART * d.games, d.e_bowls.fillna(False).astype(bool))
+    # a regular bowler here: by the balls they bowl a match, with two matches' worth of what they do in the rest of their
+    # cricket, of any kind (a bowler whose only T20I was rained on isn't a batter); somebody at the tail in their first match
+    # or two who hasn't bowled anywhere is there to bowl
+    rest = _bowls_elsewhere(career, section).reindex(d.index)
+    much = (d.wb / BOWLER_BALLS[_kind(career, section)] + FEW * rest.fillna(0)) / (d.games + np.where(rest.notna(), FEW, 0)).clip(lower=1)
+    d["bowls"] = (much >= 1) | ((d.place >= 8) & (d.games + d.e_games <= FEW) & (d.wb + d.e_wb == 0) & rest.fillna(0).eq(0))
     at = d.place.round().clip(1, 11)
 
     def moved(v, n, key):
@@ -332,8 +371,9 @@ def batting_worth(u: dict, r, slot: int) -> float:
 
 
 def bowling_worth(u: dict, r):
-    """Runs a match saved against the usual bowler, over a fifth of the side's bowling (one row or a table of them)."""
-    w = u["bowl"]
+    """Runs a match saved against the usual regular bowler, over a main bowler's share of the side's bowling (one row or a
+    table of them)."""
+    w = u["regular"]
     if u["kind"] == "multi":
         return (w["avg"] - r.bowl_avg) * u["wickets"]
     return ((w["rpb"] - r.bowl_rpb) + (r.wpb - w["wpb"]) * COST[u["kind"]]) * u["balls"]
@@ -357,22 +397,21 @@ class _Nobody:
 
 def eleven(bk: dict, players: list[str]) -> dict:
     """An eleven's strength in runs a match above the usual eleven here: {strength, batting, bowling, bowlers (how many
-    regular bowlers), rows: [{player, slot, bat, bowl, main (one of the five who bowl the overs), worth}]}, in the order
+    regular bowlers), rows: [{player, slot, bat, bowl, main (one of the main bowlers), worth}]}, in the order
     they'd bat: by where each has batted lately."""
     u, rows = bk["u"], bk["rows"]
     known = [(p, rows.get(p)) for p in dict.fromkeys(players)][:11]
     known.sort(key=lambda x: (x[1].place if x[1] is not None else _Nobody.place))
-    bowl = sorted([p for p, r in known if r is not None and r.bowls], key=lambda p: (-rows[p].load, -rows[p].bowl_all, p))[:MAIN]
+    bowl = sorted([p for p, r in known if r is not None and r.bowls], key=lambda p: (-rows[p].load, -rows[p].bowl_all, p))[:u["main"]]
     out = []
     for k, (p, r) in enumerate(known, 1):
         bat = batting_worth(u, r, k) if r is not None else 0.0
         b = float(bowling_worth(u, r)) if p in bowl else 0.0
         out.append(dict(player=p, slot=k, bat=bat, bowl=b, main=p in bowl, worth=bat + b))
     # overs nobody regular is there for go to part-timers: the best the eleven has
-    short = MAIN - len(bowl)
-    if short > 0:
-        part = u["part"]
-        w = u["bowl"]
+    short = max(u["main"] - len(bowl), 0)
+    if short:
+        part, w = u["part"], u["regular"]
         each = ((w["avg"] - part["avg"]) * u["wickets"] if u["kind"] == "multi" else
                 ((w["rpb"] - part["rpb"]) + (part["wpb"] - w["wpb"]) * COST[u["kind"]]) * u["balls"])
     else:
@@ -410,8 +449,8 @@ def usual_strength(career, section: str, team: str) -> float | None:
 def points_a_run(career, section: str) -> float:
     """Points of win chance that one more run a match is worth in an even game here, beside the ratings. It starts from
     the bell curve of the margins (how thick its middle is: `_bell`) and is weighed by what a stronger or weaker eleven
-    than usual has really been worth in this competition's own results (`_measured`): on the owner's save that's a good
-    half of the bell curve's figure in T20Is and ODIs and under half in Tests (0.52, 0.32 and 0.07 points a run)."""
+    than usual has really been worth in this competition's own results (`_measured`): on the owner's save 0.66 points a run in
+    T20Is, 0.29 in ODIs and 0.05 in Tests, where the bell curve alone would say about 0.8, 0.5 and 0.2."""
     from .keep import on_career
 
     def make():
@@ -506,7 +545,7 @@ def _before(career, section: str) -> dict:
     x = x.sort_values(["t", "team", "position"], kind="stable")
     x["slot"] = x.groupby(["t", "team"]).cumcount() + 1
     x = x[x.slot <= 11].copy()
-    s, wl, sl = x.slot.map, u["bowl"], u["slot"]
+    s, wl, sl = x.slot.map, u["regular"], u["slot"]
     avg = (x.R + k["outs"] * s(sl.avg)) / (x.O + k["outs"])
     if kind == "multi":
         bat = (avg - s(sl.avg)) * s(sl.outs)
@@ -518,7 +557,7 @@ def _before(career, section: str) -> dict:
         bowl = ((wl["rpb"] - (x.WR + k["bowled"] * wl["rpb"]) / (x.WB + k["bowled"]))
                 + ((x.WW + k["wkts"]) / (x.WB + k["wkts"] / wl["wpb"]) - wl["wpb"]) * COST[kind]) * u["balls"]
     x = x.assign(bat=bat, bowl=bowl)
-    top = x.sort_values("WB", ascending=False, kind="stable").groupby(["t", "team"]).head(MAIN).groupby(["t", "team"]).bowl.sum()
+    top = x.sort_values("WB", ascending=False, kind="stable").groupby(["t", "team"]).head(u["main"]).groupby(["t", "team"]).bowl.sum()
     v = (x.groupby(["t", "team"]).bat.sum() + top).dropna()
     out: dict = {}
     seen: dict = {}

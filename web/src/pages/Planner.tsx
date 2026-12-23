@@ -2,10 +2,10 @@
 // a batting order from where each player does best, how to use your bowlers, who's knocking on the door and which
 // partnerships work; and the XI lab, where any eleven can be tried (round 9).
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { get, type GridT, type PlannerPage, remember } from "../api";
 import { Missing, Pick, Tile } from "../kit/base";
-import { BowlingPlan, Pairs } from "../kit/round9";
+import { BowlingPlan, DoorChanges, Pairs } from "../kit/round9";
 import { Grid } from "../kit/teams";
 import { XiLab } from "../kit/xilab";
 import * as N9 from "../notes/round9";
@@ -111,11 +111,8 @@ export function Planner() {
               {b.real_plan ? <BowlingPlan p={b.real_plan} team={d.team} /> : <Missing why={m.real_plan} />}</Tile>
             <Part title="When each bowler does best" t={b.plan} why={m.plan} /></>}
           {d.tab === "Knocking on the door" && b && <>
-            <Tile span={12} title="Knocking on the door" right="who would make the side better than its weakest regular" note={b.door?.table ? N9.door(b.door) : undefined}>
-              {!b.door ? <Missing why={m.door} /> : b.door.table ? <Grid t={b.door.table} /> : <div className="plain"><T>{b.door.none}</T></div>}
-              {(b.door?.table?.note || b.door?.note) && <div className="note"><T>{(b.door.table?.note || b.door.note)!}</T></div>}
-              <div className="note"><Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(d.section)}&team=${encodeURIComponent(d.team)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Try
-                one of them in the XI lab →</Link></div></Tile>
+            <Tile span={12} title="Knocking on the door" right="who should come in, and for whom" note={b.door ? N9.door(b.door) : undefined}>
+              {b.door ? <DoorChanges d={b.door} team={d.team} section={d.section} nation={nation} /> : <Missing why={m.door} />}</Tile>
             <Part title="The fringe on plain averages" t={b.knocking} why={m.knocking} /></>}
           {d.tab === "Partnerships" && b && <>
             <Tile span={12} title="Best pairs to bat together" right="every two of the side as it is now" note={b.expected ? N9.pairs(b.expected, d.team) : undefined}>

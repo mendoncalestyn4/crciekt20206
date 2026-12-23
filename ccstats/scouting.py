@@ -31,6 +31,11 @@ settled numbers by 10% or more (in white-ball cricket average and strike rate to
 together), over enough cricket in the last two seasons: a first-class batter 8 innings, a bowler 100 overs; a
 white-ball batter 5 innings, a bowler 30 overs in one-day cricket or 15 in T20.
 
+**Still playing.** Scorecards come and go (a career that moves from country to country has one country's domestic cricket
+for a few seasons, then another's), so only somebody seen lately is ever suggested, and a competition whose scorecards
+stopped more than two years before your side's last match here says nothing any more (ccstats/stillplaying.py, 23
+December: on the owner's save Scouting still named players last seen eight years before). `quiet` says so in words.
+
 **One man, one place.** If the best pick for two struggling players is the same man, he goes in for the one he'd
 improve on by more (the weaker of the two); the other is told his next best pick still free, and why.
 """
@@ -42,10 +47,11 @@ import pandas as pd
 
 from .analysis import role_labels
 from . import marks as MK
+from . import stillplaying as SP
 from .marks import series_key, series_marks
 from .players import SHRINK
 from .records import by_played
-from .stats import counted, KIND
+from .stats import counted, KIND, poss
 from .stats import num
 
 MIN_GAP_INTERNATIONAL = {"multi": 0.25, "one": 0.15, "t20": 0.15}
@@ -326,7 +332,8 @@ def _settled(d: pd.DataFrame, base: dict, kind: str, runs: str, balls: str, conc
 
 def converted(career, team: str, target: str) -> pd.DataFrame:
     """Every player in the feeder competitions' last two seasons, with his numbers there converted to the target's
-    level (several competitions added together) and settled, his role there, country, keeper and spin marks."""
+    level (several competitions added together) and settled, his role there, country, keeper and spin marks. Only
+    competitions with recent scorecards count (stillplaying.fresh)."""
     return _memo(career, ("converted", team, target), lambda: _converted(career, team, target))
 
 
@@ -338,6 +345,8 @@ def _converted(career, team: str, target: str) -> pd.DataFrame:
     proving = proving_sections(career, team) if national else set()
     rows_b, rows_w, ids_all, ids_sure, bases = [], [], [], [], []
     for f in feeders(career, team, target):
+        if not SP.fresh(career, target, f, team):
+            continue
         conv = conversion(career, target, f)
         ids = _window(career, f)
         ids_all += list(ids)
@@ -524,8 +533,8 @@ def taken(career, team: str, target: str) -> set:
 
 def candidates(career, team: str, target: str) -> pd.DataFrame:
     """Who can come in: the feeder competitions' players who are eligible (a national side: only players surely its
-    own, see national_ok; a franchise: anyone not under contract at another side in the league), and aren't in your side's latest
-    series."""
+    own, see national_ok; a franchise: anyone not under contract at another side in the league), are still playing, and
+    aren't in your side's latest series."""
     pool = converted(career, team, target)
     if pool.empty:
         return pool
@@ -533,7 +542,47 @@ def candidates(career, team: str, target: str) -> pd.DataFrame:
     if sections(career).level[target] == "International":
         pool = pool[np.array([national_ok(r, team) for _, r in pool.iterrows()], dtype=bool)]
     pool = pool[~pool.index.isin(taken(career, team, target))]
+    pool = pool[pool.index.isin(still(career, team, target))]
     return pool[~pool.index.isin(in_side)]
+
+
+def still(career, team: str, target: str) -> set[str]:
+    """Everybody still playing who could come into this side here (stillplaying.py). For a national side a name that is two
+    men for sure counts only when seen in the games that prove the country, as everything else about them does."""
+    ok = SP.playing(career, target, team)
+    if target in sections(career).index and sections(career).level[target] == "International":
+        who = countries(career)
+        shared = set(who.player[who.shared])
+        if shared & ok:
+            m = career.matches
+            sure = m[m.section.isin(proving_sections(career, team)) | ((m.level == "International") & ((m.home == team) | (m.away == team)))]
+            b = career.batting[career.batting.match_id.isin(sure.match_id)]
+            # (their own games for the country, or in its domestic cricket: never a namesake's for the other side)
+            own = b[(b.team == team) | ~b.match_id.isin(m[m.level == "International"].match_id)]
+            seen = SP.playing(career, target, team, frozenset(own.match_id))
+            ok = (ok - shared) | (seen & shared & set(own.player))
+    return ok
+
+
+FIRST_OF = {"multi": "first-class", "one": "one-day", "t20": "T20"}
+
+
+def quiet(career, team: str, target: str) -> str:
+    """Why nobody from outside this side can be judged here, in a sentence: its country's scorecards of this kind stop too
+    long before its last match, or the career has none. "" when somebody can."""
+    s = sections(career)
+    if target not in s.index:
+        return ""
+    fs = feeders(career, team, target)
+    if any(SP.fresh(career, target, f, team) for f in fs):
+        return ""
+    whose, what = poss(team if s.level[target] == "International" else s.country[target]), FIRST_OF[s.kind[target]]
+    if not fs:
+        return f"This career has no scorecards of {whose} own {what} competitions, so nobody from outside the side can be judged."
+    last = max(fs, key=lambda f: SP.day_of(career, f))
+    named = last if last.startswith("The ") else f"the {last}"
+    return (f"The scorecards of {whose} own {what} competitions stop in {SP.day_of(career, last):%B %Y} ({named}), so nobody from outside the side can be judged: "
+            "nothing says who still plays, or how well.")
 
 
 def _enough(c, job: str) -> bool:
@@ -619,6 +668,7 @@ def replacements(career, team: str, target: str, top: int = 3, at: int = 0) -> l
     # enough picks that each still has `top` once the ones going in for the others are taken out
     wants = [picks_for(career, team, target, f["player"], f["role"], top + len(flagged) - 1) for f in flagged]
     gone = share(wants)
+    silent = quiet(career, team, target)
     out = []
     for i, f in enumerate(flagged):
         free = [p for p in wants[i] if gone.get(p["player"], i) == i]
@@ -640,9 +690,9 @@ def replacements(career, team: str, target: str, top: int = 3, at: int = 0) -> l
         elif picks:
             verdict = f"Keep {f['player']} for now: no one is 10% better yet (closest: {picks[0]['player']})"
         else:
-            verdict = f"Keep {f['player']} for now: no one in the same role has played enough domestic cricket"
+            verdict = f"Keep {f['player']} for now: " + ("nobody from outside the side can be judged" if silent else "no one in the same role has played enough cricket lately")
         out.append(dict(**f, keeper=bool(me.keeper), own=lines(me, kind, _job(f["role"])), picks=picks, verdict=verdict,
-                        elsewhere=elsewhere, lost=[dict(player=x, goes_to=flagged[gone[x]]["player"]) for x in lost]))
+                        elsewhere=elsewhere or ("" if picks else silent), lost=[dict(player=x, goes_to=flagged[gone[x]]["player"]) for x in lost]))
     return out
 
 

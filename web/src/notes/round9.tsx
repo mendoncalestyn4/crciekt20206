@@ -1,7 +1,7 @@
 // The ⓘ notes of round 9, the owner's 19 picks of 23 December (design/ROUND9_CHECKLIST.md): how each new box is worked out
 // (checked against the engines named in each), with the page's own numbers.
 import type { ReactNode } from "react";
-import type { Blame, BowlPlan, ChaseTime, Door, GreatRaceT, HandbookT, MatchBlame, PairsT, ScoutCheckT, SinceCupT, SlumpsT, StretchesT, TroubleT, WhereMapT, XRayT } from "../api";
+import type { Blame, BowlPlan, ChaseTime, DoorT, GreatRaceT, HandbookT, MatchBlame, PairsT, ScoutCheckT, SinceCupT, SlumpsT, StretchesT, TroubleT, WhereMapT, XRayT } from "../api";
 import { chartNote, gridNote, poss } from "./common";
 import { plural } from "../format";
 
@@ -81,10 +81,12 @@ export const plan = (p: BowlPlan): ReactNode => p.none ? undefined : chartNote(p
     usually gives away here (a short record is pulled towards the usual).</>, p.note ? <p>{p.note}</p> : null);
 
 // knocking.py
-export const door = (d: Door): ReactNode => gridNote(
-  <>Players outside the side who would do better than its weakest regular in the same job, the biggest gain first.</>, d.table, d.table?.note || d.note ? <p>{d.table?.note || d.note}</p> : null,
-  { "To expect here": "what they'd usually do in this competition, a short record pulled towards the usual", "Instead of": "the weakest regular in the same job, with what to expect of them",
-    "Runs a match": "how much better they'd make the side", "Rests on": "how much cricket that comes from", From: "the side they play for now, or this side's own fringe" });
+export const door = (d: DoorT): ReactNode => d.changes ? chartNote(d,
+  <>Each card is one change. On the left, OUT: somebody who played in the last eleven. On the right, IN: who would do better at the same job. The figures between them are what to expect of each here, the better of the two lit: a batter
+    is judged on runs, a bowler on wickets and the runs given away in a main bowler's share of the overs, an all-rounder on both. Nobody comes in twice: somebody who'd help in several places is named where they'd help most.</>,
+  <><p>The gain is in runs a match, the same as the XI lab's: runs added with the bat, and runs kept off the other side with the ball, a wicket counting what it's worth here. A bowler's batting counts too when it changes something, and it says so.
+    Under each card: who else would do better in that place, and every figure with how much cricket it rests on.</p>
+    {d.note ? <p>{d.note}</p> : null}</>) : d.note ? <p>{d.note}</p> : undefined;
 
 // scoutcheck.py, worth.carry
 export const check = (c: ScoutCheckT): ReactNode => c.none ? undefined : <>

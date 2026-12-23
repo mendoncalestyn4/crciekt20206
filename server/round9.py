@@ -521,25 +521,94 @@ def bowling_plan(career, section: str, team: str) -> dict:
 
 
 # --------------------------------------------------------------------------- B10 · knocking on the door
-JOB_WORD = {"bat": "Batting", "bowl": "Bowling", "both": "Batting and bowling"}
+KIND_OF = {"bat": "Batter", "bowl": "Bowler", "both": "All-rounder"}
 
 
-def knocking(career, section: str, team: str, ids, picked: bool) -> dict:
-    from ccstats.scouting import _window
-    use = tuple(ids) if picked else tuple(_window(career, section))
-    d = KN.look(career, use, team, section)
+def worth_said(job: str, bat: float, bowl: float) -> str:
+    """What a player is worth in runs a match, in their own terms: a batter "adds 1.3 runs", a bowler "saves 3.0 runs" (and
+    what their batting comes to beside it), an all-rounder both; "costs" below a usual player in the same place."""
+    def one(v, up):
+        return "as usual" if abs(v) < 0.05 else f"{up if v > 0 else 'costs'} {abs(v):.1f}"
+    a, b = one(bat, "adds"), one(bowl, "saves")
+    if job == "bat":
+        return a if a == "as usual" else f"{a} runs"
+    if job == "bowl":
+        return (b if b == "as usual" else f"{b} runs") + ("" if a == "as usual" else f", {a} with the bat")
+    return f"{a} with the bat, {b} with the ball"
+
+
+def _gain_said(row: dict, least: float) -> str:
+    """What somebody would change in the place of the one in the team, in their own terms (`row`: one of knocking.look's
+    rows): "add 7.5 runs a match", "save 10.7 runs a match", or both parts when both count (`least` runs or more), what they'd
+    do better first: "save 17.3 runs with the ball and add 4.9 with the bat, a match"."""
+    a, b = row["bat"], row["bowl"]
+    if min(abs(a), abs(b)) < least:
+        return f"add {a:.1f} runs a match" if a > b else f"save {b:.1f} runs a match"
+    x, y = sorted([("add" if a > 0 else "lose", a, "with the bat"), ("save" if b > 0 else "give away", b, "with the ball")], key=lambda v: (v[1] < 0, v[2] == "with the bat" and row["role"] == "Bowler"))
+    return f"{x[0]} {abs(x[1]):.1f} runs {x[2]} {'and' if y[1] > 0 else 'but'} {y[0]} {abs(y[1]):.1f}{' more' if y[0] == 'give away' else ''} {y[2]}, a match"
+
+
+def _rests_on(job: str, r: dict) -> str:
+    """How much cricket a figure comes from: "36 matches bowled in here, 14 elsewhere", "new here: 10 matches elsewhere"."""
+    if r["new"]:
+        return f"new here: {counted(r['other'], 'match', 'matches')} elsewhere"
+    here = {"bat": counted(r["inns"], "innings"), "bowl": counted(r["spells"], "match", "matches") + " bowled in",
+            "both": f"{counted(r['inns'], 'innings')} and {counted(r['spells'], 'match', 'matches')} bowled in"}[job]
+    return f"{here} here" + (f", {counted(r['other'], 'match', 'matches')} elsewhere" if r.get("other") else "")
+
+
+# what each job is compared on: heading, figure, places after the point, whether more is better, only in short formats
+DOOR = {"bat": [("Average", "avg", 1, True, False), ("Strike rate", "sr", 0, True, True)],
+        "bowl": [("Wickets a match", "wkts", 1, True, False), ("Runs given away a match", "given", 1, False, True), ("Bowling average", "bowl_avg", 1, False, False), ("Economy", "econ", 2, False, True)]}
+DOOR["both"] = [("Batting average", *DOOR["bat"][0][1:]), DOOR["bat"][1], *DOOR["bowl"][2:]]
+
+
+def knocking(career, section: str, team: str) -> dict:
+    """Who should come in, and for whom: each change as OUT (in the side's last eleven) and IN (who would do better at the same
+    job), their figures side by side in the job's own terms: a bowler by wickets and runs given away, a batter by runs, an
+    all-rounder by both (ccstats/knocking.py)."""
+    d = KN.look(career, team, section)
     if not d["games"]:
-        return dict(none=f"{team} haven't played here in this time.")
-    note = (f"{'Everybody is judged' } on what to expect of them here: their record pulled towards the usual while it's short, and somebody new to this level on what their other cricket says, so two good games can't put a name here. "
-            f"On the fringe: played for {team} here in under {KN.SHARE * 100:.0f}% of the {counted(d['games'], 'match', 'matches')} of {'the season picked' if picked else 'the last two seasons'}, and still playing. Regulars: the weakest one in the same job.")
-    if not d["rows"]:
-        return dict(none="Nobody outside the side would do better than its regulars right now.", note=note)
-    rows = [[r["player"], r["where"] or f"{team} fringe", JOB_WORD[r["job"]], r["expect"], f"{r['against']} ({r['theirs']})", f"+{r['runs']:.1f}",
-             (f"{r['inns']} innings" if r["job"] != "bowl" else counted(r["spells"], "match", "matches") + " bowled in") + (f", {r['other']} elsewhere" if r["other"] else "") if not r["new"] else f"new here: {counted(r['other'], 'match', 'matches')} elsewhere"]
-            for r in d["rows"]]
-    t = table(["Player", "From", "Job", "To expect here", "Instead of", "Runs a match", "Rests on"], rows, num=[5])
-    t["note"] = note
-    return dict(table=t, none="")
+        return dict(none=f"{team} haven't played here yet.")
+    white, games = d["kind"] != "multi", counted(d["games"], "match", "matches")
+    day = _day(d["day"])
+    note = (f"Out: in {poss(team)} last eleven here ({day}). In: anybody else still playing who would do better at the same job: whoever has played for {team} here in the last two seasons ({games}), and those who can come in from outside. "
+            "Everybody is judged on what to expect of them here: their record pulled towards the usual while it's short, and somebody new to this level on what their other cricket says, so two good games can't put a name here. "
+            f"Still playing: seen in the year before {day}, or up to two years before it when their own side's scorecards stop there too.")
+    if not d["places"]:
+        return dict(none=f"Nobody who still plays would do better than anybody in {poss(team)} last eleven ({day}).", note=note, quiet=d["quiet"])
+    last = (WO.xis(career, section, team, 1) or [[]])[-1]
+
+    def lately(x):
+        return f"{x['games']} of the last {games}" if x["games"] < d["games"] else f"all of the last {games}"
+    changes, least = [], KN.LEVEL[d["kind"]]
+    for a in d["places"]:            # (the most to gain first)
+        job, best = a["job"], a["rows"][0]
+        cols = [c for c in DOOR[job] if white or not c[4]]
+        # (a batter's bowling or a bowler's batting only when a change there counts)
+        gains = [("Runs added with the bat, a match", "bat")] * (job != "bowl" or any(abs(r["bat"]) >= least for r in a["rows"])) + [
+            ("Runs saved with the ball, a match", "bowl")] * (job != "bat" or any(abs(r["bowl"]) >= least for r in a["rows"]))
+        gains = gains[::-1] if job == "bowl" else gains
+        tape = []
+        for head, key, dp, more, _ in cols:
+            v, w = f"{a['now'][key]:.{dp}f}", f"{best['now'][key]:.{dp}f}"
+            tape.append(dict(label=head, out=v, into=w, better="" if v == w else "in" if (float(w) > float(v)) == more else "out"))
+
+        def row(x, where, a=a, job=job, cols=cols, gains=gains):
+            ups = ["–" if x is a else f"{x[k]:.1f}" if abs(x[k]) >= 0.05 else "0.0" for _, k in gains]
+            return [x["player"], where] + [f"{x['now'][key]:.{dp}f}" for _, key, dp, *_ in cols] + ups + [_rests_on(job, x)]
+        rows = [row(a, "OUT: in the last eleven")] + [row(r, r["where"] or lately(r)) for r in a["rows"]]
+        t = table(["Player", "From"] + [c[0] for c in cols] + [g[0] for g in gains] + ["Rests on"], rows, num=range(2, 2 + len(cols) + len(gains)), hi=[True] + [False] * len(a["rows"]))
+        changes.append(dict(job=job, kind=KIND_OF[job], player=a["player"], role=a["role"].lower() + (", keeps wicket" if a["keeps"] else ""), lately=lately(a),
+                            into=dict(player=best["player"], side=best["where"] or team, role=best["role"].lower(), lately=f"plays for {best['where']}" if best["where"] else lately(best), rests=_rests_on(job, best)),
+                            tape=tape, gain=_gain_said(best, least), others=[dict(player=r["player"], gain=round(r["gain"], 1)) for r in a["rows"][1:]], more=a["more"], table=t,
+                            swap="|".join(best["player"] if p == a["player"] else p for p in last)))
+    top = d["places"][0]
+    n = len(d["places"])
+    return dict(none="", changes=changes, quiet=d["quiet"], note=note, day=day,
+                say=f"{counted(n, 'change')} would make {poss(team)} last eleven ({day}) better. Left: the one in the team now, who would go out. Right: the one who should replace them.",
+                **SG.lines(f"Who should come into {poss(team)} last eleven, and for whom: each change shows the one in the team (OUT) and the one who would do better at the same job (IN), side by side.",
+                           f"{top['rows'][0]['player']} in for {top['player']}: would {_gain_said(top['rows'][0], least)}", "Who to bring in, and for whom.", best_label="Most to gain"))
 
 
 # --------------------------------------------------------------------------- B7 · scouting that checks itself

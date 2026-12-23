@@ -8,15 +8,25 @@ import { useTheme } from "../theme";
 import { T } from "../shell/names";
 import { Explain, Logo, Missing, Num, Pick, PName, three, Tile } from "./base";
 import { inkOn, under } from "./measure";
+import { InOut } from "./round9";
 
 const pts = (v: number) => (Math.abs(v) < 0.05 ? "0.0" : `${v > 0 ? "+" : "−"}${f1(Math.abs(v))}`);
+/** What a player is worth in runs a match, in their own terms: a batter adds runs, a bowler saves them ("costs" below a usual player). */
+const said = (v: number, by: "bat" | "bowl") => (Math.abs(v) < 0.05 ? ["as usual", ""] : [v < 0 ? "costs" : by === "bat" ? "adds" : "saves", f1(Math.abs(v))]);
+
+/** Those words beside a bar: the job they're in the side for first, the other one smaller under it. */
+function Value({ job, bat, bowl, small }: { job: LabPlayer["job"]; bat: number; bowl: number; small?: string }) {
+  const first = job === "bowl" ? "bowl" : "bat", v = first === "bat" ? bat : bowl, w = first === "bat" ? bowl : bat, [a, b] = said(v, first), [c, d] = said(w, first === "bat" ? "bowl" : "bat");
+  return <span className="xl-v"><span className={`xl-n ${first}`}>{a}{b && <b className="nm">{b}</b>}</span>
+    {(job === "both" || (d && job !== "bat")) && <small>{c}{d ? ` ${d}` : ""} with the {first === "bat" ? "ball" : "bat"}</small>}{small && <small>{small}</small>}</span>;
+}
 
 /** What a player is worth, either side of a usual one: batting in gold, bowling in blue. */
 function Worth({ bat, bowl, most }: { bat: number; bowl: number; most: number }) {
   const part = (v: number, k: "bat" | "bowl", from: number) => (Math.abs(v) < 0.05 ? null
     : <i key={k} className={k} style={{ width: `${(Math.abs(v) / most) * 50}%`, [v < 0 ? "right" : "left"]: `${50 + (from / most) * 50}%` }} />);
   const same = bat * bowl > 0;
-  return <span className="xl-w" title={`Batting ${pts(bat)}, bowling ${pts(bowl)} runs a match against a usual player in the same place`}><u />{part(bat, "bat", 0)}{part(bowl, "bowl", same ? Math.abs(bat) : 0)}</span>;
+  return <span className="xl-w" title={`Batting ${said(bat, "bat").join(" ").trim()}, bowling ${said(bowl, "bowl").join(" ").trim()}: runs a match against a usual player in the same place`}><u />{part(bat, "bat", 0)}{part(bowl, "bowl", same ? Math.abs(bat) : 0)}</span>;
 }
 
 /** One player who could come in: their side, what to expect here, and the button. */
@@ -24,7 +34,7 @@ function Row({ p, onIn, points, label }: { p: LabPlayer; onIn: () => void; point
   return (
     <div className="xl-p"><Logo team={p.side} size={30} exact fallback /><span className="xl-pn"><PName p={p.player} px={18} />
       <small>{p.expect}</small><small className={p.new ? "guess" : ""}>{p.rests}{p.playing === false ? " · hasn't played for a year" : ""}</small></span>
-      {points != null && <b className={points >= 0 ? "up" : "down"}>{pts(points)}</b>}
+      {points != null && <span className="xl-up"><b className={points >= 0 ? "up" : "down"}>{pts(points)}</b><small>points</small></span>}
       <button className="btn sm" onClick={onIn}>{label}</button></div>
   );
 }
@@ -79,25 +89,25 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
         {lab.chance.draw != null && <div className="plain" style={{ margin: "4px 0" }}><b>The draw</b> {rnd(lab.chance.draw)}%: how often a match here is drawn; the steps above share out the rest.</div>}</details>
     </Tile>
 
-    <Tile span={7} title="Your eleven" right={`${xi.length} of 11`} note={<><p>In the order they'd bat. The bar is what each is worth to the side in runs a match, against a usual player in the same place: batting in gold, bowling in blue, to the right when
-      it's more than usual. The number beside it: your points of chance without them, a usual player in their place.</p><p>Click a player to choose who goes out, then anybody on the right to bring them in.</p></>}>
+    <Tile span={7} title="Your eleven" right={`${xi.length} of 11`} note={<><p>In the order they'd bat. The bar is what each is worth to the side in runs a match, against a usual player in the same place: a batter by the runs they add (gold), a bowler by the runs
+      they save (blue), to the right when it's better than usual, to the left when it costs you. Under it: your points of chance without them, a usual player in their place.</p><p>Click a player to choose who goes out, then anybody on the right to bring them in.</p></>}>
       <div className="xl" style={two} data-chart>{lab.rows.map((r) => (
         <div className={`xl-r${out === r.player ? " on" : ""}`} key={r.player}>
           <button className="xl-o" onClick={() => setOut(out === r.player ? "" : r.player)} title={`Take ${r.player} out: then pick who comes in`} aria-pressed={out === r.player}>{r.slot}</button>
           <span className="xl-pn"><PName p={r.player} px={21} />{r.new && <span className="tagx guess">a fair guess</span>}<small>{r.expect}</small></span>
           <Worth bat={r.bat} bowl={r.bowl} most={most} />
-          <span className="xl-v" title={`Without ${r.player}: ${pts(-r.without)} points of chance`}><b className="nm" style={{ fontSize: 22 }}>{pts(r.worth)}</b><small>{Math.abs(r.without) < 0.05 ? "no change without" : `${pts(-r.without)} points without`}</small></span>
+          <Value job={r.job} bat={r.bat} bowl={r.bowl} small={Math.abs(r.without) < 0.05 ? "no change without" : `${pts(-r.without)} points without`} />
           <button className="xl-x" onClick={() => put(xi.filter((x) => x !== r.player))} title={`Leave ${r.player} out`} aria-label={`Leave ${r.player} out`}>✕</button></div>))}
         {Array.from({ length: Math.max(0, 11 - lab.rows.length) }, (_, i) => <div className="xl-r none" key={i}><span className="xl-o">+</span><span className="xl-pn"><small>an empty place: bring somebody in from the right</small></span></div>)}</div>
-      <div className="legend" style={two}><span><i style={{ background: "var(--bat)" }} />batting</span><span><i style={{ background: "var(--bowl)" }} />bowling</span><span>runs a match against a usual player there</span></div>
+      <div className="legend" style={two}><span><i style={{ background: "var(--bat)" }} />runs added with the bat</span><span><i style={{ background: "var(--bowl)" }} />runs saved with the ball</span><span>a match, against a usual player there</span></div>
       <Explain {...three(lab)} />
     </Tile>
 
-    <Tile span={5} title="Who could come in" right={out ? `for ${out}` : undefined} note={<p>The best swaps: for each place, the player who makes the eleven strongest there (the keeper and five bowlers kept). Your squad: everybody else who has played for the side here lately. Anyone:
+    <Tile span={5} title="Who could come in" right={out ? `for ${out}` : undefined} note={<p>The best swaps, the most to gain first: who makes the eleven strongest in each place (a keeper and enough bowlers kept). Somebody who'd help in several places is offered where they'd help most. Your squad: everybody else who has played for the side here lately. Anyone:
       type a part of any name in the career; somebody new to this cricket gets a fair guess from what they've done elsewhere, and it says so.</p>}>
       <div className="itabs" style={{ margin: "0 0 10px" }}>{([["swaps", "Best swaps"], ["squad", "Your squad"], ["anyone", "Anyone"]] as const).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "swaps" && (full ? lab.swaps.length ? lab.swaps.map((s) => (
-        <div className="xl-s" key={s.out}><div className="how" style={{ margin: 0 }}>{s.out} out</div><Row p={s} label="Swap" points={s.points} onIn={() => bring(s.player, s.out)} /></div>))
+        <div className="xl-s" key={s.out}><div className="xl-g"><InOut way="out"><T>{s.out}</T></InOut><i aria-hidden="true">→</i><InOut way="in"><T>{s.player}</T></InOut></div><Row p={s} label="Swap" points={s.points} onIn={() => bring(s.player, s.out)} /></div>))
         : <div className="plain">No swap makes this eleven stronger: it's the best your squad and the players who can come in give.</div>
         : <><div className="note">Who would help most in the empty {xi.length === 10 ? "place" : "places"}:</div>{lab.add.map((p) => <Row key={p.player} p={p} label="Bring in" points={p.points} onIn={() => bring(p.player)} />)}</>)}
       {tab === "squad" && (lab.bench.length ? list(lab.bench) : <div className="plain">Everybody in the squad is in the eleven.</div>)}
@@ -105,10 +115,11 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
         {ask.length < 2 ? <div className="note">Two letters or more: any player in your career, domestic ones too.</div>
           : found.data?.players.length ? list(found.data.players.filter((p) => !xi.includes(p.player))) : found.isFetching ? <div className="note">Looking…</div> : <div className="plain">Nobody in this career has "{ask}" in their name.</div>}</>}
       {tab !== "swaps" && full && !out && <div className="note">Click a number on the left to choose who goes out first.</div>}
+      {tab !== "anyone" && lab.quiet && <div className="note"><T>{lab.quiet}</T></div>}
     </Tile>
 
-    <Tile span={12} title={`${lab.opp}: their last eleven`} right="what each is worth to them, in runs a match" note={<p>The eleven {lab.opp} played last here, each player as yours are: runs a match against a usual player in the same place.</p>}>
-      <div className="xl-t" style={{ ...two, gridTemplateRows: `repeat(${Math.ceil(lab.their.length / 2)}, auto)` }}>{lab.their.map((r) => <div key={r.player}><i>{r.slot}</i><span className="xl-pn"><PName p={r.player} px={18} /><small>{r.expect}</small></span><Worth bat={r.bat} bowl={r.bowl} most={theirs} /><b className="nm" style={{ fontSize: 20 }}>{pts(r.worth)}</b></div>)}</div></Tile>
+    <Tile span={12} title={`${lab.opp}: their last eleven`} right="what each is worth to them, in runs a match" note={<p>The eleven {lab.opp} played last here, each player as yours are: the runs a match they add with the bat or save with the ball, against a usual player in the same place.</p>}>
+      <div className="xl-t" style={{ ...two, gridTemplateRows: `repeat(${Math.ceil(lab.their.length / 2)}, auto)` }}>{lab.their.map((r) => <div key={r.player}><i>{r.slot}</i><span className="xl-pn"><PName p={r.player} px={18} /><small>{r.expect}</small></span><Worth bat={r.bat} bowl={r.bowl} most={theirs} /><Value job={r.job} bat={r.bat} bowl={r.bowl} /></div>)}</div></Tile>
     <Tile span={12} title="How well this has done so far"><div className="plain"><T>{lab.tested}</T></div><div className="note">{lab.note}{guesses ? ` ${plural(guesses, "player")} in this eleven ${guesses === 1 ? "is" : "are"} on a fair guess.` : ""}</div></Tile>
   </>);
 }

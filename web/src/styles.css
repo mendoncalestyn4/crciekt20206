@@ -1293,5 +1293,22 @@ button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--
 .xl-p { display: grid; grid-template-columns: 32px minmax(0, 1fr) max-content max-content; gap: 10px; align-items: center; padding: 7px 0; } .xl-p + .xl-p { border-top: 1px solid var(--edge); }
 .xl-p > b { font: 700 19px 'Space Grotesk'; }
 .xl-s { border-top: 1px solid var(--edge); padding: 6px 0 2px; } .xl-s:first-of-type { border-top: 0; }
-.xl-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px 34px; } .xl-t > div { display: grid; grid-template-columns: 24px minmax(0, 1.4fr) minmax(80px, 1fr) 60px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
+.xl-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px 34px; } .xl-t > div { display: grid; grid-template-columns: 24px minmax(0, 1.4fr) minmax(80px, 1fr) 142px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
 .xl-t b { text-align: right; } .xl-t > div > i { font: 600 16px Inter; font-style: normal; color: var(--dim); }
+/* knocking on the door: a card for each change, the one in the team on the left, the one who should come in on the right */
+.chs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 14px 0 12px; align-items: start; } @media (max-width: 1100px) { .chs { grid-template-columns: minmax(0, 1fr); } }
+.ch { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 12px; background: var(--page); min-width: 0; }
+.ch-h { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; gap: 8px; }
+.ch-k { display: grid; justify-items: center; color: var(--dim); } .ch-k b { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; } .ch-k i { font: 700 34px/1 'Space Grotesk'; font-style: normal; }
+.ch-h small { display: block; color: var(--dim); line-height: 1.4; } .ch-h .r { text-align: right; }
+.ch-n { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; min-width: 0; } .r > .ch-n { justify-content: flex-end; }
+.io { display: inline-flex; align-items: baseline; gap: 8px; border: 1.5px solid var(--dim); border-radius: 999px; padding: 3px 12px; font: 600 max(var(--fmin), 13px) Inter; color: var(--ink); white-space: nowrap; }
+.io.in { border-color: transparent; } .io b { text-transform: uppercase; letter-spacing: .06em; }
+.ch-t { margin: 10px 0 4px; } .ch-t > div { display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
+.ch-t span { text-align: center; color: var(--dim); font: 500 15px Inter; } .ch-t b { justify-self: start; font: 700 20px 'Space Grotesk'; padding: 1px 10px; border-radius: 8px; } .ch-t b:last-child { justify-self: end; }
+.ch-w { border-top: 1px solid var(--edge); padding-top: 8px; font: 600 17px Inter; color: var(--ink); } .ch-o { margin-top: 6px; color: var(--dim); font: 400 max(var(--fmin), 14px) Inter; line-height: 1.55; } .ch-o b { font-weight: 600; }
+/* what a player is worth, in words: a batter's runs added in gold, a bowler's runs saved in blue */
+.xl-n { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; font: 600 max(var(--fmin), 14px) Inter; color: var(--dim); white-space: nowrap; } .xl-n .nm { font-size: 22px; }
+.xl-n.bat .nm { color: var(--bat); } .xl-n.bowl .nm { color: var(--bowl); }
+.xl-g { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; } .xl-g > i { color: var(--dim); font: 700 18px 'Space Grotesk'; font-style: normal; }
+.xl-up { text-align: right; } .xl-up b { font: 700 19px 'Space Grotesk'; } .xl-up small { display: block; color: var(--dim); line-height: 1.2; }

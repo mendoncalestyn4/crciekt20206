@@ -551,7 +551,7 @@ export type PlannerPage = { choices: TeamChoice[]; section: string; season: stri
     order?: { none: string; top7?: GridT | null; every?: GridT } | null;
     plan?: Noneable<NGrid> | null; knocking?: Noneable<NGrid> | null; batting?: Noneable<GridT> | null; bowling?: Noneable<GridT> | null;
     /** round 9: who bowls when, who is really knocking on the door, the stand to expect of every pair, the XI lab */
-    real_plan?: BowlPlan | null; door?: Door | null; expected?: PairsT | null; lab?: LabT } };
+    real_plan?: BowlPlan | null; door?: DoorT | null; expected?: PairsT | null; lab?: LabT } };
 export type LeaderRow = { player: string; team: string; note: string } & Record<string, string | number>;
 export type RivalriesPage = { choices: TeamChoice[]; section: string; ticked: string[]; name: string; none: string; table?: NGrid; pairs: { key: string; label: string }[]; pick: string;
   /** the seasons there are and the ones ticked (none: every one); `gone`: the pair asked for didn't meet in them */
@@ -851,15 +851,21 @@ export type PairsT = Lines & { none: string; note?: string; rows: { a: string; b
 export type BowlPlan = Lines & { none: string; kind: "t20" | "one" | "multi"; order: string[]; unit: string; total: string; runs: number; usual: number; short: number; verdict: string; note?: string;
   rows: { player: string; job: string; overs: string; runs: number; wickets: number; economy: number; average: number; new: boolean; spells: number }[];
   others: { player: string; economy: number; average: number }[] };
-export type Door = { none: string; note?: string; table?: NGrid };
+/** One change: who is in the last eleven (out) and who should come in, their figures side by side in the job's own terms (server/round9.py knocking). */
+export type DoorChange = { job: "bat" | "bowl" | "both"; kind: string; player: string; role: string; lately: string; into: { player: string; side: string; role: string; lately: string; rests: string };
+  tape: { label: string; out: string; into: string; better: "in" | "out" | "" }[]; /** "save 10.7 runs a match" */ gain: string;
+  /** the next best for the same place (runs a match better than the one in the team), and how many more there are */ others: { player: string; gain: number }[]; more: number; table: GridT; /** the last eleven with this change made, for the XI lab */ swap: string };
+export type DoorT = Lines & { none: string; note?: string; say?: string; day?: string; /** why nobody from outside the side can be judged */ quiet?: string;
+  /** the most to gain first */ changes?: DoorChange[] };
 export type ScoutCheckT = { section: string; none: string; conversions: NGrid | null; carry: { what: string; share: number; players: number; own: boolean }[]; carry_lines?: Lines;
   score: { job: string; n: number; better: number; as_expected: number; worse: number; expected: number; did: number; trust: string }[]; mine: NGrid | null;
   starts: (Lines & { players: number; team: string; blocks: { label: string; innings: number; average: number; usual: number; share: number }[] }) | null };
 export type TroubleT = { trouble: NGrid | null; trouble_none: string; trouble_lines?: Lines; rescues: GridT | null };
 /** A player in the XI lab: what to expect here, what it rests on, runs a match above (or below) a usual player. */
-export type LabPlayer = { player: string; side: string; job: "bat" | "bowl" | "both"; expect: string; games: number; other: number; new: boolean; worth: number; rests: string; inside?: boolean; playing?: boolean };
+export type LabPlayer = { player: string; side: string; job: "bat" | "bowl" | "both"; expect: string; games: number; other: number; new: boolean; worth: number; rests: string; inside?: boolean; playing?: boolean;
+  /** runs a match added with the bat and saved with the ball (null: not what they're in a side for) */ bat: number | null; bowl: number | null };
 type Chance = { win: number; draw: number | null; lose: number };
-export type LabT = Lines & { none: string; opp?: string; opps?: string[]; venue?: string; venues?: { v: string; label: string }[]; start?: string; starts?: { v: string; label: string }[];
+export type LabT = Lines & { none: string; /** why nobody from outside the squad is offered */ quiet?: string; opp?: string; opps?: string[]; venue?: string; venues?: { v: string; label: string }[]; start?: string; starts?: { v: string; label: string }[];
   xi: string[]; last: string[]; same: boolean; chance: Chance; was: Chance; moved: number; multi: boolean; team: string; section: string; warn: string[]; tested: string; note: string;
   rows: (LabPlayer & { slot: number; bat: number; bowl: number; main: boolean; points: number; without: number })[];
   swaps: (LabPlayer & { out: string; runs: number; points: number })[]; add: (LabPlayer & { runs: number; points: number })[]; bench: LabPlayer[];

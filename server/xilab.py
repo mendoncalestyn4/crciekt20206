@@ -11,100 +11,64 @@ import pandas as pd
 
 from ccstats import knocking as KN
 from ccstats import scouting as SC
+from ccstats import stillplaying as SP
 from ccstats import winprob as WP
 from ccstats import worth as WO
 from ccstats.stats import as_word, counted, poss
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 
 VENUES = {"home": "At home", "away": "Away", "neutral": "On a neutral ground"}
 STARTS = {"last": "Your last eleven", "suggested": "The suggested eleven", "best": "The strongest eleven"}
-SQUAD_DAYS = 550            # played for the side here in this long: in the squad
 OUTSIDE = 40                # the best of the players who could come in, looked at for the swaps
 LEAST = 0.05                # points of chance under which a swap isn't worth naming
 JOBS = {"bat": "bats", "bowl": "bowls", "both": "bats and bowls"}
 
 
-def _keepers(career, section: str) -> set[str]:
-    """Who has kept wicket in this kind of cricket (worked out quietly, only for the line about the eleven)."""
-    return kept(career, ("lab_keepers", section), lambda: SC._keepers_in(career, set(career.matches.match_id)))
-
-
-def _seen(career) -> tuple[pd.Series, pd.Series, pd.Timestamp]:
-    """(each player's last day in a match, their side that day, the day a player still playing must have played since)."""
-    def make():
-        when = dict(zip(career.matches.match_id, career.matches.date))
-        b = career.batting[["match_id", "player", "team"]].assign(d=career.batting.match_id.map(when)).sort_values("d", kind="stable")
-        last = b.groupby("player").tail(1).set_index("player")
-        return last.d, last.team, career.matches.date.max() - pd.Timedelta(days=KN.STILL)
-    return kept(career, ("lab_seen",), make)
+def _sides(career) -> pd.Series:
+    """Each player's side in their last match."""
+    return SP.seen(career).team
 
 
 def squad(career, section: str, team: str) -> list[str]:
-    """Everyone who has played for the side here lately and still plays, the ones in most of its last games first."""
-    m = career.matches[(career.matches.section == section) & ((career.matches.home == team) | (career.matches.away == team))]
-    if m.empty:
-        return []
-    ids = m[m.date >= m.date.max() - pd.Timedelta(days=SQUAD_DAYS)].match_id
-    b = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.team == team)]
-    last, _, since = _seen(career)
-    last_xi = [p for x in WO.xis(career, section, team, 1) for p in x]
-    # (a league side's squad from a season years ago: whoever played its last game is always there)
-    ok = [p for p in b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index if last.get(p, since) >= since or p in last_xi]
-    return ok + [p for p in last_xi if p not in ok]
+    """Whoever has played for the side here in its last two seasons and still plays, the ones in most of its matches first."""
+    return list(KN.pool(career, section, team)[0])
 
 
-def outside(career, section: str, team: str, bk: dict, inside: set[str]) -> list[str]:
-    """The best who could come in, by what to expect of them here: the ones the Scouting page says can be picked, with
-    enough cricket behind them and still playing."""
-    if section not in SC.sections(career).index:
-        return []
-    pool = SC.candidates(career, team, section)
-    if pool.empty:
-        return []
-    last, _, since = _seen(career)
-    rows = bk["rows"]
-    ok = [p for p, c in pool.iterrows() if p not in inside and p in rows and last.get(p, since) >= since and SC._enough(c, KN.job_of(rows[p]))]
-    best = lambda key: sorted(ok, key=lambda p: (-key(rows[p]), p))[:OUTSIDE // 2]   # noqa: E731
-    return list(dict.fromkeys(best(lambda r: r.bat_all) + best(lambda r: r.bowl_all) + best(lambda r: r.bat_all + (r.bowl_all if r.bowls else 0))))
+def outside(career, section: str, team: str, bk: dict) -> list[str]:
+    """The best who could come in, by what to expect of them here: the ones the Scouting page says can be picked (still
+    playing, and allowed to), with enough cricket behind them."""
+    rows, u = bk["rows"], bk["u"]
+    job = {p: KN.job_of(u, rows[p]) for p in KN.pool(career, section, team)[1]}
+    # the best of each kind, the batters all set against the same place in the order (one who bats well for a no. 9 isn't a no. 5)
+    worth = {"bat": lambda r: WO.batting_worth(u, r, 4), "bowl": lambda r: r.bowl_all, "both": lambda r: WO.batting_worth(u, r, 6) + r.bowl_all}
+    return [p for j in worth for p in sorted((x for x in job if job[x] == j), key=lambda x: (-worth[j](rows[x]), x))[:OUTSIDE // 2]]
 
 
-def _sound(career, section: str, bk: dict, xi: list[str], was: list[str]) -> bool:
-    """Whether an eleven keeps what the one before it had: a wicketkeeper, and five who bowl (or as many as it had)."""
-    keep, rows = _keepers(career, section), bk["rows"]
-    n = lambda x: sum(1 for p in x if p in rows and rows[p].bowls)   # noqa: E731
-    return (not (set(was) & keep) or bool(set(xi) & keep)) and n(xi) >= min(WO.MAIN, n(was))
-
-
-def _strength(bk: dict, xi: list[str]) -> float:
-    return WO.eleven(bk, xi)["strength"]
-
-
-def strongest(career, section: str, bk: dict, xi: list[str], pool: list[str]) -> list[str]:
-    """The strongest eleven the pool gives, from `xi` by the best single swap again and again, a keeper and the bowlers
-    kept."""
-    xi, now = list(xi), _strength(bk, xi)
+def strongest(career, section: str, team: str, xi: list[str], names: list[str]) -> list[str]:
+    """The strongest eleven the names give, from `xi`: the change that helps most (knocking.changes: like for like, a keeper and
+    enough bowlers kept), made again and again until none does."""
+    xi = list(xi)
     for _ in range(25):
-        got = [(s, i, p) for i in range(len(xi)) for p in pool if p not in xi
-               for new in (xi[:i] + [p] + xi[i + 1:],) if _sound(career, section, bk, new, xi) for s in (_strength(bk, new),) if s > now + 1e-6]
+        got = KN.changes(career, section, team, xi, [p for p in names if p not in xi])
         if not got:
             break
-        now, i, p = max(got, key=lambda g: (g[0], -g[1], g[2]))
-        xi[i] = p
+        xi[xi.index(got[0]["player"])] = got[0]["best"]
     return xi
 
 
 def _who(career, bk: dict, p: str, team: str) -> dict:
-    """A player as the lab lists them: their side, what to expect here, what it rests on, runs a match."""
-    r = bk["rows"].get(p)
-    _, side, _ = _seen(career)
-    kind = bk["u"]["kind"]
+    """A player as the lab lists them: their side, what to expect here, what it rests on, and what they're worth a match at
+    what they're in a side for (`bat` and `bowl` in runs, None for a bowler's batting or a batter's bowling)."""
+    r, u = bk["rows"].get(p), bk["u"]
+    side = _sides(career)
     if r is None:
-        return dict(player=p, side=str(side.get(p, "")), job="bat", expect="nothing to go by: the usual player in that place", games=0, other=0, new=True, worth=0.0)
-    job = KN.job_of(r)
-    return dict(player=p, side=str(side.get(p, team)), job=job, expect=KN.said(r, job, kind), games=int(r.games), other=int(r.other), new=bool(r.new),
-                worth=float(KN._score(r, job)))
+        return dict(player=p, side=str(side.get(p, "")), job="bat", expect="nothing to go by: the usual player in that place", games=0, other=0, new=True, worth=0.0, bat=0.0, bowl=None)
+    job = KN.job_of(u, r)
+    return dict(player=p, side=str(side.get(p, team)), job=job, expect=KN.said(r, job, u["kind"]), games=int(r.games), other=int(r.other), new=bool(r.new),
+                worth=float(KN.score(r, job)), bat=None if job == "bowl" else float(r.bat_all), bowl=None if job == "bat" else float(r.bowl_all))
 
 
 def rests(w: dict) -> str:
@@ -112,6 +76,12 @@ def rests(w: dict) -> str:
     if w["new"]:
         return "a fair guess: new here" + (f", {counted(w['other'], 'match', 'matches')} of this kind elsewhere" if w["other"] else "")
     return f"from {counted(w['games'], 'match', 'matches')} here"
+
+
+def _most(rows: list[dict]) -> str:
+    """The one worth most, in their own terms: "N Devi, saves 3.0 runs a match"."""
+    top = max(rows, key=lambda r: r["worth"])
+    return f"{top['player']}, {R9.worth_said(top['job'], top['bat'], top['bowl'])} a match" if top["worth"] >= 0.05 else "nobody more than a usual player"
 
 
 def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
@@ -129,10 +99,10 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
     opp = q.get("opp", "") if q.get("opp", "") in others else (here.away.iloc[-1] if here.home.iloc[-1] == team else here.home.iloc[-1])
     venue = q.get("at", "") if q.get("at", "") in VENUES else "neutral" if bool(m[m.section == section].neutral.all()) else "home"
     squad_ = squad(career, section, team)
-    out_ = kept(career, ("lab_outside", section, team), lambda: outside(career, section, team, bk, set(squad_)))
+    out_ = kept(career, ("lab_outside", section, team), lambda: outside(career, section, team, bk))
     start = q.get("start", "") if q.get("start", "") in STARTS else "last"
     asked = list(dict.fromkeys(x for x in str(q.get("xi", "")).split("|") if x))
-    _, side_of, _ = _seen(career)
+    side_of = _sides(career)
     asked = [p for p in asked if p in bk["rows"] or p in side_of.index][:11]
     if not asked:
         if start == "suggested":
@@ -140,7 +110,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
             got = kept(career, ("lab_suggested", section, team), lambda: MP.suggested_xi(career, list(ids), team))
             asked = [x["player"] for x in got["xi"]] or list(last)
         elif start == "best":
-            asked = kept(career, ("lab_best", section, team), lambda: strongest(career, section, bk, last, squad_ + out_))
+            asked = kept(career, ("lab_best", section, team), lambda: strongest(career, section, team, last, squad_ + out_))
         else:
             asked = list(last)
     # the chance with this eleven, and with your last one
@@ -152,24 +122,23 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
     p, d = now["win"] / (now["win"] + now["lose"]), now["draw"] / 100
     points = lambda runs: (WO.shifted(p, runs, st["points"]) - p) * (1 - d) * 100   # noqa: E731
     full = len(asked) == 11
-    keep = _keepers(career, section)
+    keep = SC._keepers(career)
     rows = []
     for r in st["mine"]["rows"]:
         w = _who(career, bk, r["player"], team)
         rows.append(dict(w, slot=r["slot"], bat=r["bat"], bowl=r["bowl"], main=r["main"], worth=r["worth"], points=points(r["worth"]) if r["worth"] else 0.0,
                          without=-(points(-r["worth"])), rests=rests(w), inside=r["player"] in squad_))
-    # the best swap for each place: whoever makes the eleven strongest there, a keeper and the bowlers kept
-    base, xi, pool = st["mine"]["strength"], [r["player"] for r in rows], [x for x in squad_ + out_ if x not in asked]
-    swaps = []
-    for k, r in enumerate(rows):
-        best = max(((_strength(bk, new), x) for x in pool for new in (xi[:k] + [x] + xi[k + 1:],) if _sound(career, section, bk, new, xi)), default=None, key=lambda g: (g[0], g[1]))
-        if best and points(best[0] - base) >= LEAST:
-            w = _who(career, bk, best[1], team)
-            swaps.append(dict(w, out=r["player"], runs=best[0] - base, points=points(best[0] - base), rests=rests(w), inside=best[1] in squad_))
-    swaps.sort(key=lambda x: (-x["points"], x["out"]))
+    # the best swap for each place (the same as Knocking on the door gives for the last eleven, nobody named twice)
+    xi, pool = [r["player"] for r in rows], [x for x in squad_ + out_ if x not in asked]
+    base, swaps = st["mine"]["strength"], []
+    for c in KN.changes(career, section, team, xi, pool):
+        r = next(r for r in c["rows"] if r["player"] == c["best"])
+        if points(r["gain"]) >= LEAST:
+            w = _who(career, bk, r["player"], team)
+            swaps.append(dict(w, out=c["player"], runs=r["gain"], bat=r["bat"], bowl=r["bowl"], points=points(r["gain"]), rests=rests(w), inside=r["player"] in squad_))
     add = []
     if not full:       # fewer than eleven picked: who would help most in the empty places
-        add = sorted(({**_who(career, bk, x, team), "runs": _strength(bk, xi + [x]) - base, "inside": x in squad_} for x in pool), key=lambda x: (-x["runs"], x["player"]))[:8]
+        add = sorted(({**_who(career, bk, x, team), "runs": WO.eleven(bk, xi + [x])["strength"] - base, "inside": x in squad_} for x in pool), key=lambda x: (-x["runs"], x["player"]))[:8]
         for x in add:
             x["rests"], x["points"] = rests(x), points(x["runs"])
     n_bowl = st["mine"]["bowlers"]
@@ -178,7 +147,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
         warn.append(f"Only {counted(len(asked), 'player')}: pick {11 - len(asked)} more. Until then an empty place counts as a usual player there.")
     if not set(asked) & keep:
         warn.append("Nobody here has kept wicket.")
-    if n_bowl < WO.MAIN:
+    if n_bowl < bk["u"]["main"]:
         warn.append((f"Only {counted(n_bowl, 'regular bowler')}" if n_bowl else "No regular bowler") + f": part-timers would have to bowl the rest, and that's counted (it costs {abs(st['mine']['short']):.0f} runs a match).")
     their = [dict(_who(career, bk, r["player"], opp), slot=r["slot"], bat=r["bat"], bowl=r["bowl"], worth=r["worth"], points=-points(r["worth"])) for r in st["theirs"]["rows"]]
     t = kept(career, ("lab_tested", section), lambda: WO.tested(career, section))
@@ -193,12 +162,12 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
         none="", opp=opp, opps=others, venue=venue, venues=[dict(v=k, label=v) for k, v in VENUES.items()], start=start, starts=[dict(v=k, label=v) for k, v in STARTS.items()],
         xi=xi, last=list(last), same=set(xi) == set(last), chance=ch(now), was=ch(was), moved=moved, multi=now["multi"], rows=rows, swaps=swaps, add=add, bench=bench, warn=warn,
         strength=dict(mine=st["mine"]["strength"], usual=st["mine_usual"], theirs=st["theirs"]["strength"], theirs_usual=st["theirs_usual"], run=points(1.0)),
-        their=their, steps=[dict(name=a, why=b, points=c) for a, b, c in now["steps"]], tested=tested, team=team, section=section,
-        **SG.lines(f"{poss(team)} eleven against {opp}, each player by what they're worth to the side in runs a match against a usual player in the same place: batting in gold, bowling in blue.",
-                   f"{max(rows, key=lambda r: r['worth'])['player']}, {max(r['worth'] for r in rows):+.1f} runs a match", "Try any change before you make it, and see what it does to your chance.", best_label="Worth most"),
+        their=their, steps=[dict(name=a, why=b, points=c) for a, b, c in now["steps"]], tested=tested, team=team, section=section, quiet=SC.quiet(career, team, section),
+        **SG.lines(f"{poss(team)} eleven against {opp}, each player by what they're worth to the side in runs a match against a usual player in the same place: a batter by the runs they add (gold), a bowler by the runs they save (blue).",
+                   _most(rows), "Try any change before you make it, and see what it does to your chance.", best_label="Worth most"),
         note=(f"One run a match is worth about {points(1.0):.2f} points of chance in this match. What to expect of a player is their record here, pulled towards the usual while it's short; "
               f"somebody new to {section} gets a fair guess from what they've done in other cricket of the same kind, as far as such numbers have carried over in your career. "
-              "Swaps keep a wicketkeeper and five bowlers when the eleven has them."))
+              f"Swaps keep a wicketkeeper and {'four' if bk['u']['main'] == 4 else 'five'} bowlers when the eleven has them."))
 
 
 def find(career, section: str, team: str, text: str, top: int = 12) -> list[dict]:
@@ -207,15 +176,15 @@ def find(career, section: str, team: str, text: str, top: int = 12) -> list[dict
     if len(want) < 2:
         return []
     bk = WO.book(career, section)
-    last, side, since = _seen(career)
+    playing = SP.playing(career, section, team)
     inside = set(squad(career, section, team))
     hit = [p for p in bk["rows"] if want in p.lower()]
     # (still playing first; someone who has retired can be tried too)
-    hit.sort(key=lambda p: (p not in inside, not last.get(p, since) >= since, not any(w.startswith(want) for w in p.lower().split()), -(bk["rows"][p].bat_all + (bk["rows"][p].bowl_all if bk["rows"][p].bowls else 0)), p))
+    hit.sort(key=lambda p: (p not in inside, p not in playing, not any(w.startswith(want) for w in p.lower().split()), -KN.score(bk["rows"][p], KN.job_of(bk["u"], bk["rows"][p])), p))
     got = []
     for p in hit[:top]:
         w = _who(career, bk, p, team)
-        got.append(dict(w, rests=rests(w), inside=p in inside, playing=bool(last.get(p, since) >= since)))
+        got.append(dict(w, rests=rests(w), inside=p in inside, playing=p in playing))
     return SG.clean(got)
 
 
