@@ -102,6 +102,8 @@ Drawn by `js/p*.js`, with the original sent first each time.
 
 14:05 IST: "41 d / 42 e / 44 d"
 
+14:15 IST: "49 f / 50d and f and e / 53 d and g and f / 55 d and f"
+
 (34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
 
 | | Pick | Also in analysis | State |
@@ -139,10 +141,10 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 46 | better, simple | | 46D to 46G sent, waiting for the owner |
 | 47 | 47A Who held the throne | | to build |
 | 48 | 48B What it would take | | to build |
-| 49 | 49C The traffic light, better and cleaner | | 49D to 49F sent, waiting for the owner |
-| 50 | new ideas | | 50D to 50G sent, waiting for the owner |
+| 49 | 49F Three totals to aim for | | to build |
+| 50 | 50D Home against away, on the scoreboard, 50E Who's hard to beat at home? and 50F Your side, home and away, all three | | to build |
 | 51 | 51A Six trends on one wall | 51C Then and now | to build |
 | 52 | 52A Watch the pitch wear and 52C What can be chased?, both "where it should be" (Insights: Innings by innings) | | to build |
-| 53 | new, better, cleaner | | 53D to 53G sent, waiting for the owner |
+| 53 | 53D What wins, in every format, 53F Above par: three honours boards and 53G Three questions, three answers, all three (the luck list stays under 53G) | | to build |
 | 54 | 54A Four kinds of batter and 54C Four kinds of bowler, both | | to build |
-| 55 | better ideas | | 55D to 55F sent, waiting for the owner |
+| 55 | 55D The one each side leans on and 55F Who carries your side?, both ("Most impact per match" stays as it is) | | to build |
