@@ -5,8 +5,7 @@ orginal + 3/4 ideas each in this order labelled", "We can redesign all left char
 "All these ideas come together overall and can be changed for just one format too right or combine 2 together? I want that logic everywhere in
 the site", "You keep evrything and do the rest of the work I'll be back and update u which to do".
 
-All 40 originals and 141 ideas were sent as pictures on 23 December, about 9:20 to 10:00 IST. **Nothing here is built yet: the owner picks
-first** ("16B, 17A, 18 keep"). Every built one gets the format picker (Overall, one format, any together) unless it's marked "one at a time".
+All 40 originals and 141 ideas were sent as pictures on 23 December, about 9:20 to 10:00 IST. **The owner's picks are at the end of this page.** Every built one gets the format picker (Overall, one format, any together) unless it's marked "one at a time".
 
 How to draw them again: `js/` holds every drawing (mock-ups, never site code; `core.js` and `m0.js` are the toolbox), `numbers/` the small
 scripts that worked out the extra numbers on the loaded career, `capture.py` keeps a page's answers and today's tiles, `render.py` draws,
@@ -54,3 +53,50 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 | 53 | What wins games, luck, and runs above expected | Analytics | **53A** From a coin toss to a sure thing · **53B** Lucky and unlucky sides · **53C** Par, and what they added |
 | 54 | Style maps | Analytics | **54A** Four kinds of batter · **54B** Your side on the map · **54C** Four kinds of bowler |
 | 55 | Who carries their team, and most impact | Insights and Stories | **55A** The weight on their shoulders · **55B** With them, and without them · **55C** Most impact, with the luck taken out |
+
+## The owner's picks (23 December, 10:45 IST, word for word)
+
+"16 b / 17 as it is ( use b and d in analysis and stuff) / 18 c / 19 a ( use c in analysis) / 20 a ( use d in analysis) / 21 better ideas /
+22 better ideas ( use e in analysis) / 23 a ( d in analysis) / 24 b / 25 better / 26 d / 27 b / 28 better ideas more like b /
+29 a ( use d in analysis) / 30 better ideas / 31 a / 32 better ideas / 33 better / 34 b , and how do u find weaker and stronger side /
+35 b but try to make it better / 36 better / 37 better / 38 c / 39 a but try a bit better / 40 a bit try a bit better /
+41 c but I want 41 orignal integration in it / 42 orignal but try to remake it / 43 b / 44 a but a bit better / 45 a and c both /
+46 better simple / 47 a / I'll give u the rest soon"
+
+(34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
+
+| | Pick | Also in analysis | State |
+|---|---|---|---|
+| 16 | 16B The ladder | | to build |
+| 17 | stays as it is | 17B Who broke each run?, 17D What happens next? | to build (the two in analysis) |
+| 18 | 18C Home against away, format by format | | to build |
+| 19 | 19A The trophy cabinet | 19C One man, or the whole team? | to build |
+| 20 | 20A The three ladders | 20D The rank, season by season | to build |
+| 21 | better ideas | | new ideas to draw |
+| 22 | better ideas | 22E Batting depth: the eleven steps | new ideas to draw; 22E to build |
+| 23 | 23A Five ways to go | 23D The bowler's plan | to build |
+| 24 | 24B Runs, average and hundreds in one | | to build |
+| 25 | better | | new ideas to draw |
+| 26 | 26D Head to head, four times | | to build |
+| 27 | 27B Where they batted, and how it went | | to build |
+| 28 | better ideas, more like 28B (Four scoreboards) | | new ideas to draw |
+| 29 | 29A Favourites and nightmares | 29D The wheel of opponents | to build |
+| 30 | better ideas | | new ideas to draw |
+| 31 | 31A The fight card | | to build |
+| 32 | better ideas | | new ideas to draw |
+| 33 | better | | new ideas to draw |
+| 34 | 34B What should have happened, and what did | | to build |
+| 35 | 35B An average innings, stand by stand, made better | | to redraw |
+| 36 | better | | new ideas to draw |
+| 37 | better | | new ideas to draw |
+| 38 | 38C Bat or bowl? Format by format | | to build |
+| 39 | 39A Two batting orders, bat against bat, a bit better | | to redraw |
+| 40 | 40A The best and the worst of both, a bit better | | to redraw |
+| 41 | 41C The team talk, with the original (in form, and the weak spot) in it | | to redraw |
+| 42 | the original, remade | | to redraw |
+| 43 | 43B The series in three scenes | | to build |
+| 44 | 44A The poster, a bit better | | to redraw |
+| 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | to build |
+| 46 | better, simple | | new ideas to draw |
+| 47 | 47A Who held the throne | | to build |
+| 48–55 | waiting for the owner | | |

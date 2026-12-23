@@ -144,6 +144,7 @@ table.tv tr.me td { background: color-mix(in srgb, var(--orange) 16%, transparen
 /* the runs bar under a score, centred, so it never pushes the number out of line */
 .inl { display: block; height: 6px; border-radius: 3px; background: var(--led); margin: 4px auto 0; max-width: 100%; }
 .cell { display: flex; align-items: center; gap: 14px; }
+.mvr { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
 img.lg { vertical-align: middle; flex: none; object-fit: contain; }
 /* a clear gap between every logo and the text beside it (your request of 3 December) */
 img.lg, .lgslot, .lgx { margin-right: 6px; }

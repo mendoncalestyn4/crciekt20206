@@ -389,7 +389,7 @@ def _outlook(career, team, tracked) -> dict | None:
                         "Shows which games to rest players for and which to go all out in. Green: easy (you win 60% or "
                         "more of the games that end in a result), grey: even, red: hard (40% or less); in a Test the "
                         "draws are left out of that, so a 35% win chance with many draws can still be even. Each game's "
-                        "chance is the same one Opponent preview gives (Elo ratings, form, head to head and venue), "
+                        "chance is the same one Opponent preview gives (Elo ratings; form, head to head and venue as far as they help), "
                         "weighed by how well the ratings have predicted results in each competition in your career.",
                         best_label="Hardest"))
     out["shows"] = (f"{int((ch.level == 'easy').sum())} easy, {int((ch.level == 'even').sum())} even and "
@@ -659,6 +659,9 @@ def _review(career, team, match_ids) -> dict | None:
     return out
 
 
+PREDICTED_MIN = 20      # games before a format can be named the one the predictions are best in
+
+
 def _predictions(career, team) -> dict | None:
     """How good the predictions are (your pick, 26 November): every match's chance as it stood before the match."""
     pr = kept(career, ("fx-predictions", team), lambda: WP.prediction_record(career, team))
@@ -667,7 +670,9 @@ def _predictions(career, team) -> dict | None:
     t = pr["total"]
     rows = [[r["format"], r["games"], r["right"], f"{r['pct']:.0f}%", r["upsets"],
              (f"{r['sure']:.0f}% of {r['sure_n']}" if r["sure_n"] else "–")] for r in pr["rows"]]
-    best = max(pr["rows"], key=lambda r: (r["pct"], r["games"]))
+    # (the best of the formats with enough games to mean something: one first-class match once made "right 100% of 1 game")
+    fair = [r for r in pr["rows"] if r["games"] >= PREDICTED_MIN] or [max(pr["rows"], key=lambda r: r["games"])]
+    best = max(fair, key=lambda r: (r["pct"], r["games"]))
     return dict(table=table(["Format", "Mat", "Favourite won", "Right", "Upsets", "When 65%+ sure"], rows, num=[1, 2, 3, 4]),
                 summary=f"Over {counted(t['games'], f'{team} game')} with a winner, the side the chance favoured won {t['right']} "
                         f"({t['pct']:.0f}%).",

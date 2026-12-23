@@ -72,6 +72,7 @@ export function adapt(input: Option, width = 0, height = 0): Option {
       const fs = Math.min(sr.label.fontSize ?? 12, Math.floor((slot - 2) / (chars * 0.62)));
       return { ...sr, label: fs >= 10 ? { ...sr.label, fontSize: fs } : { ...sr.label, show: false } };
     }
+    if (sr.type === "line" && sr.endLabel?.show !== false && sr.endLabel) return { triggerLineEvent: true, ...sr };   // the name at a line's end can be clicked
     if (sr.type !== "pie" || !sr.label || sr.label.show === false) return sr;
     const fs = Math.round((sr.label.fontSize ?? 13) * 0.9);
     const out: Option = { ...sr, label: { ...sr.label, fontSize: fs, lineHeight: Math.round(fs * 1.25) } };
@@ -154,5 +155,6 @@ export function EChart({ option, height, width, label }: { option: Option; heigh
     const t = window.setTimeout(finish, 3000);   // never wait for ever
     return () => { c.off("finished", finish); window.clearTimeout(t); finish(); };
   }, [option, w, height]);
-  return <div ref={el} data-chart role="img" aria-label={label} style={{ height, width: width ?? "100%" }} />;
+  // (`data-legend`: its names on top switch a line on and off, they don't open the player menu)
+  return <div ref={el} data-chart data-legend={option.legend ? "" : undefined} role="img" aria-label={label} style={{ height, width: width ?? "100%" }} />;
 }

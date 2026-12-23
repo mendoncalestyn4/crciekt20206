@@ -264,6 +264,157 @@ def chance_scale(career, section: str, before=None) -> dict:
     return on_career(career, ("chance_scale", section, cut), make)
 
 
+# Form, head to head and home ground used to move every chance by a fixed amount. Tried on 5,135 games of the owner's career,
+# each judged only from the games before it (23 December), they made the chances worse in every kind of cricket: too sure of
+# the favourite, which won 73% of the games it was given 85% or more in. The ratings already hold most of what they say. So
+# each counts for as much of its full nudge as it has added to the ratings in this career's own results, and starts from nothing.
+NUDGES = ("form", "met", "ground")
+FORM_STEP, FORM_CAP = 0.015, 0.06      # a win more than the other side in the last 5; at most
+MET_STEP, MET_CAP, MET_MIN = 0.1, 0.05, 3   # all the past meetings won rather than half; at most; meetings needed
+GROUND_CAP = 0.06                      # home ground: half of how far home sides are from winning every other game; at most
+TRUST_GRID = np.round(np.arange(0.0, 1.5001, 0.05), 2)
+TRUST_LEAST = 0.05                     # less than this of a nudge is nothing
+TRUST_PULL = 0.5                       # how far from nothing a nudge's trust may well be before its games are looked at
+
+
+def form_nudge(mine: int, theirs: int) -> float:
+    """The full nudge for wins in each side's last 5."""
+    return float(np.clip((mine - theirs) * FORM_STEP, -FORM_CAP, FORM_CAP))
+
+
+def met_nudge(won: int, decided: int) -> float:
+    """The full nudge for the past meetings: how many of the decided ones (draws too in multi-day cricket) were won."""
+    return float(np.clip((won / decided - 0.5) * MET_STEP, -MET_CAP, MET_CAP)) if decided >= MET_MIN else 0.0
+
+
+def ground_nudge(home_won: int, decided: int, venue: str) -> float:
+    """The full nudge for the ground: from how often home sides win here, for the side at home or away."""
+    if venue not in ("home", "away") or not decided:
+        return 0.0
+    return float(np.clip((home_won / decided - 0.5) * 0.5 * (1 if venue == "home" else -1), -GROUND_CAP, GROUND_CAP))
+
+
+def _nudge_games(career, section: str) -> pd.DataFrame:
+    """Every game of the competition with a winner: its date, the gap between the two ratings before it (the first row's side
+    minus the other), the three full nudges from the games played before it, and whether that side won."""
+    from .keep import on_career
+
+    def make():
+        from . import teamplay as TP
+        from .records import by_played
+        cols = ["date", "gap", *NUDGES, "won"]
+        g = by_played(career, TP.games(career, career.matches[career.matches.section == section].match_id))
+        _, h = team_elo(career, section)
+        if g.empty or h.empty:
+            return pd.DataFrame(columns=cols)
+        rated = dict(zip(zip(h.match_id, h.team), h.before))
+        multi = TP.is_multi(g)
+        last: dict = {}
+        met: dict = {}
+        home_won = home_decided = 0
+        flip = {"W": "L", "L": "W"}
+        rows, seen = [], set()
+        for mid, team, opp, out, venue, date in zip(g.match_id, g.team, g.opponent, g.outcome, g.venue, g.date):
+            if mid in seen:
+                continue
+            seen.add(mid)
+            a, b = last.setdefault(team, []), last.setdefault(opp, [])
+            w, d = met.get((team, opp), (0, 0))
+            if out in ("W", "L"):
+                rows.append((date, float(rated.get((mid, team), 1500.0)) - float(rated.get((mid, opp), 1500.0)),
+                             form_nudge(a[-5:].count("W"), b[-5:].count("W")), met_nudge(w, d), ground_nudge(home_won, home_decided, venue),
+                             float(out == "W")))
+            a.append(out)
+            b.append(flip.get(out, out))
+            if out in ("W", "L") or (out == "D" and multi):
+                met[(team, opp)] = (w + (out == "W"), d + 1)
+                w2, d2 = met.get((opp, team), (0, 0))
+                met[(opp, team)] = (w2 + (out == "L"), d2 + 1)
+                if venue in ("home", "away"):
+                    home_decided += 1
+                    home_won += out == ("W" if venue == "home" else "L")
+        return pd.DataFrame(rows, columns=cols).sort_values("date", kind="stable").reset_index(drop=True)
+    return on_career(career, ("nudge_games", section), make)
+
+
+def _fit_trust(g: pd.DataFrame, scale: float) -> np.ndarray:
+    """How much of each full nudge makes the chances match what happened most closely, each pulled towards nothing (a nudge has
+    to earn its place): one after the other, three times round."""
+    won = g.won.to_numpy(dtype=float)
+    p0 = win_chance(g.gap.to_numpy(dtype=float), 0.0, scale)
+    N = [g[c].to_numpy(dtype=float) for c in NUDGES]
+    k = np.zeros(len(NUDGES))
+    for _ in range(3):
+        for i, n in enumerate(N):
+            if not n.any():
+                k[i] = 0.0
+                continue
+            rest = p0 + sum(k[j] * N[j] for j in range(len(N)) if j != i)
+            p = np.clip(rest[None, :] + TRUST_GRID[:, None] * n[None, :], 0.03, 0.97)
+            lls = np.sum(won * np.log(p) + (1 - won) * np.log(1 - p), axis=1) - TRUST_GRID ** 2 / (2 * TRUST_PULL ** 2)
+            k[i] = TRUST_GRID[int(np.argmax(np.round(lls, 9)))]      # (the smallest that does as well as the best)
+    return k
+
+
+def nudge_trust(career, section: str, before=None) -> dict:
+    """How far form, head to head and home ground are trusted beside the ratings here: {form, met, ground: 0 (nothing) to 1 (the
+    full nudge) or a little more, games, basis}. Fitted like chance_scale, on the games with a winner in this career: the
+    competition's own leaning on its kind's, or its kind's while it has fewer than CAL_MIN, or nothing at all while they have
+    too few as well ("few"). `before`: from the games before that date only."""
+    from .keep import on_career
+    cut = None if before is None else pd.Timestamp(before).normalize()
+
+    def make():
+        kind = kind_of_section(career, section)
+        kinds = _section_kinds(career)
+
+        def games(secs):
+            parts = [x for x in (_nudge_games(career, s_) for s_ in secs) if len(x)]
+            g = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["date", "gap", *NUDGES, "won"])
+            return g if cut is None else g[g.date < cut]
+        own = games([section])
+        pool = games([s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section])
+        scale = chance_scale(career, section, before=before)["scale"]
+        if len(own) >= CAL_MIN:
+            k = _fit_trust(own, scale)
+            if len(pool) > len(own):
+                k = (len(own) * k + CAL_MIN * _fit_trust(pool, scale)) / (len(own) + CAL_MIN)
+            basis = "own"
+        elif len(pool) >= CAL_MIN:
+            k, basis = _fit_trust(pool, scale), kind
+        else:
+            k, basis = np.zeros(len(NUDGES)), "few"
+        # (under a twentieth of its weight a step says "not counted": then it isn't)
+        return dict(zip(NUDGES, (round(float(v), 2) if v >= TRUST_LEAST else 0.0 for v in k)), games=int(len(own if basis == "own" else pool)), basis=basis)
+    return on_career(career, ("nudge_trust", section, cut), make)
+
+
+def trust_said(trust: float, basis: str = "own") -> str:
+    """What a step says of how much it counted, after its figures."""
+    if basis == "few":
+        return f"; not counted yet: fewer than {CAL_MIN} games to learn from"
+    if trust < TRUST_LEAST:
+        return "; not counted: here it has told nothing the ratings don't already"
+    if trust < 0.95:
+        return f"; counted at {trust * 100:.0f}% of its full weight, what it has been worth here"
+    return ""
+
+
+def trust_line(career, section: str) -> str:
+    """The plain line about the three nudges: which count here, and why."""
+    t = nudge_trust(career, section)
+    if t["basis"] == "few":
+        return f"Form, head to head and home ground aren't counted until there are {CAL_MIN} games to show whether they add anything to the ratings."
+    names = dict(form="form", met="head to head", ground="home ground")
+    on = [f"{names[k]} ({t[k] * 100:.0f}% of its full weight)" for k in NUDGES if t[k] >= TRUST_LEAST]
+    off = [names[k] for k in NUDGES if t[k] < TRUST_LEAST]
+    say = lambda x: x[0] if len(x) == 1 else ", ".join(x[:-1]) + " and " + x[-1]   # noqa: E731
+    head = "Form, head to head and home ground count only as far as they have added something to the ratings in your career's own results"
+    if not on:
+        return f"{head}: here, tried on {t['games']:,} games, none of them has."
+    return f"{head}: here {say(on)}" + (f"; {say(off)} {'has' if len(off) == 1 else 'have'} added nothing." if off else ".")
+
+
 def chance_line(career, section: str) -> str:
     """The plain line beside a chance from the ratings: how well the ratings have predicted results here, and so how
     their chances are used."""

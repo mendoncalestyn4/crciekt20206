@@ -267,8 +267,8 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
                 res[where] = dict(line=" · ".join(parts), steps=table(["Step", "Why", f"{me} chance (start, then change)"], rows, num={2}),
                                   # (round 9: the players who move it most, both sides, by what it would be without them)
                                   movers=[dict(player=x["player"], team=me if x["mine"] else opp, points=x["points"]) for x in pr.get("movers", [])],
-                                  note="Built in steps: the Elo chance first, then small nudges for recent form, head to head "
-                                       "and home ground, each capped so no single one can swing it far"
+                                  note="Built in steps: the Elo chance first, then recent form, head to head and home ground, each only as far as "
+                                       "it has added something to the ratings in your career's own results"
                                        + ("; then the two elevens, each side's last one against the ones that earned its rating, weighed by what a stronger or weaker eleven than usual has "
                                           "really been worth here" if pr.get("elevens") else "") + "."
                                        + (" In multi-day cricket the draw share comes from how often games here are drawn."
@@ -762,8 +762,9 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{signed_pct(v)} · {a:.0f} v {b:.0f}", note=counted(n, "stand"))
                           for w, v, a, b, n in zip(ws.wicket, ws.vs, ws.average, ws["all"], ws.stands)],
                     is_="Their average stand for each of the 1st to 6th wickets here (after that it's the tail), above (blue) or below (red) every team's average for that wicket.",
-                    best_label="Weakest stand",
-                    best=f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {worst_['all']:.0f} runs)",
+                    best_label="Weakest stand" if worst_.vs < 0 else "No weak spot",
+                    best=("" if worst_.vs < 0 else "every stand is better than other sides'; the least strong is ")
+                         + f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {worst_['all']:.0f} runs)",
                     shows=f"Their {ordinal(int(best_.wicket))} wicket stand is {signed_pct(best_.vs)} against every team's "
                           f"({best_.average:.0f} v {best_['all']:.0f} runs); the {ordinal(int(worst_.wicket))} is {signed_pct(worst_.vs)} "
                           f"({worst_.average:.0f} v {worst_['all']:.0f}). Blue: better than average; red: worse.",

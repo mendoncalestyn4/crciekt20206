@@ -54,7 +54,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     {me && <Tile span={12} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
       {pr ? <><div className="plain"><b>{pr.line}</b></div><Grid t={pr.steps} />
         {pr.movers && pr.movers.length > 0 && <div className="plain" style={{ marginTop: 8 }}><b>Who moves it most:</b> {pr.movers.map((x, i) => (
-          <span key={x.player}>{i ? " · " : " "}<Logo team={x.team} size={24} exact /> <PName p={x.player} px={18} /> <b className={x.points >= 0 ? "up" : "down"}>{x.points >= 0 ? "+" : "−"}{f1(Math.abs(x.points))}</b></span>))}
+          <span className="mvr" key={x.player}>{i ? "· " : ""}<Logo team={x.team} size={24} exact /> <PName p={x.player} px={18} /> <b className={x.points >= 0 ? "up" : "down"}>{x.points >= 0 ? "+" : "−"}{f1(Math.abs(x.points))}</b></span>))}
           <span className="how"> points of {me}'s chance, against a usual player in the same place</span></div>}
         <div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
 
@@ -154,6 +154,7 @@ export function SuggestedXI({ b, me, opp, w, keep }: { b: NonNullable<P["body"]>
         <div className="plain">Openers: <b><T>{(x.openers ?? []).join(" and ") || "–"}</T></b> · New ball: <b><T>{(x.new_ball ?? []).join(" and ") || "–"}</T></b></div>
         {c && <div className="plain" style={{ marginTop: 6 }}>Your chance {w === "Home" ? "at home" : w === "Away" ? "away" : "on a neutral ground"} with this eleven: <b>{rnd(c.win)}%</b>
           {Math.abs(c.moved) < 0.05 ? ", the same as with your last one" : <>, <b className={c.moved > 0 ? "up" : "down"}>{f1(Math.abs(c.moved))} points {c.moved > 0 ? "more" : "less"}</b> than with your last one</>}.</div>}
+        {x.changes && <div className="plain" style={{ marginTop: 6 }}><T>{x.changes}</T></div>}
         {x.table && <Grid t={x.table as NGrid} keep={keep} />}
         <div className="field"><Link className="btn sm" to={lab}>Open it in the XI lab →</Link></div>
         <div className="note">{x.note}</div></>}</Tile>

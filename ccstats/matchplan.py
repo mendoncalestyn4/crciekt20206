@@ -542,91 +542,84 @@ def series_state(career, ids, me: str, opp: str, upcoming: pd.DataFrame | None =
 
 
 # --------------------------------------------------------------------------- the suggested XI
-def suggested_xi(career, ids, me: str) -> dict:
-    """An XI for the next match, balanced like the side's recent XIs: as many players who bowl, a keeper if they've
-    played one, picked on their record here from the side as it is now (current_side: their last series, or last 5
-    games), with the rest of their last two series (or last 10 games) only to fill a gap; then put in batting order:
-    the openers, the rest by their usual position; and the new-ball pair (who took it most and best)."""
-    from .marks import series_key
+def suggested_xi(career, ids, me: str, day=None) -> dict:
+    """The eleven to pick for the next match: the side's last eleven here, with every change from the side as it is now
+    (current_side: their last series, or last 5 games) that makes it stronger, one after the other until none does
+    (knocking.changes: like for like, a keeper and enough bowlers kept). So it's never weaker than the last eleven by the
+    site's own numbers (23 December: the old rule, everybody's plain record here, gave one 3.4 points of chance worse). Then
+    put in batting order: the two who open most, the rest by their usual position; and the new-ball pair (who took it
+    most and best). {xi, openers, new_ball, changes ([(who goes out, who comes in)]), last (that match), shape, none}.
+
+    `day`: as it would have been before that day (a match already played), from the matches played before it only, in every
+    competition; kept on disk, as such an answer never changes."""
+    if day is not None:
+        from . import asof
+        from .keep import by_matches
+        then = asof.before(career, day)
+        mine = [i for i in ids if i in set(then.matches.match_id)]
+        return by_matches(career, "suggested_then", then.matches.match_id, lambda: suggested_xi(then, mine, me),
+                          ("ccstats.matchplan", "ccstats.knocking", "ccstats.worth", "ccstats.scouting", "ccstats.stillplaying"), extra=(str(day), me, tuple(sorted(mine))))
+    from . import knocking as KN
+    from . import worth as W
     from .scouting import _keepers_in
     ids = set(ids)
     m = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == me) | (career.matches.away == me))]
-    out = dict(xi=[], new_ball=[], shape={}, none="")
+    out = dict(xi=[], openers=[], new_ball=[], changes=[], last=None, shape={}, none="")
     if m.empty:
         out["none"] = f"{me} haven't played here yet."
         return out
     m = m.sort_values(["date", "match_id"])
-    sid = m.series_id.astype(object).fillna("").astype(str)
-    if sid.iloc[-1]:
-        order = list(dict.fromkeys(series_key(m)[::-1]))[:2]
-        recent = set(m[series_key(m).isin(order)].match_id)
-    else:
-        recent = set(m.match_id.tail(10))
+    section = str(m.section.iloc[-1])
+    now = current_side(career, ids, me)
+    was = (W.xis(career, section, me, 1) or [[]])[-1]
+    bench = [p for p in now.sort_values(["games", "pos"], ascending=[False, True], kind="stable").player if p not in was]
+    was = was + bench[:11 - len(was)]            # (a scorecard that names fewer than eleven)
+    names = KN.strongest(career, section, me, was, [p for p in bench if p not in was])
+    out["changes"] = [(a, b) for a, b in zip(was, names) if a != b]
+    out["last"] = str(m.match_id.iloc[-1])
+    # their recent matches here: who has opened, bowled and kept
+    recent = set(recent_games(career, ids, me))
     b = career.batting[career.batting.match_id.isin(recent) & (career.batting.team == me)]
     w = career.bowling[career.bowling.match_id.isin(recent) & (career.bowling.team == me) & (career.bowling.balls >= 12)]
-    pool = list(b.player.unique())
-    # the side as it is now (their last series, or last 5 games) first; the rest of the recent games only to fill a gap
-    cur = set(current_side(career, ids, me).player)
-    # the shape of their recent XIs: how many bowled, whether one kept
-    per = w.groupby("match_id").player.nunique()
-    n_bowl = int(round(per.median())) if len(per) else 5
-    keepers = _keepers_in(career, recent) | _keepers_in(career, ids)
-    kept_xi = bool(set(b.player) & keepers)
-    bt = batters(career, ids, me, pool)
-    bw = bowlers(career, ids, me, pool)
+    bt, bw = batters(career, ids, me, names), bowlers(career, ids, me, names)
     bt = bt.set_index("player") if len(bt) else pd.DataFrame(columns=["rating", "innings", "pos"])
     bw = bw.set_index("player") if len(bw) else pd.DataFrame(columns=["rating", "spells", "new_ball"])
-    games = b.groupby("player").match_id.nunique()
-    bowls = set(w.player)
-    def bat_r(p):
-        return float(bt.loc[p, "rating"]) if p in bt.index and bt.loc[p, "innings"] >= 2 else 0.0
-    def bowl_r(p):
-        return float(bw.loc[p, "rating"]) if p in bw.index and bw.loc[p, "spells"] >= 2 else 0.0
-    def pos(p):
-        return float(bt.loc[p, "pos"]) if p in bt.index else 11.0
-    picked: list[str] = []
-    why: dict[str, str] = {}
-    # bowlers first: the best `n_bowl` who bowl (those who also bat in the top 7 count as all-rounders)
-    bowl_pool = sorted([p for p in pool if p in bowls or bowl_r(p) > 0], key=lambda p: (p not in cur, -bowl_r(p), -games.get(p, 0), p))
-    keeper = None
-    if kept_xi:
-        ks = sorted([p for p in pool if p in keepers], key=lambda p: (p not in cur, -games.get(p, 0), -bat_r(p), p))
-        keeper = ks[0] if ks else None
-    if keeper:
-        picked.append(keeper)
-        why[keeper] = "keeps wicket"
-    for p in bowl_pool:
-        if len([x for x in picked if x in bowls or bowl_r(x) > 0]) >= n_bowl:
-            break
-        if p not in picked:
-            picked.append(p)
-            why[p] = "bowler" if pos(p) > 7 else "all-rounder"
-    # then the batters: openers (those who opened most), then the best of the rest
+    games, bowls = b.groupby("player").match_id.nunique(), set(w.player)
+    bk = W.book(career, section)
+    job = {p: KN.job_of(bk["u"], bk["rows"][p]) if p in bk["rows"] else "bat" for p in names}
+    pos = lambda p: float(bt.loc[p, "pos"]) if p in bt.index else 11.0   # noqa: E731
+    bowl_r = lambda p: float(bw.loc[p, "rating"]) if p in bw.index and bw.loc[p, "spells"] >= 2 else 0.0   # noqa: E731
+    keepers = _keepers_in(career, recent) | _keepers_in(career, ids)
+    keeper = next(iter(sorted((p for p in names if p in keepers), key=lambda p: (-games.get(p, 0), job[p] == "bowl", p))), None)
     opened = b[b.position <= 2].groupby("player").size()
-    op = sorted([p for p in pool if p not in picked and opened.get(p, 0) >= 1], key=lambda p: (p not in cur, -opened.get(p, 0), -bat_r(p), p))[:2]
-    for p in op:
-        picked.append(p)
-        why[p] = "opener"
-    rest = sorted([p for p in pool if p not in picked], key=lambda p: (p not in cur, -bat_r(p), -games.get(p, 0), p))
-    for p in rest:
-        if len(picked) >= 11:
-            break
-        picked.append(p)
-        why[p] = "batter, bowls too" if p in bowls else "batter"
-    # batting order: openers first (the one who opens most on strike), then by usual position
-    first = [p for p in op]
-    later = sorted([p for p in picked if p not in first], key=lambda p: (pos(p), -bat_r(p), p))
-    xi = first + later
+    # batting order: the two who open most (the one who opens most on strike), then by usual position
+    first = sorted(names, key=lambda p: (-opened.get(p, 0), pos(p), p))[:2]
+    xi = first + sorted((p for p in names if p not in first), key=lambda p: (pos(p), p))
+
+    def role(p):
+        what = "opener" if p in first else "" if p == keeper else {"bowl": "bowler", "both": "all-rounder"}.get(job[p], "batter, bowls too" if p in bowls else "batter")
+        return ", ".join(x for x in (what, "keeps wicket" if p == keeper else "") if x)
     for i, p in enumerate(xi, 1):
-        r_b = bt.loc[p] if p in bt.index else None
-        r_w = bw.loc[p] if p in bw.index else None
-        out["xi"].append(dict(no=i, player=p, role=why[p], games=int(games.get(p, 0)),
-                              bat=_bat_line(r_b, kind_of(career, ids)), bowl=_bowl_line(r_w)))
+        out["xi"].append(dict(no=i, player=p, role=role(p), games=int(games.get(p, 0)),
+                              bat=_bat_line(bt.loc[p] if p in bt.index else None, kind_of(career, ids)), bowl=_bowl_line(bw.loc[p] if p in bw.index else None)))
     # new ball: of the bowlers picked, the two who took it most, then by rating
     nb = sorted([p for p in xi if p in bw.index], key=lambda p: (-float(bw.loc[p, "new_ball"]) * min(1, bw.loc[p, "spells"] / 5), -bowl_r(p), p))[:2]
+    out["openers"] = first
     out["new_ball"] = [dict(player=p, share=float(bw.loc[p, "new_ball"]), spells=int(bw.loc[p, "spells"])) for p in nb]
-    out["shape"] = dict(bowlers=n_bowl, keeper=bool(keeper), matches=len(recent))
+    out["shape"] = dict(bowlers=sum(1 for p in xi if p in bowls or job[p] != "bat"), keeper=bool(keeper), matches=len(recent))
     return out
+
+
+def recent_games(career, ids, team: str) -> list[str]:
+    """The side's last two series here, or its last 10 games where they aren't played in series."""
+    from .marks import series_key
+    m = career.matches[career.matches.match_id.isin(set(ids)) & ((career.matches.home == team) | (career.matches.away == team))].sort_values(["date", "match_id"])
+    if m.empty:
+        return []
+    if str(m.series_id.astype(object).fillna("").iloc[-1]):
+        key = series_key(m)
+        return list(m[key.isin(list(dict.fromkeys(key[::-1]))[:2])].match_id)
+    return list(m.match_id.tail(10))
 
 
 def _bat_line(r, kind: str) -> str:
@@ -811,7 +804,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         point("Had to prove themselves", f"{p}.", f"{p} {' and '.join(bits)}.", "✓" if good else "✗" if bad else "·",
               (f"{p} didn't take the chance. My team → Scouting lists who could come in." if bad else ""))
     # the suggested XI against the side picked
-    xi = suggested_xi(career, ids, team)
+    xi = suggested_xi(career, ids, team, day=r.date)
     if xi["xi"]:
         picked = set(career.batting[(career.batting.match_id == match_id) & (career.batting.team == team)].player)
         same = [x["player"] for x in xi["xi"] if x["player"] in picked]

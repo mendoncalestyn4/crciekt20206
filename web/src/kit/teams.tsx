@@ -34,10 +34,13 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   const slot = badge.size > 0 && t.rows.some((r) => [...badge].some((j) => String(r[j] ?? "").split(" v ").some((x) => logos.teams.has(x))));
   // names with their team's logo (whoteams.py): when any row's team has one, every name keeps its room, so they line up
   const whoSlot = t.who_col != null && (t.who_teams ?? []).some((x) => x != null && logos.teams.has(x));
+  // a column with nothing in any row (a stage where no meeting was a knockout, the team of a team's own record) isn't drawn
+  const holds = t.cols.map((_, j) => !t.rows.length || t.rows.some((r) => r[j] !== ""));
   return (
-    <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr></thead>
+    <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr></thead>
       <tbody>{t.rows.map((r, i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{r.map((v, j) => {
+          if (!holds[j]) return null;
           const text = v == null ? "–" : String(v);
           const link = j === 0 ? t.links[i] : null;
           if (whoSlot && j === t.who_col && v != null) {
@@ -159,7 +162,8 @@ export function TwoScatter({ points, a, slope, x, y }: { points: Dot[]; a: strin
           lineStyle: { color: t.dim, type: "dashed", width: 1.5 }, areaStyle: { color: alpha(t.win, 0.08), origin: "end" } },
         ...named.map((p, k) => ({ type: "line", silent: true, symbol: "none", z: 1, data: [at(k), [p.x, p.y]],
           lineStyle: { color: p.team === a ? t.led : t.blue, width: 1, opacity: 0.6 } })),
-        { type: "scatter", silent: true, symbolSize: 0, z: 5, data: named.map((p, k) => ({ value: at(k),
+        // (a name written here opens the player menu, like a name on an axis)
+        { type: "scatter", symbolSize: 0, z: 5, tooltip: { show: false }, data: named.map((p, k) => ({ value: at(k), name: p.player,
           label: { show: true, position: "left", formatter: who(p.player, p.team), color: p.team === a ? t.led : t.blue, fontFamily: "Bebas Neue", fontSize: ts(13) } })) },
         ...teams.map((tm) => ({ name: tm, type: "scatter", symbolSize: 13, z: tm === a ? 4 : 3,
           itemStyle: { color: tm === a ? t.led : t.blue, borderColor: t.tile, borderWidth: 2 },

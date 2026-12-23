@@ -78,10 +78,12 @@ def table(career, ids) -> pd.DataFrame:
 
 def rescues(career, ids, top: int = 12) -> pd.DataFrame:
     """The best innings played by somebody who came in with the side in trouble: player, team, runs, out, balls, at, down,
-    against, date, match_id, won; the most runs first."""
+    against, date, match_id, result (won, lost, drawn, tied, no result: their side's); the most runs first."""
     b = innings(career, ids)
     q = b[b.trouble]
     m = career.matches.set_index("match_id")
-    q = q.assign(_r=q.runs * 2 + (~q.out.astype(bool)), date=q.match_id.map(m.date), won=q.match_id.map(m.winner) == q.team)
+    winner, kind = q.match_id.map(m.winner), q.match_id.map(m.result_type)
+    q = q.assign(_r=q.runs * 2 + (~q.out.astype(bool)), date=q.match_id.map(m.date),
+                 result=["won" if w == t else "lost" if w else {"draw": "drawn", "tie": "tied"}.get(k, str(k)) for w, t, k in zip(winner, q.team, kind)])
     q = q.sort_values(["_r", "balls", "date"], ascending=[False, True, True], kind="stable").head(top)
-    return q[["player", "team", "runs", "out", "balls", "at", "down", "opposition", "date", "match_id", "won"]].rename(columns={"opposition": "against"}).reset_index(drop=True)
+    return q[["player", "team", "runs", "out", "balls", "at", "down", "opposition", "date", "match_id", "result"]].rename(columns={"opposition": "against"}).reset_index(drop=True)

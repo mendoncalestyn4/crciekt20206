@@ -47,18 +47,6 @@ def outside(career, section: str, team: str, bk: dict) -> list[str]:
     return [p for j in worth for p in sorted((x for x in job if job[x] == j), key=lambda x: (-worth[j](rows[x]), x))[:OUTSIDE // 2]]
 
 
-def strongest(career, section: str, team: str, xi: list[str], names: list[str]) -> list[str]:
-    """The strongest eleven the names give, from `xi`: the change that helps most (knocking.changes: like for like, a keeper and
-    enough bowlers kept), made again and again until none does."""
-    xi = list(xi)
-    for _ in range(25):
-        got = KN.changes(career, section, team, xi, [p for p in names if p not in xi])
-        if not got:
-            break
-        xi[xi.index(got[0]["player"])] = got[0]["best"]
-    return xi
-
-
 def _who(career, bk: dict, p: str, team: str) -> dict:
     """A player as the lab lists them: their side, what to expect here, what it rests on, and what they're worth a match at
     what they're in a side for (`bat` and `bowl` in runs, None for a bowler's batting or a batter's bowling)."""
@@ -110,7 +98,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
             got = kept(career, ("lab_suggested", section, team), lambda: MP.suggested_xi(career, list(ids), team))
             asked = [x["player"] for x in got["xi"]] or list(last)
         elif start == "best":
-            asked = kept(career, ("lab_best", section, team), lambda: strongest(career, section, team, last, squad_ + out_))
+            asked = kept(career, ("lab_best", section, team), lambda: KN.strongest(career, section, team, last, squad_ + out_))
         else:
             asked = list(last)
     # the chance with this eleven, and with your last one

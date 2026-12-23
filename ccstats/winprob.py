@@ -362,33 +362,45 @@ def first_innings_lead(career, ids) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
+DRAW_FEW = 20      # matches' worth of the usual share of draws a competition starts from
+DRAW_USUAL = (1, 10)   # and what the usual itself starts from: 1 in 10, worth 10 matches
+
+
 def draw_rate(career, ids) -> float:
+    """How often a match here is drawn (0-1): the share so far, pulled towards the usual in that format in the whole career
+    while there are few (one drawn tour match once made the next one "100% a draw": 23 December)."""
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.result_type != "no result")]
-    return float((m.result_type == "draw").mean()) if len(m) else 0.0
+    if not len(m):
+        return 0.0
+    every = career.matches[career.matches.format.isin(m.format.unique()) & (career.matches.result_type != "no result")
+                           & (career.matches.date <= m.date.max())]      # (nothing from after them)
+    usual = (int((every.result_type == "draw").sum()) + DRAW_USUAL[0]) / (len(every) + DRAW_USUAL[1])
+    return float((int((m.result_type == "draw").sum()) + DRAW_FEW * usual) / (len(m) + DRAW_FEW))
 
 
 def predict(career, ids, mine: str, opp: str, venue: str = "neutral", xi: list[str] | None = None, their: list[str] | None = None,
             elevens: bool = True) -> dict:
     """A chance for each side (and a draw in multi-day cricket), built in steps
     that are all shown: Elo ratings, then recent form, head to head, and home
-    ground, each nudge capped so none can swing it far on its own; then the two
-    elevens (round 9), against the ones that earned the two ratings: the ones
+    ground, each counted only as far as it has added something to the ratings in
+    this career's own results (rankings.nudge_trust); then the two elevens (round 9), against the ones that earned the two ratings: the ones
     given (`xi`, `their`), else each side's last. That step needs a whole
     competition (`ids` all of its matches); `elevens=False` leaves it out."""
     from . import teamplay as TP
-    from .rankings import chance_scale, team_elo
+    from .rankings import chance_scale, nudge_trust, team_elo
     m = career.matches[career.matches.match_id.isin(ids)]
     secs = m.section.unique()
     ra = rb = 1500.0
-    scale = 1.0
+    scale, trust = 1.0, None
     if len(secs) == 1:
         table, _ = team_elo(career, secs[0])
         e = table.set_index("team").elo
         ra, rb = float(e.get(mine, 1500.0)), float(e.get(opp, 1500.0))
         scale = chance_scale(career, secs[0])["scale"]   # weighed by how well the ratings predict results here
+        trust = nudge_trust(career, secs[0])
     from .records import by_played
     g = by_played(career, TP.games(career, ids))  # the last 5 played, not the last 5 dates
-    out = _chance(career, ids, g, ra, rb, mine, opp, venue, scale)
+    out = _chance(career, ids, g, ra, rb, mine, opp, venue, scale, trust)
     if elevens and len(secs) == 1 and len(m) == int((career.matches.section == secs[0]).sum()):
         _elevens(career, secs[0], mine, opp, xi, their, out)
     return out
@@ -412,33 +424,32 @@ def _elevens(career, section: str, mine: str, opp: str, xi, their, out: dict) ->
     out.update(win=q * (1 - d) * 100, lose=(1 - q) * (1 - d) * 100, elevens=st, movers=movers(st, q, 1 - d))
 
 
-def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: str, scale: float = 1.0) -> dict:
+def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: str, scale: float = 1.0, trust: dict | None = None) -> dict:
     """The steps of `predict` from the two ratings and the games (in the order played) it's based on. `scale`: how
-    far the ratings' chances are trusted in this competition (rankings.chance_scale)."""
+    far the ratings' chances are trusted in this competition (rankings.chance_scale); `trust`: how far form, head to head and
+    home ground are beside them (rankings.nudge_trust; None, with no ratings to stand beside: in full)."""
     from . import teamplay as TP
-    from .rankings import win_chance
+    from .rankings import form_nudge, ground_nudge, met_nudge, trust_said, win_chance
     steps = []
     p = win_chance(ra, rb, scale)
     steps.append(("Ratings", f"Elo {ra:.0f} v {rb:.0f}" + ("" if abs(scale - 1) < 0.05 else
                                                            " (weighed by how well ratings predict results here)"), p * 100))
+
+    def nudge(name: str, key: str, why: str, full: float):
+        nonlocal p
+        k = 1.0 if trust is None else trust[key]
+        was, p = p, float(np.clip(p + full * k, 0.03, 0.97))
+        steps.append((name, why + ("" if trust is None else trust_said(k, trust["basis"])), (p - was) * 100))
     last = {t: g[g.team == t].tail(5) for t in (mine, opp)}
     wa, wb = int((last[mine].outcome == "W").sum()), int((last[opp].outcome == "W").sum())
-    adj = float(np.clip((wa - wb) * 0.015, -0.06, 0.06))
-    p = float(np.clip(p + adj, 0.03, 0.97))
-    steps.append(("Form", f"won {wa} of their last {len(last[mine])} v {wb} of {len(last[opp])}", adj * 100))
-    h = g[(g.team == mine) & (g.opponent == opp)]
-    hrec = TP.record(h)
-    if hrec["decided"] >= 3 and np.isfinite(hrec["win_pct"]):
-        adj = float(np.clip((hrec["win_pct"] - 50) / 100 * 0.1, -0.05, 0.05))
-        p = float(np.clip(p + adj, 0.03, 0.97))
-        steps.append(("Head to head", f"{TP.wdl(hrec)} in {counted(hrec['played'], 'meeting')}", adj * 100))
+    nudge("Form", "form", f"won {wa} of their last {len(last[mine])} v {wb} of {len(last[opp])}", form_nudge(wa, wb))
+    hrec = TP.record(g[(g.team == mine) & (g.opponent == opp)])
+    if hrec["decided"] >= 3:
+        nudge("Head to head", "met", f"{TP.wdl(hrec)} in {counted(hrec['played'], 'meeting')}", met_nudge(hrec["won"], hrec["decided"]))
     if venue in ("home", "away"):
-        home = g[(g.venue == "home")]
-        hw = TP.record(home)["win_pct"]
-        adv = (hw - 50) / 100 if np.isfinite(hw) else 0.0
-        adj = float(np.clip(adv * 0.5 * (1 if venue == "home" else -1), -0.06, 0.06))
-        p = float(np.clip(p + adj, 0.03, 0.97))
-        steps.append(("Venue", f"{'at home' if venue == 'home' else 'away'} (home sides win {hw:.0f}% here)", adj * 100))
+        rec = TP.record(g[g.venue == "home"])
+        share = f"home sides win {rec['win_pct']:.0f}% here" if rec["decided"] else "nobody has played at home here yet"
+        nudge("Venue", "ground", f"{'at home' if venue == 'home' else 'away'} ({share})", ground_nudge(rec["won"], rec["decided"], venue))
     multi = TP.is_multi(g)
     d = draw_rate(career, ids) if multi else 0.0
     return dict(win=p * (1 - d) * 100, draw=d * 100, lose=(1 - p) * (1 - d) * 100, steps=steps, multi=multi)
@@ -452,7 +463,7 @@ def chances_before(career, team: str) -> pd.DataFrame:
     from . import teamplay as TP
     from .keep import on_career
     from .records import by_played
-    from .rankings import chance_scale, team_elo
+    from .rankings import chance_scale, nudge_trust, team_elo
 
     def make():
         m = career.matches
@@ -481,7 +492,8 @@ def chances_before(career, team: str) -> pd.DataFrame:
                 venue = row.venue.iloc[0] if len(row) else "neutral"
                 outcome = row.outcome.iloc[0] if len(row) else ""
                 # (weighed as it would have been then: from the games before this one only)
-                c = _chance(career, earlier, g, ra, rb, team, opp, venue, chance_scale(career, sec, before=r.date)["scale"])
+                c = _chance(career, earlier, g, ra, rb, team, opp, venue, chance_scale(career, sec, before=r.date)["scale"],
+                            nudge_trust(career, sec, before=pd.Timestamp(year=r.date.year, month=1, day=1)))
                 rows.append(dict(match_id=r.match_id, date=r.date, format=r.format, section=sec, opponent=opp,
                                  venue=venue, win=c["win"], draw=c["draw"], lose=c["lose"], outcome=outcome))
         cols = ["match_id", "date", "format", "section", "opponent", "venue", "win", "draw", "lose", "outcome"]

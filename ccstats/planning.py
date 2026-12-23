@@ -4,7 +4,7 @@ could break), a check of the schedule for mistakes, goals to aim at, and the for
 (kept, so you can see how they turned out).
 
 Everything comes from the scorecards: the chances are the same ones the Opponent preview and series odds use
-(Elo ratings, then nudges for form, head to head and home ground)."""
+(Elo ratings; form, head to head and home ground only as far as they've added something to them in this career)."""
 
 from __future__ import annotations
 

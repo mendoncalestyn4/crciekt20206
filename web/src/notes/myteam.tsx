@@ -67,8 +67,8 @@ export function nextUpNote(d: MyTeam): ReactNode {
   return <>
     <P>From your schedule on Fixtures: {n.played} of {n.total} scheduled games played. The next game, where and when, and{" "}
       {poss(d.team)} chances: win / draw (multi-day only) / lose. They start from the two sides' team ratings (Elo) in that
-      format, then are nudged by recent form, head to head and home ground, each nudge capped so none can swing it far on
-      its own.</P>
+      format; recent form, head to head and home ground count only as far as they've added something to the ratings in your
+      career's own results; then come the two elevens.</P>
     <P>"Score to aim for" (when shown): batting first against them, the total that gave an even game in their past
       matches, and the total that won 70% of the time. Under way: each series' score and the chance of winning it, the
       rest played out many times from the same chances.</P>

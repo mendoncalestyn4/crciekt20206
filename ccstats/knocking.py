@@ -153,6 +153,19 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
     return sorted(out, key=lambda x: (-worth(x), x["player"]))
 
 
+def strongest(career, section: str, team: str, xi: list[str], names) -> list[str]:
+    """The strongest eleven these names give, from `xi`: the change that helps most (`changes`: like for like, a keeper and enough
+    bowlers kept), made again and again until none does. Each place keeps its number in the list, so who came in for whom can
+    be read off it."""
+    xi = list(xi)
+    for _ in range(25):
+        got = changes(career, section, team, xi, [p for p in names if p not in xi])
+        if not got:
+            break
+        xi[xi.index(got[0]["player"])] = got[0]["best"]
+    return xi
+
+
 def look(career, team: str, section: str, top: int = 6) -> dict:
     """{places, kind, games (the side's in its last two seasons here), day, quiet}: `places`: `changes` to the side's last
     eleven, with what to expect of everybody: each place and row also has now (`expect`), games (of those), of, inns,

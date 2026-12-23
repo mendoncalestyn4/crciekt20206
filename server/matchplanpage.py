@@ -17,6 +17,7 @@ from ccstats import worth as WO
 from ccstats.stats import counted, ordinal, poss
 
 from . import round9 as R9
+from . import styleguide as SG
 from .cache import aim_fits, kept
 from .teampage import _n, fmt, table
 
@@ -374,15 +375,16 @@ def suggested(career, ids, me: str, opp: str) -> dict:
         return R9.worth_said(KN.job_of(book["u"], r) if r is not None else "bat", w["bat"], w["bowl"]) if w else "–"
     rows = [[r["no"], r["player"], r["role"], r["bat"] or "–", r["bowl"] or "–"] + ([value(r["player"])] if worth else []) for r in x["xi"]]
     t = table(["No.", "Player", "Role", "Batting here", "Bowling here"] + (["Worth to the side"] if worth else []), rows, num={0})
-    sh, multi = x["shape"], MP.kind_of(career, ids) == "multi"
-    return dict(none="", table=t, chance=chance or None, section=secs[0], new_ball=[n["player"] for n in x["new_ball"]],
-                openers=[r["player"] for r in x["xi"] if r["role"] == "opener"],
-                note=(f"Balanced like {poss(me)} recent XIs ({_n(sh['matches'], 'match', 'matches')}: their last two series "
-                      f"here, or last 10 games): {sh['bowlers']} who bowl" + (", a keeper" if sh["keeper"] else "")
-                      + ". Picked from your side as it is now (your last series, or last 5 games; the rest of those games only to fill a gap) on their whole record here (batting on "
-                      + ("average" if multi else "average × strike rate") + ", bowling as in the tables above), then "
-                      "put in batting order: the openers, the rest by where they usually bat. New ball: the two of them "
-                      "who took it most." + (" Worth to the side: in runs a match against a usual player in the same place, a batter by what they add, a bowler by what they save." if worth else "")))
+    m = career.matches.set_index("match_id").loc[x["last"]]
+    other = m.away if m.home == me else m.home
+    swaps = [f"{b_} in for {a_}" for a_, b_ in x["changes"]]
+    said = (f"{_n(len(swaps), 'change')} from your last eleven ({SG._day(m.date)}, v {other}): {SG.listed(swaps)}." if swaps else
+            f"Your last eleven ({SG._day(m.date)}, v {other}) as it was: nobody else in your side now would make it stronger.")
+    return dict(none="", table=t, chance=chance or None, section=secs[0], new_ball=[n["player"] for n in x["new_ball"]], openers=x["openers"], changes=said,
+                note=(f"{poss(me)} last eleven here, with every change from the side as it is now (your last series, or last 5 games) that makes it stronger, "
+                      "one after the other until none does: like for like, a keeper and enough bowlers kept, everybody judged on what to expect of them (as in the XI lab, where you can try "
+                      "anyone). Then put in batting order: the two who open most, the rest by where they usually bat. New ball: the two of them who took it most."
+                      + (" Worth to the side: in runs a match against a usual player in the same place, a batter by what they add, a bowler by what they save." if worth else "")))
 
 
 def weak_spots(career, ids, me: str) -> list[str]:
@@ -452,7 +454,7 @@ def selection_messages(career, sched: list, team: str) -> list[dict]:
     bits = [f"Suggested XI: {', '.join(names)}."]
     if ins or outs:
         bits.append(f"Against your last XI: in {', '.join(ins) or 'nobody'}; out {', '.join(outs) or 'nobody'}.")
-    ob = [x["player"] for x in xi["xi"] if x["role"] == "opener"]
+    ob = xi["openers"]
     nb = [x["player"] for x in xi["new_ball"]]
     if ob or nb:
         bits.append(f"Openers {' and '.join(ob) or '–'}; new ball {' and '.join(nb) or '–'}.")

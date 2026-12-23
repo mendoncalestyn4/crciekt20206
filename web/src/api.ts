@@ -502,6 +502,8 @@ export type PreviewBody = {
   /** the last time you met them here, for picking the side (server/matchplanpage.py; ccstats/preview.last_time) */
   last_time?: LastTime | null;
   suggested?: { none?: string; table?: GridT; new_ball?: string[]; openers?: string[]; note?: string; section?: string;
+    /** who comes in for whom, against your last eleven, in words */
+    changes?: string;
     /** your chance with this eleven against the one with your last, by where it's played (round 9) */
     chance?: Record<string, { win: number; last: number; moved: number }> | null } | null;
   /** who has come in and who has gone since you last met (round 9) */

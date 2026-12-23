@@ -71,8 +71,13 @@ class Book:
                              margin_wickets=None, innings_win=False, margin_note="", super_over=False, player_of_match="",
                              result=f"{r['winner']} won" if r["winner"] else said.get(r["result_type"], "")).items():
                 r.setdefault(c, v)
-        return SimpleNamespace(name=name, matches=pd.DataFrame(self.m), innings=pd.DataFrame(self.i),
-                               batting=pd.DataFrame(self.b), bowling=pd.DataFrame(self.w, columns=w_cols),
+        # (a career of results alone, with no scorecard written in, still has every table's columns)
+        i_cols = ["match_id", "innings_no", "team", "opposition", "runs", "wickets", "balls", "team_innings", "all_out", "declared",
+                  "counted_in_balls", "extras", "byes", "leg_byes", "wides", "no_balls", "uncharged", "home", "batting_first"]
+        b_cols = ["match_id", "innings_no", "team", "opposition", "player", "position", "did_bat", "runs", "balls", "fours", "sixes", "out",
+                  "how_out", "dismissal", "bowler", "fielder", "fielder_resolved"]
+        return SimpleNamespace(name=name, matches=pd.DataFrame(self.m), innings=pd.DataFrame(self.i, columns=None if self.i else i_cols),
+                               batting=pd.DataFrame(self.b, columns=None if self.b else b_cols), bowling=pd.DataFrame(self.w, columns=w_cols),
                                fielding=pd.DataFrame(self.f, columns=f_cols), times={},
                                # (these scorecards don't say when each wicket fell)
                                fow=pd.DataFrame(columns=["match_id", "innings_no", "team", "wicket", "score"]))

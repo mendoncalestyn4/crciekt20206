@@ -20,8 +20,9 @@ export const predicted = (d: P, where: string): ReactNode => {
   const pr = d.head?.predicted?.[where];
   return pr && <>
     <p>The chance of each result, built in steps you can see in the table: first the two team ratings (Elo) — a 400-point gap makes the stronger
-      side about 10 times as likely to win; then nudges for recent form (wins in each side's last 5, up to 6 points), head to head (3+ decided
-      meetings, up to 5) and home ground (from how often home sides win here, up to 6); then the two elevens: each side's last one, player by
+      side about 10 times as likely to win; then recent form (wins in each side's last 5, at most 6 points), head to head (3+ decided
+      meetings, at most 5) and home ground (from how often home sides win here, at most 6), each counted only as far as it has really added
+      something to the ratings in your career's own results: often that's nothing, and the step says so; then the two elevens: each side's last one, player by
       player, against the elevens that earned its rating. Pick another eleven in the XI lab (Planner) to see the chance move. It never goes
       below 3% or above 97%.
       {pr.steps.rows.length && /draw/.test(pr.line) ? " In multi-day cricket the draw share is how often games here are drawn." : ""} Pick Home, Away

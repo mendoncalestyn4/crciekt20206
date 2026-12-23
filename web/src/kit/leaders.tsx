@@ -7,6 +7,7 @@ import { useTheme } from "../theme";
 import { alpha } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
+import { inkOn, throughLine } from "./measure";
 
 const show = (v: number, d: number) => (d ? fx(v, d) : Math.round(v).toLocaleString("en-GB"));
 
@@ -74,7 +75,8 @@ export function DotSpread({ d, best }: { d: SbsDot; best: boolean }) {
         // together never put their names on top of each other
         ...named.map((p, k) => ({ type: "line", silent: true, symbol: "none", z: 1, data: [slot(k), [p.x, p.y]],
           lineStyle: { color: p.hi ? t.led : col, width: 1, opacity: 0.6 } })),
-        { type: "scatter", silent: true, symbolSize: 0, z: 5, data: named.map((p, k) => ({ value: slot(k),
+        // (a name written here opens the player menu, like a name on an axis)
+        { type: "scatter", symbolSize: 0, z: 5, tooltip: { show: false }, data: named.map((p, k) => ({ value: slot(k), name: p.player,
           label: { show: true, position: "right", formatter: p.player, color: p.hi ? t.led : t.ink, fontFamily: "Bebas Neue", fontSize: ts(13) } })) },
       ],
     };
@@ -88,13 +90,15 @@ export function PaceBars({ rows, record }: { rows: { player: string; team: strin
   const t = useTheme();
   const option = useMemo<Option>(() => {
     const L = look(t), max = Math.max(...rows.map((r) => r.value), record ?? 0) * 1.25;
+    const inside = (r: { value: number; beats: boolean }) => record && throughLine(r.value, record, max, `${r.value}  now 000`, 17)
+      ? { label: { position: "insideRight", rich: { v: { ...L.VAL(17), color: inkOn(r.beats ? t.led : t.blue) }, t: { fontFamily: "Inter", fontSize: ts(10), color: inkOn(r.beats ? t.led : t.blue), padding: [0, 0, 0, 8] } } } } : {};
     return {
       grid: { left: 6, right: 40, top: 6, bottom: 6, containLabel: true },
       xAxis: { type: "value", show: false, max },
       yAxis: { type: "category", inverse: true, data: rows.map((r) => r.player), triggerEvent: true, axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(17), margin: 10, formatter: (v: string) => `${v}${rows.find((r) => r.player === v)?.beats ? " 🔥" : ""}` } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.player} (${r.team}): on course for ${r.value}, now ${r.now} in ${plural(r.matches, "match")}` : ""; } },
-      series: [{ type: "bar", barWidth: "60%", data: rows.map((r) => ({ value: r.value, name: r.player, itemStyle: { color: r.beats ? t.led : t.blue, borderRadius: 0 } })),
+      series: [{ type: "bar", barWidth: "60%", data: rows.map((r) => ({ value: r.value, name: r.player, itemStyle: { color: r.beats ? t.led : t.blue, borderRadius: 0 }, ...inside(r) })),
         label: { show: true, position: "right", formatter: (p: { dataIndex: number }) => `{v|${rows[p.dataIndex]?.value ?? ""}}{t|now ${rows[p.dataIndex]?.now ?? ""}}`,
           rich: { v: { ...L.VAL(17) }, t: { fontFamily: "Inter", fontSize: ts(10), color: t.dim, padding: [0, 0, 0, 8] } } },
         ...(record ? { markLine: { silent: true, symbol: "none", lineStyle: { color: t.dim, type: "dashed", width: 1.5 },

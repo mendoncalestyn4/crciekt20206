@@ -22,6 +22,14 @@ export function wide(words: string, px: number, weight = 600, face = "Inter"): n
 }
 export const numWide = (words: string, px: number) => wide(words, px, 700, NUMF);
 
+/** Whether a dashed line (at `ref`) would run through the figure standing right of a bar `value` long, on an axis up to
+ *  `max`, and the figure fits inside the bar instead. (The plot is taken as 420 pixels: the narrowest these tiles get.) */
+export const throughLine = (value: number, ref: number | null | undefined, max: number, words: string, px: number): boolean => {
+  if (ref == null || value > ref || max <= 0) return false;
+  const w = numWide(words, px), at = (v: number) => (v / max) * 420;
+  return at(ref) - at(value) < w + 9 && at(value) > w + 12;
+};
+
 const rgb = (hex: string) => [0, 2, 4].map((i) => parseInt(hex.replace("#", "").slice(i, i + 2), 16));
 const light = (hex: string) => {
   const c = rgb(hex).map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });

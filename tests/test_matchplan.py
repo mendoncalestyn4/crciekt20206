@@ -106,7 +106,9 @@ def test_the_suggested_xi_is_eleven_from_the_recent_side_balanced_like_it(career
         assert set(names) <= set(career.batting[career.batting.match_id.isin(mine.match_id) & (career.batting.team == me)].player)
         bowled = set(career.bowling[career.bowling.match_id.isin(mine.match_id) & (career.bowling.team == me) & (career.bowling.balls >= 12)].player)
         assert len(set(names) & bowled) >= x["shape"]["bowlers"] or len(bowled) < x["shape"]["bowlers"]
-        assert [r["role"] for r in x["xi"][:2]] == ["opener", "opener"]
+        # (an opener who keeps wicket is said to do both)
+        assert all(r["role"].startswith("opener") for r in x["xi"][:2]) and x["openers"] == names[:2]
+        assert sum("keeps wicket" in r["role"] for r in x["xi"]) <= 1
         assert {n["player"] for n in x["new_ball"]} <= set(names) and len(x["new_ball"]) <= 2
 
 

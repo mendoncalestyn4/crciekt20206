@@ -112,8 +112,54 @@ def wrong_words(pg) -> list[str]:
     return [w[max(0, m.start() - 40):m.end() + 20] for w in words for r in (ONE_OF_MANY, FORMATS_AS_WORDS) for m in r.finditer(w)]
 
 
+# the players' names written on the charts (not a legend's: those switch a line on and off): the first and the last on each
+NAMES_ON_CHARTS = """(known) => { const set = new Set(known), out = [];
+  [...document.querySelectorAll('[data-chart]')].forEach((c, n) => { const top = c.getBoundingClientRect().top, mine = [];
+    [...c.querySelectorAll('svg text')].forEach((x, i) => { const s = x.textContent.replace(/\\s+/g, ' ').trim();
+      if (set.has(s) && !(c.hasAttribute('data-legend') && x.getBoundingClientRect().top - top < 30)) mine.push([n, i, s]); });
+    out.push(...(mine.length > 1 ? [mine[0], mine[mine.length - 1]] : mine)); });
+  return out; }"""
+
+
+def dead_names(pg, known) -> list[str]:
+    """The names written on this page's charts that don't open the player menu when clicked (23 December: the best four on
+    the dots of Leaders and of a team's page did nothing)."""
+    out = []
+    # (each name is found again just before its click: pointing at one brings it to the front of the drawing, and the words
+    # after it move up a place in the list)
+    at = """([n, name]) => { const x = [...document.querySelectorAll('[data-chart]')[n].querySelectorAll('svg text')].find(x => x.textContent.replace(/\\s+/g, ' ').trim() === name);
+        x.scrollIntoView({ block: 'nearest' }); const r = x.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"""
+    for n, _, name in pg.evaluate(NAMES_ON_CHARTS, known):
+        x, y = pg.evaluate(at, [n, name])
+        pg.mouse.move(x, y)
+        pg.mouse.click(x, y)
+        menu = pg.locator(".pm-pop .pm-t")
+        try:
+            menu.wait_for(timeout=3000)
+            said = menu.inner_text()
+        except sync_api.TimeoutError:
+            said = "nothing"
+        if said != name:
+            out.append(f"{name}: {said}")
+        pg.keyboard.press("Escape")
+    return out
+
+
+# a table's column with nothing in any row (23 December: "Team" beside a team's own records, "Stage" with no knockout)
+EMPTY_COLUMNS = """() => [...document.querySelectorAll('table')].flatMap(t => { const rows = [...t.querySelectorAll('tbody tr')].filter(r => r.offsetParent);
+  const heads = [...t.querySelectorAll('thead th')], one = r => [...r.children].every(c => c.colSpan === 1) && r.children.length === heads.length;
+  if (!heads.length || !rows.length || !rows.every(one)) return [];
+  return heads.map((h, i) => [h.textContent.trim(), rows.every(r => !r.children[i].textContent.trim() && !r.children[i].querySelector('img, svg, button, input, select, a, .prog, [style]'))])
+    .filter(x => x[1]).map(x => x[0] || '(no heading)'); })"""
+
+
+@pytest.fixture(scope="module")
+def names(site):
+    return site[0].json("/api/names")["names"]
+
+
 @pytest.mark.parametrize("path", PAGES)
-def test_every_page_opens_cleanly_and_fits(browser, site, path):
+def test_every_page_opens_cleanly_and_fits(browser, site, names, path):
     pg, said = open_page(browser, site, path)
     try:
         assert said == [], said
@@ -130,6 +176,8 @@ def test_every_page_opens_cleanly_and_fits(browser, site, path):
         assert broken == 0
         assert pg.evaluate(SMALL_WORDS) == []
         assert wrong_words(pg) == []
+        assert pg.evaluate(EMPTY_COLUMNS) == []
+        assert dead_names(pg, names) == []
     finally:
         pg.close()
 
@@ -342,14 +390,46 @@ def test_a_name_in_a_sentence_or_on_a_chart_opens_the_player_menu(browser, site)
         assert pg.inner_text(".pm-pop .pm-t") == bowler
         pg.keyboard.press("Escape")
         assert pg.locator(".pm-pop").count() == 0
-        first, last = bowler.split(" ", 1)
-        on_chart = tile.locator("svg text").filter(has_text=re.compile(rf"^{re.escape(first)}\s+{re.escape(last)}$")).first
-        on_chart.click()
+        # on the bars of the tile itself (round 9: names beside the bars, with how often would be usual)
+        tile.locator("[data-chart] [data-player]").first.click()
         pg.wait_for_selector(".pm-pop")
         assert pg.inner_text(".pm-pop .pm-t") == bowler
+        pg.keyboard.press("Escape")
+        # and on the axis of a drawn chart (Leaders: every player's bar)
+        pg.goto(live.url("/leaders"))
+        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        leader = live.json("/api/statbystat")["bars"]["rows"][0]["player"]
+        first, last = leader.split(" ", 1)
+        pg.locator(".t [data-chart] svg text").filter(has_text=re.compile(rf"^{re.escape(first)}\s+{re.escape(last)}$")).first.click()
+        pg.wait_for_selector(".pm-pop")
+        assert pg.inner_text(".pm-pop .pm-t") == leader
         pg.click(".pm-pop a:has-text('Player page')")
-        pg.wait_for_url(f"**/players/{bowler.replace(' ', '%20')}")
+        pg.wait_for_url(f"**/players/{leader.replace(' ', '%20')}")
         assert not [x for x in said if x.startswith("error")], said
+    finally:
+        pg.close()
+
+
+# figures a dashed line runs through: every drawn chart with an upright dashed line (an average, a record)
+THROUGH = """() => { const out = []; for (const svg of document.querySelectorAll('[data-chart] svg')) {
+    const lines = [...svg.querySelectorAll('path[stroke-dasharray], line[stroke-dasharray]')].map(p => p.getBoundingClientRect()).filter(r => r.width < 3 && r.height > 24);
+    if (!lines.length) continue;
+    for (const x of svg.querySelectorAll('text')) { const s = x.textContent.trim(); if (!s || /average|record|usual/.test(s)) continue;
+        const r = x.getBoundingClientRect(); if (r.width < 2) continue;
+        for (const l of lines) { const m = l.left + l.width / 2;
+            if (m > r.left + 2 && m < r.right - 2 && l.top < r.bottom - 2 && l.bottom > r.top + 2) { out.push([svg.closest('.t')?.querySelector('.tl')?.textContent.slice(0, 40), s]); break; } } } }
+    return out; }"""
+
+
+@pytest.mark.parametrize("path", ["/players/S Gill?tab=Batting", "/players/J Bumrah?tab=Bowling", "/leaders", "/leaders/records", "/compare",
+                                  "/teams/India", "/teams/preview?tab=About them", "/insights", "/analytics"])
+def test_no_figure_has_a_dashed_line_through_it(browser, site, path):
+    """A bar's figure standing right where the average's (or the record's) dashed line runs couldn't be read: 46.1 and 48.8
+    on a player's splits, 1,812 on the pace chart (23 December). It stands inside its bar there."""
+    pg, said = open_page(browser, site, path)
+    try:
+        pg.wait_for_timeout(300)
+        assert pg.evaluate(THROUGH) == []
     finally:
         pg.close()
 

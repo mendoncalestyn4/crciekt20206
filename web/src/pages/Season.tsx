@@ -85,11 +85,11 @@ export function Season() {
               {sr.note && <div className="note">{sr.note}</div>}</Tile>
           </>)}
           {pr && (pr.none ? <Tile span={12}><Missing why={pr.none} /></Tile> : <Tile span={12} title="How far each competition has got" note={<><p>Every competition this season: how many of its matches have been played, how far along it is, the stage it's at (league, knockouts, finished) and who's top of the table. Click a name to open it on Competitions.</p>{pr.rows[0] ? <p>First: {pr.rows[0].name}, {pr.rows[0].played}.</p> : null}</>}>
-            <div className="scrollx"><table className="c"><thead><tr><th>Competition</th><th>Played</th><th>Progress</th><th>Stage</th><th>Top of the table</th></tr></thead>
+            <div className="scrollx"><table className="c"><thead><tr><th>Competition</th><th>Played</th>{pr.rows.some((r) => r.pct != null) && <th>Progress</th>}<th>Stage</th><th>Top of the table</th></tr></thead>
               <tbody>{pr.rows.map((r) => (
                 <tr key={r.name}><td><Link className="lk" to={`/seasons?event=${encodeURIComponent(r.event)}&season=${encodeURIComponent(r.season)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>{r.name}</Link></td>
                   <td><span className="why">{r.played}</span></td>
-                  <td>{r.pct != null && <div className="prog" title={`${Math.round(r.pct)}%`}><i style={{ width: `${r.pct}%` }} /></div>}</td>
+                  {pr.rows.some((x) => x.pct != null) && <td>{r.pct != null && <div className="prog" title={`${Math.round(r.pct)}%`}><i style={{ width: `${r.pct}%` }} /></div>}</td>}
                   <td><span className="why">{r.stage}</span></td><td><span className="why">{r.leader}</span></td></tr>))}</tbody></table></div>
             {pr.note && <div className="note">{pr.note}</div>}
           </Tile>)}

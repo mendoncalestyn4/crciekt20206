@@ -9,6 +9,7 @@ import { FEW, Name } from "./base";
 import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
+import { inkOn, throughLine } from "./measure";
 
 /** One stat split one way, as horizontal bars: the label on the left, the number at the end, the player's overall as a
  *  dashed line. `lowBetter`: economy (the shortest bar is the best). */
@@ -19,15 +20,18 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
   const shown = useMemo(() => rows.filter((r) => r.value != null), [rows]);
   const option = useMemo<Option>(() => {
     const L = look(t), vals = shown.map((r) => r.value ?? 0);
-    const best = lowBetter ? Math.min(...vals) : Math.max(...vals);
+    const best = lowBetter ? Math.min(...vals) : Math.max(...vals), max = Math.max(...vals, reference ?? 0, 1) * 1.05;
+    // (a figure the dashed line would run through stands inside its bar instead: 23 December)
+    const inside = (v: number, lit: boolean) => throughLine(v, reference, max, fx(v, dec) + unit, 17) ? { label: { position: "insideRight", color: lit ? inkOn(t.led) : t.ink } } : {};
     return {
       grid: { left: 6, right: 70, top: 8, bottom: 8, containLabel: true },
-      xAxis: { show: false, max: Math.max(...vals, reference ?? 0, 1) * 1.05 },
+      xAxis: { show: false, max },
       yAxis: { type: "category", inverse: true, data: shown.map((r) => r.label), axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15), margin: 10 } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = shown[p.dataIndex]; return r ? `${r.label}: ${r.value == null ? "–" : fx(+r.value, dec)}${unit}${r.note ? `<br/><span style="opacity:.75">${r.note}</span>` : ""}` : ""; } },
       series: [{ type: "bar", barWidth: "58%",
-        data: shown.map((r) => ({ value: r.value, itemStyle: { color: r.value === best && shown.length > 1 ? t.led : alpha(t.led, 0.55), borderRadius: 0 } })),
+        data: shown.map((r) => ({ value: r.value, itemStyle: { color: r.value === best && shown.length > 1 ? t.led : alpha(t.led, 0.55), borderRadius: 0 },
+          ...inside(r.value ?? 0, r.value === best && shown.length > 1) })),
         label: { show: true, position: "right", ...L.VAL(17), formatter: (p: { value: number }) => fx(+p.value, dec) + unit },
         ...(reference != null ? { markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.ink, type: "dashed", width: 1.5, opacity: 0.6 },
           data: [{ xAxis: reference }] } } : {}) }],

@@ -401,7 +401,8 @@ def eleven(bk: dict, players: list[str]) -> dict:
     they'd bat: by where each has batted lately."""
     u, rows = bk["u"], bk["rows"]
     known = [(p, rows.get(p)) for p in dict.fromkeys(players)][:11]
-    known.sort(key=lambda x: (x[1].place if x[1] is not None else _Nobody.place))
+    # (two who bat in the same place: by name, so an eleven is worth the same whatever order its names come in, 23 December)
+    known.sort(key=lambda x: (x[1].place if x[1] is not None else _Nobody.place, x[0]))
     bowl = sorted([p for p, r in known if r is not None and r.bowls], key=lambda p: (-rows[p].load, -rows[p].bowl_all, p))[:u["main"]]
     out = []
     for k, (p, r) in enumerate(known, 1):
