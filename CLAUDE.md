@@ -53,6 +53,10 @@ Read these at the start of every session. They come from the owner and hold unti
 - **Overlap, never wait for checks** (18 December, the owner: "over lap never wait for tests move on to the next and fix
   them later"): run tests, stress runs and Windows checks in the background while building the next piece; fix what
   they find as soon as they report, before the round is called finished.
+- **Look at every background run every 5 minutes** (23 December, the owner: "Any bg checks needs a check every 5 mins"):
+  while tests, stress runs, Windows checks, builds or anything else run in the background, check on each of them at least
+  every 5 minutes: is it still moving, has anything failed, is it stuck. A failure is looked into and fixed straight away,
+  not when the run ends; a stuck run is stopped and started again.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
