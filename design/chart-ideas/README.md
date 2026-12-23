@@ -86,6 +86,8 @@ Drawn by `js/p*.js`, with the original sent first each time.
 49 c but better cleaner / 50 needs new ideas / 51 a and c in analysis / 52 a and c where it should be / 53 new better cleaner / 54 a and c /
 55 better ideas"
 
+13:25 IST: "22 a the older one"
+
 (34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
 
 | | Pick | Also in analysis | State |
@@ -96,7 +98,7 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 19 | 19A The trophy cabinet | 19C One man, or the whole team? | to build |
 | 20 | 20A The three ladders | 20D The rank, season by season | to build |
 | 21 | 21E The honours board | 21H This season against last | to build |
-| 22 | 22I The hitters' ladder | 22E Batting depth: the eleven steps | to build |
+| 22 | 22A The ground ("the older one"; it replaces 22I, picked a few minutes before) | 22E Batting depth: the eleven steps | to build |
 | 23 | 23A Five ways to go | 23D The bowler's plan | to build |
 | 24 | 24B Runs, average and hundreds in one | | to build |
 | 25 | 25E Four questions about every innings and 25H Who finishes the job?, both | | to build |
