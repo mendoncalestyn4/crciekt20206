@@ -726,7 +726,12 @@ def test_honours_pick_whose_titles(every):
         assert x["comps"] == sorted(x["comps"], key=lambda e: rank.get(e, (9, 0, 0, 0, e)))     # the agreed order
         one = x["comps"][0]
         y = every.json(f"/api/honours?group={grp}&comp={one}")
-        assert [b["title"] for b in y["boards"]] == [one] and y["comp"] == one
+        assert [b["title"] for b in y["boards"]] == [one] and y["ticked"] == [one]
+        # any ticked together, or Overall (23 December): exactly their titles
+        two = x["comps"][:2]
+        y = every.json(f"/api/honours?tab=Trophy cabinets&group={grp}&comp={'|'.join(two)}")
+        assert y["ticked"] == two and x["ticked"] == x["comps"]
+        assert (sum(r[1] for r in y["cabinet"]["rows"]) if y["cabinet"] else 0) == int(won.section.isin(two).sum())
     assert total == len(won)
     assert every.json("/api/honours?group=Nonsense")["group"] == CO.INTERNATIONAL      # a junk address: the usual page
 
@@ -785,31 +790,62 @@ def test_team_record_carry_usual_and_the_score_to_aim_are_the_engines(every):
 
 
 def test_season_wrapped_on_every_season_review(every):
-    """Season review's wrapped slides for every season and every team in it (international years one format at a
-    time), never failing, each slide the engine's figure."""
+    """Season review's wrapped slides for every season and every team in it, never failing: each competition the team played
+    there on its own is the engine's own slides; any ticked together, and every one of them (Overall), are the same matches
+    counted again by hand (the owner's rule of 23 December)."""
+    from ccstats import seasonal as SN
     from ccstats import wrapped as WR
     c = every.app.state.site.career()
+    m, year_of = c.matches, SN.april_seasons(c.matches)
     d = every.json("/api/review")
+    together = 0
+
+    def ask(**q):
+        w = every.json("/api/review?" + "&".join(f"{k}={v}" for k, v in q.items()))["wrapped"]
+        assert w["missing"] == {}, (q, w["missing"])
+        return w["wrapped"]
+
+    def is_these(w, mine, team):
+        """The slides are these matches': how many, the most runs and the most wickets."""
+        s = {k["key"]: k for k in w["slides"]}
+        bat = c.batting[c.batting.match_id.isin(mine.match_id) & (c.batting.team == team)]
+        bowl = c.bowling[c.bowling.match_id.isin(mine.match_id) & (c.bowling.team == team)]
+        assert s["record"]["big"] == str(len(mine)), (w["season"], w["ticked"], team)
+        if bat.runs.sum():
+            assert s["runs"]["big"] == str(int(bat.groupby("player").runs.sum().max()))
+        if bowl.wickets.sum():
+            assert s["wickets"]["big"] == str(int(bowl.groupby("player").wickets.sum().max()))
+
     for ch in d["choices"]:
-        x = every.json(f"/api/review?pick={ch['key']}")
-        w = x["wrapped"]
-        assert w["missing"] == {}, (ch, w["missing"])
-        wr = w["wrapped"]
-        for f in (wr["formats"] or [""]):
-            y = every.json(f"/api/review?pick={ch['key']}&wfmt={f}")["wrapped"]["wrapped"]
-            assert y["format"] == f
-            for team in y["teams"]:
-                z = every.json(f"/api/review?pick={ch['key']}&wfmt={f}&wteam={team}")["wrapped"]
-                assert z["missing"] == {} and z["wrapped"]["team"] == team
-                s = {k["key"]: k for k in z["wrapped"]["slides"]}
-                e = WR.season_wrapped(c, z["wrapped"]["section"], next(v for v in c.matches.season.unique() if str(v) == ch["season"]), team)
-                assert list(s) == [k for k in WR.SLIDES if k in e]
-                if "runs" in e:
-                    assert s["runs"]["big"] == str(e["runs"]["runs"]) and s["runs"]["head"] == e["runs"]["player"]
-                if "record" in e:
-                    assert s["record"]["big"] == str(e["record"]["played"])
+        wr = ask(pick=ch["key"])
+        assert wr["ticked"] == wr["comps"][:1] or ch["section"] == "International cricket"
+        sv = next(v for v in m.season.unique() if str(v) == ch["season"])
+        for team in wr["teams"]:
+            mine = m[(m.home == team) | (m.away == team)]
+            z = ask(pick=ch["key"], wteam=team)
+            assert z["team"] == team and len(z["ticked"]) == 1 and set(z["ticked"]) <= set(z["comps"])
+            here = mine[mine.section.isin(z["comps"]) & (mine.season == sv)]
+            assert set(here.section) == set(z["comps"])
+            for sec in z["comps"]:
+                x = ask(pick=ch["key"], wteam=team, wcomp=sec)
+                s = {k["key"]: k for k in x["slides"]}
+                e = WR.season_wrapped(c, sec, sv, team)
+                assert x["ticked"] == [sec] and list(s) == [k for k in WR.SLIDES if k in e]
                 if "bowling" in e:
                     assert s["bowling"]["big"] == f"{e['bowling']['wickets']}/{e['bowling']['runs']}"
+                is_these(x, here[here.section == sec], team)
+            for v, span in (("", here), ("whole", None), ("career", mine)):
+                x = ask(pick=ch["key"], wteam=team, wview=v)
+                if v == "whole":      # (every competition of the April-to-March season most of its games here are in)
+                    assert x["ticked"] == x["comps"]
+                    y = here.match_id.map(year_of).mode().max()
+                    span = mine[mine.match_id.map(year_of) == y]
+                assert set(x["comps"]) == set(span.section)
+                if len(x["comps"]) > 1:
+                    is_these(ask(pick=ch["key"], wteam=team, wview=v, wcomp="|".join(x["comps"][:2])), span[span.section.isin(x["comps"][:2])], team)
+                    is_these(ask(pick=ch["key"], wteam=team, wview=v, wcomp="|".join(x["comps"])), span, team)
+                    together += 1
+    assert together > 5
     # a team not in that season: back to the one it opens on
     bad = every.json(f"/api/review?pick={d['choices'][0]['key']}&wteam=Nobody FC")["wrapped"]["wrapped"]
     assert bad["team"] in bad["teams"]
@@ -1520,6 +1556,12 @@ def test_series_marks_page(every):
             assert all(r["mark"] <= 8.5 for r in side["rows"] if r["games"] == 1)
         assert len(b["team"]) == min(11, len(got))
     assert every.json("/api/seriesmarks?series=nonsense")["pick"] in {x["v"] for x in d["series"]} | {""}
+    # any competitions ticked together (23 December): exactly their series, none twice
+    each = {sec: [x["v"] for x in every.json(f"/api/seriesmarks?group=All&comp={sec}")["series"]] for sec in d["comps"]}
+    assert d["ticked"] == d["comps"] and sorted(x["v"] for x in d["series"]) == sorted(v for vs in each.values() for v in vs)
+    two = d["comps"][:2]
+    y = every.json(f"/api/seriesmarks?group=All&comp={'|'.join(two)}")
+    assert y["ticked"] == two and sorted(x["v"] for x in y["series"]) == sorted(each[two[0]] + each[two[1]])
 
 
 def test_player_tags_say_what_kind_of_player_and_why(every):

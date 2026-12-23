@@ -234,7 +234,7 @@ def carry(career, section: str) -> dict:
                                  bowl=d.ww * f["bavg"] - d.wr, bowl_n=d.ww, econ=d.wb * f["brpb"] - d.wr, econ_n=d.wb))
         e = _elsewhere(career, section)
         there = pd.DataFrame(dict(avg=e.V, avg_n=e.O, rate=e.Q, rate_n=e.B, bowl=e.WV, bowl_n=e.ww, econ=e.WQ, econ_n=e.wb))
-        j = here.join(there, how="inner", lsuffix="_h", rsuffix="_t")
+        j = here.add_suffix("_h").join(there.add_suffix("_t"), how="inner")
         need = dict(avg=8, rate=120, bowl=12, econ=200)
         out = {}
         for k, least in need.items():

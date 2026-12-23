@@ -9,6 +9,7 @@ from ccstats import players as PL
 from ccstats import preview as PV
 from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
+from ccstats import whatfor as WF
 from ccstats import worth as WO
 from ccstats.stats import Scope
 
@@ -158,6 +159,8 @@ def _bowling(career, ids, team, section, picked) -> dict:
 
     def plan():
         bp = PL.bowling_plan(career, ids, team)
+        usual, bp = bp.attrs, WF.only(career, [section], "bowl", bp)      # (a batter who bowls the odd over isn't in the plan)
+        bp.attrs.update(usual)
         if bp.empty:
             return dict(none="No bowler has bowled 30+ balls yet.")
         by_avg = bp.attrs.get("by_average", False)

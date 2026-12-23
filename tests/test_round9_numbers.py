@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 import longcareer as LC
-from ccstats import allrace, batorball, jobs, newfaces, sincecup, slumps, stands, stretches, trouble, wheremap, xray
+from ccstats import allrace, batorball, jobs, newfaces, sincecup, slumps, stands, stretches, trouble, whatfor, wheremap, xray
 from ccstats.loader import Career
 from ccstats.records import by_played
 from ccstats.stats import KIND
@@ -421,7 +421,8 @@ def test_innings_in_trouble_counted_again(two, sec):
             if at is not None:
                 got[r.player]["i" if at < .6 * usual[r.position - 2] else "o"].append((r.runs, bool(r.out), r.match_id, at))
     t = trouble.table(two, list(here))
-    assert set(t.player) == {p for p, v in got.items() if len(v["i"]) >= 5} and len(t) > 0
+    bats = whatfor.who(two, [sec], "bat")      # (the list judges batting: only those in a side to bat)
+    assert set(t.player) == {p for p, v in got.items() if len(v["i"]) >= 5 and p in bats} and len(t) > 0
     avg = lambda v: sum(x[0] for x in v) / sum(x[1] for x in v) if sum(x[1] for x in v) else math.nan   # noqa: E731
     for r in t.itertuples():
         i, o = got[r.player]["i"], got[r.player]["o"]

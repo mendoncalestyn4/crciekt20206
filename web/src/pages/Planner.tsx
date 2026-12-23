@@ -63,7 +63,7 @@ export function Planner() {
       {head}
       <div className="grid">
         <Tile span={12} title="Pick a competition and a team">
-          <div className="plain">Everything here is for the next game: the numbers come from this competition only, and the season you pick.</div>
+          <div className="plain">Everything here plans one match, so it stays with one competition: what works in a Test says nothing of a T20. The numbers come from that competition only, and the season you pick.</div>
           <div className="drops">
             <Pick label="Competition" value={d.section} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: plural(c.matches, "match") }))}
               set={(v) => set({ section: v })} />

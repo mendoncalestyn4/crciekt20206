@@ -93,7 +93,7 @@ export function MyTeam() {
 
         {/* the season below, in every format or the ones ticked (your rule of 23 December) */}
         {(d.season_formats?.all.length ?? 0) > 1 && <Tile span={12} className="pickbar"><div className="drops">
-          <Drop label="This season in" all={d.season_formats!.all} on={d.season_formats!.on} none="Every format" say={fmtOf} set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div></Tile>}
+          <Drop label="This season in" all={d.season_formats!.all} on={d.season_formats!.on.length ? d.season_formats!.on : d.season_formats!.all} keepOne local say={fmtOf} set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div></Tile>}
         <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={124} /><div><Num v={`${won}–${lost}`} px={48} />
             <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>

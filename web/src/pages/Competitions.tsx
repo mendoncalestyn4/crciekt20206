@@ -54,7 +54,7 @@ export function Competitions() {
       <div className="grid">
         <Tile span={12} title="Pick a competition and a season">
           <div className="plain">A competition as it's run: the ODI World Cup on its own, every bilateral ODI series together, each
-            County Championship division apart.</div>
+            County Championship division apart. One at a time: a points table, a bracket and a title race belong to one competition.</div>
           {d.choices.length > 0 && <div className="drops">
             <Pick label="Competition" value={d.event} options={d.choices.map((c) => ({ v: c.event, label: c.event, note: plural(c.matches, "match") }))} set={(v) => set({ event: v })} />
             <Pick label="Season" value={d.season} options={ch?.seasons ?? []} set={(v) => set({ season: v })} />

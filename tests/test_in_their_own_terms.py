@@ -242,3 +242,88 @@ def test_the_team_of_the_series_picks_each_at_their_own_job(two):
             assert not (r["role"] == "Batter" and j[r["player"]] == "bowl") and not (r["role"] == "Bowler" and j[r["player"]] == "bat"), r
         n += len(xi) == 11
     assert n > 15
+
+
+# --------------------------------------------------------------------------- every page of the site
+# the lists that show everybody on purpose, and why
+EVERYBODY = {
+    r"/api/statbystat": "you pick the figure, and everyone who has it is listed",
+    r"/api/planner Batting order \.body\.order": "a batting order has eleven places",
+    r"\.tournament\.(batting|bowling)$": "a tournament's whole batting and bowling figures",
+    r"/api/preview .*\.matchups": "one bowler against one batter",
+    r"/api/(match|records|player|compare|matches)\b": "a scorecard, the record books, a player's own page",
+}
+BATTING_COLS = re.compile(r"(Runs|Inns bat|Bat avg|Batting|Bat|HS|Highest|50s?|100s?|SR bat|Runs per inns|Runs a match)")
+BOWLING_COLS = re.compile(r"(Wkts|Wickets|Wkts/inns.*|Wickets a match|Econ.*|Bowl .*|Bowling average)")
+
+
+def judged_wrong(d, page: str, job: dict) -> list[str]:
+    """Every row of every table of an answer where a bowler is given batting figures, or a batter bowling ones."""
+    from ccstats.whatfor import BIG, HAUL
+    out = []
+
+    def walk(x, path):
+        if isinstance(x, dict):
+            cols, rows = x.get("cols"), x.get("rows")
+            if isinstance(cols, list) and rows and isinstance(rows[0], (list, tuple)):
+                where = f"{page} {path}"
+                if any(re.search(k, where) for k in EVERYBODY):
+                    return
+                bowls = "Overs" in cols or "Bowler" in cols     # (a bowling table: Runs are the runs given away)
+                for r in rows:
+                    who = next((v for v in r if isinstance(v, str) and v in job), None)
+                    if who is None or job[who] == "both":
+                        continue
+                    want, least = (BATTING_COLS, BIG["many"]) if job[who] == "bowl" else (BOWLING_COLS, HAUL["many"])
+                    for k, v in zip(cols, r):
+                        v = str(v)
+                        if not want.fullmatch(str(k)) or v in ("–", "", "None") or (bowls and k == "Runs"):
+                            continue
+                        n = re.fullmatch(r"([\d,]+)\*?", v)     # (really something in the other half is said: whatfor.py)
+                        if not (n and int(n[1].replace(",", "")) >= least):
+                            out.append(f"{where}: {who} ({job[who]}) has {k} {v}, {cols}")
+            for k, v in x.items():
+                walk(v, f"{path}.{k}")
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, f"{path}[]")
+    walk(d, "")
+    return out
+
+
+def _every_page(career_files, tmp, teams):
+    """Every address of the site (tools/walk.py) for these teams on this career: what each answers."""
+    import sys
+    from pathlib import Path
+    from urllib.parse import unquote
+    from serverkit import Live, make_pc
+    from server.app import create_app
+    root = Path(__file__).resolve().parents[1]
+    sys.path[:0] = [str(root / "tools")]
+    import walk
+    live = Live(create_app(make_pc(tmp, team=teams[0], files=career_files)[0], web=root / "web" / "dist", watch_every=0))
+    try:
+        c = live.app.state.site.career()
+        for u in walk.addresses(c, teams):
+            code, got, _ = walk.ask(live.port, u)
+            yield c, unquote(u), code, got
+    finally:
+        live.stop()
+
+
+@pytest.mark.parametrize("team", ["India", "Mumbai Indians"])
+def test_no_list_on_any_page_judges_a_bowler_by_runs_or_a_batter_by_wickets(tmp_path, team):
+    """Every page, tab and format of the site for a country and a franchise: no list that judges, ranks or suggests players gives a
+    bowler batting figures, or a batter bowling ones (EVERYBODY: the lists that show everyone on purpose). And nothing on any
+    of them fails."""
+    from serverkit import FIXTURES
+    wrong, asked, jobs = set(), 0, {}
+    for c, u, code, got in _every_page(FIXTURES, tmp_path, [team]):
+        jobs = jobs or WF.jobs(c)
+        assert code == 200, (u, code, got)
+        assert "Couldn't be worked out" not in str(got), u
+        page = u.split("?")[0] + " " + (re.search(r"[?&]tab=([^&]*)", u) or ["", ""])[1]
+        wrong |= {re.sub(r"\[\]", "", w) for w in judged_wrong(got, page, jobs)}
+        asked += 1
+    assert asked > 250
+    assert not wrong, f"{len(wrong)}:\n" + "\n".join(sorted(wrong)[:40])

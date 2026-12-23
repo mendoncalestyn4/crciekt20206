@@ -8,7 +8,8 @@ else is there to bat. Judged competition by competition, over every season, with
 rest of their cricket, so a bowler whose only match was rained off isn't a batter.
 
 What they did in one match or one series is said the same way, and the other half too only when it was really something: a
-fifty (thirty in a T20) or three wickets in a match, 150 runs or eight wickets over a series or a tournament."""
+fifty (thirty in a T20) or three wickets in a match, 150 runs or eight wickets over a series or a tournament, 500 runs or
+twenty wickets over a year."""
 
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ from .stats import KIND, counted
 
 BATS = 0.6           # of what the top seven make an innings, at least, for a bowler to be an all-rounder
 ELSEWHERE = 2        # matches' worth of the rest of their cricket
-BIG = {"t20": 30, "one": 50, "multi": 50, "many": 150}      # runs by a bowler that are worth saying ("many": over several matches)
-HAUL = {"t20": 3, "one": 3, "multi": 4, "many": 8}           # and wickets by a batter
+BIG = {"t20": 30, "one": 50, "multi": 50, "many": 150, "year": 500}      # runs by a bowler that are worth saying ("many": over a series)
+HAUL = {"t20": 3, "one": 3, "multi": 4, "many": 8, "year": 20}           # and wickets by a batter
 
 
 def table(career) -> pd.DataFrame:
@@ -85,7 +86,7 @@ def jobs(career, sections=None) -> dict[str, str]:
 
 def did(job: str | None, runs, wickets, kind: str = "one", wkts: str = "wicket") -> str:
     """What somebody did in a match or a series, in their own terms: "76 runs", "3 wickets", "76 runs, 3 wickets"; the other half
-    only when it was really something (BIG, HAUL). `kind`: the match's length, or "many" for a series or a tournament."""
+    only when it was really something (BIG, HAUL). `kind`: the match's length, "many" for a series or a tournament, "year"."""
     runs, wickets = int(runs), int(wickets)
     a = counted(runs, "run")
     b = counted(wickets, wkts)

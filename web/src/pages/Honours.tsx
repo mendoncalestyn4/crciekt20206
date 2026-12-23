@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type HonoursPage } from "../api";
-import { Missing, Pick, Tile } from "../kit/base";
+import { Drop, Missing, Tile } from "../kit/base";
 import { LogoScale } from "../kit/base";
 import { Grid } from "../kit/teams";
 import { useReady } from "../ready";
@@ -26,13 +26,14 @@ export function Honours() {
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Polishing the trophies…</div></>;
   const d = q.data;
-  // the tab, the group of teams and the competition stay in the address, each kept when another changes
-  const open = (t: string, g: string, c: string) => {
-    const p = new URLSearchParams(); if (t && t !== d.tabs[0]) p.set("tab", t); if (g) p.set("group", g); if (c) p.set("comp", c);
+  // the tab, the group of teams and the competitions ticked (none: all of them) stay in the address, each kept when another changes
+  const open = (t: string, g: string, c: string[]) => {
+    const p = new URLSearchParams(); if (t && t !== d.tabs[0]) p.set("tab", t); if (g) p.set("group", g);
+    if (c.length && c.length < (d.comps ?? []).length) p.set("comp", c.join("|"));
     if (nation) p.set("nation", nation);
     go(`/seasons/honours${p.toString() ? `?${p.toString()}` : ""}`);
   };
-  const setTab = (i: number) => open(d.tabs[i]!, d.group ?? "", d.comp ?? "");
+  const setTab = (i: number) => open(d.tabs[i]!, d.group ?? "", d.ticked ?? []);
   return (
     <>
       {head}
@@ -41,10 +42,8 @@ export function Honours() {
           <div className="itabs">{d.tabs.map((x, i) => <button key={x} className={x === d.tab ? "on" : ""} onClick={() => setTab(i)}>{x}</button>)}</div>
           {d.groups && d.groups.length > 1 && <Tile span={12} title="Which titles" note={<p>Pick whose titles to see: every team, national sides (World Cups and the other international tournaments), franchise leagues or domestic competitions; then one competition, or all of them in that group.</p>}>
             <div className="field honpick"><div className="seg" role="group" aria-label="Teams">{d.groups.map((g) => (
-              <button key={g} className={g === d.group ? "on" : ""} onClick={() => open(d.tab, g, "")}>{g}</button>))}</div>
-              {d.comps && d.comps.length > 1 && <Pick label="Competition" value={d.comp || "All"}
-                options={[{ v: "All", label: `All ${d.group === "All" ? "competitions" : (d.group ?? "").toLowerCase() + " competitions"}` }, ...d.comps.map((c) => ({ v: c, label: c }))]}
-                set={(v) => open(d.tab, d.group ?? "", v === "All" ? "" : v)} />}</div></Tile>}
+              <button key={g} className={g === d.group ? "on" : ""} onClick={() => open(d.tab, g, [])}>{g}</button>))}</div>
+              <Drop label="Competition" all={d.comps ?? []} on={d.ticked ?? []} keepOne local set={(v) => open(d.tab, d.group ?? "", v)} /></div></Tile>}
           {d.boards?.map((b) => <Tile key={b.title} span={12} title={b.title}><Grid t={b} /></Tile>)}
           {d.note && <Tile span={12}><div className="note">{d.note}</div></Tile>}
           {d.tab === "Trophy cabinets" && <LogoScale k={2.5}><Tile span={12} title="Trophy cabinets">

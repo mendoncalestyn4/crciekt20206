@@ -21,6 +21,7 @@ from ccstats import fixtures as FX
 from ccstats import preview as PV
 from ccstats import seasonal as SN
 from ccstats import teamplay as TP
+from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
@@ -285,8 +286,9 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
 
 def _in_form(career, ids, team: str, n: int = 3) -> list[dict]:
     """The side's 3 most in-form players (stage 5): their last 5 innings (or bowling innings) against their own usual,
-    batters and bowlers on the same footing (how far above their own average they are), current players only."""
-    fb, fw = PL.form_guide(career, ids, last=5, min_innings=5)
+    batters and bowlers on the same footing (how far above their own average they are), each at what they're in the side for,
+    current players only."""
+    fb, fw = TG.form_guide(career, ids, last=5, min_innings=5)
     now = set(_current(career, ids, team))
     rows = []
     for r in fb[fb.team == team].itertuples():

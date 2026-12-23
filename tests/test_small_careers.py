@@ -47,6 +47,11 @@ def words_of(x, where=""):
         yield where, x
 
 
+# the pages with the "Overall, one, or any together" picker
+TOGETHER = {f"/api/{x}" for x in ("stories", "analytics", "insights", "rankings", "hall", "team", "teamvteam", "statbystat", "records", "rivalries", "compare",
+                                  "teamleaders", "player", "myteam", "xray")}
+
+
 def every_answer(live) -> dict:
     """Every address the pages ask, for this career: each player, each team and each match in the places the frozen
     copy names the test career's."""
@@ -65,6 +70,8 @@ def every_answer(live) -> dict:
                 ask.add((base, tuple({**kv, "team": x, "section": ""}.items()) if "section" in kv else tuple({**kv, "team": x}.items())))
         elif "/api/match/" not in base:
             ask.add((base, tuple(kv.items())))
+    if c.matches.section.nunique() > 1:      # (and every page with every format together: the owner's rule of 23 December)
+        ask |= {(b, tuple({**dict(k), "section": "Overall"}.items())) for b, k in ask if b in TOGETHER}
     urls = [b + ("?" + urllib.parse.urlencode(list(k), quote_via=urllib.parse.quote) if k else "") for b, k in ask]
     return freeze.ask(live, sorted(urls) + ["/api/match/" + i for i in c.matches.match_id[:6]])
 

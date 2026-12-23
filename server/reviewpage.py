@@ -20,9 +20,10 @@ from ccstats.competitions import section_rank
 from . import matchpage
 from . import styleguide as SG
 from .cache import kept
-from .teampage import XI_HOW, fmt, table
+from .teampage import XI_HOW, called, fmt, table
 
 INTL = "International cricket"
+WRAP_VIEWS = {"": "This season", "whole": "The whole April to March season", "career": "The whole career"}
 IMPACT_NOTE = ("Impact: runs, plus half the runs above what the format's strike rate would have made off the same balls "
                "in white-ball cricket; each wicket worth the format's runs per wicket (plus runs kept below its economy in "
                "white-ball cricket). No fielding is counted. International seasons are calendar years.")
@@ -86,9 +87,10 @@ def review(career, q: dict, mine: list[str]) -> dict:
             pick = keys[0]
     section, season = pick.split("|", 1)
     out.update(pick=pick, section=section, season=season)
-    wview = q.get("wview", "") if q.get("wview", "") in ("whole", "career", "careerall") else ""
-    out["wrapped"] = kept(career, ("wrapped", section, season, q.get("wteam", ""), q.get("wfmt", ""), tuple(mine), wview),
-                          lambda: _wrapped(career, section, season, q.get("wteam", ""), q.get("wfmt", ""), mine, wview))
+    wview, wcomp = q.get("wview", ""), q.get("wcomp", "")
+    wview, wcomp = ("career", "all") if wview == "careerall" else (wview if wview in WRAP_VIEWS else "", wcomp)
+    out["wrapped"] = kept(career, ("wrapped", section, season, q.get("wteam", ""), wcomp, tuple(mine), wview),
+                          lambda: _wrapped(career, section, season, q.get("wteam", ""), wcomp, mine, wview))
     if section == INTL:
         out["year"] = kept(career, ("year-review", season), lambda: _year(career, season))
     else:
@@ -138,14 +140,14 @@ def _year(career, season) -> dict:
         jobs_in = lambda f: WF.jobs(career, intl.get(f, f))   # noqa: E731
         if len(yr["cricketer"]):
             res["cricketer"] = table(["", "Player", "Team", "Impact", "Runs", "Wkts", "Mat", "Formats"],
-                                     [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(job.get(r.player), r.runs, r.wickets), int(r.matches), r.formats]
+                                     [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(job.get(r.player), r.runs, r.wickets, "year"), int(r.matches), r.formats]
                                       for i, r in enumerate(yr["cricketer"].itertuples())], num={0, 3, 4, 5, 6})
         for f, d in yr["formats"].items():
             p0, tb, tw = d["player"], d["top_bat"], d["top_bowl"]
             res["formats"].append(dict(
                 format=f, matches=int(d["matches"]),
                 player=table(["", "Player", "Team", "Impact", "Runs", "Wkts"],
-                             [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets)]
+                             [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets, "year")]
                               for i, r in enumerate(p0.itertuples())], num={0, 3, 4, 5}) if len(p0) else None,
                 most=" · ".join(([f"Most runs: {tb.player.iloc[0]} {int(tb.runs.iloc[0])}"] if len(tb) else [])
                                 + ([f"Most wickets: {tw.player.iloc[0]} {int(tw.wickets.iloc[0])}"] if len(tw) else [])),
@@ -263,7 +265,7 @@ def honours(career, q: dict, mine: list[str]) -> dict:
                        "no final like the County Championship, once the season is over).")
         return out
     # whose titles (your answer of 12 December): every team, national sides, franchise leagues or domestic
-    # competitions (only the groups this career has), opening on national sides; then one competition of the group.
+    # competitions (only the groups this career has), opening on national sides.
     # In the agreed order: Tests, ODIs, T20Is, then franchise, then domestic, most matches first within each
     m = career.matches
     level = {**m.groupby("section")["level"].first().to_dict(), **m.groupby("event")["level"].first().to_dict()}
@@ -274,13 +276,13 @@ def honours(career, q: dict, mine: list[str]) -> dict:
     h = h if group == "All" else h[h.group == group]
     rank = CO.event_rank(m)
     comps = sorted(h.section.unique(), key=lambda x: rank.get(x, (9, 0, 0, 0, str(x))))
-    comp = q.get("comp") if q.get("comp") in comps else ""
-    if comp:
-        h = h[h.section == comp]
-    out.update(groups=groups if len(there) > 1 else [], group=group, comps=comps, comp=comp)
+    # one competition of the group, any ticked together, or every one of them ("Overall", the owner's rule of 23 December)
+    ticked = [c for c in comps if c in (q.get("comp") or "").split("|")] or comps
+    h = h[h.section.isin(ticked)]
+    out.update(groups=groups if len(there) > 1 else [], group=group, comps=comps, ticked=ticked)
     if tab == "Honours board":
         boards = []
-        for section in comps if not comp else [comp]:
+        for section in ticked:
             g = h[h.section == section]
             hosted = "hosts" in g and (g.hosts.fillna("") != "").any()   # a tournament whose hosts you picked
             t = table(["Season", "Champions", "How", "Runners-up", "Most runs", "Most wickets", "Player of the final"]
@@ -324,50 +326,50 @@ def _ord(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
-def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
-    """Your season, wrapped: one team's season as ten slides (ccstats.wrapped). International cricket is one format at
-    a time (Tests, ODIs and T20Is are never mixed); the team is yours when you played here, else the side with the
-    most matches."""
+def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
+    """Your season, wrapped: one team's season as ten slides (ccstats.wrapped): the picked season, the whole April-to-March
+    season or the whole career (`view`), in one of the competitions the team played there or in any ticked together (`comps`,
+    "A|B" or "all"; the owner's rule of 23 December). The team is yours when you played here, else the side with the most
+    matches. It opens on one competition (an international year on the first format your team played); the whole
+    April-to-March season on all of them."""
     out, part = _parts()
 
     def wrapped():
-        team = asked
         m = career.matches
-        formats, fmt = [], ""
-        sec = section
-        if section == INTL:
-            intl = SN.international_sections(career)
-            sv = _sval(career, season)
-            formats = [f for f, s_ in intl.items() if ((m.section == s_) & (m.season == sv)).any()]
-            if not formats:
-                return dict(none="No international matches this year.", formats=[], format="", teams=[], team="")
-            sv_ = _sval(career, season)
-            yours = [f for f in formats if ((m.section == intl[f]) & (m.season == sv_) & (m.home.isin(mine) | m.away.isin(mine))).any()]
-            fmt = fmt_pick if fmt_pick in formats else (yours or formats)[0]
-            sec = intl[fmt]
         sv = _sval(career, season)
-        here = m[(m.section == sec) & (m.season == sv)]
-        played = (here.home.value_counts().add(here.away.value_counts(), fill_value=0)).sort_values(ascending=False)
+        own = [s_ for s_ in (SN.international_sections(career).values() if section == INTL else [section])
+               if ((m.section == s_) & (m.season == sv)).any()]     # (an international year has its formats)
+        here = m[m.section.isin(own) & (m.season == sv)]
+        views = [dict(v=v, label=label) for v, label in WRAP_VIEWS.items()]
+        empty = dict(comps=[], ticked=[], teams=[], team="", views=views, view=view)
+        if here.empty:
+            return dict(none="No international matches this year." if section == INTL else "No matches here yet.", **empty)
+        played = here.home.value_counts().add(here.away.value_counts(), fill_value=0)
         teams = sorted(played.index)
-        if not teams:
-            return dict(none="No matches here yet.", formats=formats, format=fmt, teams=[], team="")
-        if team not in teams:
-            yours = [t for t in mine if t in teams]
-            team = yours[0] if yours else sorted(teams, key=lambda t: (-played[t], t))[0]
-        whole = view == "whole"
-        career_view = view in ("career", "careerall")
-        if career_view:   # your career, wrapped (round 8, idea 8): this competition, or every one together
-            w = WR.career_wrapped(career, team, "" if view == "careerall" else sec,
-                                  ratings_for=lambda s_: matchpage.ratings(career, s_))
-            label = f"the whole career{'' if view == 'careerall' else ' in ' + sec}"
-        elif whole:   # the whole April-to-March season, every format together (the owner's exception, this view only)
-            dates = sorted(here.date)
-            year = SN.april_year(dates[len(dates) // 2])
-            w = WR.whole_season_wrapped(career, year, team, ratings_for=lambda s_: matchpage.ratings(career, s_))
-            label = f"the whole {w['season']} season"
+        yours = [t for t in mine if t in teams]
+        team = asked if asked in teams else yours[0] if yours else sorted(teams, key=lambda t: (-played[t], t))[0]
+        # the competitions the team played there: what the picker offers
+        theirs, span = (x[(x.home == team) | (x.away == team)] for x in (m, here))
+        year_of = theirs.match_id.map(SN.april_seasons(m))
+        year = int(year_of[span.index].mode().max())      # (the April-to-March season most of the team's games here are in)
+        span = theirs if view == "career" else theirs[year_of == year] if view == "whole" else span
+        pool = CO.ordered(m, span.section.unique())
+        first = [s_ for s_ in own if s_ in pool][:1] or pool[:1]
+        ticked = [s_ for s_ in pool if s_ in comps.split("|")] or (pool if comps == "all" or view == "whole" else first)
+        rate = lambda s_: matchpage.ratings(career, s_)     # noqa: E731
+        together = called(career, ticked, pool)
+        if view == "career":
+            w = WR.career_wrapped(career, team, ticked, ratings_for=rate)
+            label = f"the whole career{', ' if len(ticked) > 1 else ' in '}{together}"
+        elif view == "whole":
+            w = WR.whole_season_wrapped(career, year, team, ratings_for=rate, only=ticked)
+            label = f"the whole {w['season']} season{', ' if len(ticked) > 1 else ' in '}{together}"
+        elif len(ticked) == 1:
+            w = WR.season_wrapped(career, ticked[0], sv, team, ratings=rate(ticked[0]))
+            label = f"{ticked[0]} {season}"
         else:
-            w = WR.season_wrapped(career, sec, sv, team, ratings=matchpage.ratings(career, sec))
-            label = f"{sec} {season}"
+            w = WR.matches_wrapped(career, span[span.section.isin(ticked)], team, str(season), ratings_for=rate)
+            label = f"{season}, {together}"
         slides = []
 
         def add(key, kicker, head, big="", unit="", lines=(), mid=None):
@@ -377,7 +379,7 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
         if r:
             bits = [f"won {r['won']}", f"lost {r['lost']}"] + ([f"drawn {r['drawn']}"] if r["drawn"] else []) \
                 + ([f"tied {r['tied']}"] if r["tied"] else []) + ([f"no result {r['no_result']}"] if r["no_result"] else [])
-            add("record", "The career" if career_view else "The season", f"{team} · {label}", str(r["played"]),
+            add("record", "The career" if view == "career" else "The season", f"{team} · {label}", str(r["played"]),
                 "matches" if r["played"] != 1 else "match",
                 [_cap(", ".join(bits)), f"Win rate {r['win_pct']:.0f}%"])
         x = w.get("runs")
@@ -415,13 +417,14 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
         x = w.get("game")
         if x:
             add("game", "Best game", x["teams"], f"{x['rating']:.1f}", "out of 10",
-                [x["result"], _cap(x["why"]), f"{x['date']} · the {ordinal(x['rank'])} best of {x['of']} here" if x.get("rank") else x["date"]], x["id"])
+                [x["result"], _cap(x["why"]), f"{x['date']} · the {'' if x['rank'] == 1 else ordinal(x['rank']) + ' '}best of {x['of']:,} "
+                 + ("here" if len(ticked) == 1 else f"in {x['section']}") if x.get("rank") else x["date"]], x["id"])
         x = w.get("player")
         if x:
-            add("player", "Player of the career" if career_view else "Player of the season", x["player"],
+            add("player", "Player of the career" if view == "career" else "Player of the season", x["player"],
                 f"{x['points']:.0f}", "impact points",
                 [f"{x['matches']} match{'es' if x['matches'] != 1 else ''} · batting {x['batting']:.0f}, bowling {x['bowling']:.0f}"])
-        if career_view:   # the career's own slides: titles, the best season, the best series
+        if view == "career":   # the career's own slides: titles, the best season, the best series
             x = w.get("titles")
             if x:
                 add("titles", "Titles", f"{x['count']} title{'s' if x['count'] != 1 else ''}", str(x["count"]),
@@ -438,26 +441,23 @@ def _wrapped(career, section, season, asked, fmt_pick, mine, view="") -> dict:
             if x:
                 add("best_series", "The best series", f"v {x['against']}", x["score"], "",
                     [f"{x['format']} series · {x['date']}"], x["id"])
-        note = ("Every figure is the team's own in this competition and season, from the scorecards as printed. "
-                "Best game: the excitement rating out of 10 (Matches page). Player of the season: the most impact "
-                "points (below). * not out or unbroken.")
-        if career_view:
-            note = (f"Every match {team} have played in the career" + (" in every competition" if view == "careerall"
-                                                                       else f" in {sec}")
-                    + ": the same slides as the season's, plus the titles, the records held now (the record books' top "
-                    "places, each competition's own), the best season (the highest win % from 5 "
-                    "games, each competition and season on its own) and the best series (won by the widest margin). "
-                    "Best game: each match on its own competition's excitement rating. Player of the career: impact "
-                    "points added up, each competition against its own averages. * not out or unbroken.")
-        elif whole:
-            note = (f"The whole April-to-March season, every format {team} played added up: "
-                    + ", ".join(w.get("sections", [])) + ". Runs, wickets and records count across them all (this view "
-                    "only: everywhere else formats are kept apart). Best game: each match on its own competition's "
-                    "excitement rating. Player of the season: impact points added up over every competition, each "
-                    "counted against its own competition's averages. * not out or unbroken.")
-        return dict(none="" if slides else f"{team} haven't played here yet.", formats=formats, format=fmt, teams=teams,
-                    team=team, section=sec if not (whole or view == "careerall") else "",
-                    season=("the whole career" if career_view else season if not whole else w["season"]), slides=slides,
-                    view=view if (whole or career_view) else "", note=note)
+        note = _wrapped_note(team, ticked, view)
+        return dict(none="" if slides else f"{team} haven't played here yet.", comps=pool, ticked=ticked, teams=teams, team=team,
+                    section=ticked[0] if len(ticked) == 1 else together,
+                    season={"career": "the whole career", "whole": f"the whole {w['season']} season"}.get(view, season),
+                    slides=slides, view=view, views=views, note=note)
     part("wrapped", wrapped)
     return out
+
+
+def _wrapped_note(team: str, ticked: list[str], view: str) -> str:
+    """How the slides are worked out, for what is picked."""
+    several = len(ticked) > 1
+    what = {"career": f"Every match {team} have played in the career", "whole": f"{team}'s whole April-to-March season"}.get(view, f"{team}'s season")
+    game = "each match on its own competition's excitement rating" if several else "the excitement rating out of 10 (Matches page)"
+    points = "impact points added up, each competition against its own averages" if several else "the most impact points"
+    more = (", plus the titles, the records held now (the record books' top places, each competition's own), the best season (the "
+            "highest win % from 5 games, each competition and season on its own) and the best series (won by the widest margin)"
+            if view == "career" else "")
+    return (f"{what} in {SG.listed(ticked)}{', added up' if several else ''}, from the scorecards as printed{more}. Best game: {game}. "
+            f"Player of the {'career' if view == 'career' else 'season'}: {points}. * not out or unbroken.")

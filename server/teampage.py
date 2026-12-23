@@ -1086,8 +1086,11 @@ def squad_tab(career, section, season, team, venue) -> dict:
     kinds = {kind_of(here[here.section == s_]) for s_ in here.section.unique()}
     kind = next(iter(kinds)) if len(kinds) == 1 else None
 
-    def made():
-        return kept(career, ("squad_innings", tuple(tids), team, kind), lambda: BI.squad(career, tids, team, kind))
+    def made():             # (batters by their batting, bowlers by their bowling)
+        def make():
+            secs = list(here.section.unique())
+            return tuple(WF.only(career, secs, side, d) for side, d in zip(("bat", "bowl"), BI.squad(career, tids, team, kind)))
+        return kept(career, ("squad_innings", tuple(tids), team, kind), make)
 
     four = kind == "multi"
     nums = [1, 2, 3, 4] if four else [1, 2]

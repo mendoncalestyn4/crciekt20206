@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type ReviewPage, type XiGrid } from "../api";
-import { Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
+import { Drop, Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { LeaderBars } from "../kit/charts";
 import { Grades } from "../kit/myteam";
 import { MatchWinners } from "../kit/season";
@@ -26,7 +26,7 @@ export function Review() {
   const [params] = useSearchParams();
   const go = useNavigate();
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
-  const want = { pick: params.get("pick") ?? "", points: params.get("points") ?? "", wteam: params.get("wteam") ?? "", wfmt: params.get("wfmt") ?? "",
+  const want = { pick: params.get("pick") ?? "", points: params.get("points") ?? "", wteam: params.get("wteam") ?? "", wcomp: params.get("wcomp") ?? "",
     wview: params.get("wview") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["review", qs, career?.name], enabled: Boolean(career), retry: false,
@@ -34,7 +34,7 @@ export function Review() {
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const set = (changes: Record<string, string>) => {
     const next: Record<string, string> = { ...want, ...changes };
-    if ("pick" in changes) Object.assign(next, { wteam: "", wfmt: "" });
+    if ("pick" in changes) Object.assign(next, { wteam: "", wcomp: "" });
     if (nation) next.nation = nation;
     go(`/seasons/review?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -52,20 +52,18 @@ export function Review() {
       {head}
       <div className="grid">
         <Tile span={12} title="Pick a season">
-          <div className="plain">Each competition's season in one place. International cricket gets a calendar-year review, awards style.</div>
+          <div className="plain">Each competition's season in one place. International cricket gets a calendar-year review, awards style. One season at a time:
+            a title, a team of the season and its records belong to one competition. The wrapped slides can count several together.</div>
           {d.choices.length > 0 && <div className="drops"><Pick label="Season" value={d.pick} options={d.choices.map((c) => ({ v: c.key, label: c.label }))}
             set={(v) => set({ pick: v })} /></div>}
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {Object.entries(miss).map(([k, v]) => <Tile key={k} span={12} title={k}><Missing why={v} /></Tile>)}
-          {wr && <Tile span={12} title={wr.view === "career" || wr.view === "careerall" ? "🎁 Your career, wrapped" : "🎁 Your season, wrapped"} note={<p>{poss(wr.team)} season in ten slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the season (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: this competition only, the whole season in every format, or the whole career (in this competition or every one), which adds the titles, the best season and the best series.</p>}>
+          {wr && <Tile span={12} title={wr.view === "career" ? "🎁 Your career, wrapped" : "🎁 Your season, wrapped"} note={<p>{poss(wr.team)} {wr.view === "career" ? "career" : "season"} in ten slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the {wr.view === "career" ? "career" : "season"} (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: the season picked above, the whole April-to-March season, or the whole career, which adds the titles, the best season and the best series. “Competition”: one of those the team played in it, any ticked together, or Overall (all of them added up).</p>}>
             <div className="drops">
               <Pick label="Team" value={wr.team} options={wr.teams} set={(v) => set({ wteam: v })} />
-              <Pick label="What it covers" value={wr.view ?? ""} options={[{ v: "", label: "This competition" }, { v: "whole", label: "The whole season, every format" },
-                { v: "career", label: "Your career, this competition" }, { v: "careerall", label: "Your career, every competition" }]}
-                set={(v) => set({ wview: v })} />
-              {wr.formats.length > 0 && !wr.view && <Pick label="Format" value={wr.format ?? ""} options={wr.formats.map((f) => ({ v: f, label: `${f}s` }))}
-                set={(v) => set({ wfmt: v })} />}
+              <Pick label="What it covers" value={wr.view} options={wr.views} set={(v) => set({ wview: v, wcomp: "" })} />
+              {wr.comps.length > 1 && <Drop label="Competition" all={wr.comps} on={wr.ticked} keepOne local set={(v) => set({ wcomp: v.join("|") })} />}
             </div>
             {wr.none ? <Missing why={wr.none} /> : <><Wrapped slides={wr.slides ?? []} team={wr.team} section={wr.section ?? ""} season={wr.season ?? ""} keep={keep} />
               {wr.note && <div className="note">{wr.note}</div>}</>}

@@ -56,8 +56,8 @@ export function MatchesHome() {
           <div className="note">International matches are grouped by format (all Tests, all ODIs, all T20Is, World Cups included); everything else, like the
             IPL, the T20 Blast and each County Championship division, is its own competition.</div>
           <div className="drops">
-            {every.length > 1 && <Drop label="Competition" all={every} on={all ? [] : d.ticked} none="Every competition" say={fmtOf}
-              set={(v) => set("section", !v.length || v.length === every.length ? "All sections" : v.join("|"))} />}
+            {every.length > 1 && <Drop label="Competition" all={every} on={all ? every : d.ticked} keepOne local say={fmtOf}
+              set={(v) => set("section", v.length === every.length ? "All sections" : v.join("|"))} />}
             <Pick label="Team" value={d.team || "All teams"} options={d.teams} set={(v) => set("team", v === "All teams" ? "" : v)} />
             <div className="drop wide"><span className="droplab">Search</span>
               <input className="typed" value={typed} onChange={(e) => { setTyped(e.target.value); setShown(PAGE); }} placeholder="Type to search, e.g. 'Final' or 'Kent'" aria-label="Search the matches" /></div>

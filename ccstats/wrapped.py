@@ -1,7 +1,8 @@
-"""Your season, wrapped: one team's season in one competition (one format: Tests, ODIs and T20Is apart) as ten
-slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the
-longest winning run, the biggest win, the best game and the player of the season. Every figure is the team's own in
-these matches, from the scorecards as printed."""
+"""Your season, wrapped: one team's season as ten slides: the record, the top run-scorer and wicket-taker, the highest
+score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game and the player of the
+season. For one competition, or for any ticked together (the owner's rule of 23 December): what adds up is added up, the best
+game goes by each competition's own excitement rating and the player by impact points, each competition against its own
+averages. Every figure is the team's own in these matches, from the scorecards as printed."""
 
 from __future__ import annotations
 
@@ -31,20 +32,21 @@ def season_wrapped(career, section: str, season, team: str, ratings: pd.DataFram
     return _wrap(career, ids, team, rt, mvp[mvp.team == team], dict(section=section, season=str(season)))
 
 
-def whole_season_wrapped(career, year: int, team: str, ratings_for=None) -> dict:
-    """The whole April-to-March season for `team`, every format together (the owner's exception to "formats never
-    mixed", for this view only): runs, wickets and records added up across Tests, ODIs, T20Is and any domestic or
-    franchise competition it played; the best game on each competition's own excitement rating; the player of the
-    season by impact points added up over every competition. `ratings_for(section)`: a section's ratings if kept."""
+def matches_wrapped(career, mine: pd.DataFrame, team: str, season: str, ratings_for=None) -> dict:
+    """The slides over any of `team`'s matches, across competitions: runs, wickets and records added up; the best game on each
+    competition's own excitement rating; the player by impact points added up over them. `ratings_for(section)`: a section's
+    ratings if kept."""
+    rt, mvp = _over(career, mine, team, ratings_for)
+    return _wrap(career, set(mine.match_id), team, rt, mvp, dict(section="", season=season, sections=sorted(mine.section.unique())))
+
+
+def whole_season_wrapped(career, year: int, team: str, ratings_for=None, only=None) -> dict:
+    """The whole April-to-March season for `team`: every competition it played added up, or just the ones in `only`."""
     from .seasonal import april_seasons
     m = career.matches
-    mine = m[(m.home == team) | (m.away == team)]
+    mine = m[((m.home == team) | (m.away == team)) & (m.section.isin(list(only)) if only is not None else True)]
     year_of = april_seasons(m)
-    mine = mine[mine.match_id.map(year_of) == year]
-    ids = set(mine.match_id)
-    rt, mvp = _over(career, mine, team, ratings_for)
-    return _wrap(career, ids, team, rt, mvp, dict(section="", season=f"{year}–{str(year + 1)[-2:]}",
-                                                  sections=sorted(mine.section.unique())))
+    return matches_wrapped(career, mine[mine.match_id.map(year_of) == year], team, f"{year}–{str(year + 1)[-2:]}", ratings_for)
 
 
 def _over(career, mine: pd.DataFrame, team: str, ratings_for=None) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -75,22 +77,22 @@ def _over(career, mine: pd.DataFrame, team: str, ratings_for=None) -> tuple[pd.D
     return rt, mvp
 
 
-def career_wrapped(career, team: str, section: str = "", ratings_for=None) -> dict:
-    """Your career, wrapped (round 8, idea 8): the season slides over every match `team` has played in the career (in
-    one competition, or every competition together), plus the titles, the best season and the best series."""
+def career_wrapped(career, team: str, section="", ratings_for=None) -> dict:
+    """Your career, wrapped (round 8, idea 8): the season slides over every match `team` has played in the career (in one
+    competition, several, or "" for every one of them), plus the titles, the best season and the best series."""
     from .extras import trophy_cabinet
     m = career.matches
+    secs = ([section] if section else []) if isinstance(section, str) else list(section)
     mine = m[(m.home == team) | (m.away == team)]
-    if section:
-        mine = mine[mine.section == section]
-    rt, mvp = _over(career, mine, team, ratings_for)
-    out = _wrap(career, set(mine.match_id), team, rt, mvp,
-                dict(section=section, season="career", sections=sorted(mine.section.unique())))
+    if secs:
+        mine = mine[mine.section.isin(secs)]
+    out = matches_wrapped(career, mine, team, "career", ratings_for)
+    out["section"] = secs[0] if len(secs) == 1 else ""
     if mine.empty:
         return out
     cab = trophy_cabinet(career, team)
-    if section and len(cab):     # (the honours name each competition as it's run: the ODI World Cup is in ODIs)
-        events = set(m[m.section == section].event)
+    if secs and len(cab):     # (the honours name each competition as it's run: the ODI World Cup is in ODIs)
+        events = set(m[m.section.isin(secs)].event)
         cab = cab[cab.section.isin(events)]
     won = cab[~cab.how.astype(str).str.contains("so far")] if len(cab) else cab
     out["titles"] = dict(count=len(won), list=[f"{r.section} {r.season}" for r in won.itertuples()][:6]) if len(won) else None
@@ -132,7 +134,7 @@ def career_wrapped(career, team: str, section: str = "", ratings_for=None) -> di
 
 
 def _wrap(career, ids: set, team: str, rt: pd.DataFrame, mvp: pd.DataFrame, base: dict) -> dict:
-    """The slides for these matches (one competition's season, or a whole season of every format)."""
+    """The slides for these matches (one competition's season, or several competitions' together)."""
     m = career.matches
     tm = A.team_matches(career, ids, team)
     out: dict = dict(team=team, matches=len(tm), **base)
@@ -212,7 +214,7 @@ def _wrap(career, ids: set, team: str, rt: pd.DataFrame, mvp: pd.DataFrame, base
     if len(bm):
         b = bm.iloc[0]
         out["game"] = dict(teams=f"{b.home} v {b.away}", result=b.result, rating=float(b.rating), why=b.why,
-                           date=_date(b.date), id=b.match_id, rank=int(b["rank"]), of=int(b["of"]))
+                           date=_date(b.date), id=b.match_id, rank=int(b["rank"]), of=int(b["of"]), section=by_id.section[b.match_id])
 
     if len(mvp):
         p = mvp.iloc[0]

@@ -126,7 +126,8 @@ def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
     if many:            # what an innings (and a spell) usually brings in each competition
         eb, ew = career.batting[career.batting.did_bat], career.bowling[career.bowling.balls > 0]
         usual_b, usual_w = eb.runs.groupby(eb.match_id.map(of)).mean(), ew.wickets.groupby(ew.match_id.map(of)).mean()
-    scale = (lambda d, col, usual: list(d[col] / d.match_id.map(of).map(usual))) if many else (lambda d, col, usual: list(d[col]))   # noqa: E731
+    # (as numbers even for someone who never batted: an empty list of matches gives words, and words can't be divided by)
+    scale = (lambda d, col, usual: list(d[col] / d.match_id.map(of).map(usual).astype(float))) if many else (lambda d, col, usual: list(d[col]))   # noqa: E731
     usual_b, usual_w = (usual_b, usual_w) if many else (None, None)
     order = {mid: i for i, mid in enumerate(ids)}
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]

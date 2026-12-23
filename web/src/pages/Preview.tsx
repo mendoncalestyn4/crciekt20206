@@ -74,7 +74,7 @@ export function Preview() {
       {head}
       <div className="grid">
         <Tile span={12} title="Pick your team and the team you're about to play">
-          <div className="plain">Your history against them, who gets whom out, their form, their key players and weak spots, and a plan to beat them.</div>
+          <div className="plain">Your history against them, who gets whom out, their form, their key players and weak spots, and a plan to beat them. It plans one match, so it stays with one format: what works in a Test says nothing of a T20.</div>
           <div className="drops">
             <Pick label="Competition" value={d.section} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: plural(c.matches, "match") }))}
               set={(v) => set({ section: v })} />

@@ -423,7 +423,7 @@ export function HallOfFame() {
           <div className="drops">
             {firsts ? <><Pick label="Team" value={d.team ?? ""} options={d.teams ?? []} set={(v) => set({ team: v })} />
               <Pick label="Show" value={kind} options={[{ v: "all", label: "Everything" }, { v: "team", label: "The team's firsts" }, { v: "player", label: "Its players' firsts" }]} set={setKind} />
-              {played.length > 1 && <Drop label="Competition" all={played} on={fmts} none="Every format" set={setFmts} note={note} />}</>
+              {played.length > 1 && <Drop label="Competition" all={played} on={fmts.length ? fmts : played} keepOne local set={(v) => setFmts(v.length === played.length ? [] : v)} note={note} />}</>
               : <><Drop label="Competition" all={comps} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne note={note} />
                 {!ind && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" />}</>}
           </div>

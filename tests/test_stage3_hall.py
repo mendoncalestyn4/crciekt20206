@@ -101,8 +101,7 @@ def test_hall_page_tabs_and_no_fielding(career):
     for tab in LP.HALL_TABS:
         d = LP.hall_page(career, dict(tab=tab, section="ODIs|T20Is"), ["India"])
         assert d["tab"] == tab
-        if tab == "Inductions":
-            assert d["ticked"] == ["ODIs"]   # one competition at a time
+        assert d["ticked"] == ["ODIs", "T20Is"]      # any competitions together, on every tab (23 December)
         if d.get("bars"):
             assert all(d["bars"][k] for k in ("is_", "best", "for_"))
     assert "Deadly duos" not in LP.HALL_TABS

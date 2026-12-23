@@ -89,7 +89,9 @@ const SHORT: Record<string, string> = {
   "Pakistan Cup": "Pakistan Cup", "National T20 Cup": "National T20", "Pakistan Super League": "PSL",
   "National Cricket League": "NCL", "Dhaka Premier Division Cricket League": "Dhaka Premier", "NCL T20": "NCL T20",
   "Bangladesh Premier League": "BPL", "Ahmad Shah Abdali First Class Tournament": "Ahmad Shah Abdali",
-  "Ghazi Amanullah Khan Regional One Day To": "Ghazi Amanullah",   // (the game cuts names at 40 letters) "Shpageeza Cricket League": "Shpageeza",
+  // (the game cuts names at 40 letters)
+  "Ghazi Amanullah Khan Regional One Day To": "Ghazi Amanullah", "Shpageeza Cricket League": "Shpageeza", "Major League Cricket": "MLC",
+  "World Test Championship Final": "WTC final",
   "Inter-Provincial Championship": "Inter-Pro 4-Day", "Inter-Provincial Cup": "Inter-Pro Cup",
   "Inter-Provincial Trophy": "Inter-Pro T20", "Major League Tournament": "Major League",
   "Major Clubs Limited Over Tournament": "Major Clubs 50", "Major Clubs T20 Tournament": "Major Clubs T20",

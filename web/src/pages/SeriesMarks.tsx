@@ -1,10 +1,10 @@
 // Seasons · Series marks (the owner's request of 15 December): every series played, saved, with every player's mark out
 // of 10 (both sides, best first), the team of the series and who improved most. Picked like Honours: whose series, the
-// competition, then the series; it opens on your team's latest series.
+// competitions, then the series; it opens on your team's latest series.
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type SeriesMarksPage } from "../api";
-import { Missing, Pick, PName, Tile } from "../kit/base";
+import { Drop, Missing, Pick, PName, Tile } from "../kit/base";
 import { Mark, MarksTable } from "../kit/myteam";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -26,8 +26,8 @@ export function SeriesMarks() {
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Marking every series…</div></>;
   const d = q.data, b = d.body;
-  const open = (g: string, c: string, s: string) => {
-    const p = new URLSearchParams(); if (g) p.set("group", g); if (c) p.set("comp", c); if (s) p.set("series", s); if (nation) p.set("nation", nation);
+  const open = (g: string, c: string[], s: string) => {   // (every competition of the group ticked, or none: nothing in the address)
+    const p = new URLSearchParams(); if (g) p.set("group", g); if (c.length && c.length < d.comps.length) p.set("comp", c.join("|")); if (s) p.set("series", s); if (nation) p.set("nation", nation);
     go(`/seasons/marks${p.toString() ? `?${p.toString()}` : ""}`);
   };
   return (
@@ -38,11 +38,10 @@ export function SeriesMarks() {
           <Tile span={12} title="Which series" note={<p>Pick whose series (every team, national sides, franchise leagues or domestic competitions), then the competition and the series. It opens on your team's latest series; ⭐ marks your team's.</p>}>
             <div className="field honpick">
               {d.groups.length > 1 && <div className="seg" role="group" aria-label="Teams">{d.groups.map((g) => (
-                <button key={g} className={g === d.group ? "on" : ""} onClick={() => open(g, "", "")}>{g}</button>))}</div>}
-              {d.comps.length > 1 && <Pick label="Competition" value={d.comp || "All"} options={[{ v: "All", label: "All competitions" }, ...d.comps.map((c) => ({ v: c, label: c }))]}
-                set={(v) => open(d.group, v === "All" ? "" : v, "")} />}
+                <button key={g} className={g === d.group ? "on" : ""} onClick={() => open(g, [], "")}>{g}</button>))}</div>}
+              <Drop label="Competition" all={d.comps} on={d.ticked} keepOne local set={(v) => open(d.group, v, "")} />
               <Pick label="Series" value={d.pick} options={d.series.map((s) => ({ v: s.v, label: `${s.mine ? "⭐ " : ""}${s.label}` }))}
-                set={(v) => open(d.group, d.comp, v)} /></div></Tile>
+                set={(v) => open(d.group, d.ticked, v)} /></div></Tile>
           {b && <>
             {b.sides.map((side) => (
               <Tile key={side.team} span={12} title={`${side.mine ? "⭐ " : ""}${side.team} · ${b.label}`} right="every player, best first" note={<p>{b.note}</p>}>

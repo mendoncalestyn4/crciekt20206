@@ -13,6 +13,7 @@ import pandas as pd
 from ccstats import knocking as KN
 from ccstats import matchplan as MP
 from ccstats import preview as PV
+from ccstats import whatfor as WF
 from ccstats import worth as WO
 from ccstats.stats import counted, ordinal, poss
 
@@ -211,13 +212,15 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         k = side_of(opp)
         if k["bowlers"].empty and k["rest"].empty:
             return dict(none=f"{poss(opp)} players now haven't enough games here yet.")
+        job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section))
+        lower = k["rest"][(k["rest"].pos <= 8) & (k["rest"].player.map(job) != "bowl")] if len(k["rest"]) else k["rest"]     # (bowlers are above, by their bowling)
         return dict(best_bowl=bowl_rows(k["best_bowl"]) if len(k["best_bowl"]) else None,
                     weak_bowl=bowl_rows(k["weak_bowl"]) if len(k["weak_bowl"]) else None,
-                    rest=bat_rows(k["rest"][k["rest"].pos <= 8].head(4)) if len(k["rest"]) and (k["rest"].pos <= 8).any() else None,
+                    rest=bat_rows(lower.head(4)) if len(lower) else None,
                     note=("Bowlers judged against every bowler here on "
                           + ({"t20": "economy", "one": "average × economy", "multi": "average × strike rate"}[kind])
                           + f", settled; from {MP.MIN_SPELLS} spells. New ball: the share of their spells they were one of "
-                            "the first two on. Their lower order: the rest of the side they pick now who usually bat no. 8 or higher, outside their top 6, best first."))
+                            "the first two on. Their lower order: the rest of the side they pick now who are in it to bat, no. 8 or higher, outside their top 6, best first."))
     part("best_worst", best_worst)
 
     # ---- 8. your players who must prove themselves

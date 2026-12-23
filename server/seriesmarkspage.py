@@ -1,8 +1,8 @@
 """Seasons · Series marks (the owner's request of 15 December): every series or tournament played, saved, with every
 player's mark out of 10 for it (both sides, best first, each with what they did and their best match), the team of the
 series from both sides, and who improved most since their last series in the format. Picked like Honours: whose
-series (all, international, franchise, domestic), the competition, then the series (newest first); it opens on your
-team's latest series."""
+series (all, international, franchise, domestic), the competition (one, any ticked together, or all of them), then the
+series (newest first); it opens on your team's latest series."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ IMPROVED = 1.5      # a rise of at least this much on their last series in the f
 
 def page(career, q: dict, mine: list[str]) -> dict:
     s = kept(career, ("series_marks_all",), lambda: MK.series_marks(career))
-    out: dict = dict(groups=[], group="", comps=[], comp="", series=[], pick="", none="")
+    out: dict = dict(groups=[], group="", comps=[], ticked=[], series=[], pick="", none="")
     if s.empty:
         out["none"] = ("No series has been played yet. Each series or tournament is marked here once its first match is "
                        "played, and kept: every player's mark out of 10, both sides.")
@@ -36,17 +36,16 @@ def page(career, q: dict, mine: list[str]) -> dict:
         latest_mine.group.iloc[0] if len(latest_mine) and latest_mine.group.iloc[0] in groups else (there[0] if there else "All"))
     g = s if group == "All" else s[s.group == group]
     comps = CO.ordered(m, g.section.unique())
-    comp = q.get("comp") if q.get("comp") in comps else (
-        latest_mine.section.iloc[0] if len(latest_mine) and latest_mine.section.iloc[0] in comps and not q.get("group") else "")
-    if comp:
-        g = g[g.section == comp]
+    mine_in = [latest_mine.section.iloc[0]] if len(latest_mine) and latest_mine.section.iloc[0] in comps and not q.get("group") else []
+    ticked = [c for c in comps if c in (q.get("comp") or "").split("|")] or mine_in or comps
+    g = g[g.section.isin(ticked)]
     one = g.groupby("series").agg(label=("label", "first"), start=("start", "min"), end=("end", "max"),
                                   teams=("team", lambda t: sorted(set(t)))).reset_index().sort_values("end", ascending=False)
     series = [dict(v=r.series, label=f"{r.label} · {' v '.join(r.teams) if len(r.teams) <= 2 else f'{len(r.teams)} teams'}",
                    mine=bool(set(r.teams) & set(mine))) for r in one.itertuples()]
     pick = q.get("series") if q.get("series") in set(one.series) else (
         next((x["v"] for x in series if x["mine"]), series[0]["v"] if series else ""))
-    out.update(groups=groups if len(there) > 1 else [], group=group, comps=comps, comp=comp, series=series, pick=pick)
+    out.update(groups=groups if len(there) > 1 else [], group=group, comps=comps, ticked=ticked, series=series, pick=pick)
     if not pick:
         out["none"] = "No series here yet."
         return SG.clean(out)

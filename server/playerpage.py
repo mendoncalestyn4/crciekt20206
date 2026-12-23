@@ -1116,7 +1116,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                            shows=split_shows(t, "s", "average", avg, "innings"), for_=why,
                            is_=f"Their batting average {title[0].lower() + title[1:]}; the dashed line is their average overall.",
                            best_label="Best", best=split_best(t, "s", "average"),
-                           luck=_luck(career, secs, player, "bat", by, d.assign(s=d.s.map(RAW.get(by, {})).fillna(d.s)), "s",
+                           luck=_luck(career, secs, player, "bat", by, d.assign(s=[RAW.get(by, {}).get(x, x) for x in d.s]), "s",
                                       (lambda x: RAW.get(by, {}).get(x, x))(split_top(t, "s", "average")))))
     med = np.median(list(strength.values())) if strength else 0
     out["splits"] = dict(overall=avg, rows=splits,

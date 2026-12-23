@@ -624,16 +624,17 @@ export type ReviewPage = { choices: { key: string; section: string; season: stri
   mvp?: { missing: Record<string, string>; mvp?: { points: "impact" | "ipl"; choose: boolean; table: GridT | null; none?: string;
     bars: { player: string; team: string; value: number; note: string }[]; shows: string; for_: string; note: string; is_?: string; best?: string; best_label?: string; best_id?: string; } | null } };
 export type WrapSlide = { key: string; kicker: string; head: string; big: string; unit: string; lines: string[]; id: string | null };
-export type Wrap = { none: string; formats: string[]; format: string; teams: string[]; team: string; section?: string; season?: string;
-  slides?: WrapSlide[]; note?: string ; view?: string };
+/** `comps`: the competitions the team played in what's picked (`view`: the season, the whole April-to-March season, the career) */
+export type Wrap = { none: string; comps: string[]; ticked: string[]; teams: string[]; team: string; section?: string; season?: string;
+  slides?: WrapSlide[]; note?: string; view: string; views: { v: string; label: string }[] };
 export type HonoursPage = { tabs: string[]; tab: string; none: string; boards?: (GridT & { title: string })[]; note?: string;
   cabinet?: GridT | null; cabinet_none?: string;
-  /** which teams' titles (your answer of 12 December): All, International, Franchise, Domestic, then one competition */
-  groups?: string[]; group?: string; comps?: string[]; comp?: string };
+  /** which teams' titles (your answer of 12 December): All, International, Franchise, Domestic, then the competitions ticked */
+  groups?: string[]; group?: string; comps?: string[]; ticked?: string[] };
 
 /** Seasons · Series marks (15 December) */
 export type SeriesMarkRow = { player: string; mark: number; said: string; games: number; line: string; best: string; best_match: string; rank: number; of: number };
-export type SeriesMarksPage = { groups: string[]; group: string; comps: string[]; comp: string; series: { v: string; label: string; mine: boolean }[];
+export type SeriesMarksPage = { groups: string[]; group: string; comps: string[]; ticked: string[]; series: { v: string; label: string; mine: boolean }[];
   pick: string; none: string; body?: { label: string; format: string; start: string; end: string; note: string;
     sides: { team: string; mine: boolean; rows: SeriesMarkRow[] }[];
     team: { player: string; team: string; role: string; said: string; line: string }[];

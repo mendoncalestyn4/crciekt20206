@@ -210,7 +210,7 @@ export function Insights() {
           <Tile span={12} className="pickbar"><div className="drops">
             {d.teams && <Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v, season: "", formats: "" })} />}
             {d.seasons && <Pick label="Season" value={d.season ?? ""} options={d.seasons} set={(v) => set({ season: v, formats: "" })} />}
-            {d.formats && d.formats.length > 1 && <Drop label="Formats" all={d.formats} on={d.ticked ?? []} none="Every format" set={(v) => set({ formats: v.join("|") })} />}
+            {d.formats && d.formats.length > 1 && <Drop label="Competition" all={d.formats} on={d.ticked?.length ? d.ticked : d.formats} keepOne local set={(v) => set({ formats: v.length === d.formats!.length ? "" : v.join("|") })} />}
           </div></Tile>
           <Tile span={12} title={`Month by month · ${d.team} ${d.season}`} right="wins on top, defeats underneath" note={NI.months(d)}>
             <MonthPiles months={d.months} />
