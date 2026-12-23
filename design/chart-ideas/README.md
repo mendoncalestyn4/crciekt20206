@@ -81,7 +81,9 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 53 | What wins games, luck, and runs above expected | **53D** What wins, in every format · **53E** The table the runs deserve · **53F** Above par: three honours boards · **53G** Three questions, three answers |
 | 55 | Who carries their team, and most impact | **55D** The one each side leans on · **55E** Three podiums · **55F** Who carries your side? |
 
-## The owner's picks (23 December, 10:45 IST, word for word)
+## The owner's picks (23 December, word for word; all in at 13:47 IST)
+
+10:45 IST, the first lot:
 
 "16 b / 17 as it is ( use b and d in analysis and stuff) / 18 c / 19 a ( use c in analysis) / 20 a ( use d in analysis) / 21 better ideas /
 22 better ideas ( use e in analysis) / 23 a ( d in analysis) / 24 b / 25 better / 26 d / 27 b / 28 better ideas more like b /
@@ -90,19 +92,21 @@ Drawn by `js/p*.js`, with the original sent first each time.
 41 c but I want 41 orignal integration in it / 42 orignal but try to remake it / 43 b / 44 a but a bit better / 45 a and c both /
 46 better simple / 47 a / I'll give u the rest soon"
 
-23 December, 13:10 IST, the second lot, word for word:
+23 December, about 13:08 IST, the second lot, word for word:
 
 "21 e ( h in analysis) / 22 I / 25 e and h / 28 e ( but what is a good or bad position varies with format fix that) and g in analysis / 48 b /
 49 c but better cleaner / 50 needs new ideas / 51 a and c in analysis / 52 a and c where it should be / 53 new better cleaner / 54 a and c /
 55 better ideas"
 
-13:25 IST: "22 a the older one"
+13:12 IST: "22 a the older one"
 
-13:50 IST: "35 e / 39 d and e / 40 d and e"
+13:18 IST: "35 e / 39 d and e / 40 d and e"
 
-14:05 IST: "41 d / 42 e / 44 d"
+13:21 IST: "41 d / 42 e / 44 d"
 
-14:15 IST: "49 f / 50d and f and e / 53 d and g and f / 55 d and f"
+13:25 IST: "49 f / 50d and f and e / 53 d and g and f / 55 d and f"
+
+13:47 IST, the last six: "30 e , f , g / 32 f , h / 33 e f g h / 36 f / 37 e f g / 46 d e f"
 
 (34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
 
@@ -122,14 +126,14 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 27 | 27B Where they batted, and how it went | | to build |
 | 28 | 28E Four scoreboards, switched on, with good and bad positions worked out for each format ("what is a good or bad position varies with format fix that") | 28G Every situation, every format | to build |
 | 29 | 29A Favourites and nightmares | 29D The wheel of opponents | to build |
-| 30 | better ideas | | 30E to 30H sent, waiting for the owner |
+| 30 | 30E The career in three acts, 30F Impact and rank in one and 30G The five greatest matches, all three | | to build |
 | 31 | 31A The fight card | | to build |
-| 32 | better ideas | | 32E to 32H sent, waiting for the owner |
-| 33 | better | | 33E to 33H sent, waiting for the owner |
+| 32 | 32F The start, the peak and now and 32H Whose is it?, both | | to build |
+| 33 | 33E England against the average side, 33F Seven ladders, 33G Strong, middling, weak and 33H The same seven, in every format, all four | | to build |
 | 34 | 34B What should have happened, and what did | | to build |
 | 35 | 35E The innings, stand by stand | | to build |
-| 36 | better | | 36D to 36G sent, waiting for the owner |
-| 37 | better | | 37E to 37H sent, waiting for the owner |
+| 36 | 36F Carried it, helped, hardly seen | | to build |
+| 37 | 37E The identity card, 37F One side, three styles and 37G More or less than the others, all three | | to build |
 | 38 | 38C Bat or bowl? Format by format | | to build |
 | 39 | 39D Bat against bat, ball against ball and 39E The two honours boards, both | | to build |
 | 40 | 40D The best and the worst, with bat and ball and 40E Bat and ball added up, both (batters against the usual one in the same place) | | to build |
@@ -138,7 +142,7 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 43 | 43B The series in three scenes | | to build |
 | 44 | 44D The poster (44E is what it looks like with more than one format ticked) | | to build |
 | 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | to build |
-| 46 | better, simple | | 46D to 46G sent, waiting for the owner |
+| 46 | 46D How many, and how good, 46E Four boxes and 46F Runs from every innings, all three | | to build |
 | 47 | 47A Who held the throne | | to build |
 | 48 | 48B What it would take | | to build |
 | 49 | 49F Three totals to aim for | | to build |
