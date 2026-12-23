@@ -76,6 +76,10 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 42 | The season calendar | **42E** The season calendar, remade · **42F** The wall planner |
 | 44 | Your season, wrapped | **44D** The poster · **44E** The poster, all three formats |
 | 46 | Where everyone sits | **46D** How many, and how good · **46E** Four boxes · **46F** Runs from every innings · **46G** Everybody on one line |
+| 49 | Win % by score | **49D** The traffic light · **49E** Red, amber, green, in every format · **49F** Three totals to aim for |
+| 50 | Home wins against away wins | **50D** Home against away, on the scoreboard · **50E** Who's hard to beat at home? · **50F** Your side, home and away · **50G** Does home win this year? |
+| 53 | What wins games, luck, and runs above expected | **53D** What wins, in every format · **53E** The table the runs deserve · **53F** Above par: three honours boards · **53G** Three questions, three answers |
+| 55 | Who carries their team, and most impact | **55D** The one each side leans on · **55E** Three podiums · **55F** Who carries your side? |
 
 ## The owner's picks (23 December, 10:45 IST, word for word)
 
@@ -95,6 +99,8 @@ Drawn by `js/p*.js`, with the original sent first each time.
 13:25 IST: "22 a the older one"
 
 13:50 IST: "35 e / 39 d and e / 40 d and e"
+
+14:05 IST: "41 d / 42 e / 44 d"
 
 (34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
 
@@ -125,18 +131,18 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 38 | 38C Bat or bowl? Format by format | | to build |
 | 39 | 39D Bat against bat, ball against ball and 39E The two honours boards, both | | to build |
 | 40 | 40D The best and the worst, with bat and ball and 40E Bat and ball added up, both (batters against the usual one in the same place) | | to build |
-| 41 | 41C The team talk, with the original (in form, and the weak spot) in it | | 41D sent, waiting for the owner |
-| 42 | the original, remade | | 42E and 42F sent, waiting for the owner |
+| 41 | 41D The team talk, with the figures on the board | | to build |
+| 42 | 42E The season calendar, remade | | to build |
 | 43 | 43B The series in three scenes | | to build |
-| 44 | 44A The poster, a bit better | | 44D and 44E sent, waiting for the owner |
+| 44 | 44D The poster (44E is what it looks like with more than one format ticked) | | to build |
 | 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | to build |
 | 46 | better, simple | | 46D to 46G sent, waiting for the owner |
 | 47 | 47A Who held the throne | | to build |
 | 48 | 48B What it would take | | to build |
-| 49 | 49C The traffic light, better and cleaner | | to redraw |
-| 50 | new ideas | | new ideas to draw |
+| 49 | 49C The traffic light, better and cleaner | | 49D to 49F sent, waiting for the owner |
+| 50 | new ideas | | 50D to 50G sent, waiting for the owner |
 | 51 | 51A Six trends on one wall | 51C Then and now | to build |
 | 52 | 52A Watch the pitch wear and 52C What can be chased?, both "where it should be" (Insights: Innings by innings) | | to build |
-| 53 | new, better, cleaner | | new ideas to draw |
+| 53 | new, better, cleaner | | 53D to 53G sent, waiting for the owner |
 | 54 | 54A Four kinds of batter and 54C Four kinds of bowler, both | | to build |
-| 55 | better ideas | | new ideas to draw |
+| 55 | better ideas | | 55D to 55F sent, waiting for the owner |

@@ -31,7 +31,8 @@ def main():
         for k in keys:
             pg.evaluate("window.ideaErrors = []")
             pg.evaluate("([k, d, x, t]) => window.drawIdea(k, d, x, t)", [k, d, x, t])
-            pg.wait_for_timeout(700)
+            pg.evaluate("""() => Promise.all([...new Set([...document.querySelectorAll('#ideas image')].map((i) => i.getAttribute('href')))].map((h) => new Promise((ok) => { const i = new Image(); i.onload = i.onerror = ok; i.src = h; })))""")
+            pg.wait_for_timeout(500)
             errs = pg.evaluate("window.ideaErrors")
             if errs:
                 print("ERROR", errs)
