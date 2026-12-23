@@ -1,16 +1,15 @@
 // Team leaders (stage 3, under Teams; agreed 13 November, your answer 13): each team's two biggest contributors to its
-// runs and to its wickets, one competition and season at a time. Every number comes from the server
+// runs and to its wickets, in every format together, in one, or in any ticked. Every number comes from the server
 // (server/leaderteams.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type TLRow, type TeamLeadersPage, remember } from "../api";
-import { Drop, Logo, Missing, Pick, Tile } from "../kit/base";
+import { Drop, Formats, Logo, Missing, Tile } from "../kit/base";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { poss } from "../notes/common";
 import { TEAM_PAGES } from "./Teams";
-import { plural } from "../format";
 
 const KEYS = ["section", "season", "teams"];
 
@@ -52,14 +51,13 @@ export function TeamLeaders() {
   if (!q.data) return <>{head}<div className="empty">Finding each team's leaders…</div></>;
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
-  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   return (
     <>
       {head}
       <div className="grid">
         <div className="intro">Each team's two biggest contributors to its runs and to its wickets, just to see, not to compare.</div>
         <Tile span={12} className="pickbar"><div className="drops">
-          <Pick label="Competition" value={d.section ?? ""} options={d.choices.map((c) => ({ v: c.section, label: c.section, note: note(c.section) }))} set={(v) => set({ section: v })} />
+          <Formats d={d} set={(v) => set({ section: v })} />
           <Drop label="Seasons" all={d.seasons ?? []} on={d.picked_seasons ?? []} none="All time" set={(v) => set({ season: v.join("|") })} />
           {d.teams && <Drop label="Teams" all={d.teams} on={d.picked ?? []} none="All teams" set={(v) => set({ teams: v.length ? v.join("|") : "all" })} />}
         </div><div className="note">{d.note}</div></Tile>

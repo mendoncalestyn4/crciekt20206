@@ -2,7 +2,7 @@
 // for each page (as Teams has). Every number comes from the server (server/leaderspage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { dayY, plural } from "../format";
+import { dayY, fmtOf, plural } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
 import { Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile } from "../kit/base";
@@ -284,7 +284,6 @@ export function Rankings() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const race = d.tab === "The great race";
-  const one = d.tab === d.tabs[1] || d.tab === d.tabs[2] || race;
   const comps = d.choices.map((c) => c.section);
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const join = (v: string[]) => v.join("|");
@@ -297,7 +296,7 @@ export function Rankings() {
           <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i === 0 ? "" : x })}>{x}</button>))}</div>
         <Tile span={12} className="pickbar">
           <div className="drops">
-            {one ? <Pick label="Competition" value={d.ticked[0]!} options={comps.map((c) => ({ v: c, label: c, note: note(c) }))} set={(v) => set({ section: v })} />
+            {d.one_only ? <Pick label="Competition" value={d.ticked[0]!} options={comps.map((c) => ({ v: c, label: c, note: note(c) }))} set={(v) => set({ section: v })} />
               : <Drop label="Competition" all={comps} on={d.ticked} set={(v) => set({ section: join(v) })} keepOne note={note} />}
             {race && d.race9 && <><Pick label="The most" value={d.race9.what} options={[{ v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" }]} set={(v) => set({ what: v === "wickets" ? "bowling" : "" })} />
               <Pick label="For" value={d.race9.team} options={d.race9.teams} set={(v) => set({ team: v === d.race9!.teams[0] ? "" : v })} /></>}
@@ -312,6 +311,7 @@ export function Rankings() {
               set={(v) => v && set({ date: v })} />}
           </div>
           {d.tab === d.tabs[0] && d.rule && <div className="note">{d.rule}</div>}
+          {d.one_only && <div className="note">{d.one_only}</div>}
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : null}
         {d.tab === d.tabs[0] && <>
@@ -371,7 +371,7 @@ export function Rankings() {
             <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
           {d.table && <Tile span={7} title="Every team by runs and wickets" note={NL.totals(d)}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</Tile>}
         </>}
-        {race && d.race9 && <Tile span={12} title={`The great race · ${d.race9.what} in ${d.ticked[0]}${d.race9.team === d.race9.teams[0] ? "" : ` for ${d.race9.team}`}`} right={`${d.race9.by} by ${d.race9.by}`} note={N9.race(d.race9)}>
+        {race && d.race9 && <Tile span={12} title={`The great race · ${d.race9.what} in ${d.where ?? d.ticked[0]}${d.race9.team === d.race9.teams[0] ? "" : ` for ${d.race9.team}`}`} right={`${d.race9.by} by ${d.race9.by}`} note={N9.race(d.race9)}>
           <GreatRace r={d.race9} /></Tile>}
       </div>
     </>
@@ -392,6 +392,7 @@ export function HallOfFame() {
     queryFn: () => get<HallPage>(`/api/hall?${qs}`), placeholderData: (was) => was });
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const [kind, setKind] = useState("all");
+  const [fmts, setFmts] = useState<string[]>([]);      // the firsts timeline: every format, or the ones ticked
   const set = (changes: Record<string, string>) => {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
@@ -408,7 +409,8 @@ export function HallOfFame() {
   const comps = d.choices.map((c) => c.section);
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const firsts = d.tab === "Firsts", ind = d.tab === "Inductions";
-  const events = (d.events ?? []).filter((e) => kind === "all" || e.kind === kind);
+  const played = comps.filter((c) => (d.events ?? []).some((e) => e.section === c));
+  const events = (d.events ?? []).filter((e) => (kind === "all" || e.kind === kind) && (!fmts.length || fmts.includes(e.section)));
   const years = [...new Set(events.map((e) => e.year))];
   return (
     <>
@@ -420,10 +422,10 @@ export function HallOfFame() {
         <Tile span={12} className="pickbar">
           <div className="drops">
             {firsts ? <><Pick label="Team" value={d.team ?? ""} options={d.teams ?? []} set={(v) => set({ team: v })} />
-              <Pick label="Show" value={kind} options={[{ v: "all", label: "Everything" }, { v: "team", label: "The team's firsts" }, { v: "player", label: "Its players' firsts" }]} set={setKind} /></>
-              : ind ? <Pick label="Competition" value={d.ticked[0]!} options={comps.map((c) => ({ v: c, label: c, note: note(c) }))} set={(v) => set({ section: v })} />
+              <Pick label="Show" value={kind} options={[{ v: "all", label: "Everything" }, { v: "team", label: "The team's firsts" }, { v: "player", label: "Its players' firsts" }]} set={setKind} />
+              {played.length > 1 && <Drop label="Competition" all={played} on={fmts} none="Every format" set={setFmts} note={note} />}</>
               : <><Drop label="Competition" all={comps} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne note={note} />
-                <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" /></>}
+                {!ind && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" />}</>}
           </div>
           {ind && d.rule && <div className="note">{d.rule}</div>}
           {firsts && <div className="note">Every first in {d.team}'s career and its players': first match and win in each format, against each side, series and
@@ -432,7 +434,7 @@ export function HallOfFame() {
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : null}
         {ind && <>
           {(d.plaques ?? []).map((p) => (
-            <Tile key={p.player} span={4} title={p.player} right={p.team} className={`plaque${p.mine ? " mine" : ""}`} note={NL.plaque(d, p)}>
+            <Tile key={p.player + (p.section ?? "")} span={4} title={p.player} right={p.section ? `${p.team} · ${fmtOf(p.section)}` : p.team} className={`plaque${p.mine ? " mine" : ""}`} note={NL.plaque(d, p)}>
               <div className="plain"><b>Inducted {p.date}</b> · <MatchLink id={p.id} className="lk" style={{ whiteSpace: "nowrap" }}>the match</MatchLink></div>
               <div className="plain">{p.route}{p.also ? ` · also ${p.also}` : ""}</div>
               <div className="note">{p.figures}</div>
@@ -440,9 +442,9 @@ export function HallOfFame() {
                 <ul className="dots">{p.moments.map((x) => <li key={x.id + x.what}><MatchLink id={x.id} className="lk">{x.what}</MatchLink> <span className="why">{x.date}</span></li>)}</ul></>}
             </Tile>))}
           {d.next && d.next.length > 0 && <Tile span={12} title="Next in" right="the closest, and what each still needs" note={NL.nextIn(d)}>
-            <table className="c"><thead><tr><th>Player</th><th>Team</th><th className="r">How close</th><th>Still needs</th></tr></thead>
-              <tbody>{d.next.map((r) => <tr key={r.player}><td><span className="why"><T>{r.player}</T></span></td><td><span className="why">{r.team}</span></td>
-                <td className="r"><span className="tn">{r.share}%</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table></Tile>}
+            <table className="c"><thead><tr><th>Player</th><th>Team</th>{d.ticked.length > 1 && <th>Competition</th>}<th className="r">How close</th><th>Still needs</th></tr></thead>
+              <tbody>{d.next.map((r) => <tr key={r.player + (r.section ?? "")}><td><span className="why"><T>{r.player}</T></span></td><td><span className="why">{r.team}</span></td>
+                {d.ticked.length > 1 && <td><span className="why">{r.section}</span></td>}<td className="r"><span className="tn">{r.share}%</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table></Tile>}
         </>}
         {(d.tab === "Player of the Match" || d.tab === "Batting duos" || d.tab === "All-round matches") && d.bars && <Tile span={d.tab === "All-round matches" ? 12 : 7}
           title={d.tab === "Player of the Match" ? "Most Player of the Match awards" : d.tab === "Batting duos" ? "Most runs together" : "Best all-round matches"} note={NL.hallBars(d)}>

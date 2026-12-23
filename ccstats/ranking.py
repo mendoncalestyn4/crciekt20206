@@ -216,7 +216,7 @@ def history(career, section: str, what: str) -> pd.DataFrame:
 def _history(career, section: str) -> dict[str, pd.DataFrame]:
     """The rankings after every match day, worked through the days in one pass (the same lists _tables gives for each
     day, which is how it's tested: on the owner's save, asking _tables day by day took about three minutes)."""
-    hcols = ["date", "matches", "player", "team", "rating", "rank"]
+    hcols = ["date", "matches", "player", "team", "rating", "rank", "inns"]
     here = states(career)
     here = here[here.section == section].reset_index(drop=True)
     m = career.matches[career.matches.section == section]
@@ -325,15 +325,15 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
             r_ = rating[order]
             rank = np.searchsorted(-r_, -r_, side="left") + 1.0          # level ratings share the higher place
             rows[what].append((np.full(len(order), d, dtype=dates.dtype), np.full(len(order), int(per_day.get(d, 0))),
-                               order, last_row[order], r_, rank))
+                               order, last_row[order], r_, rank, inns[order]))
     out = {}
     for w, r in rows.items():
         if not r:
             out[w] = pd.DataFrame(columns=hcols)
             continue
-        dd, mm, pp, rr, rt, rk = (np.concatenate(x) for x in zip(*r))
+        dd, mm, pp, rr, rt, rk, ni = (np.concatenate(x) for x in zip(*r))
         out[w] = pd.DataFrame({"date": dd, "matches": mm.astype(np.int64), "player": pnames[pp].to_numpy(),
-                               "team": pd.array(team[rr], dtype=here.team.dtype), "rating": rt, "rank": rk})
+                               "team": pd.array(team[rr], dtype=here.team.dtype), "rating": rt, "rank": rk, "inns": ni.astype(np.int64)})
         out[w]["player"] = out[w].player.astype(here.player.dtype)
     return out
 
@@ -341,7 +341,7 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
 def _history_by_day(career, section: str) -> dict[str, pd.DataFrame]:
     """The rankings after every match day, asked of _tables one day at a time: slow, kept as the check the one-pass
     _history is measured against (tests/test_rankings.py)."""
-    hcols = ["date", "matches", "player", "team", "rating", "rank"]
+    hcols = ["date", "matches", "player", "team", "rating", "rank", "inns"]
     here = states(career)
     here = here[here.section == section]
     m = career.matches[career.matches.section == section]
@@ -417,6 +417,67 @@ def combined(career, sections: list[str], what: str) -> pd.DataFrame:
     out = out.reset_index().sort_values(["rating", "inns", "player"], ascending=[False, False, True]).reset_index(drop=True)
     out["rank"] = out.rating.rank(method="min", ascending=False).astype(int)
     return out
+
+
+def run_together(career, sections: list[str], what: str, follow=()) -> dict:
+    """The rankings of several competitions counted together (`combined`), after every match day of any of them: {peaks: each
+    player's best rating and when (player, team, rating, date), the highest first; reigns: who was No. 1, from when to when, and
+    the matches played meanwhile (as in `board`); lines: {player: [(date, rating, rank)]} for the ones in `follow`; players:
+    everybody ever ranked}. A player's rating there is each competition's own, weighed by the innings in it."""
+    h = pd.concat([history(career, s, what).assign(_s=k) for k, s in enumerate(sections)], ignore_index=True)
+    if h.empty:
+        return dict(peaks=pd.DataFrame(columns=["player", "team", "rating", "date"]), reigns=[], lines={}, players=[])
+    pcode, names = pd.factorize(h.player, sort=True)
+    n = len(names)
+    days, dcode = np.unique(h.date.to_numpy(), return_inverse=True)
+    m = career.matches[career.matches.section.isin(sections)]
+    played = m.groupby("date").size()
+    order = np.lexsort((h._s.to_numpy(), dcode))
+    dcode, scode, pcode = dcode[order], h._s.to_numpy()[order], pcode[order]
+    rating, inns, team = h.rating.to_numpy(float)[order], h.inns.to_numpy(float)[order], h.team.to_numpy(object)[order]
+    # where each competition's list of each day starts and ends
+    cut = np.flatnonzero(np.r_[True, (dcode[1:] != dcode[:-1]) | (scode[1:] != scode[:-1]), True])
+    num, den = np.zeros(n), np.zeros(n)
+    now: dict[int, tuple] = {}                       # the list each competition had last (its players, what they add)
+    best, best_day, best_team = np.full(n, -1.0), np.zeros(n, dtype=np.int64), np.full(n, "", dtype=object)
+    want = {p: int(i) for p in follow for i in np.flatnonzero(names == p)}
+    lines: dict[str, list] = {p: [] for p in want}
+    reigns: list[dict] = []
+    k = 0
+    while k < len(cut) - 1:
+        d = dcode[cut[k]]
+        while k < len(cut) - 1 and dcode[cut[k]] == d:
+            a, b = cut[k], cut[k + 1]
+            sec, p = scode[a], pcode[a:b]
+            if sec in now:
+                op, on, od = now[sec]
+                num[op] -= on
+                den[op] -= od
+            now[sec] = (p, rating[a:b] * inns[a:b], inns[a:b])
+            num[p] += now[sec][1]
+            den[p] += now[sec][2]
+            best_team[p] = team[a:b]
+            k += 1
+        den[np.abs(den) < 1e-9] = 0
+        on = np.flatnonzero(den > 0)
+        r = np.round(num[on] / den[on], 9)
+        up = r > best[on]
+        best[on[up]], best_day[on[up]] = r[up], d
+        top = r.max()
+        who, games = sorted(names[on[r == top]]), int(played.get(days[d], 0))
+        when = pd.Timestamp(days[d])
+        if reigns and reigns[-1]["players"] == who:
+            reigns[-1]["to"], reigns[-1]["matches"] = when, reigns[-1]["matches"] + games
+        else:
+            reigns.append(dict(players=who, start=when, to=when, matches=games))
+        for p, i in want.items():
+            if den[i] > 0:
+                v = round(num[i] / den[i], 9)
+                lines[p].append((when, v, int((r > v).sum()) + 1))
+    has = np.flatnonzero(best >= 0)
+    peaks = pd.DataFrame(dict(player=names[has], team=best_team[has], rating=best[has], date=pd.to_datetime(days[best_day[has]])))
+    peaks = peaks.sort_values(["rating", "date", "player"], ascending=[False, True, True]).reset_index(drop=True)
+    return dict(peaks=peaks, reigns=reigns, lines=lines, players=list(peaks.player))
 
 
 def _window(career, section: str, date=None):

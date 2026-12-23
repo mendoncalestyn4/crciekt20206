@@ -125,7 +125,7 @@ def pair_marks(career, ids, pairs: list[tuple[str, str]], teams: list[str]) -> l
     return out
 
 
-def fire_mark(career, section: str, player: str, side: str, ids=None) -> dict:
+def fire_mark(career, section, player: str, side: str, ids=None) -> dict:
     """Whether the side really wins more when this player fires (Player stories)."""
     j = LG.fire(career, section, player, side, ids)
     if j["state"] in (RL.EARLY, RL.SMALL):
@@ -137,7 +137,7 @@ def fire_mark(career, section: str, player: str, side: str, ids=None) -> dict:
                 f"More than luck: {player} firing goes with more wins than it does for most. {said}.", f"Could be luck: too few of them to tell from chance. {said}.")
 
 
-def rival_mark(career, section: str, team: str, opp: str, better: bool = True) -> dict:
+def rival_mark(career, section, team: str, opp: str, better: bool = True) -> dict:
     """A favourite opponent or a bogey side: against what the two sides' ratings said before each match."""
     d = RL.rival(RL.rivals(career, section), team, opp, better)
     said = f"{team} have won {d['won']} of {counted(d['n'], 'match', 'matches')} with a winner against {opp}; the ratings before each match said about {d['expected']:.0f}"
@@ -225,19 +225,25 @@ def since_cup(career, team: str, section: str) -> dict | None:
 
 
 # --------------------------------------------------------------------------- N4 · Team X-ray
-def xray(career, team: str, section: str, seasons: list[str] | None = None) -> dict:
-    every, opens = XR.periods(career, section)
-    use = [s for s in (seasons or []) if s in every] or opens
+def xray(career, team: str, section, seasons: list[str] | None = None) -> dict:
+    """`section`: a competition, or several (of those the side plays): every job against the usual side's in each, added up."""
+    from .teampage import ids_of
+    asked = [section] if isinstance(section, str) else list(section)
     m = career.matches
-    ids = tuple(m[(m.section == section) & m.season.astype(str).isin(use)].match_id)
-    d = kept(career, ("xray", section, tuple(sorted(use))), lambda: XR.table(career, ids))
-    out = dict(seasons=every, picked=use if sorted(use) != sorted(opens) else [], shown=use, rows=[], none="")
+    if len(asked) > 1:
+        plays = set(m.section[(m.home == team) | (m.away == team)])
+        asked = [s for s in asked if s in plays] or asked[:1]
+    several, section, key = len(asked) > 1, called(career, asked), "|".join(asked)
+    every, opens = XR.periods(career, asked if several else asked[0])
+    use = [s for s in (seasons or []) if s in every] or opens
+    ids = tuple(i for s in use for i in ids_of(career, asked, s))
+    d = kept(career, ("xray", key, tuple(sorted(use))), lambda: XR.table(career, ids))
+    out = dict(section=key, several=several, comps=in_order(m, list(m.section[(m.home == team) | (m.away == team)].unique())), seasons=every, picked=use if sorted(use) != sorted(opens) else [], shown=use, rows=[], none="")
     x = d[d.team == team] if len(d) else d
     if not len(x):
         out["none"] = (f"Not enough yet: {team} need {XR.SIDE_FEW} matches in {SG.listed(sorted(use))}, and another side to compare with." if every else "No matches here yet.")
         return out
-    kind = KIND.get(m[m.section == section].format.iloc[0], "one")
-    white = kind != "multi"
+    white = several or KIND.get(m[m.section == asked[0]].format.iloc[0], "one") != "multi"
     rate = "strike rate"
     for r in x.itertuples():
         g = d[d.job == r.job]
@@ -247,8 +253,8 @@ def xray(career, team: str, section: str, seasons: list[str] | None = None) -> d
         out["rows"].append(dict(
             job=r.job, side=r.side, place=int(r.place), of=int(r.of), weak=r.place / r.of > XR.WEAK, average=r.average, rate=r.rate if white or not bat else None,
             average_place=None if pd.isna(r.average_place) else int(r.average_place), rate_place=None if pd.isna(r.rate_place) else int(r.rate_place),
-            usual_average=mid("average"), usual_rate=mid("rate"), best_team=best.team, best_average=best.average, best_rate=best.rate, rate_word=rate if bat else "economy",
-            worth=float(r.worth), who=kept(career, ("xray_who", section, tuple(sorted(use)), team, r.job), lambda j=r.job: XR.who(career, ids, team, j)),
+            usual_average=100.0 if several else mid("average"), usual_rate=100.0 if several else mid("rate"), best_team=best.team, best_average=best.average, best_rate=best.rate, rate_word=rate if bat else "economy",
+            worth=float(r.worth), who=kept(career, ("xray_who", key, tuple(sorted(use)), team, r.job), lambda j=r.job: XR.who(career, ids, team, j)),
             dots=[dict(team=t, worth=round(float(w), 2)) for t, w in zip(g.team, g.worth)]))
     v = XR.verdict(d, team)
     w, b = v["weakest"], v["strongest"]
@@ -258,7 +264,7 @@ def xray(career, team: str, section: str, seasons: list[str] | None = None) -> d
                       f"Weakest: {low(w['job'])}, {ordinal(w['place'])} of {w['of']}. Strongest: {low(b['job'])}, {ordinal(b['place'])} of {b['of']}.")
     out["white"] = white
     first = d[(d.job == b["job"])].iloc[0]
-    out.update(SG.lines(f"Every job in {poss(team)} side among the {int(w['of'])} sides with enough matches in {section} {SG.listed(sorted(use))}: what each is worth in runs a match, the best on the right.",
+    out.update(SG.lines(f"Every job in {poss(team)} side among the {int(w['of'])} sides with enough matches in {section} {SG.listed(sorted(use))}: what each is worth in {'% of the runs a side makes in a match, each competition against its own usual side' if several else 'runs a match'}, the best on the right.",
                         f"{b['job']}, {ordinal(b['place'])} of {b['of']}" + ("" if b["place"] == 1 else f" (the best: {first.team})"),
                         "Shows which job needs a new player, and not only whether it's the batting or the bowling.", best_label="Strongest job"))
     return out
@@ -320,13 +326,16 @@ def own_stretch(career, section: str, player: str, side: str, ids=None) -> dict 
 
 
 # --------------------------------------------------------------------------- N16 · the great race
-def great_race(career, section: str, what: str, team: str, mine: list[str]) -> dict:
+def great_race(career, section, what: str, team: str, mine: list[str]) -> dict:
+    """`section`: a competition, or several (their runs, or wickets, added up)."""
     what = "wickets" if what == "wickets" else "runs"
+    secs = [section] if isinstance(section, str) else list(section)
     m = career.matches
-    here = m[m.section == section]
+    here = m[m.section.isin(secs)]
+    section = called(career, secs)
     teams = sorted(set(here.home) | set(here.away))
     team = team if team in set(teams) else ""
-    d = kept(career, ("great_race", section, what, team), lambda: AR.race(career, section, what, team))
+    d = kept(career, ("great_race", tuple(secs), what, team), lambda: AR.race(career, secs, what, team))
     out = dict(what=what, team=team or EVERYONE, teams=[EVERYONE] + teams, by=d["by"], steps=d["steps"], top=d["top"], places=d.get("places", []), none="",
                players=[dict(p, mine=p["team"] in set(mine)) for p in d["players"]], leaders=d["leaders"])
     if not d["players"]:
@@ -394,19 +403,22 @@ def new_faces(career, ids, me: str, opp: str) -> dict | None:
 
 
 # --------------------------------------------------------------------------- B2 · what usually happens next
-def slumps(career, section: str, mine: list[str]) -> dict:
-    """The "What usually happens next" tile: what followed every slump (and purple patch) here, and who is in one now."""
+def slumps(career, section, mine: list[str]) -> dict:
+    """The "What usually happens next" tile: what followed every slump (and purple patch) here, and who is in one now.
+    `section`: a competition, or several (each batter against their own usual in each, then counted together)."""
     m = career.matches
-    ids = tuple(m[m.section == section].match_id)
-    hist = kept(career, ("slumps", section), lambda: SL.history(career, ids))
-    a, b, where = SL.usual_next(hist), SL.usual_next(hist, "patch"), section
-    if a is None:         # too few here: every competition of the same kind of cricket, each player against their own usual in each
-        kind = KIND.get(m[m.section == section].format.iloc[0], "one") if ids else "one"
-        secs = [s for s, g in m.groupby("section") if KIND.get(g.format.iloc[0]) == kind]
-        every = pd.concat([kept(career, ("slumps", s), lambda s=s: SL.history(career, m[m.section == s].match_id)) for s in secs]) if secs else hist
+    secs = [section] if isinstance(section, str) else list(section)
+    several = len(secs) > 1
+    of = {s: tuple(m[m.section == s].match_id) for s in secs}
+    past = lambda names: pd.concat([kept(career, ("slumps", s), lambda s=s: SL.history(career, m[m.section == s].match_id)) for s in names])   # noqa: E731
+    hist = past(secs)
+    a, b, where = SL.usual_next(hist), SL.usual_next(hist, "patch"), called(career, secs)
+    if a is None and not several:         # too few here: every competition of the same kind of cricket, each player against their own usual in each
+        kind = KIND.get(m[m.section == secs[0]].format.iloc[0], "one") if of[secs[0]] else "one"
+        every = past([s for s, g in m.groupby("section") if KIND.get(g.format.iloc[0]) == kind] or secs)
         a, b = SL.usual_next(every), SL.usual_next(every, "patch")
         where = {"multi": "all multi-day cricket", "one": "all one-day cricket", "t20": "all T20 cricket"}[kind]
-    now = kept(career, ("slumps_now", section), lambda: SL.now(career, ids))
+    now = pd.concat([kept(career, ("slumps_now", s), lambda s=s: SL.now(career, of[s])).assign(section=s) for s in secs], ignore_index=True)
     mine_s = set(mine)
     out = dict(where=where, next=a, patch=b, advice=SL.advice(a), none="" if a else f"Not enough slumps yet to say what usually follows one ({SL.MIN_KNOWN} are needed).", line=SL.line(a, where))
     for k in ("slump", "patch"):
@@ -414,12 +426,13 @@ def slumps(career, section: str, mine: list[str]) -> dict:
         x = x.sort_values("depth", ascending=k == "slump")
         x = pd.concat([x[x.team.isin(mine_s)], x[~x.team.isin(mine_s)].head(12)]).sort_values("depth", ascending=k == "slump")
         nx = a if k == "slump" else b
-        t = table(["Player", "Team", "Usual", "Last 10", "To expect"],
-                  [[r.player, r.team, fmt(r.usual, 1), fmt(r.then, 1), fmt(r.usual * nx["share"] / 100, 1) if nx else "–"] for r in x.itertuples()], num=[2, 3, 4],
+        t = table(["Player", "Team", *(["Competition"] if several else []), "Usual", "Last 10", "To expect"],
+                  [[r.player, r.team, *([r.section] if several else []), fmt(r.usual, 1), fmt(r.then, 1), fmt(r.usual * nx["share"] / 100, 1) if nx else "–"] for r in x.itertuples()], num=[2 + several, 3 + several, 4 + several],
                   hi=[r.team in mine_s for r in x.itertuples()])
         out[k + "s"] = t if len(x) else None
     if a:
-        out.update(SG.lines(f"What the next {SL.LAST} innings brought after every slump in {where}: a slump is ten innings at under {SL.SLUMP * 100:.0f}% of the batter's usual average.",
+        out.update(SG.lines(f"What the next {SL.LAST} innings brought after every slump in {where}: a slump is ten innings at under {SL.SLUMP * 100:.0f}% of the batter's usual average"
+                            + (" in the same competition." if several else "."),
                             f"{a['share']:.0f}% of their usual in the next ten ({counted(a['n'], 'slump')})", "Tells you how long to stay patient before you drop a proven player.",
                             best_label="The middle one made"))
     return out

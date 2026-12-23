@@ -114,13 +114,13 @@ def named(section: str) -> str:
     return " + ".join(secs_of(section))
 
 
-def called(career, secs: list[str]) -> str:
+def called(career, secs: list[str], every=None) -> str:
     """The competitions ticked, inside a sentence ("the most runs in ..."): "Tests", "Tests and ODIs together", "every format
-    together" (every competition there is), "5 competitions together" (too many to name)."""
+    together" (every competition there is, or all of `every`: a side's own), "5 competitions together" (too many to name)."""
     secs = list(secs)
     if len(secs) < 2:
         return "".join(secs)
-    if len(secs) == career.matches.section.nunique():
+    if len(secs) == (career.matches.section.nunique() if every is None else len(set(every))):
         return "every format together"
     return f"{SG.listed(secs)} together" if len(secs) <= 3 else f"{len(secs)} competitions together"
 
@@ -1043,10 +1043,9 @@ def squad_tab(career, section, season, team, venue) -> dict:
     raw, section = section, named(section)
     P = _Parts()
 
-    def xray():              # round 9: every job in the side against every other side's, one competition at a time
+    def xray():              # round 9: every job in the side against every other side's, the formats ticked together
         from . import round9 as R9
-        one = [season] if season not in ("", "All seasons") and len(secs_of(raw)) == 1 else None
-        return [dict(section=s, **R9.xray(career, team, s, one)) for s in secs_of(raw)]
+        return [R9.xray(career, team, secs_of(raw), None if season in ("", "All seasons") else [season])]
     P("xray", xray)
 
     def best_xi():

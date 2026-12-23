@@ -128,31 +128,9 @@ def _form_guide(career, ids, last: int, least: int) -> tuple[pd.DataFrame, pd.Da
 
 
 def form_is_real(career, ids, last: int = 8, min_innings: int = 12) -> pd.DataFrame:
-    """As players.form_is_real, batters only. Several competitions: each of the last eight innings against the player's own
-    earlier ones in the same competition (four there at least), by how much their scores there usually jump about."""
-    secs = [s for s, _ in apart(career, ids)]
-    if len(secs) <= 1:
-        return WF.only(career, secs, "bat", PL.form_is_real(career, ids, last, min_innings))
-    inn = PL.innings(career, ids)
-    inn = inn[inn.player.isin(WF.who(career, secs, "bat"))]
-    rows = []
-    for p, g in inn.groupby("player"):
-        while len(g) >= min_innings:
-            recent, before = g.tail(last), g.iloc[:-last]
-            by = before.groupby("section").runs.agg(["size", "mean", "std"])
-            known = set(by.index[(by["size"] >= 4) & (by["std"] > 0)])
-            left = set(recent.section) - known
-            if not left:
-                break
-            g = g[~g.section.isin(left)]       # (nothing earlier there to compare with: that competition is left out)
-        else:
-            continue
-        usual, sd = recent.section.map(by["mean"]), recent.section.map(by["std"])
-        z = (recent.runs - usual).sum() / np.sqrt((sd ** 2).sum())
-        rows.append(dict(player=p, team=g.team.iloc[-1], recent=recent.runs.mean(), before=usual.mean(), innings=len(g), z=float(z),
-                         verdict="Real: hot" if z >= 2 else "Real: cold" if z <= -2 else "Maybe" if abs(z) >= 1 else "Probably luck"))
-    d = pd.DataFrame(rows, columns=["player", "team", "recent", "before", "innings", "z", "verdict"])
-    return d.reindex(d.z.abs().sort_values(ascending=False).index).reset_index(drop=True)
+    """As players.form_is_real (it sets each innings beside the player's own earlier ones in the same competition), of those in a
+    side to bat."""
+    return PL.form_is_real(career, ids, last, min_innings, WF.who(career, [s for s, _ in apart(career, ids)], "bat"))
 
 
 # --------------------------------------------------------------------------- 8 · the side wins when they fire

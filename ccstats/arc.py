@@ -82,9 +82,10 @@ def verdicts(career, section: str, per: pd.DataFrame | None = None, least: int =
     cols = ["player", "job", "from_start", "first_n", "last_n", "seasons", "own", "usual", "diff", "verdict", "teams",
             "last_season", "last_value"]
     m = career.matches[career.matches.section == section]
-    if per.empty or m.empty:
+    several = "cut" in per                # (several competitions together: togetherwhole.arc_seasons says what's clear for each player)
+    if per.empty or (m.empty and not several):
         return pd.DataFrame(columns=cols)
-    kind = KIND.get(m.format.iloc[0], "one")
+    kind = None if several else KIND.get(m.format.iloc[0], "one")
     curves = {(job, fs): curve(per, job, fs, least).set_index("n").change for job, _ in JOBS for fs in (True, False)}
     rows = []
     for (p, job), g in per[per.innings >= least].groupby(["player", "job"]):
@@ -101,7 +102,7 @@ def verdicts(career, section: str, per: pd.DataFrame | None = None, least: int =
         own = float(g[g.n <= upto].value.iloc[-1] - g.value.iloc[0])
         usual = float(c[upto] - c[k])
         diff = own - usual
-        cut = MARGIN[job][kind]
+        cut = float(g.cut.mean()) if several else MARGIN[job][kind]
         rows.append((p, job, fs, k, upto, len(g), own, usual, diff,
                      "ahead" if diff >= cut else "behind" if diff <= -cut else "on", g.teams.iloc[-1],
                      g.season.iloc[-1], float(g.value.iloc[-1])))
@@ -112,14 +113,17 @@ def ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
-def sentence(r, section: str) -> str:
+def sentence(r, section: str, several: bool = False) -> str:
     """One player's arc in words: "Batting in Tests: +6.2 runs an innings from their 1st season to their 4th; players
-    usually go +2.1 over the same seasons, so ahead of the usual curve." """
+    usually go +2.1 over the same seasons, so ahead of the usual curve." `several`: competitions counted together, where a figure is a
+    share of a usual innings."""
     what = "Batting" if r.job == "bat" else "Bowling"
-    unit = "runs above average an innings" if r.job == "bat" else "runs saved an innings"
+    unit = (f"% of a usual innings {'above average' if r.job == 'bat' else 'saved'}" if several else
+            " runs above average an innings" if r.job == "bat" else " runs saved an innings")
     when = (f"from their {ordinal(r.first_n)} season here to their {ordinal(r.last_n)}" if not r.from_start else
             f"from the {ordinal(r.first_n)} season of this career here to the {ordinal(r.last_n)} (they were already "
             "playing when it began)")
     word = {"ahead": "ahead of the usual curve", "on": "on the usual curve", "behind": "behind the usual curve"}[r.verdict]
-    return (f"{what} in {section}: {r.own:+.1f} {unit} {when}; players usually go {r.usual:+.1f} over the same seasons, "
+    say = (lambda v: f"{round(v):+d}" if round(v) else "0") if several else (lambda v: f"{v:+.1f}")
+    return (f"{what} in {section}: {say(r.own)}{unit} {when}; players usually go {say(r.usual)}{'%' if several else ''} over the same seasons, "
             f"so {word}.")

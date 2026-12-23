@@ -8,10 +8,14 @@ const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : n
 const LEFT_OUT = "No-results and games shortened by rain are left out (a rain-shortened first innings wasn't made over the full overs).";
 
 // ---------------------------------------------------------------- Insights: is this total enough?
+/** The score asked about: runs, or a share of the usual total when several competitions are counted together. */
+const asked = (d: InsightsPage) => `${d.score}${d.several ? "%" : ""}`;
 export const board = (d: InsightsPage): ReactNode => d.board && <>
-  <p>Every finished match in {d.board.label}, seen from the side that batted first: how often it won when its {d.what} was {d.score} or more,
+  <p>Every finished match in {d.board.label}, seen from the side that batted first: how often it won when its {d.what} was {asked(d)} or more,
     and how often when it was less. A draw or a tie counts as not won. {LEFT_OUT}</p>
-  <p>The box opens on the middle {d.what} here ({d.default}); type any other score in the box above.</p>
+  {d.several ? <p>Each total is set against the usual first-innings total of its own competition, so a T20's and a Test's can be counted together: 100% is the usual, where
+    the box opens; type any other share in the box above.</p>
+    : <p>The box opens on the middle {d.what} here ({d.default}); type any other score in the box above.</p>}
   <p>Here: {d.board.pct} {d.board.line}. {d.board.res}.</p>
 </>;
 
@@ -19,15 +23,15 @@ export const side = (d: InsightsPage, s: NonNullable<InsightsPage["sides"]>[numb
   const first = !s.title.includes("kept them to");
   return <>
     <p>{d.team && d.team !== "Every team" ? `${poss(d.team)} games only: ` : "Every team's games: "}{first
-      ? `the side batting first made about ${d.score}; how often it went on to win.`
-      : `the side batting first was kept to about ${d.score}; how often the other side won ${d.multi ? "batting second" : "the chase"}.`}</p>
+      ? `the side batting first made about ${asked(d)}${d.several ? " of the usual total" : ""}; how often it went on to win.`
+      : `the side batting first was kept to about ${asked(d)}${d.several ? " of the usual total" : ""}; how often the other side won ${d.multi ? "batting second" : "the chase"}.`}</p>
     {d.sides_note ? <p>{d.sides_note}</p> : null}
     {s.none ? <p>{s.none}</p> : <p>Here: {s.label} {s.value}. {s.note}</p>}
   </>;
 };
 
 export const bands = (d: InsightsPage): ReactNode => chartNote(d.bands,
-  <>Every first innings (no-results and rain-shortened games left out) is put in a band of {d.bands?.size} runs
+  <>Every first innings (no-results and rain-shortened games left out) is put in a band of {d.bands?.size}{d.several ? "%" : " runs"}
     by its {d.what}; each bar is how often the side batting first won from that band (won ÷ matches; a draw or tie counts as not won), the highest
     band at the top. Hover a bar for won, lost, drawn and how many matches: a band with one or two matches is a small sample. The “Winning score”
     line is the lowest band from which every band above it (3+ matches each) wins half its games or more.</>);
@@ -113,6 +117,8 @@ export const arcTable = (t: ArcTable, note?: string): ReactNode => <>
 </>;
 
 // ---------------------------------------------------------------- Analytics
+export const means = (d: InsightsPage): ReactNode => gridNote("The usual first-innings total of each competition ticked, and what the share you typed comes to there.", d.means, extraOf(d.means));
+
 export const rae = (d: AnalyticsPage): ReactNode => chartNote(d.rae,
   <>Each innings against what the average batter here made coming in at the same position with the same wickets down (0, 1, 2, 3–4, 5+); the
     differences added up over every innings. Batters with 5+ innings; the twelve furthest above are drawn. Hover a bar for runs, expected runs
@@ -153,10 +159,10 @@ export const leans = (d: AnalyticsPage): ReactNode => gridNote(<>For every team,
 
 export const styles = (d: AnalyticsPage, which: "bat" | "bowl"): ReactNode => chartNote(which === "bat" ? d.bat as never : d.bowl as never,
   which === "bat"
-    ? <>Each dot a batter with {d.least}+ balls faced: across is average, up is strike rate; the dashed lines are the average batter here, cutting
-        the chart into four corners. Hover a dot for the name.</>
-    : <>Each dot a bowler with {d.least}+ balls bowled: across is economy, up is strike rate (balls per wicket), both lower-is-better so the best
-        corner is bottom left; the dashed lines are the average bowler here. Hover a dot for the name.</>);
+    ? <>Each dot a batter with {d.least ? `${d.least}+ balls faced` : `enough balls faced: ${d.least_said}`}: across is average, up is strike rate; the dashed lines are the average batter
+        {d.least ? " here" : " of the same formats, so 120 is a fifth better than usual"}, cutting the chart into four corners. Hover a dot for the name.</>
+    : <>Each dot a bowler with {d.least ? `${d.least}+ balls bowled` : `enough balls bowled: ${d.least_said}`}: across is economy, up is strike rate (balls per wicket), both lower-is-better so the best
+        corner is bottom left; the dashed lines are the average bowler {d.least ? "here" : "of the same formats, so 80 is a fifth better than usual"}. Hover a dot for the name.</>);
 
 export const boom = (d: AnalyticsPage): ReactNode => chartNote(d.boom,
   <>Each dot a batter with 8+ innings: across is the share of innings under 10, up the share of big scores; the dashed lines are the middle batter
@@ -174,6 +180,8 @@ export const toss = (d: AnalyticsPage): ReactNode => d.toss && <>
   <p>Here: {d.toss.verdict}. {d.toss.line}</p>
 </>;
 
+export const tossComps = (d: AnalyticsPage): ReactNode => gridNote("How often the side batting first, and the side batting second, won in each competition ticked; ties and games without a result are left out.", d.comps_table, extraOf(d.comps_table));
+
 export const tossTeams = (d: AnalyticsPage): ReactNode => gridNote("Each team's own win % batting first and the other way, decided games only (in brackets).", d.teams_table, extraOf(d.teams_table));
 
 export const months = (d: InsightsPage): ReactNode => <>
@@ -186,7 +194,7 @@ export const months = (d: InsightsPage): ReactNode => <>
 
 export const landmarks = (d: InsightsPage): ReactNode => <>
   <p>Landmarks here are every {d.step} {d.what_}. Each road runs from the last landmark a player passed to the next one; the knob is where they are now.
-    "About 13 inns" is what they still need divided by their usual {d.what_} an innings in {d.section} (their whole record here). With fewer than 10 innings,
+    "About 13 inns" is what they still need divided by their usual {d.what_} an innings in {d.where ?? d.section} (their whole record here). With fewer than 10 innings,
     the missing ones are counted at the usual rate here, so one big game doesn't promise too much.</p>
   <p>Only players who have played here in the last year of the competition are counted. Change the order to see who's closest.</p>
 </>;

@@ -25,6 +25,15 @@ def latest_season(career, team: str, section: str) -> str:
     return g.season.max() if len(g) else ""
 
 
+def latest_year(career, team: str, sections) -> str:
+    """The April-to-March year ("2038–39") of the team's last match in any of these competitions."""
+    from .togetherwhole import years
+    m = career.matches
+    g = m[m.section.isin(set(sections)) & ((m.home == team) | (m.away == team))]
+    y = years(career, sections)
+    return max((y[i] for i in g.match_id if i in y.index), default="")
+
+
 def last_game(career, team: str):
     o = played_order(career)
     o = o[(o.home == team) | (o.away == team)]
@@ -100,11 +109,25 @@ def form_arrow(scores: list[float], season_avg: float) -> str:
     return "▬"
 
 
-def squad(career, team: str, section: str, season: str) -> pd.DataFrame:
+def _going(scores: list[float]) -> str:
+    """The form arrow of these scores against their own average."""
+    return form_arrow(scores, float(np.mean(scores)) if scores else np.nan)
+
+
+def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
     """Everyone who has played for the team this season here: games, batting and
-    bowling, their last 5 scores and a form arrow."""
+    bowling, their last 5 scores and a form arrow. Several competitions (`section`: a list, with `ids`, the season's matches in
+    them): added up, each innings of the arrow against the usual one in its own competition."""
     m = career.matches
-    ids = m[(m.section == section) & (m.season == season) & ((m.home == team) | (m.away == team))].sort_values("date").match_id
+    here = m[m.match_id.isin(set(ids))] if ids is not None else m[(m.section == section) & (m.season == season)]
+    ids = here[(here.home == team) | (here.away == team)].sort_values("date").match_id
+    of = m.set_index("match_id").section
+    many = not isinstance(section, str) and len(section) > 1
+    if many:            # what an innings (and a spell) usually brings in each competition
+        eb, ew = career.batting[career.batting.did_bat], career.bowling[career.bowling.balls > 0]
+        usual_b, usual_w = eb.runs.groupby(eb.match_id.map(of)).mean(), ew.wickets.groupby(ew.match_id.map(of)).mean()
+    scale = (lambda d, col, usual: list(d[col] / d.match_id.map(of).map(usual))) if many else (lambda d, col, usual: list(d[col]))   # noqa: E731
+    usual_b, usual_w = (usual_b, usual_w) if many else (None, None)
     order = {mid: i for i, mid in enumerate(ids)}
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team) & (career.bowling.balls > 0)]
@@ -131,7 +154,7 @@ def squad(career, team: str, section: str, season: str) -> pd.DataFrame:
                          last5=" ".join(str(int(x)) for x in ww.wickets.tail(5)) if balls else
                          " ".join(f"{r}{'' if o else '*'}" for r, o in zip(bb.runs.tail(5), bb.out.tail(5))),
                          last5_of="wickets" if balls else "runs",
-                         form=form_arrow(list(ww.wickets), ww.wickets.mean()) if balls else form_arrow(list(bb.runs), bb.runs.mean() if len(bb) else np.nan),
+                         form=_going(scale(ww, "wickets", usual_w)) if balls else _going(scale(bb, "runs", usual_b)),
                          recent=bool(set(g.match_id) & last3),
                          low_run=_low_run(list(bb.runs), list(bb.out)),
                          usual_position=float(bb.position.median()) if len(bb) else np.nan,
@@ -152,8 +175,8 @@ def _low_run(runs: list[int], outs: list[bool]) -> int:
     return n
 
 
-def alerts(career, team: str, section: str, season: str) -> list[str]:
-    sq = squad(career, team, section, season)
+def alerts(career, team: str, section: str, season: str, sq: pd.DataFrame | None = None) -> list[str]:
+    sq = squad(career, team, section, season) if sq is None else sq
     out = []
     # only the batters (usually in the top 7): a no. 8 bowler making a few low scores is no news
     for r in sq[(sq.low_run >= 3) & (sq.usual_position <= 7) & (sq.job != "bowl")].itertuples():
@@ -212,6 +235,40 @@ def report_card(career, team: str, section: str, season: str) -> list[tuple[str,
         d = (cpm[team] - cpm.mean()) / cpm.mean() * 100
         out.append(("Fielding", _grade(d), f"{cpm[team]:.1f} catches a game, average team {cpm.mean():.1f}"))
     last5 = in_played_order(career, tg[tg.team == team]).tail(5)
+    w5 = int((last5.outcome == "W").sum())
+    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {w5} of the last {len(last5)}"))
+    return out
+
+
+def report_card_together(career, team: str, sections, ids) -> list[tuple[str, str, str]]:
+    """`report_card` over several competitions (`ids`: the season's matches in them): each against the average team of its own
+    competition, then added up by the matches the side played in it."""
+    from .together import apart
+    tot = dict(n=0, bat=0.0, bowl=0.0, bat_n=0, bowl_n=0)
+    for _, own in apart(career, ids):
+        tt = team_table(career, own)
+        if team not in set(tt.team):
+            continue
+        me, avg = tt.set_index("team").loc[team], tt.mean(numeric_only=True)
+        n = int(me.played)
+        tot["n"] += n
+        if avg.rpw_for and np.isfinite(me.rpw_for):
+            tot["bat"], tot["bat_n"] = tot["bat"] + n * (me.rpw_for - avg.rpw_for) / avg.rpw_for * 100, tot["bat_n"] + n
+        if avg.rpw_against and np.isfinite(me.rpw_against):
+            tot["bowl"], tot["bowl_n"] = tot["bowl"] + n * (avg.rpw_against - me.rpw_against) / avg.rpw_against * 100, tot["bowl_n"] + n
+    if not tot["n"]:
+        return []
+    tg = TP.games(career, ids)
+    tg = tg[tg.team == team]
+    rec = TP.record(tg)
+    wp = rec["win_pct"] if np.isfinite(rec["win_pct"]) else 0.0
+    out = [("Results", "A" if wp >= 70 else "B" if wp >= 55 else "C" if wp >= 45 else "D" if wp >= 30 else "E", f"{TP.wdl(rec)} ({wp:.0f}% of games with a result)")]
+    said = lambda v, good, bad: "level with the average team" if abs(v) < 0.5 else f"{abs(v):.0f}% {good if v > 0 else bad} than the average team"   # noqa: E731
+    for what, key, good, bad in (("Batting", "bat", "more runs a wicket", "fewer runs a wicket"), ("Bowling", "bowl", "fewer runs a wicket given away", "more runs a wicket given away")):
+        if tot[key + "_n"]:
+            v = tot[key] / tot[key + "_n"]
+            out.append((what, _grade(v), said(v, good, bad) + ", each format against its own"))
+    last5 = in_played_order(career, tg).tail(5)
     w5 = int((last5.outcome == "W").sum())
     out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {w5} of the last {len(last5)}"))
     return out

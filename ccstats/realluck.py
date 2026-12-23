@@ -231,10 +231,22 @@ def duel(d: dict, batter: str, bowler: str) -> dict:
 
 
 # --------------------------------------------------------------------------- a side against an opponent
-def rivals(career, section: str) -> dict:
+def rivals(career, section) -> dict:
     """Every pair of sides in a competition: how their games went against what the ratings said before each:
-    {rows: {(team, opponent): (games with a winner, won, expected, spread)}, tau2}."""
+    {rows: {(team, opponent): (games with a winner, won, expected, spread)}, tau2}. Several competitions: each game by its own
+    competition's ratings, then all counted together."""
     from .keep import on_career
+    secs = [section] if isinstance(section, str) else list(dict.fromkeys(section))
+    if len(secs) > 1:
+        rows: dict = {}
+        for s in secs:
+            for k, v in rivals(career, s)["rows"].items():
+                a = rows.get(k, (0, 0, 0.0, 0.0))
+                rows[k] = tuple(x + y for x, y in zip(a, v))
+        q = [v for v in rows.values() if v[0] >= MIN_THERE]
+        tau2 = max(0.0, sum((w - e) ** 2 - v for n, w, e, v in q) / sum(n ** 2 for n, _, _, _ in q)) if len(q) >= 20 else 0.0
+        return dict(rows=rows, tau2=tau2)
+    section = secs[0]
 
     def make():
         from .rankings import chance_scale, team_elo, win_chance

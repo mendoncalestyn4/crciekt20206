@@ -8,7 +8,8 @@
 - 5 · the prediction record: how often the side the team ratings favoured won, the chance said against what happened
   (fix 1's chances, each worked out before the game from the games before it).
 
-Each competition on its own; formats are never mixed."""
+What these count (games, series) can be counted over several competitions together; the ratings behind a chance are always the
+competition's own."""
 
 from __future__ import annotations
 
@@ -187,9 +188,11 @@ def predictions(career, section: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["match_id", "date", "favourite", "chance", "won"])
 
 
-def prediction_bands(career, section: str) -> dict:
-    """{games, right (%), rows: [band, games, said (mean %), happened (%)]}: the chance said against what happened."""
-    d = predictions(career, section)
+def prediction_bands(career, section) -> dict:
+    """{games, right (%), rows: [band, games, said (mean %), happened (%)]}: the chance said against what happened. `section`: a
+    competition, or several (each game by its own competition's ratings, every game counted once)."""
+    each = [predictions(career, s) for s in ([section] if isinstance(section, str) else section)]
+    d = pd.concat([x for x in each if len(x)] or each[:1], ignore_index=True)
     if d.empty:
         return dict(games=0, right=None, rows=[])
     rows = []

@@ -705,7 +705,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     def _busy(d: int) -> None:
         ASKING[0] += d
 
-    def _myteam(c, team: str, section: str, at_once: bool = False):
+    def _myteam(c, team: str, section: str, at_once: bool = False, formats: str = ""):
         mine = site.my_teams(c)
         order = myteam.teams_by_latest(c, mine)
         asked = ""
@@ -723,19 +723,20 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return dict(teams=[], team="", mine=False, asked=asked, missing={"everything": styleguide.NO_MATCHES})
         # a competition the team hasn't played (a junk or old name in the address) is the normal page straight
         # away, kept as one page, not worked out again for every new name (myteam.page opens on the latest then)
-        if section and section not in set(myteam.MT.sections_of(c, team)):
-            section = ""
+        played = myteam.MT.sections_of(c, team)
+        keep = lambda asked: "|".join(x for x in played if x in set(teampage.secs_of(asked)))   # noqa: E731
+        section, formats = keep(section), keep(formats)
         s = site.settings(c.name)
         notes, sched = site.notes(c), list(s.fixtures) if s else []
         # the whole page is kept with the career (and your notes and schedule as they are): a second look, or the
         # warm-up's answer, comes at once
         sig = json.dumps([sorted(notes.items()), sched, mine], sort_keys=True, default=str)
-        key = ("myteam", team, section, sig)
+        key = ("myteam", team, section, sig) + ((formats,) if formats else ())
         if at_once:     # asked from the page: shown as soon as its first parts are ready (progress.py)
-            data = progressive(c, key, lambda into, shown: myteam.page(c, team, section, mine, notes, sched, into, shown),
+            data = progressive(c, key, lambda into, shown: myteam.page(c, team, section, mine, notes, sched, into, shown, formats),
                                myteam.PIECES, busy=_busy)
         else:
-            data = kept(c, key, lambda: myteam.page(c, team, section, mine, notes, sched))
+            data = kept(c, key, lambda: myteam.page(c, team, section, mine, notes, sched, formats=formats))
         # Data check, only when something needs you (your answer 17): a small line on My team
         from ccstats import datacheck as DCK
         if at_once and not cache_ready(c, ("dc-summary",)):
@@ -754,7 +755,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     async def myteam_(request: Request):
         q = request.query_params
-        data = await _with_career(lambda c: _myteam(c, q.get("team", ""), q.get("section", ""), at_once=True))()
+        data = await _with_career(lambda c: _myteam(c, q.get("team", ""), q.get("section", ""), at_once=True, formats=q.get("formats", "")))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def scouting_(request: Request):
@@ -960,14 +961,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def xray_(request: Request):
-        """The Team X-ray for the seasons ticked on its tile (round 9)."""
+        """The Team X-ray for the formats and seasons ticked on its tile (round 9)."""
         q = request.query_params
 
         def make(c):
-            sec, team = q.get("section", ""), q.get("team", "")
-            if sec not in set(c.matches.section):
-                raise KeyError(sec)
-            return dict(section=sec, **round9.xray(c, team, sec, [s for s in q.get("seasons", "").split("|") if s]))
+            here = set(c.matches.section)
+            secs, team = [s for s in teampage.secs_of(q.get("section", "")) if s in here], q.get("team", "")
+            if not secs:
+                raise KeyError(q.get("section", ""))
+            return round9.xray(c, team, secs, [s for s in q.get("seasons", "").split("|") if s])
         try:
             data = await _with_career(make)()
         except KeyError:

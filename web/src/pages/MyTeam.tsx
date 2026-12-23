@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
-import { Explain, Lamps, Logo, Luck, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
+import { Drop, Explain, Lamps, Logo, Luck, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
 import { SquadTable, Story, Ticker, TopList } from "../kit/blocks";
 import { RankTrack, Ring } from "../kit/charts";
 import { DepthRow, Msg } from "../kit/fm";
@@ -30,10 +30,10 @@ export function MyTeam() {
   const [params, setParams] = useSearchParams();
   const go = useNavigate();
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
-  const team = params.get("team") ?? "", section = params.get("section") ?? "", view = params.get("view") ?? "";
+  const team = params.get("team") ?? "", section = params.get("section") ?? "", view = params.get("view") ?? "", fmts = params.get("formats") ?? "";
   const scouting = view === "scouting", selecting = view === "selection";
-  const q = useQuery({ queryKey: ["myteam", team, section, career?.name], enabled: Boolean(career),
-    queryFn: () => get<Data>(`/api/myteam?team=${encodeURIComponent(team)}&section=${encodeURIComponent(section)}`), retry: false });
+  const q = useQuery({ queryKey: ["myteam", team, section, fmts, career?.name], enabled: Boolean(career),
+    queryFn: () => get<Data>(`/api/myteam?team=${encodeURIComponent(team)}&section=${encodeURIComponent(section)}${fmts ? `&formats=${encodeURIComponent(fmts)}` : ""}`), retry: false });
   const box = useInbox();
   // Scouting asks for the team My team settled on (yours, or the one picked), and only once there is one: a career
   // with no matches yet has no team to scout, and nor does a picked team still waiting for its first match
@@ -43,8 +43,8 @@ export function MyTeam() {
   const sel = useQuery({ queryKey: ["selection", scTeam, career?.name], enabled: Boolean(career) && selecting && Boolean(scTeam), retry: false,
     queryFn: () => get<SelectionPage>(`/api/selection?team=${encodeURIComponent(scTeam)}`) });
   useReady(Boolean(q.data || q.error || noCareer) && (!scouting || !scTeam || Boolean(sc.data || sc.error))
-    && (!selecting || !scTeam || Boolean(sel.data || sel.error)), `${team}|${section}|${view}`);
-  const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); if (k === "team") p.delete("section"); setParams(p); };
+    && (!selecting || !scTeam || Boolean(sel.data || sel.error)), `${team}|${section}|${view}|${fmts}`);
+  const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); if (k === "team") { p.delete("section"); p.delete("formats"); } setParams(p); };
   if (noCareer) return <><Head title={greeting()} crumb="No career open yet" /><FirstStartPage /></>;
   if (q.error) return <><Head title={greeting()} crumb="My team" /><div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <><Head title={greeting()} crumb="Working out your season…" /><div className="empty">Working out your season…</div></>;
@@ -69,6 +69,7 @@ export function MyTeam() {
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
   const label = cal ? `${cal.year}–${String(cal.year + 1).slice(2)} season` : "";
   const b = d.block, tiles = d.banner?.tiles ?? [];
+  const bn = b?.name ?? b?.section ?? "";      // the competitions in detail, as a title says them
   const chips = d.teams.length > 1 ? d.teams : undefined;
   const sq = b?.squad ?? [];
   return (
@@ -90,11 +91,14 @@ export function MyTeam() {
           {(d.datacheck ?? []).map((t) => <div key={t} className="plain">👉 <Md s={t} /></div>)}</Tile>}
         {d.ticker?.length ? <Ticker results={d.ticker} team={d.team} /> : null}
 
+        {/* the season below, in every format or the ones ticked (your rule of 23 December) */}
+        {(d.season_formats?.all.length ?? 0) > 1 && <Tile span={12} className="pickbar"><div className="drops">
+          <Drop label="This season in" all={d.season_formats!.all} on={d.season_formats!.on} none="Every format" say={fmtOf} set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div></Tile>}
         <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={124} /><div><Num v={`${won}–${lost}`} px={48} />
             <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
           {rs.length ? <Ring won={won} lost={lost} other={rs.length - won - lost} /> : <Missing why={miss.season} />}
-          <div className="note">Every format, April to March{cal ? ` (Apr ${cal.year} – Mar ${cal.year + 1})` : ""}.</div>
+          <div className="note">{d.season_formats?.on.length ? d.season_formats.on.join(", ") : "Every format"}, April to March{cal ? ` (Apr ${cal.year} – Mar ${cal.year + 1})` : ""}.</div>
           {rs.length > 0 && cal?.record_lines && <Explain {...cal.record_lines} />}</>}
         </Tile>
         <div className="sub" style={{ gridColumn: "span 8", gridTemplateColumns: `repeat(${Math.max(1, Math.min(3, tiles.length || (wk("banner") ? 1 : 0)))}, minmax(0, 1fr))` }}>
@@ -193,15 +197,14 @@ export function MyTeam() {
 
         {wk("block") && <Tile span={12} title={d.section ?? "This competition"}><Working /></Tile>}
         {b && <>
-          <div className="part"><span className="tl2">{b.section} {b.season}</span>
-            {d.sections && d.sections.length > 1 && <span className="itabs" style={{ display: "inline-flex", gridColumn: "auto", margin: 0 }}>{d.sections.map((s) => (
-              <button key={s} className={s === b.section ? "on" : ""} onClick={() => set("section", s)}>{fmtOf(s)}</button>))}</span>}</div>
-          <Tile span={6} title={`${b.section} ${b.season} so far`} note={N.soFarNote(b.section, b.season)}>
+          <div className="part"><span className="tl2">{bn} {b.season}</span>
+            {d.sections && d.sections.length > 1 && <Drop label="Competition" all={d.sections} on={b.sections ?? [b.section]} keepOne say={fmtOf} set={(v) => set("section", v.join("|"))} />}</div>
+          <Tile span={6} title={`${bn} ${b.season} so far`} note={N.soFarNote(bn, b.season)}>
             {b.so_far ? <><div className="row2" style={{ gap: 12, marginBottom: 10 }}><span className="k3" style={{ margin: 0 }}>Last 5</span><Lamps seq={b.so_far.last5} /></div>
               {b.so_far.line && <div className="plain">{b.so_far.line}</div>}
-              {b.era && <div className="plain" style={{ marginTop: 6 }}><Link to={b.era.link} className="lk"><T>{b.era.text}</T></Link></div>}
+              {[...(b.era ? [b.era] : []), ...(b.more_eras ?? [])].map((e) => <div key={e.link} className="plain" style={{ marginTop: 6 }}><Link to={e.link} className="lk"><T>{e.text}</T></Link></div>)}
               {b.so_far.card.length > 0 && <><Grades card={b.so_far.card} />
-                <div className="note">Grades against the average team in this competition this season: A well above, C about average, E well below.</div></>}</>
+                <div className="note">Grades against the average team in {(b.sections?.length ?? 1) > 1 ? "each competition" : "this competition"} this season: A well above, C about average, E well below.</div></>}</>
               : <Missing why={b.missing.so_far} />}
           </Tile>
           <Tile span={6} title="Your stars this season" right="▲▼ form over the last 3 innings" note={N.starsNote()}>
@@ -215,7 +218,9 @@ export function MyTeam() {
           {b.since_cup ? <Tile span={12} title={`${b.since_cup.title} · ${b.section}`} right="the record, and who has which job" note={N9.since(b.since_cup, d.team)}>
             <SinceCup s={b.since_cup} team={d.team} section={b.section} /></Tile>
             : b.missing.since_cup && <Tile span={12} title="Since the last World Cup"><Missing why={b.missing.since_cup} /></Tile>}
-          {b.xray ? <XRayTile x={b.xray} team={d.team} section={b.section} /> : b.missing.xray && <Tile span={12} title="Team X-ray"><Missing why={b.missing.xray} /></Tile>}
+          {b.since_cups?.map((x) => <Tile key={x.section} span={12} title={`${x.title} · ${x.section}`} right="the record, and who has which job" note={N9.since(x, d.team)}>
+            <SinceCup s={x} team={d.team} section={x.section} /></Tile>)}
+          {b.xray ? <XRayTile x={b.xray} team={d.team} /> : b.missing.xray && <Tile span={12} title="Team X-ray"><Missing why={b.missing.xray} /></Tile>}
           {sq.length > 0 && <>
             <Tile span={4} title="Top run-scorers" note={N.topNote("runs")}><TopList rows={[...sq].sort((x, y) => y.runs - x.runs).slice(0, 5)} value="runs" />
               {b.lines_runs && <Explain {...b.lines_runs} />}</Tile>
@@ -225,7 +230,7 @@ export function MyTeam() {
               <div className="plain">Batting first <b>{b.how_you_win.first.pct}</b> ({b.how_you_win.first.won} of {b.how_you_win.first.decided}) · {b.how_you_win.second.word} <b>{b.how_you_win.second.pct}</b> ({b.how_you_win.second.won} of {b.how_you_win.second.decided}).</div>
               {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}
               {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>
-            <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${b.section} ${b.season}`} note={N.squadNote()}>
+            <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${(b.sections?.length ?? 1) > 1 ? `${bn.charAt(0).toLowerCase()}${bn.slice(1)}` : b.section} ${b.season}`} note={N.squadNote()}>
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games.</div></Tile>
           </>}
@@ -260,7 +265,7 @@ export function MyTeam() {
           {b.projections && b.projections.rows.length > 0 && <Tile span={6} title="📈 Season projections" right={`${b.projections.season} · at today's rate`}
             note={<p>{b.projections.note}</p>}>
             <table className="c"><thead><tr><th>Player</th><th className="r">So far</th><th className="r">On course for</th><th className="r">Season record</th></tr></thead>
-              <tbody>{b.projections.rows.map((r) => <tr key={`${r.player}-${r.what}`}><td><PName p={r.player} px={21} /></td>
+              <tbody>{b.projections.rows.map((r) => <tr key={`${r.player}-${r.what}-${r.section ?? ""}`}><td><PName p={r.player} px={21} />{r.section ? <div className="how">{r.section}</div> : null}</td>
                 <td className="r"><span className="tn dimn">{r.so_far} {r.what}</span></td>
                 <td className="r"><span className="tn">{r.beats ? "★ " : ""}{r.projected} {r.what}</span></td>
                 <td className="r"><span className="how">{r.record ? `${r.record} · ${r.holder}` : "–"}</span></td></tr>)}</tbody></table>
@@ -279,8 +284,8 @@ export function MyTeam() {
             {b.trophies?.length ? <table className="c"><thead><tr><th>Title</th><th>How</th><th>Runners-up</th></tr></thead><tbody>{b.trophies.map((r) => (
               <tr key={r.section + r.season}><td><Name p={`${r.section} ${r.season}`} px={21} /></td><td><span className="why">{r.how}</span></td><td><span className="why">{r.runners_up}</span></td></tr>))}</tbody></table>
               : <div className="note">No titles yet.</div>}
-            {b.records && b.records.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>{d.team} records in {b.section}</div>
-              <table className="c"><tbody>{b.records.map((r) => <tr key={r.what}><td><span className="why">{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
+            {b.records && b.records.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>{d.team} records{(b.sections?.length ?? 1) > 1 ? "" : ` in ${b.section}`}</div>
+              <table className="c"><tbody>{b.records.map((r) => <tr key={r.what + (r.section ?? "")}><td><span className="why">{r.section ? `${fmtOf(r.section)} · ` : ""}{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
           </Tile>
         </>}
         {wk("history") && <Tile span={7} title="Season by season"><Working /></Tile>}

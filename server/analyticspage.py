@@ -3,21 +3,24 @@
 games, luck, match-winners, styles, consistency, whether a run of form is real, and whether to bat or bowl first.
 New: the match-winners chart (your answer 14): a team's players of the match in its wins, and what they did each time.
 
-One competition at a time (and one season, or all of them): every figure here is measured against the competition's
-own average batter, bowler or side, so a T20 and a Test can't share one (your rule of 14 November: combining stays
-out where it has no meaning). No fielding: contributions are runs and wickets only. The sums are in the engine
-(ccstats/players.py, teamplay.py); this only turns them into what the page shows."""
+Every format together, one, or any ticked (the owner's rule of 23 December, "I want that logic everywhere in the site"), and
+one season or all of them. Every figure is measured against its own competition's average batter, bowler or side and then
+added up (ccstats/together.py), so a T20 and a Test never share an average. A list that judges batting has the players in
+a side to bat, one that judges bowling those in it to bowl. No fielding: contributions are runs and wickets only. The sums are
+in the engine (ccstats/players.py, teamplay.py); this only turns them into what the page shows."""
 
 from __future__ import annotations
 
 from ccstats import players as PL
 from ccstats import teamplay as TP
-from ccstats.stats import Scope, player_tables
+from ccstats import together as TG
+from ccstats import whatfor as WF
+from ccstats.stats import Scope, counted, player_tables
 
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
-from .teampage import _n, choices, fmt, pct, secs_of, table
+from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table
 from ccstats.stats import signed_pct
 from ccstats.stats import num
 
@@ -32,100 +35,107 @@ def analytics_page(career, q: dict, mine: list[str]) -> dict:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES, tabs=TABS, tab=TABS[0]))
     tab = q.get("tab") if q.get("tab") in TABS else TABS[0]
     every = [c["section"] for c in ch]
-    asked = [s for s in secs_of(q.get("section", "")) if s in set(every)]
-    sec = asked[0] if asked else every[0]
-    seasons = next(c["seasons"] for c in ch if c["section"] == sec)
+    asked = set(secs_of(q.get("section", "")))
+    ticked = [x for x in every if x in asked] or [every[0]]
+    seasons = seasons_of(career, "|".join(ticked))
     season = str(q.get("season", ""))
     season = season if season in seasons else ""
-    head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, section=sec,
-                seasons=seasons, season=season)
+    head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, section="|".join(ticked), ticked=ticked,
+                seasons=seasons, season=season, where=_where(career, ticked, season))
     team = str(q.get("team", ""))
-    key = ("analytics", tab, sec, season) + ((team, tuple(mine)) if tab in (TABS[4], TABS[8]) else ())
-    body = kept(career, key, lambda: _tab(career, tab, sec, season, team, mine))
+    key = ("analytics", tab, tuple(ticked), season) + ((team, tuple(mine)) if tab in (TABS[4], TABS[8]) else ())
+    body = kept(career, key, lambda: _tab(career, tab, ticked, season, team, mine))
     return SG.clean({**head, **body})
 
 
-def _tab(career, tab, sec, season, team, mine) -> dict:
-    m = career.matches
-    here = m[m.section == sec]
-    if season:
-        here = here[here.season.astype(str) == season]
-    ids = list(here.match_id)
-    where = sec + (f" {season}" if season else "")
+def _where(career, ticked, season="") -> str:
+    return called(career, ticked) + (f" {season}" if season else "")
+
+
+def _tab(career, tab, ticked, season, team, mine) -> dict:
+    ids = ids_of(career, ticked, season)
+    where, several = _where(career, ticked, season), len(ticked) > 1
     if tab == TABS[0]:
-        return _rae(career, ids, where)
+        return _rae(career, ids, where, several)
     if tab == TABS[1]:
-        return _fair(career, ids)
+        return _fair(career, ids, several)
     if tab == TABS[2]:
-        return _what_wins(career, ids, where)
+        return _what_wins(career, ids, where, several)
     if tab == TABS[3]:
-        return _luck(career, ids, where)
+        return _luck(career, ids, where, several)
     if tab == TABS[4]:
-        return _winners(career, ids, where, here, team, mine)
+        return _winners(career, ids, where, career.matches[career.matches.match_id.isin(set(ids))], team, mine, several)
     if tab == TABS[5]:
-        real = next((s for s in m[m.section == sec].season.unique() if str(s) == season), None)
-        return _styles(career, Scope(sections=[sec], seasons=[real] if season else []), where)
+        m = career.matches
+        real = next((x for x in m[m.section == ticked[0]].season.unique() if str(x) == season), None)
+        return _styles_together(career, ids, where) if several else _styles(career, Scope(sections=ticked, seasons=[real] if season else []), where)
     if tab == TABS[6]:
-        return _boom(career, ids, where)
+        return _boom(career, ids, where, several)
     if tab == TABS[7]:
-        return dict(_form(career, ids, mine), after_slump=kept(career, ("slump_tile", sec, tuple(mine)), lambda: R9.slumps(career, sec, mine)))
-    return _bat_or_bowl(career, ids, where, mine)
+        return dict(_form(career, ids, mine, several), after_slump=kept(career, ("slump_tile", tuple(ticked), tuple(mine)), lambda: R9.slumps(career, ticked, mine)))
+    return _bat_or_bowl(career, ids, where, mine, ticked)
 
 
 # --------------------------------------------------------------------------- runs above expected (the current 38)
-def _rae(career, ids, where) -> dict:
-    rae = PL.runs_above_expected(career, ids)
+def _rae(career, ids, where, several=False) -> dict:
+    rae = TG.runs_above_expected(career, ids)
     if rae.empty:
         return dict(rae_none="Not enough innings yet (5 or more each).")
     top = rae.head(12)
     t0 = top.iloc[0]
     edge = t0.above / t0.expected * 100 if t0.expected else 0
-    bars = dict(rows=[dict(label=r.player, value=round(float(r.above), 1), text=f"{r.above:+.0f}",
+    spots = "Situations are grouped by wickets down when they came in: 0, 1, 2, 3-4, 5+."
+    if several:
+        says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position with the same number of wickets down "
+                        "in the same competition, counted in average innings there (blue above, red below).",
+                        f"{t0.player}, worth {t0.worth:+.0f} average innings ({num(t0.runs)} runs against {num(round(t0.expected))} expected, {signed_pct(edge)})",
+                        "Fair credit for batting position and for the format: 30 runs more than expected is a whole innings in a T20 and half of one in a Test. " + spots,
+                        best_label="Most above expected")
+    else:
+        says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
+                        "with the same number of wickets down (blue above, red below).",
+                        f"{t0.player}, {t0.above:+.0f} ({num(t0.runs)} runs against {t0.expected:.0f} expected, {signed_pct(edge)})",
+                        "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
+                        "opener making 30 at 0 for 0. " + spots, best_label="Most above expected")
+    bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 1), text=f"{r.worth:+.0f}" if several else f"{r.above:+.0f}",
                            note=f"{num(r.runs)} runs in {r.innings} innings, {r.expected:.0f} expected · usually bats {r.usual_position}")
-                      for r in top.itertuples()],
-                **SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
-                           "with the same number of wickets down (blue above, red below).",
-                           f"{t0.player}, {t0.above:+.0f} ({num(t0.runs)} runs against {t0.expected:.0f} expected, {signed_pct(edge)})",
-                           "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
-                           "opener making 30 at 0 for 0. Situations are grouped by wickets down when they came in: 0, 1, 2, "
-                           "3-4, 5+.", best_label="Most above expected"))
-    rows = [[r.player, r.team, int(r.innings), int(r.runs), f"{r.expected:.0f}", f"{r.above:+.0f}", f"{r.per_innings:+.1f}"]
+                      for r in top.itertuples()], **says)
+    rows = [[r.player, r.team, int(r.innings), int(r.runs), f"{r.expected:.0f}", f"{r.above:+.0f}", f"{r.per_innings:+.1f}", *([f"{r.worth:+.1f}"] if several else [])]
             for r in rae.head(30).itertuples()]
-    return dict(rae=bars, rae_table=table(["Player", "Team", "Inns", "Runs", "Expected", "Above", "Per inns"], rows,
-                                          num=[2, 3, 4, 5, 6]))
+    t = table(["Player", "Team", "Inns", "Runs", "Expected", "Above", "Per inns", *(["In average innings"] if several else [])], rows, num=[2, 3, 4, 5, 6, 7] if several else [2, 3, 4, 5, 6])
+    if several:
+        t["note"] = "In average innings: the runs above expected of each competition, divided by what an average innings is worth there, added up. The list goes by it."
+    return dict(rae=bars, rae_table=t)
 
 
 # --------------------------------------------------------------------------- fair averages (the current 39, 40)
-def _fair(career, ids) -> dict:
+def _fair(career, ids, several=False) -> dict:
     out: dict = {}
-    aa = PL.adjusted_averages(career, ids)
-    if aa.empty:
-        out["bat_none"] = "Not enough innings yet."
-    else:
-        x = aa.head(25)
-        out["bat"] = table(["Player", "Inns", "Avg", "v attacks faced", "Settled", ""],
-                           [[r.player, int(r.innings), fmt(r.average, 2), fmt(r.adjusted, 1), fmt(r.settled, 1),
-                             "✅ reliable" if r.tag == "reliable" else "⏳ still settling"] for r in x.itertuples()],
-                           num=[1, 2, 3, 4], parts=[dict(runs=int(r.runs), outs=int(r.outs), inns=int(r.innings)) for r in x.itertuples()])
-    ab = PL.adjusted_bowling(career, ids)
-    if ab.empty:
-        out["bowl_none"] = "Not enough innings yet."
-    else:
-        x = ab.head(25)
-        out["bowl"] = table(["Player", "Inns", "Avg", "v batting faced", "Settled", ""],
-                            [[r.player, int(r.innings), fmt(r.average, 2), fmt(r.adjusted, 1), fmt(r.settled, 1),
-                              "✅ reliable" if r.tag == "reliable" else "⏳ still settling"] for r in x.itertuples()],
-                            num=[1, 2, 3, 4], parts=[dict(bruns=int(r.runs), wkts=int(r.wickets), binns=int(r.innings)) for r in x.itertuples()])
+    # (several competitions: against the usual in the same ones, 100% = the usual; one: runs a wicket there)
+    show = (lambda v: pct(v)) if several else (lambda v: fmt(v, 1))
+    for side, made, title in (("bat", TG.adjusted_averages, "v attacks faced"), ("bowl", TG.adjusted_bowling, "v batting faced")):
+        d = made(career, ids)
+        if d.empty:
+            out[f"{side}_none"] = "Not enough innings yet."
+            continue
+        x = d.head(25)
+        parts = ([dict(runs=int(r.runs), outs=int(r.outs), inns=int(r.innings)) for r in x.itertuples()] if side == "bat" else
+                 [dict(bruns=int(r.runs), wkts=int(r.wickets), binns=int(r.innings)) for r in x.itertuples()])
+        out[side] = table(["Player", "Inns", "Avg", title, "Settled", ""],
+                          [[r.player, int(r.innings), fmt(r.average, 2), show(r.adjusted), show(r.settled),
+                            "✅ reliable" if r.tag == "reliable" else "⏳ still settling"] for r in x.itertuples()], num=[1, 2, 3, 4], parts=parts)
     out["note"] = ("v attacks faced: runs against an attack that gives away fewer runs per wicket than average count for more "
                    "(and the other way round for bowlers). Settled: a few average innings are added to everyone, so a hot "
                    "start over a handful of games is pulled towards the competition's average until there are enough "
-                   "dismissals to trust it. Sorted by the settled figure.")
+                   "dismissals to trust it. Sorted by the settled figure."
+                   + (" Several formats together: Avg is the plain one of them all; the two fair ones are against the usual average in the same formats (100% is the usual: 150% is half as many "
+                      "runs again for a batter, 80% a fifth cheaper for a bowler), so a Test average is never compared with a T20 one." if several else ""))
     return out
 
 
 # --------------------------------------------------------------------------- what wins games (the current 42)
-def _what_wins(career, ids, where) -> dict:
-    ww = PL.what_wins(career, ids)
+def _what_wins(career, ids, where, several=False) -> dict:
+    ww = TG.what_wins(career, ids)
     if ww.empty:
         return dict(wins_none="No finished games yet.")
     top, low = ww.iloc[0], ww.iloc[-1]
@@ -136,13 +146,13 @@ def _what_wins(career, ids, where) -> dict:
                               "it left out); the dashed line at 50% is a coin toss.",
                               f"{top.measure}: the side with it won {top.won_pct:.0f}% of {_n(int(top.games), 'game')} "
                               f"('{low.measure.lower()}' won only {low.won_pct:.0f}%)",
-                              "Shows what to aim for in this competition: the longer the bar, the more that thing decides "
-                              "games.", best_label="Decides most")))
+                              f"Shows what to aim for{' in all of them' if several else ' in this competition'}: the longer the bar, the more that thing decides "
+                              "games." + (f" Big stands, by each format's own bar: {TG.bars_said(career, ids, 'stand')}." if several else ""), best_label="Decides most")))
 
 
 # --------------------------------------------------------------------------- luck: wins against expected (the current 43)
-def _luck(career, ids, where) -> dict:
-    ew = PL.expected_wins(career, ids)
+def _luck(career, ids, where, several=False) -> dict:
+    ew = TG.expected_wins(career, ids)
     if ew.empty:
         return dict(luck_none="No games yet.")
     hi, lo = ew.iloc[0], ew.iloc[-1]
@@ -154,15 +164,15 @@ def _luck(career, ids, where) -> dict:
                                      f"{hi.expected:.1f} ({hi.expected_pct:.0f}%): {hi.luck:+.1f} wins. {lo.team}: {lo.luck:+.1f} "
                                      f"({lo.expected_pct:.0f}% expected, {pct(lo.win_pct)} actual)",
                                      "Separates luck from quality. Expected wins come from the share of runs a team scores (per "
-                                     "wicket in multi-day cricket), fitted to these games. Above zero: they win the close ones; "
+                                     f"wicket in multi-day cricket), fitted to {'each competition apart and added up' if several else 'these games'}. Above zero: they win the close ones; "
                                      "below: unlucky, or they lose the tight ones, so their results should improve.",
                                      best_label="Most wins above expected")))
 
 
 # --------------------------------------------------------------------------- match-winners (the current 44, 45 + chart)
-def _winners(career, ids, where, here, team, mine) -> dict:
+def _winners(career, ids, where, here, team, mine, several=False) -> dict:
     out: dict = {}
-    mw = PL.match_winners(career, ids)
+    mw = TG.match_winners(career, ids)
     if mw.empty:
         out["table_none"] = "No wins yet."
     else:
@@ -171,15 +181,19 @@ def _winners(career, ids, where, here, team, mine) -> dict:
                              [[r.player, r.team, int(r.match_winning), pct(r.share)] for r in x.itertuples()],
                              num=[2, 3], hi=[r.team in set(mine) for r in x.itertuples()])
         out["table"]["note"] = "Contribution = runs, plus each wicket worth the competition's runs per wicket."
-    dp = PL.dependence(career, ids)
+    dp = TG.dependence(career, ids)
     if dp.empty:
         out["leans_none"] = "Not enough games yet."
     else:
         out["leans"] = table(["Team", "Player", "When fires", "When not", "Gap"],
                              [[r.team, r.player, pct(r.pct_fired), pct(r.pct_not), f"{r.gap:+.0f}"] for r in dp.itertuples()],
                              num=[2, 3, 4], hi=[r.team in set(mine) for r in dp.itertuples()])
-        out["leans_head"] = (f"Win % when their key player fires ({dp.attrs.get('big', 50)}+ or {dp.attrs.get('haul', 3)}+ "
+        out["leans_head"] = ("Win % when their key player fires (a big score or a haul by each format's own bar) v when not" if several else
+                             f"Win % when their key player fires ({dp.attrs.get('big', 50)}+ or {dp.attrs.get('haul', 3)}+ "
                              "wickets) v when not")
+        if several:
+            out["leans"]["note"] = (f"A big score: {TG.bars_said(career, ids, 'big')}. A haul: {TG.bars_said(career, ids, 'haul')} in an innings. "
+                                    "When not: the rest of their games, in the same mix of formats.")
     # the match-winners chart (answer 14): the team picked, yours when you play here, else the side with the most wins
     teams = sorted(set(here.home) | set(here.away))
     if teams:
@@ -192,8 +206,46 @@ def _winners(career, ids, where, here, team, mine) -> dict:
 
 
 # --------------------------------------------------------------------------- style maps (the current 46)
+STYLES_BAT = ["Scores lots, scores fast", "Fast but out often", "Scores lots, steadily", "Slow and out often"]
+STYLES_BOWL = ["Costly and few wickets", "Tight but few wickets", "Wicket-taker but costly", "Wicket-taker and tight"]
+
+
+def _styles_together(career, ids, where) -> dict:
+    """The style maps of several competitions: every figure against the usual in the same ones, 100 = the usual."""
+    from types import SimpleNamespace as NS
+    bat, bowl, _ = TG.styles(career, ids, least=STYLE_MINS)
+    said = {"t20": f"{STYLE_MINS['t20']} in T20s", "one": f"{STYLE_MINS['one']} in one-day games", "multi": f"{STYLE_MINS['multi']} in multi-day games"}
+    here = set(TG.kinds(career, ids).values())
+    out: dict = dict(least=None, least_said=", ".join(v for k, v in said.items() if k in here) + " (or a part of each)")
+    b = PL.batting_styles(bat, NS(average=100.0, strike_rate=100.0)).sort_values("above", ascending=False)
+    if len(b) < 3:
+        out["bat_none"] = "Not enough batters yet."
+    else:
+        best = b[b["style"] == STYLES_BAT[0]]
+        out["bat"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.average), 1), y=round(float(r.strike_rate), 1), style=r.style) for r in b.itertuples()],
+                          x_label="Average, % of the usual", y_label="Strike rate, % of the usual", x_ref=100, y_ref=100, x_low=False, y_low=False, corners=STYLES_BAT,
+                          **SG.lines(f"Every regular batter in {where}, by average and strike rate against the usual in the same competitions; the dashed lines are the usual (100%).",
+                                     f"{len(best) / len(b) * 100:.0f}% of the {num(len(b))} batters score lots and fast (top right): above the usual on both"
+                                     + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else ""),
+                                     "Tells you how each batter scores, whatever formats they play: fast or steady, reliable or not.", best_label="Best corner"))
+    w = PL.bowling_styles(bowl, NS(economy=100.0, bowl_strike_rate=100.0)).sort_values("above", ascending=False)
+    if len(w) < 3:
+        out["bowl_none"] = "Not enough bowlers yet."
+    else:
+        best = w[w["style"] == STYLES_BOWL[3]]
+        out["bowl"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.economy), 1), y=round(float(r.strike_rate), 1), style=r.style) for r in w.itertuples()],
+                           x_label="Economy, % of the usual", y_label="Balls per wicket, % of the usual", x_ref=100, y_ref=100, x_low=True, y_low=True, corners=STYLES_BOWL,
+                           **SG.lines(f"Every regular bowler in {where}, by economy and balls per wicket against the usual in the same competitions; the dashed lines are the usual (100%).",
+                                      f"{len(best) / len(w) * 100:.0f}% of the {num(len(w))} bowlers take wickets and keep it tight (bottom left): under the usual on both"
+                                      + (f", {best.iloc[0].player} the most runs saved of them" if len(best) else ""),
+                                      "Tells you who takes wickets and who keeps it tight, whatever formats they play.", best_label="Best corner"))
+    out["note"] = "The dashed lines are the usual batter and bowler of the same competitions. Blue dots are in the best corner."
+    return out
+
+
 def _styles(career, scope, where) -> dict:
     bat, bowl, _, base = player_tables(career, scope)
+    bat, bowl = WF.only(career, scope.sections, "bat", bat), WF.only(career, scope.sections, "bowl", bowl)
     least = STYLE_MINS[base.kind]
     out: dict = dict(least=least)
     b = PL.batting_styles(bat[bat.balls >= least], base)
@@ -206,7 +258,7 @@ def _styles(career, scope, where) -> dict:
                                        style=r.style) for r in b.itertuples()],
                           x_label="Average", y_label="Strike rate", x_ref=round(float(base.average), 2),
                           y_ref=round(float(base.strike_rate), 2), x_low=False, y_low=False,
-                          corners=["Scores lots, scores fast", "Fast but out often", "Scores lots, steadily", "Slow and out often"],
+                          corners=STYLES_BAT,
                           **SG.lines(f"Every batter in {where} with {least}+ balls faced, by average and strike rate; the dashed "
                                      "lines are the average batter here.",
                                      (f"{share:.0f}% of the {num(len(b))} batters score lots and fast (top right): "
@@ -224,7 +276,7 @@ def _styles(career, scope, where) -> dict:
                                         style=r.style) for r in w.itertuples()],
                            x_label="Economy (runs per over)", y_label="Strike rate (balls per wicket)",
                            x_ref=round(float(base.economy), 2), y_ref=round(float(base.bowl_strike_rate), 2), x_low=True, y_low=True,
-                           corners=["Costly and few wickets", "Tight but few wickets", "Wicket-taker but costly", "Wicket-taker and tight"],
+                           corners=STYLES_BOWL,
                            **SG.lines(f"Every bowler in {where} with {least}+ balls bowled, by economy and strike rate; the "
                                       "dashed lines are the average bowler here.",
                                       (f"{share:.0f}% of the {num(len(w))} bowlers take wickets and keep it tight (bottom left): "
@@ -238,63 +290,96 @@ def _styles(career, scope, where) -> dict:
 
 
 # --------------------------------------------------------------------------- boom or bust (the current 47)
-def _boom(career, ids, where) -> dict:
-    bb = PL.boom_or_bust(career, ids)
+def _boom(career, ids, where, several=False) -> dict:
+    bb = TG.boom_or_bust(career, ids)
     if bb.empty:
         return dict(boom_none="Not enough innings yet.")
-    big = int(bb.attrs.get("big", 50))
+    big = bb.attrs["big"]
     lo, bg = float(bb.attrs["low_median"]), float(bb.attrs["big_median"])
     share_b = (bb.label == "Boom or bust").mean() * 100
     share_r = (bb.label == "Reliable and big").mean() * 100
-    chart = dict(points=[dict(player=r.player, team=r.team, x=round(float(r.low_pct), 2), y=round(float(r.big_pct), 2), style=r.label)
+    for_ = ("Shows how dependable each batter is, not just how good: a boom-or-bust player can win you a game "
+            "but needs a steady one alongside.")
+    if several:
+        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go big, each against the middle batter of the same competitions "
+                        "(the dashed lines: the same as that batter).",
+                        f"{share_r:.0f}% of {len(bb)} batters are reliable and make big scores (top left), {share_b:.0f}% boom or bust (top right)", for_, best_label="Who's where")
+    else:
+        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go "
+                        f"big ({big}+); the dashed lines are the middle batter on each.",
+                        f"{share_r:.0f}% of {len(bb)} batters are reliable and make big scores (top left), {share_b:.0f}% "
+                        f"boom or bust (top right); the middle batter is out for under 10 in {lo:.0f}% of innings and "
+                        f"makes {big}+ in {bg:.0f}%", for_, best_label="Who's where")
+    x, y = ("low", "big_") if several else ("low_pct", "big_pct")
+    chart = dict(points=[dict(player=r.player, team=r.team, x=round(float(getattr(r, x)), 2), y=round(float(getattr(r, y)), 2), style=r.label)
                          for r in bb.itertuples()],
-                 x_label="% of innings under 10", y_label=f"% of innings {big}+", x_ref=round(lo, 2), y_ref=round(bg, 2),
-                 x_low=True, y_low=False, corners=["Boom or bust", "Reliable and big", "Struggling", "Steady, rarely big"],
-                 **SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go "
-                            f"big ({big}+); the dashed lines are the middle batter on each.",
-                            f"{share_r:.0f}% of {len(bb)} batters are reliable and make big scores (top left), {share_b:.0f}% "
-                            f"boom or bust (top right); the middle batter is out for under 10 in {lo:.0f}% of innings and "
-                            f"makes {big}+ in {bg:.0f}%",
-                            "Shows how dependable each batter is, not just how good: a boom-or-bust player can win you a game "
-                            "but needs a steady one alongside.", best_label="Who's where"))
-    rows = [[r.player, int(r.innings), f"{r.mean:.1f}", f"{r.low_pct:.0f}%", f"{r.big_pct:.0f}%", f"{r.spread:.2f}", r.label]
+                 x_label="Points more (or fewer) of their innings under 10 than the usual" if several else "% of innings under 10",
+                 y_label="Points more (or fewer) of them big scores" if several else f"% of innings {big}+", x_ref=round(lo, 2), y_ref=round(bg, 2),
+                 x_low=True, y_low=False, corners=["Boom or bust", "Reliable and big", "Struggling", "Steady, rarely big"], **says)
+    rows = [[r.player, int(r.innings), f"{r.mean:.1f}", f"{r.low_pct:.0f}%", *([f"{r.low:+.0f}"] if several else []), f"{r.big_pct:.0f}%", *([f"{r.big_:+.0f}"] if several else []), f"{r.spread:.2f}", r.label]
             for r in bb.head(25).itertuples()]
-    t = table(["Player", "Inns", "Runs per inns", "Under 10", f"{big}+", "Spread", "Type"], rows, num=[1, 2, 3, 4, 5])
-    t["note"] = ("Spread: how much the scores bounce around compared with the player's own average (higher = less "
-                 "predictable). The lines are the middle player on each.")
+    if several:
+        t = table(["Player", "Inns", "Runs per inns", "Under 10", "Under 10 v usual", "Big scores", "Big v usual", "Spread", "Type"], rows, num=[1, 2, 3, 4, 5, 6, 7])
+        t["note"] = (f"Big scores, by each format's own bar: {TG.bars_said(career, ids, 'boom')}. v usual: how many points more or fewer of their innings than the middle batter's "
+                     "in the same competitions. Spread: how much the scores bounce around compared with the player's own average in each (higher = less predictable).")
+    else:
+        t = table(["Player", "Inns", "Runs per inns", "Under 10", f"{big}+", "Spread", "Type"], rows, num=[1, 2, 3, 4, 5])
+        t["note"] = ("Spread: how much the scores bounce around compared with the player's own average (higher = less "
+                     "predictable). The lines are the middle player on each.")
     return dict(boom=chart, boom_table=t)
 
 
 # --------------------------------------------------------------------------- is the form real? (the current 48)
-def _form(career, ids, mine) -> dict:
-    fr = PL.form_is_real(career, ids)
+def _form(career, ids, mine, several=False) -> dict:
+    fr = TG.form_is_real(career, ids)
     if fr.empty:
         return dict(form_none="Players need 12+ innings here for this.")
     x = fr.head(25)
     t = table(["Player", "Team", "Inns", "Last 8 (runs per inns)", "Before", "Strength", "Verdict"],
               [[r.player, r.team, int(r.innings), f"{r.recent:.1f}", f"{r.before:.1f}", f"{r.z:+.1f}", r.verdict]
                for r in x.itertuples()], num=[2, 3, 4, 5], hi=[r.verdict.startswith("Real") for r in x.itertuples()])
-    t["note"] = ("Strength: how far the recent run is from normal, allowing for how much this player's scores usually vary. "
-                 "2 or more = real (it would happen by luck about 1 time in 20); 1 to 2 = maybe; under 1 = probably just luck.")
+    t["note"] = ("Strength: how far the recent run is from normal, allowing for how much this player's scores usually vary and for "
+                 "how few the innings before it are. 2 or more = real (it would happen by luck about 1 time in 20); 1 to 2 = maybe; under 1 = probably just luck."
+                 + (" Several formats together: Before is their own earlier average in the same formats as the last 8, in the same mix." if several else ""))
     return dict(form=t)
 
 
 # --------------------------------------------------------------------------- bat or bowl first? (the current 50)
-def _bat_or_bowl(career, ids, where, mine) -> dict:
+def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
+    several = len(ticked) > 1
     bft, avg = TP.bat_first_table(career, ids)
     multi = avg["multi"]
-    second = "batting second" if multi else "chasing"
+    second = "batting second" if multi or several else "chasing"
     a, b = avg["first"], avg["second"]
     if not a["decided"]:
         return dict(toss_none="No finished games yet.")
-    diff = (a["win_pct"] or 0) - 50 if not multi else (a["win_pct"] or 0) - (b["win_pct"] or 0)
-    pick = "Bat first" if diff > 0 else f"Bowl first ({second})"
-    sure = ("a clear edge" if abs(diff) >= 10 and a["decided"] >= 20 else "a slight edge" if abs(diff) >= 4
-            else "no real edge either way")
-    out = dict(toss=dict(verdict=pick if sure != "no real edge either way" else "Either: no real edge",
-                         line=(f"The side batting first won {pct(a['win_pct'])} of {a['decided']} decided games in {where}"
-                               + (f" (W–D–L {a['won']}–{a['drawn']}–{a['lost']}); batting second {pct(b['win_pct'])}" if multi else "")
-                               + f": {sure}.")))
+    edge = lambda diff, n: "a clear edge" if abs(diff) >= 10 and n >= 20 else "a slight edge" if abs(diff) >= 4 else "no real edge either way"   # noqa: E731
+    advice = lambda diff, n, word: "Either" if edge(diff, n).startswith("no") else "Bat first" if diff > 0 else word   # noqa: E731
+    if several:
+        won, lost = a["won"], b["won"]                     # (every game with a winner counts once, whatever its format)
+        share = won / (won + lost) * 100 if won + lost else 50.0
+        diff, n = share - 50, won + lost
+        sure = edge(diff, n)
+        line = (f"The side batting first won {num(won)} of the {num(n)} games with a winner in {where} ({share:.0f}%)"
+                + (f", and {counted(a['drawn'], 'game')} {'was' if a['drawn'] == 1 else 'were'} drawn" if a["drawn"] else "") + f": {sure}.")
+        verdict = "Either: no real edge" if sure.startswith("no") else "Bat first" if diff > 0 else "Bowl first"
+    else:
+        diff = (a["win_pct"] or 0) - 50 if not multi else (a["win_pct"] or 0) - (b["win_pct"] or 0)
+        sure = edge(diff, a["decided"])
+        verdict = "Either: no real edge" if sure.startswith("no") else "Bat first" if diff > 0 else f"Bowl first ({second})"
+        line = (f"The side batting first won {pct(a['win_pct'])} of {a['decided']} decided games in {where}"
+                + (f" (W–D–L {a['won']}–{a['drawn']}–{a['lost']}); batting second {pct(b['win_pct'])}" if multi else "") + f": {sure}.")
+    out = dict(toss=dict(verdict=verdict, line=line))
+    if several:
+        rows = []
+        for sec, own in TG.apart(career, ids):
+            _, x = TP.bat_first_table(career, own)
+            f, s = x["first"], x["second"]
+            if f["decided"]:
+                d = (f["win_pct"] or 0) - 50 if not x["multi"] else (f["win_pct"] or 0) - (s["win_pct"] or 0)
+                rows.append([sec, pct(f["win_pct"]), pct(s["win_pct"]), pct(f["drawn"] / f["decided"] * 100) if x["multi"] else "–", num(f["decided"]), advice(d, f["decided"], "Bowl first")])
+        out["comps_table"] = table(["Competition", "Batting first won", "Batting second won", "Drawn", "Mat", "Advice"], rows, num=[1, 2, 3, 4])
+        out["comps_table"]["note"] = "Each competition on its own: this is what to go by at the toss, as what's true of Tests needn't be of T20s."
     rows = []
     for r in bft.sort_values("team").itertuples():
         if not (r.bf_decided and r.ch_decided):
@@ -303,7 +388,7 @@ def _bat_or_bowl(career, ids, where, mine) -> dict:
         rows.append([r.team, f"{pct(r.bf_win_pct)} ({r.bf_decided})", f"{pct(r.ch_win_pct)} ({r.ch_decided})",
                      "Bat first" if d >= 10 else "Bowl first" if d <= -10 else "Either"])
     if rows:
-        t = table(["Team", "Batting first", "Batting second" if multi else "Chasing", "Advice"], rows, num=[1, 2],
+        t = table(["Team", "Batting first", "Batting second" if multi or several else "Chasing", "Advice"], rows, num=[1, 2],
                   hi=[r[0] in set(mine) for r in rows])
         t["note"] = "Their own win % each way (decided games in brackets). Advice needs a 10-point gap; with few games it is only a hint."
         out["teams_table"] = t

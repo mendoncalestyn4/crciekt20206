@@ -42,21 +42,25 @@ export function HomeBars({ rows }: { rows: HomeRow[] }) {
   return <EChart option={option} height={Math.max(220, 44 * rows.length + 80)} label="Home wins against away wins" />;
 }
 
-/** One measure in each season: a line through the seasons, each point labelled; hover for how many matches. */
+/** One measure in each season: a line through the seasons, each point labelled; hover for how many matches. Several
+ *  competitions together: against the usual, dashed at 100, so the line starts near it instead of at nought. */
 export function SeasonLine({ c }: { c: SeasonChart }) {
   const t = useTheme();
   const option = useMemo<Option>(() => {
     const L = look(t);
+    const vs = [...c.points.map((p) => p.v), c.usual ?? 0], lo = Math.floor((Math.min(...vs) - 3) / 5) * 5, hi = Math.ceil((Math.max(...vs) + 4) / 5) * 5;
     return {
       grid: { left: 52, right: 20, top: 28, bottom: 40 },
       xAxis: { type: "category", data: c.points.map((p) => p.season), name: "Season", nameLocation: "middle", nameGap: 28, ...L.AX,
         nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) } },
-      yAxis: { type: "value", min: 0, boundaryGap: [0, "22%"], ...L.AX },   // room above the highest point for its label
+      yAxis: { type: "value", ...(c.usual ? { min: lo, max: hi } : { min: 0, boundaryGap: [0, "22%"] }), ...L.AX },   // room above the highest point for its label
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { dataIndex: number }) => { const x = c.points[p.dataIndex];
         return x ? `${x.season}: ${x.text}<br/>${x.matches} match${x.matches === 1 ? "" : "es"}` : ""; } },
       series: [{ type: "line", symbol: "circle", symbolSize: 9, lineStyle: { width: 2.5, color: t.blue }, itemStyle: { color: t.blue },
         data: c.points.map((p) => p.v),
-        label: { show: true, position: "top", ...L.VAL(12), color: t.ink, formatter: (p: { dataIndex: number }) => c.points[p.dataIndex]?.text ?? "" } }],
+        label: { show: true, position: "top", ...L.VAL(12), color: t.ink, formatter: (p: { dataIndex: number }) => c.points[p.dataIndex]?.text ?? "" },
+        ...(c.usual ? { markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: t.dim }, label: { show: true, formatter: "the usual", position: "insideEndBottom", color: t.dim, fontFamily: "Inter", fontSize: ts(11) },
+          data: [{ yAxis: c.usual }] } } : {}) }],
     };
   }, [t, c]);
   if (!c.points.length) return <div className="empty">No figures yet.</div>;

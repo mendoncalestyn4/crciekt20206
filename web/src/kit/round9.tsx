@@ -108,18 +108,24 @@ export function SinceCup({ s, team, section }: { s: SinceCupT; team: string; sec
 // --------------------------------------------------------------------------- N4 · team X-ray
 /** The X-ray in its tile, with the seasons to pick: it opens on the last two; any others are asked for on their own, so the
  *  page around it stays as it is. */
-export function XRayTile({ x, team, section }: { x: XRayT; team: string; section: string }) {
+export function XRayTile({ x, team }: { x: XRayT; team: string }) {
   const { career } = useShell();
   const [pick, setPick] = useState<string[]>([]);
-  useEffect(() => setPick([]), [team, section]);
-  const asked = pick.join("|");
-  const q = useQuery({ queryKey: ["xray", section, team, asked, career?.name], enabled: Boolean(asked), retry: false, placeholderData: (was) => was,
+  const first = x.section ?? "";
+  const [secs, setSecs] = useState<string[]>(first.split("|"));
+  useEffect(() => { setPick([]); setSecs(first.split("|")); }, [team, first]);
+  const asked = pick.join("|"), section = secs.join("|"), other = Boolean(asked) || section !== first;
+  const q = useQuery({ queryKey: ["xray", section, team, asked, career?.name], enabled: other, retry: false, placeholderData: (was) => was,
     queryFn: () => get<XRayT>(`/api/xray?section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}&seasons=${encodeURIComponent(asked)}`) });
-  const now = asked ? q.data ?? x : x;
+  const now = other ? q.data ?? x : x;
+  const comps = x.comps ?? [];
+  const name = secs.length > 1 && secs.length === comps.length ? "Overall" : secs.length > 3 ? `${secs.length} formats together` : secs.map(fmtOf).join(" + ");
   return (
-    <Tile span={12} title={`Team X-ray · ${fmtOf(section)}`} right={`every job against the other sides' · ${[...now.shown].sort().join(", ") || "no seasons yet"}`} note={N9.xray(now, team)}>
-      {x.seasons.length > 1 && <div className="drops" style={{ marginBottom: 8 }}><Drop label="Seasons" all={x.seasons} on={pick} none={x.seasons.length > 2 ? "The last two" : "Every season"} set={setPick} /></div>}
-      {q.error && asked ? <Missing why={String(q.error)} /> : <XRayRows x={now} team={team} section={section} />}
+    <Tile span={12} title={`Team X-ray · ${name}`} right={`every job against the other sides' · ${[...now.shown].sort().join(", ") || "no seasons yet"}`} note={N9.xray(now, team)}>
+      {(comps.length > 1 || now.seasons.length > 1) && <div className="drops" style={{ marginBottom: 8 }}>
+        {comps.length > 1 && <Drop label="Competition" all={comps} on={secs} keepOne local set={(v) => { setSecs(v); setPick([]); }} />}
+        {now.seasons.length > 1 && <Drop label="Seasons" all={now.seasons} on={pick} none={now.seasons.length > 2 ? "The last two" : "Every season"} set={setPick} />}</div>}
+      {q.error && other ? <Missing why={String(q.error)} /> : <XRayRows x={now} team={team} section={secs[0] ?? ""} />}
     </Tile>
   );
 }
@@ -135,19 +141,20 @@ export function XRayRows({ x, team, section }: { x: XRayT; team: string; section
     <div className="xr" data-chart>
       {x.rows.map((r) => {
         const w = r.dots.map((d) => d.worth), lo = Math.min(...w, 0), hi = Math.max(...w, 0), at = (v: number) => 3 + ((v - lo) / (hi - lo || 1)) * 94;
-        const num = (a: number | null, b: number | null) => `${f1(a)}${b == null ? "" : ` · ${r.side === "bat" ? "SR" : "econ"} ${r.side === "bat" ? rnd(b) : f2(b)}`}`;
+        const word = r.side === "bat" ? "SR" : "econ", per = x.several ? "% of a side's runs in a match" : " runs a match";
+        const num = (a: number | null, b: number | null) => (x.several ? `${a == null ? "–" : `${rnd(a)}%`}${b == null ? "" : ` · ${word} ${rnd(b)}%`}` : `${f1(a)}${b == null ? "" : ` · ${word} ${r.side === "bat" ? rnd(b) : f2(b)}`}`);
         return (
           <div className={`xr-r${r.weak ? " weak" : ""}`} key={r.job}>
             <div className="xr-n"><span className="pn" style={{ fontSize: 30 }}>{r.job}</span>
               <small>{r.who.map((p, i) => <span key={p.player}>{i ? ", " : ""}<PName p={p.player} px={14} /></span>)}</small></div>
             <div className="xr-s"><u style={{ left: `${at(0)}%` }} title="a usual side" />
-              {r.dots.filter((d) => d.team !== team).map((d) => <i key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${d.team}: ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))} runs a match against a usual side`} />)}
-              {r.dots.filter((d) => d.team === team).map((d) => <b key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${team}: ${ord(r.place)} of ${r.of}, ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))} runs a match against a usual side`}>{r.place}</b>)}</div>
+              {r.dots.filter((d) => d.team !== team).map((d) => <i key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${d.team}: ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))}${per} against a usual side`} />)}
+              {r.dots.filter((d) => d.team === team).map((d) => <b key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${team}: ${ord(r.place)} of ${r.of}, ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))}${per} against a usual side`}>{r.place}</b>)}</div>
             <div className="xr-v"><span className="tn">{num(r.average, r.rate)}</span><small>usual {num(r.usual_average, r.rate == null ? null : r.usual_rate)}</small></div>
             <div className="xr-w">{r.weak ? <><span className="tag bad">Weak</span><Link className="lk" to={door}>Who could do it →</Link></> : r.place === 1 ? <span className="tag">Best of all</span> : <small>{ord(r.place)} of {r.of}</small>}</div>
           </div>); })}
     </div>
-    <div className="note">Each dot is a side, the better the further right, by what the job was worth to it in runs a match; the line is a usual side. {team} in gold, with the place. Weak: in the last third.
+    <div className="note">Each dot is a side, the better the further right, by what the job was worth to it in {x.several ? "a share of the runs a side makes in a match (each format against its own usual side)" : "runs a match"}; the line is a usual side. {team} in gold, with the place. Weak: in the last third.
       {" "}<Link className="lk" to={lab}>Try another player in a job in the XI lab →</Link></div>
     <Explain {...three(x)} /></>);
 }

@@ -1,5 +1,6 @@
 """Team leaders (stage 3; agreed 13 November, your answer 13): each team's two biggest contributors to its runs and to
-its wickets in one competition (formats never mixed) and one season or all time, just to see, not to compare.
+its wickets in one competition, or in several counted together (23 December), and one season or all time, just to see, not to
+compare.
 
 - Runs: the top 2 by share of the team's runs off the bat (extras are nobody's, so the batters' shares add up to 100%),
   the same counting as "Who carries the team" (ccstats.aim.team_shares). Wickets, apart: the top 2 by share of the
@@ -16,26 +17,35 @@ import pandas as pd
 from .aim import team_shares
 
 
-def gone(career, section: str, team: str) -> set[str]:
-    """The team's players in this competition who played none of its last two seasons for it."""
-    m = career.matches[(career.matches.section == section) & ((career.matches.home == team) | (career.matches.away == team))]
-    seasons = sorted(m.season.unique())
+def gone(career, section, team: str) -> set[str]:
+    """The team's players in this competition who played none of its last two seasons for it (in several: in none of the last two
+    April-to-March years)."""
+    secs = [section] if isinstance(section, str) else list(section)
+    m = career.matches[career.matches.section.isin(secs) & ((career.matches.home == team) | (career.matches.away == team))]
+    if len(secs) > 1:
+        from .seasonal import april_seasons
+        season = m.match_id.map(april_seasons(m))
+    else:
+        season = m.season
+    seasons = sorted(season.unique())
     if len(seasons) < 2:
         return set()
-    recent = set(m[m.season.isin(seasons[-2:])].match_id)
+    recent = set(m[season.isin(seasons[-2:])].match_id)
     b = career.batting[career.batting.match_id.isin(set(m.match_id)) & (career.batting.team == team)]
     everyone = set(b.player)
     lately = set(b[b.match_id.isin(recent)].player)
     return everyone - lately
 
 
-def leaders(career, section: str, seasons, team: str, n: int = 2) -> dict:
+def leaders(career, section, seasons, team: str, n: int = 2, ids=None) -> dict:
     """runs and wickets: the top `n` rows each (player, share, value, matches, gone); team_runs, team_wickets. `seasons`:
-    the seasons counted (None: every one)."""
-    m = career.matches[career.matches.section == section]
-    if seasons is not None:
-        m = m[m.season.isin(seasons)]
-    sh = team_shares(career, list(m.match_id), team)
+    the seasons counted (None: every one); `ids`: exactly these matches instead."""
+    if ids is None:
+        m = career.matches[career.matches.section == section]
+        if seasons is not None:
+            m = m[m.season.isin(seasons)]
+        ids = list(m.match_id)
+    sh = team_shares(career, list(ids), team)
     out = gone(career, section, team)
     def top(share, value):
         if sh.empty:

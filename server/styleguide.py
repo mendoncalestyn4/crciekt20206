@@ -519,10 +519,10 @@ def form(rs: list[dict], n: int = FORM_GAMES) -> dict:
                             f"Best run of {n}", best_id=top.get("id") if top else None))
 
 
-def calendar(career, team: str) -> dict:
+def calendar(career, team: str, only=None) -> dict:
     """The team's season, April to March (the season of its latest match): every match in played order, each month's
     record (the best month marked), the formats (longest game first, for the colour under each match) and the runs
-    of results through the season.
+    of results through the season. `only`: just these competitions of it.
 
     A series or a tournament belongs whole to the season most of it is played in, so the IPL starting on 29 March
     stays with the rest of its season: its March games are counted in April's tile and listed at its top (and any
@@ -535,7 +535,7 @@ def calendar(career, team: str) -> dict:
     latest = in_played_order(career, rs)[-1]
     y = int(year_of[latest["id"]])
     start, end = f"{y}-04-01", f"{y + 1}-03-31"
-    rs = in_played_order(career, [r for r in rs if year_of[r["id"]] == y])
+    rs = in_played_order(career, [r for r in rs if year_of[r["id"]] == y and (only is None or r["section"] in set(only))])
     months = []
     for k in range(12):
         yy, mm = (y, 4 + k) if k < 9 else (y + 1, k - 8)
@@ -562,7 +562,7 @@ def calendar(career, team: str) -> dict:
                 lines=lines(f"Every match of {poss(team)} season, April to March, month by month.",
                             f"{pd.Timestamp(month['year'], month['month'], 1):%B}: won {month['won']}, lost {month['lost']}"
                             if month else "", "Shows when the season went well and when it didn't.", "Best month"),
-                record_lines=lines(f"{poss(team)} results this season in every format, April to March.",
+                record_lines=lines(f"{poss(team)} results this season in {'every format' if only is None else listed(only)}, April to March.",
                                    f"won {rec['won']} of {rec['played']}" + (f" ({rec['won'] / (rec['won'] + rec['lost']) * 100:.0f}% "
                                    "of those with a winner)" if rec["won"] + rec["lost"] else ""),
                                    "The season at a glance.", "Record"),

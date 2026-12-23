@@ -47,7 +47,8 @@ def test_tabs_order_and_pickers(career):
     order = [x["section"] for x in choices(career)]
     assert d["tabs"] == AP.TABS and d["section"] == order[0] and d["season"] == ""
     d = page(career, section="ODIs|T20Is", season="1999")
-    assert d["section"] == "ODIs" and d["season"] == ""
+    # (any competitions together: the owner's rule of 23 December)
+    assert d["section"] == "ODIs|T20Is" and d["ticked"] == ["ODIs", "T20Is"] and d["season"] == ""
 
 
 def test_runs_above_expected_counted_again(league):

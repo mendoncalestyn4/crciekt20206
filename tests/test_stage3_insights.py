@@ -59,13 +59,24 @@ def first_innings_by_hand(c, ids):
     return out
 
 
-def test_tabs_competitions_in_order_and_one_at_a_time(career):
+def test_tabs_competitions_in_order_and_together(career):
     d = page(career)
     order = [x["section"] for x in choices(career)]
     assert d["tabs"] == IP.TABS and d["options"] == order and d["section"] == order[0]
-    # several competitions asked for (remembered from another page): the first of them, on its own
-    d = page(career, section="ODIs|T20Is")
-    assert d["section"] == "ODIs"
+    # several asked for are counted together, in the agreed order (the owner's rule of 23 December); only what plans one match is one
+    # competition at a time, and the page says why
+    for tab in IP.TABS:
+        d = page(career, tab=tab, section="T20Is|ODIs")
+        if tab in IP.ONE_ONLY:
+            assert d["ticked"] == ["T20Is"] and d["one_only"].startswith("One competition at a time"), tab
+        elif tab == "Month by month":
+            assert "ticked" in d and "section" not in d
+        elif tab in ("Innings by innings", "First-innings lead"):      # (multi-day cricket only)
+            assert not set(d["ticked"]) & {"ODIs", "T20Is"}, tab
+        elif tab == "Series momentum":
+            assert set(d["ticked"]) <= {"ODIs", "T20Is"}
+        else:
+            assert d["section"] == "ODIs|T20Is" and d["ticked"] == ["ODIs", "T20Is"] and not d["one_only"], tab
     d = page(career, tab="Innings by innings")
     multi = [s for s in order if kind_of(career.matches[career.matches.section == s]) == "multi"]
     assert d["options"] == multi and d["section"] == multi[0]
@@ -236,9 +247,15 @@ def test_chase_calculator_counted_again(career, sec):
 def test_home_advantage_counted_again(career):
     d = page(career, tab="Home advantage")
     order = [x["section"] for x in choices(career)]
-    secs = [r["section"] for r in d["home"]["rows"]]
+    assert d["home"]["rows"][0]["label"].startswith("All together (") and d["home"]["rows"][0]["section"] == ""
+    every = career.matches[~career.matches.neutral.astype(bool) & (career.matches.result_type != "no result")]
+    assert d["home"]["rows"][0]["home_text"] == f"{int((every.winner == every.home).sum())} of {len(every)}"
+    rows = d["home"]["rows"][1:]
+    secs = [r["section"] for r in rows]
     assert secs == [s for s in order if s in set(secs)]
-    for r in d["home"]["rows"]:
+    one = page(career, tab="Home advantage", section=secs[0])["home"]["rows"]
+    assert [r["section"] for r in one] == [secs[0]] and one[0] == rows[0]       # (one picked: only that one, the same figures)
+    for r in rows:
         g = career.matches[(career.matches.section == r["section"]) & ~career.matches.neutral.astype(bool)
                            & (career.matches.result_type != "no result")]
         hw, aw = int((g.winner == g.home).sum()), int((g.winner == g.away).sum())

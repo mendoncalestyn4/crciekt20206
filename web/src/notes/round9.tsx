@@ -34,8 +34,8 @@ export const since = (s: SinceCupT, team: string): ReactNode => chartNote(s,
 
 // xray.py
 export const xray = (x: XRayT, team: string): ReactNode => x.none ? undefined : chartNote(x,
-  <>Each line is one job, each dot a side: the further right, the more that job was worth to it in runs a match against a usual side ({x.white === false
-    ? "runs less what the wickets lost usually cost" : "runs less what the balls usually bring, wickets counted too"}); the line in the middle is a usual side. {team} in gold, with their place.
+  <>Each line is one job, each dot a side: the further right, the more that job was worth to it {x.several ? "against a usual side, as a share of the runs a side makes in a match" : "in runs a match against a usual side"} ({x.white === false
+    ? "runs less what the wickets lost usually cost" : "runs less what the balls usually bring, wickets counted too"}{x.several ? ", each format against its own usual side, then added up by the matches played in it" : ""}); the line in the middle is a usual side. {team} in gold, with their place.
     A bowler's job is when they came on: the first two take the new ball, the third and fourth are first change.</>,
   <p>Weak: in the last third of the sides. It opens on the last two seasons; pick any others above. Only sides with 8 or more matches in them are compared (3 or more where few have
     that many).</p>);

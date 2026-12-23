@@ -155,7 +155,7 @@ def _fire(career, ids, hi, ticked) -> dict:
                                    for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
             part["table"]["luck"] = [R9.fire_mark(career, ticked, r.player, side, ids) for r in x.itertuples()]        # round 9
             if several:
-                part["table"]["note"] = (f"A {'big score' if side == 'bat' else 'haul'}, by each format's own bar: {TG.bars_said(career, ids, bars)}"
+                part["table"]["note"] = (("A big score" if side == "bat" else "A haul") + f", by each format's own bar: {TG.bars_said(career, ids, bars)}"
                                          + ("" if side == "bat" else " in an innings") + ". Win % otherwise: in the rest of their games, in the same mix of formats. The most lift first.")
         out["parts"].append(part)
     return out

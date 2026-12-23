@@ -33,6 +33,7 @@ from ccstats.competitions import ordered as in_order, section_rank
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
+from .teampage import called, ids_of, secs_of
 from ccstats.stats import elo_move
 
 
@@ -310,11 +311,14 @@ def series_list(rs_season: list[dict], team: str) -> list[dict]:
 
 
 def section_block(career, team: str, section: str, notes: dict, sched: list) -> dict:
-    """One competition in detail, this season."""
+    """One competition in detail, this season; or several counted together ("Tests|ODIs", the owner's rule of 23 December): what adds
+    up is added up, and what is judged is judged in each against its own usual first."""
     m = career.matches
-    season = MT.latest_season(career, team, section)
-    ids_all = m[m.section == section].match_id
-    out: dict = dict(section=section, season=SG.clean(season), missing={})
+    secs = secs_of(section)
+    several, where_ = len(secs) > 1, called(career, secs, MT.sections_of(career, team))
+    season = MT.latest_year(career, team, secs) if several else MT.latest_season(career, team, section)
+    ids_all = m[m.section.isin(secs)].match_id
+    out: dict = dict(section=section, sections=secs, name=where_[:1].upper() + where_[1:], season=SG.clean(season), missing={})
 
     def piece(name, fn):
         try:
@@ -325,8 +329,13 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
 
     tg = kept(career, ("games", section), lambda: TP.games(career, ids_all))
     last5 = list(MT.in_played_order(career, tg[tg.team == team]).outcome.tail(5))
+    now_ids = ids_of(career, secs, season) if several else None
 
     def so_far():
+        if several:
+            here = tg[(tg.team == team) & tg.match_id.isin(set(now_ids))]
+            line = "This season: " + ", ".join(f"{s} {TP.wdl(TP.record(here[here.section == s]))}" for s in secs if (here.section == s).any()) + "."
+            return dict(last5=last5, line=line, card=[dict(subject=s, grade=g, why=w) for s, g, w in MT.report_card_together(career, team, secs, now_ids)])
         sp = MT.same_point(career, team, section)
         line = ""
         if sp:
@@ -339,14 +348,14 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         return dict(last5=last5, line=line, card=[dict(subject=s, grade=g, why=w)
                                                   for s, g, w in MT.report_card(career, team, section, season)])
     piece("so_far", so_far)
-    sq = MT.squad(career, team, section, season)
+    sq = MT.squad(career, team, secs, season, now_ids) if several else MT.squad(career, team, section, season)
     piece("squad", lambda: SG.rows(sq, ["player", "job", "games", "runs", "average", "strike_rate", "wickets", "economy",
                                         "last5", "last5_of", "form", "recent", "bowled", "parts"]))
     piece("stars", lambda: dict(
         bat=SG.rows(sq.sort_values("runs", ascending=False).head(3), ["player", "runs", "average", "form"]),
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False).head(3), ["player", "wickets", "economy"])))
-    piece("alerts", lambda: MT.alerts(career, team, section, season))
-    where = f"{poss(team)} players in {section} {season}"
+    piece("alerts", lambda: MT.alerts(career, team, section, season, sq))
+    where = f"{poss(team)} players in {where_} {season}"
     piece("lines_runs", lambda: SG.lines(f"Runs by {where}, the top five.",
                                          SG.best_line(zip(sq.player, sq.runs), fmt=lambda v: f"{v:,.0f} run{'s' if v != 1 else ''}"),
                                          "Who is carrying the batting this season."))
@@ -355,68 +364,81 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
                                                          minimum=lambda _, v: v > 0),
                                             "Who is taking the wickets this season."))
     piece("headlines", lambda: E.headlines(career, n_matches=8, limit=6, team=team))
+    tag = lambda s: f" ({s})" if several else ""   # noqa: E731 - a record belongs to one competition: which one is said
 
     def milestones():
         names = set(sq.player)
         mw = PL.milestone_watch(career, ids_all)
         mw = mw[mw.player.isin(names)]
-        rw = PL.record_watch(career, section)
-        rw = rw[rw.chaser.isin(names)]
         # milestone races your players are in (round 8, idea 20)
         from ccstats import races as RA
         from .leaderspage import race_label
-        sec_ids = career.matches[career.matches.section == section].match_id
-        races = kept(career, ("races", section), lambda: RA.races(career, sec_ids, race_label(section)))
-        race_rows = []
-        for r in races.itertuples():
-            for x in r.runners:
-                if x["player"] in names:
-                    others = [y["player"] for y in r.runners if y["player"] != x["player"]]
-                    race_rows.append(dict(player=x["player"], chasing=f"race to {r.landmark:,} {r.what} v {', '.join(others)}",
-                                          needs=f"needs {x['need']:,}" + (f", about {x['games']} more match"
-                                                                          f"{'es' if x['games'] != 1 else ''}"
-                                                                          if x["games"] is not None else "")
-                                          + (": ahead" if x["player"] == r.leader else f": {r.leader} ahead")))
-        return ([dict(player=r.player, chasing=f"{r.next:,} {r.what}", needs=f"needs {r.needed:,}") for r in mw.head(6).itertuples()]
-                + [dict(player=r.chaser, chasing=f"{r.record} record ({r.record_value:,})", needs=f"needs {r.needed:,}")
-                   for r in rw.itertuples()] + race_rows)
+        records, race_rows = [], []
+        for s in secs:
+            rw = PL.record_watch(career, s)
+            records += [dict(player=r.chaser, chasing=f"{r.record} record ({r.record_value:,}){tag(s)}", needs=f"needs {r.needed:,}") for r in rw[rw.chaser.isin(names)].itertuples()]
+            sec_ids = m[m.section == s].match_id
+            for r in kept(career, ("races", s), lambda s=s, i=sec_ids: RA.races(career, i, race_label(s))).itertuples():
+                for x in r.runners:
+                    if x["player"] in names:
+                        others = [y["player"] for y in r.runners if y["player"] != x["player"]]
+                        race_rows.append(dict(player=x["player"], chasing=f"race to {r.landmark:,} {r.what} v {', '.join(others)}{tag(s)}",
+                                              needs=f"needs {x['need']:,}" + (f", about {x['games']} more match"
+                                                                              f"{'es' if x['games'] != 1 else ''}"
+                                                                              if x["games"] is not None else "")
+                                              + (": ahead" if x["player"] == r.leader else f": {r.leader} ahead")))
+        together = " in all of them" if several else ""
+        return [dict(player=r.player, chasing=f"{r.next:,} {r.what}{together}", needs=f"needs {r.needed:,}") for r in mw.head(6).itertuples()] + records + race_rows
     piece("milestones", milestones)
 
     def reach():                                # records within reach (stage 5): one good match away
         from ccstats import reach as R
-        w = kept(career, ("reach", section, team), lambda: R.within(career, section, [team]))
-        return [dict(player=r.player, needs=f"{r.needed:,} more {r.unit if r.needed != 1 else R.ONE[r.unit]}",
-                     record=r.record, holder=f"{r.holder}, {r.record_value:,}", now=f"{r.now:,}") for r in w.head(8).itertuples()]
+        got = []
+        for s in secs:
+            w = kept(career, ("reach", s, team), lambda s=s: R.within(career, s, [team]))
+            got += [dict(player=r.player, needs=f"{r.needed:,} more {r.unit if r.needed != 1 else R.ONE[r.unit]}",
+                         record=r.record, holder=f"{r.holder}, {r.record_value:,}", now=f"{r.now:,}") for r in w.head(8 if not several else 4).itertuples()]
+        return got[:12]
     piece("reach", reach)
 
     def projections():                          # season projections (15 December): your players at today's rate
-        info = E.season_in_progress(career, section)
-        if info is None:
+        rows, said = [], []
+        for s in secs:
+            info = E.season_in_progress(career, s)
+            if info is None:
+                continue
+            pace = kept(career, ("on_pace", s), lambda s=s: E.on_pace(career, s))
+            pace = pace[pace.team == team]
+            cur, now, full = info
+            rows += [dict(player=r.player, what=r.what, so_far=int(r.so_far), matches=int(r.matches), projected=int(r.projected),
+                          record=int(r.record), holder=r.record_holder, beats=bool(r.beats_record), section=s if several else "")
+                     for what in ("runs", "wickets") for r in pace[pace.what == what].head(3 if several else 5).itertuples()]
+            said.append((s, cur, now, full))
+        if not said:
             return None
-        pace = kept(career, ("on_pace", section), lambda: E.on_pace(career, section))
-        pace = pace[pace.team == team]
-        cur, now, full = info
-        rows = [dict(player=r.player, what=r.what, so_far=int(r.so_far), matches=int(r.matches), projected=int(r.projected),
-                     record=int(r.record), holder=r.record_holder, beats=bool(r.beats_record))
-                for what in ("runs", "wickets") for r in pace[pace.what == what].head(5).itertuples()]
-        return dict(season=str(cur), rows=rows,
-                    note=(f"{section} {cur} is under way ({now} of about {full} games). Each player's runs and wickets so far, "
+        s, cur, now, full = said[0]
+        return dict(season=str(cur) if not several else season, rows=rows,
+                    note=(f"{'; '.join(f'{x[0]} {x[1]} is under way ({x[2]} of about {x[3]} games)' for x in said)}. Each player's runs and wickets so far, "
                           f"carried on at the same rate per {team} game for the games {team} played last season; ★ would "
                           "beat the competition's season record."))
     piece("projections", projections)
 
     def era():                                  # your current era (stage 5): only while it lasts, otherwise nothing
         from ccstats import eras as ER
-        ranks = kept(career, ("era_ranks", section), lambda: ER.season_ranks(career, section))
-        found = ER.eras(career, section, team, ranks)
-        mine = ranks[ranks.team == team]
-        if not found or mine.empty or found[-1]["last"] != str(mine.season.max()):
-            return None
-        e = found[-1]
-        best = min(r["rank"] for r in e["ranks"])
-        return dict(text=(f"🏆 {poss(team)} {e['name'].removeprefix('the ')} in {section}: {len(e['seasons'])} seasons in a "
-                          f"row near the top of the team ratings (best {ordinal(best)}), won {e['won']} of {e['matches']}."),
-                    link=f"/teams/{quote(team)}?section={quote(section)}&tab=Eras")
+        got = []
+        for s in secs:
+            ranks = kept(career, ("era_ranks", s), lambda s=s: ER.season_ranks(career, s))
+            found = ER.eras(career, s, team, ranks)
+            mine = ranks[ranks.team == team]
+            if not found or mine.empty or found[-1]["last"] != str(mine.season.max()):
+                continue
+            e = found[-1]
+            best = min(r["rank"] for r in e["ranks"])
+            got.append(dict(text=(f"🏆 {poss(team)} {e['name'].removeprefix('the ')} in {s}: {len(e['seasons'])} seasons in a "
+                                  f"row near the top of the team ratings (best {ordinal(best)}), won {e['won']} of {e['matches']}."),
+                            link=f"/teams/{quote(team)}?section={quote(s)}&tab=Eras"))
+        out["more_eras"] = got[1:]
+        return got[0] if got else None
     piece("era", era)
 
     def how_you_win():
@@ -424,39 +446,46 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         if team not in set(bft.team):
             return None
         r = bft.set_index("team").loc[team]
-        second = "batting second" if avg["multi"] else "chasing"
+        second = "batting second" if avg["multi"] or several else "chasing"
         g = tg[(tg.team == team) & tg.batted_first & tg.first_score.notna()]
         won = g[g.outcome == "W"]
         extra = (f"Your lowest total defended: {int(won.first_score.min())}. Your typical winning total batting first: "
-                 f"{int(won.first_score.median())}." if len(won) >= 2 and not avg["multi"] else "")
+                 f"{int(won.first_score.median())}." if len(won) >= 2 and not avg["multi"] and not several else "")
         # the winning recipe (round 8, idea 14): the one ingredient that changes your results most here
         from ccstats import recipe as RCP
-        sec_ids = career.matches[career.matches.section == section].match_id
-        rec = kept(career, ("recipe", section, team), lambda: RCP.recipe(career, sec_ids, team))
+        said = [RCP.line(kept(career, ("recipe", s, team), lambda s=s: RCP.recipe(career, m[m.section == s].match_id, team)), team, s) for s in secs[:3]]
         return dict(first=dict(pct=pct(r.bf_win_pct), won=int(r.bf_won), decided=int(r.bf_decided)),
                     second=dict(word=second, pct=pct(r.ch_win_pct), won=int(r.ch_won), decided=int(r.ch_decided)),
-                    extra=extra, recipe=RCP.line(rec, team, section))
+                    extra=extra, recipe=" ".join(x for x in said if x))
     piece("how_you_win", how_you_win)
 
     def rivals():
         op = TP.opponents(career, ids_all, team)
         up = FX.upcoming(career, sched, (team,))
-        fmts = set(m[m.section == section].format)
+        fmts = set(m[m.section.isin(secs)].format)
         sched_o = [o for o in dict.fromkeys(up[up.format.isin(fmts)].opponent) if o != team] if len(up) else []
-        every, todo = CAT.section_teams(m[m.section == section], section)
+        every, todo = [], set()
+        for s in secs:
+            a, b = CAT.section_teams(m[m.section == s], s)
+            every += [t for t in a if t not in every]
+            todo |= set(b)
         opps = sched_o + [t for t in every if t != team and t not in sched_o]
         return dict(rows=[dict(opponent=r.opponent, played=int(r.played), record=TP.wdl(r._asdict()), win_pct=pct(r.win_pct),
                                favourite=bool(r.favourite), bogey=bool(r.bogey),
-                               luck=R9.rival_mark(career, section, team, r.opponent, bool(r.favourite)) if r.favourite or r.bogey else None)
+                               luck=R9.rival_mark(career, secs, team, r.opponent, bool(r.favourite)) if r.favourite or r.bogey else None)
                           for r in op.head(6).itertuples()],
                     next=[dict(team=t, note="next match" if sched_o and t == sched_o[0] else "in your schedule"
                                if t in sched_o else "no games yet" if t in todo else "") for t in opps])
     piece("rivals", rivals)
     piece("trophies", lambda: SG.rows(E.trophy_cabinet(career, team), ["section", "season", "how", "runners_up"]))
-    piece("records", lambda: [dict(what=a, detail=b) for a, b in MT.team_records(career, team, section)])
+    piece("records", lambda: [dict(what=a, detail=b, section=s if several else "") for s in secs for a, b in MT.team_records(career, team, s)])
     # round 9: the record since the last World Cup (or final) and who has each job; every job against the other sides'
-    piece("since_cup", lambda: kept(career, ("since_cup", section, team), lambda: R9.since_cup(career, team, section)))
-    piece("xray", lambda: R9.xray(career, team, section))
+    cup = lambda s: kept(career, ("since_cup", s, team), lambda: R9.since_cup(career, team, s))   # noqa: E731
+    if several:         # (each competition has a World Cup, or a final, of its own)
+        piece("since_cups", lambda: [dict(x, section=s) for s in secs for x in [cup(s)] if x])
+    else:
+        piece("since_cup", lambda: cup(section))
+    piece("xray", lambda: R9.xray(career, team, secs))
     return out
 
 
@@ -467,9 +496,10 @@ PIECES = ["season", "banner", "ticker", "latest", "after", "next_up", "report", 
 
 
 def page(career, team: str, section: str, mine: list[str], notes: dict, sched: list, into: dict | None = None,
-         shown=None) -> dict:
-    """The whole page for one of your teams (`section`: the competition in detail; the latest one when empty).
-    `into`: filled as the page is worked out, and `shown()` called once its frame is in (progress.py)."""
+         shown=None, formats: str = "") -> dict:
+    """The whole page for one of your teams (`section`: the competition in detail, or several counted together ("Tests|ODIs"); the
+    latest one when empty). `formats`: only these competitions of the season at the top ("": every one). `into`: filled as the page is
+    worked out, and `shown()` called once its frame is in (progress.py)."""
     teams = teams_by_latest(career, mine)
     out: dict = into if into is not None else {}
     out.update(teams=teams, team=team, missing={})
@@ -478,8 +508,11 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
         out["missing"]["everything"] = (f"No matches for {team} yet: this page fills in after their first game. Add their "
                                         "schedule on Fixtures meanwhile, and the next match shows up here.")
         return out
-    section = section if section in secs else secs[0]   # opens on the competition played last
-    out.update(sections=in_order(career.matches, secs), section=section)   # listed in the agreed order
+    listed = in_order(career.matches, secs)                    # in the agreed order
+    asked = set(secs_of(section))
+    ticked = [x for x in listed if x in asked] or [secs[0]]    # opens on the competition played last
+    section = "|".join(ticked)
+    out.update(sections=listed, section=section, ticked=ticked)
     if shown:
         shown()
 
@@ -493,8 +526,18 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
             out[name] = None
             out["missing"][name] = f"Couldn't be worked out ({type(e).__name__}: {e})"
 
-    piece("season", lambda: kept(career, ("calendar", team), lambda: SG.calendar(career, team)))
-    piece("banner", lambda: banner(career, team, out.get("season")))
+    whole = lambda: kept(career, ("calendar", team), lambda: SG.calendar(career, team))   # noqa: E731
+    only: list[str] = []
+
+    def season():       # the season, every format of it or the ones ticked
+        every = [x for x in listed if x in {f["section"] for f in whole()["formats"]}]
+        only[:] = [x for x in every if x in set(secs_of(formats))]
+        if len(only) == len(every):
+            only.clear()
+        out["season_formats"] = dict(all=every, on=list(only))
+        return SG.calendar(career, team, only) if only else whole()
+    piece("season", season)
+    piece("banner", lambda: banner(career, team, whole()))
     piece("ticker", lambda: SG.results(career, team)[:12])
     piece("latest", lambda: latest(career, team))
     piece("after", lambda: after(career, team))
@@ -503,7 +546,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     rs = (out.get("season") or {}).get("results", [])
     piece("forms", lambda: forms(career, team, rs))
     piece("form_lines", lambda: form_lines(out.get("forms") or []))
-    piece("blame", lambda: R9.bat_or_ball(career, team, secs, [r["id"] for r in rs]))        # round 9: bat or ball
+    piece("blame", lambda: R9.bat_or_ball(career, team, only or secs, [r["id"] for r in rs]))        # round 9: bat or ball
     piece("series", lambda: series_list(rs, team))
     piece("tug", lambda: _tug(career, rs, team))
     piece("venues", lambda: SG.venues(rs, team))
@@ -522,7 +565,8 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     piece("on_this_day", lambda: OD.on_this_day(career, team) or None)
     piece("block", lambda: section_block(career, team, section, notes, sched))
     # squad depth in the competition picked below (who starts, the backups, who's waiting to come in)
-    piece("depth", lambda: kept(career, ("depth", team, section), lambda: DP.squad_depth(career, team, section)))
+    # (who plays is settled one competition at a time, so with several counted together there's nothing to show)
+    piece("depth", lambda: kept(career, ("depth", team, section), lambda: DP.squad_depth(career, team, section)) if len(ticked) == 1 else None)
     piece("career", lambda: kept(career, ("whole career",), lambda: whole_career(career)))
     return out
 

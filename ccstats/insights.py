@@ -64,22 +64,26 @@ def home_advantage(career) -> pd.DataFrame:
         .sort_values("matches", ascending=False)
 
 
+def season_row(career, g: pd.DataFrame) -> dict:
+    """How these matches were scored: runs a wicket, run rate, sixes a match, the share of runs in boundaries, the average
+    first-innings total and how often the side batting first won."""
+    inn = career.innings[career.innings.match_id.isin(g.match_id)]
+    bat = career.batting[career.batting.match_id.isin(g.match_id) & career.batting.did_bat]
+    fi = first_innings(career, g.match_id)
+    decided = fi[fi.outcome.isin(["won", "lost"])]
+    runs, wkts, balls = inn.runs.sum(), inn.wickets.sum(), inn.balls.sum()
+    bdry = (4 * bat.fours + 6 * bat.sixes).sum()
+    return dict(matches=len(g), runs_per_wicket=runs / wkts if wkts else np.nan,
+                run_rate=runs / balls * 6 if balls else np.nan, sixes_per_match=bat.sixes.sum() / len(g),
+                boundary_pct=bdry / bat.runs.sum() * 100 if bat.runs.sum() else np.nan,
+                first_innings_avg=fi.runs.mean() if len(fi) else np.nan,
+                bat_first_win_pct=(decided.outcome == "won").mean() * 100 if len(decided) else np.nan)
+
+
 def by_season(career, section: str) -> pd.DataFrame:
     """Scoring in each season of one section."""
     m = career.matches[career.matches.section == section]
-    rows = []
-    for season, g in m.groupby("season"):
-        inn = career.innings[career.innings.match_id.isin(g.match_id)]
-        bat = career.batting[career.batting.match_id.isin(g.match_id) & career.batting.did_bat]
-        fi = first_innings(career, g.match_id)
-        decided = fi[fi.outcome.isin(["won", "lost"])]
-        runs, wkts, balls = inn.runs.sum(), inn.wickets.sum(), inn.balls.sum()
-        bdry = (4 * bat.fours + 6 * bat.sixes).sum()
-        rows.append(dict(season=season, matches=len(g), runs_per_wicket=runs / wkts if wkts else np.nan,
-                         run_rate=runs / balls * 6 if balls else np.nan, sixes_per_match=bat.sixes.sum() / len(g),
-                         boundary_pct=bdry / bat.runs.sum() * 100 if bat.runs.sum() else np.nan,
-                         first_innings_avg=fi.runs.mean() if len(fi) else np.nan,
-                         bat_first_win_pct=(decided.outcome == "won").mean() * 100 if len(decided) else np.nan))
+    rows = [dict(season=season, **season_row(career, g)) for season, g in m.groupby("season")]
     return pd.DataFrame(rows, columns=["season", "matches", "runs_per_wicket", "run_rate", "sixes_per_match", "boundary_pct",
                                        "first_innings_avg", "bat_first_win_pct"]).sort_values("season")
 

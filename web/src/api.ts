@@ -217,7 +217,7 @@ export type SectionBlock = {
   reach?: { player: string; needs: string; record: string; holder: string; now: string }[] | null;
   /** season projections (15 December): your players' runs and wickets at today's rate, while the season is under way */
   projections?: { season: string; note: string; rows: { player: string; what: string; so_far: number; matches: number; projected: number;
-    record: number; holder: string; beats: boolean }[] } | null;
+    record: number; holder: string; beats: boolean; section?: string }[] } | null;
   era?: { text: string; link: string } | null;
   lines_runs?: Three | null; lines_wickets?: Three | null;
   how_you_win: { first: { pct: string; won: number; decided: number }; second: { word: string; pct: string; won: number; decided: number }; extra: string;
@@ -225,12 +225,17 @@ export type SectionBlock = {
     recipe?: string } | null;
   /** round 9: the record since the last World Cup (or final) and who has each job; every job against the other sides' */
   since_cup?: SinceCupT | null; xray?: XRayT | null;
+  /** several competitions counted together (your rule of 23 December): which, as a title says them, the World Cup (or final) of each, and
+   *  any other era under way */
+  sections?: string[]; name?: string; since_cups?: (SinceCupT & { section: string })[] | null; more_eras?: { text: string; link: string }[];
   rivals: { rows: { opponent: string; played: number; record: string; win_pct: string; favourite: boolean; bogey: boolean; luck?: LuckMark | null }[];
     next: { team: string; note: string }[] } | null;
   trophies: { section: string; season: string; how: string; runners_up: string }[] | null;
-  records: { what: string; detail: string }[] | null;
+  records: { what: string; detail: string; section?: string }[] | null;
 };
 export type MyTeam = {
+  /** the season at the top: the formats played in it, and the ones ticked (none: every one) */
+  season_formats?: { all: string[]; on: string[] }; ticked?: string[];
   /** the parts still being worked out (a page sent before it's whole: server/progress.py) */
   working?: string[];
   teams: string[]; team: string; mine: boolean; asked?: string; datacheck?: string[]; missing: Record<string, string>; sections?: string[]; section?: string;
@@ -674,7 +679,7 @@ export type RecordsPage = {
 export type RankRow = { rank: number; player: string; team: string; rating: string; move: string; peak: string; peak_date: string;
   at_one: number; inns: number; series: number; how: string; mine: boolean };
 export type RankingsPage = {
-  choices: { section: string; matches: number }[]; ticked: string[]; section: string; tabs: string[]; tab: string;
+  choices: { section: string; matches: number }[]; ticked: string[]; section: string; tabs: string[]; tab: string; where?: string; one_only?: string;
   kinds: { id: string; label: string }[]; what: string; none?: string; rule?: string; combined?: boolean; latest?: string;
   seasons?: string[]; picked_seasons?: string[];
   rows?: RankRow[]; near?: { player: string; team: string; inns: number; rating: string; needs: string }[]; need?: number;
@@ -687,10 +692,10 @@ export type RankingsPage = {
   date?: string; first?: string; last?: string; ends?: { label: string; date: string }[]; race9?: GreatRaceT;
 };
 export type Plaque = { player: string; team: string; date: string; id: string; route: string; also: string; figures: string;
-  moments: { what: string; date: string; id: string }[]; mine: boolean };
+  moments: { what: string; date: string; id: string }[]; mine: boolean; section?: string };
 export type HallPage = {
   choices: { section: string; matches: number }[]; ticked: string[]; section: string; tabs: string[]; tab: string; seasons: string[]; season: string; picked_seasons?: string[];
-  none?: string; rule?: string; plaques?: Plaque[]; next?: { player: string; team: string; share: number; needs: string }[];
+  none?: string; rule?: string; plaques?: Plaque[]; next?: { player: string; team: string; share: number; needs: string; section?: string }[];
   bars?: { rows: SbsBar[] } & Explained; big?: GridT | null; note?: string; table?: NGrid;
   teams?: string[]; team?: string; events?: { date: string; year: number; kind: string; what: string; who: string; id: string | null; section: string }[];
 };
@@ -698,11 +703,15 @@ export type HallPage = {
 /** Insights (stage 3, server/insightspage.py): one competition at a time; each tab fills only its own part. */
 export type InsightSide = { title: string; none?: string; label?: string; value?: string; small?: string; note?: string };
 export type HomeRow = { label: string; section: string; home: number; away: number; other: number; home_text: string; away_text: string; other_text: string };
-export type SeasonChart = { label: string; id: string; dec: number; points: { season: string; v: number; text: string; matches: number }[] } & Three;
+export type SeasonChart = { usual?: number; label: string; id: string; dec: number; points: { season: string; v: number; text: string; matches: number }[] } & Three;
 /** One tile of the round-8 Insights tabs (server/insightspage.py _tile): lines, a table, the note under its ⓘ. */
 export type InfoTile = { title: string; lines: string[]; table: GridT | null; note: string; right: string; none: string; span: number };
 export type InsightsPage = {
   choices: { section: string; matches: number }[]; tabs: string[]; tab: string; options?: string[]; section?: string; none?: string;
+  /** the competitions counted, inside a sentence ("Tests and ODIs together"); why a tab is one competition at a time (empty when it isn't) */
+  where?: string; one_only?: string; seasons_note?: string;
+  /** Is this total enough? with several: `score` is a share (%) of the usual total, `means` what that is in runs in each */
+  several?: boolean; means?: NGrid;
   /** the round-8 tabs: first-innings lead, series momentum, rain games, prediction record */
   tiles?: InfoTile[];
   seasons?: string[]; season?: string; what?: string; score?: number; default?: number; multi?: boolean;
@@ -733,20 +742,21 @@ export type ArcRow = { player: string; team: string; what: string; seasons: numb
   verdict: "ahead" | "on" | "behind"; line: string };
 export type ArcTable = { title: string; sub: string; none?: string; rows: ArcRow[] };
 
-/** Analytics (stage 3, server/analyticspage.py): one competition and season; each tab fills only its own part. */
+/** Analytics (stage 3, server/analyticspage.py): any competitions together, and one season or all; each tab fills only its own
+ *  part. `where`: what's counted, inside a sentence; `least` is null with several, and `least_said` says each format's. */
 export type QuadPoint = { player: string; team: string; x: number; y: number; style: string };
 export type Quad = { points: QuadPoint[]; x_label: string; y_label: string; x_ref: number; y_ref: number; x_low: boolean; y_low: boolean;
   corners: string[] } & Three;
 export type AnalyticsPage = {
-  choices: { section: string; matches: number }[]; tabs: string[]; tab: string; section?: string; seasons?: string[]; season?: string; none?: string;
+  choices: { section: string; matches: number }[]; tabs: string[]; tab: string; section?: string; ticked?: string[]; where?: string; seasons?: string[]; season?: string; none?: string;
   rae?: { rows: SignedBar[] } & Three; rae_table?: NGrid; rae_none?: string;
-  bat?: NGrid | Quad; bowl?: NGrid | Quad; bat_none?: string; bowl_none?: string; note?: string; least?: number;
+  bat?: NGrid | Quad; bowl?: NGrid | Quad; bat_none?: string; bowl_none?: string; note?: string; least?: number | null; least_said?: string;
   wins?: { rows: SignedBar[]; reference: number } & Three; wins_none?: string;
   luck?: { rows: SignedBar[] } & Three; luck_none?: string;
   table?: NGrid; table_none?: string; leans?: NGrid; leans_none?: string; leans_head?: string;
   teams?: string[]; team?: string; winners?: Winners & { team: string; yours: boolean };
   boom?: Quad; boom_table?: NGrid; boom_none?: string; form?: NGrid; form_none?: string;
-  toss?: { verdict: string; line: string }; toss_none?: string; teams_table?: NGrid;
+  toss?: { verdict: string; line: string }; toss_none?: string; teams_table?: NGrid; comps_table?: NGrid;
   /** round 9: what usually happens after a slump or a purple patch, and who is in one now */
   after_slump?: SlumpsT;
 };
@@ -796,7 +806,7 @@ export type ComparePage = {
 /** Team leaders (stage 3, server/leaderteams.py). */
 export type TLRow = { player: string; share: string; value: number; matches: number; gone: boolean };
 export type TeamLeadersPage = {
-  choices: { section: string; matches: number }[]; section?: string; seasons?: string[]; season?: string; picked_seasons?: string[]; none?: string;
+  choices: { section: string; matches: number }[]; section?: string; ticked?: string[]; where?: string; seasons?: string[]; season?: string; picked_seasons?: string[]; none?: string;
   teams?: string[]; picked?: string[]; all?: boolean; note?: string;
   blocks?: { team: string; yours: boolean; runs: TLRow[]; wickets: TLRow[]; team_runs: number; team_wickets: number; matches: number; no_wickets?: string }[];
 };
@@ -830,7 +840,9 @@ type Tally = { played: number; won: number; lost: number; drawn: number; tied: n
 export type SinceCupT = Lines & { title: string; label: string; match: string; winner: string; played: number; record: Tally; win_pct: number | null; counted: number; ready: number; of: number;
   rows: (Tally & { opponent: string; last: string; last_id: string })[]; verdict: string; note: string;
   jobs: { job: string; side: "bat" | "bowl"; places: number; state: "settled" | "nearly" | "open" | "early"; word: string; share: number; of: number; tried: number; players: { player: string; games: number }[] }[] };
-export type XRayT = Lines & { section?: string; seasons: string[]; picked: string[]; shown: string[]; none: string; verdict?: string; white?: boolean;
+/** `comps`: the side's competitions, to tick on the tile; `several`: they're counted together, so averages and rates are a share (%) of the
+ *  usual in the same competitions and worth a share of the runs a side makes in a match. */
+export type XRayT = Lines & { section?: string; several?: boolean; comps?: string[]; seasons: string[]; picked: string[]; shown: string[]; none: string; verdict?: string; white?: boolean;
   rows: { job: string; side: "bat" | "bowl"; place: number; of: number; weak: boolean; average: number | null; rate: number | null; average_place: number | null; rate_place: number | null;
     usual_average: number | null; usual_rate: number | null; best_team: string; best_average: number | null; best_rate: number | null; rate_word: string; worth: number;
     who: { player: string; innings: number; average: number | null; rate: number | null }[]; dots: { team: string; worth: number }[] }[] };

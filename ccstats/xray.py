@@ -22,17 +22,57 @@ SEASONS = 2          # the last seasons it opens on
 WEAK = 2 / 3         # a place in the last third is a weak job
 
 
-def periods(career, section: str) -> tuple[list[str], list[str]]:
-    """(every season here, the latest first; the last SEASONS, which it opens on)."""
-    m = career.matches[career.matches.section == section]
-    s = sorted(map(str, m.season.unique()), reverse=True)
+def periods(career, section) -> tuple[list[str], list[str]]:
+    """(every season here, the latest first; the last SEASONS, which it opens on). Several competitions: April-to-March years."""
+    secs = [section] if isinstance(section, str) else list(section)
+    m = career.matches[career.matches.section.isin(secs)]
+    if len(secs) > 1:
+        from .togetherwhole import years
+        s = sorted(set(years(career, secs)), reverse=True)
+    else:
+        s = sorted(map(str, m.season.unique()), reverse=True)
     return s, s[:SEASONS]
+
+
+COLS = ["team", "job", "side", "average", "rate", "worth", "place", "of", "average_place", "rate_place", "innings", "matches"]
 
 
 def table(career, ids) -> pd.DataFrame:
     """One row per side and job: team, job, side ("bat"/"bowl"), average, rate (strike rate or economy), worth (runs a match
-    against the usual side), place, of, average_place, rate_place, innings, matches. Only sides with enough matches."""
-    cols = ["team", "job", "side", "average", "rate", "worth", "place", "of", "average_place", "rate_place", "innings", "matches"]
+    against the usual side), place, of, average_place, rate_place, innings, matches. Only sides with enough matches. Several
+    competitions: each side is set against the usual one of each competition it plays, then those are added up by its matches in
+    them, so average and rate are a share (%) of the usual in the same competitions (100 = usual) and worth a share (%) of the
+    runs a side makes in a match (attrs: several)."""
+    from .together import apart
+    parts = apart(career, ids)
+    if len(parts) <= 1:
+        return _one(career, ids)[COLS]
+    each = []
+    for _, own in parts:
+        d = _one(career, own)
+        inn = career.innings[career.innings.match_id.isin(set(own))]
+        per = inn.runs.sum() / max(2 * inn.match_id.nunique(), 1)            # what a side makes in a match there
+        if len(d) and per:
+            each.append(d.assign(w=d.worth / per * 100 * d.matches, due_a=d.o * d.R / d.O, due_r=d.b * d.R / d.B))
+    if not each:
+        return pd.DataFrame(columns=COLS)
+    d = pd.concat(each, ignore_index=True).groupby(["job", "side", "team"])[["w", "r", "b", "o", "due_a", "due_r", "innings", "matches"]].sum().reset_index()
+    d["worth"], d["average"], d["rate"] = d.w / d.matches, d.r / d.due_a.where(d.due_a > 0) * 100, d.r / d.due_r.where(d.due_r > 0) * 100
+    rows = []
+    for _, x in d.groupby("job"):
+        up = x.side.iloc[0] == "bat"
+        rows.append(x.assign(of=len(x), place=x.worth.round(6).rank(ascending=False, method="min").astype(int),
+                             average_place=x.average.round(4).rank(ascending=not up, method="min"), rate_place=x.rate.round(4).rank(ascending=not up, method="min")))
+    d = pd.concat(rows, ignore_index=True)
+    d["_j"] = d.job.map({j: i for i, j in enumerate(J.JOBS)})
+    d = d.sort_values(["_j", "place", "team"]).reset_index(drop=True)
+    d.attrs.update(kind="several", sides=d.team.nunique(), several=True)
+    return d[COLS]
+
+
+def _one(career, ids) -> pd.DataFrame:
+    """`table` for one competition, with the sums it's made from (r, b, o: the side's runs, balls and times out; R, B, O: everybody's)."""
+    cols = [*COLS, "r", "b", "o", "R", "B", "O"]
     ids = set(ids)
     m = career.matches[career.matches.match_id.isin(ids)]
     if m.empty:
@@ -61,7 +101,7 @@ def table(career, ids) -> pd.DataFrame:
                 worth = sign * ((x.r - x.b * R / B) - (x.o - x.b * O / B) * COST[kind]) / x.n
             avg, rate = x.r / x.o.replace(0, np.nan), x.r / x.b.replace(0, np.nan) * (100 if side == "bat" else 6)
             up = side == "bat"
-            x = x.assign(job=job, side=side, average=avg, rate=rate, worth=worth, matches=x.n, of=len(x),
+            x = x.assign(job=job, side=side, average=avg, rate=rate, worth=worth, matches=x.n, of=len(x), R=R, B=B, O=O,
                          place=worth.round(6).rank(ascending=False, method="min").astype(int),
                          average_place=avg.round(4).rank(ascending=not up, method="min"), rate_place=rate.round(4).rank(ascending=not up, method="min"))
             rows.append(x)
@@ -70,7 +110,7 @@ def table(career, ids) -> pd.DataFrame:
     d = pd.concat(rows, ignore_index=True)
     d["_j"] = d.job.map({j: i for i, j in enumerate(J.JOBS)})
     d = d.sort_values(["_j", "place", "team"]).reset_index(drop=True)
-    d.attrs.update(kind=kind, sides=len(sides))
+    d.attrs.update(kind=kind, sides=len(sides), several=False)
     return d[cols]
 
 

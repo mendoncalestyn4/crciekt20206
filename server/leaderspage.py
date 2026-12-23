@@ -22,7 +22,7 @@ from . import round9 as R9
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
-from .teampage import choices, fmt, seasons_said, secs_of, table, ticked_seasons
+from .teampage import called, choices, fmt, seasons_said, secs_of, table, ticked_seasons
 from ccstats.stats import signed_pct
 from ccstats.stats import signed_whole
 from ccstats.stats import num
@@ -572,27 +572,29 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
     every = [c["section"] for c in ch]
     tab = q.get("tab") if q.get("tab") in RANK_TABS else RANK_TABS[0]
     asked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
-    # several competitions mean something on Players and on runs and wickets; the history and team ratings are one at a
-    # time (your rule: ratings are never combined)
-    ticked = asked if tab in (RANK_TABS[0], RANK_TABS[3]) else asked[:1]
+    # any competitions together (the owner's rule of 23 December); only the team ratings stay one at a time: a side is rated by
+    # who it beat in that competition, and being strong in Tests says nothing of T20s
+    ticked = asked[:1] if tab == RANK_TABS[2] else asked
     what = q.get("what") if q.get("what") in RANK_KINDS else "batting"
     if tab == RANK_TABS[2]:
         what = "batting"
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
-                section="|".join(ticked), tabs=RANK_TABS, tab=tab, kinds=[dict(id=k, label=v) for k, v in RANK_KINDS.items()],
+                section="|".join(ticked), where=called(career, ticked), one_only=("One competition at a time: a side's rating comes from whom it beat there, and Tests say nothing of T20s." if tab == RANK_TABS[2] else ""),
+                tabs=RANK_TABS, tab=tab, kinds=[dict(id=k, label=v) for k, v in RANK_KINDS.items()],
                 what=what)
     if tab == RANK_TABS[0]:
         body = kept(career, ("rank_players", tuple(ticked), what), lambda: _rank_players(career, ticked, what, mine))
     elif tab == RANK_TABS[1]:
         picked = tuple(x for x in str(q.get("players", "")).split("|") if x)
-        body = kept(career, ("rank_history", ticked[0], what, picked), lambda: _rank_history(career, ticked[0], what, picked))
+        body = kept(career, ("rank_history", tuple(ticked), what, picked),
+                    lambda: _rank_history(career, ticked[0], what, picked) if len(ticked) == 1 else _rank_history_together(career, ticked, what, picked))
     elif tab == RANK_TABS[2]:
         teams = tuple(x for x in str(q.get("teams", "")).split("|") if x)
         body = kept(career, ("rank_teams", ticked[0], teams, q.get("team", ""), tuple(mine)),
                     lambda: _rank_teams(career, ticked[0], teams, q.get("team", ""), mine))
     elif tab == RANK_TABS[4]:                 # round 9: the run-scorers (or wicket-takers) overtaking each other
-        body = dict(race9=kept(career, ("rank_great_race", ticked[0], what == "bowling", q.get("team", ""), tuple(mine)),
-                               lambda: R9.great_race(career, ticked[0], "wickets" if what == "bowling" else "runs", q.get("team", ""), mine)))
+        body = dict(race9=kept(career, ("rank_great_race", tuple(ticked), what == "bowling", q.get("team", ""), tuple(mine)),
+                               lambda: R9.great_race(career, ticked, "wickets" if what == "bowling" else "runs", q.get("team", ""), mine)))
     else:
         body = kept(career, ("rank_totals", tuple(ticked), q.get("date", ""), q.get("seasons", ""), tuple(mine)),
                     lambda: _rank_totals(career, ticked, q.get("date", ""), mine, q.get("seasons", "")))
@@ -701,6 +703,38 @@ def _rank_history(career, sec, what, picked) -> dict:
                           num=[3])
     out["reigns"]["note"] = ("A reign is counted in matches played in the competition while they were top (level at the "
                              "top: both count).")
+    return out
+
+
+def _rank_history_together(career, ticked, what, picked) -> dict:
+    """The rankings history of several competitions together: each player's rating there is their rating in each, weighed by their
+    innings in it, as on the Players tab."""
+    from ccstats import ranking as RK
+    where, word = called(career, ticked), RANK_KINDS[what].lower()
+    now = kept(career, ("rank_combined", tuple(ticked), what), lambda: RK.combined(career, ticked, what))
+    follow = [p for p in picked][:6] or list(now.player.head(5))
+    h = RK.run_together(career, ticked, what, follow)
+    if not h["players"]:
+        return dict(none=f"Nobody has been ranked in {where} yet, so there's no rankings history.")
+    known = set(h["players"])
+    every = list(dict.fromkeys(list(now.player) + h["players"]))
+    players = [p for p in follow if p in known]
+    if not players:
+        players = every[:5]
+        h = RK.run_together(career, ticked, what, players)
+    lines = [dict(player=p, points=[dict(date=f"{d:%Y-%m-%d}", rating=round(float(r), 2), rank=int(k)) for d, r, k in h["lines"][p]]) for p in players]
+    out = dict(players=every, picked=players, lines=lines,
+               **SG.lines(f"The {word} rating of the players picked after every match day in {where} they were ranked: their rating in each competition, by their innings in it.",
+                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}" for p in lines if p["points"]),
+                          "Shows who is rising and who is falling, match day by match day, over every format they play.", best_label="From first to now"))
+    peaks = h["peaks"].head(10)
+    out["peaks"] = dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2), text=f"{r.rating:.2f}", sub=f"{r.date:%b %Y}", hi=False) for r in peaks.itertuples()],
+                        **SG.lines(f"The highest {word} rating each player reached in {where}, and when.",
+                                   f"{peaks.player.iloc[0]}, {peaks.rating.iloc[0]:.2f} on {peaks.date.iloc[0]:%d %b %Y}",
+                                   "Who reached the greatest heights, not just who is on top today.", best_label="The highest ever"))
+    out["reigns"] = table(["No. 1", "From", "To", "Matches at No. 1"],
+                          [[" & ".join(x["players"]), f"{x['start']:%d %b %Y}", f"{x['to']:%d %b %Y}", x["matches"]] for x in h["reigns"][::-1]], num=[3])
+    out["reigns"]["note"] = "A reign is counted in matches played in any of these competitions while they were top (level at the top: both count)."
     return out
 
 
@@ -869,7 +903,7 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
     every = [c["section"] for c in ch]
     tab = q.get("tab") if q.get("tab") in HALL_TABS else HALL_TABS[0]
     asked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
-    ticked = asked[:1] if tab == HALL_TABS[0] else asked   # inductions are each competition's own (answer 23)
+    ticked = asked           # (inductions are each competition's own, answer 23: several ticked show each one's together)
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
@@ -880,9 +914,9 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked, section="|".join(ticked),
                 tabs=HALL_TABS, tab=tab, seasons=seasons, season=season, picked_seasons=picked)
     ids = tuple(sorted(Scope(sections=ticked, seasons=picked).match_ids(m)))
-    where = " + ".join(ticked) + (f" {season}" if season else "")
+    where = called(career, ticked) + (f" {season}" if season else "")
     if tab == HALL_TABS[0]:
-        body = kept(career, ("hall_ind", ticked[0], tuple(mine)), lambda: _inducted(career, ticked[0], mine))
+        body = kept(career, ("hall_ind", tuple(ticked), tuple(mine)), lambda: _inducted(career, ticked, mine))
     elif tab == HALL_TABS[1]:
         body = kept(career, ("hall_pom", ids), lambda: _pom(career, ids, where))
     elif tab == HALL_TABS[2]:
@@ -894,33 +928,47 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
     return SG.clean({**head, **body})
 
 
-def _inducted(career, sec, mine) -> dict:
+def _inducted(career, ticked, mine) -> dict:
+    """Every induction in these competitions, the newest first, and who is next in: each competition has its own Hall of fame, so
+    with several ticked a plaque says which."""
     from ccstats import hall as H
-    kind = H.kind_of(career, sec)
-    ind = H.inductions(career, sec)
-    nxt = H.next_in(career, sec)
-    rule = ("Inducted on the day a player first reaches, in this competition: "
-            + "; ".join(label for label, _ in H.routes(kind)) + ". Each competition has its own Hall of fame, the bar "
+    several = len(ticked) > 1
+    routes = {H.kind_of(career, s): "; ".join(label for label, _ in H.routes(H.kind_of(career, s))) for s in ticked}
+    rule = ("Inducted on the day a player first reaches, in " + ("one competition: " + ". ".join(
+                f"{dict(t20='T20s', one='One-day', multi='Tests and first-class')[k]}: {v}" for k, v in routes.items() if k in ("t20", "one", "multi")) if several else
+                "this competition: " + next(iter(routes.values())))
+            + ". Each competition has its own Hall of fame, the bar "
             "growing with the length of game (T20 1,500 runs, 75 wickets or 10 Player of the Match awards; one-day 2,500 "
             "runs or 100 wickets; Tests and first-class 4,000 runs or 150 wickets; all-rounders 1,000 runs and 50 wickets).")
-    plaques, job = [], WF.jobs(career, sec)
-    for r in ind.iloc[::-1].itertuples():   # the newest first
-        pl = H.plaque(career, sec, r.player, bowler_first="wickets" in r.route and "runs" not in r.route)
-        figs = [counted(r.matches, "match")]
-        does = job.get(r.player, "both") if "runs and" not in r.route else "both"       # (in their own terms: a bowler by wickets)
-        if r.runs and does != "bowl":
-            figs.append(counted(r.runs, "run") + (f" at {fmt(pl['average'], 2)}" if pl["average"] is not None else ""))
-        if r.wickets and does != "bat":
-            figs.append(counted(r.wickets, "wicket") + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
-        if r.pom:
-            figs.append(f"{int(r.pom)} Player of the Match")
-        plaques.append(dict(player=r.player, team=r.team, date=f"{r.date:%d %b %Y}", id=r.match_id, route=r.route,
-                            also=r.also, figures=" · ".join(figs),
-                            moments=[dict(what=x["what"], date=f"{x['date']:%d %b %Y}", id=x["id"]) for x in pl["moments"]],
-                            mine=r.team in set(mine)))
+    plaques, nxt = [], []
+    for sec in ticked:
+        job = WF.jobs(career, sec)
+        for r in H.inductions(career, sec).itertuples():
+            pl = H.plaque(career, sec, r.player, bowler_first="wickets" in r.route and "runs" not in r.route)
+            figs = [counted(r.matches, "match")]
+            does = job.get(r.player, "both") if "runs and" not in r.route else "both"       # (in their own terms: a bowler by wickets)
+            if r.runs and does != "bowl":
+                figs.append(counted(r.runs, "run") + (f" at {fmt(pl['average'], 2)}" if pl["average"] is not None else ""))
+            if r.wickets and does != "bat":
+                figs.append(counted(r.wickets, "wicket") + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
+            if r.pom:
+                figs.append(f"{int(r.pom)} Player of the Match")
+            plaques.append(dict(player=r.player, team=r.team, date=f"{r.date:%d %b %Y}", id=r.match_id, route=r.route, on=r.date,
+                                also=r.also, figures=" · ".join(figs), section=sec if several else "",
+                                moments=[dict(what=x["what"], date=f"{x['date']:%d %b %Y}", id=x["id"]) for x in pl["moments"]],
+                                mine=r.team in set(mine)))
+        nxt += [dict(player=r.player, team=r.team, share=round(float(r.share) * 100), needs=r.needs, section=sec if several else "") for r in H.next_in(career, sec).itertuples()]
+    plaques = plaques[::-1] if not several else sorted(plaques, key=lambda x: x["on"], reverse=True)
+    for x in plaques:
+        del x["on"]
+    many = len(plaques)
+    if several and many > 90:           # (every competition of a long career together: the newest)
+        plaques = plaques[:90]
+        rule += f" The 90 newest of {many} are here."
+    if several:
+        nxt = sorted(nxt, key=lambda r: (-r["share"], r["player"]))[:30]
     return dict(rule=rule, plaques=plaques,
-                none="" if plaques else f"Nobody has been inducted in {sec} yet: the players closest are below.",
-                next=[dict(player=r.player, team=r.team, share=round(float(r.share) * 100), needs=r.needs) for r in nxt.itertuples()])
+                none="" if plaques else f"Nobody has been inducted in {called(career, ticked)} yet: the players closest are below.", next=nxt)
 
 
 def _pom(career, ids, where) -> dict:
@@ -970,20 +1018,25 @@ def _duos(career, ids, where, mine) -> dict:
 
 def _all_round(career, ids, ticked, where) -> dict:
     from ccstats import extras as E
-    m = career.matches
-    parts = [E.all_round_matches(career, [i for i in ids if i in set(m[m.section == s].match_id)]) for s in ticked]
-    parts = [x for x in parts if len(x)]
+    from ccstats import together as TG
+    several = len(ticked) > 1
+    parts = []
+    for sec, own in TG.apart(career, ids):
+        x = E.all_round_matches(career, own, top=10 ** 6)
+        if len(x):
+            parts.append(x.assign(section=sec, share=x.score.rank(method="max", ascending=False) / len(x), worth=x.attrs.get("wicket_value", 0)))
     if not parts:
         return dict(none="Nobody has both scored runs and taken wickets in the same match here yet.")
-    ar = pd.concat(parts, ignore_index=True).sort_values(["score", "date"], ascending=[False, True]).head(12)
-    wv = {s: x.attrs.get("wicket_value", 0) for s, x in zip(ticked, parts)}
+    every = pd.concat(parts, ignore_index=True)
+    # (several competitions: the rarest first, so a T20's best isn't ranked under a Test's for being shorter)
+    ar = every.sort_values(["share", "score", "date"] if several else ["score", "date"], ascending=[True, False, True] if several else [False, True]).head(12)
     a0 = ar.iloc[0]
-    worth = "; ".join(f"{fmt(v, 1)} in {s}" for s, v in wv.items())
-    return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({r.date:%d %b %Y})", team=r.team, value=round(float(r.score)),
-                                     text=r.figures, sub="won" if r.won else "", hi=False, id=r.match_id) for r in ar.itertuples()],
+    worth = "; ".join(f"{fmt(x.worth.iloc[0], 1)} in {x.section.iloc[0]}" for x in parts[:6]) + ("; ..." if len(parts) > 6 else "")
+    return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({r.date:%d %b %Y})", team=r.team, value=round(-np.log10(r.share), 2) if several else round(float(r.score)),
+                                     text=r.figures, sub=(f"{r.section} · {TG.one_in(r.share)}" + (" · won" if r.won else "")) if several else "won" if r.won else "", hi=False, id=r.match_id) for r in ar.itertuples()],
                           **SG.lines(f"The best all-round games in {where}: runs and wickets in the same match, each wicket "
-                                     "worth the competition's runs per wicket.",
-                                     f"{a0.player} v {a0.against}, {a0.figures}, a match score of {a0.score:.0f}",
+                                     "worth the competition's runs per wicket." + (" The rarest first, each in its own competition: 1 in 500 is the best of 500 games like it there." if several else ""),
+                                     f"{a0.player} v {a0.against}, {a0.figures}, " + (f"{TG.one_in(a0.share)} in {a0.section}" if several else f"a match score of {a0.score:.0f}"),
                                      f"Ranks the best all-round games. Each wicket counts as the average runs per wicket "
                                      f"({worth}), so runs and wickets can be added up. Only players who both scored and "
                                      "took a wicket in the match are listed.", best_label="The best")))

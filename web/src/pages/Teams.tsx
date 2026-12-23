@@ -257,7 +257,7 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
       <GridTile g={b.follow_on} title="Follow-on and declarations" sub="what happened next" span={12} none="No follow-ons or declarations yet." keep={keep} missing={m.follow_on} /></>}
   </>;
   if (tab === "Squad") return <>
-    {b.xray ? b.xray.map((x) => <XRayTile key={x.section} x={x} team={team} section={x.section ?? ""} />) : m.xray && <Tile span={12} title="Team X-ray"><Missing why={m.xray} /></Tile>}
+    {b.xray ? b.xray.map((x) => <XRayTile key={x.section} x={x} team={team} />) : m.xray && <Tile span={12} title="Team X-ray"><Missing why={m.xray} /></Tile>}
     <GridTile g={b.best_xi} title="Best XI" span={12} keep={keep} missing={m.best_xi} />
     <GridTile g={b.by_innings_bat} title="Batting innings by innings" span={12} keep={keep} missing={m.by_innings_bat} />
     <GridTile g={b.by_innings_bowl} title="Bowling innings by innings" span={12} keep={keep} missing={m.by_innings_bowl} />
