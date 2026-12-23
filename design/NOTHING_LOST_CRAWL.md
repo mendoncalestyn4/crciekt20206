@@ -2,8 +2,9 @@
 
 Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on the test career, 652 lines of design/INVENTORY.md that are words (not the old test career's numbers) looked for.
 
-- **Found on the new site in the same words (or all their words on one page): 564.** These are the baseline: the weekly run fails if any of them goes missing.
-- **Not found word for word: 88.** Each is listed below with its hand tick from the stage checklists (where it moved, or why it went with your yes); these are read again at the switch-over.
+- **Found on the new site in the same words (or all their words on one page): 561.** These are the baseline: the weekly run fails if any of them goes missing.
+  (564 until 24 December: three sentences were replaced on purpose by the picks of round 9, listed below with what stands in their place.)
+- **Not found word for word: 91.** Each is listed below with its hand tick from the stage checklists (where it moved, or why it went with your yes); these are read again at the switch-over.
 
 ## Analytics (4)
 
@@ -71,8 +72,9 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 - *markdown* **📰 Headlines** · hundreds, five-fors, collapses, titles and new records from your 10 most recent matches — ✓ My team · Whole career · Headlines
 - *subheader* Sections — ✓ Seasons · Competitions · Every competition in this career (added 13 November, with its parity test)
 
-## Opponent preview (6)
+## Opponent preview (7)
 
+- *caption* Built in steps: the Elo chance first, then small nudges for recent form, head to head and home ground, each capped so no single one can swing it far. — ✓ Teams · Opponent preview · The predicted result: the same steps, now with the two elevens among them (B1, 23 December), each "only as far as" it has proved right
 - *markdown* **England's key players in these games** — ✓ Teams · Opponent preview · Head to head tab
 - *markdown* **Sri Lanka's key players in these games** — ✓ Teams · Opponent preview · Head to head tab
 - *markdown* **Sri Lanka's bowlers v your batters** — ✓ Teams · Opponent preview · Head to head tab
@@ -80,8 +82,9 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 - *markdown* **Your bowlers v Sri Lanka's batters** — ✓ Teams · Opponent preview · Head to head tab
 - *caption* 🎯 Best weapon: J Archer, 1 time v D Fernando. — ✓ Teams · Opponent preview · Head to head tab
 
-## Player stories (5)
+## Player stories (6)
 
+- *caption* Nobody yet: only possible in two-innings matches. — ✓ Players · Player stories · Quirks: the Pairs box isn't shown where a side bats once; where it is, the ⓘ says it
 - *markdown* **Milestone watch** · close to a round number in ODIs (all seasons)
 - *caption* Nobody has 3+ 4-wicket hauls yet.
 - *markdown* **One-man shows** · biggest share of the team's total in one innings
@@ -138,8 +141,9 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 - *markdown* Pick a section and a stat. The left chart ranks players on that one stat; the right chart shows where every qualifying player sits.
 - *toggle* Combine sections
 
-## Team planner (6)
+## Team planner (7)
 
+- *caption* Small samples: a good game or two can put someone here, so treat it as a nudge. — ✓ Teams · Planner · Knocking on the door, made again (B10): short records are pulled towards the usual, and each card says how many matches it rests on
 - *markdown* ✅ **England are through** on points alone. — ✓ Teams · Team planner · Qualification tab
 - *markdown* **Suggested top 7** — ✓ Teams · Team planner · Batting order: the top seven, picked from where each does best against the average there
 - *caption* Each slot goes to the player who beats the average batter there by most (2+ innings there). — ✓ Teams · Team planner · Batting order: the top seven, picked from where each does best against the average there
