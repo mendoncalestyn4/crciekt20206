@@ -188,7 +188,7 @@ def pairs(appear: pd.DataFrame, keep_apart: list | None = None) -> pd.DataFrame:
             sure = False
             w += "; not joined by itself: one never took a wicket, the other took plenty"
         rows.append(dict(other=other, keep=keep, team=", ".join(sorted(shared)) if shared else
-                         f"{', '.join(sorted(teams_of[other]))} → {', '.join(sorted(teams_of[keep]))}", why=w,
+                         f"{', '.join(sorted(teams_of[other]))} → {', '.join(sorted(teams_of[keep]))}", why=w,
                          other_matches=int(tot.matches[other]), keep_matches=int(tot.matches[keep]),
                          other_runs=int(tot.runs[other]), keep_runs=int(tot.runs[keep]),
                          other_wickets=int(tot.wickets[other]), keep_wickets=int(tot.wickets[keep]),

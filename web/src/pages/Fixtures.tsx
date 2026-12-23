@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type GridT, type CalMonth, type Outcome, post } from "../api";
-import { Explain, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
+import { Drop, Explain, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
 import { MonthGrid } from "../kit/calendar";
 import { DatePick, dayAfter, endOfNextMonth, firstOf } from "../kit/datepick";
 import { EChart } from "../kit/EChart";
 import { look, ts } from "../kit/look";
+import { Even, widest } from "../kit/even";
 import { Grid, Md, WordIn } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -54,7 +55,7 @@ type SeriesBody = { none: string;
     top_bat: [string, string, number][]; top_bowl: [string, string, number][]; bits: string; records: string[]; milestones: string[];
     matches: { id: string; date: string }[]; review: Review }[];
   predictions?: (Three & { table: GridT; summary: string; bars: { label: string; value: number; n: number }[] }) | null };
-type Cal = { none?: string; seasons: { key: string; label: string }[]; season: string; today: string; grid: CalMonth[]; caption?: string } & Three;
+type Cal = { options?: string[]; ticked?: string[]; none?: string; seasons: { key: string; label: string }[]; season: string; today: string; grid: CalMonth[]; caption?: string } & Three;
 type Wtc = { none?: string; title?: string; left?: string; table?: GridT; line?: string; caption?: string };
 type Miles = { none?: string; title?: string; table?: GridT; caption?: string };
 type Goal = Record<string, string | number>;
@@ -79,7 +80,7 @@ export function Fixtures() {
   const go = useNavigate();
   const qc = useQueryClient();
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
-  const want = { team: params.get("team") ?? "", tab: params.get("tab") ?? "", season: params.get("season") ?? "" };
+  const want = { team: params.get("team") ?? "", tab: params.get("tab") ?? "", season: params.get("season") ?? "", section: params.get("section") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["fixtures", qs, career?.name], enabled: Boolean(career), retry: false,
     queryFn: () => get<Page>(`/api/fixtures?${qs}`) });
@@ -87,8 +88,8 @@ export function Fixtures() {
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const d = q.data;
   const set = (changes: Record<string, string>) => {
-    const next: Record<string, string> = { team: d?.team ?? want.team, tab: d && d.tab !== d.tabs[0] ? d.tab : "", season: want.season, ...changes };
-    if ("team" in changes || "tab" in changes) next.season = changes.season ?? "";
+    const next: Record<string, string> = { team: d?.team ?? want.team, tab: d && d.tab !== d.tabs[0] ? d.tab : "", season: want.season, section: want.section, ...changes };
+    if ("team" in changes || "tab" in changes) Object.assign(next, { season: changes.season ?? "", section: changes.section ?? "" });
     if (nation) next.nation = nation;
     setSaid(null);
     go(`/fixtures?${new URLSearchParams(Object.entries(next).filter(([, v]) => Boolean(v))).toString()}`);
@@ -112,7 +113,7 @@ export function Fixtures() {
           <div className="plain">Add your schedule once. Every match ticks itself off when the game saves its scorecard, and the series
             chances, WTC race, milestones and goals update with it.</div>
           {d.none ? <div className="plain" style={{ marginTop: 10 }}><Md s={d.none} /> <Link to={`/settings${keep}`}>Settings</Link></div> :
-            <div className="drops"><Pick label="Schedule for" value={d.team} options={d.teams} set={(v) => set({ team: v, tab: d.tab === d.tabs[0] ? "" : d.tab })} /></div>}
+            <div className="drops"><Pick label="Schedule for" value={d.team} options={d.teams} set={(v) => set({ team: v, tab: d.tab === d.tabs[0] ? "" : d.tab, section: "" })} /></div>}
           {!d.none && <div className="note">Your teams only: every other team's matches come from the scorecards by themselves.</div>}
         </Tile>
         {!d.none && <>
@@ -173,12 +174,13 @@ function History({ d, run, busy, all }: { d: Page; run: Run; busy: boolean; all?
 function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep: string; run: Run; busy: boolean; go: (tab: string) => void }) {
   const team = d.team;
   const badges = (b.rows ?? []).map((x) => x.badge).filter((x): x is string => Boolean(x));   // every badge in the table
+  const results = widest((b.rows ?? []).map((x) => x.result ?? ""));
   const opps = (b.rows ?? []).map((x) => x.opponent ?? ""), away = opps.some(Boolean);      // (only a tournament's matches say who they're against: a series says it in its name)
   if (b.empty) return <>
     <Tile span={12}><Missing why={b.empty} /></Tile>
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} />
     <Tile span={12} title="How to add your schedule" note={<p>The steps for putting your season in: once it's in, nothing else needs doing; matches tick themselves off as the scorecards arrive.</p>}><div className="plain howto"><Md s={d.how_to.replace("**How to add your schedule**\n", "")} /></div>
-      <div className="field"><button className="btn" onClick={() => go("Add matches")}>Add matches →</button></div></Tile>
+      <div className="field"><button className="btn" onClick={() => go("Add matches")}>Add matches →</button></div></Tile>
   </>;
   return <>
     {b.info && <Tile span={12}><div className="plain"><Md s={b.info} /></div></Tile>}
@@ -199,7 +201,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
       {b.next.battles && b.next.battles.length > 0 && <div className="plain">⚔️ Key battles: <T>{b.next.battles.join("; ") + "."}</T></div>}
       {b.next.last && <div className="plain"><LastLine l={b.next.last} /></div>}
       {b.next.note && <div className="plain">📝 <b>Your note:</b> {b.next.note}</div>}
-      {b.next.preview && <div className="field"><Link className="btn" to={previewUrl(b.next.preview, keep)}>Full preview of {b.next.opponent} →</Link></div>}
+      {b.next.preview && <div className="field"><Link className="btn" to={previewUrl(b.next.preview, keep)}>Full preview of {b.next.opponent} →</Link></div>}
     </Tile>}
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} span={b.next ? 5 : 12} />
     {b.missing_warn && <Tile span={12}><div className="saidbad">{b.missing_warn}</div></Tile>}
@@ -218,7 +220,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
               {r.chance.icon} {r.chance.win}% · {r.chance.level}</span>}</td>
             <td>{r.form && r.form.length > 0 && <Lamps seq={r.form} />}{r.rivalry && <span title={r.rivalry.tip}> {r.rivalry.icon}</span>}
               {r.last && <LastLine l={r.last} />}</td>
-            <td>{r.id ? <MatchLink id={r.id}>{r.result}</MatchLink> : r.result}</td>
+            <td><Even w={results}>{r.id ? <MatchLink id={r.id}>{r.result}</MatchLink> : <span>{r.result}</span>}</Even></td>
           </tr>))}</tbody></table></div>
       {b.caption && <div className="note">{b.caption}</div>}
     </Tile>}
@@ -241,7 +243,7 @@ function PreviewAnyTile({ p, keep, span = 12 }: { p: PreviewAny; keep: string; s
           set={(v) => { setOpp(v); setFmt(""); }} />
         <Pick label="Format" value={f} options={p.formats} set={(v) => { setOpp(o); setFmt(v); }} />
       </div>
-      {link && <div className="field"><Link className="btn" to={previewUrl(link, keep)}>Preview →</Link></div>}
+      {link && <div className="field"><Link className="btn" to={previewUrl(link, keep)}>Preview →</Link></div>}
     </Tile>
   );
 }
@@ -570,7 +572,7 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
             {s.think.length > 0 && <><b>Think again:</b> <T>{s.think.join(", ") + "."}</T></>}</div>}
           {s.nobody && <div className="note">Nobody in your squad stands out against them either way yet.</div>}
           <ExtrasBox d={d} s={s} x={s.extras} run={run} busy={busy} />
-          <div className="field"><Link className="btn" to={previewUrl(s.preview, keep)}>Full preview of {s.opponent} →</Link></div>
+          <div className="field"><Link className="btn" to={previewUrl(s.preview, keep)}>Full preview of {s.opponent} →</Link></div>
         </Open>
       </Tile>))}
     {b.done.length > 0 && <Tile span={12} title="Series reports" note={<><p>Every finished series in your schedule: the result, the forecast made before it started, the Player of the Series (most impact over the series: runs, plus each wicket worth the competition's runs per wicket), the top run-scorers and wicket-takers, records and milestones, and a review of your players (who to use more, keep or think about dropping).</p>{b.forecasts ? <p>{b.forecasts.replace(/\*\*/g, "")}</p> : null}</>}>
@@ -629,7 +631,8 @@ function CalTab({ b, keep, set }: { b: Cal; keep: string; set: (c: Record<string
   if (b.none) return <Tile span={12}><Missing why={b.none} /></Tile>;
   return (
     <Tile span={12} title="The season" note={<><p>Your season as a calendar, month by month: each day with a match shows the opponent and the result (or that it's still to come). Click a played match for its scorecard. Pick another season above.</p>{b.caption ? <p>{b.caption}</p> : null}</>}>
-      <div className="drops one"><Pick label="Season" value={b.season} options={b.seasons.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ season: v })} /></div>
+      <div className="drops"><Pick label="Season" value={b.season} options={b.seasons.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ season: v })} />
+        {b.options && b.options.length > 1 && <Drop label="Competition" all={b.options} on={b.ticked ?? []} set={(v) => set({ section: v.join("|") })} keepOne />}</div>
       <div className="cms" data-chart>{b.grid.map((mo) => <MonthGrid key={mo.key} mo={mo} keep={keep} today={b.today} />)}</div>
       {b.caption && <div className="note">{b.caption}</div>}
       {b.best && <Explain {...three(b)} />}

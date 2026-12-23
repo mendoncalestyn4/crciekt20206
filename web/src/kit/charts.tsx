@@ -7,6 +7,7 @@ import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
 import { cssRect } from "../zoom";
+import { poss } from "../notes/common";
 
 export const alpha = (hex: string, a: number) => {
   const h = hex.replace("#", "");
@@ -293,8 +294,8 @@ export function StrengthDots({ rows, lanes, height = 360, who }: { rows: Strengt
     // the axis's name, as long as the chart has room for (found on the owner's save: the long one ran past a narrow
     // chart's edges); about 7.5px a letter at this size
     const them = who ?? "you", axisName = [
-      who ? `← rated below ${who}   ·   their rating minus ${who}'s   ·   above ${who} →` : "← rated below you   ·   their rating minus yours   ·   above you →",
-      `← rated below ${them}   ·   above ${them} →`, "← below   ·   above →"].find((s) => s.length * 7.5 <= Math.max(w, 300) - G.left - G.right) ?? "← below · above →";
+      who ? `← rated below ${who}   ·   their rating minus ${poss(who)}   ·   above ${who} →` : "← rated below you   ·   their rating minus yours   ·   above you →",
+      `← rated below ${them}   ·   above ${them} →`, "← below   ·   above →"].find((s) => s.length * 7.5 <= Math.max(w, 300) - G.left - G.right) ?? "← below · above →";
     const pts = [...rows].sort((a, b) => a.gap - b.gap).map((x) => {
       const y0 = lanes.indexOf(x.section), tries = spots.map((o) => ({ x: x.gap, y: y0 + o }));
       const room = (p: { x: number; y: number }) => Math.min(Infinity, ...placed.map((q) => dist(q, p)));

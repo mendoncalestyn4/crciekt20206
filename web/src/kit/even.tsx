@@ -15,7 +15,8 @@ export function widest(texts: string[], font = "Inter"): string {
   return best;
 }
 
-/** `w`: the widest text of the column (`widest`), in the same type as what's inside. */
+/** `w`: the widest text of the column (`widest`), in the same type as what's inside. (All that's inside is one piece: names and the words between
+ *  them stood on a line each, "G Clarke / & / N Charles / (West Indies)", found on 23 December in the best stands.) */
 export function Even({ w, className = "", style, children }: { w: string; className?: string; style?: CSSProperties; children: ReactNode }) {
-  return <span className={`evn ${className}`.trim()} style={style} data-w={w}>{children}</span>;
+  return <span className={`evn ${className}`.trim()} style={style} data-w={w}><span>{children}</span></span>;
 }

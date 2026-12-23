@@ -10,6 +10,7 @@ import { useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { useTheme } from "../theme";
 import * as N9 from "../notes/round9";
+import { poss } from "../notes/common";
 import { Drop, Explain, Logo, Luck, MatchLink, Missing, Num, PName, three, Tile } from "./base";
 import { useWidth } from "./charts";
 import { inkOn, under } from "./measure";
@@ -100,7 +101,7 @@ export function SinceCup({ s, team, section }: { s: SinceCupT; team: string; sec
           <div className="sj" key={j.job}><span className="pn" style={{ fontSize: 27 }}>{j.job}</span>
             <span className="sj-p">{j.players.map((p, i) => <span key={p.player}>{i ? " and " : ""}<PName p={p.player} px={18} /> <small>{p.games} of {j.of}</small></span>)}</span>
             <span className={`sj-s ${j.state}`} title={`${plural(j.tried, "player")} tried since then. Settled: the same ${j.places === 1 ? "player" : "two"} in at least 7 of the last 10; nearly: 5 or 6.`}>{j.word}</span></div>))}
-        <div className="note">Who did each job in the last {plural(s.counted, "match")}. <Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}${nat(nation)}`}>Try an eleven in the XI lab →</Link></div>
+        <div className="note">Who did each job in the last {plural(s.counted, "match")}. <Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}${nat(nation)}`}>Try an eleven in the XI lab →</Link></div>
       </div>
     </div>
   );
@@ -152,11 +153,11 @@ export function XRayRows({ x, team, section }: { x: XRayT; team: string; section
               {r.dots.filter((d) => d.team !== team).map((d) => <i key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${d.team}: ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))}${per} against a usual side`} />)}
               {r.dots.filter((d) => d.team === team).map((d) => <b key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${team}: ${ord(r.place)} of ${r.of}, ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))}${per} against a usual side`}>{r.place}</b>)}</div>
             <div className="xr-v"><span className="tn">{num(r.average, r.rate)}</span><small>usual {num(r.usual_average, r.rate == null ? null : r.usual_rate)}</small></div>
-            <div className="xr-w">{r.weak ? <><span className="tag bad">Weak</span><Link className="lk" to={door}>Who could do it →</Link></> : r.place === 1 ? <span className="tag">Best of all</span> : <small>{ord(r.place)} of {r.of}</small>}</div>
+            <div className="xr-w">{r.weak ? <><span className="tag bad">Weak</span><Link className="lk" to={door}>Who could do it →</Link></> : r.place === 1 ? <span className="tag">Best of all</span> : <small>{ord(r.place)} of {r.of}</small>}</div>
           </div>); })}
     </div>
     <div className="note">Each dot is a side, the better the further right, by what the job was worth to it in {x.several ? "a share of the runs a side makes in a match (each format against its own usual side)" : "runs a match"}; the line is a usual side. {team} in gold, with the place. Weak: in the last third.
-      {" "}<Link className="lk" to={lab}>Try another player in a job in the XI lab →</Link></div>
+      {" "}<Link className="lk" to={lab}>Try another player in a job in the XI lab →</Link></div>
     <Explain {...three(x)} /></>);
 }
 
@@ -192,7 +193,7 @@ function StretchPart({ p, from, to }: { p: StretchesT["parts"][number]; from: nu
 /** A player's own best stretch: one line on their page, with its first and last match. */
 export function OwnStretch({ s }: { s?: BestStretch[] | null }) {
   if (!s?.length) return null;
-  return <>{s.map((x) => <div className="plain" key={x.text}>📈 {x.text} <MatchLink id={x.first_id} className="lk">From here</MatchLink> <MatchLink id={x.last_id} className="lk">to here</MatchLink>.</div>)}</>;
+  return <>{s.map((x) => <div className="plain" key={x.text}>📈 {x.text} <MatchLink id={x.first_id} className="lk">The first match →</MatchLink> <MatchLink id={x.last_id} className="lk">The last match →</MatchLink></div>)}</>;
 }
 
 // --------------------------------------------------------------------------- B3 · who gets whom out
@@ -247,7 +248,7 @@ export function GreatRace({ r }: { r: GreatRaceT }) {
       <div className="gr" data-chart style={{ height: r.top * step }}>
         {r.players.map((p) => { const k = place.get(p.player), x = k == null ? null : rows[k]!; return x && (
           <div className={`gr-r${p.mine ? " me" : ""}`} key={p.player} style={{ transform: `translateY(${k! * step}px)` }}>
-            <span className="gr-n"><i>{k! + 1}</i><Logo team={p.team} size={32} fallback /><PName p={p.player} px={20} /></span>
+            <span className="gr-n"><i>{k! + 1}</i><Logo team={p.team} size={ROW} fallback /><PName p={p.player} px={20} /></span>
             <span className="gr-b"><b style={{ width: `${(x.v / most) * (w && w < 900 ? 82 : 88)}%` }} /><em className="nm">{Math.round(x.v).toLocaleString("en-GB")}</em></span></div>); })}
       </div>
       <div className="gr-s plain">{story ? <T>{`${story.step < Math.round(at) ? "The last change at the top so far · " : ""}${story.text}`}</T> : " "}</div>
@@ -269,7 +270,7 @@ export function Handbook({ h, section }: { h: HandbookT; section: string }) {
         {r.rows.length > 0 && <Grid t={{ cols: r.cols, rows: r.rows, num: r.cols.map((_, i) => i).filter((i) => i > 0 && r.rows.every((x) => /^[\d.,%–-]+$/.test(String(x[i])))), hi: [], links: [] }} />}
         <div className="hb-f"><span className={`hb-m s${SURE[r.sure] ?? 1}`} title="Very sure: the true figure is within 6 points of this, 19 times in 20. Fairly sure: within 12. A hint: further off than that."><i /><i /><i />{cap(r.sure)}</span>
           <span>from {r.rests}</span>
-          {r.tab && <Link className="lk" to={`${TAB_AT[r.tab] ?? "/insights"}?tab=${encodeURIComponent(r.tab)}&section=${encodeURIComponent(section)}${nat(nation)}`}>Work one out →</Link>}</div>
+          {r.tab && <Link className="lk" to={`${TAB_AT[r.tab] ?? "/insights"}?tab=${encodeURIComponent(r.tab)}&section=${encodeURIComponent(section)}${nat(nation)}`}>Work one out →</Link>}</div>
         {r.why && <div className="note" style={{ marginTop: 4 }}>{r.why}</div>}</div>))}</div>
     {wait.length > 0 && <div style={{ marginTop: 14 }}><div className="k3">Still waiting for more</div>
       {wait.map((r) => <div className="plain" key={r.key} style={{ margin: "4px 0" }}><b>{r.title}</b>: {r.rests} so far, {r.needs} more needed.</div>)}</div>}
@@ -284,7 +285,7 @@ export function NewFaces({ f, opp }: { f: NewFacesT; opp: string }) {
       <span className="how">{gone ? `played ${p.games} of ${p.of} v you` : `in ${p.games} of their last ${p.of}, bats no. ${p.position}`}; {p.did}</span>
       {!gone && <span className={`tag ${LEVEL[p.verdict] ?? ""}`}>{cap(p.verdict)}</span>}</div>));
   return (<>
-    <div className="plain"><b><T>{f.line}</T></b> <MatchLink id={f.last_id} className="lk">Open that match →</MatchLink></div>
+    <div className="plain"><b><T>{f.line}</T></b> <MatchLink id={f.last_id} className="lk">Open that match →</MatchLink></div>
     {(f.new.length > 0 || f.gone.length > 0) && <div className="two" style={{ marginTop: 8 }}>
       <div><div className="k3">New since then</div>{f.new.length ? list(f.new, false) : <div className="note">Nobody.</div>}</div>
       <div><div className="k3">Gone since then</div>{f.gone.length ? list(f.gone, true) : <div className="note">Nobody.</div>}</div></div>}
@@ -354,7 +355,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
         : <span key={i} className="none" title="No bowler for it"><small>{i + 1}</small>?</span>))}</div>}
     <table className="c" style={{ marginTop: 12 }}><thead><tr><th>Bowler</th><th>Job</th><th className="r">Bowls</th><th className="r">Runs</th><th className="r">Wkts</th><th className="r">{p.kind === "multi" ? "Avg to expect" : "Econ to expect"}</th></tr></thead>
       <tbody>{p.rows.map((r) => (
-        <tr key={r.player}><td><span className="cell"><span className="bp-k" style={paint(r.player)}>{letters(r.player)}</span><Logo team={team} size={30} /><PName p={r.player} px={20} />{r.new && <span className="tagx">a fair guess: new here</span>}</span></td>
+        <tr key={r.player}><td><span className="cell"><span className="bp-k" style={paint(r.player)}>{letters(r.player)}</span><Logo team={team} size={ROW} /><PName p={r.player} px={20} />{r.new && <span className="tagx">a fair guess: new here</span>}</span></td>
           <td><WordIn v={r.job} all={jobs} /></td><td className="r"><span className="tn">{r.overs}</span></td>
           <td className="r"><span className="cell" style={{ justifyContent: "center" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{r.runs}</span></span></td>
           <td className="r"><span className="tn">{f1(r.wickets)}</span></td><td className="r"><span className="tn">{p.kind === "multi" ? f1(r.average) : f2(r.economy)}</span></td></tr>))}</tbody></table>
@@ -407,8 +408,8 @@ function Change({ p, team, lab }: { p: DoorChange; team: string; lab: string }) 
         <div className="r"><InOut way="in">should replace them</InOut><span className="ch-n"><PName p={p.into.player} px={30} /><Logo team={p.into.side} size={34} /></span><small>{p.into.role}</small><small>{p.into.lately}</small></div>
       </div>
       <div className="ch-t">{p.tape.map((x) => <div key={x.label}><b style={x.better === "out" ? lit : undefined}>{x.out}</b><span>{x.label}</span><b style={x.better === "in" ? lit : undefined}>{x.into}</b></div>)}</div>
-      <div className="ch-w"><T>{p.into.player}</T> would {p.gain}. <Link className="lk" to={lab}>Try it in the XI lab →</Link></div>
-      {p.others.length > 0 && <div className="ch-o"><b>Also better in <T>{p.player}</T>'s place, in runs a match:</b> {p.others.map((o, i) => <span key={o.player}>{i ? " · " : ""}<T>{o.player}</T> {f1(o.gain)}</span>)}{p.more > 0 && ` · and ${plural(p.more, "other")}`}</div>}
+      <div className="ch-w"><T>{p.into.player}</T> would {p.gain}. <Link className="lk" to={lab}>Try it in the XI lab →</Link></div>
+      {p.others.length > 0 && <div className="ch-o"><b><T>{`Also better in ${poss(p.player)} place`}</T>, in runs a match:</b> {p.others.map((o, i) => <span key={o.player}>{i ? " · " : ""}<T>{o.player}</T> {f1(o.gain)}</span>)}{p.more > 0 && ` · and ${plural(p.more, "other")}`}</div>}
       <details className="more"><summary>All the figures, and how much cricket they rest on</summary><Grid t={p.table} /></details>
     </div>
   );

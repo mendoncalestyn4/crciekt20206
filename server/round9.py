@@ -105,6 +105,13 @@ def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -
     return dict(out, met=d["met"], times=d["times"], expected=round(float(d["expected"]), 1))
 
 
+def duel_marks(career, ids, pairs: list[tuple[str, str]]) -> list[dict]:
+    """The marks of several (batter, bowler) pairs over every match they've met in (the match plan's lines), worked out
+    together; `ids`: the competition whose pairs say how much pairs really differ."""
+    whole, who = tuple(career.matches.match_id), sorted({a for a, _ in pairs})
+    return [dict(state=m["state"], tip=m["tip"]) for m in (duel_mark(career, whole, a, b, tuple(ids), who) for a, b in pairs)]
+
+
 def pair_marks(career, ids, pairs: list[tuple[str, str]], teams: list[str]) -> list[dict]:
     """Whether two batters really add more together than the same two do with anybody else (Player stories, Pairs)."""
     d = SN.together(career, ids)
@@ -319,8 +326,8 @@ def own_stretch(career, section: str, player: str, side: str, ids=None) -> dict 
             r = x.iloc[0]
             what = (f"averaged {r.average:.1f}" + (f" at a strike rate of {r.strike_rate:.0f}" if kind == "t20" else "") if side == "bat" else
                     f"{counted(r.wickets, 'wicket')} at {r.average:.1f}")
-            place = "the best anybody has had" if r["rank"] == 1 else f"the {ordinal(r['rank'])} best of {len(d)} players'"
-            return dict(text=f"Best stretch: {what} over {n} innings, {_month(r.start)} to {_month(r.end)}, {place} in {section}.", n=n, place=int(r["rank"]), of=len(d),
+            place = "the best anybody has had" if r["rank"] == 1 else f"the {ordinal(r['rank'])} best of {len(d):,} players"
+            return dict(text=f"Best stretch: {what} over {n} innings, {_month(r.start)} to {_month(r.end)}: {place} in {section}.", n=n, place=int(r["rank"]), of=len(d),
                         first_id=str(r.first_id), last_id=str(r.last_id), start=f"{r.start:%Y-%m-%d}", end=f"{r.end:%Y-%m-%d}")
     return None
 
@@ -636,9 +643,9 @@ def scout_check(career, team: str, section: str) -> dict:
     carry = WO.carry(career, section)
     out = dict(section=section, none="", conversions=None, carry=[], score=[], mine=None, starts=None)
     if conv:
-        out["conversions"] = table(["Competition", "Played both", "Measured", "A batting average of 50", "A bowling average of 30"],
+        out["conversions"] = table(["Competition", "Played both", "Measured", "Batting 50", "Bowling 30"],
                                    [[c["feeder"], c["players"], "–" if c["measured"] is None else f"{c['measured']:+.0f}%", f"{c['fifty']:.1f}", f"{c['thirty']:.1f}"] for c in conv], num=[1, 2, 3, 4])
-        out["conversions"]["note"] = (f"Measured: how much more (or less) the players who have played in both average in {section} than there. The last two columns are what Scouting counts such an average as here: "
+        out["conversions"]["note"] = (f"Measured: how much more (or less) the players who have played in both average in {section} than there. Batting 50 and Bowling 30: what Scouting counts an average of 50, or of 30 with the ball, there as here: "
                                       "the measured gap, pulled towards the usual one while few have played both, and never easier than that.")
     words = dict(avg="A batting average", rate="A strike rate", bowl="A bowling average", econ="An economy")
     out["carry"] = [dict(what=words[k], share=v["share"] * 100, players=v["players"], own=v["own"]) for k, v in carry.items()]

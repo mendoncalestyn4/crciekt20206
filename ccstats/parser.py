@@ -382,6 +382,7 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
     more than 10 wickets in an innings, more maidens or dot balls than the balls bowled, and, given the format's balls
     an innings (`quota`), a bowler past the limit of a fifth of them (4 overs in a T20, 10 in a one-day game, 20 balls in
     The Hundred)."""
+    from .stats import poss      # (here, not at the top: the statistics read the competitions, which read this)
     problems = []
     for inn in match.innings:
         where = f"{inn.team} innings {inn.team_innings}"
@@ -434,7 +435,7 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
     for inn in match.innings:
         for b in inn.batting:
             if b.how_out == "other":
-                problems.append(f"{inn.team} innings {inn.team_innings}: {b.player}'s dismissal "
+                problems.append(f"{inn.team} innings {inn.team_innings}: {poss(b.player)} dismissal "
                                 f"\"{b.dismissal}\" is not one the site knows")
     return problems
 
@@ -786,6 +787,7 @@ def _correct(match: Match) -> None:
     2. **No-balls or wides left off the bowlers.** When the bowlers' runs (with the byes, leg-byes and penalties) fall
        short of the total by exactly the innings' no-balls, or exactly its wides, those runs are recorded as not
        charged to any bowler; no bowler is given runs he may not have conceded."""
+    from .stats import poss      # (here, not at the top: the statistics read the competitions, which read this)
     for inn in match.innings:
         where = f"{inn.team} innings {inn.team_innings}"
         batted = [b for b in inn.batting if b.did_bat]
@@ -816,7 +818,7 @@ def _correct(match: Match) -> None:
                 if kind:
                     inn.uncharged, inn.uncharged_kind = short, kind
                     match.corrections.append(
-                        f"{where}: {inn.bowling_team}'s bowlers' runs add up to "
+                        f"{where}: {poss(inn.bowling_team)} bowlers' runs add up to "
                         f"{inn.total - short - inn.byes - inn.leg_byes - inn.penalties}, {short} short of what they "
                         f"conceded: exactly the innings' {kind} runs, which the game "
                         f"left off every bowler's figures. Recorded as {short} {kind} run{'s' if short != 1 else ''} "

@@ -92,8 +92,8 @@ def dates_in_order(dates: list) -> str:
             continue
         d = pd.Timestamp(d)
         if last is not None and d <= last[1]:
-            return (f"Match {k}'s date ({d:%d %b %Y}) is "
-                    + ("the same day as" if d == last[1] else "before") + f" match {last[0]}'s ({last[1]:%d %b %Y}).")
+            return (f"The date of match {k} ({d:%d %b %Y}) is "
+                    + ("the same day as" if d == last[1] else "before") + f" match {last[0]} ({last[1]:%d %b %Y}).")
         last = (k, d)
     return ""
 
@@ -1091,11 +1091,14 @@ def _n_word(n: int) -> str:
 def key_battle(career, team: str, opp: str, fmt: str) -> list[str]:
     """Who has got whom out most in this format (between the current squads)."""
     from . import preview as PV
+    from .realluck import duel_words
     ids = format_ids(career, team, fmt)
+    m = career.matches
+    pool = m[m.match_id.isin(set(ids)) & (((m.home == team) & (m.away == opp)) | ((m.home == opp) & (m.away == team)))].match_id
     try:
         mu = PV.matchups(career, ids, team, opp, everywhere=False)
         if all(mu[k].empty for k in mu):
-            mu = PV.matchups(career, ids, team, opp, everywhere=True)
+            mu, pool = PV.matchups(career, ids, team, opp, everywhere=True), m.match_id
     except Exception:  # noqa: BLE001 - no meetings yet
         return []
     out = []
@@ -1103,7 +1106,7 @@ def key_battle(career, team: str, opp: str, fmt: str) -> list[str]:
         d = mu.get(label)
         if d is not None and len(d) and d.dismissals.iloc[0] >= 2:
             r = d.iloc[0]
-            out.append(f"{r.bowler} ({side}) has got {r.player} out {int(r.dismissals)} times")
+            out.append(f"{r.bowler} ({side}) has got {r.player} out {duel_words(career, tuple(pool), r.player, r.bowler)}")
     return out
 
 

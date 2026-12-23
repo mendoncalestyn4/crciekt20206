@@ -7,6 +7,7 @@
 //              5 lines in Seasons → one series)
 //   split    - a name broken in the middle of a word ("MALONE / Y": 18 December, My team's milestones, where a long
 //              line beside it squeezed the name's column to a letter or two)
+//   arrow    - an arrow at the start of a line, away from the words it belongs to (23 December: "Open that match / →")
 () => {
   const out = [], T = 1.5;                                   // allow 1.5px for rounding
   const label = el => (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
@@ -84,6 +85,17 @@
         if (tops.size > 1) { out.push({type: "split", where: titleOf(tileOf(el)), what: text.trim().slice(0, 40)}); break; }
       }
       at += w.length;
+    }
+  }
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const n = walk.currentNode, el = n.parentElement, s = n.textContent;
+    if (!el || el.closest("svg, script, style, details:not([open]) > :not(summary)") || !el.offsetParent) continue;
+    for (let k = s.indexOf("→"); k >= 0; k = s.indexOf("→", k + 1)) {
+      let b = k - 1; while (b >= 0 && /\s/.test(s[b])) b--;
+      if (b < 0) continue;                                   // (an arrow on its own, between two names)
+      const top = i => { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1); return g.getBoundingClientRect(); }, w = top(b), a = top(k);
+      if (a.height && w.height && a.top > w.top + w.height / 2) out.push({type: "arrow", where: titleOf(tileOf(el)), what: s.trim().slice(0, 60)});
     }
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push({type: "wide", where: "page", what: document.documentElement.scrollWidth + "px"});

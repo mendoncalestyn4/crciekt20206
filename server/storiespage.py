@@ -106,7 +106,7 @@ def _form(career, ids, hi, ticked) -> dict:
                             [[r.player, r.team, r.last, fmt(r.recent_wpi, 1), fmt(r.career_wpi, 1), fmt(r.recent_econ, 2),
                               arrow(r.trend, r.career_wpi)] for r in x.itertuples()], num=[3, 4, 5], hi=hi(x.team))
     out["note"] = ("▲ hotter than usual (25%+ above their own average) · ▼ colder · ▬ about normal. Your team's players are "
-                   "lit up. Analytics → Is the form real? says whether a hot run is more than luck."
+                   "lit up. Analytics → Is the form real? says whether a hot run is more than luck."
                    + (f" {SAME_MIX}" if len(ticked) > 1 else ""))
     return out
 

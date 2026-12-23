@@ -10,7 +10,7 @@ function Fallback({ what }: { what: string }) {
   useReady(true);
   return (
     <div className="grid"><Tile span={12} title="This page couldn't be shown">
-      <div className="plain">Something went wrong drawing it ({what}). It's noted in <Link to="/settings">Settings → Problems</Link>,
+      <div className="plain">Something went wrong drawing it ({what}). It's noted in <Link to="/settings">Settings → Problems</Link>,
         where you can copy it to send. Other pages still work.</div>
     </Tile></div>
   );

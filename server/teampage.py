@@ -450,7 +450,7 @@ def overview(career, section, season, team, venue) -> dict:
         if col.empty:
             return None
         return table(["Date", "Against", "Slide", "Lost", "Total"],
-                     [[f"{d:%d %b %y}", a if h == team else h, f"{f} → {t}", f"{w} for {r}", tot]
+                     [[f"{d:%d %b %y}", a if h == team else h, f"{f} → {t}", f"{w} for {r}", tot]
                       for d, h, a, f, t, w, r, tot in zip(col.date, col.home, col.away, col.from_score, col.to_score,
                                                           col.wickets, col.runs, col.total)],
                      links=list(col.match_id) if "match_id" in col.columns else None)
@@ -739,7 +739,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
                       f"{r['diff']:+.0f} pts"] for r in rows], num={1, 2, 3, 4, 5})
         out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",
-                   note=f"Each of {team}'s games here with a result (draws count as not won), split by whether it "
+                   note=f"Each of {poss(team)} games here with a result (draws count as not won), split by whether it "
                         f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "
                         "first-innings total here; extras are counted against the usual for a side here.")
         return out
@@ -1077,7 +1077,7 @@ def squad_tab(career, section, season, team, venue) -> dict:
             def rows(g):
                 return [[r.player, int(r.games)] + WF.halves(job.get(r.player), [int(r.runs)], [int(r.wickets)]) for r in g.itertuples()]
             ins, outs = g_[g_.change == "in"], g_[g_.change == "out"]
-            out["steps"].append(dict(title=f"{a_} → {b_}",
+            out["steps"].append(dict(title=f"{a_} → {b_}",
                                      ins=table(["Player", "Mat", "Runs", "Wkts"], rows(ins), num={1, 2, 3}),
                                      outs=table(["Player", "Mat", "Runs", "Wkts"], rows(outs), num={1, 2, 3})))
         return out

@@ -17,6 +17,7 @@ import * as NP from "../notes/preview";
 import { TEAM_PAGES } from "./Teams";
 import { MatchPlan, SuggestedXI, Titled } from "./MatchPlan";
 import { CARD, TOP } from "../kit/sizes";
+import { poss } from "../notes/common";
 
 const WHERE = ["Home", "Away", "Neutral"];
 
@@ -120,7 +121,7 @@ export function Preview() {
                   <div className="note">Greyed out: not in that team's last 3 games, so maybe not playing now.</div></Tile>)}
                 <Tile span={12} title="Every meeting" right="newest first" note={NP.cards(b)}>
                   <div className="mcards">{b.h2h.cards!.map((c) => (
-                    <div className="mcard" key={c.id}><div className="top"><span>{dayY(c.date)} · {c.event}</span><Link className="lk" to={`/matches/${c.id}${keep}`}>Scorecard →</Link></div>
+                    <div className="mcard" key={c.id}><div className="top"><span>{dayY(c.date)} · {c.event}</span><Link className="lk" to={`/matches/${c.id}${keep}`}>Scorecard →</Link></div>
                       {c.sides.map((s) => <div key={s.team}><div className="side"><span>{s.team}</span><b>{s.score}</b></div>
                         <div className="who"><T>{`🏏 ${s.top_bat} · 🎯 ${s.top_bowl}`}</T></div></div>)}
                       {c.potm && <div className="who"><T>{`⭐ Player of the Match: ${c.potm}`}</T></div>}
@@ -214,7 +215,6 @@ export function Preview() {
 
 
 /** "India's", "West Indies'" */
-const poss = (t: string) => (t.endsWith("s") ? `${t}'` : `${t}'s`);
 
 /** The opponent's own record batting first or chasing, and home, away and neutral then country by country, against
  *  every side: under the head-to-head record. */

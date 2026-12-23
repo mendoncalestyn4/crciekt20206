@@ -121,6 +121,7 @@ table.c th, table.tv th { text-align: left; font: 400 19.9px 'Bebas Neue'; lette
   color: var(--dim); padding: 6px 7px; white-space: nowrap; }
 table.c td { padding: 9px 7px; border-top: 1px solid var(--edge); vertical-align: middle; }
 /* numbers centred under their headings (your choice of 1 December: "I want it center aligned") */
+table.c td.nw { white-space: nowrap; }
 table.c .r, table.tv .r { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* every column centred under its heading, words as well as numbers (your request of 2 December, the IPL table's "Won
    batting 1st" 4/8 and the rest: "I want each thing center aligned"); only the first column, the team or player the
@@ -146,7 +147,7 @@ table.tv tr.me td { background: color-mix(in srgb, var(--orange) 16%, transparen
 /* the runs bar under a score, centred, so it never pushes the number out of line */
 .inl { display: block; height: 6px; border-radius: 3px; background: var(--led); margin: 4px auto 0; max-width: 100%; }
 .cell { display: flex; align-items: center; gap: 14px; }
-.mvr { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.mvl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; } .mvr { display: inline-flex; align-items: center; gap: 6px; }
 img.lg { vertical-align: middle; flex: none; object-fit: contain; }
 /* a clear gap between every logo and the text beside it (your request of 3 December) */
 img.lg, .lgslot, .lgx { margin-right: 6px; }
@@ -706,7 +707,8 @@ table.tv tr.dim td { opacity: .45; }
 .pm-pop .pm-t { font: 400 22px 'Bebas Neue'; letter-spacing: .06em; color: var(--led); padding: 6px 12px 4px; }
 .pm-pop a { display: block; padding: 9px 12px; border-radius: 9px; font: 600 15.5px Inter; color: var(--ink); text-decoration: none; }
 .pm-pop a:hover, .pm-pop a:focus-visible { background: var(--tile2); outline: none; }
-.attrs.one { grid-template-columns: 1fr; max-width: 520px; }
+/* one job alone (a bowler's bowling): its attributes in two columns across the box, not one down half of it */
+.attrs.one { grid-template-columns: 1fr; } .attrs.one > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-content: start; } .attrs.one > div > :is(.k3, .note) { grid-column: 1 / -1; }
 .msg { position: relative; cursor: default; }
 .msg.read { opacity: .5; background: color-mix(in srgb, #000 30%, transparent); border-radius: 8px; }
 .msg.read .msgt { font-weight: 500; }
@@ -757,6 +759,8 @@ table.tv tr.dim td { opacity: .45; }
 .share .how { margin: 0; font-size: max(var(--fmin), 13px); }
 .keyz { font: 400 21px 'Bebas Neue'; letter-spacing: .06em; color: var(--led); margin-bottom: 6px; }
 .scrollx { width: 100%; }
+/* (a narrow table's rows in two halves side by side: Halves in kit/teams.tsx) */
+.scrollx.side2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
 table.rec { font-size: max(var(--fmin), 13px); }
 table.rec th { font-size:  17px; letter-spacing: .03em; padding: 5px 4px; white-space: nowrap; cursor: help; }
 table.rec td { padding: 7px 4px; }
@@ -1157,7 +1161,9 @@ small { font-size: max(var(--fmin), 0.83em); }
 .featwhere { color: var(--dim); font-size: 15px; }
 
 /* Opponent preview · Match plan (15 Dec): the ideas in two columns, "More" folded away under the scores */
-.ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin-top: 6px; }
+/* (the ideas fill one column after the other: side by side, a short one left a hole beside a long one) */
+.ideas { columns: 2; column-gap: 26px; margin-top: 6px; } .ideas > div { break-inside: avoid; margin-bottom: 6px; }
+.lastm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; align-items: start; } .lastm-h { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; } .lastm .pn { white-space: nowrap; }
 details.more { margin-top: 12px; }
 details.more > summary { cursor: pointer; color: var(--soft); font: 500 15px Inter; }
 /* Match page · how the plan went: ✓ green, ✗ red */
@@ -1318,6 +1324,11 @@ button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--
 .xl-t b { text-align: right; } .xl-t > div > i { font: 600 16px Inter; font-style: normal; color: var(--dim); }
 /* knocking on the door: a card for each change, the one in the team on the left, the one who should come in on the right */
 .chs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 14px 0 12px; align-items: start; } @media (max-width: 1100px) { .chs { grid-template-columns: minmax(0, 1fr); } }
+/* the last of an odd number of changes takes the whole line, who for whom on its left and the figures on its right */
+@media (min-width: 1101px) { .chs > .ch:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 52px; align-items: start; }
+  .chs > .ch:last-child:nth-child(odd) > * { grid-column: 2; } .chs > .ch:last-child:nth-child(odd) > .ch-h { grid-column: 1; grid-row: 1 / span 5; } .chs > .ch:last-child:nth-child(odd) > .ch-t { margin-top: 0; } .chs > .ch:last-child:nth-child(odd) > .ch-t > div:first-child { border-top: 0; } }
+/* (its figures opened: the whole line for them, a wide table) */
+.chs > .ch.ch:has(> details[open]) { grid-column: 1 / -1; display: block; }
 .ch { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 12px; background: var(--page); min-width: 0; }
 .ch-h { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; gap: 8px; }
 .ch-k { display: grid; justify-items: center; color: var(--dim); } .ch-k b { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; } .ch-k i { font: 700 34px/1 'Space Grotesk'; font-style: normal; }

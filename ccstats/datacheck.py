@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import checks
 from .loader import Fixes
-from .stats import counted
+from .stats import counted, poss
 
 
 # --------------------------------------------------------------------------- the lists
@@ -55,29 +55,29 @@ def summary(career) -> dict:
     dups = copies(career)
     todo, fine = [], []
     if len(merges):
-        todo.append(f"**{len(merges)} player{'s' if len(merges) != 1 else ''}** may appear under two names → the Player with two "
+        todo.append(f"**{len(merges)} player{'s' if len(merges) != 1 else ''}** may appear under two names → the Player with two "
                     "names tab")
     joined = getattr(career, "auto_joins", None)
     if joined is not None and len(joined):
         fine.append(f"🔗 {len(joined)} pair{'s' if len(joined) > 1 else ''} of names joined by themselves, sure to be one "
-                    "player each (can be undone) → the Player with two names tab")
+                    "player each (can be undone) → the Player with two names tab")
     if len(shared):
-        todo.append(f"**{len(shared)} name{'s' if len(shared) != 1 else ''}** {'are' if len(shared) != 1 else 'is'} still used by two different players → the Shared names tab")
+        todo.append(f"**{len(shared)} name{'s' if len(shared) != 1 else ''}** {'are' if len(shared) != 1 else 'is'} still used by two different players → the Shared names tab")
     two = checks.two_countries(career)
     if len(two):
-        todo.append(f"**{len(two)} name{'s' if len(two) != 1 else ''}** played for teams of two countries and may be two players → the Shared names tab")
+        todo.append(f"**{len(two)} name{'s' if len(two) != 1 else ''}** played for teams of two countries and may be two players → the Shared names tab")
     if len(conflicts):
-        todo.append(f"**{conflicts.match_id.nunique()} knockout game{'s' if conflicts.match_id.nunique() != 1 else ''}** {'look' if conflicts.match_id.nunique() != 1 else 'looks'} like leftovers from a replayed season → the Games left out tab")
+        todo.append(f"**{conflicts.match_id.nunique()} knockout game{'s' if conflicts.match_id.nunique() != 1 else ''}** {'look' if conflicts.match_id.nunique() != 1 else 'looks'} like leftovers from a replayed season → the Games left out tab")
     # scorecards (your answers of 26 November): one the site put right isn't listed at all, nor one it closed by its
     # best fair guess (that's a quiet note on the match's own page); only a file that isn't a scorecard is named
     if failed:
         todo.append(f"**{len(failed)} file{'s' if len(failed) != 1 else ''}** in the folder "
-                    f"{'aren' if len(failed) != 1 else 'isn'}'t a scorecard the site can read → the Scorecards tab")
+                    f"{'aren' if len(failed) != 1 else 'isn'}'t a scorecard the site can read → the Scorecards tab")
     else:
         fine.append("✅ The one scorecard adds up" if len(career.matches) == 1 else f"✅ All {len(career.matches):,} scorecards add up")
     if len(auto):
         fine.append(f"✅ {counted(auto.player.nunique(), 'name')} shared by different players kept apart by "
-                    f"{'itself' if auto.player.nunique() == 1 else 'themselves'} → the Shared names tab")
+                    f"{'itself' if auto.player.nunique() == 1 else 'themselves'} → the Shared names tab")
     if not len(shared) and not len(auto) and not len(two):
         fine.append("✅ No name is used by two players")
     if not len(merges) and (joined is None or not len(joined)):   # (a joined pair has its own line above)
@@ -87,9 +87,9 @@ def summary(career) -> dict:
                               ("printed impossibly by the game", left.reason.str.startswith("Left out by itself").any()),
                               ("by you", (~left.auto.astype(bool)).any())) if k]
         fine.append(f"ℹ️ {len(left)} game{'s' if len(left) > 1 else ''} left out on purpose ({', '.join(why[:-1])}"
-                    f"{' or ' if len(why) > 1 else ''}{why[-1]}) → the Games left out tab")
+                    f"{' or ' if len(why) > 1 else ''}{why[-1]}) → the Games left out tab")
     if dups:
-        fine.append(f"ℹ️ {len(dups)} scorecard{'s' if len(dups) > 1 else ''} saved twice, counted once → the Copies tab")
+        fine.append(f"ℹ️ {len(dups)} scorecard{'s' if len(dups) > 1 else ''} saved twice, counted once → the Copies tab")
     unknown = career.matches[~career.matches.recognised.astype(bool)] if "recognised" in career.matches else career.matches[:0]
     if len(unknown):
         names_ = sorted(unknown.competition.unique())
@@ -169,7 +169,7 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         if played_together(career, a, keep):
             raise Refused(f"{a} and {keep} played in the same match, so they can't be one player.")
         f.merges[a] = keep
-        return f, f"Done: {a}'s games now count for {keep}."
+        return f, f"Done: {poss(a)} games now count for {keep}."
     if action == "keep_apart":               # a pair joined by themselves: two players after all
         a, keep = str(b.get("other", "")), str(b.get("keep", ""))
         j = career.auto_joins

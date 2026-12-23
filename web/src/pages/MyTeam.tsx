@@ -23,6 +23,7 @@ import * as N from "../notes/myteam";
 import * as N9 from "../notes/round9";
 import { T } from "../shell/names";
 import { ROW, CARD, TOP } from "../kit/sizes";
+import { poss } from "../notes/common";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning, captain" : h < 18 ? "Good afternoon, captain" : "Good evening, captain"; };
 
@@ -54,22 +55,24 @@ export function MyTeam() {
   const wk = (n: string) => Boolean(d.working?.includes(n));
   // the address named a team that hasn't played in this career (an old link, or another career's team): said so
   const asked = d.asked ? <Tile span={12} title="Not in this career"><div className="plain"><b>{d.asked}</b> hasn't played in this career (an old
-    link, or a team from another career), so this is {d.team ? <><b>{d.team}</b>'s page</> : "the career as it is"}.</div></Tile> : null;
+    link, or a team from another career), so this is {d.team ? <><b>{poss(d.team)}</b> page</> : "the career as it is"}.</div></Tile> : null;
   if (miss.everything) return <><Head title={greeting()} crumb={d.team || "My team"} /><div className="grid">{asked}<Tile span={12}><Missing why={miss.everything} /></Tile></div></>;
   // your teams are picked, but none has a match in the career yet: their page waits for it (never another team's)
   if (d.waiting) return <><Head title={greeting()} crumb={`${d.team} · your team · waiting for the first match`} /><div className="grid">{asked}
-    <Tile span={12} title={`Waiting for ${d.waiting.teams.join(" and ")}'s first match`}
+    <Tile span={12} title={`Waiting for ${poss(d.waiting.teams.join(" and "))} first match`}
       note={<p>Your teams are picked, but none of them has a match in this career yet ({d.waiting.matches} match{d.waiting.matches === 1 ? "" : "es"} read so
         far, all of other teams). This page fills in by itself as soon as their first match is in. What the career shows about why it isn't yet is listed here.</p>}
-      right={<Link className="btn sm" to={`/settings/data-check${keep}`}>Open Data check →</Link>}>
+      right={<Link className="btn sm" to={`/settings/data-check${keep}`}>Open Data check →</Link>}>
       {d.waiting.lines.map((t) => <div key={t} className="plain">👉 {t}</div>)}
-      <div className="note">Picked the wrong team? Change it in <Link to={`/settings?tab=Your%20teams${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Settings → Your teams</Link>.</div>
+      <div className="note">Picked the wrong team? Change it in <Link to={`/settings?tab=Your%20teams${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Settings → Your teams</Link>.</div>
     </Tile></div></>;
   const cal = d.season, rs: Result[] = cal?.results ?? [];
   const news = (box.q.data?.messages ?? []).filter((m) => m.team === d.team && !m.read);
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
   const label = cal ? `${cal.year}–${String(cal.year + 1).slice(2)} season` : "";
   const b = d.block, tiles = d.banner?.tiles ?? [];
+  // the season's series beside the record home and away only when they're about as tall: a league side's one season isn't put beside a list of every ground
+  const pair = Boolean(d.series) && (wk("venues") || (d.venues != null && 70 + 62 * Math.min(6, d.series!.length) > 0.6 * (250 + 41 * Math.min(8, d.venues.hosts.length))));
   const hows = b?.trophies?.map((r) => r.how) ?? [], beaten = b?.trophies?.map((r) => r.runners_up) ?? [];
   const bn = b?.name ?? b?.section ?? "";      // the competitions in detail, as a title says them
   const chips = d.teams.length > 1 ? d.teams : undefined;
@@ -84,12 +87,12 @@ export function MyTeam() {
         {asked}
         {selecting ? <Selection s={sel.data} error={sel.error} team={d.team} keep={keep} /> : scouting ? <Scouting sc={sc.data} error={sc.error} team={d.team} keep={keep} /> : <>
         {!d.mine && <Tile span={12} title="Pick your team"><div className="plain">You haven't said which teams you play as, so this shows the team
-          with the most matches. Pick yours in <Link to={`/settings?tab=Your%20teams${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Settings → Your teams</Link>.</div></Tile>}
+          with the most matches. Pick yours in <Link to={`/settings?tab=Your%20teams${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Settings → Your teams</Link>.</div></Tile>}
         {(d.datacheck ?? []).length > 0 && <Tile span={12} title="Worth a minute of your time" note={<p>Shown only when Data check has something that needs you: players who may appear under two
           names, a name used by two different players or by teams of two countries, knockout games that look like leftovers from a replayed season,
           or files in the folder that couldn't be read. Nothing is joined or split without you, except pairs beyond doubt (listed there, and
           undoable). Each line says which Data check tab to open.</p>}
-          right={<Link className="btn sm" to={`/settings/data-check${keep}`}>Open Data check →</Link>}>
+          right={<Link className="btn sm" to={`/settings/data-check${keep}`}>Open Data check →</Link>}>
           {(d.datacheck ?? []).map((t) => <div key={t} className="plain">👉 <Md s={t} /></div>)}</Tile>}
         {d.ticker?.length ? <Ticker results={d.ticker} team={d.team} /> : null}
 
@@ -116,7 +119,7 @@ export function MyTeam() {
         <Tile span={8} title="Latest result · player of the match" note={N.latestNote(d)}>
           {d.latest ? <Story kicker={`${d.latest.kicker} · player of the match`} headline={d.latest.result.headline || d.latest.result.result}
             report={d.latest.report} size={42} scores={{ team: d.team, opp: d.latest.result.opp, r: d.latest.result }} comp={d.latest.result.event} /> : wk("latest") ? <Working /> : <Missing why={miss.latest} />}
-          {d.latest && <div className="note"><Link to={`/matches/${d.latest.result.id}${keep}`}>Open the match →</Link></div>}
+          {d.latest && <div className="note"><Link to={`/matches/${d.latest.result.id}${keep}`}>Open the match →</Link></div>}
         </Tile>
         {d.banner?.caption && <div className="note" style={{ gridColumn: "span 12", marginTop: -4 }}>{d.banner.caption}</div>}
 
@@ -124,7 +127,7 @@ export function MyTeam() {
         <Tile span={6} title="Next up" note={N.nextUpNote(d)}>{d.next_up ? <NextUp n={d.next_up} keep={keep} /> : wk("next_up") ? <Working />
           : <div className="plain">No schedule for {d.team} yet. Your next match and series chances show here once there's one: add it on the <Link className="lk" to={`/fixtures${keep}`}><b>Fixtures</b></Link> page.</div>}</Tile>
 
-        {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>} note={<p>The newest messages about {d.team} you haven't read yet: new
+        {news.length > 0 && <Tile span={12} title={`📬 Inbox · ${news.length} new for ${d.team}`} right={<Link className="lk" to={`/inbox${keep}`}>Open the inbox →</Link>} note={<p>The newest messages about {d.team} you haven't read yet: new
           records, goals reached, series won, milestones, career bests, streaks and ranking moves from the matches taken in. The first 3 are here; open the inbox for the rest. Opening one
           marks it read.</p>}>
           <div className="inbox">{news.slice(0, 3).map((m) => <Msg key={m.id} m={m} keep={keep} onOpen={() => box.read([m.id])} onRemove={() => box.remove([m.id])} />)}</div>
@@ -135,7 +138,7 @@ export function MyTeam() {
             <tr key={x.id}><td><span className="tn dimn">{dayY(x.date).slice(-4)}</span><div className="how">{x.years} year{x.years === 1 ? "" : "s"} ago</div></td>
               <td><span className={`why ${x.outcome === "won" ? "up" : x.outcome === "lost" ? "down" : ""}`}><T>{x.result || `${x.outcome} v ${x.opponent}`}</T></span>
                 <div className="how">{x.section} · v {x.opponent}{x.moments.length ? ` · ${x.moments.join(" · ")}` : ""}</div></td>
-              <td className="r"><Link to={`/matches/${x.id}${keep}`} className="why lk">Scorecard →</Link></td></tr>))}</tbody></table>
+              <td className="r"><Link to={`/matches/${x.id}${keep}`} className="why lk">Scorecard →</Link></td></tr>))}</tbody></table>
           <div className="note">Your matches on this date in earlier years (a match spread over several days is under the day it began), with your hundreds and
             five-wicket hauls (four in a T20) in them. Only shown on a day when something happened.</div></Tile>}
 
@@ -150,7 +153,7 @@ export function MyTeam() {
           <Tile span={d.report.earlier.length > 0 ? 6 : 12} title="Who to bring in" right={d.report.advice.length ? undefined : "nobody struggling"} note={N.adviceNote(d)}>
             {d.report.advice.length ? <AdviceList items={d.report.advice} keep={keep} />
               : <div className="plain">Nobody is struggling: no one has had two poor series running (4 or less in both) or three (4 or less on average). One bad series alone doesn't count.</div>}
-            <div className="note">Candidates come from {d.team}'s own competitions of the same kind, their numbers converted to this level (never easier
+            <div className="note">Candidates come from {poss(d.team)} own competitions of the same kind, their numbers converted to this level (never easier
               than 25% in first-class cricket, 15% in white-ball), and must beat your player by 10%. Settled: a few dismissals (or wickets) at the
               usual level are added to everyone's record, so seven good innings don't count for as much as thirty.</div>
           </Tile>
@@ -175,17 +178,16 @@ export function MyTeam() {
         {rs.length > 0 && <Tile span={12} title="Our score v theirs" right={rs.length > 1 ? `the last ${Math.min(6, rs.length)} matches, on the big screen` : "on the big screen"} note={N.scoresNote(rs)}>
           {wk("scores") ? <Working /> : <>{d.scores && <ScoreSum scores={d.scores} />}<ScoreBoards results={rs.slice(-6).reverse()} team={d.team} />
           <div className="note">Newest first; a board opens its match. <Link className="lk" to={`/matches?team=${encodeURIComponent(d.team)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Every
-            match's scores, one line each →</Link></div>
+            match's scores, one line each →</Link></div>
           {d.scores?.lines && <Explain {...d.scores.lines} />}</>}</Tile>}
         {wk("tug") && <Tile span={12} title="Series score"><Working /></Tile>}
         {d.tug && <Tile span={12} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "the end-of-series graphic" : seriesPlaces(d.tug).left ? "under way" : "over, with a scorecard missing"} note={N.tugNote(d)}>
           <SeriesTV s={d.tug} team={d.team} />{d.tug.tv && <Explain {...d.tug.tv} />}</Tile>}
         {wk("venues") && <Tile span={6} title="Home, away and neutral"><Working /></Tile>}
-        {d.venues && <Tile span={(d.series?.length ?? 0) > 2 || wk("series") ? 6 : 12} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
+        {d.venues && <Tile span={pair || wk("series") ? 6 : 12} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
           {d.venues.lines && <Explain {...d.venues.lines} />}</Tile>}
         {wk("series") && <Tile span={6} title="Series this season"><Working /></Tile>}
-        {/* (one or two series, a league side's season most of all: on a line of their own, not beside a list of every ground) */}
-        {d.series && <Tile span={d.series.length > 2 && (d.venues || wk("venues")) ? 6 : 12} title="Series this season" note={N.seriesListNote()}>
+        {d.series && <Tile span={pair ? 6 : 12} title="Series this season" note={N.seriesListNote()}>
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={CARD} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
@@ -233,7 +235,7 @@ export function MyTeam() {
               {([["Batting first", b.how_you_win.first], [b.how_you_win.second.word.replace(/^./, (x) => x.toUpperCase()), b.how_you_win.second]] as const).map(([k, x]) => (
                 <div className="hw" key={k}><span>{k}</span><b>{x.pct}</b><div className="bar"><i style={{ width: `${x.decided ? (x.won / x.decided) * 100 : 0}%` }} /></div><small>won {x.won} of {x.decided}</small></div>))}
               {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}
-              {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>
+              {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>
             <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${(b.sections?.length ?? 1) > 1 ? `${bn.charAt(0).toLowerCase()}${bn.slice(1)}` : b.section} ${b.season}`} note={N.squadNote()}>
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games{(b.sections?.length ?? 0) > 1 ? " of any of them" : ""}.</div></Tile>
@@ -333,14 +335,14 @@ export function MyTeam() {
  * could come in, with their numbers and the verdict (the same advice as "Who to bring in", for every competition). */
 function Scouting({ sc, error, team, keep }: { sc?: ScoutingPage; error: unknown; team: string; keep: string }) {
   if (error) return <Tile span={12}><Missing why={String(error)} /></Tile>;
-  if (!sc) return <div className="empty" style={{ gridColumn: "span 12" }}>Looking at {team}'s players in every competition…</div>;
+  if (!sc) return <div className="empty" style={{ gridColumn: "span 12" }}>Looking at {poss(team)} players in every competition…</div>;
   const struggling = sc.sections.reduce((n, s) => n + s.advice.length, 0);
   return <>
     <Tile span={12} title={`Scouting · ${sc.team}`} right={struggling ? `${struggling} struggling` : "nobody struggling"}>
       <div className="plain">Every competition {sc.team} plays, after its latest series or tournament: anyone who has had two poor series running
         (4 or less out of 10 in both), or three (4 or less on average), with the best players who could take their place. One bad series alone
         doesn't count.</div>
-      <div className="note">Candidates come from {sc.team}'s own competitions of the same kind, their numbers converted to this level (never easier
+      <div className="note">Candidates come from {poss(sc.team)} own competitions of the same kind, their numbers converted to this level (never easier
         than 25% in first-class cricket, 15% in white-ball), and must beat your player by 10%. Settled: a few dismissals (or wickets) at the usual
         level are added to everyone's record, so seven good innings don't count for as much as thirty.</div>
     </Tile>
@@ -364,7 +366,7 @@ function Scouting({ sc, error, team, keep }: { sc?: ScoutingPage; error: unknown
  * kept through a poor run, and how often the side changes against the other teams. */
 function Selection({ s, error, team, keep }: { s?: SelectionPage; error: unknown; team: string; keep: string }) {
   if (error) return <Tile span={12}><Missing why={String(error)} /></Tile>;
-  if (!s) return <div className="empty" style={{ gridColumn: "span 12" }}>Going through {team}'s team sheets…</div>;
+  if (!s) return <div className="empty" style={{ gridColumn: "span 12" }}>Going through {poss(team)} team sheets…</div>;
   return <>
     <Tile span={12} title={`Selection review · ${s.team}`}><div className="plain">Every XI {s.team} picked, straight from the scorecards.</div>
       <div className="note">{s.rules}</div>{s.recall_rule && <div className="note">{s.recall_rule}{s.recall_line ? ` ${s.recall_line}` : ""}</div>}</Tile>

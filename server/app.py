@@ -935,7 +935,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                                 site.current() or "")
         except Exception:  # noqa: BLE001
             pass
-        return _error("Something went wrong working this out. It's noted in Settings → Problems.", 500)
+        return _error("Something went wrong working this out. It's noted in Settings → Problems.", 500)
 
     async def planner_(request: Request):
         """Team planner: qualification, batting order, bowling plan, knocking on the door, partnerships."""

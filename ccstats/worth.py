@@ -148,8 +148,9 @@ def _usual(career, section: str) -> dict:
         r, n, w = d.wr.sum(), d.wb.sum(), d.ww.sum()
         return dict(avg=r / w if w else np.nan, rpb=r / n if n else np.nan, wpb=w / n if n else np.nan, balls=float(n))
     every, regular, parts = bowl(tot), bowl(reg), bowl(part)
-    if not every["balls"]:
-        every = dict(avg=30.0, rpb=1.0, wpb=1 / 30, balls=0.0)
+    if not np.isfinite(every["avg"]):        # (nobody has bowled here yet, or no bowler has a wicket yet: 30 a wicket till one does)
+        pace = every["rpb"] if np.isfinite(every["rpb"]) and every["rpb"] > 0 else 1.0
+        every = dict(avg=30.0, rpb=pace, wpb=pace / 30, balls=every["balls"])
     if regular["balls"] < 600 or not np.isfinite(regular["avg"]):
         regular = every
     a, e = regular["avg"] * PART_DEARER[0], regular["rpb"] * PART_DEARER[1]
@@ -168,8 +169,11 @@ def _usual(career, section: str) -> dict:
         o, each = g.o.sum(), seen.reindex(g.index).map(place.avg)
         pace = seen.reindex(g.index).map(place.rpb)
         want, quick = float((g.o * each).sum()), float((g.b * pace).sum())
-        top, fast = BAND_OUTS * float(place.avg.loc[lo:hi].mean()), BAND_OUTS * float((place.avg / place.rpb).loc[lo:hi].mean()) * float(place.rpb.loc[lo:hi].mean())
-        of[k] = dict(avg=ba, rpb=br, wpb=br / ba, bat=float((g.r.sum() + top) / (want + top)) if o else 1.0, pace=float((g.r.sum() + fast) / (quick + fast)) if o else 1.0)
+        stay = (place.avg / place.rpb.where(place.rpb > 0)).loc[lo:hi].mean()         # balls an out (nothing to say where nobody has scored yet)
+        top, fast = BAND_OUTS * float(place.avg.loc[lo:hi].mean()), BAND_OUTS * float(stay if np.isfinite(stay) else 0) * float(place.rpb.loc[lo:hi].mean())
+        # (against the usual of the place; as usual while nobody has made a run there)
+        of[k] = dict(avg=ba, rpb=br, wpb=br / ba, bat=float((g.r.sum() + top) / (want + top)) if o and want + top > 0 else 1.0,
+                     pace=float((g.r.sum() + fast) / (quick + fast)) if o and quick + fast > 0 else 1.0)
     bowls = pd.DataFrame({c: band.map(lambda k, c=c: of[k][c]) for c in ("avg", "rpb", "wpb", "bat", "pace")}, index=ORDER)
     bat = dict(avg=tot.r.sum() / max(tot.o.sum(), 1), rpb=tot.r.sum() / max(tot.b.sum(), 1), opb=tot.o.sum() / max(tot.b.sum(), 1))
     main, share = MAIN[_kind(career, section)]

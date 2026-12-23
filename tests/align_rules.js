@@ -105,11 +105,12 @@
         const words = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
         for (let n = words.nextNode(); n; n = words.nextNode()) {
           const k = n.textContent.search(/[\p{L}\p{N}]/u); if (k < 0 || !visible(n.parentElement) || n.parentElement.closest(".lgx")) continue;
-          const g = document.createRange(); g.setStart(n, k); g.setEnd(n, k + 1); at.push([g.getBoundingClientRect().left, c.textContent.trim(), c]); break;
+          // (a name in its column's own room, kit/even.tsx, starts where the room does: one written up to a "v" ends together instead)
+          const g = document.createRange(), room = n.parentElement.closest(".evn"); g.setStart(n, k); g.setEnd(n, k + 1); at.push([(room ?? g).getBoundingClientRect().left, c.textContent.trim(), c]); break;
         }
       }
       const said = at.map((x) => x[1]);
-      if (at.length < 2 || said.some((x) => x.length > 30) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
+      if (at.length < 2 || said.some((x) => x.length > 60) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
       const from = Math.min(...at.map((x) => x[0])), off = at.filter((x) => x[0] - from > SLACK);
       if (off.length) out.push(`${name(table)}: ${heads[j].textContent.trim() || `column ${j + 1}`}: "${off[0][1].slice(0, 30)}" starts ${Math.round(off[0][0] - from)}px further along than others in its column (${off.length} of ${at.length})`);
     }
@@ -121,6 +122,7 @@
     if (!visible(table)) continue;
     [...table.tBodies].flatMap((b) => [...b.rows]).filter(visible).forEach((tr, i) => {
       const mids = [];
+      if (getComputedStyle(tr.cells[0]).verticalAlign === "top") return;      // (a table read from the top of each row, on purpose: Problems)
       for (const c of tr.cells) {
         if (c.querySelector("canvas, svg:not(.ic), .l5")) continue;                  // (a small chart with its numbers under it)
         let top = Infinity, foot = -Infinity, line = 0;

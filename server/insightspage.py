@@ -792,7 +792,7 @@ def _momentum(career, ticked, mine, fits=None) -> dict:
         [[r["state"], r["series"], _pc(r["won"]), _pc(r["drawn"]), _pc(r["lost"])] for r in rows], num={1, 2, 3, 4}),
         note=f"Every bilateral series here played to the end: after each game but the last, where it stood, and how it "
              f"ended for the side ahead (for a level series, the side named first). A spot needs {BP.MOMENTUM_MIN} series. "
-             "The series tracker (Seasons → Season), the Opponent preview's series and Fixtures → Series say the same "
+             "The series tracker (Seasons → Season), the Opponent preview's series and Fixtures → Series say the same "
              "for a series in play.")])
 
 
@@ -845,7 +845,7 @@ def _predictions(career, ticked, mine, fits=None) -> dict:
     if each:
         pr = {k: sum(x[k] for x in each) for k in each[0]}
         if pr:
-            lines = [f"Your match plans (Opponent preview → Match plan, as it stood before each game) in your last "
+            lines = [f"Your match plans (Opponent preview → Match plan, as it stood before each game) in your last "
                      f"{counted(pr['games'], 'game')} here{' (up to five in each competition)' if len(each) > 1 else ''}: {pr['hits']} of {counted(pr['calls'], 'call')} went their way."]
             if pr["toss"]:
                 lines.append(f"The toss call: {pr['toss_hits']} of {pr['toss']} followed and won.")

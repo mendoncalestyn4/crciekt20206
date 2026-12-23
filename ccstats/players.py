@@ -890,7 +890,7 @@ def bowling_plan(career, ids, team: str, min_balls: int = 30) -> pd.DataFrame:
             tags.append("Tail cleaner")
         if by_average:
             avg = g.runs.sum() / wk if wk else np.inf
-            tags.append("Cheap wickets" if avg <= avg0 * 0.9 else "Costly wickets" if avg >= avg0 * 1.1
+            tags.append("No wicket yet" if not wk else "Cheap wickets" if avg <= avg0 * 0.9 else "Costly wickets" if avg >= avg0 * 1.1
                         else "Around average cost")
         else:
             tags.append("Cheap" if econ <= econ0 * 0.95 else "Costly" if econ >= econ0 * 1.05 else "Around average cost")

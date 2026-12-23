@@ -26,6 +26,7 @@ import { EChart } from "../kit/EChart";
 import { T } from "../shell/names";
 import { sc } from "../kit/look";
 import { ROW } from "../kit/sizes";
+import { poss } from "../notes/common";
 
 const SHOWN = 40;
 
@@ -123,7 +124,7 @@ export function PlayerView() {
   const clear = () => { const p = new URLSearchParams(params); ["season", "series", "opps"].forEach((k) => p.delete(k)); remember({ season: "" }); setParams(p); };
   if (q.error || q.data?.absent) return <><Head title="Players" crumb={pick} /><div className="grid"><Tile span={12}><Missing why={q.data?.absent ?? String(q.error)} />
     <Link className="btn quiet" to={`/players${keep}`}>Find a player</Link></Tile></div></>;
-  if (!q.data) return <><Head title="Players" crumb={`${pick} · working out the numbers…`} /><div className="empty">Working out {pick}'s numbers…</div></>;
+  if (!q.data) return <><Head title="Players" crumb={`${pick} · working out the numbers…`} /><div className="empty">Working out {poss(pick)} numbers…</div></>;
   const d = q.data, c = d.card, b = d.batting, w = d.bowling, st = d.story;
   // the page is shown at once and fills in (stage 6): a tab is drawn once every part it shows is in, "Working it
   // out…" until then (never a number before it's final)
@@ -196,11 +197,11 @@ export function PlayerView() {
             <div className="note">Where each series ranks among every player's series in that format in this career (see My team); batters against batters, bowlers against bowlers.
               {d.marks.length > 10 ? ` The latest 10 of ${d.marks.length}.` : ""}</div></Tile>}
           {d.journey && d.journey.length > 0 && <Tile span={12} title="Career journey" right="every team and competition, in order" note={NP.journeyNote()}>
-            <table className="c"><thead><tr><th>From</th><th>To</th><th className="lead">Team</th><th className="lead">Competition</th><th>Season</th><th className="r">Mat</th>{c?.job !== "bowl" && <th className="r">Runs</th>}{c?.job !== "bat" && <th className="r">Wkts</th>}</tr></thead>
-              <tbody>{d.journey.map((j, i) => (
-                <tr key={i}><td><span className="tn dimn">{dayY(j.first)}</span></td><td><span className="tn dimn">{dayY(j.last)}</span></td><td className="lead"><Name p={j.team} px={19} /></td>
+            <Cut rows={d.journey} wide={[24, 20]} last={14}>{(steps) => <table className="c"><thead><tr><th>From</th><th>To</th><th className="lead">Team</th><th className="lead">Competition</th><th>Season</th><th className="r">Mat</th>{c?.job !== "bowl" && <th className="r">Runs</th>}{c?.job !== "bat" && <th className="r">Wkts</th>}</tr></thead>
+              <tbody>{steps.map((j) => (
+                <tr key={j.first + j.team + j.section}><td><span className="tn dimn">{dayY(j.first)}</span></td><td><span className="tn dimn">{dayY(j.last)}</span></td><td className="lead"><Name p={j.team} px={19} /></td>
                   <td className="lead"><span className="why">{j.section}</span></td><td><span className="tn dimn">{j.season}</span></td><td className="r"><span className="tn dimn">{j.matches}</span></td>
-                  {c?.job !== "bowl" && <td className="r"><span className="tn">{j.runs}</span></td>}{c?.job !== "bat" && <td className="r"><span className="tn">{j.wickets}</span></td>}</tr>))}</tbody></table></Tile>}
+                  {c?.job !== "bowl" && <td className="r"><span className="tn">{j.runs}</span></td>}{c?.job !== "bat" && <td className="r"><span className="tn">{j.wickets}</span></td>}</tr>))}</tbody></table>}</Cut></Tile>}
         </>}
 
         {tab === "Batting" && <>
@@ -289,10 +290,10 @@ export function PlayerView() {
             <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{r.balls}</span></td>
               <td><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></>)}
           {per(b.each?.consistency, b.consistency, (cs, sfx) => <Box title={`Consistency${sfx}`} note={NP.consistencyNote(cs.bar)}><Sub cols={2}>{([[`${cs.bar}+ scores`, `${f0(cs.past_bar_pct)}%`], ["Single figures", `${f0(cs.single_figures_pct)}%`],
-            ["Golden ducks", cs.golden_ducks], ["50s → 100s", cs.conversion_pct == null ? "–" : `${f0(cs.conversion_pct)}%`]] as [string, ReactNode][]).map(([k, v]) =>
+            ["Golden ducks", cs.golden_ducks], ["50s → 100s", cs.conversion_pct == null ? "–" : `${f0(cs.conversion_pct)}%`]] as [string, ReactNode][]).map(([k, v]) =>
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
             <div className="note">'{cs.bar}+ scores' is how often they pass {cs.bar}, a decent score in this format. 'Single figures' is how often they're out for under 10.
-              A golden duck is out first ball. '50s → 100s' is how often a fifty is turned into a hundred.</div></Box>)}
+              A golden duck is out first ball. '50s → 100s' is how often a fifty is turned into a hundred.</div></Box>)}
           <Box title="Nemesis" right="bowlers who have got them out most" note={NP.nemesisNote(b.nemesis)}>{b.nemesis ? <DuelBars s={b.nemesis} what="times they got them out" /> : <div className="note">No bowler has dismissed them yet.</div>}</Box>
           {per(b.each?.streaks, b.streaks, (x, sfx) => <Box title={`Streaks${sfx}`} right="innings in a row" note={NP.streaksNote()}><StreakTable rows={x} /><div className="note">Current = the run they're on now, counting back from their latest innings here.</div></Box>)}
           <Box title="When chasing" right="batting in the last innings" note={NP.chasingNote()}>{b.chasing ? <><Sub cols={2}>{([["Chases won", b.chasing.won_innings], ["Average in wins", f1(b.chasing.won_average)],

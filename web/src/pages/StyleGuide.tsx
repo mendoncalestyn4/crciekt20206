@@ -19,6 +19,7 @@ const Tile = (p: ComponentProps<typeof BaseTile>) => <BaseTile {...p} note={p.no
   “Where it goes” box beside it names the pages that use it; a piece the career can't fill yet says why.</p>} />;
 import { useTheme } from "../theme";
 import { TOP } from "../kit/sizes";
+import { poss } from "../notes/common";
 
 const Part = ({ title, sub }: { title: string; sub: string }) => (
   <div style={{ gridColumn: "span 12", marginTop: 18 }}><div className="tl2">{title}</div><div className="note" style={{ marginTop: 2 }}>{sub}</div></div>
@@ -74,7 +75,7 @@ export function StyleGuide() {
         </Tile>
         <Tile span={4} title={`Form · the last ten of ${d.season}`}>
           <Lamps seq={seq.slice(-10)} />
-          <div className="s" style={{ marginTop: 10 }}>Oldest → newest · <b>{seq.slice(-10).filter((o) => o === "W").length}</b> of the last {Math.min(10, seq.length)} won</div>
+          <div className="s" style={{ marginTop: 10 }}>Oldest → newest · <b>{seq.slice(-10).filter((o) => o === "W").length}</b> of the last {Math.min(10, seq.length)} won</div>
           <Used on="My team, Matches" />
         </Tile>
         <Tile span={4} title={`Form line · ${fmtOf(d.section ?? "")}`}>
@@ -114,7 +115,7 @@ export function StyleGuide() {
         <Tile span={6} title="Best economy · 10+ overs" right="lower is better">{L?.economy.length ? <LeaderBars rows={L.economy} value="economy" mine={team} height={360} valSize={24} fmt={f2} /> : <Missing why="Nobody has bowled 10 overs yet." />}</Tile>
         <div style={{ gridColumn: "span 12" }}><Used on="Leaders, Rankings, Squad, Seasons" /></div>
 
-        <Part title="A player" sub={st ? `${team}'s top run-scorer in ${d.section} ${d.season}: ${st.player}` : "The team's top run-scorer this season"} />
+        <Part title="A player" sub={st ? `${poss(team)} top run-scorer in ${d.section} ${d.season}: ${st.player}` : "The team's top run-scorer this season"} />
         {st ? <>
           <Hero logo={team} px={186} kicker={`${team} · batter · ${d.section} ${d.season}`} title={st.player} size={120}
             side={st.rating ? ["Batting rating", f0(st.rating.value), `${ord(st.rating.rank)} for ${team}`] : ["Runs", f0(st.runs), `${st.innings.length} innings`]} />
@@ -167,7 +168,7 @@ export function StyleGuide() {
           <Tile span={12}><MatchSummary m={d.match_test} open /></Tile>
         </>}
 
-        <Part title="A series" sub={s ? `${team}'s latest series: v ${s.opp}` : "The team's latest series"} />
+        <Part title="A series" sub={s ? `${poss(team)} latest series: v ${s.opp}` : "The team's latest series"} />
         {s ? <>
           <Tile span={8} title="The series">
             <div className="kick">{fmtOf(s.section)} series · {team} v {s.opp} · {s.matches.length} match{s.matches.length === 1 ? "" : "es"}</div>

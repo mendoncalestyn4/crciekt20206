@@ -59,7 +59,7 @@ export function UpdateBar() {
       {st?.error ? <span>{st.error}</span>
         : st?.busy || asked ? <span>{st?.said || "Backing up your careers, then updating… the Stats Pack closes and opens again on this page."}</span>
           : <span><b>Update ready</b> · version {p.update.version}{p.update.date ? ` (${p.update.date})` : ""}: {p.update.notes[0] ?? "improvements and fixes"}
-            {p.update.notes.length > 1 ? ` and ${p.update.notes.length - 1} more (Settings → What's new)` : ""}</span>}
+            {p.update.notes.length > 1 ? ` and ${p.update.notes.length - 1} more (Settings → What's new)` : ""}</span>}
       {!st?.busy && !asked && !st?.error && <button className="btn sm" onClick={go}>Update</button>}
     </div>
   );

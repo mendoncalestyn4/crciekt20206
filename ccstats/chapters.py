@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .stats import ordinal
+from .stats import ordinal, poss
 
 MOST = {"t20": 7, "one": 7, "multi": 8}
 TURN = {"t20": 8.0, "one": 8.0, "multi": 7.0}            # a turn counts from this many points
@@ -191,7 +191,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
             elif whole:
                 top = top_of.get(k)
                 title = first_new("{t} pile them up" if runs >= MANY[kind] else "{t} bat well", "{t} bat well again", "{t} add more")
-                words = done + (f": {say[top.player]}'s {int(top.runs)}{'' if top.out else '*'} the best" if top is not None and top.runs >= BIG_SCORE[kind] else "")
+                words = done + (f": {poss(say[top.player])} {int(top.runs)}{'' if top.out else '*'} the best" if top is not None and top.runs >= BIG_SCORE[kind] else "")
             elif wa == 0 and sa == 0:
                 title, words = first_new("{t} start well", "{t} on top", "{t} start well again"), done
             elif runs >= MANY[kind]:
@@ -217,7 +217,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
             elif whole:
                 b_ = best_of.get(k)
                 haul = b_ is not None and b_.wickets >= HAUL[kind]
-                title = first_new(f"{say[b_.player]}'s {int(b_.wickets)} for {int(b_.runs)}") if haul else \
+                title = first_new(f"{poss(say[b_.player])} {int(b_.wickets)} for {int(b_.runs)}") if haul else \
                     first_new("{t} bowl them out" if i.all_out else "{t} hold them", "{t} bowl well", "{t} bowl well again")
                 words = f"{X} {done}"
             elif ends and lost <= 2:

@@ -107,11 +107,11 @@ def fit_problems(pg) -> list[dict]:
 
 
 def wrong_words(pg) -> list[str]:
-    """What a page says wrongly, its hovers and its charts included: "1 matches", "T20Is games" (23 December)."""
-    from test_small_careers import FORMATS_AS_WORDS, ONE_OF_MANY
+    """What a page says wrongly, its hovers and its charts included: "1 matches", "T20Is games", "Titans's" (23 December)."""
+    from test_small_careers import SLIPS
     words = pg.evaluate("""() => [document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title),
         ...[...document.querySelectorAll('svg title, svg text')].map(e => e.textContent)]""")
-    return [w[max(0, m.start() - 40):m.end() + 20] for w in words for r in (ONE_OF_MANY, FORMATS_AS_WORDS) for m in r.finditer(w)]
+    return [w[max(0, m.start() - 40):m.end() + 20] for w in words for r in SLIPS for m in r.finditer(w)]
 
 
 # the players' names written on the charts (not a legend's: those switch a line on and off): the first and the last on each
@@ -171,6 +171,9 @@ def test_every_page_opens_cleanly_and_fits(browser, site, names, path):
             pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
             pg.wait_for_timeout(300)
             assert fit_problems(pg) == [], "opened"
+            assert pg.evaluate(f"(\n{ALIGN}\n)()") == [], "opened"
+            assert pg.evaluate(f"(\n{LAYOUT}\n)()") == [], "opened"
+            assert pg.evaluate(SMALL_WORDS) == [], "opened"
             pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = false)")
         assert pg.evaluate(f"(\n{ALIGN}\n)()") == []
         assert pg.evaluate(f"(\n{LAYOUT}\n)()") == []
@@ -931,6 +934,12 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         pg.set_content(style + split)
         kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
         assert ("split", "Split") in kinds and ("split", "Between") not in kinds, kinds
+        # an arrow left alone at the start of a line (23 December: "Open that match / →"); one that keeps to its words is fine
+        arrows = ('<div class="t" style="width:128px"><span class="tl">Alone</span><div>Open that match →</div></div>'
+                  '<div class="t" style="width:128px"><span class="tl">Kept</span><div>Open that match\u00a0→</div></div>')
+        pg.set_content(style + arrows)
+        kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
+        assert ("arrow", "Alone") in kinds and ("arrow", "Kept") not in kinds, kinds
     finally:
         pg.close()
 
@@ -1002,6 +1011,7 @@ def test_one_logo_size_for_each_kind_of_place(browser, site):
         finally:
             pg.close()
     assert {said_["ROW"], said_["CARD"], said_["TOP"]} <= set(seen), seen
+    assert f"fitted(el) - {said_['ROW']})" in LAYOUT            # (the rule every page is read by goes by the same size)
 
 
 def test_the_layout_rules_catch_real_faults(browser):
@@ -1013,8 +1023,9 @@ def test_the_layout_rules_catch_real_faults(browser):
     try:
         pg.set_content(f"""<style>.t {{ border: 1px solid; }} .grid {{ position: relative; }}</style><div class="grid">
             <div class="t" id="a" style="height: 600px"><span class="tl">Short one</span><p>one line</p></div>
-            <div class="t" id="b" style="height: 300px"><span class="tl">Full one</span><div style="height: 280px; background: red"></div></div>
-            <table><tbody><tr style="height: 200px"><td>tall</td></tr><tr><td><img class="lg" src="{dot}" width="60" height="60" title="England"></td></tr></tbody></table>
+            <div class="t" id="b" style="height: 300px"><span class="tl">Full one</span><div style="height: 240px; background: red"></div></div>
+            <table><tbody><tr style="height: 200px"><td>tall</td></tr><tr><td><img class="lg" src="{dot}" width="60" height="60" title="England"></td></tr>
+                <tr><td><img class="lg" src="/api/logo/team/Kent.png" width="30" height="30" title="Kent"><img class="lg" src="/api/logo/team/Kent.png" width="38" height="38"></td></tr></tbody></table>
             <img class="lg" src="{dot}" width="20" height="20" title="India"><img class="lg" src="{dot}" width="200" height="200" title="Kent">
             <div class="hero"><img class="lg" src="{dot}" width="180" height="180" title="Fine here"></div>
             <div class="head" style="width: 900px"><h1>Players</h1><button class="pill">Search</button></div>
@@ -1022,10 +1033,16 @@ def test_the_layout_rules_catch_real_faults(browser):
             <svg class="lgslot" width="36" height="36" style="width: 140px"></svg><svg class="lgslot" width="36" height="36"></svg>
             <div class="t" id="c" style="position: relative; margin-top: -60px; height: 100px"><span class="tl">On top</span><div style="height: 80px; background: red"></div></div>
             <div style="display: contents"><div class="t" style="margin-top: 20px; height: 90px"><span class="tl">Stuck</span><div style="height: 70px; background: red"></div></div>
-            <div class="t" style="height: 90px"><span class="tl">To this</span><div style="height: 70px; background: red"></div></div></div></div>""")
+            <div class="t" style="height: 90px"><span class="tl">To this</span><div style="height: 70px; background: red"></div></div></div>
+            <div class="t" style="margin-top: 20px"><span class="tl">Too wide</span><div style="width: 300px"><table style="width: 500px"><tbody><tr><td>one of two side by side</td></tr></tbody></table></div>
+                <table style="width: 700px"><tbody><tr><td><span class="evn" style="display: inline-grid"><b>G Clarke</b> &amp; <b>N Charles</b></span></td></tr>
+                <tr><td><span class="evn" style="display: inline-grid"><span><b>Y Jaiswal</b> &amp; <b>S Gill</b></span></span></td></tr></tbody></table></div></div>""")
         got = pg.evaluate(f"(\n{LAYOUT}\n)()")
-        assert sorted(x.split(":")[0] for x in got) == ["big", "big", "foot", "head", "lap", "room", "row", "small", "split", "touch"], got
-        assert any("Short one" in x for x in got) and not any("Full one: " in x and x.startswith("foot") for x in got) and not any("Fine here" in x for x in got)
+        kinds = [x.split(":")[0] for x in got]
+        assert set(kinds) == {"big", "foot", "head", "lap", "odd", "over", "room", "row", "small", "split", "stack", "touch"}, got
+        assert kinds.count("over") == 1 and kinds.count("stack") == 1 and any(x.startswith("stack: Too wide: G Clarke") for x in got), got
+        assert kinds.count("foot") == 1 and any(x.startswith("foot: Short one") for x in got) and kinds.count("big") == 2 and kinds.count("odd") == 1, got
+        assert not any("Fine here" in x for x in got) and any("Stuck and To this" in x for x in got if x.startswith("touch")), got
     finally:
         pg.close()
 

@@ -38,7 +38,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
     here = m[m.match_id.isin(ids)]
     teams = sorted(set(here.home) | set(here.away))
     out = dict(choices=ch, section=section, season=season, teams=teams, team="", tabs=[], tab="", none="",
-               tip="" if mine else "Tip: pick your team(s) in Settings → Your teams and every page opens on them.")
+               tip="" if mine else "Tip: pick your team(s) in Settings → Your teams and every page opens on them.")
     if not teams:
         out["none"] = "No matches here yet."
         return SG.clean(out)
@@ -164,19 +164,22 @@ def _bowling(career, ids, team, section, picked) -> dict:
         if bp.empty:
             return dict(none="No bowler has bowled 30+ balls yet.")
         by_avg = bp.attrs.get("by_average", False)
+        # (for every season together: those still playing first, whoever has stopped greyed out under them; it's the next game that's planned)
+        now = set(bp.player) if picked else SP.playing(career, section, team)
+        rows = list(bp[bp.player.isin(now)].itertuples()) + list(bp[~bp.player.isin(now)].itertuples())
         t = table(["Bowler", "Inns", "Wkts", "Top 3", "4-7", "8-11", "Avg" if by_avg else "Econ", "SR", "Use as"],
                   [[r.player, int(r.innings), int(r.wickets), int(r.top), int(r.middle), int(r.tail),
                     fmt(r.economy, 2) if not by_avg else fmt(r.economy / 6 * r.strike_rate, 1) if r.wickets else "–",
-                    fmt(r.strike_rate, 1), r.tags] for r in bp.itertuples()], num={1, 2, 3, 4, 5, 6, 7},
-                  parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.innings))
-                         for r in bp.itertuples()])
+                    fmt(r.strike_rate, 1), r.tags] for r in rows], num={1, 2, 3, 4, 5, 6, 7},
+                  parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.innings)) for r in rows])
+        t["dim"] = [r.player not in now for r in rows]
         t["note"] = (f"Section average: {bp.attrs['average']:.1f} runs per wicket, a wicket every {bp.attrs['strike_rate']:.0f} "
                      "balls. In multi-day cricket the cost of each wicket matters more than the run rate, so 'cheap' and "
                      "'costly' go by bowling average. Top-order hunters for the new ball; tail cleaners to finish an innings "
                      "off." if by_avg else
                      f"Section average: economy {bp.attrs['economy']:.2f}, strike rate {bp.attrs['strike_rate']:.1f}. Top-order "
                      "hunters for the new ball; tail cleaners to finish an innings off; the cheap ones for the overs you need "
-                     "to control.")
+                     "to control.") + (" Greyed out: not playing any more." if any(t["dim"]) else "")
         return t
     part("plan", plan)
     return out

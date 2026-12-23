@@ -469,8 +469,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                     + ([] if per_season else [r.against or "", f"{r.date:%d %b %Y}"]) for _, r in t.iterrows()]
             g = table(cols, rows, num=[0], links=None if per_season else list(t.match_id))
             near = SN.near_miss(name, t)
-            g.update(title=name, near=(("🤝 " if near.startswith("shared") else "😬 Near miss · ") + near) if near else "",
-                     short=per_season)
+            g.update(title=name, near=(("🤝 " if near.startswith("shared") else "😬 Near miss · ") + near) if near else "")
             g["links"] = [] if per_season else list(t.match_id)
             # the team beside each name in "Who" (16 December, the owner: "whenever player names are there, their
             # team logos"): the side they played for in that record (a team's own record: the team)
@@ -702,7 +701,7 @@ def _rank_history(career, sec, what, picked) -> dict:
     word = RANK_KINDS[what].lower()
     out = dict(players=every, picked=players, lines=lines,
                **SG.lines(f"The {word} rating of the players picked after every match day in {sec} they were ranked.",
-                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}"
+                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}"
                                     for p in lines if p["points"]),
                           "Shows who is rising and who is falling, match day by match day.", best_label="From first to now"))
     out["peaks"] = dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2),
@@ -739,7 +738,7 @@ def _rank_history_together(career, ticked, what, picked) -> dict:
     lines = [dict(player=p, points=[dict(date=f"{d:%Y-%m-%d}", rating=round(float(r), 2), rank=int(k)) for d, r, k in h["lines"][p]]) for p in players]
     out = dict(players=every, picked=players, lines=lines,
                **SG.lines(f"The {word} rating of the players picked after every match day in {where} they were ranked: their rating in each competition, by their innings in it.",
-                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}" for p in lines if p["points"]),
+                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}" for p in lines if p["points"]),
                           "Shows who is rising and who is falling, match day by match day, over every format they play.", best_label="From first to now"))
     peaks = h["peaks"].head(10)
     out["peaks"] = dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2), text=f"{r.rating:.2f}", sub=f"{r.date:%b %Y}", hi=False) for r in peaks.itertuples()],

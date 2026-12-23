@@ -638,7 +638,7 @@ def elo_move(a, b) -> str:
     """'1597 → 1631 (+34)': the change is the two whole ratings shown subtracted (never +33 for 1597 → 1631), and
     'no change' when they're equal (never '-0'). The read-through of 3 December."""
     ra, rb = int(round(float(a))), int(round(float(b)))
-    return f"{ra} → {rb} ({'no change' if ra == rb else f'{rb - ra:+d}'})"
+    return f"{ra} → {rb} ({'no change' if ra == rb else f'{rb - ra:+d}'})"
 
 
 def signed_whole(v) -> str:
@@ -678,6 +678,12 @@ def counted(k, one: str, many: str | None = None) -> str:
         many = (one if same else one[:-1] + "ies" if one.endswith("y") and one[-2:-1] not in "aeiou" else
                 one + "es" if one.endswith(("ch", "sh", "ss", "x")) else one + "s")
     return f"{k:,} {one if k == 1 else many}"
+
+
+def often(k) -> str:
+    """How many times, as it's said: "never", "once", "twice", "3 times"."""
+    k = int(k)
+    return {0: "never", 1: "once", 2: "twice"}.get(k, f"{k} times")
 
 
 def never_began(inns) -> bool:

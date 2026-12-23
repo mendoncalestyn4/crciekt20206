@@ -158,7 +158,7 @@ def page(career, q: dict, mine: list[str], settings) -> dict:
     tab = q.get("tab", "") if q.get("tab", "") in TABS else TABS[0]
     out: dict = dict(tabs=TABS, tab=tab, teams=teams, team="", how_to=HOW_TO, none="")
     if not teams:
-        out["none"] = ("Pick the teams you play as first (Settings → Your teams): your schedule is made for your own "
+        out["none"] = ("Pick the teams you play as first (Settings → Your teams): your schedule is made for your own "
                        "teams; every other team's matches come from the scorecards by themselves.")
         return SG.clean(out)
     team = q.get("team", "") if q.get("team", "") in teams else teams[0]
@@ -187,7 +187,7 @@ def page(career, q: dict, mine: list[str], settings) -> dict:
     import json
     # the tab is kept with the career and your schedule, goals, notes and forecasts as they are: a second look, or
     # the background getting-ready's answer, comes at once; any change to them is a new key, so never out of date
-    sig = json.dumps([sched, goals, sorted(notes.items()), saved_fc, out["history"], q.get("season", "")],
+    sig = json.dumps([sched, goals, sorted(notes.items()), saved_fc, out["history"], q.get("season", ""), q.get("section", "")],
                      sort_keys=True, default=str)
     try:
         out["body"] = body() if tab in ("Add matches",) else kept(career, ("fixtures", team, tab, sig), body)
@@ -691,7 +691,9 @@ def _predictions(career, team) -> dict | None:
 # --------------------------------------------------------------------------- Calendar, WTC race, Milestones
 def _calendar(career, team, q, sched) -> dict:
     from .seasonpage import _calendar as season_calendar
-    return season_calendar(career, team, {"season": q.get("season", "")}, sched)
+    from .seasonpage import picked
+    options, ticked = picked(career, team, q.get("section", ""))
+    return dict(season_calendar(career, team, {"season": q.get("season", "")}, sched, None if ticked == options else tuple(ticked)), options=options, ticked=ticked)
 
 
 def _wtc(career, team, tracked) -> dict:

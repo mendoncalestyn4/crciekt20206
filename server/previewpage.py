@@ -71,15 +71,19 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
     if pick not in choices:   # first look: your next match, else your latest game
         start = None
         last_pick = (remembered or {}).get("section", "")
+        asked = [mine] if mine in set(m.home) | set(m.away) else []     # (a team named without its competition: that team's next match, or latest game)
+        if asked:
+            theirs = up[up.team == mine] if up is not None and len(up) else None
+            nxt = theirs.iloc[0] if theirs is not None and len(theirs) else None
         if nxt is not None:
             start = (nxt["team"], nxt["format"], nxt["opponent"])
-        elif last_pick in intl or last_pick in choices:   # no next match: the competition you last picked anywhere
+        elif not asked and (last_pick in intl or last_pick in choices):   # no next match: the competition you last picked anywhere
             pick, fmt_pick = (INTL, last_pick) if last_pick in intl else (last_pick, "")
-        elif mine_order:
-            last_ = m[m.home.isin(mine_order) | m.away.isin(mine_order)].sort_values("date")
+        elif asked or mine_order:
+            last_ = m[m.home.isin(asked or mine_order) | m.away.isin(asked or mine_order)].sort_values("date")
             if len(last_):
                 r_ = last_.iloc[-1]
-                me_ = r_.home if r_.home in mine_order else r_.away
+                me_ = r_.home if r_.home in (asked or mine_order) else r_.away
                 start = (me_, r_.format, r_.away if r_.home == me_ else r_.home)
         if pick not in choices:
             pick = choices[0]
@@ -278,6 +282,12 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
             return res
         part("predicted", predicted)
         part("plan", lambda: list(PV.game_plan(career, ids, me, opp)))
+
+        def plan_lucks():      # (round 9, B3: the marks beside the plan's two duels)
+            duels = PV.key_duels(career, ids, me, opp)
+            marks = dict(zip([x["line"] for x in duels], R9.duel_marks(career, ids, [(x["batter"], x["bowler"]) for x in duels])))
+            return [marks.get(x) for x in out["plan"] or []]
+        part("plan_lucks", plan_lucks)
         part("aim", lambda: _aim(career, ids, me, opp))
     part("form", lambda: [dict(team=t, rows=_in_form(career, ids, t)) for t in ([me] if me else []) + [opp]])
     part("reach", lambda: _reach(career, ids, [t for t in (me, opp) if t]))

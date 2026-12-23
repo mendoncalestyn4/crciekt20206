@@ -127,7 +127,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
           {c.swing && <span className="chip" style={{ color: inkOn(t.gold) }}>Biggest swing</span>}
           <div className="h"><span className="n" style={{ background: col, color: inkOn(col) }}>{k + 1}</span><span className="ti" style={{ fontSize: titleSize(said(c)) }}>{said(c)}</span></div>
           <div className="w"><T>{c.words}</T></div>
-          <div className="m" style={{ color: col }}>{c.side ? (up ? "▲" : "▼") : "="} {rnd(c.before)}% → {rnd(c.after)}%</div>
+          <div className="m" style={{ color: col }}>{c.side ? (up ? "▲" : "▼") : "="} {rnd(c.before)}% → {rnd(c.after)}%</div>
         </div>); })}</div>}
     </div>
   );

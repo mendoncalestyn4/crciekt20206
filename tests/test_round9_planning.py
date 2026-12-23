@@ -56,6 +56,22 @@ def test_the_usual_player_counted_again(two, sec):
     assert u["bowl"]["avg"] == pytest.approx(sum(r.runs for r in w) / sum(r.wickets for r in w)) and u["bowl"]["rpb"] == pytest.approx(sum(r.runs for r in w) / sum(r.balls for r in w))
 
 
+def test_the_usual_player_before_any_bowler_has_a_wicket():
+    """Found on 23 December (a warning in the tests' own log): a competition whose bowlers have no wicket yet divided by nothing, so every player's
+    worth there was no number. Every competition of the test scorecards, each on its own first match, and one with its wickets taken away."""
+    from serverkit import FIXTURES
+    c = Career.build("First matches", [(f.name, f.read_bytes()) for f in FIXTURES])
+    for sec, g in c.matches.sort_values("date").groupby("section"):
+        first = Career.build("One", [(n, t.encode()) for n, t in c.texts.items() if n in set(c.matches[c.matches.match_id == g.match_id.iloc[0]].source)])
+        for none_yet in (False, True):
+            if none_yet:
+                first = Career.build("One", [(n, t.encode()) for n, t in first.texts.items()])
+                first.bowling["wickets"] = 0
+            with np.errstate(all="raise"):
+                u = W.usual(first, sec)
+            assert all(np.isfinite(u["regular"][k]) for k in ("avg", "rpb", "wpb")) and np.isfinite(u["bowls"].to_numpy(dtype=float)).all(), (sec, none_yet)
+
+
 @pytest.mark.parametrize("sec, team", SIDES)
 def test_an_elevens_strength_is_the_sum_of_its_players(two, sec, team):
     bk = W.book(two, sec)

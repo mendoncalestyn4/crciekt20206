@@ -2143,3 +2143,50 @@ Older ones the last checks turned up on 23 December, each with a check for its w
 2. The features: the owner chooses from `design/FEATURE_IDEAS.md`.
 3. The update to the PC, on the owner's word.
 4. Then the owner's own new ideas ("I have more more more better ideas, let's fix this and then move there").
+
+## 31. 23 December: round 9, the 19 picked features, and three rules for the whole site (checklist: design/ROUND9_CHECKLIST.md)
+
+The owner's picks: "N1 N3 N4 / N7 N9 N10 N11 N14 N15 N16 / B1 B2 B3 B4 B5 B7 B9 B10 B11" (each explained in
+`design/FEATURE_IDEAS.md`), "Build these and check this deep check", "Lmk how it looks with ss once done"; then, the same day:
+"All these ideas come together overall and can be changed for just one format too right or combine 2 together? I want that
+logic everywhere in the site"; "the bowlers get bowlers stats only get that done too"; "Knocking on the door seems confusing
+which one is in the team and which one should replace him make that easier"; "All the projection and stuff uses data of the
+matches I have in store for the year aswell"; "the logos and the country name aren't aligned"; "too much space too big and fix
+it"; "If logos seem too small make them big, if they are too big make them small every page".
+
+**The 19 features (a line for each):**
+
+| Pick | Where it is | What it does | How it was checked |
+|---|---|---|---|
+| N1 Real or luck? | Player page (countries, places, first or second, every opponent, who gets whom out), Teams → Opponents and stages, Player stories, Opponent preview | A mark beside every "best at" and "weakest at": ✔ Real (more than 19 chances in 20, and big enough to matter), could be luck, real but tiny, too early; point at it for the sum. The whole competition is looked at first: when its players don't really differ in something, nobody's is real (`ccstats/realluck.py`, `luckgroups.py`) | `tests/test_round9_luck.py`: innings dealt out at random hardly ever get a real mark, real differences are found, every group counted again |
+| N3 The XI lab | Teams → Planner → XI lab; the suggested eleven in Opponent preview opens in it | Any eleven, your squad first, then anybody in the career; the chance moves with every change; what each is worth, the best swap for every place, the chance without them; no keeper or too few bowlers said; how right it has been on seasons it hadn't seen (`ccstats/worth.py`, `server/xilab.py`) | `tests/test_round9_planning.py`: the usual player, an eleven's strength, everybody in every place at once, its edges; the chance beside the ratings' on the owner's save: 64% v 62% in Tests, 62% v 64% in ODIs, 63% v 64% in T20Is |
+| N4 Team X-ray | My team; Teams → Squad | Eight jobs ranked against every other side, any formats and seasons ticked; the weakest said, with a way to who could fill it (`ccstats/xray.py`) | every job counted again in three competitions; England's openers in T20Is by hand (26.0, strike rate 157.8, 4th of 11) |
+| N7 Bat or ball | My team, Teams → How they win, every match page | Which was behind each win and defeat, over a season and the career (`ccstats/batorball.py`) | counted again; England's three last series and the career by hand |
+| N9 The captain's handbook | Insights | 10 to 13 rules in plain words, each with how sure it is and how many matches it rests on; those not proved yet say what's missing (`ccstats/handbook.py`) | every rule counted again in four competitions |
+| N10 Best stretches ever | Leaders → Records; a line on the player's page | The best 20, 30 or 40 innings in a row, everyone or one team | counted again innings by innings |
+| N11 New faces since you last met | Opponent preview → Match plan | Who has come in and gone since, and how good the new ones are | counted again; Ireland on the owner's save by hand (11 new, 7 gone) |
+| N14 Since the last World Cup | My team | The record since, against each side, and which jobs are settled; league sides since the last final | counted again; England's 26–25 by hand |
+| N15 The world map | Teams → Opponents and stages | Each country (or town, for leagues) in the colour of how often they win there; click for the matches | counted again, home nations and the West Indies too |
+| N16 The great race | Leaders → Rankings | The most runs or wickets as a race: play, pause, slide; everyone or one team | counted again season by season |
+| B1 The predicted result knows your XI | Opponent preview | A step for the two elevens, and who moves the chance most | each step adds up; past days' chances know nothing later |
+| B2 What usually happens next | Insights → Is the form real?, the Inbox's selection alerts | After every slump and purple patch like this one, the next ten innings | counted again by the definition, innings by innings |
+| B3 Who gets whom out | Opponent preview (head to head, match plan), Fixtures' key battles, Batter v bowler, player pages | How often beside how often would be usual, and the mark | every pair counted again; every line of the match plan too |
+| B4 Best pairs to bat together | Teams → Planner → Partnerships | The stand to expect from every two of the side, also those who never batted together | counted again |
+| B5 The chase knows the time left | Insights → Chase calculator | The overs left as a third number in a multi-day match: win, draw, defeat | what it says is what happened, on matches it hadn't seen; more runs, less time or fewer wickets never help |
+| B7 Scouting that checks itself | My team → Scouting | What a domestic average turns into, how past call-ups did against what was expected, how new players start | every call-up counted again |
+| B9 A real bowling plan | Teams → Planner → Bowling plan | New ball, first change, every over, and what it should cost | the plan can be bowled: nobody over the limit or twice running |
+| B10 Knocking on the door | Teams → Planner, and wherever a change is suggested | Changes as cards, OUT (in the team now) → IN (should replace them); only players still playing, domestic ones too; records settled towards the usual | every change makes the side stronger, and the XI lab says the same |
+| B11 Under pressure | Player stories | Who scores when the side is in trouble, the best rescue innings, big games, who carries the team, who bounces back, in one place; the old addresses still open | counted again |
+
+**The three rules for the whole site** (now in CLAUDE.md):
+- *Overall, one format, or any together, everywhere* (`ccstats/together.py`, `togetherwhole.py`): each competition against its own usual, then added
+  up. One at a time only where mixing would be wrong, and the page says why. `tests/test_together.py` opens every page and tab every way; the list of
+  every page is `design/FORMATS_LIST.md`.
+- *Bowlers get bowling stats only* (`ccstats/whatfor.py`): one rule says what a player is in a side for; `tests/test_in_their_own_terms.py` reads every
+  table of every page for a bowler judged by runs or a batter by wickets.
+- *Every projection counts the matches still to come* (`ccstats/ahead.py`): how many, against whom, where, in which format; with nothing in the
+  schedule, last season's number, and it says so. `tests/test_ahead.py`.
+
+**The layout of every page** (`web/src/bricks.ts`, `kit/even.tsx`, `kit/sizes.ts`, `Halves` and `useCut`): boxes fit together like bricks, long lists start
+short, a table whose words fill less than half of its box stands in two halves side by side, the record books two by two, one logo size for each kind of
+place, logos and names in straight lines. `tests/layout_rules.js`, `align_rules.js` and `fit_rules.js` look at every page, folded parts opened too.

@@ -217,6 +217,16 @@ def _gamma_above_one(a: float, b: float) -> float:
     return h * float(np.exp(-x + a * np.log(x) - lgamma(a)))
 
 
+def duel_words(career, pool, batter: str, bowler: str, batters=None) -> str:
+    """How often the one has got the other out in these matches, beside how often it would usually have been: "4 times in 7
+    meetings (usual 2.1)". `batters`: all those asked about on the page (worked out together)."""
+    from .stats import counted, often
+    d = duel(duels(career, pool, [batter] if batters is None else batters), batter, bowler)
+    if not d["met"]:
+        return often(d["times"])
+    return f"{often(d['times'])} in {counted(d['met'], 'meeting')} (usual {d['expected']:.1f})"
+
+
 def duel(d: dict, batter: str, bowler: str) -> dict:
     """{state, met (innings both were in), times, expected, sure (%), likely (times the usual to expect from here)}."""
     met, h, e = d["rows"].get((batter, bowler), (0, 0, 0.0))

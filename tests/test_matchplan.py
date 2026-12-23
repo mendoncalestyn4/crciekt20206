@@ -3,11 +3,14 @@ scorecards on the test career, and the whole tab worked out for every competitio
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
 from ccstats import matchplan as MP
 from ccstats.loader import Career
+from ccstats.stats import often
 from server import previewpage as PP
 from serverkit import FIXTURES
 
@@ -118,12 +121,60 @@ def test_who_to_bowl_at_whom_needs_two_dismissals_or_says_the_position(career):
     mine = list(MP.current_side(career, ids, "South Africa").player)
     for x in MP.bowl_at(career, ids, "South Africa", "Australia", list(k["top"].player), mine):
         assert x["bowler"] in mine
-        if x["why"].startswith("has got"):
+        if x["why"].startswith("has got them out"):
             b = career.batting
             n = int((b.out & (b.player == x["batter"]) & (b.bowler == x["bowler"]) & (b.how_out != "run out")).sum())
-            assert n >= 2 and f"out {n} times" in x["why"]
+            assert n >= 2 and f"out {often(n)} in " in x["why"] and re.search(r"\(usual \d+\.\d\)$", x["why"]) and x["got"]
         else:
             assert "takes the most wickets of nos." in x["why"]
+
+
+@pytest.fixture(scope="module")
+def two():
+    """Two made-up seasons, where the same players meet often."""
+    import longcareer as LC
+    c = Career.build("Two seasons", [(n, t.encode()) for n, t in LC.generate(seasons=2)])
+    c.count_fielding = False
+    return c
+
+
+@pytest.mark.parametrize("sec,fmt", [("Internationals", "ODIs"), ("Internationals", "Tests"), ("Indian Premier League", ""), ("Ranji Trophy", "")])
+def test_who_got_whom_out_says_how_often_it_would_usually_be_and_if_its_real(two, sec, fmt):
+    """Round 9, B3 (found missing here on 23 December): every line of the match plan that says a bowler has got a batter out says in how many
+    meetings and how often would be usual for the two, with its mark; each counted again from the cards."""
+    m = two.matches[two.matches.section == (fmt or sec)]
+    me, opp = m.groupby(["home", "away"]).size().sort_values().index[-1]      # (the two who met most)
+    d = PP.page(two, dict(section=sec, format=fmt, mine=me, opp=opp), [me], [me], [])
+    ideas = {g["title"]: g for g in d["body"]["ideas"]["groups"]}
+    lines = [(x, k) for x, k in zip(d["head"]["plan"], d["head"]["plan_lucks"], strict=True)]
+    for title in {"Who gets whom out (every match they've met)", "Who to bowl at whom"} & set(ideas):
+        lines += list(zip(ideas[title]["lines"], ideas[title]["lucks"], strict=True))
+    b, w, seen = two.batting[two.batting.did_bat], two.bowling[two.bowling.balls > 0], 0
+    for text, mark in lines:
+        x = re.search(r"^(.+?):?(?:\*\*)? has got (.+?) out (never|once|twice|\d+ times) in (\d+) meetings? \(usual (\d+\.\d)\)", text)
+        if not x:
+            assert mark is None and "has got" not in text, text
+            continue
+        seen += 1
+        bowler, batter = re.sub(r"^(?:Your |\*\*Watch out for |\*\*Your weapon: )", "", x.group(1)).strip("*: "), x.group(2)
+        if batter == "them":                      # ("W Sundar at Y Dalal: has got them out twice…")
+            bowler, batter = bowler.split(" at ")
+        met = b[b.player == batter].merge(w[w.player == bowler][["match_id", "innings_no"]], on=["match_id", "innings_no"])
+        assert int(x.group(4)) == len(met), text
+        assert x.group(3) == often(int((met.out & (met.bowler == bowler) & (met.how_out != "run out")).sum())), text
+        assert mark["state"] in ("real", "luck", "early") and (mark["state"] == "early") == (len(met) < 8), (text, mark)
+    assert seen >= 3, lines
+
+
+@pytest.mark.parametrize("team", ["Gujarat Titans", "", "Australia"])
+def test_a_team_named_alone_opens_its_own_next_match(two, team):
+    """Found on 23 December: "?mine=England" opened the side playing next in the schedule instead. A team named without a competition: its own next
+    match, or its latest game."""
+    team = team or two.matches[two.matches.section == "Ranji Trophy"].home.iloc[0]
+    d = PP.page(two, dict(mine=team), ["India", team], ["India"], [])
+    m = two.matches[(two.matches.home == team) | (two.matches.away == team)].sort_values("date").iloc[-1]
+    assert (d["mine"], d["section"]) == (team, "Internationals" if m.section in ("Tests", "ODIs", "T20Is") else m.section)
+    assert d["opp"] == (m.away if m.home == team else m.home)
 
 
 @pytest.mark.parametrize("sec,fmt", [("Internationals", "Tests"), ("Internationals", "ODIs"), ("Internationals", "T20Is"),
@@ -156,7 +207,6 @@ def test_a_weak_spot_is_never_the_tail_anywhere(career):
     """15 December, the owner ("weakest spot 7th, seriously? so low; 1-6th; make this logic everywhere it is used"): a
     weak stand is one of the 1st to 6th wickets, in the engine and so in every place that names one: About them's
     chart, the game plan, your own weak spots in the match plan."""
-    import re
     from ccstats import preview as PV
     from server import matchplanpage as MPP
     for sec in career.matches.section.unique():

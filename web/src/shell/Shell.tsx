@@ -196,8 +196,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <NavLink key={s.to} to={`${s.to}${keep}`} end={s.to === "/"} data-tour={s.label.toLowerCase().replace(/ /g, "-")}
               className={({ isActive }) => `nav ${isActive || (s.to === "/settings" && loc.pathname === "/style-guide") ? "on" : ""}`}>
               {s.icon}{s.label}{s.to === "/inbox" && (inbox.data?.unread ?? 0) > 0 && <b className="badge">{inbox.data!.unread > 99 ? "99+" : inbox.data!.unread}</b>}
-              {s.to === "/settings" && (problems.data?.count ?? 0) > 0 && <b className="badge bad" title="Problems the site noticed: see Settings → Problems">{problems.data!.count > 99 ? "99+" : problems.data!.count}</b>}
-              {s.to === "/settings" && !(problems.data?.count) && program.data?.updated && <b className="badge new" title="Updated: see Settings → What's new">new</b>}</NavLink>))}
+              {s.to === "/settings" && (problems.data?.count ?? 0) > 0 && <b className="badge bad" title="Problems the site noticed: see Settings → Problems">{problems.data!.count > 99 ? "99+" : problems.data!.count}</b>}
+              {s.to === "/settings" && !(problems.data?.count) && program.data?.updated && <b className="badge new" title="Updated: see Settings → What's new">new</b>}</NavLink>))}
           {ready.data?.busy && ready.data.total > 0 && <div className="ready" title="Getting every page ready, your team and players first: the site can be used meanwhile, and a page not ready yet works itself out when you open it">
             Getting ready<span className="bar"><i style={{ width: `${Math.round((ready.data.done / ready.data.total) * 100)}%` }} /></span>
             {Math.round((ready.data.done / ready.data.total) * 100)}%</div>}

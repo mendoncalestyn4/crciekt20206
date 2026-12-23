@@ -28,7 +28,7 @@ import pandas as pd
 
 from .analysis import BOWLER_BALLS
 from .records import by_played
-from .stats import BALL_QUOTA, KIND, counts_fielding, fielding_credits
+from .stats import BALL_QUOTA, KIND, counts_fielding, fielding_credits, poss
 
 SPEED = 0.5            # how much of the runs above the match's run rate count for a batter (white-ball)
 CATCH = 0.25           # a catch or stumping, in wickets
@@ -387,17 +387,13 @@ def _match_name(r) -> str:
     return f"v {opp}" + (f" ({r.stage})" if r.stage else "")
 
 
-def _poss(team: str) -> str:
-    return f"{team}'" if team.endswith("s") else f"{team}'s"
-
-
 def _moment(r) -> str:
     """The match he did most in, in a few words: '150 of India's 290 in the 2nd Test v England'."""
     where = _match_name(r)
     if r.balls_bowled == 0 or (r.bat >= r.bowl and r.runs > 0):
         if r.runs == 0:
             return f"{int(r.dismissals)} ct/st {where}" if r.dismissals else f"0 {where}"
-        return f"{int(r.runs)} of {_poss(r.team)} {int(r.runs_own)} {where}"
+        return f"{int(r.runs)} of {poss(r.team)} {int(r.runs_own)} {where}"
     took = int(r.took)
     return f"{int(r.wickets)}/{int(r.conceded)}, {int(r.wickets)} of the {took} wicket{'s' if took != 1 else ''} {r.team} took {where}"
 

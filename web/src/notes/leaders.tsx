@@ -30,7 +30,7 @@ export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figure
 
 // ---------------------------------------------------------------- records
 export const recTable = (t: RecTable, where?: string): ReactNode => gridNote(<>The top {t.rows.length} for “{t.title.toLowerCase()}” in {where ?? "the competitions picked"};
-  equal records share a place, 🆕 marks one set in your 10 most recent matches. {t.short ? "One figure per player per season." : "Click a row for its match."}</>,
+  equal records share a place, 🆕 marks one set in your 10 most recent matches. {t.cols.length < 4 ? "One figure per player per season." : "Click a row for its match."}</>,
   t, t.near ? <p>{t.near.replace(/^😬 Near miss · /, "Near miss: ").replace(/^🤝 /, "")}</p> : null);
 
 export const pace = (d: RecordsPage): ReactNode => d.pace && <>

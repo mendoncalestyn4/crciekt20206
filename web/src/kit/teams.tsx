@@ -1,6 +1,6 @@
 // The Teams page's own pieces: a plain table from the server (names in it open the player menu, a row can open its
 // match), bars either side of the average team, and the league race (position after each match day).
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
 import { ab, fx, plural } from "../format";
@@ -47,10 +47,54 @@ export function WordIn({ v, all }: { v: string; all: string[] }) {
 }
 
 /** A column whose longest words are longer than this is one of sentences: they wrap, and are left as they are. */
-const SHORT = 30;
+const SHORT = 60;
 
 /** How big a team's badge is beside a player's name in a table (the owner picks it from screenshots, 16 December). */
 export const WHO_LOGO = ROW;
+
+const HALVES = 8, BETWEEN = 32;      // rows from which a narrow table is drawn in two halves, and the room between them
+
+/** Whether a table's words fit twice across its box: then its rows stand in two halves side by side, half as tall, instead of one with a
+ *  hand's width of nothing between its columns (the owner, 23 December: "too much space too big"). Measured as if nothing wrapped, again
+ *  when the box gets wider or narrower and when the letters have loaded. */
+export function useHalves(rows: unknown[]): [RefObject<HTMLDivElement | null>, boolean] {
+  const box = useRef<HTMLDivElement>(null), [two, setTwo] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || rows.length < HALVES) { setTwo(false); return; }
+    let had = -1;
+    const look = () => {
+      const have = el.clientWidth;
+      if (have === had) return;
+      had = have;
+      let need = Infinity;
+      if (have >= 900) {
+        need = 0;
+        for (const tb of el.querySelectorAll("table")) {
+          const { width, zoom } = tb.style;
+          tb.style.width = "max-content"; tb.style.zoom = "1";
+          need = Math.max(need, tb.offsetWidth);
+          tb.style.width = width; tb.style.zoom = zoom;
+        }
+      }
+      setTwo(2 * need + BETWEEN <= have);
+    };
+    look();
+    let on = true;
+    document.fonts?.ready.then(() => { if (on) { had = -1; look(); } });
+    const ro = new ResizeObserver(look); ro.observe(el);
+    return () => { on = false; ro.disconnect(); };
+  }, [rows]);
+  return [box, two];
+}
+
+/** A table's rows, all in one or (when its words fill less than half of its box) in two halves side by side, the second going on where the first
+ *  stops. `head`: the headings, for each; `row`: one row (its place in the list, for the key and what goes with it). */
+export function Halves<R>({ rows, head, row, className = "c" }: { rows: R[]; head: ReactNode; row: (r: R, i: number) => ReactNode; className?: string }) {
+  const [box, two] = useHalves(rows), half = Math.ceil(rows.length / 2);
+  const table = (from: number, to: number) => <table className={className}><thead>{head}</thead><tbody>{rows.slice(from, to).map((r, k) => row(r, from + k))}</tbody></table>;
+  return <div className={`scrollx${two ? " side2" : ""}`} ref={box}>{two ? <>{table(0, half)}{table(half, rows.length)}</> : table(0, rows.length)}</div>;
+}
 
 /** A table as the server sends it: numbers centred under their headings, the picked team's rows lit, the first column opening
  *  the match when the row is one. */
@@ -72,14 +116,16 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
       const all = of(j);
       return j && !num.has(j) && !badge.has(j) && all.length > 1 && all.every((x) => x.length <= SHORT) && all.some((x) => /\p{L}{2}/u.test(x)) ? [[j, widest(all)] as const] : [];
     }));
-    return { teams, words, who: t.who_col != null ? widest(of(t.who_col)) : "" };
+    // (a date, a score, "6/30 (3.4)": never in two lines; where there isn't room it's the names that wrap)
+    const tight = new Set(t.cols.flatMap((_, j) => (!badge.has(j) && j !== t.who_col && of(j).every((x) => x.length <= 14) ? [j] : [])));
+    return { teams, words, tight, who: t.who_col != null ? widest(of(t.who_col)) : "" };
   }, [t]);
   // a long list (every series of every format: 950 rows) starts with its first rows, the rest one click away
-  const [shown, rest] = useCut(t.rows, short);
+  const [shown, rest] = useCut(useMemo(() => t.rows.map((_, i) => i), [t]), short);      // (each row's place in the list: its light, link and mark go with it)
   return (<>
-    <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr></thead>
-      <tbody>{shown.map((r, i) => (
-        <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{r.map((v, j) => {
+    <Halves rows={shown} head={<tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr>}
+      row={(i) => (
+        <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{t.rows[i]!.map((v, j) => {
           if (!holds[j]) return null;
           const text = v == null ? "–" : String(v);
           const link = j === 0 ? t.links[i] : null;
@@ -89,10 +135,10 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
           }
           if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} /></Link>
             : <Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} />}</td>;
-          return <td key={j} className={`${num.has(j) ? "r" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
+          return <td key={j} className={`${num.has(j) ? "r" : wide.tight.has(j) ? "nw" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
             : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : wide.words.has(j) ? <Even w={wide.words.get(j)!} className="why"><T>{text}</T></Even>
             : <span className="why"><T>{text}</T>{j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : ""}</span>}</td>;
-        })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>))}</tbody></table></div>
+        })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>)} />
     {rest}</>
   );
 }

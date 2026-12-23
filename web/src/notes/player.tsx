@@ -209,7 +209,7 @@ export function rescueNote(press: number): ReactNode {
 
 export function consistencyNote(bar: number): ReactNode {
   return <P>{bar}+ scores: how often they pass {bar}, a decent score in this format. Single figures: how often they're out for
-    under 10. Golden ducks: out first ball. 50s → 100s: how often a fifty becomes a hundred.</P>;
+    under 10. Golden ducks: out first ball. 50s → 100s: how often a fifty becomes a hundred.</P>;
 }
 
 export function nemesisNote(s: Split | null | undefined): ReactNode {

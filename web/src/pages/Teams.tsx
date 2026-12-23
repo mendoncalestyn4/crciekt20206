@@ -48,7 +48,7 @@ export function Teams() {
     go(`/teams?${p.toString()}`);
   };
   if (noCareer) return <><Head title="Teams" crumb="No career open yet" /><div className="grid"><Tile span={12} title="No career yet">
-    <div className="plain">Add a career in <b>Settings → Careers</b>: point it at your game's Scorecards folder, and every page fills in.</div></Tile></div></>;
+    <div className="plain">Add a career in <b>Settings → Careers</b>: point it at your game's Scorecards folder, and every page fills in.</div></Tile></div></>;
   if (q.error) return <><Head title="Teams" crumb="Team record" /><div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <><Head title="Teams" crumb="Team record" /><div className="empty">Working out the team's record…</div></>;
   const d = q.data, p = d.page;
@@ -321,7 +321,7 @@ function ThenNowTile({ section, none, comps, team }: { section: string; none: st
 function EraTile({ e, section, team }: { e: Era; section: string; team: string }) {
   const list = (xs: { player: string; value: number }[], unit: string) => xs.length ? xs.map((x, i) => <span key={x.player}>{i ? ", " : ""}<T>{x.player}</T> <span className="tn dimn">{x.value.toLocaleString("en-GB")} {unit}</span></span>) : <span className="dimn">–</span>;
   return (
-    <Tile span={12} title={`${team}: ${e.name}`} right={`${section} · ${e.seasons.length} seasons near the top`} note={<p>An era: {e.seasons.length} seasons in a row near the top of {section}'s team ratings (Elo), named after its best players. The seasons with where they finished, the results, the peak rating and the key run-scorers and wicket-takers.</p>}>
+    <Tile span={12} title={`${team}: ${e.name}`} right={`${section} · ${e.seasons.length} seasons near the top`} note={<p>An era: {e.seasons.length} seasons in a row near the top of {poss(section)} team ratings (Elo), named after its best players. The seasons with where they finished, the results, the peak rating and the key run-scorers and wicket-takers.</p>}>
       <div className="kpis">
         <div><span>Won–lost{e.other ? "–other" : ""}</span><Num v={`${e.won}–${e.lost}${e.other ? `–${e.other}` : ""}`} px={40} /></div>
         <div><span>Win %</span><Num v={e.win_pct == null ? "–" : `${Math.round(e.win_pct)}%`} px={40} /></div>

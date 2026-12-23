@@ -1,6 +1,7 @@
 """Season (stage 2): a whole season, April to March, on one calendar (every result, and your fixtures still to come);
 every bilateral series and how it stands (with each side's chance of winning the ones still going); and how far each
-competition has got: as the old site's Season page shows them, with the same engine functions and words."""
+competition has got: as the old site's Season page shows them, with the same engine functions and words. For every competition
+together ("Overall", as it opens), for one, or for any ticked (the owner's rule of 23 December)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import calendar as CAL
 
 import pandas as pd
 
+from ccstats import ahead as AH
 from ccstats import fixtures as FX
 from ccstats import rankings as R
 from ccstats import seasonal as SN
@@ -51,18 +53,29 @@ def page(career, q: dict, mine: list[str], sched: list[dict]) -> dict:
     if m.empty:
         out["none"] = SG.NO_MATCHES
         return out
+    out["options"], out["ticked"] = options, ticked = picked(career, team, q.get("section", ""))
     if team != ALL:
         out["ranks"] = kept(career, ("season-ranks", team), lambda: _ranks(career, team))
+        out["ranks"] = dict(out["ranks"], rows=[x for x in out["ranks"]["rows"] if x["section"] in ticked])
+    only = None if ticked == options else tuple(ticked)          # (every competition: nothing to leave out)
     if tab == "Calendar":
         # kept like the other tabs, under everything it depends on (the picks and your schedule)
         out["calendar"] = kept(career, ("season-calendar", team, q.get("view", ""), str(q.get("season", "")),
-                                        q.get("month", ""), json.dumps(sched, sort_keys=True, default=str)),
-                               lambda: _calendar(career, team, q, sched))
+                                        q.get("month", ""), json.dumps(sched, sort_keys=True, default=str), only),
+                               lambda: _calendar(career, team, q, sched, only))
     elif tab == "Series tracker":
-        out["series"] = kept(career, ("series-tracker", team), lambda: _series(career, team))
+        out["series"] = kept(career, ("series-tracker", team, only), lambda: _series(career, team, only))
     else:
-        out["progress"] = kept(career, ("season-progress", team), lambda: _progress(career, team))
+        out["progress"] = kept(career, ("season-progress", team, only), lambda: _progress(career, team, only))
     return SG.clean(out)
+
+
+def picked(career, team: str, asked: str) -> tuple[list[str], list[str]]:
+    """(the competitions this team has played in, in the agreed order; the ones ticked, all of them when none of those asked for is theirs)."""
+    m = career.matches
+    theirs = m if team == ALL else m[(m.home == team) | (m.away == team)]
+    options = list(in_order(m, theirs.section.unique()))
+    return options, [s for s in options if s in str(asked).split("|")] or options
 
 
 def _ranks(career, team) -> dict:
@@ -89,20 +102,25 @@ def _ranks(career, team) -> dict:
                       "totals: the matches are shown beside them."))
 
 
-def _tracked(career, team, sched):
+def _tracked(career, team, sched, only=None):
     if team == ALL:
         return None
     try:
         t = FX.tracked(career, sched, (team,))
     except Exception:  # noqa: BLE001 - a schedule that can't be read never stops the calendar
         return None
-    return t[(t.team == team) & t.status.isin(["to come", "next"])] if len(t) else None
+    if not len(t):
+        return None
+    t = t[(t.team == team) & t.status.isin(["to come", "next"])]
+    return t if only is None else t[pd.Series([AH._section(career, team, r) in only for r in t.itertuples()], index=t.index, dtype=bool)]
 
 
-def _calendar(career, team, q, sched) -> dict:
+def _calendar(career, team, q, sched, only=None) -> dict:
     m = career.matches
     games = m if team == ALL else m[(m.home == team) | (m.away == team)]
-    todo = _tracked(career, team, sched)
+    if only is not None:
+        games = games[games.section.isin(only)]
+    todo = _tracked(career, team, sched, only)
     year_of = kept(career, ("april_seasons",), lambda: SN.april_seasons(m))   # a tournament whole to its season
     seasons = sorted({int(year_of[i]) for i in games.match_id}
                      | ({season_of(d) for d in todo.anchor.dropna()} if todo is not None and "anchor" in todo else set()),
@@ -258,13 +276,13 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
                 played=len(played) if team != ALL else int(len(g)))
 
 
-def _series(career, team) -> dict:
+def _series(career, team, only=None) -> dict:
     m = career.matches
-    bil = m[m.series_id != ""]
+    bil = m[m.series_id != ""] if only is None else m[(m.series_id != "") & m.section.isin(only)]
     if team != ALL:
         bil = bil[(bil.home == team) | (bil.away == team)]
     if bil.empty:
-        return dict(none="No bilateral series" + ("" if team == ALL else f" for {team}") + " yet.")
+        return dict(none="No bilateral series" + ("" if team == ALL else f" for {team}") + (f" in {SG.listed(list(only))}" if only else "") + " yet.")
     sr = T.series_table(career, bil.match_id)
     sec_of = bil.groupby("series_id").section.first()
     sr = sr.assign(section=sr.series_id.map(sec_of))
@@ -316,8 +334,8 @@ def _series(career, team) -> dict:
     return out
 
 
-def _progress(career, team) -> dict:
-    m = career.matches
+def _progress(career, team, only=None) -> dict:
+    m = career.matches if only is None else career.matches[career.matches.section.isin(only)]
     rows = []
     for event, season in m.groupby("event").season.max().items():
         g = m[(m.event == event) & (m.season == season)]
@@ -342,6 +360,6 @@ def _progress(career, team) -> dict:
                          pct=None if pct is None else round(pct, 1), stage=stage, leader=leader))
     rows.sort(key=lambda r: (-int(str(r["season"])[:4]), r["name"]))
     if not rows:
-        return dict(none="No competitions running" + ("" if team == ALL else f" with {team}") + ".", rows=[])
+        return dict(none="No competitions running" + ("" if team == ALL else f" with {team}") + (f" in {SG.listed(list(only))}" if only else "") + ".", rows=[])
     return dict(none="", rows=rows, note="'About' uses the number of matches in the last full season of the same "
                                          "competition; a first season shows matches so far.")

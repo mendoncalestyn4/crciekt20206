@@ -79,7 +79,7 @@ export function TeamVsTeam() {
             </Tile>)) : <Tile span={12}><Missing why={m.tiles} /></Tile>}
           <Tile span={12} title="Tale of the tape" right="who's better, and by how much" note={b.tape ? <><p>One bar for each measure, pointing at the side that's better and as long as its lead: {p.a} to the left in gold,
             {" "}{p.b} to the right in blue. The lead is a share of the lower figure (171 against 105 is 63% more); for a win % it's the difference in points. The figures themselves are at the two ends. For runs conceded per wicket and economy the lower figure
-            is the better one.</p><p>{p.a}'s biggest lead is at the top, {p.b}'s at the bottom. Here: {b.tape.shows}</p></> : undefined}>
+            is the better one.</p><p>{poss(p.a)} biggest lead is at the top, {poss(p.b)} at the bottom. Here: {b.tape.shows}</p></> : undefined}>
             {b.tape ? <><div className="plain"><b>{b.tape.verdict}</b></div><WhoIsBetter rows={b.tape.rows} a={p.a} b={p.b} />
               <Explain {...three(b.tape)} /></> : <Missing why={m.tape} />}</Tile>
           <Tile span={12} title="Head to head" note={b.meetings && !b.meetings.none ? <><p>Every meeting between the two in this competition, newest first (the first 8, the rest a click away); click one for its scorecard.</p><p>Here: {b.meetings.line}</p></> : undefined}>

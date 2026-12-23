@@ -16,7 +16,8 @@ import functools
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, series_winners
+from . import realluck as RL
+from .stats import KIND, often, series_winners
 
 VENUES = ("home", "away", "neutral")
 FLIP = {"home": "away", "away": "home", "neutral": "neutral"}
@@ -467,7 +468,7 @@ def bowl_at(career, ids, me: str, opp: str, their_batters: list[str], my_players
         g = got[(got.player == p) & (got.n >= 2)].sort_values(["n", "runs"], ascending=[False, True])
         if len(g):
             r = g.iloc[0]
-            out.append(dict(batter=p, bowler=r.bowler, why=f"has got {p} out {int(r.n)} time{'s' if r.n != 1 else ''}"))
+            out.append(dict(batter=p, bowler=r.bowler, why=f"has got them out {RL.duel_words(career, tuple(career.matches.match_id), p, r.bowler, their_batters)}", got=True))
             continue
         if p not in pos.index:
             continue
@@ -690,7 +691,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         n = bb[bb.bowler.isin(mine_bowlers)].bowler.value_counts().head(2)
         if len(n):
             return (f"Your bowlers who have got {p} out most here: "
-                    + ", ".join(f"{b} ({_times(k)})" for b, k in n.items())
+                    + ", ".join(f"{b} ({often(k)})" for b, k in n.items())
                     + f": have them ready when {p} comes in.")
         inns = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.player == p)
                               & career.batting.did_bat & (career.batting.opposition == team)]
@@ -806,7 +807,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         bad = (not good and len(x) > 0 and bool((x.out & (x.runs < bar)).any()) and x.runs.max() < bar
                and (len(y) == 0 or y.wickets.sum() == 0)) or (not good and len(x) == 0 and len(y) > 0 and y.wickets.sum() == 0)
         point("Had to prove themselves", f"{p}.", f"{p} {' and '.join(bits)}.", "✓" if good else "✗" if bad else "·",
-              (f"{p} didn't take the chance. My team → Scouting lists who could come in." if bad else ""))
+              (f"{p} didn't take the chance. My team → Scouting lists who could come in." if bad else ""))
     # the suggested XI against the side picked
     xi = suggested_xi(career, ids, team, day=r.date)
     if xi["xi"]:
@@ -831,7 +832,7 @@ PLAN_ADVICE = {
     "Total to keep them to": "they keep making more than the total that wins here: an extra bowler, or your best bowlers at their best batters.",
     "Their key batters": "their best batters keep making big scores: open the bowling at them with the bowlers who have got them out before (the tips below).",
     "Their weakest batters": "even their weaker batters keep getting runs: attack them early rather than wait for the mistake.",
-    "Had to prove themselves": "the players who had to prove themselves keep failing: time to look at others (My team → Scouting).",
+    "Had to prove themselves": "the players who had to prove themselves keep failing: time to look at others (My team → Scouting).",
 }
 PLAN_KINDS = ["Toss", "Score to make", "Total to keep them to", "Their key batters", "Their weakest batters",
               "Had to prove themselves"]
@@ -867,7 +868,7 @@ def plans_record(career, ids, team: str, fit_for=None, last: int = PLAN_RECORD_G
             names = [p["said"].rstrip(".") for p in proved]
             failed_tips["Had to prove themselves"].append(dict(
                 what="Had to prove themselves", when=when,
-                tip=f"{_and(names)} didn't take the chance. My team → Scouting lists who could come in."))
+                tip=f"{_and(names)} didn't take the chance. My team → Scouting lists who could come in."))
         for p in flat:
             if p["what"] != "Had to prove themselves":
                 failed_tips[p["what"]].append(dict(what=p["what"], when=when, tip=p["tip"]))
@@ -882,10 +883,6 @@ def plans_record(career, ids, team: str, fit_for=None, last: int = PLAN_RECORD_G
     return dict(games=games, kinds=rows, tips=tips,
                 weakest=[dict(what=r["what"], failed=r["failed"], of=r["worked"] + r["failed"], advice=PLAN_ADVICE[r["what"]])
                          for r in weakest[:2]])
-
-
-def _times(k: int) -> str:
-    return "once" if k == 1 else "twice" if k == 2 else f"{k} times"
 
 
 def _and(names: list[str]) -> str:

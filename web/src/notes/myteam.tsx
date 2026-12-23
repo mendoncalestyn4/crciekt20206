@@ -50,7 +50,7 @@ export function afterNote(d: MyTeam): ReactNode {
   const a = d.after;
   if (!a) return null;
   return <>
-    <P>What {poss(d.team)} latest game (v {a.opponent}) changed. <b>Rating</b>: the team rating (Elo) before → after that
+    <P>What {poss(d.team)} latest game (v {a.opponent}) changed. <b>Rating</b>: the team rating (Elo) before → after that
       match. <b>Table</b>: the league position after it, up or down from before (only in a league). <b>Series</b>: the
       series score after it. <b>First-innings lead</b>: in a multi-day match, the runs ahead (or behind) after both first
       innings.</P>

@@ -54,7 +54,7 @@ def waiting(career, teams: list[str]) -> dict:
         theirs = lo[lo.home.isin(teams) | lo.away.isin(teams)]
         for r in theirs.itertuples():
             lines.append(f"{r.home} v {r.away} ({pd.Timestamp(r.date):%d %b %Y}) was set aside: {r.reason}. "
-                         "Count it again in Settings → Data check → Games left out.")
+                         "Count it again in Settings → Data check → Games left out.")
     bad = [r for r in (getattr(career, "report", None) or []) if getattr(r, "status", "") == "failed"]
     saving = [r for r in bad if str(r.message).startswith("incomplete scorecard")]
     other = [r for r in bad if r not in saving]
@@ -63,11 +63,11 @@ def waiting(career, teams: list[str]) -> dict:
                      f"({', '.join(r.source.split('/')[-1] for r in saving[:3])}): read again by themselves once finished.")
     if other:
         lines.append(f"{len(other)} scorecard{'s' if len(other) != 1 else ''} couldn't be read "
-                     f"({', '.join(r.source.split('/')[-1] for r in other[:3])}): listed in Settings → Data check → Scorecards.")
+                     f"({', '.join(r.source.split('/')[-1] for r in other[:3])}): listed in Settings → Data check → Scorecards.")
     alike = sorted(t for t in played for p in teams if t != p and p.lower() in t.lower())
     if alike:
         lines.append(f"Matches here are under {', '.join(alike[:4])}: if that's your side, pick it too in "
-                     "Settings → Your teams.")
+                     "Settings → Your teams.")
     if not lines:
         lines.append(f"No match of {' or '.join(teams)} is in this career yet: the first one shows here by itself a "
                      "few seconds after the game saves it (Autosave scorecards on in the game's options).")
@@ -123,7 +123,7 @@ def banner(career, team: str, cal: dict | None = None, sched: list | None = None
                         + (f", {b['position'][2]} in {b['position'][0]}" if b["position"] else "")
                         + _odds_text(b.get("chances")))
     caption = (" · ".join(caps) + ". ▲▼ = rating change over the last 5 games."
-               + (" Chances: the rest of the season played out 2,000 times, your schedule's games first (Seasons → title race)."
+               + (" Chances: the rest of the season played out 2,000 times, your schedule's games first (Seasons → title race)."
                   if any(b.get("chances") for b in bn) else "")) if caps else ""
     ranked = [t for t in tiles if t.get("rank") is not None]
     top = min((t["rank"] for t in ranked), default=None)

@@ -387,4 +387,4 @@ def test_no_page_is_without_the_picker_unless_it_says_why():
             assert one[f.name] in text, f"{f.name} doesn't say why it takes one at a time"
     several = [f.name for f in (ROOT / "web/src/pages").glob("*.tsx") if re.search(r"<Formats |<FormatTicks |<Drop label=\"(Competition|Formats)\"", f.read_text(encoding="utf-8"))]
     assert set(several) >= {"Stories.tsx", "Insights.tsx", "Leaders.tsx", "Teams.tsx", "TeamVsTeam.tsx", "Rivalries.tsx", "TeamLeaders.tsx", "Compare.tsx", "Players.tsx",
-                            "Matches.tsx", "MyTeam.tsx", "Honours.tsx", "SeriesMarks.tsx", "Review.tsx"}
+                            "Matches.tsx", "MyTeam.tsx", "Honours.tsx", "SeriesMarks.tsx", "Review.tsx", "Season.tsx", "Fixtures.tsx"}

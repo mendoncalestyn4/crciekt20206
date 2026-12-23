@@ -6,6 +6,7 @@ import { post, type BestGame } from "../api";
 import { ab, dayY, f1, ord } from "../format";
 import { Logo } from "./base";
 import { Even, widest } from "./even";
+import { ROW } from "./sizes";
 
 /** The best games: the rating, the match on one line between its badges with the result under it, when and in what, and why. */
 export function BestTable({ rows, showSection, keep }: { rows: BestGame[]; showSection: boolean; keep: string }) {
@@ -19,10 +20,10 @@ export function BestTable({ rows, showSection, keep }: { rows: BestGame[]; showS
           <td className="r"><Link to={`/matches/${r.id}${keep}`} className="rate">{f1(r.rating)}</Link>
             <div className="how">{ord(r.rank)} of {r.of.toLocaleString("en-GB")}</div></td>
           <td><Link to={`/matches/${r.id}${keep}`} className="bgm" title="Open the match">
-            <Logo team={r.home} size={42} fallback /><Even w={home} className="pn end"><span>{ab(r.home)}</span></Even><i>v</i>
-            <Even w={away} className="pn"><span>{ab(r.away)}</span></Even><Logo team={r.away} size={42} fallback /></Link>
+            <Logo team={r.home} size={ROW} fallback /><Even w={home} className="pn end"><span>{ab(r.home)}</span></Even><i>v</i>
+            <Even w={away} className="pn"><span>{ab(r.away)}</span></Even><Logo team={r.away} size={ROW} fallback /></Link>
             <div className="how">{r.result}</div></td>
-          <td className="lead"><span className="tn dimn">{dayY(r.date)}</span>{where(r) && <div className="how bgw"><Logo comp={r.event} size={32} />{where(r)}</div>}</td>
+          <td className="lead"><span className="tn dimn">{dayY(r.date)}</span>{where(r) && <div className="how bgw"><Logo comp={r.event} size={ROW} />{where(r)}</div>}</td>
           <td className="lead"><span className="why">{r.why.charAt(0).toUpperCase() + r.why.slice(1)}</span></td></tr>))}</tbody></table>
   );
 }

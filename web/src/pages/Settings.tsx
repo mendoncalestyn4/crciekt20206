@@ -68,7 +68,7 @@ export function Settings() {
           <button key={x} className={x === on ? "on" : ""} onClick={() => set(x)}>{x}
             {x === "Problems" && (problems.data?.count ?? 0) > 0 && <b className="cnt">{problems.data!.count}</b>}
             {x === "What's new" && program.data?.updated && <b className="cnt">new</b>}</button>))}
-          <Link className="itablink" to={`/settings/data-check${nation ? `?nation=${encodeURIComponent(nation)}` : ""}`}>Data check →</Link></div>
+          <Link className="itablink" to={`/settings/data-check${nation ? `?nation=${encodeURIComponent(nation)}` : ""}`}>Data check →</Link></div>
         {on === "Careers" && <CareersTab d={d} />}
         {on === "Your teams" && <TeamsTab d={d} />}
         {on === "Backups" && <BackupsTab d={d} />}
@@ -294,9 +294,9 @@ export function TeamPicker({ t, career, onDone, asking }: { t: NonNullable<Setti
       {asking && t.last.length > 0 && !t.picked.length && <div className="note">Ticked: the teams you picked last time.</div>}
       <div className="field"><button className="btn" disabled={busy} onClick={() => void run({ action: "teams", teams: mine })}>Save</button>
         {asking && <><button className="btn quiet" onClick={() => onDone?.()}>Not now</button>
-          <button className="btn quiet" title="Don't ask again for this career. You can still pick them in Settings → Your teams." disabled={busy}
+          <button className="btn quiet" title="Don't ask again for this career. You can still pick them in Settings → Your teams." disabled={busy}
             onClick={() => void run({ action: "teams_never" })}>I don't play as one team</button></>}</div>
-      <div className="note">Saved with this career on this PC, so you're only asked once. Change it any time in Settings → Your teams.</div>
+      <div className="note">Saved with this career on this PC, so you're only asked once. Change it any time in Settings → Your teams.</div>
       <Said s={said} />
     </div>
   );

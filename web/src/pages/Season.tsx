@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type SeasonPage } from "../api";
-import { Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
+import { Drop, Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { f0, ord, plural } from "../format";
 import { MonthGrid } from "../kit/calendar";
 import { TugOfWar } from "../kit/charts";
@@ -19,14 +19,14 @@ export function Season() {
   const go = useNavigate();
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const want = { team: params.get("team") ?? "", tab: params.get("tab") ?? "", view: params.get("view") ?? "",
-    season: params.get("season") ?? "", month: params.get("month") ?? "" };
+    season: params.get("season") ?? "", month: params.get("month") ?? "", section: params.get("section") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["season", qs, career?.name], enabled: Boolean(career), retry: false,
     queryFn: () => get<SeasonPage>(`/api/season?${qs}`) });
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const set = (changes: Record<string, string>) => {
     const next: Record<string, string> = { ...want, ...changes };
-    if ("team" in changes) Object.assign(next, { season: "", month: "" });
+    if ("team" in changes) Object.assign(next, { season: "", month: "", section: "" });
     if (nation) next.nation = nation;
     go(`/seasons/season?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -45,7 +45,8 @@ export function Season() {
         <Tile span={12} title="Pick a team">
           <div className="plain">A whole season (April to March) on one calendar: every result, and your fixtures still to come; every
             bilateral series and how it stands, and how far each competition has got this season.</div>
-          <div className="drops"><Pick label="Team" value={d.team} options={d.teams} set={(v) => set({ team: v })} /></div>
+          <div className="drops"><Pick label="Team" value={d.team} options={d.teams} set={(v) => set({ team: v })} />
+            {d.options && d.options.length > 1 && <Drop label="Competition" all={d.options} on={d.ticked ?? []} set={(v) => set({ section: v.join("|") })} keepOne />}</div>
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {d.ranks && d.ranks.rows.length > 0 && <Tile span={12} title={`Where ${d.team} rank`} right={`this season · ${d.ranks.season}`} note={<><p>{d.ranks.note}</p><p>Here: {d.ranks.rows.map((r) => `${r.section}: ${ord(r.runs_rank)} of ${r.teams} by runs (${f0(r.runs)}), ${ord(r.wickets_rank)} by wickets (${r.wickets}), ${r.matches} matches`).join("; ")}.</p></>}>

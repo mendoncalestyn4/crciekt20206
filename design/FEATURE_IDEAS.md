@@ -43,18 +43,19 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 - **What it does:** pick any eleven and the opponent, and see your chance of winning. Swap one player and watch it move. It
   also shows the best swap for every place, and what each player is worth to the side.
 - **How it helps:** selection by numbers before the match, and you see which changes matter and which don't.
-- **On your save:** tested fairly (always on seasons it hadn't seen), the XI alone picks the winner as often as the team
-  ratings: Tests 63% (ratings 60%), ODIs 65% (64%), T20Is 64% (64%). Against India at home now: Tests 46%, ODIs 34%,
-  T20Is 25%. The best single change in Tests is R Maloney for F Adams (+1.9 points). Leaving M Armstrong out costs up to 5.
+- **On your save (as built):** tested fairly (always on seasons it hadn't seen), the XI alone picks the winner as often as the team
+  ratings: Tests 64% (ratings 62%), ODIs 62% (64%), T20Is 63% (64%). Against India at home now: Tests 51%, ODIs 35%, T20Is 21%. The
+  best single changes in Tests are L Marlowe for K Nicholls (+1.3 points) and R Maloney for F Adams (+1.1). No one player is worth more
+  than two points (A Lennon in ODIs, 1.8): the first look said up to 5, before players' figures were settled.
 - **Where:** Teams → Planner, and the suggested XI in the opponent preview.
 
 ### N4 · Team X-ray (medium) ⭐
 - **What it does:** every job in the side (openers, no. 3, nos. 4–5, nos. 6–7, the tail, the new ball, first change, the rest)
   ranked against every other side.
 - **How it helps:** shows exactly which job needs a new player, instead of just "batting" or "bowling".
-- **On your save (last two seasons):** T20Is: your openers are the fastest of all 12 (165), your nos. 4–5 the slowest of all
-  12 (131, usual 140). Tests: your first-change bowlers are 11th of 12 (39.2; the best side 28.5). ODIs: first change last of
-  12, both on average (44.1) and economy (5.96).
+- **On your save (2038 and 2039, as built):** T20Is: your openers are 4th of 11 (strike rate 158, usual 146), your nos. 4–5 10th
+  (132, usual 141). Tests: your no. 3 is last of 12 (34.3, usual 41.9; the best side 79.6). ODIs: first change last of 12 (49.3 a wicket,
+  usual 36.8). (The first look counted the last two years, not the last two seasons.)
 - **Where:** My team and the team page; it can link straight to who could fill each weak job.
 
 ### N5 · Gears (medium)
@@ -79,7 +80,7 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
   season and a career.
 - **How it helps:** one clear answer to "what do I fix first?".
 - **On your save:** this season it was mainly the bowling: 6 of 8 T20I defeats, 5 of 8 in ODIs, 3 of 5 in Tests. Over the whole
-  career too (57%, 62% and 57%).
+  career too (57%, 62% and 56%).
 - **Where:** My team, the team page (How they win), and a line on each match.
 
 ### N8 · Succession plan (medium)
@@ -97,7 +98,7 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
   how new players start.
 - **How it helps:** everything the career has taught, in one place, in plain sentences.
 - **On your save, for example:** a wicket is worth about 9 runs in ODIs and 6 in T20Is; a bowler taking 4 or more wins you 80% of
-  T20Is; new batters start 10 to 15% below the usual in their first five innings.
+  T20Is; new batters average 8 to 15% below the usual over their first ten innings.
 - **Where:** Insights.
 
 ### N10 · Best stretches ever (small)
@@ -112,7 +113,7 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 - **What it does:** in the opponent preview: who has come into their side and who has gone since your last meeting, with how good
   the new ones are.
 - **How it helps:** the old plan against them may be out of date; this shows what changed.
-- **On your save:** since you last met India in ODIs (7 September 2038), 8 new players have come in and 7 of the old side have gone.
+- **On your save:** since you last met India in ODIs (7 September 2038), 11 new players have come in and 7 of the old side have gone.
 - **Where:** Opponent preview → Match plan, beside "Last time".
 
 ### N12 · Build your own table (big)
@@ -144,8 +145,8 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 ### N16 · The great race (medium)
 - **What it does:** the all-time run-scorers or wicket-takers as moving bars, season by season: press play and watch who overtakes whom.
 - **How it helps:** mostly for the fun of it, and it shows whose era was whose.
-- **On your save (T20I runs):** S Gill led until 2029, then D Bruyns, A Miakhil and A Kureshi; M Gates passed them in 2035, lost
-  the lead to S Banerjee in 2037 and took it back in 2038.
+- **On your save (T20I runs, at the end of each season):** S Gill led until 2030 (but for P Nissanka in 2027), then A Kureshi; M Gates
+  passed them in 2036, lost the lead to S Banerjee in 2037 and took it back in 2038.
 - **Where:** Leaders → Rankings.
 
 ---
@@ -169,20 +170,22 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 - **Better:** shows how many times you would expect, and marks only the pairs beyond luck.
 - **How it helps:** you bowl the right bowler at the right batter instead of chasing a coincidence.
 - **On your save:** in Tests 118 pairs look like bunnies, and luck alone would make 110. In T20Is they are real more often: 34 against
-  17 by luck. D Hall has got S Banerjee out 5 times in 14 T20I meetings, when 2 or 3 would be usual.
+  17 by luck. D Hall has got S Banerjee out 5 times in 14 T20I meetings, when 2 or 3 would be usual. (As built, a pair is marked real only
+  when it's beyond luck after allowing for how many pairs there are: M Khan and S Hasim in T20Is, 9 times in 16 when 2 would be usual.)
 
 ### B4 · Best pairs to bat together (small)
 - **Now:** Planner → Partnerships lists pairs by how many runs they have added.
 - **Better:** shows the stand you should expect from the two batters. Chemistry isn't real in this game: a pair that did better
-  than its two batters in half of its stands did no better in the other half (all three formats).
+  than its two batters in half of its stands did no better in the other half (all three formats). (Measured again once built: beyond luck, pairs
+  differ by about 4 runs a stand in Tests and T20Is and not at all in ODIs, so a pair's own record says very little.)
 - **How it helps:** you pick the two best batters for the job, not a pair that got lucky.
 
 ### B5 · The chase calculator knows how much time is left (small) ⭐
 - **Now:** for Tests it says "the draw depends on time left, which the scorecards don't show".
 - **Better:** they do: the overs already bowled give the time left. So it can take the overs left into account.
 - **How it helps:** a real chance of win, draw and defeat in the last innings of a Test.
-- **On your save:** chasing 250–300 with 130 or more overs left: 54% got there, none were drawn. In domestic cricket with 70 to 100
-  overs left: 25% got there, 55% were drawn.
+- **On your save (as built):** needing 275 with every wicket in hand: with 130 overs left the chasers win 51% and 3% are drawn (of the 40 real
+  last innings most like it, 19 got there and 1 was drawn); with 90 left 40% and 24%. In the County Championship with 85 left: 45% win, 26% drawn.
 
 ### B6 · Plus or minus beside every name on the scorecard (small) ⭐
 - **Now:** runs, balls, fours, sixes, strike rate.
@@ -216,8 +219,8 @@ awards, the rest planner, clash warnings, comparing two careers, keyboard shortc
 
 ### B11 · "Clutch" and rescue acts, made one (small)
 - **Now:** Clutch, Bouncing back, Carried the team and Best rescue innings are in different places.
-- **Better:** one list of who scores when the side is in trouble. That one is real: it comes out the same in both halves of their
-  innings.
+- **Better:** one list of who scores when the side is in trouble, by what to expect of them there. (The first look called it a skill of its own:
+  it isn't in Tests and ODIs, and only a little in T20Is. The ones who score at 30 for 3 are mostly the ones who score anyway.)
 - **How it helps:** who to have at the crease at 30 for 3.
 - **On your save:** in trouble, E Mumba makes 180% of their usual in Tests, K Malhotra 187% in ODIs, T Mills 155% in T20Is.
 

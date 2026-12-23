@@ -18,6 +18,7 @@ import * as N9 from "../notes/round9";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { ROW } from "../kit/sizes";
+import { poss } from "../notes/common";
 
 export const LEADER_PAGES = [{ label: "Stat by stat", to: "/leaders" }, { label: "Records", to: "/leaders/records" },
   { label: "Hall of fame", to: "/leaders/hall" }, { label: "Rankings", to: "/leaders/rankings" }];
@@ -248,7 +249,8 @@ function RecordGroup({ g, keep, where }: { g: NonNullable<RecordsPage["groups"]>
     <>
       <div className="itabs" style={{ marginTop: 6 }}><span className="tl2">{g.group}</span></div>
       {g.tables.map((t) => (
-        <Tile key={t.title} span={t.short ? 6 : 12} title={t.title} note={NL.recTable(t, where)}>
+        // (two lists side by side; the pairs' own names need the whole line)
+        <Tile key={t.title} span={t.rows.some((r) => String(r[1] ?? "").length > 34) ? 12 : 6} title={t.title} note={NL.recTable(t, where)}>
           <Grid t={t} keep={keep} />
           {t.near && <div className="note"><T>{t.near}</T></div>}
         </Tile>))}
@@ -437,7 +439,7 @@ export function HallOfFame() {
                 {!ind && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ season: v.join("|") })} none="All seasons" />}</>}
           </div>
           {ind && d.rule && <div className="note">{d.rule}</div>}
-          {firsts && <div className="note">Every first in {d.team}'s career and its players': first match and win in each format, against each side, series and
+          {firsts && <div className="note">Every first in {poss(d.team)} career and its players': first match and win in each format, against each side, series and
             titles, big totals and chases; its players' first fifties, hundreds, five-fors, big stands, awards, No. 1 rankings and Hall of fame entries.</div>}
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : null}

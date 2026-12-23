@@ -13,6 +13,7 @@ import pandas as pd
 from ccstats import knocking as KN
 from ccstats import matchplan as MP
 from ccstats import preview as PV
+from ccstats import realluck as RL
 from ccstats import whatfor as WF
 from ccstats import worth as WO
 from ccstats.stats import counted, ordinal, poss
@@ -233,7 +234,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         if d.empty:
             return dict(none=f"Nobody in {poss(me)} side now had a poor last series here.", rows=None)
         return dict(none="", rows=table(["Player", "Why"], [[r.player, r.why] for r in d.itertuples()]),
-                    note=f"Your side now, with a series mark under {MP.PROVE_MARK} (Seasons → Series marks) or their last 5 "
+                    note=f"Your side now, with a series mark under {MP.PROVE_MARK} (Seasons → Series marks) or their last 5 "
                          "innings or spells under half their usual.")
     part("prove", prove)
 
@@ -290,15 +291,20 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         if lines:
             groups.append(dict(title="Their openers, both ways", lines=lines))
         if me:
-            mm = PV.matchups(career, ids, me, opp, everywhere=True, current_only=True)
-            lines = [f"{r.bowler} has got {r.player} out {_n(int(r.dismissals), 'time')}." for r in mm["their_bowlers"].head(3).itertuples()]
-            lines += [f"Your {r.bowler} has got {r.player} out {_n(int(r.dismissals), 'time')}." for r in mm["our_bowlers"].head(3).itertuples()]
-            if lines:
-                groups.append(dict(title="Who gets whom out (every match they've met)", lines=lines))
+            # (round 9, B3: beside how often it was, how often it would usually have been, and whether it's more than luck)
+            mm, every = PV.matchups(career, ids, me, opp, everywhere=True, current_only=True), tuple(career.matches.match_id)
+            who = [(r.player, r.bowler, lead) for k, lead in (("their_bowlers", ""), ("our_bowlers", "Your ")) for r in mm[k].head(3).itertuples()]
+            if who:
+                batters = sorted({a for a, _, _ in who})
+                groups.append(dict(title="Who gets whom out (every match they've met)",
+                                   lines=[f"{lead}{b} has got {a} out {RL.duel_words(career, every, a, b, batters)}." for a, b, lead in who],
+                                   lucks=R9.duel_marks(career, ids, [(a, b) for a, b, _ in who])))
             mine_side = list(MP.current_side(career, ids, me).player)
             ba = MP.bowl_at(career, ids, me, opp, list(k["top"].player), mine_side)
             if ba:
-                groups.append(dict(title="Who to bowl at whom", lines=[f"{x['bowler']} at {x['batter']}: {x['why']}." for x in ba]))
+                duels = iter(R9.duel_marks(career, ids, [(x["batter"], x["bowler"]) for x in ba if x.get("got")]))
+                groups.append(dict(title="Who to bowl at whom", lines=[f"{x['bowler']} at {x['batter']}: {x['why']}." for x in ba],
+                                   lucks=[next(duels) if x.get("got") else None for x in ba]))
             groups.append(dict(title=f"Your own weak spots", lines=weak_spots(career, ids, me)))
             bp = MP.best_pairs(career, ids, me, mine_side)
             lines = [f"Opening: {x['pair']}, {x['average']:.0f} a stand ({_n(x['stands'], 'stand')}, best {x['best']})." for x in bp["opening"]]
@@ -471,7 +477,7 @@ def selection_messages(career, sched: list, team: str) -> list[dict]:
         k = MP.key_players(career, ids, opp)
         if len(k["key"]):
             bits.append(f"{poss(opp)} batters to get early: {', '.join(k['key'].player)}.")
-    bits.append("Opponent preview → Match plan has the whole plan.")
+    bits.append("Opponent preview → Match plan has the whole plan.")
     when = str(mine.date.iloc[-1])[:10]
     title = f"Before {series}: your XI"
     return [dict(date=when, kind="selection", title=title, section=section, series=series, player="", match="",

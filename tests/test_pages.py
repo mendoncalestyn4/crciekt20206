@@ -582,7 +582,14 @@ def test_the_team_planner_opens_every_tab_with_the_engines_numbers(live):
     plan = live.json(f"/api/planner?section={d['section']}&team={d['team']}&tab=Bowling plan")["body"]["plan"]
     from ccstats import whatfor as WF      # (those in the side to bowl: a batter who bowls the odd over isn't in the plan)
     theirs = [p for p in bp.player if p in WF.who(c, [d["section"]], "bowl")]
-    assert ([r[0] for r in plan["rows"]] == theirs) if theirs else ("none" in plan)
+    if theirs:      # those still playing first, whoever has stopped greyed out under them (it's the next game that's planned)
+        from ccstats import stillplaying as SP
+        now = SP.playing(c, d["section"], d["team"])
+        assert [r[0] for r in plan["rows"]] == [p for p in theirs if p in now] + [p for p in theirs if p not in now]
+        assert plan["dim"] == [r[0] not in now for r in plan["rows"]] and ("Greyed out" in plan["note"]) == any(plan["dim"])
+        assert all(("No wicket yet" in r[8]) == (r[2] == 0) for r in plan["rows"] if "average" in plan["note"].split(",")[0] and "In multi-day" in plan["note"])
+    else:
+        assert "none" in plan
     every = live.json(f"/api/planner?section={d['section']}&team={d['team']}&tab=Batting order&recent=0")["body"]["order"]
     order = PL.batting_order(c, ids, d["team"])
     assert len(every["every"]["rows"]) == len(order)
@@ -680,6 +687,40 @@ def test_the_season_calendar_series_and_progress(every):
     pr = every.json("/api/season?team=All teams&tab=Season progress")["progress"]
     assert pr["rows"] and all(r["pct"] is None or 0 <= r["pct"] <= 100 for r in pr["rows"])
     assert every.json("/api/season?team=Nobody&tab=zzz&season=x&month=y")["team"] in {"All teams", team}
+
+
+def test_the_season_pages_for_one_competition_or_any_ticked(every):
+    """23 December (the owner: "I want that logic everywhere in the site"; found without the picker while the list of every page was made): the season's
+    calendar, the series tracker and how far each competition has got, for every competition together, for one, or for any ticked: exactly the matches
+    of those ticked, counted again; the Fixtures calendar too."""
+    from ccstats import seasonal as SN
+    from ccstats.competitions import ordered
+    c = every.app.state.site.career()
+    m = c.matches
+    year_of = SN.april_seasons(m)
+    ids = lambda cal: sorted([ch["id"] for mo in cal["grid"] for v in mo["days"].values() for ch in v if ch.get("id")] + [ch["id"] for mo in cal["grid"] for ch in mo.get("extra", [])])   # noqa: E731
+    done = 0
+    for team in ("India", "Gujarat Titans", "England"):
+        mine = m[(m.home == team) | (m.away == team)]
+        options = list(ordered(m, mine.section.unique()))
+        for asked in ("Overall", options[0], "|".join(options[:2]), "Not a competition"):
+            want = options if asked in ("Overall", "Not a competition") else asked.split("|")
+            d = every.json(f"/api/season?team={team}&section={asked}")
+            assert d["options"] == options and d["ticked"] == want, (team, asked)
+            y = int(d["calendar"]["season"])
+            assert ids(d["calendar"]) == sorted(mine[mine.section.isin(want) & (mine.match_id.map(year_of) == y)].match_id), (team, asked)
+            assert {r["section"] for r in d["ranks"]["rows"]} <= set(want)
+            sr = every.json(f"/api/season?team={team}&tab=Series tracker&section={asked}")["series"]
+            bil = mine[(mine.series_id != "") & mine.section.isin(want)]
+            assert len((sr.get("live") or dict(rows=[]))["rows"]) + len((sr.get("done") or dict(rows=[]))["rows"]) == bil.series_id.nunique(), (team, asked)
+            pr = every.json(f"/api/season?team={team}&tab=Season progress&section={asked}")["progress"]
+            assert {r["event"] for r in pr["rows"]} <= set(mine[mine.section.isin(want)].event), (team, asked)
+            done += len(want) < len(options)
+    assert done >= 3
+    f = every.json("/api/fixtures?tab=Calendar&section=ODIs")
+    if f["team"] == "India":
+        assert f["body"]["ticked"] == ["ODIs"] and ids(f["body"]) == sorted(m[((m.home == "India") | (m.away == "India")) & (m.section == "ODIs")
+                                                                             & (m.match_id.map(year_of) == int(f["body"]["season"]))].match_id)
 
 
 def test_every_season_review_and_the_honours(every):

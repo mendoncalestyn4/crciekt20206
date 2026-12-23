@@ -36,6 +36,7 @@ export const plan = (d: P): ReactNode => <>
     way (3+ games each way); the key wicket when the gap is 15+ points; their weak spot when a wicket's stand is 20%+ below average; a bowler to
     go after when they're 5%+ more expensive than the average bowler here; and a bowler of theirs (or yours) who has got the same batter out
     twice or more.</p>
+  <p>Who got whom out: every match the two have met in, and beside it how often it would usually have been for a bowler and a batter like these two. {LUCK}</p>
   {d.head?.plan?.length ? <p>Here: {d.head.plan.length} line{d.head.plan.length === 1 ? "" : "s"}, the first: {d.head.plan[0]!.replace(/\*\*/g, "")}</p> : null}
 </>;
 

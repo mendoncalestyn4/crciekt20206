@@ -1,7 +1,7 @@
 // Nothing may spill out of its tile (the approved rule; design/mockups/check_fit.py checks it). After a page is
 // drawn, and again when the window changes size:
 //   * the latest-results strip shows only the results that fit;
-//   * a table wider than its tile is scaled down to fit;
+//   * a table wider than its tile, or the part of it that's its own, is scaled down to fit;
 //   * a number or name reaching past its tile's edge, or text wider than its own box, shrinks just enough.
 // Every change is undone first, so a wider window gets the full sizes back. Charts keep their own labels inside.
 
@@ -52,13 +52,16 @@ export function keepInside(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>(".t table").forEach((tb) => {
     const tile = tb.closest(".t");
     if (!tile) return;
-    const [l, r] = room(tile), w = cssRect(tb).width;
-    if (w > r - l + 0.5) {
+    // (its own box, not only the tile: one of two tables side by side reached over the tile's edge, found on 23 December)
+    let box = tb.parentElement;
+    while (box && box !== tile && !cssRect(box).width) box = box.parentElement;
+    const [l, r] = room(tile), [pl, pr] = box ? room(box) : [l, r], w = cssRect(tb).width, has = Math.min(r - l, pr - pl);
+    if (has > 0 && w > has + 0.5) {
       if (!shrunk.has(tb)) {
         tb.dataset.fitZoom = tb.style.zoom;
         shrunk.add(tb);
       }
-      tb.style.zoom = ((r - l) / w).toFixed(3);
+      tb.style.zoom = String(Math.floor(parseFloat(tb.style.zoom || "1") * (has / w) * 1000) / 1000);
     }
   });
   root.querySelectorAll<HTMLElement>(".t .nm, .t .pn, .hero h2, .hero .side b").forEach((el) => {

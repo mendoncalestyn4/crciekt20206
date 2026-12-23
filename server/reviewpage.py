@@ -14,7 +14,7 @@ from ccstats import mvp as MV
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import wrapped as WR
-from ccstats.stats import counted, ordinal
+from ccstats.stats import counted, ordinal, poss
 from ccstats.competitions import section_rank
 
 from . import matchpage
@@ -455,7 +455,7 @@ def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
 def _wrapped_note(team: str, ticked: list[str], view: str) -> str:
     """How the slides are worked out, for what is picked."""
     several = len(ticked) > 1
-    what = {"career": f"Every match {team} have played in the career", "whole": f"{team}'s whole April-to-March season"}.get(view, f"{team}'s season")
+    what = {"career": f"Every match {team} have played in the career", "whole": f"{poss(team)} whole April-to-March season"}.get(view, f"{poss(team)} season")
     game = "each match on its own competition's excitement rating" if several else "the excitement rating out of 10 (Matches page)"
     points = "impact points added up, each competition against its own averages" if several else "the most impact points"
     more = (", plus the titles, the records held now (the record books' top places, each competition's own), the best season (the "

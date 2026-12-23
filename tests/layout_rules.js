@@ -5,15 +5,20 @@
 //   side  - a table row more than 60px taller than anything in it
 //   small - a logo under 28px: too small to tell which side it is
 //   big   - a logo over 44px in a table's row, or over 124px anywhere but the board at the top of a page
+//   odd   - a team's logo in a table's row that isn't the size they all are there (38: ROW in web/src/kit/sizes.ts)
 //   split - a big number broken over two lines ("11 / 44"): the whole row of boxes twice as tall for it
 //   head  - the search box anywhere but at the right end of the page's first line
 //   room  - the room kept for a side with no logo that isn't a logo's size: the names beside it start further along than the others
 //   none  - a side named in a table where the others have their logos, drawn without its own though there is one (a mark before the name hid it)
 //   touch - two tiles one under the other with no room between them
+//   over  - a table wider than the box it stands in (one of two side by side, reaching over the tile's edge)
+//   stack - names and the words between them on a line each ("G Clarke / & / N Charles") where there's room for them on one
 //   lap   - two of the page's tiles lying over each other (the tiles are placed by web/src/bricks.ts)
 () => {
   const out = [], zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
-  const shown = (el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== "hidden" && +c.opacity > 0.05; };
+  // (a folded part isn't on screen: tests/test_web.py opens them all and looks again)
+  const shown = (el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return !el.closest("details:not([open]) > :not(summary)") && r.width > 0 && r.height > 0 && c.visibility !== "hidden" && +c.opacity > 0.05; };
+  const fitted = (el) => parseFloat(el.closest("table")?.style.zoom || "1") || 1;       // (a table wider than its tile is drawn a little smaller, web/src/fit.ts)
   const title = (el) => ((el.closest(".t")?.querySelector(".tl")?.textContent || el.closest(".t")?.textContent || "the page").trim().replace(/\s+/g, " ")).slice(0, 50);
   const foot = (root) => {       // how far down anything is drawn in a box: its text, pictures, charts and coloured shapes
     let b = -Infinity; const take = (r) => { if (r.width > 0 && r.height > 0) b = Math.max(b, r.bottom); }, box = root.getBoundingClientRect();
@@ -42,11 +47,25 @@
     if (!shown(el)) continue; const s = Math.round(el.getBoundingClientRect().height / zoom), who = el.getAttribute("title") || el.textContent, at = `${title(el)}: ${who}'s logo at ${s}px`;
     if (s < 28) out.push(`small: ${at}`);
     else if (el.closest("tbody") && s > 44) out.push(`big: ${at} in a table`);
+    else if (el.closest("tbody") && !el.closest("[data-chart]") && Math.abs(s / fitted(el) - 38) > 1 && /\/logo\/team\//.test(el.getAttribute("src") || "")) out.push(`odd: ${at} in a table`);
     else if (s > 124 && !el.closest(".hero")) out.push(`big: ${at}`);
   }
   for (const el of document.querySelectorAll(".nm")) {
-    if (!shown(el)) continue; const g = document.createRange(); g.selectNodeContents(el); const at = [...g.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
+    if (!shown(el) || !/^[\d+−–-]/.test(el.textContent.trim())) continue; const g = document.createRange(); g.selectNodeContents(el); const at = [...g.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
     if (at.length > 1 && Math.max(...at) - Math.min(...at) > 12) out.push(`split: ${title(el)}: ${el.textContent.trim().slice(0, 30)}`);
+  }
+  for (const tb of document.querySelectorAll(".t table")) {
+    if (!shown(tb)) continue; let box = tb.parentElement; while (box && !box.matches(".t") && !box.getBoundingClientRect().width) box = box.parentElement;
+    const css = getComputedStyle(box), wide = box.getBoundingClientRect().width / zoom - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), w = tb.getBoundingClientRect().width / zoom;
+    if (w > wide + 2) out.push(`over: ${title(tb)}: a table of ${Math.round(w)}px in ${Math.round(wide)}px`);
+  }
+  for (const el of document.querySelectorAll("td .evn, td .why")) {
+    if (!shown(el)) continue; const g = document.createRange(); let w = 0, lines = 0, last = -Infinity; g.selectNodeContents(el);
+    for (const y of [...g.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => (r.top + r.bottom) / 2).sort((p, q) => p - q)) { if (y > last + 8) lines++; last = y; }
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0;
+    while (walk.nextNode()) { const q = document.createRange(); q.selectNodeContents(walk.currentNode); for (const r of q.getClientRects()) w += r.width; n++; }
+    const cell = el.closest("td"), logo = cell.querySelector("img.lg, .lgslot") ? 52 : 0, css = getComputedStyle(cell);
+    if (n > 1 && lines > 1 && w / zoom + 6 * n < cell.getBoundingClientRect().width / zoom - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - logo) out.push(`stack: ${title(el)}: ${el.textContent.trim().slice(0, 40)}`);
   }
   const head = document.querySelector(".head"), search = head?.querySelector(":scope > .pill"), h1 = head?.querySelector("h1");
   if (search && h1 && shown(search)) { const s = search.getBoundingClientRect(), h = head.getBoundingClientRect(); if (Math.abs(s.right - h.right) > 4 || s.top > h1.getBoundingClientRect().bottom) out.push("head: the search box isn't at the right end of the first line"); }

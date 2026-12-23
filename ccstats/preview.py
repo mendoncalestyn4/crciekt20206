@@ -364,14 +364,21 @@ def game_plan(career, ids, mine: str, opp: str) -> list[str]:
         if np.isfinite(v) and v > v0 * 1.05:
             what = f"economy {v:.2f} against {v0:.2f}" if key == "economy" else f"average {v:.1f} against {v0:.1f}"
             lines.append(f"**Go after {r.player}:** {what} for the average bowler here.")
-    mu = matchups(career, ids, mine, opp, everywhere=True, current_only=True)
-    if len(mu["their_bowlers"]) and mu["their_bowlers"].dismissals.iloc[0] >= 2:
-        r = mu["their_bowlers"].iloc[0]
-        lines.append(f"**Watch out for {r.bowler}:** has got {r.player} out {r.dismissals} time{'' if r.dismissals == 1 else 's'}.")
-    if len(mu["our_bowlers"]) and mu["our_bowlers"].dismissals.iloc[0] >= 2:
-        r = mu["our_bowlers"].iloc[0]
-        lines.append(f"**Your weapon: {r.bowler}** has got {r.player} out {r.dismissals} time{'' if r.dismissals == 1 else 's'}.")
-    return lines
+    return lines + [x["line"] for x in key_duels(career, ids, mine, opp)]
+
+
+def key_duels(career, ids, mine: str, opp: str) -> list[dict]:
+    """The game plan's two duels, from every match these players have met in: the bowler of theirs who has got one of your
+    batters out most, and yours against theirs (twice or more): {bowler, batter, line}, how often beside how often would be usual."""
+    from .realluck import duel_words
+    mu, out = matchups(career, ids, mine, opp, everywhere=True, current_only=True), []
+    for k, lead in (("their_bowlers", "**Watch out for {}:**"), ("our_bowlers", "**Your weapon: {}**")):
+        d = mu[k]
+        if len(d) and d.dismissals.iloc[0] >= 2:
+            r = d.iloc[0]
+            out.append(dict(bowler=r.bowler, batter=r.player,
+                            line=f"{lead.format(r.bowler)} has got {r.player} out {duel_words(career, tuple(career.matches.match_id), r.player, r.bowler)}."))
+    return out
 
 
 # --------------------------------------------------------------------------- #

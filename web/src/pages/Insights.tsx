@@ -20,6 +20,7 @@ import { useTheme } from "../theme";
 import * as NI from "../notes/insights";
 import * as N9 from "../notes/round9";
 import { aAn, plural } from "../format";
+import { poss } from "../notes/common";
 
 export const INSIGHT_PAGES = [{ label: "Insights", to: "/insights" }, { label: "Analytics", to: "/insights/analytics" }];
 
@@ -335,7 +336,7 @@ export function Analytics() {
           {d.luck ? <><SignedBars rows={d.luck.rows} /><Explain {...three(d.luck)} /></> : none(d.luck_none)}</Tile>}
 
         {tab === T_[4] && <>
-          {d.winners && <Tile span={12} title={`Who won ${d.winners.team}'s matches`} right="their players of the match in their wins" note={d.winners.players.length ? NI.winners(d) : undefined}>
+          {d.winners && <Tile span={12} title={`Who won ${poss(d.winners.team)} matches`} right="their players of the match in their wins" note={d.winners.players.length ? NI.winners(d) : undefined}>
             {d.winners.players.length ? <><MatchWinners w={d.winners} />{d.winners.lines && <Explain {...three(d.winners.lines)} />}</> : none(d.winners.shows)}</Tile>}
           <Tile span={6} title="Match-winners" right="the winners' biggest contributor in each win" note={d.table ? NI.mwTable(d) : undefined}>{d.table ? <Noted t={d.table} /> : none(d.table_none)}</Tile>
           <Tile span={6} title="Who each team leans on" right={d.leans_head ?? ""} note={d.leans ? NI.leans(d) : undefined}>{d.leans ? <Noted t={d.leans} /> : none(d.leans_none)}</Tile>

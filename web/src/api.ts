@@ -501,7 +501,7 @@ export type PreviewBody = {
   best_worst?: { none?: string; best_bowl?: GridT | null; weak_bowl?: GridT | null; rest?: GridT | null; note?: string } | null;
   prove?: { none?: string; rows?: GridT | null; note?: string } | null;
   h2h_short?: { none?: string; line?: string; last5?: string[] } | null;
-  ideas?: { none?: string; groups?: { title: string; lines: string[] }[] } | null;
+  ideas?: { none?: string; groups?: { title: string; lines: string[]; lucks?: (LuckMark | null)[] }[] } | null;
   series?: { live: boolean; line: string; games: string[]; momentum?: string } | null;
   /** your last games here, plan against what happened (the owner, 18 December) */
   plans_record?: { games: { match_id: string; date: string; opp: string; result: string; hits: number; judged: number; worked: string[]; failed: string[] }[];
@@ -541,7 +541,7 @@ export type PreviewPage = { choices: { section: string; matches: number }[]; sec
   /** your next match is in a tournament whose hosts you picked (server/previewpage.py _hosted) */
   hosted?: { title: string; lines: string[] } | null;
   head?: { missing: Record<string, string>; kpis: Fig[]; last5: string[]; caption: string; where_default: string;
-    predicted?: Record<string, { line: string; steps: GridT; note: string; movers?: { player: string; team: string; points: number }[] }> | null; plan?: string[] | null;
+    predicted?: Record<string, { line: string; steps: GridT; note: string; movers?: { player: string; team: string; points: number }[] }> | null; plan?: string[] | null; plan_lucks?: (LuckMark | null)[] | null;
     form?: { team: string; rows: { player: string; what: string; last: string; line: string; lift: string }[] }[] | null;
     reach?: { player: string; team: string; text: string }[] | null;
     aim?: { none: string; kind: string; note?: string; rests?: string; few?: string; sure?: string;
@@ -603,11 +603,12 @@ export type CalChip = { kind: "W" | "L" | "D" | "T" | "NR" | "UP" | "N"; text: s
 export type CalMonth = { key: string; year: number; month: number; name: string; first: number; days_in: number;
   days: Record<string, CalChip[]>; notes: { kind: "played" | "tocome"; text: string }[]; won: number; lost: number; played: number;
   extra?: CalChip[]; mark?: string; best?: boolean };
-export type SeasonPage = { teams: string[]; team: string; tabs: string[]; tab: string; none: string;
+export type SeasonPage = { teams: string[]; team: string; tabs: string[]; tab: string; none: string; options?: string[]; ticked?: string[];
   ranks?: { season: string; note?: string; rows: { section: string; teams: number; matches: number; runs: number; wickets: number;
     runs_rank: number; wickets_rank: number; runs_top: string; wickets_top: string }[] };
   calendar?: { view: "season" | "month"; seasons: { key: string; label: string }[]; season: string; months: { key: string; label: string }[];
-    month: string; today: string; grid: CalMonth[]; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; best_id?: string; };
+    month: string; today: string; grid: CalMonth[]; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; best_id?: string;
+    options?: string[]; ticked?: string[] };
   series?: { none: string; live: (GridT & { note?: string; momentum?: string[] }) | null; done: GridT | null; note?: string; tugs?: (Series & { title: string })[] };
   progress?: { none: string; rows: { name: string; event: string; season: string; played: string; pct: number | null; stage: string; leader: string }[]; note?: string } };
 
@@ -665,7 +666,7 @@ export type StatByStat = {
   bars?: { title: string; rows: SbsBar[]; reference: number | null; decimals: number; lower: boolean } & Explained;
   dots?: SbsDot; table?: NGrid & { bold: number }; csv?: string;
 };
-export type RecTable = GridT & { title: string; near: string; short: boolean };
+export type RecTable = GridT & { title: string; near: string };
 export type PacePart = { what: string; none?: string; record?: number | null;
   rows?: { player: string; team: string; value: number; now: number; matches: number; beats: boolean; note: string }[] } & Partial<Explained>;
 export type RecordsPage = {

@@ -79,10 +79,10 @@ export function NextUp({ n, keep = "" }: { n: NonNullable<MyTeam["next_up"]>; ke
       <div className="plain">📅 Your schedule: <b>{n.played}</b> of <b>{n.total}</b> played.</div>
       {x && <div className="plain">⏭ Next: <b>{x.what}</b>{x.venue ? ` · ${x.venue}` : ""} · {x.when}
         {x.chance && <> · 🔮 win <b>{pct(x.chance.win)}</b>{x.chance.draw != null ? `, draw ${pct(x.chance.draw)}` : ""}, {x.opponent} {pct(x.chance.lose)}</>}
-        {" · "}<Link className="lk" to={`/teams/preview${keep}`}>Preview →</Link></div>}
+        {" · "}<Link className="lk" to={`/teams/preview${keep}`}>Preview →</Link></div>}
       {x?.aim && <div className="plain">🎯 Batting first {x.aim}</div>}
       {n.under_way.map((u) => <div className="plain" key={u}>🔴 {u}</div>)}
-      <div className="note">From your schedule: add or change your fixtures on the Fixtures page. <Link className="lk" to={`/fixtures${keep}`}>Open Fixtures: previews, WTC race, milestones and goals →</Link></div>
+      <div className="note">From your schedule: add or change your fixtures on the Fixtures page. <Link className="lk" to={`/fixtures${keep}`}>Open Fixtures: previews, WTC race, milestones and goals →</Link></div>
     </>
   );
 }
