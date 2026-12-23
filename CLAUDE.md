@@ -61,6 +61,9 @@ Read these at the start of every session. They come from the owner and hold unti
   bugs and errors"): save time by the order of the work and by running things side by side, never by skipping, shortening
   or loosening a check. A test that ran before the code it covers was changed doesn't count: it runs again on the final
   version before anything is called finished.
+- **23 December: accuracy before speed** (the owner: "Take as long as u want but be accurate I'm on vacation till 29th",
+  "Find bugs fix them take time idm"): no rushing. Finish the 19 features of round 9 properly, then all 61 deep checks
+  (`design/CHECK_LIST.md`) with every bug fixed, a short note each evening, one update with everything in it for the 29th.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
