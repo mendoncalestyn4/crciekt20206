@@ -232,7 +232,8 @@ export function milestonesNote(): ReactNode {
   return <P>Your players near a round number in this competition (runs, wickets, matches, hundreds): within 12% of the next
     step for runs and wickets (250, 500, 750, 1,000 runs…; 25, 50, 75, 100 wickets…), 10% for matches, one away for
     hundreds. And anyone close to a competition record: the all-time career runs or wickets (within 15%), or this
-    season's (within 25%, while the season's on).</P>;
+    season's (within 25%, while the season's on). With matches in Fixtures, the match of your schedule it should come in is said too, by
+    what to expect of them in each: their rate this season with their own usual mixed in, and how often they're picked.</P>;
 }
 
 export function reachNote(): ReactNode {

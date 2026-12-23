@@ -11,10 +11,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from ccstats import ahead as AH
 from ccstats import fixtures as F
 from ccstats import seasonal as SN
+from ccstats import whatfor as WF
 from ccstats.loader import Career
 from ccstats.local import CareerSettings, CareerStore
+from ccstats.stats import ordinal
 
 ROOT = Path(__file__).parent.parent
 FIXTURES = sorted((Path(__file__).parent / "fixtures").glob("*.txt"))
@@ -331,10 +334,8 @@ def test_wtc_race_arithmetic(career):
     assert r["best"] == pytest.approx((pts + 24) / (12 * (n + 2)) * 100)
     others = table.drop(index="India", errors="ignore").pct.sort_values(ascending=False)
     assert r["bar"] == pytest.approx(others.iloc[1])
-    k = r["need"]
-    assert k is None or ((pts + 12 * k) / (12 * (n + 2)) * 100 > r["bar"] and
-                         (k == 0 or (pts + 12 * (k - 1)) / (12 * (n + 2)) * 100 <= r["bar"]))
-    assert 0 <= r["chance"] <= 100
+    # (the wins needed and the chance, with what the results do to the other side: counted way by way in tests/test_ahead.py)
+    assert r["need"] in (None, 0, 1, 2) and 0 <= r["chance"] <= 100
     assert F.wtc_race(career, t, "Ireland") is None
 
 
@@ -346,12 +347,36 @@ def test_milestone_countdown_recount(season):
     assert len(d)
     ids = m[(m.format == "T20") & ((m.home == "Mumbai Indians") | (m.away == "Mumbai Indians"))].match_id
     b = season.batting[season.batting.match_id.isin(ids) & (season.batting.team == "Mumbai Indians")]
+    # (what to expect of them in each match: counted by hand in tests/test_ahead.py)
+    each = AH.rates(season, m[m.match_id.isin(ids)].section.iloc[0]).set_index(["player", "team"]).runs_each
     for r in d[d.what == "runs"].head(5).itertuples():
         mine = b[b.player == r.player]
         assert r.now == mine[mine.did_bat].runs.sum()
-        assert r.per_match == pytest.approx(r.now / mine.match_id.nunique())
+        assert r.per_match == pytest.approx(each[(r.player, "Mumbai Indians")])
         assert r.needed == r.next - r.now and r.games_needed == int(np.ceil(r.needed / r.per_match))
         assert r.within == (r.games_needed <= 6)
+        assert r.when == ("" if not r.within else f"the {ordinal(r.games_needed)} T20 v Chennai Super Kings (Apr 2030)")
+    # bowlers aren't counted down to runs, nor batters to wickets (the owner's rule of 23 December)
+    job = WF.jobs(season, m[m.match_id.isin(ids)].section.iloc[0])
+    assert {job[x] for x in d[d.what == "runs"].player} <= {"bat", "both"} and {job[x] for x in d[d.what == "wickets"].player} <= {"bowl", "both"}
+
+
+def test_a_leagues_away_game_to_come_is_not_the_home_one_already_played(season):
+    """23 December: a league's sides meet at each other's ground. The away game added for next month, five weeks after the home one was played, is
+    still to come; the same month's game with its venue typed the wrong way round is found."""
+    m = season.matches
+    last = m[m.format == "T20"].sort_values("date").iloc[-1]
+    month = f"{last.date + pd.Timedelta(days=20):%Y-%m}"
+    if month == f"{last.date:%Y-%m}":
+        month = f"{last.date + pd.Timedelta(days=31):%Y-%m}"
+    away = F.make_series(last.home, last.away, "T20", 1, "away", month)
+    home = F.make_series(last.home, last.away, "T20", 1, "home", month)
+    row = lambda t: t[t.kind == "match"].iloc[0]   # noqa: E731
+    met = m[(m.format == "T20") & (m.home == last.away) & (m.away == last.home) & (m.date >= pd.Timestamp(month) - pd.Timedelta(days=45))]
+    assert row(F.track(season, away)).status in ("next", "to come") if met.empty else True
+    assert row(F.track(season, home)).match_id == last.match_id                       # (at that venue: the one that was played)
+    wrong = F.make_series(last.home, last.away, "T20", 1, "away", f"{last.date:%Y-%m}")
+    assert row(F.track(season, wrong)).match_id == last.match_id if met.empty else True
 
 
 # --------------------------------------------------------------------------- 151 · goals

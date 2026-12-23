@@ -111,10 +111,14 @@ def test_on_pace(demo, half_season):
     s2 = info[0]
     m = half_season.matches
     prev = m[(m.section == IPL) & (m.season != s2)]
-    r = p[p.what == "runs"].iloc[0]
-    played = int(((m.season == s2) & ((m.home == r.team) | (m.away == r.team))).sum())
-    full = int(((prev.home == r.team) | (prev.away == r.team)).sum())
-    assert r.matches == played and r.projected == round(r.so_far / played * full)
+    # (23 December: what to expect of each in the matches still to come: tests/test_ahead.py counts that by hand)
+    from ccstats import ahead as AH
+    each = AH.rates(half_season, IPL).set_index(["player", "team"])
+    for r in p.itertuples():
+        played = int(((m.season == s2) & ((m.home == r.team) | (m.away == r.team))).sum())
+        full = int(((prev.home == r.team) | (prev.away == r.team)).sum())
+        assert r.matches == played and r.left == full - played and r.by == "last season"
+        assert r.projected == round(r.so_far + r.left * each.loc[(r.player, r.team), f"{r.what}_each"])
 
 
 # ---------------------------------------------------------------- 15

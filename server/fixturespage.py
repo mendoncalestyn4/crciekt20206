@@ -24,6 +24,7 @@ from ccstats import goals as GL
 from ccstats import planning as PLN
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
+from ccstats import ahead as AH
 from ccstats import winprob as WP
 
 from . import styleguide as SG
@@ -404,7 +405,7 @@ def _outlook(career, team, tracked) -> dict | None:
     out["caption"] = ("Heading for: your record so far plus each game left counted by its chance (so it can say 9–5 "
                       "when every game left is close). Likely wins: 8 times in 10 the season ends inside this range."
                       + (f" {pr['unknown']} tournament game{'s' if pr['unknown'] != 1 else ''} with no opponent yet "
-                         + ("isn't" if pr["unknown"] == 1 else "aren't") + " counted." if pr["unknown"] else ""))
+                         + ("counts" if pr["unknown"] == 1 else "count") + f" at your usual in that format (your last {PLN.USUAL} matches)." if pr["unknown"] else ""))
     return out
 
 
@@ -470,7 +471,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
         x = dict(name=name, record=f"{tu['won']}–{tu['lost']} from {tu['played']} game{'s' if tu['played'] != 1 else ''}",
                  next=(f"next: {tu['next_stage']}" + (f" v {tu['next_opponent']}" if tu["next_opponent"] else ""))
                  if tu["next_stage"] else "")
-        path = PLN.tournament_path(career, team, tu["event"], tu["season"])
+        path = PLN.tournament_path(career, team, tu["event"], tu["season"], known=AH.known_games(career, AH.of(career, tracked), tu["event"]))
         if path:
             x["path"] = _path_text(team, path)
         elif tu["next_stage"]:
@@ -708,7 +709,7 @@ def _wtc(career, team, tracked) -> dict:
     if race["remaining"]:
         k = race["need"]
         line = (f"To finish above **{race['bar_team']}** ({race['bar']:.1f}%, the side in the top two after you) "
-                + (f"{team} need **{k} win{'s' if k != 1 else ''} from {race['remaining']}** Tests" if k is not None
+                + (f"{team} need **{k} win{'s' if k != 1 else ''} from {race['remaining']}** Test{'s' if race['remaining'] != 1 else ''}, whichever they are" if k is not None
                    else f"{team} can't get there with the Tests left") + ". ")
         line += f"Best possible: {race['best']:.1f}%."
         if np.isfinite(race["chance"]):
@@ -717,10 +718,17 @@ def _wtc(career, team, tracked) -> dict:
         todo = race["todo"]
         out["caption"] = ("Your Tests still to come: " + ", ".join(f"v {o} ({VENUE_WORD.get(v, '') or '?'})"
                                                                  for o, v in zip(todo.opponent, todo.venue))
-                          + ". The other sides' remaining Tests aren't in your schedule, so their percentages are taken "
-                          "as they stand now. Each of your Tests is worked out from the ratings, as on Opponent preview.")
+                          + ". Every way they could go is counted, each Test by the ratings, as on Opponent preview, and with it what the other side "
+                          "gains or loses (beating a rival drags it down). The other sides' other Tests aren't in your schedule, so apart from those "
+                          "against you their percentages stay as they are now.")
     else:
-        out["caption"] = "Add your Tests for this cycle on the Add matches tab to see what you need to reach the final."
+        end = pd.Timestamp(year=race["cycle"] + 2, month=6, day=1)
+        up = AH.rows(career, tracked, team)
+        later = up[(up.section == "Tests") & up.opponent.isin(SN.WTC_TEAMS) & (up.when >= end)] if len(up) else up
+        out["caption"] = (f"No Tests left in your schedule for this cycle (to May {race['cycle'] + 2}). "
+                          + (f"Your next {counted(len(later), 'Test')} (from {later.when.min():%b %Y}) count{'s' if len(later) == 1 else ''} in the next championship, "
+                             f"{race['cycle'] + 2}–{str(race['cycle'] + 4)[-2:]}." if len(later) else
+                             "Add your Tests for this cycle on the Add matches tab to see what you need to reach the final."))
     return out
 
 
@@ -731,13 +739,13 @@ def _milestones(career, team, tracked, mine_rows) -> dict:
     within = mc[mc.within]
     return dict(title=f"Milestones in reach in your schedule · {len(within)} of your players' next round numbers could "
                       "fall in the matches you have left",
-                table=table(["Player", "Format", "Next milestone", "Still needs", "Per match", "Around"],
+                table=table(["Player", "Format", "Next milestone", "Still needs", "Each match", "Around"],
                             [[r.player, r.format, f"{r.next:,} {r.what}", f"{r.needed:,}", fmt(r.per_match, 1),
-                              r.when if r.within else f"needs about {counted(r.games_needed, 'game')}; {r.games_left} left"]
+                              r.when if r.within else f"needs about {counted(r.games_needed, 'match')}; {r.games_left} left"]
                              for r in mc.head(25).itertuples()], num=[3, 4]),
-                caption="Per match: their average per match in that format so far (everyone who played in your last 5 "
-                        "matches in it). 'Around' is the fixture they'd reach it in if they keep that rate: a guide, not "
-                        "a promise.")
+                caption="Everyone who played in your last 5 matches in the format. Each match: what to expect of them in each match your side has "
+                        "left: their rate this season with their own usual mixed in, and how often they're picked. 'Around' is the match of "
+                        "your schedule that gets them there: a guide, not a promise.")
 
 
 # --------------------------------------------------------------------------- Goals

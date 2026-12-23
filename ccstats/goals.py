@@ -7,8 +7,12 @@ competition, a season average, a number of hundreds or five-fors.
 A competition goal (title, top N, top scorer) counts that competition's own season, as the game names it. A format goal
 (home, rival, away series, streak, average, hundreds) counts the April-to-March season the My team page uses, written
 "2028–29". Each goal gives (done 0-1, a plain sentence, a status), the same as the old four: achieved, missed, on
-course, at risk, under way, to come or unknown. Only what has been played counts; nothing is guessed except where it
-says "chance".
+course, at risk, under way, to come or unknown.
+
+23 December (the owner: everything "uses data of the matches I have in store for the year"): each says how many matches
+are still to come for it in the schedule, and the chance of getting there or what the player is on course for: a match's
+chance is the one Opponent preview gives (planning.coming), a player's runs, wickets and innings a match are the ones
+every projection goes by (ahead.py). With nothing in the schedule it says only what has been played.
 """
 
 from __future__ import annotations
@@ -117,15 +121,54 @@ def _r(done: float, text: str, status: str) -> dict:
     return dict(done=float(min(max(done, 0.0), 1.0)), text=text, status=status)
 
 
-def progress(career, goal: dict) -> dict:
-    """(done 0-1, text, status) for one of the new goals."""
+def progress(career, goal: dict, tracked: pd.DataFrame | None = None) -> dict:
+    """(done 0-1, text, status) for one of the new goals; `tracked`: the schedule against what's been played (fixtures.track)."""
     k = goal.get("kind")
     try:
         fn = {"title": _title, "top": _top, "home": _home, "no1": _no1, "rival": _rival, "away": _away,
               "streak": _streak, "topscorer": _topscorer, "average": _average, "hauls": _hauls}[k]
     except KeyError:
         return _r(0, "", "unknown")
-    return fn(career, goal)
+    return fn(career, goal, tracked)
+
+
+# --------------------------------------------------------------------------- what is still to come for a goal
+def _april(year: int) -> tuple[pd.Timestamp, pd.Timestamp]:
+    return pd.Timestamp(year=int(year), month=4, day=1), pd.Timestamp(year=int(year) + 1, month=4, day=1)
+
+
+def _coming(career, tracked, team: str, fmt: str, year: int) -> pd.DataFrame:
+    """The side's matches still to come in the schedule in this format and April-to-March season, each with its chances (planning.coming)."""
+    from .planning import coming, in_season
+    from .seasonal import april_year
+    d = coming(career, tracked, team, fmt)
+    return in_season(d, *_april(year), now=int(year) == april_year(career.matches.date.max())) if len(d) else d
+
+
+def _to_play(career, tracked, team: str, sections=None, fmt: str = "", year: int = 0) -> pd.DataFrame:
+    """The same matches as the projections see them (ahead.rows), by competition or by format and season."""
+    from . import ahead as AH
+    from .planning import in_season
+    from .seasonal import april_year
+    d = AH.rows(career, tracked, team).rename(columns=dict(when="anchor"))
+    d = d[d.section.isin(set(sections))] if sections is not None else d[d.format == fmt]
+    return in_season(d, *_april(year), now=int(year) == april_year(career.matches.date.max())) if year and len(d) else d
+
+
+def _left(n: int, fmt: str, what: str = "") -> str:
+    """'3 home ODIs left in your schedule'."""
+    from .fixtures import plural
+    k, name = plural(fmt, n).split(" ", 1)
+    return f"{k} {what + ' ' if what else ''}{name} left in your schedule"
+
+
+def _stand(ch: float) -> str:
+    return "on course" if ch >= 50 else "at risk"
+
+
+def _pc(ch: float) -> str:
+    """A chance in words: "62%", "over 99%", "under 1%"."""
+    return "over 99%" if 99.5 <= ch < 100 else "under 1%" if 0 < ch < 0.5 else f"{ch:.0f}%"
 
 
 # --------------------------------------------------------------------------- team goals
@@ -142,7 +185,20 @@ def _status(career, section: str, season: str) -> str:
     return season_status(career, section, here.season.iloc[0])
 
 
-def _title(career, goal: dict) -> dict:
+def _odds(career, goal: dict, tracked, here: pd.DataFrame) -> dict | None:
+    """The league's odds with the schedule's own games in them (odds.season_odds); None when none can be worked out (a series, a
+    knockout-only event)."""
+    from . import ahead as AH
+    from . import odds as OD
+    team, ev = goal.get("team", ""), here.event.mode().iloc[0]
+    try:
+        od = OD.season_odds(career, ev, here.season.iloc[0], known=AH.known_games(career, AH.of(career, tracked), ev))
+    except Exception:  # noqa: BLE001 - no chance worked out: the plain record only
+        return None
+    return od if od["state"] == "open" and team in set(od["table"].team) else None
+
+
+def _title(career, goal: dict, tracked=None) -> dict:
     from .extras import honours
     team, sec, sea = goal.get("team", ""), goal.get("section", ""), str(goal.get("season", ""))
     here = _section_games(career, sec, sea)
@@ -160,23 +216,16 @@ def _title(career, goal: dict) -> dict:
     mine = here[(here.home == team) | (here.away == team)]
     if mine.empty:
         return _r(0, f"{team} haven't played in it yet.", "to come")
-    from . import odds as OD
-    ev = here.event.mode().iloc[0]
-    try:
-        od = OD.season_odds(career, ev, here.season.iloc[0])
-        t = od["table"]
-        row = t[t.team == team]
-        ch = float(row.title.iloc[0]) if len(row) and np.isfinite(row.title.iloc[0]) else np.nan
-    except Exception:  # noqa: BLE001 - no chance worked out (a series, a knockout-only event): the plain record only
-        ch = np.nan
+    od = _odds(career, goal, tracked, here)
+    ch = float(od["table"].set_index("team").title[team]) if od is not None else np.nan
     w = sum(1 for r in mine.itertuples() if (r.winner or "") == team)
     rec = f"{w} won from {len(mine)} so far"
     if np.isfinite(ch):
-        return _r(ch / 100, f"{rec}; chance of winning it {ch:.0f}%.", "on course" if ch >= 50 else "at risk")
+        return _r(ch / 100, f"{rec}; chance of winning it {_pc(ch)}.", _stand(ch))
     return _r(0, rec + ".", "under way")
 
 
-def _top(career, goal: dict) -> dict:
+def _top(career, goal: dict, tracked=None) -> dict:
     from . import tables as T
     team, sec, sea, n = goal.get("team", ""), goal.get("section", ""), str(goal.get("season", "")), int(goal.get("n") or 0)
     here = _section_games(career, sec, sea)
@@ -201,16 +250,24 @@ def _top(career, goal: dict) -> dict:
             return _r(0, f"Didn't reach the knockouts{' (' + where + ')' if where else ''}.", "missed")
         if not pos:
             return _r(0, f"{team} haven't played in it yet.", "to come")
+        od = _odds(career, goal, tracked, here)
+        ch = float(od["table"].set_index("team").playoffs[team]) if od is not None else np.nan
+        if np.isfinite(ch):
+            return _r(ch / 100, f"{where} now; chance of the knockouts {_pc(ch)}.", _stand(ch))
         return _r(max(0.0, 1 - (pos - 1) / max(size, 1)), f"{where} now.", "under way")
     if not pos:
         return _r(0, f"{team} haven't played in it yet.", "to come")
     over = st == "complete" or T.league_finished(league)
     if over:
         return (_r(1, f"Finished {where}.", "achieved") if pos <= n else _r(0, f"Finished {where}.", "missed"))
+    od = _odds(career, goal, tracked, here)
+    if od is not None:
+        ch = float(sum(od["finish"][team][:n]))
+        return _r(ch / 100, f"{where} now; chance of finishing in the top {n} {_pc(ch)}.", _stand(ch))
     return _r(1.0 if pos <= n else n / pos, f"{where} now.", "on course" if pos <= n else "at risk")
 
 
-def _home(career, goal: dict) -> dict:
+def _home(career, goal: dict, tracked=None) -> dict:
     team, fmt, year = goal.get("team", ""), goal.get("format", ""), int(goal.get("season") or 0)
     g = _team_games(career, team, fmt, year)
     g = g[g.venue == "home"]
@@ -220,16 +277,18 @@ def _home(career, goal: dict) -> dict:
     if lost:
         first = g[g.outcome == "L"].iloc[0]
         return _r(0, f"Lost at home to {first.opponent} ({pd.Timestamp(first.date):%d %b %Y}). Home record: {rec}.", "missed")
-    if g.empty:
-        if _april_over(career, year):
-            return _r(0, "No home games that season.", "missed")
-        return _r(0, "No home games yet.", "to come")
     if _april_over(career, year):
-        return _r(1, f"Unbeaten at home: {rec} in {len(g)} game{'s' if len(g) != 1 else ''}.", "achieved")
-    return _r(1, f"Unbeaten so far: {rec} in {len(g)} home game{'s' if len(g) != 1 else ''}.", "on course")
+        return _r(0, "No home games that season.", "missed") if g.empty else _r(1, f"Unbeaten at home: {rec} in {counted(len(g), 'game')}.", "achieved")
+    up = _coming(career, tracked, team, fmt, year)
+    up = up[up.venue == "home"]
+    ch = float(np.prod(1 - up.lose.to_numpy(dtype=float) / 100)) * 100 if len(up) else np.nan
+    more = f"; {_left(len(up), fmt, 'home')}: chance of staying unbeaten {_pc(ch)}" if len(up) else ""
+    if g.empty:
+        return _r(0, f"No home games yet{more}.", "to come")
+    return _r(1, f"Unbeaten so far: {rec} in {counted(len(g), 'home game')}{more}.", _stand(ch) if len(up) else "on course")
 
 
-def _no1(career, goal: dict) -> dict:
+def _no1(career, goal: dict, tracked=None) -> dict:
     from .rankings import team_elo
     team, sec = goal.get("team", ""), goal.get("section", "")
     since = pd.Timestamp(goal.get("since")) if goal.get("since") else None
@@ -251,23 +310,37 @@ def _no1(career, goal: dict) -> dict:
         return _r(1, f"Reached No. 1{when}." + (" Still No. 1." if pos == 1 else f" Now {ordinal(pos)}."), "achieved")
     top = float(table.elo.iloc[0])
     mine = float(table.elo.iloc[pos - 1])
-    return _r(max(0.0, 1 - (top - mine) / 200), f"{ordinal(pos)} now, {top - mine:.0f} rating points behind "
-              f"{table.team.iloc[0]}.", "under way")
+    up = _to_play(career, tracked, team, sections=[sec])
+    return _r(max(0.0, 1 - (top - mine) / 200), f"{ordinal(pos)} now, {top - mine:.0f} rating points behind {table.team.iloc[0]}"
+              + (f", with {_left(len(up), up.format.iloc[0])} to make them up" if len(up) else "") + ".", "under way")
 
 
-def _rival(career, goal: dict) -> dict:
+def _rival(career, goal: dict, tracked=None) -> dict:
     team, opp, fmt, year = goal.get("team", ""), goal.get("opponent", ""), goal.get("format", ""), int(goal.get("season") or 0)
     g = _team_games(career, team, fmt, year)
     g = g[g.opponent == opp]
     w, lo = int((g.outcome == "W").sum()), int((g.outcome == "L").sum())
     d = int((g.outcome == "D").sum())
     rec = f"{w}–{lo}" + (f" ({d} drawn)" if d else "")
-    if g.empty:
-        if _april_over(career, year):
-            return _r(0, f"Didn't play {opp} that season.", "missed")
-        return _r(0, f"Not played {opp} yet.", "to come")
     if _april_over(career, year):
+        if g.empty:
+            return _r(0, f"Didn't play {opp} that season.", "missed")
         return _r(1, f"Beat them: {rec}.", "achieved") if w > lo else _r(0, f"{rec} against them.", "missed")
+    up = _coming(career, tracked, team, fmt, year)
+    up = up[up.opponent == opp]
+    if len(up):         # (every way those matches could go, each by its own chance)
+        ahead = {w - lo: 1.0}
+        for r in up.itertuples():
+            nxt: dict[int, float] = {}
+            for k, p in ahead.items():
+                for step, x in ((1, r.win), (0, r.draw), (-1, r.lose)):
+                    nxt[k + step] = nxt.get(k + step, 0.0) + p * x / 100
+            ahead = nxt
+        ch = sum(p for k, p in ahead.items() if k > 0) * 100
+        return _r(ch / 100, (f"{rec} against them so far; " if len(g) else f"Not played {opp} yet; ") + f"{_left(len(up), fmt)}: chance of finishing ahead {_pc(ch)}.",
+                  _stand(ch) if len(g) else "to come")
+    if g.empty:
+        return _r(0, f"Not played {opp} yet.", "to come")
     status = "on course" if w > lo else "at risk" if lo > w else "under way"
     return _r(w / max(w + lo, 1), f"{rec} against them so far.", status)
 
@@ -291,22 +364,45 @@ def _away_series(career, team: str, fmt: str, year: int) -> list[dict]:
     return out
 
 
-def _away(career, goal: dict) -> dict:
+def _away(career, goal: dict, tracked=None) -> dict:
     team, fmt, year = goal.get("team", ""), goal.get("format", ""), int(goal.get("season") or 0)
     ss = _away_series(career, team, fmt, year)
     won = [s for s in ss if s["done"] and s["won"] > s["lost"]]
     if won:
         s = won[0]
         return _r(1, f"Won in {s['opponent']} {s['won']}–{s['lost']}.", "achieved")
+    if _april_over(career, year):
+        return _r(0, "No away series won that season." if ss else "No away series that season.", "missed")
     live = [s for s in ss if not s["done"]]
+    done = "; ".join(f"{s['opponent']} {s['won']}–{s['lost']}" for s in ss if s["done"])
+    still = _away_to_come(career, tracked, team, fmt, year)
+    if still:           # (the chance of winning at least one of them: the one being played, and the ones in the schedule)
+        ch = (1 - float(np.prod([1 - x["chance"] / 100 for x in still]))) * 100
+        said = " and ".join(f"{x['opponent']} {x['when']} ({_pc(x['chance'])})" for x in still[:3]) + (f" and {len(still) - 3} more" if len(still) > 3 else "")
+        now = f"In {live[0]['opponent']}: {live[0]['won']}–{live[0]['lost']} with {live[0]['length'] - live[0]['played']} to play. " if live else \
+            f"Away series so far: {done}. " if done else ""
+        return _r(ch / 100, f"{now}Chance of winning one {_pc(ch)}: {said}.", _stand(ch) if ss else "to come")
     if live:
         s = live[0]
         return _r(s["won"] / (s["length"] // 2 + 1), f"In {s['opponent']}: {s['won']}–{s['lost']} with "
                   f"{s['length'] - s['played']} to play.", "under way")
-    if _april_over(career, year):
-        return _r(0, "No away series won that season." if ss else "No away series that season.", "missed")
-    done = "; ".join(f"{s['opponent']} {s['won']}–{s['lost']}" for s in ss)
     return _r(0, (f"Away series so far: {done}." if ss else "No away series played yet."), "to come" if not ss else "under way")
+
+
+def _away_to_come(career, tracked, team: str, fmt: str, year: int) -> list[dict]:
+    """The away series of two matches or more in the schedule still to win in this format and season (being played or to come), soonest first:
+    opponent, when, chance of winning it (fixtures.series_outlook)."""
+    from . import fixtures as FX
+    if tracked is None or not len(tracked):
+        return []
+    start, end = _april(year)
+    out = []
+    for s in FX.series_groups(tracked, team):
+        if s["format"] != fmt or s["venue"] != "away" or s["total"] < 2 or s["state"] not in ("to come", "under way") or not (pd.notna(s["start"]) and start <= s["start"] < end):
+            continue
+        o = FX.series_outlook(career, team, s)
+        out.append(dict(opponent=s["opponent"], when="now" if s["state"] == "under way" else f"in {s['start']:%b %Y}", chance=float(o["odds"]["A"])))
+    return out
 
 
 def _runs(outcomes: list[str]) -> tuple[int, int]:
@@ -320,7 +416,20 @@ def _runs(outcomes: list[str]) -> tuple[int, int]:
     return best, cur
 
 
-def _streak(career, goal: dict) -> dict:
+def _run_chance(ps, need: int, now: int) -> float:
+    """The chance (%) of `need` wins in a row somewhere in matches won with these chances, `now` won in a row already."""
+    at = np.zeros(need + 1)
+    at[min(now, need)] = 1.0
+    for p in ps:
+        nxt = np.zeros(need + 1)
+        nxt[need] = at[need]
+        nxt[0] = at[:need].sum() * (1 - p)
+        nxt[1:] += at[:need] * p
+        at = nxt
+    return float(at[need]) * 100
+
+
+def _streak(career, goal: dict, tracked=None) -> dict:
     team, fmt, year, n = goal.get("team", ""), goal.get("format", ""), int(goal.get("season") or 0), int(goal.get("target") or 0)
     g = _team_games(career, team, fmt, year)
     best, cur = _runs(list(g.outcome))
@@ -328,9 +437,14 @@ def _streak(career, goal: dict) -> dict:
         return _r(1, f"Won {best} in a row.", "achieved")
     if _april_over(career, year):
         return _r(best / n if n else 0, f"Best run that season: {best}.", "missed")
+    up = _coming(career, tracked, team, fmt, year)
+    said = "No games yet" if g.empty else f"Best run so far {best}; {cur} in a row now"
+    if len(up) and n:
+        ch = _run_chance(up.win.to_numpy(dtype=float) / 100, n, cur)
+        return _r(max(best, cur) / n, f"{said}; {_left(len(up), fmt)}: chance of {n} in a row {_pc(ch)}.", "to come" if g.empty else _stand(ch))
     if g.empty:
         return _r(0, "No games yet.", "to come")
-    return _r(max(best, cur) / n if n else 0, f"Best run so far {best}; {cur} in a row now.", "under way")
+    return _r(max(best, cur) / n if n else 0, f"{said}.", "under way")
 
 
 # --------------------------------------------------------------------------- player goals
@@ -340,7 +454,9 @@ def _ids(career, fmt: str, year) -> list:
     return [i for i in m[m.format == fmt].match_id if int(sea.get(i, -1)) == int(year)]
 
 
-def _topscorer(career, goal: dict) -> dict:
+def _topscorer(career, goal: dict, tracked=None) -> dict:
+    from . import ahead as AH
+    from .extras import on_pace
     p, sec, sea, what = goal.get("player", ""), goal.get("section", ""), str(goal.get("season", "")), goal.get("what", "runs")
     here = _section_games(career, sec, sea)
     if here.empty:
@@ -354,15 +470,30 @@ def _topscorer(career, goal: dict) -> dict:
     top, mine = int(tot.iloc[0]), int(tot.get(p, 0))
     leaders = sorted(tot[tot == top].index)
     over = _status(career, sec, sea) == "complete"
+    # where they'd finish: everybody's runs (or wickets) so far and what to expect of them in the matches their sides still have
+    cur = str(sorted(career.matches.season[career.matches.section == sec].unique())[-1])
+    pace = on_pace(career, sec, 1, AH.of(career, tracked)) if sea == cur and not over else pd.DataFrame()
+    pace = pace[pace.what == what] if len(pace) else pace
+    later, course = "", None
+    if len(pace):
+        final = tot.astype(float).to_dict()
+        final.update({r.player: max(final.get(r.player, 0.0), float(r.projected)) for r in pace.itertuples()})
+        rest = max(((v, k) for k, v in final.items() if k != p), default=(0.0, ""))
+        course = final.get(p, 0.0) >= rest[0]
+        mine_p = pace[pace.player == p]
+        by = (f"with the {counted(int(mine_p.left.iloc[0]), 'match')} left in your schedule" if mine_p.by.iloc[0] == "schedule" else "if their sides play as many as last season") if len(mine_p) else ""
+        later = f"; on course for about {final.get(p, 0.0):,.0f}{' ' + by if by else ''}, {rest[1]} about {rest[0]:,.0f}" if rest[1] else ""
     if p in leaders:
         shared = f" (level with {', '.join(x for x in leaders if x != p)})" if len(leaders) > 1 else ""
-        return _r(1, f"Top with {mine:,} {unit}{shared}.", "achieved" if over else "on course")
+        return _r(1, f"Top with {mine:,} {unit}{shared}{later}.", "achieved" if over else "on course" if course in (None, True) else "at risk")
     rank = int((tot > mine).sum()) + 1
-    text = f"{ordinal(rank)} with {mine:,} {unit}, {top - mine:,} behind {leaders[0]} ({top:,})."
-    return _r(mine / top if top else 0, text, "missed" if over else "at risk")
+    text = f"{ordinal(rank)} with {mine:,} {unit}, {top - mine:,} behind {leaders[0]} ({top:,}){later}."
+    return _r(mine / top if top else 0, text, "missed" if over else "on course" if course else "at risk")
 
 
-def _average(career, goal: dict) -> dict:
+def _average(career, goal: dict, tracked=None) -> dict:
+    from . import ahead as AH
+    from .fixtures import _side_of
     p, fmt, year, target = goal.get("player", ""), goal.get("format", ""), int(goal.get("season") or 0), float(goal.get("target") or 0)
     bat = goal.get("what") == "batting"
     ids = _ids(career, fmt, year)
@@ -385,18 +516,39 @@ def _average(career, goal: dict) -> dict:
         enough = n >= MIN_INNINGS
         good = np.isfinite(avg) and avg <= target
         done = target / avg if np.isfinite(avg) and avg else 0.0
+    team = _side_of(career, p, fmt)
+    up = _to_play(career, tracked, team, fmt=fmt, year=year) if team and not over else pd.DataFrame()
     if n == 0:
-        return _r(0, "Not played yet.", "missed" if over else "to come")
+        return _r(0, f"Not played yet{f'; {_left(len(up), fmt)}' if len(up) else ''}.", "missed" if over else "to come")
     if not enough:
         done = min(done, 0.95)
     need = "" if enough else f"; needs {MIN_INNINGS - n} more {'innings' if bat else 'matches'} to count"
-    text += need + "."
+    text += need
     if over:
-        return _r(1, text, "achieved") if good and enough else _r(done, text, "missed")
-    return _r(done, text, "on course" if good else "at risk")
+        return _r(1, text + ".", "achieved") if good and enough else _r(done, text + ".", "missed")
+    if len(up):         # what they'd finish on: what they have, and what to expect of them in the matches still to come
+        what = lambda k: AH.expected(career, up, team, p, k)   # noqa: E731
+        r2, d2 = (runs + what("runs"), outs + what("outs")) if bat else (runs + what("given"), wk + what("wickets"))
+        if d2 > 0:
+            end = r2 / d2
+            good = end >= target if bat else end <= target
+            text += f"; on course to finish on about {end:.1f} with the {_left(len(up), fmt)}"
+    return _r(done, text + ".", "on course" if good else "at risk")
 
 
-def _hauls(career, goal: dict) -> dict:
+def _at_least(k: int, mean: float) -> float:
+    """The chance (%) of k or more of something rare that comes `mean` times on average."""
+    p = np.exp(-mean)
+    below = 0.0
+    for i in range(k):
+        below += p
+        p *= mean / (i + 1)
+    return float(max(0.0, 1 - below)) * 100
+
+
+def _hauls(career, goal: dict, tracked=None) -> dict:
+    from . import ahead as AH
+    from .fixtures import _side_of
     p, fmt, year, n = goal.get("player", ""), goal.get("format", ""), int(goal.get("season") or 0), int(goal.get("target") or 0)
     ids = _ids(career, fmt, year)
     if goal.get("what") == "hundreds":
@@ -410,6 +562,11 @@ def _hauls(career, goal: dict) -> dict:
         return _r(1, text + ".", "achieved")
     if _april_over(career, year):
         return _r(got / n if n else 0, text + ".", "missed")
+    team = _side_of(career, p, fmt)
+    up = _to_play(career, tracked, team, fmt=fmt, year=year) if team else pd.DataFrame()
+    if len(up) and n:
+        ch = _at_least(n - got, AH.expected(career, up, team, p, "hundreds" if unit == "hundred" else "fivefors"))
+        return _r(got / n, f"{text} so far; {_left(len(up), fmt)}: chance of getting there {_pc(ch)}.", _stand(ch) if len(b) else "to come")
     return _r(got / n if n else 0, text + " so far.", "under way" if got else "to come")
 
 

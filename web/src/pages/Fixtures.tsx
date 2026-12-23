@@ -653,7 +653,8 @@ function MilesTab({ b }: { b: Miles }) {
 // ------------------------------------------------------------------ Goals
 function GoalsTab({ d, b, run, busy }: { d: Page; b: Goals; run: Run; busy: boolean }) {
   return <>
-    <Tile span={12} title={`${poss(d.team)} goals`} right={b.goals.length ? `${b.goals.length}` : undefined} note={<><p>Your goals for this team and its players, each with how far along it is (the bar) worked out from the scorecards after every match; ✅ reached, ❌ missed, 🟢 on course, 🟠 at risk, 🔵 under way, ⏳ to come. Remove one with its button; add more below.</p>{b.goals[0] ? <p>First: {b.goals[0].label}: {b.goals[0].text}</p> : null}</>}>
+    <Tile span={12} title={`${poss(d.team)} goals`} right={b.goals.length ? `${b.goals.length}` : undefined} note={<><p>Your goals for this team and its players, each with how far along it is (the bar) worked out from the scorecards after every match; ✅ reached, ❌ missed, 🟢 on course, 🟠 at risk, 🔵 under way, ⏳ to come. Remove one with its button; add more below.</p>
+      <p>Each one counts the matches you have left in your schedule: how many there are, the chance of each result in them (as on Opponent preview), and what to expect of a player in each (their rate this season with their own usual mixed in, and how often they're picked). 🟢 on course: more likely than not to get there.</p>{b.goals[0] ? <p>First: {b.goals[0].label}: {b.goals[0].text}</p> : null}</>}>
       {b.none ? <div className="plain">{b.none}</div> : b.goals.map((g) => (
         <div key={g.id} className="goal">
           <div className="hist"><span>{g.badge} <b><T>{g.label}</T></b></span>

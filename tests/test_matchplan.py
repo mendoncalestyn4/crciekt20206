@@ -253,8 +253,8 @@ def test_selection_alert_before_the_next_series(career):
 
 
 def test_season_projections_are_your_players_on_pace(career):
-    """15 December: My team → Season projections, your players' runs and wickets at today's rate (Leaders' on-pace
-    figures, your side only), only while the season is under way."""
+    """15 December: My team → Season projections, your players' runs and wickets with the matches still to come (Leaders' on-pace
+    figures, your side only), only while the season is under way (or the schedule has more of it: 23 December)."""
     from ccstats import extras as E
     from server import myteam
     for sec in career.matches.section.unique():
@@ -269,7 +269,11 @@ def test_season_projections_are_your_players_on_pace(career):
         pace = E.on_pace(career, sec)
         pace = pace[pace.team == team]
         want = [(r.player, r.what, int(r.projected)) for w in ("runs", "wickets") for r in pace[pace.what == w].head(5).itertuples()]
+        if not want:
+            assert b["projections"] is None
+            continue
         assert [(r["player"], r["what"], r["projected"]) for r in b["projections"]["rows"]] == want
+        assert "if it's as many as last season" in b["projections"]["left"]
 
 
 def test_sides_with_little_cricket_never_break_the_plan_or_the_squad(career):

@@ -3,7 +3,8 @@
 Each remaining league game is decided by the two sides' current team ratings (the Elo on the Rankings page), with
 the competition's own share of draws (first-class) or no results (rain, limited overs).  The scorecards don't hold
 the fixture list, so the games still to play are worked out from how many league games each side plays in a season
-(an earlier season of the same competition, or the usual shape) and who has met whom least so far.  Points follow
+(an earlier season of the same competition, or the usual shape): the ones in your own schedule first, against the sides
+it names (23 December), then who has met whom least so far.  Points follow
 the competition's points table, ties on points go to more wins and then net run rate (which moves with each result),
 and the knockouts are played the way the competition plays them (the IPL's Qualifier 1 / Eliminator / Qualifier 2,
 The Hundred's eliminator, the Blast's quarter-finals across the two groups).
@@ -33,11 +34,19 @@ def _rating_at(career, section: str, before: pd.Timestamp | None, elo: tuple | N
     return out
 
 
-def _fixtures_left(teams: list[str], played: dict[str, int], games: int, met: dict[tuple, int]) -> list[tuple[str, str]]:
-    """The league games still to play: each side plays `games` in all, against the sides it has met least so far."""
+def _fixtures_left(teams: list[str], played: dict[str, int], games: int, met: dict[tuple, int], known=()) -> list[tuple[str, str]]:
+    """The league games still to play: each side plays `games` in all: first the `known` ones (your schedule names them), then against the sides
+    it has met least so far."""
     left = {t: max(games - played.get(t, 0), 0) for t in teams}
     met = dict(met)
     out = []
+    for a, b in known:
+        if left.get(a, 0) > 0 and left.get(b, 0) > 0:
+            out.append((a, b))
+            left[a] -= 1
+            left[b] -= 1
+            k = tuple(sorted((a, b)))
+            met[k] = met.get(k, 0) + 1
     while True:
         open_ = [t for t in teams if left[t] > 0]
         if len(open_) < 2:
@@ -182,9 +191,10 @@ class _Season:
 
 def season_odds(career, event: str, season: str, games: int | None = None, places: int | None = None,
                 sims: int = 4000, seed: int = 2026, before: pd.Timestamp | None = None, _s: _Season | None = None,
-                extra: int | None = None, track: str | None = None) -> dict:
+                extra: int | None = None, track: str | None = None, known=()) -> dict:
     """{table: one row per side (ODDS_COLUMNS, chances in %), knockouts, games, places, groups, state} for the
-    league stage of one competition-season.  `before`: the odds as they stood before that date's games.
+    league stage of one competition-season, and finish: {side: its chance (%) of finishing 1st, 2nd … in its table}.
+    `before`: the odds as they stood before that date's games. `known`: games your schedule says are to come (ahead.known_games).
     state is "open" (odds worked out), "league over" (every league game played), or "none" (no league)."""
     S = _s or _Season(career, event, season, games, places, extra)
     empty = dict(table=pd.DataFrame(columns=ODDS_COLUMNS), knockouts=False, games=0, places=0, extra=0, groups=0,
@@ -203,6 +213,9 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
     from .rankings import ELO_START, chance_scale
     w = chance_scale(career, S.section, before=before)["scale"]
     rating = {t: ELO_START + w * (v - ELO_START) for t, v in rating.items()}
+    if before is not None:       # (as it stood then: the games that followed were on the fixture list already, only their results weren't known)
+        later = S.league[S.league.date >= before]
+        known = [*zip(later.home, later.away), *known]
     met: dict[tuple, int] = {}
     for h, a in zip(league.home, league.away):
         k = tuple(sorted((h, a)))
@@ -215,12 +228,13 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
     orders, rows, any_left = [], [], False
     track_wins = None
     through = np.zeros((sims, len(all_teams)), dtype=bool)
+    finish: dict[str, list[float]] = {}
     for label, tb in standing.groupby("group", sort=False):
         teams = list(tb.team)
         n = len(teams)
         base_pts = (tb.points if S.by_points else tb.won).to_numpy(dtype=float)
         played = dict(zip(tb.team, tb.played))
-        fx = _fixtures_left(teams, played, S.games, met)
+        fx = _fixtures_left(teams, played, S.games, met, known)
         any_left |= bool(fx)
         pnt = np.tile(base_pts, (sims, 1))
         wins = np.tile(tb.won.to_numpy(dtype=float), (sims, 1))
@@ -257,6 +271,7 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
             track_wins = wins[:, loc[track]] - float(tb.won.iloc[loc[track]])
         for i, t in enumerate(teams):
             through[:, idx[t]] = rank[:, i] < S.places
+            finish[t] = list(np.bincount(rank[:, i], minlength=n) / sims * 100)
             rows.append(dict(group=label, team=t, played=int(played[t]), points=float(base_pts[i]),
                              left=sum(1 for p in fx if t in p), rating=float(elo[idx[t]]),
                              top=float((rank[:, i] == 0).mean() * 100), playoffs=np.nan, title=np.nan))
@@ -272,7 +287,7 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
         table["title"] = [counts[idx[t]] for t in table.team]
     elif not S.knockouts:
         table["title"] = table.top  # no knockouts: the top of the table are the champions
-    out = dict(base, table=table, state="open" if any_left else "league over")
+    out = dict(base, table=table, state="open" if any_left else "league over", finish=finish)
     if track_wins is not None and S.knockouts:
         thr = through[:, idx[track]]
         out["path"] = {int(k): float(thr[track_wins == k].mean() * 100) for k in np.unique(track_wins)}
@@ -281,16 +296,16 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
 
 
 def odds_with_change(career, event: str, season: str, games: int | None = None, places: int | None = None,
-                     sims: int = 4000, extra: int | None = None) -> dict:
+                     sims: int = 4000, extra: int | None = None, known=()) -> dict:
     """season_odds now, plus each side's change since before the latest day's league games (in points of %)."""
     S = _Season(career, event, season, games, places, extra)
-    now = season_odds(career, event, season, games, places, sims, _s=S)
+    now = season_odds(career, event, season, games, places, sims, _s=S, known=known)
     if now["state"] != "open":
         return dict(now, change=None)
     days = sorted(S.league.date.unique())
     if len(days) < 2:
         return dict(now, change=None)
-    then = season_odds(career, event, season, games, places, sims, before=pd.Timestamp(days[-1]), _s=S)
+    then = season_odds(career, event, season, games, places, sims, before=pd.Timestamp(days[-1]), _s=S, known=known)
     if then["table"].empty:
         return dict(now, change=None)
     t0 = then["table"].set_index("team")
@@ -300,7 +315,7 @@ def odds_with_change(career, event: str, season: str, games: int | None = None, 
 
 
 def odds_history(career, event: str, season: str, games: int | None = None, places: int | None = None,
-                 sims: int = 1500, extra: int | None = None) -> pd.DataFrame:
+                 sims: int = 1500, extra: int | None = None, known=()) -> pd.DataFrame:
     """Each side's chances after every day of league games (date, team, top, playoffs, title), from the first day
     to now, with the champion (or league winner) at 100% once the season is decided."""
     cols = ["date", "team", "top", "playoffs", "title"]
@@ -311,7 +326,7 @@ def odds_history(career, event: str, season: str, games: int | None = None, plac
     out = []
     for i, day in enumerate(days):
         nxt = pd.Timestamp(days[i + 1]) if i + 1 < len(days) else pd.Timestamp(day) + pd.Timedelta(days=1)
-        r = season_odds(career, event, season, games, places, sims, before=nxt, _s=S)
+        r = season_odds(career, event, season, games, places, sims, before=nxt, _s=S, known=known)
         if r["state"] == "none":
             continue
         for row in r["table"].itertuples():

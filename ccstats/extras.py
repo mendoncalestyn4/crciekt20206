@@ -207,41 +207,49 @@ def season_in_progress(career, section: str) -> tuple[str, int, int] | None:
     return cur, now, full
 
 
-def on_pace(career, section: str, min_matches: int = 2) -> pd.DataFrame:
-    """Runs and wickets each player is on course for this season, from their
-    per-team-match rate and how many matches their team played last season,
-    against the section's season record."""
+def _season_best(career, section: str) -> dict:
+    """The most runs and the most wickets anyone made in one of the competition's finished seasons: {runs, wickets: (how many, who, season)}."""
+    from .keep import on_career
+
+    def make():
+        out = {}
+        seasons = sorted(career.matches.season[career.matches.section == section].unique())
+        for i, what in enumerate(("runs", "wickets")):
+            hist = []
+            for s in seasons[:-1]:
+                t = player_tables(career, Scope(sections=[section], seasons=[s]))[i]
+                if len(t):
+                    top = t.sort_values(what, ascending=False).iloc[0]
+                    hist.append((int(top[what]), top.player, s))
+            out[what] = max(hist) if hist else (0, "", "")
+        return out
+    return on_career(career, ("season_best", section), make)
+
+
+def on_pace(career, section: str, min_matches: int = 2, ups: dict | None = None) -> pd.DataFrame:
+    """Runs and wickets each player is on course for this season: what they have, and what to expect of them (ahead.rates: this season's
+    rate with their own usual in it) in the matches their side still has: the ones in its schedule (`ups`: ahead.schedules), else as many as
+    it played last season. Against the section's season record."""
+    from . import ahead as AH
     info = season_in_progress(career, section)
-    cols = ["player", "team", "what", "so_far", "matches", "projected", "record", "record_holder", "beats_record"]
-    if info is None:
+    cols = ["player", "team", "what", "so_far", "matches", "left", "by", "projected", "record", "record_holder", "beats_record"]
+    r = AH.rates(career, section)
+    if r.empty:
         return pd.DataFrame(columns=cols)
-    cur, _, _ = info
-    m = career.matches[career.matches.section == section]
-    seasons = sorted(m.season.unique())
-    prev_ids = m[m.season == seasons[-2]]
-    team_games_prev = pd.concat([prev_ids.home, prev_ids.away]).value_counts()
-    team_games_now = pd.concat([m[m.season == cur].home, m[m.season == cur].away]).value_counts()
-    bat, bowl, _, _ = player_tables(career, Scope(sections=[section], seasons=[cur]), by_team=True)
-    # season records from finished seasons
+    ahead = {t: AH.left(career, ups, t, section) for t in r.team.unique()}
+    if info is None and not any(x["by"] == "schedule" for x in ahead.values()):     # (the season looks over, and nothing says otherwise)
+        return pd.DataFrame(columns=cols)
     rows = []
-    for what, table, col in (("runs", bat, "runs"), ("wickets", bowl, "wickets")):
-        hist = []
-        for s in seasons[:-1]:
-            t = player_tables(career, Scope(sections=[section], seasons=[s]))[0 if what == "runs" else 1]
-            if len(t):
-                top = t.sort_values(col, ascending=False).iloc[0]
-                hist.append((int(top[col]), top.player, s))
-        rec = max(hist) if hist else (0, "", "")
-        for r in table.itertuples():
-            played, full = team_games_now.get(r.team, 0), team_games_prev.get(r.team, 0)
-            if played < min_matches or not full or played >= full:
+    for what in ("runs", "wickets"):
+        rec = _season_best(career, section)[what]
+        for x in r[r[what] > 0].itertuples():
+            a = ahead[x.team]
+            if x.played < min_matches or not a["n"] or (info is None and a["by"] != "schedule"):
                 continue
-            so_far = int(getattr(r, col))
-            proj = so_far / played * full
-            rows.append(dict(player=r.player, team=r.team, what=what, so_far=so_far, matches=int(played),
-                             projected=round(proj), record=rec[0], record_holder=f"{rec[1]} ({rec[2]})" if rec[1] else "",
-                             beats_record=proj > rec[0] > 0))
-    return pd.DataFrame(rows, columns=cols).sort_values("projected", ascending=False).reset_index(drop=True)
+            proj = getattr(x, what) + getattr(x, f"{what}_each") * a["n"]
+            rows.append(dict(player=x.player, team=x.team, what=what, so_far=int(getattr(x, what)), matches=int(x.played), left=int(a["n"]), by=a["by"],
+                             projected=round(proj), record=rec[0], record_holder=f"{rec[1]} ({rec[2]})" if rec[1] else "", beats_record=round(proj) > rec[0] > 0))
+    return pd.DataFrame(rows, columns=cols).sort_values(["projected", "so_far", "player"], ascending=[False, False, True]).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #

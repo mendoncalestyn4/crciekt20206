@@ -412,9 +412,10 @@ def _race_book(n: int = 10, last: int | None = None) -> Book:
 
 
 def test_a_milestone_race_and_who_gets_there_first_at_their_pace():
-    """Two players closing on a landmark nobody has reached here (A1 950, A2 900 Test runs, 95 and 90 a match):
-    A1 needs 1 more match, A2 2, so it's close; a third far off isn't in it. Then A1 passes 1,000 with A2 on 900:
-    the race is won, and said so."""
+    """Two players closing on a landmark nobody has reached here (A1 950, A2 900 Test runs, 95 and 90 a match in every one of the
+    ten Tests of the season, and nothing else to go by: 92.5 at their place in the order is mixed in, 12 matches' worth, and they're
+    picked 10.5 times in 11): A1 needs 1 more match, A2 2, so it's close; a third far off isn't in it. Then A1 passes 1,000 with
+    A2 on 900: the race is won, and said so."""
     from ccstats import races as RA
     c = _career(_race_book())
     d = RA.races(c, c.matches.match_id, "Test")

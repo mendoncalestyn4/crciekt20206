@@ -14,6 +14,7 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
+from ccstats import ahead as AH
 from ccstats import aim as AIM
 from ccstats import catalogue as CAT
 from ccstats import depth as DP
@@ -27,7 +28,7 @@ from ccstats import seasonal as SN
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import ordinal, poss
+from ccstats.stats import counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
@@ -97,11 +98,11 @@ def _season_record(rs: list[dict]) -> dict:
                 no_result=o.count("NR"))
 
 
-def banner(career, team: str, cal: dict | None = None) -> dict:
+def banner(career, team: str, cal: dict | None = None, sched: list | None = None) -> dict:
     """A tile for each competition: its record, rating (Elo) and rank, and table position. The record counts the same
     April-to-March season as the Season tile (`cal`, the team's calendar), so the tiles add up to it (your answer, 14
     November); the rating and rank are the latest."""
-    bn = kept(career, ("banner", team), lambda: MT.banner(career, team))
+    bn = kept(career, ("banner", team, repr(sched or [])), lambda: MT.banner(career, team, AH.schedules(career, sched)))
     if cal:
         y, rs = cal["year"], cal["results"]
         label = f"Apr {y} – Mar {y + 1}"
@@ -122,7 +123,7 @@ def banner(career, team: str, cal: dict | None = None) -> dict:
                         + (f", {b['position'][2]} in {b['position'][0]}" if b["position"] else "")
                         + _odds_text(b.get("chances")))
     caption = (" · ".join(caps) + ". ▲▼ = rating change over the last 5 games."
-               + (" Chances: the rest of the season played out 2,000 times (Seasons → title race)."
+               + (" Chances: the rest of the season played out 2,000 times, your schedule's games first (Seasons → title race)."
                   if any(b.get("chances") for b in bn) else "")) if caps else ""
     ranked = [t for t in tiles if t.get("rank") is not None]
     top = min((t["rank"] for t in ranked), default=None)
@@ -310,6 +311,18 @@ def series_list(rs_season: list[dict], team: str) -> list[dict]:
     return sorted(out.values(), key=lambda s: s["end"], reverse=True)
 
 
+def _record_when(career, ups: dict, team: str, section: str, r) -> str:
+    """The match of the schedule a record should fall in; a season's record only by the matches still to come in that season."""
+    what = "runs" if "uns" in r.record else "wickets"
+    if "season" not in r.record:
+        return AH.when_said(AH.when(career, ups, team, r.chaser, [section], what, r.needed))
+    a = AH.left(career, ups, team, section)
+    if a["by"] != "schedule":
+        return ""
+    w = AH.when(career, {team: a["rows"]}, team, r.chaser, [section], what, r.needed)
+    return AH.when_said(w) if w["said"] else f"probably not in the {counted(w['of'], 'match')} left this season"
+
+
 def section_block(career, team: str, section: str, notes: dict, sched: list) -> dict:
     """One competition in detail, this season; or several counted together ("Tests|ODIs", the owner's rule of 23 December): what adds
     up is added up, and what is judged is judged in each against its own usual first."""
@@ -373,12 +386,12 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         # milestone races your players are in (round 8, idea 20)
         from ccstats import races as RA
         from .leaderspage import race_label
-        records, race_rows = [], []
+        records, race_rows, ups = [], [], AH.schedules(career, sched)
         for s in secs:
             rw = PL.record_watch(career, s)
-            records += [dict(player=r.chaser, chasing=f"{r.record} record ({r.record_value:,}){tag(s)}", needs=f"needs {r.needed:,}") for r in rw[rw.chaser.isin(names)].itertuples()]
+            records += [dict(player=r.chaser, chasing=f"{r.record} record ({r.record_value:,}){tag(s)}", needs=f"needs {r.needed:,}", when=_record_when(career, ups, team, s, r)) for r in rw[rw.chaser.isin(names)].itertuples()]
             sec_ids = m[m.section == s].match_id
-            for r in kept(career, ("races", s), lambda s=s, i=sec_ids: RA.races(career, i, race_label(s))).itertuples():
+            for r in kept(career, ("races", s, repr(sched or [])), lambda s=s, i=sec_ids: RA.races(career, i, race_label(s), ups)).itertuples():
                 for x in r.runners:
                     if x["player"] in names:
                         others = [y["player"] for y in r.runners if y["player"] != x["player"]]
@@ -386,9 +399,11 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
                                               needs=f"needs {x['need']:,}" + (f", about {x['games']} more match"
                                                                               f"{'es' if x['games'] != 1 else ''}"
                                                                               if x["games"] is not None else "")
-                                              + (": ahead" if x["player"] == r.leader else f": {r.leader} ahead")))
+                                              + (": ahead" if x["player"] == r.leader else f": {r.leader} ahead"), when=x["when"]))
         together = " in all of them" if several else ""
-        return [dict(player=r.player, chasing=f"{r.next:,} {r.what}{together}", needs=f"needs {r.needed:,}") for r in mw.head(6).itertuples()] + records + race_rows
+        # (when that is, by what to expect of them in each match of your schedule: ahead.py)
+        at = lambda r: AH.when_said(AH.when(career, ups, team, r.player, secs, r.what, r.needed))   # noqa: E731
+        return [dict(player=r.player, chasing=f"{r.next:,} {r.what}{together}", needs=f"needs {r.needed:,}", when=at(r)) for r in mw.head(6).itertuples()] + records + race_rows
     piece("milestones", milestones)
 
     def reach():                                # records within reach (stage 5): one good match away
@@ -401,26 +416,26 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         return got[:12]
     piece("reach", reach)
 
-    def projections():                          # season projections (15 December): your players at today's rate
+    def projections():                          # season projections (15 December; 23 December: with the matches still to come)
         rows, said = [], []
         for s in secs:
-            info = E.season_in_progress(career, s)
-            if info is None:
-                continue
-            pace = kept(career, ("on_pace", s), lambda s=s: E.on_pace(career, s))
+            pace = kept(career, ("on_pace", s, team, repr(sched)), lambda s=s: E.on_pace(career, s, ups=AH.schedules(career, sched)))
             pace = pace[pace.team == team]
-            cur, now, full = info
-            rows += [dict(player=r.player, what=r.what, so_far=int(r.so_far), matches=int(r.matches), projected=int(r.projected),
+            if pace.empty:
+                continue
+            rows += [dict(player=r.player, what=r.what, so_far=int(r.so_far), matches=int(r.matches), left=int(r.left), projected=int(r.projected),
                           record=int(r.record), holder=r.record_holder, beats=bool(r.beats_record), section=s if several else "")
                      for what in ("runs", "wickets") for r in pace[pace.what == what].head(3 if several else 5).itertuples()]
-            said.append((s, cur, now, full))
-        if not said:
+            r = pace.iloc[0]
+            cur = sorted(m.season[m.section == s].unique())[-1]
+            said.append(f"{s} {cur}: {AH.to_come(r.by, r.left)}")
+        if not rows:
             return None
-        s, cur, now, full = said[0]
-        return dict(season=str(cur) if not several else season, rows=rows,
-                    note=(f"{'; '.join(f'{x[0]} {x[1]} is under way ({x[2]} of about {x[3]} games)' for x in said)}. Each player's runs and wickets so far, "
-                          f"carried on at the same rate per {team} game for the games {team} played last season; ★ would "
-                          "beat the competition's season record."))
+        return dict(season=str(season), rows=rows, left=". ".join(said) + ".",
+                    note=("On course for: what each player has so far, and what to expect of them in the matches still to come: their rate this season with "
+                          "their own usual mixed in, so one big score doesn't promise too much, and how often they're picked. Those matches are the "
+                          "ones in your schedule (Fixtures) for this season; with none there, as many as the side played last season. ★ would beat the "
+                          "competition's season record."))
     piece("projections", projections)
 
     def era():                                  # your current era (stage 5): only while it lasts, otherwise nothing
@@ -537,7 +552,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
         out["season_formats"] = dict(all=every, on=list(only))
         return SG.calendar(career, team, only) if only else whole()
     piece("season", season)
-    piece("banner", lambda: banner(career, team, whole()))
+    piece("banner", lambda: banner(career, team, whole(), sched))
     piece("ticker", lambda: SG.results(career, team)[:12])
     piece("latest", lambda: latest(career, team))
     piece("after", lambda: after(career, team))

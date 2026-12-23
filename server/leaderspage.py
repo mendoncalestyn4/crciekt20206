@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from ccstats import ahead as AH
 from ccstats import analysis as A
 from ccstats import deep as D
 from ccstats import leaders as L
@@ -358,7 +359,7 @@ def race_label(section: str) -> str:
     return {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}.get(section) or ("" if " · " in section else section)
 
 
-def records_page(career, q: dict, mine: list[str]) -> dict:
+def records_page(career, q: dict, mine: list[str], sched: list | None = None) -> dict:
     """The record books for the competitions picked (the old site's Records page, views/records.py), with what
     stage 3 adds (your answers of 13 November): the best stand for each wicket, the best games ever by the excitement
     rating, one team's streaks and every team's longest runs."""
@@ -377,6 +378,7 @@ def records_page(career, q: dict, mine: list[str]) -> dict:
     teams = sorted(set(here.home) | set(here.away))
     team = q.get("team", "") if q.get("team", "") in set(teams) else next((t for t in mine if t in set(teams)), teams[0] if teams else "")
     body = kept(career, ("records", ids, top), lambda: _records(career, ids, int(top), ticked, season))
+    ahead = kept(career, ("records_ahead", ids, repr(sched or [])), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched)))
     extra = kept(career, ("records_team", ids, team), lambda: _streaks(career, ids, team, ticked, season))
     timeline = kept(career, ("records_timeline", ids, q.get("record", "")),
                     lambda: _timeline(career, ids, q.get("record", ""), ticked, season))
@@ -386,11 +388,67 @@ def records_page(career, q: dict, mine: list[str]) -> dict:
                      lambda: R9.stretches(career, ids, ticked, int(long_) if long_.isdigit() else None, of, 10, mine, teams))
     return SG.clean(dict(stretches=stretches, choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
                          section="|".join(ticked), seasons=seasons, season=season, picked_seasons=picked, tops=list(RECORD_TOPS), top=top,
-                         teams=teams, team=team, **body, **extra, timeline=timeline))
+                         teams=teams, team=team, **body, **ahead, **extra, timeline=timeline))
+
+
+def _still_to_come(career, ticked, season, ups: dict) -> dict:
+    """What goes by the matches still to come (`ups`: your schedule, ahead.schedules): the milestone races and the season's on pace for."""
+    from ccstats import extras as E
+    m = career.matches
+    here = m[m.section.isin(ticked)]
+    out: dict = {}
+    # milestone races (round 8, idea 20): each competition on its own, the whole career (not one season)
+    from ccstats import races as RA
+    races = []
+    if not season:
+        for sec in ticked:
+            sec_ids = m[m.section == sec].match_id
+            for r in RA.races(career, sec_ids, race_label(sec), ups).itertuples():
+                races.append(dict(section=sec, text=r.text, close=bool(r.close), leader=r.leader,
+                                  runners=r.runners, what=r.what, landmark=int(r.landmark)))
+    out["races"] = dict(rows=races, note=(
+        "Two or more players who've played here in the last year, closing on the same landmark (a round thousand runs or "
+        f"fifty wickets that fewer than {RA.RARE} players have reached here), and who gets there first by what to expect of them in each "
+        "match (their rate this season with their own usual mixed in, and how often they're picked). For a side with matches in Fixtures, the "
+        f"match of your schedule that is. 🏁 close: the first two need {RA.CLOSE_GAMES} matches or fewer."), none=(
+        "No races here right now." if not season else "Races are for the whole career: clear the seasons to see them."))
+    # on pace for: one competition, its season still going
+    out["pace"] = None
+    if len(ticked) == 1 and not season:
+        info = E.season_in_progress(career, ticked[0])
+        pace = E.on_pace(career, ticked[0], ups=ups)
+        if len(pace):
+            cur = sorted(here.season.unique())[-1]
+            now, full = info[1:] if info is not None else (int((here.season == cur).sum()), 0)
+            by_plan = pace[pace.by == "schedule"].team.unique()
+            parts = []
+            for what in ("runs", "wickets"):
+                p = pace[pace.what == what].head(8)
+                if p.empty:
+                    parts.append(dict(what=what, none=f"Nobody has played enough yet to project {what}."))
+                    continue
+                p0, rec = p.iloc[0], p.iloc[0].record
+                parts.append(dict(
+                    what=what, record=float(rec) if rec == rec and rec else None,
+                    rows=[dict(player=r.player, team=r.team, value=int(r.projected), now=int(r.so_far), matches=int(r.matches),
+                               beats=bool(r.beats_record), note=f"now {int(r.so_far)} in {counted(r.matches, 'match')}, {counted(r.left, 'match')} to come · "
+                               f"record: {r.record_holder or '–'}") for r in p.itertuples()],
+                    **SG.lines(f"Each player's projected {what} for {ticked[0]} {cur}, against the season record (the "
+                               "dashed line).",
+                               f"{p0.player}, on course for {num(int(p0.projected))} (now {num(int(p0.so_far))} in {int(p0.matches)} "
+                               "matches)" + (f", {signed_pct((p0.projected - rec) / rec * 100)} on the record of {num(int(rec))}"
+                                             if rec == rec and rec else ""),
+                               f"Who could break the season {what} record if they keep this up.", best_label="On course for most")))
+            out["pace"] = dict(title=f"On pace for · {ticked[0]} {cur}" + (f" is under way ({now} of about {full} matches played)" if full else ""),
+                               parts=parts, note="Projected: what they have so far, and what to expect of them in the matches their team still has: "
+                                                 "their rate this season with their own usual mixed in. " + (
+                                                     f"Matches still to come: {SG.listed(sorted(by_plan))} by your schedule, the others as many as last season. " if len(by_plan) else
+                                                     "Matches still to come: as many as last season (add yours in Fixtures and it counts those). ")
+                                                 + "🔥 = on course to break the season record (the dashed line).")
+    return out
 
 
 def _records(career, ids, top: int, ticked, season) -> dict:
-    from ccstats import extras as E
     from ccstats import records as RC
     from ccstats import seasonal as SN
     m = career.matches
@@ -425,50 +483,6 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                       "anyone else has come (it can be the record holder's own next best). Partnerships come from the "
                       "fall of wickets; * means unbroken at the end of the innings. The fastest fifties and hundreds "
                       "can't be worked out because scorecards don't record when each run was scored.")
-    # milestone races (round 8, idea 20): each competition on its own, the whole career (not one season)
-    from ccstats import races as RA
-    races = []
-    if not season:
-        for sec in ticked:
-            sec_ids = m[m.section == sec].match_id
-            for r in RA.races(career, sec_ids, race_label(sec)).itertuples():
-                races.append(dict(section=sec, text=r.text, close=bool(r.close), leader=r.leader,
-                                  runners=r.runners, what=r.what, landmark=int(r.landmark)))
-    out["races"] = dict(rows=races, note=(
-        "Two or more players who've played here in the last year, closing on the same landmark (a round thousand runs or "
-        f"fifty wickets that fewer than {RA.RARE} players have reached here), and who gets there first at the rate "
-        f"they're going (their runs or wickets a match over their last {RA.PACE_GAMES} matches here). 🏁 close: the "
-        f"first two need {RA.CLOSE_GAMES} matches or fewer."), none=(
-        "No races here right now." if not season else "Races are for the whole career: clear the seasons to see them."))
-    # on pace for: one competition, its season still going
-    out["pace"] = None
-    if len(ticked) == 1 and not season:
-        info = E.season_in_progress(career, ticked[0])
-        pace = E.on_pace(career, ticked[0])
-        if info is not None and len(pace):
-            cur, now, full = info
-            parts = []
-            for what in ("runs", "wickets"):
-                p = pace[pace.what == what].head(8)
-                if p.empty:
-                    parts.append(dict(what=what, none=f"Nobody has played enough yet to project {what}."))
-                    continue
-                p0, rec = p.iloc[0], p.iloc[0].record
-                parts.append(dict(
-                    what=what, record=float(rec) if rec == rec and rec else None,
-                    rows=[dict(player=r.player, team=r.team, value=int(r.projected), now=int(r.so_far), matches=int(r.matches),
-                               beats=bool(r.beats_record), note=f"now {int(r.so_far)} in {counted(r.matches, 'match')} · "
-                               f"record: {r.record_holder or '–'}") for r in p.itertuples()],
-                    **SG.lines(f"Each player's projected {what} for {ticked[0]} {cur}, against the season record (the "
-                               "dashed line).",
-                               f"{p0.player}, on course for {num(int(p0.projected))} (now {num(int(p0.so_far))} in {int(p0.matches)} "
-                               "matches)" + (f", {signed_pct((p0.projected - rec) / rec * 100)} on the record of {num(int(rec))}"
-                                             if rec == rec and rec else ""),
-                               f"Who could break the season {what} record if they keep this up.", best_label="On course for most")))
-            out["pace"] = dict(title=f"On pace for · {ticked[0]} {cur} is under way ({now} of about {full} matches played)",
-                               parts=parts, note="Projected = what they have so far, per match, times the number of "
-                                                 "matches their team played last season. 🔥 = on course to break the "
-                                                 "season record (the dashed line).")
     # the best stand for each wicket (answer 8)
     st = L.stands_by_wicket(career, ids, top=5)
     st = st.assign(who=[x["who"] or "(the card doesn't say who)" for x in WB.name_stands(career, st)])

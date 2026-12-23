@@ -40,9 +40,9 @@ def last_game(career, team: str):
     return o.iloc[-1] if len(o) else None
 
 
-def banner(career, team: str) -> list[dict]:
-    """One entry per section: this season's record, Elo rating and rank (and how
-    it moved over the last 5 games) and league position where there is a table."""
+def banner(career, team: str, ups: dict | None = None) -> list[dict]:
+    """One entry per section: this season's record, Elo rating and rank (and how it moved over the last 5 games) and league position
+    where there is a table, with the chances from there (`ups`: the matches still to come in your schedule, ahead.schedules)."""
     from .rankings import team_elo
     from .tables import BILATERAL, league_tables
     m = career.matches
@@ -69,8 +69,9 @@ def banner(career, team: str) -> list[dict]:
                     position = (event, label, pos, len(t))
         chances = None
         if position is not None:  # a league still being played: the chance of the playoffs and the title
+            from .ahead import known_games
             from .odds import season_odds
-            od = season_odds(career, position[0], season, sims=2000)
+            od = season_odds(career, position[0], season, sims=2000, known=known_games(career, ups or {}, position[0]))
             if od["state"] == "open":
                 r = od["table"].set_index("team").loc[team] if team in set(od["table"].team) else None
                 if r is not None:

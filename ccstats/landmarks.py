@@ -1,13 +1,16 @@
 """How far each player is from their next landmark in a competition (the owner's pick of 22 December, 13D): every 500 runs
-or every 50 wickets, and about how many innings away that is at their usual scoring there (their runs or wickets an
-innings over their whole record in it; with fewer than SETTLED innings, the missing ones are counted at the usual rate
-there, so one big game doesn't promise too much). Only players who have played there in the last year of the competition."""
+or every 50 wickets, and about how many innings away that is at what's to be expected of them in each (ahead.innings: this
+season's rate with their own usual mixed in, as every projection goes by; for somebody who hasn't played there this season
+their whole record in it, with fewer than SETTLED innings the missing ones counted at the usual rate there, so one big game
+doesn't promise too much). Only players who have played there in the last year of the competition."""
 
 from __future__ import annotations
 
 import math
 
 import pandas as pd
+
+from .ahead import innings
 
 EVERY = {"runs": 500, "wickets": 50}
 SETTLED = 10        # innings before a player's own rate stands alone
@@ -44,7 +47,8 @@ def next_landmarks(career, ids, what: str) -> pd.DataFrame:
     d["need"] = (d.landmark - d.total).astype(int)
     usual = float(t.v.sum()) / len(t)
     more = (SETTLED - d.innings).clip(lower=0)
-    rate = (d.total + more * usual) / (d.innings + more)
+    now = d.player.map(innings(career, list(m.section.unique()), what))
+    rate = now.where(now > 0, (d.total + more * usual) / (d.innings + more))
     d["inns"] = [math.ceil(round(n / r, 9)) for n, r in zip(d.need, rate)]
     d["total"] = d.total.astype(int)
     return d.sort_values(["total", "innings", "player"], ascending=[False, True, True])[COLS].reset_index(drop=True)

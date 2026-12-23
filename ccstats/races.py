@@ -5,8 +5,10 @@ landmark in the same competition, and who gets there first at their usual pace (
 A landmark is a round thousand of runs (from 1,000) or a round fifty of wickets (from 50), and a rare one here: fewer
 than RARE players have reached it in this competition so far (1,000 County Championship runs is no race; 15,000 Test
 runs is). A player is in a race when they've played here in the last year of this competition and are within
-RACE_WITHIN of the landmark; a race needs two or more, and its best placed RUNNERS are named. The pace is their runs (or wickets) a match over their last PACE_GAMES matches here, so "about 4 more
-matches" is at the rate they're going now."""
+RACE_WITHIN of the landmark; a race needs two or more, and its best placed RUNNERS are named. "About 4 more matches" is by what to
+expect of them in each match of their side (ahead.rates, as every projection: this season's rate with their own usual mixed in, and how
+often they're picked); for somebody who hasn't played here this season, their runs (or wickets) a match over their last PACE_GAMES
+matches here. For a side with a schedule, the match of it they'd get there in is said too."""
 
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 RACE_WITHIN = 0.15     # within 15% of the landmark
-PACE_GAMES = 20        # the matches their pace is worked out from
+PACE_GAMES = 20        # the matches the pace of somebody who hasn't played here this season is worked out from
 CLOSE_GAMES = 3        # a race is close when its first two need this many matches or fewer
 RARE = 5               # a landmark fewer than this many players have reached here
 RUNNERS = 3            # the runners named
@@ -45,27 +47,34 @@ def _tallies(career, ids) -> dict[str, pd.DataFrame]:
     return out
 
 
-def races(career, ids, label: str = "") -> pd.DataFrame:
+def races(career, ids, label: str = "", ups: dict | None = None) -> pd.DataFrame:
     """Every race here: what (runs / wickets), landmark, and its runners best placed first (player, team, total,
-    need, games: matches needed at their pace), leader (the one there first at their pace), close (the first two
-    within CLOSE_GAMES matches). `label`: the competition's name for the words ("Test", "IPL")."""
+    need, games: matches needed at their pace, when: the match of their side's schedule that is, "" without one), leader (the one there
+    first at their pace), close (the first two within CLOSE_GAMES matches). `label`: the competition's name for the words ("Test", "IPL");
+    `ups`: the matches still to come in your schedule (ahead.schedules)."""
+    from . import ahead as AH
     cols = ["what", "landmark", "runners", "leader", "close", "text"]
     m = career.matches[career.matches.match_id.isin(set(ids))]
     if m.empty:
         return pd.DataFrame(columns=cols)
     recent = m.date.max() - pd.Timedelta(days=365)
+    sec = m.section.iloc[0] if m.section.nunique() == 1 else None
+    now = AH.rates(career, sec).set_index(["player", "team"]) if sec else None
     rows = []
     for what, every in _tallies(career, ids).items():
         t = every[(every["last"] >= recent) & (every.total > 0)]
         if t.empty:
             continue
+        if now is not None:
+            each = now[f"{what}_each"].reindex(pd.MultiIndex.from_frame(t[["player", "team"]])).to_numpy()
+            t = t.assign(pace=np.where(np.nan_to_num(each) > 0, each, t.pace))
         nxt = ((t.total // STEP[what]) + 1) * STEP[what]
         t = t.assign(landmark=nxt.astype(int), need=(nxt - t.total).astype(int))
         t = t[(t.need <= RACE_WITHIN * t.landmark) & (t.landmark >= STEP[what])]
         for lm, g in t.groupby("landmark"):
             if len(g) < 2 or int((every.total >= lm).sum()) >= RARE:
                 continue
-            g = g.assign(games=[math.ceil(n / p) if p and p > 0 else np.inf for n, p in zip(g.need, g.pace)])
+            g = g.assign(games=[math.ceil(round(n / p, 6)) if p and p > 0 else np.inf for n, p in zip(g.need, g.pace)])
             g = g.sort_values(["games", "need"]).head(RUNNERS).reset_index(drop=True)
             first, second = g.iloc[0], g.iloc[1]
             close = bool(np.isfinite(second.games) and second.games <= CLOSE_GAMES)
@@ -75,7 +84,8 @@ def races(career, ids, label: str = "") -> pd.DataFrame:
                              if np.isfinite(r.games) else f"{r.player} no recent {UNIT[what]}" for r in g.itertuples())
             rows.append(dict(what=what, landmark=int(lm), leader=first.player, close=close,
                              runners=[dict(player=r.player, team=r.team, total=int(r.total), need=int(r.need),
-                                           games=None if not np.isfinite(r.games) else int(r.games))
+                                           games=None if not np.isfinite(r.games) else int(r.games),
+                                           when=AH.when_said(AH.when(career, ups, r.team, r.player, [sec], what, r.need)) if sec else "")
                                       for r in g.itertuples()],
                              text=f"Race to {name}: {runners}. At their usual pace ({pace}), {first.player} gets there "
                                   "first."))

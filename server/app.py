@@ -1000,7 +1000,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         """Competitions: one competition as it's run in one season: league, title race, knockouts, series, WTC."""
         q = dict(request.query_params)
         data = await _with_career(lambda c: comppage.page(c, _with_memory(c, q, ("event", "season")),
-                                                          myteam.teams_by_latest(c, site.my_teams(c))))()
+                                                          myteam.teams_by_latest(c, site.my_teams(c)), site.schedule(c)))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def season_(request: Request):
@@ -1056,7 +1056,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         """Records: the record books, the best stand for each wicket, the best games ever, streaks, the record timeline."""
         q = dict(request.query_params)
         data = await _with_career(lambda c: leaderspage.records_page(
-            c, _with_memory(c, q, ("section",)), myteam.teams_by_latest(c, site.my_teams(c))))()
+            c, _with_memory(c, q, ("section",)), myteam.teams_by_latest(c, site.my_teams(c)), site.schedule(c)))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def rankings_(request: Request):
@@ -1078,7 +1078,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         breakout players and innings by innings."""
         q = dict(request.query_params)
         data = await _with_career(lambda c: insightspage.insights_page(
-            c, _with_memory(c, q, ("section",)), myteam.teams_by_latest(c, site.my_teams(c))))()
+            c, _with_memory(c, q, ("section",)), myteam.teams_by_latest(c, site.my_teams(c)), site.schedule(c)))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def analytics_(request: Request):

@@ -82,6 +82,39 @@ def chances(career, tracked: pd.DataFrame, team: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=cols)
 
 
+USUAL = 20      # matches in the format whose results say how a side usually goes, for a match with no opponent yet
+
+
+def coming(career, tracked: pd.DataFrame, team: str, fmt: str | None = None) -> pd.DataFrame:
+    """Every match of the side still to come in its schedule, soonest first, with the chance of each result: `chances` for a known opponent, and for a
+    tournament's matches with no opponent yet the side's usual there (its last USUAL matches in the format, a no result left out):
+    format, opponent ("" when not known), venue, anchor, win, draw, lose (%), known."""
+    cols = ["format", "opponent", "venue", "anchor", "win", "draw", "lose", "known"]
+    if tracked is None or tracked.empty:
+        return pd.DataFrame(columns=cols)
+    ch = chances(career, tracked, team).assign(known=True)
+    t = tracked[(tracked.team == team) & tracked.status.isin(["next", "to come"]) & (tracked.opponent.astype(object).fillna("") == "")]
+    rows = []
+    for _, r in t.iterrows():
+        g = team_games(career, team, r["format"])
+        o = list(g.outcome[g.outcome != "NR"].tail(USUAL))
+        w, d, lo = (100 * o.count(k) / len(o) for k in ("W", "D", "L")) if o else (50.0, 0.0, 50.0)
+        w, lo = (w + (100 - w - d - lo) / 2, lo + (100 - w - d - lo) / 2)      # (a tie is half of each)
+        n = r.get("games_left")
+        rows += [dict(format=r["format"], opponent="", venue=r["venue"], anchor=r["anchor"], win=w, draw=d, lose=lo, known=False)] * (int(n) if pd.notna(n) and n else 1)
+    d = pd.concat([x for x in (ch[cols], pd.DataFrame(rows, columns=cols)) if len(x)], ignore_index=True) if len(ch) or rows else pd.DataFrame(columns=cols)
+    d = d[d.format == fmt] if fmt else d
+    return d.sort_values("anchor", kind="stable").reset_index(drop=True)
+
+
+def in_season(d: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, now: bool) -> pd.DataFrame:
+    """The rows (`anchor`) between start and end; one with no date yet counts when that is the season being played (`now`)."""
+    if d.empty:
+        return d
+    undated = d.anchor.map(lambda x: pd.isna(x) or x.year >= 2200).astype(bool)
+    return d[((d.anchor >= start) & (d.anchor < end)) | (undated & now)]
+
+
 def toughest_run(ch: pd.DataFrame, k: int = 3) -> dict | None:
     """The k fixtures in a row (in order) with the lowest average share of wins: the hardest stretch to come."""
     if len(ch) < k:
@@ -108,36 +141,30 @@ def _wins_spread(ps: list[float]) -> np.ndarray:
 def projection(career, tracked: pd.DataFrame, team: str, start: pd.Timestamp, end: pd.Timestamp) -> dict:
     """The team's record so far between start and end (a season: April to March), plus what the fixtures still
     to come in it add on average: expected wins, defeats and draws, and the likely range of wins (8 times in 10
-    the final number is inside it). Tournament games with no opponent yet can't be counted (said in `unknown`)."""
+    the final number is inside it). Tournament games with no opponent yet count at the side's usual in the format (`coming`;
+    how many: `unknown`)."""
     g = team_games(career, team)
     g = g[(g.date >= start) & (g.date < end)]
     now = {k: int((g.outcome == k).sum()) for k in ("W", "L", "D", "T", "NR")}
     ch = chances(career, tracked, team)
     ch = ch[(ch.anchor >= start) & (ch.anchor < end)] if len(ch) else ch
-    unknown = 0
-    if tracked is not None and len(tracked):
-        tt = tracked[(tracked.team == team) & tracked.status.isin(["next", "to come"])
-                     & (tracked.opponent.astype(object).fillna("") == "") & (tracked.anchor >= start) & (tracked.anchor < end)]
-        unknown = int(sum(int(x) if pd.notna(x) and x else 1 for x in tt.get("games_left", pd.Series(dtype=float))))
-    pw = list(ch.win / 100) if len(ch) else []
+    every = coming(career, tracked, team)
+    every = every[(every.anchor >= start) & (every.anchor < end)] if len(every) else every
+    pw = list(every.win / 100) if len(every) else []
     dist = _wins_spread(pw)
     cum = np.cumsum(dist)
     lo = int(np.searchsorted(cum, 0.1)) if len(pw) else 0
     hi = int(np.searchsorted(cum, 0.9)) if len(pw) else 0
+    more = lambda d, k: float(d[k].sum() / 100) if len(d) else 0.0   # noqa: E731
     by_fmt = {}
-    for fmt in sorted(set(g.format) | (set(ch.format) if len(ch) else set())):
+    for fmt in sorted(set(g.format) | (set(every.format) if len(every) else set())):
         gf = g[g.format == fmt]
-        cf = ch[ch.format == fmt] if len(ch) else ch
+        cf = every[every.format == fmt] if len(every) else every
         by_fmt[fmt] = dict(won=int((gf.outcome == "W").sum()), lost=int((gf.outcome == "L").sum()),
                            drawn=int((gf.outcome == "D").sum()), left=len(cf),
-                           exp_won=int((gf.outcome == "W").sum()) + float(cf.win.sum() / 100) if len(cf) else
-                           float((gf.outcome == "W").sum()),
-                           exp_lost=int((gf.outcome == "L").sum()) + float(cf.lose.sum() / 100) if len(cf) else
-                           float((gf.outcome == "L").sum()))
-    return dict(now=now, played=len(g), left=len(ch), unknown=unknown,
-                exp_won=now["W"] + float(ch.win.sum() / 100) if len(ch) else float(now["W"]),
-                exp_lost=now["L"] + float(ch.lose.sum() / 100) if len(ch) else float(now["L"]),
-                exp_drawn=now["D"] + float(ch.draw.sum() / 100) if len(ch) else float(now["D"]),
+                           exp_won=int((gf.outcome == "W").sum()) + more(cf, "win"), exp_lost=int((gf.outcome == "L").sum()) + more(cf, "lose"))
+    return dict(now=now, played=len(g), left=len(ch), unknown=len(every) - len(ch),
+                exp_won=now["W"] + more(every, "win"), exp_lost=now["L"] + more(every, "lose"), exp_drawn=now["D"] + more(every, "draw"),
                 low=now["W"] + lo, high=now["W"] + hi, by_format=by_fmt, chances=ch)
 
 
@@ -528,13 +555,13 @@ def tournaments_under_way(career, tracked: pd.DataFrame, team: str) -> list[dict
 
 
 # --------------------------------------------------------------------------- stage 4 · the tournament path
-def tournament_path(career, team: str, event: str, season) -> dict | None:
+def tournament_path(career, team: str, event: str, season, known=()) -> dict | None:
     """For a league with knockouts the team is in and hasn't finished: where it stands, the games left, its chance
     of the knockouts and of the title, how many of its games left it needs to win to be fairly sure of a place
     (through in 9 runs of 10 or more, from the same 4,000 runs of the rest of the league as the chances), and the
     sides it's most likely to meet there."""
     from . import odds as OD
-    od = OD.season_odds(career, event, season, track=team)
+    od = OD.season_odds(career, event, season, track=team, known=known)
     t = od["table"]
     if od["state"] != "open" or t.empty or team not in set(t.team) or not od["knockouts"]:
         return None

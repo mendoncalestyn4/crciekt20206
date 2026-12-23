@@ -194,7 +194,9 @@ export const months = (d: InsightsPage): ReactNode => <>
 
 export const landmarks = (d: InsightsPage): ReactNode => <>
   <p>Landmarks here are every {d.step} {d.what_}. Each road runs from the last landmark a player passed to the next one; the knob is where they are now.
-    "About 13 inns" is what they still need divided by their usual {d.what_} an innings in {d.where ?? d.section} (their whole record here). With fewer than 10 innings,
-    the missing ones are counted at the usual rate here, so one big game doesn't promise too much.</p>
+    "About 13 inns" is what they still need divided by what to expect of them in an innings in {d.where ?? d.section}: their rate this season, with their own
+    usual mixed in, so one big game doesn't promise too much.</p>
+  <p>For a side with matches in Fixtures, the line under the road is the match of your schedule it should come in, counting how often they're picked too.
+    "After the 9 matches scheduled" means it takes longer than what's in your schedule so far.</p>
   <p>Only players who have played here in the last year of the competition are counted. Change the order to see who's closest.</p>
 </>;

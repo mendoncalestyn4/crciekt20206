@@ -486,6 +486,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .lm-r { display: grid; grid-template-columns: 50px minmax(150px, 250px) 62px minmax(120px, 1fr) 34px 196px; align-items: center; gap: 0 12px; padding: 8px 16px; border-radius: 13px; border: 2px solid transparent; } .lm-r:nth-child(odd) { background: var(--tile2); } .lm-r.near { border-color: var(--led); }
 .lm-r small { display: block; font: 600 14px/1.35 Inter; color: var(--dim); } .lm-r .pn { line-height: 1; } .lm-r.near .who small { color: var(--led); }
 .lm-r .from { text-align: right; font: 700 17px 'Space Grotesk'; color: var(--dim); }
+.lm-r .way { display: grid; gap: 9px; } .lm-r .way small { text-align: right; }
 .lm-r .road { position: relative; height: 20px; border-radius: 10px; background: var(--track); } .lm-r .road i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--led); min-width: 10px; }
 .lm-r .road b { position: absolute; top: -6px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; border: 6px solid var(--led); background: var(--tile); box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
 .lm-r .flag { width: 34px; height: 44px; } .lm-r .flag path { fill: var(--gold); stroke: var(--gold); stroke-width: 3; }

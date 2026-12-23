@@ -61,7 +61,7 @@ def _int(q: dict, key: str, lo: int, hi: int) -> int | None:
     return min(max(v, lo), hi)
 
 
-def insights_page(career, q: dict, mine: list[str]) -> dict:
+def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -> dict:
     ch = choices(career)
     if not ch:   # a career made before any game was played
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES, tabs=TABS, tab=TABS[0]))
@@ -118,7 +118,7 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
         body = dict(handbook=kept(career, ("insights_handbook", sec), lambda: R9.handbook(career, sec)))
     elif tab == "Next landmark":
         args = ("wickets" if q.get("what") == "wickets" else "runs", str(q.get("team", "")), "closest" if q.get("order") == "closest" else "most")
-        body = kept(career, ("insights_landmarks", key) + args + (mine_t,), lambda: _landmarks(career, ticked, *args, mine))
+        body = kept(career, ("insights_landmarks", key) + args + (mine_t, repr(sched or [])), lambda: _landmarks(career, ticked, *args, mine, sched))
     elif tab in NEW8:
         from server.cache import aim_fits
         fn = {"First-innings lead": _lead, "Series momentum": _momentum, "Rain games": _rain_games,
@@ -893,10 +893,12 @@ def _months(career, team, season, formats, mine) -> dict:
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
-def _landmarks(career, ticked, what, team, order, mine) -> dict:
+def _landmarks(career, ticked, what, team, order, mine, sched=None) -> dict:
     """How far each player is from the next 500 runs or 50 wickets here (ccstats/landmarks.py), in every competition ticked
-    added up: batters for runs, bowlers for wickets."""
+    added up: batters for runs, bowlers for wickets; and for a side with a schedule the match of it they'd get there in."""
+    from ccstats import ahead as AH
     from ccstats import landmarks as LM
+    ups = AH.schedules(career, sched)
     sec = called(career, ticked)
     d = WF.only(career, ticked, "bat" if what == "runs" else "bowl", LM.next_landmarks(career, ids_of(career, ticked), what))
     step = LM.EVERY[what]
@@ -917,8 +919,9 @@ def _landmarks(career, ticked, what, team, order, mine) -> dict:
     away = lambda r: "the next innings" if r.inns == 1 else f"about {int(r.inns)} innings"   # noqa: E731
     said = lambda r: f"{r.player}, {int(r.need)} {unit(int(r.need))} from {int(r.landmark):,} ({away(r)})"   # noqa: E731
     return dict(out, landmarks=[dict(player=r.player, team=r.team, total=int(r.total), innings=int(r.innings), start=int(r.start), landmark=int(r.landmark),
-                                     need=int(r.need), inns=int(r.inns), closest=r.player == near.player) for r in top.itertuples()],
+                                     need=int(r.need), inns=int(r.inns), closest=r.player == near.player,
+                                     when=AH.when_said(AH.when(career, ups, r.team, r.player, ticked, what, r.need))) for r in top.itertuples()],
                 land_of=len(d),
                 **SG.lines(f"How far each player is from the next {step} {what} in {sec}, and about how many innings that should "
-                           "take at their usual rate there.", said(near) + (f". The leader, {said(lead)}" if lead.player != near.player else ""),
+                           "take" + (", or the match of your schedule it should come in." if any(t in ups for t in set(top.team)) else "."), said(near) + (f". The leader, {said(lead)}" if lead.player != near.player else ""),
                            "Shows which landmark is coming up next, whose it is and when.", "Closest"))

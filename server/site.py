@@ -138,6 +138,12 @@ class Site:
         teams = set(career.matches.home) | set(career.matches.away)
         return [t for t in picked if unplayed or t in teams]
 
+    def schedule(self, career: Career | None = None) -> list[dict]:
+        """Your schedule (Fixtures): every match and tournament you've added for this career."""
+        career = career if career is not None else self.career()
+        s = self.settings(career.name) if career is not None else None
+        return list(s.fixtures) if s is not None else []
+
     def notes(self, career: Career | None = None) -> dict:
         """Your notes on matches, by scorecard file name (saved with the career on this PC)."""
         career = career if career is not None else self.career()

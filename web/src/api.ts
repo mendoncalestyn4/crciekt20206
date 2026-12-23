@@ -213,10 +213,10 @@ export type SectionBlock = {
   so_far: { last5: Outcome[]; line: string; card: { subject: string; grade: string; why: string }[] } | null;
   squad: (SquadRow & { recent: boolean })[] | null;
   stars: { bat: { player: string; runs: number; average: number | null; form: string }[]; bowl: { player: string; wickets: number; economy: number | null }[] } | null;
-  alerts: string[] | null; headlines: string[] | null; milestones: { player: string; chasing: string; needs: string }[] | null;
+  alerts: string[] | null; headlines: string[] | null; milestones: { player: string; chasing: string; needs: string; when: string }[] | null;
   reach?: { player: string; needs: string; record: string; holder: string; now: string }[] | null;
   /** season projections (15 December): your players' runs and wickets at today's rate, while the season is under way */
-  projections?: { season: string; note: string; rows: { player: string; what: string; so_far: number; matches: number; projected: number;
+  projections?: { season: string; left: string; note: string; rows: { player: string; what: string; so_far: number; matches: number; left: number; projected: number;
     record: number; holder: string; beats: boolean; section?: string }[] } | null;
   era?: { text: string; link: string } | null;
   lines_runs?: Three | null; lines_wickets?: Three | null;
@@ -736,7 +736,9 @@ export type InsightsPage = {
   /** round 9: what the career has proved about each kind of cricket; a multi-day chase with the overs left */
   handbook?: HandbookT; chase?: ChaseTime; time_none?: string;
 } & Explained;
-export type Landmark = { player: string; team: string; total: number; innings: number; start: number; landmark: number; need: number; inns: number; closest: boolean };
+export type Landmark = { player: string; team: string; total: number; innings: number; start: number; landmark: number; need: number; inns: number; closest: boolean;
+  /** the match of your schedule it should come in: "around the 2nd Test v India (Jul 2039)"; "" with nothing scheduled for their side */
+  when: string };
 export type ArcPoint = { n: number; label: string; v: number; text: string; players: number };
 export type ArcChart = { id: string; title: string; sub: string; none?: string; lines: { name: string; points: ArcPoint[] }[] } & Partial<Three>;
 export type ArcRow = { player: string; team: string; what: string; seasons: number; own: string; usual: string; diff: string;
@@ -829,7 +831,9 @@ export type DrySpell = { what: string; noun: string; now: number; longest: numbe
 
 /** A milestone race (ccstats/races.py): runners closing on the same landmark, best placed first. */
 export type Race = { section: string; text: string; close: boolean; leader: string; what: string; landmark: number;
-  runners: { player: string; team: string; total: number; need: number; games: number | null }[] };
+  runners: { player: string; team: string; total: number; need: number; games: number | null;
+    /** the match of their side's schedule that is; "" with nothing scheduled */
+    when: string }[] };
 
 // ------------------------------------------------------------------ round 9, the owner's 19 picks (server/round9.py)
 /** What a mark says: beyond luck, could be luck, or too few to say; `tip`: what that means there. */

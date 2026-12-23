@@ -8,7 +8,6 @@ calendar, and home / away taken from your schedule."""
 
 from __future__ import annotations
 
-import math
 import re
 import uuid
 from itertools import product
@@ -18,7 +17,7 @@ import pandas as pd
 
 from . import names as NM
 from .competitions import KNOWN
-from .stats import counted, ordinal
+from .stats import counted, ordinal, poss
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
 INTL = {"Test", "ODI", "T20I"}
@@ -742,7 +741,14 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
             lo = a - pd.Timedelta(days=window) if pd.notna(a) else pd.Timestamp.min
             hi = a + pd.Timedelta(days=window + (31 if not g.iloc[0]["date"] else 0) + 7 * len(g)) if pd.notna(a) \
                 else pd.Timestamp.max
-            picked = list(cand[(cand.date >= lo) & (cand.date <= hi)].match_id)
+            here = cand[(cand.date >= lo) & (cand.date <= hi)]
+            venue = g.iloc[0]["venue"]
+            if venue in ("home", "away") and pd.notna(a):
+                # a league's sides meet at each other's ground: April's home game never stands for May's away one still to come (23 December);
+                # with none at that venue, one played in the month itself is the same match with its venue typed the wrong way round
+                same = here.neutral.astype(bool) | ((here.home == team) == (venue == "home"))
+                here = here[same] if same.any() else here[here.date >= a]
+            picked = list(here.match_id)
         for (_, r), mid in zip(g.iterrows(), picked):
             hit[r["id"]] = mid
             claimed.add(mid)
@@ -1127,10 +1133,10 @@ def players_to_watch(career, team: str, fmt: str, last: int = 10) -> dict:
 
 
 def wtc_race(career, tracked: pd.DataFrame, team: str) -> dict | None:
-    """The table now, your Tests still to come in this cycle, the most you can
-    reach, what you need to finish in the top two (the others' remaining Tests
-    aren't in your schedule, so their percentages stay as they are now), and the
-    chance of doing it, Test by Test from the ratings."""
+    """The table now, your Tests still to come in this cycle, the most you can reach, how many of them you need to win to finish in the top
+    two whichever they are, and the chance of doing it: every way your Tests could go, each by its own chance, with the points the other
+    side takes from them counted too (beating a rival drags it down). The others' other Tests aren't in your schedule, so apart from
+    those against you their percentages stay as they are now."""
     from . import seasonal as SN
     from . import winprob as WP
     if team not in SN.WTC_TEAMS:
@@ -1147,8 +1153,9 @@ def wtc_race(career, tracked: pd.DataFrame, team: str) -> dict | None:
     me = table[table.team == team]
     pts, n = (int(me.points.iloc[0]), int(me.played.iloc[0])) if len(me) else (0, 0)
     r_ = len(todo)
-    others = table[table.team != team].pct.sort_values(ascending=False)
-    bar = float(others.iloc[1]) if len(others) >= 2 else 0.0
+    others = table[table.team != team]
+    second = others.sort_values("pct", ascending=False)
+    bar = float(second.pct.iloc[1]) if len(others) >= 2 else 0.0
     ids = format_ids(career, team, "Test")
     probs = []
     for o, v in zip(todo.opponent, todo.venue):
@@ -1156,26 +1163,30 @@ def wtc_race(career, tracked: pd.DataFrame, team: str) -> dict | None:
         probs.append((p["win"] / 100, p["draw"] / 100, p["lose"] / 100))
     total = 12 * (n + r_)
     best = (pts + 12 * r_) / total * 100 if total else np.nan
-    need = next((k for k in range(r_ + 1) if total and (pts + 12 * k) / total * 100 > bar), None)
-    # chance of finishing above the bar: every result of the remaining Tests (capped at 12 for speed)
-    chance, expected = np.nan, np.nan
+    need, chance, expected = None, np.nan, np.nan
     if r_ and total and r_ <= 12:
-        chance = 0.0
-        for combo in product(range(3), repeat=r_):
-            pr, p_ = 1.0, pts
-            for (pw, pdw, pl), c in zip(probs, combo):
-                pr *= (pw, pdw, pl)[c]
-                p_ += (12, 4, 0)[c]
-            if p_ / total * 100 > bar:
-                chance += pr
-        chance *= 100
+        ways = np.stack(np.meshgrid(*[np.arange(3, dtype=np.int8)] * r_, indexing="ij"), axis=-1).reshape(-1, r_)     # 0 won, 1 drawn, 2 lost, Test by Test
+        weight = np.prod(np.array(probs)[np.arange(r_), ways], axis=1)
+        mine = (pts + np.array([12, 4, 0])[ways].sum(axis=1)) / total * 100
+        theirs = []
+        for o in dict.fromkeys(list(others.team) + list(todo.opponent)):
+            at = np.flatnonzero((todo.opponent == o).to_numpy())
+            was = others[others.team == o]
+            p0, n0 = (float(was.points.iloc[0]), int(was.played.iloc[0])) if len(was) else (0.0, 0)
+            theirs.append((p0 + np.array([0, 4, 12])[ways[:, at]].sum(axis=1)) / max(12 * (n0 + len(at)), 1) * 100 if len(at) else
+                          np.full(len(ways), float(was.pct.fillna(0.0).iloc[0])))
+        then = np.sort(np.array(theirs), axis=0)[-2] if len(theirs) >= 2 else np.zeros(len(ways))
+        above = mine > then
+        chance = float(weight[above].sum()) * 100
         expected = (pts + sum(12 * pw + 4 * pdw for pw, pdw, _ in probs)) / total * 100
-    elif not r_ and total:
-        chance = 100.0 if (pts / total * 100 > bar) else 0.0
-        expected = pts / total * 100
+        won, drawn = (ways == 0).sum(axis=1), (ways == 1).sum(axis=1)
+        need = next((k for k in range(r_ + 1) if above[(won == k) & (drawn == 0)].all()), None)     # (whichever k they are, the rest lost)
+    elif total:
+        need = next((k for k in range(r_ + 1) if (pts + 12 * k) / total * 100 > bar), None)
+        if not r_:
+            chance, expected = (100.0 if pts / total * 100 > bar else 0.0), pts / total * 100
     return dict(cycle=cycle, table=table, todo=todo, points=pts, played=n, remaining=r_, best=best, bar=bar,
-                bar_team=table[table.team != team].sort_values("pct", ascending=False).team.iloc[1]
-                if len(others) >= 2 else "", need=need, chance=chance, expected=expected)
+                bar_team=second.team.iloc[1] if len(others) >= 2 else "", need=need, chance=chance, expected=expected)
 
 
 # --------------------------------------------------------------------------- #
@@ -1184,47 +1195,43 @@ def wtc_race(career, tracked: pd.DataFrame, team: str) -> dict | None:
 
 
 def milestone_countdown(career, tracked: pd.DataFrame, team: str) -> pd.DataFrame:
-    """For your players: the next round number in each format they play, how far
-    away it is, their rate per match there, and the fixture in your schedule they'd
-    reach it in at that rate (if it's within the matches left)."""
+    """For your players: the next round number in each format they play, how far away it is, what to expect of them in each match of the side
+    still to come (ahead.rates: this season's rate with their own usual in it, and how often they're picked), and the match in your schedule
+    they'd reach it in (if it's within the matches left). Runs for those in the side to bat, wickets for those in it to bowl."""
+    from . import ahead as AH
+    from . import whatfor as WF
     from .players import STEPS
-    cols = ["player", "format", "what", "now", "next", "needed", "per_match", "games_left", "when", "within"]
-    todo = tracked[(tracked.team == team) & tracked.status.isin(["to come", "next"])]
-    rows = []
+    from .records import by_played
+    cols = ["player", "format", "what", "now", "next", "needed", "per_match", "games_left", "when", "within", "games_needed"]
+    up = AH.rows(career, tracked, team)
     m = career.matches
-    for fmt, fx in todo.groupby("format"):
-        fx = fx.sort_values("anchor")
-        from .records import by_played
+    out = []
+    for fmt, fx in up.groupby("format", sort=False):
         mine = by_played(career, m[(m.format == fmt) & ((m.home == team) | (m.away == team))].sort_values("date"))
         if mine.empty:
             continue
         recent = set(mine.tail(5).match_id)  # the current squad: played in the last 5 matches
         b = career.batting[career.batting.match_id.isin(mine.match_id) & (career.batting.team == team)]
-        squad = set(b[b.match_id.isin(recent)].player)
+        squad = sorted(set(b[b.match_id.isin(recent)].player))
         w = career.bowling[career.bowling.match_id.isin(mine.match_id) & (career.bowling.team == team)]
         games_p = b.groupby("player").match_id.nunique()
-        for what, d, col in (("runs", b[b.did_bat], "runs"), ("wickets", w, "wickets")):
-            tot = d.groupby("player")[col].sum()
-            for p in squad:
+        secs = list(mine.section.unique())
+        for what, d, side in (("runs", b[b.did_bat], "bat"), ("wickets", w, "bowl")):
+            tot = d.groupby("player")[what].sum()
+            for p in [x for x in squad if x in WF.who(career, secs, side)]:
                 now = int(tot.get(p, 0))
                 nxt = next((s for s in STEPS[what] if s > now), None)
-                gp = int(games_p.get(p, 0))
-                if nxt is None or gp < 3 or now < min(STEPS[what]) * 0.4:
+                if nxt is None or int(games_p.get(p, 0)) < 3 or now < min(STEPS[what]) * 0.4:
                     continue
-                rate = now / gp
-                if rate <= 0:
+                each = AH.each_match(career, team, p, fx.section.unique(), what)
+                r, k = AH.reach(fx, each, nxt - now)
+                if k is None:       # (nothing to be expected of them: out of the side)
                     continue
-                need = nxt - now
-                k = math.ceil(need / rate)
-                within = k <= len(fx)
-                when = ""
-                if within:
-                    f = fx.iloc[k - 1]
-                    when = f"{f['series']}, match {int(f['no'])}" if f["kind"] == "match" else f"{f['series']}"
-                rows.append(dict(player=p, format=fmt, what=what, now=now, next=nxt, needed=need, per_match=rate,
-                                 games_left=len(fx), when=when, within=within, games_needed=k))
-    d = pd.DataFrame(rows, columns=cols + ["games_needed"])
-    return d.sort_values(["within", "games_needed", "needed"], ascending=[False, True, True]).reset_index(drop=True)
+                when = "" if r is None else r.name + (f" ({r.when:%b %Y})" if pd.notna(r.when) else "")
+                out.append(dict(player=p, format=fmt, what=what, now=now, next=nxt, needed=nxt - now,
+                                per_match=sum(each[s] for s in fx.section) / len(fx), games_left=len(fx), when=when, within=r is not None, games_needed=k))
+    d = pd.DataFrame(out, columns=cols)
+    return d.sort_values(["within", "games_needed", "needed", "player"], ascending=[False, True, True, True]).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -1265,39 +1272,117 @@ def goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
         pos = int(t.index[t.team == team][0]) + 1 if team in set(t.team) else None
         ch = race["chance"]
         now = f"{ordinal(pos)} now" if pos else "not in the table yet"
-        need = (f"; needs {race['need']} win{'s' if race['need'] != 1 else ''} from {race['remaining']} Tests left"
-                if race["remaining"] and race["need"] is not None else "")
+        # its final played (the only knockout Test there is), or the cycle over: decided; till then nobody is through, even with no Tests left
+        m, end = career.matches, pd.Timestamp(year=race["cycle"] + 2, month=6, day=1)
+        final = m[(m.format == "Test") & m.knockout.astype(bool) & (m.date.dt.year == race["cycle"] + 2)]
+        name = f"{race['cycle']}–{str(race['cycle'] + 2)[-2:]}"
+        if len(final):
+            ok = team in (final.home.iloc[-1], final.away.iloc[-1])
+            return dict(done=1.0 if ok else 0.0, status="achieved" if ok else "missed",
+                        text=f"Played the {name} final." if ok else f"Not in the {name} final: {final.home.iloc[-1]} v {final.away.iloc[-1]}.")
+        if m.date.max() >= end:
+            ok = pos is not None and pos <= 2
+            return dict(done=1.0 if ok else 0.0, status="achieved" if ok else "missed", text=f"Finished {ordinal(pos)} in the {name} table." if pos else f"Not in the {name} table.")
+        if not race["remaining"]:
+            return dict(done=0.5 if pos and pos <= 2 else 0.25, status="on course" if pos and pos <= 2 else "at risk",
+                        text=f"{now}, with none of your Tests left in your schedule for the {name} cycle (to May {race['cycle'] + 2}); the other sides' can still change it")
+        need = (f"; needs {race['need']} win{'s' if race['need'] != 1 else ''} from the {counted(race['remaining'], 'Test')} left in your schedule"
+                if race["need"] is not None else "; can't get there with the Tests left in your schedule")
         if not np.isfinite(ch):
             return dict(done=0.0, text=now + need, status="unknown")
-        return dict(done=ch / 100, text=f"{now}; chance of finishing in the top two: {ch:.0f}%{need}",
-                    status="achieved" if not race["remaining"] and ch >= 100 else "on course" if ch >= 50 else "at risk")
+        return dict(done=ch / 100, text=f"{now}; chance of finishing in the top two {ch:.0f}%{need}", status="on course" if ch >= 50 else "at risk")
     if kind == "player":
-        p, fmt, what, target = goal.get("player"), goal.get("format"), goal.get("what", "runs"), int(goal.get("target") or 0)
-        m = career.matches
-        ids = m[m.format == fmt].match_id
-        if goal.get("year"):
-            ids = m[(m.format == fmt) & (m.date.dt.year == int(goal["year"]))].match_id
-        if what == "runs":
-            now = int(career.batting[career.batting.match_id.isin(ids) & (career.batting.player == p)].runs.sum())
-        else:
-            now = int(career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == p)].wickets.sum())
-        done = min(now / target, 1.0) if target else 0.0
-        return dict(done=done, text=f"{now:,} of {target:,} {what}" + (f" in {goal['year']}" if goal.get("year") else ""),
-                    status="achieved" if done >= 1 else "under way")
+        return _player_goal(career, tracked, goal)
     if kind == "wins":
-        fmt, target, year = goal.get("format"), int(goal.get("target") or 0), goal.get("year")
-        m = career.matches
-        g = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
-        if year:
-            g = g[g.date.dt.year == int(year)]
-        won = int(sum(_outcome(r, team) == "W" for r in g.itertuples()))
-        done = min(won / target, 1.0) if target else 0.0
-        return dict(done=done, text=f"{won} of {counted(target, f'{fmt} win')}" + (f" in {year}" if year else ""),
-                    status="achieved" if done >= 1 else "under way")
+        return _wins_goal(career, tracked, goal)
     from . import goals as GL   # the kinds added in stage 4 (team and player goals)
     if kind in GL.KINDS:
-        return GL.progress(career, goal)
+        return GL.progress(career, goal, tracked)
     return dict(done=0.0, text="", status="unknown")
+
+
+def _year_over(career, year) -> bool:
+    """A match has been played after this calendar year ended."""
+    last = career.matches.date.max()
+    return bool(pd.notna(last) and last >= pd.Timestamp(year=int(year) + 1, month=1, day=1))
+
+
+def _player_goal(career, tracked, goal: dict) -> dict:
+    """Runs or wickets in a format, in one year or over a career: how many so far, and with the matches still to come in the schedule (that
+    year's, for a year's goal) what they're on course for (ahead.py)."""
+    from . import ahead as AH
+    p, fmt, what, target, year = goal.get("player"), goal.get("format"), goal.get("what", "runs"), int(goal.get("target") or 0), goal.get("year")
+    m = career.matches
+    ids = m[(m.format == fmt) & ((m.date.dt.year == int(year)) if year else True)].match_id
+    t = career.batting if what == "runs" else career.bowling
+    now = int(t[t.match_id.isin(ids) & (t.player == p)][what].sum())
+    done = min(now / target, 1.0) if target else 0.0
+    text = f"{now:,} of {target:,} {what}" + (f" in {year}" if year else "")
+    if done >= 1:
+        return dict(done=done, text=text, status="achieved")
+    if year and _year_over(career, year):
+        return dict(done=done, text=text, status="missed")
+    team = _side_of(career, p, fmt) or goal.get("team", "")
+    up = AH.rows(career, tracked, team) if tracked is not None and len(tracked) else pd.DataFrame(columns=AH.COLS)
+    up = up[up.format == fmt]
+    if year:
+        up = up[(up.year == int(year)) | ((up.year == 0) & (int(year) == int(m.date.max().year)))]
+    if up.empty:
+        return dict(done=done, text=text, status="under way")
+    r, k = AH.reach(up, AH.each_match(career, team, p, up.section.unique(), what), target - now)
+    more = AH.expected(career, up, team, p, what)
+    if more <= 0:
+        return dict(done=done, status="at risk", text=f"{text}; not in {poss(team)} {fmt} side this season, so nothing to count on from the {counted(len(up), 'match')} left in your schedule")
+    left = f"with the {counted(len(up), fmt + ' match' if fmt not in ('Test', 'ODI', 'T20I') else fmt)} left in your schedule{f' in {year}' if year else ''}"
+    if r is not None:
+        return dict(done=done, status="on course", text=f"{text}; on course to get there {r.said}{f' ({r.when:%b %Y})' if pd.notna(r.when) else ''}")
+    if not year:       # (a career's goal has no end: when it's further off than the schedule, how far)
+        return dict(done=done, status="under way", text=f"{text}; about {round(now + more):,} {left}" + (f", and there in about {counted(k, 'match')}" if k else ""))
+    return dict(done=done, status="at risk", text=f"{text}; on course for about {round(now + more):,} {left}")
+
+
+def _side_of(career, player: str, fmt: str) -> str:
+    """The side a player last played this format for."""
+    m = career.matches
+    d = career.batting[(career.batting.player == player) & career.batting.match_id.isin(m[m.format == fmt].match_id)]
+    if d.empty:
+        return ""
+    day = m.set_index("match_id").date
+    return str(d.assign(_d=d.match_id.map(day)).sort_values(["_d", "match_id"], kind="stable").team.iloc[-1])
+
+
+def _wins_goal(career, tracked, goal: dict) -> dict:
+    """A number of wins in a format (in one year, or in all): how many so far, and with the matches still to come in the schedule how many
+    the side is on course for: the chance of winning each of them added up (planning.chances), and whether it can still be done."""
+    from . import planning as PLN
+    team, fmt, target, year = goal.get("team", ""), goal.get("format"), int(goal.get("target") or 0), goal.get("year")
+    m = career.matches
+    g = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
+    if year:
+        g = g[g.date.dt.year == int(year)]
+    outs = [_outcome(r, team) for r in g.itertuples()]
+    won = outs.count("W")
+    done = min(won / target, 1.0) if target else 0.0
+    text = f"{won} of {counted(target, f'{fmt} win')}" + (f" in {year}" if year else "")
+    if done >= 1:
+        return dict(done=done, text=text, status="achieved")
+    if year and _year_over(career, year):
+        return dict(done=done, text=text, status="missed")
+    to_come = PLN.coming(career, tracked, team, fmt)
+    if year:
+        to_come = PLN.in_season(to_come, pd.Timestamp(year=int(year), month=1, day=1), pd.Timestamp(year=int(year) + 1, month=1, day=1),
+                                now=int(year) == int(m.date.max().year))
+    left = len(to_come)
+    if not left:
+        return dict(done=done, text=text, status="under way")
+    more = float(to_come.win.sum()) / 100
+    word = counted(left, fmt if fmt in ("Test", "ODI", "T20I") else f"{fmt} match")
+    here = f"left in your schedule{f' in {year}' if year else ''}"
+    if won + left < target:
+        return dict(done=done, status="at risk" if year else "under way",
+                    text=f"{text}; on course for about {won + more:.0f}: the {word} {here} {'is' if left == 1 else 'are'} not enough to get there")
+    return dict(done=done, status="on course" if won + more >= target - 0.5 else "at risk",
+                text=f"{text}; on course for about {won + more:.0f}: needs {target - won} from the {word} {here}")
 
 
 def goal_label(goal: dict) -> str:

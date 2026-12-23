@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from ccstats import ahead as AH
 from ccstats import odds as OD
 from ccstats import whatfor as WF
 from ccstats import players as PL
@@ -63,7 +64,7 @@ def _every(career) -> dict:
     return t
 
 
-def page(career, q: dict, mine: list[str]) -> dict:
+def page(career, q: dict, mine: list[str], sched: list | None = None) -> dict:
     m = career.matches
     ch = choices(career)
     out: dict = dict(choices=ch, event="", season="", none="")
@@ -104,7 +105,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
         out["series_pick"] = i
         out["series_one"] = kept(career, ("series_one", e["id"], side), lambda: _series_one(career, dict(e, team=side)))
     if body.get("race_on"):
-        out["race"] = _race(career, event, sval, q, mine)
+        out["race"] = _race(career, event, sval, q, mine, sched)
     return SG.clean(out)
 
 
@@ -355,7 +356,7 @@ def _int(v, lo, hi, default):
         return default
 
 
-def _race(career, event, season, q, mine) -> dict:
+def _race(career, event, season, q, mine, sched=None) -> dict:
     """The title race: everyone's chances now (played out 4,000 times) and after every match day."""
     out, part = _parts()
 
@@ -366,9 +367,10 @@ def _race(career, event, season, q, mine) -> dict:
         games = _int(q.get("games"), 1, 60, d["games"])
         places = _int(q.get("places"), 1, 16, d["places"])
         extra = _int(q.get("extra"), 0, 8, int(d.get("extra", 0))) if many else 0
-        k = (event, str(season), games, places, extra)
-        now = kept(career, ("odds",) + k, lambda: OD.odds_with_change(career, event, season, games, places, extra=extra))
-        hist = kept(career, ("odds-history",) + k, lambda: OD.odds_history(career, event, season, games, places, extra=extra))
+        mine_left = AH.known_games(career, AH.schedules(career, sched), event)     # (the games of your schedule, against the sides it names)
+        k = (event, str(season), games, places, extra, tuple(mine_left))
+        now = kept(career, ("odds",) + k, lambda: OD.odds_with_change(career, event, season, games, places, extra=extra, known=mine_left))
+        hist = kept(career, ("odds-history",) + k, lambda: OD.odds_history(career, event, season, games, places, extra=extra, known=mine_left))
         col, what = ("title", "the title") if ko else ("top", "topping the table")
         if now["state"] == "open" and len(hist):   # the latest point is the table's own (played out more times)
             latest = hist.date == hist.date.max()
@@ -426,8 +428,10 @@ def _race(career, event, season, q, mine) -> dict:
         limited = career.matches[career.matches.event == event].format.iloc[0] in T.LIMITED
         res["note"] = ("How it's worked out: each game still to play is decided by the two sides' team ratings (the Elo on "
                        "the Rankings page), with this competition's share of " + ("no results" if limited else "draws")
-                       + ". The scorecards don't hold the fixture list, so the games left are worked out from the games "
-                       "per team above and who has met whom least. Ties on points go to wins, then net run rate."
+                       + (f". {counted(len(mine_left), 'game')} left {'is' if len(mine_left) == 1 else 'are'} in your schedule and {'is' if len(mine_left) == 1 else 'are'} "
+                          "played out against the sides it names; the others" if mine_left else ". The scorecards don't hold the fixture list, so the games left")
+                       + " are worked out from the games per team above and who has met whom least"
+                       + ("" if mine_left else " (add yours in Fixtures and they count as they are)") + ". Ties on points go to wins, then net run rate."
                        + (" The knockouts are played the way this competition plays them." if ko else "")
                        + " The chart shows each side's chance after every match day; sides that never had a 5% chance "
                        "are left out. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))

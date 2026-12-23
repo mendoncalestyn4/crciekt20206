@@ -76,6 +76,10 @@ Read these at the start of every session. They come from the owner and hold unti
   batch, not after every page; (2) look-alike charts built together from shared pieces; (3) the whole suite on GitHub's six machines (it runs by
   itself on every push, about 15 minutes; read with `gh api`) while this machine builds. Never a corner cut in bug fixing: each bug at its root,
   with its own test and a check for its whole kind.
+- **The order of work** (23 December, 18:35 IST, the owner: "resume the update u wanna do tonight and add the speed works last after everything is done of the charts"):
+  tonight's update (the 19 features, any formats together, bowlers by bowling, straight logos, projections with the schedule), then the new rating logic
+  (`design/ratings/README.md`), then the 61 charts left, then the speed work (every page's time saved first), then stop, show the pictures and go through the 61
+  deep checks together.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.

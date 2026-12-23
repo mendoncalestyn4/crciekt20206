@@ -345,6 +345,7 @@ def test_month_by_month_has_every_match_of_the_season_once(career):
 
 # ------------------------------------------------------------------ 13D the next landmark
 def test_the_next_landmark_and_how_many_innings_away(career):
+    from ccstats import ahead as AH
     from ccstats import landmarks as LM
     from server import insightspage as IP
     m = career.matches
@@ -354,12 +355,14 @@ def test_the_next_landmark_and_how_many_innings_away(career):
         t = table[table.match_id.isin(ids)]
         assert len(d) > 50 and list(d.total) == sorted(d.total, reverse=True)
         usual = t[what].sum() / len(t)
+        now = AH.innings(career, ["Indian Premier League"], what)
         for r in d.itertuples():
             x = t[t.player == r.player]
             assert r.total == x[what].sum() and r.innings == len(x) and r.start <= r.total < r.landmark == r.start + LM.EVERY[what]
             assert r.need == r.landmark - r.total > 0
+            # (what to expect of them in an innings this season, tests/test_ahead.py; for somebody who hasn't played in it their whole record)
             short = max(0, 10 - r.innings)
-            rate = (r.total + short * usual) / (r.innings + short)
+            rate = now[r.player] if now.get(r.player, 0) > 0 else (r.total + short * usual) / (r.innings + short)
             assert (r.inns - 1) * rate < r.need + 1e-6 <= r.inns * rate + 1e-5, r
     page = IP.insights_page(career, dict(tab="Next landmark", section="Indian Premier League", order="closest"), [])
     inns = [r["inns"] for r in page["landmarks"]]
