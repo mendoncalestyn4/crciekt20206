@@ -95,6 +95,10 @@ Read these at the start of every session. They come from the owner and hold unti
   chart and table, old and new, can be seen for every format together ("Overall"), for one, or for any ticked together,
   with the same picker; each format is compared with its own usual and then added up fairly. Only what would be wrong
   mixed stays one at a time: points tables, brackets, the title and WTC races, team ratings, and planning one match.
+- **Bowlers get bowling stats only** (23 December, about 14:10 IST, the owner: "the bowlers get bowlers stats only get that done too"; and before it, of J
+  Bumrah on Knocking on the door: "he's a bowler"): wherever the site judges, compares, ranks, describes or suggests a player, a bowler is said in
+  wickets, average and economy, a batter in runs, average and strike rate, an all-rounder in both. Never a bowler by runs. (A player's own Batting tab
+  still shows a bowler's batting: that is what the tab is for.)
 - No fielding anywhere on the new site (14 November): no catches, stumpings or run-out credits shown, and none in any
   calculation (marks, impact, MVP points); only who keeps wicket is worked out quietly. A name playing for two teams in
   the same competition and season is split automatically (listed on Data check, can be undone).

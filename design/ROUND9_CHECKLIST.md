@@ -131,6 +131,11 @@ guess on a new career; its own tests, a check for its whole kind of mistake, a l
       unless it's on the list above.
 - [ ] Every redesigned chart (16 to 55) built with it.
 
+## Bowlers get bowling stats only (the owner, 23 December, about 14:10: "The standing rule that I can tick between features and stuff and the bowlers get bowlers stats only get that done too"; both rules go into this update)
+- [ ] A list of every place that judges, compares, ranks, describes or suggests a player, and what it shows for a bowler, a batter and an all-rounder.
+- [ ] Each one put right: a bowler by wickets, average and economy; a batter by runs, average and strike rate; an all-rounder by both.
+- [ ] A test over those places: no bowler described in runs alone, no batter in wickets alone.
+
 ## At the end
 - [ ] Every new number counted again another way; the ideas' "on your save" numbers found again.
 - [ ] Every page on the owner's save, several teams (national, franchise, domestic), all four sizes, light and dark.
