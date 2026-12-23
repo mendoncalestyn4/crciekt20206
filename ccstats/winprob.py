@@ -367,10 +367,14 @@ def draw_rate(career, ids) -> float:
     return float((m.result_type == "draw").mean()) if len(m) else 0.0
 
 
-def predict(career, ids, mine: str, opp: str, venue: str = "neutral") -> dict:
+def predict(career, ids, mine: str, opp: str, venue: str = "neutral", xi: list[str] | None = None, their: list[str] | None = None,
+            elevens: bool = True) -> dict:
     """A chance for each side (and a draw in multi-day cricket), built in steps
     that are all shown: Elo ratings, then recent form, head to head, and home
-    ground, each nudge capped so none can swing it far on its own."""
+    ground, each nudge capped so none can swing it far on its own; then the two
+    elevens (round 9), against the ones that earned the two ratings: the ones
+    given (`xi`, `their`), else each side's last. That step needs a whole
+    competition (`ids` all of its matches); `elevens=False` leaves it out."""
     from . import teamplay as TP
     from .rankings import chance_scale, team_elo
     m = career.matches[career.matches.match_id.isin(ids)]
@@ -384,7 +388,28 @@ def predict(career, ids, mine: str, opp: str, venue: str = "neutral") -> dict:
         scale = chance_scale(career, secs[0])["scale"]   # weighed by how well the ratings predict results here
     from .records import by_played
     g = by_played(career, TP.games(career, ids))  # the last 5 played, not the last 5 dates
-    return _chance(career, ids, g, ra, rb, mine, opp, venue, scale)
+    out = _chance(career, ids, g, ra, rb, mine, opp, venue, scale)
+    if elevens and len(secs) == 1 and len(m) == int((career.matches.section == secs[0]).sum()):
+        _elevens(career, secs[0], mine, opp, xi, their, out)
+    return out
+
+
+def _elevens(career, section: str, mine: str, opp: str, xi, their, out: dict) -> None:
+    """The step for the two elevens, put into `out` (as `_chance` gives it), with who moves it most (`movers`)."""
+    from .worth import movers, shifted, step
+    st = step(career, section, mine, opp, xi, their)
+    if st is None:
+        return
+    d = out["draw"] / 100
+    p = out["win"] / (out["win"] + out["lose"])
+    q = float(np.clip(shifted(p, st["runs"], st["points"]), 0.03, 0.97))
+
+    def said(who: str, runs: float) -> str:
+        k = f"{abs(runs):.1f}".rstrip("0").rstrip(".")
+        return f"{who} is worth {k} run{'' if k == '1' else 's'} a match {'more' if runs > 0 else 'less'} than usual" if abs(runs) >= 0.05 else f"{who} is worth the usual"
+    a, b = st["mine"]["strength"] - st["mine_usual"], st["theirs"]["strength"] - st["theirs_usual"]
+    out["steps"].append(("The two elevens", f"{said('yours', a)}, {said('theirs', b)}", (q - p) * 100))
+    out.update(win=q * (1 - d) * 100, lose=(1 - q) * (1 - d) * 100, elevens=st, movers=movers(st, q, 1 - d))
 
 
 def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: str, scale: float = 1.0) -> dict:
@@ -421,8 +446,8 @@ def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: st
 
 def chances_before(career, team: str) -> pd.DataFrame:
     """Every match the team has played, with the chance it had before the match started: worked out exactly as the
-    site's chance is (ratings, form, head to head, venue), from only the matches played before it in that
-    competition (the ratings as they stood then). One row per match: match_id, date, format, section, opponent,
+    site's chance is before the two elevens are weighed in (ratings, form, head to head, venue), from only the matches
+    played before it in that competition (the ratings as they stood then). One row per match: match_id, date, format, section, opponent,
     venue, win, draw, lose, outcome."""
     from . import teamplay as TP
     from .keep import on_career

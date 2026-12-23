@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import type { Batting, Bowling, PlayerPage, Split, Story } from "../api";
 import { poss } from "./common";
+import { LUCK } from "./round9";
 import { f1, f2, plural } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
@@ -87,7 +88,7 @@ export function formatsNote(): ReactNode {
 export function countriesNote(): ReactNode {
   return <P>Their record in each country (for a national side) or at each ground (for a franchise or county), every season of
     the competitions ticked on the box; neutral grounds have a row of their own. Tick other formats on the box to count
-    them together.</P>;
+    them together. {LUCK}</P>;
 }
 
 export function bigNote(): ReactNode {
@@ -142,6 +143,7 @@ export function splitNote(s: Split | null | undefined, what: string, extra?: Rea
     <P>{what} Each bar is one group, with how many innings (or spells) it's from when you point at it; the dashed line is
       their figure over everything, so a bar past it is better than usual.</P>
     {here(s)}
+    {s?.luck ? <P>{LUCK}</P> : null}
     {extra}
   </>;
 }
@@ -185,7 +187,7 @@ export function positionsNote(x: { shows?: string; best_position?: number | null
     <P>Each position they've batted at on its own: innings, runs, not outs, best score, average, strike rate, 50s and 100s, and
       the average batter at that position here. <b>They are (settled)</b>: how much better (+) or worse than that batter they
       are, after a few innings at the usual level for the position are added to theirs, so a couple of lucky innings don't
-      decide it. ★ their best position{x.best_position ? <> (no. {x.best_position})</> : null}, from 2 innings there.</P>
+      decide it. ★ their best position{x.best_position ? <> (no. {x.best_position})</> : null}, from 2 innings there. {LUCK}</P>
     {here(x)}
   </>;
 }
@@ -193,7 +195,7 @@ export function positionsNote(x: { shows?: string; best_position?: number | null
 export function cameInNote(x: { shows?: string }): ReactNode {
   return <>
     <P>Their batting average by the score when they walked in (worked out from the fall of wickets: the no. 5 walks in when the
-      3rd wicket falls); the dashed line is their average overall.</P>
+      3rd wicket falls); the dashed line is their average overall. {LUCK}</P>
     {here(x)}
   </>;
 }
@@ -210,7 +212,7 @@ export function consistencyNote(bar: number): ReactNode {
 
 export function nemesisNote(s: Split | null | undefined): ReactNode {
   return <>
-    <P>The bowlers who have got them out most here, with how many times.</P>
+    <P>The bowlers who have got them out most here: the bar is how many times, the line on it how often it would usually have been for a bowler and a batter like these two. {LUCK}</P>
     {here(s)}
   </>;
 }
@@ -262,7 +264,7 @@ export function breakersNote(): ReactNode {
 
 export function bunniesNote(s: Split | null | undefined): ReactNode {
   return <>
-    <P>The batters they have got out most here, with how many times.</P>
+    <P>The batters they have got out most here: the bar is how many times, the line on it how often it would usually have been for a bowler and a batter like these two. {LUCK}</P>
     {here(s)}
   </>;
 }
@@ -319,11 +321,11 @@ export function compareSeasonsNote(): ReactNode {
 export function patternsNote(): ReactNode {
   return <P>How they do in four situations, each against the rest of their games: after a failure (out for under 10; for a
     bowler, a match with no wicket), the first match of a series or season, their first season in the competition, and the
-    first half of a season against the second.</P>;
+    first half of a season against the second. {LUCK}</P>;
 }
 
 export function inningsNote(): ReactNode {
   return <P>Their figures innings by innings: first innings, second innings and so on, each against their other innings and
     against the usual player here (for bowlers also the same pitches, over the match, the new ball and dot balls in T20).
-    Switch between the sections above the table.</P>;
+    Switch between the sections above the table. {LUCK}</P>;
 }

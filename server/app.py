@@ -38,7 +38,7 @@ from ccstats.colours import TEAM_COLOURS
 from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
-from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, seasonpage, styleguide, teampage, tvtpage
+from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
 from .cache import _stamp as cache_stamp, aim_fits, kept, put as cache_put, ready as cache_ready, save as save_kept
 from .progress import progressive
 from . import quickcheck, warmers, whoteams
@@ -923,6 +923,36 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             c, _with_memory(c, q, ("season",) if site.my_teams(c) else ("section", "season")),
             myteam.teams_by_latest(c, site.my_teams(c))))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)
+
+    async def lab_find_(request: Request):
+        """The XI lab's search (round 9): players by a part of their name, with what to expect of them in a competition."""
+        q = request.query_params
+
+        def make(c):
+            sec = q.get("section", "")
+            if sec not in set(c.matches.section):
+                raise KeyError(sec)
+            return dict(players=xilab.find(c, sec, q.get("team", ""), q.get("text", "")))
+        try:
+            data = await _with_career(make)()
+        except KeyError:
+            return _error("That competition isn't in this career.", 404)
+        return _json(data) if data is not None else _error("No career is open yet.", 404)
+
+    async def xray_(request: Request):
+        """The Team X-ray for the seasons ticked on its tile (round 9)."""
+        q = request.query_params
+
+        def make(c):
+            sec, team = q.get("section", ""), q.get("team", "")
+            if sec not in set(c.matches.section):
+                raise KeyError(sec)
+            return dict(section=sec, **round9.xray(c, team, sec, [s for s in q.get("seasons", "").split("|") if s]))
+        try:
+            data = await _with_career(make)()
+        except KeyError:
+            return _error("That competition isn't in this career.", 404)
+        return _json(styleguide.clean(data)) if data is not None else _error("No career is open yet.", 404)
 
     async def hosts_(request: Request):
         """A tournament's hosts (ccstats/hosts.py): {competition, year, hosts: [up to 3 countries]}, saved with the
@@ -1859,6 +1889,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         Route("/api/teamvteam", teamvteam_),
         Route("/api/preview", preview_),
         Route("/api/planner", planner_),
+        Route("/api/lab/find", lab_find_),
+        Route("/api/xray", xray_),
         Route("/api/rivalries", rivalries_),
         Route("/api/seriesmarks", seriesmarks_),
         Route("/api/statbystat", statbystat_),

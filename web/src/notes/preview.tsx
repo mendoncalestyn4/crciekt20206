@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { GridT, PreviewPage } from "../api";
 import { dayY, plural } from "../format";
 import { chartNote, gridNote, poss } from "./common";
+import { LUCK, luck } from "./round9";
 
 type P = PreviewPage;
 type Body = NonNullable<P["body"]>;
@@ -20,7 +21,9 @@ export const predicted = (d: P, where: string): ReactNode => {
   return pr && <>
     <p>The chance of each result, built in steps you can see in the table: first the two team ratings (Elo) — a 400-point gap makes the stronger
       side about 10 times as likely to win; then nudges for recent form (wins in each side's last 5, up to 6 points), head to head (3+ decided
-      meetings, up to 5) and home ground (from how often home sides win here, up to 6). The chance never goes below 3% or above 97%.
+      meetings, up to 5) and home ground (from how often home sides win here, up to 6); then the two elevens: each side's last one, player by
+      player, against the elevens that earned its rating. Pick another eleven in the XI lab (Planner) to see the chance move. It never goes
+      below 3% or above 97%.
       {pr.steps.rows.length && /draw/.test(pr.line) ? " In multi-day cricket the draw share is how often games here are drawn." : ""} Pick Home, Away
       or Neutral for where your match is.</p>
     <p>Here ({where.toLowerCase()}): {pr.line}. {pr.steps.rows.map((r) => `${r[0]}: ${r[2]}`).join(" · ")}.</p>
@@ -99,9 +102,16 @@ export const matchups = (b: Body): ReactNode => {
       sides; “Every match these players faced each other” counts any game here. “Current players only”: players in each team's last 5 games here.
       Innings met: innings in which the batter batted and the bowler bowled at them. The scorecards don't say which bowler each run came off, so
       the runs are the batter's whole score in the innings that bowler got them out.</p>
+    <p>Usual: how often it would usually have been, from how often each of the two gets out, or gets others out. {LUCK}</p>
     {s ? <p>{s.title}, first row: {first(s)}.</p> : null}
   </>;
 };
+
+/** Who has come in and gone since you last met (ccstats/newfaces.py). */
+export const faces = (b: Body): ReactNode => b.new_faces ? <>
+  <p>The players {"they've"} used in their latest games here (five at most) against the ones they used in the last series against you: who is new, and who has gone. Beside each new one: how many of
+    those games they played, where they bat, and what they've done here so far. <b>Dangerous</b>: well above the usual here; <b>useful</b>: above it; <b>early days</b>: too few games to say.</p>
+  <p>{b.new_faces.line} {b.new_faces.note}</p></> : undefined;
 
 export const how = (b: Body): ReactNode => b.how && !b.how.none ? <>
   <p>{b.how.summary ? `${b.how.summary} ` : ""}Their bowling and batting {b.how.showing_last ? "last season" : "this season"} ({b.how.season}, {plural(b.how.matches ?? 0, "match")})
@@ -183,4 +193,5 @@ export const xi = (b: Body): ReactNode => b.xi && !b.xi.none ? <>
   {b.xi.bat?.rows?.[0] ? <p>Batting, first row: {first(b.xi.bat)}.</p> : null}
   {b.xi.bowl?.rows?.[0] ? <p>Bowling, first row: {first(b.xi.bowl)}.</p> : null}
   {b.xi.lines.map((l) => <p key={l}>{l}</p>)}
+  {luck(b.xi.bat) ?? luck(b.xi.bowl)}
 </> : undefined;

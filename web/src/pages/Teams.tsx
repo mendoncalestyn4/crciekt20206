@@ -7,13 +7,16 @@ import { get, type Era, type GridT, type NGrid, type Outcome, type TeamBody, typ
 import { Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { LeaderBars, RingList, ShareRing } from "../kit/charts";
 import { SplitBars } from "../kit/player";
+import { BatOrBall, XRayTile } from "../kit/round9";
 import { StrengthPanel, Streaks, VenueRecord } from "../kit/season";
 import { Grid, PositionRace, SignedBars } from "../kit/teams";
+import { WhereMap } from "../kit/wheremap";
 import { NO_MATCHES, rnd, fx } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { chartNote, gridNote, poss } from "../notes/common";
+import * as N9 from "../notes/round9";
 import { useTheme } from "../theme";
 
 const VENUES: [string, string][] = [["Overall", "all"], ["Home", "home"], ["Away", "away"]];
@@ -111,7 +114,7 @@ function GridTile({ g, title, span = 6, sub, none = "Nothing yet.", keep, missin
   const n = g as NGrid | null | undefined, line = n?.right ?? sub;
   const said = what ?? (line ? `${n?.title ?? title}: ${line}.` : null);
   return (
-    <Tile span={span} title={n?.title ?? title} note={n && !n.none && n.cols ? gridNote(said, n, n.note ? <p>{n.note}</p> : null) : undefined}>
+    <Tile span={span} title={n?.title ?? title} note={n && !n.none && n.cols ? gridNote(said, n, <>{n.note ? <p>{n.note}</p> : null}{N9.luck(n)}</>) : undefined}>
       {line && <div className="how" style={{ marginTop: -4, marginBottom: 6 }}><T>{line.charAt(0).toUpperCase() + line.slice(1)}</T></div>}
       {missing ? <Missing why={missing} /> : n && !n.none && n.cols ? <Grid t={n} keep={keep} /> : <div className="plain">{n?.none ?? none}</div>}
       {n?.note && <div className="note"><T>{n.note}</T></div>}
@@ -208,6 +211,8 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
     <GridTile g={b.every_team} title="Every team" span={12} keep={keep} missing={m.every_team} />
   </>;
   if (tab === "How they win") return <>
+    {b.blame ? <Tile span={12} title="Bat or ball: what to fix first" right="what was mainly behind each defeat and win" note={N9.blame(b.blame, team)}><BatOrBall b={b.blame} /></Tile>
+      : m.blame && <Tile span={12} title="Bat or ball: what to fix first"><Missing why={m.blame} /></Tile>}
     <GridTile g={b.bat_first} title="Batting first or chasing" span={12} keep={keep} missing={m.bat_first} />
     <GridTile g={b.recipe} title="Their winning recipe" span={12} keep={keep} missing={m.recipe} />
     <Tile span={6} title="Close games" note={b.close ? gridNote("Their record in close games: won by under 10 runs in a T20 (20 in one-day cricket, 50 in a Test) or by 1 or 2 wickets, or tied; then those games.", b.close) : undefined}>
@@ -220,6 +225,8 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
     <GridTile g={b.chases} title="Chase comfort" keep={keep} missing={m.chases} />
   </>;
   if (tab === "Opponents and stages") return <>
+    {b.map ? <Tile span={12} title="Where they win" right="click a place for its matches" note={N9.map(b.map, team)}><WhereMap m={b.map} team={team} /></Tile>
+      : m.map && <Tile span={12} title="Where they win"><Missing why={m.map} /></Tile>}
     <GridTile g={b.stages} title="League games and knockouts" keep={keep} missing={m.stages} />
     <GridTile g={b.bounce} title="Bouncing back" sub="their next game after…" none="Not enough games yet." keep={keep} missing={m.bounce} />
     <GridTile g={b.opponents} title="Every opponent" sub="⭐ favourite and 👻 bogey team (met at least twice)" span={12} keep={keep} missing={m.opponents} />
@@ -250,6 +257,7 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
       <GridTile g={b.follow_on} title="Follow-on and declarations" sub="what happened next" span={12} none="No follow-ons or declarations yet." keep={keep} missing={m.follow_on} /></>}
   </>;
   if (tab === "Squad") return <>
+    {b.xray ? b.xray.map((x) => <XRayTile key={x.section} x={x} team={team} section={x.section ?? ""} />) : m.xray && <Tile span={12} title="Team X-ray"><Missing why={m.xray} /></Tile>}
     <GridTile g={b.best_xi} title="Best XI" span={12} keep={keep} missing={m.best_xi} />
     <GridTile g={b.by_innings_bat} title="Batting innings by innings" span={12} keep={keep} missing={m.by_innings_bat} />
     <GridTile g={b.by_innings_bowl} title="Bowling innings by innings" span={12} keep={keep} missing={m.by_innings_bowl} />

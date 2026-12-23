@@ -265,8 +265,12 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
                 rows = [[name, why, (f"{val:.0f}%" if i == 0 else f"{val + 0.0:+.1f}".replace("-0.0", "0.0").replace("+0.0", "0.0"))]
                         for i, (name, why, val) in enumerate(pr["steps"])]
                 res[where] = dict(line=" · ".join(parts), steps=table(["Step", "Why", f"{me} chance (start, then change)"], rows, num={2}),
+                                  # (round 9: the players who move it most, both sides, by what it would be without them)
+                                  movers=[dict(player=x["player"], team=me if x["mine"] else opp, points=x["points"]) for x in pr.get("movers", [])],
                                   note="Built in steps: the Elo chance first, then small nudges for recent form, head to head "
-                                       "and home ground, each capped so no single one can swing it far."
+                                       "and home ground, each capped so no single one can swing it far"
+                                       + ("; then the two elevens, each side's last one against the ones that earned its rating, weighed by what a stronger or weaker eleven than usual has "
+                                          "really been worth here" if pr.get("elevens") else "") + "."
                                        + (" In multi-day cricket the draw share comes from how often games here are drawn."
                                           if pr["multi"] else "") + honest)
             return res
@@ -956,9 +960,10 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
                        "your latest season here; batting lists those who usually bat in the top 7.")
         return res
     part("xi", xi)
+    part("suggested", lambda: suggested(career, ids, me, opp))       # round 9: the eleven to pick, with your chance, and a way into the XI lab
     return out
 
 
-from .matchplanpage import match_plan  # noqa: E402
+from .matchplanpage import match_plan, suggested  # noqa: E402
 
 TAB_FN = {"Match plan": match_plan, "Head to head": head_to_head, "About them": about_them, "Side by side": side_by_side, "Your best XI v them": best_xi}

@@ -12,6 +12,11 @@ half to four fifths, a strike rate a little, and an average hardly at all. (On t
 both, a run more of domestic first-class average was worth 0.06 of a run in Tests.) And new batters start below the
 usual: 91% of it over their first ten innings in Tests, 85% in T20Is (`start`).
 
+**Players who do both.** A regular bowler who bats high isn't as good a bowler as a specialist (in the owner's Tests they
+average 46 with the ball from the top five and 41 from nos. 6 and 7, against 33 for all regular bowlers), and in short
+cricket not quite as good a batter as the others in those places. So the usual somebody starts from is that of players who
+do the same job from the same part of the order (`BANDS`).
+
 **In runs a match.** A batter is worth what they'd score above the usual batter in that place in the order, off the
 balls (in multi-day cricket: for the times out) that place usually gets, a wicket kept counting at what a wicket is worth.
 A side's five main bowlers share the overs evenly; each is worth the runs they'd save against the usual bowler. A side
@@ -46,6 +51,8 @@ PART = 1 / 3             # bowled in fewer than this share of their matches: a p
 PART_DEARER = (1.25, 1.10)   # a part-timer's average and economy against the regulars', at least (they're only ever brought
 #                              on when it suits, so their own few overs flatter them)
 ORDER = range(1, 12)
+BANDS = ((1, 5), (6, 7), (8, 11))    # parts of the order: what a regular bowler from there usually does
+BAND_WKTS, BAND_OUTS = 150, 100      # wickets (and dismissals) at the usual of all, added to a part's own
 RECENT = 15              # innings that say where somebody bats now; matches whose elevens are "the usual one"
 SPREAD = {"multi": 250.0, "one": 80.0, "t20": 54.0}    # how far apart two sides finish, in runs (the owner's save)
 SPREAD_MIN = 60          # decided matches before a competition's own spread is used
@@ -136,9 +143,33 @@ def _usual(career, section: str) -> dict:
     if parts["balls"] >= 600 and np.isfinite(parts["avg"]):
         a, e = max(a, parts["avg"]), max(e, parts["rpb"])
     parts = dict(avg=a, rpb=e, wpb=e / a, balls=parts["balls"])
+    # regular bowlers by where they bat, each part of the order leaning on all of them; and how regular bowlers bat there
+    # against the usual of the place
+    band, of = pd.Series(0, index=ORDER), {}
+    seen = at.fillna(8)
+    for k, (lo, hi) in enumerate(BANDS):
+        band.loc[lo:hi] = k
+        g = reg[seen.reindex(reg.index).between(lo, hi)]
+        w, n = BAND_WKTS, BAND_WKTS / regular["wpb"]
+        ba, br = (g.wr.sum() + w * regular["avg"]) / (g.ww.sum() + w), (g.wr.sum() + n * regular["rpb"]) / (g.wb.sum() + n)
+        o, each = g.o.sum(), seen.reindex(g.index).map(place.avg)
+        pace = seen.reindex(g.index).map(place.rpb)
+        want, quick = float((g.o * each).sum()), float((g.b * pace).sum())
+        top, fast = BAND_OUTS * float(place.avg.loc[lo:hi].mean()), BAND_OUTS * float((place.avg / place.rpb).loc[lo:hi].mean()) * float(place.rpb.loc[lo:hi].mean())
+        of[k] = dict(avg=ba, rpb=br, wpb=br / ba, bat=float((g.r.sum() + top) / (want + top)) if o else 1.0, pace=float((g.r.sum() + fast) / (quick + fast)) if o else 1.0)
+    bowls = pd.DataFrame({c: band.map(lambda k, c=c: of[k][c]) for c in ("avg", "rpb", "wpb", "bat", "pace")}, index=ORDER)
     bat = dict(avg=tot.r.sum() / max(tot.o.sum(), 1), rpb=tot.r.sum() / max(tot.b.sum(), 1), opb=tot.o.sum() / max(tot.b.sum(), 1))
-    return dict(kind=_kind(career, section), matches=len(ids), slot=slot.fillna(bat), place=place.fillna(bat), bowl=every, regular=regular, part=parts,
+    return dict(kind=_kind(career, section), matches=len(ids), slot=slot.fillna(bat), place=place.fillna(bat), bowl=every, regular=regular, part=parts, bowls=bowls,
                 balls=every["balls"] / sides / MAIN, wickets=tot.ww.sum() / sides / MAIN)
+
+
+def _start(u: dict, at: pd.Series, reg: pd.Series) -> dict:
+    """The usual each player starts from, by where they bat (`at`, 1 to 11) and whether they're a regular bowler: avg, rpb
+    (batting), bavg, brpb, bwpb (bowling)."""
+    reg = reg.astype(bool)
+    pick = lambda c: np.where(reg, at.map(u["bowls"][c]), u["part"][c])   # noqa: E731
+    return dict(avg=at.map(u["place"].avg) * np.where(reg, at.map(u["bowls"].bat), 1.0), rpb=at.map(u["place"].rpb) * np.where(reg, at.map(u["bowls"].pace), 1.0),
+                bavg=pd.Series(pick("avg"), index=at.index), brpb=pd.Series(pick("rpb"), index=at.index), bwpb=pd.Series(pick("wpb"), index=at.index))
 
 
 def _others(career, section: str) -> list[str]:
@@ -163,11 +194,10 @@ def _elsewhere(career, section: str) -> pd.DataFrame:
             u = usual(career, s)
             d = _here(career, s)
             at = d.place.round().clip(1, 11)
-            d["V"], d["O"] = d.r - d.o * at.map(u["place"].avg), d.o
-            d["Q"], d["B"] = d.r - d.b * at.map(u["place"].rpb), d.b
-            reg = d.spells >= PART * d.games
-            d["WV"] = d.ww * np.where(reg, u["regular"]["avg"], u["part"]["avg"]) - d.wr
-            d["WQ"] = d.wb * np.where(reg, u["regular"]["rpb"], u["part"]["rpb"]) - d.wr
+            f = _start(u, at, d.spells >= PART * d.games)
+            d["V"], d["O"] = d.r - d.o * f["avg"], d.o
+            d["Q"], d["B"] = d.r - d.b * f["rpb"], d.b
+            d["WV"], d["WQ"] = d.ww * f["bavg"] - d.wr, d.wb * f["brpb"] - d.wr
             d["pg"] = d.place * d.games
             parts.append(d[["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "pg", "spells", "inns"]])
         if not parts:
@@ -185,11 +215,9 @@ def carry(career, section: str) -> dict:
     def make():
         u, kind = usual(career, section), _kind(career, section)
         d = _here(career, section)
-        at = d.place.round().clip(1, 11)
-        reg = d.spells >= PART * d.games
-        here = pd.DataFrame(dict(avg=d.r - d.o * at.map(u["place"].avg), avg_n=d.o, rate=d.r - d.b * at.map(u["place"].rpb), rate_n=d.b,
-                                 bowl=d.ww * np.where(reg, u["regular"]["avg"], u["part"]["avg"]) - d.wr, bowl_n=d.ww,
-                                 econ=d.wb * np.where(reg, u["regular"]["rpb"], u["part"]["rpb"]) - d.wr, econ_n=d.wb))
+        f = _start(u, d.place.round().clip(1, 11), d.spells >= PART * d.games)
+        here = pd.DataFrame(dict(avg=d.r - d.o * f["avg"], avg_n=d.o, rate=d.r - d.b * f["rpb"], rate_n=d.b,
+                                 bowl=d.ww * f["bavg"] - d.wr, bowl_n=d.ww, econ=d.wb * f["brpb"] - d.wr, econ_n=d.wb))
         e = _elsewhere(career, section)
         there = pd.DataFrame(dict(avg=e.V, avg_n=e.O, rate=e.Q, rate_n=e.B, bowl=e.WV, bowl_n=e.ww, econ=e.WQ, econ_n=e.wb))
         j = here.join(there, how="inner", lsuffix="_h", rsuffix="_t")
@@ -276,16 +304,16 @@ def _levels(career, section: str) -> pd.DataFrame:
         return (gap * c[key]["share"] * (d[n] / (d[n] + full)) * 2).clip(-abs(gap), abs(gap)).fillna(0)
     # a new batter starts below the usual, and less so with every innings
     slow = 1 - (1 - start(career, section)["share"]) * (1 - (d.inns / (1.5 * START_INNS)).clip(upper=1))
-    a0 = at.map(u["place"].avg) * slow + moved("e_V", "e_O", "avg")
-    s0 = (at.map(u["place"].rpb) + moved("e_Q", "e_B", "rate")).clip(lower=0.05)
+    f = _start(u, at, d.bowls.astype(bool))
+    a0 = f["avg"] * slow + moved("e_V", "e_O", "avg")
+    s0 = (f["rpb"] + moved("e_Q", "e_B", "rate")).clip(lower=0.05)
     q0 = at.map(u["place"].opb) / slow
     d["avg"] = (d.r + k["outs"] * a0) / (d.o + k["outs"])
     d["rpb"] = (d.r + k["balls"] * s0) / (d.b + k["balls"])
     d["opb"] = (d.o + k["outs"]) / (d.b + k["outs"] / q0)
-    reg = d.bowls.astype(bool)
-    b_avg = pd.Series(np.where(reg, u["regular"]["avg"], u["part"]["avg"]), index=d.index) - moved("e_WV", "e_ww", "bowl")
-    b_rpb = (pd.Series(np.where(reg, u["regular"]["rpb"], u["part"]["rpb"]), index=d.index) - moved("e_WQ", "e_wb", "econ")).clip(lower=0.1)
-    b_wpb = pd.Series(np.where(reg, u["regular"]["wpb"], u["part"]["wpb"]), index=d.index)
+    b_avg = f["bavg"] - moved("e_WV", "e_ww", "bowl")
+    b_rpb = (f["brpb"] - moved("e_WQ", "e_wb", "econ")).clip(lower=0.1)
+    b_wpb = f["bwpb"]
     d["bowl_avg"] = (d.wr + k["wkts"] * b_avg) / (d.ww + k["wkts"])
     d["bowl_rpb"] = (d.wr + k["bowled"] * b_rpb) / (d.wb + k["bowled"])
     d["wpb"] = (d.ww + k["wkts"]) / (d.wb + k["wkts"] / b_wpb)
@@ -544,3 +572,15 @@ def step(career, section: str, me: str, opp: str, xi: list[str] | None = None, t
     x, y = eleven(bk, xi), eleven(bk, their)
     return dict(runs=(x["strength"] - a) - (y["strength"] - b), points=points_a_run(career, section), mine=x, theirs=y, mine_usual=a, theirs_usual=b,
                 xi=list(xi), their=list(their))
+
+
+def movers(st: dict, p: float, decided: float = 1.0, top: int = 3) -> list[dict]:
+    """The players who move a chance most, both sides together by side: {player, mine, points (of win chance, + good for
+    you)}: what would change if the usual player in their place played instead. `st`: a `step`; `p`: the chance of winning a
+    match with a winner (0-1); `decided`: how many matches have one."""
+    out = []
+    for side, sign in (("mine", 1), ("theirs", -1)):
+        rows = [dict(player=r["player"], mine=side == "mine", points=(p - shifted(p, -sign * r["worth"], st["points"])) * decided * 100) for r in st[side]["rows"]]
+        rows.sort(key=lambda r: (-abs(r["points"]), r["player"]))
+        out += rows[:top]
+    return out

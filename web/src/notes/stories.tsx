@@ -1,11 +1,12 @@
 // The ⓘ notes of Player stories (stage 6): how each box is worked out (checked against server/storiespage.py and the
 // engine's players.py, playerdeep.py, teamdeep.py, patterns.py and breakers.py), with the page's own numbers.
 import type { ReactNode } from "react";
-import type { GridT, NGrid, StoriesPage } from "../api";
+import type { GridT, NGrid, StoriesCarried, StoriesPage, TwoTables } from "../api";
 import { chartNote, gridNote, poss } from "./common";
+import { LUCK, luck } from "./round9";
 
-const extraOf = (t?: { note?: string } | null, more?: string) =>
-  t?.note || more ? <>{t?.note ? <p>{t.note}</p> : null}{more ? <p>{more}</p> : null}</> : null;
+const extraOf = (t?: { note?: string; luck?: unknown[] } | null, more?: string) =>
+  t?.note || more || t?.luck ? <>{t?.note ? <p>{t.note}</p> : null}{more ? <p>{more}</p> : null}{luck(t)}</> : null;
 
 /** A table on Stories: what it is, then its columns, first row and the server's own note. */
 export const table = (what: ReactNode, t: NGrid | GridT | null | undefined, own?: Record<string, string>, more?: string): ReactNode =>
@@ -56,17 +57,17 @@ export const WHAT: Record<string, ReactNode> = {
   breakers: <>Bowlers ranked by the stands of 50 and more they ended (the wicket that broke the stand was theirs), with the biggest such stand and
     the average size.</>,
   biggest: <>The biggest stands ended by a bowler, and who broke them.</>,
-  bvbOne: <>Every opponent met, most dismissals first: innings in which the two met, how often the bowler got the batter out, and the batter's runs
-    in those innings.</>,
+  bvbOne: <>Every opponent met, most dismissals first: innings in which the two met, how often the bowler got the batter out, how often it would usually have been
+    (Usual: from how often each of the two gets out, or gets others out), and the batter's runs in those innings.</>,
   meetings: <>Every innings in which the two met, with the batter's score, how they were out and the bowler's figures in that innings.</>,
 };
 
 /** The four patterns (bouncing back, series starters, settling in, early and late). */
-export const pattern = (d: StoriesPage, side: "bat" | "bowl", t?: NGrid): ReactNode => table(<>{side === "bat"
+export const pattern = (d: TwoTables, side: "bat" | "bowl", t?: NGrid): ReactNode => table(<>{side === "bat"
   ? "Each batter's average in this situation against the other innings, with how many innings in it."
   : "Each bowler's bowling average (runs a wicket) in this situation against the other matches, with how many matches in it."} {d.note}</>, t);
 
-export const share = (d: StoriesPage): ReactNode => chartNote(d.share,
+export const share = (d: StoriesCarried): ReactNode => chartNote(d.share,
   <>Each batter's runs as a share of their team's total in the innings they batted (5+ innings), the twelve highest drawn. An even share across
     11 batters would be about 9%. Hover a bar for their runs, the team's runs and how many innings.</>);
 
@@ -81,6 +82,8 @@ export const breakersTile = (d: StoriesPage): ReactNode => table(<>{WHAT.breaker
 export const bvbBoth = (d: StoriesPage): ReactNode => <>
   <p>{d.batter} against {d.bowler}: every innings in which {d.bowler} bowled at {poss(d.batter)} side while {d.batter} batted. The scorecards don't say
     which bowler each run came off, so the runs are the batter's whole innings; the average is those runs in the innings they got out ÷ the times
-    out. Verdict: bowler on top with a dismissal in 40%+ of the meetings, batter on top with none in 3+.</p>
+    out. Usual for these two: how often a bowler and a batter like them would usually have gone that way. Verdict: bowler on top with a dismissal in 40%+ of the meetings, batter
+    on top with none in 3+.</p>
+  <p>{LUCK}</p>
   {d.kpis ? <p>Here: {d.kpis.map((k) => `${k.k} ${k.v}`).join(" · ")}. {d.verdict}</p> : null}
 </>;

@@ -14,7 +14,7 @@ from . import styleguide as SG
 from .cache import kept
 from .teampage import choices, fmt, table
 
-NAMES = ["Qualification", "Batting order", "Bowling plan", "Knocking on the door", "Partnerships"]
+NAMES = ["Qualification", "Batting order", "Bowling plan", "Knocking on the door", "Partnerships", "XI lab"]
 
 
 def page(career, q: dict, mine: list[str]) -> dict:
@@ -53,6 +53,11 @@ def page(career, q: dict, mine: list[str]) -> dict:
         labels = [f"{e} {s}" for e, s in options]
         ev = options[labels.index(ev_label)] if ev_label in labels else (options[0] if options else None)
         out["body"] = _qualification(career, team, options, ev, q.get("games", ""), q.get("places", ""))
+    elif tab == "XI lab":             # round 9: try any eleven (the whole competition, whatever season is picked)
+        from . import xilab
+        asked = {k: str(q.get(k, "")) for k in ("opp", "at", "xi", "start")}
+        every = sorted(set(m[m.section == section].home) | set(m[m.section == section].away))
+        out["body"] = kept(career, ("planner_lab", section, team, tuple(asked.values())), lambda: dict(missing={}, lab=xilab.lab(career, section, team, asked, every)))
     elif tab == "Batting order":
         recent = q.get("recent", "1") != "0"
         out["body"] = kept(career, ("planner",) + key + (recent,), lambda: _batting(career, ids, team, recent))

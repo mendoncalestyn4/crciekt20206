@@ -1,14 +1,16 @@
 // Round 9, the owner's 19 picks of 23 December (design/ROUND9_CHECKLIST.md): the parts the pages show them with. Every
 // number comes from the server (server/round9.py, server/xilab.py); this only draws it.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
-import type { BestStretch, Blame, BowlPlan, ChaseTime, GreatRaceT, HandbookT, LuckMark, MatchBlame, NewFacesT, PairsT, ScoutCheckT,
-  SinceCupT, SlumpsT, StretchesT, XRayT } from "../api";
-import { ab, cap, f1, f2, fmtOf, ord, plural, rnd } from "../format";
+import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
+  type PairsT, type ScoutCheckT, type SinceCupT, type SlumpsT, type StretchesT, type XRayT } from "../api";
+import { cap, f1, f2, fmtOf, ord, plural, rnd } from "../format";
 import { useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { useTheme } from "../theme";
-import { Explain, Lamp, Logo, MatchLink, Num, PName, three } from "./base";
+import * as N9 from "../notes/round9";
+import { Drop, Explain, Logo, Luck, MatchLink, Missing, Num, PName, three, Tile } from "./base";
 import { useWidth } from "./charts";
 import { inkOn, under } from "./measure";
 import { Grid } from "./teams";
@@ -20,11 +22,10 @@ function useTwo(): CSSProperties {
   return { ["--bat" as string]: a, ["--bat-ink" as string]: inkOn(a), ["--bowl" as string]: b, ["--bowl-ink" as string]: inkOn(b) };
 }
 
-// --------------------------------------------------------------------------- N1 · real or luck
-/** "✔ REAL" (bright) or "could be luck" (small and grey): point at it for what it means there. */
-export function Luck({ m }: { m?: LuckMark | null }) {
-  if (!m) return null;
-  return <span className={`luck ${m.state}`} title={m.tip}>{m.state === "real" ? "✔ Real" : m.state === "luck" ? "could be luck" : "too early"}</span>;
+/** Good (blue) against bad (orange), told apart by everybody, deep enough for the words on them. */
+export function useGoodBad(): CSSProperties {
+  const t = useTheme(), a = under(t.blue), b = under(t.orange);
+  return { ["--two-good" as string]: a, ["--two-good-ink" as string]: inkOn(a), ["--two-bad" as string]: b, ["--two-bad-ink" as string]: inkOn(b) };
 }
 
 // --------------------------------------------------------------------------- N7 · bat or ball
@@ -70,7 +71,8 @@ export function MatchBlameBars({ b }: { b: MatchBlame }) {
 }
 
 // --------------------------------------------------------------------------- N14 · since the last World Cup
-export function SinceCup({ s, team, keep }: { s: SinceCupT; team: string; keep: string }) {
+export function SinceCup({ s, team, section }: { s: SinceCupT; team: string; section: string }) {
+  const { nation } = useShell();
   const r = s.record;
   const extra = [r.drawn && `${r.drawn} drawn`, r.tied && `${r.tied} tied`, r.no_result && `${r.no_result} no result`].filter(Boolean).join(", ");
   const most = Math.max(1, ...s.rows.map((x) => x.played));
@@ -84,7 +86,7 @@ export function SinceCup({ s, team, keep }: { s: SinceCupT; team: string; keep: 
           <div className="sc-r" key={x.opponent}>
             <span className="cell"><Logo team={x.opponent} size={34} room={s.rows.map((y) => y.opponent)} exact /><span className="pn" style={{ fontSize: 27 }}>{x.opponent}</span></span>
             <MatchLink id={x.last_id} className="sc-b" title={`${team} v ${x.opponent} since then: won ${x.won}, lost ${x.lost}. Last met ${x.last} (open that match)`}>
-              <span className="bar" style={{ width: `${(x.played / most) * 100}%` }}>
+              <span className="sc-f" style={{ width: `${(x.played / most) * 100}%` }}>
                 {x.won > 0 && <i className="w" style={{ flexGrow: x.won }} />}{x.drawn + x.tied + x.no_result > 0 && <i className="d" style={{ flexGrow: x.drawn + x.tied + x.no_result }} />}
                 {x.lost > 0 && <i className="l" style={{ flexGrow: x.lost }} />}</span></MatchLink>
             <span className="tn">{x.won}–{x.lost}</span></div>))}
@@ -97,13 +99,31 @@ export function SinceCup({ s, team, keep }: { s: SinceCupT; team: string; keep: 
           <div className="sj" key={j.job}><span className="pn" style={{ fontSize: 27 }}>{j.job}</span>
             <span className="sj-p">{j.players.map((p, i) => <span key={p.player}>{i ? " and " : ""}<PName p={p.player} px={18} /> <small>{p.games} of {j.of}</small></span>)}</span>
             <span className={`sj-s ${j.state}`} title={`${plural(j.tried, "player")} tried since then. Settled: the same ${j.places === 1 ? "player" : "two"} in at least 7 of the last 10; nearly: 5 or 6.`}>{j.word}</span></div>))}
-        <div className="note">Who did each job in the last {plural(s.counted, "match")}. <Link className="lk" to={`/teams/planner?tab=XI lab${nat(new URLSearchParams(keep.slice(1)).get("nation"))}`}>Try an eleven in the XI lab →</Link></div>
+        <div className="note">Who did each job in the last {plural(s.counted, "match")}. <Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}${nat(nation)}`}>Try an eleven in the XI lab →</Link></div>
       </div>
     </div>
   );
 }
 
 // --------------------------------------------------------------------------- N4 · team X-ray
+/** The X-ray in its tile, with the seasons to pick: it opens on the last two; any others are asked for on their own, so the
+ *  page around it stays as it is. */
+export function XRayTile({ x, team, section }: { x: XRayT; team: string; section: string }) {
+  const { career } = useShell();
+  const [pick, setPick] = useState<string[]>([]);
+  useEffect(() => setPick([]), [team, section]);
+  const asked = pick.join("|");
+  const q = useQuery({ queryKey: ["xray", section, team, asked, career?.name], enabled: Boolean(asked), retry: false, placeholderData: (was) => was,
+    queryFn: () => get<XRayT>(`/api/xray?section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}&seasons=${encodeURIComponent(asked)}`) });
+  const now = asked ? q.data ?? x : x;
+  return (
+    <Tile span={12} title={`Team X-ray · ${fmtOf(section)}`} right={`every job against the other sides' · ${now.shown.join(" and ") || "no seasons yet"}`} note={N9.xray(now, team)}>
+      {x.seasons.length > 1 && <div className="drops" style={{ marginBottom: 8 }}><Drop label="Seasons" all={x.seasons} on={pick} none={x.seasons.length > 2 ? `The last two (${x.seasons.slice(0, 2).join(", ")})` : "Every season"} set={setPick} /></div>}
+      {q.error && asked ? <Missing why={String(q.error)} /> : <XRayRows x={now} team={team} section={section} />}
+    </Tile>
+  );
+}
+
 /** Every job as a line of dots, one per side: the better the further right; this side's gold, with its place. */
 export function XRayRows({ x, team, section }: { x: XRayT; team: string; section: string }) {
   const { nation } = useShell();
@@ -127,7 +147,7 @@ export function XRayRows({ x, team, section }: { x: XRayT; team: string; section
             <div className="xr-w">{r.weak ? <><span className="tag bad">Weak</span><Link className="lk" to={door}>Who could do it →</Link></> : r.place === 1 ? <span className="tag">Best of all</span> : <small>{ord(r.place)} of {r.of}</small>}</div>
           </div>); })}
     </div>
-    <div className="note">Each dot is a side, the better the further right, by what the job was worth to it in runs a match; the line is a usual side. {team} in gold with {"their"} place. Weak: in the last third.
+    <div className="note">Each dot is a side, the better the further right, by what the job was worth to it in runs a match; the line is a usual side. {team} in gold, with the place. Weak: in the last third.
       {" "}<Link className="lk" to={lab}>Try another player in a job in the XI lab →</Link></div>
     <Explain {...three(x)} /></>);
 }
@@ -146,14 +166,15 @@ function StretchPart({ p, from, to }: { p: StretchesT["parts"][number]; from: nu
   return (
     <div style={{ marginTop: 6 }}><div className="k3">{p.title}</div>
       {p.none ? <div className="plain">{p.none}</div> : <>
-        <div className="st" data-chart>
+        <div className="str" data-chart>
           <div className="st-y"><span /><span /><span className="st-t">{years.map((y) => <em key={y} style={{ left: `${at(`${y}-01-01`)}%` }}>{y}</em>)}</span></div>
           {p.rows.map((r) => (
             <div className={`st-r${r.mine ? " me" : ""}`} key={r.player}>
               <span className="st-n"><i>{r.place}</i><Logo team={r.team} size={34} room={p.rows.map((x) => x.team)} exact /><span><PName p={r.player} px={19} /><small>{r.line}</small></span></span>
               <Num v={f1(r.average)} px={30} how={r.line} />
               <span className="st-t">{years.map((y) => <u key={y} style={{ left: `${at(`${y}-01-01`)}%` }} />)}
-                <MatchLink id={r.last_id} className="st-b" title={`${r.player}: ${r.when} (open the last match of it)`}
+                {/* when it was, in the bar when it's long enough, else beside it on the side with room */}
+                <MatchLink id={r.last_id} className={`st-b${at(r.end) - at(r.start) > 36 ? " in" : at(r.end) > 62 ? " l" : ""}`} title={`${r.player}: ${r.when} (open the last match of it)`}
                   style={{ left: `${at(r.start)}%`, width: `max(10px, ${at(r.end) - at(r.start)}%)` }}><span>{r.when}</span></MatchLink></span></div>))}
         </div><Explain {...three(p)} /></>}
     </div>
@@ -164,6 +185,20 @@ function StretchPart({ p, from, to }: { p: StretchesT["parts"][number]; from: nu
 export function OwnStretch({ s }: { s?: BestStretch[] | null }) {
   if (!s?.length) return null;
   return <>{s.map((x) => <div className="plain" key={x.text}>📈 {x.text} <MatchLink id={x.first_id} className="lk">From here</MatchLink> <MatchLink id={x.last_id} className="lk">to here</MatchLink>.</div>)}</>;
+}
+
+// --------------------------------------------------------------------------- B3 · who gets whom out
+/** On a player's page: how often each one got them out (the bar), how often it would usually have been (the line on it), and
+ *  whether that's more than luck. */
+export function DuelBars({ s, what }: { s: Duels; what: string }) {
+  const most = Math.max(1, ...s.rows.map((r, i) => Math.max(r.value ?? 0, s.usual?.[i] ?? 0)));
+  return (<>
+    <div className="du" data-chart>{s.rows.map((r, i) => { const u = s.usual?.[i]; return (
+      <div className="du-r" key={r.label}><PName p={r.label} px={20} />
+        <span className="pr-b" title={`${r.label}: ${plural(r.value ?? 0, "time")}${u == null ? "" : `, ${f1(u)} would be usual`}${r.note ? ` · ${r.note}` : ""}`}><i style={{ width: `${((r.value ?? 0) / most) * 100}%` }} />{u != null && <u style={{ left: `${(u / most) * 100}%` }} />}</span>
+        <Num v={r.value ?? 0} px={26} /><span className="how" style={{ margin: 0 }}>{u == null ? "" : `usual ${f1(u)}`}</span><span className="du-l"><Luck m={s.lucks?.[i]} /></span></div>); })}</div>
+    <div className="legend"><span><i style={{ background: "var(--led)" }} />{what}</span><span><i className="ln" style={{ background: "var(--ink)", width: 4, height: 16 }} />how often it would usually have been</span></div>
+    <Explain is_={s.is_} best={s.best} best_label={s.best_label} shows={s.shows} for_={s.for_} /></>);
 }
 
 // --------------------------------------------------------------------------- N16 · the great race
@@ -250,27 +285,28 @@ export function NewFaces({ f, opp }: { f: NewFacesT; opp: string }) {
 
 // --------------------------------------------------------------------------- B2 · what usually happens next
 export function Slumps({ s }: { s: SlumpsT }) {
+  const two = useGoodBad();
   const bar = (x: NonNullable<SlumpsT["next"]>, still: string) => (
-    <div className="sl" data-chart title={`${rnd(x.back)}% back to normal, ${rnd(x.part)}% part of the way, ${rnd(x.still)}% ${still}`}>
+    <div className="sl" data-chart style={two} title={`${rnd(x.back)}% back to normal, ${rnd(x.part)}% part of the way, ${rnd(x.still)}% ${still}`}>
       <span className="b" style={{ flexGrow: x.back }}><b>{rnd(x.back)}%</b> back to normal</span>
       <span className="p" style={{ flexGrow: x.part }}><b>{rnd(x.part)}%</b> part of the way</span>
       <span className="s" style={{ flexGrow: x.still }}><b>{rnd(x.still)}%</b> {still}</span></div>);
-  if (!s.next) return <div className="plain">{s.none}</div>;
   return (<>
-    <div className="plain" style={{ marginBottom: 10 }}><b>{s.line}</b> So stay with a proven player for ten more.</div>
-    {bar(s.next, "still in it")}
+    {s.next ? <><div className="plain" style={{ marginBottom: 10 }}><b>{s.line}</b> {s.next.share >= 80 ? "So stay with a proven player for ten more." : "So a slump here often lasts: think about a change."}</div>
+      {bar(s.next, "still in it")}</> : <div className="plain">{s.none}</div>}
     <div className="two" style={{ marginTop: 14 }}>
       <div><div className="k3">In a slump now</div>{s.slumps ? <Grid t={s.slumps} /> : <div className="note">Nobody here right now.</div>}</div>
       <div><div className="k3">In a purple patch now</div>{s.patchs ? <Grid t={s.patchs} /> : <div className="note">Nobody here right now.</div>}
         {s.patch && <div className="note">After {plural(s.patch.n, "patch", "patches")} like that, the next ten innings were {rnd(s.patch.share)}% of the batter's usual: most of it goes away too.</div>}</div></div>
-    <Explain {...three(s)} /></>);
+    {s.next && <Explain {...three(s)} />}</>);
 }
 
 // --------------------------------------------------------------------------- B5 · the chase with the time left
 export function ChaseBars({ c }: { c: ChaseTime }) {
+  const two = useGoodBad();
   const show = (v: number) => (v >= 7 ? `${rnd(v)}%` : "");
   return (
-    <div style={{ marginTop: 14 }}><div className="k3">With more or less time left</div>
+    <div style={{ marginTop: 14, ...two }}><div className="k3">With more or less time left</div>
       <div className="ct" data-chart>{c.bars.map((b) => (
         <div className={`ct-r${b.on ? " on" : ""}`} key={b.left}><span>{plural(b.left, "over")} left</span>
           <span className="ct-b" title={`${plural(b.left, "over")} left: chasers win ${rnd(b.win)}%, draw ${rnd(b.draw)}%, defenders win ${rnd(b.lose)}%`}>
@@ -302,7 +338,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
   const hues = [under(t.led), under(t.blue), under(t.win), under(t.violet), under(t.grey)], at = new Map(p.rows.map((r, i) => [r.player, i]));
   const paint = (name: string): CSSProperties => { const c = hues[at.get(name) ?? 4]!; return { background: c, color: inkOn(c) }; };
   const letters = (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 3);
-  const per = p.kind === "one" ? 10 : 10, most = Math.max(...p.rows.map((r) => r.runs), 1);
+  const per = 10, most = Math.max(...p.rows.map((r) => r.runs), 1);   // ten boxes a line: overs 1–10, 11–20...
   return (<>
     <div className="verdict2">{p.verdict}</div>
     {p.order.length > 0 && <div className="bp-o" data-chart style={{ gridTemplateColumns: `repeat(${per}, minmax(0, 1fr))` }}>{p.order.map((n, i) => (
@@ -321,11 +357,12 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
 
 // --------------------------------------------------------------------------- B7 · scouting that checks itself
 export function ScoutCheck({ c }: { c: ScoutCheckT }) {
+  const two = useGoodBad();
   if (c.none) return <div className="plain">{c.none}</div>;
   return (<>
     {c.score.length > 0 && <div className="two">{c.score.map((s) => (
       <div key={s.job}><div className="k3">Call-ups · {s.job}</div>
-        <div className="sl" data-chart title={`${s.better} better than expected, ${s.as_expected} as expected, ${s.worse} worse`}>
+        <div className="sl" data-chart style={two} title={`${s.better} better than expected, ${s.as_expected} as expected, ${s.worse} worse`}>
           {s.better > 0 && <span className="b" style={{ flexGrow: s.better }}><b>{s.better}</b> better</span>}{s.as_expected > 0 && <span className="p" style={{ flexGrow: s.as_expected }}><b>{s.as_expected}</b> as expected</span>}
           {s.worse > 0 && <span className="s" style={{ flexGrow: s.worse }}><b>{s.worse}</b> worse</span>}</div>
         <div className="plain" style={{ marginTop: 6 }}>{plural(s.n, "call-up")}: expected {s.job === "batters" ? "to average" : "to take a wicket every"} {f1(s.expected)}{s.job === "batters" ? "" : " runs"}, did {f1(s.did)}.</div>
@@ -342,7 +379,3 @@ export function ScoutCheck({ c }: { c: ScoutCheckT }) {
       <Explain {...three(c.starts)} /></div>}
     {c.mine && <div style={{ marginTop: 14 }}><div className="k3">Your call-ups, one by one</div><Grid t={c.mine} />{c.mine.note && <div className="note">{c.mine.note}</div>}</div>}</>);
 }
-
-/** The letters a side is said with on the map and in the lab. */
-export const shortTeam = (team: string) => ab(team);
-export const Outs = ({ o }: { o: "W" | "L" | "D" | "T" | "NR" }): ReactNode => <Lamp o={o} />;

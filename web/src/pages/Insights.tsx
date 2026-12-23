@@ -10,6 +10,7 @@ import { Drop, Explain, Missing, Num, Pick, Tile, three } from "../kit/base";
 import { PName } from "../kit/base";
 import { LandmarkRoads, MonthPiles } from "../kit/insightcharts";
 import { ArcLines, HomeBars, Quadrant, SeasonLine } from "../kit/insights";
+import { ChaseBars, Handbook, Slumps } from "../kit/round9";
 import { BatFirstSides, MatchWinners, StrengthPanel } from "../kit/season";
 import { Grid, SignedBars } from "../kit/teams";
 import { T } from "../shell/names";
@@ -17,6 +18,7 @@ import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import * as NI from "../notes/insights";
+import * as N9 from "../notes/round9";
 import { aAn, plural } from "../format";
 
 export const INSIGHT_PAGES = [{ label: "Insights", to: "/insights" }, { label: "Analytics", to: "/insights/analytics" }];
@@ -28,7 +30,7 @@ export function InsightsHead({ on, crumb }: { on: number; crumb: string }) {
   return <Head title="Insights" crumb={crumb} chips={INSIGHT_PAGES.map((p) => p.label)} on={on} onChip={(i) => go(`${INSIGHT_PAGES[i]!.to}${keep}`)} />;
 }
 
-const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "min", "formats", "what", "order"];
+const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "left", "min", "formats", "what", "order"];
 
 /** A number typed into the page: sent once you stop typing (or press Enter), so a three-figure score isn't asked for
  *  three times on the way. */
@@ -61,8 +63,8 @@ export function Insights() {
   const set = (changes: Record<string, string>) => {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
-    if ("section" in changes) Object.assign(next, { season: "", score: "", target: "", now: "" });
-    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", min: "", formats: "", what: "", order: "" });
+    if ("section" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", left: "" });
+    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", left: "", min: "", formats: "", what: "", order: "" });
     if (nation) next.nation = nation;
     go(`/insights?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -132,12 +134,14 @@ export function Insights() {
             {d.target != null && <Typed id="in-target" label="Target" value={d.target} min={1} max={1000} set={(v) => set({ target: v })} />}
             {d.now != null && <Typed id="in-now" label="Score now" value={d.now} min={0} max={1000} set={(v) => set({ now: v })} />}
             {d.down != null && <Pick label="Wickets down" value={String(d.down)} options={Array.from({ length: 10 }, (_, i) => String(i))} set={(v) => set({ down: v })} />}
+            {d.chase && <Typed id="in-left" label="Overs left" value={d.chase.left} min={1} max={d.chase.longest} set={(v) => set({ left: v })} />}
           </div></Tile>
-          <Tile span={12} title="The chasing side's chance" note={d.won ? undefined : NI.chase(d)}>
+          <Tile span={12} title="The chasing side's chance" right={d.chase ? "with the time left counted" : undefined} note={d.won ? undefined : d.chase ? N9.chaseTime(d.chase) : NI.chase(d)}>
             {d.won ? <div className="plain">{d.won}</div> : d.chase_none ? <Missing why={d.chase_none} /> : <>
               <div className="kpis">{d.kpis?.map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={48} /></div>)}</div>
               <div className="plain" style={{ marginTop: 8 }}>{d.line}</div>
-              {d.table && <div style={{ marginTop: 10 }}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</div>}</>}
+              {d.chase ? <><div style={{ marginTop: 10 }}><Grid t={d.chase.wickets} /></div><ChaseBars c={d.chase} /><div className="note">{d.chase.note}</div></>
+                : d.table && <div style={{ marginTop: 10 }}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</div>}</>}
           </Tile>
         </>}
 
@@ -221,6 +225,13 @@ export function Insights() {
               {(d.land_of ?? 0) > d.landmarks.length && <div className="note">The first {d.landmarks.length} of {d.land_of} players who have played here in the last year.</div>}
               <Explain is_={d.is_} best={d.best} best_label={d.best_label} for_={d.for_} /></> : <div className="plain">{d.land_none}</div>}</Tile>
         </>}
+
+        {/* round 9 (your pick N9): the rules this career has proved */}
+        {d.handbook && <>
+          <Tile span={12} className="pickbar"><div className="drops">{comp}</div></Tile>
+          <Tile span={12} title={`The captain's handbook · ${d.section}`} right={d.handbook.waiting ? `${plural(d.handbook.proved, "rule")} proved, ${d.handbook.waiting} still waiting` : `${plural(d.handbook.proved, "rule")} proved`} note={N9.handbook(d.handbook)}>
+            <div className="plain" style={{ marginBottom: 10 }}>{d.handbook.intro} Counted again after every match.</div>
+            <Handbook h={d.handbook} section={d.section ?? ""} /></Tile></>}
 
         {/* round 8: first-innings lead, series momentum, rain games, the prediction record */}
         {d.tiles && <>
@@ -341,6 +352,8 @@ export function Analytics() {
 
         {tab === T_[7] && <Tile span={12} title="Is the form real?" right="last 8 innings against their earlier innings" note={d.form ? NI.form(d) : undefined}>
           {d.form ? <Noted t={d.form} /> : none(d.form_none)}</Tile>}
+        {tab === T_[7] && d.after_slump && <Tile span={12} title="What usually happens next" right="after ten bad innings, and after ten great ones" note={N9.slumps(d.after_slump)}>
+          <Slumps s={d.after_slump} /></Tile>}
 
         {tab === T_[8] && <>
           <Tile span={12} title="Bat or bowl first?" note={d.toss ? NI.toss(d) : undefined}>

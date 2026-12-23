@@ -1141,3 +1141,155 @@ details.more > summary { cursor: pointer; color: var(--soft); font: 500 15px Int
 /* Match page · how the plan went: ✓ green, ✗ red */
 .plan-review td.mk { font-weight: 700; text-align: center; width: 32px; }
 .plan-review td.mk.ok { color: var(--win); } .plan-review td.mk.bad { color: var(--loss); }
+
+/* ------------------------------------------------------------------ round 9: the owner's 19 picks of 23 December */
+/* real or luck: bright when it's more than luck, small and grey when it could be luck (N1, B3) */
+.luck { display: inline-block; vertical-align: 2px; margin-left: 9px; font: 500 max(var(--fmin), 12.5px)/1 Inter; color: var(--dim); white-space: nowrap; cursor: help; }
+.luck.real { font-weight: 700; border-radius: 999px; padding: 4px 9px; }
+table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
+/* a bar with a line on it for the usual (B3, B4, B7) */
+.pr-b { position: relative; display: block; height: 16px; background: var(--track); border-radius: 4px; }
+.pr-b i { position: absolute; inset: 0 auto 0 0; background: var(--led); border-radius: 4px; }
+.pr-b u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
+.du { display: grid; gap: 9px; }
+.du-r { display: grid; grid-template-columns: minmax(104px, 1.1fr) minmax(60px, 1fr) 34px max-content 116px; gap: 10px; align-items: center; }
+.du-l .luck { margin-left: 0; }
+
+/* N7 · bat or ball */
+.bb { display: grid; grid-template-columns: minmax(96px, max-content) repeat(4, minmax(0, 1fr)); gap: 10px 18px; align-items: center; margin-top: 8px; }
+.bb.one { grid-template-columns: minmax(96px, max-content) repeat(2, minmax(0, 1fr)); }
+.bb-h { font: 400 19px 'Bebas Neue'; letter-spacing: .08em; color: var(--dim); }
+.bb-bar { display: flex; gap: 2px; height: 34px; border-radius: 8px; overflow: hidden; }
+.bb-bar span { flex: 1 1 0; min-width: max-content; padding: 0 8px; display: grid; place-items: center; font: 700 18px 'Space Grotesk'; }
+.bb-bar .bat { background: var(--bat); color: var(--bat-ink); } .bb-bar .bowl { background: var(--bowl); color: var(--bowl-ink); }
+.bb-bar.none { color: var(--dim); font: 500 15px Inter; align-items: center; }
+.mb-r { display: grid; grid-template-columns: 90px minmax(0, 1fr) 84px; gap: 14px; align-items: center; padding: 5px 0; }
+.mb-n { font: 400 22px 'Bebas Neue'; letter-spacing: .05em; }
+.mb-t { position: relative; height: 26px; background: var(--track); border-radius: 6px; }
+.mb-t i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .mb-t i.bat { background: var(--bat); } .mb-t i.bowl { background: var(--bowl); }
+.mb-t u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+
+/* N14 · since the last World Cup */
+.sc-r { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr) 56px; gap: 14px; align-items: center; padding: 4px 0; }
+.sc-r .tn { text-align: right; }
+.sc-b { display: block; height: 20px; background: var(--track); border-radius: 5px; overflow: hidden; }
+.sc-f { display: flex; height: 100%; gap: 1px; } .sc-f i { flex: 1 1 0; }
+.sc-f .w { background: var(--win); } .sc-f .d { background: var(--grey); } .sc-f .l { background: var(--loss); }
+.sj { display: grid; grid-template-columns: 118px minmax(0, 1fr) max-content; gap: 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.sj-p { font: 400 16px/1.5 Inter; color: var(--soft); } .sj-p small { color: var(--dim); }
+.sj-s { border-radius: 999px; padding: 4px 11px; font: 600 max(var(--fmin), 14px) Inter; border: 1.5px solid var(--edge); color: var(--dim); white-space: nowrap; cursor: help; }
+.sj-s.settled { border-color: var(--win); color: var(--ink); } .sj-s.nearly { border-color: var(--led); color: var(--ink); }
+.sj-s.open { border-color: var(--loss); color: var(--ink); border-style: dashed; }
+
+/* N4 · team X-ray */
+.xr { margin-top: 6px; }
+.xr-r { display: grid; grid-template-columns: minmax(180px, 1.15fr) minmax(0, 2.3fr) minmax(146px, .85fr) minmax(140px, .75fr); gap: 20px; align-items: center; padding: 9px 0;
+  border-top: 1px solid var(--edge); }
+.xr-n small { display: block; margin-top: 2px; color: var(--dim); }
+.xr-s { position: relative; height: 38px; }
+.xr-s::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: var(--track); border-radius: 2px; }
+.xr-s u { position: absolute; top: 5px; bottom: 5px; width: 2px; margin-left: -1px; background: var(--dim); }
+.xr-s i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--grey); border: 2px solid var(--tile); }
+.xr-s b { position: absolute; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--led); color: var(--led-ink); border: 2px solid var(--tile);
+  display: grid; place-items: center; font: 700 15px 'Space Grotesk'; z-index: 2; }
+.xr-r.weak .xr-s b { background: var(--loss); color: #fff; }
+.xr-v small { display: block; color: var(--dim); margin-top: 2px; }
+.xr-w { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; } .xr-w small { color: var(--dim); }
+
+/* N10 · best stretches */
+.str { margin-top: 4px; }
+.st-r, .st-y { display: grid; grid-template-columns: minmax(250px, 1fr) 74px minmax(0, 1.7fr); gap: 16px; align-items: center; }
+.st-r { border-top: 1px solid var(--edge); padding: 6px 0; }
+.st-r.me { background: color-mix(in srgb, var(--orange) 11%, transparent); border-radius: 8px; }
+.st-n { display: grid; grid-template-columns: 26px auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.st-n > i { font: 600 16px Inter; color: var(--dim); font-style: normal; text-align: right; } .st-n small { display: block; color: var(--dim); margin-top: 1px; }
+.st-t { position: relative; display: block; height: 32px; } .st-y .st-t { height: 24px; }
+.st-t em { position: absolute; transform: translateX(-50%); font: 500 max(var(--fmin), 13.5px) Inter; font-style: normal; color: var(--dim); }
+.st-t u { position: absolute; top: -8px; bottom: -8px; width: 1px; background: var(--edge); }
+.st-b { position: absolute; top: 5px; height: 22px; border-radius: 5px; background: var(--led); }
+.st-b span { position: absolute; left: 100%; margin-left: 8px; line-height: 22px; white-space: nowrap; font: 500 max(var(--fmin), 13.5px)/22px Inter; color: var(--soft); }
+.st-b.l span { left: auto; right: 100%; margin: 0 8px 0 0; } .st-b.in span { position: static; display: block; margin: 0; text-align: center; color: var(--led-ink); }
+
+/* N16 · the great race */
+.gr-c { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 18px; align-items: center; margin-bottom: 14px; }
+.gr-c input[type=range] { width: 100%; accent-color: var(--led); height: 26px; cursor: pointer; }
+.gr-y { font-size: 40px; min-width: 150px; text-align: right; line-height: 1; }
+.gr { position: relative; }
+.gr-r { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); gap: 14px; align-items: center;
+  transition: transform .4s ease; will-change: transform; }
+.gr-n { display: flex; align-items: center; gap: 10px; min-width: 0; } .gr-n > i { width: 24px; font: 600 16px Inter; font-style: normal; color: var(--dim); text-align: right; flex: none; }
+.gr-b { display: flex; align-items: center; gap: 10px; min-width: 0; } .gr-b b { height: 26px; border-radius: 0 6px 6px 0; background: var(--grey); flex: none; }
+.gr-b em { font-style: normal; font-size: 21px; color: var(--ink); } .gr-r.me .gr-b b { background: var(--led); } .gr-r.me .gr-b em { color: var(--led); }
+.gr-s { min-height: 32px; margin-top: 8px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .gr-r { transition: none; } }
+
+/* N9 · the captain's handbook */
+.hb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.hb-c { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 16px; background: var(--page); }
+.hb-s { font: 600 19.5px/1.45 Inter; color: var(--ink); margin-bottom: 8px; }
+.hb-f { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 10px; font: 500 15px Inter; color: var(--dim); }
+.hb-m { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); cursor: help; font-weight: 600; } .hb-m i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--led); }
+.hb-m i:last-of-type { margin-right: 5px; } .hb-m.s1 i:nth-of-type(1), .hb-m.s2 i:nth-of-type(-n+2), .hb-m.s3 i { background: var(--led); }
+
+/* N11 · new faces */
+.nf { display: grid; grid-template-columns: minmax(150px, max-content) minmax(0, 1fr) max-content; gap: 14px; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
+.nf .how { margin: 0; } .nf.gone { opacity: .75; }
+.tag.warm { background: var(--led); color: var(--led-ink); }
+
+/* B2 · after a slump, B7 · past call-ups: one bar in three parts, blue good, grey between, orange bad */
+.sl { display: flex; gap: 2px; border-radius: 9px; overflow: hidden; }
+.sl > span { flex: 1 1 0; min-width: max-content; padding: 9px 12px; text-align: center; font: 500 16px Inter; white-space: nowrap; }
+.sl b { font: 700 19px 'Space Grotesk'; }
+.sl .b { background: var(--two-good); color: var(--two-good-ink); } .sl .p { background: var(--track); color: var(--ink); } .sl .s { background: var(--two-bad); color: var(--two-bad-ink); }
+
+/* B5 · the chase with the time left */
+.ct { display: grid; gap: 7px; margin-top: 4px; }
+.ct-r { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 14px; align-items: center; font: 500 16px Inter; color: var(--dim); }
+.ct-r.on > span:first-child { color: var(--ink); font-weight: 700; }
+.ct-b { display: flex; height: 26px; border-radius: 6px; overflow: hidden; background: var(--track); } .ct-r.on .ct-b { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ct-b i { display: grid; place-items: center; font: 600 max(var(--fmin), 14px) 'Space Grotesk'; font-style: normal; overflow: hidden; }
+.ct-b .w, .legend i.ct-w { background: var(--two-good); color: var(--two-good-ink); } .ct-b .d, .legend i.ct-d { background: var(--track); color: var(--ink); } .ct-b .l, .legend i.ct-l { background: var(--two-bad); color: var(--two-bad-ink); }
+
+/* B4 · pairs to bat together */
+.pr-r { display: grid; grid-template-columns: minmax(300px, 1.5fr) 100px minmax(0, 1.4fr) 56px minmax(190px, 1.1fr); gap: 16px; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
+
+/* B9 · the bowling plan */
+.bp-o { display: grid; gap: 5px; margin-top: 6px; }
+.bp-o > span { border-radius: 7px; padding: 4px 6px 6px; text-align: center; font: 700 17px 'Space Grotesk'; line-height: 1.15; } .bp-o small { display: block; font: 500 max(var(--fmin), 12px) Inter; }
+.bp-o .none { background: var(--track); color: var(--dim); }
+.bp-k { display: inline-grid; place-items: center; min-width: 42px; height: 26px; border-radius: 6px; font: 700 max(var(--fmin), 14px) 'Space Grotesk'; padding: 0 6px; }
+.bp-b { display: inline-block; width: 84px; height: 10px; background: var(--track); border-radius: 3px; } .bp-b i { display: block; height: 100%; background: var(--led); border-radius: 3px; }
+
+/* B7 · what carries over, how new players start */
+.cv, .ns { display: grid; gap: 9px; }
+.cv > div { display: grid; grid-template-columns: 150px minmax(0, 1fr) 60px; gap: 12px; align-items: center; font: 500 16px Inter; color: var(--soft); }
+.cv-b { display: block; height: 16px; background: var(--track); border-radius: 4px; } .cv-b i { display: block; height: 100%; background: var(--led); border-radius: 4px; }
+.ns > div { display: grid; grid-template-columns: 170px minmax(0, 1fr) 56px 92px; gap: 14px; align-items: center; font: 500 16px Inter; color: var(--soft); } .ns small { color: var(--dim); }
+
+/* N15 · where you win */
+svg.wm { display: block; width: 100%; height: auto; max-height: 640px; }
+.wm path.on, .wm-d { cursor: pointer; } .wm path.on { stroke: var(--tile); stroke-width: .6; } .wm path.on:hover { filter: brightness(1.12); }
+.wm-d:focus { outline: none; } .wm-d:focus-visible circle { stroke: var(--ink); stroke-width: 4; }
+.wm-l { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.wm-l button { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge); background: var(--page); font: 500 15px Inter; color: var(--dim); }
+.wm-l button b { color: var(--ink); font-weight: 600; } .wm-l button i { width: 13px; height: 13px; border-radius: 50%; } .wm-l button.on { border-color: var(--led); box-shadow: 0 0 0 1px var(--led); }
+.wm-g { margin-top: 14px; }
+
+/* N3 · the XI lab */
+.xl-c { height: 20px; margin-top: 12px; }
+.xl-r { display: grid; grid-template-columns: 36px minmax(150px, 1.35fr) minmax(90px, 1fr) max-content 30px; gap: 12px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--edge); }
+.xl-r.on { background: color-mix(in srgb, var(--orange) 13%, transparent); border-radius: 10px; } .xl-r.none { opacity: .7; }
+.xl-o { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--edge); background: var(--page); cursor: pointer; display: grid; place-items: center; font: 700 16px 'Space Grotesk'; }
+button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--led); color: var(--led-ink); }
+.xl-pn { min-width: 0; } .xl-pn small { display: block; color: var(--dim); line-height: 1.35; margin-top: 1px; } .xl-pn small.guess { color: var(--orange); }
+.tagx.guess { display: inline-block; margin: 0 0 0 9px; color: var(--orange); }
+.xl-w { position: relative; display: block; height: 18px; background: var(--track); border-radius: 4px; }
+.xl-w u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--dim); }
+.xl-w i { position: absolute; top: 2px; bottom: 2px; } .xl-w i.bat { background: var(--bat); } .xl-w i.bowl { background: var(--bowl); }
+.xl-v { text-align: right; min-width: 118px; } .xl-v small { display: block; color: var(--dim); white-space: nowrap; }
+.xl-x { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--dim); cursor: pointer; font: 600 15px Inter; } .xl-x:hover { background: var(--track); color: var(--ink); }
+.xl-p { display: grid; grid-template-columns: 32px minmax(0, 1fr) max-content max-content; gap: 10px; align-items: center; padding: 7px 0; } .xl-p + .xl-p { border-top: 1px solid var(--edge); }
+.xl-p > b { font: 700 19px 'Space Grotesk'; }
+.xl-s { border-top: 1px solid var(--edge); padding: 6px 0 2px; } .xl-s:first-of-type { border-top: 0; }
+.xl-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 34px; } .xl-t > div { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) 60px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
+.xl-t b { text-align: right; }

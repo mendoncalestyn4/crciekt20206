@@ -6,10 +6,11 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { LastTime, NGrid, Outcome, PlanWhere, PreviewPage } from "../api";
 import { Lamps, Logo, Missing, PName, Tile } from "../kit/base";
+import { NewFaces } from "../kit/round9";
 import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
-import { plural } from "../format";
+import { f1, plural, rnd } from "../format";
 
 type P = PreviewPage;
 
@@ -51,7 +52,11 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
           <td className="r"><span className="tn">{r.lift}</span></td></tr>))}</tbody></table>
         : <div className="note">Nobody playing above their usual in their last 5 right now.</div>}</Tile>)}
     {me && <Tile span={12} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
-      {pr ? <><div className="plain"><b>{pr.line}</b></div><Grid t={pr.steps} /><div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
+      {pr ? <><div className="plain"><b>{pr.line}</b></div><Grid t={pr.steps} />
+        {pr.movers && pr.movers.length > 0 && <div className="plain" style={{ marginTop: 8 }}><b>Who moves it most:</b> {pr.movers.map((x, i) => (
+          <span key={x.player}>{i ? " · " : " "}<Logo team={x.team} size={24} exact /> <PName p={x.player} px={18} /> <b className={x.points >= 0 ? "up" : "down"}>{x.points >= 0 ? "+" : "−"}{f1(Math.abs(x.points))}</b></span>))}
+          <span className="how"> points of {me}'s chance, against a usual player in the same place</span></div>}
+        <div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
 
     {/* 2. the toss */}
     <Tile span={6} title="🪙 At the toss" note={b.toss?.note ? <p>{b.toss.note}</p> : undefined}>
@@ -112,6 +117,10 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     {me && b.plans_record && <PlansRecord r={b.plans_record} me={me} keep={keep} />}
     {/* last time v them (your request of 18 December) */}
     {me && b.last_time && <LastTimeTile t={b.last_time} me={me} opp={d.opp} keep={keep} />}
+    {/* who has come in and who has gone since (round 9, your pick N11) */}
+    {me && b.new_faces && <Tile span={12} title={<Titled team={d.opp} text={`New faces since you last met ${d.opp}`} />} right="how far to trust your old plan" note={NP.faces(b)}>
+      <NewFaces f={b.new_faces} opp={d.opp} /></Tile>}
+    {me && m.new_faces && <Tile span={12} title={<Titled team={d.opp} text={`New faces since you last met ${d.opp}`} />}><Missing why={m.new_faces} /></Tile>}
     {/* 11. the series */}
     {b.series && <Tile span={6} title="🏆 The series">
       <div className="plain"><b><T>{b.series.line}</T></b></div>
@@ -126,16 +135,29 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
           <ul className="dots">{g.lines.map((l) => <li key={l}><T>{l}</T></li>)}</ul></div>)}</div>}</Tile>
 
     {/* 12. a suggested XI */}
-    {me && <Tile span={12} title={<Titled team={me} text={`Suggested XI for ${me}`} />} right="batting order, openers, new ball" note={b.suggested?.note ? <p>{b.suggested.note}</p> : undefined}>
-      {!b.suggested ? <Missing why={m.suggested} /> : b.suggested.none ? <div className="plain"><T>{b.suggested.none}</T></div> : <>
-        <div className="plain">Openers: <b><T>{(b.suggested.openers ?? []).join(" and ") || "–"}</T></b> · New ball: <b><T>{(b.suggested.new_ball ?? []).join(" and ") || "–"}</T></b></div>
-        {b.suggested.table && <Grid t={b.suggested.table as NGrid} keep={keep} />}
-        <div className="note">{b.suggested.note}</div></>}</Tile>}
+    {me && <SuggestedXI b={b} me={me} opp={d.opp} w={w} keep={keep} />}
 
     {/* 13. records within reach, last */}
     {h.reach && h.reach.length > 0 && <Tile span={12} title="🏁 Records within reach in this match" right="one good match away, either side" note={NP.reach(d)}>
       <ul className="dots">{h.reach.map((r) => <li key={r.text}><T>{r.text}</T></li>)}</ul></Tile>}
   </>;
+}
+
+/** The suggested XI in batting order, what each is worth to the side, your chance with it against the one with your last
+ *  eleven, and a way into the XI lab with it (round 9, your pick N3). On the Match plan and beside your squad against them. */
+export function SuggestedXI({ b, me, opp, w, keep }: { b: NonNullable<P["body"]>; me: string; opp: string; w: string; keep: string }) {
+  const x = b.suggested, c = x?.chance?.[w];
+  const lab = x?.table ? `/teams/planner?${new URLSearchParams({ tab: "XI lab", section: x.section ?? "", team: me, opp, at: w.toLowerCase(), xi: x.table.rows.map((r) => String(r[1])).join("|") })}${keep ? `&${keep.slice(1)}` : ""}` : "";
+  return (
+    <Tile span={12} title={<Titled team={me} text={`Suggested XI for ${me}`} />} right="batting order, openers, new ball" note={x?.note ? <p>{x.note}</p> : undefined}>
+      {!x ? <Missing why={b.missing.suggested} /> : x.none ? <div className="plain"><T>{x.none}</T></div> : <>
+        <div className="plain">Openers: <b><T>{(x.openers ?? []).join(" and ") || "–"}</T></b> · New ball: <b><T>{(x.new_ball ?? []).join(" and ") || "–"}</T></b></div>
+        {c && <div className="plain" style={{ marginTop: 6 }}>Your chance {w === "Home" ? "at home" : w === "Away" ? "away" : "on a neutral ground"} with this eleven: <b>{rnd(c.win)}%</b>
+          {Math.abs(c.moved) < 0.05 ? ", the same as with your last one" : <>, <b className={c.moved > 0 ? "up" : "down"}>{f1(Math.abs(c.moved))} points {c.moved > 0 ? "more" : "less"}</b> than with your last one</>}.</div>}
+        {x.table && <Grid t={x.table as NGrid} keep={keep} />}
+        <div className="field"><Link className="btn sm" to={lab}>Open it in the XI lab →</Link></div>
+        <div className="note">{x.note}</div></>}</Tile>
+  );
 }
 
 /** The last time you met them (your request of 18 December): every one of your players by their mark out of 10, with

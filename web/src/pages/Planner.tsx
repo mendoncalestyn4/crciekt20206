@@ -1,11 +1,14 @@
 // Team planner (stage 2): plan your next game, as the old site's Team planner shows it: what you need to qualify,
 // a batting order from where each player does best, how to use your bowlers, who's knocking on the door and which
-// partnerships work.
+// partnerships work; and the XI lab, where any eleven can be tried (round 9).
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type GridT, type PlannerPage, remember } from "../api";
 import { Missing, Pick, Tile } from "../kit/base";
+import { BowlingPlan, Pairs } from "../kit/round9";
 import { Grid } from "../kit/teams";
+import { XiLab } from "../kit/xilab";
+import * as N9 from "../notes/round9";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -31,10 +34,13 @@ export function Planner() {
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const want = { section: params.get("section") ?? "", season: params.get("season") ?? "", team: params.get("team") ?? "",
     tab: params.get("tab") ?? "", event: params.get("event") ?? "", games: params.get("games") ?? "",
-    places: params.get("places") ?? "", recent: params.get("recent") ?? "" };
+    places: params.get("places") ?? "", recent: params.get("recent") ?? "",
+    // the XI lab: who they play, where, the eleven it starts from and the eleven picked
+    opp: params.get("opp") ?? "", at: params.get("at") ?? "", start: params.get("start") ?? "", xi: params.get("xi") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["planner", qs, career?.name], enabled: Boolean(career), retry: false,
-    queryFn: () => get<PlannerPage>(`/api/planner?${qs}`) });
+    // (in the lab the page stays while the next eleven is worked out, so a swap is seen to move the chance)
+    queryFn: () => get<PlannerPage>(`/api/planner?${qs}`), placeholderData: (was) => (was?.tab === "XI lab" && want.tab === "XI lab" ? was : undefined) });
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const set = (changes: Record<string, string>) => {
     remember(changes);
@@ -42,6 +48,7 @@ export function Planner() {
     if ("section" in changes) Object.assign(next, { season: "", team: want.team, event: "", games: "", places: "" });
     if ("team" in changes || "season" in changes) Object.assign(next, { event: "", games: "", places: "" });
     if ("event" in changes) Object.assign(next, { games: "", places: "" });
+    if ("section" in changes || "team" in changes) Object.assign(next, { opp: "", at: "", start: "", xi: "" });
     if (nation) next.nation = nation;
     go(`/teams/planner?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -99,12 +106,24 @@ export function Planner() {
             {b.order?.every && <Tile span={12} title="Every player at every position">
               <div className="plain">Highlighted: the position each player does best from.</div><Grid t={b.order.every} /></Tile>}
           </>}
-          {d.tab === "Bowling plan" && b && <Part title="Bowling plan" t={b.plan} why={m.plan} />}
-          {d.tab === "Knocking on the door" && b && <Part title="Knocking on the door" t={b.knocking} why={m.knocking} />}
+          {d.tab === "Bowling plan" && b && <>
+            <Tile span={12} title="Who bowls when" right="for the side as it is now" note={b.real_plan ? N9.plan(b.real_plan) : undefined}>
+              {b.real_plan ? <BowlingPlan p={b.real_plan} team={d.team} /> : <Missing why={m.real_plan} />}</Tile>
+            <Part title="When each bowler does best" t={b.plan} why={m.plan} /></>}
+          {d.tab === "Knocking on the door" && b && <>
+            <Tile span={12} title="Knocking on the door" right="who would make the side better than its weakest regular" note={b.door?.table ? N9.door(b.door) : undefined}>
+              {!b.door ? <Missing why={m.door} /> : b.door.table ? <Grid t={b.door.table} /> : <div className="plain"><T>{b.door.none}</T></div>}
+              {b.door?.note && <div className="note"><T>{b.door.note}</T></div>}
+              <div className="note"><Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(d.section)}&team=${encodeURIComponent(d.team)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Try
+                one of them in the XI lab →</Link></div></Tile>
+            <Part title="The fringe on plain averages" t={b.knocking} why={m.knocking} /></>}
           {d.tab === "Partnerships" && b && <>
+            <Tile span={12} title="Best pairs to bat together" right="every two of the side as it is now" note={b.expected ? N9.pairs(b.expected, d.team) : undefined}>
+              {b.expected ? <Pairs p={b.expected} team={d.team} /> : <Missing why={m.expected} />}</Tile>
             <Part span={6} title="Batting pairs" sub="2+ stands together" t={b.batting} why={m.batting} />
             <Part span={6} title="Bowling pairs" sub="bowled in the same innings 3+ times" t={b.bowling} why={m.bowling} />
           </>}
+          {d.tab === "XI lab" && b?.lab && <XiLab lab={b.lab} team={d.team} section={d.section} asked={want.xi} set={set} busy={q.isPlaceholderData} />}
         </>}
       </div>
     </>

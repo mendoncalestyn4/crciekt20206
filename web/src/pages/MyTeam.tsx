@@ -5,13 +5,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
-import { Explain, Lamps, Logo, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
+import { Explain, Lamps, Logo, Luck, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
 import { SquadTable, Story, Ticker, TopList } from "../kit/blocks";
 import { RankTrack, Ring } from "../kit/charts";
 import { DepthRow, Msg } from "../kit/fm";
 import { AdviceList, AfterLines, Grades, MarksTable, NextUp } from "../kit/myteam";
 import { useInbox } from "./Inbox";
 import { MatchWinners, ScoreSum, Streaks, VenueRecord } from "../kit/season";
+import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
 import { dayY, f0, f1, f2, fmtOf, ord, rnd, seriesWord } from "../format";
 import { useReady } from "../ready";
@@ -19,6 +20,7 @@ import { FirstStartPage } from "./Settings";
 import { Md } from "../kit/teams";
 import { Head, useShell } from "../shell/Shell";
 import * as N from "../notes/myteam";
+import * as N9 from "../notes/round9";
 import { T } from "../shell/names";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning, captain" : h < 18 ? "Good afternoon, captain" : "Good evening, captain"; };
@@ -156,6 +158,9 @@ export function MyTeam() {
         {wk("forms") && <Tile span={12} title="Form"><Working /></Tile>}
         {d.forms && d.forms.length > 0 && <Tile span={12} title="Form · the battery" right="five cells = the last five matches" note={N.formNote(d.forms)}>
           <FormBattery forms={d.forms} />{d.form_lines && <Explain {...d.form_lines} />}</Tile>}
+        {wk("blame") && <Tile span={12} title="Bat or ball: what to fix first"><Working /></Tile>}
+        {d.blame ? <Tile span={12} title="Bat or ball: what to fix first" right="what was mainly behind each defeat and win" note={N9.blame(d.blame, d.team)}><BatOrBall b={d.blame} /></Tile>
+          : miss.blame && <Tile span={12} title="Bat or ball: what to fix first"><Missing why={miss.blame} /></Tile>}
         {wk("season") && <><Tile span={12} title="Runs of results"><Working /></Tile>
           <Tile span={12} title="Our score v theirs"><Working /></Tile></>}
         {rs.length > 0 && cal && <Tile span={12} title={`Runs of results · every format · ${label}`} note={N.streaksNote(label)}><Streaks cal={cal} />
@@ -207,6 +212,10 @@ export function MyTeam() {
                 <td className="r"><span className="tn dimn">econ {f2(r.economy)}</span></td><td /></tr>)}</tbody></table> : <Missing why="No games yet." />}
             {b.alerts && b.alerts.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>Worth a look</div>{b.alerts.map((a) => <div className="plain" key={a}><T>{a}</T></div>)}</>}
           </Tile>
+          {b.since_cup ? <Tile span={12} title={`${b.since_cup.title} · ${b.section}`} right="the record, and who has which job" note={N9.since(b.since_cup, d.team)}>
+            <SinceCup s={b.since_cup} team={d.team} section={b.section} /></Tile>
+            : b.missing.since_cup && <Tile span={12} title="Since the last World Cup"><Missing why={b.missing.since_cup} /></Tile>}
+          {b.xray ? <XRayTile x={b.xray} team={d.team} section={b.section} /> : b.missing.xray && <Tile span={12} title="Team X-ray"><Missing why={b.missing.xray} /></Tile>}
           {sq.length > 0 && <>
             <Tile span={4} title="Top run-scorers" note={N.topNote("runs")}><TopList rows={[...sq].sort((x, y) => y.runs - x.runs).slice(0, 5)} value="runs" />
               {b.lines_runs && <Explain {...b.lines_runs} />}</Tile>
@@ -258,7 +267,7 @@ export function MyTeam() {
             <div className="note">{b.projections.note}</div></Tile>}
           <Tile span={6} title="Rivals at a glance" right="most-played opponents here" note={N.rivalsNote(d)}>
             {b.rivals?.rows.length ? <table className="c"><thead><tr><th>Opponent</th><th className="r">Played</th><th className="r">Record</th><th className="r">Win %</th></tr></thead>
-              <tbody>{b.rivals.rows.map((r) => <tr key={r.opponent}><td><span className="cell"><Logo team={r.opponent} size={40} room={b.rivals!.rows.map((y) => y.opponent)} /><Name p={`${r.favourite ? "⭐ " : r.bogey ? "👻 " : ""}${r.opponent}`} px={21} /></span></td>
+              <tbody>{b.rivals.rows.map((r) => <tr key={r.opponent}><td><span className="cell"><Logo team={r.opponent} size={40} room={b.rivals!.rows.map((y) => y.opponent)} /><Name p={`${r.favourite ? "⭐ " : r.bogey ? "👻 " : ""}${r.opponent}`} px={21} /><Luck m={r.luck} /></span></td>
                 <td className="r"><span className="tn dimn">{r.played}</span></td><td className="r"><span className="tn">{r.record}</span></td><td className="r"><span className="tn dimn">{r.win_pct}</span></td></tr>)}</tbody></table>
               : <Missing why="No opponents here yet." />}
             {b.rivals && b.rivals.next.length > 0 && <div className="drops" style={{ marginTop: 14 }}>
@@ -330,6 +339,13 @@ function Scouting({ sc, error, team, keep }: { sc?: ScoutingPage; error: unknown
         right={s.advice.length ? `${s.advice.length} struggling` : undefined}>
         {s.advice.length ? <AdviceList items={s.advice} keep={keep} /> : <div className="plain">{s.none}</div>}
       </Tile>))}
+    {/* round 9 (your pick B7): what the domestic numbers turned out to be worth */}
+    {sc.sections.some((s) => s.check) && <div className="part"><span className="tl2">Can the domestic numbers be trusted?</span>
+      <span className="note" style={{ margin: 0 }}>past call-ups against what was expected of them</span></div>}
+    {sc.sections.filter((s) => s.check && !s.check.none).map((s) => (
+      <Tile key={`c${s.section}`} span={12} title={`${fmtOf(s.section)} · scouting, checked`} right="call-ups, what carries over, how new players start" note={N9.check(s.check!)}><ScoutCheck c={s.check!} /></Tile>))}
+    {sc.sections.some((s) => s.check?.none) && <Tile span={12} title="Nothing to check yet">
+      {sc.sections.filter((s) => s.check?.none).map((s) => <div className="plain" key={s.section}><b>{fmtOf(s.section)}</b>: {s.check!.none}</div>)}</Tile>}
   </>;
 }
 

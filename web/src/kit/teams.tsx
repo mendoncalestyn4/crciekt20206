@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
 import { ab, fx, plural } from "../format";
 import { T } from "../shell/names";
-import { Logo } from "./base";
+import { Logo, Luck } from "./base";
 import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import { alpha, useWidth } from "./charts";
@@ -35,7 +35,7 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   // names with their team's logo (whoteams.py): when any row's team has one, every name keeps its room, so they line up
   const whoSlot = t.who_col != null && (t.who_teams ?? []).some((x) => x != null && logos.teams.has(x));
   return (
-    <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}</tr></thead>
+    <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr></thead>
       <tbody>{t.rows.map((r, i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{r.map((v, j) => {
           const text = v == null ? "–" : String(v);
@@ -48,7 +48,7 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
             : <Badged text={text} slot={slot} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
             : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : <span className="why"><T>{text}</T></span>}</td>;
-        })}</tr>))}</tbody></table></div>
+        })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>))}</tbody></table></div>
   );
 }
 

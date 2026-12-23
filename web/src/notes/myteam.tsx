@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { MyTeam, Result } from "../api";
 import { poss } from "./common";
 import { seriesPlaces } from "../kit/teamcharts";
+import { LUCK } from "./round9";
 import { f1, rnd, plural } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
@@ -243,7 +244,7 @@ export function reachNote(): ReactNode {
 export function rivalsNote(d: MyTeam): ReactNode {
   return <P>{poss(d.team)} most-played opponents in this competition: games, record (won–lost, or won–drawn–lost when there are
     draws, with ties and no results added) and win % (wins out of decided games). ⭐ favourite: the best record among those met twice or more; 👻 bogey side: the worst. Pick the next
-    opponent to open their preview.</P>;
+    opponent to open their preview. {LUCK} (Here: against what the two sides' ratings said before each match.)</P>;
 }
 
 export function trophiesNote(d: MyTeam): ReactNode {

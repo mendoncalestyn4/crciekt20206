@@ -7,10 +7,11 @@ import { useNotesOn } from "../shell/Program";
 import { savePicture, slugOf } from "./savepic";
 import { useTheme } from "../theme";
 import { sc, ts } from "./look";
+import { inkOn, under } from "./measure";
 import { T } from "../shell/names";
 import { ab, fmtOf } from "../format";
 import { gridNote } from "../notes/common";
-import type { GridT } from "../api";
+import type { GridT, LuckMark } from "../api";
 
 /** A number in Space Grotesk, gold: px is the mock-up's size (the approved scale is applied). */
 export function Num({ v, px, style, how }: { v: ReactNode; px: number; style?: CSSProperties; how?: string }) {
@@ -189,22 +190,31 @@ export function Missing({ why }: { why?: string }) {
   return <div className="empty">{why ?? "Not enough matches for this yet."}</div>;
 }
 
+/** Real or luck (round 9, your pick "mark both"): bright when it's more than luck, small and grey when it could be luck, is
+ *  real but tiny, or is too early to say; point at it for what it means there. */
+export function Luck({ m }: { m?: LuckMark | null }) {
+  const t = useTheme();
+  if (!m) return null;
+  const on = under(t.win);
+  return <span className={`luck ${m.state}`} title={m.tip} style={m.state === "real" ? { background: on, color: inkOn(on) } : undefined}>{{ real: "✔ Real", luck: "could be luck", small: "real but tiny", early: "too early" }[m.state]}</span>;
+}
+
 /** Under every chart, three short lines (your choice of 14 November), small and dim like notes: What it is (what the
  *  chart draws), Who's best (the leader with their number; on a chart with no player or team at the top, the top
  *  thing, labelled for it: "Best month", "Most often"...) and What it's for. All three are written by the server. */
 /** A part's three lines (design/CHART_LINES.md) when the server keeps them beside its other fields: pass to Explain. */
-export const three = (x: { is_?: string; best?: string; best_label?: string; best_id?: string; shows?: ReactNode; for_?: ReactNode }) =>
-  ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "" });
+export const three = (x: { is_?: string; best?: string; best_label?: string; best_id?: string; shows?: ReactNode; for_?: ReactNode; luck?: LuckMark | null }) =>
+  ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "", luck: x.luck });
 
 /** A part's three lines; a "Who's best" that names one match (`best_id`) opens it when clicked. */
-export function Explain({ is_, best, best_label, best_id, shows, for_ }: { is_?: ReactNode; best?: ReactNode; best_label?: string;
-  best_id?: string; shows?: ReactNode; for_: ReactNode }) {
+export function Explain({ is_, best, best_label, best_id, shows, for_, luck }: { is_?: ReactNode; best?: ReactNode; best_label?: string;
+  best_id?: string; shows?: ReactNode; for_: ReactNode; luck?: LuckMark | null }) {
   const top = best ?? shows;
   return (
     <div className="explain">
       {is_ ? <div><b>What it is:</b> <T>{is_}</T></div> : null}
       {top ? <div><b>{best_label ?? (best != null ? "Who's best" : "What it shows")}:</b> {best != null && best_id
-        ? <MatchLink id={best_id} className="lk"><T>{top}</T></MatchLink> : <T>{top}</T>}</div> : null}
+        ? <MatchLink id={best_id} className="lk"><T>{top}</T></MatchLink> : <T>{top}</T>}<Luck m={luck} /></div> : null}
       <div><b>What it's for:</b> {for_}</div></div>
   );
 }

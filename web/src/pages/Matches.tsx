@@ -7,6 +7,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { get, type BestGames, type Finder, type MatchPage, remember } from "../api";
 import { Drop, Explain, Logo, Missing, Name, Pick, PName, Tile } from "../kit/base";
 import { MatchSummary, Scorecard } from "../kit/blocks";
+import { MatchBlameBars } from "../kit/round9";
 import { ScoreRows } from "../kit/season";
 import { BestTable, NoteBox } from "../kit/match";
 import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
@@ -14,6 +15,7 @@ import { FORMAT, fmtOf, NO_MATCHES, ord, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, poss } from "../notes/common";
+import * as N9 from "../notes/round9";
 import { T } from "../shell/names";
 
 const PAGE = 15;   // matches listed at first, and how many more each "Show more" adds
@@ -75,7 +77,7 @@ export function MatchesHome() {
             <div className="note">Both totals on one line for each match: {poss(d.scores.team)} in gold, the other side's in blue, joined in green when they won and
               red when they lost; a Test's innings each on its own line. Games shortened by rain are left out of the averages.</div>
             {d.scores.summary.lines && <Explain {...d.scores.summary.lines} />}</>
-            : <div className="plain">"Pick a team to see its totals against the other side's, match by match (each competition's averages kept apart)."</div>}
+            : <div className="plain">Pick a team to see its totals against the other side's, match by match (each competition's averages kept apart).</div>}
         </Tile>
         <Tile span={12} title={`Best games · ${d.name}${d.team !== "All teams" ? ` · ${d.team}` : ""}`} right="rated 0–10 for excitement" note={<p>The most exciting games here{d.team !== "All teams" ? ` of ${d.team}` : ""}, best first. {EXCITEMENT}</p>}>
           {best.data ? (best.data.rows.length ? <BestTable rows={best.data.rows} showSection={all || several} keep={keep} /> : <Missing why="No matches here yet." />)
@@ -164,6 +166,7 @@ export function MatchView() {
                 chapters: each stretch one side won, in its colour.</div>
               <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} best_id={d.win.best_id} for_={d.win.for_} /></>}
           </Tile>}
+          {d.blame && !d.blame.none && <Tile span={12} title="Bat or ball" right={`runs against the usual · ${d.blame.team}`} note={N9.matchBlame(d.blame)}><MatchBlameBars b={d.blame} /></Tile>}
           <Tile span={6} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
               <tbody>{d.top_scores.map((r) => (

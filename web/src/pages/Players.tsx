@@ -7,7 +7,7 @@ import { PlayersHead } from "./Stories";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type ByInnings, type DrySpell, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
-import { Drop, Explain, FormatTicks, Hero, howOf, Logo, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
+import { Drop, Explain, FormatTicks, Hero, howOf, Logo, Luck, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
 import { RingList } from "../kit/charts";
 import { MatchWinners } from "../kit/season";
@@ -16,6 +16,7 @@ import { Mark } from "../kit/myteam";
 import { AttrGrid, ScoutText } from "../kit/fm";
 import { DangerMeter, Skyline } from "../kit/playercharts";
 import { FormBars, Funnel, ImpactBars, PairedBars, RankLines, RecordTable, SplitBars } from "../kit/player";
+import { DuelBars, OwnStretch } from "../kit/round9";
 import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, rnd, fx } from "../format";
 import { useReady } from "../ready";
 import * as NP from "../notes/player";
@@ -88,7 +89,7 @@ function per<X>(list: Each<X>[] | undefined, one: X | null | undefined, draw: (x
     : e.missing ? <Tile key={e.section} span={6} title={fmtOf(e.section)}><Missing why={e.missing} /></Tile> : null);
 }
 
-const lines = (x: Lines) => ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "" });
+const lines = (x: Lines) => ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "", luck: x.luck });
 const Sp = ({ s, overall, dec = 1, unit, low }: { s: Split; overall?: number | null; dec?: number; unit?: string; low?: boolean }) =>
   <><SplitBars rows={s.rows} reference={overall} dec={dec} unit={unit} lowBetter={low} /><Explain {...lines(s)} /></>;
 const KP = ({ items, note }: { items: ([string, ReactNode] | [string, ReactNode, string | undefined])[]; note?: ReactNode }) => (
@@ -237,7 +238,7 @@ export function PlayerView() {
         {tab === "Batting" && b && <>
           <Box span={12} title="Form · every innings" right="oldest first" note={NP.formBatNote(b)}>
             <Skyline f={b.form} />
-            {b.form.tell && <div className="plain">{b.form.tell}</div>}<Explain {...lines(b.form)} /><Dry rows={b.dry} /></Box>
+            {b.form.tell && <div className="plain">{b.form.tell}</div>}<Explain {...lines(b.form)} /><Dry rows={b.dry} /><OwnStretch s={b.stretch} /></Box>
           {b.compare && <Box span={7} title={`How they compare · v ${b.compare.pool} batters here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
@@ -284,7 +285,7 @@ export function PlayerView() {
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
             <div className="note">'{cs.bar}+ scores' is how often they pass {cs.bar}, a decent score in this format. 'Single figures' is how often they're out for under 10.
               A golden duck is out first ball. '50s → 100s' is how often a fifty is turned into a hundred.</div></Box>)}
-          <Box title="Nemesis" right="bowlers who have got them out most" note={NP.nemesisNote(b.nemesis)}>{b.nemesis ? <Sp s={b.nemesis} dec={0} /> : <div className="note">No bowler has dismissed them yet.</div>}</Box>
+          <Box title="Nemesis" right="bowlers who have got them out most" note={NP.nemesisNote(b.nemesis)}>{b.nemesis ? <DuelBars s={b.nemesis} what="times they got them out" /> : <div className="note">No bowler has dismissed them yet.</div>}</Box>
           {per(b.each?.streaks, b.streaks, (x, sfx) => <Box title={`Streaks${sfx}`} right="innings in a row" note={NP.streaksNote()}><StreakTable rows={x} /><div className="note">Current = the run they're on now, counting back from their latest innings here.</div></Box>)}
           <Box title="When chasing" right="batting in the last innings" note={NP.chasingNote()}>{b.chasing ? <><Sub cols={2}>{([["Chases won", b.chasing.won_innings], ["Average in wins", f1(b.chasing.won_average)],
             ["Chases lost", b.chasing.lost_innings], ["Average in defeats", f1(b.chasing.lost_average)]] as [string, ReactNode][]).map(([k, v]) =>
@@ -302,7 +303,7 @@ export function PlayerView() {
           <Box span={12} title="Form · wickets in every innings bowled" right="oldest first" note={NP.formBowlNote(w)}><FormBars f={w.form} unit="wickets" />
             <div className="legend"><span><i style={{ background: t.led }} />wickets in each innings (green: 4 or more)</span><span><i className="ln" style={{ background: t.led }} />wickets an innings over the last {w.form.window}</span>
               <span><i className="ln" style={{ background: t.ink, opacity: 0.6 }} />over everything shown</span></div>
-            <Explain {...lines(w.form)} /><Dry rows={w.dry} /></Box>
+            <Explain {...lines(w.form)} /><Dry rows={w.dry} /><OwnStretch s={w.stretch} /></Box>
           <Box title="Season by season · wickets" note={NP.splitNote(w.seasons, "Their wickets in each season here, the latest first.")}><Sp s={w.seasons} dec={0} /></Box>
           <Box title="How they take wickets" note={NP.howOutNote(w.how_wickets, true)}>{w.how_wickets ? <><RingList items={w.how_wickets.rows.map((r, i) => [r.label, r.value ?? 0, pal[i % pal.length]!])} centre={String(w.kpis.wickets)} sub="wickets" />
             <Explain {...lines(w.how_wickets)} /></> : <div className="note">No wickets yet.</div>}</Box>
@@ -319,7 +320,7 @@ export function PlayerView() {
           {per(d.each?.bowl_innings, d.bowl_innings, (x, sfx) => <InningsTile x={x} sfx={sfx} />)}
           <Box title="Quality of wickets" right="where their victims bat" note={NP.qualityNote(w.quality)}>{w.quality ? <Sp s={w.quality} dec={0} /> : <div className="note">No wickets yet.</div>}</Box>
           {w.breakers && <Box title="Partnership breaker" right={`stands of 50+ ended`} note={NP.breakersNote()}><div className="plain">{w.breakers.text}</div><Explain shows="" for_={w.breakers.for_} /></Box>}
-          <Box title="Bunnies" right="batters they have got out most" note={NP.bunniesNote(w.bunnies)}>{w.bunnies ? <Sp s={w.bunnies} dec={0} /> : <div className="note">No wickets yet.</div>}</Box>
+          <Box title="Bunnies" right="batters they have got out most" note={NP.bunniesNote(w.bunnies)}>{w.bunnies ? <DuelBars s={w.bunnies} what="times they got them out" /> : <div className="note">No wickets yet.</div>}</Box>
           {per(w.each?.streaks, w.streaks, (x, sfx) => <Box span={12} title={`Streaks${sfx}`} right="innings bowled in a row" note={NP.streaksNote(true)}><StreakTable rows={x} /></Box>)}
           {w.splits.rows.map((s) => <Box key={s.title} title={`${s.title} · economy`} note={NP.splitNote(s, `Their economy (runs per over) ${s.title ? s.title[0]!.toLowerCase() + s.title.slice(1) : ""}: lower is better here, so a bar short of the dashed line is better than usual.`)}><Sp s={s} overall={w.splits.overall} dec={2} low /></Box>)}
         </>}
@@ -438,7 +439,7 @@ function InningsTile({ x, sfx = "" }: { x: ByInnings; sfx?: string }) {
           {v.total && <tr className="tot" data-parts={v.total_parts ? JSON.stringify(v.total_parts) : undefined}><td><Name p="All" px={19} /></td>{v.cols.map((c) => <Cell key={c.k} c={c} v={v.total![c.k]} />)}</tr>}</tbody></table>
       {x.note && v.key !== "normal" && <div className="note">{x.note}</div>}
       {v.verdict && <div className="plain"><b>{v.verdict}</b></div>}
-      <Explain shows={v.shows} for_={v.for_} />
+      <Explain shows={<>{v.shows}{(v.lucks ?? []).map((l) => <span key={l.what} style={{ whiteSpace: "nowrap" }}> · {l.what}:<Luck m={l} /></span>)}</>} for_={v.for_} />
       {x.rule && <div className="note">{x.rule}</div>}
     </Tile>
   );
@@ -498,7 +499,7 @@ function CountriesTile({ d, kind }: { d: PlayerPage; kind: "bat" | "bowl" }) {
   const cols = kind === "bat" ? BAT_COLS : BOWL_COLS;
   const kept = t ? t.rows.map((_, i) => i).filter((i) => { const r = t.rows[i]!; return kind === "bat" ? Number(r[2] ?? 0) > 0 || r[3] !== "–" : Number(r[5] ?? 0) > 0 || r[7] !== "–"; }) : [];
   const grid = t ? { ...t, cols: cols.map((i) => t.cols[i]!), rows: kept.map((k) => cols.map((i) => t.rows[k]![i]!)),
-    num: cols.slice(1).map((_, i) => i + 1), parts: kept.map((k) => t.parts?.[k] ?? null) } : null;
+    num: cols.slice(1).map((_, i) => i + 1), parts: kept.map((k) => t.parts?.[k] ?? null), luck: kept.map((k) => t.lucks?.[kind]?.[k] ?? null) } : null;
   return (
     <Tile span={12} title={`🏟️ ${kind === "bat" ? "Batting" : "Bowling"} ${t?.nation === false ? "ground by ground" : "country by country"}`} right={`${p.label} · every season`} note={NP.countriesNote()}>
       <FormatTicks all={d.sections} on={p.on} set={p.setOn} />

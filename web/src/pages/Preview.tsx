@@ -15,7 +15,7 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
 import { TEAM_PAGES } from "./Teams";
-import { MatchPlan, Titled } from "./MatchPlan";
+import { MatchPlan, SuggestedXI, Titled } from "./MatchPlan";
 
 const WHERE = ["Home", "Away", "Neutral"];
 
@@ -197,13 +197,13 @@ export function Preview() {
             </>}
             {d.tab === "Side by side" && <Tile span={12} title={b.sbs?.title ?? "Side by side"} note={NP.sbs(b)}>
               {b.sbs ? <><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.sbs.right}</div><Grid t={b.sbs} /><div className="note">{b.sbs.note}</div></> : <Missing why={m.sbs} />}</Tile>}
-            {d.tab === "Your best XI v them" && <Tile span={12} title={b.xi?.title ?? "Your squad against them"} note={NP.xi(b)}>
+            {d.tab === "Your best XI v them" && <>{me && b.suggested !== undefined && <SuggestedXI b={b} me={me} opp={d.opp} w={w} keep={keep} />}<Tile span={12} title={b.xi?.title ?? "Your squad against them"} note={NP.xi(b)}>
               {!b.xi ? <Missing why={m.xi} /> : b.xi.none ? <div className="plain"><T>{b.xi.none}</T></div> : <>
                 <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.xi.right[0]!.toUpperCase() + b.xi.right.slice(1)}</div>
                 <div className="k3">Batting</div>{b.xi.bat && <Grid t={b.xi.bat} />}
                 <div className="k3" style={{ marginTop: 14 }}>Bowling</div>{b.xi.bowl && <Grid t={b.xi.bowl} />}
                 {b.xi.lines.map((l) => <div key={l} className="plain"><T>{l}</T></div>)}
-                <div className="note">{b.xi.note}</div></>}</Tile>}
+                <div className="note">{b.xi.note}</div></>}</Tile></>}
           </>}
         </>}
       </div>

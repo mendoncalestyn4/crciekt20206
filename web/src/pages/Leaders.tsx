@@ -9,11 +9,13 @@ import { Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile } from "../k
 import { Podium, RankRaceChart } from "../kit/leadercharts";
 import { DotSpread, PaceBars, RankBars, RecordSteps, TimeLines } from "../kit/leaders";
 import { BestTable } from "../kit/match";
+import { GreatRace, Stretches } from "../kit/round9";
 import { StrengthPanel, Streaks } from "../kit/season";
 import { SignedBars } from "../kit/teams";
 import { Grid } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NL from "../notes/leaders";
+import * as N9 from "../notes/round9";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 
@@ -143,7 +145,7 @@ export function StatByStat() {
   );
 }
 
-const REC_KEYS = ["section", "season", "top", "team", "record"];
+const REC_KEYS = ["section", "season", "top", "team", "record", "long", "of"];
 
 /** Records (stage 3): the record books for the competitions picked, the best stand for each wicket, the best games
  *  ever, one team's streaks and every team's longest runs, and the record timeline. */
@@ -161,7 +163,7 @@ export function Records() {
   const set = (changes: Record<string, string>) => {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
-    if ("section" in changes) Object.assign(next, { season: "", team: "", record: "" });
+    if ("section" in changes) Object.assign(next, { season: "", team: "", record: "", long: "", of: "" });
     if (nation) next.nation = nation;
     go(`/leaders/records?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -198,6 +200,12 @@ export function Records() {
           {d.races.rows.length ? d.races.rows.map((r) => <RaceRow key={`${r.section}|${r.what}|${r.landmark}`} r={r} several={d.ticked.length > 1} />)
             : <div className="plain">{d.races.none}</div>}</Tile>}
         {(d.groups ?? []).map((g) => <RecordGroup key={g.group} g={g} keep={keep} where={d.where} />)}
+        {/* round 9 (your pick N10) */}
+        {d.stretches && <Tile span={12} title="Best stretches ever" right={`the best ${d.stretches.n} innings in a row`} note={N9.stretches(d.stretches)}>
+          <div className="drops">
+            <Pick label="Innings in a row" value={String(d.stretches.n)} options={d.stretches.lengths.map(String)} set={(v) => set({ long: v })} />
+            <Pick label="Who" value={d.stretches.team} options={d.stretches.teams} set={(v) => set({ of: v === d.stretches!.teams[0] ? "" : v })} /></div>
+          <Stretches s={d.stretches} /></Tile>}
         {d.stands && d.stands.length > 0 && <Tile span={12} title="The best stand for each wicket" right="click a wicket for its top 5" note={NL.stands(d)}>
           <div className="scrollx"><table className="c"><thead><tr><th>Wicket</th><th className="r">Stand</th><th>Batters</th><th>Team</th><th>Against</th><th>Date</th><th /></tr></thead>
             <tbody>{d.stands.flatMap((w) => w.rows.filter((_, i) => i === 0 || open.has(w.wicket)).map((r, i) => (
@@ -262,7 +270,8 @@ export function Rankings() {
   const set = (changes: Record<string, string>) => {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
-    if ("section" in changes || "what" in changes) Object.assign(next, { players: "", teams: "", team: "" });
+    if ("section" in changes || "what" in changes) Object.assign(next, { players: "", teams: "" });
+    if ("section" in changes || "tab" in changes || ("what" in changes && !want.tab!.startsWith("The great"))) next.team = "";   // (the race keeps its team from runs to wickets)
     if ("section" in changes || "seasons" in changes) next.date = "";   // (a date belongs to the seasons it was picked in)
     if ("section" in changes) next.seasons = "";
     if (nation) next.nation = nation;
@@ -274,7 +283,8 @@ export function Rankings() {
   if (!q.data) return <>{head}<div className="empty">Ranking everyone…</div></>;
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
-  const one = d.tab === d.tabs[1] || d.tab === d.tabs[2];
+  const race = d.tab === "The great race";
+  const one = d.tab === d.tabs[1] || d.tab === d.tabs[2] || race;
   const comps = d.choices.map((c) => c.section);
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const join = (v: string[]) => v.join("|");
@@ -289,7 +299,9 @@ export function Rankings() {
           <div className="drops">
             {one ? <Pick label="Competition" value={d.ticked[0]!} options={comps.map((c) => ({ v: c, label: c, note: note(c) }))} set={(v) => set({ section: v })} />
               : <Drop label="Competition" all={comps} on={d.ticked} set={(v) => set({ section: join(v) })} keepOne note={note} />}
-            {d.tab !== d.tabs[2] && d.tab !== d.tabs[3] && <Pick label="Ranking" value={d.what} options={d.kinds.map((k) => ({ v: k.id, label: k.label }))} set={(v) => set({ what: v })} />}
+            {race && d.race9 && <><Pick label="The most" value={d.race9.what} options={[{ v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" }]} set={(v) => set({ what: v === "wickets" ? "bowling" : "" })} />
+              <Pick label="For" value={d.race9.team} options={d.race9.teams} set={(v) => set({ team: v === d.race9!.teams[0] ? "" : v })} /></>}
+            {!race && d.tab !== d.tabs[2] && d.tab !== d.tabs[3] && <Pick label="Ranking" value={d.what} options={d.kinds.map((k) => ({ v: k.id, label: k.label }))} set={(v) => set({ what: v })} />}
             {d.tab === d.tabs[1] && d.players && <Drop label="Players to draw" all={d.players} on={d.picked ?? []} set={(v) => set({ players: join(v) })} none="The top five now" />}
             {d.tab === d.tabs[2] && d.teams && <Drop label="Teams to draw" all={d.teams} on={d.picked ?? []} set={(v) => set({ teams: join(v) })} none="The top four" />}
             {d.tab === d.tabs[3] && d.seasons && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ seasons: join(v) })} none="All seasons" />}
@@ -359,6 +371,8 @@ export function Rankings() {
             <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
           {d.table && <Tile span={7} title="Every team by runs and wickets" note={NL.totals(d)}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</Tile>}
         </>}
+        {race && d.race9 && <Tile span={12} title={`The great race · ${d.race9.what} in ${d.ticked[0]}${d.race9.team === d.race9.teams[0] ? "" : ` for ${d.race9.team}`}`} right={`${d.race9.by} by ${d.race9.by}`} note={N9.race(d.race9)}>
+          <GreatRace r={d.race9} /></Tile>}
       </div>
     </>
   );
