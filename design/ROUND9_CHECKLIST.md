@@ -121,6 +121,16 @@ guess on a new career; its own tests, a check for its whole kind of mistake, a l
 - [ ] Clutch, Bouncing back, Carried the team and the best rescue innings in the same place, nothing lost, old addresses still
       opening.
 
+## The formats rule, on the whole site (the owner, 23 December, 9:30: "All these ideas come together overall and can be changed for just one format too right or combine 2 together? I want that logic everywhere in the site", "after all this just check the standing rule of the formats we made")
+- [ ] Every chart and table, old and new, has the same picker: Overall (every format together), one format, or any ticked
+      together. A list of every page and tile with what each can do now, then the missing ones built.
+- [ ] Each format compared with its own usual first, then added up fairly (never a Test average mixed raw with a T20 one).
+- [ ] One at a time only where mixing would be wrong: points tables, brackets, the title and WTC races, team ratings, planning
+      one match (XI lab, match plan, score to aim for). Each says so in a line.
+- [ ] A test that opens every page Overall, on one format and on two together, and one that no page is without the picker
+      unless it's on the list above.
+- [ ] Every redesigned chart (16 to 55) built with it.
+
 ## At the end
 - [ ] Every new number counted again another way; the ideas' "on your save" numbers found again.
 - [ ] Every page on the owner's save, several teams (national, franchise, domestic), all four sizes, light and dark.

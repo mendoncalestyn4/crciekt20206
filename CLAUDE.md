@@ -83,6 +83,11 @@ Read these at the start of every session. They come from the owner and hold unti
   pages open on one format; comparisons with the average use each format's own average, combined fairly. Pages where
   combining has no meaning stay one at a time: points tables, title race, brackets, WTC, team ratings (Elo), score
   to aim for, the season calendar's competition views.
+- **Overall, one format, or any together, everywhere** (23 December, the owner: "All these ideas come together overall and
+  can be changed for just one format too right or combine 2 together? I want that logic everywhere in the site"): every
+  chart and table, old and new, can be seen for every format together ("Overall"), for one, or for any ticked together,
+  with the same picker; each format is compared with its own usual and then added up fairly. Only what would be wrong
+  mixed stays one at a time: points tables, brackets, the title and WTC races, team ratings, and planning one match.
 - No fielding anywhere on the new site (14 November): no catches, stumpings or run-out credits shown, and none in any
   calculation (marks, impact, MVP points); only who keeps wicket is worked out quietly. A name playing for two teams in
   the same competition and season is split automatically (listed on Data check, can be undone).
