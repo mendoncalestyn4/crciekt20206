@@ -69,6 +69,12 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 33 | Against the average team | **33E** England against the average side · **33F** Seven ladders · **33G** Strong, middling, weak · **33H** The same seven, in every format |
 | 36 | Every player's contribution | **36D** What each one was worth · **36E** Who turns up when England win · **36F** Carried it, helped, hardly seen · **36G** The team photo |
 | 37 | How they play, and discipline | **37E** The identity card · **37F** One side, three styles · **37G** More or less than the others · **37H** Runs given away for free |
+| 35 | Partnership for each wicket | **35E** The innings, stand by stand · **35F** Stand by stand, in every format |
+| 39 | Runs against balls, wickets against balls | **39D** Bat against bat, ball against ball · **39E** The two honours boards |
+| 40 | Every batter, every bowler | **40D** The best and the worst, with bat and ball · **40E** Bat and ball added up |
+| 41 | In form, and the weak spot | **41D** The team talk, with the figures on the board |
+| 42 | The season calendar | **42E** The season calendar, remade · **42F** The wall planner |
+| 44 | Your season, wrapped | **44D** The poster · **44E** The poster, all three formats |
 | 46 | Where everyone sits | **46D** How many, and how good · **46E** Four boxes · **46F** Runs from every innings · **46G** Everybody on one line |
 
 ## The owner's picks (23 December, 10:45 IST, word for word)
@@ -87,6 +93,8 @@ Drawn by `js/p*.js`, with the original sent first each time.
 55 better ideas"
 
 13:25 IST: "22 a the older one"
+
+13:50 IST: "35 e / 39 d and e / 40 d and e"
 
 (34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
 
@@ -111,16 +119,16 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 32 | better ideas | | 32E to 32H sent, waiting for the owner |
 | 33 | better | | 33E to 33H sent, waiting for the owner |
 | 34 | 34B What should have happened, and what did | | to build |
-| 35 | 35B An average innings, stand by stand, made better | | to redraw |
+| 35 | 35E The innings, stand by stand | | to build |
 | 36 | better | | 36D to 36G sent, waiting for the owner |
 | 37 | better | | 37E to 37H sent, waiting for the owner |
 | 38 | 38C Bat or bowl? Format by format | | to build |
-| 39 | 39A Two batting orders, bat against bat, a bit better | | to redraw |
-| 40 | 40A The best and the worst of both, a bit better | | to redraw |
-| 41 | 41C The team talk, with the original (in form, and the weak spot) in it | | to redraw |
-| 42 | the original, remade | | to redraw |
+| 39 | 39D Bat against bat, ball against ball and 39E The two honours boards, both | | to build |
+| 40 | 40D The best and the worst, with bat and ball and 40E Bat and ball added up, both (batters against the usual one in the same place) | | to build |
+| 41 | 41C The team talk, with the original (in form, and the weak spot) in it | | 41D sent, waiting for the owner |
+| 42 | the original, remade | | 42E and 42F sent, waiting for the owner |
 | 43 | 43B The series in three scenes | | to build |
-| 44 | 44A The poster, a bit better | | to redraw |
+| 44 | 44A The poster, a bit better | | 44D and 44E sent, waiting for the owner |
 | 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | to build |
 | 46 | better, simple | | 46D to 46G sent, waiting for the owner |
 | 47 | 47A Who held the throne | | to build |
