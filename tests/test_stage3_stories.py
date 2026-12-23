@@ -42,13 +42,15 @@ def ids_of(c, secs, season=""):
     return list((m[m.season.astype(str) == season] if season else m).match_id)
 
 
-def test_fifteen_tabs_in_order(career):
+def test_the_tabs_in_order(career):
     d = page(career)
-    assert d["tabs"] == ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", "Carried the team",
+    assert d["tabs"] == ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat",
+                         # (round 9, B11: Clutch, Carried the team, Bouncing back and the rescue acts are one tab)
+                         "Under pressure",
                          "Quirks", "After a hundred", "Pairs", "Player of the Series", "Upsets", "Fastest to", "Match impact",
-                         "Badges", "Batter v bowler", "Clutch", "Partnership breakers",
+                         "Badges", "Batter v bowler", "Partnership breakers",
                          # (your requests of 1 December: plan section 24)
-                         "Bouncing back", "Series starters", "Settling in", "Early and late",
+                         "Series starters", "Settling in", "Early and late",
                          # (round 8, idea 7: 18 December)
                          "Debut classes"]
     order = [x["section"] for x in choices(career)]
@@ -68,9 +70,18 @@ def test_heroes_in_defeat_counted_again(career):
         assert row[2].split(" ")[0].rstrip("*") == str(int(b.runs.iloc[0]))
 
 
+@pytest.mark.parametrize("old, part", [("Clutch", "clutch"), ("Carried the team", "carried"), ("Bouncing back", "bounce")])
+def test_an_old_address_opens_under_pressure_at_that_part(league, old, part):
+    """Three tabs became one (round 9, B11): their addresses still open, at their own part, with nothing of it lost."""
+    d = page(league, tab=old, section=league.matches.section.iloc[0])
+    assert d["tab"] == "Under pressure" and d["at"] == part and d[part]
+    assert page(league, tab="Under pressure", section=league.matches.section.iloc[0])["at"] == ""
+
+
 def test_one_man_shows_counted_again(league):
     sec = league.matches.section.iloc[0]
-    d = page(league, tab="Carried the team", section=sec)
+    d = page(league, tab="Under pressure", section=sec)["carried"]
+    assert d["one"]["rows"]
     for row, mid in zip(d["one"]["rows"][:8], d["one"]["links"][:8]):
         b = league.batting[(league.batting.match_id == mid) & (league.batting.player == row[1])].iloc[0]
         inn = league.innings[(league.innings.match_id == mid) & (league.innings.team == b.team) & (league.innings.innings_no == b.innings_no)].iloc[0]

@@ -289,7 +289,7 @@ def test_chance_before_a_match_is_the_sites_chance_from_the_matches_before_it(le
         part = Career.build("Part", [(n, t.encode() if isinstance(t, str) else t) for n, t in files if n in before])
         part.count_fielding = False
         ids = part.matches[part.matches.section == r.section].match_id
-        p = WP.predict(part, ids, team, r.opponent, r.venue)
+        p = WP.predict(part, ids, team, r.opponent, r.venue, elevens=False)      # (the record is from before the elevens are weighed in)
         assert abs(p["win"] - r.win) < 1e-6 and abs(p["lose"] - r.lose) < 1e-6, (k, p, r)
         checked += 1
     assert checked == 3

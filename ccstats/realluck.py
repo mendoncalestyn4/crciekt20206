@@ -29,6 +29,9 @@ SURE = 0.95          # chances in favour before a mark says real
 MIN_THERE = 8        # innings in it (and outside it) before anything is said
 REGULAR = 30         # innings to be one of the players the competition is judged by
 MIN_PLAYERS = 12     # of them, with enough both ways, before the competition can say how much players differ
+CROWD = 1.5          # what a split does to everybody is looked at for a hundred splits at once, and called better or worse only after
+#                      looking: it has to be half as far again beyond chance (2.5 standard errors) before a mark says real. (Found
+#                      by dealing innings out at random, 23 December: in one made-up competition in ten, everybody was "real".)
 MATTERS = {"bat": 0.05, "bowl": 0.02}      # a gap to expect of 5% of their average (2% of their economy) is worth a mark
 REAL, LUCK, SMALL, EARLY = "real", "luck", "small", "early"
 
@@ -97,7 +100,7 @@ def judge(t: dict, player: str, group, n_in: int, w_in: float, s_in: float, n_al
     own = keep * (d - mu)                                    # the player's own part, as far as it can be believed
     var = keep * v
     expect = own if against_all else mu + own
-    spread = sqrt(var + (0.0 if against_all else ((1 - keep) * se) ** 2))
+    spread = sqrt(var + (0.0 if against_all else (CROWD * (1 - keep) * se) ** 2))
     p = _phi(expect / spread) if spread > 0 else (0.5 if expect == 0 else float(expect > 0))
     p = p if better else 1 - p
     return dict(state=LUCK if p < SURE else REAL if abs(expect) >= least else SMALL, sure=100 * p, gap=d, expect=mu + own, all=mu, n=n_in)
@@ -151,7 +154,7 @@ def duels(career, ids, batters=None, like: dict | None = None) -> dict:
 def _duels(career, ids, batters=None) -> dict:
     ids = set(ids)
     sec = career.matches.set_index("match_id").section
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat][["match_id", "innings_no", "player", "bowler", "out", "position"]]
+    b = every = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat][["match_id", "innings_no", "player", "bowler", "out", "position"]]
     if batters is not None:
         b = b[b.player.isin(set(batters))]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)][["match_id", "innings_no", "player", "balls", "wickets"]]
@@ -166,7 +169,14 @@ def _duels(career, ids, batters=None) -> dict:
     w["e"] = w.balls * w.rate
     j = b.merge(w.rename(columns={"player": "bw"})[["match_id", "innings_no", "bw", "e"]], on=["match_id", "innings_no"])
     j["hit"] = (j.bowler == j.bw) & j.out.astype(bool)
-    # how easily each batter gets out to bowlers, whoever they are (settled: five times at the usual)
+    # A bowler's wickets that day are shared by everybody who batted: how many of them the usual batter's wicket is (about one
+    # in nine), from every batter here, then how easily this one gets out to bowlers, settled by five times out at the usual.
+    # (23 December: settled towards the whole of the bowler's day instead, a batter with ten innings was expected to be out
+    # half as often again as they should be.)
+    at = ["match_id", "innings_no"]
+    due = float((w.groupby(at).e.sum() * every.groupby(at).size()).sum())
+    share = len(every[every.out.astype(bool)].merge(w[[*at, "player"]].rename(columns={"player": "bowler"}), on=[*at, "bowler"])) / due if due else 0.0
+    j["e"] *= share
     per = j.groupby("player").agg(h=("hit", "sum"), e=("e", "sum"))
     j["e"] *= j.player.map((per.h + 5) / (per.e + 5))
     g = j.groupby(["player", "bw"]).agg(met=("hit", "size"), h=("hit", "sum"), e=("e", "sum"))

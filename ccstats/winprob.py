@@ -493,7 +493,7 @@ def chances_before(career, team: str) -> pd.DataFrame:
                 outcome = row.outcome.iloc[0] if len(row) else ""
                 # (weighed as it would have been then: from the games before this one only)
                 c = _chance(career, earlier, g, ra, rb, team, opp, venue, chance_scale(career, sec, before=r.date)["scale"],
-                            nudge_trust(career, sec, before=pd.Timestamp(year=r.date.year, month=1, day=1)))
+                            nudge_trust(career, sec, before=r.date))
                 rows.append(dict(match_id=r.match_id, date=r.date, format=r.format, section=sec, opponent=opp,
                                  venue=venue, win=c["win"], draw=c["draw"], lose=c["lose"], outcome=outcome))
         cols = ["match_id", "date", "format", "section", "opponent", "venue", "win", "draw", "lose", "outcome"]

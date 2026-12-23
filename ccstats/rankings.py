@@ -274,6 +274,7 @@ MET_STEP, MET_CAP, MET_MIN = 0.1, 0.05, 3   # all the past meetings won rather t
 GROUND_CAP = 0.06                      # home ground: half of how far home sides are from winning every other game; at most
 TRUST_GRID = np.round(np.arange(0.0, 1.5001, 0.05), 2)
 TRUST_LEAST = 0.05                     # less than this of a nudge is nothing
+TRUST_EVERY = CAL_MIN                  # games of a kind of cricket between one learning of it and the next
 TRUST_PULL = 0.5                       # how far from nothing a nudge's trust may well be before its games are looked at
 
 
@@ -360,21 +361,30 @@ def nudge_trust(career, section: str, before=None) -> dict:
     """How far form, head to head and home ground are trusted beside the ratings here: {form, met, ground: 0 (nothing) to 1 (the
     full nudge) or a little more, games, basis}. Fitted like chance_scale, on the games with a winner in this career: the
     competition's own leaning on its kind's, or its kind's while it has fewer than CAL_MIN, or nothing at all while they have
-    too few as well ("few"). `before`: from the games before that date only."""
+    too few as well ("few"). `before`: from the games before that date only.
+
+    Learnt again after every TRUST_EVERY games of its kind of cricket, not after each one: so the chance "as it stood before a
+    match" is the very number the site gave then, for every match of a career, without learning it a thousand times over."""
     from .keep import on_career
-    cut = None if before is None else pd.Timestamp(before).normalize()
+    kind = kind_of_section(career, section)
+    kinds = _section_kinds(career)
+    secs = [s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section]
+
+    def pooled():
+        parts = [x.assign(own=s_ == section) for s_ in secs if len(x := _nudge_games(career, s_))]
+        g = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["date", "gap", *NUDGES, "won", "own"])
+        return g, np.sort(g.date.to_numpy())
+    every, days = on_career(career, ("nudge_pool", section), pooled)
+    n = len(days) if before is None else int(np.searchsorted(days, np.datetime64(pd.Timestamp(before).normalize()), side="left"))
+    learnt = n - n % TRUST_EVERY
+    if not learnt:
+        return dict(zip(NUDGES, (0.0,) * len(NUDGES)), games=n, basis="few")
+    last = pd.Timestamp(days[learnt - 1])             # (the day of the last game learnt from, every game of that day with it)
 
     def make():
-        kind = kind_of_section(career, section)
-        kinds = _section_kinds(career)
-
-        def games(secs):
-            parts = [x for x in (_nudge_games(career, s_) for s_ in secs) if len(x)]
-            g = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["date", "gap", *NUDGES, "won"])
-            return g if cut is None else g[g.date < cut]
-        own = games([section])
-        pool = games([s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section])
-        scale = chance_scale(career, section, before=before)["scale"]
+        pool = every[every.date <= last]
+        own = pool[pool.own.astype(bool)]
+        scale = chance_scale(career, section, before=last + pd.Timedelta(days=1))["scale"]
         if len(own) >= CAL_MIN:
             k = _fit_trust(own, scale)
             if len(pool) > len(own):
@@ -386,7 +396,7 @@ def nudge_trust(career, section: str, before=None) -> dict:
             k, basis = np.zeros(len(NUDGES)), "few"
         # (under a twentieth of its weight a step says "not counted": then it isn't)
         return dict(zip(NUDGES, (round(float(v), 2) if v >= TRUST_LEAST else 0.0 for v in k)), games=int(len(own if basis == "own" else pool)), basis=basis)
-    return on_career(career, ("nudge_trust", section, cut), make)
+    return on_career(career, ("nudge_trust", section, str(last.date())), make)
 
 
 def trust_said(trust: float, basis: str = "own") -> str:
