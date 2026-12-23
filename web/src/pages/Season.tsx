@@ -7,7 +7,7 @@ import { Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { f0, ord, plural } from "../format";
 import { MonthGrid } from "../kit/calendar";
 import { TugOfWar } from "../kit/charts";
-import { Grid } from "../kit/teams";
+import { Grid, WordIn } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -37,6 +37,7 @@ export function Season() {
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Laying out the season…</div></>;
   const d = q.data, cal = d.calendar, sr = d.series, pr = d.progress;
+  const stages = pr?.rows?.map((r) => r.stage ?? "") ?? [], tops = pr?.rows?.map((r) => r.leader ?? "") ?? [];
   return (
     <>
       {head}
@@ -90,7 +91,7 @@ export function Season() {
                 <tr key={r.name}><td><Link className="lk" to={`/seasons?event=${encodeURIComponent(r.event)}&season=${encodeURIComponent(r.season)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>{r.name}</Link></td>
                   <td><span className="why">{r.played}</span></td>
                   {pr.rows.some((x) => x.pct != null) && <td>{r.pct != null && <div className="prog" title={`${Math.round(r.pct)}%`}><i style={{ width: `${r.pct}%` }} /></div>}</td>}
-                  <td><span className="why">{r.stage}</span></td><td><span className="why">{r.leader}</span></td></tr>))}</tbody></table></div>
+                  <td><WordIn v={r.stage} all={stages} /></td><td><WordIn v={r.leader} all={tops} /></td></tr>))}</tbody></table></div>
             {pr.note && <div className="note">{pr.note}</div>}
           </Tile>)}
         </>}

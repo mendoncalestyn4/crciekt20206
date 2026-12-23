@@ -11,7 +11,7 @@ export const band = (v: number) => (v >= 16 ? "a4" : v >= 11 ? "a3" : v >= 6 ? "
 
 export function AttrRow({ a }: { a: Attr }) {
   return <div className="attr" title={a.text}><span className="an">{a.name}</span>
-    <span className={`av ${a.score == null ? "" : band(a.score)}`}>{a.score ?? "–"}</span><span className="how">{a.text}</span></div>;
+    <span className={`atv ${a.score == null ? "" : band(a.score)}`}>{a.score ?? "–"}</span><span className="how">{a.text}</span></div>;
 }
 
 /** The attributes for the jobs shown (`show`: a bowler's bowling, a batter's batting, an all-rounder's both), and the
@@ -46,10 +46,10 @@ export function ScoutText({ r }: { r: ScoutReport }) {
 export function DepthRow({ p }: { p: DepthPlayer }) {
   return (
     <div className={`drow ${p.starts ? "st" : ""}`}>
-      <span className={`av ${p.rating == null ? "" : band(rnd(p.rating))}`} title={p.rating == null ? "Not enough cricket here yet for a rating" : `Rating ${p.rating} out of 20`}>
+      <span className={`atv ${p.rating == null ? "" : band(rnd(p.rating))}`} title={p.rating == null ? "Not enough cricket here yet for a rating" : `Rating ${p.rating} out of 20`}>
         {p.rating == null ? "–" : rnd(p.rating)}</span>
       <PName p={p.player} px={19} />
-      <span className="dm">{p.marks.map((m, i) => <Mark key={i} v={m} />)}</span>
+      <span className="dmk">{p.marks.map((m, i) => <Mark key={i} v={m} />)}</span>
     </div>);
 }
 

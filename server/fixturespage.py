@@ -471,7 +471,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
         x = dict(name=name, record=f"{tu['won']}–{tu['lost']} from {tu['played']} game{'s' if tu['played'] != 1 else ''}",
                  next=(f"next: {tu['next_stage']}" + (f" v {tu['next_opponent']}" if tu["next_opponent"] else ""))
                  if tu["next_stage"] else "")
-        path = PLN.tournament_path(career, team, tu["event"], tu["season"], known=AH.known_games(career, AH.of(career, tracked), tu["event"]))
+        path = PLN.tournament_path(career, team, tu["event"], tu["season"], known=AH.known_games(career, AH.of(career, tracked), tu["event"], tu["season"]))
         if path:
             x["path"] = _path_text(team, path)
         elif tu["next_stage"]:

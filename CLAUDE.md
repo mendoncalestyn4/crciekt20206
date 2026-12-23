@@ -114,6 +114,11 @@ Read these at the start of every session. They come from the owner and hold unti
 - **Logos and names in straight lines** (23 December, about 18:15 IST, the owner: "the logos and the country name aren't aligned", "Allign it straight check each
   single page"): down every table and every list the logos stand in one straight line and the names beside them all start at the same place
   (`kit/even.tsx`; checked on every page by `tests/align_rules.js`). The column stays centred under its heading.
+- **Nothing half empty, nothing too big or too small** (23 December, about 18:45 IST, the owner: "too much space too big and fix it", "If logos
+  seem too small make them big , of they are too big make them small every page"): a page's boxes fit together like bricks (`web/src/bricks.ts`),
+  long lists start short with a "Show all" button (`useCut` in `kit/base.tsx`), logos have one size for each kind of place (`kit/sizes.ts`), a
+  column of names starts at one place (`Even`, `TeamIn`, `WordIn`), a mark (⭐, 👻) goes after a name, never before it. Checked on every page by
+  `tests/layout_rules.js` and `tests/align_rules.js`.
 - No fielding anywhere on the new site (14 November): no catches, stumpings or run-out credits shown, and none in any
   calculation (marks, impact, MVP points); only who keeps wicket is worked out quietly. A name playing for two teams in
   the same competition and season is split automatically (listed on Data check, can be undone).

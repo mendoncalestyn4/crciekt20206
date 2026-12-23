@@ -62,7 +62,7 @@ export function Stories() {
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab;
   const none = (why?: string) => <div className="plain">{why ?? "Nothing yet."}</div>;
-  const bvb = tab === "Batter v bowler";
+  const bvb = tab === "Batter v bowler", two = d.two_innings;
   return (
     <>
       {head}
@@ -101,9 +101,9 @@ export function Stories() {
         {tab === "Under pressure" && <Pressure d={d} none={none} />}
 
         {tab === "Quirks" && <>
-          <Tile span={4} title="Nervous nineties" right="out for 90-99" note={NS.table(NS.WHAT.nineties, d.nineties)}>{d.nineties ? <Grid t={d.nineties} /> : none("Nobody yet.")}</Tile>
-          <Tile span={4} title="Pairs" right="0 twice in a match" note={NS.table(NS.WHAT.pairs, d.pairs, { Pairs: "matches out for 0 twice" })}>{d.pairs ? <Grid t={d.pairs} /> : none("Nobody yet (only possible in two-innings matches).")}</Tile>
-          <Tile span={4} title="Not out" right="most unbeaten" note={NS.table(NS.WHAT.notOuts, d.not_outs, { "%": "the share of their innings unbeaten" })}>{d.not_outs ? <Grid t={d.not_outs} /> : none("Nobody yet.")}</Tile>
+          <Tile span={two ? 4 : 6} title="Nervous nineties" right="out for 90-99" note={NS.table(NS.WHAT.nineties, d.nineties)}>{d.nineties ? <Grid t={d.nineties} /> : none("Nobody yet.")}</Tile>
+          {two && <Tile span={4} title="Pairs" right="0 twice in a match" note={NS.table(NS.WHAT.pairs, d.pairs, { Pairs: "matches out for 0 twice" })}>{d.pairs ? <Grid t={d.pairs} /> : none("Nobody yet.")}</Tile>}
+          <Tile span={two ? 4 : 6} title="Not out" right="most unbeaten" note={NS.table(NS.WHAT.notOuts, d.not_outs, { "%": "the share of their innings unbeaten" })}>{d.not_outs ? <Grid t={d.not_outs} /> : none("Nobody yet.")}</Tile>
         </>}
 
         {tab === "After a hundred" && <Tile span={12} title="The innings after a hundred" right="do they kick on or come back down?" note={NS.table(NS.WHAT.after, d.after, { "Next innings": "their score in the innings after each hundred", "Avg overall": "their batting average in every innings here" })}>{d.after ? <Grid t={d.after} /> : none(d.after_none)}</Tile>}
@@ -143,8 +143,8 @@ export function Stories() {
         {tab === "Badges" && <>
           <Tile span={7} title={`Badges earned in ${d.sec}`} right="newest first" note={NS.table(NS.WHAT.badges, d.badges, undefined, d.badge_note)}>{d.badges ? <Grid t={d.badges} /> : none(d.badges_none)}</Tile>
           <Tile span={5} title="How common each badge is here" note={NS.table(NS.WHAT.common, d.common, undefined, d.badge_note)}>{d.common && <Grid t={d.common} />}
-            <div className="note">{d.badge_note}</div>
-            {d.team_badges?.map((x) => <div key={x} className="plain" style={{ marginTop: 8 }}><T>{x}</T></div>)}</Tile>
+            <div className="note">{d.badge_note}</div></Tile>
+          {d.team_badges && <Tile span={12} title="Titles and clean sweeps" right="your teams, newest first" note={NS.table(NS.WHAT.titles, d.team_badges)}><Grid t={d.team_badges} /></Tile>}
         </>}
 
         {bvb && <Tile span={12} title={d.batter && d.bowler ? `${d.batter} v ${d.bowler}` : d.one_title ?? "Batter v bowler"} right={d.where} note={d.kpis ? NS.bvbBoth(d) : d.one ? NS.table(NS.WHAT.bvbOne, d.one) : undefined}>

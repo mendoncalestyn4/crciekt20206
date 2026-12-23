@@ -49,7 +49,7 @@ function Battery({ f }: { f: NonNullable<MyTeam["forms"]>[number] }) {
       <div className="batt-b">
         {cells.map((r) => (
           <MatchLink key={r.id} id={r.id} className={`batt-c ${r.outcome}`} title={full(r)}>
-            <span className="disc"><Logo team={r.opp} size={34} on="light" fallback exact /></span>
+            <span className="disc"><Logo team={r.opp} size={34} on="light" fallback /></span>
             <span className="w"><b>v {ab(r.opp)}</b><i>{by(r)}</i></span>
             {r.id === newest && <span className="tag">Latest</span>}
           </MatchLink>))}
@@ -74,7 +74,7 @@ export function ScoreBoards({ results, team }: { results: Result[]; team: string
   const [box, w] = useWidth();
   const across = w && w < 900 ? 2 : 3, room = ((w || 1100) - 18 * (across - 1)) / across - 54;
   const line = (name: string, score: string, on: boolean) => (
-    <span className={`sb-l ${on ? "on" : ""}`}><Logo team={name} size={42} on="dark" fallback exact /><b>{ab(name)}</b>
+    <span className={`sb-l ${on ? "on" : ""}`}><Logo team={name} size={42} on="dark" fallback /><b>{ab(name)}</b>
       <i style={{ fontSize: Math.min(34, Math.floor((34 * (room - 130)) / Math.max(1, wide(score || "–", 34, 700, "Space Grotesk")))) }}>{score || "–"}</i></span>);
   return (
     <div className="sbs" ref={box} data-chart style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
@@ -128,7 +128,7 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
   const across = Math.max(1, rows[0]?.length ?? 1), cw = ((w || 1100) - 16 * (across - 1)) / across - 36;
   const side = (name: string, end: boolean) => {
     const px = Math.max(26, Math.min(52, Math.floor((52 * ((w || 1100) / 2 - 104 - 128 - 40)) / Math.max(1, wide(name.toUpperCase(), 52, 400, "Bebas Neue") * 1.04))));
-    return <div className={`tv-s ${end ? "end" : ""} ${lead && name !== lead ? "off" : ""}`}><span className={`disc ${done && name === lead ? "won" : ""}`}><Logo team={name} size={86} on="light" fallback exact /></span>
+    return <div className={`tv-s ${end ? "end" : ""} ${lead && name !== lead ? "off" : ""}`}><span className={`disc ${done && name === lead ? "champ" : ""}`}><Logo team={name} size={86} on="light" fallback /></span>
       <span><b style={{ fontSize: px }}>{name}</b><small>{role(name)}</small></span></div>;
   };
   let a = 0, b = 0;
@@ -138,7 +138,7 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
     if (!r || !st) return <div className="tv-c none" key={`to${place}`}><span className="h"><b>{ord(place + 1)} {kind}</b></span>
       <span className="next">{place + 1 < last ? "no scorecard" : "still to come"}</span></div>;
     const mine = (name: string, score: string) => (
-      <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} room={[team, s.opp]} exact /><span>{wide(name, 17, 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
+      <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} room={[team, s.opp]} /><span>{wide(name, 17, 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
     const how = by(r);
     return (
       <div className={`tv-c ${st.who === team ? "us" : st.who ? "them" : ""}`} key={r.id}>
@@ -164,7 +164,7 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
       </div>
       {rows.map((x, k) => <div className="tv-r" key={k} style={{ gridTemplateColumns: `repeat(${x.length}, minmax(0, 1fr))` }}>{x.map(card)}</div>)}
       {lead3.length > 0 && <div className="tv-r" style={{ gridTemplateColumns: `repeat(${lead3.length}, minmax(0, 1fr))` }}>{lead3.map(([k, p, tm, what_]) => (
-        <div className="tv-p" key={k}><span className="disc"><Logo team={tm} size={50} on="light" fallback exact /></span>
+        <div className="tv-p" key={k}><span className="disc"><Logo team={tm} size={50} on="light" fallback /></span>
           <span><small className="k">{k}</small><PName p={p} px={32} /><small>{what_}</small></span></div>))}</div>}
     </div>
   );

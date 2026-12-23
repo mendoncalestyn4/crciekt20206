@@ -99,14 +99,18 @@ def schedules(career, fixtures: list[dict] | None) -> dict[str, pd.DataFrame]:
     return on_career(career, ("ahead", repr(fixtures)), lambda: of(career, tracked(career, fixtures, teams)))
 
 
-def known_games(career, ups: dict[str, pd.DataFrame], event: str) -> list[tuple[str, str]]:
-    """The league games of a competition that a schedule of yours says are still to come, the two sides of each: what the title race has to play out
-    first (a game in two of your schedules counts once)."""
-    m = career.matches
-    sec = m[m.event == event].section
+SOON = pd.Timedelta(days=150)       # a league's match this long after its season's last one is next season's
+
+
+def known_games(career, ups: dict[str, pd.DataFrame], event: str, season) -> list[tuple[str, str]]:
+    """The games of a competition's season that a schedule of yours says are still to come, the two sides of each: what the title race has to play out
+    first (a game in two of your schedules counts once). Only for the season being played: one long over has no more games, whatever is
+    scheduled now."""
+    m = career.matches[career.matches.event == event]
+    here = m[m.season.astype(str) == str(season)]
     out: dict[tuple, int] = {}
-    for t, up in ups.items() if len(sec) else ():
-        up = up[(up.section == sec.iloc[0]) & (up.opponent != "") & (up.prep == "around")]
+    for t, up in ups.items() if len(here) and here.date.max() == m.date.max() else ():
+        up = up[(up.section == here.section.iloc[0]) & (up.opponent != "") & (up.prep == "around") & (up.when.isna() | (up.when <= here.date.max() + SOON))]
         for o, n in up.opponent.value_counts().items():
             k = tuple(sorted((t, str(o))))
             out[k] = max(out.get(k, 0), int(n))
@@ -130,7 +134,7 @@ def left(career, ups: dict[str, pd.DataFrame] | None, team: str, section: str) -
         # (a year of international cricket: the matches of that year; a league: the edition being played)
         year = re.match(r"\d{4}", str(cur))
         here = up[(up.year == int(year[0])) | (up.year == 0)] if m.level.iloc[0] == "International" and year else \
-            up[up.when.isna() | (up.when <= (now.date.max() if len(now) else m.date.max()) + pd.Timedelta(days=150))]
+            up[up.when.isna() | (up.when <= (now.date.max() if len(now) else m.date.max()) + SOON)]
         if len(here):
             return dict(n=len(here), by="schedule", played=len(now), rows=here.reset_index(drop=True))
     before = len(of(seasons[-2])) if len(seasons) > 1 else 0

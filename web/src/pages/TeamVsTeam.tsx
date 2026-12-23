@@ -13,6 +13,7 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { poss } from "../notes/common";
 import { TEAM_PAGES } from "./Teams";
+import { TOP } from "../kit/sizes";
 
 export function TeamVsTeam() {
   const { career, noCareer, nation } = useShell();
@@ -72,7 +73,7 @@ export function TeamVsTeam() {
           {p.info && <Tile span={12} title="Whose games these are" note={<p>Which games each side's figures come from: head to head when they have met, or each side against everyone (at the venue picked) when they haven't.</p>}><div className="plain"><T>{p.info}</T></div></Tile>}
           {b.tiles ? b.tiles.map((tl, i) => (
             <Tile key={tl.team} span={6} title={tl.team} className={i === 0 ? "tvA" : "tvB"} note={<><p>{poss(tl.team)} record in {tl.sub}: played, won–lost, win % (out of every game played), net run rate in white-ball cricket (runs per over scored less conceded) or draws in multi-day cricket, and their highest total. A figure in green is better than the other side's.</p><p>Here: {tl.figures.map((f) => `${f.k} ${f.v}`).join(" · ")}.</p></>}>
-              <div className="row2" style={{ gap: 18, flexWrap: "wrap" }}><Logo team={tl.team} size={64} />
+              <div className="row2" style={{ gap: 18, flexWrap: "wrap" }}><Logo team={tl.team} size={TOP} />
                 <div className="kpis">{tl.figures.map((f) => <div key={f.k}><span>{f.k}</span><Num v={f.v} px={30} style={f.up ? { color: "var(--win)" } : undefined} /></div>)}</div></div>
               <div className="note">{tl.sub}</div>
             </Tile>)) : <Tile span={12}><Missing why={m.tiles} /></Tile>}
@@ -102,11 +103,10 @@ export function TeamVsTeam() {
           <div className="part"><span className="tl2">Player by player</span></div>
           {([["bat_dots", "Batters: runs v balls faced"], ["bowl_dots", "Bowlers: wickets v balls bowled"]] as const).map(([k, title]) => {
             const s = b[k];
-            return <Tile key={k} span={6} title={title}>
+            return <Tile key={k} span={6} title={title} note={s ? <><p>{s.is_} {s.shows}</p>
+                <ul className="dots">{s.keys.map((x, i) => <li key={x}>{i === 0 ? `${x.replace(/\.$/, "")} (${s.line}).` : x}</li>)}</ul><p>{s.for_}</p></> : undefined}>
               {s ? <><TwoScatter points={s.points} a={p.a} slope={s.slope} x={s.x} y={s.y} />
-                <Explain {...three(s)} />
-                <ul className="dots">{k === "bat_dots" && <li><b>Gold</b>: {p.a}. <b>Blue</b>: {p.b}.</li>}
-                  {s.keys.map((x, i) => <li key={x}>{i === 0 ? `${x.replace(/\.$/, "")} (${s.line}).` : x}</li>)}</ul></>
+                <Explain {...three(s)} /></>
                 : <Missing why={m[k]} />}</Tile>;
           })}
           {([["above", "Every batter: runs above average"], ["saved", "Every bowler: runs saved"]] as const).map(([k, title]) => {

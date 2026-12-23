@@ -1,10 +1,11 @@
 // My team's own pieces: the marks out of 10 after a series, who to bring in, what changed after the latest game,
 // what's next, the report card's grades.
+import { useContext } from "react";
 import { Link } from "react-router";
 import type { Advice, MyTeam, ReportCard } from "../api";
 import { dayY, pct, rnd } from "../format";
 import { useTheme } from "../theme";
-import { Name, PName } from "./base";
+import { Name, PName, SpanCtx } from "./base";
 import { T } from "../shell/names";
 
 /** A mark out of 10 as a badge: green 8 and up, gold 5 to 7, red 4 and under. */
@@ -16,11 +17,18 @@ export function Mark({ v, big }: { v: number; big?: boolean }) {
 
 /** Every player who played in the series, best first: the mark, what they did, and their best match. */
 export function MarksTable({ r, keep }: { r: Pick<ReportCard, "players">; keep: string }) {
+  // across the page a whole side stands in two halves beside each other, so the list isn't twice as long as anything beside it
+  const wide = useContext(SpanCtx) >= 12, half = Math.ceil(r.players.length / 2);
+  if (wide && r.players.length > 7) return <div className="halves"><MarksRows players={r.players.slice(0, half)} keep={keep} /><MarksRows players={r.players.slice(half)} keep={keep} /></div>;
+  return <MarksRows players={r.players} keep={keep} />;
+}
+
+function MarksRows({ players, keep }: { players: ReportCard["players"]; keep: string }) {
   return (
-    <table className="c marks"><thead><tr><th className="r">#</th><th>Player</th><th className="r">Mark</th><th>In the series</th><th>Best match</th></tr></thead>
-      <tbody>{r.players.map((p) => (
+    <table className="c marks"><thead><tr><th className="r">#</th><th className="lead">Player</th><th className="r">Mark</th><th>In the series</th><th>Best match</th></tr></thead>
+      <tbody>{players.map((p) => (
         <tr key={p.player}><td className="r"><span className="tn dimn">{p.rank}</span></td>
-          <td><PName p={p.player} px={22} />
+          <td className="lead"><PName p={p.player} px={22} />
             <div className="how">{p.games} match{p.games === 1 ? "" : "es"}</div></td>
           <td className="r"><Mark v={p.mark} /></td>
           <td><span className="why">{p.line}</span></td>

@@ -2,7 +2,7 @@
 // and your team's colours.
 import { Daily, TeamsAsk } from "../pages/Settings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useSearchParams } from "react-router";
 import { ApiError, get, post, type CareerInfo, type InboxPage, type Live, type ProblemsPage, type Theme } from "../api";
 import { ab, dayY, STAT_WORDS } from "../format";
@@ -42,11 +42,28 @@ export function Head({ title, crumb, chips, on = 0, onChip }: {
   title: ReactNode; crumb: ReactNode; chips?: string[]; on?: number; onChip?: (i: number) => void;
 }) {
   const { career, openFinder } = useShell();
-  const team = career?.my_teams[0];
+  const team = career?.my_teams[0], box = useRef<HTMLDivElement>(null), [low, setLow] = useState(false);
+  // the page's buttons go to a line of their own when they don't fit beside the title, the date and the search box: those three stay on the first
+  // line on every page (found on 23 December: on Player stories the search box dropped under the title)
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !chips?.length) return setLow(false);
+    const wide = (x: Element | null) => { if (!x) return 0; const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect().width; };
+    const fit = () => {
+      const all = el.getBoundingClientRect().width, px = all / (el.offsetWidth || 1), buttons = [...el.querySelectorAll(".chips > *")];
+      const need = Math.max(wide(el.querySelector("h1")), wide(el.querySelector(".crumb"))) + buttons.reduce((a, b) => a + b.getBoundingClientRect().width, 0)
+        + [...el.querySelectorAll(":scope > .clock, :scope > .pill")].reduce((a, b) => a + b.getBoundingClientRect().width, 0) + (8 * (buttons.length - 1) + 16 * 3 + 8) * px;
+      setLow(need > all);
+    };
+    fit();
+    const sizes = new ResizeObserver(fit); sizes.observe(el);
+    document.fonts.addEventListener("loadingdone", fit);
+    return () => { sizes.disconnect(); document.fonts.removeEventListener("loadingdone", fit); };
+  }, [chips?.join("|"), title, crumb, career?.latest, team]);
   return (
-    <div className="head">
+    <div className="head" ref={box}>
       <div><h1>{title}</h1><div className="crumb">{crumb}</div></div>
-      {chips && chips.length > 0 && <div className={`chips${chips.length > 3 ? " many" : ""}`}>{chips.map((c, i) => onChip
+      {chips && chips.length > 0 && <div className={`chips${low ? " low" : ""}`}>{chips.map((c, i) => onChip
         ? <button key={c} className={i === on ? "on" : ""} onClick={() => onChip(i)}>{c}</button>
         : <span key={c} className={i === on ? "on" : ""}>{c}</span>)}</div>}
       {career?.latest && <span className="clock" title="The date of the latest match in this career">{team ? `${ab(team)} · ` : ""}{dayY(career.latest).toUpperCase()}</span>}

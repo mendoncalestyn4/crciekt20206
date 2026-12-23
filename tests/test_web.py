@@ -23,6 +23,8 @@ WEB = Path(__file__).parent.parent / "web" / "dist"
 FIT = (Path(__file__).parent / "fit_rules.js").read_text(encoding="utf-8")
 # every number and word lined up with its column heading (your request and choice of 1 December: centred)
 ALIGN = (Path(__file__).parent / "align_rules.js").read_text(encoding="utf-8")
+# nothing half empty, too big or too small, and no two tiles over each other (the owner, 23 December)
+LAYOUT = (Path(__file__).parent / "layout_rules.js").read_text(encoding="utf-8")
 CHROME = chrome()
 PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bethell", "/players/J Bethell?view=overview",
          "/players/J Bethell?view=bowling", "/players/J Bethell?view=story", "/players/K Rabada", "/matches", "/teams", "/teams?tab=How they win", "/teams?tab=Season",
@@ -171,6 +173,7 @@ def test_every_page_opens_cleanly_and_fits(browser, site, names, path):
             assert fit_problems(pg) == [], "opened"
             pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = false)")
         assert pg.evaluate(f"(\n{ALIGN}\n)()") == []
+        assert pg.evaluate(f"(\n{LAYOUT}\n)()") == []
         assert pg.locator("nav.rail a.nav").count() == 10   # with the Inbox
         broken = pg.evaluate("[...document.images].filter(i => i.complete && i.naturalWidth === 0 && i.style.display !== 'none').length")
         assert broken == 0
@@ -759,7 +762,7 @@ def test_the_numbers_on_screen_are_the_sites_own(browser, site):
                             "[t.querySelector('.tl')?.textContent.trim().toLowerCase(), t.querySelector('.nm')?.textContent.trim()]))")
         k = d["batting"]["kpis"]
         want = {"innings": str(k["innings"]), "runs": f"{k['runs']:,}", "high score": k["high_score"],
-                "100s / 50s": f"{k['hundreds']} / {k['fifties']}",
+                "100s / 50s": f"{k['hundreds']}/{k['fifties']}",
                 "average": "–" if k["average"] is None else f"{k['average']:.2f}",
                 "strike rate": "–" if k["strike_rate"] is None else f"{k['strike_rate']:.1f}"}
         for key, v in want.items():
@@ -966,36 +969,63 @@ def test_the_size_picked_in_settings(browser, site):
         pg.close()
 
 
-@pytest.mark.parametrize("path,k", [("/", 1.75), ("/teams/England", 1.75), ("/teams/preview", 1.75), ("/fixtures", 2.5),
-                                    ("/matches?team=India", 2.5), ("/teams/vs?a=India&b=England", 2.5)])
-# (the list and the pair fixed to sides with logos: another test adds matches between sides that have none)
-# (team leaders, 300%, and league tables, 175%, have no pictures in the test career: checked on the owner's save)
-def test_each_places_logos_at_the_size_picked(browser, site, path, k):
-    """The logo sizes the owner picked from the pictures (3 December): each logo on the page is drawn k times its size,
-    a clear gap beside it, and nothing spills."""
-    pg, said = open_page(browser, site, path)
-    try:
-        # the logos come with the list of logo files, which can arrive after the page says it's ready
+def test_one_logo_size_for_each_kind_of_place(browser, site):
+    """The owner, 23 December: "if logos seem too small make them big, if they are too big make them small every page" (over the sizes picked page by
+    page on 3 December): the same size in every table's rows, on every card, beside every title and at the top of every page (web/src/kit/sizes.ts;
+    tests/layout_rules.js looks at every page), a clear gap beside each, and nothing spills."""
+    import re
+    said_ = dict((k, int(v)) for k, v in re.findall(r"(ROW|CARD|HEAD|TOP) = (\d+)", (Path(__file__).parent.parent / "web" / "src" / "kit" / "sizes.ts").read_text(encoding="utf-8")))
+    seen = {}
+    # (the list and the pair fixed to sides with logos: another test adds matches between sides that have none)
+    for path in ("/", "/teams/England", "/teams/preview", "/fixtures", "/matches?team=India", "/teams/vs?a=India&b=England"):
+        pg, said = open_page(browser, site, path)
         try:
-            pg.wait_for_function("() => [...document.querySelectorAll('img.lg')].some(i => i.offsetParent)", timeout=20000)
-        except Exception:   # (said in full: what the page holds instead)
-            raise AssertionError(pg.evaluate("""() => ({imgs: [...document.querySelectorAll('img')].slice(0, 8).map(i =>
-                i.className + ' ' + i.getAttribute('src') + ' ' + i.naturalWidth + ' ' + !!i.offsetParent),
-                slots: document.querySelectorAll('.lgslot, .lgx').length, ready: document.body.dataset.ready,
-                text: document.querySelector('.grid')?.innerText.slice(0, 300)})"""))
-        # (a badge that is part of a drawing, in a disc or on a scoreboard, has the drawing's own size: 22 December)
-        got = pg.evaluate("""() => [...document.querySelectorAll('img.lg:not([data-exact])')].filter(i => i.offsetParent).map(i => +i.getAttribute('width'))""")
-        assert got, "no logos on the page"
-        drawn = pg.evaluate("""() => [...document.querySelectorAll('img.lg[data-exact]')].filter(i => i.offsetParent).map(i => {
-            const r = i.getBoundingClientRect(), p = i.parentElement.getBoundingClientRect();   // inside its own disc or line
-            return r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1 ? '' : i.title; })""")
-        assert not any(drawn), drawn
-        base = {12, 26, 28, 32, 36, 38, 40, 44, 48, 52, 64, 82, 96, 124, 180}
-        assert all(any(abs(w - round(b * k)) <= 1 for b in base) for w in got), (k, sorted(set(got)))
-        gap = pg.evaluate("getComputedStyle(document.querySelector('img.lg:not([data-exact])')).marginRight")
-        assert gap == "6px"
-        assert pg.evaluate(f"(\n{FIT}\n)()") == []
-        assert said == []
+            # the logos come with the list of logo files, which can arrive after the page says it's ready
+            try:
+                pg.wait_for_function("() => [...document.querySelectorAll('img.lg')].some(i => i.offsetParent)", timeout=20000)
+            except Exception:   # (said in full: what the page holds instead)
+                raise AssertionError(pg.evaluate("""() => ({imgs: [...document.querySelectorAll('img')].slice(0, 8).map(i =>
+                    i.className + ' ' + i.getAttribute('src') + ' ' + i.naturalWidth + ' ' + !!i.offsetParent),
+                    slots: document.querySelectorAll('.lgslot, .lgx').length, ready: document.body.dataset.ready,
+                    text: document.querySelector('.grid')?.innerText.slice(0, 300)})"""))
+            got = pg.evaluate("""() => [...document.querySelectorAll('img.lg')].filter(i => i.offsetParent).map(i => [+i.getAttribute('width'), !!i.closest('tbody'), !!i.closest('[data-chart], .disc')])""")
+            assert got, "no logos on the page"
+            for w, table, chart in got:
+                if table and not chart:
+                    assert w == said_["ROW"], (path, w)
+                seen[w] = seen.get(w, 0) + 1
+            gap = pg.evaluate("(() => { const i = [...document.querySelectorAll('img.lg')].find(x => !x.closest('.disc')); return getComputedStyle(i).marginRight; })()")
+            assert gap == "6px", path
+            assert pg.evaluate(f"(\n{FIT}\n)()") == [], path
+            assert pg.evaluate(f"(\n{LAYOUT}\n)()") == [], path
+            assert said == []
+        finally:
+            pg.close()
+    assert {said_["ROW"], said_["CARD"], said_["TOP"]} <= set(seen), seen
+
+
+def test_the_layout_rules_catch_real_faults(browser):
+    """tests/layout_rules.js says what's wrong and nothing else: a box half empty beside a long one, a row far taller than what's in it, a logo too
+    small or too big for where it stands, a missing logo's room stretched, a number in two lines, the search box
+    out of its place, two tiles over each other or stuck together."""
+    pg = browser.new_page(viewport={"width": 1400, "height": 900})
+    dot = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/%3E"
+    try:
+        pg.set_content(f"""<style>.t {{ border: 1px solid; }} .grid {{ position: relative; }}</style><div class="grid">
+            <div class="t" id="a" style="height: 600px"><span class="tl">Short one</span><p>one line</p></div>
+            <div class="t" id="b" style="height: 300px"><span class="tl">Full one</span><div style="height: 280px; background: red"></div></div>
+            <table><tbody><tr style="height: 200px"><td>tall</td></tr><tr><td><img class="lg" src="{dot}" width="60" height="60" title="England"></td></tr></tbody></table>
+            <img class="lg" src="{dot}" width="20" height="20" title="India"><img class="lg" src="{dot}" width="200" height="200" title="Kent">
+            <div class="hero"><img class="lg" src="{dot}" width="180" height="180" title="Fine here"></div>
+            <div class="head" style="width: 900px"><h1>Players</h1><button class="pill">Search</button></div>
+            <div style="width: 60px"><span class="nm" style="font-size: 40px">11 / 44</span></div>
+            <svg class="lgslot" width="36" height="36" style="width: 140px"></svg><svg class="lgslot" width="36" height="36"></svg>
+            <div class="t" id="c" style="position: relative; margin-top: -60px; height: 100px"><span class="tl">On top</span><div style="height: 80px; background: red"></div></div>
+            <div style="display: contents"><div class="t" style="margin-top: 20px; height: 90px"><span class="tl">Stuck</span><div style="height: 70px; background: red"></div></div>
+            <div class="t" style="height: 90px"><span class="tl">To this</span><div style="height: 70px; background: red"></div></div></div></div>""")
+        got = pg.evaluate(f"(\n{LAYOUT}\n)()")
+        assert sorted(x.split(":")[0] for x in got) == ["big", "big", "foot", "head", "lap", "room", "row", "small", "split", "touch"], got
+        assert any("Short one" in x for x in got) and not any("Full one: " in x and x.startswith("foot") for x in got) and not any("Fine here" in x for x in got)
     finally:
         pg.close()
 
@@ -1399,7 +1429,7 @@ def test_every_competitions_team_pages_fit(browser, site):
             u = f"/teams/{team}?section={sec}&tab={tab}" + ("&nation=none" if i % 2 else "")
             pg, said = open_page(browser, site, u, width=1440)
             try:
-                f, a = fit_problems(pg), pg.evaluate(f"(\n{ALIGN}\n)()")
+                f, a = fit_problems(pg), pg.evaluate(f"(\n{ALIGN}\n)()") + pg.evaluate(f"(\n{LAYOUT}\n)()")
                 if f or a or said:
                     bad.append((u, f[:2], a[:2], said[:2]))
             finally:

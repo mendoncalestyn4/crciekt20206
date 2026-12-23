@@ -19,7 +19,7 @@ from ccstats import players as PL
 from ccstats import teamdeep as TD
 from ccstats import together as TG
 from ccstats import whatfor as WF
-from ccstats.stats import counted, poss
+from ccstats.stats import counted, kind_of, poss
 
 from . import round9 as R9
 from . import styleguide as SG
@@ -218,7 +218,9 @@ def _carried(career, ids, ticked, season) -> dict:
 def _quirks(career, ids, ticked) -> dict:
     # (of those in a side to bat: a number eleven left not out, or out for nothing twice, is no quirk)
     q = {k: WF.only(career, ticked, "bat", d) for k, d in PL.quirks(career, ids).items()}
-    out: dict = {}
+    # (out for nothing twice in a match: only where a side bats twice)
+    m = career.matches
+    out: dict = dict(two_innings=any(kind_of(m[m.section == s]) == "multi" for s in ticked))
     if len(q["nineties"]):
         out["nineties"] = table(["Player", "Times", "Scores"], [[r.player, int(r.times), r.scores] for r in q["nineties"].head(15).itertuples()], num=[1])
     if len(q["pairs"]):
@@ -421,12 +423,11 @@ def _badges(career, ids, ticked, mine, hi) -> dict:
                          "five-for. Tests: double and triple hundreds, seven in an innings, ten in a match, a hundred or five-for "
                          "in both innings, carried the bat, a pair. Any format: hundred on debut, hundred and five-for in a match, "
                          "three big scores in a row, a hundred or Player of the Match in a final.")
-    team_lines = []
-    for t in sorted(mine):
-        tb = PD.team_achievements(career, t)
-        if len(tb):
-            team_lines.append(f"{t}: " + ", ".join(f"🏆 {r.badge} ({r.detail})" for r in tb.itertuples()))
-    out["team_badges"] = team_lines
+    won = [(r.date, t, r) for t in sorted(mine) for r in PD.team_achievements(career, t, ids).itertuples()]
+    won.sort(key=lambda x: x[0], reverse=True)
+    mark = {"Champions": "🏆", "Unbeaten league season": "🛡️"}
+    out["team_badges"] = table(["Team", "Badge", "Against, or in", "When"],
+                               [[t, f"{mark.get(r.badge, '🧹')} {r.badge}", r.detail, f"{d:%b %Y}"] for d, t, r in won]) if won else None
     return out
 
 

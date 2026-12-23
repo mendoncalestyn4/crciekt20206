@@ -33,7 +33,7 @@ function Worth({ job, most, ...all }: { job: LabPlayer["job"]; bat: number; bowl
 /** One player who could come in: their side, what to expect here, and the button. */
 function Row({ p, onIn, points, label }: { p: LabPlayer; onIn: () => void; points?: number | null; label: string }) {
   return (
-    <div className="xl-p"><Logo team={p.side} size={30} exact fallback /><span className="xl-pn"><PName p={p.player} px={18} />
+    <div className="xl-p"><Logo team={p.side} size={34} fallback /><span className="xl-pn"><PName p={p.player} px={18} />
       <small>{p.expect}</small><small className={p.new ? "guess" : ""}>{p.rests}{p.playing === false ? " · hasn't played for a year" : ""}</small></span>
       {points != null && <span className="xl-up"><b className={points >= 0 ? "up" : "down"}>{pts(points)}</b><small>points</small></span>}
       <button className="btn sm" onClick={onIn}>{label}</button></div>
@@ -119,8 +119,10 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
       {tab !== "anyone" && lab.quiet && <div className="note"><T>{lab.quiet}</T></div>}
     </Tile>
 
+    {/* (under the swaps, beside the eleven: together they're about as tall as it is) */}
+    <Tile span={5} title="How well this has done so far"><div className="plain"><T>{lab.tested}</T></div><div className="note">{lab.note}{guesses ? ` ${plural(guesses, "player")} in this eleven ${guesses === 1 ? "is" : "are"} on a fair guess.` : ""}</div></Tile>
+
     <Tile span={12} title={`${lab.opp}: their last eleven`} right="what each is worth to them, in runs a match" note={<p>The eleven {lab.opp} played last here, each player as yours are: the runs a match they add with the bat or save with the ball, against a usual player in the same place.</p>}>
       <div className="xl-t" style={{ ...two, gridTemplateRows: `repeat(${Math.ceil(lab.their.length / 2)}, auto)` }}>{lab.their.map((r) => <div key={r.player}><i>{r.slot}</i><span className="xl-pn"><PName p={r.player} px={18} /><small>{r.expect}</small></span><Worth job={r.job} bat={r.bat} bowl={r.bowl} most={theirs} /><Value job={r.job} bat={r.bat} bowl={r.bowl} /></div>)}</div></Tile>
-    <Tile span={12} title="How well this has done so far"><div className="plain"><T>{lab.tested}</T></div><div className="note">{lab.note}{guesses ? ` ${plural(guesses, "player")} in this eleven ${guesses === 1 ? "is" : "are"} on a fair guess.` : ""}</div></Tile>
   </>);
 }

@@ -1,5 +1,6 @@
 // The page's building blocks: tiles, the hero panel, numbers and names in their fonts, won / lost lamps, logos.
-import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { bricks } from "../bricks";
 import { Link } from "react-router";
 import type { Outcome } from "../api";
 import { useShell } from "../shell/Shell";
@@ -33,8 +34,8 @@ export function howOf(sum: string, innings?: number | null): string {
  *  inside it (where a line may turn at a hyphen). */
 export const whole = (p: string): ReactNode => (/\S-\S/.test(p) ? p.split(/(\s+)/).map((w, i) => (w.includes("-") ? <span key={i} style={{ whiteSpace: "nowrap" }}>{w}</span> : w)) : p);
 
-export function Name({ p, px, style }: { p: string; px: number; style?: CSSProperties }) {
-  return <span className="pn" style={{ fontSize: ts(px), ...style }}>{whole(p)}</span>;
+export function Name({ p, px, style, mark }: { p: string; px: number; style?: CSSProperties; /** ⭐, 👻, ★ or ▼: after the name, so the names still start together */ mark?: string }) {
+  return <span className="pn" style={{ fontSize: ts(px), ...style }}>{whole(p)}{mark ? `\u00a0${mark}` : ""}</span>;
 }
 
 /** A player's name: tapping it opens the player menu (their page, batting, bowling, story; shell/PlayerMenu.tsx).
@@ -79,6 +80,9 @@ function autoNote(children: ReactNode): ReactNode {
         {t.for_ ? <p>{t.for_}</p> : null}</div>)}</>;
 }
 
+/** How many of the page's twelve columns the tile takes: a list in a part of the page starts short, so the tile beside it isn't left half empty. */
+export const SpanCtx = createContext(12);
+
 export function Tile({ span, rows, title, right, className, style, children, note, id }: {
   span: number; rows?: number; title?: ReactNode; right?: ReactNode; className?: string; style?: CSSProperties; children?: ReactNode;
   /** where a link can open the page at (e.g. #plan) */
@@ -92,6 +96,12 @@ export function Tile({ span, rows, title, right, className, style, children, not
   const said = note != null && note !== false ? note : title != null ? autoNote(children) : null;
   const notes = useNotesOn() && said != null;
   // "save picture": on every tile that holds a chart (the styles show it only there, when you point at the tile)
+  // the page's tiles fit together like bricks (bricks.ts)
+  useLayoutEffect(() => {
+    let up = box.current?.parentElement;
+    while (up?.style.display === "contents") up = up.parentElement;
+    if (up?.classList.contains("grid")) bricks(up);
+  }, []);
   const save = () => {
     const el = box.current;
     if (!el || saving) return;
@@ -106,9 +116,28 @@ export function Tile({ span, rows, title, right, className, style, children, not
         aria-expanded={open} aria-label="What this shows" title="What this shows" onClick={() => setOpen((x) => !x)}>ⓘ</button>}</span>
         {right != null && <span className="tr">{right}</span>}</div>}
       {notes && open && <div className="tnote" role="note">{said}</div>}
-      {children}
+      <SpanCtx.Provider value={span}>{children}</SpanCtx.Provider>
     </div>
   );
+}
+
+export type Short = { wide?: [number, number]; part?: [number, number]; last?: number };
+
+/** A long list starts short: its first rows (fewer in a tile that shares its line with others) and a button for the rest. Gives the rows to show and
+ *  the button's line (null when they all show). `wide` and `part`: longer than so many is cut to so many, across the page and in a part of it;
+ *  `last`: a list from best to worst keeps so many of its worst too. */
+export function useCut<T>(rows: T[], { wide = [45, 30], part = [13, 10], last = 0 }: Short = {}): [T[], ReactNode] {
+  const [whole, setWhole] = useState(false), [most, n] = useContext(SpanCtx) >= 12 ? wide : part;
+  const shown = useMemo(() => (whole || rows.length <= most ? rows : last ? [...rows.slice(0, n - last), ...rows.slice(-last)] : rows.slice(0, n)), [rows, whole, most, n, last]);
+  if (rows.length <= most) return [rows, null];
+  return [shown, <div className="field cutline" key="cut"><button className="btn quiet sm" onClick={() => setWhole(!whole)}>{whole ? "Show fewer" : `Show all ${rows.length.toLocaleString("en-GB")}`}</button>
+    {!whole && <span className="note">{last ? `the first ${n - last} and the last ${last} are shown` : `the first ${n} are shown`}</span>}</div>];
+}
+
+/** Anything made from a long list that starts short (`useCut`): `children` draws the rows it's given. */
+export function Cut<R>({ rows, children, ...short }: Short & { rows: R[]; children: (shown: R[]) => ReactNode }) {
+  const [shown, rest] = useCut(rows, short);
+  return <>{children(shown)}{rest}</>;
 }
 
 /** Tiles side by side inside the grid (equal columns). */
@@ -133,41 +162,29 @@ export function Hero({ logo, px = 180, kicker, title, size, side, sideName, h }:
   );
 }
 
-/** How big the logos are on a page (your picks of 3 December, from the pictures: My team, the team page, league tables
- *  and the opponent preview 175%, the match summary 125%, the matches list, fixtures, team v team and the trophy
- *  cabinets 250%, team leaders 300%). Every logo inside grows by it, with the room kept for it (`--lgk` in the CSS),
- *  so the text beside it stays lined up with a clear gap. */
-const LogoScaleCtx = createContext(1);
-export function LogoScale({ k, children }: { k: number; children: ReactNode }) {
-  return <LogoScaleCtx.Provider value={k}><div className="lgscale" style={{ ["--lgk" as string]: k }}>{children}</div></LogoScaleCtx.Provider>;
-}
-export const useLogoScale = () => useContext(LogoScaleCtx);
 
 /** A team's emblem or a competition's logo, from your Cricket Captain files, in the look for this page. Nothing at
- *  all when there's no picture (never another team's). */
-export function Logo({ team, comp, size, fallback, room, on, exact }: { team?: string; comp?: string; size: number; fallback?: boolean;
+ *  all when there's no picture (never another team's). Its size: kit/sizes.ts. */
+export function Logo({ team, comp, size, fallback, room, on }: { team?: string; comp?: string; size: number; fallback?: boolean;
   /** what it's drawn on, when that isn't the page's own look: a white disc, or an always-dark panel (a scoreboard) */
   on?: "light" | "dark";
-  /** drawn at this size whatever the page's own logo size is: inside a disc or a line made for it */
-  exact?: boolean;
   /** every team named in this table: when any of them has a picture, one without keeps the picture's room, so the names
    *  line up down the column (your request of 1 December: everything aligned) */
   room?: string[] }) {
   const t = useTheme();
   const { logos } = useShell();
   const [gone, setGone] = useState(false);
-  const k = useLogoScale();
-  if (!exact) size = Math.round(size * k);
   const name = team ?? comp ?? "";
   if (!name || gone || !(team ? logos.teams : logos.comps).has(name)) {   // only the ones with a picture
     // where a logo always belongs (a match summary: found by you, 14 November, empty gaps where they go), a team the
     // game has no picture for gets a round badge with its short name instead
     // (never under 12px on screen: in a small one the letters set its width)
     if (fallback && team) return <span className="lgx" style={{ minWidth: size, height: size, fontSize: `max(var(--fmin), ${Math.round(size * 0.3)}px)` }} title={team}>{ab(team)}</span>;
-    return room && room.some((x) => logos.teams.has(x)) ? <span className="lgslot" style={{ width: size, height: size }} /> : null;
+    // (an empty picture, not a span: in a row whose names are spans that take the room left, a span here took half of it, found on 23 December)
+    return room && room.some((x) => logos.teams.has(x)) ? <svg className="lgslot" width={size} height={size} aria-hidden="true" /> : null;
   }
   const src = `/api/logo/${team ? "team" : "comp"}/${encodeURIComponent(name)}.png?size=${size}&page=${on ?? (t.dark ? "dark" : "light")}`;
-  return <img className="lg" src={src} width={size} height={size} alt="" title={name} data-exact={exact ? "" : undefined} onError={() => setGone(true)} />;
+  return <img className="lg" src={src} width={size} height={size} alt="" title={name} onError={() => setGone(true)} />;
 }
 
 /** A match named anywhere opens its match page when clicked (your request of 14 November: every match clickable),

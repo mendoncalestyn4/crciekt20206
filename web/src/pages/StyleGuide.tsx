@@ -18,6 +18,7 @@ const Tile = (p: ComponentProps<typeof BaseTile>) => <BaseTile {...p} note={p.no
   from your own career (your team's latest competition and season) in your team's colours, so you can see it before it's used. The
   “Where it goes” box beside it names the pages that use it; a piece the career can't fill yet says why.</p>} />;
 import { useTheme } from "../theme";
+import { TOP } from "../kit/sizes";
 
 const Part = ({ title, sub }: { title: string; sub: string }) => (
   <div style={{ gridColumn: "span 12", marginTop: 18 }}><div className="tl2">{title}</div><div className="note" style={{ marginTop: 2 }}>{sub}</div></div>
@@ -66,7 +67,7 @@ export function StyleGuide() {
         </Sub>
         {!d.banner?.length && <Tile span={12} title="Season tiles"><Missing why={miss.banner} /></Tile>}
         <Tile span={4} title="Season" rows={2}>
-          <div className="row2"><Logo team={team} size={124} /><div><Num v={`${won}–${lost}`} px={48} />
+          <div className="row2"><Logo team={team} size={TOP} /><div><Num v={`${won}–${lost}`} px={48} />
             <div className="s"><b>{season.length}</b> {season.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
           {season.length ? <Ring won={won} lost={lost} other={season.length - won - lost} /> : <Missing why={miss.this_season} />}
           <Used on="My team" />

@@ -114,16 +114,18 @@ def ordinal(n: int) -> str:
 
 
 def sentence(r, section: str, several: bool = False) -> str:
-    """One player's arc in words: "Batting in Tests: +6.2 runs an innings from their 1st season to their 4th; players
-    usually go +2.1 over the same seasons, so ahead of the usual curve." `several`: competitions counted together, where a figure is a
-    share of a usual innings."""
-    what = "Batting" if r.job == "bat" else "Bowling"
-    unit = (f"% of a usual innings {'above average' if r.job == 'bat' else 'saved'}" if several else
-            " runs above average an innings" if r.job == "bat" else " runs saved an innings")
-    when = (f"from their {ordinal(r.first_n)} season here to their {ordinal(r.last_n)}" if not r.from_start else
-            f"from the {ordinal(r.first_n)} season of this career here to the {ordinal(r.last_n)} (they were already "
-            "playing when it began)")
+    """One player's arc in words: "Batting in Tests: 6.2 more runs above average an innings in their 4th season here than in their 1st;
+    players usually gain 2.1 over the same seasons, so ahead of the usual curve." `several`: competitions counted together, where a figure
+    is a share of a usual innings."""
+    what, bat = ("Batting", True) if r.job == "bat" else ("Bowling", False)
+    size = (lambda v: f"{abs(round(v))}%") if several else (lambda v: f"{abs(v):.1f}")
+    level = lambda v: round(v, 0 if several else 1) == 0                             # noqa: E731
+    more = "more" if r.own > 0 else "fewer" if not several else "less"
+    unit = f"of a usual innings {'above average' if bat else 'saved'}" if several else f"runs {'above average' if bat else 'saved'} an innings"
+    moved = (f"the same {'share ' if several else ''}{unit}" if level(r.own) else f"{size(r.own)} {more} {unit}")
+    than = "as" if level(r.own) else "than"
+    when = (f"in their {ordinal(r.last_n)} season here {than} in their {ordinal(r.first_n)}" if not r.from_start else
+            f"in the {ordinal(r.last_n)} season of this career here {than} in the {ordinal(r.first_n)} (they were already playing when it began)")
+    usual = "stay level" if level(r.usual) else f"{'gain' if r.usual > 0 else 'lose'} {size(r.usual)}"
     word = {"ahead": "ahead of the usual curve", "on": "on the usual curve", "behind": "behind the usual curve"}[r.verdict]
-    say = (lambda v: f"{round(v):+d}" if round(v) else "0") if several else (lambda v: f"{v:+.1f}")
-    return (f"{what} in {section}: {say(r.own)}{unit} {when}; players usually go {say(r.usual)}{'%' if several else ''} over the same seasons, "
-            f"so {word}.")
+    return f"{what} in {section}: {moved} {when}; players usually {usual} over the same seasons, so {word}."

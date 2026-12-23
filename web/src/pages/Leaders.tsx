@@ -5,19 +5,19 @@ import { useState, type ReactNode } from "react";
 import { dayY, fmtOf, plural } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
-import { Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile } from "../kit/base";
+import { Cut, Drop, Explain, Logo, MatchLink, Missing, PName, Pick, Tile, useCut } from "../kit/base";
 import { Podium, RankRaceChart } from "../kit/leadercharts";
 import { DotSpread, PaceBars, RankBars, RecordSteps, TimeLines } from "../kit/leaders";
 import { BestTable } from "../kit/match";
 import { GreatRace, Stretches } from "../kit/round9";
 import { StrengthPanel, Streaks } from "../kit/season";
-import { SignedBars } from "../kit/teams";
-import { Grid } from "../kit/teams";
+import { Grid, SignedBars, signedHeight, TeamIn, WordIn } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NL from "../notes/leaders";
 import * as N9 from "../notes/round9";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
+import { ROW } from "../kit/sizes";
 
 export const LEADER_PAGES = [{ label: "Stat by stat", to: "/leaders" }, { label: "Records", to: "/leaders/records" },
   { label: "Hall of fame", to: "/leaders/hall" }, { label: "Rankings", to: "/leaders/rankings" }];
@@ -174,6 +174,8 @@ export function Records() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tl = d.timeline;
+  const shown = (d.stands ?? []).flatMap((w) => w.rows.filter((_, i) => i === 0 || open.has(w.wicket)));      // (the columns of the stands on show)
+  const stands = { who: shown.map((r) => r.who), team: shown.map((r) => r.team), against: shown.map((r) => r.against) };
   return (
     <>
       {head}
@@ -211,8 +213,8 @@ export function Records() {
             <tbody>{d.stands.flatMap((w) => w.rows.filter((_, i) => i === 0 || open.has(w.wicket)).map((r, i) => (
               <tr key={`${w.wicket}-${i}`} className={i ? "dimrow" : ""}>
                 <td>{i === 0 ? <b>{w.wicket}{["st", "nd", "rd"][w.wicket - 1] ?? "th"}</b> : <span className="why">{r.place}.</span>}</td>
-                <td className="r"><span className="tn">{r.runs}</span></td><td><span className="why"><T>{r.who}</T></span></td>
-                <td><span className="why">{r.team}</span></td><td><span className="why">{r.against}</span></td>
+                <td className="r"><span className="tn">{r.runs}</span></td><td><WordIn v={r.who} all={stands.who} /></td>
+                <td><TeamIn team={r.team} all={stands.team} /></td><td><TeamIn team={r.against} all={stands.against} /></td>
                 <td><MatchLink id={r.id} className="lk">{r.date}</MatchLink></td>
                 <td>{i === 0 && w.rows.length > 1 && <button className="btn quiet sm" onClick={() => setOpen((o) => { const n = new Set(o); if (n.has(w.wicket)) n.delete(w.wicket); else n.add(w.wicket); return n; })}>
                   {open.has(w.wicket) ? "Hide" : "Show top 5"}</button>}</td></tr>)))}</tbody></table></div>
@@ -316,16 +318,17 @@ export function Rankings() {
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : null}
         {d.tab === d.tabs[0] && <>
           {d.rows && <Tile span={12} title="The rankings" right="point at a rating for how it's worked out" note={NL.rankTable(d)}>
-            <div className="scrollx"><table className="c"><thead><tr><th className="r">#</th><th>Player</th><th>Team</th><th className="r">Rating</th><th>Move</th>
+            <Cut rows={d.rows}>{(rows) => { const teams = rows.map((r) => r.team); return (
+            <div className="scrollx"><table className="c"><thead><tr><th className="r">#</th><th className="lead">Player</th><th>Team</th><th className="r">Rating</th><th>Move</th>
               <th className="r">Peak</th><th>When</th><th className="r">At No. 1</th><th className="r">Inns</th><th className="r">Series</th></tr></thead>
-              <tbody>{d.rows.map((r) => (
+              <tbody>{rows.map((r) => (
                 <tr key={r.player} className={r.mine ? "me" : ""}><td className="r"><span className="tn">{r.rank}</span></td>
-                  <td><span className="why"><T>{r.player}</T></span></td><td><span className="why">{r.team}</span></td>
+                  <td className="lead"><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={teams} /></td>
                   <td className="r"><span className="tn how-tip" title={r.how}>{r.rating}</span></td>
                   <td><span className={`why ${r.move.startsWith("▲") ? "up" : r.move.startsWith("▼") ? "down" : ""}`}>{r.move}</span></td>
                   <td className="r"><span className="tn">{r.peak}</span></td><td><span className="why">{r.peak_date}</span></td>
                   <td className="r"><span className="tn">{r.at_one}</span></td><td className="r"><span className="tn">{r.inns}</span></td>
-                  <td className="r"><span className="tn">{r.series}</span></td></tr>))}</tbody></table></div>
+                  <td className="r"><span className="tn">{r.series}</span></td></tr>))}</tbody></table></div>); }}</Cut>
             <div className="note">Move: places up or down since before the competition's last match day. At No. 1: matches played in the competition while
               they were top. Peak: the best rating they reached, and when.</div></Tile>}
           {d.bars && <Tile span={6} title={`Top 10 · ${d.kinds.find((k) => k.id === d.what)?.label.toLowerCase()}`} right={d.latest} note={NL.rankBars(d)}>
@@ -333,9 +336,10 @@ export function Rankings() {
             <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
           {d.table && <Tile span={12} title="The rankings" right="each competition's rating, combined by innings" note={NL.rankCombined(d)}><Grid t={d.table} /></Tile>}
           {d.near && d.near.length > 0 && <Tile span={6} title="Not ranked yet" right={d.need ? `${d.need} innings needed` : undefined} note={NL.near(d)}>
+            <Cut rows={d.near} part={[11, 8]}>{(near) => { const teams = near.map((r) => r.team); return (
             <table className="c"><thead><tr><th>Player</th><th>Team</th><th className="r">Inns</th><th className="r">Rating so far</th><th>Still needs</th></tr></thead>
-              <tbody>{d.near.map((r) => <tr key={r.player}><td><span className="why"><T>{r.player}</T></span></td><td><span className="why">{r.team}</span></td>
-                <td className="r"><span className="tn">{r.inns}</span></td><td className="r"><span className="tn">{r.rating}</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table>
+              <tbody>{near.map((r) => <tr key={r.player}><td><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={teams} /></td>
+                <td className="r"><span className="tn">{r.inns}</span></td><td className="r"><span className="tn">{r.rating}</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table>); }}</Cut>
           </Tile>}
         </>}
         {d.tab === d.tabs[1] && !d.none && <>
@@ -354,7 +358,8 @@ export function Rankings() {
           {d.elo && <Tile span={5} title="Team ratings now" right="above or below 1500" note={NL.elo(d)}><SignedBars rows={d.elo.rows} />
             <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
           {d.lines && !Array.isArray(d.lines) && <Tile span={7} title="Ratings over time" right="every match moves both teams" note={NL.eloLines(d)}>
-            <TimeLines series={d.lines.teams.map((x) => ({ name: x.team, points: x.points.map((p) => ({ date: p.date, v: p.elo, id: p.id })) }))} y="Elo rating" base={1500} dec={0} />
+            <TimeLines series={d.lines.teams.map((x) => ({ name: x.team, points: x.points.map((p) => ({ date: p.date, v: p.elo, id: p.id })) }))} y="Elo rating" base={1500} dec={0}
+              height={Math.max(300, signedHeight(d.elo?.rows.length ?? 0) - 90)} />
             <Explain is_={d.lines.is_} best={d.lines.best} best_label={d.lines.best_label} best_id={d.lines.best_id} for_={d.lines.for_} />
             {d.note && <div className="note">{d.note}</div>}</Tile>}
           {d.units && <Tile span={12} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} />
@@ -380,6 +385,8 @@ export function Rankings() {
 
 const HALL_KEYS = ["tab", "section", "season", "team"];
 
+const NO_PLAQUES: NonNullable<HallPage["plaques"]> = [];
+
 /** Hall of fame (stage 3): inductions with their plaques and who's next in, Player of the Match, the best batting
  *  duos, the best all-round matches and the firsts timeline. */
 export function HallOfFame() {
@@ -393,6 +400,7 @@ export function HallOfFame() {
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const [kind, setKind] = useState("all");
   const [fmts, setFmts] = useState<string[]>([]);      // the firsts timeline: every format, or the ones ticked
+  const [plaques, restPlaques] = useCut(q.data?.plaques ?? NO_PLAQUES, { wide: [15, 12], part: [15, 12] });
   const set = (changes: Record<string, string>) => {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
@@ -410,6 +418,7 @@ export function HallOfFame() {
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const firsts = d.tab === "Firsts", ind = d.tab === "Inductions";
   const played = comps.filter((c) => (d.events ?? []).some((e) => e.section === c));
+  const nextIn = { team: (d.next ?? []).map((r) => r.team), section: (d.next ?? []).map((r) => r.section ?? "") };
   const events = (d.events ?? []).filter((e) => (kind === "all" || e.kind === kind) && (!fmts.length || fmts.includes(e.section)));
   const years = [...new Set(events.map((e) => e.year))];
   return (
@@ -433,7 +442,7 @@ export function HallOfFame() {
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : null}
         {ind && <>
-          {(d.plaques ?? []).map((p) => (
+          {plaques.map((p) => (
             <Tile key={p.player + (p.section ?? "")} span={4} title={p.player} right={p.section ? `${p.team} · ${fmtOf(p.section)}` : p.team} className={`plaque${p.mine ? " mine" : ""}`} note={NL.plaque(d, p)}>
               <div className="plain"><b>Inducted {p.date}</b> · <MatchLink id={p.id} className="lk" style={{ whiteSpace: "nowrap" }}>the match</MatchLink></div>
               <div className="plain">{p.route}{p.also ? ` · also ${p.also}` : ""}</div>
@@ -441,10 +450,11 @@ export function HallOfFame() {
               {p.moments.length > 0 && <><div className="glabel" style={{ marginTop: 8 }}>Best moments</div>
                 <ul className="dots">{p.moments.map((x) => <li key={x.id + x.what}><MatchLink id={x.id} className="lk">{x.what}</MatchLink> <span className="why">{x.date}</span></li>)}</ul></>}
             </Tile>))}
+          {restPlaques && <div style={{ gridColumn: "1 / -1" }}>{restPlaques}</div>}
           {d.next && d.next.length > 0 && <Tile span={12} title="Next in" right="the closest, and what each still needs" note={NL.nextIn(d)}>
             <table className="c"><thead><tr><th>Player</th><th>Team</th>{d.ticked.length > 1 && <th>Competition</th>}<th className="r">How close</th><th>Still needs</th></tr></thead>
-              <tbody>{d.next.map((r) => <tr key={r.player + (r.section ?? "")}><td><span className="why"><T>{r.player}</T></span></td><td><span className="why">{r.team}</span></td>
-                {d.ticked.length > 1 && <td><span className="why">{r.section}</span></td>}<td className="r"><span className="tn">{r.share}%</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table></Tile>}
+              <tbody>{d.next.map((r) => <tr key={r.player + (r.section ?? "")}><td><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={nextIn.team} /></td>
+                {d.ticked.length > 1 && <td><WordIn v={r.section ?? ""} all={nextIn.section} /></td>}<td className="r"><span className="tn">{r.share}%</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table></Tile>}
         </>}
         {(d.tab === "Player of the Match" || d.tab === "Batting duos" || d.tab === "All-round matches") && d.bars && <Tile span={d.tab === "All-round matches" ? 12 : 7}
           title={d.tab === "Player of the Match" ? "Most Player of the Match awards" : d.tab === "Batting duos" ? "Most runs together" : "Best all-round matches"} note={NL.hallBars(d)}>
@@ -475,7 +485,7 @@ function RaceRow({ r, several }: { r: Race; several: boolean }) {
     <div style={{ marginBottom: 12 }}>
       <div className="plain"><b>{r.close ? "🏁 " : ""}Race to {r.landmark.toLocaleString("en-GB")} {unit}</b>{several ? ` · ${r.section}` : ""}</div>
       <table className="c"><tbody>{r.runners.map((x) => (
-        <tr key={x.player} className={x.player === r.leader ? "me" : undefined}><td><Logo team={x.team} size={20} /> <PName p={x.player} px={18} /></td>
+        <tr key={x.player} className={x.player === r.leader ? "me" : undefined}><td><span className="cell"><Logo team={x.team} size={ROW} room={r.runners.map((y) => y.team)} /><PName p={x.player} px={18} /></span></td>
           <td className="r"><span className="tn">{x.total.toLocaleString("en-GB")}</span></td>
           <td><span className="how">needs {x.need.toLocaleString("en-GB")}{x.games != null ? `: about ${x.games} more match${x.games === 1 ? "" : "es"} at their pace${x.when ? `, ${x.when}` : ""}` : ": no recent " + unit}</span></td></tr>))}</tbody></table>
     </div>

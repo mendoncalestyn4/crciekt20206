@@ -39,3 +39,59 @@ def test_no_layout_style_is_worn_by_a_table_and_by_something_else():
                 if tags & TABLE_TAGS and tags - TABLE_TAGS:
                     wrong.append((name[1], sorted(tags)))
     assert not wrong, wrong
+
+
+def _top_level():
+    """[(selector, {property: value})] of every rule outside @media and @container, up to the block at the foot that only sets the smallest sizes."""
+    css = re.sub(r"/\*.*?\*/", "", (SRC / "styles.css").read_text(encoding="utf-8"), flags=re.S)
+    css = css[:css.index(":root { --fmin")]
+    out, depth, start = [], 0, 0
+    for i, c in enumerate(css):
+        if c == "{":
+            depth += 1
+            if depth == 1:
+                sel, body = css[start:i].strip(), i + 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                if not sel.startswith("@"):
+                    props = dict((a.strip(), b.strip()) for a, _, b in (x.partition(":") for x in css[body:i].split(";")) if a.strip())
+                    out += [(one.strip(), props) for one in sel.split(",")]
+                start = i + 1
+    return out
+
+
+def test_no_name_is_given_to_two_different_things():
+    """Found in the pictures of 23 December: the chart "How they get out" (22 December) and Squad depth's last three marks both wore "dm", so the marks
+    stood in a tall capsule and the box was twice as long; the initials beside a top scorer and a player's rating both wore "av", so the round
+    initials turned square. No name's style is written twice with different things in it, and none is laid out one way on its own and
+    another way inside something else."""
+    rules, seen, twice = _top_level(), {}, []
+    for sel, props in rules:
+        if re.fullmatch(r"\.[\w-]+", sel):
+            was = seen.setdefault(sel, {})
+            clash = {k: (was[k], v) for k, v in props.items() if k in was and was[k] != v}
+            if clash:
+                twice.append((sel, clash))
+            was.update(props)
+    assert len(seen) > 250 and not twice, twice
+    kind = lambda v: "flex" if "flex" in v else "grid" if "grid" in v else v   # noqa: E731
+    inside = []
+    for sel, props in rules:
+        name = re.fullmatch(r"\.[\w-]+ (\.[\w-]+)", sel)
+        alone = seen.get(name[1], {}) if name else {}
+        if "display" in props and "display" in alone and props["display"] != "none" and len(alone) > 3 \
+                and (kind(props["display"]) != kind(alone["display"]) or ("flex-direction" in alone and "flex-direction" not in props)):
+            inside.append((sel, props["display"], alone["display"]))
+    assert not inside, inside
+
+
+def test_a_state_never_borrows_the_name_of_a_layout():
+    """Found on 23 December: "a name in a column takes the room of the widest" and a match's chance ("51% · even") were both "even", so the words of
+    an even match broke onto two lines. A name written after another one (".lv.even": a state of it) is never one that has a layout of its own."""
+    meant = {(".meets", ".two")}                                       # (meetings in two columns)
+    rules = _top_level()
+    layouts = {sel for sel, props in rules if re.fullmatch(r"\.[\w-]+", sel) and re.search("grid|flex", props.get("display", ""))}
+    assert len(layouts) > 100
+    wrong = {pair for sel, _ in rules for pair in re.findall(r"(\.[\w-]+)(?=(\.[\w-]+))", sel) if pair[1] in layouts and pair not in meant}
+    assert not wrong, wrong

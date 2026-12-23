@@ -33,9 +33,9 @@
           const el = ch;
           if (!visible(el)) continue;
           if (el.matches("canvas, [_echarts_instance_], .echarts")) return "chart";
-          if (el.matches("img, svg, .slot, .cslot, .lgslot, .l5, .logo, .lamp, .dot, .chip")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
+          if (el.matches("img, svg, .slot, .cslot, .lgslot, .lgx, .l5, .logo, .lamp, .dot, .chip")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
           // a name taking the room of the widest one of its column (kit/even.tsx) is as wide as that room
-          if (el.matches(".even")) { take(el.getBoundingClientRect()); continue; }
+          if (el.matches(".evn")) { take(el.getBoundingClientRect()); continue; }
           if (!textOnly && painted(el, cell)) take(el.getBoundingClientRect());
           if (walk(el) === "chart") return "chart";
         }
@@ -92,6 +92,53 @@
         }
       });
     }
+  }
+  // a column of names or words (players, teams, roles) in the middle of a table: every one starts at the same place, under a centred heading (the
+  // owner, 23 December: "Allign it straight check each single page"). Sentences that wrap, marks and pills keep to the middle.
+  for (const table of document.querySelectorAll("table")) {
+    if (!visible(table) || !table.tHead) continue;
+    const heads = table.tHead.rows[table.tHead.rows.length - 1].cells, rows = [...table.tBodies].flatMap((b) => [...b.rows]).filter((r) => visible(r) && r.cells.length === heads.length);
+    for (let j = 1; j < heads.length; j++) {
+      const at = [];
+      for (const r of rows) {
+        const c = r.cells[j]; if (getComputedStyle(c).textAlign !== "center" || c.matches(".r, .lkc") || c.querySelector("button, canvas, svg:not(.lgslot), input, .pn + .how")) break;
+        const words = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        for (let n = words.nextNode(); n; n = words.nextNode()) {
+          const k = n.textContent.search(/[\p{L}\p{N}]/u); if (k < 0 || !visible(n.parentElement) || n.parentElement.closest(".lgx")) continue;
+          const g = document.createRange(); g.setStart(n, k); g.setEnd(n, k + 1); at.push([g.getBoundingClientRect().left, c.textContent.trim(), c]); break;
+        }
+      }
+      const said = at.map((x) => x[1]);
+      if (at.length < 2 || said.some((x) => x.length > 30) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
+      const from = Math.min(...at.map((x) => x[0])), off = at.filter((x) => x[0] - from > SLACK);
+      if (off.length) out.push(`${name(table)}: ${heads[j].textContent.trim() || `column ${j + 1}`}: "${off[0][1].slice(0, 30)}" starts ${Math.round(off[0][0] - from)}px further along than others in its column (${off.length} of ${at.length})`);
+    }
+  }
+  // up and down: in each row, what's written in a cell is level with what's written in the others (found on 23 December: every name with a
+  // badge sat 6px higher than its row's numbers). A cell's words are taken together, so a small line under a name counts with it, and
+  // so does a bar drawn under a number.
+  for (const table of document.querySelectorAll("table")) {
+    if (!visible(table)) continue;
+    [...table.tBodies].flatMap((b) => [...b.rows]).filter(visible).forEach((tr, i) => {
+      const mids = [];
+      for (const c of tr.cells) {
+        if (c.querySelector("canvas, svg:not(.ic), .l5")) continue;                  // (a small chart with its numbers under it)
+        let top = Infinity, foot = -Infinity, line = 0;
+        const words = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        for (let n = words.nextNode(); n; n = words.nextNode()) {
+          if (!n.textContent.trim() || !visible(n.parentElement)) continue;
+          const g = document.createRange(); g.selectNodeContents(n);
+          for (const r of g.getClientRects()) if (r.height > 0) { top = Math.min(top, r.top); foot = Math.max(foot, r.bottom); line = Math.max(line, r.height); }
+        }
+        if (!(foot > top)) continue;
+        const several = foot - top > line * 1.6;
+        for (const el of c.querySelectorAll("*")) if (painted(el, c)) { const r = el.getBoundingClientRect(); if (!r.height) continue; if (r.top >= foot - 3) foot = Math.max(foot, r.bottom); else if (r.bottom <= top + 3) top = Math.min(top, r.top); }
+        mids.push([(top + foot) / 2, c.textContent.trim().slice(0, 25), several]);
+      }
+      if (mids.length < 3) return;
+      const usual = mids.map((m) => m[0]).sort((x, y) => x - y)[Math.floor(mids.length / 2)];
+      for (const [y, said, several] of mids) if (Math.abs(y - usual) > (several ? SLACK + 2 : SLACK)) out.push(`${name(table)}: row ${i + 1}: "${said}" sits ${Math.round(Math.abs(y - usual))}px ${y < usual ? "above" : "below"} the rest of its row`);
+    });
   }
   // the badges themselves: every badge (or its room, kept empty) in the same place, the first in each row with the first in
   // the others, the second with the second; and what's written beside each starts (or ends, before a badge) together

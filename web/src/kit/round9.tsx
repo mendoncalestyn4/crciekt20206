@@ -13,7 +13,8 @@ import * as N9 from "../notes/round9";
 import { Drop, Explain, Logo, Luck, MatchLink, Missing, Num, PName, three, Tile } from "./base";
 import { useWidth } from "./charts";
 import { inkOn, under } from "./measure";
-import { Grid } from "./teams";
+import { Grid, WordIn } from "./teams";
+import { ROW } from "./sizes";
 
 const nat = (nation: string | null, first = "&") => (nation ? `${first}nation=${encodeURIComponent(nation)}` : "");
 /** Batting in gold, bowling in blue, wherever the two are set against each other (deep enough for the words on them). */
@@ -84,7 +85,7 @@ export function SinceCup({ s, team, section }: { s: SinceCupT; team: string; sec
         {s.note && <div className="note" style={{ margin: "2px 0 10px" }}><T>{s.note}</T></div>}
         <div data-chart>{s.rows.slice(0, 12).map((x) => (
           <div className="sc-r" key={x.opponent}>
-            <span className="cell"><Logo team={x.opponent} size={34} room={s.rows.map((y) => y.opponent)} exact /><span className="pn" style={{ fontSize: 27 }}>{x.opponent}</span></span>
+            <span className="cell"><Logo team={x.opponent} size={ROW} room={s.rows.map((y) => y.opponent)} /><span className="pn" style={{ fontSize: 27 }}>{x.opponent}</span></span>
             <MatchLink id={x.last_id} className="sc-b" title={`${team} v ${x.opponent} since then: won ${x.won}, lost ${x.lost}. Last met ${x.last} (open that match)`}>
               <span className="sc-f" style={{ width: `${(x.played / most) * 100}%` }}>
                 {x.won > 0 && <i className="w" style={{ flexGrow: x.won }} />}{x.drawn + x.tied + x.no_result > 0 && <i className="d" style={{ flexGrow: x.drawn + x.tied + x.no_result }} />}
@@ -177,7 +178,7 @@ function StretchPart({ p, from, to }: { p: StretchesT["parts"][number]; from: nu
           <div className="st-y"><span /><span /><span className="st-t">{years.map((y) => <em key={y} style={{ left: `${at(`${y}-01-01`)}%` }}>{y}</em>)}</span></div>
           {p.rows.map((r) => (
             <div className={`st-r${r.mine ? " me" : ""}`} key={r.player}>
-              <span className="st-n"><i>{r.place}</i><Logo team={r.team} size={34} room={p.rows.map((x) => x.team)} exact /><span><PName p={r.player} px={19} /><small>{r.line}</small></span></span>
+              <span className="st-n"><i>{r.place}</i><Logo team={r.team} size={ROW} room={p.rows.map((x) => x.team)} /><span><PName p={r.player} px={19} /><small>{r.line}</small></span></span>
               <Num v={f1(r.average)} px={30} how={r.line} />
               <span className="st-t">{years.map((y) => <u key={y} style={{ left: `${at(`${y}-01-01`)}%` }} />)}
                 {/* when it was, in the bar when it's long enough, else beside it on the side with room */}
@@ -246,7 +247,7 @@ export function GreatRace({ r }: { r: GreatRaceT }) {
       <div className="gr" data-chart style={{ height: r.top * step }}>
         {r.players.map((p) => { const k = place.get(p.player), x = k == null ? null : rows[k]!; return x && (
           <div className={`gr-r${p.mine ? " me" : ""}`} key={p.player} style={{ transform: `translateY(${k! * step}px)` }}>
-            <span className="gr-n"><i>{k! + 1}</i><Logo team={p.team} size={32} exact fallback /><PName p={p.player} px={20} /></span>
+            <span className="gr-n"><i>{k! + 1}</i><Logo team={p.team} size={32} fallback /><PName p={p.player} px={20} /></span>
             <span className="gr-b"><b style={{ width: `${(x.v / most) * (w && w < 900 ? 82 : 88)}%` }} /><em className="nm">{Math.round(x.v).toLocaleString("en-GB")}</em></span></div>); })}
       </div>
       <div className="gr-s plain">{story ? <T>{`${story.step < Math.round(at) ? "The last change at the top so far · " : ""}${story.text}`}</T> : " "}</div>
@@ -279,7 +280,7 @@ export function Handbook({ h, section }: { h: HandbookT; section: string }) {
 const LEVEL: Record<string, string> = { dangerous: "bad", useful: "warm", "about the usual": "", "below the usual": "", "early days": "" };
 export function NewFaces({ f, opp }: { f: NewFacesT; opp: string }) {
   const list = (rows: NewFacesT["new"], gone: boolean) => rows.map((p) => (
-    <div className={`nf${gone ? " gone" : ""}`} key={p.player}><span className="cell"><Logo team={opp} size={30} exact /><PName p={p.player} px={20} /></span>
+    <div className={`nf${gone ? " gone" : ""}`} key={p.player}><span className="cell"><Logo team={opp} size={30} /><PName p={p.player} px={20} /></span>
       <span className="how">{gone ? `played ${p.games} of ${p.of} v you` : `in ${p.games} of their last ${p.of}, bats no. ${p.position}`}; {p.did}</span>
       {!gone && <span className={`tag ${LEVEL[p.verdict] ?? ""}`}>{cap(p.verdict)}</span>}</div>));
   return (<>
@@ -329,7 +330,7 @@ export function Pairs({ p, team }: { p: PairsT; team: string }) {
   const most = Math.max(1, ...p.rows.map((r) => Math.max(r.expect, r.usual ?? 0)));
   return (<>
     <div className="pr" data-chart>{p.rows.slice(0, 15).map((r) => (
-      <div className="pr-r" key={r.a + r.b}><span className="cell"><Logo team={team} size={30} exact /><span><PName p={r.a} px={19} /> <span className="why">&amp;</span> <PName p={r.b} px={19} /></span></span>
+      <div className="pr-r" key={r.a + r.b}><span className="cell"><Logo team={team} size={30} /><span><PName p={r.a} px={19} /> <span className="why">&amp;</span> <PName p={r.b} px={19} /></span></span>
         <span className="how" style={{ margin: 0 }}>{r.wicket_said}</span>
         <span className="pr-b" title={`${r.a} and ${r.b}: ${f1(r.expect)} runs to expect for the ${r.wicket_said}; the usual stand for it is ${f1(r.usual)}`}><i style={{ width: `${(r.expect / most) * 100}%` }} />{r.usual != null && <u style={{ left: `${(r.usual / most) * 100}%` }} />}</span>
         <span className="pr-n"><Num v={rnd(r.expect)} px={26} />{r.over != null && <small>{r.over >= 0 ? "+" : "−"}{rnd(Math.abs(r.over))}</small>}</span>
@@ -345,7 +346,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
   const hues = [under(t.led), under(t.blue), under(t.win), under(t.violet), under(t.grey)], at = new Map(p.rows.map((r, i) => [r.player, i]));
   const paint = (name: string): CSSProperties => { const c = hues[at.get(name) ?? 4]!; return { background: c, color: inkOn(c) }; };
   const letters = (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 3);
-  const per = 10, most = Math.max(...p.rows.map((r) => r.runs), 1);   // ten boxes a line: overs 1–10, 11–20...
+  const per = 10, most = Math.max(...p.rows.map((r) => r.runs), 1), jobs = p.rows.map((r) => r.job);   // ten boxes a line: overs 1–10, 11–20...
   return (<>
     <div className="verdict2">{p.verdict}</div>
     {p.order.length > 0 && <div className="bp-o" data-chart style={{ gridTemplateColumns: `repeat(${per}, minmax(0, 1fr))` }}>{p.order.map((n, i) => (
@@ -353,8 +354,8 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
         : <span key={i} className="none" title="No bowler for it"><small>{i + 1}</small>?</span>))}</div>}
     <table className="c" style={{ marginTop: 12 }}><thead><tr><th>Bowler</th><th>Job</th><th className="r">Bowls</th><th className="r">Runs</th><th className="r">Wkts</th><th className="r">{p.kind === "multi" ? "Avg to expect" : "Econ to expect"}</th></tr></thead>
       <tbody>{p.rows.map((r) => (
-        <tr key={r.player}><td><span className="cell"><span className="bp-k" style={paint(r.player)}>{letters(r.player)}</span><Logo team={team} size={30} exact /><PName p={r.player} px={20} />{r.new && <span className="tagx">a fair guess: new here</span>}</span></td>
-          <td><span className="why">{r.job}</span></td><td className="r"><span className="tn">{r.overs}</span></td>
+        <tr key={r.player}><td><span className="cell"><span className="bp-k" style={paint(r.player)}>{letters(r.player)}</span><Logo team={team} size={30} /><PName p={r.player} px={20} />{r.new && <span className="tagx">a fair guess: new here</span>}</span></td>
+          <td><WordIn v={r.job} all={jobs} /></td><td className="r"><span className="tn">{r.overs}</span></td>
           <td className="r"><span className="cell" style={{ justifyContent: "center" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{r.runs}</span></span></td>
           <td className="r"><span className="tn">{f1(r.wickets)}</span></td><td className="r"><span className="tn">{p.kind === "multi" ? f1(r.average) : f2(r.economy)}</span></td></tr>))}</tbody></table>
     {p.short > 0 && <div className="plain" style={{ marginTop: 8 }}>⚠ Only {plural(p.rows.length, "regular bowler")} in the side: {plural(p.short, "place")} in the attack to fill.</div>}
@@ -401,9 +402,9 @@ function Change({ p, team, lab }: { p: DoorChange; team: string; lab: string }) 
   return (
     <div className="ch">
       <div className="ch-h">
-        <div><InOut way="out">in the team now</InOut><span className="ch-n"><Logo team={team} size={34} exact /><PName p={p.player} px={30} /></span><small>{p.role}</small><small>{p.lately}</small></div>
+        <div><InOut way="out">in the team now</InOut><span className="ch-n"><Logo team={team} size={34} /><PName p={p.player} px={30} /></span><small>{p.role}</small><small>{p.lately}</small></div>
         <span className="ch-k"><b>{p.kind}</b><i aria-hidden="true">→</i></span>
-        <div className="r"><InOut way="in">should replace them</InOut><span className="ch-n"><PName p={p.into.player} px={30} /><Logo team={p.into.side} size={34} exact /></span><small>{p.into.role}</small><small>{p.into.lately}</small></div>
+        <div className="r"><InOut way="in">should replace them</InOut><span className="ch-n"><PName p={p.into.player} px={30} /><Logo team={p.into.side} size={34} /></span><small>{p.into.role}</small><small>{p.into.lately}</small></div>
       </div>
       <div className="ch-t">{p.tape.map((x) => <div key={x.label}><b style={x.better === "out" ? lit : undefined}>{x.out}</b><span>{x.label}</span><b style={x.better === "in" ? lit : undefined}>{x.into}</b></div>)}</div>
       <div className="ch-w"><T>{p.into.player}</T> would {p.gain}. <Link className="lk" to={lab}>Try it in the XI lab →</Link></div>

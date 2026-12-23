@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type SeriesMarksPage } from "../api";
 import { Drop, Missing, Pick, PName, Tile } from "../kit/base";
+import { WordIn } from "../kit/teams";
 import { Mark, MarksTable } from "../kit/myteam";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -25,7 +26,7 @@ export function SeriesMarks() {
   if (noCareer) return <>{head}<div className="grid"><Tile span={12} title="No career yet"><div className="plain">Add a career in Settings first.</div></Tile></div></>;
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Marking every series…</div></>;
-  const d = q.data, b = d.body;
+  const d = q.data, b = d.body, roles = b?.team.map((p) => p.role) ?? [];
   const open = (g: string, c: string[], s: string) => {   // (every competition of the group ticked, or none: nothing in the address)
     const p = new URLSearchParams(); if (g) p.set("group", g); if (c.length && c.length < d.comps.length) p.set("comp", c.join("|")); if (s) p.set("series", s); if (nation) p.set("nation", nation);
     go(`/seasons/marks${p.toString() ? `?${p.toString()}` : ""}`);
@@ -46,14 +47,14 @@ export function SeriesMarks() {
             {b.sides.map((side) => (
               <Tile key={side.team} span={12} title={`${side.mine ? "⭐ " : ""}${side.team} · ${b.label}`} right="every player, best first" note={<p>{b.note}</p>}>
                 <MarksTable r={{ players: side.rows }} keep={keep} /></Tile>))}
-            <Tile span={8} title="Team of the series" right="both sides, by their marks" note={<p>The best eleven of the series from both sides: the six best batters, the four best bowlers and the best of the rest, each by their mark.</p>}>
+            <Tile span={12} title="Team of the series" right="both sides, by their marks" note={<p>The best eleven of the series from both sides: the six best batters, the four best bowlers and the best of the rest, each by their mark.</p>}>
               <table className="c"><thead><tr><th>Player</th><th>Role</th><th className="r">Mark</th><th>In the series</th></tr></thead>
                 <tbody>{b.team.map((p) => (
-                  <tr key={p.player + p.team}><td><PName p={p.player} px={20} /><div className="how">{p.team}</div></td><td><span className="why">{p.role}</span></td>
+                  <tr key={p.player + p.team}><td><PName p={p.player} px={20} /><div className="how">{p.team}</div></td><td><WordIn v={p.role} all={roles} /></td>
                     <td className="r"><Mark v={Number(p.said)} /></td><td><span className="why">{p.line}</span></td></tr>))}</tbody></table></Tile>
-            <Tile span={4} title="Most improved" right="on their last series in the format" note={<p>The player whose mark rose most on their own last series in this format (a rise of 1.5 or more).</p>}>
+            <Tile span={12} title="Most improved" right="on their last series in the format" note={<p>The player whose mark rose most on their own last series in this format (a rise of 1.5 or more).</p>}>
               {b.improved ? <div className="plain"><b>{b.improved.player}</b> ({b.improved.team}): {b.improved.now}, up {b.improved.rise} on
-                {" "}{b.improved.before} in {b.improved.before_label}.</div> : <div className="plain">No one rose by 1.5 or more on their last series.</div>}</Tile>
+                {" "}{b.improved.before} {b.improved.before_label}.</div> : <div className="plain">No one rose by 1.5 or more on their last series.</div>}</Tile>
           </>}
         </>}
       </div>

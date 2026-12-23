@@ -59,7 +59,7 @@ def say(word: str) -> str:
     return "LBW" if word.lower() == "lbw" else word[:1].upper() + word[1:]
 
 
-TEAM_COLUMNS = {"Team", "Against", "Opponent", "Champions", "Runners-up", "Rivalry"}   # columns that name teams
+TEAM_COLUMNS = {"Team", "Against", "Opponent", "Champions", "Runners-up", "Rivalry", "For", "Winner", "Beat"}   # columns that name teams
 
 
 def table(cols, rows, num=(), hi=None, links=None, parts=None) -> dict:
@@ -901,9 +901,10 @@ def opponents(career, section, season, team, venue) -> dict:
     def every_opponent():
         op = kept(career, ("opponents", tuple(tids), team), lambda: TP.opponents(career, tids, team))
         t = table(["Opponent", "Played", "Record", "Win %", "Last met"],
-                  [[("⭐ " if r.favourite else "👻 " if r.bogey else "") + r.opponent, int(r.played), TP.wdl(r._asdict()),
+                  [[r.opponent, int(r.played), TP.wdl(r._asdict()),
                     pct(r.win_pct), f"{r.last:%d %b %Y}"] for r in op.itertuples()],
                   num={1, 3}, hi=[bool(r.favourite or r.bogey) for r in op.itertuples()])
+        t["marks"] = ["⭐" if r.favourite else "👻" if r.bogey else "" for r in op.itertuples()]     # (after the name: the name alone finds the badge)
         if one:           # round 9: a favourite or a bogey side, more than luck or not (one competition: ratings are never mixed)
             from . import round9 as R9
             t["luck"] = [R9.rival_mark(career, one, team, r.opponent, bool(r.favourite)) if r.favourite or r.bogey else None for r in op.itertuples()]
@@ -1071,7 +1072,8 @@ def squad_tab(career, section, season, team, venue) -> dict:
         out = dict(right="series to series" if intl else "season to season", steps=[],
                    none=f"Only one {unit} so far: nothing to compare yet." if sc.empty else "",
                    note=f"In: their figures in the new {unit}. Out: their figures in the last one they played.")
-        for (a_, b_), g_ in (sc.groupby(["from", "to"], sort=False) if len(sc) else []):
+        # (the latest first: that's the one to look at; the page shows the first three, the rest one click away)
+        for (a_, b_), g_ in (reversed(list(sc.groupby(["from", "to"], sort=False))) if len(sc) else []):
             def rows(g):
                 return [[r.player, int(r.games)] + WF.halves(job.get(r.player), [int(r.runs)], [int(r.wickets)]) for r in g.itertuples()]
             ins, outs = g_[g_.change == "in"], g_[g_.change == "out"]

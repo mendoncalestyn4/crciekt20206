@@ -49,6 +49,8 @@ export const WHAT: Record<string, ReactNode> = {
     would have made off the same balls; bowling, each wicket worth the competition's runs per wicket, plus in white-ball cricket the runs kept
     below its economy; in T20 reaching 50 adds 15 and 100 another 10. No fielding counts.</>,
   badges: <>Every badge earned here, newest first. Click a row for the match.</>,
+  titles: <>What your teams have won in the competitions and seasons picked: 🏆 a title, 🧹 a clean sweep (every match of a series of three or more won, a super over
+    counted), 🛡️ a league season without a defeat (5 games or more).</>,
   common: <>How many times each badge has been earned here, the most common first.</>,
   clutchBat: <>Batters who usually bat in the top 7: their average in big games against every other game; Lift is how much higher, in %. 3+ innings
     each way.</>,

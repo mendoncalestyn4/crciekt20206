@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type Era, type GridT, type NGrid, type Outcome, type TeamBody, type TeamPage, type ThenNow, remember } from "../api";
-import { Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
+import { Cut, Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile, type Short } from "../kit/base";
 import { LeaderBars, RingList, ShareRing } from "../kit/charts";
 import { SplitBars } from "../kit/player";
 import { BatOrBall, XRayTile } from "../kit/round9";
@@ -18,6 +18,7 @@ import { T } from "../shell/names";
 import { chartNote, gridNote, poss } from "../notes/common";
 import * as N9 from "../notes/round9";
 import { useTheme } from "../theme";
+import { TOP } from "../kit/sizes";
 
 const VENUES: [string, string][] = [["Overall", "all"], ["Home", "home"], ["Away", "away"]];
 /** The Teams section's pages, switched from the top of each. */
@@ -88,7 +89,7 @@ export function Teams() {
             <p>Here: {(h.kpis ?? []).map((k) => `${k.k} ${k.v}`).join(" · ")}; last 5 {(h.last5 ?? []).join(" ") || "–"}.</p>
             {h.runs ? <p>{h.runs}</p> : null}{h.ratings ? <p>{h.ratings}</p> : null}</>}>
             <div className="row2" style={{ gap: 26, alignItems: "center", flexWrap: "wrap" }}>
-              <Logo team={p.team} size={96} />
+              <Logo team={p.team} size={TOP} />
               <div className="hl" style={{ fontSize: 44 }}>{p.team}</div>
               <div className="kpis">{(h.kpis ?? []).map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={34} how={k.how} /></div>)}
                 <div><span>Last 5</span>{(h.last5 ?? []).length ? <Lamps seq={h.last5 as Outcome[]} /> : <Num v="–" px={34} />}</div></div>
@@ -106,8 +107,10 @@ export function Teams() {
 }
 
 /** One table in its own tile, or the plain reason there's nothing. */
-function GridTile({ g, title, span = 6, sub, none = "Nothing yet.", keep, missing, what }: {
+function GridTile({ g, title, span = 6, sub, none = "Nothing yet.", keep, missing, what, short }: {
   g?: NGrid | GridT | null; title: string; span?: number; sub?: string; none?: string; keep: string; missing?: string;
+  /** how many rows it starts with (a list much longer than the box beside it) */
+  short?: Short;
   /** what the table shows, for its ⓘ note (else its own line under the title) */
   what?: ReactNode;
 }) {
@@ -116,7 +119,7 @@ function GridTile({ g, title, span = 6, sub, none = "Nothing yet.", keep, missin
   return (
     <Tile span={span} title={n?.title ?? title} note={n && !n.none && n.cols ? gridNote(said, n, <>{n.note ? <p>{n.note}</p> : null}{N9.luck(n)}</>) : undefined}>
       {line && <div className="how" style={{ marginTop: -4, marginBottom: 6 }}><T>{line.charAt(0).toUpperCase() + line.slice(1)}</T></div>}
-      {missing ? <Missing why={missing} /> : n && !n.none && n.cols ? <Grid t={n} keep={keep} /> : <div className="plain">{n?.none ?? none}</div>}
+      {missing ? <Missing why={missing} /> : n && !n.none && n.cols ? <Grid t={n} keep={keep} short={short} /> : <div className="plain">{n?.none ?? none}</div>}
       {n?.note && <div className="note"><T>{n.note}</T></div>}
     </Tile>
   );
@@ -187,7 +190,7 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
       {b.stands ? <><SplitBars rows={b.stands.rows} dec={1} />{b.stands.best && <Explain {...three(b.stands)} />}</>
         : <Missing why={m.stands} />}</Tile>
     <GridTile g={b.collapses} title="Collapses" sub="4 or more wickets lost for 30 runs or fewer" none="No collapses. Nice." keep={keep} missing={m.collapses} />
-    <GridTile g={b.big_stands} title="Big stands" sub="the team's biggest partnerships here (* not out)" none="No stands yet." keep={keep} missing={m.big_stands} />
+    <GridTile g={b.big_stands} title="Big stands" sub="the team's biggest partnerships here (* not out)" none="No stands yet." keep={keep} missing={m.big_stands} short={{ part: [7, 5] }} />
     <GridTile span={12} g={b.openers} title="Opening pairs" sub="the two players who opened, and their stands" none="No innings yet." keep={keep} missing={m.openers} />
     <Tile span={12} title="Who carries the team" note={gridNote("Each player's share of the team's runs (off the bat) and of its wickets in the games picked above: who the side leans on.", b.carry)}>
       <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Each player's share of the team's runs and wickets</div>
@@ -218,19 +221,21 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
     <Tile span={6} title="Close games" note={b.close ? gridNote("Their record in close games: won by under 10 runs in a T20 (20 in one-day cricket, 50 in a Test) or by 1 or 2 wickets, or tied; then those games.", b.close) : undefined}>
       {b.close?.right && <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.close.right[0]!.toUpperCase() + b.close.right.slice(1)}</div>}
       {b.close ? <><Grid t={b.close} keep={keep} />{b.close.games && <Grid t={b.close.games} keep={keep} />}</> : <Missing why={m.close} />}</Tile>
+    {/* (the two short ones under each other beside the list of close games) */}
     <GridTile g={b.start} title="The openers' start" sub="result when the first wicket fell…" keep={keep} missing={m.start} />
-    <GridTile g={b.targets} title="Chasing and defending" span={12} keep={keep} missing={m.targets} />
     <GridTile g={b.dominance} title="How they win and lose" sub="thrashings, comfortable results and scrapes" keep={keep} missing={m.dominance} />
-    <GridTile g={b.comebacks} title="Comebacks" none="No comeback wins yet." keep={keep} missing={m.comebacks} />
+    <GridTile g={b.targets} title="Chasing and defending" span={12} keep={keep} missing={m.targets} />
+    <GridTile g={b.comebacks} title="Comebacks" none="No comeback wins yet." keep={keep} missing={m.comebacks} short={{ part: [8, 6] }} />
     <GridTile g={b.chases} title="Chase comfort" keep={keep} missing={m.chases} />
   </>;
   if (tab === "Opponents and stages") return <>
     {b.map ? <Tile span={12} title="Where they win" right="click a place for its matches" note={N9.map(b.map, team)}><WhereMap m={b.map} team={team} /></Tile>
       : m.map && <Tile span={12} title="Where they win"><Missing why={m.map} /></Tile>}
+    <GridTile g={b.opponents} title="Every opponent" sub="⭐ favourite and 👻 bogey team (met at least twice)" span={12} keep={keep} missing={m.opponents} />
+    {/* (the three short ones under each other beside the list of every side's home record) */}
+    <GridTile g={b.fortress} title="Home fortress" sub="home record against the average home side here" keep={keep} missing={m.fortress} />
     <GridTile g={b.stages} title="League games and knockouts" keep={keep} missing={m.stages} />
     <GridTile g={b.bounce} title="Bouncing back" sub="their next game after…" none="Not enough games yet." keep={keep} missing={m.bounce} />
-    <GridTile g={b.opponents} title="Every opponent" sub="⭐ favourite and 👻 bogey team (met at least twice)" span={12} keep={keep} missing={m.opponents} />
-    <GridTile g={b.fortress} title="Home fortress" sub="home record against the average home side here" keep={keep} missing={m.fortress} />
     <GridTile g={b.revenge} title="Revenge games" sub="against a side that beat them the last time they met" keep={keep} missing={m.revenge} />
   </>;
   if (tab === "Season") return <>
@@ -261,12 +266,12 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
     <GridTile g={b.best_xi} title="Best XI" span={12} keep={keep} missing={m.best_xi} />
     <GridTile g={b.by_innings_bat} title="Batting innings by innings" span={12} keep={keep} missing={m.by_innings_bat} />
     <GridTile g={b.by_innings_bowl} title="Bowling innings by innings" span={12} keep={keep} missing={m.by_innings_bowl} />
-    <Tile span={12} title="Who came in and who went out" right={b.changes?.right} note={b.changes && !b.changes.none ? <p>Season to season: the players who first played for them in each season (🟢 in) and those who didn't play again after the season before (🔴 out), with their figures. {b.changes.note}</p> : undefined}>
+    <Tile span={12} title="Who came in and who went out" right={b.changes?.right} note={b.changes && !b.changes.none ? <p>Season to season: the players who first played for them in each season (🟢 in) and those who didn't play again after the season before (🔴 out), with their figures, the latest first. {b.changes.note}</p> : undefined}>
       {!b.changes ? <Missing why={m.changes} /> : b.changes.none ? <div className="plain">{b.changes.none}</div> : <>
-        {b.changes.steps.map((s) => (
+        <Cut rows={b.changes.steps} wide={[4, 3]}>{(steps) => steps.map((s) => (
           <div key={s.title} className="step"><div className="k3">{s.title}</div>
             <div className="two"><div><div className="how">🟢 In ({s.ins.rows.length})</div>{s.ins.rows.length > 0 && <Grid t={s.ins} keep={keep} />}</div>
-              <div><div className="how">🔴 Out ({s.outs.rows.length})</div>{s.outs.rows.length > 0 && <Grid t={s.outs} keep={keep} />}</div></div></div>))}
+              <div><div className="how">🔴 Out ({s.outs.rows.length})</div>{s.outs.rows.length > 0 && <Grid t={s.outs} keep={keep} />}</div></div></div>))}</Cut>
         <div className="note">{b.changes.note}</div></>}
     </Tile>
   </>;

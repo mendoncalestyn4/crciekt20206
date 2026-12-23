@@ -41,6 +41,9 @@ export const hasDrawStrip = (win: WinChance) => win.multi && Math.max(0, ...win.
 
 /** Chart 1: the win chance as a tug of war (gold above the middle: the side batting first ahead), cut into numbered
  *  chapters, each shaded in the colour of the side that won it, with a card below for what happened. */
+/** How many chapter cards stand in a line: every line as full as the others (eight: four and four, never seven and one). */
+const inLines = (n: number, w: number): number => Math.ceil(n / Math.ceil(n / Math.max(1, Math.floor(((w || 1100) + 10) / 182))));
+
 export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) {
   const t = useTheme();
   const [box, w] = useWidth();
@@ -119,7 +122,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
   return (
     <div ref={box} className="tug">
       <EChart option={option} height={height} label="Win chance through the match, in chapters" />
-      {chs.length > 0 && <div className="chaps">{chs.map((c, k) => { const col = sideOf(c), up = c.after >= c.before; return (
+      {chs.length > 0 && <div className="chaps" style={{ gridTemplateColumns: `repeat(${inLines(chs.length, w)}, minmax(0, 1fr))` }}>{chs.map((c, k) => { const col = sideOf(c), up = c.after >= c.before; return (
         <div className={`chap${c.swing ? " big" : ""}`} key={k} style={{ borderTopColor: col, ...(c.swing ? { borderColor: col, background: alpha(col, 0.1) } : {}) }}>
           {c.swing && <span className="chip" style={{ color: inkOn(t.gold) }}>Biggest swing</span>}
           <div className="h"><span className="n" style={{ background: col, color: inkOn(col) }}>{k + 1}</span><span className="ti" style={{ fontSize: titleSize(said(c)) }}>{said(c)}</span></div>

@@ -13,6 +13,7 @@ import { f1, f2, overs, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
+import { HEAD } from "../kit/sizes";
 
 /** The Seasons section's pages, switched from the top of each. */
 export const SEASON_PAGES = [{ label: "Competitions", to: "/seasons" }, { label: "Season", to: "/seasons/season" },
@@ -58,7 +59,7 @@ export function Competitions() {
           {d.choices.length > 0 && <div className="drops">
             <Pick label="Competition" value={d.event} options={d.choices.map((c) => ({ v: c.event, label: c.event, note: plural(c.matches, "match") }))} set={(v) => set({ event: v })} />
             <Pick label="Season" value={d.season} options={ch?.seasons ?? []} set={(v) => set({ season: v })} />
-            {d.event && <div className="drop"><Logo comp={d.event} size={44} /></div>}
+            {d.event && <div className="drop"><Logo comp={d.event} size={HEAD} /></div>}
           </div>}
           {d.tabs && d.tabs.length > 1 && <div className="itabs" style={{ marginTop: 12 }}>{d.tabs.map((x, i) => (
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i ? x : "" })}>{x}</button>))}</div>}
@@ -161,7 +162,7 @@ function HostsTile({ h }: { h: Hosts }) {
     <Tile span={12} title={`🏟️ Hosted in · ${h.competition} ${h.year}`} right={h.hosts.length ? h.hosts.join(" & ") : "neutral grounds"}
       note={<><p>The scorecards can't say where a {h.competition} was played, so every game counts as on a neutral ground until you pick its hosts (up to {h.max}, for co-hosts). Then a host's games count as home for them and away for their opponents everywhere on the site (home and away records, home advantage, the toss, the score to aim for), and every game of it counts as played in the hosts' country in the records by country (the player page's country by country, who travels well).</p>{h.line ? <p>{h.line}</p> : null}</>}>
       <div className="plain">{h.hosts.length
-        ? <>Hosted in {h.hosts.map((x, i) => <span key={x}>{i ? " & " : ""}<Logo team={x} size={22} /> <T>{x}</T></span>)}.</>
+        ? <>Hosted in {h.hosts.map((x, i) => <span key={x}>{i ? " & " : ""}<Logo team={x} size={34} /> <T>{x}</T></span>)}.</>
         : "Not picked yet: every game counts as on a neutral ground."}</div>
       <div className="drops">
         {picked.map((v, i) => <Pick key={i} label={i ? `Co-host ${i}` : "Host"} value={v} options={options}

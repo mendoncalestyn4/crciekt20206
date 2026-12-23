@@ -17,6 +17,7 @@ import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, poss } from "../notes/common";
 import * as N9 from "../notes/round9";
 import { T } from "../shell/names";
+import { ROW, CARD } from "../kit/sizes";
 
 const PAGE = 15;   // matches listed at first, and how many more each "Show more" adds
 
@@ -65,8 +66,8 @@ export function MatchesHome() {
           <div className="mlist">{hits.slice(0, shown).map((m) => (
             <Link key={m.id} to={`/matches/${m.id}${keep}`} className="mli">
               <span className="when">{m.label.split(" · ")[0]}</span>
-              <span className="cell"><Logo team={m.home} size={40} /><Name p={`${m.home} v ${m.away}`} px={21} /><Logo team={m.away} size={40} /></span>
-              <span className="how row2" style={{ gap: 8 }}><span className="cslot"><Logo comp={m.event} size={40} /></span>{m.name}</span><span className="res">{m.result}{m.checked === false ? <span className="chk bad" title="A sum on this scorecard didn't add up: open it to see which"> ⚠</span>
+              <span className="cell"><Logo team={m.home} size={CARD} /><Name p={`${m.home} v ${m.away}`} px={21} /><Logo team={m.away} size={CARD} /></span>
+              <span className="how row2" style={{ gap: 8 }}><span className="cslot"><Logo comp={m.event} size={CARD} /></span>{m.name}</span><span className="res">{m.result}{m.checked === false ? <span className="chk bad" title="A sum on this scorecard didn't add up: open it to see which"> ⚠</span>
                 : <span className="chk" title="Every sum on this scorecard checked against the others"> ✓</span>}</span></Link>))}
             {!hits.length && <div className="empty">No match fits "{typed}".</div>}</div>
           {hits.length > shown && <div className="field"><button className="btn quiet" onClick={() => setShown(shown + 30)}>Show 30 more</button>
@@ -153,6 +154,8 @@ export function MatchView() {
             {!d.match.pom && <div className="deck" style={{ marginTop: 12 }}><T>{d.report}</T></div>}
           </Tile>
           <Tile span={5} title="📝 Your notes on this match" note={<p>Your own words about this match, kept with the career (and in its backups). Only you write here; nothing on the site changes it.</p>}><NoteBox mid={d.id} note={d.note} /></Tile>
+          {/* (under the notes, beside the rating: together they're about as tall as it is) */}
+          {d.blame && !d.blame.none && <Tile span={5} title="Bat or ball" right={`runs against the usual · ${d.blame.team}`} note={N9.matchBlame(d.blame)}><MatchBlameBars b={d.blame} /></Tile>}
           {d.win && <Tile span={12} title="Win chance through the match" right={d.win.none ? undefined : `chance for ${d.win.team1}`}
             note={d.win.none ? undefined : <><p>The match as a tug of war: the chance of {d.win.team1} (who batted first) winning, at the start of each innings and after every wicket, from how
               games in the same spot ended. The gold and blue areas show who was ahead and by how much; the middle line is even.</p>
@@ -166,17 +169,16 @@ export function MatchView() {
                 chapters: each stretch one side won, in its colour.</div>
               <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} best_id={d.win.best_id} for_={d.win.for_} /></>}
           </Tile>}
-          {d.blame && !d.blame.none && <Tile span={12} title="Bat or ball" right={`runs against the usual · ${d.blame.team}`} note={N9.matchBlame(d.blame)}><MatchBlameBars b={d.blame} /></Tile>}
           <Tile span={6} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
               <tbody>{d.top_scores.map((r) => (
-                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} room={d.top_scores.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
+                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={ROW} room={d.top_scores.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{r.balls}</span></td></tr>))}</tbody></table>
           </Tile>
           <Tile span={6} title="Best bowling" note={<><p>The best bowling figures in the match, both sides together (most wickets, then fewest runs), with overs bowled.</p>{d.best_bowling[0] ? <p>Top: {d.best_bowling[0].player}, {d.best_bowling[0].figures} off {d.best_bowling[0].overs} overs.</p> : null}</>}>
             <table className="c"><thead><tr><th>Bowler</th><th className="r">Figures</th><th className="r">Overs</th></tr></thead>
               <tbody>{d.best_bowling.map((r) => (
-                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={40} room={d.best_bowling.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
+                <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={ROW} room={d.best_bowling.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.figures}</span></td><td className="r"><span className="tn dimn">{r.overs}</span></td></tr>))}</tbody></table>
           </Tile>
           {d.sides.map((s) => (

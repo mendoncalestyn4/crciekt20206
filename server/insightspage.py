@@ -318,8 +318,14 @@ def _aim(career, sec, team, mine) -> dict:
                               "the follow-on and draws do), so this shows the totals that did instead of one target.")
     else:
         vs = a["venues"]
-        cols = ["Opponent"] + [f"{x} {w}" for v in vs for x, w in [({"home": "Home", "away": "Away", "neutral": "Neutral"}[v], "even"),
-                                                                    ({"home": "Home", "away": "Away", "neutral": "Neutral"}[v], "70%")]]
+        # (where playing at home is worth nothing, every place has the same two numbers: said once, not three times)
+        same = len(vs) > 1 and all(r[v][k] == r[vs[0]][k] for r in a["rows"] for v in vs for k in ("even", "seventy"))
+        if same:
+            vs = vs[:1]
+            cols = ["Opponent", "Even game", "70% chance"]
+        else:
+            cols = ["Opponent"] + [f"{x} {w}" for v in vs for x, w in [({"home": "Home", "away": "Away", "neutral": "Neutral"}[v], "even"),
+                                                                        ({"home": "Home", "away": "Away", "neutral": "Neutral"}[v], "70%")]]
         cols += ["Mat", "Note"]
         def val(t, key):
             guess = (key == "seventy" and t["beyond"]) or (key == "even" and t["below"])
@@ -336,6 +342,7 @@ def _aim(career, sec, team, mine) -> dict:
             f"them right (going by the total alone: {a['right_alone']:.0f}%). Playing at home is worth "
             + (f"about {_n(round(home), 'run')} here" if round(home) >= 1 else
                f"about {_n(round(-home), 'run')} less than playing away here" if round(home) <= -1 else "almost nothing here")
+            + (", so the numbers are the same at home, away and on neutral grounds" if same else "")
             + ". Few games: fewer than 10 games behind part of it, treat with care. † a guess beyond the totals made here "
             "(the 70% total higher than any made batting first, or the even total lower than any).")
     out["aim_lines"] = dict(is_=(f"{poss(team)} score to aim for against every side in {sec}"

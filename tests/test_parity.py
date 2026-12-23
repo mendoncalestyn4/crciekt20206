@@ -45,10 +45,11 @@ def test_every_competition_table_matches_the_current_sites(career):
     o = old.set_index("section")
     for r in new.itertuples():
         x = o.loc[r.section]
-        assert (r.matches, r.seasons, r.first, r.last, r.format, r.level) == (x.matches, x.seasons, x["first"], x["last"],
+        assert (r.matches, r.seasons, r.first, r.last, r.format, r.level) == (x.matches, T.spans(x.seasons.split(", ")), x["first"], x["last"],
                                                                               x.format, x.level)
-    # equal match counts keep the career's own order of sections, so the page doesn't shuffle between loads
-    assert list(new.matches) == sorted(new.matches, reverse=True)
+    # in the order competitions stand everywhere (14 November: Tests, ODIs, T20Is, franchise leagues, domestic; most matches first in each)
+    from ccstats.competitions import ordered
+    assert list(new.section) == list(ordered(m, list(m.section.unique())))
 
 
 def test_every_competition_is_on_the_competitions_page(every):

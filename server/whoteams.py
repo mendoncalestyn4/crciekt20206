@@ -15,7 +15,7 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 PLAYER_COLUMNS = {"Player", "Batter", "Bowler", "Name", "Keeper", "Captain", "Who", "Holder"}
-TEAM_COLUMNS = {"Team", "Side"}
+TEAM_COLUMNS = {"Team", "Side", "For"}
 _LOCK = threading.Lock()
 _CACHE: dict = {}
 

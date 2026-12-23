@@ -72,10 +72,10 @@ export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
       <span>the number: % won of the matches with a winner</span><span>a bigger circle: more matches</span><span><i className="dot" style={{ border: `3px solid ${t.led}`, background: "none" }} />home</span></div>
     <div className="wm-l">{[...m.places, ...(m.nowhere ? [{ ...m.nowhere, place: "nowhere" }] : [])].map((p) => { const name = p.place === "nowhere" ? "Neutral or unknown ground" : said(p); return (
       <button key={p.place} className={pick === p.place ? "on" : ""} onClick={() => setPick(pick === p.place ? "" : p.place)}>
-        <i style={{ background: heat(p.pct) }} /><Logo team={p.place} size={26} exact room={m.places.map((y) => y.place)} /><b>{name}</b><span>{rec(p)}{p.pct == null ? "" : ` · ${rnd(p.pct)}%`}</span></button>); })}</div>
+        <i style={{ background: heat(p.pct) }} /><Logo team={p.place} size={32} room={m.places.map((y) => y.place)} /><b>{name}</b><span>{rec(p)}{p.pct == null ? "" : ` · ${rnd(p.pct)}%`}</span></button>); })}</div>
     {row && <div className="wm-g"><div className="k3">{pick === "nowhere" ? "Neutral or unknown ground" : said(row)} · every match</div>
       <table className="c"><tbody>{row.games.map((g) => <tr key={g.id}><td><span className="tn dimn">{g.date}</span></td><td><Lamp o={g.outcome} /></td>
-        <td><span className="cell"><Logo team={g.opp} size={28} exact room={row.games.map((y) => y.opp)} /><MatchLink id={g.id} className="why lk">v {ab(g.opp) === g.opp ? g.opp : g.opp}</MatchLink></span></td>
+        <td><span className="cell"><Logo team={g.opp} size={32} room={row.games.map((y) => y.opp)} /><MatchLink id={g.id} className="why lk">v {ab(g.opp) === g.opp ? g.opp : g.opp}</MatchLink></span></td>
         <td><span className="why"><T>{g.result}</T></span></td></tr>)}</tbody></table></div>}
     {!row && <div className="note">Click a circle or a name for every match there.</div>}
     <Explain {...three(m)} /></>);

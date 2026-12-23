@@ -15,16 +15,31 @@ LIMITED = {"T20", "T20I", "ODI", "List A", "The Hundred"}
 KNOCKOUT_ORDER = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
 
 
+def spans(seasons) -> str:
+    """Seasons in a line, three or more years running as one: "2026–39", "2027, 2030", "2027/28, 2030/31"."""
+    years = sorted({int(s) for s in map(str, seasons) if s.isdigit()})
+    runs: list[list[int]] = []
+    for y in years:
+        if runs and y == runs[-1][-1] + 1:
+            runs[-1].append(y)
+        else:
+            runs.append([y])
+    said = [(r[0], f"{r[0]}–{r[-1] % 100:02d}") if len(r) > 2 else (y, str(y)) for r in runs for y in (r if len(r) < 3 else r[:1])]
+    said += [(int(s[:4]) if s[:4].isdigit() else 0, s) for s in sorted({s for s in map(str, seasons) if not s.isdigit()})]
+    return ", ".join(x for _, x in sorted(said))
+
+
 def every_section(matches: pd.DataFrame) -> pd.DataFrame:
-    """Every section of the career, most matches first: its matches, its seasons (A to Z), the first and latest
-    match, its format and level (the old site's "Sections" table on My team, worked out here for both sites)."""
+    """Every section of the career, in the order competitions stand everywhere (Tests, ODIs, T20Is, franchise leagues, domestic; most matches first
+    in each): its matches, its seasons, the first and latest match, its format and level (the old site's "Sections" table on My team)."""
+    from .competitions import ordered
     cols = ["section", "matches", "seasons", "first", "last", "format", "level"]
     if matches.empty:
         return pd.DataFrame(columns=cols)
     sec = (matches.groupby("section")
-           .agg(matches=("match_id", "size"), seasons=("season", lambda s: ", ".join(sorted(set(map(str, s))))),
+           .agg(matches=("match_id", "size"), seasons=("season", spans),
                 first=("date", "min"), last=("date", "max"), format=("format", "first"), level=("level", "first"))
-           .sort_values("matches", ascending=False, kind="stable").reset_index())
+           .reindex(ordered(matches, list(matches.section.unique()))).rename_axis("section").reset_index())
     return sec[cols]
 
 

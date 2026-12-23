@@ -16,6 +16,7 @@ import { T } from "../shell/names";
 import * as NP from "../notes/preview";
 import { TEAM_PAGES } from "./Teams";
 import { MatchPlan, SuggestedXI, Titled } from "./MatchPlan";
+import { CARD, TOP } from "../kit/sizes";
 
 const WHERE = ["Home", "Away", "Neutral"];
 
@@ -93,7 +94,7 @@ export function Preview() {
             {d.hosted.lines.map((x, i) => <div key={i} className="plain" style={{ marginTop: i ? 6 : 0 }}><T>{x}</T></div>)}</Tile>}
           <Tile span={12} title={d.where_note ?? ""} note={NP.top(d)}>
             <div className="row2" style={{ gap: 26, flexWrap: "wrap" }}>
-              <Logo team={d.opp} size={96} /><div className="hl" style={{ fontSize: 44 }}>{d.opp}</div>
+              <Logo team={d.opp} size={TOP} /><div className="hl" style={{ fontSize: 44 }}>{d.opp}</div>
               <div className="kpis">{h.kpis.map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={34} /></div>)}
                 <div><span>Last 5</span>{h.last5.length ? <Lamps seq={h.last5 as Outcome[]} /> : <Num v="–" px={34} />}</div></div>
             </div>
@@ -108,7 +109,7 @@ export function Preview() {
                 <div className="plain"><b><T>{b.h2h.never}</T></b></div>{b.h2h.other && <div className="note">{b.h2h.other}</div>}</Tile> : null)}
               {b.h2h === null || !b.h2h || b.h2h.never ? <TheirRecord b={b} opp={d.opp} /> : null}
               {b.h2h && !b.h2h.never && <>
-                <Tile span={12} title={<span className="row2" style={{ gap: 10 }}><Logo team={me} size={40} />{me} v <Logo team={d.opp} size={40} />{d.opp}</span>} note={NP.h2h(d, b)}>
+                <Tile span={12} title={<span className="row2" style={{ gap: 10 }}><Logo team={me} size={40} />{me} v <Logo team={d.opp} size={CARD} />{d.opp}</span>} note={NP.h2h(d, b)}>
                   <div className="kpis">{b.h2h.kpis!.map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={30} /></div>)}
                     <div><span>Last 5</span><Lamps seq={b.h2h.last5 as Outcome[]} /></div></div>
                   <div className="plain" style={{ marginTop: 8 }}><T>{b.h2h.how!}</T></div><div className="plain"><T>{b.h2h.typical!}</T></div>

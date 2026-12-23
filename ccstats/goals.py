@@ -192,7 +192,7 @@ def _odds(career, goal: dict, tracked, here: pd.DataFrame) -> dict | None:
     from . import odds as OD
     team, ev = goal.get("team", ""), here.event.mode().iloc[0]
     try:
-        od = OD.season_odds(career, ev, here.season.iloc[0], known=AH.known_games(career, AH.of(career, tracked), ev))
+        od = OD.season_odds(career, ev, here.season.iloc[0], known=AH.known_games(career, AH.of(career, tracked), ev, here.season.iloc[0]))
     except Exception:  # noqa: BLE001 - no chance worked out: the plain record only
         return None
     return od if od["state"] == "open" and team in set(od["table"].team) else None

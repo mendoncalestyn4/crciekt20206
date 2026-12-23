@@ -12,7 +12,7 @@ import { LandmarkRoads, MonthPiles } from "../kit/insightcharts";
 import { ArcLines, HomeBars, Quadrant, SeasonLine } from "../kit/insights";
 import { ChaseBars, Handbook, Slumps } from "../kit/round9";
 import { BatFirstSides, MatchWinners, StrengthPanel } from "../kit/season";
-import { Grid, SignedBars } from "../kit/teams";
+import { Grid, SignedBars, TeamIn, WordIn } from "../kit/teams";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -72,7 +72,7 @@ export function Insights() {
   if (noCareer) return <>{head}<div className="grid"><Tile span={12} title="No career yet"><div className="plain">Add a career in Settings first.</div></Tile></div></>;
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Working it out…</div></>;
-  const d = q.data;
+  const d = q.data, fades = { teams: d.fading?.rows?.map((r) => r.team) ?? [], whats: d.fading?.rows?.map((r) => r.what) ?? [] };
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab;
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
@@ -126,8 +126,8 @@ export function Insights() {
             {d.aim_none ? <Missing why={d.aim_none} /> : d.aim && <><Grid t={d.aim} />{d.aim.note && <div className="note"><T>{d.aim.note}</T></div>}</>}
             {d.aim_lines && <Explain is_={d.aim_lines.is_} for_={d.aim_lines.for_} />}
           </Tile>
-          {d.bat_first && <Tile span={6} title="Batting first v chasing" note={NI.batFirst(d)}><BatFirstSides bf={d.bat_first} who={d.bat_first.who} /><Explain {...three(d.bat_first)} /></Tile>}
-          {d.strength && <Tile span={d.bat_first ? 6 : 12} title="Against stronger and weaker sides" note={NI.strength(d)}><StrengthPanel rows={d.strength.rows} lanes={d.strength.lanes} who={d.team} />
+          {d.bat_first && <Tile span={12} title="Batting first v chasing" note={NI.batFirst(d)}><BatFirstSides bf={d.bat_first} who={d.bat_first.who} /><Explain {...three(d.bat_first)} /></Tile>}
+          {d.strength && <Tile span={12} title="Against stronger and weaker sides" note={NI.strength(d)}><StrengthPanel rows={d.strength.rows} lanes={d.strength.lanes} who={d.team} />
             <Explain {...three(d.strength)} /></Tile>}
         </>}
 
@@ -174,8 +174,8 @@ export function Insights() {
             {d.fading && <Tile span={12} title={d.fading.title} right={d.fading.sub} note={NI.fading(d)}>
               {d.fading.none ? <div className="plain">{d.fading.none}</div> : <><table className="c"><thead><tr><th>Player</th><th>Team</th><th>Fading in</th>
                 <th className="r">Drop</th><th>Suggested replacement</th></tr></thead><tbody>{d.fading.rows?.map((r) => (
-                <tr key={r.player + r.what}><td><PName p={r.player} px={21} /><div className="how">{r.line}</div></td><td><span className="why">{r.team}</span></td>
-                  <td><span className="why">{r.what}</span></td><td className="r"><span className="tn">{r.drop}</span></td><td><span className="why">{r.pick}</span></td></tr>))}</tbody></table>
+                <tr key={r.player + r.what}><td><PName p={r.player} px={21} /><div className="how">{r.line}</div></td><td><TeamIn team={r.team} all={fades.teams} /></td>
+                  <td><WordIn v={r.what} all={fades.whats} /></td><td className="r"><span className="tn">{r.drop}</span></td><td><span className="why">{r.pick}</span></td></tr>))}</tbody></table>
                 {d.fading.note && <div className="note">{d.fading.note}</div>}</>}</Tile>}
             {d.note && <div className="note" style={{ gridColumn: "span 12" }}>{d.note}</div>}
           </>}
@@ -253,13 +253,14 @@ export function Insights() {
 /** A table of players against the usual career curve: what they did, the usual change over the same seasons, and the
  *  verdict (ahead in the win colour, behind in the loss colour). */
 function ArcTiles({ t, note }: { t: ArcTable; note?: string }) {
+  const teams = t.rows.map((r) => r.team), whats = t.rows.map((r) => r.what);
   return (
     <Tile span={12} title={t.title} right={t.sub} note={t.none ? undefined : NI.arcTable(t, note)}>
       {t.none ? <div className="plain">{t.none}</div> : <table className="c"><thead><tr><th>Player</th><th>Team</th><th>In</th>
         <th className="r">Seasons</th><th className="r">Their change</th><th className="r">Usual</th><th>Against the curve</th></tr></thead>
         <tbody>{t.rows.map((r) => (
-          <tr key={r.player + r.what}><td><PName p={r.player} px={21} /><div className="how">{r.line}</div></td><td><span className="why">{r.team}</span></td>
-            <td><span className="why">{r.what}</span></td><td className="r"><span className="tn dimn">{r.seasons}</span></td>
+          <tr key={r.player + r.what}><td><PName p={r.player} px={21} /><div className="how">{r.line}</div></td><td><TeamIn team={r.team} all={teams} /></td>
+            <td><WordIn v={r.what} all={whats} /></td><td className="r"><span className="tn dimn">{r.seasons}</span></td>
             <td className="r"><span className="tn">{r.own}</span></td><td className="r"><span className="tn dimn">{r.usual}</span></td>
             <td><span className={`arcv ${r.verdict}`}>{r.verdict === "on" ? "on it" : r.verdict}</span></td></tr>))}</tbody></table>}
     </Tile>

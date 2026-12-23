@@ -700,7 +700,8 @@ def test_every_season_review_and_the_honours(every):
     assert sorted(b["title"] for b in board["boards"]) == sorted(h.drop_duplicates("section").section)
     first = board["boards"][0]
     g = h[h.section == first["title"]]
-    assert [r[1].replace("🏆 ", "") for r in first["rows"]] == list(g.champions)
+    assert [r[1] for r in first["rows"]] == list(g.champions) and first["mark_col"] == 1
+    assert first["marks"] == ["" if "so far" in w else "🏆" for w in g.how] and {1, 3} <= set(first["badges"])      # (champions and runners-up, each with its logo)
     cab = every.json("/api/honours?tab=Trophy cabinets&group=All")["cabinet"]
     won = h[~h.how.str.contains("so far")].explode("champion_teams")
     assert sum(r[1] for r in cab["rows"]) == len(won)

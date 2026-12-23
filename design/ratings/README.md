@@ -48,7 +48,8 @@ matches; the scripts beside this file are the trials (they read the career from 
 - [ ] **7 Smaller ones:** batting pairs settled by 30 stands in Tests, 120 in white-ball ("chemistry"); easy and close wins by the balls left
   too (`teamdeep.margin_class`, 80 T20 wins off the last over were "comfortable", 7 "a thrashing"); the toss only beyond luck (two standard
   errors: a clear edge; 1.3: a slight one); who a side leans on (five good days and five quiet ones at least, settled); breakouts
-  settled (half of a jump lasts); the home fortress settled; on pace for mixed with the player's own usual.
+  settled (half of a jump lasts); the home fortress settled; on pace for mixed with the player's own usual; the best format settled the
+  same way (found on 23 December: M Gates's best was "Tour matches", +136% from three matches, over 159 Tests).
 
 ## What stays, and why
 

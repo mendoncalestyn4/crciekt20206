@@ -287,14 +287,16 @@ def honours(career, q: dict, mine: list[str]) -> dict:
             hosted = "hosts" in g and (g.hosts.fillna("") != "").any()   # a tournament whose hosts you picked
             t = table(["Season", "Champions", "How", "Runners-up", "Most runs", "Most wickets", "Player of the final"]
                       + (["Hosted in"] if hosted else []),
-                      [[str(s), ("🏆 " + c) if "so far" not in w else c, w, ru or "", tr or "", tw or "", fp or ""]
+                      [[str(s), c, w, ru or "", tr or "", tw or "", fp or ""]
                        + ([ho or "not picked"] if hosted else [])
                        for s, c, w, ru, tr, tw, fp, ho in zip(g.season, g.champions, g.how, g.runners_up, g.top_runs,
                                                               g.top_wickets, g.final_potm,
                                                               g.hosts.fillna("") if "hosts" in g else [""] * len(g))],
                       hi=[bool(set(ct) & set(mine)) for ct in g.champion_teams])
             if hosted:
-                t["badges"] = [7]
+                t["badges"].append(7)
+            # (the trophy after the champion's name, not before it: a name with something in front of it lost its logo, found on 23 December)
+            t.update(marks=["" if "so far" in w else "🏆" for w in g.how], mark_col=1)
             t["title"] = section
             boards.append(t)
         out["boards"] = boards

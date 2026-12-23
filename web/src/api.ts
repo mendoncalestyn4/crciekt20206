@@ -414,6 +414,8 @@ export type GridT = { cols: string[]; rows: (string | number | null)[][]; num: n
   badges?: number[]; parts?: (Parts | null)[];
   /** real or luck (round 9): a mark for each row, in a column of its own at the end */
   luck?: (LuckMark | null)[];
+  /** ⭐, 👻 or 🏆 for each row ("" for none), after the name in the first column (or in `mark_col`) */
+  marks?: string[]; mark_col?: number;
   /** a column of names (players, pairs) shown with their team's badge: who_teams[i] is row i's team */
   who_col?: number; who_teams?: (string | null)[] };   // badges: the columns that name teams ("India", or "India v Australia"), each shown with its badge
 /** The numbers a row's average, strike rate or economy is made from, when the row doesn't show them (web/src/howto.ts):
@@ -780,13 +782,13 @@ export type StoriesPage = {
   miles?: NGrid; miles_none?: string; records?: NGrid; records_none?: string;
   parts?: { title: string; none?: string; table?: NGrid }[];
   one?: NGrid; share?: { rows: SignedBar[] } & Three; share_none?: string;
-  nineties?: NGrid; pairs?: NGrid; not_outs?: NGrid; after?: NGrid; after_none?: string;
+  nineties?: NGrid; pairs?: NGrid; not_outs?: NGrid; two_innings?: boolean; after?: NGrid; after_none?: string;
   chem?: NGrid; chem_none?: string; pressure?: NGrid; pressure_none?: string;
   breakers?: NGrid; breakers_none?: string; breakers_note?: string; biggest?: NGrid; is_?: string; best?: string; for_?: string; best_label?: string; best_id?: string;
   series?: NGrid; series_none?: string; upsets?: NGrid; upsets_none?: string;
   fast?: { title: string; right: string; table: NGrid }[]; fast_none?: string; fast_note?: string;
   top?: NGrid; per?: { rows: SignedBar[] } & Three; impact_none?: string;
-  badges?: NGrid; badges_none?: string; common?: NGrid; badge_note?: string; team_badges?: string[];
+  badges?: NGrid; badges_none?: string; common?: NGrid; badge_note?: string; team_badges?: NGrid | null;
   batter?: string; bowler?: string; where?: string; batters?: PickOptT[]; bowlers?: PickOptT[]; one_none?: string; one_title?: string;
   pick?: string; both_none?: string; kpis?: { k: string; v: string; how?: string }[]; verdict?: string; meetings?: NGrid;
   clutch_note?: string;

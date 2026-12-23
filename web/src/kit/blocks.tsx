@@ -8,6 +8,7 @@ import { Explain, Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from 
 import { FaceToFace, round, TwoRings } from "./matchcharts";
 import { ts } from "./look";
 import { T } from "../shell/names";
+import { ROW, CARD, HEAD } from "./sizes";
 
 /** Scores like 2–1 never break across lines. */
 export function KeepScores({ text }: { text: string }) {
@@ -44,7 +45,7 @@ export function TvTable<R extends { player: string; team: string }>({ rows, cols
     <table className="tv"><thead><tr><th>Player</th>{cols.map(([h]) => <th key={h} className="r">{h}</th>)}</tr></thead>
       <tbody>{rows.map((x) => (
         <tr key={x.player + x.team} className={x.team === mine ? "me" : ""} data-parts={parts ? JSON.stringify(parts(x)) : undefined}>
-          <td><span className="cell"><Logo team={x.team} size={40} room={rows.map((y) => y.team)} /><PName p={x.player} px={23} /></span></td>
+          <td><span className="cell"><Logo team={x.team} size={ROW} room={rows.map((y) => y.team)} /><PName p={x.player} px={23} /></span></td>
           {cols.map(([h, f], i) => <td key={h} className="r"><span className={`tn ${i ? "dimn" : ""}`}>{f(x)}</span></td>)}
         </tr>))}</tbody>
     </table>
@@ -77,7 +78,7 @@ export function PomCard({ pom }: { pom: Pom }) {
   const b = pom.bat, w = pom.bowl;
   return (
     <>
-      <div className="row2" style={{ gap: 16 }}><Logo team={pom.team} size={82} />
+      <div className="row2" style={{ gap: 16 }}><Logo team={pom.team} size={90} />
         <div><PName p={pom.player} px={46} /><div className="s" style={{ marginTop: 2 }}>{pom.team}</div></div></div>
       {b && <><div className="rule" /><div className="fig"><Num v={b.text} px={64} />
         <span className="s">runs off <b>{b.balls}</b> balls<br /><b>{b.fours}</b> {b.fours === 1 ? "four" : "fours"} · <b>{b.sixes}</b> {b.sixes === 1 ? "six" : "sixes"} · SR <b>{f0((b.runs / Math.max(b.balls, 1)) * 100)}</b></span></div></>}
@@ -94,12 +95,12 @@ export function Story({ kicker, headline, report, size = 46, scores, comp }: {
   const t = useTheme();
   return (
     <>
-      <div className="kick row2" style={{ gap: 10 }}>{comp && <Logo comp={comp} size={44} />}{kicker}</div>
+      <div className="kick row2" style={{ gap: 10 }}>{comp && <Logo comp={comp} size={CARD} />}{kicker}</div>
       <div className="hl" style={{ fontSize: size }}><KeepScores text={headline} /></div>
       {scores && (
         <div className="row2" style={{ gap: 26, marginBottom: 12, flexWrap: "wrap" }}>
           {([[scores.team, scores.r.us], [scores.opp, scores.r.them]] as const).map(([tm, s]) => (
-            <span className="row2" style={{ gap: 12 }} key={tm}><Logo team={tm} size={52} /><Name p={tm} px={28} /><Num v={s} px={32} /></span>))}
+            <span className="row2" style={{ gap: 12 }} key={tm}><Logo team={tm} size={CARD} /><Name p={tm} px={28} /><Num v={s} px={32} /></span>))}
           <span className="tag" style={{ background: `color-mix(in srgb, ${scores.r.outcome === "W" ? t.win : t.loss} 16%, transparent)`,
             color: scores.r.outcome === "W" ? t.win : t.loss }}>● {scores.r.result}</span>
         </div>)}
@@ -128,14 +129,14 @@ export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) 
   const topBat = (c: Card) => c.bat.filter((x) => x.did_bat).sort((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, top);
   const topBowl = (c: Card) => [...c.bowl].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs).slice(0, top);
   return (
-    <div className="msum"><div className="ttl row2" style={{ justifyContent: "center", gap: 12 }}><Logo comp={m.event} size={52} />Match summary</div>
+    <div className="msum"><div className="ttl row2" style={{ justifyContent: "center", gap: 12 }}><Logo comp={m.event} size={HEAD} />Match summary</div>
       {/* (away from the match's own page, the match named here opens it: every match named is clickable) */}
       <div className="sub2">{open ? <MatchLink id={m.id}>{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</MatchLink>
         : <>{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</>}</div>
       <div className="msgrid"><div>
         {m.cards.map((c, i) => { const bt = topBat(c), bw = topBowl(c); return (
           <div className="inn" key={c.innings_no}>
-            <div className="band"><span style={{ width: "calc(52px * var(--lgk, 1))", height: "calc(52px * var(--lgk, 1))", display: "grid", placeItems: "center" }}><Logo team={c.team} size={52} fallback /></span>
+            <div className="band"><span style={{ width: HEAD, height: HEAD, display: "grid", placeItems: "center" }}><Logo team={c.team} size={HEAD} fallback /></span>
               <span className="tm">{c.team}</span>
               <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{sc_(c)}<small>{c.overs} ov</small></span></div>
             <div className="ppl">{Array.from({ length: top }, (_, k) => (
@@ -208,7 +209,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
   const falls = c.fow.map((w) => { const s = `${w.wicket}-${w.score} (+${w.score - prev})`; prev = w.score; return s; });
   return (
     <>
-      <div className="itabs"><span className="tl2 row2" style={{ gap: 10 }}><Logo comp={m.event} size={40} />Scorecard</span>{m.cards.map((x, k) => (
+      <div className="itabs"><span className="tl2 row2" style={{ gap: 10 }}><Logo comp={m.event} size={CARD} />Scorecard</span>{m.cards.map((x, k) => (
         <button key={x.innings_no} className={k === i ? "on" : ""} onClick={() => setI(k)}>{label(k)} {sc_(x)}</button>))}</div>
       <div className="grid" style={{ gridColumn: "span 12" }}>
         <Tile span={7} title={`Batting · ${c.team} · ${ORD[(n[i] ?? 1) - 1]} innings`} note={<><p>The batting card as the game printed it: each batter's runs (* not out), balls, 4s, 6s and strike rate (runs per 100 balls), how they were out, the total with the extras, who didn't bat, and the score at each wicket with the stand in brackets. ★ marks the best batter and bowler of the innings; 🏆 the player of the match. Pick another innings above.</p><p>Here: {c.team} {sc_(c)}; fall of wickets {falls.join(", ") || "none"}.</p></>}>
@@ -228,7 +229,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
         <Tile span={5} title={`Bowling · ${opp}`} note={<p>The bowling card as printed: each bowler's {balls ? "balls" : "overs"}, {dots ? "dot balls (a T20 card has no maidens)" : "maidens"}, runs, wickets and economy (runs per over). ★ the best bowler of the innings; 🏆 the player of the match, shaded where they earned it.</p>}>
           <table className="c"><thead><tr><th>Bowler</th><th className="r">{balls ? "B" : "O"}</th><th className="r" title={dots ? "Dot balls" : "Maidens"}>{dots ? "0s" : "M"}</th><th className="r">R</th><th className="r">W</th><th className="r">Econ</th></tr></thead>
             <tbody>{c.bowl.map((x) => (
-              <tr key={x.player} className={x.player === pom && x.wickets > 0 ? "me" : ""}><td><span className="cell"><Logo team={opp} size={44} /><Name p={x.player} px={21} />{mark(x.player)}</span></td>
+              <tr key={x.player} className={x.player === pom && x.wickets > 0 ? "me" : ""}><td><span className="cell"><Logo team={opp} size={ROW} /><Name p={x.player} px={21} />{mark(x.player)}</span></td>
                 <td className="r"><span className="tn dimn">{balls ? x.balls : overs(x.balls)}</span></td><td className="r"><span className="tn dimn">{(dots ? x.dots : x.maidens) ?? "–"}</span></td>
                 <td className="r"><span className="tn dimn">{x.runs}</span></td><td className="r"><span className="tn">{x.wickets}</span></td>
                 <td className="r"><span className="tn dimn">{x.balls ? f2((x.runs / x.balls) * 6) : "–"}</span></td></tr>))}</tbody></table>
@@ -279,8 +280,8 @@ export function MatchRows({ results, team, compact }: { results: Result[]; team:
   return <>{results.map((r) => (
     <MatchLink key={r.id} id={r.id} className="mrow lkrow"><span style={{ display: "contents" }}>
       <span className="when row2" style={{ gap: 6 }}><span className="cslot sm"><Logo comp={r.event} size={32} /></span><span>{fmtOf(r.section)} {r.no ?? ""}<br />{day(r.date)}</span></span><Lamp o={r.outcome} />
-      <span className="sc2"><Logo team={team} size={40} /><Num v={r.us} px={26} /><span className="s" style={{ margin: "0 2px" }}>v</span>
-        <Num v={r.them} px={26} style={{ opacity: 0.7 }} /><Logo team={r.opp} size={40} /></span>
+      <span className="sc2"><Logo team={team} size={ROW} /><Num v={r.us} px={26} /><span className="s" style={{ margin: "0 2px" }}>v</span>
+        <Num v={r.them} px={26} style={{ opacity: 0.7 }} /><Logo team={r.opp} size={ROW} /></span>
       <span><Name p={r.headline || r.result} px={18} /></span>
       <span className="res" style={{ color: r.outcome === "W" ? t.win : r.outcome === "L" ? t.loss : t.dim }}>{r.result}</span></span></MatchLink>))}</>;
 }

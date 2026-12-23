@@ -1,15 +1,16 @@
 // The team's season and how it wins, as on the approved mock-ups: the month calendar (April to March), the form card,
 // the series ladder, runs of results, our score against theirs, batting first or chasing, against stronger and weaker
 // sides, home and away, and the match-winners. Every number comes from the server (server/styleguide.py).
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BatFirst, Brief, Calendar, Form, Innings, Outcome, Result, Run, Scores, Series, Strength, Venues, Winners } from "../api";
 import { ab, day, dayer, fmtOf, ord, plural, rnd } from "../format";
 import { useTheme } from "../theme";
 import { useShell } from "../shell/Shell";
-import { Lamp, Logo, MatchLink, Name, Num, PName } from "./base";
+import { Cut, Lamp, Logo, MatchLink, Name, Num, PName } from "./base";
 import { FormLine, StrengthDots } from "./charts";
 import { floor } from "./look";
 import { useFonts, wide } from "./measure";
+import { ROW } from "./sizes";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pct = (w: number, n: number) => (n ? `${rnd((w / n) * 100)}%` : "–");
@@ -128,6 +129,30 @@ const WORD: Record<Outcome, [string, string]> = { W: ["win", "wins"], L: ["defea
 const lenOf = (r: Run) => r.end - r.start + 1;
 const wordOf = (r: Run) => WORD[r.o][lenOf(r) > 1 ? 1 : 0];
 
+const MANY = 60;       // matches: a season's fit as lamps, thirteen years of them get a line a year
+
+const ENDED: Record<Outcome, string> = { W: "won", L: "lost", D: "drawn", T: "tied", NR: "no result" };
+
+/** Every match in order, a line for each year: a win above the line, a defeat under it, anything else on it; a bar along the longest winning and
+ *  losing runs. */
+function ByYear({ rs, lw, ll }: { rs: Result[]; lw?: Run; ll?: Run }) {
+  const t = useTheme(), dd = dayer(rs.map((x) => x.date)), years = new Map<string, number[]>();
+  rs.forEach((r, i) => { const y = r.date.slice(0, 4); years.set(y, [...(years.get(y) ?? []), i]); });
+  const runs = [lw, ll].filter((r): r is Run => r != null && lenOf(r) > 1), inRun = (i: number) => runs.some((r) => i >= r.start && i <= r.end);
+  const count = (at: number[], o: Outcome) => at.filter((i) => rs[i]!.outcome === o).length;
+  return (
+    <>
+      <div className="ys" data-chart>{[...years].map(([y, at]) => { const w = count(at, "W"), l = count(at, "L"), said = runs.filter((r) => at.includes(r.end)); return (
+        <Fragment key={y}><b>{y}</b>
+          <div className="ys-m">{at.map((i) => { const r = rs[i]!; return (
+            <MatchLink key={r.id} id={r.id} className={`${r.outcome === "W" ? "w" : r.outcome === "L" ? "l" : "o"}${inRun(i) ? " run" : ""}`} style={{ color: colourOf(t, r.outcome) }}
+              title={`${dd(r.date)}: ${fmtOf(r.section)} v ${r.opp}, ${ENDED[r.outcome]}`}><i /></MatchLink>); })}</div>
+          <small>{w}–{l}{at.length > w + l ? ` (${at.length - w - l} other)` : ""}{said.map((r) => <span key={r.o} style={{ color: colourOf(t, r.o) }}> · {lenOf(r)} {wordOf(r)} in a row</span>)}</small></Fragment>); })}</div>
+      <div className="note">A block for each match, in order: a win above the line, a defeat under it, a draw, tie or no result on it. A bar runs along the longest runs. Click a match to open it.</div>
+    </>
+  );
+}
+
 /** Every match of the season in order, the longest winning and losing runs marked over their matches, and the run
  *  the team is on now. */
 export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> }) {
@@ -170,8 +195,8 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
         const c = cells[i];
         if (!c) continue;
         const last = mine[mine.length - 1];
-        if (last && last.top === c.offsetTop - 54) last.width = c.offsetLeft + c.offsetWidth - 2 - last.left;
-        else mine.push({ left: c.offsetLeft + 2, width: c.offsetWidth - 4, top: c.offsetTop - 54, colour, text: "" });
+        if (last && last.top === c.offsetTop) last.width = c.offsetLeft + c.offsetWidth - 2 - last.left;
+        else mine.push({ left: c.offsetLeft + 2, width: c.offsetWidth - 4, top: c.offsetTop, colour, text: "" });
       }
       const widest = mine.reduce((a, b) => (b.width > a.width ? b : a), mine[0]!);
       widest.text = `${lenOf(r)} ${wordOf(r)} in a row`;
@@ -179,14 +204,16 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
     }
     setSegs(out);
   }, [w, cols, rs, lw, ll, t]);
+  const up = new Set([lw, ll].flatMap((r) => (r && lenOf(r) > 1 ? Array.from({ length: Math.floor(r.end / cols) - Math.floor(r.start / cols) + 1 }, (_, k) => Math.floor(r.start / cols) + k) : [])));   // the lines with a bracket
   return (
     <>
       <div className="trio">{card("The run you're on", cur, "No matches yet.")}{card("Longest winning run", lw, "No wins yet.")}{card("Longest losing run", ll, "No defeats yet.")}</div>
+      {rs.length > MANY ? <ByYear rs={rs} lw={lw} ll={ll} /> :
       <div className="strip" data-chart ref={strip} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {segs.map((s, i) => <div className="brk" key={i} style={{ left: s.left, width: s.width, top: s.top, borderColor: s.colour }}>
           {s.text && <span style={{ color: s.colour }}>{s.text}</span>}</div>)}
-        {rs.map((r) => <MatchLink key={r.id} id={r.id} className="cellx lkrow"><Lamp o={r.outcome} /><small className="f">{fmtOf(r.section)}</small><small>{ab(r.opp)}</small><small>{day(r.date)}</small>{multi && <small>’{r.date.slice(2, 4)}</small>}</MatchLink>)}
-      </div>
+        {rs.map((r, i) => <MatchLink key={r.id} id={r.id} className={`cellx lkrow${up.has(Math.floor(i / cols)) ? " up" : ""}`}><Lamp o={r.outcome} /><small className="f">{fmtOf(r.section)}</small><small>{ab(r.opp)}</small><small>{day(r.date)}</small>{multi && <small>’{r.date.slice(2, 4)}</small>}</MatchLink>)}
+      </div>}
     </>
   );
 }
@@ -247,7 +274,7 @@ export function ScoreRows({ results, scores, narrow }: { results: Result[]; scor
         return (
           <div className="db-row" key={`${r.id}-${k}`}>
             <MatchLink id={r.id} className="db-when lkrow"><b>{day(r.date)}</b>{n > 1 ? `${ord(k + 1)} inns` : `${fmtOf(r.section)}${r.no ? ` ${r.no}` : ""}`}</MatchLink>
-            <span className="db-who"><Lamp o={r.outcome} />{!narrow && <Logo team={r.opp} size={36} />}<Name p={narrow ? ab(r.opp) : r.opp} px={16} /></span>
+            <span className="db-who"><Lamp o={r.outcome} />{!narrow && <Logo team={r.opp} size={ROW} />}<Name p={narrow ? ab(r.opp) : r.opp} px={16} /></span>
             <div className="db-trk">
               {a != null && b != null && <span className="ln" style={{ left: `${Math.min(a, b)}%`, width: `${Math.abs(a - b)}%`, background: colourOf(t, r.outcome) }} />}
               {a != null && <><span className="dot" style={{ left: `${a}%`, background: t.led }} />{lab(a, b, true, score(o), t.led)}</>}
@@ -320,10 +347,10 @@ export function VenueRecord({ v, team, who }: { v: Venues; team: string; who?: b
       <div className="trio"><Side title="Home" rec={v.home} sub={v.nation ? `In ${team}` : who ? "On their own ground" : "On your own ground"} />
         <Side title="Away" rec={v.away} sub={v.nation ? "In the other side's country" : "On the other side's ground"} />
         <Side title="Neutral" rec={v.neutral} sub="World Cups, finals and the like" /></div>
-      <div className="ctys" data-chart style={{ marginTop: 16 }}>{v.hosts.map((h) => (
-        <div className="cty" key={h.host || "neutral"}><span className="row2" style={{ gap: 10 }}>{slot && <span className="slot">{h.host && <Logo team={h.host} size={40} />}</span>}<Name p={name(h)} px={17} /></span>
+      <Cut rows={v.hosts} part={[9, 8]} wide={[24, 20]}>{(hosts) => <div className="ctys" data-chart style={{ marginTop: 16 }}>{hosts.map((h) => (
+        <div className="cty" key={h.host || "neutral"}><span className="row2" style={{ gap: 10 }}>{slot && <span className="slot">{h.host && <Logo team={h.host} size={ROW} />}</span>}<Name p={name(h)} px={17} /></span>
           <div><div className="stack" style={{ width: `${(h.played / top) * 100}%` }}>{h.outcomes.map((o, i) => <i key={i} style={{ background: colourOf(t, o) === t.dim ? t.grey : colourOf(t, o) }} />)}</div></div>
-          <span className="r">{h.won}–{h.lost}<small>{h.played}</small></span></div>))}</div>
+          <span className="r">{h.won}–{h.lost}<small>{h.played}</small></span></div>))}</div>}</Cut>
     </>
   );
 }

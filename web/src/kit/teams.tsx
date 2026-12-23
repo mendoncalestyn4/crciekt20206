@@ -1,38 +1,60 @@
 // The Teams page's own pieces: a plain table from the server (names in it open the player menu, a row can open its
 // match), bars either side of the average team, and the league race (position after each match day).
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
 import { ab, fx, plural } from "../format";
 import { T } from "../shell/names";
-import { Logo, Luck } from "./base";
+import { Logo, Luck, useCut, type Short } from "./base";
 import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { Even, widest } from "./even";
 import { look, ts } from "./look";
+import { ROW } from "./sizes";
+
+/** ⭐ or 👻 after a name (never before it: the names start together, and the name alone finds the badge). */
+const marked = (m?: string) => (m ? `\u00a0${m}` : "");
 
 /** A team's name with its badge (only teams that have one), or "India v Australia" with both. */
-export function Badged({ text, slot = false, wide }: { text: string; slot?: boolean; wide?: string[] }) {
+export function Badged({ text, slot = false, wide, mark = "" }: { text: string; slot?: boolean; wide?: string[]; mark?: string }) {
+  if (!text) return null;                        // (nobody to name: no room kept for a badge or a name either)
   const sides = text.split(" v ");
   // `slot`: some names in this table have a badge, so every name keeps the badge's room and they line up; `wide`: the widest
   // name of the column on each side, whose room every name takes, so badges and names stand in straight lines
   // (the "v" ends the first side, so when a narrow column puts the second side on a line of its own, it starts with its
   // badge like the first: both names line up)
   return <span className="badged">{sides.map((x, i) => <span key={i}>
-    {slot ? <span className="slot"><Logo team={x} size={36} /></span> : <Logo team={x} size={36} />}{wide?.[i] ? <Even w={wide[i]!}><T>{x}</T></Even> : <T>{x}</T>}
+    {slot ? <span className="slot"><Logo team={x} size={ROW} /></span> : <Logo team={x} size={ROW} />}{wide?.[i] ? <Even w={wide[i]!}><span><T>{x}</T>{marked(mark)}</span></Even> : <><T>{x}</T>{marked(mark)}</>}
     {i < sides.length - 1 && <i className="vs">v</i>}</span>)}</span>;
 }
 
-/** How big a team's badge is beside a player's name in a table (the owner picks it from screenshots, 16 December). */
-export const WHO_LOGO = 36;
+const cols = new WeakMap<string[], string>();
+const widestOf = (all: string[]) => { let w = cols.get(all); if (w === undefined) cols.set(all, w = widest(all)); return w; };
 
-const LONG = 150, SHOWN = 100;      // rows: a longer list than this starts with so many
+/** A team in a column of teams: its logo (or the logo's room, when others have one) and its name, every one starting at the same place. `all`: the
+ *  whole column, made once for the table. */
+export function TeamIn({ team, all }: { team: string; all: string[] }) {
+  const { logos } = useShell();
+  return <Badged text={team} slot={all.some((x) => logos.teams.has(x))} wide={[widestOf(all)]} />;
+}
+
+/** A word (a role, a competition, a stage) in a column of them: every one starts at the same place (`all`: the whole column). A column of sentences wraps,
+ *  so it's left as it is. */
+export function WordIn({ v, all }: { v: string; all: string[] }) {
+  return all.some((x) => x.length > SHORT) ? <span className="why"><T>{v}</T></span> : <Even w={widestOf(all)} className="why"><T>{v}</T></Even>;
+}
+
+/** A column whose longest words are longer than this is one of sentences: they wrap, and are left as they are. */
+const SHORT = 30;
+
+/** How big a team's badge is beside a player's name in a table (the owner picks it from screenshots, 16 December). */
+export const WHO_LOGO = ROW;
 
 /** A table as the server sends it: numbers centred under their headings, the picked team's rows lit, the first column opening
  *  the match when the row is one. */
-export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
+export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?: Short }) {
   const num = new Set(t.num), badge = new Set(t.badges ?? []);
   const { logos } = useShell();
   const slot = badge.size > 0 && t.rows.some((r) => [...badge].some((j) => String(r[j] ?? "").split(" v ").some((x) => logos.teams.has(x))));
@@ -42,12 +64,18 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   const holds = t.cols.map((_, j) => !t.rows.length || t.rows.some((r) => r[j] !== ""));
   // the widest name of each column of teams (both sides of an "A v B") and of the players with a badge: every row takes its room
   const wide = useMemo(() => {
-    const of = (j: number) => t.rows.filter((r) => r[j] != null).map((r) => String(r[j]));
+    const of = (j: number) => t.rows.flatMap((r, i) => (r[j] != null ? [String(r[j]) + (j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : "")] : []));
     const teams = new Map((t.badges ?? []).map((j) => { const x = of(j).map((v) => v.split(" v ")); return [j, [0, 1].map((k) => widest(x.flatMap((s) => (s[k] != null ? [s[k]!] : []))))]; }));
-    return { teams, who: t.who_col != null ? widest(of(t.who_col)) : "" };
+    // (and the columns of short words in the middle of a table, players without a badge most of all: they start together too, under a centred heading;
+    // a column of sentences wraps, so it's left alone)
+    const words = new Map(t.cols.flatMap((_, j) => {
+      const all = of(j);
+      return j && !num.has(j) && !badge.has(j) && all.length > 1 && all.every((x) => x.length <= SHORT) && all.some((x) => /\p{L}{2}/u.test(x)) ? [[j, widest(all)] as const] : [];
+    }));
+    return { teams, words, who: t.who_col != null ? widest(of(t.who_col)) : "" };
   }, [t]);
-  // a very long list (every series of every format: 950 rows) starts with its first hundred, the rest one click away
-  const [whole, setWhole] = useState(false), cut = !whole && t.rows.length > LONG, shown = cut ? t.rows.slice(0, SHOWN) : t.rows;
+  // a long list (every series of every format: 950 rows) starts with its first rows, the rest one click away
+  const [shown, rest] = useCut(t.rows, short);
   return (<>
     <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr></thead>
       <tbody>{shown.map((r, i) => (
@@ -59,15 +87,18 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
             const who = t.who_teams?.[i];
             return <td key={j}><span className="badged who"><span className="slot">{who ? <Logo team={who} size={WHO_LOGO} /> : null}</span><Even w={wide.who} className="why"><T>{text}</T></Even></span></td>;
           }
-          if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} wide={wide.teams.get(j)} /></Link>
-            : <Badged text={text} slot={slot} wide={wide.teams.get(j)} />}</td>;
+          if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} /></Link>
+            : <Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
-            : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : <span className="why"><T>{text}</T></span>}</td>;
+            : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : wide.words.has(j) ? <Even w={wide.words.get(j)!} className="why"><T>{text}</T></Even>
+            : <span className="why"><T>{text}</T>{j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : ""}</span>}</td>;
         })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>))}</tbody></table></div>
-    {cut && <div className="field"><button className="btn quiet" onClick={() => setWhole(true)}>Show all {t.rows.length.toLocaleString("en-GB")}</button>
-      <span className="note">the first {SHOWN} are shown</span></div>}</>
+    {rest}</>
   );
 }
+
+/** How tall those bars stand: a long list (every team of a competition) closer together, so it isn't a page of its own. */
+export const signedHeight = (rows: number) => Math.max(120, 30 + rows * (rows > 12 ? 34 : 44));
 
 /** Bars either side of nought: better (blue) or worse (red) than the average team; or, with `colour`, more or less of
  * something that isn't better or worse. Each bar says its own figures. */
@@ -91,7 +122,7 @@ export function SignedBars({ rows, colour, height }: { rows: SignedBar[]; colour
     };
   }, [t, rows, colour]);
   if (!rows.length) return <div className="empty">Not enough games yet.</div>;
-  return <EChart option={option} height={height ?? Math.max(120, 30 + rows.length * 44)} label="Against the average team" />;
+  return <EChart option={option} height={height ?? signedHeight(rows.length)} label="Against the average team" />;
 }
 
 /** Each team's league position after every match day: the picked team in gold, the rest grey; hover for points. */
@@ -141,7 +172,7 @@ export function WhoIsBetter({ rows, a, b }: { rows: TapeRow[]; a: string; b: str
   const bar = (r: TapeRow, on: boolean, k: "a" | "b") => <span className={`wb-b ${k}`}>{on && <><i style={{ width: `calc((100% - 92px) * ${Math.max(r.edge / most, 0.02)})` }} /><b>{r.gap}</b></>}</span>;
   return (
     <div className="wb" data-chart>
-      <div className="wb-h"><Logo team={a} size={50} fallback exact /><b className="a">◀ {a} better</b><b className="b">{b} better ▶</b><Logo team={b} size={50} fallback exact /></div>
+      <div className="wb-h"><Logo team={a} size={50} fallback /><b className="a">◀ {a} better</b><b className="b">{b} better ▶</b><Logo team={b} size={50} fallback /></div>
       {rows.map((r) => (
         <div className="wb-r" key={r.label}><span className={`n a${r.a_better ? " on" : ""}`}>{r.at}</span>{bar(r, r.a_better, "a")}
           <span className="pill2">{say(r.label)}{!r.a_better && !r.b_better ? <small> · level</small> : null}</span>
@@ -196,8 +227,8 @@ function who(player: string, team: string): string {
 }
 
 /** Every player of both sides as a bar either side of nought, coloured by team (A gold, B blue). */
-export function TeamBars({ rows, a }: { rows: TeamBarRow[]; a: string }) {
-  const t = useTheme();
+export function TeamBars({ rows: every, a }: { rows: TeamBarRow[]; a: string }) {
+  const t = useTheme(), [rows, rest] = useCut(every, { part: [18, 14], last: 5 });
   const option = useMemo<Option>(() => {
     const L = look(t), vals = rows.map((r) => r.value), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), pad = (hi - lo) * 0.22 || 1;
     return {
@@ -215,7 +246,7 @@ export function TeamBars({ rows, a }: { rows: TeamBarRow[]; a: string }) {
     };
   }, [t, rows, a]);
   if (!rows.length) return <div className="empty">Nothing to show yet.</div>;
-  return <EChart option={option} height={Math.max(300, 26 * rows.length + 20)} label="Every player" />;
+  return <><EChart option={option} height={Math.max(300, 26 * rows.length + 20)} label="Every player" />{rest}</>;
 }
 
 /** A line from the engine with **bold** parts (the old site wrote them as Markdown): bold shown as bold, names

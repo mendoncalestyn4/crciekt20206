@@ -11,12 +11,13 @@ import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NP from "../notes/preview";
 import { f1, plural, rnd } from "../format";
+import { CARD } from "../kit/sizes";
 
 type P = PreviewPage;
 
 /** A tile's title with the team's badge in front (only teams that have one). */
 export function Titled({ team, text }: { team: string; text: string }) {
-  return <span className="row2" style={{ gap: 10 }}><Logo team={team} size={40} />{text}</span>;
+  return <span className="row2" style={{ gap: 10 }}><Logo team={team} size={CARD} />{text}</span>;
 }
 export const WHERE = ["Home", "Away", "Neutral"];
 
@@ -54,7 +55,7 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     {me && <Tile span={12} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
       {pr ? <><div className="plain"><b>{pr.line}</b></div><Grid t={pr.steps} />
         {pr.movers && pr.movers.length > 0 && <div className="plain" style={{ marginTop: 8 }}><b>Who moves it most:</b> {pr.movers.map((x, i) => (
-          <span className="mvr" key={x.player}>{i ? "· " : ""}<Logo team={x.team} size={24} exact /> <PName p={x.player} px={18} /> <b className={x.points >= 0 ? "up" : "down"}>{x.points >= 0 ? "+" : "−"}{f1(Math.abs(x.points))}</b></span>))}
+          <span className="mvr" key={x.player}>{i ? "· " : ""}<Logo team={x.team} size={32} /> <PName p={x.player} px={18} /> <b className={x.points >= 0 ? "up" : "down"}>{x.points >= 0 ? "+" : "−"}{f1(Math.abs(x.points))}</b></span>))}
           <span className="how"> points of {me}'s chance, against a usual player in the same place</span></div>}
         <div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
 

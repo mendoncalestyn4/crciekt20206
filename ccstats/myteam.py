@@ -71,7 +71,7 @@ def banner(career, team: str, ups: dict | None = None) -> list[dict]:
         if position is not None:  # a league still being played: the chance of the playoffs and the title
             from .ahead import known_games
             from .odds import season_odds
-            od = season_odds(career, position[0], season, sims=2000, known=known_games(career, ups or {}, position[0]))
+            od = season_odds(career, position[0], season, sims=2000, known=known_games(career, ups or {}, position[0], season))
             if od["state"] == "open":
                 r = od["table"].set_index("team").loc[team] if team in set(od["table"].team) else None
                 if r is not None:

@@ -26,13 +26,13 @@ export function Podium({ rows, reference, decimals }: { rows: SbsBar[]; referenc
     <div ref={box} data-chart className={`pod${beside ? " beside" : ""}`}>
       <div className="pod-s">{stage.map((r) => { const k = r.place ?? 1; return (
         <div className={`pod-p p${k}${r.hi ? " hi" : ""}`} key={r.player} style={{ width: room }}>
-          <span className="disc"><Logo team={r.badge ?? r.team} size={52} on="light" fallback exact /></span>
+          <span className="disc"><Logo team={r.badge ?? r.team} size={52} on="light" fallback /></span>
           <PName p={r.player} px={size(r.player)} /><Num v={r.text} px={32} style={k === 1 ? undefined : { color: "var(--ink)" }} />
           <div className="blk" style={{ height: BLOCK[k] ?? 122 }}><b>{k}</b><small>{r.line}</small></div>
         </div>); })}</div>
       {rest.length > 0 && <div className="pod-l"><div className="k3">Still chasing</div>
         <div className={rest.length > 7 ? "cols" : ""}>{rest.map((r) => (
-          <div className={`pod-r${r.hi ? " hi" : ""}`} key={r.player}><i>{r.place}</i><Logo team={r.badge ?? r.team} size={34} room={rest.map((x) => x.badge ?? x.team)} exact />
+          <div className={`pod-r${r.hi ? " hi" : ""}`} key={r.player}><i>{r.place}</i><Logo team={r.badge ?? r.team} size={36} room={rest.map((x) => x.badge ?? x.team)} />
             <span><PName p={r.player} px={17} /><small>{Number(r.behind?.replace(/,/g, "")) ? `${r.behind} behind` : "level with the leader"}</small></span><b>{r.text}</b></div>))}</div></div>}
       {reference != null && <div className="pod-a">The average player here: <b>{show(reference, Math.max(decimals, 1))}</b></div>}
     </div>
@@ -84,7 +84,7 @@ export function RankRaceChart({ race }: { race: RankRaceT }) {
       {w > 0 && race.teams.map((q) => { const r = q.ranks[n - 1] ?? rows; return (
         <span key={q.team} className={`rr-t${q.mine ? " mine" : ""}${q.team === over ? " lit" : ""}`} style={{ top: (q.ranks[n - 1] == null ? y(rows) : at(q, n - 1)) - 23, left: left + plot + 22, width: right - 24 }} tabIndex={0} title={`${q.team}: ${ord(r)} now, rated ${q.ratings[n - 1]}`}
           onMouseEnter={() => setOver(q.team)} onMouseLeave={() => setOver("")} onFocus={() => setOver(q.team)} onBlur={() => setOver("")}>
-          <Logo team={q.team} size={34} exact on={q.mine && !t.dark ? "dark" : undefined} fallback /><b>{q.team}</b><small>{r > rows ? `${ord(r)} · ` : ""}{q.ratings[n - 1]}</small></span>); })}
+          <Logo team={q.team} size={34} on={q.mine && !t.dark ? "dark" : undefined} fallback /><b>{q.team}</b><small>{r > rows ? `${ord(r)} · ` : ""}{q.ratings[n - 1]}</small></span>); })}
     </div>
   );
 }

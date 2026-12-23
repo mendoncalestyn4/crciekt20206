@@ -381,7 +381,7 @@ def test_the_title_race_plays_out_your_schedule_first(league):
     assert all(sum(t in f for f in fx) == 2 for t in "ABCD")                       # (never more games than the season has)
     soon = f"{part.matches.date.max() + pd.Timedelta(days=80):%Y-%m}"
     sched = [x for o in others[:4] for x in FX.make_series(team, o, "T20", 1, "home", soon)]
-    known = AH.known_games(part, AH.schedules(part, sched), IPL)
+    known = AH.known_games(part, AH.schedules(part, sched), IPL, "2027")
     assert sorted(known) == sorted(tuple(sorted((team, o))) for o in others[:4])
     r = OD.season_odds(part, IPL, "2027", known=known)
     assert r["state"] == "open" and all(sum(v) == pytest.approx(100) for v in r["finish"].values())
@@ -395,7 +395,10 @@ def test_the_title_race_plays_out_your_schedule_first(league):
     assert g["text"].endswith(f"chance of finishing in the top 2 {GL._pc(sum(r['finish'][team][:2]))}.")
     # a game in both sides' schedules is one game
     both = AH.schedules(part, sched + FX.make_series(others[0], team, "T20", 1, "away", soon))
-    assert len(AH.known_games(part, both, IPL)) == 4
+    assert len(AH.known_games(part, both, IPL, "2027")) == 4
+    # only the season being played has games to come: not the one before it, and none of next year's
+    assert AH.known_games(part, both, IPL, "2026") == []
+    assert AH.known_games(part, AH.schedules(part, FX.make_series(team, others[0], "T20", 1, "home", "2028-04")), IPL, "2027") == []
 
 
 def test_the_title_race_page_says_whose_games_it_counts(league):
@@ -411,6 +414,9 @@ def test_the_title_race_page_says_whose_games_it_counts(league):
         assert d["race"]["missing"] == {}, d["race"]["missing"]
     assert "2 games left are in your schedule and are played out against the sides it names" in with_["race"]["race"]["note"]
     assert "add yours in Fixtures" in without["race"]["race"]["note"]
+    # a season long over has no games left, whatever is scheduled now (found on the owner's save: IPL 2030 with five of 2039's in it)
+    old = CP.page(part, dict(q, season="2026"), [team], sched)["race"]["race"]["note"]
+    assert "in your schedule" not in old and "the ones that really followed" in old
 
 
 def test_a_past_days_odds_know_the_fixtures_that_followed(league):
@@ -491,3 +497,10 @@ def test_a_player_no_longer_in_the_side_promises_nothing():
                                                                         "2 matches left in your schedule")
     g = FX.goal_progress(c, t, dict(goal, player="New"))
     assert g["status"] == "on course" and g["text"].endswith("around the 2nd Test v India (Jun 2031)")
+
+
+def test_seasons_in_a_line():
+    """Fourteen seasons one after the other are a span, not a list over two lines; the competitions stand in the agreed order."""
+    from ccstats import tables as TB
+    assert TB.spans(range(2026, 2040)) == "2026–39" and TB.spans(["2027", "2030"]) == "2027, 2030" and TB.spans(["2027/28", "2030/31"]) == "2027/28, 2030/31"
+    assert TB.spans([2026, 2027, 2028, 2030, 2031]) == "2026–28, 2030, 2031" and TB.spans(["2026", "2026/27", "2027", "2028"]) == "2026/27, 2026–28"

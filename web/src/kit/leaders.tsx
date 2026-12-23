@@ -139,7 +139,7 @@ export function RecordSteps({ points, end, unit }: { points: { date: string; y: 
 
 /** Lines over time: one per player (a rating) or team (Elo), each point a match day; `base` draws a dashed line
  *  (1500 for Elo). */
-export function TimeLines({ series, y, base, dec = 2 }: { series: { name: string; points: { date: string; v: number; id?: string }[] }[]; y: string; base?: number; dec?: number }) {
+export function TimeLines({ series, y, base, dec = 2, height = 0 }: { series: { name: string; points: { date: string; v: number; id?: string }[] }[]; y: string; base?: number; dec?: number; height?: number }) {
   const t = useTheme();
   const option = useMemo<Option>(() => {
     const L = look(t), pal = [t.led, t.blue, t.win, t.violet, t.warm, t.teal, t.grey];
@@ -156,5 +156,5 @@ export function TimeLines({ series, y, base, dec = 2 }: { series: { name: string
     };
   }, [t, series, y, base, dec]);
   if (!series.length) return <div className="empty">Pick someone to draw.</div>;
-  return <EChart option={option} height={380} label={`${y} over time`} />;
+  return <EChart option={option} height={height || 380} label={`${y} over time`} />;
 }

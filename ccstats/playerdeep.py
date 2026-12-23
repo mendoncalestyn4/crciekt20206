@@ -368,23 +368,28 @@ def achievements(career, ids=None) -> pd.DataFrame:
     return d.sort_values(["date", "badge", "player"], ascending=[False, True, True], kind="stable").reset_index(drop=True)
 
 
-def team_achievements(career, team: str) -> pd.DataFrame:
-    """Badges for a team you manage: clean sweeps, unbeaten league seasons, titles."""
+def team_achievements(career, team: str, ids=None) -> pd.DataFrame:
+    """Badges for a team you manage: clean sweeps, unbeaten league seasons, titles; with `ids`, those won in these matches only (the
+    competitions and seasons picked)."""
     from .extras import honours
     from .teamplay import series_games
     m = career.matches
+    here = set(m.match_id) if ids is None else set(ids)
     rows = []
     s = series_games(career, m[(m.home == team) | (m.away == team)].match_id)
     s = s[s.team == team]
     for sid, g in s.groupby("series_id"):
-        if g.complete.all() and len(g) >= 3 and series_score(m[m.match_id.isin(set(g.match_id))], team)[0] == len(g):
+        # (a series belongs where its last match is: one over two seasons is never cut in two)
+        if g.match_id[g.date.idxmax()] in here and g.complete.all() and len(g) >= 3 and series_score(m[m.match_id.isin(set(g.match_id))], team)[0] == len(g):
             sec = m.set_index("match_id").section.get(g.match_id.iloc[0], "")
             rows.append(dict(badge=f"Clean sweep {len(g)}–0", detail=f"v {g.opponent.iloc[0]}, {sec}", date=g.date.max()))
-    for (ev, se), g in m[~m.knockout & ((m.home == team) | (m.away == team))].groupby(["event", "season"]):
+    for (ev, se), g in m[m.match_id.isin(here) & ~m.knockout & ((m.home == team) | (m.away == team))].groupby(["event", "season"]):
         if len(g) >= 5 and g.level.iloc[0] not in ("International", "Exhibition", "Tour") and not (g.loser == team).any():
             rows.append(dict(badge="Unbeaten league season", detail=f"{ev} {se}", date=g.date.max()))
-    h = honours(career)
+    h, held = honours(career), {(e, str(s_)) for e, s_ in zip(m.event[m.match_id.isin(here)], m.season[m.match_id.isin(here)])}
     for r in h[h.champion_teams.map(lambda t: team in t) & ~h.how.str.contains("so far")].itertuples():
+        if (r.section, str(r.season)) not in held:
+            continue
         rows.append(dict(badge="Champions", detail=f"{r.section} {r.season}", date=r.date))
     return pd.DataFrame(rows, columns=["badge", "detail", "date"]).sort_values("date", ascending=False).reset_index(drop=True)
 
