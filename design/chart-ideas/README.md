@@ -1,4 +1,4 @@
-# Chart ideas 16 to 55 (drawn 23 December, waiting for the owner's picks)
+# Chart ideas 16 to 55 (drawn 23 December; the owner's picks are at the end)
 
 The owner: "Team x ray again show the current one and show the better ones / And any old charts still remaining we can redesign / As always
 orginal + 3/4 ideas each in this order labelled", "We can redesign all left charts too idm", "Leave out the new charts we made only old",
@@ -54,6 +54,23 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 | 54 | Style maps | Analytics | **54A** Four kinds of batter · **54B** Your side on the map · **54C** Four kinds of bowler |
 | 55 | Who carries their team, and most impact | Insights and Stories | **55A** The weight on their shoulders · **55B** With them, and without them · **55C** Most impact, with the luck taken out |
 
+## The second round (23 December, better ideas for the ones the owner sent back)
+
+Drawn by `js/p*.js`, with the original sent first each time.
+
+| | Chart today | Better ideas |
+|---|---|---|
+| 21 | Top run-scorers and wicket-takers | **21E** The honours board · **21F** Player cards · **21G** Where they stand in the world · **21H** This season against last |
+| 22 | Where the runs come from | **22F** Three scoreboards · **22G** What goes into a hundred · **22H** One batter, three formats · **22I** The hitters' ladder · **22J** The stadium · **22K** Three stadiums, one for each format |
+| 25 | Conversion | **25E** Four questions about every innings · **25F** The hurdles · **25G** Every fifty, and the ones turned into hundreds · **25H** Who finishes the job? |
+| 28 | The situation they walked into | **28E** Four scoreboards, switched on · **28F** Storm, cloud or sunshine · **28G** Every situation, every format · **28H** What the board said before and after |
+| 30 | Match impact, and rank over time | **30E** The career in three acts · **30F** Impact and rank in one · **30G** The five greatest matches · **30H** Three formats, one career |
+| 32 | Career so far | **32E** After 50, 100, 150 innings · **32F** The start, the peak and now · **32G** The two careers with the story on them · **32H** Whose is it? |
+| 33 | Against the average team | **33E** England against the average side · **33F** Seven ladders · **33G** Strong, middling, weak · **33H** The same seven, in every format |
+| 36 | Every player's contribution | **36D** What each one was worth · **36E** Who turns up when England win · **36F** Carried it, helped, hardly seen · **36G** The team photo |
+| 37 | How they play, and discipline | **37E** The identity card · **37F** One side, three styles · **37G** More or less than the others · **37H** Runs given away for free |
+| 46 | Where everyone sits | **46D** How many, and how good · **46E** Four boxes · **46F** Runs from every innings · **46G** Everybody on one line |
+
 ## The owner's picks (23 December, 10:45 IST, word for word)
 
 "16 b / 17 as it is ( use b and d in analysis and stuff) / 18 c / 19 a ( use c in analysis) / 20 a ( use d in analysis) / 21 better ideas /
@@ -62,6 +79,12 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 35 b but try to make it better / 36 better / 37 better / 38 c / 39 a but try a bit better / 40 a bit try a bit better /
 41 c but I want 41 orignal integration in it / 42 orignal but try to remake it / 43 b / 44 a but a bit better / 45 a and c both /
 46 better simple / 47 a / I'll give u the rest soon"
+
+23 December, 13:10 IST, the second lot, word for word:
+
+"21 e ( h in analysis) / 22 I / 25 e and h / 28 e ( but what is a good or bad position varies with format fix that) and g in analysis / 48 b /
+49 c but better cleaner / 50 needs new ideas / 51 a and c in analysis / 52 a and c where it should be / 53 new better cleaner / 54 a and c /
+55 better ideas"
 
 (34, answered: by the two sides' ratings in that format on the morning of the match; the same rule the chart draws with.)
 
@@ -72,23 +95,23 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 | 18 | 18C Home against away, format by format | | to build |
 | 19 | 19A The trophy cabinet | 19C One man, or the whole team? | to build |
 | 20 | 20A The three ladders | 20D The rank, season by season | to build |
-| 21 | better ideas | | new ideas to draw |
-| 22 | better ideas | 22E Batting depth: the eleven steps | new ideas to draw; 22E to build |
+| 21 | 21E The honours board | 21H This season against last | to build |
+| 22 | 22I The hitters' ladder | 22E Batting depth: the eleven steps | to build |
 | 23 | 23A Five ways to go | 23D The bowler's plan | to build |
 | 24 | 24B Runs, average and hundreds in one | | to build |
-| 25 | better | | new ideas to draw |
+| 25 | 25E Four questions about every innings and 25H Who finishes the job?, both | | to build |
 | 26 | 26D Head to head, four times | | to build |
 | 27 | 27B Where they batted, and how it went | | to build |
-| 28 | better ideas, more like 28B (Four scoreboards) | | new ideas to draw |
+| 28 | 28E Four scoreboards, switched on, with good and bad positions worked out for each format ("what is a good or bad position varies with format fix that") | 28G Every situation, every format | to build |
 | 29 | 29A Favourites and nightmares | 29D The wheel of opponents | to build |
-| 30 | better ideas | | new ideas to draw |
+| 30 | better ideas | | 30E to 30H sent, waiting for the owner |
 | 31 | 31A The fight card | | to build |
-| 32 | better ideas | | new ideas to draw |
-| 33 | better | | new ideas to draw |
+| 32 | better ideas | | 32E to 32H sent, waiting for the owner |
+| 33 | better | | 33E to 33H sent, waiting for the owner |
 | 34 | 34B What should have happened, and what did | | to build |
 | 35 | 35B An average innings, stand by stand, made better | | to redraw |
-| 36 | better | | new ideas to draw |
-| 37 | better | | new ideas to draw |
+| 36 | better | | 36D to 36G sent, waiting for the owner |
+| 37 | better | | 37E to 37H sent, waiting for the owner |
 | 38 | 38C Bat or bowl? Format by format | | to build |
 | 39 | 39A Two batting orders, bat against bat, a bit better | | to redraw |
 | 40 | 40A The best and the worst of both, a bit better | | to redraw |
@@ -97,6 +120,13 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 | 43 | 43B The series in three scenes | | to build |
 | 44 | 44A The poster, a bit better | | to redraw |
 | 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | to build |
-| 46 | better, simple | | new ideas to draw |
+| 46 | better, simple | | 46D to 46G sent, waiting for the owner |
 | 47 | 47A Who held the throne | | to build |
-| 48–55 | waiting for the owner | | |
+| 48 | 48B What it would take | | to build |
+| 49 | 49C The traffic light, better and cleaner | | to redraw |
+| 50 | new ideas | | new ideas to draw |
+| 51 | 51A Six trends on one wall | 51C Then and now | to build |
+| 52 | 52A Watch the pitch wear and 52C What can be chased?, both "where it should be" (Insights: Innings by innings) | | to build |
+| 53 | new, better, cleaner | | new ideas to draw |
+| 54 | 54A Four kinds of batter and 54C Four kinds of bowler, both | | to build |
+| 55 | better ideas | | new ideas to draw |
