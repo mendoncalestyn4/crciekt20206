@@ -221,10 +221,10 @@ export function StyleGuide() {
         {d.banner?.some((b) => b.rank) ? <Tile span={7} title={`Where ${team} rank · team rating (Elo)`}><RankTrack banner={d.banner} /></Tile> : null}
         {d.elo ? <>
           <Tile span={5} title="Team table" rows={d.banner?.some((b) => b.rank) ? 2 : undefined}>
-            <table className="c"><thead><tr><th className="r">#</th><th>Team</th><th className="r">Elo</th><th className="r">Played</th></tr></thead>
+            <table className="c"><thead><tr><th className="r">#</th><th className="lead">Team</th><th className="r">Elo</th><th className="r">Played</th></tr></thead>
               <tbody>{d.elo.table.map((x) => (
                 <tr key={x.team} className={x.team === team ? "me" : ""}><td className="r"><span className="tn dimn">{x.rank}</span></td>
-                  <td><span className="cell"><Logo team={x.team} size={38} room={d.elo!.table.map((y) => y.team)} /><Name p={x.team} px={21} /></span></td>
+                  <td className="lead"><span className="cell"><Logo team={x.team} size={38} room={d.elo!.table.map((y) => y.team)} /><Name p={x.team} px={21} /></span></td>
                   <td className="r"><span className="tn">{f0(x.elo)}</span></td><td className="r"><span className="tn dimn">{x.played}</span></td></tr>))}</tbody></table>
           </Tile>
           <Tile span={7} title={`Rating through the season · ${d.section}`}><EloLines elo={d.elo} team={team} /></Tile>

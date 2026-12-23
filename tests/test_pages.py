@@ -580,7 +580,9 @@ def test_the_team_planner_opens_every_tab_with_the_engines_numbers(live):
     ids = Scope(sections=[d["section"]]).match_ids(c.matches)
     bp = PL.bowling_plan(c, ids, d["team"])
     plan = live.json(f"/api/planner?section={d['section']}&team={d['team']}&tab=Bowling plan")["body"]["plan"]
-    assert ([r[0] for r in plan["rows"]] == list(bp.player)) if len(bp) else ("none" in plan)
+    from ccstats import whatfor as WF      # (those in the side to bowl: a batter who bowls the odd over isn't in the plan)
+    theirs = [p for p in bp.player if p in WF.who(c, [d["section"]], "bowl")]
+    assert ([r[0] for r in plan["rows"]] == theirs) if theirs else ("none" in plan)
     every = live.json(f"/api/planner?section={d['section']}&team={d['team']}&tab=Batting order&recent=0")["body"]["order"]
     order = PL.batting_order(c, ids, d["team"])
     assert len(every["every"]["rows"]) == len(order)

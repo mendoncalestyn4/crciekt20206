@@ -132,7 +132,8 @@ def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
     order = {mid: i for i, mid in enumerate(ids)}
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team) & (career.bowling.balls > 0)]
-    last3 = set(ids[-3:])
+    # (several competitions: the last three games of each, or everyone who only plays Tests would look left out after a T20 series)
+    last3 = set(ids.groupby(ids.map(of)).tail(3)) if many else set(ids[-3:])
     from .whatfor import jobs
     job = jobs(career, section)
     w = w.assign(o=w.match_id.map(order)).sort_values(["o", "innings_no"], kind="stable")
@@ -176,7 +177,8 @@ def _low_run(runs: list[int], outs: list[bool]) -> int:
     return n
 
 
-def alerts(career, team: str, section: str, season: str, sq: pd.DataFrame | None = None) -> list[str]:
+def alerts(career, team: str, section: str, season: str, sq: pd.DataFrame | None = None, several: bool = False) -> list[str]:
+    """What's worth a look in the squad this season: `sq`, `squad`'s table when it's already made (`several`: of several competitions)."""
     sq = squad(career, team, section, season) if sq is None else sq
     out = []
     # only the batters (usually in the top 7): a no. 8 bowler making a few low scores is no news
@@ -187,7 +189,7 @@ def alerts(career, team: str, section: str, season: str, sq: pd.DataFrame | None
         for r in sq[~sq.recent & (sq.games >= 2)].itertuples():
             bats, bowls = r.job != "bowl" and r.runs / r.games > avg_runs * 1.3, r.job != "bat" and r.wickets / r.games >= 1.5
             if bats or bowls:
-                out.append(f"🪑 {r.player} isn't in your last 3 XIs but has "
+                out.append(f"🪑 {r.player} isn't in your last 3 XIs{' of any of them' if several else ''} but has "
                            + (f"{counted(r.runs, 'run')} in {counted(r.games, 'game')}" if bats else
                               f"{counted(r.wickets, 'wicket')} in {counted(r.games, 'game')}") + ".")
     return out

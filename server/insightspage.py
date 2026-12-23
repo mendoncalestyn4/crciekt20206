@@ -425,8 +425,8 @@ def _home(career, ticked: list[str]) -> dict:
         return dict(none="No home-and-away matches yet (ICC events are played at neutral venues).")
     rank = {s: i for i, s in enumerate(ticked)}
     h = h.assign(k=h.section.map(lambda s: rank.get(s, 999))).sort_values("k")   # the agreed order of competitions
-    row = lambda r, name: dict(label=f"{name} ({r.matches})", section=r.section, home=round(float(r.home_pct), 1),   # noqa: E731
-                               away=round(float(r.away_pct), 1), other=round(100 - float(r.home_pct) - float(r.away_pct), 1),
+    row = lambda r, name: dict(label=f"{name} ({r.matches})", section=r.section, home=float(r.home_pct),   # noqa: E731 - (rounded once, where it's shown)
+                               away=float(r.away_pct), other=100 - float(r.home_pct) - float(r.away_pct),
                                home_text=f"{r.home_wins} of {r.matches}", away_text=f"{r.away_wins} of {r.matches}",
                                other_text=f"{r.other} of {r.matches}")
     rows = [row(r, r.section) for r in h.itertuples()]
@@ -474,8 +474,13 @@ def _seasons(career, ticked) -> dict:
                     matches=int(r.matches)) for r in vals.itertuples()]
         if len(vals) >= 2:
             a0, a1 = vals.iloc[0], vals.iloc[-1]
-            change = (a1[col] - a0[col]) / a0[col] * 100 if a0[col] else 0
-            best = f"{fmt(a0[col], dec)}{unit} in {a0.season}, {fmt(a1[col], dec)}{unit} in {a1.season} ({signed_pct(change)})."
+            u = "%" if index or "%" in label else ""
+            if u:         # (a share against a share: the difference between the two figures as they read, in points)
+                gap = round(float(fmt(a1[col], dec)) - float(fmt(a0[col], dec)), dec)
+                change = f"{'up' if gap > 0 else 'down'} {counted(f'{abs(gap):.{dec}f}', 'point')}" if gap else "the same"
+            else:
+                change = signed_pct((a1[col] - a0[col]) / a0[col] * 100 if a0[col] else 0)
+            best = f"{fmt(a0[col], dec)}{u} in {a0.season}, {fmt(a1[col], dec)}{u} in {a1.season} ({change})."
         elif len(vals):
             best = f"{fmt(vals.iloc[0][col], dec)}{unit} in {vals.iloc[0].season}, the only season so far."
         else:

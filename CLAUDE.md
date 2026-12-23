@@ -102,6 +102,14 @@ Read these at the start of every session. They come from the owner and hold unti
   Bumrah on Knocking on the door: "he's a bowler"): wherever the site judges, compares, ranks, describes or suggests a player, a bowler is said in
   wickets, average and economy, a batter in runs, average and strike rate, an all-rounder in both. Never a bowler by runs. (A player's own Batting tab
   still shows a bowler's batting: that is what the tab is for.)
+- **Use everything the site knows** (23 December, about 18:20 IST, the owner: "All the projection and stuff uses data of the matches I have in store
+  for the year aswell", "Make the logics of evrything like this", "the logic of the site should be like this smart using the information you already
+  have so it is super super accurate and fun to play"): every projection, forecast, countdown, goal, chance and suggestion counts what has been played
+  and what is still to come: the matches in the schedule (Fixtures), how many are left, who they're against, where, and in which format. With nothing in
+  the schedule it goes by the team's last season, and says so. A number never ignores something the site already has.
+- **Logos and names in straight lines** (23 December, about 18:15 IST, the owner: "the logos and the country name aren't aligned", "Allign it straight check each
+  single page"): down every table and every list the logos stand in one straight line and the names beside them all start at the same place
+  (`kit/even.tsx`; checked on every page by `tests/align_rules.js`). The column stays centred under its heading.
 - No fielding anywhere on the new site (14 November): no catches, stumpings or run-out credits shown, and none in any
   calculation (marks, impact, MVP points); only who keeps wicket is worked out quietly. A name playing for two teams in
   the same competition and season is split automatically (listed on Data check, can be undone).

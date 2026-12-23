@@ -337,7 +337,7 @@ def _form(career, ids, mine, several=False) -> dict:
     x = fr.head(25)
     t = table(["Player", "Team", "Inns", "Last 8 (runs per inns)", "Before", "Strength", "Verdict"],
               [[r.player, r.team, int(r.innings), f"{r.recent:.1f}", f"{r.before:.1f}", f"{r.z:+.1f}", r.verdict]
-               for r in x.itertuples()], num=[2, 3, 4, 5], hi=[r.verdict.startswith("Real") for r in x.itertuples()])
+               for r in x.itertuples()], num=[2, 3, 4, 5], hi=[r.team in mine for r in x.itertuples()])
     t["note"] = ("Strength: how far the recent run is from normal, allowing for how much this player's scores usually vary and for "
                  "how few the innings before it are. 2 or more = real (it would happen by luck about 1 time in 20); 1 to 2 = maybe; under 1 = probably just luck."
                  + (" Several formats together: Before is their own earlier average in the same formats as the last 8, in the same mix." if several else ""))

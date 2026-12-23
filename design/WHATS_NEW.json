@@ -1,6 +1,21 @@
 [
  {
   "notes": [
+   "Every page now opens for every format together (\"Overall\", first in the Competition list), for one, or for any you tick: Player stories, Analytics, Insights, Rankings, the Hall of fame, Team leaders, My team, Honours, Series marks and Season wrapped too. Each format is measured against its own usual first and only then added up, so a Test average is never put beside a T20 one. Points tables, brackets, title races, team ratings and planning one match stay one at a time, and each says why.",
+   "Bowlers are judged by their bowling only, batters by their batting, all-rounders by both, wherever the site compares, ranks, describes or suggests a player.",
+   "Teams → Planner, new: the XI lab (pick any eleven, from your squad or the whole career, and watch your chance of winning move; the best swap for every place). Bowling plan says who takes the new ball, who comes on next, how many overs each and what it should cost. Partnerships gives the stand to expect from every two batters, also those who have never batted together. Knocking on the door is made again: who is in the side, who should come in for them, and why.",
+   "Team X-ray (My team, and Teams → Squad): every job in the side, from the openers to the last bowlers, ranked against every other side's, with the weakest named and a way to who could fill it. Tick any formats and seasons.",
+   "Bat or ball (My team, Teams → How they win, every match page): whether the batting or the bowling was behind each win and each defeat.",
+   "My team: how you've done since the last World Cup (league sides: since the last final), against each side, and which jobs are settled. Teams → Opponents and stages: where you win, on a map.",
+   "Opponent preview: the predicted result knows your eleven and says who moves it most; the new faces since you last met; who gets whom out, beside how often you'd expect it.",
+   "Real or luck? A small mark beside every best and worst (opponents, places in the order, who gets whom out) says whether it's beyond what luck alone would give.",
+   "Insights: The captain's handbook, the rules your own career has proved, each with how sure it is; the Chase calculator knows how many overs are left in a Test; Is the form real? says what usually happens after a slump. Leaders: The great race, the most runs or wickets ever as a race you can play; and the best stretches of 20, 30 or 40 innings in the Record books.",
+   "Player stories → Under pressure: who scores when the side is in trouble, the best rescue innings, and who does best in the big games, together in one place. My team → Scouting checks itself: how past call-ups did against what was expected of them.",
+   "Put right: Knocking on the door could suggest players who have retired, and judged a bowler by runs; a big match in a long format always came before one in a short one when formats were counted together; the Pairs tab opens ten times quicker."
+  ]
+ },
+ {
+  "notes": [
    "New charts on the match page: the win chance as a tug of war told in chapters (who won each part of the match, and how); both sides' partnerships face to face; the race, both scores at every wicket with the usual score there; the excitement rating as a meter with what earned it; and how each side got out, and who.",
    "My team: your form in each format as a battery (charging, draining or holding), your last six matches on the ground's scoreboard, and your latest series as TV shows it: the score, every match with its player of the match, most runs, most wickets and the player of the series.",
    "Player page: every innings as a skyline, season by season, and the danger meter: how often they get out in each part of an innings against every batter (only a gap bigger than chance would give is called out).",

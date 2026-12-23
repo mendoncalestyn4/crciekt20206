@@ -4,23 +4,26 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { post, type BestGame } from "../api";
 import { ab, dayY, f1, ord } from "../format";
-import { Logo, Name } from "./base";
+import { Logo } from "./base";
+import { Even, widest } from "./even";
 
-/** The best games: the rating, the match with both badges, when, and why. */
+/** The best games: the rating, the match on one line between its badges with the result under it, when and in what, and why. */
 export function BestTable({ rows, showSection, keep }: { rows: BestGame[]; showSection: boolean; keep: string }) {
+  // (every row's two short names take the widest one's room, so the badges stand in straight lines down the page)
+  const home = widest(rows.map((r) => ab(r.home)), "Bebas Neue"), away = widest(rows.map((r) => ab(r.away)), "Bebas Neue");
+  const where = (r: BestGame) => (showSection ? r.name : r.name === r.section ? "" : r.name);
   return (
-    <table className="c best"><thead><tr><th className="r">Rating</th><th>Match</th><th>When</th><th>Why</th></tr></thead>
+    <table className="c best"><thead><tr><th className="r">Rating</th><th>Match</th><th className="lead">When</th><th className="lead">Why</th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={r.id}>
           <td className="r"><Link to={`/matches/${r.id}${keep}`} className="rate">{f1(r.rating)}</Link>
-            <div className="how">{ord(r.rank)} of {r.of}</div></td>
-          <td><Link to={`/matches/${r.id}${keep}`} className="cell" style={{ textDecoration: "none" }}>
-            {/* (a side with no picture keeps the picture's room, so the names centre: found with a match where only one side has one) */}
-            <Logo team={r.home} size={44} room={[r.home, r.away]} /><Name p={`${ab(r.home)} v ${ab(r.away)}`} px={22} /><Logo team={r.away} size={44} room={[r.home, r.away]} /></Link>
+            <div className="how">{ord(r.rank)} of {r.of.toLocaleString("en-GB")}</div></td>
+          <td><Link to={`/matches/${r.id}${keep}`} className="bgm" title="Open the match">
+            <Logo team={r.home} size={42} exact fallback /><Even w={home} className="pn end"><span>{ab(r.home)}</span></Even><i>v</i>
+            <Even w={away} className="pn"><span>{ab(r.away)}</span></Even><Logo team={r.away} size={42} exact fallback /></Link>
             <div className="how">{r.result}</div></td>
-          <td><span className="row2" style={{ gap: 8 }}><span className="cslot"><Logo comp={r.event} size={40} /></span><span><span className="tn dimn" style={{ whiteSpace: "nowrap" }}>{dayY(r.date)}</span>
-            <div className="how" style={{ whiteSpace: "nowrap" }}>{showSection ? r.name : r.name === r.section ? "" : r.name}</div></span></span></td>
-          <td><span className="why">{r.why}</span></td></tr>))}</tbody></table>
+          <td className="lead"><span className="tn dimn">{dayY(r.date)}</span>{where(r) && <div className="how bgw"><Logo comp={r.event} size={28} exact />{where(r)}</div>}</td>
+          <td className="lead"><span className="why">{r.why.charAt(0).toUpperCase() + r.why.slice(1)}</span></td></tr>))}</tbody></table>
   );
 }
 

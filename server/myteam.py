@@ -354,7 +354,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
     piece("stars", lambda: dict(
         bat=SG.rows(sq.sort_values("runs", ascending=False).head(3), ["player", "runs", "average", "form"]),
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False).head(3), ["player", "wickets", "economy"])))
-    piece("alerts", lambda: MT.alerts(career, team, section, season, sq))
+    piece("alerts", lambda: MT.alerts(career, team, section, season, sq, several))
     where = f"{poss(team)} players in {where_} {season}"
     piece("lines_runs", lambda: SG.lines(f"Runs by {where}, the top five.",
                                          SG.best_line(zip(sq.player, sq.runs), fmt=lambda v: f"{v:,.0f} run{'s' if v != 1 else ''}"),

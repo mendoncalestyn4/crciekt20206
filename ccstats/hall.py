@@ -21,24 +21,29 @@ ALL_ROUND = dict(runs=1000, wickets=50)
 
 
 def kind_of(career, section: str) -> str:
-    m = career.matches[career.matches.section == section]
-    return KIND.get(m.format.mode().iloc[0], "t20") if len(m) else "t20"
+    from .keep import on_career
+    return on_career(career, ("hall_kinds",), lambda: {s: KIND.get(f.mode().iloc[0], "t20") for s, f in career.matches.groupby("section").format}).get(section, "t20")
 
 
 def _running(career, section: str) -> pd.DataFrame:
     """Each player's runs, wickets and Player of the Match awards in the competition after each of his matches, in the
     order the matches were played: player, team, match_id, date, runs, wickets, pom (each a running total)."""
+    from .keep import on_career
+    return on_career(career, ("hall_running", section), lambda: _make_running(career, section))
+
+
+def _make_running(career, section: str) -> pd.DataFrame:
     m = by_played(career, career.matches[career.matches.section == section])
     ids = list(m.match_id)
     order = {mid: i for i, mid in enumerate(ids)}
     b = career.batting[career.batting.match_id.isin(ids)]
     played = b[["match_id", "team", "player"]].drop_duplicates()
-    runs = b[b.did_bat].groupby(["match_id", "player"]).runs.sum()
+    runs = b[b.did_bat].groupby(["match_id", "player"]).runs.sum().to_dict()
     w = career.bowling[career.bowling.match_id.isin(ids)]
-    wk = w.groupby(["match_id", "player"]).wickets.sum()
+    wk = w.groupby(["match_id", "player"]).wickets.sum().to_dict()
     bowled = w[["match_id", "team", "player"]].drop_duplicates()
     played = pd.concat([played, bowled]).drop_duplicates(["match_id", "player"])
-    pom = m.set_index("match_id").player_of_match
+    pom = dict(zip(m.match_id, m.player_of_match))
     d = played.assign(runs=[int(runs.get((a, p), 0)) for a, p in zip(played.match_id, played.player)],
                       wickets=[int(wk.get((a, p), 0)) for a, p in zip(played.match_id, played.player)],
                       pom=[int(pom.get(a, "") == p) for a, p in zip(played.match_id, played.player)],
@@ -122,18 +127,28 @@ def next_in(career, section: str, n: int = 8) -> pd.DataFrame:
     return out.sort_values(["share", "player"], ascending=[False, True]).head(n).reset_index(drop=True)
 
 
+def _cards(career, section: str) -> tuple:
+    """The competition's innings and spells, player by player, and each match's date (a plaque reads a player's own)."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches[career.matches.section == section]
+        b, w = (d[d.match_id.isin(set(m.match_id))] for d in (career.batting, career.bowling))
+        b, w = b[b.did_bat.astype(bool)][["player", "match_id", "runs", "out", "opposition"]], w[w.balls > 0][["player", "match_id", "runs", "wickets", "opposition"]]
+        return b, b.groupby("player").indices, w, w.groupby("player").indices, dict(zip(m.match_id, m.date))
+    return on_career(career, ("hall_cards", section), make)
+
+
 def plaque(career, section: str, player: str, bowler_first: bool = False) -> dict:
     """His best moments in the competition: the three highest innings and the two best bowling figures, each with its
     match, and his figures."""
-    ids = set(career.matches[career.matches.section == section].match_id)
-    meta = career.matches.set_index("match_id")
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.player == player)]
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == player) & (career.bowling.balls > 0)]
+    b, of_b, w, of_w, date = _cards(career, section)
+    b, w = b.iloc[of_b.get(player, [])], w.iloc[of_w.get(player, [])]
     best_bat = b.assign(k=b.runs * 2 + (~b.out)).sort_values(["k", "match_id"], ascending=[False, True]).head(3)
     best_bowl = w.assign(k=w.wickets * 1000 - w.runs).sort_values(["k", "match_id"], ascending=[False, True]).head(2)
-    moments = [dict(what=f"{int(r.runs)}{'' if r.out else '*'} v {r.opposition}", date=meta.date[r.match_id], id=r.match_id)
+    moments = [dict(what=f"{int(r.runs)}{'' if r.out else '*'} v {r.opposition}", date=date[r.match_id], id=r.match_id)
                for r in best_bat.itertuples() if r.runs > 0]
-    spells = [dict(what=f"{int(r.wickets)}/{int(r.runs)} v {r.opposition}", date=meta.date[r.match_id], id=r.match_id)
+    spells = [dict(what=f"{int(r.wickets)}/{int(r.runs)} v {r.opposition}", date=date[r.match_id], id=r.match_id)
               for r in best_bowl.itertuples() if r.wickets > 0]
     moments = spells + moments if bowler_first else moments + spells   # what took him in comes first
     outs = int(b.out.sum())
@@ -151,14 +166,13 @@ def duos(career, ids, n: int = 15) -> pd.DataFrame:
     st = st[st.known] if len(st) else st
     if st.empty:
         return pd.DataFrame(columns=cols)
-    st = st.assign(pair=[" & ".join(sorted((a, b))) for a, b in zip(st.batter1, st.batter2)])
-    g = st.groupby(["pair", "team"])
-    out = g.agg(stands=("runs", "size"), runs=("runs", "sum"), broken=("unbroken", lambda u: int((~u).sum())),
-                fifty_plus=("runs", lambda r: int((r >= 50).sum())), hundred_plus=("runs", lambda r: int((r >= 100).sum())))
-    best = st.sort_values(["runs", "unbroken"], ascending=[False, True]).groupby(["pair", "team"]).head(1).set_index(["pair", "team"])
-    out["best"] = [f"{int(best.runs[i])}{'*' if best.unbroken[i] else ''}" for i in out.index]
+    st = st.assign(pair=[" & ".join(sorted((a, b))) for a, b in zip(st.batter1, st.batter2)], broke=~st.unbroken.astype(bool), r50=st.runs >= 50, r100=st.runs >= 100)
+    out = st.groupby(["pair", "team"]).agg(stands=("runs", "size"), runs=("runs", "sum"), broken=("broke", "sum"), fifty_plus=("r50", "sum"), hundred_plus=("r100", "sum"))
     out["average"] = np.where(out.broken > 0, out.runs / out.broken.replace(0, np.nan), np.nan)
     out = out.reset_index().sort_values(["runs", "stands", "pair"], ascending=[False, True, True]).head(n)
+    top = st[st.pair.isin(out.pair)].sort_values(["runs", "unbroken"], ascending=[False, True]).drop_duplicates(["pair", "team"])
+    best = {(r.pair, r.team): f"{int(r.runs)}{'*' if r.unbroken else ''}" for r in top.itertuples()}
+    out["best"] = [best[k] for k in zip(out.pair, out.team)]
     return out[cols].reset_index(drop=True)
 
 

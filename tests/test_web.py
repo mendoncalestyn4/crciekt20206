@@ -731,7 +731,7 @@ def test_ticking_a_second_format_counts_both_on_the_player_page(browser, site):
     pg, said = open_page(browser, site, f"/players/{many['player']}")
     try:
         pg.locator(".part .drop .dropbtn").first.click()   # the competitions dropdown (your choice of 24 November)
-        box = pg.locator(".part .dropmenu .droprow input").nth(d["sections"].index(other))   # in the agreed order
+        box = pg.locator(".part .dropmenu .droprow input").nth(1 + d["sections"].index(other))   # in the agreed order, "Overall" first
         box.click()
         pg.wait_for_function("location.search.includes('section=')")
         pg.wait_for_selector("body[data-ready='1']")

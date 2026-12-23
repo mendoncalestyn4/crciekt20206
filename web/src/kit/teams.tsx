@@ -1,6 +1,6 @@
 // The Teams page's own pieces: a plain table from the server (names in it open the player menu, a row can open its
 // match), bars either side of the average team, and the league race (position after each match day).
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
 import { ab, fx, plural } from "../format";
@@ -10,24 +10,28 @@ import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
+import { Even, widest } from "./even";
 import { look, ts } from "./look";
 
-/** A table as the server sends it: numbers right-aligned, the picked team's rows lit, the first column opening the
- * match when the row is one. */
 /** A team's name with its badge (only teams that have one), or "India v Australia" with both. */
-export function Badged({ text, slot = false }: { text: string; slot?: boolean }) {
+export function Badged({ text, slot = false, wide }: { text: string; slot?: boolean; wide?: string[] }) {
   const sides = text.split(" v ");
-  // `slot`: some names in this table have a badge, so every name keeps the badge's room and they line up
+  // `slot`: some names in this table have a badge, so every name keeps the badge's room and they line up; `wide`: the widest
+  // name of the column on each side, whose room every name takes, so badges and names stand in straight lines
   // (the "v" ends the first side, so when a narrow column puts the second side on a line of its own, it starts with its
   // badge like the first: both names line up)
   return <span className="badged">{sides.map((x, i) => <span key={i}>
-    {slot ? <span className="slot"><Logo team={x} size={36} /></span> : <Logo team={x} size={36} />}<T>{x}</T>
+    {slot ? <span className="slot"><Logo team={x} size={36} /></span> : <Logo team={x} size={36} />}{wide?.[i] ? <Even w={wide[i]!}><T>{x}</T></Even> : <T>{x}</T>}
     {i < sides.length - 1 && <i className="vs">v</i>}</span>)}</span>;
 }
 
 /** How big a team's badge is beside a player's name in a table (the owner picks it from screenshots, 16 December). */
 export const WHO_LOGO = 36;
 
+const LONG = 150, SHOWN = 100;      // rows: a longer list than this starts with so many
+
+/** A table as the server sends it: numbers centred under their headings, the picked team's rows lit, the first column opening
+ *  the match when the row is one. */
 export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   const num = new Set(t.num), badge = new Set(t.badges ?? []);
   const { logos } = useShell();
@@ -36,22 +40,32 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
   const whoSlot = t.who_col != null && (t.who_teams ?? []).some((x) => x != null && logos.teams.has(x));
   // a column with nothing in any row (a stage where no meeting was a knockout, the team of a team's own record) isn't drawn
   const holds = t.cols.map((_, j) => !t.rows.length || t.rows.some((r) => r[j] !== ""));
-  return (
+  // the widest name of each column of teams (both sides of an "A v B") and of the players with a badge: every row takes its room
+  const wide = useMemo(() => {
+    const of = (j: number) => t.rows.filter((r) => r[j] != null).map((r) => String(r[j]));
+    const teams = new Map((t.badges ?? []).map((j) => { const x = of(j).map((v) => v.split(" v ")); return [j, [0, 1].map((k) => widest(x.flatMap((s) => (s[k] != null ? [s[k]!] : []))))]; }));
+    return { teams, who: t.who_col != null ? widest(of(t.who_col)) : "" };
+  }, [t]);
+  // a very long list (every series of every format: 950 rows) starts with its first hundred, the rest one click away
+  const [whole, setWhole] = useState(false), cut = !whole && t.rows.length > LONG, shown = cut ? t.rows.slice(0, SHOWN) : t.rows;
+  return (<>
     <div className="scrollx"><table className="c"><thead><tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr></thead>
-      <tbody>{t.rows.map((r, i) => (
+      <tbody>{shown.map((r, i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{r.map((v, j) => {
           if (!holds[j]) return null;
           const text = v == null ? "–" : String(v);
           const link = j === 0 ? t.links[i] : null;
           if (whoSlot && j === t.who_col && v != null) {
             const who = t.who_teams?.[i];
-            return <td key={j}><span className="badged who"><span className="slot">{who ? <Logo team={who} size={WHO_LOGO} /> : null}</span><span className="why"><T>{text}</T></span></span></td>;
+            return <td key={j}><span className="badged who"><span className="slot">{who ? <Logo team={who} size={WHO_LOGO} /> : null}</span><Even w={wide.who} className="why"><T>{text}</T></Even></span></td>;
           }
-          if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} /></Link>
-            : <Badged text={text} slot={slot} />}</td>;
+          if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} wide={wide.teams.get(j)} /></Link>
+            : <Badged text={text} slot={slot} wide={wide.teams.get(j)} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
             : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : <span className="why"><T>{text}</T></span>}</td>;
         })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>))}</tbody></table></div>
+    {cut && <div className="field"><button className="btn quiet" onClick={() => setWhole(true)}>Show all {t.rows.length.toLocaleString("en-GB")}</button>
+      <span className="note">the first {SHOWN} are shown</span></div>}</>
   );
 }
 

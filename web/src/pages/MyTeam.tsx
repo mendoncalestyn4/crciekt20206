@@ -232,7 +232,7 @@ export function MyTeam() {
               {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>
             <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${(b.sections?.length ?? 1) > 1 ? `${bn.charAt(0).toLowerCase()}${bn.slice(1)}` : b.section} ${b.season}`} note={N.squadNote()}>
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
-              <div className="note">Greyed out: not in the last 3 games.</div></Tile>
+              <div className="note">Greyed out: not in the last 3 games{(b.sections?.length ?? 0) > 1 ? " of any of them" : ""}.</div></Tile>
           </>}
           {wk("depth") && <Tile span={12} title={`Squad depth · ${b.section}`}><Working /></Tile>}
           {d.depth && d.depth.section === b.section && <Tile span={12} title={`Squad depth · ${b.section}`} right="who starts, who's next, who's waiting to come in" note={N.depthNote(b.section)}>
@@ -272,7 +272,7 @@ export function MyTeam() {
             <div className="note">{b.projections.note}</div></Tile>}
           <Tile span={6} title="Rivals at a glance" right="most-played opponents here" note={N.rivalsNote(d)}>
             {b.rivals?.rows.length ? <table className="c"><thead><tr><th>Opponent</th><th className="r">Played</th><th className="r">Record</th><th className="r">Win %</th></tr></thead>
-              <tbody>{b.rivals.rows.map((r) => <tr key={r.opponent}><td><span className="cell"><Logo team={r.opponent} size={40} room={b.rivals!.rows.map((y) => y.opponent)} /><Name p={`${r.favourite ? "⭐ " : r.bogey ? "👻 " : ""}${r.opponent}`} px={21} /><Luck m={r.luck} /></span></td>
+              <tbody>{b.rivals.rows.map((r) => <tr key={r.opponent}><td><span className="cell"><Logo team={r.opponent} size={40} room={b.rivals!.rows.map((y) => y.opponent)} /><Name p={`${r.favourite ? "⭐\u00a0" : r.bogey ? "👻\u00a0" : ""}${r.opponent}`} px={21} /><Luck m={r.luck} /></span></td>
                 <td className="r"><span className="tn dimn">{r.played}</span></td><td className="r"><span className="tn">{r.record}</span></td><td className="r"><span className="tn dimn">{r.win_pct}</span></td></tr>)}</tbody></table>
               : <Missing why="No opponents here yet." />}
             {b.rivals && b.rivals.next.length > 0 && <div className="drops" style={{ marginTop: 14 }}>

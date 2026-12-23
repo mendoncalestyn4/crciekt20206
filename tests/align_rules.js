@@ -4,6 +4,8 @@
 // see: the text, and the badges, logos and marks drawn with it (never the cell's empty space). Columns spanning more
 // than one heading, and charts drawn inside a cell, are left out. Returns the mismatches, as "table: column: row:
 // what, off by N px". A badge's or bar's room kept empty (so a row without one still lines up) counts as drawn.
+// And badges (your request of 23 December: "the logos and the country name aren't aligned"): down a column, and down any
+// list, the badges stand in one straight line and the names beside them all start at the same place.
 () => {
   const SLACK = 3;
   const out = [];
@@ -32,6 +34,8 @@
           if (!visible(el)) continue;
           if (el.matches("canvas, [_echarts_instance_], .echarts")) return "chart";
           if (el.matches("img, svg, .slot, .cslot, .lgslot, .l5, .logo, .lamp, .dot, .chip")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
+          // a name taking the room of the widest one of its column (kit/even.tsx) is as wide as that room
+          if (el.matches(".even")) { take(el.getBoundingClientRect()); continue; }
           if (!textOnly && painted(el, cell)) take(el.getBoundingClientRect());
           if (walk(el) === "chart") return "chart";
         }
@@ -87,6 +91,45 @@
                    `${right ? "ends" : centre ? "centres" : "starts"} ${Math.round(Math.abs(off))}px ${off > 0 ? "right" : "left"} of its heading`);
         }
       });
+    }
+  }
+  // the badges themselves: every badge (or its room, kept empty) in the same place, the first in each row with the first in
+  // the others, the second with the second; and what's written beside each starts (or ends, before a badge) together
+  const BADGE = "img.lg, .slot, .cslot, .lgslot, .lgx";
+  const badges = (el) => [...el.querySelectorAll(BADGE)].filter((b) => visible(b) && !b.parentElement.closest(BADGE)).map((b) => b.getBoundingClientRect());
+  const straight = (rows, where) => {
+    if (rows.length < 2) return;
+    const each = rows.map((r) => ({ r, b: badges(r.el), at: r.at })).filter((x) => x.b.length);
+    if (each.length < 2) return;
+    for (let k = 0; k < Math.max(...each.map((x) => x.b.length)); k++) {
+      const here = each.filter((x) => x.b[k] && x.b.length === each[0].b.length);
+      const mid = (x) => (x.b[k].left + x.b[k].right) / 2 - x.at, all = here.map(mid).sort((a, b) => a - b), usual = all[Math.floor(all.length / 2)];
+      for (const x of here) {
+        const off = mid(x) - usual;
+        if (Math.abs(off) > SLACK) out.push(`${where}: the badge of "${x.r.el.textContent.trim().replace(/\s+/g, " ").slice(0, 40)}" stands ${Math.round(Math.abs(off))}px ${off > 0 ? "right" : "left"} of the others`);
+      }
+    }
+  };
+  for (const table of document.querySelectorAll("table")) {
+    if (!visible(table)) continue;
+    const bodyRows = [...table.tBodies].flatMap((b) => [...b.rows]).filter(visible);
+    const cols = new Map();
+    for (const tr of bodyRows) for (const x of columns(tr)) if (x.span === 1) cols.set(x.col, [...(cols.get(x.col) ?? []), { el: x.c, at: x.c.getBoundingClientRect().left }]);
+    for (const [col, cells] of cols) straight(cells, `${name(table)}: column ${col + 1}`);
+  }
+  // lists that aren't tables: rows of the same kind under each other, starting at the same place
+  for (const box of document.querySelectorAll("main div, main ul, main ol, #root div")) {
+    if (box.closest("table, svg") || !visible(box)) continue;
+    // (a row of a list: not a whole tile, nothing with a table or a chart in it, and a few badges at most)
+    const kids = [...box.children].filter((k) => visible(k) && !k.matches(".t") && !k.querySelector("table, .t, canvas") && k.getBoundingClientRect().height < 200 && badges(k).length < 6);
+    const kinds = new Map();
+    for (const k of kids) {
+      const r = k.getBoundingClientRect(), key = `${k.tagName}.${(k.getAttribute("class") || "").split(" ").filter((c) => c !== "me" && c !== "on")[0] ?? ""}@${Math.round(r.left)}+${Math.round(r.width)}`;
+      kinds.set(key, [...(kinds.get(key) ?? []), { el: k, at: r.left, top: r.top, bottom: r.bottom }]);
+    }
+    for (const rows of kinds.values()) {
+      if (rows.length < 3 || rows.some((r, i) => i && r.top < rows[i - 1].bottom - 2)) continue;      // (side by side: not a list)
+      straight(rows, `${(box.closest(".t")?.querySelector(".tl")?.textContent || box.className || "list").trim().slice(0, 60)} (list)`);
     }
   }
   return out;

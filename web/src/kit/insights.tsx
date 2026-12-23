@@ -50,7 +50,7 @@ export function SeasonLine({ c }: { c: SeasonChart }) {
     const L = look(t);
     const vs = [...c.points.map((p) => p.v), c.usual ?? 0], lo = Math.floor((Math.min(...vs) - 3) / 5) * 5, hi = Math.ceil((Math.max(...vs) + 4) / 5) * 5;
     return {
-      grid: { left: 52, right: 20, top: 28, bottom: 40 },
+      grid: { left: 52, right: c.usual ? 58 : 20, top: 28, bottom: 40 },      // (the usual line is named beyond its end, clear of the points)
       xAxis: { type: "category", data: c.points.map((p) => p.season), name: "Season", nameLocation: "middle", nameGap: 28, ...L.AX,
         nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) } },
       yAxis: { type: "value", ...(c.usual ? { min: lo, max: hi } : { min: 0, boundaryGap: [0, "22%"] }), ...L.AX },   // room above the highest point for its label
@@ -59,7 +59,7 @@ export function SeasonLine({ c }: { c: SeasonChart }) {
       series: [{ type: "line", symbol: "circle", symbolSize: 9, lineStyle: { width: 2.5, color: t.blue }, itemStyle: { color: t.blue },
         data: c.points.map((p) => p.v),
         label: { show: true, position: "top", ...L.VAL(12), color: t.ink, formatter: (p: { dataIndex: number }) => c.points[p.dataIndex]?.text ?? "" },
-        ...(c.usual ? { markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: t.dim }, label: { show: true, formatter: "the usual", position: "insideEndBottom", color: t.dim, fontFamily: "Inter", fontSize: ts(11) },
+        ...(c.usual ? { markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: t.dim }, label: { show: true, formatter: "usual", position: "end", color: t.dim, fontFamily: "Inter", fontSize: ts(11) },
           data: [{ yAxis: c.usual }] } } : {}) }],
     };
   }, [t, c]);

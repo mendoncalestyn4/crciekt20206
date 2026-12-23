@@ -92,11 +92,11 @@ def player_of_match(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.player_of_match != "")]
     if m.empty:
         return pd.DataFrame(columns=["player", "team", "awards", "knockouts", "finals", "matches", "rate"])
-    played = career.batting[career.batting.match_id.isin(ids)].groupby("player").match_id.nunique()
-    team_of = {}
-    for r in m.itertuples():
-        t = career.batting[(career.batting.match_id == r.match_id) & (career.batting.player == r.player_of_match)].team
-        team_of.setdefault(r.player_of_match, t.iloc[0] if len(t) else "")
+    xi = career.batting[career.batting.match_id.isin(ids)].drop_duplicates(["match_id", "player"])
+    played = xi.groupby("player").match_id.size()
+    side, team_of = dict(zip(zip(xi.match_id, xi.player), xi.team)), {}
+    for r in m.itertuples():          # (their side in the first of the matches they were named in)
+        team_of.setdefault(r.player_of_match, side.get((r.match_id, r.player_of_match), ""))
     g = m.groupby("player_of_match").agg(awards=("match_id", "size"), knockouts=("knockout", "sum"),
                                          finals=("stage", lambda s: int((s == "Final").sum()))).reset_index()
     g = g.rename(columns={"player_of_match": "player"})
