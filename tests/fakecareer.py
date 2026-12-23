@@ -53,9 +53,29 @@ class Book:
         f_cols = ["match_id", "innings_no", "team", "opposition", "player", "printed", "kind", "batter", "bowler",
                   "resolved", "credit_key"]
         w_cols = ["match_id", "innings_no", "team", "opposition", "player", "balls", "runs", "wickets", "maidens", "dots"]
+        # every column a read scorecard has, so the made-up career can go wherever a real one goes: who batted first, the
+        # result in words, which innings of the side's own it is; what these cards don't say is empty
+        first, own = {}, {}
+        for i in sorted(self.i, key=lambda r: r["innings_no"]):
+            first.setdefault(i["match_id"], i["team"])
+            k = (i["match_id"], i["team"])
+            own[k] = own.get(k, 0) + 1
+            home = next((r["home"] for r in self.m if r["match_id"] == i["match_id"]), "")
+            for c, v in dict(team_innings=own[k], all_out=i["wickets"] >= 10, declared=False, counted_in_balls=False, extras=0, byes=0,
+                             leg_byes=0, wides=0, no_balls=0, uncharged=0, home=i["team"] == home,
+                             batting_first=first[i["match_id"]] == i["team"]).items():
+                i.setdefault(c, v)
+        said = {"draw": "Match drawn", "tie": "Match tied", "no result": "No result"}
+        for r in self.m:
+            for c, v in dict(batted_first=first.get(r["match_id"], ""), title="", recognised=True, tiebreak_winner="", margin_runs=None,
+                             margin_wickets=None, innings_win=False, margin_note="", super_over=False, player_of_match="",
+                             result=f"{r['winner']} won" if r["winner"] else said.get(r["result_type"], "")).items():
+                r.setdefault(c, v)
         return SimpleNamespace(name=name, matches=pd.DataFrame(self.m), innings=pd.DataFrame(self.i),
                                batting=pd.DataFrame(self.b), bowling=pd.DataFrame(self.w, columns=w_cols),
-                               fielding=pd.DataFrame(self.f, columns=f_cols), times={})
+                               fielding=pd.DataFrame(self.f, columns=f_cols), times={},
+                               # (these scorecards don't say when each wicket fell)
+                               fow=pd.DataFrame(columns=["match_id", "innings_no", "team", "wicket", "score"]))
 
 
 def side(prefix: str, runs: list[int], outs: int = 10, balls_each: int = 30):
