@@ -66,6 +66,13 @@ Read these at the start of every session. They come from the owner and hold unti
 - **Then stop and talk first** (23 December, the owner: "once features done stop and tell me then let's discuss the 61 deep
   tests you have"): when the 19 features are done, tell the owner, with the pictures, and don't start any of the 61 deep
   checks (`design/CHECK_LIST.md`) until they've been gone through together and the owner says go.
+- **23 December, about 13:50 IST: features first, then the charts** (the owner: "Finish the features. Push that and then so these charts", "Try to
+  finish as soon as you can"): the 19 features are finished, tested and sent to the PC as an update before the picked charts go on.
+- **The shortcuts to use** (the owner: "Use the shortcuts u said and finish with good checks to fix all the bugs and errors don't cut corners in bug
+  fixing"): (1) every page checked as it's built, but the big runs (whole suite, the 20-season career, Windows) once, on the finished version of a
+  batch, not after every page; (2) look-alike charts built together from shared pieces; (3) the whole suite on GitHub's six machines (it runs by
+  itself on every push, about 15 minutes; read with `gh api`) while this machine builds. Never a corner cut in bug fixing: each bug at its root,
+  with its own test and a check for its whole kind.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
