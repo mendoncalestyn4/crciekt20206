@@ -11,7 +11,9 @@
    "Pick any seasons in the leader lists: Record books, Teams by runs and wickets, the Hall of fame lists, Team leaders and Rivalries.",
    "Put right: a super-over win counts in every series score on the site (your list of series, the last series against a side, goals, the Inbox, the Hall of fame); a series still being played is led, not \"won\" after its first match, and says how many are to come; a washed-out one-day match is never called drawn; the win chance after a follow-on learns from every chase, not only other follow-ons; drawn matches where the side following on declared are read in the right order; a side that never got to bat no longer has a partnership or \"replied with 0/0\".",
    "Save picture gives the tile exactly as it looks (titles no longer break over two lines). And the wording is right where there's only one: 1 match, 1 wicket; T20I games, never T20Is games."
-  ]
+  ],
+  "version": "2026.12.23.213",
+  "date": "23 Dec 2026"
  },
  {
   "notes": [

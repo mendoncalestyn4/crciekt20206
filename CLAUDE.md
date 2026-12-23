@@ -62,8 +62,10 @@ Read these at the start of every session. They come from the owner and hold unti
   or loosening a check. A test that ran before the code it covers was changed doesn't count: it runs again on the final
   version before anything is called finished.
 - **23 December: accuracy before speed** (the owner: "Take as long as u want but be accurate I'm on vacation till 29th",
-  "Find bugs fix them take time idm"): no rushing. Finish the 19 features of round 9 properly, then all 61 deep checks
-  (`design/CHECK_LIST.md`) with every bug fixed, a short note each evening, one update with everything in it for the 29th.
+  "Find bugs fix them take time idm"): no rushing. Finish the 19 features of round 9 properly, every bug found fixed.
+- **Then stop and talk first** (23 December, the owner: "once features done stop and tell me then let's discuss the 61 deep
+  tests you have"): when the 19 features are done, tell the owner, with the pictures, and don't start any of the 61 deep
+  checks (`design/CHECK_LIST.md`) until they've been gone through together and the owner says go.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
