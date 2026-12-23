@@ -73,7 +73,7 @@ export function MyTeam() {
   const b = d.block, tiles = d.banner?.tiles ?? [];
   // the season's series beside the record home and away only when they're about as tall: a league side's one season isn't put beside a list of every ground
   const pair = Boolean(d.series) && (wk("venues") || (d.venues != null && 70 + 62 * Math.min(6, d.series!.length) > 0.6 * (250 + 41 * Math.min(8, d.venues.hosts.length))));
-  const hows = b?.trophies?.map((r) => r.how) ?? [], beaten = b?.trophies?.map((r) => r.runners_up) ?? [];
+  const hows = b?.trophies?.map((r) => r.how) ?? [], beaten = b?.trophies?.map((r) => r.runners_up) ?? [], finishes = (d.history ?? []).map((r) => r.finish || "–");
   const bn = b?.name ?? b?.section ?? "";      // the competitions in detail, as a title says them
   const chips = d.teams.length > 1 ? d.teams : undefined;
   const sq = b?.squad ?? [];
@@ -301,7 +301,7 @@ export function MyTeam() {
             <tbody>{rows.map((r) => (
               <tr key={r.season + r.section}><td><span className="tn dimn">{r.season}</span></td><td className="lead"><Name p={r.section} px={20} /></td>
                 <td className="r"><span className="tn">{r.won}–{r.lost}{r.drawn ? `–${r.drawn}` : ""}</span></td>
-                <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><span className="why">{r.finish || "–"}</span></td></tr>))}</tbody></table>}</Cut>
+                <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><WordIn v={r.finish || "–"} all={finishes} /></td></tr>))}</tbody></table>}</Cut>
         </Tile>}
         <Tile span={d.history?.length || wk("history") ? 6 : 12} title="📝 Your match notes" note={N.notesNote()}>
           {wk("notes") ? <Working /> : d.notes?.length ? <Cut rows={d.notes}>{(rows) => <table className="c"><tbody>{rows.map((n) => (
