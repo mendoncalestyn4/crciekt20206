@@ -5,7 +5,7 @@ deeply find them and try to fix their logic to be more realistic towards real cr
 change uk?", "Now get me the number logic such as the match rating and stuff and how can we improve the logic and show me then done on a
 real match from my careers to see the change", "Try to find all rating and numbers and fix their logic to very realistic result".
 
-**Shown to the owner in eight pictures at 15:01 IST** (old logic, new logic, a real England match). **When:** built into the site right
+**The owner's go, 23 December, about 15:10 IST: "Okay if u feel this logic is good move on to the features and finish it".** Shown in eight pictures at 15:01 IST (old logic, new logic, a real England match). **When:** built into the site right
 after the features' update, before the charts (several charts draw these numbers). Everything below was measured on the owner's 5,365
 matches; the scripts beside this file are the trials (they read the career from the scratchpad: change the paths to run them again).
 

@@ -735,6 +735,7 @@ def test_team_record_carry_usual_and_the_score_to_aim_are_the_engines(every):
     """Stage 2's new pieces as the pages show them: who carries the team and the usual score at each wicket (Team
     record, Overview) and the score to aim for (Opponent preview), each the engine's own figures."""
     from ccstats import aim as AIM
+    from ccstats import whatfor as WF
     c = every.app.state.site.career()
     m = c.matches
     for sec, team in (("ODIs", "England"), ("Tests", "England"), ("T20 Blast", sorted(m[m.section == "T20 Blast"].home)[0])):
@@ -745,7 +746,10 @@ def test_team_record_carry_usual_and_the_score_to_aim_are_the_engines(every):
         assert all(r[0] in set(sh.player) for r in b["carry"]["rows"]) and b["carry"]["shows"]
         for r in b["carry"]["rows"]:
             e = sh[sh.player == r[0]].iloc[0]
-            assert r[1:3] == [e.matches, e.runs] and r[4] == e.wickets and (e.run_share >= 5 or e.wicket_share >= 5)
+            does = WF.jobs(c, sec).get(r[0])      # (a bowler's runs, and a batter's wickets, only when they were a real part of the side's)
+            assert r[1] == e.matches and (e.run_share >= 5 or e.wicket_share >= 5)
+            assert r[2] == ("–" if does == "bowl" and e.run_share < WF.PART else e.runs)
+            assert r[4] == ("–" if does == "bat" and e.wicket_share < WF.PART else e.wickets)
         u = AIM.usual_by_wicket(c, mids, team)
         assert [r[1] for r in b["usual"]["rows"]] == list(u.usual)
         for r in b["usual"]["rows"]:
@@ -1003,6 +1007,7 @@ def test_team_record_big_stands_contribution_and_the_usual_line(every):
     usual-score line (the same numbers as the table under it)."""
     from ccstats import aim as AIM
     from ccstats import partnerships as PS
+    from ccstats import whatfor as WF
     c = every.app.state.site.career()
     m = c.matches
     done = 0
@@ -1025,10 +1030,12 @@ def test_team_record_big_stands_contribution_and_the_usual_line(every):
             assert co["team_runs"] == int(bat.runs.sum()) == sum(x["runs"] for x in co["rows"])
             # each share written once, the same as "Who carries the team" writes it
             carry = {r[0]: r[3] for r in b["carry"]["rows"]}
+            job = WF.jobs(c, sec)
             for x in co["rows"]:
                 assert x["run_share"] == round(x["runs"] / co["team_runs"] * 100, 1)
-                if x["player"] in carry:
-                    assert carry[x["player"]] == f"{x['run_share']:.1f}%"
+                if x["player"] in carry:      # (a bowler's runs only when they were a real part of the side's: the owner's rule)
+                    small = job.get(x["player"]) == "bowl" and x["runs"] / co["team_runs"] * 100 < WF.PART
+                    assert carry[x["player"]] == ("–" if small else f"{x['run_share']:.1f}%")
             assert sum(x["run_share"] for x in co["rows"]) == pytest.approx(100.0, abs=0.05 * len(co["rows"]))   # each sent to 1 place
             # batting depth: the average team's shares are of teams that batted, so they add up to 100% (a team without
             # a run used to count as 0% and pull them down)

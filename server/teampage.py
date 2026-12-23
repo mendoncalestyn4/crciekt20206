@@ -514,7 +514,7 @@ def overview(career, section, season, team, venue) -> dict:
         # (a bowler's share is of the wickets, a batter's of the runs: the owner's rule of 23 December)
         job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(tm.match_id))].section))
         g = table(["Player", "Mat", "Runs", "Share of the runs", "Wkts", "Share of the wickets"],
-                  [[p, int(n)] + WF.halves(job.get(p), [int(r), pct(rs, 1)], [int(w), pct(ws, 1)])
+                  [[p, int(n)] + WF.halves(job.get(p), [int(r), pct(rs, 1)], [int(w), pct(ws, 1)], (rs, ws))
                    for p, n, r, rs, w, ws in zip(top.player, top.matches, top.runs, top.run_share, top.wickets, top.wicket_share)],
                   num={1, 2, 3, 4, 5})
         bat, bowl = sh.sort_values("runs", ascending=False), sh.sort_values("wickets", ascending=False)

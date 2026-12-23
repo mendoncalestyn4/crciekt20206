@@ -96,9 +96,14 @@ def did(job: str | None, runs, wickets, kind: str = "one", wkts: str = "wicket")
     return f"{a}, {b}"
 
 
-def halves(job: str | None, bat: list, bowl: list) -> list:
-    """The cells of a table that has both for everybody: a bowler's batting cells and a batter's bowling cells are empty ("–")."""
-    return (["–"] * len(bat) if job == "bowl" else list(bat)) + (["–"] * len(bowl) if job == "bat" else list(bowl))
+PART = 10.0          # per cent of a side's runs (or wickets) that make the other half worth saying: more than an even share of eleven
+
+
+def halves(job: str | None, bat: list, bowl: list, share: tuple = (0.0, 0.0)) -> list:
+    """The cells of a table that has both for everybody: a bowler's batting cells and a batter's bowling cells are empty ("–"),
+    unless it was really something: `share`, their share of the side's runs and wickets (%), at PART or more."""
+    return ((["–"] * len(bat) if job == "bowl" and not share[0] >= PART else list(bat))
+            + (["–"] * len(bowl) if job == "bat" and not share[1] >= PART else list(bowl)))
 
 
 def two(job: str | None, runs, wickets, kind: str = "many") -> list:
