@@ -57,6 +57,10 @@ Read these at the start of every session. They come from the owner and hold unti
   while tests, stress runs, Windows checks, builds or anything else run in the background, check on each of them at least
   every 5 minutes: is it still moving, has anything failed, is it stuck. A failure is looked into and fixed straight away,
   not when the run ends; a stuck run is stopped and started again.
+- **Faster never means fewer or weaker checks** (23 December, the owner: "ensure that the accuracy is still the best to find
+  bugs and errors"): save time by the order of the work and by running things side by side, never by skipping, shortening
+  or loosening a check. A test that ran before the code it covers was changed doesn't count: it runs again on the final
+  version before anything is called finished.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
