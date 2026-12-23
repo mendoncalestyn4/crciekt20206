@@ -8,11 +8,16 @@ of it.)
 `chase` answers the last innings: needing so many, with so many wickets and overs left, how likely is getting there, the
 draw or being bowled out? Two things can stop a side: running out of wickets and running out of time. How likely each
 is depends on what it needs, set against what the wickets in hand usually add and what the overs left usually bring; how
-sharply it does is learnt from every finished last innings of the career as it stood every five overs, the competition's own
-ones counting most. More wickets or more time never make winning less likely, and more runs to get never make it more
-likely. The cards don't print when each run came, so an innings is taken to have gone at a steady rate between its wickets.
-(Tested on the owner's save on innings it hadn't seen: it misses by as little as counting the 40 most alike does, 0.36
-against 0.35 in Tests, 0.43 without the time left, and has none of that count's jumps.)"""
+sharply it does is learnt from every finished last innings of the career, as it stood each time a wicket had just fallen,
+the competition's own ones counting most. More wickets or more time never make winning less likely, and more runs to get
+never make it more likely. The cards don't print when each run came, so an innings is taken to have gone at a steady rate
+between its wickets.
+
+Tested on the owner's save on innings it hadn't seen: what it says is what happens (Tests: said 20%, won 20%; said 50%, won
+54%; said 80%, won 77%), it misses by less than counting the 40 most alike does (0.314 against 0.332; 0.355 without the
+time left), and has none of that count's jumps. The size of the target and how the innings has gone so far were tried
+too: they tell nothing more.
+"""
 
 from __future__ import annotations
 
@@ -30,7 +35,7 @@ FEWEST = 20               # finished last innings before anything is said
 STAND = [36.0, 38, 39, 36, 35, 31, 23, 17, 13, 10]       # what each wicket usually adds in a last innings ...
 STANDS = 20               # ... counted as this many of them beside the career's own
 RATE = 3.3                # runs an over in a last innings, likewise
-SHAPE = np.array([-0.1, 1.2, 0.4, -0.1, 1.9, 0.0, 1.1, 0.7])       # how sharply wickets and time decide it (`odds`) ...
+SHAPE = np.array([0.0, 1.15, 0.6, 0.0, 2.05, 0.0, 1.0, 0.55, 0.65, 0.0])      # how sharply wickets and time decide it (`odds`) ...
 PULL_ALL, PULL_OWN = 3.0, 20.0           # ... and how firmly the career's last innings, and a competition's own, are held to it
 
 
@@ -108,10 +113,13 @@ def odds(shape: np.ndarray, x: tuple) -> np.ndarray:
     """The chances (win, draw, lose) in each row. `x`: how far (in logs) what the wickets in hand usually add is above the
     need, what the overs left usually bring above the need, the overs left above how long those wickets usually last, and
     how many wickets are in hand. Winning takes the runs before the wickets AND before the time run out; being bowled
-    out, the wickets going first with time left; the draw is the rest."""
+    out, the wickets going first with time left; the draw is the rest. How far the runs are off is learnt too (shape[8]):
+    counted as a share of what the wickets usually add, or in logs, or somewhere between."""
     runs, time, last, hand = x
     up = lambda z: 1 / (1 + np.exp(-np.clip(z, -40, 40)))   # noqa: E731
-    enough = up((runs + shape[0]) * np.exp(shape[1] + shape[2] * hand))
+    k = shape[8] if abs(shape[8]) > 1e-4 else 1e-4
+    ahead = -np.expm1(-k * np.clip(runs, -4, 6)) / k         # (1 - (need / what they usually add) ** k) / k
+    enough = up((ahead + shape[0] + shape[9] * hand) * np.exp(shape[1] + shape[2] * hand))
     in_time = up((time + shape[3]) * np.exp(shape[4]))
     all_out = up((last + shape[5]) * np.exp(shape[6] + shape[7] * hand))
     win, lose = enough * in_time, (1 - enough) * all_out
@@ -177,8 +185,11 @@ def model(career, section: str) -> dict:
               result=codes, away=~mine, length=length(career, section),
               over_when=float(d[mine if mine.any() else slice(None)].left.median()) if len(d) else 0.0)
     if len(d) >= FEWEST:
-        of = md["match"]
-        a, y, w = _against(md, md["need"], md["down"], md["left"]), codes[of], 1 / np.bincount(of)[of]
+        # learnt from each innings once at each wicket, as it stood when that wicket had just fallen. (Never weighed by how
+        # long the stand or the innings went on to last: that looks ahead, and made winning look less likely than it was.)
+        at = np.unique(md["match"] * 10 + md["down"].astype(int), return_index=True)[1]
+        of = md["match"][at]
+        a, y, w = _against(md, md["need"][at], md["down"][at], md["left"][at]), codes[of], np.full(len(at), len(d) / len(at))
         md["shape"] = _learn(a, y, w, SHAPE, PULL_ALL)
         here = mine[of]
         if here.any():

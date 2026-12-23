@@ -82,7 +82,7 @@ export const plan = (p: BowlPlan): ReactNode => p.none ? undefined : chartNote(p
 
 // knocking.py
 export const door = (d: Door): ReactNode => gridNote(
-  <>Players outside the side who would do better than its weakest regular in the same job, the biggest gain first.</>, d.table, d.note ? <p>{d.note}</p> : null,
+  <>Players outside the side who would do better than its weakest regular in the same job, the biggest gain first.</>, d.table, d.table?.note || d.note ? <p>{d.table?.note || d.note}</p> : null,
   { "To expect here": "what they'd usually do in this competition, a short record pulled towards the usual", "Instead of": "the weakest regular in the same job, with what to expect of them",
     "Runs a match": "how much better they'd make the side", "Rests on": "how much cricket that comes from", From: "the side they play for now, or this side's own fringe" });
 

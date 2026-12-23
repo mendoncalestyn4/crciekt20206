@@ -196,7 +196,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
         their=their, steps=[dict(name=a, why=b, points=c) for a, b, c in now["steps"]], tested=tested, team=team, section=section,
         **SG.lines(f"{poss(team)} eleven against {opp}, each player by what they're worth to the side in runs a match against a usual player in the same place: batting in gold, bowling in blue.",
                    f"{max(rows, key=lambda r: r['worth'])['player']}, {max(r['worth'] for r in rows):+.1f} runs a match", "Try any change before you make it, and see what it does to your chance.", best_label="Worth most"),
-        note=(f"One run a match is worth about {points(1.0):.2f} points of chance here. What to expect of a player is their record here, pulled towards the usual while it's short; "
+        note=(f"One run a match is worth about {points(1.0):.2f} points of chance in this match. What to expect of a player is their record here, pulled towards the usual while it's short; "
               f"somebody new to {section} gets a fair guess from what they've done in other cricket of the same kind, as far as such numbers have carried over in your career. "
               "Swaps keep a wicketkeeper and five bowlers when the eleven has them."))
 

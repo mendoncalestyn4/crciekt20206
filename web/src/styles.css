@@ -840,6 +840,7 @@ table.c th.sortable { cursor: pointer; user-select: none; } table.c th.sortable.
 
 /* a team's name with its badge in a table cell */
 .badged { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; } .badged > span { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.badged.who { flex-wrap: nowrap; } .badged.who > span.why { white-space: normal; display: inline; }
 .badged .slot { display: inline-flex; width: calc(36px * var(--lgk, 1)); height: calc(36px * var(--lgk, 1)); flex: none; }
 .badged .vs { font-style: normal; color: var(--dim); margin: 0 2px; } .badged img.lg { flex: none; }
 
@@ -1224,8 +1225,8 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .gr-r { transition: none; } }
 
 /* N9 · the captain's handbook */
-.hb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.hb-c { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 16px; background: var(--page); }
+.hb { columns: 2; column-gap: 16px; }
+.hb-c { break-inside: avoid; margin-bottom: 16px; border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 16px; background: var(--page); }
 .hb-s { font: 600 19.5px/1.45 Inter; color: var(--ink); margin-bottom: 8px; }
 .hb-f { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 10px; font: 500 15px Inter; color: var(--dim); }
 .hb-m { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); cursor: help; font-weight: 600; } .hb-m i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--led); }
@@ -1240,7 +1241,7 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 .sl { display: flex; gap: 2px; border-radius: 9px; overflow: hidden; }
 .sl > span { flex: 1 1 0; min-width: max-content; padding: 9px 12px; text-align: center; font: 500 16px Inter; white-space: nowrap; }
 .sl b { font: 700 19px 'Space Grotesk'; }
-.sl .b { background: var(--two-good); color: var(--two-good-ink); } .sl .p { background: var(--track); color: var(--ink); } .sl .s { background: var(--two-bad); color: var(--two-bad-ink); }
+.sl .sl-g { background: var(--two-good); color: var(--two-good-ink); } .sl .sl-m { background: var(--track); color: var(--ink); } .sl .sl-w { background: var(--two-bad); color: var(--two-bad-ink); }
 
 /* B5 · the chase with the time left */
 .ct { display: grid; gap: 7px; margin-top: 4px; }
@@ -1251,7 +1252,8 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 .ct-b .w, .legend i.ct-w { background: var(--two-good); color: var(--two-good-ink); } .ct-b .d, .legend i.ct-d { background: var(--track); color: var(--ink); } .ct-b .l, .legend i.ct-l { background: var(--two-bad); color: var(--two-bad-ink); }
 
 /* B4 · pairs to bat together */
-.pr-r { display: grid; grid-template-columns: minmax(300px, 1.5fr) 100px minmax(0, 1.4fr) 56px minmax(190px, 1.1fr); gap: 16px; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
+.pr-n { display: flex; align-items: baseline; gap: 6px; } .pr-n small { color: var(--dim); font-weight: 600; }
+.pr-r { display: grid; grid-template-columns: minmax(300px, 1.5fr) 100px minmax(0, 1.4fr) 78px minmax(190px, 1.1fr); gap: 16px; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
 
 /* B9 · the bowling plan */
 .bp-o { display: grid; gap: 5px; margin-top: 6px; }
@@ -1277,7 +1279,7 @@ svg.wm { display: block; width: 100%; height: auto; max-height: 640px; }
 
 /* N3 · the XI lab */
 .xl-c { height: 20px; margin-top: 12px; }
-.xl-r { display: grid; grid-template-columns: 36px minmax(150px, 1.35fr) minmax(90px, 1fr) max-content 30px; gap: 12px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--edge); }
+.xl-r { display: grid; grid-template-columns: 36px minmax(150px, 1.35fr) minmax(90px, 1fr) 136px 30px; gap: 12px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--edge); }
 .xl-r.on { background: color-mix(in srgb, var(--orange) 13%, transparent); border-radius: 10px; } .xl-r.none { opacity: .7; }
 .xl-o { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--edge); background: var(--page); cursor: pointer; display: grid; place-items: center; font: 700 16px 'Space Grotesk'; }
 button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--led); color: var(--led-ink); }
@@ -1286,10 +1288,10 @@ button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--
 .xl-w { position: relative; display: block; height: 18px; background: var(--track); border-radius: 4px; }
 .xl-w u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--dim); }
 .xl-w i { position: absolute; top: 2px; bottom: 2px; } .xl-w i.bat { background: var(--bat); } .xl-w i.bowl { background: var(--bowl); }
-.xl-v { text-align: right; min-width: 118px; } .xl-v small { display: block; color: var(--dim); white-space: nowrap; }
+.xl-v { text-align: right; } .xl-v small { display: block; color: var(--dim); white-space: nowrap; }
 .xl-x { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--dim); cursor: pointer; font: 600 15px Inter; } .xl-x:hover { background: var(--track); color: var(--ink); }
 .xl-p { display: grid; grid-template-columns: 32px minmax(0, 1fr) max-content max-content; gap: 10px; align-items: center; padding: 7px 0; } .xl-p + .xl-p { border-top: 1px solid var(--edge); }
 .xl-p > b { font: 700 19px 'Space Grotesk'; }
 .xl-s { border-top: 1px solid var(--edge); padding: 6px 0 2px; } .xl-s:first-of-type { border-top: 0; }
-.xl-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 34px; } .xl-t > div { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) 60px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
-.xl-t b { text-align: right; }
+.xl-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px 34px; } .xl-t > div { display: grid; grid-template-columns: 24px minmax(0, 1.4fr) minmax(80px, 1fr) 60px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
+.xl-t b { text-align: right; } .xl-t > div > i { font: 600 16px Inter; font-style: normal; color: var(--dim); }

@@ -9,7 +9,7 @@ import { T } from "../shell/names";
 import { Explain, Logo, Missing, Num, Pick, PName, three, Tile } from "./base";
 import { inkOn, under } from "./measure";
 
-const pts = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${f1(Math.abs(v))}`;
+const pts = (v: number) => (Math.abs(v) < 0.05 ? "0.0" : `${v > 0 ? "+" : "−"}${f1(Math.abs(v))}`);
 
 /** What a player is worth, either side of a usual one: batting in gold, bowling in blue. */
 function Worth({ bat, bowl, most }: { bat: number; bowl: number; most: number }) {
@@ -56,7 +56,7 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
   const label = out ? `For ${out.split(" ").slice(1).join(" ") || out}` : full ? "Pick who goes" : "Bring in";
   const most = Math.max(1, ...lab.rows.map((r) => Math.max(Math.abs(r.bat) + Math.abs(r.bowl), Math.abs(r.worth))));
   const list = (rows: LabPlayer[]) => rows.map((p) => <Row key={p.player} p={p} label={label} onIn={() => { if (can) bring(p.player); }} points={null} />);
-  const theirs = Math.max(1, ...lab.their.map((r) => Math.abs(r.worth)));
+  const theirs = Math.max(1, ...lab.their.map((r) => Math.max(Math.abs(r.worth), Math.abs(r.bat), Math.abs(r.bowl)))), guesses = lab.rows.filter((r) => r.new).length;
   return (<>
     <Tile span={12} className="pickbar"><div className="drops">
       <Pick label="Against" value={lab.opp ?? ""} options={lab.opps ?? []} set={(v) => set({ opp: v })} />
@@ -68,7 +68,7 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
       note={<p>The site's own chance (the same as Opponent preview's predicted result), with this eleven in the place of your last one: the ratings, form, meetings and ground first, then the two elevens, each against
         the ones that earned its side's rating. {lab.note}</p>}>
       <div className="kpis">
-        <div><span>{lab.team} win</span><Num v={`${rnd(lab.chance.win)}%`} px={60} /></div>
+        <div><span>{lab.team} win</span><Num v={`${rnd(lab.chance.win)}%`} px={60} style={{ color: "var(--led)" }} /></div>
         {lab.chance.draw != null && <div><span>Draw</span><Num v={`${rnd(lab.chance.draw)}%`} px={38} style={{ color: "var(--dim)" }} /></div>}
         <div><span>{lab.opp} win</span><Num v={`${rnd(lab.chance.lose)}%`} px={38} style={{ color: "var(--blue)" }} /></div>
         {!lab.same && <div><span>Against your last eleven</span><Num v={`${pts(lab.moved)}`} px={38} style={{ color: lab.moved >= 0 ? t.win : t.loss }} /></div>}</div>
@@ -108,7 +108,7 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
     </Tile>
 
     <Tile span={12} title={`${lab.opp}: their last eleven`} right="what each is worth to them, in runs a match" note={<p>The eleven {lab.opp} played last here, each player as yours are: runs a match against a usual player in the same place.</p>}>
-      <div className="xl-t" style={two}>{lab.their.map((r) => <div key={r.player}><span className="xl-pn"><PName p={r.player} px={18} /><small>{r.expect}</small></span><Worth bat={r.bat} bowl={r.bowl} most={theirs} /><b className="nm" style={{ fontSize: 20 }}>{pts(r.worth)}</b></div>)}</div></Tile>
-    <Tile span={12} title="How well this has done so far"><div className="plain"><T>{lab.tested}</T></div><div className="note">{lab.note} {plural(lab.rows.filter((r) => r.new).length, "player")} here on a fair guess.</div></Tile>
+      <div className="xl-t" style={{ ...two, gridTemplateRows: `repeat(${Math.ceil(lab.their.length / 2)}, auto)` }}>{lab.their.map((r) => <div key={r.player}><i>{r.slot}</i><span className="xl-pn"><PName p={r.player} px={18} /><small>{r.expect}</small></span><Worth bat={r.bat} bowl={r.bowl} most={theirs} /><b className="nm" style={{ fontSize: 20 }}>{pts(r.worth)}</b></div>)}</div></Tile>
+    <Tile span={12} title="How well this has done so far"><div className="plain"><T>{lab.tested}</T></div><div className="note">{lab.note}{guesses ? ` ${plural(guesses, "player")} in this eleven ${guesses === 1 ? "is" : "are"} on a fair guess.` : ""}</div></Tile>
   </>);
 }

@@ -39,7 +39,7 @@ def _edge(k: int, n: int, none: str, one: str) -> str:
     """What a share against half says: the edge when it's beyond luck, none when it's close to half for sure, else that it
     can't be told yet."""
     p, off = k / n * 100, max(_range(k, n), 3)
-    return one if abs(p - 50) > off else none if off <= 10 else "too few yet to say that it matters"
+    return one if abs(p - 50) > off else none if abs(p - 50) + off <= 8 else "too few yet to say that it matters"
 
 
 def _rule(key: str, title: str, say: str, n: int, sure: str, unit: str = "match", rows=None, cols=None, tab: str = "", why: str = "") -> dict:
@@ -62,8 +62,9 @@ def rules(career, section: str) -> dict:
     if kind == "multi":
         out += [_declare(career, section), _bowl_out(career, section), _follow_on(career, section), _lead(career, ids)]
     out += [_enough(career, ids, kind, section)]
+    out += [_wicket(career, ids, kind, section)] if kind != "multi" else [_stands(career, ids, section)]
     if kind != "multi":
-        out += [_wicket(career, ids, kind, section), _toss(career, ids, section)]
+        out += [_toss(career, ids, section)]
     out += [_haul(career, ids, kind, section), _big(career, ids, kind, section), _patience(career, ids, section), _newcomers(career, section),
             _favourites(career, section), _home(career, ids, section), _series(career, ids)]
     out = [r for r in out if r]
@@ -246,6 +247,40 @@ def _wicket(career, ids, kind: str, section: str) -> dict:
                  "innings", why=why)
 
 
+def stand_worth(career, ids) -> tuple[list[float], pd.DataFrame] | None:
+    """What each wicket usually adds in multi-day cricket: ([the runs for the 1st, 2nd... 10th], every stand: k, runs,
+    broken). A stand still going when the innings ended counts its runs, and nobody as having broken it. None with fewer than
+    60 innings."""
+    m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type != "no result")]
+    i = career.innings[career.innings.match_id.isin(set(m.match_id)) & (career.innings.balls > 0)]
+    if len(i) < 60:
+        return None
+    f = career.fow[career.fow.match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no", "wicket"])
+    f = f.assign(runs=f.score - f.groupby(["match_id", "innings_no"]).score.shift(fill_value=0))
+    last = f.groupby(["match_id", "innings_no"]).agg(at=("score", "last"), down=("wicket", "last"))
+    o = i[~i.all_out.astype(bool)].join(last, on=["match_id", "innings_no"]).fillna(dict(at=0, down=0))
+    s = pd.concat([pd.DataFrame(dict(k=f.wicket.astype(int), runs=f.runs.astype(float), broken=True)),
+                   pd.DataFrame(dict(k=o.down.astype(int) + 1, runs=(o.runs - o["at"]).astype(float), broken=False))], ignore_index=True)
+    s = s[s.k.between(1, 10) & (s.runs >= 0)]
+    g = s.groupby("k").agg(r=("runs", "sum"), n=("broken", "sum")).reindex(range(1, 11), fill_value=0)
+    return [float(x.r / x.n) if x.n else 0.0 for x in g.itertuples()], s
+
+
+def _stands(career, ids, section: str) -> dict:
+    title, why = "What a wicket is worth", "How far a wicket puts you ahead, and how many more to expect from a side with so many down."
+    got = stand_worth(career, ids)
+    if not got:
+        m = career.matches[career.matches.match_id.isin(set(ids))]
+        return _few("wicket", title, int((career.innings[career.innings.match_id.isin(set(m.match_id))].balls > 0).sum()), 60, "innings", why)
+    adds, s = got
+    top, n = s[s.k <= 6], int((career.innings[career.innings.match_id.isin(set(ids))].balls > 0).sum())
+    off = 196 * float(top.runs.std()) / sqrt(max(top.broken.sum(), 1)) / max(top.runs.sum() / max(top.broken.sum(), 1), 1)
+    left = lambda d: int(round(sum(adds[d:])))   # noqa: E731
+    return _rule("wicket", title, f"One of the first six wickets is worth about {sum(adds[:6]) / 6:.0f} runs, one of the last four about {sum(adds[6:]) / 4:.0f}. "
+                 f"With five down a side usually has about {left(5)} more in it.", n, "very sure" if off <= 6 else "fairly sure" if off <= 12 else "a hint", "innings",
+                 [[f"{d} down", left(d)] for d in (0, 2, 4, 5, 6, 8)], ["Wickets", "Runs still to come"], why=why)
+
+
 def _toss(career, ids, section: str) -> dict:
     from .teamplay import games
     g = games(career, ids)
@@ -291,7 +326,7 @@ def _patience(career, ids, section: str) -> dict:
         h = SL.history(career, ids)
         return _few("patience", title, int((h.kind == "slump").sum()), SL.MIN_KNOWN, "slump", why, "Is the form real?")
     return _rule("patience", title, f"After ten innings at under 60% of their usual, batters made {nx['share']:.0f}% of it in the next ten; {nx['back']:.0f}% were back to normal "
-                 f"and {nx['still']:.0f}% were still in it. So stay with a proven player for ten more.", nx["n"], how_sure(nx["back"] * nx["n"] / 100, nx["n"]), "slump",
+                 f"and {nx['still']:.0f}% were still in it. {SL.advice(nx)}", nx["n"], how_sure(nx["back"] * nx["n"] / 100, nx["n"]), "slump",
                  why=why, tab="Is the form real?")
 
 

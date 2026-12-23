@@ -18,6 +18,7 @@ REGULAR = 40         # innings here before a batter's history is read
 SLUMP, PATCH = 0.60, 1.50
 BACK = 0.85          # "back to normal": the next ten at this share of the usual or more
 MIN_KNOWN = 10       # slumps before anything is said
+STAY = 80            # % of their usual in the next ten from which staying with a player is the thing to do
 STILL = 365          # days since their last innings here: still playing
 
 
@@ -90,6 +91,13 @@ def now(career, ids, players=None) -> pd.DataFrame:
                          then=float(then), depth=float(then / usual), innings=len(g), last_match=str(g.match_id.iloc[-1])))
     d = pd.DataFrame(rows, columns=["player", "team", "kind", "usual", "then", "depth", "innings", "last_match"])
     return d.sort_values(["depth", "player"]).reset_index(drop=True)
+
+
+def advice(nx: dict | None) -> str:
+    """What to do about a slump, by what has usually followed one ("" when nothing is known)."""
+    if not nx:
+        return ""
+    return "So stay with a proven player for ten more." if nx["share"] >= STAY else "So a slump here usually lasts: think about a change."
 
 
 def line(nx: dict | None, what: str) -> str:

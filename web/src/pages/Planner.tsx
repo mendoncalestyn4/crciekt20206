@@ -113,7 +113,7 @@ export function Planner() {
           {d.tab === "Knocking on the door" && b && <>
             <Tile span={12} title="Knocking on the door" right="who would make the side better than its weakest regular" note={b.door?.table ? N9.door(b.door) : undefined}>
               {!b.door ? <Missing why={m.door} /> : b.door.table ? <Grid t={b.door.table} /> : <div className="plain"><T>{b.door.none}</T></div>}
-              {b.door?.note && <div className="note"><T>{b.door.note}</T></div>}
+              {(b.door?.table?.note || b.door?.note) && <div className="note"><T>{(b.door.table?.note || b.door.note)!}</T></div>}
               <div className="note"><Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(d.section)}&team=${encodeURIComponent(d.team)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Try
                 one of them in the XI lab →</Link></div></Tile>
             <Part title="The fringe on plain averages" t={b.knocking} why={m.knocking} /></>}

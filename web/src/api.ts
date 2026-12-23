@@ -843,7 +843,7 @@ export type WhereMapT = Lines & { map: string; places: MapPlace[]; nowhere: MapP
 type Face = { player: string; games: number; of: number; position: number; did: string; verdict: string; first: string };
 export type NewFacesT = { line: string; last: string; last_id: string; new: Face[]; gone: Face[]; stayed: number; games: number; note?: string };
 type AfterSlump = { n: number; share: number; back: number; still: number; part: number };
-export type SlumpsT = Lines & { where: string; next: AfterSlump | null; patch: AfterSlump | null; none: string; line: string; slumps: GridT | null; patchs: GridT | null };
+export type SlumpsT = Lines & { where: string; next: AfterSlump | null; patch: AfterSlump | null; /** what to do about it */ advice: string; none: string; line: string; slumps: GridT | null; patchs: GridT | null };
 export type ChaseTime = Lines & { left: number; need: number; longest: number; n: number; own: number; none: string; line: string; note?: string;
   wickets: GridT; bars: { left: number; win: number; draw: number; lose: number; on: boolean }[] };
 export type PairsT = Lines & { none: string; note?: string; rows: { a: string; b: string; wicket: number; wicket_said: string; expect: number; usual: number | null; over: number | null; share: number;

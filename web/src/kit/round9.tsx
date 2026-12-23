@@ -117,8 +117,8 @@ export function XRayTile({ x, team, section }: { x: XRayT; team: string; section
     queryFn: () => get<XRayT>(`/api/xray?section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}&seasons=${encodeURIComponent(asked)}`) });
   const now = asked ? q.data ?? x : x;
   return (
-    <Tile span={12} title={`Team X-ray · ${fmtOf(section)}`} right={`every job against the other sides' · ${now.shown.join(" and ") || "no seasons yet"}`} note={N9.xray(now, team)}>
-      {x.seasons.length > 1 && <div className="drops" style={{ marginBottom: 8 }}><Drop label="Seasons" all={x.seasons} on={pick} none={x.seasons.length > 2 ? `The last two (${x.seasons.slice(0, 2).join(", ")})` : "Every season"} set={setPick} /></div>}
+    <Tile span={12} title={`Team X-ray · ${fmtOf(section)}`} right={`every job against the other sides' · ${[...now.shown].sort().join(", ") || "no seasons yet"}`} note={N9.xray(now, team)}>
+      {x.seasons.length > 1 && <div className="drops" style={{ marginBottom: 8 }}><Drop label="Seasons" all={x.seasons} on={pick} none={x.seasons.length > 2 ? "The last two" : "Every season"} set={setPick} /></div>}
       {q.error && asked ? <Missing why={String(q.error)} /> : <XRayRows x={now} team={team} section={section} />}
     </Tile>
   );
@@ -242,7 +242,7 @@ export function GreatRace({ r }: { r: GreatRaceT }) {
             <span className="gr-n"><i>{k! + 1}</i><Logo team={p.team} size={32} exact fallback /><PName p={p.player} px={20} /></span>
             <span className="gr-b"><b style={{ width: `${(x.v / most) * (w && w < 900 ? 82 : 88)}%` }} /><em className="nm">{Math.round(x.v).toLocaleString("en-GB")}</em></span></div>); })}
       </div>
-      <div className="gr-s plain">{story ? <T>{story.text}</T> : " "}</div>
+      <div className="gr-s plain">{story ? <T>{`${story.step < Math.round(at) ? "The last change at the top so far · " : ""}${story.text}`}</T> : " "}</div>
       <Explain {...three(r)} />
     </div>
   );
@@ -258,7 +258,7 @@ export function Handbook({ h, section }: { h: HandbookT; section: string }) {
     <div className="hb" data-chart>{said.map((r) => (
       <div className="hb-c" key={r.key}><div className="k3">{r.title}</div>
         <div className="hb-s">{r.say}</div>
-        {r.rows.length > 0 && <Grid t={{ cols: r.cols, rows: r.rows, num: r.cols.map((_, i) => i).slice(1), hi: [], links: [] }} />}
+        {r.rows.length > 0 && <Grid t={{ cols: r.cols, rows: r.rows, num: r.cols.map((_, i) => i).filter((i) => i > 0 && r.rows.every((x) => /^[\d.,%–-]+$/.test(String(x[i])))), hi: [], links: [] }} />}
         <div className="hb-f"><span className={`hb-m s${SURE[r.sure] ?? 1}`} title="Very sure: the true figure is within 6 points of this, 19 times in 20. Fairly sure: within 12. A hint: further off than that."><i /><i /><i />{cap(r.sure)}</span>
           <span>from {r.rests}</span>
           {r.tab && <Link className="lk" to={`${TAB_AT[r.tab] ?? "/insights"}?tab=${encodeURIComponent(r.tab)}&section=${encodeURIComponent(section)}${nat(nation)}`}>Work one out →</Link>}</div>
@@ -288,11 +288,11 @@ export function Slumps({ s }: { s: SlumpsT }) {
   const two = useGoodBad();
   const bar = (x: NonNullable<SlumpsT["next"]>, still: string) => (
     <div className="sl" data-chart style={two} title={`${rnd(x.back)}% back to normal, ${rnd(x.part)}% part of the way, ${rnd(x.still)}% ${still}`}>
-      <span className="b" style={{ flexGrow: x.back }}><b>{rnd(x.back)}%</b> back to normal</span>
-      <span className="p" style={{ flexGrow: x.part }}><b>{rnd(x.part)}%</b> part of the way</span>
-      <span className="s" style={{ flexGrow: x.still }}><b>{rnd(x.still)}%</b> {still}</span></div>);
+      <span className="sl-g" style={{ flexGrow: x.back }}><b>{rnd(x.back)}%</b> back to normal</span>
+      <span className="sl-m" style={{ flexGrow: x.part }}><b>{rnd(x.part)}%</b> part of the way</span>
+      <span className="sl-w" style={{ flexGrow: x.still }}><b>{rnd(x.still)}%</b> {still}</span></div>);
   return (<>
-    {s.next ? <><div className="plain" style={{ marginBottom: 10 }}><b>{s.line}</b> {s.next.share >= 80 ? "So stay with a proven player for ten more." : "So a slump here often lasts: think about a change."}</div>
+    {s.next ? <><div className="plain" style={{ marginBottom: 10 }}><b>{s.line}</b> {s.advice}</div>
       {bar(s.next, "still in it")}</> : <div className="plain">{s.none}</div>}
     <div className="two" style={{ marginTop: 14 }}>
       <div><div className="k3">In a slump now</div>{s.slumps ? <Grid t={s.slumps} /> : <div className="note">Nobody here right now.</div>}</div>
@@ -325,9 +325,9 @@ export function Pairs({ p, team }: { p: PairsT; team: string }) {
       <div className="pr-r" key={r.a + r.b}><span className="cell"><Logo team={team} size={30} exact /><span><PName p={r.a} px={19} /> <span className="why">&amp;</span> <PName p={r.b} px={19} /></span></span>
         <span className="how" style={{ margin: 0 }}>{r.wicket_said}</span>
         <span className="pr-b" title={`${r.a} and ${r.b}: ${f1(r.expect)} runs to expect for the ${r.wicket_said}; the usual stand for it is ${f1(r.usual)}`}><i style={{ width: `${(r.expect / most) * 100}%` }} />{r.usual != null && <u style={{ left: `${(r.usual / most) * 100}%` }} />}</span>
-        <Num v={rnd(r.expect)} px={26} />
+        <span className="pr-n"><Num v={rnd(r.expect)} px={26} />{r.over != null && <small>{r.over >= 0 ? "+" : "−"}{rnd(Math.abs(r.over))}</small>}</span>
         <span className="how" style={{ margin: 0 }}>{r.stands ? `${plural(r.stands, "stand")} so far: ${r.average != null ? `average ${f1(r.average)}, ` : ""}best ${r.best}` : "never together yet"}</span></div>))}</div>
-    <div className="legend"><span><i style={{ background: "var(--led)" }} />runs to expect from the two</span><span><i className="ln" style={{ background: "var(--ink)", width: 4, height: 16 }} />the usual stand for that wicket</span></div>
+    <div className="legend"><span><i style={{ background: "var(--led)" }} />runs to expect from the two</span><span><i className="ln" style={{ background: "var(--ink)", width: 4, height: 16 }} />the usual stand for that wicket</span><span>in order of how far above it they are (the small number)</span></div>
     <Explain {...three(p)} />{p.note && <div className="note">{p.note}</div>}</>);
 }
 
@@ -348,7 +348,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
       <tbody>{p.rows.map((r) => (
         <tr key={r.player}><td><span className="cell"><span className="bp-k" style={paint(r.player)}>{letters(r.player)}</span><Logo team={team} size={30} exact /><PName p={r.player} px={20} />{r.new && <span className="tagx">a fair guess: new here</span>}</span></td>
           <td><span className="why">{r.job}</span></td><td className="r"><span className="tn">{r.overs}</span></td>
-          <td className="r"><span className="cell" style={{ justifyContent: "flex-end" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{r.runs}</span></span></td>
+          <td className="r"><span className="cell" style={{ justifyContent: "center" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{r.runs}</span></span></td>
           <td className="r"><span className="tn">{f1(r.wickets)}</span></td><td className="r"><span className="tn">{p.kind === "multi" ? f1(r.average) : f2(r.economy)}</span></td></tr>))}</tbody></table>
     {p.short > 0 && <div className="plain" style={{ marginTop: 8 }}>⚠ Only {plural(p.rows.length, "regular bowler")} in the side: {plural(p.short, "place")} in the attack to fill.</div>}
     {p.others.length > 0 && <div className="note">Not needed: {p.others.map((o) => `${o.player} (${p.kind === "multi" ? `average ${f1(o.average)}` : `economy ${f2(o.economy)}`})`).join(", ")}.</div>}
@@ -363,8 +363,8 @@ export function ScoutCheck({ c }: { c: ScoutCheckT }) {
     {c.score.length > 0 && <div className="two">{c.score.map((s) => (
       <div key={s.job}><div className="k3">Call-ups · {s.job}</div>
         <div className="sl" data-chart style={two} title={`${s.better} better than expected, ${s.as_expected} as expected, ${s.worse} worse`}>
-          {s.better > 0 && <span className="b" style={{ flexGrow: s.better }}><b>{s.better}</b> better</span>}{s.as_expected > 0 && <span className="p" style={{ flexGrow: s.as_expected }}><b>{s.as_expected}</b> as expected</span>}
-          {s.worse > 0 && <span className="s" style={{ flexGrow: s.worse }}><b>{s.worse}</b> worse</span>}</div>
+          {s.better > 0 && <span className="sl-g" style={{ flexGrow: s.better }}><b>{s.better}</b> better</span>}{s.as_expected > 0 && <span className="sl-m" style={{ flexGrow: s.as_expected }}><b>{s.as_expected}</b> as expected</span>}
+          {s.worse > 0 && <span className="sl-w" style={{ flexGrow: s.worse }}><b>{s.worse}</b> worse</span>}</div>
         <div className="plain" style={{ marginTop: 6 }}>{plural(s.n, "call-up")}: expected {s.job === "batters" ? "to average" : "to take a wicket every"} {f1(s.expected)}{s.job === "batters" ? "" : " runs"}, did {f1(s.did)}.</div>
         <div className="note">How far to trust it: {s.trust}.</div></div>))}</div>}
     <div className="two" style={{ marginTop: 14 }}>

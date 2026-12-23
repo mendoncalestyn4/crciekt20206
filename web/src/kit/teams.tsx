@@ -42,7 +42,7 @@ export function Grid({ t, keep = "" }: { t: GridT; keep?: string }) {
           const link = j === 0 ? t.links[i] : null;
           if (whoSlot && j === t.who_col && v != null) {
             const who = t.who_teams?.[i];
-            return <td key={j}><span className="badged"><span className="slot">{who ? <Logo team={who} size={WHO_LOGO} /> : null}</span><span className="why"><T>{text}</T></span></span></td>;
+            return <td key={j}><span className="badged who"><span className="slot">{who ? <Logo team={who} size={WHO_LOGO} /> : null}</span><span className="why"><T>{text}</T></span></span></td>;
           }
           if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} /></Link>
             : <Badged text={text} slot={slot} />}</td>;
