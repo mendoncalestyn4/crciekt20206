@@ -128,7 +128,9 @@ export type Series = {
 };
 export type Elo = { table: { rank: number; team: string; elo: number; played: number; peak: number }[]; teams: string[];
   snaps: { date: string; elo: Record<string, number>; rank: Record<string, number> }[] };
-export type SquadRow = { player: string; games: number; runs: number; average: number | null; strike_rate: number | null;
+/** what a player is in a side for: a bowler is said by their bowling alone, a batter by their batting (the owner's rule, ccstats/whatfor.py) */
+export type Job = "bat" | "bowl" | "both";
+export type SquadRow = { player: string; job?: Job; last5_of?: "runs" | "wickets"; games: number; runs: number; average: number | null; strike_rate: number | null;
   wickets: number; economy: number | null; last5: string; form: string; bowled?: boolean; parts?: Parts };
 export type StyleGuide = {
   career: string; matches: number; team: string | null; mine: boolean; section?: string; season?: string; format?: string;
@@ -271,7 +273,7 @@ export type RecordTableT = { cols: string[]; first: string; help: Record<string,
 export type PlayersLanding = {
   players: { player: string; team: string; teams: string[]; matches: number; sections: string[] }[];
   squads: { team: string; section: string; season: string;
-    players: { player: string; games: number; runs: number; average: number | null; wickets: number; economy: number | null; bowled?: boolean; parts?: Parts }[] }[];
+    players: { player: string; job?: Job; games: number; runs: number; average: number | null; wickets: number; economy: number | null; bowled?: boolean; parts?: Parts }[] }[];
 };
 export type Batting = {
   kpis: { innings: number; runs: number; average: number | null; strike_rate: number | null; high_score: string; hundreds: number; fifties: number;
@@ -342,7 +344,7 @@ export type PlayerPage = {
   filters?: { series: { key: string; label: string; matches: number }[]; opponents: string[] } | null;
   /** how they do in four situations, each ticked competition on its own (your requests of 1 December) */
   patterns?: { section: string; bat?: GridT; bowl?: GridT; note: string }[] | null;
-  card: { matches: number; sections: number; runs: number; best_score: string; wickets: number; best_bowling: string; badges: number;
+  card: { job?: Job; matches: number; sections: number; runs: number; best_score: string; wickets: number; best_bowling: string; badges: number;
     last10: number[]; last10_is?: string; last10_best?: string; last10_for?: string; badge_list: { badge: string; detail: string; times: number }[] } | null;
   bat_table: RecordTableT | null; bowl_table: RecordTableT | null;
   formats: { rows: { section: string; matches: number; runs: number; average: number | null; bat_vs: number | null; strike_rate: number | null;

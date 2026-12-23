@@ -17,6 +17,7 @@ from ccstats import extras as E
 from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
 from ccstats import teamplay as TP
+from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
 from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, player_tables, poss
@@ -510,8 +511,10 @@ def overview(career, section, season, team, venue) -> dict:
         top = sh[(sh.run_share >= 5) | (sh.wicket_share >= 5)].sort_values(["load", "player"], ascending=[False, True]).head(12)
         if top.empty:
             top = sh.sort_values(["load", "player"], ascending=[False, True]).head(5)
+        # (a bowler's share is of the wickets, a batter's of the runs: the owner's rule of 23 December)
+        job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(tm.match_id))].section))
         g = table(["Player", "Mat", "Runs", "Share of the runs", "Wkts", "Share of the wickets"],
-                  [[p, int(n), int(r), pct(rs, 1), int(w), pct(ws, 1)]
+                  [[p, int(n)] + WF.halves(job.get(p), [int(r), pct(rs, 1)], [int(w), pct(ws, 1)])
                    for p, n, r, rs, w, ws in zip(top.player, top.matches, top.runs, top.run_share, top.wickets, top.wicket_share)],
                   num={1, 2, 3, 4, 5})
         bat, bowl = sh.sort_values("runs", ascending=False), sh.sort_values("wickets", ascending=False)
@@ -1043,13 +1046,14 @@ def squad_tab(career, section, season, team, venue) -> dict:
     def changes():
         sc = kept(career, ("squad_changes", tuple(tids), team), lambda: TD.squad_changes(career, tids, team))
         intl = bool(sc.attrs.get("international", False))
+        job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(tids))].section))
         unit = "series" if intl else "season"
         out = dict(right="series to series" if intl else "season to season", steps=[],
                    none=f"Only one {unit} so far: nothing to compare yet." if sc.empty else "",
                    note=f"In: their figures in the new {unit}. Out: their figures in the last one they played.")
         for (a_, b_), g_ in (sc.groupby(["from", "to"], sort=False) if len(sc) else []):
             def rows(g):
-                return [[r.player, int(r.games), int(r.runs), int(r.wickets)] for r in g.itertuples()]
+                return [[r.player, int(r.games)] + WF.halves(job.get(r.player), [int(r.runs)], [int(r.wickets)]) for r in g.itertuples()]
             ins, outs = g_[g_.change == "in"], g_[g_.change == "out"]
             out["steps"].append(dict(title=f"{a_} → {b_}",
                                      ins=table(["Player", "Mat", "Runs", "Wkts"], rows(ins), num={1, 2, 3}),

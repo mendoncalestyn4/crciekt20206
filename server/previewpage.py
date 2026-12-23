@@ -21,6 +21,7 @@ from ccstats import fixtures as FX
 from ccstats import preview as PV
 from ccstats import seasonal as SN
 from ccstats import teamplay as TP
+from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
 from ccstats.stats import counted, ordinal, poss
@@ -644,6 +645,11 @@ def _danger_men(career, ids, opp, where_note) -> dict:
                 for_="The players to plan for: who is hurting sides right now, and how they've gone lately.")
 
 
+def _section(career, ids) -> str:
+    """The one competition these matches are of."""
+    return career.matches[career.matches.match_id.isin(set(ids))].section.iloc[0]
+
+
 def _big_players(career, ids, opp, where_note) -> dict | None:
     """Their players in big games (every knockout and series decider) against their ordinary games, from 3 big
     games."""
@@ -655,17 +661,16 @@ def _big_players(career, ids, opp, where_note) -> dict | None:
     if bm.empty:
         return dict(none=f"None of {poss(opp)} current players has played {MO.BIG_MIN} or more big games (knockouts and "
                          f"series deciders) in {where_note} yet.")
-    rows = []
+    rows, job = [], WF.jobs(career, _section(career, ids))
     for r in bm.itertuples():
         bb, ob, bw, ow = r.big_bat, r.ord_bat, r.big_bowl, r.ord_bowl
-        rows.append([r.player, r.big, f"{bb['runs']} at {fmt(bb['average'], 1)}" if bb["innings"] else "–",
-                     f"{ob['runs']} at {fmt(ob['average'], 1)}" if ob["innings"] else "–",
-                     f"{bw['wickets']} at {fmt(bw['average'], 1)}" if bw["spells"] else "–",
-                     f"{ow['wickets']} at {fmt(ow['average'], 1)}" if ow["spells"] else "–"])
+        rows.append([r.player, r.big] + WF.halves(job.get(r.player),
+                                                  [f"{x['runs']} at {fmt(x['average'], 1)}" if x["innings"] else "–" for x in (bb, ob)],
+                                                  [f"{x['wickets']} at {fmt(x['average'], 1)}" if x["spells"] else "–" for x in (bw, ow)]))
     t = table(["Player", "Big games", "Runs in big games", "Runs otherwise", "Wickets in big games", "Wickets otherwise"],
               rows, num={1})
     t.update(none="", shows=f"{poss(opp)} current players with {MO.BIG_MIN} or more big games in {where_note}: runs and "
-                            f"wickets (with their average) in knockouts and series deciders, next to every other game.",
+                            f"wickets (with their average) in knockouts and series deciders, next to every other game; a bowler's bowling, a batter's batting.",
              for_="Who rises to the big occasion and who shrinks: the ones to fear in a final or a decider.")
     return t
 
@@ -679,7 +684,7 @@ def _by_country(career, ids, me, opp, where_note) -> dict:
     bh = MO.by_host(career, ids, players=now, team=opp)
     nation = opp in FX.NATIONS
     hosts = {"Home": me, "Away": opp, "Neutral": ""} if me else {"Away": opp, "Neutral": ""}
-    out = dict(none="", venues={})
+    out, job = dict(none="", venues={}), WF.jobs(career, _section(career, ids))
     for where, host in hosts.items():
         x = bh[bh.host == host] if host is not None else bh.iloc[0:0]
         place = ("on neutral grounds" if not host else (f"in {host}" if nation else f"at {poss(host)} ground"))
@@ -690,8 +695,8 @@ def _by_country(career, ids, me, opp, where_note) -> dict:
         x = x.assign(order=x.player.map({p: i for i, p in enumerate(now)})).sort_values(["matches", "order"],
                                                                                          ascending=[False, True])
         t = table(["Player", "Mat", "Runs", "Avg", "SR", "Wkts", "Avg", "Econ"],
-                  [[r.player, int(r.matches), r.bat["runs"], fmt(r.bat["average"], 1), fmt(r.bat["strike_rate"], 1),
-                    r.bowl["wickets"], fmt(r.bowl["average"], 1), fmt(r.bowl["economy"], 2)] for r in x.itertuples()],
+                  [[r.player, int(r.matches)] + WF.halves(job.get(r.player), [r.bat["runs"], fmt(r.bat["average"], 1), fmt(r.bat["strike_rate"], 1)],
+                                                          [r.bowl["wickets"], fmt(r.bowl["average"], 1), fmt(r.bowl["economy"], 2)]) for r in x.itertuples()],
                   num={1, 2, 3, 4, 5, 6, 7},
                   parts=[dict(runs=r.bat["runs"], outs=r.bat["outs"], bf=r.bat["balls"], inns=r.bat["innings"],
                               bruns=r.bowl["runs"], bballs=r.bowl["balls"], wkts=r.bowl["wickets"], binns=r.bowl["spells"])

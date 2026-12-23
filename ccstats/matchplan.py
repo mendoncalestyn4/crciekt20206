@@ -365,17 +365,19 @@ def must_prove(career, ids, me: str) -> pd.DataFrame:
     bw = bowlers(career, ids, me, list(side.player))
     bt = bt.set_index("player") if len(bt) else bt
     bw = bw.set_index("player") if len(bw) else bw
+    from .whatfor import jobs
+    job = jobs(career, set(m.section))        # (a bowler has to prove their bowling, a batter their batting)
     for p in side.player:
         why = []
         mark = float(last.loc[p, "mark"]) if p in getattr(last, "index", []) else None
         label = str(last.loc[p, "label"]) if mark is not None else ""
         if mark is not None and mark < PROVE_MARK and int(last.loc[p, "games"]) >= 2:
             why.append(f"marked {MK.said(mark)}/10 in {label} ({last.loc[p, 'line']})")
-        if p in getattr(bt, "index", []) and bt.loc[p, "innings"] >= 10 and bt.loc[p, "pos"] <= 7:
+        if p in getattr(bt, "index", []) and bt.loc[p, "innings"] >= 10 and bt.loc[p, "pos"] <= 7 and job.get(p) != "bowl":
             r = bt.loc[p]
             if np.isfinite(r.average) and r.last_avg < LEAN * r.average:
                 why.append(f"last 5 innings {r['last']} (averaging {r.last_avg:.1f}, usually {r.average:.1f})")
-        if p in getattr(bw, "index", []) and bw.loc[p, "spells"] >= 10 and bw.loc[p, "wpi"] > 0:
+        if p in getattr(bw, "index", []) and bw.loc[p, "spells"] >= 10 and bw.loc[p, "wpi"] > 0 and job.get(p) != "bat":
             r = bw.loc[p]
             if r.last_wpi < LEAN * r.wpi:
                 why.append(f"last 5 spells {r['last']} ({r.last_wpi:.1f} wickets a spell, usually {r.wpi:.1f})")
@@ -600,8 +602,10 @@ def suggested_xi(career, ids, me: str, day=None) -> dict:
         what = "opener" if p in first else "" if p == keeper else {"bowl": "bowler", "both": "all-rounder"}.get(job[p], "batter, bowls too" if p in bowls else "batter")
         return ", ".join(x for x in (what, "keeps wicket" if p == keeper else "") if x)
     for i, p in enumerate(xi, 1):
+        # (a bowler by their bowling alone, a batter by their batting alone: the owner's rule of 23 December)
         out["xi"].append(dict(no=i, player=p, role=role(p), games=int(games.get(p, 0)),
-                              bat=_bat_line(bt.loc[p] if p in bt.index else None, kind_of(career, ids)), bowl=_bowl_line(bw.loc[p] if p in bw.index else None)))
+                              bat="" if job[p] == "bowl" else _bat_line(bt.loc[p] if p in bt.index else None, kind_of(career, ids)),
+                              bowl="" if job[p] == "bat" else _bowl_line(bw.loc[p] if p in bw.index else None)))
     # new ball: of the bowlers picked, the two who took it most, then by rating
     nb = sorted([p for p in xi if p in bw.index], key=lambda p: (-float(bw.loc[p, "new_ball"]) * min(1, bw.loc[p, "spells"] / 5), -bowl_r(p), p))[:2]
     out["openers"] = first

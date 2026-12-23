@@ -1,0 +1,107 @@
+"""What a player is in a side for: "bat", "bowl" or "both" (the owner's rule of 23 December: "the bowlers get bowlers stats
+only"). One rule for every page that judges, compares or describes players: a bowler is said in wickets, average and economy,
+a batter in runs, average and strike rate, an all-rounder in both.
+
+A bowler bowls at least so many balls a match (analysis.BOWLER_BALLS, the site's own rule for a role), and so does an
+all-rounder, who also bats in the top seven and makes at least six tenths of what the top seven make an innings; everybody
+else is there to bat. Judged competition by competition, over every season, with two matches' worth of what they do in the
+rest of their cricket, so a bowler whose only match was rained off isn't a batter.
+
+What they did in one match or one series is said the same way, and the other half too only when it was really something: a
+fifty (thirty in a T20) or three wickets in a match, 150 runs or eight wickets over a series or a tournament."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from .analysis import BOWLER_BALLS
+from .stats import KIND, counted
+
+BATS = 0.6           # of what the top seven make an innings, at least, for a bowler to be an all-rounder
+ELSEWHERE = 2        # matches' worth of the rest of their cricket
+BIG = {"t20": 30, "one": 50, "multi": 50, "many": 150}      # runs by a bowler that are worth saying ("many": over several matches)
+HAUL = {"t20": 3, "one": 3, "multi": 4, "many": 8}           # and wickets by a batter
+
+
+def table(career) -> pd.DataFrame:
+    """One row per competition and player: games, x (balls a match ÷ what makes a bowler there), place (where they usually bat),
+    share (runs an innings ÷ the top seven's), job."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches
+        sec, kind = dict(zip(m.match_id, m.section)), dict(zip(m.match_id, m.format.map(KIND).fillna("one")))
+        b = career.batting[["match_id", "player", "position", "did_bat", "runs"]].assign(section=lambda d: d.match_id.map(sec))
+        by = ["section", "player"]
+        games = b.drop_duplicates(["match_id", "player"])
+        due = games.match_id.map(kind).map(BOWLER_BALLS).astype(float)
+        g = games.assign(due=due).groupby(by).agg(games=("match_id", "size"), due=("due", "sum"))
+        w = career.bowling[["match_id", "player", "balls"]].assign(section=lambda d: d.match_id.map(sec))
+        g = g.join(w.groupby(by).balls.sum(), how="left").fillna(dict(balls=0))
+        g["place"] = b.groupby(by).position.median()
+        did = b[b.did_bat.astype(bool)]
+        top = did[did.position <= 7].groupby("section").runs.mean()
+        inn = did.groupby(by).runs.agg(["sum", "size"])
+        # (five innings of the usual kind for where they bat, so one duck doesn't make somebody a bowler)
+        usual = pd.Series(g.index.get_level_values(0), index=g.index).map(top)
+        g["share"] = (inn["sum"].reindex(g.index).fillna(0) + 5 * usual * np.where(g.place <= 7.5, 0.8, 0.3)) / (inn["size"].reindex(g.index).fillna(0) + 5) / usual
+        g = g.reset_index()
+        whole = g.groupby("player")[["balls", "due", "games"]].sum()
+        rest = g[["player"]].join(whole, on="player")
+        o_b, o_d, o_g = rest.balls - g.balls, rest.due - g.due, rest.games - g.games
+        else_ = (o_b / o_d.where(o_d > 0)).fillna(0)
+        k = np.where(o_g > 0, ELSEWHERE, 0)
+        g["x"] = (g.balls / g.due * g.games + else_ * k) / (g.games + k)
+        bowls = g.x >= 1
+        # somebody at the tail who hasn't bowled anywhere yet is there to bowl
+        bowls |= (g.place >= 8) & (g.games + o_g <= 2) & (rest.balls == 0)
+        bats = (g.place <= 7.5) & (g.share.fillna(1) >= BATS)
+        g["job"] = np.select([bowls & bats, bowls], ["both", "bowl"], "bat")
+        return g.set_index(by)[["games", "x", "place", "share", "job"]]
+    return on_career(career, ("what_for",), make)
+
+
+def jobs(career, sections=None) -> dict[str, str]:
+    """{player: job} over these competitions together (all of them when left out): the same job in every one of them is their
+    job, a batter in one and a bowler in another is both; the ones they've played most count (a tenth of their matches at
+    least)."""
+    from .keep import on_career
+    secs = None if sections is None else tuple(sorted(set([sections] if isinstance(sections, str) else sections)))
+
+    def make():
+        t = table(career).reset_index()
+        if secs is not None:
+            t = t[t.section.isin(secs)]
+        t = t.assign(all=t.groupby("player").games.transform("sum"))
+        t = t[t.games >= 0.1 * t["all"]]
+        out = {}
+        for p, g in t.groupby("player").job:
+            s = set(g)
+            out[p] = s.pop() if len(s) == 1 else "both"
+        return out
+    return on_career(career, ("what_for_jobs", secs), make)
+
+
+def did(job: str | None, runs, wickets, kind: str = "one", wkts: str = "wicket") -> str:
+    """What somebody did in a match or a series, in their own terms: "76 runs", "3 wickets", "76 runs, 3 wickets"; the other half
+    only when it was really something (BIG, HAUL). `kind`: the match's length, or "many" for a series or a tournament."""
+    runs, wickets = int(runs), int(wickets)
+    a = counted(runs, "run")
+    b = counted(wickets, wkts)
+    if job == "bowl" and runs < BIG.get(kind, 50):
+        return b
+    if job == "bat" and wickets < HAUL.get(kind, 3):
+        return a
+    return f"{a}, {b}"
+
+
+def halves(job: str | None, bat: list, bowl: list) -> list:
+    """The cells of a table that has both for everybody: a bowler's batting cells and a batter's bowling cells are empty ("–")."""
+    return (["–"] * len(bat) if job == "bowl" else list(bat)) + (["–"] * len(bowl) if job == "bat" else list(bowl))
+
+
+def two(job: str | None, runs, wickets, kind: str = "many") -> list:
+    """The two cells "Runs" and "Wkts" for what somebody did: the other half only when it was really something (`did`)."""
+    runs, wickets = int(runs), int(wickets)
+    return ["–" if job == "bowl" and runs < BIG.get(kind, 50) else runs, "–" if job == "bat" and wickets < HAUL.get(kind, 3) else wickets]

@@ -57,6 +57,8 @@ def page(career, q: dict, mine: list[str]) -> dict:
 def _one(career, s: pd.DataFrame, pick: str, mine: list[str]) -> dict:
     x = s[s.series == pick].copy()
     teams = sorted(x.team.unique(), key=lambda t: (t not in mine, t))
+    from ccstats import whatfor as WF
+    job = WF.jobs(career, x.section.iloc[0] if "section" in x else None)
     sides = []
     for t in teams:
         p = x[x.team == t].sort_values("rank")
@@ -64,21 +66,26 @@ def _one(career, s: pd.DataFrame, pick: str, mine: list[str]) -> dict:
             player=r.player, mark=float(r.mark), said=MK.said(r.mark), games=int(r.games), line=r.line, best=r.best,
             best_match=r.best_match, rank=int(r["rank"]), of=int(r["of"])) for _, r in p.iterrows()]))
     return dict(label=x.label.iloc[0], format=x.format.iloc[0], start=str(pd.Timestamp(x.start.min()).date()),
-                end=str(pd.Timestamp(x.end.max()).date()), sides=sides, team=_team_of(x),
+                end=str(pd.Timestamp(x.end.max()).date()), sides=sides, team=_team_of(x, job),
                 improved=_improved(s, x), note=MARKS_NOTE)
 
 
-def _team_of(x: pd.DataFrame) -> list[dict]:
-    """The team of the series from both sides: the six best batters, the four best bowlers and the best of the rest
-    (an all-rounder's mark counts for both), each with their mark and what they did."""
-    bat = x[(x.runs > 0) | (x.outs > 0)]
-    bowl = x[x.balls_bowled > 0]
-    batters = bat[(bat.balls_bowled == 0) | (bat.runs >= bat.wickets * 20)].sort_values("mark", ascending=False).head(6)
-    bowlers = bowl[bowl.wickets > 0].pipe(lambda b: b[~b.set_index(["player", "team"]).index.isin(
-        batters.set_index(["player", "team"]).index)]).sort_values("mark", ascending=False).head(4)
-    taken = set(zip(batters.player, batters.team)) | set(zip(bowlers.player, bowlers.team))
-    rest = x[[(p, t) not in taken for p, t in zip(x.player, x.team)]].sort_values("mark", ascending=False).head(11 - len(taken))
-    xi = pd.concat([batters.assign(role="Batter"), rest.assign(role="All-rounder"), bowlers.assign(role="Bowler")])
+def _team_of(x: pd.DataFrame, job: dict) -> list[dict]:
+    """The team of the series from both sides, each at what they're in a side for (`job`: ccstats/whatfor.py): the best
+    all-rounder, the six best batters and the four best bowlers by their marks, each with what they did; short of one kind,
+    the best marks left fill it."""
+    x = x.assign(job=[job.get(p, "both") for p in x.player]).sort_values(["mark", "player"], ascending=[False, True], kind="stable")
+    round_ = x[x.job == "both"].head(1)
+    left = x.drop(round_.index)
+    # (a second all-rounder can stand in for a batter or a bowler, at the half they did more with)
+    more = left.runs >= left.wickets * 20
+    batters = left[(left.job == "bat") | ((left.job == "both") & more)].head(6 if len(round_) else 7)
+    bowlers = left[(left.job == "bowl") | ((left.job == "both") & ~more)].head(4)
+    rest = left.drop(batters.index).drop(bowlers.index).head(max(11 - len(round_) - len(batters) - len(bowlers), 0))
+    named = {"bat": "Batter", "bowl": "Bowler", "both": "All-rounder"}
+    batters = pd.concat([batters.assign(role="Batter"), rest[rest.job == "bat"].assign(role="Batter")])
+    bowlers = pd.concat([bowlers.assign(role="Bowler"), rest[rest.job != "bat"].assign(role=[named[j] for j in rest[rest.job != "bat"].job])])
+    xi = pd.concat([batters, round_.assign(role="All-rounder"), bowlers])
     return [dict(player=r.player, team=r.team, role=r.role, said=MK.said(r.mark), line=r.line) for r in xi.itertuples()]
 
 

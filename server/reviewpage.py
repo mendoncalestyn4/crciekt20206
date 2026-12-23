@@ -12,6 +12,7 @@ from ccstats import competitions as CO
 from ccstats import extras as E
 from ccstats import mvp as MV
 from ccstats import seasonal as SN
+from ccstats import whatfor as WF
 from ccstats import wrapped as WR
 from ccstats.stats import counted, ordinal
 from ccstats.competitions import section_rank
@@ -131,16 +132,20 @@ def _year(career, season) -> dict:
         yr = SN.year_review(career, _sval(career, season))
         res = dict(title=f"International cricket {season}", counts=[dict(label=f"{f}s", value=d["matches"]) for f, d in yr["formats"].items()],
                    cricketer=None, formats=[], note=IMPACT_NOTE)
+        # (each in their own terms: a bowler's wickets, a batter's runs)
+        intl = SN.international_sections(career)
+        job = WF.jobs(career, set(intl.values()))
+        jobs_in = lambda f: WF.jobs(career, intl.get(f, f))   # noqa: E731
         if len(yr["cricketer"]):
             res["cricketer"] = table(["", "Player", "Team", "Impact", "Runs", "Wkts", "Mat", "Formats"],
-                                     [[i + 1, r.player, r.team, f"{r.impact:.0f}", int(r.runs), int(r.wickets), int(r.matches), r.formats]
+                                     [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(job.get(r.player), r.runs, r.wickets), int(r.matches), r.formats]
                                       for i, r in enumerate(yr["cricketer"].itertuples())], num={0, 3, 4, 5, 6})
         for f, d in yr["formats"].items():
             p0, tb, tw = d["player"], d["top_bat"], d["top_bowl"]
             res["formats"].append(dict(
                 format=f, matches=int(d["matches"]),
                 player=table(["", "Player", "Team", "Impact", "Runs", "Wkts"],
-                             [[i + 1, r.player, r.team, f"{r.impact:.0f}", int(r.runs), int(r.wickets)]
+                             [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets)]
                               for i, r in enumerate(p0.itertuples())], num={0, 3, 4, 5}) if len(p0) else None,
                 most=" · ".join(([f"Most runs: {tb.player.iloc[0]} {int(tb.runs.iloc[0])}"] if len(tb) else [])
                                 + ([f"Most wickets: {tw.player.iloc[0]} {int(tw.wickets.iloc[0])}"] if len(tw) else [])),

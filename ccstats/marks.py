@@ -200,20 +200,34 @@ def _ordinal(n: int) -> str:
     return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
 
 
-def _figures(r) -> str:
-    """'312 runs at 52.0 (1 hundred) · 9 wkts at 24.1 · 3 ct/st' for one player's series."""
+def _figures(r, job: str = "both") -> str:
+    """'312 runs at 52.0 (1 hundred) · 9 wkts at 24.1 · 3 ct/st' for one player's series. `job`: a bowler ("bowl") is said by
+    their bowling alone and a batter ("bat") by their batting alone (ccstats/whatfor.py)."""
     bits = []
-    if r.balls > 0 or r.runs > 0:
+    if (r.balls > 0 or r.runs > 0) and job != "bowl":
         avg = f"at {r.runs / r.outs:.1f}" if r.outs else "never out"
         tons = f", {int(r.hundreds)} hundred{'s' if r.hundreds != 1 else ''}" if r.hundreds else (
             f", {int(r.fifties)} fift{'ies' if r.fifties != 1 else 'y'}" if r.fifties else "")
         bits.append(f"{int(r.runs)} run{'s' if r.runs != 1 else ''} {avg}{tons}")
-    if r.balls_bowled > 0:
+    if r.balls_bowled > 0 and job != "bat":
         bits.append(f"{int(r.wickets)} wkt{'s' if r.wickets != 1 else ''}"
                     + (f" at {r.conceded / r.wickets:.1f}" if r.wickets else f" for {int(r.conceded)}"))
     if r.dismissals:
         bits.append(f"{int(r.dismissals)} ct/st")
     return " · ".join(bits) or "did little"
+
+
+GOOD = 0.5           # how far above the middle the other half of a player's cricket has to be to be worth saying (about the top third)
+
+
+def _said_in(r, job: str, bat: float, bowl: float) -> str:
+    """What a series is said in: a bowler's by their bowling, a batter's by their batting, and the other half too when it was
+    good and it's what the mark comes from (a no. 8's hundred). One who did only the other half is said by that."""
+    if job == "bowl":
+        return "both" if bat > max(bowl, GOOD) else "bowl" if r.balls_bowled > 0 else "both"
+    if job == "bat":
+        return "both" if bowl > max(bat, GOOD) else "bat" if r.balls > 0 or r.runs > 0 or r.outs > 0 else "both"
+    return "both"
 
 
 def series_marks(career, ids=None) -> pd.DataFrame:
@@ -222,7 +236,7 @@ def series_marks(career, ids=None) -> pd.DataFrame:
     if ids is None:   # kept on disk too, across updates that don't change how marks are worked out
         from .keep import on_disk
         return on_disk(career, ("series_marks", counts_fielding(career)), lambda: _series_marks(career, None),
-                       ("ccstats.marks",))
+                       ("ccstats.marks", "ccstats.whatfor", "ccstats.analysis"))
     return _series_marks(career, ids)
 
 
@@ -304,6 +318,10 @@ def _series_marks(career, ids) -> pd.DataFrame:
     # someone who only fielded (a substitute) isn't marked
     s = s[s.z_bat.notna() | s.z_bowl.notna()].copy()
     zb, zw = s.z_bat.fillna(-9), s.z_bowl.fillna(-9)
+    # each player's figures in their own terms: a bowler's bowling, a batter's batting (the owner, 23 December)
+    from .whatfor import table as what_for
+    job = what_for(career).job.reindex(pd.MultiIndex.from_arrays([s.section, s.player])).fillna("both").to_numpy()
+    s["line"] = [_figures(r, _said_in(r, j, b, w)) for r, j, b, w in zip(s.itertuples(), job, zb, zw)]
     best, other = np.maximum(zb, zw), np.minimum(zb, zw)
     s["z"] = best + ALL_ROUND * np.clip(other, 0, None)
     s["settled"] = s.z
@@ -345,7 +363,7 @@ def _marks_part(career, ids, every: pd.DataFrame | None = None) -> pd.DataFrame:
               hundreds=("hundreds", "sum"), fifties=("fifties", "sum"), wickets=("wickets", "sum"),
               conceded=("conceded", "sum"), balls_bowled=("balls_bowled", "sum"), dismissals=("dismissals", "sum"),
               position=("position", "median"), start=("date", "min"), end=("date", "max"),
-              format=("format", "first"), reference=("reference", "first")).reset_index()
+              format=("format", "first"), reference=("reference", "first"), section=("section", "first")).reset_index()
     # the best bowling in the series, and the match he did most in
     hauls = v[v.balls_bowled > 0].sort_values(["wickets", "conceded"], ascending=[False, True])
     hb = hauls.groupby(["series", "team", "player"]).head(1)
@@ -356,7 +374,6 @@ def _marks_part(career, ids, every: pd.DataFrame | None = None) -> pd.DataFrame:
     top = {(r.series, r.team, r.player): r for r in top.itertuples()}
     s["best_match"] = [top[i].match_id for i in idx]
     s["best"] = [_moment(top[i]) for i in idx]
-    s["line"] = [_figures(r) for r in s.itertuples()]
     labels = _labels(m)
     s["label"] = [labels.get((x, t), x) for x, t in zip(s.series, s.team)]
     return s

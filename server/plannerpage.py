@@ -9,6 +9,7 @@ from ccstats import players as PL
 from ccstats import preview as PV
 from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
+from ccstats import worth as WO
 from ccstats.stats import Scope
 
 from . import round9 as R9
@@ -185,7 +186,9 @@ def _knocking(career, ids, team, section, picked) -> dict:
     def kn_():
         # (the season picked as it was; else the side's last two seasons, and only those still playing: 23 December, the
         # list for all seasons named players last seen eight years before)
-        kn = PL.knocking(career, ids if picked else KN.lately(career, team, section), team)
+        bk = WO.book(career, section)
+        job = lambda p: KN.job_of(bk["u"], bk["rows"][p]) if p in bk["rows"] else "both"   # noqa: E731
+        kn = PL.knocking(career, ids if picked else KN.lately(career, team, section), team, job=job)
         if not picked:
             kn = kn[kn.player.isin(SP.playing(career, section, team))]
         when = "the season picked" if picked else "the last two seasons"

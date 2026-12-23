@@ -11,7 +11,7 @@ second look never says it again. Only your teams and their players are alerted o
 from __future__ import annotations
 
 import pandas as pd
-from .stats import num, series_score
+from .stats import KIND, num, series_score
 
 STREAK_WINS = (3, 5, 10)
 STREAK_LOSSES = (3,)
@@ -134,8 +134,11 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
         # dry spells (round 8, idea 22): once a wait becomes their longest ever here (and is ALERT_MIN or more), said
         # once for that wait (its key is the last fifty, wicket... it's counted from)
         from . import dryspells as DS
-        for p in ours:
-            for d in DS.batting(career, sec_ids, p) + DS.bowling(career, sec_ids, p):
+        from .whatfor import BIG, jobs
+        job = jobs(career, r.section)
+        for p in ours:            # (a bowler waits for wickets, never for a fifty; a batter the other way round)
+            does = job.get(p, "both")
+            for d in (DS.batting(career, sec_ids, p) if does != "bowl" else []) + (DS.bowling(career, sec_ids, p) if does != "bat" else []):
                 if d["record"] and d["now"] >= DS.ALERT_MIN:
                     say(f"dry|{p}|{r.section}|{d['what']}|{d['last_id']}", "slump", "A long wait",
                         f"{p}, {r.section}: {DS.line(d)}")
@@ -145,7 +148,9 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
             pb = bat[bat.match_id.isin(fmt_ids) & (bat.player == p) & bat.did_bat]
             now = pb[pb.match_id == r.match_id]
             earlier = pb[(pb.match_id != r.match_id) & pb.match_id.isin(m[m.date < r.date].match_id)]
-            if len(now) and len(earlier) >= MIN_BEST and int(now.runs.max()) > int(earlier.runs.max()):
+            # (a bowler's best with the bat is news only when it's a real score, a batter's best bowling only from three wickets)
+            if len(now) and len(earlier) >= MIN_BEST and int(now.runs.max()) > int(earlier.runs.max()) and (
+                    job.get(p) != "bowl" or int(now.runs.max()) >= BIG[KIND.get(r.format, "one")]):
                 say(f"bestbat|{p}|{r.format}|{r.match_id}", "best", "Career best",
                     f"{p} makes {int(now.runs.max())}, a career best in {r.format}s (was {int(earlier.runs.max())}).")
             pw = bowl[bowl.match_id.isin(fmt_ids) & (bowl.player == p)]
@@ -154,7 +159,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
             if len(nw) and ew.match_id.nunique() >= MIN_BEST:
                 best_now = nw.sort_values(["wickets", "runs"], ascending=[False, True]).iloc[0]
                 best_was = ew.sort_values(["wickets", "runs"], ascending=[False, True]).iloc[0]
-                if best_now.wickets > 0 and (best_now.wickets, -best_now.runs) > (best_was.wickets, -best_was.runs):
+                if best_now.wickets >= (3 if job.get(p) == "bat" else 1) and (best_now.wickets, -best_now.runs) > (best_was.wickets, -best_was.runs):
                     say(f"bestbowl|{p}|{r.format}|{r.match_id}", "best", "Career best",
                         f"{p} takes {int(best_now.wickets)}/{int(best_now.runs)}, career-best bowling in {r.format}s "
                         f"(was {int(best_was.wickets)}/{int(best_was.runs)}).")
@@ -227,7 +232,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
     """Your players on a hot streak or in a slump, competition by competition, said once per run (the key is the run's
     first innings, or first match for bowling, so a fourth fifty in a row doesn't say it again): (key, kind, title,
     text) for each."""
-    from .stats import KIND
+    from .whatfor import jobs
     if new.empty or not mine:
         return []
     m = career.matches
@@ -240,12 +245,13 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
         fmt = m[m.section == sec].format.iloc[0]
         kind = KIND.get(fmt, "one")
         now = set(new[new.section == sec].match_id)
+        job = jobs(career, sec)         # (a bowler's form is their wickets, a batter's their runs: the owner's rule)
         ours = bat[bat.match_id.isin(now) & bat.team.isin(mine)].player.unique().tolist() + \
             bowl[bowl.match_id.isin(now) & bowl.team.isin(mine)].player.unique().tolist()
         for p in dict.fromkeys(ours):
             b = bat[bat.match_id.isin(ids) & (bat.player == p) & bat.did_bat.astype(bool)]
             b = b.assign(o=b.match_id.map(pos)).sort_values(["o", "innings_no"])
-            if len(b) and b.match_id.iloc[-1] in now:
+            if len(b) and b.match_id.iloc[-1] in now and job.get(p) != "bowl":
                 runs = b.runs.astype(int).tolist()
                 hot = _run_end([r >= HOT_BAT[kind] for r in runs])
                 if hot >= HOT_RUN:
@@ -260,7 +266,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
                                 f"{p} has {low} innings in a row under {SLUMP_BAT[kind]} in {sec} "
                                 f"({', '.join(str(r) for r in runs[-low:])})."))
             w = bowl[bowl.match_id.isin(ids) & (bowl.player == p)]
-            if len(w):
+            if len(w) and job.get(p) != "bat":
                 per = w.groupby("match_id").wickets.sum()
                 per = per.reindex(sorted(per.index, key=lambda x: pos[x]))
                 if per.index[-1] in now:

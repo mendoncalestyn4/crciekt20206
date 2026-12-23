@@ -13,12 +13,13 @@ MIN_WKTS = 10      # wickets before a wicket tag is given
 FINISHER = 5       # chases seen home (stats.finished_chase) for the Finisher tag
 
 
-def player_tags(career, ids, player: str, kind: str) -> list[dict]:
-    """[{tag, why}] for this player in these matches (kind: multi / one / t20)."""
+def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[dict]:
+    """[{tag, why}] for this player in these matches (kind: multi / one / t20). `job`: what they're in a side for
+    (ccstats/whatfor.py): a bowler ("bowl") gets bowling tags only, a batter ("bat") batting ones."""
     ids = set(ids)
     out: list[dict] = []
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == player) & career.batting.did_bat]
-    if len(b) >= MIN:
+    if len(b) >= MIN and job != "bowl":
         n = len(b)
         good = 25 if kind == "multi" else 20
         steady = (b.runs >= good).mean()
@@ -49,7 +50,7 @@ def player_tags(career, ids, player: str, kind: str) -> list[dict]:
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
     w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
     me = w[w.player == player]
-    if len(me) >= MIN:
+    if len(me) >= MIN and job != "bat":
         opened = (me.order <= 2).mean()
         if opened >= 0.6:
             out.append(dict(tag="New-ball bowler", why=f"opened the bowling in {opened:.0%} of their {len(me)} spells"))

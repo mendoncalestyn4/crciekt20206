@@ -23,13 +23,14 @@ export function PercentileBars({ values }: { values: Record<string, number> }) {
 }
 
 /** The last five innings as tiny bars, with the scores ('12 45* 3'). */
-export function LastFive({ s }: { s: string }) {
+export function LastFive({ s, wickets = false }: { s: string; /** a bowler's last five: wickets, five of them a full bar */ wickets?: boolean }) {
+  const full = wickets ? 5 : 100, good = wickets ? 3 : 50;
   const v = s.split(" ").filter(Boolean), runs = v.map((x) => parseInt(x, 10));
   // (always room for five bars, so the scores start in the same place on every row: your request of 1 December)
   const pad = Math.max(0, 5 - runs.length);
   // (bars over the scores, both centred, so every row lines up under its centred heading: your request of 2 December)
   return <span className="l5w"><span className="l5">{Array.from({ length: pad }, (_, i) => <i key={`pad${i}`} className="none" />)}{runs.map((x, i) => (
-    <i key={i} className={x >= 50 ? "g" : ""} style={{ height: Math.max(2, Math.min(30, (x / 100) * 30)) }} />))}</span>
+    <i key={i} className={x >= good ? "g" : ""} style={{ height: Math.max(2, Math.min(30, (x / full) * 30)) }} />))}</span>
     <span className="l5t">{v.join(" ")}</span></span>;
 }
 
@@ -255,13 +256,14 @@ export function SquadTable({ rows, mark, dim }: { rows: SquadRow[]; mark?: strin
   const t = useTheme();
   return (
     <table className="tv"><thead><tr><th>Player</th><th className="r">Mat</th><th className="r">Runs</th><th className="r">Avg</th><th className="r">SR</th>
-      <th className="r">Wkts</th><th className="r">Econ</th><th>Last 5 innings · runs, oldest first</th><th className="r">Form</th></tr></thead>
+      <th className="r">Wkts</th><th className="r">Econ</th><th>Last 5 · runs, a bowler's wickets; oldest first</th><th className="r">Form</th></tr></thead>
       <tbody>{rows.map((x) => (
         <tr key={x.player} className={x.player === mark ? "me" : dim?.has(x.player) ? "dim" : ""} data-parts={x.parts ? JSON.stringify(x.parts) : undefined}><td><PName p={x.player} px={23} /></td>
-          <td className="r"><span className="tn dimn">{x.games}</span></td><td className="r"><span className="tn">{x.runs}</span></td>
-          <td className="r"><span className="tn dimn">{f1(x.average)}</span></td><td className="r"><span className="tn dimn">{f0(x.strike_rate)}</span></td>
-          <td className="r"><span className="tn">{x.wickets || (x.bowled ? 0 : "–")}</span></td><td className="r"><span className="tn dimn">{f2(x.economy)}</span></td>
-          <td><LastFive s={x.last5} /></td>
+          <td className="r"><span className="tn dimn">{x.games}</span></td>{/* (a bowler's row says their bowling alone, a batter's their batting: the owner's rule) */}
+          <td className="r"><span className="tn">{x.job === "bowl" ? "–" : x.runs}</span></td>
+          <td className="r"><span className="tn dimn">{x.job === "bowl" ? "–" : f1(x.average)}</span></td><td className="r"><span className="tn dimn">{x.job === "bowl" ? "–" : f0(x.strike_rate)}</span></td>
+          <td className="r"><span className="tn">{x.job === "bat" ? "–" : x.wickets || (x.bowled ? 0 : "–")}</span></td><td className="r"><span className="tn dimn">{x.job === "bat" ? "–" : f2(x.economy)}</span></td>
+          <td><LastFive s={x.last5} wickets={x.last5_of === "wickets"} /></td>
           <td className="r" style={{ fontSize: 18, color: x.form === "▲" ? t.win : x.form === "▼" ? t.loss : t.dim }}>{x.form}</td></tr>))}</tbody></table>
   );
 }

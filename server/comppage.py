@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ccstats import odds as OD
+from ccstats import whatfor as WF
 from ccstats import players as PL
 from ccstats import rankings as R
 from ccstats import seasonal as SN
@@ -275,9 +276,10 @@ def _body(career, event, season, ids) -> dict:
         if ser.empty:
             return None
         pos = PL.player_of_series(career, ids).set_index("series_id")
+        job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section))
         t = table(["Started", "Series", "Score", "Result", "Drawn", "Most runs", "Most wickets", "Player of the Series"],
                   [[f"{r.start:%d %b %Y}", r.teams, r.score, r.result, int(r.drawn), r.top_runs, r.top_wickets,
-                    f"{pos.player[r.series_id]} ({counted(pos.runs[r.series_id], 'run')}, {counted(pos.wickets[r.series_id], 'wkt')})"
+                    f"{pos.player[r.series_id]} ({WF.did(job.get(pos.player[r.series_id]), pos.runs[r.series_id], pos.wickets[r.series_id], 'many', wkts='wkt')})"
                     if r.series_id in pos.index else "–"] for r in ser.itertuples()], num={4})
         t["badges"] = [1]
         t["note"] = ("Player of the Series: the most impact over the series (runs, plus each wicket worth the section's "
@@ -448,6 +450,7 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
 
     def awards():
         a = TN.awards(career, ids)
+        job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section))
         if a["player"] is None:
             return dict(none=f"No runs or wickets in this {word} yet.")
         rows = []
@@ -458,7 +461,9 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
                 rows.append([label, "–", "–", "No one yet" if key != "all_rounder" else
                              "No one has a quarter of their points from both batting and bowling", "–"])
                 continue
-            rows.append([label, x["player"], x["team"], f"{counted(x['runs'], 'run')}, {x['wickets']} wkt{'s' if x['wickets'] != 1 else ''}"
+            # (the best batter by runs, the best bowler by wickets, the player of it by what they're in a side for)
+            does = {"batter": "bat", "bowler": "bowl", "all_rounder": "both"}.get(key) or job.get(x["player"], "both")
+            rows.append([label, x["player"], x["team"], f"{WF.did(does, x['runs'], x['wickets'], 'many', wkts='wkt')}"
                          f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
         t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
         whose = f"{word}'" if word.endswith("s") else f"{word}'s"      # (this series' runs, this tournament's)

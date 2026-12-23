@@ -386,7 +386,7 @@ def book(career, section: str) -> dict:
 
     def make():
         L = levels(career, section)
-        return dict(u=usual(career, section), rows={r.Index: r for r in L.itertuples()})
+        return dict(section=section, u=usual(career, section), rows={r.Index: r for r in L.itertuples()})
     return on_career(career, ("worth_book", section), make)
 
 
@@ -411,15 +411,49 @@ def eleven(bk: dict, players: list[str]) -> dict:
         out.append(dict(player=p, slot=k, bat=bat, bowl=b, main=p in bowl, worth=bat + b))
     # overs nobody regular is there for go to part-timers: the best the eleven has
     short = max(u["main"] - len(bowl), 0)
-    if short:
-        part, w = u["part"], u["regular"]
-        each = ((w["avg"] - part["avg"]) * u["wickets"] if u["kind"] == "multi" else
-                ((w["rpb"] - part["rpb"]) + (part["wpb"] - w["wpb"]) * COST[u["kind"]]) * u["balls"])
-    else:
-        each = 0.0
+    each = _part_timer(u) if short else 0.0
     batting, bowling = sum(x["bat"] for x in out), sum(x["bowl"] for x in out) + short * each
     return dict(strength=batting + bowling, batting=batting, bowling=bowling, bowlers=sum(1 for _, r in known if r is not None and r.bowls),
                 short=short * each, rows=out)
+
+
+def _part_timer(u: dict) -> float:
+    """Runs a match a part-timer costs in the place of a usual regular bowler."""
+    part, w = u["part"], u["regular"]
+    if u["kind"] == "multi":
+        return (w["avg"] - part["avg"]) * u["wickets"]
+    return ((w["rpb"] - part["rpb"]) + (part["wpb"] - w["wpb"]) * COST[u["kind"]]) * u["balls"]
+
+
+def with_each(bk: dict, others: list[str], names) -> dict:
+    """{name: (batting, bowling)}: what `eleven` says of these ten with each of `names` in the last place, all worked out at
+    once: the ten keep their order whoever comes in, so each name only has to be put in its place. (So everybody who could come
+    in can be looked at for every place while you wait: 500 names took two seconds one eleven at a time.)"""
+    from bisect import bisect_left
+    u, rows = bk["u"], bk["rows"]
+    ten = sorted(((rows.get(p) or _Nobody, p) for p in dict.fromkeys(others)), key=lambda x: (x[0].place, x[1]))
+    keys = [(r.place, p) for r, p in ten]
+    bat = lambda r, k: batting_worth(u, r, k) if r is not _Nobody else 0.0   # noqa: E731
+    before, after = [0.0], [0.0] * (len(ten) + 1)          # what those ahead of the new one add, and those behind, one place lower
+    for k, (r, _) in enumerate(ten):
+        before.append(before[-1] + bat(r, k + 1))
+    for k in range(len(ten) - 1, -1, -1):
+        after[k] = after[k + 1] + bat(ten[k][0], k + 2)
+    can = sorted((-r.load, -r.bowl_all, p, float(bowling_worth(u, r))) for r, p in ten if r.bowls)
+    main, turn, each = u["main"], [x[:3] for x in can], _part_timer(u)
+    first = [sum(x[3] for x in can[:k]) for k in range(main + 1)]
+    out = {}
+    for p in names:
+        r = rows.get(p) or _Nobody
+        k = bisect_left(keys, (r.place, p))
+        got = before[k] + bat(r, k + 1) + after[k]
+        n, bowl = min(len(can), main), first[main]
+        if r.bowls:
+            at = bisect_left(turn, (-r.load, -r.bowl_all, p))
+            if at < main:
+                n, bowl = min(len(can) + 1, main), first[main - 1] + float(bowling_worth(u, r))
+        out[p] = (got, bowl + (main - n) * each)
+    return out
 
 
 def xis(career, section: str, team: str, last: int = RECENT) -> list[list[str]]:

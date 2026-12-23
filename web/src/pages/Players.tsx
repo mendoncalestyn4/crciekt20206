@@ -64,13 +64,13 @@ export function PlayersHome() {
         {d.squads.map((s) => (
           <Tile key={s.team + s.section} span={6} title={`${s.team} · ${s.section} ${s.season}`} right={`${s.players.length} played`}
             note={<p>Everyone who played for {s.team} in {s.section} {s.season}, their latest competition and season, most games first. Mat:
-              matches; Runs; Avg: runs per time out; Wkts: wickets (– never bowled); Econ: runs per over.</p>}>
+              matches; Runs; Avg: runs per time out; Wkts: wickets; Econ: runs per over. A bowler's row says their bowling, a batter's their batting, an all-rounder's both.</p>}>
             <table className="c"><thead><tr><th>Player</th><th className="r">Mat</th><th className="r">Runs</th><th className="r">Avg</th><th className="r">Wkts</th><th className="r">Econ</th></tr></thead>
               <tbody>{s.players.slice(0, 14).map((p) => (
                 <tr key={p.player} data-parts={p.parts ? JSON.stringify(p.parts) : undefined}><td><PName p={p.player} px={21} /></td>
-                  <td className="r"><span className="tn dimn">{p.games}</span></td><td className="r"><span className="tn">{p.runs}</span></td>
-                  <td className="r"><span className="tn dimn">{f1(p.average)}</span></td><td className="r"><span className="tn">{p.wickets || (p.bowled ? 0 : "–")}</span></td>
-                  <td className="r"><span className="tn dimn">{f2(p.economy)}</span></td></tr>))}</tbody></table>
+                  <td className="r"><span className="tn dimn">{p.games}</span></td><td className="r"><span className="tn">{p.job === "bowl" ? "–" : p.runs}</span></td>
+                  <td className="r"><span className="tn dimn">{p.job === "bowl" ? "–" : f1(p.average)}</span></td><td className="r"><span className="tn">{p.job === "bat" ? "–" : p.wickets || (p.bowled ? 0 : "–")}</span></td>
+                  <td className="r"><span className="tn dimn">{p.job === "bat" ? "–" : f2(p.economy)}</span></td></tr>))}</tbody></table>
             {s.players.length > 14 && <div className="note">The 14 who played most this season; {s.players.length - 14} more in the search.</div>}
           </Tile>))}
       </div>
@@ -157,22 +157,23 @@ export function PlayerView() {
         {filtering && <FilteredTile f={fq.data} error={fq.error ? String(fq.error) : ""} keep={keep} />}
         {tabWaits(tab) ? <Tile span={12} title={tab}><Working /></Tile> : <>
         {tab === "Overview" && <>
-          {c && <Sub cols={6}>{([["Matches", c.matches], ["Runs", c.runs.toLocaleString("en-GB")], ["Best score", c.best_score], ["Wickets", c.wickets],
-            ["Best bowling", c.best_bowling], ["Badges", c.badges]] as [string, ReactNode][]).map(([k, v]) => <Tile span={1} key={k} title={k} note={NP.cardNote(d)}><Num v={v} px={50} /></Tile>)}</Sub>}
+          {/* a bowler's career in their own terms, a batter's in theirs (the owner's rule): the other half is on its own tab */}
+          {c && <Sub cols={c.job === "bat" || c.job === "bowl" ? 4 : 6}>{([["Matches", c.matches], ...(c.job === "bowl" ? [] : [["Runs", c.runs.toLocaleString("en-GB")], ["Best score", c.best_score]]),
+            ...(c.job === "bat" ? [] : [["Wickets", c.wickets], ["Best bowling", c.best_bowling]]), ["Badges", c.badges]] as [string, ReactNode][]).map(([k, v]) => <Tile span={1} key={k} title={k} note={NP.cardNote(d)}><Num v={v} px={50} /></Tile>)}</Sub>}
           {c && c.badge_list.length > 0 && <Tile span={12} title="Badges" right="every competition" note={NP.badgesNote()}>
             <div className="row2" style={{ flexWrap: "wrap", gap: 10 }}>{c.badge_list.map((x) => <span key={x.badge} className="tag" title={x.detail}>🏅 {x.badge}{x.times > 1 ? ` ×${x.times}` : ""}</span>)}</div></Tile>}
           {d.winners ? <Tile span={12} title="Match-winners" right="player of the match in a win, and what they did" note={NP.winnersNote(d)}>
             {d.winners.players.length ? <MatchWinners w={d.winners} /> : null}<Explain {...lines({ ...d.winners, shows: d.winners.line })} /></Tile>
             : d.missing.winners ? <Tile span={12} title="Match-winners"><Missing why={d.missing.winners} /></Tile> : null}
           {d.share && d.share.length > 0 && <Tile span={12} title="Share of the team" right="each competition and season" note={NP.shareNote(d)}>
-            <table className="c"><thead><tr><th>Season</th><th>Competition</th><th className="r">Mat</th><th className="r">Runs</th><th className="r">of the team's</th><th className="r">Wkts</th><th className="r">of the team's</th></tr></thead>
+            <table className="c"><thead><tr><th>Season</th><th>Competition</th><th className="r">Mat</th>{c?.job !== "bowl" && <><th className="r">Runs</th><th className="r">of the team's</th></>}{c?.job !== "bat" && <><th className="r">Wkts</th><th className="r">of the team's</th></>}</tr></thead>
               <tbody>{d.share.slice(0, 12).map((r) => (
                 <tr key={r.section + r.season + r.team}><td><span className="tn dimn">{r.season}</span></td><td><Name p={fmtOf(r.section)} px={19} /><div className="how">{r.team}</div></td>
                   <td className="r"><span className="tn dimn">{r.matches}/{r.team_matches}</span></td>
-                  <td className="r"><span className="tn">{r.runs}</span></td><td className="r"><ShareBar v={r.run_share} of={r.team_runs} /></td>
-                  <td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></tr>))}</tbody></table>
-            <div className="note">Their runs out of all the runs the team's batters made that season there (off the bat: extras are no one's), and their
-              wickets out of all the wickets the team took; matches: theirs of the team's.</div></Tile>}
+                  {c?.job !== "bowl" && <><td className="r"><span className="tn">{r.runs}</span></td><td className="r"><ShareBar v={r.run_share} of={r.team_runs} /></td></>}
+                  {c?.job !== "bat" && <><td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></>}</tr>))}</tbody></table>
+            <div className="note">{c?.job === "bowl" ? "Their wickets out of all the wickets the team took that season there" : c?.job === "bat" ? "Their runs out of all the runs the team's batters made that season there (off the bat: extras are no one's)"
+              : "Their runs out of all the runs the team's batters made that season there (off the bat: extras are no one's), and their wickets out of all the wickets the team took"}; matches: theirs of the team's.</div></Tile>}
           {per(d.each?.profile, d.profile, (pf, sfx) => <>
             <Tile span={7} title={`Attributes in ${sfx ? sfx.slice(3) : d.section}`} right="out of 20 · against everyone there" note={NP.attributesNote(sfx ? sfx.slice(3) : d.section)}>
             <AttrGrid a={pf.attributes} show={pf.show} other={pf.other} section={sfx ? sfx.slice(3) : d.section} />
@@ -188,11 +189,11 @@ export function PlayerView() {
             <div className="note">Where each series ranks among every player's series in that format in this career (see My team); batters against batters, bowlers against bowlers.
               {d.marks.length > 10 ? ` The latest 10 of ${d.marks.length}.` : ""}</div></Tile>}
           {d.journey && d.journey.length > 0 && <Tile span={12} title="Career journey" right="every team and competition, in order" note={NP.journeyNote()}>
-            <table className="c"><thead><tr><th>From</th><th>To</th><th>Team</th><th>Competition</th><th>Season</th><th className="r">Mat</th><th className="r">Runs</th><th className="r">Wkts</th></tr></thead>
+            <table className="c"><thead><tr><th>From</th><th>To</th><th>Team</th><th>Competition</th><th>Season</th><th className="r">Mat</th>{c?.job !== "bowl" && <th className="r">Runs</th>}{c?.job !== "bat" && <th className="r">Wkts</th>}</tr></thead>
               <tbody>{d.journey.map((j, i) => (
                 <tr key={i}><td><span className="tn dimn">{dayY(j.first)}</span></td><td><span className="tn dimn">{dayY(j.last)}</span></td><td><Name p={j.team} px={19} /></td>
                   <td><span className="why">{j.section}</span></td><td><span className="tn dimn">{j.season}</span></td><td className="r"><span className="tn dimn">{j.matches}</span></td>
-                  <td className="r"><span className="tn">{j.runs}</span></td><td className="r"><span className="tn">{j.wickets}</span></td></tr>))}</tbody></table></Tile>}
+                  {c?.job !== "bowl" && <td className="r"><span className="tn">{j.runs}</span></td>}{c?.job !== "bat" && <td className="r"><span className="tn">{j.wickets}</span></td>}</tr>))}</tbody></table></Tile>}
         </>}
 
         {tab === "Batting" && <>

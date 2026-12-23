@@ -23,6 +23,7 @@ from ccstats import fixtures as FX
 from ccstats import goals as GL
 from ccstats import planning as PLN
 from ccstats import seasonal as SN
+from ccstats import whatfor as WF
 from ccstats import winprob as WP
 
 from . import styleguide as SG
@@ -520,7 +521,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
                              + (", exact score ✓" if f["exact"] else "") + ".")
         if rep["pos"] is not None:
             p = rep["pos"]
-            x["pos"] = dict(player=p.player, team=p.team, text=f"{counted(p.runs, 'run')}, {counted(p.wickets, 'wicket')}")
+            x["pos"] = dict(player=p.player, team=p.team, text=WF.did(WF.jobs(career, rep["matches"].section.iloc[0]).get(p.player), p.runs, p.wickets, "many"))
         x["top_bat"] = [[pl, tm, int(v)] for (pl, tm), v in rep["top_bat"].items()]
         x["top_bowl"] = [[pl, tm, int(v)] for (pl, tm), v in rep["top_bowl"].items()]
         bits = []

@@ -526,23 +526,27 @@ KIND_OF = {"bat": "Batter", "bowl": "Bowler", "both": "All-rounder"}
 
 
 def worth_said(job: str, bat: float, bowl: float) -> str:
-    """What a player is worth in runs a match, in their own terms: a batter "adds 1.3 runs", a bowler "saves 3.0 runs" (and
-    what their batting comes to beside it), an all-rounder both; "costs" below a usual player in the same place."""
+    """What a player is worth in runs a match, in their own terms: a batter "adds 1.3 runs", a bowler "saves 3.0 runs", an
+    all-rounder both; "costs" below a usual player in the same place."""
     def one(v, up):
         return "as usual" if abs(v) < 0.05 else f"{up if v > 0 else 'costs'} {abs(v):.1f}"
     a, b = one(bat, "adds"), one(bowl, "saves")
     if job == "bat":
         return a if a == "as usual" else f"{a} runs"
     if job == "bowl":
-        return (b if b == "as usual" else f"{b} runs") + ("" if a == "as usual" else f", {a} with the bat")
+        return b if b == "as usual" else f"{b} runs"
     return f"{a} with the bat, {b} with the ball"
 
 
-def _gain_said(row: dict, least: float) -> str:
-    """What somebody would change in the place of the one in the team, in their own terms (`row`: one of knocking.look's
-    rows): "add 7.5 runs a match", "save 10.7 runs a match", or both parts when both count (`least` runs or more), what they'd
-    do better first: "save 17.3 runs with the ball and add 4.9 with the bat, a match"."""
+def _gain_said(row: dict, job: str, least: float) -> str:
+    """What somebody would change in the place of the one in the team, in the job's own terms (`row`: one of knocking.look's
+    rows): a batter would "add 7.5 runs a match", a bowler "save 10.7 runs a match", an all-rounder both when both count
+    (`least` runs or more), what they'd do better first: "save 17.3 runs with the ball and add 4.9 with the bat, a match"."""
     a, b = row["bat"], row["bowl"]
+    if job == "bowl":
+        return f"save {b:.1f} runs a match"
+    if job == "bat":
+        return f"add {a:.1f} runs a match"
     if min(abs(a), abs(b)) < least:
         return f"add {a:.1f} runs a match" if a > b else f"save {b:.1f} runs a match"
     x, y = sorted([("add" if a > 0 else "lose", a, "with the bat"), ("save" if b > 0 else "give away", b, "with the ball")], key=lambda v: (v[1] < 0, v[2] == "with the bat" and row["role"] == "Bowler"))
@@ -586,10 +590,8 @@ def knocking(career, section: str, team: str) -> dict:
     for a in d["places"]:            # (the most to gain first)
         job, best = a["job"], a["rows"][0]
         cols = [c for c in DOOR[job] if white or not c[4]]
-        # (a batter's bowling or a bowler's batting only when a change there counts)
-        gains = [("Runs added with the bat, a match", "bat")] * (job != "bowl" or any(abs(r["bat"]) >= least for r in a["rows"])) + [
-            ("Runs saved with the ball, a match", "bowl")] * (job != "bat" or any(abs(r["bowl"]) >= least for r in a["rows"]))
-        gains = gains[::-1] if job == "bowl" else gains
+        # (a bowler's place is about bowling alone, a batter's about batting alone: the owner's rule of 23 December)
+        gains = [("Runs added with the bat, a match", "bat")] * (job != "bowl") + [("Runs saved with the ball, a match", "bowl")] * (job != "bat")
         tape = []
         for head, key, dp, more, _ in cols:
             v, w = f"{a['now'][key]:.{dp}f}", f"{best['now'][key]:.{dp}f}"
@@ -601,15 +603,15 @@ def knocking(career, section: str, team: str) -> dict:
         rows = [row(a, "OUT: in the last eleven")] + [row(r, r["where"] or lately(r)) for r in a["rows"]]
         t = table(["Player", "From"] + [c[0] for c in cols] + [g[0] for g in gains] + ["Rests on"], rows, num=range(2, 2 + len(cols) + len(gains)), hi=[True] + [False] * len(a["rows"]))
         changes.append(dict(job=job, kind=KIND_OF[job], player=a["player"], role=a["role"].lower() + (", keeps wicket" if a["keeps"] else ""), lately=lately(a),
-                            into=dict(player=best["player"], side=best["where"] or team, role=best["role"].lower(), lately=f"plays for {best['where']}" if best["where"] else lately(best), rests=_rests_on(job, best)),
-                            tape=tape, gain=_gain_said(best, least), others=[dict(player=r["player"], gain=round(r["gain"], 1)) for r in a["rows"][1:]], more=a["more"], table=t,
+                            into=dict(player=best["player"], side=best["where"] or team, role=best["role"].lower() + (", keeps wicket" if a["keeps"] else ""), lately=f"plays for {best['where']}" if best["where"] else lately(best), rests=_rests_on(job, best)),
+                            tape=tape, gain=_gain_said(best, job, least), others=[dict(player=r["player"], gain=round(r["own"], 1)) for r in a["rows"][1:]], more=a["more"], table=t,
                             swap="|".join(best["player"] if p == a["player"] else p for p in last)))
     top = d["places"][0]
     n = len(d["places"])
     return dict(none="", changes=changes, quiet=d["quiet"], note=note, day=day,
                 say=f"{counted(n, 'change')} would make {poss(team)} last eleven ({day}) better. Left: the one in the team now, who would go out. Right: the one who should replace them.",
                 **SG.lines(f"Who should come into {poss(team)} last eleven, and for whom: each change shows the one in the team (OUT) and the one who would do better at the same job (IN), side by side.",
-                           f"{top['rows'][0]['player']} in for {top['player']}: would {_gain_said(top['rows'][0], least)}", "Who to bring in, and for whom.", best_label="Most to gain"))
+                           f"{top['rows'][0]['player']} in for {top['player']}: would {_gain_said(top['rows'][0], top['job'], least)}", "Who to bring in, and for whom.", best_label="Most to gain"))
 
 
 # --------------------------------------------------------------------------- B7 · scouting that checks itself

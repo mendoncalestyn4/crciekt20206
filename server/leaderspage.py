@@ -14,6 +14,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import deep as D
 from ccstats import leaders as L
+from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats.stats import counted, KIND, Scope, ordinal, poss
 
@@ -902,13 +903,14 @@ def _inducted(career, sec, mine) -> dict:
             + "; ".join(label for label, _ in H.routes(kind)) + ". Each competition has its own Hall of fame, the bar "
             "growing with the length of game (T20 1,500 runs, 75 wickets or 10 Player of the Match awards; one-day 2,500 "
             "runs or 100 wickets; Tests and first-class 4,000 runs or 150 wickets; all-rounders 1,000 runs and 50 wickets).")
-    plaques = []
+    plaques, job = [], WF.jobs(career, sec)
     for r in ind.iloc[::-1].itertuples():   # the newest first
         pl = H.plaque(career, sec, r.player, bowler_first="wickets" in r.route and "runs" not in r.route)
         figs = [counted(r.matches, "match")]
-        if r.runs:
+        does = job.get(r.player, "both") if "runs and" not in r.route else "both"       # (in their own terms: a bowler by wickets)
+        if r.runs and does != "bowl":
             figs.append(counted(r.runs, "run") + (f" at {fmt(pl['average'], 2)}" if pl["average"] is not None else ""))
-        if r.wickets:
+        if r.wickets and does != "bat":
             figs.append(counted(r.wickets, "wicket") + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
         if r.pom:
             figs.append(f"{int(r.pom)} Player of the Match")

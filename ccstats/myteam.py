@@ -109,6 +109,9 @@ def squad(career, team: str, section: str, season: str) -> pd.DataFrame:
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team) & (career.bowling.balls > 0)]
     last3 = set(ids[-3:])
+    from .whatfor import jobs
+    job = jobs(career, section)
+    w = w.assign(o=w.match_id.map(order)).sort_values(["o", "innings_no"], kind="stable")
     rows = []
     for p, g in b.groupby("player"):
         bb = g[g.did_bat].assign(o=lambda x: x.match_id.map(order)).sort_values(["o", "innings_no"])
@@ -118,17 +121,22 @@ def squad(career, team: str, section: str, season: str) -> pd.DataFrame:
         # what the average, strike rate and economy are made from, for "how it's worked out" on the site
         parts = dict(runs=int(bb.runs.sum()), outs=outs, bf=int(bb.balls.sum()), inns=len(bb), bruns=int(ww.runs.sum()),
                      bballs=int(ww.balls.sum()), wkts=int(ww.wickets.sum()), binns=len(ww))
-        rows.append(dict(player=p, games=g.match_id.nunique(), runs=int(bb.runs.sum()), average=avg,
+        # their last five and how they're going, at what they're in the side for: a bowler's wickets, not their runs
+        does = job.get(p, "both")
+        balls = does == "bowl" and len(ww) > 0
+        rows.append(dict(player=p, job=does, games=g.match_id.nunique(), runs=int(bb.runs.sum()), average=avg,
                          strike_rate=bb.runs.sum() / bb.balls.sum() * 100 if bb.balls.sum() else np.nan,
                          wickets=int(ww.wickets.sum()),
                          economy=ww.runs.sum() / ww.balls.sum() * 6 if ww.balls.sum() else np.nan,
-                         last5=" ".join(f"{r}{'' if o else '*'}" for r, o in zip(bb.runs.tail(5), bb.out.tail(5))),
-                         form=form_arrow(list(bb.runs), bb.runs.mean() if len(bb) else np.nan),
+                         last5=" ".join(str(int(x)) for x in ww.wickets.tail(5)) if balls else
+                         " ".join(f"{r}{'' if o else '*'}" for r, o in zip(bb.runs.tail(5), bb.out.tail(5))),
+                         last5_of="wickets" if balls else "runs",
+                         form=form_arrow(list(ww.wickets), ww.wickets.mean()) if balls else form_arrow(list(bb.runs), bb.runs.mean() if len(bb) else np.nan),
                          recent=bool(set(g.match_id) & last3),
                          low_run=_low_run(list(bb.runs), list(bb.out)),
                          usual_position=float(bb.position.median()) if len(bb) else np.nan,
                          bowled=bool(len(ww)), parts=parts))
-    d = pd.DataFrame(rows, columns=["player", "games", "runs", "average", "strike_rate", "wickets", "economy", "last5",
+    d = pd.DataFrame(rows, columns=["player", "job", "games", "runs", "average", "strike_rate", "wickets", "economy", "last5", "last5_of",
                                     "form", "recent", "low_run", "usual_position", "bowled", "parts"])
     return d.sort_values(["games", "runs"], ascending=False).reset_index(drop=True)
 
@@ -148,15 +156,15 @@ def alerts(career, team: str, section: str, season: str) -> list[str]:
     sq = squad(career, team, section, season)
     out = []
     # only the batters (usually in the top 7): a no. 8 bowler making a few low scores is no news
-    for r in sq[(sq.low_run >= 3) & (sq.usual_position <= 7)].itertuples():
+    for r in sq[(sq.low_run >= 3) & (sq.usual_position <= 7) & (sq.job != "bowl")].itertuples():
         out.append(f"📉 {r.player} has been out for under 10 in {r.low_run} innings in a row.")
     if len(sq):
         avg_runs = sq.runs.sum() / max(sq.games.sum(), 1)
         for r in sq[~sq.recent & (sq.games >= 2)].itertuples():
-            per = r.runs / r.games
-            if per > avg_runs * 1.3 or (r.wickets / r.games >= 1.5):
+            bats, bowls = r.job != "bowl" and r.runs / r.games > avg_runs * 1.3, r.job != "bat" and r.wickets / r.games >= 1.5
+            if bats or bowls:
                 out.append(f"🪑 {r.player} isn't in your last 3 XIs but has "
-                           + (f"{counted(r.runs, 'run')} in {counted(r.games, 'game')}" if per > avg_runs * 1.3 else
+                           + (f"{counted(r.runs, 'run')} in {counted(r.games, 'game')}" if bats else
                               f"{counted(r.wickets, 'wicket')} in {counted(r.games, 'game')}") + ".")
     return out
 

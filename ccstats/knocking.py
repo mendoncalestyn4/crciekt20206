@@ -16,8 +16,10 @@ change is worth is the difference between the two elevens (worth.eleven), with t
 and the XI lab always give the same answer. One man, one place: the biggest gain is given first, and somebody who'd help in
 several places is named where they'd help most.
 
-**Each in their own terms** (the owner, 23 December: "I can see Bumrah, a bowler, with one column being runs in a match"):
-a bowler by wickets and the runs given away, a batter by runs, an all-rounder by both."""
+**Each in their own terms** (the owner, 23 December: "I can see Bumrah, a bowler, with one column being runs in a match", and
+again the same day: "the bowlers get bowlers stats only"): a bowler by wickets and the runs given away, a batter by runs, an
+all-rounder by both. The gain that is said, and that puts the changes in order, is the gain at that job alone; what a change
+does to the whole eleven (a bowler's batting too) counts only in whether it's one worth making, and in the XI lab's chance."""
 
 from __future__ import annotations
 
@@ -101,7 +103,8 @@ def known(r, role: str) -> bool:
 def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]:
     """The changes to an eleven that would make it stronger, the most to gain first: {player (who goes out), role, job, keeps
     (the only keeper), best, rows}; `rows`: everybody of `names` who'd do better there, best first: {player, role, keeps, bat,
-    bowl, gain (runs a match: with the bat, with the ball, together)}; `best`: the one named for the place, nobody named twice.
+    bowl, gain (runs a match: with the bat, with the ball, together), own (at the job of the place: what's said)}; `best`: the one
+    named for the place, nobody named twice.
 
     Better means at the job itself: a bowler's place goes only to somebody who bowls better, a batter's only to a better
     batter, an all-rounder's to somebody better on the whole and worse at neither (23 December: a bowler was to go for
@@ -126,21 +129,23 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
             return bat >= least if job == "bat" else bowl >= least if job == "bowl" else min(bat, bowl) > -least
         return bool(short and rows[p].bowls and not rows[q].bowls) or bool(not behind and p in keepers and not rows[q].bowls)
     places, pairs = {}, []
+    can = [p for p in dict.fromkeys(names) if p not in xi and p in role and known(rows[p], role[p])]
     for k, q in enumerate(xi):
         if q not in role:
             continue
         got = []
-        for p in names:
-            if p in xi or p not in role or not known(rows[p], role[p]):
-                continue
-            new = W.eleven(bk, list(xi[:k]) + [p] + list(xi[k + 1:]))
-            bat, bowl = float(new["batting"] - was["batting"]), float(new["bowling"] - was["bowling"])
+        for p, (batting, bowling) in W.with_each(bk, list(xi[:k]) + list(xi[k + 1:]), can).items():
+            bat, bowl = float(batting - was["batting"]), float(bowling - was["bowling"])
             if better(p, q, bat, bowl):
                 got.append(dict(player=p, role=role[p], keeps=p in keepers, bat=bat, bowl=bowl, gain=bat + bowl))
         if got:
-            got.sort(key=lambda r: (-r["gain"], r["player"]))
-            places[q] = dict(player=q, role=role[q], job=SC._job(role[q]), keeps=behind == [q], best=None, rows=got)
-            pairs += [(-r["gain"], k, r["player"], q) for r in got]
+            job = SC._job(role[q])
+            for r in got:         # (a bowler in for a batter, when the eleven is short of bowlers: judged on both)
+                both = job == "both" or (rows[r["player"]].bowls and r["role"] not in TAKES.get(role[q], ()))
+                r["own"] = r["gain"] if both else r[job]
+            got.sort(key=lambda r: (-r["own"], -r["gain"], r["player"]))
+            places[q] = dict(player=q, role=role[q], job=job, keeps=behind == [q], best=None, rows=got)
+            pairs += [(-r["own"], k, r["player"], q) for r in got]
     used: set = set()
     for _, _, p, q in sorted(pairs):
         if places[q]["best"] is None and p not in used:
@@ -149,7 +154,7 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
             if rows[p].bowls and role[p] not in TAKES.get(role[q], ()):
                 places[q]["job"] = "both"            # (a bowler in for a batter: judged on both)
     out = [x for x in places.values() if x["best"]]
-    worth = lambda x: next(r["gain"] for r in x["rows"] if r["player"] == x["best"])   # noqa: E731
+    worth = lambda x: next(r["own"] for r in x["rows"] if r["player"] == x["best"])   # noqa: E731
     return sorted(out, key=lambda x: (-worth(x), x["player"]))
 
 
@@ -189,6 +194,6 @@ def look(career, team: str, section: str, top: int = 6) -> dict:
         r = L.loc[p]
         return dict(now=expect(u, r), games=int(games.get(p, 0)), of=len(ids), inns=int(r.inns), spells=int(r.spells), here=int(r.games), other=int(r.other), new=bool(r.new))
     for x in changes(career, section, team, xi, list(own) + list(away)):
-        rows = sorted(x["rows"], key=lambda r: (r["player"] != x["best"], -r["gain"], r["player"]))
+        rows = sorted(x["rows"], key=lambda r: (r["player"] != x["best"], -r["own"], r["player"]))
         out["places"].append(dict(x, **about(x["player"]), more=max(len(rows) - top, 0), rows=[dict(r, **about(r["player"]), where=away.get(r["player"], "")) for r in rows[:top]]))
     return out

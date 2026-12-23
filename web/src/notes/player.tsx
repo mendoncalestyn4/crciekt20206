@@ -15,9 +15,11 @@ const here = (s: { shows?: string } | null | undefined) => (s?.shows ? <P>Here: 
 export function cardNote(d: PlayerPage): ReactNode {
   const c = d.card;
   if (!c) return null;
-  return <P>{poss(d.player)} whole career, every competition together: {plural(c.matches, "match")}, {plural(c.runs, "run")}
-    (best score {c.best_score}), {plural(c.wickets, "wicket")} (best bowling {c.best_bowling}) and {plural(c.badges, "badge")}.
-    Best score has * when not out; best bowling is wickets/runs in one innings. Badges are special feats, listed below.</P>;
+  const bat = c.job !== "bowl", bowl = c.job !== "bat";
+  return <P>{poss(d.player)} whole career, every competition together: {plural(c.matches, "match")}{bat && <>, {plural(c.runs, "run")}
+    (best score {c.best_score})</>}{bowl && <>, {plural(c.wickets, "wicket")} (best bowling {c.best_bowling})</>} and {plural(c.badges, "badge")}.
+    {bat ? " Best score has * when not out." : ""}{bowl ? " Best bowling is wickets/runs in one innings." : ""} Badges are special feats, listed below.
+    {bat && bowl ? "" : ` ${bat ? "A batter" : "A bowler"} is said here by their ${bat ? "batting" : "bowling"}; the rest is on the ${bat ? "Bowling" : "Batting"} tab.`}</P>;
 }
 
 export function badgesNote(): ReactNode {

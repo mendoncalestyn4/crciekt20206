@@ -17,6 +17,7 @@ import pandas as pd
 from ccstats import playerdeep as PD
 from ccstats import players as PL
 from ccstats import teamdeep as TD
+from ccstats import whatfor as WF
 from ccstats.stats import counted, poss
 
 from . import round9 as R9
@@ -272,10 +273,11 @@ def _series(career, ids) -> dict:
     if ps.empty:
         return dict(series_none="No bilateral series here.")
     m = career.matches
+    job = WF.jobs(career, set(m[m.match_id.isin(set(ids))].section))
     first = m[m.series_id != ""].groupby("series_id").agg(start=("date", "min"), home=("home", "first"), away=("away", "first"))
     ps = ps.join(first, on="series_id").sort_values("start", ascending=False)
     t = table(["Started", "Series", "Player", "For", "Runs", "Wkts", "Impact"],
-              [[f"{r.start:%b %Y}", f"{r.home} v {r.away}", r.player, r.team, int(r.runs), int(r.wickets), f"{r.points:.0f}"]
+              [[f"{r.start:%b %Y}", f"{r.home} v {r.away}", r.player, r.team, *WF.two(job.get(r.player), r.runs, r.wickets), f"{r.points:.0f}"]
                for r in ps.itertuples()], num=[4, 5, 6])
     t["note"] = "Impact = runs, plus each wicket worth the competition's runs per wicket."
     return dict(series=t)
@@ -326,9 +328,10 @@ def _impact(career, ids, sec, season, hi) -> dict:
     if mi.empty:
         return dict(impact_none="No matches yet.")
     top = mi.sort_values("impact", ascending=False).head(15)
+    job, kind = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section)), mi.attrs.get("kind", "one")
     out: dict = dict(top=table(["Match", "Player", "Team", "Impact", "Did"],
                                [[f"v {r.opponent}, {r.date:%d %b %Y}", r.player, r.team, f"{r.impact:.0f}",
-                                 f"{int(r.runs)} & " + _n(int(r.wickets), "wkt")] for r in top.itertuples()], num=[3], hi=hi(top.team),
+                                 WF.did(job.get(r.player), r.runs, r.wickets, kind, wkts="wkt")] for r in top.itertuples()], num=[3], hi=hi(top.team),
                                links=list(top.match_id)))
     g = mi.groupby("player").agg(matches=("impact", "size"), avg=("impact", "mean"), team=("team", "last")).reset_index()
     g = g[g.matches >= max(3, int(g.matches.quantile(0.5)))].sort_values("avg", ascending=False).head(12)

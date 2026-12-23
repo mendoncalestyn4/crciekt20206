@@ -105,14 +105,18 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
         if c not in per:
             per[c] = np.nan
     hi, lo = per.per_game.quantile(0.67), per.per_game.quantile(0.33)
+    # judged and said at what each is in the side for: a bowler never by runs, a batter never by wickets (23 December)
+    from .whatfor import jobs
+    job = jobs(career, set(m[m.match_id.isin(ids)].section))
+    does = lambda r: job.get(r.player, "both")   # noqa: E731
 
     def verdict(r) -> str:
         usual_ok = pd.notna(r.u_per_game) and r.u_games >= 3
         if r.per_game >= hi and r.per_game > 0 and (not usual_ok or r.per_game > r.u_per_game):
             return "use more"
         if r.games >= 2 and r.per_game <= lo and (not usual_ok or r.per_game < r.u_per_game):
-            batter_poor = r.balls_faced >= 20 and pd.notna(r.avg) and r.avg < 20
-            bowler_poor = r.balls_bowled >= 60 and (r.wickets == 0 or (pd.notna(r.u_bowl_avg) and pd.notna(r.bowl_avg)
+            batter_poor = does(r) != "bowl" and r.balls_faced >= 20 and pd.notna(r.avg) and r.avg < 20
+            bowler_poor = does(r) != "bat" and r.balls_bowled >= 60 and (r.wickets == 0 or (pd.notna(r.u_bowl_avg) and pd.notna(r.bowl_avg)
                                                                        and r.bowl_avg > r.u_bowl_avg * 1.25))
             if batter_poor or bowler_poor:
                 return "think about dropping"
@@ -122,11 +126,11 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
 
     def why(r) -> str:
         bits = []
-        if r.balls_faced >= 10 or r.runs >= 10 or r.balls_bowled < 12:  # a bowler's few balls at the end aren't news
+        if does(r) == "bat" or r.balls_bowled < 12 or (does(r) == "both" and (r.balls_faced >= 10 or r.runs >= 10)):
             bits.append(f"{int(r.runs)} run{'s' if r.runs != 1 else ''}"
                         + (f" at {r.avg:.1f}" if pd.notna(r.avg) else " (never out)")
                         + (f" (usually {r.u_avg:.1f})" if pd.notna(r.u_avg) else ""))
-        if r.balls_bowled >= 12:
+        if r.balls_bowled >= 12 and does(r) != "bat":
             bits.append(f"{int(r.wickets)} wkt{'s' if r.wickets != 1 else ''}"
                         + (f" at {r.bowl_avg:.1f}" if pd.notna(r.bowl_avg) and r.conceded > 0 else f" for {int(r.conceded)}")
                         + (f" (usually {r.u_bowl_avg:.1f})" if pd.notna(r.u_bowl_avg) else ""))

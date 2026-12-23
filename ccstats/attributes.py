@@ -320,18 +320,12 @@ def best_position(career, ids, name: str) -> dict | None:
 
 
 def profile(career, section: str, name: str) -> dict:
-    """What the Player page shows for one competition: the attributes, the scout report, and which jobs to show. A
-    bowler's batting isn't laid out as a batter's (ranked against the specialist batters it's all 1s and 2s, which
-    says nothing): one line instead. An all-rounder shows both; a batter who bowls a bit, the bowling in one line."""
+    """What the Player page shows for one competition: the attributes, the scout report, and which jobs to show: a bowler's
+    bowling, a batter's batting, an all-rounder's both (the owner, 23 December: "the bowlers get bowlers stats only"; the
+    line that said how bad a bowler's batting is went with it)."""
     a = player(career, section, name)
     r = scout_report(career, section, name)
     if r.get("none"):
         return dict(attributes=a, report=r, show=[], other="")
     show = ["bat", "bowl"] if r.get("main") and "all-rounder" in r["verdict"] else [r["main"]]
-    other = ""
-    for job in ("bat", "bowl"):
-        if job not in show and a[job]:
-            word = "Batting" if job == "bat" else "Bowling"
-            other = (f"{word}: {a[job + '_overall']} out of 20 here, ranked against the specialist "
-                     f"{'batters' if job == 'bat' else 'bowlers'}: not what they're picked for.")
-    return dict(attributes=a, report=r, show=show, other=other)
+    return dict(attributes=a, report=r, show=show, other="")

@@ -26,6 +26,7 @@ from ccstats import players as PL
 from ccstats import playerdeep as PD
 from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
+from ccstats import whatfor as WF
 from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
 from ccstats import dryspells as DS
@@ -117,8 +118,10 @@ def landing(career, mine: list[str]) -> dict:
         d["parts"] = [dict(runs=int(r.runs), outs=int(r.outs), inns=int(r.inns), bruns=int(r.conceded),
                            bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.binns)) for r in d.itertuples()]
         d = d.sort_values(["games", "runs", "wickets"], ascending=False).reset_index()
+        job = WF.jobs(career, last.section)
+        d["job"] = [job.get(p, "both") for p in d.player]       # (a bowler's row says their bowling alone)
         squads.append(dict(team=team, section=last.section, season=last.season,
-                           players=SG.rows(d, ["player", "games", "runs", "average", "wickets", "economy", "bowled",
+                           players=SG.rows(d, ["player", "job", "games", "runs", "average", "wickets", "economy", "bowled",
                                                "parts"])))
     return SG.clean(dict(players=everyone(career), squads=squads))
 
@@ -295,7 +298,8 @@ def _role(career, ids, player: str, kind: str, role) -> dict | None:
     and bowler they are, each with the line that earned it (ccstats.tags: the owner's request of 15 December). Who
     keeps wicket is worked out quietly and never shown."""
     from ccstats import tags as TG
-    more = kept(career, ("tags", player, frozenset(map(str, ids))), lambda: TG.player_tags(career, ids, player, kind))
+    job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section)).get(player, "both")
+    more = kept(career, ("tags", player, frozenset(map(str, ids))), lambda: TG.player_tags(career, ids, player, kind, job))
     if role is None and not more:
         return None
     return SG.clean(dict(role=role.role if role is not None else "",
@@ -507,8 +511,8 @@ def _patterns(career, player: str, secs: list[str], season: str, season_of, my_m
             continue
         p = kept(career, ("patterns", sec, season, player), lambda: PT.player(career, here.match_id, player))
         whole = kept(career, ("patterns", sec, "", player), lambda: PT.player(career, every.match_id, player))
-        tables = {}
-        for side in ("bat", "bowl"):
+        tables, job = {}, WF.jobs(career, sec).get(player, "both")
+        for side in ("bat", "bowl") if job == "both" else (job,):       # (a bowler's bowling, a batter's batting)
             if not p.get(side) and not whole.get(side):
                 continue
             rows, parts, lucks = [], [], []
@@ -533,8 +537,10 @@ def _patterns(career, player: str, secs: list[str], season: str, season_of, my_m
                 tables[side]["luck"] = lucks
         if tables:
             out.append(dict(section=sec, **tables,
-                            note=(f"A failure: out for under {PT.FAIL_UNDER} (bowling: a match without a wicket); the "
-                                  f"next innings (or match) is counted. A series: a bilateral series, or a tournament or "
+                            note=(("A failure: a match without a wicket; the next match is counted. " if job == "bowl" else
+                                   f"A failure: out for under {PT.FAIL_UNDER}; the next innings is counted. " if job == "bat" else
+                                   f"A failure: out for under {PT.FAIL_UNDER} (bowling: a match without a wicket); the next innings (or match) is counted. ") +
+                                  f"A series: a bilateral series, or a tournament or "
                                   f"league season, where they played at least twice. Their first season in {sec} counts "
                                   f"only when the career saw {sec} before it, and a later season follows. The halves "
                                   f"split their team's league games each season by date, knockouts left out.")))
@@ -554,7 +560,8 @@ def _arc(career, player: str, secs: list[str]) -> dict:
     lines = []
     for sec in secs:
         v = arc_verdicts(career, sec)
-        for r in v[v.player == player].sort_values("job").itertuples():
+        does = WF.jobs(career, sec).get(player, "both")
+        for r in v[(v.player == player) & (v.job.isin(["bat", "bowl"] if does == "both" else [does]))].sort_values("job").itertuples():
             lines.append(dict(section=sec, verdict=r.verdict, text=ARC.sentence(r, sec)))
     out = dict(lines=lines, for_="Shows whether they are getting better faster or slower than players usually do over "
                                  "a career here, so you can tell a normal dip from a real decline.")
@@ -795,7 +802,7 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
         st = _story(career, player, label, season, ids, kind, my_matches, mi=mi)
         st["rank"] = st["compare"] = None
         st["each"] = dict(rank=[dict(section=s, data=_rank(career, s, player)) for s in per],
-                          compare=[dict(section=s, data=_compare(career, player, s, my_matches)) for s in per])
+                          compare=[dict(section=s, data=_compare(career, player, s, my_matches, WF.jobs(career, s).get(player, "both"))) for s in per])
         if not one_length:   # the milestones and the big days follow each format's own marks
             st["milestones"] = st["fires"] = None
             st["each"].update(milestones=[dict(section=s, data=_milestones(career, s, season, p["ids"], player)) for s, p in per.items()],
@@ -906,7 +913,7 @@ def _card(career, player, my_matches, bat_all, bowl_all) -> dict:
     ach = kept(career, ("achievements",), lambda: PD.achievements(career))
     mine = ach[ach.player == player]
     grouped = mine.groupby("badge", sort=False).agg(times=("badge", "size"), detail=("detail", lambda x: " · ".join(map(str, x))))
-    return dict(matches=len(my_matches), sections=int(my_matches.section.nunique()), runs=int(allb.runs.sum()),
+    return dict(job=WF.jobs(career).get(player, "both"), matches=len(my_matches), sections=int(my_matches.section.nunique()), runs=int(allb.runs.sum()),
                 best_score=f"{int(hs.runs.iloc[0])}{'' if hs.out.iloc[0] else '*'}" if len(hs) else "–",
                 wickets=int(allw.wickets.sum()),
                 best_bowling=f"{int(bb.wickets.iloc[0])}/{int(bb.runs.iloc[0])}" if len(bb) else "–",
@@ -1774,8 +1781,10 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
 
 
 # ------------------------------------------------------------------ story
-def _impact(mi: pd.DataFrame, player: str, kind: str) -> dict | None:
-    """Match impact in every match (`mi`: every player's impact in these matches, each worked out in its own format)."""
+def _impact(mi: pd.DataFrame, player: str, kind: str, job: str = "both") -> dict | None:
+    """Match impact in every match (`mi`: every player's impact in these matches, each worked out in its own format). `job`: what
+    they're in a side for, so what they did is said in their own terms (ccstats/whatfor.py)."""
+    did = lambda r: WF.did(job, r.runs, r.wickets, kind if kind in WF.BIG else "one", wkts="wkt")   # noqa: E731
     mine = mi[mi.player == player].sort_values("date")
     if mine.empty:
         return None
@@ -1786,11 +1795,11 @@ def _impact(mi: pd.DataFrame, player: str, kind: str) -> dict | None:
     rank = int((per > mine.impact.mean()).sum()) + 1
     return dict(
         rows=[dict(label=f"v {r.opponent} · {r.date:%d %b %Y}", value=round(float(r.impact)), won=bool(r.won), id=r.match_id,
-                   note=f"{counted(r.runs, 'run')}, {count(r.wickets, 'wkt')}") for r in mine.itertuples()],
+                   note=did(r)) for r in mine.itertuples()],
         shows=f"Average {mine.impact.mean():.0f} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
-              f"Best: {best.impact:.0f} v {best.opponent} ({counted(best.runs, 'run')}, {count(best.wickets, 'wkt')}). Green bars are wins.",
+              f"Best: {best.impact:.0f} v {best.opponent} ({did(best)}). Green bars are wins.",
         is_="Their match impact in every match here, oldest first (green: a win).", best_label="Best match",
-        best=f"{best.impact:.0f} v {best.opponent}, {best.date:%d %b %Y} ({counted(best.runs, 'run')}, {count(best.wickets, 'wkt')})",
+        best=f"{best.impact:.0f} v {best.opponent}, {best.date:%d %b %Y} ({did(best)})",
         best_id=str(best.match_id),
         for_="Puts batting and bowling on one scale: runs, plus each wicket worth the competition's runs per wicket"
              + (", with scoring speed and economy counted in white-ball cricket." if kind != "multi" else ".")
@@ -1801,6 +1810,11 @@ def _rank(career, section, player) -> dict | None:
     rk = kept(career, ("rank_by_season", section, player), lambda: PD.rank_by_season(career, section, player))
     if rk.empty:
         return None
+    # a bowler is ranked on wickets alone and a batter on runs alone (the owner's rule of 23 December: ccstats/whatfor.py)
+    job = WF.jobs(career, section).get(player, "both")
+    other = "runs_rank" if job == "bowl" else "wickets_rank" if job == "bat" else ""
+    if other and rk[{"runs_rank": "wickets_rank", "wickets_rank": "runs_rank"}[other]].notna().any():
+        rk = rk.assign(**{other: np.nan})
     # the latest season they played (not a later one they sat out), and their best rank for each job, best first:
     # a bowler's peak is a wickets rank, not where their few runs put them
     played = rk[rk.runs_rank.notna() | rk.wickets_rank.notna()]
@@ -1813,7 +1827,7 @@ def _rank(career, section, player) -> dict | None:
     peaks = sorted((rk[col].min(), f"{ordinal(rk[col].min())} for {word} ({rk.season[rk[col].idxmin()]})")
                    for col, word in (("runs_rank", "runs"), ("wickets_rank", "wickets")) if rk[col].notna().any())
     return dict(rows=SG.rows(rk, ["season", "runs_rank", "runs_of", "wickets_rank", "wickets_of"]),
-                is_="Where they finished each season here, for runs and for wickets (1 is the top).",
+                is_="Where they finished each season here, for " + {"bat": "runs", "bowl": "wickets"}.get(job, "runs and for wickets") + " (1 is the top).",
                 best_label="Best finish", best="; ".join(t for _, t in peaks) if peaks else "", empty=not peaks,
                 shows=(f"In {r0.season}: " + (", ".join(bits) or "no runs or wickets") + "."
                        + (f" Best: {'; '.join(t for _, t in peaks)}." if peaks else "")),
@@ -1831,29 +1845,33 @@ def _milestones(career, section, season, ids, player) -> dict:
 
 def _fires(career, section, season, ids, player) -> dict:
     wb, ww = kept_ids(career, ("win_when", section, season), ids, lambda: PL.win_when(career, ids, 1), "ccstats.players")
-    rows = []
-    for d, label in ((wb, f"{wb.attrs.get('big', 50)}+ with the bat"), (ww, f"{ww.attrs.get('haul', 3)}+ wickets")):
+    rows, job = [], WF.jobs(career, section).get(player, "both")
+    for d, label in ((wb, f"{wb.attrs.get('big', 50)}+ with the bat"),) * (job != "bowl") + ((ww, f"{ww.attrs.get('haul', 3)}+ wickets"),) * (job != "bat"):
         r = d[d.player == player]
         if len(r):
             r = r.iloc[0]
             rows.append(dict(label=label, times=int(r.times), when=fmt(r.pct_when, 0) + "%", other=fmt(r.pct_other, 0) + "%"))
-    return dict(rows=rows, none=f"No {wb.attrs.get('big', 50)}+ scores or {ww.attrs.get('haul', 3)}-wicket hauls here yet.")
+    no = {"bat": f"No {wb.attrs.get('big', 50)}+ scores", "bowl": f"No {ww.attrs.get('haul', 3)}-wicket hauls"}.get(job, f"No {wb.attrs.get('big', 50)}+ scores or {ww.attrs.get('haul', 3)}-wicket hauls")
+    return dict(rows=rows, none=f"{no} here yet.")
 
 
 def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFrame | None = None) -> dict:
     """`mi`: every player's match impact here, given when several formats are counted together (each its own)."""
     out: dict = {}
+    # (what they're in a side for: a bowler's story is told in wickets, a batter's in runs, an all-rounder's in both)
+    job = WF.jobs(career, section if mi is None else None).get(player, "both")
     if mi is None:
         mi = kept_ids(career, ("impact", section, season), ids, lambda: PD.match_impact(career, ids), "ccstats.playerdeep")
-        out["impact"] = _impact(mi, player, mi.attrs["kind"])
+        out["impact"] = _impact(mi, player, mi.attrs["kind"], job)
     else:
-        out["impact"] = _impact(mi, player, "several")
+        out["impact"] = _impact(mi, player, "several", job)
     out["rank"] = _rank(career, section, player)
     out["milestones"] = _milestones(career, section, season, ids, player)
     ach = kept(career, ("achievements",), lambda: PD.achievements(career))
     ma = ach[(ach.player == player) & ach.match_id.isin(set(ids))]
-    out["badges"] = [dict(badge=r.badge, detail=r.detail, id=r.match_id, date=SG.clean(r.date)) for r in ma.itertuples()]
+    out["badges"] = [dict(badge=r.badge, detail=r.detail, id=r.match_id, date=SG.clean(r.date)) for r in ma.itertuples() if job != "bowl" or r.badge != "Pair"]
     fi = kept(career, ("firsts", player), lambda: PL.firsts(career, player))
+    fi = fi[~fi.what.isin({"bowl": ["First run"], "bat": ["First wicket"]}.get(job, []))]
     out["firsts"] = [dict(date=SG.clean(r.date), what=r.what, detail=r.detail, id=r.match_id, against=r.against) for r in fi.itertuples()]
     out["fires"] = _fires(career, section, season, ids, player)
     q = kept_ids(career, ("quirks", section, season), ids, lambda: PL.quirks(career, ids), "ccstats.players")
@@ -1862,6 +1880,8 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     nine, pairs, nots = (q[k][q[k].player == player] for k in ("nineties", "pairs", "not_outs"))
     share, ah = cp[cp.player == player], ah[ah.player == player]
     lines = []
+    if job == "bowl":           # (the odd ones are all about batting: not a bowler's story)
+        nine, pairs, nots, share, ah = (d[:0] for d in (nine, pairs, nots, share, ah))
     if len(nine):
         lines.append(f"😬 Out in the nineties {count(nine.times.iloc[0], 'time')}: {nine.scores.iloc[0]}.")
     if len(pairs):
@@ -1873,11 +1893,12 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     if len(ah):
         lines.append(f"💯➡️ After a hundred: {ah.next_scores.iloc[0]} (average {fmt(ah.next_avg.iloc[0])} against {fmt(ah.average.iloc[0])} overall).")
     out["quirks"] = lines
-    out["compare"] = _compare(career, player, section, my_matches)
+    out["compare"] = _compare(career, player, section, my_matches, job)
     return out
 
 
-def _compare(career, player, section, my_matches) -> dict | None:
+def _compare(career, player, section, my_matches, job: str = "both") -> dict | None:
+    """Two seasons side by side, at what they're in a side for (`job`)."""
     seasons = sorted(my_matches[my_matches.section == section].season.unique(), reverse=True)
     if len(seasons) < 2:
         return None
@@ -1887,11 +1908,11 @@ def _compare(career, player, section, my_matches) -> dict | None:
     per: dict = {s: {} for s in seasons}
     for s in seasons:
         for col, dec, better in (("Mat", 0, None), ("Inns", 0, None), ("Runs", 0, "high"), ("Avg", 2, "high"),
-                                 ("SR", 1, "high"), ("100", 0, "high"), ("50", 0, "high")):
+                                 ("SR", 1, "high"), ("100", 0, "high"), ("50", 0, "high")) if job != "bowl" else (("Mat", 0, None),):
             v = br[col].get(s, np.nan) if col in br else np.nan
             v = float(v) if pd.notna(v) else None
-            per[s][f"Batting {col}"] = dict(v=v, text=fmt(v, dec) if v is not None else "–", better=better)
-        if len(wr):
+            per[s][f"Batting {col}" if job != "bowl" else "Matches"] = dict(v=v, text=fmt(v, dec) if v is not None else "–", better=better)
+        if len(wr) and job != "bat":
             for col, dec, better in (("Wkts", 0, "high"), ("Avg", 2, "low"), ("Econ", 2, "low"), ("SR", 1, "low")):
                 v = wr[col].get(s, np.nan) if col in wr else np.nan
                 v = float(v) if pd.notna(v) else None

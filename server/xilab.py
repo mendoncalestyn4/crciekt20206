@@ -22,7 +22,6 @@ from .cache import kept
 
 VENUES = {"home": "At home", "away": "Away", "neutral": "On a neutral ground"}
 STARTS = {"last": "Your last eleven", "suggested": "The suggested eleven", "best": "The strongest eleven"}
-OUTSIDE = 40                # the best of the players who could come in, looked at for the swaps
 LEAST = 0.05                # points of chance under which a swap isn't worth naming
 JOBS = {"bat": "bats", "bowl": "bowls", "both": "bats and bowls"}
 
@@ -37,21 +36,19 @@ def squad(career, section: str, team: str) -> list[str]:
     return list(KN.pool(career, section, team)[0])
 
 
-def outside(career, section: str, team: str, bk: dict) -> list[str]:
-    """The best who could come in, by what to expect of them here: the ones the Scouting page says can be picked (still
-    playing, and allowed to), with enough cricket behind them."""
-    rows, u = bk["rows"], bk["u"]
-    job = {p: KN.job_of(u, rows[p]) for p in KN.pool(career, section, team)[1]}
-    # the best of each kind, the batters all set against the same place in the order (one who bats well for a no. 9 isn't a no. 5)
-    worth = {"bat": lambda r: WO.batting_worth(u, r, 4), "bowl": lambda r: r.bowl_all, "both": lambda r: WO.batting_worth(u, r, 6) + r.bowl_all}
-    return [p for j in worth for p in sorted((x for x in job if job[x] == j), key=lambda x: (-worth[j](rows[x]), x))[:OUTSIDE // 2]]
+def outside(career, section: str, team: str) -> list[str]:
+    """Who could come in from outside: everybody the Scouting page says can be picked (still playing, and allowed to), with
+    enough cricket behind them: the very players Knocking on the door looks at, so the two always give the same answer."""
+    return list(KN.pool(career, section, team)[1])
 
 
 def _who(career, bk: dict, p: str, team: str) -> dict:
-    """A player as the lab lists them: their side, what to expect here, what it rests on, and what they're worth a match at
+    """A player as the lab lists them: their side (this one's own, whatever league they played in last), what to expect here, what it rests on, and what they're worth a match at
     what they're in a side for (`bat` and `bowl` in runs, None for a bowler's batting or a batter's bowling)."""
     r, u = bk["rows"].get(p), bk["u"]
     side = _sides(career)
+    if p in KN.pool(career, bk["section"], team)[0]:
+        side = {p: team}
     if r is None:
         return dict(player=p, side=str(side.get(p, "")), job="bat", expect="nothing to go by: the usual player in that place", games=0, other=0, new=True, worth=0.0, bat=0.0, bowl=None)
     job = KN.job_of(u, r)
@@ -68,8 +65,9 @@ def rests(w: dict) -> str:
 
 def _most(rows: list[dict]) -> str:
     """The one worth most, in their own terms: "N Devi, saves 3.0 runs a match"."""
-    top = max(rows, key=lambda r: r["worth"])
-    return f"{top['player']}, {R9.worth_said(top['job'], top['bat'], top['bowl'])} a match" if top["worth"] >= 0.05 else "nobody more than a usual player"
+    own = lambda r: r["bowl"] if r["job"] == "bowl" else r["bat"] if r["job"] == "bat" else r["worth"]   # noqa: E731
+    top = max(rows, key=own)
+    return f"{top['player']}, {R9.worth_said(top['job'], top['bat'], top['bowl'])} a match" if own(top) >= 0.05 else "nobody more than a usual player"
 
 
 def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
@@ -87,7 +85,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
     opp = q.get("opp", "") if q.get("opp", "") in others else (here.away.iloc[-1] if here.home.iloc[-1] == team else here.home.iloc[-1])
     venue = q.get("at", "") if q.get("at", "") in VENUES else "neutral" if bool(m[m.section == section].neutral.all()) else "home"
     squad_ = squad(career, section, team)
-    out_ = kept(career, ("lab_outside", section, team), lambda: outside(career, section, team, bk))
+    out_ = outside(career, section, team)
     start = q.get("start", "") if q.get("start", "") in STARTS else "last"
     asked = list(dict.fromkeys(x for x in str(q.get("xi", "")).split("|") if x))
     side_of = _sides(career)
@@ -126,7 +124,8 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
             swaps.append(dict(w, out=c["player"], runs=r["gain"], bat=r["bat"], bowl=r["bowl"], points=points(r["gain"]), rests=rests(w), inside=r["player"] in squad_))
     add = []
     if not full:       # fewer than eleven picked: who would help most in the empty places
-        add = sorted(({**_who(career, bk, x, team), "runs": WO.eleven(bk, xi + [x])["strength"] - base, "inside": x in squad_} for x in pool), key=lambda x: (-x["runs"], x["player"]))[:8]
+        best = sorted(((sum(v) - base, x) for x, v in WO.with_each(bk, xi, pool).items()), key=lambda x: (-x[0], x[1]))[:8]
+        add = [{**_who(career, bk, x, team), "runs": v, "inside": x in squad_} for v, x in best]
         for x in add:
             x["rests"], x["points"] = rests(x), points(x["runs"])
     n_bowl = st["mine"]["bowlers"]

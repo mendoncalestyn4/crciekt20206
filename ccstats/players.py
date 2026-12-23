@@ -877,10 +877,11 @@ def bowling_plan(career, ids, team: str, min_balls: int = 30) -> pd.DataFrame:
     return d
 
 
-def knocking(career, ids, team: str, share: float = 0.4) -> pd.DataFrame:
+def knocking(career, ids, team: str, share: float = 0.4, job=None) -> pd.DataFrame:
     """Players who played under `share` of the team's games here but did well
     when they did: runs per innings or wickets per innings above the team's
-    regulars' (more games) median."""
+    regulars' (more games) median. `job`: a player's name to "bat", "bowl" or "both", what they're in a side for: a bowler is
+    here on wickets alone and a batter on runs alone (the owner, 23 December: "the bowlers get bowlers stats only")."""
     tm = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))]
     n = len(tm)
     if not n:
@@ -898,8 +899,8 @@ def knocking(career, ids, team: str, share: float = 0.4) -> pd.DataFrame:
     for p, k in games.items():
         if k >= n * share:
             continue
-        why = []
-        r, wk = rpi.get(p, np.nan), wpi.get(p, np.nan)
+        why, does = [], job(p) if job else "both"
+        r, wk = rpi.get(p, np.nan) if does != "bowl" else np.nan, wpi.get(p, np.nan) if does != "bat" else np.nan
         if np.isfinite(r) and np.isfinite(bar_r) and r > bar_r and b[(b.player == p) & b.did_bat].shape[0] >= 1:
             why.append(f"{r:.1f} runs an innings (regulars {bar_r:.1f})")
         if np.isfinite(wk) and np.isfinite(bar_w) and wk > bar_w:
