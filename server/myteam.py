@@ -279,10 +279,10 @@ def form_lines(fs: list[dict]) -> dict | None:
     n = SG.FORM_GAMES
     # (said as the matches went, then the share: "3 won, 1 lost, 1 drawn of the last 5" is 75%, wins against defeats)
     tops = [f for f in fs if now.get(f["section"]) == top] if top is not None else []
-    best = (f"no format has a win or a defeat in {n} matches yet" if not tops else
+    best = (f"no format has a win or a defeat in {counted(n, 'match')} yet" if not tops else
             f"{tops[0]['section']}: {SG.said_record(tops[0]['results'][-n:])} in the last {n} ({top}%)" if len(tops) == 1 else
             f"{SG.listed([f['section'] for f in tops])}, each on {top}%")
-    return SG.lines(f"Each format's last {n} matches as a battery: a win fills a cell, a draw half fills it, a defeat leaves it "
+    return SG.lines(f"Each format's last {counted(n, 'match')} as a battery: a win fills a cell, a draw half fills it, a defeat leaves it "
                     "empty; the % is the share won of those with a winner.", best, "Shows at a glance how each format is going, and whether it's getting better or worse.",
                     "Best form now") if fs else None
 
@@ -449,7 +449,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
                 continue
             e = found[-1]
             best = min(r["rank"] for r in e["ranks"])
-            got.append(dict(text=(f"🏆 {poss(team)} {e['name'].removeprefix('the ')} in {s}: {len(e['seasons'])} seasons in a "
+            got.append(dict(text=(f"🏆 {poss(team)} {e['name'].removeprefix('the ')} in {s}: {counted(len(e['seasons']), 'season')} in a "
                                   f"row near the top of the team ratings (best {ordinal(best)}), won {e['won']} of {e['matches']}."),
                             link=f"/teams/{quote(team)}?section={quote(s)}&tab=Eras"))
         out["more_eras"] = got[1:]
@@ -684,7 +684,7 @@ def _recalls(career, team: str, section: str, n: int = 8) -> list[dict]:
         games = f"{r.back_games} game{'s' if r.back_games != 1 else ''}"
         parts, verdicts = [], []
         if batted:
-            parts.append(f"{r.back_runs} runs at {avg(r.back_runs, r.back_outs)} (usual {avg(r.usual_runs, r.usual_outs)})")
+            parts.append(f"{counted(r.back_runs, 'run')} at {avg(r.back_runs, r.back_outs)} (usual {avg(r.usual_runs, r.usual_outs)})")
             verdicts.append(bool(r.back_outs and r.usual_outs and r.back_runs / r.back_outs >= r.usual_runs / r.usual_outs)
                             or (not r.back_outs and r.back_runs > 0))
         if bowled:

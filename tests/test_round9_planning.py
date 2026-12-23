@@ -307,10 +307,33 @@ def test_the_bowling_plan_can_be_bowled(two, sec, team):
             assert {d["order"][0], d["order"][1]} == set(names[:2])                 # the new-ball pair starts
         for b in d["bowlers"]:
             assert b["balls"] == d["order"].count(b["player"]) * 6
+    # (never more than ten wickets: an attack that would take more has them all out sooner)
+    part = min(1.0, 10 / sum(bk["rows"][b["player"]].wpb * b["balls"] for b in d["bowlers"])) if d["kind"] != "multi" else 1.0
     for b in d["bowlers"]:
         r = bk["rows"][b["player"]]
-        assert b["runs"] == pytest.approx(r.bowl_rpb * b["balls"]) and b["wickets"] == pytest.approx(r.wpb * b["balls"])
+        assert b["runs"] == pytest.approx(r.bowl_rpb * b["balls"] * part) and b["wickets"] == pytest.approx(r.wpb * b["balls"] * part)
+    assert d["wickets"] <= 10
     assert d["runs"] == pytest.approx(sum(b["runs"] for b in d["bowlers"])) and d["balls"] == sum(b["balls"] for b in d["bowlers"])
+
+
+@pytest.mark.parametrize("name", ["9_sep_2026-eng_v_pak_3rd_tst.txt", "16_may_2026-ban_v_pak_2nd_tst.txt", "10_jul_2026-wrc_v_glc_blast_-_s.txt"])
+def test_a_bowling_plan_never_takes_more_than_ten_wickets(name):
+    """24 December, a career of one match: "About 249 for 11 for an innings". An attack that would take more than ten has them all out sooner: fewer overs in
+    a multi-day match, and the runs until then."""
+    from serverkit import FIXTURES
+    f = next(p for p in FIXTURES if p.name == name)
+    c = Career.build("one", [(f.name, f.read_bytes())])
+    m = c.matches.iloc[0]
+    for team in (m.home, m.away):
+        d = BP.plan(c, m.section, team)
+        if d["none"]:
+            continue
+        rows = W.book(c, m.section)["rows"]
+        all_ = sum(rows[b["player"]].wpb * b["balls"] for b in d["bowlers"])
+        assert d["wickets"] <= 10 and d["wickets"] == pytest.approx(sum(b["wickets"] for b in d["bowlers"])), (team, d["wickets"])
+        assert d["runs"] == pytest.approx(sum(b["runs"] for b in d["bowlers"])) and all(b["balls"] % 6 == 0 and b["overs"] == b["balls"] / 6 for b in d["bowlers"])
+        if d["kind"] == "multi":
+            assert all_ <= 11.5, "the overs are cut to about as many as ten wickets take"
 
 
 def test_the_over_by_over_orders_are_full_spells_with_nobody_twice_running():

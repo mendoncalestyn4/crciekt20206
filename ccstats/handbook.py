@@ -135,7 +135,7 @@ def _bowl_out(career, section: str) -> dict:
     a, b, c = (int(round(q.quantile(x))) for x in (0.5, 0.75, 0.9))
     # (as sure as the middle one is steady: how far it can be out, as a share of itself)
     off = 1.25 * q.std() / sqrt(len(q)) * 1.96 / a
-    return _rule("bowl out", title, f"Half the sides bowled out in the last innings were gone within {a} overs, three in four within {b}, nine in ten within {c}."
+    return _rule("bowl out", title, f"Half the sides bowled out in the last innings were gone within {counted(a, 'over')}, three in four within {b}, nine in ten within {c}."
                  + _where(own, section), len(q), "very sure" if off < 0.08 else "fairly sure" if off < 0.16 else "a hint", "last innings", why=why, tab="Chase calculator")
 
 
@@ -276,7 +276,7 @@ def _stands(career, ids, section: str) -> dict:
     top, n = s[s.k <= 6], int((career.innings[career.innings.match_id.isin(set(ids))].balls > 0).sum())
     off = 196 * float(top.runs.std()) / sqrt(max(top.broken.sum(), 1)) / max(top.runs.sum() / max(top.broken.sum(), 1), 1)
     left = lambda d: int(round(sum(adds[d:])))   # noqa: E731
-    return _rule("wicket", title, f"One of the first six wickets is worth about {sum(adds[:6]) / 6:.0f} runs, one of the last four about {sum(adds[6:]) / 4:.0f}. "
+    return _rule("wicket", title, f"One of the first six wickets is worth about {counted(sum(adds[:6]) / 6, 'run')}, one of the last four about {sum(adds[6:]) / 4:.0f}. "
                  f"With five down a side usually has about {left(5)} more in it.", n, "very sure" if off <= 6 else "fairly sure" if off <= 12 else "a hint", "innings",
                  [[f"{d} down", left(d)] for d in (0, 2, 4, 5, 6, 8)], ["Wickets", "Runs still to come"], why=why)
 

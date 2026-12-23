@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from . import realluck as RL
-from .stats import KIND, often, series_winners
+from .stats import KIND, counted, often, series_winners
 
 VENUES = ("home", "away", "neutral")
 FLIP = {"home": "away", "away": "home", "neutral": "neutral"}
@@ -713,7 +713,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         g = t.get("ground", {})
         tip = ""
         if followed and res == "lost":
-            tip = (f"The call leaned {abs(t['lean']):.0f} points toward {'batting' if t['call'] == 'bat' else 'bowling'} first "
+            tip = (f"The call leaned {counted(abs(t['lean']), 'point')} toward {'batting' if t['call'] == 'bat' else 'bowling'} first "
                    f"(your record, theirs" + (f", and these grounds, where batting first won {g['pct']:.0f}% of {g['played']}"
                                               if g.get("pct") is not None else "") + "). One loss doesn't overturn it; "
                    "if the toss call keeps failing (How your plans have gone, in Opponent preview), go the other way.")

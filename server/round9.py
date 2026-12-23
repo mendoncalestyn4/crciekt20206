@@ -271,7 +271,7 @@ def xray(career, team: str, section, seasons: list[str] | None = None) -> dict:
                       f"Weakest: {low(w['job'])}, {ordinal(w['place'])} of {w['of']}. Strongest: {low(b['job'])}, {ordinal(b['place'])} of {b['of']}.")
     out["white"] = white
     first = d[(d.job == b["job"])].iloc[0]
-    out.update(SG.lines(f"Every job in {poss(team)} side among the {int(w['of'])} sides with enough matches in {section} {SG.listed(sorted(use))}: what each is worth in {'% of the runs a side makes in a match, each competition against its own usual side' if several else 'runs a match'}, the best on the right.",
+    out.update(SG.lines(f"Every job in {poss(team)} side among the {counted(w['of'], 'side')} with enough matches in {section} {SG.listed(sorted(use))}: what each is worth in {'% of the runs a side makes in a match, each competition against its own usual side' if several else 'runs a match'}, the best on the right.",
                         f"{b['job']}, {ordinal(b['place'])} of {b['of']}" + ("" if b["place"] == 1 else f" (the best: {first.team})"),
                         "Shows which job needs a new player, and not only whether it's the batting or the bowling.", best_label="Strongest job"))
     return out
@@ -299,7 +299,7 @@ def stretches(career, ids, ticked: list[str], n: int | None, team: str, top: int
         x = d.head(top)
         for r in x.itertuples():
             line = (f"{counted(r.runs, 'run')}, out {counted(r.outs, 'time')}, strike rate {r.strike_rate:.0f}" if side == "bat" else
-                    f"{counted(r.wickets, 'wicket')} for {r.runs:,} runs, economy {r.economy:.2f}")
+                    f"{counted(r.wickets, 'wicket')} for {counted(r.runs, 'run')}, economy {r.economy:.2f}")
             part["rows"].append(dict(place=int(r.rank), player=r.player, team=r.team, average=round(float(r.average), 1), line=line, mine=r.team in set(mine),
                                      start=f"{r.start:%Y-%m-%d}", end=f"{r.end:%Y-%m-%d}", when=f"{_month(r.start)} – {_month(r.end)}", first_id=str(r.first_id), last_id=str(r.last_id)))
         t = d.iloc[0]
@@ -326,7 +326,7 @@ def own_stretch(career, section: str, player: str, side: str, ids=None) -> dict 
             r = x.iloc[0]
             what = (f"averaged {r.average:.1f}" + (f" at a strike rate of {r.strike_rate:.0f}" if kind == "t20" else "") if side == "bat" else
                     f"{counted(r.wickets, 'wicket')} at {r.average:.1f}")
-            place = "the best anybody has had" if r["rank"] == 1 else f"the {ordinal(r['rank'])} best of {len(d):,} players"
+            place = "the best anybody has had" if r["rank"] == 1 else f"the {ordinal(r['rank'])} best of {counted(len(d), 'player')}"
             return dict(text=f"Best stretch: {what} over {n} innings, {_month(r.start)} to {_month(r.end)}: {place} in {section}.", n=n, place=int(r["rank"]), of=len(d),
                         first_id=str(r.first_id), last_id=str(r.last_id), start=f"{r.start:%Y-%m-%d}", end=f"{r.end:%Y-%m-%d}")
     return None
@@ -490,11 +490,11 @@ def chase_time(career, section: str, target: int, now: int, down: int, left: int
     out["bars"] = [dict(left=v, win=x["win"], draw=x["draw"], lose=x["lose"], on=v == left) for v in sorted(steps + [left]) for x in (TL.chase(md, need, down, v),)]
     top = max(out["bars"], key=lambda b: b["draw"])
     out.update(SG.lines(f"The same chase with fewer or more overs left: {need} to get, {counted(10 - down, 'wicket')} in hand.",
-                        f"{top['left']} overs left: {_pct(top['draw'])} drawn" if top["draw"] >= 5 else "the draw hardly comes into it with this much time",
+                        f"{counted(top['left'], 'over')} left: {_pct(top['draw'])} drawn" if top["draw"] >= 5 else "the draw hardly comes into it with this much time",
                         "Shows whether to go for the target or bat out time, and how much time to leave them when you declare.", best_label="Drawn most often"))
     whose = (f"the {counted(md['own'], 'last innings', 'last innings')} in {section}" + (f", and a little from the other {md['n'] - md['own']:,} in multi-day cricket" if md["n"] > md["own"] else "")
              if md["own"] else f"the {counted(md['n'], 'last innings', 'last innings')} in all your multi-day cricket ({section} has none yet)")
-    out["note"] = (f"Learnt from {whose}: how often the wickets in hand and the overs left were enough for what was needed. A match here lasts about {longest} overs; the overs left are what remains of them. "
+    out["note"] = (f"Learnt from {whose}: how often the wickets in hand and the overs left were enough for what was needed. A match here lasts about {counted(longest, 'over')}; the overs left are what remains of them. "
                    "The scorecards don't print when each run came, so an innings is taken to have gone at a steady rate between its wickets. Matches cut by rain are left out.")
     return out
 
@@ -514,9 +514,9 @@ def pairs(career, ids, section: str, team: str) -> dict:
     t = top.iloc[0]
     return dict(rows=rows, none="", **SG.lines(
         f"The stand to expect from every two of {poss(team)} batters as the side is now: the usual stand for the wicket they'd bat together, and what each of the two usually adds; the furthest above the usual first.",
-        f"{t.pair}, {t.expect:.0f} runs for the {ordinal(int(t.wicket))} wicket (usual {t.usual:.0f})", "Picks the two best batters for the job, not a pair that got lucky once.", best_label="Best together"),
+        f"{t.pair}, {counted(t.expect, 'run')} for the {ordinal(int(t.wicket))} wicket (usual {t.usual:.0f})", "Picks the two best batters for the job, not a pair that got lucky once.", best_label="Best together"),
         note=("How much a pair's own record counts is worked out from every pair here: " + (
-            f"pairs in {section} differ by only about {d.attrs['differ']:.0f} runs a stand beyond what their two batters add with anybody, so a long record together counts a little and a short one hardly at all."
+            f"pairs in {section} differ by only about {counted(d.attrs['differ'], 'run')} a stand beyond what their two batters add with anybody, so a long record together counts a little and a short one hardly at all."
             if d.attrs["differ"] >= 0.5 else f"pairs in {section} don't differ beyond what their two batters add with anybody, so their record together adds nothing to this."
             if d.attrs["judged"] >= SN.MIN_PAIRS else f"{section} has too few pairs with a long record to say yet, so only the two batters count.")))
 
@@ -528,14 +528,14 @@ def bowling_plan(career, section: str, team: str) -> dict:
         return dict(none=d["none"])
     unit = "five balls" if d["unit"] != "over" else "over"
     hundred = d["unit"] != "over"
-    rows = [dict(player=b["player"], job=b["job"], overs=f"{b['balls']} balls" if hundred else counted(b["overs"], "over"), runs=round(b["runs"]), wickets=round(b["wickets"], 1), economy=b["economy"], average=b["average"], new=b["new"], spells=b["spells"])
+    rows = [dict(player=b["player"], job=b["job"], overs=counted(b["balls"], "ball") if hundred else counted(b["overs"], "over"), runs=round(b["runs"]), wickets=round(b["wickets"], 1), economy=b["economy"], average=b["average"], new=b["new"], spells=b["spells"])
             for b in d["bowlers"]]
     multi = d["kind"] == "multi"
     word = "an innings" if multi else "the innings"
     total = f"{d['runs']:.0f} for {d['wickets']:.0f}"
     vs = d["runs"] - d["usual"]
     return dict(none="", kind=d["kind"], rows=rows, order=d["order"], unit=unit, total=total, runs=round(d["runs"]), usual=round(d["usual"]), others=d["others"], short=d["short"],
-                verdict=f"About {total} for {word}, " + (f"{abs(vs):.0f} runs {'fewer' if vs < 0 else 'more'} than a usual attack gives away here." if abs(vs) >= 1 else "the same as a usual attack gives away here."),
+                verdict=f"About {total} for {word}, " + (f"{counted(abs(vs), 'run')} {'fewer' if vs < 0 else 'more'} than a usual attack gives away here." if abs(vs) >= 1 else "the same as a usual attack gives away here."),
                 **SG.lines(f"Who bowls when, for {team} as the side is now" + (": one box for every over" if not multi and not hundred else ": one box for every five balls" if hundred else "") + ".",
                            f"{min(rows, key=lambda r: r['economy'])['player']}, {min(r['economy'] for r in rows):.2f} an over to expect", "A plan you can copy straight into the game.", best_label="Cheapest"),
                 note=("The five best bowlers of the side as it is now, by what to expect of each (their record here, pulled towards the usual while it's short). The new ball goes to the two who usually take it; "

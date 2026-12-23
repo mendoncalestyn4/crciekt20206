@@ -205,7 +205,7 @@ def _carried(career, ids, ticked, season) -> dict:
         t0 = top.iloc[0]
         where = _where(career, ticked, season)
         out["share"] = dict(rows=[dict(label=r.player, value=round(float(r.share), 2), text=f"{r.share:.1f}%",
-                                       note=f"{r.runs} of {num(r.team_runs)} runs in {r.innings} innings · {r.team}") for r in top.itertuples()],
+                                       note=f"{r.runs} of {counted(r.team_runs, 'run')} in {r.innings} innings · {r.team}") for r in top.itertuples()],
                             **SG.lines(f"Each batter's share of their team's runs in the innings they batted in {where} (5+ innings).",
                                        f"{t0.player}, {t0.share:.1f}% of {poss(t0.team)} runs ({t0.runs} of {t0.team_runs}); an "
                                        "even share across 11 batters would be about 9%",

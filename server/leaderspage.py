@@ -435,11 +435,10 @@ def _still_to_come(career, ticked, season, ups: dict) -> dict:
                                f"record: {r.record_holder or '–'}") for r in p.itertuples()],
                     **SG.lines(f"Each player's projected {what} for {ticked[0]} {cur}, against the season record (the "
                                "dashed line).",
-                               f"{p0.player}, on course for {num(int(p0.projected))} (now {num(int(p0.so_far))} in {int(p0.matches)} "
-                               "matches)" + (f", {signed_pct((p0.projected - rec) / rec * 100)} on the record of {num(int(rec))}"
+                               f"{p0.player}, on course for {num(int(p0.projected))} (now {num(int(p0.so_far))} in {counted(p0.matches, 'match')})" + (f", {signed_pct((p0.projected - rec) / rec * 100)} on the record of {num(int(rec))}"
                                              if rec == rec and rec else ""),
                                f"Who could break the season {what} record if they keep this up.", best_label="On course for most")))
-            out["pace"] = dict(title=f"On pace for · {ticked[0]} {cur}" + (f" is under way ({now} of about {full} matches played)" if full else ""),
+            out["pace"] = dict(title=f"On pace for · {ticked[0]} {cur}" + (f" is under way ({now} of about {counted(full, 'match')} played)" if full else ""),
                                parts=parts, note="Projected: what they have so far, and what to expect of them in the matches their team still has: "
                                                  "their rate this season with their own usual mixed in. " + (
                                                      f"Matches still to come: {SG.listed(sorted(by_plan))} by your schedule, the others as many as last season. " if len(by_plan) else

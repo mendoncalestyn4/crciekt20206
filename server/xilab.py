@@ -135,7 +135,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
     if not set(asked) & keep:
         warn.append("Nobody here has kept wicket.")
     if n_bowl < bk["u"]["main"]:
-        warn.append((f"Only {counted(n_bowl, 'regular bowler')}" if n_bowl else "No regular bowler") + f": part-timers would have to bowl the rest, and that's counted (it costs {abs(st['mine']['short']):.0f} runs a match).")
+        warn.append((f"Only {counted(n_bowl, 'regular bowler')}" if n_bowl else "No regular bowler") + f": part-timers would have to bowl the rest, and that's counted (it costs {counted(abs(st['mine']['short']), 'run')} a match).")
     their = [dict(_who(career, bk, r["player"], opp), slot=r["slot"], bat=r["bat"], bowl=r["bowl"], worth=r["worth"], points=-points(r["worth"])) for r in st["theirs"]["rows"]]
     t = kept(career, ("lab_tested", section), lambda: WO.tested(career, section))
     word = as_word(section)

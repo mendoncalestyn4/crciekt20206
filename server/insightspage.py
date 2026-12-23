@@ -175,7 +175,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
                           + f"Won {r['won']} of {r['decided']} ({band}){few}.{left}"))
     out["sides"] = sides
     out["sides_note"] = ("Built from matches whose first-innings score was close to the one you typed "
-                         f"(within {sc.get('band', 0)} runs either way)."
+                         f"(within {counted(sc.get('band', 0), 'run')} either way)."
                          + (" Multi-day games can be drawn, so each side shows won-drawn-lost." if multi else
                             " Ties and no-results are left out, so the two sides add up to 100%."))
     # win % batting first, band by band (highest at the top)
@@ -199,7 +199,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
     top = bands.iloc[-1]
     best = best[0].upper() + best[1:] + f". The highest band, {top.band}, won {top.win_pct:.0f}% ({top.won} of {top.matches})."
     out["bands"] = dict(rows=rows, size=size, **SG.lines(
-        f"Win % for the side batting first in {where}, for each band of {size} runs of its {what}, highest at the top.",
+        f"Win % for the side batting first in {where}, for each band of {counted(size, 'run')} of its {what}, highest at the top.",
         best, "Tells you what a winning score looks like here, so you know when you have enough and when to keep pushing. "
               "Hover a bar for how many matches it rests on (one or two matches is a small sample)."
               + (" In multi-day cricket many matches are drawn, so the win % stays lower." if multi else ""),
@@ -408,7 +408,7 @@ def _chase(career, sec, target, now, down, left=None) -> dict:
         [dict(k="Defenders win", v=pct(c["lose"]))]
     lo, hi = c["wickets_used"]
     wtxt = f"{lo} down" if lo == hi else f"{lo}-{hi} down"
-    near = (f"needing within {c['band']:.0f} runs of {need}" if c["band"] < need else
+    near = (f"needing within {counted(c['band'], 'run')} of {need}" if c["band"] < need else
             "needing any number of runs: there aren't enough chases this close yet to narrow it down")
     out["line"] = (f"Needing {need} with {counted(10 - down, 'wicket')} left: from {counted(c['n'], f'{as_word(sec)} chase')} in the same spot ({wtxt}, "
                    f"{near}).")
@@ -639,8 +639,8 @@ def _innings(career, ticked) -> dict:
                             num=[1, 2, 3, 4])
         big = fl[fl.matches >= 3].sort_values("won", ascending=False).head(1)
         if len(big):
-            out["lead"]["note"] = (f"A lead of {big.band.iloc[0]} won {big.won.iloc[0]:.0f}% of {int(big.matches.iloc[0])} "
-                                   "games. Bigger leads also mean fewer draws, because the side behind has to bat twice to "
+            out["lead"]["note"] = (f"A lead of {big.band.iloc[0]} won {big.won.iloc[0]:.0f}% of {counted(big.matches.iloc[0], 'game')}. "
+                                   "Bigger leads also mean fewer draws, because the side behind has to bat twice to "
                                    "catch up.")
     fo = TP.follow_on_and_declarations(career, ids)
     if fo.empty:
@@ -831,8 +831,9 @@ def _predictions(career, ticked, mine, fits=None) -> dict:
     else:
         rows = [[r["band"], r["games"], _pc(r["said"]), _pc(r["happened"])] for r in p["rows"]]
         tiles.append(_tile("The chances against what happened", [
-            f"The favourite (the side with the better chance before the game) won {p['right']:.0f}% of the {p['games']:,} "
-            f"games with a winner in {sec}."],
+            "The favourite (the side with the better chance before the game) "
+            + (f"won {p['right']:.0f}% of the {counted(p['games'], 'game')} with a winner in {sec}." if p["games"] > 1 else
+               f"{'won' if p['right'] else 'lost'} the one game with a winner in {sec}.")],
             table(["The favourite's chance", "Mat", "Said (on average)", "Happened"], rows, num={1, 2, 3}),
             note="Each game's chance is the one the site would have given before it: the team ratings as they stood, "
                  f"weighed for how well they'd predicted results in {'its own' if several else 'this'} competition up to that year. When 'said' and "

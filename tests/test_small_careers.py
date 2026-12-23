@@ -37,7 +37,9 @@ FORMATS_AS_WORDS = re.compile(r"\b(?:T20Is|ODIs|Tests) (?:games?|match(?:es)?|ch
 
 # (a name ending in s takes just the apostrophe: "Gujarat Titans' chance", never "Titans's": 23 December, on 17 pages)
 ENDS_IN_S = re.compile(r"[A-Za-z]s['’]s\b")
-SLIPS = (ONE_OF_MANY, FORMATS_AS_WORDS, ENDS_IN_S)
+# (an innings has ten wickets: "About 249 for 11 for an innings", a bowling plan of 24 December)
+OVER_TEN = re.compile(r"\b\d{3}(?: for |/)(?:1[1-9]|[2-9]\d)\b(?![\d.]| (?:match|game|inning|over|ball|run|day|season|year)|%)")
+SLIPS = (ONE_OF_MANY, FORMATS_AS_WORDS, ENDS_IN_S, OVER_TEN)
 
 
 def words_of(x, where=""):

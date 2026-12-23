@@ -1375,7 +1375,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     out["how_wickets"] = None if wt.empty else dict(
         rows=[dict(label=say(h), value=int(v)) for h, v in wt.items()],
         shows=(f"One wicket here: {say(wt.index[0]).lower()}." if wt.sum() == 1 else
-               f"{wt.iloc[0] / wt.sum() * 100:.0f}% of their {num(int(wt.sum()))} wickets are {say(wt.index[0]).lower()}."),
+               f"{wt.iloc[0] / wt.sum() * 100:.0f}% of their {counted(wt.sum(), 'wicket')} are {say(wt.index[0]).lower()}."),
         is_="How they get their wickets, by kind of dismissal.", best_label="Most often",
         best=f"{say(wt.index[0]).lower()}: {int(wt.iloc[0])} of {int(wt.sum())} ({wt.iloc[0] / wt.sum() * 100:.0f}%)",
         for_="How they get batters out: bowled and lbw mean they hit the stumps; caught means they need the fielders, so set the field for them.")
@@ -1425,8 +1425,8 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     tw = int(spells.wickets.sum())
     # (a wicket the card can't give to one bowler, "b Smith" with C Smith and W Smith both taking wickets, goes to
     # neither: then these are fewer than their wickets, and the sentence says so)
-    of_theirs = (f"of their {q['total']} wickets" if q and q["total"] == tw else
-                 f"of the {q['total']} of their {tw} wickets the cards give to them alone (the rest are printed with a "
+    of_theirs = (f"of their {counted(q['total'], 'wicket')}" if q and q["total"] == tw else
+                 f"of the {q['total']} of their {counted(tw, 'wicket')} the cards give to them alone (the rest are printed with a "
                  "name another bowler in the match shares)" if q else "")
     out["quality"] = None if not q else dict(
         rows=[dict(label="Top order (1-3)", value=q["top_order"]), dict(label="Middle order (4-7)", value=q["middle_order"]),
@@ -1444,7 +1444,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
         rows=[dict(label=r.player, value=int(r.dismissals)) for r in bn.itertuples()],
         shows=(f"They have got {bn.player.iloc[0]} out, their one wicket here." if tw == 1 else
                f"They have got {bn.player.iloc[0]} out {count(bn.dismissals.iloc[0], 'time')}, "
-               f"{bn.dismissals.iloc[0] / max(tw, 1) * 100:.0f}% of their {tw} wickets."),
+               f"{bn.dismissals.iloc[0] / max(tw, 1) * 100:.0f}% of their {counted(tw, 'wicket')}."),
         is_="The batters they have got out most here.", best_label="Their bunny",
         best=SG.best_line([(r.player, r.dismissals) for r in bn.itertuples()], fmt=lambda v: count(v, "time")),
         **_duels(career, secs, ids, [(r.player, player) for r in bn.itertuples()]),
@@ -1532,7 +1532,7 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
     rule = ""
     if multi:
         rule = (f"4th innings: chasing to win, unless they needed {BI.SAVE_RATE:.0f} runs an over or more in the time left "
-                f"(worked out from the overs, in a match of about {BI.match_length(career, section):.0f} overs, this "
+                f"(worked out from the overs, in a match of about {counted(BI.match_length(career, section), 'over')}, this "
                 "competition's longest games); a side that got there was chasing, whatever the rate.")
     views = []
     if bowling:

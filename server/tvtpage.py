@@ -12,7 +12,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
 from ccstats import teamplay as TP
-from ccstats.stats import as_word, counted, WICKET_VALUE, Scope, player_tables, poss
+from ccstats.stats import as_word, counted, WICKET_VALUE, Scope, player_tables, poss, signed_counted
 
 from . import styleguide as SG
 from .cache import kept
@@ -351,9 +351,9 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
                     is_="Every batter of both sides: runs made above (right) or below (left) what an average batter here would "
                         "have made.",
                     best=SG.best_line(zip(pd.concat([ba.player, bb.player]), pd.concat([ba.runs_above_average, bb.runs_above_average])),
-                                      fmt=lambda v: f"{v:+,.0f} runs"),
+                                      fmt=lambda v: signed_counted(v, "run")),
                     shows=f"{pa:.0f}% of {poss(a)} batters and {pb:.0f}% of {poss(b)} beat the average batter. Team totals: "
-                          f"{a} {bat_a.runs_above_average.sum():+,.0f}, {b} {bat_b.runs_above_average.sum():+,.0f} runs.",
+                          f"{a} {bat_a.runs_above_average.sum():+,.0f}, {b} {signed_counted(bat_b.runs_above_average.sum(), 'run')}.",
                     for_="Runs scored minus what an average batter in this section would have made: who is pulling their "
                          "weight. Right of the line beat the average.")
     part("above", above)
@@ -363,9 +363,9 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         return dict(rows=bars(bowl_a, bowl_b, "runs_saved"),
                     is_="Every bowler of both sides: runs saved against an average bowler here (right), or given away (left).",
                     best=SG.best_line(zip(pd.concat([bowl_a.player, bowl_b.player]), pd.concat([bowl_a.runs_saved, bowl_b.runs_saved])),
-                                      fmt=lambda v: f"{v:+,.0f} runs"),
+                                      fmt=lambda v: signed_counted(v, "run")),
                     shows=f"{pa:.0f}% of {poss(a)} bowlers and {pb:.0f}% of {poss(b)} beat the average bowler. Team totals: "
-                          f"{a} {bowl_a.runs_saved.sum():+.0f}, {b} {bowl_b.runs_saved.sum():+.0f} runs saved.",
+                          f"{a} {bowl_a.runs_saved.sum():+,.0f}, {b} {signed_counted(bowl_b.runs_saved.sum(), 'run')} saved.",
                     for_="Runs kept below the section average, with extra wickets turned into runs: which bowlers really "
                          "help. Right of the line beat the average.")
     part("saved", saved)
@@ -375,7 +375,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         ra, rb, wa, wb = top(bat_a, "runs"), top(bat_b, "runs"), top(bowl_a, "wickets"), top(bowl_b, "wickets")
         n = max(len(ra), len(rb), len(wa), len(wb))
         cell = lambda d, i, f: f(d.iloc[i]) if i < len(d) else ""  # noqa: E731
-        return dict(cols=[f"{num(a)} runs", f"{num(b)} runs", f"{a} wickets", f"{b} wickets"],
+        return dict(cols=[f"{a} runs", f"{b} runs", f"{a} wickets", f"{b} wickets"],
                     rows=[[cell(ra, i, lambda r: f"{r.player} {r.runs}"), cell(rb, i, lambda r: f"{r.player} {r.runs}"),
                            cell(wa, i, lambda r: f"{r.player} {r.wickets}"), cell(wb, i, lambda r: f"{r.player} {r.wickets}")]
                           for i in range(n)], num=[], hi=[], links=[])

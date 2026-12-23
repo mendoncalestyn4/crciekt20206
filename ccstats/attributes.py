@@ -169,12 +169,12 @@ def _text(name: str, r, t: dict) -> str:
     words = {
         "Run-scoring": lambda: f"average {num(r.raw_average, none='never out')}",
         "Tempo": lambda: f"strike rate {r.strike_rate:.0f}",
-        "Boundary hitting": lambda: f"{r.boundary_per_100:.0f} runs in fours and sixes per 100 balls",
+        "Boundary hitting": lambda: f"{counted(r.boundary_per_100, 'run')} in fours and sixes per 100 balls",
         "Consistency": lambda: f"passes {bars['decent']} in {r.decent / r.innings * 100:.0f}% of innings",
         "Big scores": lambda: (f"{int(r.big)} of their {int(r.decent)} scores of {bars['decent']}+ went on to {bars['big']}"
                                if r.decent else f"no score of {bars['decent']}+ yet"),
         "bat:Against the best": lambda: f"average {num(r.raw_strong)} against the stronger half",
-        "Wicket-taking": lambda: (f"a wicket every {num(r.raw_bpw, 0)} balls" if np.isfinite(r.raw_bpw) else "no wicket yet"),
+        "Wicket-taking": lambda: (f"a wicket every {counted(r.raw_bpw, 'ball')}" if np.isfinite(r.raw_bpw) else "no wicket yet"),
         "Control": lambda: f"{r.economy:.2f} runs an over",
         "Pressure": lambda: f"{r.pressure:.0f}% dot balls" if t["dots"] else f"{r.pressure:.0f} maidens per 100 overs",
         "Top-order hunter": lambda: f"{int(r.top3)} of their {counted(r.wickets, 'wicket')} are the top three",

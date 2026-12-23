@@ -88,17 +88,17 @@ def _rae(career, ids, where, several=False) -> dict:
     if several:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position with the same number of wickets down "
                         "in the same competition, counted in average innings there (blue above, red below).",
-                        f"{t0.player}, worth {t0.worth:+.0f} average innings ({num(t0.runs)} runs against {num(round(t0.expected))} expected, {signed_pct(edge)})",
+                        f"{t0.player}, worth {t0.worth:+.0f} average innings ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
                         "Fair credit for batting position and for the format: 30 runs more than expected is a whole innings in a T20 and half of one in a Test. " + spots,
                         best_label="Most above expected")
     else:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
                         "with the same number of wickets down (blue above, red below).",
-                        f"{t0.player}, {t0.above:+.0f} ({num(t0.runs)} runs against {t0.expected:.0f} expected, {signed_pct(edge)})",
+                        f"{t0.player}, {t0.above:+.0f} ({counted(t0.runs, 'run')} against {t0.expected:.0f} expected, {signed_pct(edge)})",
                         "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
                         "opener making 30 at 0 for 0. " + spots, best_label="Most above expected")
     bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 1), text=f"{r.worth:+.0f}" if several else f"{r.above:+.0f}",
-                           note=f"{num(r.runs)} runs in {r.innings} innings, {r.expected:.0f} expected · usually bats {r.usual_position}")
+                           note=f"{counted(r.runs, 'run')} in {r.innings} innings, {r.expected:.0f} expected · usually bats {r.usual_position}")
                       for r in top.itertuples()], **says)
     rows = [[r.player, r.team, int(r.innings), int(r.runs), f"{r.expected:.0f}", f"{r.above:+.0f}", f"{r.per_innings:+.1f}", *([f"{r.worth:+.1f}"] if several else [])]
             for r in rae.head(30).itertuples()]
@@ -225,7 +225,7 @@ def _styles_together(career, ids, where) -> dict:
         out["bat"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.average), 1), y=round(float(r.strike_rate), 1), style=r.style) for r in b.itertuples()],
                           x_label="Average, % of the usual", y_label="Strike rate, % of the usual", x_ref=100, y_ref=100, x_low=False, y_low=False, corners=STYLES_BAT,
                           **SG.lines(f"Every regular batter in {where}, by average and strike rate against the usual in the same competitions; the dashed lines are the usual (100%).",
-                                     f"{len(best) / len(b) * 100:.0f}% of the {num(len(b))} batters score lots and fast (top right): above the usual on both"
+                                     f"{len(best) / len(b) * 100:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): above the usual on both"
                                      + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else ""),
                                      "Tells you how each batter scores, whatever formats they play: fast or steady, reliable or not.", best_label="Best corner"))
     w = PL.bowling_styles(bowl, NS(economy=100.0, bowl_strike_rate=100.0)).sort_values("above", ascending=False)
@@ -236,7 +236,7 @@ def _styles_together(career, ids, where) -> dict:
         out["bowl"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.economy), 1), y=round(float(r.strike_rate), 1), style=r.style) for r in w.itertuples()],
                            x_label="Economy, % of the usual", y_label="Balls per wicket, % of the usual", x_ref=100, y_ref=100, x_low=True, y_low=True, corners=STYLES_BOWL,
                            **SG.lines(f"Every regular bowler in {where}, by economy and balls per wicket against the usual in the same competitions; the dashed lines are the usual (100%).",
-                                      f"{len(best) / len(w) * 100:.0f}% of the {num(len(w))} bowlers take wickets and keep it tight (bottom left): under the usual on both"
+                                      f"{len(best) / len(w) * 100:.0f}% of the {counted(len(w), 'bowler')} take wickets and keep it tight (bottom left): under the usual on both"
                                       + (f", {best.iloc[0].player} the most runs saved of them" if len(best) else ""),
                                       "Tells you who takes wickets and who keeps it tight, whatever formats they play.", best_label="Best corner"))
     out["note"] = "The dashed lines are the usual batter and bowler of the same competitions. Blue dots are in the best corner."
@@ -261,7 +261,7 @@ def _styles(career, scope, where) -> dict:
                           corners=STYLES_BAT,
                           **SG.lines(f"Every batter in {where} with {least}+ balls faced, by average and strike rate; the dashed "
                                      "lines are the average batter here.",
-                                     (f"{share:.0f}% of the {num(len(b))} batters score lots and fast (top right): "
+                                     (f"{share:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): "
                                       f"above {base.average:.1f} and {base.strike_rate:.1f} at once"
                                       + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else "")),
                                      "Tells you how each batter scores: fast or steady, reliable or not. Use it to pick a "
@@ -279,9 +279,9 @@ def _styles(career, scope, where) -> dict:
                            corners=STYLES_BOWL,
                            **SG.lines(f"Every bowler in {where} with {least}+ balls bowled, by economy and strike rate; the "
                                       "dashed lines are the average bowler here.",
-                                      (f"{share:.0f}% of the {num(len(w))} bowlers take wickets and keep it tight (bottom left): "
+                                      (f"{share:.0f}% of the {counted(len(w), 'bowler')} take wickets and keep it tight (bottom left): "
                                        f"cheaper than {base.economy:.2f} an over and a wicket quicker than every "
-                                       f"{base.bowl_strike_rate:.0f} balls"
+                                       f"{counted(base.bowl_strike_rate, 'ball')}"
                                        + (f", {best.iloc[0].player} the most runs saved of them" if len(best) else "")),
                                       "Tells you who takes wickets and who keeps it tight, so you know who to bowl when you "
                                       "need a wicket and who when you need to stop the runs.", best_label="Best corner"))
@@ -303,11 +303,11 @@ def _boom(career, ids, where, several=False) -> dict:
     if several:
         says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go big, each against the middle batter of the same competitions "
                         "(the dashed lines: the same as that batter).",
-                        f"{share_r:.0f}% of {len(bb)} batters are reliable and make big scores (top left), {share_b:.0f}% boom or bust (top right)", for_, best_label="Who's where")
+                        f"{share_r:.0f}% of {counted(len(bb), 'batter')} are reliable and make big scores (top left), {share_b:.0f}% boom or bust (top right)", for_, best_label="Who's where")
     else:
         says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go "
                         f"big ({big}+); the dashed lines are the middle batter on each.",
-                        f"{share_r:.0f}% of {len(bb)} batters are reliable and make big scores (top left), {share_b:.0f}% "
+                        f"{share_r:.0f}% of {counted(len(bb), 'batter')} are reliable and make big scores (top left), {share_b:.0f}% "
                         f"boom or bust (top right); the middle batter is out for under 10 in {lo:.0f}% of innings and "
                         f"makes {big}+ in {bg:.0f}%", for_, best_label="Who's where")
     x, y = ("low", "big_") if several else ("low_pct", "big_pct")
@@ -360,7 +360,7 @@ def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
         share = won / (won + lost) * 100 if won + lost else 50.0
         diff, n = share - 50, won + lost
         sure = edge(diff, n)
-        line = (f"The side batting first won {num(won)} of the {num(n)} games with a winner in {where} ({share:.0f}%)"
+        line = (f"The side batting first won {num(won)} of the {counted(n, 'game')} with a winner in {where} ({share:.0f}%)"
                 + (f", and {counted(a['drawn'], 'game')} {'was' if a['drawn'] == 1 else 'were'} drawn" if a["drawn"] else "") + f": {sure}.")
         verdict = "Either: no real edge" if sure.startswith("no") else "Bat first" if diff > 0 else "Bowl first"
     else:

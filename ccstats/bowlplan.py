@@ -83,7 +83,16 @@ def plan(career, section: str, team: str, players: list[str] | None = None) -> d
         r = rows[p]
         out["bowlers"].append(dict(player=p, job=job, balls=b, overs=b / 6, runs=float(r.bowl_rpb * b), wickets=float(r.wpb * b),
                                    economy=float(r.bowl_rpb * 6), average=float(r.bowl_avg), new=bool(r.new), spells=int(r.spells)))
-    out["runs"], out["wickets"] = sum(x["runs"] for x in out["bowlers"]), sum(x["wickets"] for x in out["bowlers"])
+    out["wickets"] = sum(x["wickets"] for x in out["bowlers"])
+    if out["wickets"] > 10:           # (an innings has ten wickets: an attack this good has them all out sooner; "249 for 11", 24 December)
+        sooner = 10 / out["wickets"]
+        for x in out["bowlers"]:
+            x["runs"], x["wickets"] = x["runs"] * sooner, x["wickets"] * sooner
+            if kind == "multi":
+                x["balls"] = max(1, int(round(x["overs"] * sooner))) * 6
+                x["overs"] = x["balls"] / 6
+        out["wickets"] = 10.0
+    out["runs"] = sum(x["runs"] for x in out["bowlers"])
     done = sum(x["balls"] for x in out["bowlers"])
     out["balls"] = done
     out["usual"], out["usual_wickets"] = float(bk["u"]["bowl"]["rpb"] * done), float(bk["u"]["bowl"]["wpb"] * done)

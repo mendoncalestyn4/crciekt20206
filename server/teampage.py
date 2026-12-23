@@ -128,7 +128,7 @@ def called(career, secs: list[str], every=None) -> str:
         return "".join(secs)
     if len(secs) == (career.matches.section.nunique() if every is None else len(set(every))):
         return "every format together"
-    return f"{SG.listed(secs)} together" if len(secs) <= 3 else f"{len(secs)} competitions together"
+    return f"{SG.listed(secs)} together" if len(secs) <= 3 else f"{counted(len(secs), 'competition')} together"
 
 
 def ids_of(career, secs: list[str], season: str = "") -> list:
@@ -339,11 +339,11 @@ def overview(career, section, season, team, venue) -> dict:
             word = "better" if r["value"] >= 0 else "worse"
             parts.append(f"{abs(r['value']):.0f}% {word} than the average team on {r['label'].lower()} ({team} {r['vt']}, "
                          f"average team {r['at']}" + ("" if r["better"] == "high" else "; lower is better here") + ")")
-        three = dict(is_=f"{team} against the average of all {len(tbl)} teams in {section} on each measure: how much better "
+        three = dict(is_=f"{team} against the average of all {counted(len(tbl), 'team')} in {section} on each measure: how much better "
                          "(blue) or worse (red).", best_label="Strongest at",
                      best=f"{good['label'].lower()}, {signed_pct(good['value'])} ({good['vt']} v {good['at']})" if good else "")
         return dict(**three, title=f"{team} against the average team in {section}", right=f"% better or worse than the average of "
-                    f"all {len(tbl)} teams", rows=[{k: r[k] for k in ("label", "value", "text", "note")} for r in rows],
+                    f"all {counted(len(tbl), 'team')}", rows=[{k: r[k] for k in ("label", "value", "text", "note")} for r in rows],
                     shows=f"{team} are " + ", and ".join(parts) + "." if parts else "Not enough games yet.",
                     for_=f"Shows at a glance where {team} are strong and weak against the other {'team' if len(tbl) == 2 else f'{len(tbl) - 1} teams'}. Each "
                          "bar is how much better (+, blue) or worse (−, red) they are than the average team; for runs "
@@ -577,7 +577,7 @@ def overview(career, section, season, team, venue) -> dict:
         return dict(rows=rows, team_runs=int(tr), team_wickets=int(tw),
                     is_=f"{poss(team)} runs off the bat, the top six run-scorers and everyone else, beside every player's share "
                         "of the runs and of the wickets.",
-                    best=SG.best_line(zip(sh.player, sh.runs), fmt=lambda v: f"{counted(v, 'run')} ({v / tr * 100:.0f}%)" if tr else f"{v:,.0f} runs"),
+                    best=SG.best_line(zip(sh.player, sh.runs), fmt=lambda v: f"{counted(v, 'run')} ({v / tr * 100:.0f}%)" if tr else counted(v, "run")),
                     shows=f"All {counted(len(sh), 'player')} {team} used in {scope_words}: {counted(tr, 'run')} off the bat and {counted(tw, 'wicket')} "
                           f"between them. The top five run-scorers make {top.run_share.sum():.0f}% of the runs.",
                     for_="Everyone's part, not only the main players: who chips in, and how much rests on a few. Click a "

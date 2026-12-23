@@ -680,6 +680,12 @@ def counted(k, one: str, many: str | None = None) -> str:
     return f"{k:,} {one if k == 1 else many}"
 
 
+def signed_counted(v, one: str) -> str:
+    """A gain or a loss with its word: "+12 runs", "-1 run", "+1,204 runs"."""
+    v = int(round(float(v)))
+    return f"{v:+,} {counted(abs(v), one).split(' ', 1)[1]}"
+
+
 def often(k) -> str:
     """How many times, as it's said: "never", "once", "twice", "3 times"."""
     k = int(k)

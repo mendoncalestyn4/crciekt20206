@@ -11,7 +11,7 @@ from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import worth as WO
-from ccstats.stats import Scope
+from ccstats.stats import Scope, counted
 
 from . import round9 as R9
 from . import styleguide as SG
@@ -173,8 +173,8 @@ def _bowling(career, ids, team, section, picked) -> dict:
                     fmt(r.strike_rate, 1), r.tags] for r in rows], num={1, 2, 3, 4, 5, 6, 7},
                   parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.innings)) for r in rows])
         t["dim"] = [r.player not in now for r in rows]
-        t["note"] = (f"Section average: {bp.attrs['average']:.1f} runs per wicket, a wicket every {bp.attrs['strike_rate']:.0f} "
-                     "balls. In multi-day cricket the cost of each wicket matters more than the run rate, so 'cheap' and "
+        t["note"] = (f"Section average: {bp.attrs['average']:.1f} runs per wicket, a wicket every {counted(bp.attrs['strike_rate'], 'ball')}. "
+                     "In multi-day cricket the cost of each wicket matters more than the run rate, so 'cheap' and "
                      "'costly' go by bowling average. Top-order hunters for the new ball; tail cleaners to finish an innings "
                      "off." if by_avg else
                      f"Section average: economy {bp.attrs['economy']:.2f}, strike rate {bp.attrs['strike_rate']:.1f}. Top-order "

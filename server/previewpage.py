@@ -25,7 +25,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import counted, often, ordinal, poss
 from ccstats.competitions import ordered as in_order
 
 from . import round9 as R9
@@ -579,7 +579,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
     style = ("attack and squeeze" if bw["attack"] and bw["squeeze"] else "attack" if bw["attack"] else
              "squeeze" if bw["squeeze"] else "neither attack nor squeeze")
     if bw["balls_per_wicket"]:
-        bowl.append(f"They {style}: a wicket every {bw['balls_per_wicket']:.0f} balls, {bw['economy']:.2f} runs an over"
+        bowl.append(f"They {style}: a wicket every {counted(bw['balls_per_wicket'], 'ball')}, {bw['economy']:.2f} runs an over"
                     + (f", {bw['dot_pct']:.0f}% dot balls" if bw["dot_pct"] is not None else "") + ".")
     # ---- batting, in words
     shape = {"blast": "blast from the start: the openers score fastest", "build": "build, then blast: the middle order "
@@ -604,7 +604,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
                    for p in bt["parts"] if p["balls"]], num={1, 2, 3, 4, 5, 6})
     lead = []
     if style and bw["balls_per_wicket"]:
-        times = {0: "", 1: "once", 2: "twice"}.get(bw["cheap"], f"{bw['cheap']} times")
+        times = often(bw["cheap"])
         lead.append(f"With the ball they {style}" + ((f", and have had sides 3 down cheaply {times} in {bw['innings']} innings"
                                                        if bw["cheap"] else f", and haven't had a side 3 down cheaply in "
                                                        f"{bw['innings']} innings") if bw["innings"] else "") + ".")
@@ -612,7 +612,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
         lead.append(f"With the bat they {shape.split(':')[0]}.")
     out.update(summary=" ".join(lead), bowling=bowl, batting=bat, parts=parts, matches=h["matches"],
                rules=(f"Read by fixed rules, the same for every team (no overs on a scorecard): 3 down cheaply is the 3rd "
-                      f"wicket by {bw['cheap_line']}; attacking is a wicket every {bw['attack_line']} balls or fewer; "
+                      f"wicket by {bw['cheap_line']}; attacking is a wicket every {counted(bw['attack_line'], 'ball')} or fewer; "
                       f"squeezing is under {bw['squeeze_line']} an over; the new-ball pair is the first two bowlers on the "
                       f"card; blasting from the start is openers scoring 10% faster than the middle order (5-7), and the "
                       f"other way round is building, then blasting."))
@@ -746,7 +746,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
                         is_=f"Runs by {poss(opp)} batters in their last 10 games here, the top six.",
                         best=SG.best_line(zip(pv["batters"].player, pv["batters"].runs), fmt=lambda v: counted(v, "run") + (f" ({v / tot * 100:.0f}% of theirs)" if tot else "")),
                         shows=f"{top.player.iloc[0]} has {counted(top.runs.iloc[0], 'run')} in their last 10 games, {share:.0f}% of the "
-                              f"{num(tot)} runs {poss(opp)} batters made in that time.",
+                              f"{counted(tot, 'run')} {poss(opp)} batters made in that time.",
                         for_="Who is scoring for them right now: the batters to plan for and get out early.")
         totw = pv["bowlers"].wickets.sum()
         share = top.wickets.iloc[0] / totw * 100 if totw else 0
@@ -784,9 +784,9 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
                     is_="Their average stand for each of the 1st to 6th wickets here (after that it's the tail), above (blue) or below (red) every team's average for that wicket.",
                     best_label="Weakest stand" if worst_.vs < 0 else "No weak spot",
                     best=("" if worst_.vs < 0 else "every stand is better than other sides'; the least strong is ")
-                         + f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {worst_['all']:.0f} runs)",
+                         + f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {counted(worst_['all'], 'run')})",
                     shows=f"Their {ordinal(int(best_.wicket))} wicket stand is {signed_pct(best_.vs)} against every team's "
-                          f"({best_.average:.0f} v {best_['all']:.0f} runs); the {ordinal(int(worst_.wicket))} is {signed_pct(worst_.vs)} "
+                          f"({best_.average:.0f} v {counted(best_['all'], 'run')}); the {ordinal(int(worst_.wicket))} is {signed_pct(worst_.vs)} "
                           f"({worst_.average:.0f} v {worst_['all']:.0f}). Blue: better than average; red: worse.",
                     for_="Finds where their batting order is soft, so you know which wicket to push hardest for.")
     part("weak_spot", weak_spot)
