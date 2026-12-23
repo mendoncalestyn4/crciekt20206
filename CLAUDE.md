@@ -68,6 +68,8 @@ Read these at the start of every session. They come from the owner and hold unti
   checks (`design/CHECK_LIST.md`) until they've been gone through together and the owner says go.
 - **23 December, about 13:50 IST: features first, then the charts** (the owner: "Finish the features. Push that and then so these charts", "Try to
   finish as soon as you can"): the 19 features are finished, tested and sent to the PC as an update before the picked charts go on.
+- **A small note every hour** (23 December, about 14:05 IST, the owner: "Keep updating me every hour what u did in the last hour a small text"): while
+  work goes on, a few short plain lines each hour: what was done in that hour, what was found and fixed, what's next. Nothing more in between.
 - **The shortcuts to use** (the owner: "Use the shortcuts u said and finish with good checks to fix all the bugs and errors don't cut corners in bug
   fixing"): (1) every page checked as it's built, but the big runs (whole suite, the 20-season career, Windows) once, on the finished version of a
   batch, not after every page; (2) look-alike charts built together from shared pieces; (3) the whole suite on GitHub's six machines (it runs by
