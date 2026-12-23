@@ -148,5 +148,5 @@ guess on a new career; its own tests, a check for its whole kind of mistake, a l
 - [x] The whole suite on Windows, the frozen answers of both careers (163 addresses each, every tab), the tiny careers and every scorecard as a career of its own
       (24 December: they found "the 1 games with a winner" and "249 for 11", put right with a check for each whole kind).
 - [x] How long every page takes to open, saved for the speed work (`design/SPEED_TIMES.md`).
-- [ ] Pictures to the owner.
+- [x] Pictures to the owner (24 December, about 1 am IST), with the update itself: version 2026.12.23.233, built from `b9142e7`; the update from the version before to this one was tried for real on Windows.
 - [ ] Then the 61 deep checks (`design/CHECK_LIST.md`).
