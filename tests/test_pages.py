@@ -689,6 +689,21 @@ def test_the_season_calendar_series_and_progress(every):
     assert every.json("/api/season?team=Nobody&tab=zzz&season=x&month=y")["team"] in {"All teams", team}
 
 
+def test_every_page_got_ready_at_the_start_is_a_page(every):
+    """The list of pages made ready before anyone asks (server/app.py READY): each answers, and one with a tab names a tab there is (a name slightly wrong
+    would quietly make the first tab ready again instead)."""
+    import json as J
+    from urllib.parse import parse_qs, urlsplit
+    from urllib.request import urlopen
+
+    from server.app import READY
+    assert len(READY) == len(set(READY)) >= 40
+    for u in READY:         # (asked as they're written there)
+        d, tab = J.loads(urlopen(f"http://127.0.0.1:{every.port}{u}", timeout=120).read()), parse_qs(urlsplit(u).query).get("tab", [""])[0]
+        assert isinstance(d, dict) and not d.get("error"), u
+        assert not tab or (d.get("tab") or (d.get("page") or {}).get("tab")) == tab, (u, d.get("tab"))
+
+
 def test_the_season_pages_for_one_competition_or_any_ticked(every):
     """23 December (the owner: "I want that logic everywhere in the site"; found without the picker while the list of every page was made): the season's
     calendar, the series tracker and how far each competition has got, for every competition together, for one, or for any ticked: exactly the matches

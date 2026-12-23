@@ -110,6 +110,19 @@ def _json(data, status: int = 200) -> JSONResponse:
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})
 
 
+# the pages got ready before anyone asks (_plan): your team's own first, each opening on your team, then every other page as it first opens
+READY = (
+    "/api/team", "/api/team?tab=How%20they%20win", "/api/team?tab=Season", "/api/team?tab=Squad", "/api/fixtures", "/api/fixtures?tab=Series",
+    "/api/fixtures?tab=Goals", "/api/preview", "/api/planner", "/api/teamvteam", "/api/matches", "/api/competition", "/api/season",
+    "/api/review", "/api/honours", "/api/rivalries", "/api/names", "/api/statbystat", "/api/statbystat?disc=Bowling", "/api/records",
+    "/api/rankings", "/api/rankings?what=bowling", "/api/rankings?what=all-round", "/api/hall", "/api/hall?tab=Firsts", "/api/insights",
+    "/api/insights?tab=Score%20to%20aim%20for", "/api/insights?tab=Month%20by%20month", "/api/insights?tab=Next%20landmark", "/api/analytics",
+    "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders",
+    # (round 9's own pages, 23 December)
+    "/api/planner?tab=Knocking%20on%20the%20door", "/api/planner?tab=XI%20lab", "/api/planner?tab=Bowling%20plan",
+    "/api/planner?tab=Partnerships", "/api/team?tab=Opponents%20and%20stages", "/api/stories?tab=Under%20pressure",
+    "/api/insights?tab=The%20captain%27s%20handbook", "/api/analytics?tab=Is%20the%20form%20real%3F", "/api/rankings?tab=The%20great%20race",
+    "/api/rankings?tab=Team%20ratings")
 OVERALL = "Overall"   # every competition counted together, as an address and a remembered pick say it (web/src/format.ts)
 
 
@@ -1386,17 +1399,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         # order, before your team's own pages and every other page
         steps += [("ratings", sec) for sec in in_order(c.matches, c.matches.section.unique())]
         # your team's own pages first (each opens on your team), then every other page
-        steps += [("ask", u) for u in ("/api/team", "/api/team?tab=How%20they%20win", "/api/team?tab=Season",
-                                       "/api/team?tab=Squad", "/api/fixtures", "/api/fixtures?tab=Series",
-                                       "/api/fixtures?tab=Goals", "/api/preview", "/api/planner", "/api/teamvteam",
-                                       "/api/matches", "/api/competition", "/api/season", "/api/review", "/api/honours",
-                                       "/api/rivalries", "/api/names", "/api/statbystat",
-                                       "/api/statbystat?disc=Bowling", "/api/records",
-                                       "/api/rankings", "/api/rankings?what=bowling", "/api/rankings?what=all-round",
-                                       "/api/hall", "/api/hall?tab=Firsts", "/api/insights",
-                                       "/api/insights?tab=Score%20to%20aim%20for", "/api/insights?tab=Month%20by%20month",
-                                       "/api/insights?tab=Next%20landmark", "/api/analytics",
-                                       "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders")]
+        steps += [("ask", u) for u in READY]
         # every competition, and each of its seasons: the parts every player's page there shares, worked out through
         # its top run-scorer's page there, so the first player you open in any competition or season is quick too
         m = c.matches

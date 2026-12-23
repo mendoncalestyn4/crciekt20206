@@ -62,9 +62,9 @@ competition and on two together, and fails when a page has neither the picker no
 | Teams | Team leaders | **Any** | Australia |
 | Seasons | Competitions | — One competition's own tables, brackets and series: points of two competitions can't be added up. | Pick a competition and a season; Every team's record; Series; One series, match by match; Most runs in the series; Most wickets in the series; The best of the series; Who's batting best; Who's bowling best; The best openers; The best batting pairs; The best bowling pairs; Team of the series · the team v West Indies; Every competition in this career |
 | Seasons | Tournament | — One tournament's own groups and knockouts. | Pick a competition and a season; The best of the tournament; Every team ranked; Who's batting best; Who's bowling best; The best openers; The best batting pairs; The best bowling pairs; Every competition in this career |
-| Seasons · a season | Calendar | **Any** (no picker of its own: it follows the page's) | Pick a team; Where the team rank; The season |
-| Seasons · a season | Series tracker | **Any** (no picker of its own: it follows the page's) | Pick a team; Where the team rank; Still going · each side's chance of winning the series; ODIs · the team v West Indies; ODIs · the team v England; T20Is · the team v England; Finished series · newest first |
-| Seasons · a season | Season progress | **Any** (no picker of its own: it follows the page's) | Pick a team; Where the team rank; How far each competition has got |
+| Seasons · a season | Calendar | **Any** | Pick a team; Where the team rank; The season |
+| Seasons · a season | Series tracker | **Any** | Pick a team; Where the team rank; Still going · each side's chance of winning the series; ODIs · the team v West Indies; ODIs · the team v England; T20Is · the team v England; Finished series · newest first |
+| Seasons · a season | Season progress | **Any** | Pick a team; Where the team rank; How far each competition has got |
 | Seasons | Season review | **Any** | Pick a season; 🎁 Your season, wrapped; International cricket 2026; 🏅 Cricketer of the Year · the most match impact across Tests, ODIs and T20Is; Test Player of the Year · 6 matches; Test Team of the Year 2026; ODI Player of the Year · 7 matches; ODI Team of the Year 2026; T20I Player of the Year · 4 matches; T20I Team of the Year 2026 |
 | Seasons | Honours board | **Any** | Which titles; T20 World Cup |
 | Seasons | Trophy cabinets | **Any** | Which titles; Trophy cabinets |
@@ -73,7 +73,7 @@ competition and on two together, and fails when a page has neither the picker no
 | Fixtures | Add matches | — Entering matches: a match has one format. | Your schedule; How to add your schedule; Add matches; ⌨️ Faster: type your whole year, one series per line |
 | Fixtures | Change or delete | — Changing matches entered. | Your schedule; What you added for the team; Match by match (advanced) |
 | Fixtures | Series | — Each series' own chances, in its own format; the prediction record is by format. | Your schedule; 🔴 Under way: v West Indies · 3 ODIs · home · Oct 2026 · auto-added; Series reports; How good are the predictions |
-| Fixtures | Calendar | — Every format of the season on one calendar. | Your schedule; The season |
+| Fixtures | Calendar | **Any** | Your schedule; The season |
 | Fixtures | WTC race | — The World Test Championship: Tests only. | Your schedule; World Test Championship 2025–27 |
 | Fixtures | Milestones | — Every competition together: each milestone names its own. | Your schedule |
 | Fixtures | Goals | — Each goal in the format (or formats) it was set for. | Your schedule; the team's goals; 💡 Suggested goals; Add a goal |

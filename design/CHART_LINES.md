@@ -38,6 +38,12 @@ Where the lines live (how it was built, 17 November):
   the end-of-series graphic's are under the series' `tv` key (`series_of` in `server/styleguide.py`); the match page's
   partnerships, race and how-they-got-out ones are `two_sides` (`server/matchpage.py`); the rank race's sit on `race`,
   the podium's on `bars` (`server/leaderspage.py`), and the two new Insights tabs' on the tab's own answer.
+- Round 9's pieces (23 December) are made in `server/round9.py`, their lines beside their other fields, passed with `three(x)`: since the last World Cup,
+  the X-ray, the map, the great race, the best stretches (one set for batting, one for bowling), what usually happens after a slump, the chase with the
+  overs left, the pairs to expect, the bowling plan, Knocking on the door, when the side is in trouble (`trouble_lines`), what carries over from
+  domestic cricket (`carry_lines`) and how new players start (`starts`). The XI lab's are in `server/xilab.py`. The handbook is sentences, each with
+  how sure it is, so it has no lines of its own.
+- With several competitions ticked, the lines say so ("in Tests, ODIs and T20Is together") and "Who's best" is by each competition's own usual.
 - A sentence that counts goes through `counted` (server) or `plural` (pages): "1 match", "2 matches"; a format in front
   of another word through `as_word`: "T20I games".
 - Tests: `tests/test_chart_lines_players.py`, `tests/test_chart_lines_pages.py`, `tests/test_picked_charts.py`, and

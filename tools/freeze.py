@@ -100,6 +100,33 @@ def ask(live, urls: list[str]) -> dict:
     return out
 
 
+PARTS = 3        # sites worked at the same time, each with its own copy of the career (23 December: the long one took an hour alone)
+
+
+def ask_in_parts(which: str, urls: list[str]) -> dict:
+    """The answers of the "fixtures" or the "long" career, a third of them from each of three sites running side by side (an answer doesn't
+    depend on what was asked before it)."""
+    import subprocess
+    tmp = Path(tempfile.mkdtemp(prefix="freeze-parts-"))
+    todo = [subprocess.Popen([sys.executable, __file__, "part", which, str(k), str(tmp / f"{k}.json")]) for k in range(PARTS)]
+    if any([p.wait() for p in todo]):
+        sys.exit("a part failed, nothing frozen")
+    got: dict = {}
+    for k in range(PARTS):
+        got |= json.loads((tmp / f"{k}.json").read_text(encoding="utf-8"))
+    assert set(got) == set(urls), "answers missing"
+    return got
+
+
+def part(which: str, k: int, out: Path) -> None:
+    urls = json.loads(URLS.read_text()) if which == "fixtures" else long_urls()
+    live = site() if which == "fixtures" else long_site(long_files())
+    try:
+        out.write_text(json.dumps(ask(live, urls[k::PARTS])), encoding="utf-8")
+    finally:
+        live.stop()
+
+
 def find_urls() -> list[str]:
     from playwright import sync_api
     from serverkit import chrome
@@ -129,7 +156,9 @@ def find_urls() -> list[str]:
 def main() -> None:
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     FROZEN.mkdir(parents=True, exist_ok=True)
-    if what == "urls":
+    if what == "part":
+        part(sys.argv[2], int(sys.argv[3]), Path(sys.argv[4]))
+    elif what == "urls":
         urls = find_urls()
         URLS.write_text(json.dumps(urls, indent=0) + "\n")
         print(f"{len(urls)} answers noted")
@@ -137,11 +166,7 @@ def main() -> None:
         why = " ".join(sys.argv[2:]).strip()
         if not why:
             sys.exit("say why the numbers changed: python tools/freeze.py save \"...\"")
-        live = site()
-        try:
-            got = ask(live, json.loads(URLS.read_text()))
-        finally:
-            live.stop()
+        got = ask_in_parts("fixtures", json.loads(URLS.read_text()))
         bad = [u for u, v in got.items() if isinstance(v, dict) and "error" in v]
         if bad:
             sys.exit(f"{len(bad)} answers failed, nothing frozen: {bad[:5]}")
@@ -154,11 +179,7 @@ def main() -> None:
         why = " ".join(sys.argv[2:]).strip()
         if not why:
             sys.exit("say why the numbers changed: python tools/freeze.py save-long \"...\"")
-        live = long_site(long_files())
-        try:
-            got = ask(live, long_urls())
-        finally:
-            live.stop()
+        got = ask_in_parts("long", long_urls())
         bad = [u for u, v in got.items() if isinstance(v, dict) and "error" in v]
         if bad:
             sys.exit(f"{len(bad)} answers failed, nothing frozen: {bad[:5]}")
