@@ -12,6 +12,7 @@ import pytest
 from ccstats import demo_league as DL
 from ccstats import playerdeep as PD
 from ccstats import players as PL
+from ccstats import whatfor as WF
 from ccstats.loader import Career
 from server import storiespage as SP
 from server.teampage import choices
@@ -55,9 +56,10 @@ def test_the_tabs_in_order(career):
                          "Debut classes"]
     order = [x["section"] for x in choices(career)]
     assert d["ticked"] == [order[0]]
-    # only Batter v bowler adds competitions up
-    assert page(career, section="ODIs|T20Is")["ticked"] == ["ODIs"]
-    assert page(career, tab="Batter v bowler", section="ODIs|T20Is")["ticked"] == ["ODIs", "T20Is"]
+    # every tab counts any competitions together (the owner's rule of 23 December; before it, only Batter v bowler did)
+    for tab in d["tabs"]:
+        assert page(career, tab=tab, section="T20Is|ODIs")["ticked"] == ["ODIs", "T20Is"], tab
+        assert page(career, tab=tab, section="ODIs")["ticked"] == ["ODIs"], tab
 
 
 def test_heroes_in_defeat_counted_again(career):
@@ -129,7 +131,10 @@ def test_form_guide_and_milestones_equal_the_current_site(league):
     sec = league.matches.section.iloc[0]
     d = page(league, section=sec)
     fb, fw = PL.form_guide(league, ids_of(league, [sec]))
-    assert [r[0] for r in d["bat"]["rows"]] == list(fb.head(30).player)
+    # (those in a side to bat, and to bowl: the owner's rule of 23 December)
+    job = WF.jobs(league, [sec])
+    assert [r[0] for r in d["bat"]["rows"]] == [p for p in fb.player if job[p] != "bowl"][:30]
+    assert [r[0] for r in d["bowl"]["rows"]] == [p for p in fw.player if job[p] != "bat"][:30]
     d = page(league, tab="Milestones and records", section=sec)
     mw = PL.milestone_watch(league, ids_of(league, [sec]))
     assert len((d.get("miles") or {}).get("rows", [])) == min(25, len(mw))

@@ -96,8 +96,9 @@ def record(g: pd.DataFrame) -> dict:
     """Played, W, D, L, T, NR and win % (see the module note) for some rows of `games`."""
     c = g.outcome.value_counts()
     w, lo, d, t, nr = (int(c.get(k, 0)) for k in ("W", "L", "D", "T", "NR"))
-    multi = len(g) and (g.kind == "multi").mean() > 0.5
-    decided = w + lo + (d if multi else 0)
+    # (a draw is a game played out and not won; only multi-day cricket has them, so with several formats together each game
+    # counts by its own: before 23 December the draws counted or not by which format had the more games)
+    decided = w + lo + d
     return dict(played=len(g), won=w, lost=lo, drawn=d, tied=t, no_result=nr,
                 win_pct=w / decided * 100 if decided else np.nan, decided=decided)
 

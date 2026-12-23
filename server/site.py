@@ -168,6 +168,9 @@ class Site:
         career = career if career is not None else self.career()
         s = self.settings(career.name) if career is not None else None
         r = dict(s.remembered) if s is not None else {}
+        if r.get("section") == "Overall" and career is not None:      # every competition there is by now, new ones too
+            from ccstats.competitions import ordered
+            r["section"] = "|".join(ordered(career.matches, career.matches.section.unique()))
         return {k: str(v) for k, v in r.items() if k in self.REMEMBERED and v is not None}
 
     def remember(self, kind: str, value: str) -> dict:

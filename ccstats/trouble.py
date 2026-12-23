@@ -24,66 +24,86 @@ LEAST = 5            # innings in trouble to be on the list
 
 def innings(career, ids) -> pd.DataFrame:
     """Every innings by a no. 4 to 8 with the state they came in at: `at` (the score), `down`, `usual` (the middle score
-    at that wicket here), `trouble` (True / False)."""
+    at that wicket in that competition), `trouble` (True / False), `section`, and `base` (the runs per time out of all of them there)."""
     ids = set(ids)
+    sec = career.matches.set_index("match_id").section
     f = career.fow[career.fow.match_id.isin(ids)]
     b = career.batting
     b = b[b.match_id.isin(ids) & b.did_bat & b.position.between(*PLACES)]
+    b = b.assign(section=b.match_id.map(sec))
     if f.empty or b.empty:
-        return b.assign(at=np.nan, down=0, usual=np.nan, trouble=False)
-    med = f.groupby("wicket").score.median()
+        return b.assign(at=np.nan, down=0, usual=np.nan, trouble=False, base=np.nan)
+    med = f.groupby([f.match_id.map(sec), "wicket"]).score.median()
     e = f.drop_duplicates(["match_id", "innings_no", "wicket"])[["match_id", "innings_no", "wicket", "score"]]
     b = b.assign(down=b.position - 2).merge(e.rename(columns={"wicket": "down", "score": "at"}), on=["match_id", "innings_no", "down"], how="left")
     b = b[b["at"].notna()]
-    b = b.assign(usual=b.down.map(med))
-    return b.assign(trouble=b["at"] < UNDER * b.usual)
+    b = b.assign(usual=med.reindex(pd.MultiIndex.from_arrays([b.section, b.down])).to_numpy())
+    g = b.groupby("section")
+    return b.assign(trouble=b["at"] < UNDER * b.usual, base=g.runs.transform("sum") / g.out.transform("sum").clip(lower=1))
 
 
 def table(career, ids) -> pd.DataFrame:
-    """Everybody with LEAST innings in trouble, the best to have in first: player, team, inns, runs, outs, average
+    """Everybody in a side to bat with LEAST innings in trouble, the best to have in first: player, team, inns, runs, outs, average
     (in trouble), other_inns, otherwise (the average coming in at any other score), share (their average in trouble as a % of
-    otherwise), expect (the average to expect in trouble), state (real / luck / early), sure, best (score)."""
-    cols = ["player", "team", "inns", "runs", "outs", "average", "other_inns", "otherwise", "share", "expect", "state", "sure", "best"]
+    otherwise), expect (the average to expect in trouble), index (that, 100 = what everybody averages there), state (real / luck /
+    early), sure, best (score). Several competitions: each innings is counted against its own competition's usual, otherwise is
+    weighed to where the trouble was, `expect` is None and the list goes by `index`."""
+    from . import together as TG
+    from . import whatfor as WF
+    cols = ["player", "team", "inns", "runs", "outs", "average", "other_inns", "otherwise", "share", "expect", "index", "state", "sure", "best"]
     b = innings(career, ids)
     if not b.trouble.any():
         return pd.DataFrame(columns=cols)
-    tot = b.groupby("player").agg(r=("runs", "sum"), o=("out", "sum"))
-    a = tot.r / tot.o.clip(lower=1)
-    b = b.assign(y=b.runs - b.out.astype(int) * b.player.map(a), g=np.where(b.trouble, "trouble", "other"))
+    secs = list(dict.fromkeys(b.section))
+    one = len(secs) == 1
+    # every innings in the unit of its own competition: 1 = the usual average there
+    k = [b.player, b.section]
+    own = b.runs.groupby(k).transform("sum") / b.out.astype(int).groupby(k).transform("sum").clip(lower=1)
+    b = b.assign(u=b.runs / b.base, own=own / b.base, g=np.where(b.trouble, "trouble", "other"))
+    b["y"] = b.u - b.out.astype(int) * b.own
     t = RL.trait(b, "g")
-    usual = b.runs.sum() / max(b.out.sum(), 1)
-    q = b[b.trouble]
+    q, o_ = b[b.trouble], b[~b.trouble]
+    both = TG.beside(b, b.trouble, ~b.trouble, "runs", "out")
     rows = []
-    for p, x in b.groupby("player", sort=False):
+    for p, x in b[b.player.isin(WF.who(career, secs, "bat"))].groupby("player", sort=False):
         i, o = x[x.trouble], x[~x.trouble]
         if len(i) < LEAST:
             continue
-        outs, oo = int(i.out.sum()), int(o.out.sum())
-        j = RL.split(t, x, "g", "trouble", against_all=True, least=RL.MATTERS["bat"] * float(a[p]))    # (beyond what it does to everybody)
+        outs = int(i.out.sum())
+        j = RL.split(t, x, "g", "trouble", against_all=True, least=RL.MATTERS["bat"] * float(x.own.mean()))    # (beyond what it does to everybody)
         # the average to expect: their own (settled by ten innings at the usual here), moved by the gap to expect in trouble
-        settled = (x.runs.sum() + 10 * usual) / (x.out.sum() + 10)
+        settled = (x.u.sum() + 10) / (x.out.sum() + 10)
         gap = j["expect"] if j["expect"] is not None else t["mean"].get("trouble", 0.0)
-        per_out = max(i.out.mean(), 0.5)
         n = len(x)
+        index = float(max(settled + gap * (n - len(i)) / n / max(i.out.mean(), 0.5), 0))
+        this, rest = (float(both.this[p]), float(both.rest[p])) if p in both.index else (np.nan, np.nan)
         rows.append(dict(player=p, team=x.team.iloc[-1], inns=len(i), runs=int(i.runs.sum()), outs=outs, average=i.runs.sum() / outs if outs else np.nan,
-                         other_inns=len(o), otherwise=o.runs.sum() / oo if oo else np.nan,
-                         share=(i.runs.sum() / outs) / (o.runs.sum() / oo) * 100 if outs and oo and o.runs.sum() else np.nan,
-                         expect=float(max(settled + gap * (n - len(i)) / n / per_out, 0)), state=j["state"], sure=j["sure"],
+                         other_inns=len(o), otherwise=rest, share=this / rest * 100 if rest > 0 else np.nan,
+                         expect=index * float(x.base.iloc[0]) if one else np.nan, index=index * 100, state=j["state"], sure=j["sure"],
                          best=f"{int(i.runs.max())}{'' if i.loc[i.runs.idxmax(), 'out'] else '*'}"))
-    d = pd.DataFrame(rows, columns=cols).sort_values(["expect", "player"], ascending=[False, True]).reset_index(drop=True)
-    d.attrs.update(usual=float(q.runs.sum() / max(q.out.sum(), 1)), otherwise=float(b[~b.trouble].runs.sum() / max(b[~b.trouble].out.sum(), 1)),
-                   everybody=float(t["mean"].get("trouble", 0.0)), real_spread=float(np.sqrt(t["tau2"])), innings=int(b.trouble.sum()))
+    d = pd.DataFrame(rows, columns=cols).sort_values(["index", "player"], ascending=[False, True]).reset_index(drop=True)
+    every = b.assign(player="everybody")
+    e = TG.beside(every, every.trouble, ~every.trouble, "runs", "out")
+    scale = float(b.base.iloc[0]) if one else 100.0
+    d.attrs.update(usual=float(q.runs.sum() / max(q.out.sum(), 1)), otherwise=float(o_.runs.sum() / max(o_.out.sum(), 1)),
+                   share=float(e.this.iloc[0] / e.rest.iloc[0] * 100) if len(e) else np.nan, several=not one,
+                   everybody=float(t["mean"].get("trouble", 0.0)) * scale, real_spread=float(np.sqrt(t["tau2"])) * scale, innings=int(b.trouble.sum()))
     return d
 
 
 def rescues(career, ids, top: int = 12) -> pd.DataFrame:
     """The best innings played by somebody who came in with the side in trouble: player, team, runs, out, balls, at, down,
-    against, date, match_id, result (won, lost, drawn, tied, no result: their side's); the most runs first."""
+    against, date, match_id, section, result (won, lost, drawn, tied, no result: their side's); the most runs first, in several
+    competitions the rarest first (`share`: the share of all the innings there by a no. 4 to 8 that were as good)."""
+    from .together import rarity
     b = innings(career, ids)
+    b = b.assign(share=rarity(b.runs * 10000.0 - b.balls, b.section)) if len(b) else b.assign(share=np.nan)
     q = b[b.trouble]
     m = career.matches.set_index("match_id")
     winner, kind = q.match_id.map(m.winner), q.match_id.map(m.result_type)
-    q = q.assign(_r=q.runs * 2 + (~q.out.astype(bool)), date=q.match_id.map(m.date),
+    q = q.assign(date=q.match_id.map(m.date),
                  result=["won" if w == t else "lost" if w else {"draw": "drawn", "tie": "tied"}.get(k, str(k)) for w, t, k in zip(winner, q.team, kind)])
-    q = q.sort_values(["_r", "balls", "date"], ascending=[False, True, True], kind="stable").head(top)
-    return q[["player", "team", "runs", "out", "balls", "at", "down", "opposition", "date", "match_id", "result"]].rename(columns={"opposition": "against"}).reset_index(drop=True)
+    q = q.assign(_r=q.runs * 2 + (~q.out.astype(bool)))
+    by = ["_r"] if q.section.nunique() <= 1 else ["share", "_r"]
+    q = q.sort_values([*by, "balls", "date"], ascending=[x == "share" for x in by] + [True, True], kind="stable").head(top)
+    return q[["player", "team", "runs", "out", "balls", "at", "down", "opposition", "date", "match_id", "section", "share", "result"]].rename(columns={"opposition": "against"}).reset_index(drop=True)

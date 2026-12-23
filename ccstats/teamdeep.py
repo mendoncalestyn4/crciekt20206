@@ -194,12 +194,12 @@ def chemistry(career, ids, team: str = "", min_stands: int = 3) -> pd.DataFrame:
     same wickets here (so openers are compared with opening stands)."""
     from . import partnerships as P
     s = P.stands(career, ids)
-    by_wkt = s.groupby("wicket").runs.mean()
+    # (each stand against the usual for that wicket in its own competition)
+    s["expected"] = s.runs.groupby([s.match_id.map(career.matches.set_index("match_id").section), s.wicket]).transform("mean")
     k = s[s.known]
     if team:
         k = k[k.team == team]
-    k = k.assign(pair=[" & ".join(sorted([a, b])) for a, b in zip(k.batter1, k.batter2)],
-                 expected=k.wicket.map(by_wkt))
+    k = k.assign(pair=[" & ".join(sorted([a, b])) for a, b in zip(k.batter1, k.batter2)])
     g = k.groupby(["pair", "team"]).agg(stands=("runs", "size"), average=("runs", "mean"), expected=("expected", "mean"),
                                         best=("runs", "max")).reset_index()
     g = g[g.stands >= min_stands]
@@ -211,45 +211,36 @@ def sr_pressure(career, ids, min_innings: int = 3) -> pd.DataFrame:
     """White-ball only.  For each batter: their partners' strike rate in innings in
     which they shared a stand with this batter, against the same partners' strike
     rate in their other innings.  (The scorecards don't split a stand's runs, so this
-    is the partners' whole innings.)  Batters who usually bat in the top 7."""
+    is the partners' whole innings.)  Batters who usually bat in the top 7. Several competitions: the partners' other
+    innings weighed to the same mix of them."""
     from . import partnerships as P
-    if kind_of_ids(career, ids) == "multi":
-        return pd.DataFrame(columns=["player", "team", "innings", "partner_sr_with", "partner_sr_without", "effect"])
+    cols = ["player", "team", "innings", "partner_sr_with", "partner_sr_without", "effect"]
+    m = career.matches[career.matches.match_id.isin(ids)]
+    ids = set(m.match_id[m.format.map(KIND).fillna("t20") != "multi"])
     s = P.stands(career, ids)
     s = s[s.known]
-    inn = innings(career, ids).set_index(["match_id", "innings_no", "player"])
-    shared = {}
-    for r in s.itertuples():
-        for me, other in ((r.batter1, r.batter2), (r.batter2, r.batter1)):
-            shared.setdefault(me, set()).add((r.match_id, r.innings_no, other))
-    rows = []
-    pos = innings(career, ids).groupby("player").position.median()
-    for me, keys in shared.items():
-        if pos.get(me, 99) > 7:  # batters and all-rounders only
-            continue
-        partners = {k[2] for k in keys}
-        with_r = with_b = wo_r = wo_b = 0
-        n = 0
-        for p in partners:
-            if p not in inn.index.get_level_values(2):
-                continue
-            pin = inn.xs(p, level=2)
-            mine = {(a, b) for a, b, q in keys if q == p}
-            for (mid, no), row in pin.iterrows():
-                if (mid, no) in mine:
-                    with_r += row.runs
-                    with_b += row.balls
-                    n += 1
-                else:
-                    wo_r += row.runs
-                    wo_b += row.balls
-        if n >= min_innings and with_b and wo_b and wo_r:  # partners who never scored otherwise: nothing to compare with
-            a, b = with_r / with_b * 100, wo_r / wo_b * 100
-            rows.append(dict(player=me, innings=n, partner_sr_with=a, partner_sr_without=b, effect=(a / b - 1) * 100))
-    d = pd.DataFrame(rows, columns=["player", "innings", "partner_sr_with", "partner_sr_without", "effect"])
-    team_of = innings(career, ids).groupby("player").team.last()
-    d.insert(1, "team", d.player.map(team_of))
-    return d.sort_values("effect").reset_index(drop=True)
+    inn = innings(career, ids)
+    if s.empty or inn.empty:
+        return pd.DataFrame(columns=cols)
+    at = ["match_id", "innings_no"]
+    pos = inn.groupby("player").position.median()
+    # one row for each batter, partner and innings they shared (whole tables at once, 23 December: partner by partner it took
+    # half a minute on a long career)
+    both = pd.concat([s[at + ["batter1", "batter2"]].set_axis(at + ["me", "player"], axis=1), s[at + ["batter2", "batter1"]].set_axis(at + ["me", "player"], axis=1)]).drop_duplicates()
+    both = both[both.me.map(pos) <= 7].merge(inn[at + ["player", "section", "runs", "balls"]], on=at + ["player"])
+    whole = inn.groupby(["player", "section"])[["runs", "balls"]].sum().add_prefix("all_").reset_index()
+    pairs = both[["me", "player"]].drop_duplicates().merge(whole, on="player")
+    g = pairs.groupby(["me", "section"])[["all_runs", "all_balls"]].sum().join(
+        both.groupby(["me", "section"]).agg(n=("runs", "size"), r=("runs", "sum"), b=("balls", "sum")), how="inner")
+    g["wr"], g["wb"] = g.all_runs - g.r, g.all_balls - g.b
+    g = g[(g.b > 0) & (g.wb > 0)].reset_index()
+    g["due"] = g.b * g.wr / g.wb
+    t = g.groupby("me")[["n", "r", "b", "due"]].sum()
+    t = t[(t.n >= min_innings) & (t.due > 0)]            # (partners who never scored otherwise: nothing to compare with)
+    d = pd.DataFrame(dict(player=t.index, team=inn.groupby("player").team.last().reindex(t.index).to_numpy(), innings=t.n.to_numpy(int),
+                          partner_sr_with=(t.r / t.b * 100).to_numpy(float), partner_sr_without=(t.due / t.b * 100).to_numpy(float)), columns=cols[:-1])
+    d["effect"] = (d.partner_sr_with / d.partner_sr_without - 1) * 100
+    return d.sort_values(["effect", "player"]).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #

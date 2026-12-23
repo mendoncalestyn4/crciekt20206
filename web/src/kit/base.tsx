@@ -9,7 +9,7 @@ import { useTheme } from "../theme";
 import { sc, ts } from "./look";
 import { inkOn, under } from "./measure";
 import { T } from "../shell/names";
-import { ab, fmtOf } from "../format";
+import { ab, fmtOf, OVERALL, plural } from "../format";
 import { gridNote } from "../notes/common";
 import type { GridT, LuckMark } from "../api";
 
@@ -221,18 +221,29 @@ export function Explain({ is_, best, best_label, best_id, shows, for_, luck }: {
 
 /** The formats a page or tile counts (your decision of 14 November: any can be counted together; it opens on one),
  *  as a dropdown (your choice of 24 November: no rows of tick boxes): click a name for just that one, or tick more to
- *  count them together. The competitions in the agreed order; one always stays picked. */
-export function FormatTicks({ all, on, set, label = "Competition" }: { all: string[]; on: string[]; set: (v: string[]) => void; label?: string }) {
+ *  count them together. The competitions in the agreed order; one always stays picked. `local`: the ticks stay on the page
+ *  (they aren't in its address). */
+export function FormatTicks({ all, on, set, label = "Competition", local = false }: { all: string[]; on: string[]; set: (v: string[]) => void; label?: string; local?: boolean }) {
   if (all.length < 2) return null;
-  return <div className="drops one"><Drop label={label} all={all} on={on} set={set} keepOne say={fmtOf} /></div>;
+  return <div className="drops one"><Drop label={label} all={all} on={on} set={set} keepOne say={fmtOf} local={local} /></div>;
+}
+
+/** The competition picker of a page (your rule of 23 December: every chart and table for every format together, for one, or
+ *  for any ticked together): "Overall" first, then each competition with its matches. `d`: the page's answer. */
+export function Formats({ d, set, note = true }: { d: { choices: { section: string; matches: number }[]; ticked?: string[] }; set: (section: string) => void; note?: boolean }) {
+  const count = new Map(d.choices.map((c) => [c.section, c.matches]));
+  return <Drop label="Competition" all={d.choices.map((c) => c.section)} on={d.ticked ?? []} set={(v) => set(v.join("|"))} keepOne
+    note={note ? (x) => plural(count.get(x) ?? 0, "match") : undefined} />;
 }
 
 /** A dropdown at the top of a page (your choice of 24 November: no rows of tick boxes). Click a name for just that
  *  one; where several can be counted together (`multi`), the tick box by a name adds it to the others. `none`: what
- *  nothing picked means ("All seasons"); `keepOne`: one always stays picked (a competition). */
-export function Drop({ label, all, on, set, none, multi = true, keepOne = false, say, note }: {
+ *  nothing picked means ("All seasons"); `keepOne`: one always stays picked (a competition), and "Overall" at the top counts
+ *  them all together (23 December): the page's address then says just that (OVERALL), so it stays Overall on every page; with
+ *  `local`, where the ticks aren't in the address, every one of them is ticked instead. */
+export function Drop({ label, all, on, set, none, multi = true, keepOne = false, say, note, local = false }: {
   label: string; all: string[]; on: string[]; set: (v: string[]) => void; none?: string; multi?: boolean; keepOne?: boolean;
-  say?: (x: string) => string; note?: (x: string) => string;
+  say?: (x: string) => string; note?: (x: string) => string; local?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -246,7 +257,9 @@ export function Drop({ label, all, on, set, none, multi = true, keepOne = false,
   }, [open]);
   if (!all.length) return null;
   const name = (x: string) => (say ? say(x) : x);
-  const shown = !on.length ? (none ?? "") : on.length <= 2 ? on.map(name).join(" + ") : `${name(on[0]!)} + ${on.length - 1} more`;
+  const canAll = multi && keepOne && all.length > 1, every = canAll && on.length === all.length;
+  const pick = (v: string[]) => set(canAll && v.length === all.length && !local ? [OVERALL] : v);
+  const shown = !on.length ? (none ?? "") : every ? OVERALL : on.length <= 2 ? on.map(name).join(" + ") : `${name(on[0]!)} + ${on.length - 1} more`;
   return (
     <div className="drop" ref={box}>
       <span className="droplab">{label}</span>
@@ -254,13 +267,16 @@ export function Drop({ label, all, on, set, none, multi = true, keepOne = false,
       {open && <div className="dropmenu" role="listbox" aria-label={label}>
         {none && !keepOne && <div className={`droprow ${on.length ? "" : "on"}`}><span className="dropbox" />
           <button onClick={() => { set([]); setOpen(false); }}>{none}</button></div>}
+        {canAll && <div className={`droprow ${every ? "on" : ""}`}>
+          <input type="checkbox" checked={every} aria-label="Count them all together" title="Tick to count them all together" onChange={() => { if (!every) pick(all); }} />
+          <button onClick={() => { pick(all); setOpen(false); }}>{OVERALL}<small>all {all.length} together</small></button></div>}
         {all.map((x) => {
           const ticked = on.includes(x);
           return (
             <div key={x} className={`droprow ${ticked ? "on" : ""}`}>
               {multi ? <input type="checkbox" checked={ticked} aria-label={`Count ${name(x)} too`} title="Tick to count it together with the others"
                 onChange={() => { const next = ticked ? on.filter((y) => y !== x) : all.filter((y) => y === x || on.includes(y));
-                  if (keepOne && !next.length) return; set(next); }} /> : <span className="dropbox" />}
+                  if (keepOne && !next.length) return; pick(next); }} /> : <span className="dropbox" />}
               <button onClick={() => { set([x]); setOpen(false); }}>{name(x)}{note && <small>{note(x)}</small>}</button>
             </div>);
         })}

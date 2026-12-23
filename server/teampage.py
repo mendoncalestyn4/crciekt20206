@@ -114,6 +114,27 @@ def named(section: str) -> str:
     return " + ".join(secs_of(section))
 
 
+def called(career, secs: list[str]) -> str:
+    """The competitions ticked, inside a sentence ("the most runs in ..."): "Tests", "Tests and ODIs together", "every format
+    together" (every competition there is), "5 competitions together" (too many to name)."""
+    secs = list(secs)
+    if len(secs) < 2:
+        return "".join(secs)
+    if len(secs) == career.matches.section.nunique():
+        return "every format together"
+    return f"{SG.listed(secs)} together" if len(secs) <= 3 else f"{len(secs)} competitions together"
+
+
+def ids_of(career, secs: list[str], season: str = "") -> list:
+    """The matches of these competitions, in one season when one is picked: the competition's own, or an April-to-March year when
+    several are ticked."""
+    m = career.matches
+    here = m[m.section.isin(secs)]
+    if season:
+        here = here[(here.season.astype(str) if len(secs) == 1 else here.match_id.map(year_labels(career, secs))) == season]
+    return list(here.match_id)
+
+
 def year_labels(career, secs: list[str]) -> pd.Series:
     """Match id -> its April-to-March year ("2026–27"): the seasons when several competitions are ticked, a league or
     tournament whole in the year most of it is played in (as on My team)."""

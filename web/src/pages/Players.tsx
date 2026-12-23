@@ -503,7 +503,7 @@ function CountriesTile({ d, kind }: { d: PlayerPage; kind: "bat" | "bowl" }) {
     num: cols.slice(1).map((_, i) => i + 1), parts: kept.map((k) => t.parts?.[k] ?? null), luck: kept.map((k) => t.lucks?.[kind]?.[k] ?? null) } : null;
   return (
     <Tile span={12} title={`🏟️ ${kind === "bat" ? "Batting" : "Bowling"} ${t?.nation === false ? "ground by ground" : "country by country"}`} right={`${p.label} · every season`} note={NP.countriesNote()}>
-      <FormatTicks all={d.sections} on={p.on} set={p.setOn} />
+      <FormatTicks all={d.sections} on={p.on} set={p.setOn} local />
       {p.waiting ? <div className="empty">Working it out…</div> : p.error ? <Missing why={p.error} />
         : grid && grid.rows.length ? <Grid t={grid} /> : p.missing ? <Missing why={p.missing} />
         : <div className="plain">{kind === "bat" ? "No innings" : "No bowling"} in {p.label} yet.</div>}
@@ -518,7 +518,7 @@ function BigTile({ d, kind }: { d: PlayerPage; kind: "bat" | "bowl" }) {
   const x = p.data;
   return (
     <Tile span={6} title={`🔥 Big-match ${kind === "bat" ? "batting" : "bowling"}`} right={p.label} note={NP.bigNote()}>
-      <FormatTicks all={d.sections} on={p.on} set={p.setOn} />
+      <FormatTicks all={d.sections} on={p.on} set={p.setOn} local />
       {p.waiting ? <div className="empty">Working it out…</div> : p.error ? <Missing why={p.error} /> : !x ? <Missing why={p.missing || "Not enough games yet."} />
         : x.none ? <div className="plain">{x.none}</div> : x.rows!.map((r) => (
           <div key={r.team}><table className="c"><thead><tr><th></th><th className="r">Big games ({r.big})</th><th className="r">Otherwise ({r.ordinary})</th></tr></thead>
@@ -537,7 +537,7 @@ function BounceTile({ d, kind }: { d: PlayerPage; kind: "bat" | "bowl" }) {
   const x = p.data?.[kind];
   return (
     <Tile span={6} title={`↩️ Bounce-back ${kind === "bat" ? "batting" : "bowling"}`} right={p.label} note={NP.bounceNote()}>
-      <FormatTicks all={d.sections} on={p.on} set={p.setOn} />
+      <FormatTicks all={d.sections} on={p.on} set={p.setOn} local />
       {p.waiting ? <div className="empty">Working it out…</div> : p.error ? <Missing why={p.error} />
         : x ? <div className="plain">{x.line}</div>
         : <div className="plain">{kind === "bat" ? "No poor innings here yet: never out for under 10." : "No poor spells here yet: never wicketless for 30 or more."}</div>}

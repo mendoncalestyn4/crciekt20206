@@ -110,6 +110,18 @@ def _json(data, status: int = 200) -> JSONResponse:
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})
 
 
+OVERALL = "Overall"   # every competition counted together, as an address and a remembered pick say it (web/src/format.ts)
+
+
+def _overall(career, qs: str) -> str:
+    """An address asking for "Overall", with every competition of the career in its place (each page keeps the ones it
+    has: a player's, a team's)."""
+    from urllib.parse import parse_qsl, urlencode
+    from ccstats.competitions import ordered
+    every = "|".join(ordered(career.matches, career.matches.section.unique())) if career is not None else ""
+    return urlencode([(k, every if k == "section" and v == OVERALL else v) for k, v in parse_qsl(qs, keep_blank_values=True)])
+
+
 ASKING = [0]   # pages being answered for you, or new matches being taken in, right now (the warm-up waits meanwhile)
 QUIET = {"/api/events", "/api/warmup", "/api/health", "/api/problems"}   # asked all the time: never a reason to wait
 
@@ -129,6 +141,8 @@ class Watch:
         if mine:
             ASKING[0] += 1
         try:
+            if f"section={OVERALL}" in qs:
+                scope = dict(scope, query_string=_overall(await anyio.to_thread.run_sync(self.site.career), qs).encode("latin-1"))
             await self.app(scope, receive, send)
         finally:
             REQUEST.reset(token)
@@ -787,6 +801,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         m = c.matches
         for k in kinds:
             if not out.get(k) and r.get(k):
+                if teams and k == "section":     # (the ones they all played, of those remembered)
+                    played = [set(m.section[(m.home == t) | (m.away == t)]) for t in teams]
+                    left = [s for s in r[k].split("|") if all(s in p for p in played)]
+                    if left:
+                        out[k] = "|".join(left)
+                    continue
                 if teams and k in m.columns and k != "team":
                     if not all((((m.home == t) | (m.away == t)) & (m[k].astype(str) == str(r[k]))).any() for t in teams):
                         continue
@@ -799,7 +819,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         except ValueError as e:
             return _error(str(e), 415)
         kind, value = str(body.get("kind", "")), str(body.get("value", ""))
-        if kind not in site.REMEMBERED or not value or len(value) > 200:
+        if kind not in site.REMEMBERED or not value or len(value) > (2000 if kind == "section" else 200):
             return _error("Send the kind (section, season, team or event) and the value picked.", 400)
         try:
             await anyio.to_thread.run_sync(site.remember, kind, value)
@@ -1068,8 +1088,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def stories_(request: Request):
-        """Player stories: the old site's 15 tabs, one competition and season at a time (Batter v bowler adds
-        competitions up)."""
+        """Player stories: every format together, one, or any ticked, and one season or all of them."""
         q = dict(request.query_params)
         data = await _with_career(lambda c: storiespage.stories_page(
             c, _with_memory(c, q, ("section", "season")), myteam.teams_by_latest(c, site.my_teams(c))))()

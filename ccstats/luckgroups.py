@@ -154,6 +154,23 @@ def traits(career, secs: tuple[str, ...]) -> dict:
     return on_career(career, ("luck_traits", secs), lambda: by_matches(career, "luck_traits", ids, make, ("ccstats.luckgroups",), extra=secs))
 
 
+def _of_player(career, secs: tuple, table: str, player: str) -> pd.DataFrame:
+    """One player's rows in these competitions (the whole table is split by player once: a page asks for hundreds of them, and
+    looking through every innings each time took most of a minute with every format together)."""
+    from .keep import on_career
+
+    def make():
+        d = pd.concat([rows(career, s)[table] for s in secs], ignore_index=True)
+        d = d.sort_values("player", kind="stable").reset_index(drop=True)
+        # (each player's rows side by side, so taking them is a slice; two copies over, in one piece)
+        n = d.groupby("player", sort=False).size()
+        end = n.cumsum()
+        return d.copy(), dict(zip(n.index, zip((end - n).tolist(), end.tolist())))
+    d, at = on_career(career, ("luck_by_player", secs, table), make)
+    a, b = at.get(player, (0, 0))
+    return d.iloc[a:b]
+
+
 def judge(career, secs, player: str, side: str, by: str, which, better: bool | None = True, ids=None, measure: str = "", own=None) -> dict:
     """One player in one group of a split: realluck.judge's answer, with `unit` (what its gap counts: "runs an innings",
     "runs an over" or "runs a spell"), `beyond` (judged beyond what it does to everybody) and `own` (the player's own part).
@@ -162,13 +179,16 @@ def judge(career, secs, player: str, side: str, by: str, which, better: bool | N
     table, usual_measure = measures(side, by)
     measure = measure or usual_measure
     t = traits(career, secs).get((side, by, measure))
-    d = own if own is not None else pd.concat([rows(career, s)[table] for s in secs], ignore_index=True)
-    d = d[d.player == player]
+    d = own[own.player == player] if own is not None else _of_player(career, secs, table, player)
     if ids is not None:
         d = d[d.match_id.isin(set(ids))]
     none = dict(state=RL.EARLY, sure=None, gap=None, expect=None, all=None, n=0)
     if t is None or d.empty:
         return none
+    known = d[by].notna()
+    there = int((d[by][known].astype(str) == str(which)).sum())
+    if there < RL.MIN_THERE or int(known.sum()) - there < RL.MIN_THERE:       # (too few to say anything: nothing to work out)
+        return dict(none, n=there, unit="runs an over" if measure == "economy" else "runs an innings" if side == "bat" else "runs a spell", beyond=by in BEYOND, own=None)
     v = fair(valued(d, measure), by)
     size = float(d.runs.sum() / len(d)) if measure != "economy" else float(d.runs.sum() / d.balls.sum())
     least = RL.MATTERS["bowl" if measure == "economy" else "bat"] * size
@@ -207,13 +227,31 @@ def fires(career, section: str) -> dict:
     return on_career(career, ("luck_fires", section), make)
 
 
-def fire(career, section: str, player: str, side: str, ids=None) -> dict:
-    """Whether the player's side really wins more when they fire: realluck.judge's answer, in points of win chance."""
-    t, x = fires(career, section)[side]
+def _fires_of(career, sections) -> dict:
+    """`fires` over several competitions: each match beside the player's usual share of wins in its own, then all together."""
+    secs = tuple([sections] if isinstance(sections, str) else dict.fromkeys(sections))
+    if len(secs) == 1:
+        return fires(career, secs[0])
+    from .keep import on_career
+
+    def make():
+        of = [fires(career, s) for s in secs]
+        out = {}
+        for side in ("bat", "bowl"):
+            x = pd.concat([f[side][1].assign(section=s) for f, s in zip(of, secs)], ignore_index=True)
+            out[side] = (RL.trait(x, "fired"), x)
+        return out
+    return on_career(career, ("luck_fires", secs), make)
+
+
+def fire(career, section, player: str, side: str, ids=None) -> dict:
+    """Whether the player's side really wins more when they fire: realluck.judge's answer, in points of win chance. `section`: a
+    competition, or several."""
+    t, x = _fires_of(career, section)[side]
     x = x[x.player == player]
     if ids is not None:
         x = x[x.match_id.isin(set(ids))]
-        x = x.assign(y=x.won - x.won.mean())
+        x = x.assign(y=x.won - (x.won.groupby(x.section).transform("mean") if "section" in x else x.won.mean()))
     j = RL.split(t, x, "fired", "yes", True, False, None, 0.05)
     for c in ("gap", "expect", "all"):
         j[c] = None if j[c] is None else j[c] * 100

@@ -23,6 +23,7 @@ from ccstats import stands as SN
 from ccstats import stillplaying as SP
 from ccstats import stretches as ST
 from ccstats import timeleft as TL
+from ccstats import together as TG
 from ccstats import trouble as TR
 from ccstats import wheremap as WM
 from ccstats import worth as WO
@@ -33,9 +34,10 @@ from ccstats.stats import KIND, as_word, counted, ordinal, poss
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
-from .teampage import fmt, table
+from .teampage import called, fmt, table
 
 EVERYONE = "Everyone"
+RARE = "How rare: how many innings it takes there, on average, to see one as good; the rarest first, so a short format isn't ranked under a long one."
 BLAME_LEAST = 3          # defeats before a season says what to fix first
 
 
@@ -653,7 +655,10 @@ def scout_check(career, team: str, section: str) -> dict:
 
 
 # --------------------------------------------------------------------------- B11 · when the side is in trouble
-def trouble(career, ids, section: str, mine: list[str]) -> dict:
+def trouble(career, ids, section, mine: list[str]) -> dict:
+    """`section`: a competition, or several (each innings then counts against its own competition's usual)."""
+    secs = [section] if isinstance(section, str) else list(section)
+    several, where = len(secs) > 1, called(career, secs)
     d, r = TR.table(career, ids), TR.rescues(career, ids)
     out = dict(trouble=None, rescues=None, trouble_none="")
     mine_s = set(mine)
@@ -662,29 +667,35 @@ def trouble(career, ids, section: str, mine: list[str]) -> dict:
     else:
         x = d.head(20)
         x = pd.concat([x, d[d.team.isin(mine_s) & ~d.player.isin(set(x.player))].head(6)])
+        # (several formats: what to expect in each differs, so it's said against the usual there: 100% = usual)
+        due = (lambda p: f"{p['index']:.0f}%") if several else (lambda p: fmt(p.expect, 1))
         t = table(["Player", "Team", "To expect", "In trouble", "Otherwise", "Inns", "Best", "Of their usual"],
-                  [[p.player, p.team, fmt(p.expect, 1), fmt(p.average, 1), fmt(p.otherwise, 1), int(p.inns), p.best, "–" if p.share != p.share else f"{p.share:.0f}%"] for p in x.itertuples()], num=[2, 3, 4, 5, 6, 7],
-                  hi=[p.team in mine_s for p in x.itertuples()])
-        on = SP.playing(career, section)
-        t["dim"] = [p.player not in on for p in x.itertuples()]
+                  [[p.player, p.team, due(p), fmt(p.average, 1), fmt(p.otherwise, 1), int(p.inns), p.best, "–" if p.share != p.share else f"{p.share:.0f}%"] for _, p in x.iterrows()],
+                  num=[2, 3, 4, 5, 6, 7], hi=[p in mine_s for p in x.team])
+        on = set().union(*(SP.playing(career, s) for s in secs))
+        t["dim"] = [p not in on for p in x.player]
         t["luck"] = [mark(dict(state=p.state, n=p.inns), f"More than luck: {p.player} does better in trouble than coming in then does for everybody.",
                           f"Could be luck: {counted(p.inns, 'innings')} in trouble can't tell this from chance. What to expect of them is in the first column.") for p in x.itertuples()]
         a = d.attrs
-        t["note"] = (f"In trouble: coming in at no. 4 to 8 with the side under {TR.UNDER * 100:.0f}% of the usual score at that wicket here. Everybody together averages {a['usual']:.1f} coming in then and {a['otherwise']:.1f} at any other time. "
+        t["note"] = (f"In trouble: coming in at no. 4 to 8 with the side under {TR.UNDER * 100:.0f}% of the usual score at that wicket "
+                     + (f"in that competition. Everybody together averages {a['share']:.0f}% then of what they do at any other time. " if several else
+                        f"here. Everybody together averages {a['usual']:.1f} coming in then and {a['otherwise']:.1f} at any other time. ")
                      + ("Players here hardly differ in it beyond luck: the ones to have in at 30 for 3 are the ones who score anyway." if a["real_spread"] < 1 else "Players here do differ in it a little, beyond luck.")
-                     + " To expect: their own level, what coming in then does to everybody, and as much of their own gap as can be believed."
+                     + " To expect: their own level, what coming in then does to everybody, and as much of their own gap as can be believed"
+                     + (", against what everybody at no. 4 to 8 averages in the same competitions (100% is the usual). Otherwise: their average coming in at any other score, in the same mix of competitions." if several else ".")
                      + (" Greyed: no longer playing." if any(t["dim"]) else ""))
         out["trouble"] = t
         # (who to have in is somebody still playing; the best there has been is said after them)
-        said = lambda p: f"{SG.with_team(p.player, p.team)}, {p.expect:.1f} to expect"   # noqa: E731
+        say_ = lambda p: f"{SG.with_team(p.player, p.team)}, " + (f"{p['index']:.0f}% of the usual to expect" if several else f"{p.expect:.1f} to expect")   # noqa: E731
         now, top = d[d.player.isin(on)], d.iloc[0]
-        out["trouble_lines"] = SG.lines(f"Who scores when the side is in trouble in {section}, the best to have at the crease first.",
-                                        said(top) if len(now) and now.iloc[0].player == top.player else (said(now.iloc[0]) + "; " if len(now) else "") + f"best of all, no longer playing: {said(top)}",
+        out["trouble_lines"] = SG.lines(f"Who scores when the side is in trouble in {where}, the best to have at the crease first.",
+                                        say_(top) if len(now) and now.iloc[0].player == top.player else (say_(now.iloc[0]) + "; " if len(now) else "") + f"best of all, no longer playing: {say_(top)}",
                                         "Who to have in at 30 for 3.", best_label="Best to have in")
     if len(r):
-        out["rescues"] = table(["Player", "Team", "Score", "Came in at", "Against", "Date", "Result"],
-                               [[p.player, p.team, f"{int(p.runs)}{'' if p.out else '*'} ({int(p.balls)})", f"{int(p['at'])}/{int(p.down)}", p.against, _day(p.date), p.result] for _, p in r.iterrows()],
-                               num=[2, 3], links=list(r.match_id), hi=[x in mine_s for x in r.team])
+        out["rescues"] = table(["Player", "Team", "Score", "Came in at", "Against", *(["Competition", "How rare"] if several else []), "Date", "Result"],
+                               [[p.player, p.team, f"{int(p.runs)}{'' if p.out else '*'} ({int(p.balls)})", f"{int(p['at'])}/{int(p.down)}", p.against, *([p.section, TG.one_in(p.share)] if several else []), _day(p.date), p.result]
+                                for _, p in r.iterrows()], num=[2, 3], links=list(r.match_id), hi=[x in mine_s for x in r.team])
         out["rescues"]["links"] = [str(x) for x in r.match_id]
+        if several:
+            out["rescues"]["note"] = RARE
     return out
-

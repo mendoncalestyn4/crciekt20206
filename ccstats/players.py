@@ -165,13 +165,19 @@ def _next_step(v: float, steps: list[int]) -> int | None:
 
 
 def milestone_watch(career, ids) -> pd.DataFrame:
-    """Players close to a round number in these matches: runs, wickets, matches, hundreds."""
+    """Players close to a round number in these matches: runs and hundreds (batters), wickets (bowlers), matches."""
+    from . import whatfor as WF
+    m = career.matches[career.matches.match_id.isin(ids)]
     b = career.batting[career.batting.match_id.isin(ids)]
     w = career.bowling[career.bowling.match_id.isin(ids)]
-    last_team = b.sort_values("match_id").groupby("player").team.last()
-    tallies = {"runs": b[b.did_bat].groupby("player").runs.sum(), "wickets": w.groupby("player").wickets.sum(),
+    last_team = b.assign(_d=b.match_id.map(m.set_index("match_id").date)).sort_values(["_d", "match_id"], kind="stable").groupby("player").team.last()
+    # (runs and hundreds of those in a side to bat, wickets of those in it to bowl: the owner's rule of 23 December)
+    secs = list(m.section.unique())
+    bat, bowl = WF.who(career, secs, "bat"), WF.who(career, secs, "bowl")
+    of = lambda t, names: t[t.index.isin(names)]   # noqa: E731
+    tallies = {"runs": of(b[b.did_bat].groupby("player").runs.sum(), bat), "wickets": of(w.groupby("player").wickets.sum(), bowl),
                "matches": b.groupby("player").match_id.nunique(),
-               "hundreds": b[b.runs >= 100].groupby("player").size()}
+               "hundreds": of(b[b.runs >= 100].groupby("player").size(), bat)}
     rows = []
     for what, t in tallies.items():
         for player, v in t.items():
@@ -380,27 +386,49 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
             bowl.sort_values("trend", ascending=False).reset_index(drop=True))
 
 
-def form_is_real(career, ids, last: int = 8, min_innings: int = 12) -> pd.DataFrame:
-    """For batters with enough innings: is their recent run (last `last` innings)
-    different from their usual scoring by more than luck would explain?  Compares
-    the recent runs per innings with their earlier innings, allowing for how much
-    their scores normally bounce around."""
+FORM_EARLIER = 4      # earlier innings in a competition before the recent ones there can be set beside them
+USUAL_SPREAD = 20     # innings of the usual spread added to a player's own (as realluck.py does: a short record's own is mostly luck)
+
+
+def form_is_real(career, ids, last: int = 8, min_innings: int = 12, players=None) -> pd.DataFrame:
+    """For batters with enough innings: is their recent run (last `last` innings) different from their usual scoring by
+    more than luck would explain?  Each recent innings is set beside the player's own earlier ones in the same competition,
+    allowing for how much scores bounce around there and for how few the earlier innings are (23 December: before, four
+    earlier innings of 6, 5, 7 and 6 made an ordinary 39 "Real: hot"). Several competitions: each innings in its own.
+    `players`: only these."""
+    cols = ["player", "team", "recent", "before", "innings", "z", "verdict"]
     inn = innings(career, ids)
+    if inn.empty:
+        return pd.DataFrame(columns=cols)
+    # how much scores bounce around in each competition, as a share of the batter's own usual (squared): the regulars' together
+    per = inn.groupby(["section", "player"]).runs.agg(["size", "mean", "var"]).reset_index()
+    reg = per[(per["size"] >= 10) & (per["mean"] > 0)]
+    reg = reg if len(reg) else per[(per["size"] >= 2) & (per["mean"] > 0)]
+    cv2 = {sec: float((g["var"] * (g["size"] - 1)).sum() / ((g["mean"] ** 2) * (g["size"] - 1)).sum()) for sec, g in reg.groupby("section")}
     rows = []
-    for p, g in inn.groupby("player"):
-        if len(g) < min_innings:
+    for p, g in (inn if players is None else inn[inn.player.isin(set(players))]).groupby("player"):
+        while len(g) >= min_innings:
+            recent, before = g.tail(last), g.iloc[:-last]
+            own = before.groupby("section").runs.agg(["size", "mean", "var"])
+            left = set(recent.section) - set(own.index[own["size"] >= FORM_EARLIER])
+            if not left:
+                break
+            g = g[~g.section.isin(left)]       # (nothing earlier there to set it beside: that competition is left out)
+        else:
             continue
-        recent, before = g.tail(last).runs, g.iloc[:-last].runs
-        if len(before) < 4:
+        due = spread = 0.0
+        for sec, r in recent.groupby("section"):
+            n, mean, var = own.loc[sec]
+            usual = cv2.get(sec, 1.0) * g.runs[g.section == sec].mean() ** 2
+            v = ((n - 1) * var + USUAL_SPREAD * usual) / (n - 1 + USUAL_SPREAD)
+            due, spread = due + len(r) * mean, spread + len(r) * v + len(r) ** 2 * v / n
+        if not spread > 0:
             continue
-        sd = before.std(ddof=1)
-        if not sd or not np.isfinite(sd):
-            continue
-        z = (recent.mean() - before.mean()) / (sd / np.sqrt(len(recent)))
+        z = float((recent.runs.sum() - due) / np.sqrt(spread))
         verdict = ("Real: hot" if z >= 2 else "Real: cold" if z <= -2 else "Maybe" if abs(z) >= 1 else "Probably luck")
-        rows.append(dict(player=p, team=g.team.iloc[-1], recent=recent.mean(), before=before.mean(), innings=len(g),
+        rows.append(dict(player=p, team=g.team.iloc[-1], recent=recent.runs.mean(), before=due / len(recent), innings=len(g),
                          z=z, verdict=verdict))
-    d = pd.DataFrame(rows, columns=["player", "team", "recent", "before", "innings", "z", "verdict"])
+    d = pd.DataFrame(rows, columns=cols)
     return d.reindex(d.z.abs().sort_values(ascending=False).index).reset_index(drop=True)
 
 

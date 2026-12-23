@@ -1,12 +1,12 @@
-// Player stories (stage 3): the old site's tabs in the same order (your answer 3), one competition and season at a time;
-// Batter v bowler adds competitions up with the tick boxes (answer 32). Clutch, Bouncing back and Carried the team are one
+// Player stories (stage 3): the old site's tabs in the same order (your answer 3), for every format together, for one, or for
+// any ticked together (your rule of 23 December), and one season or all of them. Clutch, Bouncing back and Carried the team are one
 // tab with the rescue innings, Under pressure (round 9, your pick B11). Every number comes from the server
 // (server/storiespage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type NGrid, type StoriesPage, type TwoTables, remember } from "../api";
-import { Drop, Explain, Luck, Missing, Num, Pick, Tile, three, PName } from "../kit/base";
+import { Explain, Formats, Luck, Missing, Num, Pick, Tile, three, PName } from "../kit/base";
 import { Grid, SignedBars } from "../kit/teams";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -14,7 +14,6 @@ import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
 import * as N9 from "../notes/round9";
 import * as NS from "../notes/stories";
-import { plural } from "../format";
 
 export const PLAYER_PAGES = [{ label: "Find a player", to: "/players" }, { label: "Player stories", to: "/players/stories" },
   { label: "Compare players", to: "/players/compare" }];
@@ -62,8 +61,6 @@ export function Stories() {
   const d = q.data;
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab;
-  const comps = d.choices.map((c) => c.section);
-  const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const none = (why?: string) => <div className="plain">{why ?? "Nothing yet."}</div>;
   const bvb = tab === "Batter v bowler";
   return (
@@ -75,13 +72,12 @@ export function Stories() {
         <div className="itabs">{d.tabs.map((x, i) => (
           <button key={x} className={x === tab ? "on" : ""} onClick={() => set({ tab: i === 0 ? "" : x })}>{x}</button>))}</div>
         <Tile span={12} className="pickbar"><div className="drops">
-          {bvb ? <Drop label="Competition" all={comps} on={d.ticked ?? []} set={(v) => set({ section: v.join("|") })} keepOne note={note} />
-            : <Pick label="Competition" value={d.ticked?.[0] ?? ""} options={comps.map((c) => ({ v: c, label: c, note: note(c) }))} set={(v) => set({ section: v })} />}
+          <Formats d={d} set={(v) => set({ section: v })} />
           <Pick label="Season" value={d.season ?? ""} options={[{ v: "", label: "All seasons" }, ...(d.seasons ?? [])]} set={(v) => set({ season: v })} />
           {bvb && d.batters && <Pick label="Batter" value={d.batter ?? ""} options={[{ v: "", label: "Pick a batter" }, ...d.batters]} set={(v) => set({ batter: v })} />}
           {bvb && d.bowlers && <Pick label="Bowler" value={d.bowler ?? ""} options={[{ v: "", label: "Pick a bowler" }, ...d.bowlers]} set={(v) => set({ bowler: v })} />}
         </div>
-        {bvb && <div className="note">Tick several competitions to add their meetings up (Tests and ODIs, say); each league stays on its own unless ticked.</div>}</Tile>
+</Tile>
 
         {tab === "Form guide" && <>
           <Tile span={12} title="Batters" right="last 5 innings (oldest first), against their own average" note={NS.table(NS.WHAT.formBat, d.bat, undefined, d.note)}>{d.bat ? <Grid t={d.bat} /> : none(d.bat_none)}</Tile>

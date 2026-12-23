@@ -527,3 +527,39 @@ def event_rank(matches) -> dict[str, tuple]:
     rank = section_rank(matches)
     g = matches.groupby("event").agg(section=("section", "first"), n=("match_id", "nunique"))
     return {e: (*rank.get(r.section, (9, 0, 0, ""))[:3], -int(r.n), str(e)) for e, r in g.iterrows()}
+
+
+# a competition's short name, for labels in a small space: the same names as the pages' own (web/src/format.ts, fmtOf)
+BRIEF = {
+    "Tests": "Test", "ODIs": "ODI", "T20Is": "T20I",
+    "County Championship": "County", "One-Day Cup": "One-Day Cup", "T20 Blast": "Blast", "The Hundred": "Hundred",
+    "Sheffield Shield": "Shield", "Marsh One-Day Cup": "Marsh Cup", "Big Bash League": "Big Bash",
+    "Ranji Trophy": "Ranji", "Vijay Hazare Trophy": "Vijay Hazare", "Syed Mushtaq Ali Trophy": "Mushtaq Ali",
+    "Indian Premier League": "IPL", "Plunket Shield": "Plunket", "Ford Trophy": "Ford Trophy", "Super Smash": "Super Smash",
+    "CSA 4-Day Series": "CSA 4-Day", "CSA One-Day Cup": "CSA One-Day", "CSA T20 Challenge": "CSA T20",
+    "CSA T20 Knock-Out": "CSA T20 KO", "SA20": "SA20", "West Indies Championship": "WI 4-Day", "Super50 Cup": "Super50",
+    "Caribbean Premier League": "CPL", "Quaid-e-Azam Trophy": "Quaid-e-Azam", "President's Trophy": "President's",
+    "Pakistan Cup": "Pakistan Cup", "National T20 Cup": "National T20", "Pakistan Super League": "PSL",
+    "National Cricket League": "NCL", "Dhaka Premier Division Cricket League": "Dhaka Premier", "NCL T20": "NCL T20",
+    "Bangladesh Premier League": "BPL", "Ahmad Shah Abdali First Class Tournament": "Ahmad Shah Abdali",
+    "Ghazi Amanullah Khan Regional One Day To": "Ghazi Amanullah",
+    "Inter-Provincial Championship": "Inter-Pro 4-Day", "Inter-Provincial Cup": "Inter-Pro Cup",
+    "Inter-Provincial Trophy": "Inter-Pro T20", "Major League Tournament": "Major League",
+    "Major Clubs Limited Over Tournament": "Major Clubs 50", "Major Clubs T20 Tournament": "Major Clubs T20",
+    "Lanka Premier League": "LPL", "Logan Cup": "Logan Cup", "Pro50 Championship": "Pro50",
+    "Domestic T20 Competition": "Domestic T20", "First-class": "FC", "Tour matches": "Tour",
+}
+
+
+def brief(section: str) -> str:
+    """A competition in as few letters as still read: "T20Is" -> "T20I", "Indian Premier League" -> "IPL", "County
+    Championship · Division 1" -> "County D1", "Tour matches · First-class" -> "Tour FC"."""
+    if section in BRIEF:
+        return BRIEF[section]
+    div = re.fullmatch(r"(.*) · Division (\d)", section)
+    if div:
+        return f"{brief(div[1])} D{div[2]}"
+    part = re.fullmatch(r"(.*) · (.*)", section)
+    if part and part[1] in BRIEF:
+        return f"{BRIEF[part[1]]} {BRIEF.get(part[2], part[2])}"
+    return section

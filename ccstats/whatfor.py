@@ -110,3 +110,15 @@ def two(job: str | None, runs, wickets, kind: str = "many") -> list:
     """The two cells "Runs" and "Wkts" for what somebody did: the other half only when it was really something (`did`)."""
     runs, wickets = int(runs), int(wickets)
     return ["–" if job == "bowl" and runs < BIG.get(kind, 50) else runs, "–" if job == "bat" and wickets < HAUL.get(kind, 3) else wickets]
+
+
+def who(career, sections, side: str) -> set[str]:
+    """The players in a side for this ("bat" or "bowl"), all-rounders in both: the ones a list that judges batting (or bowling)
+    in these competitions is about. A number eleven isn't "struggling" for making four, nor a batter who bowls an over
+    "costly"."""
+    return {p for p, j in jobs(career, sections).items() if j in (side, "both")}
+
+
+def only(career, sections, side: str, d: pd.DataFrame) -> pd.DataFrame:
+    """The rows of a table (one a player, `player`) that are in a side for this."""
+    return d[d.player.isin(who(career, sections, side))].reset_index(drop=True) if len(d) else d

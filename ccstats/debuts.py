@@ -10,18 +10,26 @@ import pandas as pd
 MARKS_FROM = 2       # series (or tournaments) before a player's average mark counts for "best by marks"
 
 
-def classes(career, section: str) -> list[dict]:
-    """[{season, first (the career's first season here), debuts, still, best_runs, best_wickets, best_marks,
-    players}] newest class first."""
+def classes(career, section) -> list[dict]:
+    """[{season, first (already playing when the career began), debuts, still, best_runs, best_wickets, best_marks,
+    players}] newest class first. `section`: a competition, or several: each player's class is then the April-to-March year of
+    their first match in any of them, and somebody whose first match came in that competition's opening season was already
+    playing."""
     from . import marks as MK
     from .records import by_played
-    m = career.matches[career.matches.section == section]
+    secs = [section] if isinstance(section, str) else list(dict.fromkeys(section))
+    m = career.matches[career.matches.section.isin(secs)]
     if m.empty:
         return []
     b = career.batting[career.batting.match_id.isin(set(m.match_id))]
     if b.empty:
         return []
-    season = m.set_index("match_id").season.astype(str)
+    if len(secs) == 1:
+        season = m.set_index("match_id").season.astype(str)
+    else:
+        from .seasonal import april_seasons
+        season = april_seasons(m).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
+    of = m.set_index("match_id").section
     order = by_played(career, m[["match_id"]].copy()).match_id.tolist()
     pos = {mid: i for i, mid in enumerate(order)}
     xi = b[["match_id", "player", "team"]].drop_duplicates(["match_id", "player"]).assign(o=lambda d: d.match_id.map(pos))
@@ -29,6 +37,10 @@ def classes(career, section: str) -> list[dict]:
     first = xi.groupby("player").first()
     first["season"] = first.match_id.map(season)
     seasons = sorted(season.unique())
+    # (the opening season of each competition: whoever is first seen in it may have been playing for years)
+    opening = {sec: season[season.index.isin(set(g.match_id))].min() for sec, g in m.groupby("section")}
+    already = first.season == first.match_id.map(of).map(opening)
+    first["season"] = first.season.where(~already, seasons[0])
     latest = seasons[-1]
     playing = set(xi[xi.match_id.map(season) == latest].player)
     runs = b.groupby("player").runs.sum()
@@ -40,7 +52,7 @@ def classes(career, section: str) -> list[dict]:
     mk = sm.groupby("player").agg(mark=("mark", "mean"), n=("mark", "size"))
     mk = mk[mk.n >= MARKS_FROM].mark
     out = []
-    for s, g in first.groupby("season"):
+    for (s, was), g in first.assign(was=already).groupby(["season", "was"]):
         names = list(g.index)
 
         def best(series: pd.Series, unit: str, dec: int = 0) -> str:
@@ -50,9 +62,9 @@ def classes(career, section: str) -> list[dict]:
                 return ""
             p = x.idxmax()
             return f"{p} ({x[p]:,.{dec}f}{unit})"
-        out.append(dict(season=s, first=s == seasons[0], debuts=len(names),
+        out.append(dict(season=s, first=bool(was), debuts=len(names),
                         still=sorted(n for n in names if n in playing),
                         best_runs=best(runs, " runs"), best_wickets=best(wkts, " wickets"),
                         best_marks=best(mk, " a series", 1),
                         teams={n: str(g.team[n]) for n in names}))
-    return sorted(out, key=lambda r: r["season"], reverse=True)
+    return sorted(out, key=lambda r: (r["season"], not r["first"]), reverse=True)

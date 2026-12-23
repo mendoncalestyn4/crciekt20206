@@ -109,6 +109,10 @@ export const fmtOf = (section: string): string => {
   return section;
 };
 
+/** Every competition counted together, as a page's address and the pick remembered from page to page say it (the server turns
+ *  it into the competitions there are: server/app.py). */
+export const OVERALL = "Overall";
+
 /** What every page says on a career with no matches yet (the same words the server uses, server/styleguide.py). */
 export const NO_MATCHES = "No matches in this career yet. Play a match in Cricket Captain (with Autosave scorecards on in Options) and this page fills in within about 20 seconds.";
 

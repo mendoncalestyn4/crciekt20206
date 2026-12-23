@@ -105,7 +105,8 @@ def _together(career, ids) -> dict:
     s = s[s.known]
     if s.empty:
         return dict(rows={}, tau2=0.0, pairs=0)
-    by = s.groupby("wicket").runs
+    # (each stand against the usual for that wicket in its own competition, so several can be counted together)
+    by = s.groupby([s.match_id.map(career.matches.set_index("match_id").section), s.wicket]).runs
     s = s.assign(d=(s.runs - by.transform("mean")).astype(float), w=by.transform("var").fillna(s.runs.var()).fillna(0).astype(float),
                  a=[min(x, y) for x, y in zip(s.batter1, s.batter2)], b=[max(x, y) for x, y in zip(s.batter1, s.batter2)])
     long = pd.concat([s[["a", "d", "w"]].rename(columns={"a": "p"}), s[["b", "d", "w"]].rename(columns={"b": "p"})])
