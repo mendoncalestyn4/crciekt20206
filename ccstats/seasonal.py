@@ -423,9 +423,11 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
     xi = career.batting[career.batting.match_id.isin(mine[mine.season == latest].match_id) & (career.batting.team == team)]
     squad = set(xi.player)
     b = innings(career, mine.match_id)
-    b = b[(b.team == team) & b.player.isin(squad)]
+    from .whatfor import who          # (each by what they're in the side for: a batter's one over against them says nothing: 23 December)
+    here = set(m.section)
+    b = b[(b.team == team) & b.player.isin(squad & who(career, here, "bat"))]
     w = spells(career, mine.match_id)
-    w = w[(w.team == team) & w.player.isin(squad)]
+    w = w[(w.team == team) & w.player.isin(squad & who(career, here, "bowl"))]
 
     def bat_measure(x):
         avg = x.runs.sum() / max(x.out.sum(), 1)
@@ -448,7 +450,7 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
     rows = []
     for p, g in b.groupby("player"):
         v = g[g.opposition == opponent]
-        if v.empty or g.position.median() > 7:  # batters and all-rounders only: a no. 10's runs don't pick the side
+        if v.empty or g.position.median() > 7:  # (and those who usually bat in the top 7)
             continue
         a_v, s_v, m_v = bat_measure(v)
         a, s, m_ = bat_measure(g)

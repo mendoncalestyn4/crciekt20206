@@ -74,6 +74,12 @@ def table(cols, rows, num=(), hi=None, links=None, parts=None) -> dict:
 
 
 # --------------------------------------------------------------------------- the pickers
+def first_of(asked: str, secs) -> str:
+    """The first of the competitions asked for ("ODIs|T20Is", as the pages where any can be ticked have it) that is among these; "" when none is.
+    For the pages that plan one match, so one at a time."""
+    return next((s for s in str(asked or "").split("|") if s in set(secs)), "")
+
+
 def choices(career) -> dict:
     """Every competition (in the agreed order: Tests, ODIs, T20Is, franchise, domestic) with its seasons (newest first)
     and teams (A to Z, those still to play marked)."""

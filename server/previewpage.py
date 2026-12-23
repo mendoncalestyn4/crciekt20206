@@ -31,7 +31,7 @@ from ccstats.competitions import ordered as in_order
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
-from .teampage import _n, fmt, pct, say, signed, table
+from .teampage import _n, first_of, fmt, pct, say, signed, table
 from ccstats.stats import num, signed_pct
 
 INTL = "Internationals"
@@ -68,6 +68,9 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
 
     pick, fmt_pick, mine, opp = q.get("section", ""), q.get("format", ""), q.get("mine", ""), q.get("opp", "")
     where_default = "Neutral"
+    if pick not in choices:      # a competition, or several, named as the other pages' addresses have them
+        named = [x for x in pick.split("|") if x in intl]
+        pick, fmt_pick = (INTL, named[0] if len(named) == 1 else "All") if named else (first_of(pick, choices) or pick, fmt_pick)
     if pick not in choices:   # first look: your next match, else your latest game
         start = None
         last_pick = (remembered or {}).get("section", "")

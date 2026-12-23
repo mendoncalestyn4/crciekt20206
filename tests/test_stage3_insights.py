@@ -163,7 +163,7 @@ def test_score_to_aim_equals_opponent_preview_and_its_own_fit(career, league):
         assert len(d["aim"]["rows"]) == len(a["rows"])
         for row, r in zip(d["aim"]["rows"], a["rows"]):
             assert row[0] == r["opp"]
-            got = [x.rstrip("†") for x in row[1:1 + 2 * len(a["venues"])]]
+            got = [str(x).rstrip("†") for x in row[1:1 + 2 * len(a["venues"])]]
             assert got == [str(r[v][k]) for v in a["venues"] for k in ("even", "seventy")]
 
 

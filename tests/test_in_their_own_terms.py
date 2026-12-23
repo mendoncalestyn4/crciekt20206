@@ -312,19 +312,47 @@ def _every_page(career_files, tmp, teams):
         live.stop()
 
 
+# the tabs that mean something in one kind of cricket only, and what else may answer for another competition than the one asked
+ONLY_THERE = {("/api/insights", "First-innings lead"), ("/api/insights", "Innings by innings"), ("/api/insights", "Series momentum"), ("/api/seriesmarks", ""), ("/api/player", "")}
+
+
+def answered_for_another(u: str, got) -> str:
+    """'' when an answer is about the competition it was asked for (one: that one; several: at least the first of them), else what it said."""
+    from urllib.parse import parse_qsl, urlparse
+    q = dict(parse_qsl(urlparse(u.replace(" & ", " %26 ")).query))
+    asked, page = q.get("section", ""), (u.split("?")[0], q.get("tab", ""))
+    if not asked or page in ONLY_THERE or not isinstance(got, dict):
+        return ""
+    said = " ".join(str(got.get(k)) for k in ("section", "ticked", "format", "where") if got.get(k))
+    first = [s for s in asked.split("|")]
+    if not said or any(s in said for s in first) and ("|" in asked or asked in said) or got.get("format") == "All":
+        return ""
+    return f"{page} asked for {asked}, answered for {said[:80]}"
+
+
+def test_an_answer_for_another_format_is_noticed():
+    u = "/api/preview?section=ODIs&format=&mine=England&opp=West Indies&tab=About them"
+    assert answered_for_another(u, dict(section="Internationals", format="T20Is")) and not answered_for_another(u, dict(section="Internationals", format="ODIs"))
+    assert not answered_for_another("/api/planner?section=ODIs|T20Is&team=X&tab=Partnerships", dict(section="ODIs"))
+    assert answered_for_another("/api/planner?section=ODIs|T20Is&team=X&tab=Partnerships", dict(section="Tests"))
+
+
 @pytest.mark.parametrize("team", ["India", "Mumbai Indians"])
 def test_no_list_on_any_page_judges_a_bowler_by_runs_or_a_batter_by_wickets(tmp_path, team):
     """Every page, tab and format of the site for a country and a franchise: no list that judges, ranks or suggests players gives a
-    bowler batting figures, or a batter bowling ones (EVERYBODY: the lists that show everyone on purpose). And nothing on any
-    of them fails."""
+    bowler batting figures, or a batter bowling ones (EVERYBODY: the lists that show everyone on purpose). Nothing on any
+    of them fails, and each answers for the format it was asked for (23 December: Opponent preview showed T20Is whatever its address said,
+    and the Planner Tests when several were ticked)."""
     from serverkit import FIXTURES
-    wrong, asked, jobs = set(), 0, {}
+    wrong, asked, jobs, elsewhere = set(), 0, {}, set()
     for c, u, code, got in _every_page(FIXTURES, tmp_path, [team]):
         jobs = jobs or WF.jobs(c)
         assert code == 200, (u, code, got)
         assert "Couldn't be worked out" not in str(got), u
         page = u.split("?")[0] + " " + (re.search(r"[?&]tab=([^&]*)", u) or ["", ""])[1]
         wrong |= {re.sub(r"\[\]", "", w) for w in judged_wrong(got, page, jobs)}
+        elsewhere |= {answered_for_another(u, got)} - {""}
         asked += 1
     assert asked > 100
+    assert not elsewhere, "\n".join(sorted(elsewhere)[:20])
     assert not wrong, f"{len(wrong)}:\n" + "\n".join(sorted(wrong)[:40])

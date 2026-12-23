@@ -180,7 +180,7 @@ def test_make_series_with_every_date_and_the_order_check():
     assert {r["month"] for r in rows} == {"2026-12"}  # the month follows the first date given
     assert rows[0]["series"] == "v Sri Lanka · 3 ODIs · away · Dec 2026"
     assert F.dates_in_order(["2026-12-02", "", "2026-12-08"]) == ""
-    assert "Match 3" in F.dates_in_order(["2026-12-02", "2026-12-05", "2026-12-04"])
+    assert F.dates_in_order(["2026-12-02", "2026-12-05", "2026-12-04"]) == "The date of match 3 (04 Dec 2026) is before match 2 (05 Dec 2026)."
     assert "same day" in F.dates_in_order(["2026-12-02", "2026-12-02"])
     assert F.schedule_items(rows, "India")[0]["dates"] == ["2026-12-02", "", "2026-12-08"]
 

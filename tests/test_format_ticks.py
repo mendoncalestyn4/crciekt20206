@@ -247,3 +247,19 @@ def test_a_junk_name_in_the_address_is_the_normal_player_page(career):
     assert PP.picks(career, p, f"{secs[1]}|{secs[0]}") == (f"{secs[0]}|{secs[1]}", "")   # the agreed order
     with pytest.raises(KeyError):
         PP.picks(career, "Nobody At All")
+
+
+def test_a_page_that_plans_one_match_takes_the_first_of_what_is_ticked(career):
+    """Found walking every address of the owner's save (23 December): the Planner and Opponent preview plan one match, so one competition at a time; asked for
+    "ODIs|T20Is", as the pages where any can be ticked have it in their address, they answered for Tests (the Planner) or for the next match's format (the
+    preview, which didn't know "ODIs" by itself either)."""
+    from server import plannerpage as PL
+    from server import previewpage as PV
+    from server.teampage import first_of
+    assert first_of("ODIs|T20Is", ["Tests", "T20Is", "ODIs"]) == "ODIs" and first_of("X|T20Is", ["T20Is"]) == "T20Is" and first_of("X", ["T20Is"]) == "" == first_of("", ["T20Is"])
+    for asked, want in (("ODIs", "ODIs"), ("ODIs|T20Is", "ODIs"), ("Indian Premier League|Ranji Trophy", "Indian Premier League"), ("Nowhere|T20Is", "T20Is")):
+        assert PL.page(career, dict(section=asked), ["India"])["section"] == want
+    for asked, want in (("ODIs", ("Internationals", "ODIs")), ("Tests", ("Internationals", "Tests")), ("ODIs|T20Is", ("Internationals", "All")),
+                        ("Ranji Trophy|Indian Premier League", ("Ranji Trophy", ""))):
+        d = PV.page(career, dict(section=asked), ["India"], ["India"], [])
+        assert (d["section"], d["format"]) == want, asked

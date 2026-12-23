@@ -322,15 +322,18 @@ def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.Data
 
 
 def key_players(career, ids, team: str) -> dict:
-    """Their key and weakest batters in the top 6 and bowlers, among the players they pick now (current_side), each
-    judged on its whole record here (MIN_INNS innings, MIN_SPELLS spells)."""
+    """Their key and weakest batters in the top 6 and bowlers, among the players they pick now (current_side) to bat and to bowl
+    (whatfor.py; an all-rounder is in both), each judged on its whole record here (MIN_INNS innings, MIN_SPELLS spells)."""
     side = current_side(career, ids, team)
     names = list(side.player)
     bt = batters(career, ids, team, names)
     bw = bowlers(career, ids, team, names)
     top6 = set(side[side.pos <= 6].player)
-    bt = bt[bt.innings >= MIN_INNS] if len(bt) else bt
-    bw = bw[bw.spells >= MIN_SPELLS] if len(bw) else bw
+    # (each by what they're in the side for: a batter who has bowled a few spells is never one of their best bowlers: 23 December)
+    from .whatfor import only
+    here = set(career.matches[career.matches.match_id.isin(set(ids))].section)
+    bt = only(career, here, "bat", bt[bt.innings >= MIN_INNS]) if len(bt) else bt
+    bw = only(career, here, "bowl", bw[bw.spells >= MIN_SPELLS]) if len(bw) else bw
     top = bt[bt.player.isin(top6)].sort_values("rating", ascending=False) if len(bt) else bt
     rest = bt[~bt.player.isin(top6)].sort_values("rating", ascending=False) if len(bt) else bt
     bw = bw.sort_values("rating", ascending=False) if len(bw) else bw

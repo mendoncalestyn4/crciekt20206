@@ -60,20 +60,49 @@ function drawn(el: Element, which: "::before" | "::after"): Element | null {
   return out;
 }
 
-/** Whether these words sit on one line on the page. */
-const oneLine = (x: Text) => {
-  const r = document.createRange();
-  r.selectNodeContents(x);
-  const b = Array.from(r.getClientRects());
-  return b.length > 0 && b.every((q) => Math.abs(q.top - b[0]!.top) < b[0]!.height / 2);
-};
+/** Where the words of one box stand on the page: the last thing put on the line being filled, for each box that holds a run of words. */
+type Lines = Map<Element, DOMRect | null>;
 
-/** A copy of `el` with every computed style written onto it (so it looks the same outside the page). */
-function copyWithStyles(el: Element): Element {
+/** Whether `r` stands on the same line as what came before it: beside it, after it. (A line that turned starts again further left, or in the next column.) */
+const beside = (was: DOMRect, r: DOMRect) => r.left >= was.right - 1 && Math.min(was.bottom, r.bottom) - Math.max(was.top, r.top) > 0.3 * Math.min(was.height, r.height);
+
+/** The box whose lines a word or a picture inside `el` is part of (none for a piece of a flex box, which stands on its own). */
+function boxOf(el: Element | null): Element | null {
+  let x = el;
+  while (x && getComputedStyle(x).display === "inline") x = x.parentElement;
+  return x && !/flex|grid/.test(getComputedStyle(x).display) ? x : null;
+}
+
+/** The words of one text on the page, a line of the picture for every line of the page: letters come out a hair wider or narrower in a picture, and where a
+ *  line turned by that hair a word went to the next one (on Windows, 23 December). So the picture never turns a line by itself: it turns where the page did. */
+function wordsOf(c: Text, box: Element | null, lines: Lines): Node[] {
+  const out: Node[] = [], all = c.data, range = document.createRange();
+  let was = box ? lines.get(box) ?? null : null, line = "", end = 0;
+  const put = (from: number, to: number) => {            // a word, or a letter of a word that is itself on two lines ("first-" at the end of one, "class" on the next)
+    range.setStart(c, from); range.setEnd(c, to);
+    const at = Array.from(range.getClientRects()).filter((r) => r.width > 0), first = at[0], last = at[at.length - 1];
+    if (to - from > 1 && at.some((r, i) => i > 0 && !beside(at[i - 1]!, r))) { for (let i = from; i < to; i++) put(i, i + 1); return; }
+    line += all.slice(end, from);                      // (the space before it)
+    if (first && was && !beside(was, first)) { out.push(document.createTextNode(line), document.createElement("br")); line = ""; }
+    line += all.slice(from, to); end = to;
+    if (last) was = last;
+  };
+  for (const m of all.matchAll(/\S+/g)) put(m.index, m.index + m[0].length);
+  out.push(document.createTextNode(line + all.slice(end)));
+  if (box) lines.set(box, was);
+  else if (out.length > 1) { const one = document.createElement("span"); one.append(...out); return [one]; }      // (words straight in a flex box are one piece of it)
+  return out;
+}
+
+/** A copy of `el` with every computed style written onto it (so it looks the same outside the page), its lines turning where they turn on the page. */
+function copyWithStyles(el: Element, lines: Lines = new Map()): Element {
   const out = el.cloneNode(false) as Element, page = el instanceof HTMLElement;
+  let kept = false;                                     // (words whose spaces and lines are already their own: left alone)
   if (page || el instanceof SVGElement) {
     const cs = getComputedStyle(el), st = (out as HTMLElement).style;
     write(st, cs);
+    kept = cs.whiteSpace.startsWith("pre") || cs.whiteSpace === "break-spaces";
+    if (page && !kept) st.whiteSpace = "nowrap";
     if (page && cs.display.endsWith("flex") && cs.flexWrap === "wrap" && inOne(el, cs.flexDirection.startsWith("column"))) st.flexWrap = "nowrap";
   }
   const first = page ? drawn(el, "::before") : null, last = page ? drawn(el, "::after") : null;
@@ -81,15 +110,16 @@ function copyWithStyles(el: Element): Element {
   for (const c of Array.from(el.childNodes)) {
     if (c.nodeType === Node.ELEMENT_NODE) {
       if ((c as Element).classList?.contains("savepic")) continue;   // not the button itself
-      out.appendChild(copyWithStyles(c as Element));
-    } else if (page && c instanceof Text && /\S{2}|\S\s+\S/.test(c.data) && oneLine(c)) {
-      // on one line on the page: on one line in the picture, always (the spaces round it stay outside, where the line
-      // may still turn)
-      const [, before, words, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(c.data)!, keep = document.createElement("span");
-      keep.style.whiteSpace = "nowrap";
-      keep.textContent = words!;
-      out.append(before!, keep, after!);
-    } else out.appendChild(c.cloneNode(true));
+      // a picture, a chip or a badge in a run of words: part of its line, and the line may turn before it
+      if (page) {
+        const how = getComputedStyle(c as Element).display, whole = how.startsWith("inline-") || how === "inline" && /^(img|svg|canvas)$/i.test((c as Element).tagName);
+        const box = whole || c instanceof HTMLBRElement ? boxOf(el) : null, r = (c as Element).getBoundingClientRect(), was = box ? lines.get(box) ?? null : null;
+        if (box && c instanceof HTMLBRElement) lines.set(box, null);
+        else if (box && r.width > 0) { if (was && !beside(was, r)) out.appendChild(document.createElement("br")); lines.set(box, r); }
+      }
+      out.appendChild(copyWithStyles(c as Element, lines));
+    } else if (page && c instanceof Text && !kept && /\S/.test(c.data)) out.append(...wordsOf(c, boxOf(el), lines));
+    else out.appendChild(c.cloneNode(true));
   }
   if (last) out.appendChild(last);
   if (el instanceof HTMLCanvasElement) {   // a canvas copies blank: its picture instead

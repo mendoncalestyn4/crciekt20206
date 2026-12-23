@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -63,7 +64,7 @@ def addresses(career, teams: list[str]) -> list[str]:
             out += [_a("/api/rankings", tab=tab, section=w, team=t) for tab in leaderspage.RANK_TABS]
             out += [_a("/api/hall", tab=tab, section=w, team=t) for tab in leaderspage.HALL_TABS]
             out += [_a("/api/statbystat", section=w, disc=d) for d in ("Batting", "Bowling")]
-            out += [_a("/api/preview", section=w, format="", mine=t, opp=x["opp"], tab=tab) for tab in previewpage.TABS]
+            out += [_a("/api/preview", section=w, format="", mine=t, opp=x["opp"], tab=tab) for tab in previewpage.TABS]      # ("ODIs" by itself is known there too)
             out += [_a("/api/teamvteam", section=w, season="", a=t, b=x["opp"], which=k, ground="") for k in ("any", "each other")]
             out += [_a("/api/planner", section=w, team=t, tab=tab) for tab in plannerpage.NAMES]
             out += [_a("/api/player", name=p, section=w, season="") for p in x["players"]]
@@ -105,7 +106,8 @@ def main() -> None:
     app = create_app(CareerStore(home), web=ROOT / "web" / "dist", watch_every=0)
     career = app.state.site.career()
     teams = sys.argv[5:] or app.state.site.my_teams(career)[:1]
-    every = addresses(career, teams)
+    only = tuple(x for x in os.environ.get("WALK_ONLY", "").split(",") if x)        # (some pages only: WALK_ONLY=/api/preview,/api/planner)
+    every = [u for u in addresses(career, teams) if not only or u.startswith(only)]
     out.mkdir(parents=True, exist_ok=True)
     live = Live(app)
     try:

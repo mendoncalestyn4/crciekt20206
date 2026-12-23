@@ -647,6 +647,37 @@ def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, 
     assert seen >= 12 and not bad, (seen, bad)
 
 
+@pytest.mark.parametrize("paths", [
+    ["/", "/teams/vs?a=India&b=England"],
+    pytest.param(["/matches", "/matches/MID", "/players/S Gill", "/leaders", "/teams", "/teams/preview?mine=India", "/insights", "/insights/analytics", "/leaders/records",
+                  "/seasons/season", "/seasons/review", "/fixtures"], marks=pytest.mark.weekly)])
+def test_a_saved_picture_turns_its_lines_where_the_page_does(browser, site, paths):
+    """Found by the pictures' check on Windows (23 December): letters come out a hair wider or narrower in a picture, and where a line had just enough room its
+    last word went to the next one, so the lines under it were laid over each other. The whole kind: every tile's copy, its letters made a hair wider, still
+    turns every line where the page does."""
+    live, _ = site
+    js, seen, bad = (Path(__file__).parent / "picture_lines.js").read_text(encoding="utf-8"), 0, []
+    mid = live.json("/api/matches")["matches"][0]["id"]
+    pg = browser.new_page(viewport={"width": 1440, "height": 900})
+    try:
+        for path in paths:
+            pg.goto(live.url(path.replace("MID", mid)), wait_until="networkidle")
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+            tiles = pg.locator(".t:has(> .savepic)")
+            for i in range(tiles.count()):
+                t = tiles.nth(i)
+                if not t.is_visible():
+                    continue
+                t.evaluate("t => t.scrollIntoView({block: 'center'})")      # (a chart out of sight isn't drawn yet)
+                pg.wait_for_timeout(60)
+                seen += 1
+                if off := t.evaluate(js):
+                    bad.append((path, t.evaluate("t => t.querySelector('.tl')?.textContent ?? ''"), off[:2]))
+    finally:
+        pg.close()
+    assert seen >= 20 and not bad, (seen, bad[:5])
+
+
 # --------------------------------------------------------------------------- the fix round's looks (14 November)
 def _match_id(site, home, date):
     live, _ = site

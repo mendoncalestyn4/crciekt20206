@@ -215,14 +215,15 @@ def weak_spot(career, ids, team: str) -> pd.DataFrame:
 
 
 def attack_to_target(career, ids, team: str, min_balls: int = 60) -> pd.DataFrame:
-    """Their regular bowlers, most expensive first (economy in limited overs, average in multi-day)."""
+    """Their regular bowlers (in the side to bowl, not a batter who has had a few overs), most expensive first (economy in limited overs, average in multi-day)."""
     kind = kind_of_ids(career, ids)
     w = career.bowling[career.bowling.match_id.isin(ids)]
     econ0 = w.runs.sum() / max(w.balls.sum(), 1) * 6
     avg0 = w.runs.sum() / max(w.wickets.sum(), 1)
     t = w[w.team == team].groupby("player").agg(balls=("balls", "sum"), runs=("runs", "sum"), wickets=("wickets", "sum"),
                                                 innings=("balls", lambda s: int((s > 0).sum())))
-    t = t[t.balls >= min_balls]
+    from .whatfor import who
+    t = t[(t.balls >= min_balls) & t.index.isin(who(career, set(career.matches[career.matches.match_id.isin(set(ids))].section), "bowl"))].copy()
     t["economy"] = t.runs / t.balls * 6
     t["average"] = t.runs / t.wickets.replace(0, np.nan)
     key = "average" if kind == "multi" else "economy"
@@ -232,13 +233,14 @@ def attack_to_target(career, ids, team: str, min_balls: int = 60) -> pd.DataFram
 
 
 def batting_strip(career, ids, team: str, top: int = 7) -> pd.DataFrame:
-    """Their main batters (most runs here) with their style against the section's average batter."""
+    """Their main batters (in the side to bat, most runs here) with their style against the section's average batter."""
     from .players import batting_styles
     from .stats import Scope, player_tables
+    from .whatfor import only
     m = career.matches[career.matches.match_id.isin(ids)]
     secs = list(m.section.unique())
     bat, _, _, base = player_tables(career, Scope(sections=secs), by_team=True)
-    mine = bat[bat.team == team].sort_values("runs", ascending=False).head(top)
+    mine = only(career, secs, "bat", bat[bat.team == team].sort_values("runs", ascending=False)).head(top)
     return batting_styles(mine, base).sort_values("runs", ascending=False).reset_index(drop=True) if len(mine) else mine
 
 

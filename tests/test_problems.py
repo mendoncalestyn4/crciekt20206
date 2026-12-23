@@ -62,7 +62,7 @@ def test_a_question_the_server_cant_answer_gets_a_plain_answer_and_is_noted(site
     monkeypatch.setattr(myteam, "page", boom)
     status, _, body = site.get("/api/myteam?section=Tests")
     assert status == 500
-    assert json.loads(body)["error"] == "Something went wrong working this out. It's noted in Settings → Problems."
+    assert json.loads(body)["error"] == "Something went wrong working this out. It's noted in Settings\u00a0→ Problems."
     (p,) = site.json("/api/problems")["problems"]
     assert (p["kind"], p["what"], p["where"]) == ("server", "ZeroDivisionError: division by zero", "/api/myteam?section=Tests")
     assert "Traceback" in p["detail"] and "boom" in p["detail"]

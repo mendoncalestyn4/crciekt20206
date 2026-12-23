@@ -16,7 +16,7 @@ from ccstats.stats import Scope
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
-from .teampage import choices, fmt, table
+from .teampage import choices, first_of, fmt, table
 
 NAMES = ["Qualification", "Batting order", "Bowling plan", "Knocking on the door", "Partnerships", "XI lab"]
 
@@ -28,8 +28,8 @@ def page(career, q: dict, mine: list[str]) -> dict:
         return SG.clean(dict(choices=[], section="", season="", teams=[], team="", tabs=[], tab="",
                              none=SG.NO_MATCHES, tip=""))
     secs = [c["section"] for c in ch]
-    section = q.get("section", "")
-    if section not in secs:   # a competition your team plays in
+    section = first_of(q.get("section", ""), secs)
+    if not section:   # a competition your team plays in
         section = next((s for s in secs if set(m[m.section == s].home) & set(mine) or set(m[m.section == s].away) & set(mine)),
                        secs[0])
     seasons = next(c["seasons"] for c in ch if c["section"] == section)
