@@ -1,0 +1,1612 @@
+{
+"when": "24 December, 00:05 IST",
+"matches": 5365,
+"api": {
+"/api/analytics?tab=Bat%20or%20bowl%20first%3F&section=ODIs": [
+0.36,
+1214,
+200
+],
+"/api/analytics?tab=Bat%20or%20bowl%20first%3F&section=Tests%7CODIs%7CT20Is": [
+0.79,
+1576,
+200
+],
+"/api/analytics?tab=Boom%20or%20bust&section=ODIs": [
+1.495,
+5681,
+200
+],
+"/api/analytics?tab=Boom%20or%20bust&section=Tests%7CODIs%7CT20Is": [
+1.59,
+10851,
+200
+],
+"/api/analytics?tab=Fair%20averages&section=ODIs": [
+1.795,
+2615,
+200
+],
+"/api/analytics?tab=Is%20the%20form%20real%3F&section=ODIs": [
+1.536,
+2174,
+200
+],
+"/api/analytics?tab=Luck&section=ODIs": [
+0.474,
+1451,
+200
+],
+"/api/analytics?tab=Fair%20averages&section=Tests%7CODIs%7CT20Is": [
+2.84,
+2796,
+200
+],
+"/api/analytics?tab=Luck&section=Tests%7CODIs%7CT20Is": [
+0.759,
+1712,
+200
+],
+"/api/analytics?tab=Is%20the%20form%20real%3F&section=Tests%7CODIs%7CT20Is": [
+3.989,
+2558,
+200
+],
+"/api/analytics?tab=Match-winners&section=ODIs": [
+2.696,
+4638,
+200
+],
+"/api/analytics?tab=Runs%20above%20expected&section=ODIs": [
+0.852,
+2190,
+200
+],
+"/api/analytics?tab=Match-winners&section=Tests%7CODIs%7CT20Is": [
+2.999,
+9935,
+200
+],
+"/api/analytics?tab=Runs%20above%20expected&section=Tests%7CODIs%7CT20Is": [
+1.53,
+2487,
+200
+],
+"/api/analytics?tab=Style%20maps&section=ODIs": [
+1.225,
+11441,
+200
+],
+"/api/analytics?tab=Style%20maps&section=Tests%7CODIs%7CT20Is": [
+1.917,
+19041,
+200
+],
+"/api/compare?": [
+2.044,
+7778,
+200
+],
+"/api/analytics?tab=What%20wins%20games&section=Tests%7CODIs%7CT20Is": [
+6.917,
+1295,
+200
+],
+"/api/analytics?tab=What%20wins%20games&section=ODIs": [
+7.037,
+1154,
+200
+],
+"/api/compare?disc=Bowling": [
+8.755,
+5747,
+200
+],
+"/api/competition?event=&season=&games=&places=&extra=&pick=&series=&tab=Tournament": [
+7.869,
+5192,
+200
+],
+"/api/competition?event=&season=&games=&places=&extra=&pick=&series=&tab=": [
+8.93,
+6022,
+200
+],
+"/api/competition?event=County%20Championship%20%C2%B7%20Division%201&season=&games=&places=&extra=&pick=&series=&tab=": [
+7.513,
+3904,
+200
+],
+"/api/competition?event=ODI%20World%20Cup&season=&games=&places=&extra=&pick=&series=&tab=": [
+6.103,
+4702,
+200
+],
+"/api/competition?event=Indian%20Premier%20League&season=&games=&places=&extra=&pick=&series=&tab=": [
+7.352,
+6150,
+200
+],
+"/api/competition?event=World%20Test%20Championship&season=&games=&places=&extra=&pick=&series=&tab=": [
+5.916,
+6022,
+200
+],
+"/api/datacheck?tab=Copies": [
+4.162,
+658,
+200
+],
+"/api/datacheck?tab=Games%20left%20out": [
+4.437,
+104343,
+200
+],
+"/api/datacheck?tab=Player%20with%20two%20names": [
+3.606,
+16582,
+200
+],
+"/api/datacheck?tab=Scorecards": [
+2.955,
+829,
+200
+],
+"/api/fixtures?team=England&tab=Add%20matches&season=&section=": [
+0.746,
+1441,
+200
+],
+"/api/fixtures?team=England&tab=Calendar&season=&section=": [
+1.015,
+2934,
+200
+],
+"/api/fixtures?team=England&tab=Change%20or%20delete&season=&section=": [
+0.713,
+3580,
+200
+],
+"/api/datacheck?tab=Your%20changes": [
+3.289,
+596,
+200
+],
+"/api/datacheck?tab=Shared%20names": [
+6.231,
+27940,
+200
+],
+"/api/fixtures?team=England&tab=Milestones&season=&section=": [
+2.066,
+2284,
+200
+],
+"/api/fixtures?team=England&tab=Goals&season=&section=": [
+9.282,
+3390,
+200
+],
+"/api/fixtures?team=England&tab=Schedule&season=&section=": [
+8.535,
+5197,
+200
+],
+"/api/fixtures?team=England&tab=WTC%20race&season=&section=": [
+1.069,
+1771,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Add%20matches&season=&section=": [
+0.699,
+2524,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Calendar&season=&section=": [
+0.633,
+3286,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Change%20or%20delete&season=&section=": [
+0.627,
+3159,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Goals&season=&section=": [
+1.095,
+3355,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Milestones&season=&section=": [
+1.644,
+3127,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Series&season=&section=": [
+4.318,
+4216,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=WTC%20race&season=&section=": [
+0.429,
+2577,
+200
+],
+"/api/fixtures?team=Kent&tab=Add%20matches&season=&section=": [
+0.74,
+1441,
+200
+],
+"/api/fixtures?team=Gujarat%20Titans&tab=Schedule&season=&section=": [
+6.667,
+10761,
+200
+],
+"/api/fixtures?team=Kent&tab=Calendar&season=&section=": [
+0.862,
+2934,
+200
+],
+"/api/fixtures?team=Kent&tab=Change%20or%20delete&season=&section=": [
+1.142,
+3580,
+200
+],
+"/api/fixtures?team=Kent&tab=Milestones&season=&section=": [
+2.056,
+2284,
+200
+],
+"/api/fixtures?team=England&tab=Series&season=&section=": [
+21.11,
+5209,
+200
+],
+"/api/fixtures?team=Kent&tab=Goals&season=&section=": [
+7.731,
+3390,
+200
+],
+"/api/fixtures?team=Kent&tab=WTC%20race&season=&section=": [
+1.304,
+1771,
+200
+],
+"/api/hall?tab=All-round%20matches&section=ODIs": [
+0.435,
+1433,
+200
+],
+"/api/hall?tab=All-round%20matches&section=Tests%7CODIs%7CT20Is": [
+0.848,
+1637,
+200
+],
+"/api/fixtures?team=Kent&tab=Schedule&season=&section=": [
+10.122,
+5197,
+200
+],
+"/api/hall?tab=Batting%20duos&section=ODIs": [
+8.927,
+1864,
+200
+],
+"/api/hall?tab=Batting%20duos&section=Tests%7CODIs%7CT20Is": [
+8.494,
+1913,
+200
+],
+"/api/fixtures?team=Kent&tab=Series&season=&section=": [
+27.97,
+5209,
+200
+],
+"/api/hall?tab=Inductions&section=ODIs": [
+1.842,
+13744,
+200
+],
+"/api/hall?tab=Firsts&section=ODIs": [
+18.906,
+4160,
+200
+],
+"/api/hall?tab=Player%20of%20the%20Match&section=ODIs": [
+0.324,
+1316,
+200
+],
+"/api/hall?tab=Player%20of%20the%20Match&section=Tests%7CODIs%7CT20Is": [
+0.58,
+1530,
+200
+],
+"/api/hall?tab=Inductions&section=Tests%7CODIs%7CT20Is": [
+5.603,
+10881,
+200
+],
+"/api/hall?tab=Firsts&section=Tests%7CODIs%7CT20Is": [
+19.606,
+4172,
+200
+],
+"/api/honours?tab=Trophy%20cabinets&group=All&comp=": [
+3.954,
+1316,
+200
+],
+"/api/insights?tab=Breakout%20players&section=ODIs": [
+2.792,
+1942,
+200
+],
+"/api/honours?tab=&group=&comp=": [
+5.261,
+1215,
+200
+],
+"/api/insights?tab=Career%20arc&section=ODIs": [
+3.399,
+2731,
+200
+],
+"/api/insights?tab=Chase%20calculator&section=ODIs": [
+1.813,
+1228,
+200
+],
+"/api/insights?tab=Chase%20calculator&section=Tests%7CODIs%7CT20Is": [
+1.95,
+1683,
+200
+],
+"/api/insights?tab=First-innings%20lead&section=ODIs": [
+0.395,
+1181,
+200
+],
+"/api/insights?tab=Career%20arc&section=Tests%7CODIs%7CT20Is": [
+7.417,
+3444,
+200
+],
+"/api/insights?tab=Breakout%20players&section=Tests%7CODIs%7CT20Is": [
+8.045,
+2577,
+200
+],
+"/api/insights?tab=First-innings%20lead&section=Tests%7CODIs%7CT20Is": [
+0.596,
+1181,
+200
+],
+"/api/insights?tab=Home%20advantage&section=ODIs": [
+0.261,
+1186,
+200
+],
+"/api/insights?tab=Home%20advantage&section=Tests%7CODIs%7CT20Is": [
+0.301,
+1375,
+200
+],
+"/api/insights?tab=Is%20this%20total%20enough%3F&section=ODIs": [
+0.466,
+2368,
+200
+],
+"/api/insights?tab=Is%20this%20total%20enough%3F&section=Tests%7CODIs%7CT20Is": [
+0.726,
+2683,
+200
+],
+"/api/insights?tab=Innings%20by%20innings&section=Tests%7CODIs%7CT20Is": [
+1.427,
+1570,
+200
+],
+"/api/insights?tab=Innings%20by%20innings&section=ODIs": [
+1.824,
+1570,
+200
+],
+"/api/insights?tab=Month%20by%20month&section=ODIs": [
+1.667,
+5704,
+200
+],
+"/api/insights?tab=Month%20by%20month&section=Tests%7CODIs%7CT20Is": [
+1.612,
+5704,
+200
+],
+"/api/insights?tab=Next%20landmark&section=ODIs": [
+1.349,
+1582,
+200
+],
+"/api/insights?tab=Next%20landmark&section=Tests%7CODIs%7CT20Is": [
+2.222,
+1651,
+200
+],
+"/api/insights?tab=Rain%20games&section=ODIs": [
+0.237,
+2134,
+200
+],
+"/api/insights?tab=Rain%20games&section=Tests%7CODIs%7CT20Is": [
+0.639,
+2305,
+200
+],
+"/api/insights?tab=Score%20to%20aim%20for&section=ODIs": [
+5.077,
+6341,
+200
+],
+"/api/insights?tab=Score%20to%20aim%20for&section=Tests%7CODIs%7CT20Is": [
+1.819,
+6123,
+200
+],
+"/api/insights?tab=Season%20by%20season&section=ODIs": [
+0.372,
+2135,
+200
+],
+"/api/insights?tab=Season%20by%20season&section=Tests%7CODIs%7CT20Is": [
+1.296,
+2193,
+200
+],
+"/api/insights?tab=Series%20momentum&section=ODIs": [
+0.624,
+1198,
+200
+],
+"/api/insights?tab=Series%20momentum&section=Tests%7CODIs%7CT20Is": [
+1.906,
+1335,
+200
+],
+"/api/insights?tab=The%20captain%27s%20handbook&section=ODIs": [
+1.847,
+1990,
+200
+],
+"/api/insights?tab=The%20captain%27s%20handbook&section=Tests%7CODIs%7CT20Is": [
+2.749,
+2817,
+200
+],
+"/api/match/1965df14d51f": [
+8.268,
+4990,
+200
+],
+"/api/match/2a4645748aae": [
+12.261,
+7341,
+200
+],
+"/api/insights?tab=Prediction%20record&section=ODIs": [
+55.531,
+1493,
+200
+],
+"/api/match/7e73f1b244d1": [
+22.127,
+7512,
+200
+],
+"/api/match/953a1fea131c": [
+20.154,
+7425,
+200
+],
+"/api/match/98e27fd954ed": [
+23.406,
+4227,
+200
+],
+"/api/match/a0e9c005e67f": [
+10.427,
+4512,
+200
+],
+"/api/match/d0f17150bf42": [
+11.59,
+7540,
+200
+],
+"/api/match/b9d337d783f5": [
+21.461,
+4771,
+200
+],
+"/api/match/dc96ab347332": [
+21.133,
+4529,
+200
+],
+"/api/match/eae032af3596": [
+20.54,
+4972,
+200
+],
+"/api/matches?section=&team=": [
+0.202,
+31991,
+200
+],
+"/api/myteam?team=&section=": [
+1.488,
+434,
+200
+],
+"/api/myteam?team=England&section=": [
+1.136,
+434,
+200
+],
+"/api/myteam?team=Gujarat%20Titans&section=": [
+0.942,
+444,
+200
+],
+"/api/myteam?team=Kent&section=": [
+2.235,
+497,
+200
+],
+"/api/nations": [
+0.023,
+352,
+200
+],
+"/api/planner?section=&season=&team=England&tab=Batting%20order&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+2.296,
+3494,
+200
+],
+"/api/matches/best?section=T20Is&team=": [
+18.229,
+1365,
+200
+],
+"/api/planner?section=&season=&team=England&tab=Knocking%20on%20the%20door&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+3.218,
+4054,
+200
+],
+"/api/planner?section=&season=&team=England&tab=Bowling%20plan&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+4.61,
+4404,
+200
+],
+"/api/planner?section=&season=&team=England&tab=Qualification&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+0.279,
+2519,
+200
+],
+"/api/planner?section=&season=&team=England&tab=XI%20lab&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+4.927,
+4992,
+200
+],
+"/api/insights?tab=Prediction%20record&section=Tests%7CODIs%7CT20Is": [
+146.318,
+1533,
+200
+],
+"/api/planner?section=&season=&team=England&tab=Partnerships&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+5.97,
+4678,
+200
+],
+"/api/planner?section=&season=&team=Gujarat%20Titans&tab=Batting%20order&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+1.405,
+3494,
+200
+],
+"/api/planner?section=&season=&team=Gujarat%20Titans&tab=Bowling%20plan&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+3.872,
+4404,
+200
+],
+"/api/planner?section=&season=&team=Gujarat%20Titans&tab=Knocking%20on%20the%20door&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+4.09,
+4054,
+200
+],
+"/api/planner?section=&season=&team=Gujarat%20Titans&tab=Qualification&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+0.426,
+2519,
+200
+],
+"/api/planner?section=&season=&team=Kent&tab=Batting%20order&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+1.373,
+3494,
+200
+],
+"/api/planner?section=&season=&team=Gujarat%20Titans&tab=Partnerships&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+5.406,
+4678,
+200
+],
+"/api/planner?section=&season=&team=Gujarat%20Titans&tab=XI%20lab&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+4.291,
+4992,
+200
+],
+"/api/planner?section=&season=&team=Kent&tab=Bowling%20plan&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+3.463,
+4404,
+200
+],
+"/api/planner?section=&season=&team=Kent&tab=Qualification&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+0.205,
+2519,
+200
+],
+"/api/planner?section=&season=&team=Kent&tab=Knocking%20on%20the%20door&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+3.312,
+4054,
+200
+],
+"/api/planner?section=&season=&team=Kent&tab=Partnerships&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+5.052,
+4678,
+200
+],
+"/api/planner?section=&season=&team=Kent&tab=XI%20lab&event=&games=&places=&recent=&opp=&at=&start=&xi=": [
+7.31,
+4992,
+200
+],
+"/api/player?name=D%20Hall&section=&season=": [
+9.435,
+944,
+200
+],
+"/api/player?name=M%20Gates&section=&season=": [
+2.957,
+1012,
+200
+],
+"/api/player?name=G%20Beauchamp&section=&season=": [
+9.899,
+883,
+200
+],
+"/api/players": [
+4.797,
+58188,
+200
+],
+"/api/preview?section=&format=&mine=England&opp=&tab=About%20them&mu=&cur=&htp=": [
+18.952,
+9322,
+200
+],
+"/api/preview?section=&format=&mine=England&opp=&tab=Head%20to%20head&mu=&cur=&htp=": [
+19.717,
+5890,
+200
+],
+"/api/preview?section=&format=&mine=England&opp=&tab=Side%20by%20side&mu=&cur=&htp=": [
+15.731,
+3803,
+200
+],
+"/api/preview?section=&format=&mine=England&opp=&tab=Your%20best%20XI%20v%20them&mu=&cur=&htp=": [
+22.295,
+4852,
+200
+],
+"/api/preview?section=&format=&mine=Gujarat%20Titans&opp=&tab=About%20them&mu=&cur=&htp=": [
+15.103,
+8204,
+200
+],
+"/api/preview?section=&format=&mine=Gujarat%20Titans&opp=&tab=Head%20to%20head&mu=&cur=&htp=": [
+16.367,
+5093,
+200
+],
+"/api/preview?section=&format=&mine=England&opp=&tab=Match%20plan&mu=&cur=&htp=": [
+67.967,
+9000,
+200
+],
+"/api/preview?section=&format=&mine=Gujarat%20Titans&opp=&tab=Side%20by%20side&mu=&cur=&htp=": [
+10.988,
+3583,
+200
+],
+"/api/preview?section=&format=&mine=Gujarat%20Titans&opp=&tab=Match%20plan&mu=&cur=&htp=": [
+32.793,
+8174,
+200
+],
+"/api/preview?section=&format=&mine=Kent&opp=&tab=About%20them&mu=&cur=&htp=": [
+12.335,
+7647,
+200
+],
+"/api/preview?section=&format=&mine=Gujarat%20Titans&opp=&tab=Your%20best%20XI%20v%20them&mu=&cur=&htp=": [
+14.385,
+4817,
+200
+],
+"/api/preview?section=&format=&mine=Kent&opp=&tab=Side%20by%20side&mu=&cur=&htp=": [
+13.297,
+3046,
+200
+],
+"/api/preview?section=&format=&mine=Kent&opp=&tab=Head%20to%20head&mu=&cur=&htp=": [
+17.458,
+4508,
+200
+],
+"/api/rankings?tab=Players&section=ODIs": [
+12.336,
+9255,
+200
+],
+"/api/preview?section=&format=&mine=Kent&opp=&tab=Your%20best%20XI%20v%20them&mu=&cur=&htp=": [
+17.292,
+4360,
+200
+],
+"/api/rankings?tab=Players&section=Tests%7CODIs%7CT20Is": [
+7.851,
+6032,
+200
+],
+"/api/preview?section=&format=&mine=Kent&opp=&tab=Match%20plan&mu=&cur=&htp=": [
+35.832,
+7680,
+200
+],
+"/api/rankings?tab=Team%20ratings&section=ODIs": [
+1.967,
+18228,
+200
+],
+"/api/rankings?tab=Team%20ratings&section=Tests%7CODIs%7CT20Is": [
+1.973,
+14337,
+200
+],
+"/api/rankings?tab=Teams%20by%20runs%20and%20wickets&section=ODIs": [
+0.184,
+1902,
+200
+],
+"/api/rankings?tab=Teams%20by%20runs%20and%20wickets&section=Tests%7CODIs%7CT20Is": [
+0.203,
+2111,
+200
+],
+"/api/rankings?tab=The%20great%20race&section=ODIs": [
+0.25,
+2716,
+200
+],
+"/api/rankings?tab=The%20great%20race&section=Tests%7CODIs%7CT20Is": [
+0.378,
+2710,
+200
+],
+"/api/rankings?tab=Rankings%20history&section=ODIs": [
+9.74,
+13152,
+200
+],
+"/api/rankings?tab=Rankings%20history&section=Tests%7CODIs%7CT20Is": [
+11.782,
+20753,
+200
+],
+"/api/rankings?what=all-round": [
+10.639,
+6274,
+200
+],
+"/api/rankings?what=bowling": [
+10.514,
+6291,
+200
+],
+"/api/review?pick=&points=&wteam=&wcomp=&wview=": [
+29.572,
+3878,
+200
+],
+"/api/records?section=ODIs": [
+35.274,
+22780,
+200
+],
+"/api/rivalries?section=ODIs&pick=&season=": [
+0.55,
+5471,
+200
+],
+"/api/rivalries?section=Tests%7CODIs%7CT20Is&pick=&season=": [
+0.735,
+7440,
+200
+],
+"/api/scouting?team=Gujarat%20Titans": [
+17.121,
+1354,
+200
+],
+"/api/scouting?team=England": [
+27.515,
+3274,
+200
+],
+"/api/search": [
+0.394,
+116566,
+200
+],
+"/api/season?team=England&tab=Calendar&view=&season=&month=&section=": [
+0.939,
+3325,
+200
+],
+"/api/season?team=England&tab=Season%20progress&view=&season=&month=&section=": [
+0.804,
+1941,
+200
+],
+"/api/scouting?team=Kent": [
+13.146,
+692,
+200
+],
+"/api/season?team=Gujarat%20Titans&tab=Calendar&view=&season=&month=&section=": [
+0.561,
+2465,
+200
+],
+"/api/records?section=Tests%7CODIs%7CT20Is": [
+62.01,
+51089,
+200
+],
+"/api/season?team=England&tab=Series%20tracker&view=&season=&month=&section=": [
+2.095,
+6973,
+200
+],
+"/api/season?team=Gujarat%20Titans&tab=Series%20tracker&view=&season=&month=&section=": [
+0.177,
+1701,
+200
+],
+"/api/season?team=Gujarat%20Titans&tab=Season%20progress&view=&season=&month=&section=": [
+0.606,
+1817,
+200
+],
+"/api/season?team=Kent&tab=Series%20tracker&view=&season=&month=&section=": [
+0.203,
+1816,
+200
+],
+"/api/season?team=Kent&tab=Calendar&view=&season=&month=&section=": [
+0.684,
+3754,
+200
+],
+"/api/season?team=Kent&tab=Season%20progress&view=&season=&month=&section=": [
+1.072,
+1991,
+200
+],
+"/api/selection?team=Gujarat%20Titans": [
+0.645,
+1249,
+200
+],
+"/api/selection?team=Kent": [
+0.959,
+1262,
+200
+],
+"/api/selection?team=England": [
+1.502,
+3641,
+200
+],
+"/api/settings": [
+0.275,
+2316,
+200
+],
+"/api/statbystat?section=ODIs": [
+2.254,
+13800,
+200
+],
+"/api/statbystat?section=Tests%7CODIs%7CT20Is": [
+4.659,
+23449,
+200
+],
+"/api/statbystat?section=ODIs&disc=Bowling": [
+8.417,
+10546,
+200
+],
+"/api/seriesmarks?group=&comp=&series=": [
+13.938,
+4676,
+200
+],
+"/api/statbystat?section=Tests%7CODIs%7CT20Is&disc=Bowling": [
+7.688,
+17213,
+200
+],
+"/api/stories?tab=After%20a%20hundred&section=ODIs": [
+7.411,
+5265,
+200
+],
+"/api/stories?tab=Badges&section=ODIs": [
+4.455,
+2277,
+200
+],
+"/api/stories?tab=Batter%20v%20bowler&section=ODIs": [
+0.189,
+8566,
+200
+],
+"/api/stories?tab=Batter%20v%20bowler&section=Tests%7CODIs%7CT20Is": [
+0.299,
+18977,
+200
+],
+"/api/stories?tab=Badges&section=Tests%7CODIs%7CT20Is": [
+6.428,
+2544,
+200
+],
+"/api/stories?tab=After%20a%20hundred&section=Tests%7CODIs%7CT20Is": [
+10.11,
+7510,
+200
+],
+"/api/stories?tab=Debut%20classes&section=ODIs": [
+12.724,
+3042,
+200
+],
+"/api/stories?tab=Early%20and%20late&section=ODIs": [
+10.548,
+2830,
+200
+],
+"/api/stories?tab=Debut%20classes&section=Tests%7CODIs%7CT20Is": [
+11.39,
+4292,
+200
+],
+"/api/stories?tab=Fastest%20to&section=ODIs": [
+0.673,
+1790,
+200
+],
+"/api/stories?tab=Fastest%20to&section=Tests%7CODIs%7CT20Is": [
+0.877,
+3381,
+200
+],
+"/api/stories?tab=Form%20guide&section=ODIs": [
+1.34,
+2751,
+200
+],
+"/api/stories?tab=Heroes%20in%20defeat&section=ODIs": [
+0.668,
+1819,
+200
+],
+"/api/stories?tab=Form%20guide&section=Tests%7CODIs%7CT20Is": [
+2.304,
+3146,
+200
+],
+"/api/stories?tab=Heroes%20in%20defeat&section=Tests%7CODIs%7CT20Is": [
+0.799,
+2158,
+200
+],
+"/api/stories?tab=Match%20impact&section=ODIs": [
+0.54,
+1893,
+200
+],
+"/api/stories?tab=Match%20impact&section=Tests%7CODIs%7CT20Is": [
+1.013,
+2212,
+200
+],
+"/api/stories?tab=Milestones%20and%20records&section=ODIs": [
+0.96,
+1567,
+200
+],
+"/api/stories?tab=Milestones%20and%20records&section=Tests%7CODIs%7CT20Is": [
+1.524,
+1898,
+200
+],
+"/api/stories?tab=Early%20and%20late&section=Tests%7CODIs%7CT20Is": [
+8.282,
+2948,
+200
+],
+"/api/stories?tab=Partnership%20breakers&section=ODIs": [
+9.586,
+1854,
+200
+],
+"/api/stories?tab=Pairs&section=ODIs": [
+12.065,
+3348,
+200
+],
+"/api/stories?tab=Player%20of%20the%20Series&section=ODIs": [
+0.595,
+5518,
+200
+],
+"/api/stories?tab=Player%20of%20the%20Series&section=Tests%7CODIs%7CT20Is": [
+1.752,
+12802,
+200
+],
+"/api/stories?tab=Quirks&section=ODIs": [
+2.637,
+1444,
+200
+],
+"/api/stories?tab=Partnership%20breakers&section=Tests%7CODIs%7CT20Is": [
+5.739,
+1867,
+200
+],
+"/api/stories?tab=Quirks&section=Tests%7CODIs%7CT20Is": [
+1.581,
+1752,
+200
+],
+"/api/stories?tab=Pairs&section=Tests%7CODIs%7CT20Is": [
+20.226,
+3670,
+200
+],
+"/api/stories?tab=Series%20starters&section=Tests%7CODIs%7CT20Is": [
+7.293,
+2853,
+200
+],
+"/api/stories?tab=Series%20starters&section=ODIs": [
+9.252,
+2767,
+200
+],
+"/api/stories?tab=Settling%20in&section=ODIs": [
+8.207,
+2847,
+200
+],
+"/api/stories?tab=Settling%20in&section=Tests%7CODIs%7CT20Is": [
+7.772,
+2873,
+200
+],
+"/api/stories?tab=Upsets&section=ODIs": [
+1.572,
+1458,
+200
+],
+"/api/stories?tab=Under%20pressure&section=ODIs": [
+9.963,
+6241,
+200
+],
+"/api/stories?tab=Win%20when%20they%20fire&section=ODIs": [
+1.856,
+1927,
+200
+],
+"/api/stories?tab=Upsets&section=Tests%7CODIs%7CT20Is": [
+4.361,
+1534,
+200
+],
+"/api/stories?tab=Under%20pressure&section=Tests%7CODIs%7CT20Is": [
+11.078,
+6634,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Eras&race=": [
+0.56,
+3382,
+200
+],
+"/api/stories?tab=Win%20when%20they%20fire&section=Tests%7CODIs%7CT20Is": [
+3.591,
+2120,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Opponents%20and%20stages&race=": [
+0.751,
+8020,
+200
+],
+"/api/styleguide": [
+11.488,
+33946,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Results&race=": [
+0.457,
+6542,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Overview&race=": [
+9.632,
+28649,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Season&race=": [
+0.605,
+4951,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Series%20and%20Tests&race=": [
+0.779,
+2988,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Then%20and%20now&race=": [
+0.503,
+3884,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Eras&race=": [
+0.302,
+3070,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=Squad&race=": [
+3.425,
+9648,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Opponents%20and%20stages&race=": [
+0.934,
+4651,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=How%20they%20win&race=": [
+5.975,
+4674,
+200
+],
+"/api/team?team=England&section=&season=&venue=&tab=How%20they%20win&race=": [
+18.702,
+5692,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Results&race=": [
+0.703,
+3540,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Season&race=": [
+0.739,
+5338,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Series%20and%20Tests&race=": [
+0.386,
+2755,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Then%20and%20now&race=": [
+0.407,
+3541,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Eras&race=": [
+0.277,
+3044,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Squad&race=": [
+2.254,
+6408,
+200
+],
+"/api/team?team=Gujarat%20Titans&section=&season=&venue=&tab=Overview&race=": [
+8.04,
+11586,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Opponents%20and%20stages&race=": [
+2.093,
+4206,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Results&race=": [
+0.622,
+3205,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Season&race=": [
+0.555,
+3760,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Series%20and%20Tests&race=": [
+0.437,
+3031,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=How%20they%20win&race=": [
+6.179,
+4135,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Then%20and%20now&race=": [
+0.376,
+2968,
+200
+],
+"/api/teamleaders?section=ODIs&teams=all": [
+0.859,
+2402,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Squad&race=": [
+3.183,
+5737,
+200
+],
+"/api/teamvteam?section=&season=&a=England&b=&which=&ground=": [
+1.121,
+10427,
+200
+],
+"/api/teamleaders?section=Tests%7CODIs%7CT20Is&teams=all": [
+2.108,
+3148,
+200
+],
+"/api/team?team=Kent&section=&season=&venue=&tab=Overview&race=": [
+6.895,
+10117,
+200
+],
+"/api/teamvteam?section=&season=&a=England&b=&which=any&ground=": [
+1.233,
+15957,
+200
+],
+"/api/teamvteam?section=&season=&a=Gujarat%20Titans&b=&which=&ground=": [
+1.027,
+7385,
+200
+],
+"/api/teamvteam?section=&season=&a=Gujarat%20Titans&b=&which=any&ground=": [
+1.482,
+8903,
+200
+],
+"/api/teamvteam?section=&season=&a=Kent&b=&which=&ground=": [
+0.929,
+6604,
+200
+],
+"/api/teamvteam?section=&season=&a=Kent&b=&which=any&ground=": [
+0.955,
+7668,
+200
+]
+},
+"pages": {
+"/": 1.49,
+"/players": 4.8,
+"/players/compare": 2.04,
+"/players/stories?tab=Milestones and records&section=ODIs": 0.96,
+"/players/stories?tab=Under pressure&section=ODIs": 9.96,
+"/players/stories?tab=Pairs&section=ODIs": 12.06,
+"/players/stories?tab=Fastest to&section=ODIs": 0.67,
+"/players/stories?tab=Batter v bowler&section=ODIs": 0.19,
+"/players/stories?tab=Settling in&section=ODIs": 8.21,
+"/insights/analytics?tab=Runs above expected&section=ODIs": 0.85,
+"/insights/analytics?tab=Luck&section=ODIs": 0.47,
+"/insights/analytics?tab=Boom or bust&section=ODIs": 1.5,
+"/insights?tab=Is this total enough%3F&section=ODIs": 0.47,
+"/insights?tab=Home advantage&section=ODIs": 0.26,
+"/insights?tab=Innings by innings&section=ODIs": 1.82,
+"/insights?tab=Series momentum&section=ODIs": 0.62,
+"/insights?tab=Month by month&section=ODIs": 1.67,
+"/leaders/rankings?tab=Players&section=ODIs": 12.34,
+"/leaders/rankings?tab=Teams by runs and wickets&section=ODIs": 0.18,
+"/leaders/hall?tab=Player of the Match&section=ODIs": 0.32,
+"/leaders/hall?tab=Firsts&section=ODIs": 18.91,
+"/leaders/records?section=ODIs": 35.27,
+"/players/stories?tab=Form guide&section=Tests|ODIs|T20Is": 2.3,
+"/players/stories?tab=Heroes in defeat&section=Tests|ODIs|T20Is": 0.8,
+"/players/stories?tab=After a hundred&section=Tests|ODIs|T20Is": 10.11,
+"/players/stories?tab=Upsets&section=Tests|ODIs|T20Is": 4.36,
+"/players/stories?tab=Badges&section=Tests|ODIs|T20Is": 6.43,
+"/players/stories?tab=Series starters&section=Tests|ODIs|T20Is": 7.29,
+"/players/stories?tab=Debut classes&section=Tests|ODIs|T20Is": 11.39,
+"/insights/analytics?tab=What wins games&section=Tests|ODIs|T20Is": 6.92,
+"/insights/analytics?tab=Style maps&section=Tests|ODIs|T20Is": 1.92,
+"/insights/analytics?tab=Bat or bowl first%3F&section=Tests|ODIs|T20Is": 0.79,
+"/insights?tab=Chase calculator&section=Tests|ODIs|T20Is": 1.95,
+"/insights?tab=Breakout players&section=Tests|ODIs|T20Is": 8.04,
+"/insights?tab=First-innings lead&section=Tests|ODIs|T20Is": 0.6,
+"/insights?tab=Prediction record&section=Tests|ODIs|T20Is": 146.32,
+"/insights?tab=The captain's handbook&section=Tests|ODIs|T20Is": 2.75,
+"/leaders/rankings?tab=Team ratings&section=Tests|ODIs|T20Is": 1.97,
+"/leaders/hall?tab=Inductions&section=Tests|ODIs|T20Is": 5.6,
+"/leaders/hall?tab=All-round matches&section=Tests|ODIs|T20Is": 0.85,
+"/leaders?section=Tests|ODIs|T20Is&disc=Bowling": 7.69,
+"/teams/leaders?section=Tests|ODIs|T20Is&teams=all": 2.11,
+"/?team=England": 1.14,
+"/teams/England?tab=Overview": 9.63,
+"/teams/England?tab=Season": 0.6,
+"/teams/England?tab=Results": 0.46,
+"/teams/planner?team=England&tab=Qualification": 0.28,
+"/teams/planner?team=England&tab=Knocking on the door": 3.22,
+"/teams/preview?mine=England&tab=Match plan": 67.97,
+"/teams/preview?mine=England&tab=Side by side": 15.73,
+"/teams/vs?a=England&which=any": 1.23,
+"/seasons/season?team=England&tab=Season progress": 0.8,
+"/fixtures?team=England&tab=Change or delete": 0.71,
+"/fixtures?team=England&tab=WTC race": 1.07,
+"/?team=Gujarat Titans": 0.94,
+"/teams/Gujarat Titans?tab=Overview": 8.04,
+"/teams/Gujarat Titans?tab=Season": 0.74,
+"/teams/Gujarat Titans?tab=Results": 0.7,
+"/teams/planner?team=Gujarat Titans&tab=Qualification": 0.43,
+"/teams/planner?team=Gujarat Titans&tab=Knocking on the door": 4.09,
+"/teams/preview?mine=Gujarat Titans&tab=Match plan": 32.79,
+"/teams/preview?mine=Gujarat Titans&tab=Side by side": 10.99,
+"/teams/vs?a=Gujarat Titans&which=any": 1.48,
+"/seasons/season?team=Gujarat Titans&tab=Season progress": 0.61,
+"/fixtures?team=Gujarat Titans&tab=Change or delete": 0.63,
+"/fixtures?team=Gujarat Titans&tab=WTC race": 0.43,
+"/?team=Kent": 2.23,
+"/teams/Kent?tab=Overview": 6.89,
+"/teams/Kent?tab=Season": 0.56,
+"/teams/Kent?tab=Results": 0.62,
+"/teams/planner?team=Kent&tab=Qualification": 0.2,
+"/teams/planner?team=Kent&tab=Knocking on the door": 3.31,
+"/teams/preview?mine=Kent&tab=Match plan": 35.83,
+"/teams/preview?mine=Kent&tab=Side by side": 13.3,
+"/teams/vs?a=Kent&which=any": 0.95,
+"/seasons/season?team=Kent&tab=Season progress": 1.07,
+"/fixtures?team=Kent&tab=Change or delete": 1.14,
+"/fixtures?team=Kent&tab=WTC race": 1.3,
+"/seasons": 8.93,
+"/seasons?event=Indian Premier League": 7.35,
+"/seasons/review": 29.59,
+"/seasons/marks": 13.94,
+"/settings?tab=Backups": 0.3,
+"/settings?tab=Problems": 0.3,
+"/settings/data-check?tab=Player with two names": 3.61,
+"/settings/data-check?tab=Copies": 4.16,
+"/players/M Gates?view=bowling": 2.96,
+"/players/D Hall": 9.44,
+"/players/D Hall?view=story": 9.44,
+"/players/G Beauchamp?view=overview": 9.9,
+"/matches/953a1fea131c": 20.15,
+"/matches/b9d337d783f5": 21.46,
+"/matches/a0e9c005e67f": 10.43,
+"/?view=selection": 2.99,
+"/matches": 18.43,
+"/players/compare?disc=Bowling": 8.76,
+"/players/stories?tab=Win when they fire&section=ODIs": 1.86,
+"/players/stories?tab=Quirks&section=ODIs": 2.64,
+"/players/stories?tab=Player of the Series&section=ODIs": 0.59,
+"/players/stories?tab=Match impact&section=ODIs": 0.54,
+"/players/stories?tab=Partnership breakers&section=ODIs": 9.59,
+"/players/stories?tab=Early and late&section=ODIs": 10.55,
+"/insights/analytics?tab=Fair averages&section=ODIs": 1.79,
+"/insights/analytics?tab=Match-winners&section=ODIs": 2.7,
+"/insights/analytics?tab=Is the form real%3F&section=ODIs": 1.54,
+"/insights?tab=Score to aim for&section=ODIs": 5.08,
+"/insights?tab=Season by season&section=ODIs": 0.37,
+"/insights?tab=Career arc&section=ODIs": 3.4,
+"/insights?tab=Rain games&section=ODIs": 0.24,
+"/insights?tab=Next landmark&section=ODIs": 1.35,
+"/leaders/rankings?tab=Rankings history&section=ODIs": 9.74,
+"/leaders/rankings?tab=The great race&section=ODIs": 0.25,
+"/leaders/hall?tab=Batting duos&section=ODIs": 8.93,
+"/leaders?section=ODIs": 2.25,
+"/teams/rivalries?section=ODIs": 0.55,
+"/players/stories?tab=Milestones and records&section=Tests|ODIs|T20Is": 1.52,
+"/players/stories?tab=Under pressure&section=Tests|ODIs|T20Is": 11.08,
+"/players/stories?tab=Pairs&section=Tests|ODIs|T20Is": 20.23,
+"/players/stories?tab=Fastest to&section=Tests|ODIs|T20Is": 0.88,
+"/players/stories?tab=Batter v bowler&section=Tests|ODIs|T20Is": 0.3,
+"/players/stories?tab=Settling in&section=Tests|ODIs|T20Is": 7.77,
+"/insights/analytics?tab=Runs above expected&section=Tests|ODIs|T20Is": 1.53,
+"/insights/analytics?tab=Luck&section=Tests|ODIs|T20Is": 0.76,
+"/insights/analytics?tab=Boom or bust&section=Tests|ODIs|T20Is": 1.59,
+"/insights?tab=Is this total enough%3F&section=Tests|ODIs|T20Is": 0.73,
+"/insights?tab=Home advantage&section=Tests|ODIs|T20Is": 0.3,
+"/insights?tab=Innings by innings&section=Tests|ODIs|T20Is": 1.43,
+"/insights?tab=Series momentum&section=Tests|ODIs|T20Is": 1.91,
+"/insights?tab=Month by month&section=Tests|ODIs|T20Is": 1.61,
+"/leaders/rankings?tab=Players&section=Tests|ODIs|T20Is": 7.85,
+"/leaders/rankings?tab=Teams by runs and wickets&section=Tests|ODIs|T20Is": 0.2,
+"/leaders/hall?tab=Player of the Match&section=Tests|ODIs|T20Is": 0.58,
+"/leaders/hall?tab=Firsts&section=Tests|ODIs|T20Is": 19.61,
+"/leaders/records?section=Tests|ODIs|T20Is": 62.01,
+"/leaders/rankings?what=all-round": 10.64,
+"/?team=England&view=scouting": 28.65,
+"/teams/England?tab=How they win": 18.7,
+"/teams/England?tab=Series and Tests": 0.78,
+"/teams/England?tab=Then and now": 0.5,
+"/teams/planner?team=England&tab=Batting order": 2.3,
+"/teams/planner?team=England&tab=Partnerships": 5.97,
+"/teams/preview?mine=England&tab=Head to head": 19.72,
+"/teams/preview?mine=England&tab=Your best XI v them": 22.3,
+"/seasons/season?team=England&tab=Calendar": 0.94,
+"/fixtures?team=England&tab=Schedule": 8.54,
+"/fixtures?team=England&tab=Series": 21.11,
+"/fixtures?team=England&tab=Milestones": 2.07,
+"/?team=Gujarat Titans&view=scouting": 18.06,
+"/teams/Gujarat Titans?tab=How they win": 5.97,
+"/teams/Gujarat Titans?tab=Series and Tests": 0.39,
+"/teams/Gujarat Titans?tab=Then and now": 0.41,
+"/teams/planner?team=Gujarat Titans&tab=Batting order": 1.41,
+"/teams/planner?team=Gujarat Titans&tab=Partnerships": 5.41,
+"/teams/preview?mine=Gujarat Titans&tab=Head to head": 16.37,
+"/teams/preview?mine=Gujarat Titans&tab=Your best XI v them": 14.38,
+"/seasons/season?team=Gujarat Titans&tab=Calendar": 0.56,
+"/fixtures?team=Gujarat Titans&tab=Schedule": 6.67,
+"/fixtures?team=Gujarat Titans&tab=Series": 4.32,
+"/fixtures?team=Gujarat Titans&tab=Milestones": 1.64,
+"/?team=Kent&view=scouting": 15.38,
+"/teams/Kent?tab=How they win": 6.18,
+"/teams/Kent?tab=Series and Tests": 0.44,
+"/teams/Kent?tab=Then and now": 0.38,
+"/teams/planner?team=Kent&tab=Batting order": 1.37,
+"/teams/planner?team=Kent&tab=Partnerships": 5.05,
+"/teams/preview?mine=Kent&tab=Head to head": 17.46,
+"/teams/preview?mine=Kent&tab=Your best XI v them": 17.29,
+"/seasons/season?team=Kent&tab=Calendar": 0.68,
+"/fixtures?team=Kent&tab=Schedule": 10.12,
+"/fixtures?team=Kent&tab=Series": 27.97,
+"/fixtures?team=Kent&tab=Milestones": 2.06,
+"/seasons?tab=Tournament": 7.87,
+"/seasons?event=County Championship · Division 1": 7.51,
+"/seasons/honours": 5.26,
+"/settings?tab=Careers": 0.3,
+"/settings?tab=Logos": 0.3,
+"/settings?tab=All features": 5.49,
+"/settings/data-check?tab=Games left out": 4.44,
+"/settings/data-check?tab=Your changes": 3.29,
+"/players/M Gates?view=overview": 2.96,
+"/players/D Hall?view=bowling": 9.44,
+"/players/G Beauchamp": 9.9,
+"/players/G Beauchamp?view=story": 9.9,
+"/matches/98e27fd954ed": 23.41,
+"/matches/eae032af3596": 20.54,
+"/matches/2a4645748aae": 12.26,
+"/inbox": 0,
+"/style-guide": 11.51,
+"/players/stories?tab=Form guide&section=ODIs": 1.34,
+"/players/stories?tab=Heroes in defeat&section=ODIs": 0.67,
+"/players/stories?tab=After a hundred&section=ODIs": 7.41,
+"/players/stories?tab=Upsets&section=ODIs": 1.57,
+"/players/stories?tab=Badges&section=ODIs": 4.46,
+"/players/stories?tab=Series starters&section=ODIs": 9.25,
+"/players/stories?tab=Debut classes&section=ODIs": 12.72,
+"/insights/analytics?tab=What wins games&section=ODIs": 7.04,
+"/insights/analytics?tab=Style maps&section=ODIs": 1.23,
+"/insights/analytics?tab=Bat or bowl first%3F&section=ODIs": 0.36,
+"/insights?tab=Chase calculator&section=ODIs": 1.81,
+"/insights?tab=Breakout players&section=ODIs": 2.79,
+"/insights?tab=First-innings lead&section=ODIs": 0.4,
+"/insights?tab=Prediction record&section=ODIs": 55.53,
+"/insights?tab=The captain's handbook&section=ODIs": 1.85,
+"/leaders/rankings?tab=Team ratings&section=ODIs": 1.97,
+"/leaders/hall?tab=Inductions&section=ODIs": 1.84,
+"/leaders/hall?tab=All-round matches&section=ODIs": 0.43,
+"/leaders?section=ODIs&disc=Bowling": 8.42,
+"/teams/leaders?section=ODIs&teams=all": 0.86,
+"/players/stories?tab=Win when they fire&section=Tests|ODIs|T20Is": 3.59,
+"/players/stories?tab=Quirks&section=Tests|ODIs|T20Is": 1.58,
+"/players/stories?tab=Player of the Series&section=Tests|ODIs|T20Is": 1.75,
+"/players/stories?tab=Match impact&section=Tests|ODIs|T20Is": 1.01,
+"/players/stories?tab=Partnership breakers&section=Tests|ODIs|T20Is": 5.74,
+"/players/stories?tab=Early and late&section=Tests|ODIs|T20Is": 8.28,
+"/insights/analytics?tab=Fair averages&section=Tests|ODIs|T20Is": 2.84,
+"/insights/analytics?tab=Match-winners&section=Tests|ODIs|T20Is": 3.0,
+"/insights/analytics?tab=Is the form real%3F&section=Tests|ODIs|T20Is": 3.99,
+"/insights?tab=Score to aim for&section=Tests|ODIs|T20Is": 1.82,
+"/insights?tab=Season by season&section=Tests|ODIs|T20Is": 1.3,
+"/insights?tab=Career arc&section=Tests|ODIs|T20Is": 7.42,
+"/insights?tab=Rain games&section=Tests|ODIs|T20Is": 0.64,
+"/insights?tab=Next landmark&section=Tests|ODIs|T20Is": 2.22,
+"/leaders/rankings?tab=Rankings history&section=Tests|ODIs|T20Is": 11.78,
+"/leaders/rankings?tab=The great race&section=Tests|ODIs|T20Is": 0.38,
+"/leaders/hall?tab=Batting duos&section=Tests|ODIs|T20Is": 8.49,
+"/leaders?section=Tests|ODIs|T20Is": 4.66,
+"/teams/rivalries?section=Tests|ODIs|T20Is": 0.73,
+"/leaders/rankings?what=bowling": 10.51,
+"/?team=England&view=selection": 2.64,
+"/teams/England?tab=Opponents and stages": 0.75,
+"/teams/England?tab=Squad": 3.42,
+"/teams/England?tab=Eras": 0.56,
+"/teams/planner?team=England&tab=Bowling plan": 4.61,
+"/teams/planner?team=England&tab=XI lab": 4.93,
+"/teams/preview?mine=England&tab=About them": 18.95,
+"/teams/vs?a=England": 1.12,
+"/seasons/season?team=England&tab=Series tracker": 2.1,
+"/fixtures?team=England&tab=Add matches": 0.75,
+"/fixtures?team=England&tab=Calendar": 1.01,
+"/fixtures?team=England&tab=Goals": 9.28,
+"/?team=Gujarat Titans&view=selection": 1.59,
+"/teams/Gujarat Titans?tab=Opponents and stages": 0.93,
+"/teams/Gujarat Titans?tab=Squad": 2.25,
+"/teams/Gujarat Titans?tab=Eras": 0.3,
+"/teams/planner?team=Gujarat Titans&tab=Bowling plan": 3.87,
+"/teams/planner?team=Gujarat Titans&tab=XI lab": 4.29,
+"/teams/preview?mine=Gujarat Titans&tab=About them": 15.1,
+"/teams/vs?a=Gujarat Titans": 1.03,
+"/seasons/season?team=Gujarat Titans&tab=Series tracker": 0.18,
+"/fixtures?team=Gujarat Titans&tab=Add matches": 0.7,
+"/fixtures?team=Gujarat Titans&tab=Calendar": 0.63,
+"/fixtures?team=Gujarat Titans&tab=Goals": 1.09,
+"/?team=Kent&view=selection": 3.19,
+"/teams/Kent?tab=Opponents and stages": 2.09,
+"/teams/Kent?tab=Squad": 3.18,
+"/teams/Kent?tab=Eras": 0.28,
+"/teams/planner?team=Kent&tab=Bowling plan": 3.46,
+"/teams/planner?team=Kent&tab=XI lab": 7.31,
+"/teams/preview?mine=Kent&tab=About them": 12.34,
+"/teams/vs?a=Kent": 0.93,
+"/seasons/season?team=Kent&tab=Series tracker": 0.2,
+"/fixtures?team=Kent&tab=Add matches": 0.74,
+"/fixtures?team=Kent&tab=Calendar": 0.86,
+"/fixtures?team=Kent&tab=Goals": 7.73,
+"/seasons?event=ODI World Cup": 6.1,
+"/seasons?event=World Test Championship": 5.92,
+"/seasons/honours?tab=Trophy cabinets&group=All": 3.95,
+"/settings?tab=Your teams": 0.3,
+"/settings?tab=Colours": 0.3,
+"/settings/data-check?tab=Shared names": 6.23,
+"/settings/data-check?tab=Scorecards": 2.96,
+"/players/M Gates": 2.96,
+"/players/M Gates?view=story": 2.96,
+"/players/D Hall?view=overview": 9.44,
+"/players/G Beauchamp?view=bowling": 9.9,
+"/matches/7e73f1b244d1": 22.13,
+"/matches/dc96ab347332": 21.13,
+"/matches/1965df14d51f": 8.27,
+"/matches/d0f17150bf42": 11.59
+}
+}

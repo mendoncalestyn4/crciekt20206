@@ -2190,3 +2190,9 @@ it"; "If logos seem too small make them big, if they are too big make them small
 **The layout of every page** (`web/src/bricks.ts`, `kit/even.tsx`, `kit/sizes.ts`, `Halves` and `useCut`): boxes fit together like bricks, long lists start
 short, a table whose words fill less than half of its box stands in two halves side by side, the record books two by two, one logo size for each kind of
 place, logos and names in straight lines. `tests/layout_rules.js`, `align_rules.js` and `fit_rules.js` look at every page, folded parts opened too.
+
+**Found and put right in the last checks (23 December evening and 24 December):** the preview and the Planner answered for another format than their address said; a
+bowler stood among batters (and the other way round) in five lists of the preview and the match plan; the kept answers had not been noted again since 1 December, so
+no new page was among them, and nineteen tabs were opened by no browser test (now a test for both); a saved picture's words turned at another place than the page's on
+Windows; a count of one said as several ("the 1 games with a winner": every count goes through one helper, and `tests/test_words.py` reads the code for it); a
+bowling plan that took eleven wickets. Every page's opening time is saved in `design/SPEED_TIMES.md`.

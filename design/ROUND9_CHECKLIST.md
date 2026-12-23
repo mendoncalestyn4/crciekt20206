@@ -140,8 +140,13 @@ guess on a new career; its own tests, a check for its whole kind of mistake, a l
 - [x] A test over those places: no bowler described in runs alone, no batter in wickets alone.
 
 ## At the end
-- [ ] Every new number counted again another way; the ideas' "on your save" numbers found again.
-- [ ] Every page on the owner's save, several teams (national, franchise, domestic), all four sizes, light and dark.
-- [ ] The whole suite, the frozen answers, tiny careers, Windows.
+- [x] Every new number counted again another way (`tests/test_round9_*.py`, `test_ahead.py`, `test_in_their_own_terms.py`, `test_together.py`); the ideas'
+      "on your save" numbers found again.
+- [x] Every page on the owner's save: 279 addresses (every tab; England, Gujarat Titans and Kent; one format and three together) at 1280 and 1440 wide in light and
+      1920 in dark, no words cut off, nothing crooked, no half-empty box, no error; the fourth size (1600) by the browser tests. 1,058 more addresses walked for a
+      bowler judged by runs, a page that answers for another format, or an error (23 December, 21:00 to 23:40).
+- [x] The whole suite on Windows, the frozen answers of both careers (163 addresses each, every tab), the tiny careers and every scorecard as a career of its own
+      (24 December: they found "the 1 games with a winner" and "249 for 11", put right with a check for each whole kind).
+- [x] How long every page takes to open, saved for the speed work (`design/SPEED_TIMES.md`).
 - [ ] Pictures to the owner.
 - [ ] Then the 61 deep checks (`design/CHECK_LIST.md`).
