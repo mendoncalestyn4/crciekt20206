@@ -500,15 +500,19 @@ def test_a_chart_tile_saves_itself_as_a_picture(browser, site, tmp_path):
 
 def unlike(shot: bytes, saved: Path) -> float:
     """How much of a tile's saved picture (%) differs from the tile on the page, edges softened. Laid out the same, a
-    tile comes to 0.2 at most (letters half a dot along); a heading or a name gone over to a second line, 0.4 to 1.1."""
+    tile comes to 0.2 at most (letters half a dot along); a heading or a name gone over to a second line, 0.4 to 1.1.
+    The two are laid over each other at the best of the nine places a dot apart: a tile that starts part of the way into
+    a dot is photographed up to a whole one along (23 December, on Windows: 0.40 for a picture without a fault)."""
     import io
 
     import numpy as np
     from PIL import Image, ImageFilter
     a = Image.open(io.BytesIO(shot)).convert("L")
     b = Image.open(saved).convert("L").resize(a.size, Image.LANCZOS)
-    soft = lambda x: np.asarray(x.filter(ImageFilter.BoxBlur(2)), dtype=float)   # noqa: E731
-    return round(float((np.abs(soft(a) - soft(b)) > 45).mean() * 100), 3)
+    a, b = (np.asarray(x.filter(ImageFilter.BoxBlur(2)), dtype=float) for x in (a, b))
+    h, w = a.shape
+    inner = a[1:h - 1, 1:w - 1]
+    return round(min(float((np.abs(inner - b[1 + y:h - 1 + y, 1 + x:w - 1 + x]) > 45).mean() * 100) for y in (-1, 0, 1) for x in (-1, 0, 1)), 3)
 
 
 SAVED = ["/", "/matches/MID", "/matches/MID?view=scorecard", "/teams/vs?a=India&b=England"]
