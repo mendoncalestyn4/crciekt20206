@@ -180,6 +180,8 @@ export type MatchPage = {
   checked?: { ok: boolean; problems: string[]; checks: string[]; unclear?: string[] };
   source: string; note: string; match: Match; report: string; excitement: Excitement | null; win: WinChance | null; wickets: Wickets;
   sides: { team: string; best: { player: string; figures: string }[]; worst: { player: string; figures: string }[] }[];
+  /** what was behind the result, the batting or the bowling (round 9) */
+  blame?: MatchBlame | null;
   /** how the plan went (15 December): the match plan as it was before the match, against what happened */
   plans?: PlanReview[];
   top_scores: { player: string; team: string; score: string; balls: number }[];
@@ -234,7 +236,7 @@ export type MyTeam = {
     form: { player: string; arrow: string; text: string }[]; match_id: string } | null;
   next_up?: { played: number; total: number; next: { what: string; venue: string; when: string; opponent: string;
     chance: { win: number; draw: number | null; lose: number } | null; aim?: string } | null; under_way: string[] } | null;
-  report?: ReportCard | null; season?: Calendar | null; forms?: { section: string; results: Result[]; form: Form }[] | null; form_lines?: Three | null;
+  report?: ReportCard | null; season?: Calendar | null; forms?: { section: string; results: Result[]; form: Form }[] | null; form_lines?: Three | null; blame?: Blame | null;
   series?: SeriesItem[] | null; tug?: Series | null; venues?: Venues | null; winners?: Winners | null; scores?: Scores | null;
   history?: { season: string; section: string; played: number; won: number; lost: number; drawn: number; tied: number;
     no_result: number; win_pct: number | null; finish: string }[] | null;
@@ -393,6 +395,8 @@ export type InboxPage = {
 // ------------------------------------------------------------------ Teams (stage 2)
 export type GridT = { cols: string[]; rows: (string | number | null)[][]; num: number[]; hi: boolean[]; links: (string | null)[]; dim?: boolean[]; bold?: number;
   badges?: number[]; parts?: (Parts | null)[];
+  /** real or luck (round 9): a mark for each row, in a column of its own at the end */
+  luck?: (LuckMark | null)[];
   /** a column of names (players, pairs) shown with their team's badge: who_teams[i] is row i's team */
   who_col?: number; who_teams?: (string | null)[] };   // badges: the columns that name teams ("India", or "India v Australia"), each shown with its badge
 /** The numbers a row's average, strike rate or economy is made from, when the row doesn't show them (web/src/howto.ts):
@@ -434,6 +438,8 @@ export type TeamBody = {
   best_xi?: NGrid | null; by_innings_bat?: NGrid | null; by_innings_bowl?: NGrid | null;
   changes?: { right: string; steps: { title: string; ins: GridT; outs: GridT }[]; none: string; note: string } | null;
   results?: GridT | null;
+  /** round 9: bat or ball, the map, and every job against the other sides' */
+  blame?: Blame | null; map?: WhereMapT | null; xray?: XRayT[] | null;
 };
 /** section: the competitions ticked ("Tests|ODIs", counted together); name: as the page says them ("Tests + ODIs");
  *  seasons: the competition's own, or April-to-March years when several are ticked; played: the team's competitions. */
@@ -782,3 +788,44 @@ export type DrySpell = { what: string; noun: string; now: number; longest: numbe
 /** A milestone race (ccstats/races.py): runners closing on the same landmark, best placed first. */
 export type Race = { section: string; text: string; close: boolean; leader: string; what: string; landmark: number;
   runners: { player: string; team: string; total: number; need: number; games: number | null }[] };
+
+// ------------------------------------------------------------------ round 9, the owner's 19 picks (server/round9.py)
+/** What a mark says: beyond luck, could be luck, or too few to say; `tip`: what that means there. */
+export type LuckMark = { state: "real" | "luck" | "early"; tip: string };
+type BatBall = { lost: { n: number; bat: number; ball: number }; won: { n: number; bat: number; ball: number } };
+export type Blame = Lines & { none: string; rows: { section: string; now: BatBall | null; all: BatBall }[]; verdict?: string; when?: string };
+export type MatchBlame = { none?: string; team: string; won: boolean; mainly: "bat" | "ball"; near: boolean; bat: number; bowl: number; text: string };
+type Tally = { played: number; won: number; lost: number; drawn: number; tied: number; no_result: number };
+export type SinceCupT = Lines & { title: string; label: string; match: string; winner: string; played: number; record: Tally; win_pct: number | null; counted: number; ready: number; of: number;
+  rows: (Tally & { opponent: string; last: string; last_id: string })[]; verdict: string; note: string;
+  jobs: { job: string; side: "bat" | "bowl"; places: number; state: "settled" | "nearly" | "open" | "early"; word: string; share: number; of: number; tried: number; players: { player: string; games: number }[] }[] };
+export type XRayT = Lines & { section?: string; seasons: string[]; picked: string[]; shown: string[]; none: string; verdict?: string; white?: boolean;
+  rows: { job: string; side: "bat" | "bowl"; place: number; of: number; weak: boolean; average: number | null; rate: number | null; average_place: number | null; rate_place: number | null;
+    usual_average: number | null; usual_rate: number | null; best_team: string; best_average: number | null; best_rate: number | null; rate_word: string; worth: number;
+    who: { player: string; innings: number; average: number | null; rate: number | null }[]; dots: { team: string; worth: number }[] }[] };
+export type StretchesT = { lengths: number[]; n: number; team: string; teams: string[]; note: string; parts: (Lines & { side: "bat" | "bowl"; title: string; none: string; count?: number;
+  rows: { place: number; player: string; team: string; average: number; line: string; mine: boolean; start: string; end: string; when: string; first_id: string; last_id: string }[] })[] };
+export type BestStretch = { text: string; n: number; place: number; of: number; first_id: string; last_id: string; start: string; end: string };
+export type GreatRaceT = Lines & { what: "runs" | "wickets"; team: string; teams: string[]; by: "season" | "month"; steps: string[]; top: number; none: string;
+  players: { player: string; team: string; v: number[]; mine: boolean }[]; story?: { step: number; text: string }[] };
+export type HandbookT = { matches: number; kind: string; proved: number; waiting: number; intro: string;
+  rules: { key: string; title: string; say: string; n: number; rests: string; sure: string; need: number; needs?: string; rows: (string | number)[][]; cols: string[]; tab: string; why: string }[] };
+export type MapPlace = Tally & { place: string; town: string; lat: number | null; lon: number | null; pct: number | null; own: boolean;
+  games: { id: string; date: string; opp: string; outcome: Outcome; result: string; section: string }[] };
+export type WhereMapT = Lines & { map: string; places: MapPlace[]; nowhere: MapPlace | null };
+type Face = { player: string; games: number; of: number; position: number; did: string; verdict: string; first: string };
+export type NewFacesT = { line: string; last: string; last_id: string; new: Face[]; gone: Face[]; stayed: number; games: number; note?: string };
+type AfterSlump = { n: number; share: number; back: number; still: number; part: number };
+export type SlumpsT = Lines & { where: string; next: AfterSlump | null; patch: AfterSlump | null; none: string; line: string; slumps: GridT | null; patchs: GridT | null };
+export type ChaseTime = Lines & { left: number; need: number; longest: number; n: number; own: number; none: string; line: string; note?: string;
+  wickets: GridT; bars: { left: number; win: number; draw: number; lose: number; on: boolean }[] };
+export type PairsT = Lines & { none: string; note?: string; rows: { a: string; b: string; wicket: number; wicket_said: string; expect: number; usual: number | null; over: number | null; share: number;
+  stands: number; runs: number; average: number | null; best: number; known: boolean }[] };
+export type BowlPlan = Lines & { none: string; kind: "t20" | "one" | "multi"; order: string[]; unit: string; total: string; runs: number; usual: number; short: number; verdict: string; note?: string;
+  rows: { player: string; job: string; overs: string; runs: number; wickets: number; economy: number; average: number; new: boolean; spells: number }[];
+  others: { player: string; economy: number; average: number }[] };
+export type Door = { none: string; note?: string; table?: NGrid };
+export type ScoutCheckT = { section: string; none: string; conversions: NGrid | null; carry: { what: string; share: number; players: number; own: boolean }[]; carry_lines?: Lines;
+  score: { job: string; n: number; better: number; as_expected: number; worse: number; expected: number; did: number; trust: string }[]; mine: NGrid | null;
+  starts: (Lines & { players: number; team: string; blocks: { label: string; innings: number; average: number; usual: number; share: number }[] }) | null };
+export type TroubleT = { trouble: NGrid | null; trouble_none: string; trouble_lines?: Lines; rescues: GridT | null };

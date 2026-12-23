@@ -18,6 +18,7 @@ REGULAR = 40         # innings here before a batter's history is read
 SLUMP, PATCH = 0.60, 1.50
 BACK = 0.85          # "back to normal": the next ten at this share of the usual or more
 MIN_KNOWN = 10       # slumps before anything is said
+STILL = 365          # days since their last innings here: still playing
 
 
 def _ordered(career, ids) -> pd.DataFrame:
@@ -69,17 +70,20 @@ def usual_next(d: pd.DataFrame, kind: str = "slump") -> dict | None:
 
 
 def now(career, ids, players=None) -> pd.DataFrame:
-    """Who is in one now: player, team, kind, usual, then (their last ten), depth, innings; the deepest slump first.
-    `players`: only these."""
+    """Who is in one now, of those still playing here (an innings in the last STILL days): player, team, kind, usual, then
+    (their last ten), depth, innings; the deepest slump first. `players`: only these."""
     rows = []
     b = _ordered(career, ids)
+    when = b.match_id.map(career.matches.set_index("match_id").date)
+    last = when.groupby(b.player).max()
+    b = b[b.player.isin(set(last[last >= career.matches.date.max() - pd.Timedelta(days=STILL)].index))]
     if players is not None:
         b = b[b.player.isin(set(players))]
     for p, g in b.groupby("player", sort=False):
         if len(g) < BEFORE + LAST or g.position.median() > 7:
             continue
-        old, last = g.iloc[:-LAST], g.iloc[-LAST:]
-        usual, then = _avg(old.runs.sum(), old.out.sum()), _avg(last.runs.sum(), last.out.sum())
+        old, ten = g.iloc[:-LAST], g.iloc[-LAST:]
+        usual, then = _avg(old.runs.sum(), old.out.sum()), _avg(ten.runs.sum(), ten.out.sum())
         if usual <= 0 or SLUMP * usual <= then <= PATCH * usual:
             continue
         rows.append(dict(player=p, team=g.team.iloc[-1], kind="slump" if then < SLUMP * usual else "patch", usual=float(usual),

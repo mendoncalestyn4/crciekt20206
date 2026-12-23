@@ -309,6 +309,15 @@ def _extras_text(r) -> str:
     return f"Extras {int(r.extras)}" + (f" ({', '.join(parts)})" if parts else "")
 
 
+def _blame(career, match_id: str, mine: list[str]) -> dict | None:
+    """What was behind the result, the batting or the bowling (round 9); never stops the page."""
+    from . import round9 as R9
+    try:
+        return R9.match_blame(career, match_id, mine)
+    except Exception as e:  # noqa: BLE001
+        return dict(none=f"Couldn't be worked out ({type(e).__name__}: {e})")
+
+
 def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     """One match in full."""
     meta = career.matches.set_index("match_id")
@@ -371,7 +380,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         if pv:
             plans.append(pv)
     return SG.clean(dict(
-        plans=plans, two_sides={str(k): v for k, v in _two_sides(card).items()},
+        blame=_blame(career, match_id, mine), plans=plans, two_sides={str(k): v for k, v in _two_sides(card).items()},
         id=match_id, kicker=f"{name_of(row)}{series} · {row.date:%d %b %Y}", name=name_of(row), series=series.strip(" ·"),
         date=row.date, section=row.section, event=row.event, stage=row.stage or "", home=row.home, away=row.away,
         home_score=SG.score_of(career, match_id, row.home), away_score=SG.score_of(career, match_id, row.away),

@@ -13,6 +13,7 @@ from ccstats import bowlplan as BP
 from ccstats import handbook as HB
 from ccstats import jobs as J
 from ccstats import knocking as KN
+from ccstats import luckgroups as LG
 from ccstats import newfaces as NF
 from ccstats import realluck as RL
 from ccstats import scoutcheck as CK
@@ -34,6 +35,7 @@ from .cache import kept
 from .teampage import fmt, table
 
 EVERYONE = "Everyone"
+BLAME_LEAST = 3          # defeats before a season says what to fix first
 
 
 def _day(d) -> str:
@@ -48,47 +50,137 @@ def _month(d) -> str:
 def mark(j: dict, real: str, luck: str = "") -> dict:
     """A mark for the page: {state, tip}: `real` / `luck` say what each means here."""
     if j["state"] == RL.EARLY:
-        return dict(state=RL.EARLY, tip=f"Too early to say: {counted(j.get('n', j.get('met', 0)), 'time')} so far, and at least {RL.MIN_THERE} are needed before luck can be told apart.")
+        n = j.get("n", j.get("met", 0))
+        return dict(state=RL.EARLY, tip=(f"Too early to say: {counted(n, 'time')} so far, and at least {RL.MIN_THERE} in it and {RL.MIN_THERE} out of it are needed before luck can be told apart."
+                                         if n < RL.MIN_THERE else f"Too early to say: at least {RL.MIN_THERE} times out of it are needed too, to compare with."))
+    if j["state"] == RL.SMALL:
+        return dict(state=RL.SMALL, tip="It's real, but too small to matter" + (f": {_much(j['expect'], j['unit'])}" if j.get("unit") else "") + ".")
     return dict(state=j["state"], tip=real if j["state"] == RL.REAL else luck or "Could be luck: what happened is no more than dealing the same innings out at random often gives.")
 
 
+def _much(v: float, unit: str) -> str:
+    """"about 4 runs an innings", "about 0.2 runs an over", "about 6 points"."""
+    v = abs(v)
+    return f"about {v:.1f} {unit}" if v < 1.95 and unit != "points" else f"about {v:.0f} {unit}"
+
+
+def split_mark(career, secs, player: str, side: str, by: str, which, better: bool | None = True, ids=None, measure: str = "", own=None) -> dict:
+    """The mark beside a "best at…" or "weakest at…" of one player: more than luck, or could be luck, and what to expect
+    from here on (ccstats/luckgroups.py). `better`: said as something they do better (or worse) at; None: whichever way it
+    has gone. `own`: their innings as the page has them, the group in the column `by`."""
+    j = LG.judge(career, secs, player, side, by, which, better, ids, measure, own)
+    if j["state"] in (RL.EARLY, RL.SMALL):
+        return mark(j, "")
+    better = j["gap"] >= 0 if better is None else better
+    bowl, more = side == "bowl", j["expect"] > 0
+    word = ("better" if more else "worse") if bowl else ("more" if more else "fewer")
+    expect = _much(j["expect"], j["unit"]) + (f" {word}" if bowl else f" {word}")
+    seen = _much(j["gap"], j["unit"]) + (f" {'better' if j['gap'] > 0 else 'worse'}" if bowl else f" {'more' if j['gap'] > 0 else 'fewer'}")
+    crowd = abs(j["own"]) < 0.5 * abs(j["all"]) if j["all"] else False
+    whom = "most bowlers" if bowl else "most batters"
+    if j["beyond"]:
+        real = (f"More than luck: {player} does {'better' if better else 'worse'} in this than others do, even after allowing for what it does to everybody. "
+                f"To expect: {expect} than in the rest of their cricket here.")
+    else:
+        real = (f"More than luck, and true of {whom} here, not only of {player}. To expect: {expect} than otherwise." if crowd else
+                f"More than luck: {j['sure']:.0f}% sure that {player} really is {'better' if better else 'worse'} at this. To expect: {expect} than otherwise.")
+    luck = (f"Could be luck: {seen} so far over {counted(j['n'], 'innings', 'innings') if side == 'bat' else counted(j['n'], 'time')}, but {'figures' if bowl else 'scores'} jump about that much by themselves. "
+            + (f"To expect from here: {expect}" + (f", as {whom} do in it." if j["expect"] * j["gap"] < 0 and j["all"] * j["gap"] < 0 else ".")
+               if abs(j["expect"]) >= 0.05 else "To expect from here: no different."))
+    return mark(j, real, luck)
+
+
+def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -> dict:
+    """Who gets whom out: how often it was against how often it would be expected (B3). `ids`: the matches counted;
+    `whole`: the competition whose pairs say how much pairs really differ (these matches, when left out); `batters`: all the
+    batters asked about on the page (worked out together)."""
+    like = RL.duels(career, whole) if whole is not None else None
+    d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like), batter, bowler)
+    e = f"{d['expected']:.1f}"
+    out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {counted(d['times'], 'time')} in {counted(d['met'], 'meeting')}, and {e} would be usual for the two of them.",
+               f"Could be luck: {counted(d['times'], 'time')} in {counted(d['met'], 'meeting')}, and {e} would be usual for a bowler and a batter like these two.")
+    return dict(out, met=d["met"], times=d["times"], expected=round(float(d["expected"]), 1))
+
+
+def pair_marks(career, ids, pairs: list[tuple[str, str]], teams: list[str]) -> list[dict]:
+    """Whether two batters really add more together than the same two do with anybody else (Player stories, Pairs)."""
+    d = SN.together(career, ids)
+    out = []
+    for (a, b), team in zip(pairs, teams):
+        n, over, v = d["rows"].get((team, min(a, b), max(a, b)), (0, 0.0, 1.0))
+        if n < SN.LEAST:
+            out.append(dict(state=RL.EARLY, tip=f"Too early to say: {counted(n, 'stand')} so far, and at least {SN.LEAST} are needed before luck can be told apart."))
+            continue
+        own = SN.believed(d, team, a, b)
+        keep = d["tau2"] / (d["tau2"] + v)
+        sure = RL._phi(abs(own) / (keep * v) ** 0.5) if keep > 0 else 0.5
+        real = sure >= RL.SURE and abs(own) >= 1
+        said = f"over {counted(n, 'stand')} they have added {_much(over, 'runs a stand')} {'more' if over > 0 else 'fewer'} than the same two do with anybody else"
+        out.append(dict(state=RL.REAL if real else RL.LUCK, tip=(
+            f"More than luck: {said}. To expect from here: {_much(own, 'runs')} {'more' if own > 0 else 'fewer'}." if real else
+            f"Could be luck: {said}, no more than luck often gives." + (f" To expect from here: {_much(own, 'runs')} {'more' if own > 0 else 'fewer'}." if abs(own) >= 0.5 else ""))))
+    return out
+
+
+def fire_mark(career, section: str, player: str, side: str, ids=None) -> dict:
+    """Whether the side really wins more when this player fires (Player stories)."""
+    j = LG.fire(career, section, player, side, ids)
+    if j["state"] in (RL.EARLY, RL.SMALL):
+        return mark(j, "")
+    up = j["expect"] >= 0
+    crowd = abs(j["own"]) < 0.5 * abs(j["all"]) if j["all"] else False
+    said = f"To expect: they win {_much(j['expect'], 'points')} {'more' if up else 'less'} often then"
+    return mark(j, f"More than luck, and true of most players here, not only of {player}: a side wins more when one of its own fires. {said}." if crowd else
+                f"More than luck: {player} firing goes with more wins than it does for most. {said}.", f"Could be luck: too few of them to tell from chance. {said}.")
+
+
+def rival_mark(career, section: str, team: str, opp: str, better: bool = True) -> dict:
+    """A favourite opponent or a bogey side: against what the two sides' ratings said before each match."""
+    d = RL.rival(RL.rivals(career, section), team, opp, better)
+    said = f"{team} have won {d['won']} of {counted(d['n'], 'match', 'matches')} with a winner against {opp}; the ratings before each match said about {d['expected']:.0f}"
+    return mark(d, f"More than luck: {said}.", f"Could be luck: {said}.")
+
+
 # --------------------------------------------------------------------------- N7 · bat or ball
-def bat_or_ball(career, team: str, sections: list[str], season_ids=None, season_word: str = "this season") -> dict | None:
+def bat_or_ball(career, team: str, sections: list[str], season_ids=None, season_word: str = "this season", only=None) -> dict | None:
     """One row per competition: how many of the side's defeats (and wins) were mainly the batting's or the bowling's,
-    this season and over the career, and what to fix first."""
+    in the season (`season_ids`; None: no season picked) and over the career, and what to fix first. `only`: just these
+    matches (home or away games)."""
     m = career.matches
     mine = m[((m.home == team) | (m.away == team)) & m.section.isin(sections)]
     if mine.empty:
         return None
-    season = set(season_ids) if season_ids is not None else set()
-    rows, now_all = [], []
+    season, some = set(season_ids or []), None if only is None else set(only)
+    rows, now, ever = [], [], []
     for sec in in_order(m, list(mine.section.unique())):
         d = kept(career, ("bat_or_ball", sec), lambda s=sec: BB.table(career, m[m.section == s].match_id))
-        d = d[d.team == team]
+        d = d[(d.team == team) & (d.match_id.isin(some) if some is not None else True)]
         if d.empty:
             continue
-        now = d[d.match_id.isin(season)]
-        now_all.append(now)
-        rows.append(dict(section=sec, now=BB.shares(now), all=BB.shares(d), playing=bool(len(now))))
+        q = d[d.match_id.isin(season)]
+        now.append(q)
+        ever.append(d)
+        rows.append(dict(section=sec, now=BB.shares(q) if season_ids is not None else None, all=BB.shares(d)))
     if not rows:
-        return dict(none="No match with a winner here yet, or too few to know what's usual.")
-    n = pd.concat(now_all) if now_all else pd.DataFrame(columns=BB.COLS)
-    use, when = (n, season_word) if len(n) else (pd.concat([kept(career, ("bat_or_ball", r["section"]), lambda: None) for r in rows]).pipe(lambda d: d[d.team == team]), "over the career")
+        return dict(rows=[], none="No match with a winner here yet, or too few to know what's usual.")
+    use, when = pd.concat(now), season_word
+    if season_ids is None or int((~use.won.astype(bool)).sum()) < BLAME_LEAST:       # (one or two defeats say nothing)
+        use, when = pd.concat(ever), "over the career"
     s = BB.shares(use)
-    lost, won = s["lost"], s["won"]
+    lost = s["lost"]
     if lost["n"]:
-        share = max(lost["bat"], lost["ball"]) / lost["n"]
-        what = "batting" if lost["bat"] > lost["ball"] else "bowling"
-        verdict = (f"Neither first: the batting and the bowling were each behind half of the {counted(lost['n'], 'defeat')} {when}." if lost["bat"] == lost["ball"] else
-                   f"Fix the {what} first: it was mainly behind {max(lost['bat'], lost['ball'])} of the {counted(lost['n'], 'defeat')} {when}"
-                   + (", though it's close." if share < 0.6 and lost["n"] >= 5 else "."))
+        most, what = max(lost["bat"], lost["ball"]), "batting" if lost["bat"] > lost["ball"] else "bowling"
+        verdict = (f"Neither first: the batting and the bowling were each mainly behind half of the {counted(lost['n'], 'defeat')} {when}." if lost["bat"] == lost["ball"] else
+                   f"Fix the {what} first: it was mainly behind {most} of the {counted(lost['n'], 'defeat')} {when}" + (", though it's close." if most / lost["n"] < 0.6 else "."))
+        if lost["n"] < BLAME_LEAST:
+            verdict = f"Only {counted(lost['n'], 'defeat')} so far, too few to say what to fix: {lost['bat']} mainly the batting, {lost['ball']} mainly the bowling."
     else:
-        verdict = f"No defeats {when}." if len(use) else "No match with a winner yet."
-    top = max(rows, key=lambda r: (r["all"]["lost"]["n"], r["section"]))
+        verdict = "No defeats yet."
+    top = max(rows, key=lambda r: r["all"]["lost"]["n"])
     a = top["all"]["lost"]
     best = (f"{top['section']}: the {'bowling' if a['ball'] >= a['bat'] else 'batting'} was mainly behind {max(a['ball'], a['bat'])} of {counted(a['n'], 'defeat')} over the career"
             if a["n"] else "no defeats yet")
-    return dict(rows=rows, verdict=verdict, when=when, wins=dict(won), **SG.lines(
+    return dict(rows=rows, none="", verdict=verdict, when=season_word if season_ids is not None else "", **SG.lines(
         f"What was mainly behind each of {poss(team)} defeats and wins: the batting or the bowling, each measured in runs against the usual for that competition and season.",
         best, "Tells you what to fix first.", best_label="Most defeats"))
 
@@ -329,6 +421,23 @@ def slumps(career, section: str, mine: list[str]) -> dict:
     return out
 
 
+def slump_line(career, section: str, team: str, side) -> str:
+    """For the Inbox's selection alerts: who of the side is in a slump, and what usually follows one here ("" when nobody
+    is, or too little is known)."""
+    d = slumps(career, section, [team])
+    if not d["next"]:
+        return ""
+    m = career.matches
+    now = kept(career, ("slumps_now", section), lambda: SL.now(career, tuple(m[m.section == section].match_id)))
+    x = now[(now.kind == "slump") & (now.team == team) & now.player.isin(set(side))]
+    if x.empty:
+        return ""
+    who = SG.listed([f"{r.player} ({r.then:.1f} in the last ten, usually {r.usual:.1f})" for r in x.itertuples()])
+    nx = d["next"]
+    return (f"In a slump: {who}. What usually happens next in {d['where']}: {nx['share']:.0f}% of their usual over the next ten innings, "
+            + ("so stay with a proven player." if nx["share"] >= 80 else "so think about a change."))
+
+
 # --------------------------------------------------------------------------- B5 · the chase calculator with the time left
 def _pct(v: float) -> str:
     return "under 1%" if 0 < v < 0.5 else "over 99%" if 99.5 <= v < 100 else f"{v:.0f}%"
@@ -383,7 +492,10 @@ def pairs(career, ids, section: str, team: str) -> dict:
     return dict(rows=rows, none="", **SG.lines(
         f"The stand to expect from every two of {poss(team)} batters as the side is now: the usual stand for the wicket they'd bat together, and what each of the two usually adds.",
         f"{t.pair}, {t.expect:.0f} runs for the {ordinal(int(t.wicket))} wicket (usual {t.usual:.0f})", "Picks the two best batters for the job, not a pair that got lucky once.", best_label="Best together"),
-        note="A pair's own record adds nothing to this: tested on 23 December, pairs that did better together than their two batters in half of their stands did no better in the other half, in Tests, ODIs and T20Is.")
+        note=("How much a pair's own record counts is worked out from every pair here: " + (
+            f"pairs in {section} differ by only about {d.attrs['differ']:.0f} runs a stand beyond what their two batters add with anybody, so a long record together counts a little and a short one hardly at all."
+            if d.attrs["differ"] >= 0.5 else f"pairs in {section} don't differ beyond what their two batters add with anybody, so their record together adds nothing to this."
+            if d.attrs["judged"] >= SN.MIN_PAIRS else f"{section} has too few pairs with a long record to say yet, so only the two batters count.")))
 
 
 # --------------------------------------------------------------------------- B9 · the bowling plan

@@ -17,6 +17,7 @@ from ccstats import leaders as L
 from ccstats import whobatted as WB
 from ccstats.stats import counted, KIND, Scope, ordinal, poss
 
+from . import round9 as R9
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
@@ -378,7 +379,11 @@ def records_page(career, q: dict, mine: list[str]) -> dict:
     extra = kept(career, ("records_team", ids, team), lambda: _streaks(career, ids, team, ticked, season))
     timeline = kept(career, ("records_timeline", ids, q.get("record", "")),
                     lambda: _timeline(career, ids, q.get("record", ""), ticked, season))
-    return SG.clean(dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
+    # round 9: the best 20, 30 or 40 innings in a row, everyone's or one team's
+    long_, of = str(q.get("long", "")), q.get("of", "") if q.get("of", "") in set(teams) else ""
+    stretches = kept(career, ("records_stretches", ids, long_, of, tuple(mine)),
+                     lambda: R9.stretches(career, ids, ticked, int(long_) if long_.isdigit() else None, of, 10, mine, teams))
+    return SG.clean(dict(stretches=stretches, choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
                          section="|".join(ticked), seasons=seasons, season=season, picked_seasons=picked, tops=list(RECORD_TOPS), top=top,
                          teams=teams, team=team, **body, **extra, timeline=timeline))
 
@@ -551,7 +556,7 @@ def _timeline(career, ids, pick: str, ticked, season) -> dict:
 
 
 # --------------------------------------------------------------------------- Rankings
-RANK_TABS = ["Players", "Rankings history", "Team ratings", "Teams by runs and wickets"]
+RANK_TABS = ["Players", "Rankings history", "Team ratings", "Teams by runs and wickets", "The great race"]
 RANK_KINDS = {"batting": "Batting", "bowling": "Bowling", "all-round": "All-rounders"}
 
 
@@ -584,6 +589,9 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
         teams = tuple(x for x in str(q.get("teams", "")).split("|") if x)
         body = kept(career, ("rank_teams", ticked[0], teams, q.get("team", ""), tuple(mine)),
                     lambda: _rank_teams(career, ticked[0], teams, q.get("team", ""), mine))
+    elif tab == RANK_TABS[4]:                 # round 9: the run-scorers (or wicket-takers) overtaking each other
+        body = dict(race9=kept(career, ("rank_great_race", ticked[0], what == "bowling", q.get("team", ""), tuple(mine)),
+                               lambda: R9.great_race(career, ticked[0], "wickets" if what == "bowling" else "runs", q.get("team", ""), mine)))
     else:
         body = kept(career, ("rank_totals", tuple(ticked), q.get("date", ""), q.get("seasons", ""), tuple(mine)),
                     lambda: _rank_totals(career, ticked, q.get("date", ""), mine, q.get("seasons", "")))

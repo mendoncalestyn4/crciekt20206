@@ -26,6 +26,7 @@ from ccstats.competitions import with_stage
 from ccstats.stats import counted, ordinal, poss
 from ccstats.competitions import ordered as in_order
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .teampage import _n, fmt, pct, say, signed, table
@@ -494,6 +495,9 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
     part("h2h", h2h)
     def matchups():
         mm = PV.matchups(career, ids, me, opp, everywhere=mu, current_only=cur)
+        m = career.matches
+        met = m[m.match_id.isin(set(ids)) & (((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me)))]
+        pool = tuple(m.match_id if mu else met.match_id)
         sides = []
         for key_, title, tag in (("their_bowlers", f"{poss(opp)} bowlers v your batters", "⚠️ Danger man"),
                                  ("our_bowlers", f"Your bowlers v {poss(opp)} batters", "🎯 Best weapon")):
@@ -501,9 +505,12 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
             if d.empty:
                 sides.append(dict(title=title, none="No dismissals between these players yet."))
                 continue
-            t = table(["Bowler", "Batter", "Out", "Innings met", "Runs (balls) in those innings"],
-                      [[x.bowler, x.player, int(x.dismissals), int(x.innings_met), f"{x.runs_when_out} ({x.balls_when_out})"]
-                       for x in d.itertuples()], num={2, 3}, hi=[True] + [False] * (len(d) - 1))
+            # (round 9: how often it would usually have been, and which ones are more than luck)
+            lucks = [R9.duel_mark(career, pool, x.player, x.bowler, tuple(ids), list(d.player)) for x in d.itertuples()]
+            t = table(["Bowler", "Batter", "Out", "Usual", "Innings met", "Runs (balls) in those innings"],
+                      [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{x.runs_when_out} ({x.balls_when_out})"]
+                       for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])
+            t["luck"] = [dict(state=k["state"], tip=k["tip"]) for k in lucks]
             t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {_n(d.dismissals.iloc[0], 'time')} v {d.player.iloc[0]}.")
             sides.append(t)
         return sides
@@ -932,6 +939,10 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
                                     for r in pw.itertuples()],
                             num=set(range(1, len(cols_) - 1)), hi=[mark(r.verdict) == "pick" for r in pw.itertuples()])
         res["bowl"]["dim"] = [mark(r.verdict) == "think" for r in pw.itertuples()]
+        secs = tuple(career.matches[career.matches.match_id.isin(set(ids))].section.unique())
+        for side, d_ in (("bat", pb), ("bowl", pw)):            # round 9: is it more than luck?
+            res[side]["luck"] = [R9.split_mark(career, secs, r.player, side, "opposition", opp, mark(r.verdict) == "pick", ids, "" if side == "bat" else "average")
+                                 if mark(r.verdict) else None for r in d_.itertuples()]
         for what_, d_ in (("batting", pb), ("bowling", pw)):
             good_ = list(d_[d_.verdict.str.startswith("Pick")].player)
             bad_ = list(d_[d_.verdict.str.startswith("Think")].player)

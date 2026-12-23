@@ -332,6 +332,14 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         return kept(career, ("mp_last_time", tuple(ids), me, opp), lambda: PV.last_time(career, ids, me, opp))
     part("last_time", last_time)
 
+    # ---- who has come in and who has gone since you last met (round 9, N11)
+    def new_faces():
+        if not me or not one:
+            return None
+        from . import round9 as R9
+        return kept(career, ("mp_new_faces", tuple(ids), me, opp), lambda: R9.new_faces(career, ids, me, opp))
+    part("new_faces", new_faces)
+
     # ---- 12. a suggested XI
     def xi():
         if not one:
@@ -430,6 +438,10 @@ def selection_messages(career, sched: list, team: str) -> list[dict]:
     pr = MP.must_prove(career, ids, team)
     if len(pr):
         bits.append(f"Must prove themselves: {', '.join(pr.player)}.")
+    from . import round9 as R9
+    slump = R9.slump_line(career, section, team, set(names) | last)       # round 9: what usually follows a slump
+    if slump:
+        bits.append(slump)
     if opp in set(here.home) | set(here.away):
         k = MP.key_players(career, ids, opp)
         if len(k["key"]):

@@ -30,6 +30,7 @@ from ccstats.competitions import shown_name, with_stage
 from ccstats.stats import ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from ccstats.stats import elo_move
@@ -445,18 +446,23 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         every, todo = CAT.section_teams(m[m.section == section], section)
         opps = sched_o + [t for t in every if t != team and t not in sched_o]
         return dict(rows=[dict(opponent=r.opponent, played=int(r.played), record=TP.wdl(r._asdict()), win_pct=pct(r.win_pct),
-                               favourite=bool(r.favourite), bogey=bool(r.bogey)) for r in op.head(6).itertuples()],
+                               favourite=bool(r.favourite), bogey=bool(r.bogey),
+                               luck=R9.rival_mark(career, section, team, r.opponent, bool(r.favourite)) if r.favourite or r.bogey else None)
+                          for r in op.head(6).itertuples()],
                     next=[dict(team=t, note="next match" if sched_o and t == sched_o[0] else "in your schedule"
                                if t in sched_o else "no games yet" if t in todo else "") for t in opps])
     piece("rivals", rivals)
     piece("trophies", lambda: SG.rows(E.trophy_cabinet(career, team), ["section", "season", "how", "runners_up"]))
     piece("records", lambda: [dict(what=a, detail=b) for a, b in MT.team_records(career, team, section)])
+    # round 9: the record since the last World Cup (or final) and who has each job; every job against the other sides'
+    piece("since_cup", lambda: kept(career, ("since_cup", section, team), lambda: R9.since_cup(career, team, section)))
+    piece("xray", lambda: R9.xray(career, team, section))
     return out
 
 
 # every part of the page, in the order they're worked out (a page sent before it's whole marks the rest "working":
 # server/progress.py)
-PIECES = ["season", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "form_lines", "series", "tug", "venues",
+PIECES = ["season", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "form_lines", "blame", "series", "tug", "venues",
           "winners", "scores", "history", "notes", "on_this_day", "block", "depth", "career"]
 
 
@@ -497,6 +503,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     rs = (out.get("season") or {}).get("results", [])
     piece("forms", lambda: forms(career, team, rs))
     piece("form_lines", lambda: form_lines(out.get("forms") or []))
+    piece("blame", lambda: R9.bat_or_ball(career, team, secs, [r["id"] for r in rs]))        # round 9: bat or ball
     piece("series", lambda: series_list(rs, team))
     piece("tug", lambda: _tug(career, rs, team))
     piece("venues", lambda: SG.venues(rs, team))
@@ -543,6 +550,10 @@ def scouting(career, team: str) -> dict:
             if not row["advice"] and not row["none"]:
                 row["none"] = ("Nobody is struggling: no one has had two poor series running (4 or less in both) or three "
                                "(4 or less on average). One bad series alone doesn't count.")
+        try:      # round 9: what domestic numbers turn into here, and how past call-ups went against what was expected
+            row["check"] = kept(career, ("scout_check", team, sec), lambda: R9.scout_check(career, team, sec))
+        except Exception as e:  # noqa: BLE001
+            row["check"] = dict(section=sec, none=f"Couldn't be worked out ({type(e).__name__}: {e})")
         out.append(row)
     return SG.clean(dict(team=team, sections=out))
 

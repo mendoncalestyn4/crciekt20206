@@ -4,6 +4,7 @@ opponent", "bogey side" and "gets them out" on the site is set against what luck
 * **real**: more than 19 chances in 20 that it's true, and not only of a handful of lucky innings, and big enough to
   matter (MATTERS). It can be true of everybody (most batters average more batting first in Tests) or of this player alone;
 * **could be luck**: the numbers can't tell it from luck (it may still be true);
+* **small**: more than luck, but too small to matter;
 * **early**: too few innings to say anything.
 
 Looking at one player's numbers alone isn't enough: with six opponents, one of them is always the "best". (Tested on the
@@ -29,7 +30,7 @@ MIN_THERE = 8        # innings in it (and outside it) before anything is said
 REGULAR = 30         # innings to be one of the players the competition is judged by
 MIN_PLAYERS = 12     # of them, with enough both ways, before the competition can say how much players differ
 MATTERS = {"bat": 0.05, "bowl": 0.02}      # a gap to expect of 5% of their average (2% of their economy) is worth a mark
-REAL, LUCK, EARLY = "real", "luck", "early"
+REAL, LUCK, SMALL, EARLY = "real", "luck", "small", "early"
 
 
 def _phi(z: float) -> float:
@@ -79,15 +80,16 @@ def trait(rows: pd.DataFrame, group: str, value: str = "y", weight: str | None =
 
 
 def judge(t: dict, player: str, group, n_in: int, w_in: float, s_in: float, n_all: int, w_all: float, s_all: float,
-          against_all: bool = False, better: bool = True, least: float = 0.0) -> dict:
-    """One player's gap in one group: {state, sure (% chance it's really better, or worse with better=False), gap (as it
-    is), expect (the gap to expect from here), all (what the group does to everybody)}, per unit of the value. `against_all`:
-    judged beyond what the group does to everybody (an opponent, a place in the order). `least`: a smaller gap to expect
-    is never called real."""
+          against_all: bool = False, better: bool | None = True, least: float = 0.0) -> dict:
+    """One player's gap in one group: {state, sure (% chance it's really better, or worse with better=False; None: whichever
+    way it has gone so far), gap (as it is), expect (the gap to expect from here), all (what the group does to everybody)},
+    per unit of the value. `against_all`: judged beyond what the group does to everybody (an opponent, a place in the
+    order). `least`: a smaller gap to expect is never called real, but small."""
     n_out, w_out = n_all - n_in, w_all - w_in
     if n_in < MIN_THERE or n_out < MIN_THERE or w_in <= 0 or w_out <= 0:
         return dict(state=EARLY, sure=None, gap=None, expect=None, all=None, n=n_in)
     d = s_in / w_in - (s_all - s_in) / w_out
+    better = d >= 0 if better is None else better
     v = t["own"].get(player, t["pooled"]) * (1 / w_in + 1 / w_out)
     k = str(group)
     mu, se, tau2 = t["mean"].get(k, 0.0), t["se"].get(k, 0.0), t["tau2"]
@@ -98,7 +100,7 @@ def judge(t: dict, player: str, group, n_in: int, w_in: float, s_in: float, n_al
     spread = sqrt(var + (0.0 if against_all else ((1 - keep) * se) ** 2))
     p = _phi(expect / spread) if spread > 0 else (0.5 if expect == 0 else float(expect > 0))
     p = p if better else 1 - p
-    return dict(state=REAL if p >= SURE and abs(expect) >= least else LUCK, sure=100 * p, gap=d, expect=mu + own, all=mu, n=n_in)
+    return dict(state=LUCK if p < SURE else REAL if abs(expect) >= least else SMALL, sure=100 * p, gap=d, expect=mu + own, all=mu, n=n_in)
 
 
 # --------------------------------------------------------------------------- batting and bowling values
@@ -121,7 +123,7 @@ def bowling_values(career, ids) -> pd.DataFrame:
     return w.assign(y=w.player.map(e) - w.runs / w.balls)
 
 
-def split(t: dict, mine: pd.DataFrame, group: str, which, better: bool = True, against_all: bool = False, weight: str | None = None,
+def split(t: dict, mine: pd.DataFrame, group: str, which, better: bool | None = True, against_all: bool = False, weight: str | None = None,
           least: float = 0.0) -> dict:
     """`judge` for one group of a player's own rows (as batting_values or bowling_values give them)."""
     x = mine[mine[group].notna()]
@@ -135,27 +137,34 @@ def split(t: dict, mine: pd.DataFrame, group: str, which, better: bool = True, a
 
 
 # --------------------------------------------------------------------------- who gets whom out
-def duels(career, ids) -> dict:
+def duels(career, ids, batters=None, like: dict | None = None) -> dict:
     """Who got whom out in these matches against how often it would be expected: {rows: {(batter, bowler): (met, times,
     expected)}, spread (how much pairs really differ, 0 = not at all), pairs}. Expected: in every innings both were in, the
-    bowler's share of the wickets that fell to bowlers' hands is by how often they take one for their balls there, and
-    the batter's own chance of getting out counts too."""
+    bowler's balls at how often they take a wicket in that competition, and how easily the batter gets out to bowlers
+    counts too. `batters`: only these (quicker); `like`: the duels of a whole competition, to take the spread from."""
     from .keep import on_career
-    key = ("duels", tuple(sorted(map(str, ids))))
-    return on_career(career, key, lambda: _duels(career, ids))
+    key = ("duels", tuple(sorted(map(str, ids))), tuple(sorted(batters)) if batters is not None else None)
+    d = on_career(career, key, lambda: _duels(career, ids, batters))
+    return d if like is None else dict(d, spread=like["spread"])
 
 
-def _duels(career, ids) -> dict:
+def _duels(career, ids, batters=None) -> dict:
     ids = set(ids)
+    sec = career.matches.set_index("match_id").section
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat][["match_id", "innings_no", "player", "bowler", "out", "position"]]
+    if batters is not None:
+        b = b[b.player.isin(set(batters))]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)][["match_id", "innings_no", "player", "balls", "wickets"]]
     if b.empty or w.empty:
         return dict(rows={}, spread=0.0, pairs=0)
-    lg = w.wickets.sum() / w.balls.sum()
-    tot = w.groupby("player").agg(k=("wickets", "sum"), n=("balls", "sum"))
-    rate = (tot.k + 600 * lg) / (tot.n + 600)                 # wickets a ball, settled
-    j = b.merge(w.rename(columns={"player": "bw", "balls": "bb"})[["match_id", "innings_no", "bw", "bb"]], on=["match_id", "innings_no"])
-    j["e"] = j.bb * j.bw.map(rate)
+    w = w.assign(sec=w.match_id.map(sec))
+    whole = w.groupby("sec")[["wickets", "balls"]].sum()
+    lg = whole.wickets / whole.balls
+    tot = w.groupby(["sec", "player"]).agg(k=("wickets", "sum"), n=("balls", "sum")).reset_index()
+    tot["rate"] = (tot.k + 600 * tot.sec.map(lg)) / (tot.n + 600)                 # wickets a ball there, settled
+    w = w.merge(tot[["sec", "player", "rate"]], on=["sec", "player"])
+    w["e"] = w.balls * w.rate
+    j = b.merge(w.rename(columns={"player": "bw"})[["match_id", "innings_no", "bw", "e"]], on=["match_id", "innings_no"])
     j["hit"] = (j.bowler == j.bw) & j.out.astype(bool)
     # how easily each batter gets out to bowlers, whoever they are (settled: five times at the usual)
     per = j.groupby("player").agg(h=("hit", "sum"), e=("e", "sum"))

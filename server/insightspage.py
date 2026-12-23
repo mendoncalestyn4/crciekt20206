@@ -19,6 +19,7 @@ from ccstats import insights as I
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.stats import as_word, counted, kind_of, ordinal, poss
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
@@ -28,7 +29,7 @@ from ccstats.stats import a_an, signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games",
-        "Prediction record", "Month by month", "Next landmark"]
+        "Prediction record", "Month by month", "Next landmark", "The captain's handbook"]
 NEW8 = ("First-innings lead", "Series momentum", "Rain games", "Prediction record")   # round 8 (ideas 12, 6, 11, 5)
 EVERY = "Every team"
 CHASE_DEFAULTS = {"t20": (181, 60), "one": (281, 120), "multi": (250, 80)}   # the old site's starting target and score
@@ -80,7 +81,7 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
         team = str(q.get("team", ""))
         body = kept(career, ("insights_aim", sec, team, mine_t), lambda: _aim(career, sec, team, mine))
     elif tab == TABS[2]:
-        args = (_int(q, "target", 1, 1000), _int(q, "now", 0, 1000), _int(q, "down", 0, 9))
+        args = (_int(q, "target", 1, 1000), _int(q, "now", 0, 1000), _int(q, "down", 0, 9), _int(q, "left", 1, 500))
         body = kept(career, ("insights_chase", sec) + args, lambda: _chase(career, sec, *args))
     elif tab == TABS[4]:
         body = kept(career, ("insights_seasons", sec), lambda: _seasons(career, sec))
@@ -89,6 +90,8 @@ def insights_page(career, q: dict, mine: list[str]) -> dict:
         body = kept(career, ("insights_breakouts", sec, season, least, mine_t), lambda: _breakouts(career, sec, season, least, mine))
     elif tab == "Career arc":
         body = kept(career, ("insights_arc", sec, mine_t), lambda: _arc(career, sec, mine))
+    elif tab == "The captain's handbook":
+        body = dict(handbook=kept(career, ("insights_handbook", sec), lambda: R9.handbook(career, sec)))
     elif tab == "Next landmark":
         args = ("wickets" if q.get("what") == "wickets" else "runs", str(q.get("team", "")), "closest" if q.get("order") == "closest" else "most")
         body = kept(career, ("insights_landmarks", sec) + args + (mine_t,), lambda: _landmarks(career, sec, *args, mine))
@@ -272,7 +275,7 @@ def _runs(x: float) -> str:
 
 
 # --------------------------------------------------------------------------- chase calculator (the old site's 108)
-def _chase(career, sec, target, now, down) -> dict:
+def _chase(career, sec, target, now, down, left=None) -> dict:
     m = career.matches
     ids = list(m[m.section == sec].match_id)
     kind = kind_of(m[m.section == sec])
@@ -285,6 +288,12 @@ def _chase(career, sec, target, now, down) -> dict:
     if now >= target:
         out["won"] = "That's the target reached: the chase is won."
         return out
+    if multi:      # round 9: with the overs left, which decide a draw (the count of chases at the same score stays for a
+        #            career with too few last innings to learn from)
+        t = R9.chase_time(career, sec, target, now, down, left)
+        if not t["none"]:
+            return dict(out, chase=t, kpis=t["kpis"], line=t["line"])
+        out["time_none"] = t["none"]
     st = kept(career, ("win_states", sec), lambda: WP.states(career, ids))
     c = WP.chase_chance(st, kind, target, now, down)
     need = target - now
@@ -307,8 +316,7 @@ def _chase(career, sec, target, now, down) -> dict:
                          num=list(range(1, 4 if multi else 3)), hi=[r[0] == f"{down} down" for r in rows])
     out["table"]["note"] = ("How much one wicket either way is worth. The scorecards have no overs, so this is runs and "
                             "wickets only: early in a chase it can't tell a quick start from a slow one."
-                            + (" In a Test the draw depends on time left, which the scorecards don't show either."
-                               if multi else ""))
+                            + (f" How much the time left matters isn't known yet: {out['time_none'][0].lower()}{out['time_none'][1:]}" if multi else ""))
     return out
 
 

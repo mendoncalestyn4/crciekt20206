@@ -841,11 +841,24 @@ def how_they_win(career, section, season, team, venue) -> dict:
                         "5). A chase cut short by rain is left out: the cards don't print its shortened overs." + who)
         return out
     P("chases", chases)
+
+    def blame():             # round 9: what was mainly behind the defeats and the wins, the batting or the bowling
+        from . import round9 as R9
+        one = season not in ("", "All seasons")
+        return R9.bat_or_ball(career, team, secs_of(section_raw), list(tids) if one else None, f"in {season}", only=None if venue == "all" else _venue_ids(career, section_raw, team, venue))
+    P("blame", blame)
     return P.out
+
+
+def _venue_ids(career, section: str, team: str, venue: str) -> list[str]:
+    """Every match of the team here at home (or away), in every season."""
+    m = career.matches[career.matches.section.isin(secs_of(section)) & ~career.matches.neutral.astype(bool)]
+    return list(m[(m.home if venue == "home" else m.away) == team].match_id)
 
 
 def opponents(career, section, season, team, venue) -> dict:
     ids, here, tids, _, _ = where(career, section, season, team, venue)
+    one = section if len(secs_of(section)) == 1 else ""
     P = _Parts()
 
     def stages():
@@ -863,10 +876,14 @@ def opponents(career, section, season, team, venue) -> dict:
 
     def every_opponent():
         op = kept(career, ("opponents", tuple(tids), team), lambda: TP.opponents(career, tids, team))
-        return table(["Opponent", "Played", "Record", "Win %", "Last met"],
-                     [[("⭐ " if r.favourite else "👻 " if r.bogey else "") + r.opponent, int(r.played), TP.wdl(r._asdict()),
-                       pct(r.win_pct), f"{r.last:%d %b %Y}"] for r in op.itertuples()],
-                     num={1, 3}, hi=[bool(r.favourite or r.bogey) for r in op.itertuples()])
+        t = table(["Opponent", "Played", "Record", "Win %", "Last met"],
+                  [[("⭐ " if r.favourite else "👻 " if r.bogey else "") + r.opponent, int(r.played), TP.wdl(r._asdict()),
+                    pct(r.win_pct), f"{r.last:%d %b %Y}"] for r in op.itertuples()],
+                  num={1, 3}, hi=[bool(r.favourite or r.bogey) for r in op.itertuples()])
+        if one:           # round 9: a favourite or a bogey side, more than luck or not (one competition: ratings are never mixed)
+            from . import round9 as R9
+            t["luck"] = [R9.rival_mark(career, one, team, r.opponent, bool(r.favourite)) if r.favourite or r.bogey else None for r in op.itertuples()]
+        return t
     P("opponents", every_opponent)
 
     def fortress():
@@ -887,6 +904,11 @@ def opponents(career, section, season, team, venue) -> dict:
                                               ["Every other game", TP.wdl(rv["other"]), pct(rv["other"]["win_pct"])]],
                      num={2})
     P("revenge", revenge)
+
+    def where_map():         # round 9: how often they win in each country (or town), on a map
+        from . import round9 as R9
+        return R9.where_map(career, tids, team) if len(tids) else None
+    P("map", where_map)
     return P.out
 
 
@@ -994,8 +1016,14 @@ XI_HOW = {"t20": "Batters on average × strike rate, a finisher (batting 5–7) 
 
 def squad_tab(career, section, season, team, venue) -> dict:
     ids, here, tids, _, _ = where(career, section, season, team, venue)
-    section = named(section)
+    raw, section = section, named(section)
     P = _Parts()
+
+    def xray():              # round 9: every job in the side against every other side's, one competition at a time
+        from . import round9 as R9
+        one = [season] if season not in ("", "All seasons") and len(secs_of(raw)) == 1 else None
+        return [dict(section=s, **R9.xray(career, team, s, one)) for s in secs_of(raw)]
+    P("xray", xray)
 
     def best_xi():
         xi = kept(career, ("best_xi", tuple(tids), team), lambda: SN.best_xi(career, tids, team))

@@ -20,6 +20,7 @@ from ccstats import byinnings as BI
 from ccstats import extras as E
 from ccstats import fixtures as FX
 from ccstats import marks as MK
+from ccstats import luckgroups as LG
 from ccstats import moments as MO
 from ccstats import players as PL
 from ccstats import playerdeep as PD
@@ -165,6 +166,25 @@ def split_best(t: pd.DataFrame, col: str, value: str, low_better: bool = False, 
         t = t[t[count] >= minimum]
     return (SG.best_line([(say(str(r[col])), r[value]) for _, r in t.iterrows()], fmt=lambda v: fmt(v, dec), lower=low_better)
             or NOT_YET)
+
+
+def split_top(t: pd.DataFrame, col: str, value: str, low_better: bool = False, count: str = "innings", minimum: int = 2):
+    """The part `split_best` names first, as it stands in the column (None when it names none)."""
+    t = t[t[value].notna()]
+    if (t[count] >= minimum).any():
+        t = t[t[count] >= minimum]
+    if t.empty:
+        return None
+    return t.assign(_v=t[value].astype(float) * (1 if low_better else -1), _s=[say(str(x)) for x in t[col]]).sort_values(["_v", "_s"], kind="stable")[col].iloc[0]
+
+
+def _luck(career, secs, player: str, side: str, by: str, d: pd.DataFrame, col: str, which, measure: str = "") -> dict | None:
+    """Real or luck (round 9): the mark beside a split's best line. `d`: their innings as the split has them, the parts in
+    the column `col`; `by`: which split it is (ccstats/luckgroups.py)."""
+    if which is None:
+        return None
+    from . import round9 as R9
+    return R9.split_mark(career, tuple(secs), player, side, by, which, True, None, measure, d.assign(**{by: d[col]}))
 
 
 NOT_YET = "Not enough yet to name one (no average: never out in these innings)."
@@ -387,10 +407,10 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
         last_parts()
         return out
     if len(inns):
-        piece("batting", lambda: _batting(career, player, section, season, ids, inns, bat_t, kind))
+        piece("batting", lambda: dict(_batting(career, player, section, season, ids, inns, bat_t, kind), stretch=_stretch(career, player, [section], "bat")))
         piece("bat_innings", lambda: _by_innings(career, player, section, season, ids, kind, bowling=False))
     if len(spells):
-        piece("bowling", lambda: _bowling(career, player, section, season, ids, spells, bowl_t, kind))
+        piece("bowling", lambda: dict(_bowling(career, player, section, season, ids, spells, bowl_t, kind), stretch=_stretch(career, player, [section], "bowl")))
         piece("bowl_innings", lambda: _by_innings(career, player, section, season, ids, kind, bowling=True))
     # attributes and the scout report: for the competition (every season of it), not one season
     piece("profile", lambda: _profile(kept(career, ("profile", section, player), lambda: AT.profile(career, section, player))))
@@ -491,12 +511,15 @@ def _patterns(career, player: str, secs: list[str], season: str, season_of, my_m
         for side in ("bat", "bowl"):
             if not p.get(side) and not whole.get(side):
                 continue
-            rows, parts = [], []
+            rows, parts, lucks = [], [], []
             for key, this, rest in PATTERN_ROWS:
                 pair = (whole if key == "settling" else p).get(side) or {}
                 pair = pair.get(key)
                 if not pair:
                     continue
+                from . import round9 as R9
+                lucks += [R9.split_mark(career, (sec,), player, side, key, "after" if key == "bounce" else "first", None,
+                                        None if key == "settling" else here.match_id), None]
                 for label, x in ((this, pair["this"]), (rest, pair["rest"])):
                     if side == "bat":
                         rows.append([label, x["innings"], x["runs"], fmt(x["average"], 2), fmt(x["strike_rate"], 1)])
@@ -507,6 +530,7 @@ def _patterns(career, player: str, secs: list[str], season: str, season_of, my_m
             if rows:
                 cols = ["", "Inns", "Runs", "Avg", "SR"] if side == "bat" else ["", "Mat", "Wkts", "Runs", "Avg", "Econ"]
                 tables[side] = _table(cols, rows, set(range(1, len(cols))), parts=parts)
+                tables[side]["luck"] = lucks
         if tables:
             out.append(dict(section=sec, **tables,
                             note=(f"A failure: out for under {PT.FAIL_UNDER} (bowling: a match without a wicket); the "
@@ -728,7 +752,7 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
         bat_t = _sum_bat([p["bat_t"] for p in per.values()])
 
         def batting():
-            b = _batting(career, player, label, season, ids, inns, bat_t, kind, season_of)
+            b = _batting(career, player, label, season, ids, inns, bat_t, kind, season_of, secs)
             part = {s: kept(career, ("bat_part", player, s, season),
                             lambda: _batting(career, player, s, season, p["ids"], p["inns"], p["bat_t"], p["kind"]))
                     for s, p in per.items() if len(p["inns"])}
@@ -740,6 +764,7 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
                          for k in EACH_ALWAYS_BAT + (() if one_length else EACH_LENGTH_BAT)}
             for k in b["each"]:
                 b[k] = None
+            b["stretch"] = _stretch(career, player, [s for s, p in per.items() if len(p["inns"])], "bat")
             return b
         piece("batting", batting)
         out["each"]["bat_innings"] = each(lambda s, p: _by_innings(career, player, s, season, p["ids"], p["kind"], bowling=False),
@@ -748,7 +773,7 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
         bowl_t = _sum_bowl([p["bowl_t"] for p in per.values()])
 
         def bowling():
-            w = _bowling(career, player, label, season, ids, spells, bowl_t, kind, season_of)
+            w = _bowling(career, player, label, season, ids, spells, bowl_t, kind, season_of, secs)
             w["each"] = {}
             if not one_length:
                 part = {s: kept(career, ("bowl_part", player, s, season),
@@ -758,6 +783,7 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
                              for k in EACH_LENGTH_BOWL}
                 for k in EACH_LENGTH_BOWL:
                     w[k] = None
+            w["stretch"] = _stretch(career, player, [s for s, p in per.items() if len(p["spells"])], "bowl")
             return w
         piece("bowling", bowling)
         out["each"]["bowl_innings"] = each(lambda s, p: _by_innings(career, player, s, season, p["ids"], p["kind"], bowling=True),
@@ -836,8 +862,13 @@ def _countries(career, player, section, ids) -> dict | None:
     order = bh.sort_values(["matches", "host"], ascending=[False, True])
     parts = [dict(runs=r.bat["runs"], outs=r.bat["outs"], bf=r.bat["balls"], inns=r.bat["innings"], bruns=r.bowl["runs"],
                   bballs=r.bowl["balls"], wkts=r.bowl["wickets"], binns=r.bowl["spells"]) for r in order.itertuples()]
+    from . import round9 as R9
+    m = career.matches
+    secs = tuple(m[m.match_id.isin(set(ids))].section.unique())
+    lucks = {side: [R9.split_mark(career, secs, player, side, "host", r.host, None, ids) if n(r) else None for r in order.itertuples()]
+             for side, n in (("bat", lambda r: r.bat["innings"]), ("bowl", lambda r: r.bowl["spells"]))}
     return dict(cols=["Where", "Mat", "Runs", "Avg", "SR", "Wkts", "Avg", "Econ"], rows=rows,
-                num=[1, 2, 3, 4, 5, 6, 7], hi=[], links=[], nation=nation, parts=parts)
+                num=[1, 2, 3, 4, 5, 6, 7], hi=[], links=[], nation=nation, parts=parts, lucks=lucks)
 
 
 def _bounce(career, player, section, ids) -> dict:
@@ -968,7 +999,30 @@ def _marks(career, player) -> list[dict]:
 
 
 # ------------------------------------------------------------------ batting
-def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=None) -> dict:
+RAW = {"venue": {say(x): x for x in ("home", "away", "neutral")}, "outcome": {say(x): x for x in ("won", "lost", "drawn", "tied", "no result")},
+       "bowled": {"Their side batted first": "Batting first", "Their side bowled first": "Chasing"}}
+
+
+def _duels(career, secs, ids, pairs: list[tuple[str, str]]) -> dict:
+    """How often each of these (batter, bowler) pairs would usually have gone this way, beside how often it did, and the
+    mark of the first (round 9, B3): {luck, usual: [times to expect...], lucks}."""
+    from . import round9 as R9
+    m = career.matches
+    whole = tuple(m[m.section.isin(secs)].match_id)
+    got = [R9.duel_mark(career, tuple(ids), a, b, whole, [x for x, _ in pairs]) for a, b in pairs]
+    return dict(luck=dict(state=got[0]["state"], tip=got[0]["tip"]) if got else None, usual=[x["expected"] for x in got],
+                lucks=[dict(state=x["state"], tip=x["tip"]) for x in got])
+
+
+def _stretch(career, player, secs: list[str], side: str) -> list[dict]:
+    """The player's own best stretch of innings in each of these competitions, and where it stands (round 9, N10)."""
+    from . import round9 as R9
+    got = [R9.own_stretch(career, s, player, side) for s in secs]
+    return [x for x in got if x]
+
+
+def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=None, secs=None) -> dict:
+    secs = secs or [section]
     b = bat_t[bat_t.player == player].iloc[0]
     avg = float(b.average) if pd.notna(b.average) else None
     labels = [f"{r.runs}{'' if r.out else '*'} off {r.balls} v {r.opposition} · {r.date:%d %b %Y}" for r in inns.itertuples()]
@@ -1041,25 +1095,27 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                                 "season", False, fifties_first=kind == "t20")
     strength = kept(career, ("strength", section, season), lambda: A.team_strength(career, ids))
     splits = []
-    for title, d, why in (
-            ("Batting first or chasing", inns.assign(s=np.where(inns.batting_first, "Batting first", "Chasing")),
+    for by, title, d, why in (
+            ("first", "Batting first or chasing", inns.assign(s=np.where(inns.batting_first, "Batting first", "Chasing")),
              "Shows whether they are better at setting a total or chasing one."),
-            ("In wins, defeats and draws", inns.assign(s=inns.outcome.map(say)),
+            ("outcome", "In wins, defeats and draws", inns.assign(s=inns.outcome.map(say)),
              "Shows whether their runs come when the team wins, or when the game is already lost."),
-            ("Home or away", inns.assign(s=inns.venue.map(say)), "Shows how much home conditions help them."),
-            ("Against stronger or weaker teams", inns.assign(s=A.opposition_strength(inns, strength)),
+            ("venue", "Home or away", inns.assign(s=inns.venue.map(say)), "Shows how much home conditions help them."),
+            ("strength", "Against stronger or weaker teams", inns.assign(s=A.opposition_strength(inns, strength)),
              "Shows whether they score against the good sides too, or fill their boots against the weak ones.")):
         t = A.split_batting(d, "s")
         splits.append(dict(title=title, rows=bars(t, "s", "average", [f"{n} innings, {counted(r, 'run')}, strike rate {fmt(s)}"
                                                                       for n, r, s in zip(t.innings, t.runs, t.strike_rate)]),
                            shows=split_shows(t, "s", "average", avg, "innings"), for_=why,
                            is_=f"Their batting average {title[0].lower() + title[1:]}; the dashed line is their average overall.",
-                           best_label="Best", best=split_best(t, "s", "average")))
+                           best_label="Best", best=split_best(t, "s", "average"),
+                           luck=_luck(career, secs, player, "bat", by, d.assign(s=d.s.map(RAW.get(by, {})).fillna(d.s)), "s",
+                                      (lambda x: RAW.get(by, {}).get(x, x))(split_top(t, "s", "average")))))
     med = np.median(list(strength.values())) if strength else 0
     out["splits"] = dict(overall=avg, rows=splits,
                          stronger=", ".join(sorted(t for t, v in strength.items() if v > med)) or "–")
-    out["positions"] = _positions(career, ids, inns)
-    out["came_in"] = _came_in(inns, kind, avg)
+    out["positions"] = _positions(career, ids, inns, secs)
+    out["came_in"] = _came_in(inns, kind, avg, career, secs)
     cs = A.consistency(inns, kind)
     out["consistency"] = dict(bar=cs["bar"], past_bar_pct=cs["past_bar_pct"], single_figures_pct=cs["single_figures_pct"],
                               golden_ducks=cs["golden_ducks"], conversion_pct=SG.clean(cs["conversion_pct"]))
@@ -1072,6 +1128,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                f"{nm.dismissals.iloc[0] / max(outs, 1) * 100:.0f}% of their {outs} dismissals."),
         is_="The bowlers who have got them out most here.", best_label="Their nemesis",
         best=SG.best_line([(r.bowler, r.dismissals) for r in nm.itertuples()], fmt=lambda v: count(v, "time")),
+        **_duels(career, secs, ids, [(player, r.bowler) for r in nm.itertuples()]),
         for_="The bowlers who have their number: keep them away from these bowlers, or bring these bowlers on when this batter comes in.")
     out["streaks"] = E.batting_streaks(inns, kind)
     ch = kept_ids(career, ("chasing", section, season), ids, lambda: E.chasing(career, ids, min_innings=1), "ccstats.extras")
@@ -1088,6 +1145,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                           is_="Their batting average against each team here; the dashed line is their average overall.",
                           best_label="Best against", best=(lambda x: x if x == NOT_YET or not (t.innings >= 2).any()
                                                            else x + " (2+ innings)")(split_best(t, "opposition", "average")),
+                          luck=_luck(career, secs, player, "bat", "opposition", inns, "opposition", split_top(t, "opposition", "average")),
                           for_="Shows which opponents they like and which ones keep them quiet.")
     return out
 
@@ -1123,7 +1181,7 @@ def _rotation(career, section, season, ids, inns, b) -> dict | None:
     return out
 
 
-def _positions(career, ids, inns) -> dict | None:
+def _positions(career, ids, inns, secs=()) -> dict | None:
     """Every position they have batted at on its own (no. 3, no. 4, no. 5...): innings, runs, not outs, best score,
     average, strike rate, 50s and 100s, the average batter at that position here, and their edge on that batter,
     settled (attributes.position_table); their best is the biggest settled edge, from 2 innings there (as the scout
@@ -1169,7 +1227,7 @@ def _positions(career, ids, inns) -> dict | None:
                 table=rows, best_position=best["position"] if best else None, shows=shows,
                 years=years if len(years) > 1 else None,
                 is_="Their average at each batting position here (gold), against the average batter at that position (grey).",
-                best_label="Best position",
+                best_label="Best position", luck=_luck(career, secs, player, "bat", "position", inns, "position", best["position"]) if best and secs else None,
                 best=(f"no. {best['position']}: {counted(best['runs'], 'run')}"
                       + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
                       + f", {signed_pct(best['edge'])} on the average no. {best['position']} (settled)") if best else shows,
@@ -1258,13 +1316,10 @@ def _funnel(career, ids, player, fn: pd.DataFrame | None = None) -> dict | None:
                      + " in this format; the grey dots are every batter here.")
 
 
-def _came_in(inns, kind, avg) -> dict:
+def _came_in(inns, kind, avg, career=None, secs=()) -> dict:
     ci = inns.dropna(subset=["came_in_score"]).copy()
-    bar = bars_for(kind)   # pressure and platform depend on the format: 3 down for 40 is trouble in a T20, 250 a platform in a Test
-    press, plat = bar["pressure_score"], bar["platform"]
-    pressure = f"Under pressure (3+ down for {press} or fewer)"
-    ci["situation"] = np.select([ci.came_in_wickets == 0, (ci.came_in_wickets >= 3) & (ci.came_in_score <= press), ci.came_in_score >= plat],
-                                ["Opening the innings", pressure, f"Big platform ({plat}+ on the board)"], "Normal")
+    press = bars_for(kind)["pressure_score"]   # (it depends on the format: 3 down for 40 is trouble in a T20, 250 a platform in a Test)
+    ci["situation"] = LG.situation_of(ci, kind) if len(ci) else pd.Series(dtype=str)
     t = A.split_batting(ci, "situation")
     shows = split_shows(t, "situation", "average", avg, "innings")
     if len(ci):
@@ -1274,13 +1329,15 @@ def _came_in(inns, kind, avg) -> dict:
     return dict(rows=bars(t, "situation", "average", [f"{n} innings" for n in t.innings]), shows=shows,
                 is_="Their batting average by the score when they walked in; the dashed line is their average overall.",
                 best_label="Best", best=split_best(t, "situation", "average"),
+                luck=_luck(career, secs, inns.player.iloc[0], "bat", "situation", ci, "situation", split_top(t, "situation", "average")) if secs and len(ci) else None,
                 for_="Shows whether they handle pressure. The score comes from the fall of wickets: the number 5 walks in when the 3rd wicket falls.",
                 press=press, overall=avg, rescue=[dict(at=f"{int(x.came_in_score)}/{int(x.came_in_wickets)}", score=f"{x.runs}{'' if x.out else '*'}",
                                           balls=int(x.balls), against=x.opposition, date=SG.clean(x.date)) for x in r.itertuples()])
 
 
 # ------------------------------------------------------------------ bowling
-def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_of=None) -> dict:
+def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_of=None, secs=None) -> dict:
+    secs = secs or [section]
     w = bowl_t[bowl_t.player == player].iloc[0]
     labels = [f"{r.wickets}/{r.runs} v {r.opposition} · {r.date:%d %b %Y}" for r in spells.itertuples()]
     form = _form(spells.wickets, None, labels, spells.match_id)
@@ -1383,12 +1440,13 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
                f"{bn.dismissals.iloc[0] / max(tw, 1) * 100:.0f}% of their {tw} wickets."),
         is_="The batters they have got out most here.", best_label="Their bunny",
         best=SG.best_line([(r.player, r.dismissals) for r in bn.itertuples()], fmt=lambda v: count(v, "time")),
+        **_duels(career, secs, ids, [(r.player, player) for r in bn.itertuples()]),
         for_="The batters they have the wood on: bring them on when these batters come in.")
     out["streaks"] = E.bowling_streaks(spells, kind)
     splits = []
-    for i, (title, d, col) in enumerate([
-            ("Bowling first or second", spells.assign(s=np.where(spells.batting_first, "Their side batted first", "Their side bowled first")), "s"),
-            ("Against each team", spells, "opposition")]):
+    for i, (by, title, d, col) in enumerate([
+            ("first", "Bowling first or second", spells.assign(s=np.where(spells.batting_first, "Their side batted first", "Their side bowled first")), "s"),
+            ("opposition", "Against each team", spells, "opposition")]):
         t = A.split_bowling(d, col).sort_values("wickets", ascending=False)
         splits.append(dict(title=title, rows=bars(t, col, "economy", [f"{counted(wk, 'wicket')}, average {fmt(a)}" for wk, a in zip(t.wickets, t.average)]),
                            shows=split_shows(t[t.balls >= 12] if (t.balls >= 12).any() else t, col, "economy",
@@ -1399,7 +1457,9 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
                            is_=f"Their economy {'by whether their side batted or bowled first' if i == 0 else 'against each team'}; "
                                "the dashed line is their economy overall (lower is better).",
                            best_label="Cheapest",
-                           best=split_best(t.assign(overs=t.balls / 6), col, "economy", low_better=True, dec=2, count="overs")))
+                           best=split_best(t.assign(overs=t.balls / 6), col, "economy", low_better=True, dec=2, count="overs"),
+                           luck=_luck(career, secs, player, "bowl", by, d.assign(**{col: d[col].map(RAW["bowled"]).fillna(d[col])}), col,
+                                      (lambda x: RAW["bowled"].get(x, x))(split_top(t.assign(overs=t.balls / 6), col, "economy", low_better=True, count="overs")), "economy")))
     out["splits"] = dict(overall=econ, rows=splits)
     out["dry"] = _dry(DS.bowling(career, ids, player))
     return out
@@ -1412,7 +1472,7 @@ def _col(k: str, label: str, t: str = "m", dec: int = 0, help: str = "", unit: s
     return dict(k=k, label=label, t=t, dec=dec, help=help, unit=unit)
 
 
-def _by_innings(career, player, section, season, ids, kind, bowling: bool) -> dict | None:
+def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=None) -> dict | None:
     """Their figures innings by innings (ccstats/byinnings.py), in sections the page switches between: Normal, their
     own figures with every innings together at the bottom and a line naming the best and the weakest; then each
     comparison on its own (their other innings, the usual; for bowlers also the same pitches, over the match, the new
@@ -1690,8 +1750,17 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool) -> di
         total["parts"] = dict(runs=runs, outs=outs, bf=balls, inns=total["innings"])
     rows = SG.rows(t, cols)
     parts, total_parts = SG.clean(list(t["parts"])), SG.clean(total.pop("parts"))
+    # real or luck (round 9): beside the best and the weakest innings the line names, on the measure they're judged on
+    lucks = []
+    if len(best):
+        from . import round9 as R9
+        for d, lead, up in ((best, "Best" if multi else "Better", True), (weak, "Weakest", False)):
+            if len(d) and (up or multi):
+                r = d.iloc[0]
+                lucks.append(dict(what=named(r, lead), **R9.split_mark(career, tuple(secs or [section]), player, "bowl" if bowling else "bat", "slot", r["slot"], up,
+                                                                       ids, ("economy" if t20 else "average") if bowling else "")))
     views.insert(0, dict(key="normal", label="Normal", cols=normal_cols, rows=rows, total=SG.clean(total), shows=shows,
-                         for_=normal_for))
+                         for_=normal_for, lucks=lucks))
     for v in views:
         if v["rows"] is None:   # other innings and the usual: the same rows as Normal
             v["rows"] = rows

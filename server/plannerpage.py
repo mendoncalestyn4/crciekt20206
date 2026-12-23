@@ -9,6 +9,7 @@ from ccstats import preview as PV
 from ccstats import teamplay as TP
 from ccstats.stats import Scope
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import choices, fmt, table
@@ -57,7 +58,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
         out["body"] = kept(career, ("planner",) + key + (recent,), lambda: _batting(career, ids, team, recent))
     else:
         out["body"] = kept(career, ("planner",) + key, lambda: {"Bowling plan": _bowling, "Knocking on the door": _knocking,
-                                                               "Partnerships": _pairs}[tab](career, ids, team))
+                                                               "Partnerships": _pairs}[tab](career, ids, team, section, season != "All seasons"))
     return SG.clean(out)
 
 
@@ -143,8 +144,9 @@ def _batting(career, ids, team, only_recent) -> dict:
     return out
 
 
-def _bowling(career, ids, team) -> dict:
+def _bowling(career, ids, team, section, picked) -> dict:
     out, part = _parts()
+    part("real_plan", lambda: R9.bowling_plan(career, section, team))      # round 9: who bowls when, and what it should cost
 
     def plan():
         bp = PL.bowling_plan(career, ids, team)
@@ -169,22 +171,24 @@ def _bowling(career, ids, team) -> dict:
     return out
 
 
-def _knocking(career, ids, team) -> dict:
+def _knocking(career, ids, team, section, picked) -> dict:
     out, part = _parts()
+    part("door", lambda: R9.knocking(career, section, team, tuple(ids), picked))      # round 9: names that can be trusted
 
     def kn_():
         kn = PL.knocking(career, ids, team)
         if kn.empty:
             return dict(none="Nobody on the fringes is outscoring the regulars right now.")
         t = table(["Player", "Mat", "Why"], [[r.player, int(r.games), r.why] for r in kn.itertuples()], num={1})
-        t["note"] = "Small samples: a good game or two can put someone here, so treat it as a nudge."
+        t["note"] = "Their plain averages, so a good game or two can put someone here: the list above is the one to trust."
         return t
     part("knocking", kn_)
     return out
 
 
-def _pairs(career, ids, team) -> dict:
+def _pairs(career, ids, team, section, picked) -> dict:
     out, part = _parts()
+    part("expected", lambda: R9.pairs(career, tuple(ids), section, team))             # round 9: the stand to expect
 
     def bat():
         bp = PL.batting_pairs(career, ids, team)

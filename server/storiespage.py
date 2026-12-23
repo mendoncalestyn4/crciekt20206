@@ -19,16 +19,19 @@ from ccstats import players as PL
 from ccstats import teamdeep as TD
 from ccstats.stats import counted, poss
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, choices, fmt, pct, secs_of, signed, table
 from ccstats.stats import signed_pct
 from ccstats.stats import num
 
-TABS = ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", "Carried the team", "Quirks",
+PRESSURE = "Under pressure"
+TABS = ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", PRESSURE, "Quirks",
         "After a hundred", "Pairs", "Player of the Series", "Upsets", "Fastest to", "Match impact", "Badges",
-        "Batter v bowler", "Clutch", "Partnership breakers", "Bouncing back", "Series starters", "Settling in",
-        "Early and late", "Debut classes"]
+        "Batter v bowler", "Partnership breakers", "Series starters", "Settling in", "Early and late", "Debut classes"]
+# the three tabs that became one with the rescue acts (round 9, B11): an old address opens it at that part
+OLD_TABS = {"Clutch": "clutch", "Carried the team": "carried", "Bouncing back": "bounce"}
 
 
 def _pct_s(v) -> str:
@@ -40,7 +43,8 @@ def stories_page(career, q: dict, mine: list[str]) -> dict:
     ch = choices(career)
     if not ch:   # a career made before any game was played
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES, tabs=TABS, tab=TABS[0]))
-    tab = q.get("tab") if q.get("tab") in TABS else TABS[0]
+    asked_tab = PRESSURE if q.get("tab") in OLD_TABS else q.get("tab")
+    tab = asked_tab if asked_tab in TABS else TABS[0]
     every = [c["section"] for c in ch]
     asked = [s for s in secs_of(q.get("section", "")) if s in set(every)] or [every[0]]
     ticked = asked if tab == "Batter v bowler" else asked[:1]   # only Batter v bowler adds competitions up (answer 32)
@@ -48,7 +52,7 @@ def stories_page(career, q: dict, mine: list[str]) -> dict:
     season = str(q.get("season", ""))
     season = season if season in seasons else ""
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab,
-                ticked=ticked, section="|".join(ticked), seasons=seasons, season=season)
+                ticked=ticked, section="|".join(ticked), seasons=seasons, season=season, at=OLD_TABS.get(q.get("tab"), ""))
     extra = (str(q.get("batter", "")), str(q.get("bowler", ""))) if tab == "Batter v bowler" else ()
     key = ("stories", tab, tuple(ticked), season, tuple(mine)) + extra
     body = kept(career, key, lambda: _tab(career, tab, ticked, season, mine, *extra))
@@ -63,17 +67,16 @@ def _tab(career, tab, ticked, season, mine, *extra) -> dict:
     sec = ticked[0]
     mine_s = set(mine)
     hi = lambda teams: [any(t in mine_s for t in str(x).split(" / ")) for x in teams]   # noqa: E731
-    fn = {TABS[0]: lambda: _form(career, ids, hi), TABS[1]: lambda: _milestones(career, all_ids, sec, hi),
-          TABS[2]: lambda: _fire(career, ids, hi), TABS[3]: lambda: _heroes(career, ids),
-          TABS[4]: lambda: _carried(career, ids, sec, season), TABS[5]: lambda: _quirks(career, ids),
-          TABS[6]: lambda: _after(career, ids, hi), TABS[7]: lambda: _pairs(career, ids, hi),
-          TABS[8]: lambda: _series(career, ids), TABS[9]: lambda: _upsets(career, sec),
-          TABS[10]: lambda: _fastest(career, all_ids, sec, hi), TABS[11]: lambda: _impact(career, ids, sec, season, hi),
-          TABS[12]: lambda: _badges(career, ids, sec, mine, hi), TABS[13]: lambda: _bvb(career, ids, ticked, *extra),
-          TABS[14]: lambda: _clutch(career, ids, hi), TABS[15]: lambda: _breakers(career, ids, hi),
-          TABS[16]: lambda: _pattern(career, ids, "bounce", hi), TABS[17]: lambda: _pattern(career, ids, "starters", hi),
-          TABS[18]: lambda: _pattern(career, all_ids, "settling", hi), TABS[19]: lambda: _pattern(career, ids, "halves", hi),
-          TABS[20]: lambda: _debuts(career, sec, mine)}
+    fn = {"Form guide": lambda: _form(career, ids, hi), "Milestones and records": lambda: _milestones(career, all_ids, sec, hi),
+          "Win when they fire": lambda: _fire(career, ids, hi, sec), "Heroes in defeat": lambda: _heroes(career, ids),
+          PRESSURE: lambda: _pressure(career, ids, sec, season, mine, hi), "Quirks": lambda: _quirks(career, ids),
+          "After a hundred": lambda: _after(career, ids, hi), "Pairs": lambda: _pairs(career, ids, hi),
+          "Player of the Series": lambda: _series(career, ids), "Upsets": lambda: _upsets(career, sec),
+          "Fastest to": lambda: _fastest(career, all_ids, sec, hi), "Match impact": lambda: _impact(career, ids, sec, season, hi),
+          "Badges": lambda: _badges(career, ids, sec, mine, hi), "Batter v bowler": lambda: _bvb(career, ids, ticked, *extra),
+          "Partnership breakers": lambda: _breakers(career, ids, hi), "Series starters": lambda: _pattern(career, ids, "starters", hi),
+          "Settling in": lambda: _pattern(career, all_ids, "settling", hi), "Early and late": lambda: _pattern(career, ids, "halves", hi),
+          "Debut classes": lambda: _debuts(career, sec, mine)}
     return fn[tab]()
 
 
@@ -125,11 +128,11 @@ def _milestones(career, all_ids, sec, hi) -> dict:
 
 
 # --------------------------------------------------------------------------- win when they fire (the current 8)
-def _fire(career, ids, hi) -> dict:
+def _fire(career, ids, hi, sec) -> dict:
     wb, ww = PL.win_when(career, ids)
     big, haul = wb.attrs.get("big", 50), wb.attrs.get("haul", 3)
     out: dict = dict(parts=[])
-    for d, title, what in ((wb, f"When they make {big}+", f"{big}+ scores"), (ww, f"When they take {haul}+ wickets", f"{haul}-wicket hauls")):
+    for side, d, title, what in (("bat", wb, f"When they make {big}+", f"{big}+ scores"), ("bowl", ww, f"When they take {haul}+ wickets", f"{haul}-wicket hauls")):
         part = dict(title=title)
         if d.empty:
             part["none"] = f"Nobody has 3+ {what} yet."
@@ -138,6 +141,7 @@ def _fire(career, ids, hi) -> dict:
             part["table"] = table(["Player", "Team", "Times", "Win % then", "Win % otherwise", "Lift"],
                                   [[r.player, r.team, int(r.times), pct(r.pct_when), pct(r.pct_other), signed(r.lift)]
                                    for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
+            part["table"]["luck"] = [R9.fire_mark(career, sec, r.player, side, ids) for r in x.itertuples()]        # round 9
         out["parts"].append(part)
     return out
 
@@ -158,6 +162,13 @@ def _heroes(career, ids) -> dict:
 
 
 # --------------------------------------------------------------------------- carried the team (the current 13)
+def _pressure(career, ids, sec, season, mine, hi) -> dict:
+    """Everything done under pressure in one place (round 9, B11): who scores when the side is in trouble, the best rescue
+    innings, big games, who carries their team, and the innings after a failure."""
+    return dict(**R9.trouble(career, tuple(ids), sec, mine), clutch=_clutch(career, ids, hi), carried=_carried(career, ids, sec, season),
+                bounce=_pattern(career, ids, "bounce", hi))
+
+
 def _carried(career, ids, sec, season) -> dict:
     ci, cp = PL.carried(career, ids)
     out: dict = {}
@@ -201,9 +212,17 @@ def _after(career, ids, hi) -> dict:
     ah = PL.after_hundred(career, ids)
     if ah.empty:
         return dict(after_none="No hundreds followed by another innings yet.")
-    return dict(after=table(["Player", "Hundreds", "Next innings", "Avg next innings", "Avg overall"],
-                            [[r.player, int(r.hundreds), r.next_scores, fmt(r.next_avg, 1), fmt(r.average, 1)] for r in ah.itertuples()],
-                            num=[1, 3, 4], hi=hi(ah.team)))
+    t = table(["Player", "Hundreds", "Next innings", "Avg next innings", "Avg overall"],
+              [[r.player, int(r.hundreds), r.next_scores, fmt(r.next_avg, 1), fmt(r.average, 1)] for r in ah.itertuples()],
+              num=[1, 3, 4], hi=hi(ah.team))
+    t["luck"] = _lucks(career, ids, ah, "bat", "hundred", "after")
+    return dict(after=t)
+
+
+def _lucks(career, ids, d, side: str, by: str, which: str, measure: str = "") -> list[dict]:
+    """Real or luck for every row of a table of players (round 9): are they really better (or worse) in this?"""
+    secs = tuple(career.matches[career.matches.match_id.isin(set(ids))].section.unique())
+    return [R9.split_mark(career, secs, r.player, side, by, which, None, ids, measure) for r in d.itertuples()]
 
 
 # --------------------------------------------------------------------------- pairs (the current 65, 128, 131)
@@ -231,6 +250,7 @@ def _pairs(career, ids, hi) -> dict:
         out["chem"] = table(["Pair", "Team", "Stands", "Avg stand", "Expected", "Chemistry"],
                             [[r.pair, r.team, int(r.stands), f"{r.average:.1f}", f"{r.expected:.1f}", _pct_s(r.chemistry)] for r in x.itertuples()],
                             num=[2, 3, 4, 5], hi=hi(x.team))
+        out["chem"]["luck"] = R9.pair_marks(career, tuple(ids), [tuple(r.pair.split(" & ")) for r in x.itertuples()], list(x.team))
         out["chem"]["note"] = ("Expected: what the average pair makes for the same wickets here, so an opening pair is compared "
                                "with opening stands. +50% = half as much again.")
     sp = TD.sr_pressure(career, ids)
@@ -362,6 +382,8 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
     batter = batter if batter in set(bat_names) else ""
     bowler = bowler if bowler in set(bowl_names) else ""
     where = " + ".join(ticked)
+    m = career.matches
+    whole = tuple(m[m.section.isin(ticked)].match_id)
     vs_bat = PD.faced(career, ids, batter=batter) if batter else None
     vs_bowl = PD.faced(career, ids, bowler=bowler) if bowler else None
     out: dict = dict(batter=batter, bowler=bowler, where=where)
@@ -382,8 +404,11 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
         if t_ is None or t_.empty:
             out["one_none"] = f"No {other}s met {one} yet in {where}."
         else:
-            out["one"] = table([other.capitalize(), "Innings met", "Got out" if batter else "Got them out", "Batter's runs in those innings"],
-                               [[r.name, int(r.innings), int(r.dismissals), int(r.runs)] for r in t_.head(12).itertuples()], num=[1, 2, 3])
+            top = t_.head(12)
+            k = [R9.duel_mark(career, tuple(ids), batter or r.name, bowler or r.name, whole, [batter] if batter else list(top.name)) for r in top.itertuples()]
+            out["one"] = table([other.capitalize(), "Innings met", "Got out" if batter else "Got them out", "Usual", "Batter's runs in those innings"],
+                               [[r.name, int(r.innings), int(r.dismissals), f"{x['expected']:.1f}", int(r.runs)] for r, x in zip(top.itertuples(), k)], num=[1, 2, 3, 4])
+            out["one"]["luck"] = [dict(state=x["state"], tip=x["tip"]) for x in k]        # round 9: more than luck, or not
             out["one_title"] = f"{one} against every {other} met"
     elif not batter:
         out["pick"] = "Pick a batter, a bowler, or both."
@@ -400,6 +425,9 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
             verdict = ("bowler on top" if bv["dismissals"] / bv["meetings"] >= 0.4 else
                        "batter on top" if bv["dismissals"] == 0 and bv["meetings"] >= 3 else "even")
             out["verdict"] = f"Verdict: {verdict} ({_n(bv['dismissals'], 'dismissal')} in {bv['meetings']} innings)."
+            k = R9.duel_mark(career, tuple(ids), batter, bowler, whole, [batter])
+            out["kpis"].insert(2, dict(k="Usual for these two", v=f"{k['expected']:.1f}", how=k["tip"]))
+            out["luck"] = dict(state=k["state"], tip=k["tip"])
             out["meetings"] = table(["Match", "Competition", "Batter's score", "How out", "Bowler's figures"],
                                     [[f"{r.date:%d %b %Y}", r.section, f"{r.runs}{'' if r.out else '*'} ({r.balls})",
                                       ("✔ " + r.dismissal) if r.bowler == bowler and r.out else r.dismissal or "not out",
@@ -422,6 +450,7 @@ def _clutch(career, ids, hi) -> dict:
         out["bat"] = table(["Batter", "Team", "Big-game inns", "Avg then", "Avg otherwise", "Lift"],
                            [[r.player, r.team, int(r.clutch_innings), fmt(r.clutch_avg, 1), fmt(r.other_avg, 1), _pct_s(r.lift)]
                             for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
+        out["bat"]["luck"] = _lucks(career, ids, x, "bat", "clutch", "big")
     if cw.empty:
         out["bowl_none"] = "Not enough big games yet."
     else:
@@ -430,6 +459,7 @@ def _clutch(career, ids, hi) -> dict:
                             [[r.player, r.team, int(r.clutch_innings), f"{r.clutch_wpi:.2f}", f"{r.other_wpi:.2f}",
                               fmt(r.clutch_avg, 1) if multi else fmt(r.clutch_econ, 2), _pct_s(r.lift)] for r in x.itertuples()],
                             num=[2, 3, 4, 5, 6], hi=hi(x.team))
+        out["bowl"]["luck"] = _lucks(career, ids, x, "bowl", "clutch", "big", "average")
     return out
 
 
@@ -494,6 +524,7 @@ def _pattern(career, ids, situation: str, hi) -> dict:
         out[side] = table(["Player", "Team", count, f"Avg {this}", f"Avg {rest}", "Difference"],
                           [[r.player, r.team, int(r.times), fmt(r.this["average"], 1), fmt(r.rest["average"], 1),
                             signed(r.difference, 1)] for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
+        out[side]["luck"] = _lucks(career, ids, x, side, situation, "after" if situation == "bounce" else "first")
         out[side]["note"] = ("Difference: their average in it less the other (higher is better)." if side == "bat" else
                              "Difference: the other average less theirs in it (fewer runs a wicket is better, so higher is better).")
     return out

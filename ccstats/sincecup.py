@@ -35,7 +35,7 @@ def big_days(career, section: str) -> list[dict]:
         who = series_winners(f[f.match_id == r.match_id])[0]
         name = str(r.event)
         if "World Cup" in name:
-            label = f"the {r.date.year} World Cup"
+            label = f"the {r.date.year} {'T20 ' if 'T20' in name else ''}World Cup"
         elif "Championship Final" in name:
             label = f"the {r.date.year} World Test Championship final"
         else:
@@ -102,9 +102,3 @@ def settled_jobs(career, ids, team: str) -> list[dict]:
         out.append(dict(job=job, side=J.SIDE[job], places=places, state=state, share=share * 100, of=n,
                         players=[dict(player=p, games=int(used[p])) for p in top], tried=int(q.player.nunique())))
     return out
-
-
-def said(d: dict) -> str:
-    """"Since the 2035 World Cup", "Since the 2037 World Test Championship final", or "So far" with none yet."""
-    return f"Since {d['label']}" if d["label"] else "So far (no final yet)"
-

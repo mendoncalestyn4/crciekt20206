@@ -14,6 +14,7 @@ from ccstats import players as PL
 from ccstats import teamplay as TP
 from ccstats.stats import Scope, player_tables
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, choices, fmt, pct, secs_of, table
@@ -67,7 +68,7 @@ def _tab(career, tab, sec, season, team, mine) -> dict:
     if tab == TABS[6]:
         return _boom(career, ids, where)
     if tab == TABS[7]:
-        return _form(career, ids, mine)
+        return dict(_form(career, ids, mine), after_slump=kept(career, ("slump_tile", sec, tuple(mine)), lambda: R9.slumps(career, sec, mine)))
     return _bat_or_bowl(career, ids, where, mine)
 
 

@@ -56,29 +56,53 @@ def _kind(career, section: str) -> str:
     return KIND.get(f.iloc[0], "one") if len(f) else "one"
 
 
-def _sum(career, ids) -> pd.DataFrame:
-    """Every player's totals in these matches: r b o inns (batting), wr wb ww spells (bowling), games, place (usual)."""
-    ids = set(ids)
-    a = career.batting[career.batting.match_id.isin(ids)]
-    b = a[a.did_bat].groupby("player").agg(r=("runs", "sum"), b=("balls", "sum"), o=("out", "sum"), inns=("runs", "size"))
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
-    w = w.groupby("player").agg(wr=("runs", "sum"), wb=("balls", "sum"), ww=("wickets", "sum"), spells=("match_id", "nunique"))
-    g = a.groupby("player").agg(games=("match_id", "nunique"))
-    # where they bat now: the middle one of their last innings here
-    when = dict(zip(career.matches.match_id, career.matches.date))
-    g["place"] = (a.assign(_d=a.match_id.map(when)).sort_values(["_d", "match_id", "innings_no"], kind="stable")
-                  .groupby("player").tail(RECENT).groupby("player").position.median())
-    d = g.join(b, how="outer").join(w, how="outer")
-    cols = ["r", "b", "o", "inns", "wr", "wb", "ww", "spells", "games"]
-    d[cols] = d[cols].astype("float64").fillna(0)
-    return d
+SUMS = ["r", "b", "o", "inns", "wr", "wb", "ww", "spells", "games"]
+
+
+def _kept(career, name: str, section: str, make):
+    """Something worked out for one competition from every match of its kind of cricket: in memory with the career, and on
+    disk under those matches' exact contents, so a start doesn't work it out again."""
+    from .keep import by_matches, on_career
+    kind = _kind(career, section)
+    return on_career(career, (name, section), lambda: by_matches(
+        career, name, career.matches[career.matches.format.map(KIND) == kind].match_id, make, ("ccstats.worth", "ccstats.scouting"), extra=(section,)))
+
+
+def _totals(career) -> dict:
+    """Every player's totals in every competition: {competition: a table by player: r b o inns (batting), wr wb ww spells
+    (bowling), games, place (where they bat now: the middle one of their last innings there)}."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches
+        sec, when = dict(zip(m.match_id, m.section)), dict(zip(m.match_id, m.date))
+        a = career.batting
+        a = a.assign(section=a.match_id.map(sec), _d=a.match_id.map(when))
+        by = ["section", "player"]
+        b = a[a.did_bat].groupby(by).agg(r=("runs", "sum"), b=("balls", "sum"), o=("out", "sum"), inns=("runs", "size"))
+        w = career.bowling[career.bowling.balls > 0]
+        w = w.assign(section=w.match_id.map(sec))
+        w = w.groupby(by).agg(wr=("runs", "sum"), wb=("balls", "sum"), ww=("wickets", "sum")).join(
+            w.drop_duplicates(by + ["match_id"]).groupby(by).size().rename("spells"))
+        g = a.drop_duplicates(by + ["match_id"]).groupby(by).size().rename("games").to_frame()
+        last = a.sort_values(["_d", "match_id", "innings_no"], kind="stable").groupby(by).tail(RECENT)
+        g["place"] = last.groupby(by).position.median()
+        d = g.join(b, how="outer").join(w, how="outer")
+        d[SUMS] = d[SUMS].astype("float64").fillna(0)
+        return {k: x.droplevel(0) for k, x in d.groupby(level=0)}
+    return on_career(career, ("worth_totals",), make)
+
+
+def _here(career, section: str) -> pd.DataFrame:
+    """Everybody's totals in one competition (`_totals`)."""
+    got = _totals(career).get(section)
+    return got.copy() if got is not None else pd.DataFrame(columns=["games", "place", "r", "b", "o", "inns", "wr", "wb", "ww", "spells"], dtype="float64")
 
 
 def usual(career, section: str) -> dict:
     """The usual here: for each place in the order the average, runs a ball, wickets a ball, balls and times out a match
     (`slot`), the same for players by where they usually bat (`place`), and the regular and part-time bowlers'."""
-    from .keep import on_career
-    return on_career(career, ("worth_usual", section), lambda: _usual(career, section))
+    return _kept(career, "worth_usual", section, lambda: _usual(career, section))
 
 
 def _usual(career, section: str) -> dict:
@@ -91,7 +115,7 @@ def _usual(career, section: str) -> dict:
         r, n, o = g.runs.sum(), g.balls.sum(), g.out.sum()
         return pd.DataFrame(dict(avg=r / o.replace(0, np.nan), rpb=r / n.replace(0, np.nan), opb=o / n.replace(0, np.nan), balls=n / sides, outs=o / sides))
     slot = rates(b.groupby("position")).reindex(ORDER)
-    tot = _sum(career, ids)
+    tot = _here(career, section)
     at = tot.place.round().clip(1, 11)
     q = tot.groupby(at)[["r", "b", "o"]].sum()
     place = pd.DataFrame(dict(avg=q.r / q.o.replace(0, np.nan), rpb=q.r / q.b.replace(0, np.nan), opb=q.o / q.b.replace(0, np.nan))).reindex(ORDER)
@@ -135,10 +159,9 @@ def _elsewhere(career, section: str) -> pd.DataFrame:
         shared = countries(career)
         shared = set(shared[shared.shared].player) if len(shared) else set()
         parts = []
-        m = career.matches
         for s in _others(career, section):
             u = usual(career, s)
-            d = _sum(career, m[m.section == s].match_id)
+            d = _here(career, s)
             at = d.place.round().clip(1, 11)
             d["V"], d["O"] = d.r - d.o * at.map(u["place"].avg), d.o
             d["Q"], d["B"] = d.r - d.b * at.map(u["place"].rpb), d.b
@@ -159,11 +182,9 @@ def _elsewhere(career, section: str) -> pd.DataFrame:
 def carry(career, section: str) -> dict:
     """How much of a gap from the usual in other cricket of this kind shows up here: {avg, rate, bowl, econ: {share (0.8
     = four fifths), players, own}}, from the players with a record at both in this career; CARRY's with too few."""
-    from .keep import on_career
-
     def make():
         u, kind = usual(career, section), _kind(career, section)
-        d = _sum(career, career.matches[career.matches.section == section].match_id)
+        d = _here(career, section)
         at = d.place.round().clip(1, 11)
         reg = d.spells >= PART * d.games
         here = pd.DataFrame(dict(avg=d.r - d.o * at.map(u["place"].avg), avg_n=d.o, rate=d.r - d.b * at.map(u["place"].rpb), rate_n=d.b,
@@ -188,7 +209,7 @@ def carry(career, section: str) -> dict:
                     share, own = (len(q) * got + CARRY_MIN * share) / (len(q) + CARRY_MIN), True
             out[k] = dict(share=float(np.clip(share, 0.0, 1.0)), players=int(len(q)), own=own)
         return out
-    return on_career(career, ("worth_carry", section), make)
+    return _kept(career, "worth_carry", section, make)
 
 
 def newcomers(career, section: str) -> pd.DataFrame:
@@ -230,13 +251,12 @@ def levels(career, section: str) -> pd.DataFrame:
     """What to expect here of everyone who has played this kind of cricket: avg, rpb (runs a ball), opb (times out a
     ball), bowl_avg, bowl_rpb, wpb (wickets a ball), place (where they usually bat), bowls (a regular bowler), games, inns,
     spells (here), other (games of this kind elsewhere), new (nothing here yet)."""
-    from .keep import on_career
-    return on_career(career, ("worth_levels", section), lambda: _levels(career, section))
+    return _kept(career, "worth_levels", section, lambda: _levels(career, section))
 
 
 def _levels(career, section: str) -> pd.DataFrame:
     u, k = usual(career, section), SETTLE[_kind(career, section)]
-    d = _sum(career, career.matches[career.matches.section == section].match_id)
+    d = _here(career, section)
     e = _elsewhere(career, section)
     d = d.join(e[["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "place", "bowls"]].add_prefix("e_"), how="outer")
     nums = [c for c in d.columns if c not in ("place", "e_place", "e_bowls")]
