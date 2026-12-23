@@ -2,7 +2,8 @@
 in tests/frozen/. tests/test_frozen.py asks the server the same questions on every test run and any number that moves
 fails, unless the change is meant: then this is run again and the reason written in tests/frozen/CHANGES.md.
 
-    python tools/freeze.py urls      # (rarely) open every page of the browser tests and note which answers they ask for
+    python tools/freeze.py urls      # open every page of the browser tests and note which answers they ask for
+    python tools/freeze.py urls new  # (when a page is added) the same for the pages added since
     python tools/freeze.py save "why the numbers changed"    # keep a new frozen copy, with the reason
     python tools/freeze.py save-long "why"                   # the same for the 20-season career (the weekly check)
 
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 FROZEN = ROOT / "tests" / "frozen"
 URLS = FROZEN / "urls.json"
+PAGES_ASKED = FROZEN / "pages.json"          # the pages that were open when the addresses were noted
 # answers that are about the moment, not the numbers: never frozen
 VOLATILE = {"version", "built", "took", "seconds", "updated", "mtime", "saved", "when_saved", "checked_at", "now", "today_is",
             "elapsed", "ms", "age", "token", "folder", "path", "home", "file_time", "started", "last_check", "next_check",
@@ -127,17 +129,16 @@ def part(which: str, k: int, out: Path) -> None:
         live.stop()
 
 
-def find_urls() -> list[str]:
+def find_urls(pages: list[str]) -> list[str]:
     from playwright import sync_api
     from serverkit import chrome
-    from test_web import PAGES
     live = site()
     seen: set[str] = set()
     try:
         with sync_api.sync_playwright() as p:
             c = chrome()
             b = p.chromium.launch(**({"executable_path": c} if c else {}))
-            for path in PAGES:
+            for path in pages:
                 pg = b.new_page(viewport={"width": 1440, "height": 900})
                 pg.on("request", lambda r: seen.add(r.url.split(str(live.port), 1)[1])
                       if r.method == "GET" and "/api/" in r.url else None)
@@ -159,8 +160,12 @@ def main() -> None:
     if what == "part":
         part(sys.argv[2], int(sys.argv[3]), Path(sys.argv[4]))
     elif what == "urls":
-        urls = find_urls()
+        from test_web import PAGES
+        new = sys.argv[2:3] == ["new"] and PAGES_ASKED.is_file()          # (only the pages added since, beside what is noted already)
+        asked = set(json.loads(PAGES_ASKED.read_text())) if new else set()
+        urls = sorted(set(find_urls([p for p in PAGES if p not in asked])) | (set(json.loads(URLS.read_text())) if new else set()))
         URLS.write_text(json.dumps(urls, indent=0) + "\n")
+        PAGES_ASKED.write_text(json.dumps(sorted(PAGES), indent=0) + "\n")       # (tests/test_frozen.py: a new page means this is run again)
         print(f"{len(urls)} answers noted")
     elif what == "save":
         why = " ".join(sys.argv[2:]).strip()

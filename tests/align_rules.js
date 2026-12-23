@@ -33,7 +33,7 @@
           const el = ch;
           if (!visible(el)) continue;
           if (el.matches("canvas, [_echarts_instance_], .echarts")) return "chart";
-          if (el.matches("img, svg, .slot, .cslot, .lgslot, .lgx, .l5, .logo, .lamp, .dot, .chip")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
+          if (el.matches("img, svg, .slot, .cslot, .lgslot, .lgx, .l5, .logo, .lamp, .dot, .chip, .bp-k")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
           // a name taking the room of the widest one of its column (kit/even.tsx) is as wide as that room
           if (el.matches(".evn")) { take(el.getBoundingClientRect()); continue; }
           if (!textOnly && painted(el, cell)) take(el.getBoundingClientRect());

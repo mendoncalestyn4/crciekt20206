@@ -741,7 +741,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
             every = f" (every season: {season} alone has too few games)"
         if not rows:
             return dict(title=title, none=f"Fewer than {RCP.RECIPE_MIN} games each way for any ingredient yet.")
-        out = table(["Ingredient", "Won with it", "Games", "Won without", "Games", "Difference"],
+        out = table(["Ingredient", "Won with it", "Mat", "Won without", "Mat", "Difference"],
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
                       f"{r['diff']:+.0f} pts"] for r in rows], num={1, 2, 3, 4, 5})
         out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",

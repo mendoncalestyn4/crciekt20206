@@ -65,7 +65,31 @@ PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bet
          "/players/S Gill?view=story&section=ODIs|Indian Premier League", "/teams/India?tab=How they win&section=ODIs",
          "/leaders?stat=bdry_balls_pct", "/leaders?section=ODIs&stat=balls_per_out", "/players/S Gill?section=ODIs", "/leaders?disc=Bowling&stat=stands_broken", "/leaders?section=ODIs&opps=India|Australia&result=won", "/?view=selection",
          "/players/compare", "/players/compare?section=Indian Premier League&disc=Bowling", "/players/compare?section=ODIs|T20Is", "/teams/leaders", "/teams/leaders?section=ODIs&teams=all", "/teams/leaders?section=Indian Premier League&season=2026&teams=all",
+         # (23 December: the tabs of the rounds since that no browser test opened: test_every_tab_of_the_site_is_opened keeps it so)
+         "/players/stories?tab=Under pressure&section=ODIs", "/players/stories?tab=Debut classes&section=ODIs|T20Is", "/insights?tab=First-innings lead",
+         "/insights?tab=Series momentum", "/insights?tab=Rain games", "/insights?tab=Prediction record", "/insights?tab=The captain's handbook&section=ODIs",
+         "/leaders/rankings?tab=The great race&section=ODIs", "/teams/planner?tab=Bowling plan&section=ODIs", "/teams/planner?tab=Knocking on the door&section=ODIs",
+         "/teams/planner?tab=XI lab&section=ODIs", "/teams/preview?tab=Head to head&section=ODIs", "/teams/preview?tab=Side by side&section=ODIs",
+         "/teams/India?tab=Overview&section=ODIs|T20Is", "/teams/India?tab=Opponents and stages&section=ODIs", "/teams/India?tab=Season&section=ODIs",
+         "/teams/India?tab=Series and Tests", "/teams/India?tab=Squad&section=ODIs", "/teams/India?tab=Results",
          "/no-such-page"]
+
+
+def test_every_tab_of_the_site_is_opened():
+    """Every page with tabs has each of them among PAGES, so the browser tests open it (and the kept right answers have it: test_frozen.py)."""
+    from urllib.parse import parse_qsl
+    from server import analyticspage, comppage, datacheckpage, fixturespage, insightspage, leaderspage, plannerpage, previewpage, seasonpage, settingspage, storiespage, teampage
+    opened: dict[str, set] = {}
+    for x in PAGES:
+        path, _, query = x.partition("?")
+        path = "/teams/x" if path.startswith("/teams/") and path.split("/")[2] not in ("vs", "preview", "planner", "rivalries", "leaders") else path
+        opened.setdefault(path, set()).add(dict(parse_qsl(query)).get("tab", ""))
+    opened["/teams/x"] |= opened.get("/teams", set())          # ("/teams?tab=..." is your own team's page)
+    tabs = {"/players/stories": storiespage.TABS, "/insights/analytics": analyticspage.TABS, "/insights": insightspage.TABS, "/leaders/rankings": leaderspage.RANK_TABS,
+            "/leaders/hall": leaderspage.HALL_TABS, "/teams/planner": plannerpage.NAMES, "/teams/preview": previewpage.TABS, "/seasons/season": seasonpage.TABS,
+            "/seasons": comppage.TABS, "/fixtures": fixturespage.TABS, "/settings": settingspage.TABS, "/settings/data-check": datacheckpage.TABS, "/teams/x": teampage.TABS}
+    missing = [(path, t) for path, names in tabs.items() for i, t in enumerate(names) if t not in opened.get(path, set()) and not (i == 0 and "" in opened.get(path, set()))]
+    assert not missing, missing
 
 
 @pytest.fixture(scope="module")

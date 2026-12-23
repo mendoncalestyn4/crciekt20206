@@ -50,3 +50,14 @@ def test_every_number_on_every_page_is_as_frozen():
     moved = {u: d for u in kept if (d := differences(kept[u], now.get(u)))}
     assert not moved, ("numbers moved (if meant: python tools/freeze.py save \"why\"):\n" +
                        "\n".join(f"{u}\n    " + "\n    ".join(d) for u, d in list(moved.items())[:10]))
+
+
+def test_every_page_is_among_the_kept_answers():
+    """Found on 23 December: the addresses had last been noted on 1 December, so nothing the new pages say was kept. A page added to the browser tests now
+    means noting them again: python tools/freeze.py urls, then save and save-long."""
+    from test_web import PAGES
+    asked = set(json.loads(freeze.PAGES_ASKED.read_text(encoding="utf-8")))
+    assert set(PAGES) <= asked, f"new pages not among the kept answers: {sorted(set(PAGES) - asked)[:10]}"
+    kept = set(json.loads(freeze.URLS.read_text(encoding="utf-8")))
+    with gzip.open(FROZEN / "fixtures.json.gz", "rt", encoding="utf-8") as f:
+        assert set(json.load(f)) == kept, "the addresses were noted again but not saved: python tools/freeze.py save"

@@ -1286,7 +1286,7 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 .bp-o { display: grid; gap: 5px; margin-top: 6px; }
 .bp-o > span { border-radius: 7px; padding: 4px 6px 6px; text-align: center; font: 700 17px 'Space Grotesk'; line-height: 1.15; } .bp-o small { display: block; font: 500 max(var(--fmin), 12px) Inter; }
 .bp-o .none { background: var(--track); color: var(--dim); }
-.bp-k { display: inline-grid; place-items: center; min-width: 42px; height: 26px; border-radius: 6px; font: 700 max(var(--fmin), 14px) 'Space Grotesk'; padding: 0 6px; }
+.bp-k { display: inline-grid; place-items: center; width: 54px; height: 26px; border-radius: 6px; font: 700 max(var(--fmin), 14px) 'Space Grotesk'; }
 .bp-b { display: inline-block; width: 84px; height: 10px; background: var(--track); border-radius: 3px; } .bp-b i { display: block; height: 100%; background: var(--led); border-radius: 3px; }
 
 /* B7 · what carries over, how new players start */

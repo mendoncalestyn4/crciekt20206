@@ -765,7 +765,7 @@ def _lead(career, ticked, mine, fits=None) -> dict:
              (f"Too few games in {sec} with both first innings yet ({BP.LEAD_MIN} needed), so every multi-day game in "
               "the career is counted together." if t["pooled"] else "")]
     return dict(tiles=[_tile("What a first-innings lead is worth", lines, table(
-        ["First-innings lead", "Games", "Won", "Drawn", "Lost"], rows, num={1, 2, 3, 4}), right=counted(t['games'], 'game'),
+        ["First-innings lead", "Mat", "Won", "Drawn", "Lost"], rows, num={1, 2, 3, 4}), right=counted(t['games'], 'game'),
         note="Every game here where both sides batted once: the side ahead after the first two innings, and how the "
              "match ended for them. A follow-on counts from the lead it was enforced on. The match page of a multi-day "
              "game says the same for its own lead.")])
@@ -833,7 +833,7 @@ def _predictions(career, ticked, mine, fits=None) -> dict:
         tiles.append(_tile("The chances against what happened", [
             f"The favourite (the side with the better chance before the game) won {p['right']:.0f}% of the {p['games']:,} "
             f"games with a winner in {sec}."],
-            table(["The favourite's chance", "Games", "Said (on average)", "Happened"], rows, num={1, 2, 3}),
+            table(["The favourite's chance", "Mat", "Said (on average)", "Happened"], rows, num={1, 2, 3}),
             note="Each game's chance is the one the site would have given before it: the team ratings as they stood, "
                  f"weighed for how well they'd predicted results in {'its own' if several else 'this'} competition up to that year. When 'said' and "
                  "'happened' are close, the chances can be trusted here."))

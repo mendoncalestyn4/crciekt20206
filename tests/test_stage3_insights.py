@@ -159,12 +159,17 @@ def test_score_to_aim_equals_opponent_preview_and_its_own_fit(career, league):
                     z = (total - bowl - bat + side * st["home"] - st["usual"]) / fit["sd"]
                     p = 1 / (1 + math.exp(-(fit["w"][0] * z + fit["w"][1 + fit["secs"][sec]])))
                     assert p == pytest.approx(want, abs=1e-9)
-        # the table on the page: one row per opponent, each venue's two totals
+        # the table on the page: one row per opponent, each venue's two totals (said once where playing at home is worth nothing: every place has the same two)
         assert len(d["aim"]["rows"]) == len(a["rows"])
+        same = len(a["venues"]) > 1 and all(r[v][k] == r[a["venues"][0]][k] for r in a["rows"] for v in a["venues"] for k in ("even", "seventy"))
+        shown = a["venues"][:1] if same else a["venues"]
+        assert d["aim"]["cols"][1:1 + 2 * len(shown)] == (["Even game", "70% chance"] if same else [f"{v.capitalize()} {w}" for v in shown for w in ("even", "70%")])
+        assert ("the same at home, away and on neutral grounds" in d["aim"]["note"]) == same
         for row, r in zip(d["aim"]["rows"], a["rows"]):
             assert row[0] == r["opp"]
-            got = [str(x).rstrip("†") for x in row[1:1 + 2 * len(a["venues"])]]
-            assert got == [str(r[v][k]) for v in a["venues"] for k in ("even", "seventy")]
+            got = [str(x).rstrip("†") for x in row[1:1 + 2 * len(shown)]]
+            assert got == [str(r[v][k]) for v in shown for k in ("even", "seventy")]
+            assert row[-2:] == [r["met"], "few games" if r["few"] else ""]
 
 
 def test_score_to_aim_multi_day_counted_again(career):
