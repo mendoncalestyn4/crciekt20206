@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import re
+import threading
 import time
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -244,6 +245,7 @@ class CareerStore:
             write_atomic(self.root / "last.json", json.dumps({"career": career.name}))
             if then is not None:
                 then()
+        _write_ready(d / "career.ready.pickle", _ready_key(packed), career)     # (24 December: the next start, and every helper, read all the cards' rows out of the file again)
 
     def load_settings(self, name: str, fresh: bool = False) -> tuple[Path, CareerSettings]:
         d = self._dir(name)
@@ -491,13 +493,8 @@ def _ready_copy(d: Path, raw: bytes) -> Career:
     kept beside it: Python's own copy of the career as last read, used only when it was made from exactly this career
     file, the same game name files and the site's own version; otherwise the career is read afresh and the copy
     remade. Nothing new to install."""
-    import hashlib
     import pickle
-    from . import keep as KEEP
-    # stamped with the code that reads a career (the loader and everything it uses), not the whole site: an update
-    # that doesn't change how scorecards are read keeps the ready copy (stage 6)
-    key = hashlib.sha1(KEEP.version_of("ccstats.loader").encode() + raw
-                       + repr(sorted(_names_read.items())).encode()).hexdigest()
+    key = _ready_key(raw)
     f = d / "career.ready.pickle"
     try:
         with open(f, "rb") as fh:
@@ -507,14 +504,30 @@ def _ready_copy(d: Path, raw: bytes) -> Career:
     except Exception:   # noqa: BLE001 - no copy yet, or one that can't be read: the career is read afresh
         pass
     career = Career.from_pack(raw)
+    _write_ready(f, key, career)
+    return career
+
+
+def _ready_key(raw: bytes) -> str:
+    """What a ready-to-read copy is stamped with: the code that reads a career (the loader and everything it uses), not the whole site (an update
+    that doesn't change how scorecards are read keeps the ready copy: stage 6), the career file itself and the game's name files read."""
+    import hashlib
+    from . import keep as KEEP
+    return hashlib.sha1(KEEP.version_of("ccstats.loader").encode() + raw + repr(sorted(_names_read.items())).encode()).hexdigest()
+
+
+def _write_ready(f: Path, key: str, career: Career) -> None:
+    """The career as it is, for the next start and the helpers on the other cores to read in a moment. (Nothing a page keeps with it goes along.)"""
+    import pickle
+    from . import keep as KEEP
     try:
-        tmp = f.with_name(f.name + f".{os.getpid()}.tmp")
+        tmp = f.with_name(f.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
         with open(tmp, "wb") as fh:
-            pickle.dump({"key": key, "career": career}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump({"key": key, "career": KEEP.copy_with(career, report=career.report_as_read())}, fh, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(tmp, f)
     except Exception:   # noqa: BLE001 - a full disk or a read-only folder: next start reads it afresh
-        pass
-    return career
+        with contextlib.suppress(OSError):
+            tmp.unlink()
 
 
 def use_game_names(scorecards: str | Path | None) -> bool:
@@ -632,9 +645,10 @@ class Watcher:
         self._write(data)
         return _result(career, settings)
 
-    def sync(self, folder: str) -> SyncResult | None:
+    def sync(self, folder: str, together=contextlib.nullcontext(), then=None) -> SyncResult | None:
         """Add new or changed scorecards to the folder's career.
-        Returns None when nothing changed."""
+        Returns None when nothing changed. `then(name, career)`: handed the career the moment its file changes, under the lock `together`
+        (CareerStore.save), so the site shows it as it is and never reads it from its file again."""
         path = Path(folder)
         if not path.is_dir():
             return None
@@ -650,7 +664,7 @@ class Watcher:
             # over from an earlier playthrough of a season can be told apart
             career, settings = self.store.load(name)
             career = career.add_files([], times=_times(snap))
-            self.store.save(career, settings)
+            self.store.save(career, settings, together, then and (lambda: then(name, career)))
             entry["snapshot"], entry["times"] = snap, True
             self._write(data)
             return SyncResult(career, settings, [], [], refreshed=True)
@@ -661,7 +675,7 @@ class Watcher:
             return None
         career, settings = self.store.load(name)
         career = career.add_files(read_files(path, changed), times=_times(snap))
-        self.store.save(career, settings)
+        self.store.save(career, settings, together, then and (lambda: then(name, career)))
         entry["snapshot"], entry["times"] = snap, True
         self._write(data)
         return _result(career, settings)

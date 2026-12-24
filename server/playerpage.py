@@ -40,7 +40,7 @@ from ccstats.competitions import ordered as in_order
 from . import myteam
 from . import playerlook as LOOK
 from . import styleguide as SG
-from .cache import kept
+from .cache import RESTS, kept
 from ccstats.stats import signed_pct
 from ccstats.stats import num
 
@@ -309,6 +309,44 @@ def picks(career, player: str, section: str = "", season: str = "") -> tuple[str
     else:
         seasons = when[secs[0]]
     return "|".join(secs), season if season in seasons else ""
+
+
+def _section_prints(career) -> dict[str, str]:
+    """{competition: a fingerprint of everything a player's page takes from it}: every match there exactly as read (keep.match_prints), what each of its players
+    is in a side for (it goes by the rest of their cricket too: ccstats/whatfor.py), and the marks out of 10 in its series (a competition with few series is
+    marked against the others of its kind: ccstats/marks.py)."""
+    def make():
+        import hashlib
+        m, prints = career.matches, KEEP.match_prints(career)
+        sec = dict(zip(m.match_id, m.section))
+        h = {s: hashlib.sha1(str(s).encode()) for s in m.section.unique()}
+        for mid in sorted(sec, key=str):
+            h[sec[mid]].update(f"{mid}={prints.get(mid, '-')};".encode())
+        jobs = WF.table(career).reset_index().sort_values(["section", "player"])
+        for s, p_, n, j in zip(jobs.section, jobs.player, jobs.games, jobs.job):
+            h[s].update(f"{p_}|{n}|{j};".encode())
+        marks = MK.series_marks(career)
+        if len(marks):
+            rows = pd.util.hash_pandas_object(marks.astype(str), index=False)
+            for s, x in zip(marks.best_match.map(sec), rows):
+                if s in h:
+                    h[s].update(f"m{x:x};".encode())
+        return {s: x.hexdigest() for s, x in h.items()}
+    return KEEP.on_career(career, ("section_prints",), make)
+
+
+def rests_on(career, key: tuple) -> str:
+    """The fingerprint of all that a player's page rests on (server/cache.py: a page is carried over from the career's last state when it's the same): the
+    competitions they have played in, in their agreed order, the matches the win chances are learnt from, and your Data check choices."""
+    import hashlib
+    from ccstats import local as L
+    prints = _section_prints(career)
+    secs = in_order(career.matches, _where(career)[key[1]][0])
+    rest = KEEP.on_career(career, ("rests_on",), lambda: repr((KEEP.lessons_print(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))))
+    return hashlib.sha1(repr((rest, [(s, prints[s]) for s in secs])).encode()).hexdigest()
+
+
+RESTS["player"] = rests_on
 
 
 # every part of the page (a page sent before it's whole marks the ones still to come "working": progress.py); with

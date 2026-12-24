@@ -302,13 +302,14 @@ class Site:
         folders = sorted({s.folder for n in self.names() if (s := self.settings(n)) and s.folder})
         for folder in folders:
             try:
-                res = self.watcher.sync(folder)
+                # (the career with the new matches takes its place the moment it's saved: 24 December, it was read back from its file, every card's
+                # rows worked out a second time)
+                res = self.watcher.sync(folder, together=self.lock, then=self.keep)
             except Exception:  # noqa: BLE001 - a half-written file or a busy disk: the next check tries again
                 continue
             if res is None:
                 continue
-            if res.added or res.refreshed:
-                self.forget(res.career.name)
+            res.career.report = res.career.report_as_read()      # (what became of the new files is in `res`; the career says what it does when it's opened)
             if res.added:
                 try:
                     records = new_records(res.career, res.added)[:5]

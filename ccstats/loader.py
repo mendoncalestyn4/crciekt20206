@@ -363,6 +363,12 @@ class Career:
             c.count_fielding = self.count_fielding
         return c
 
+    def report_as_read(self) -> list[FileReport]:
+        """The reading report a career has when it's read from its own file: every card in it, loaded. (One that has just taken new cards in says what
+        became of those only: a page showing it must not differ from the same career opened tomorrow.)"""
+        of = {**dict(zip(self.leftovers.source, self.leftovers.match_id)), **dict(zip(self.matches.source, self.matches.match_id))}
+        return [FileReport(s, "loaded", "", of.get(s, "")) for s in self.texts]
+
     # ------------------------------------------------------------ packs
     def to_pack(self) -> bytes:
         buf = io.BytesIO()

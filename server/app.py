@@ -39,7 +39,7 @@ from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
-from .cache import _stamp as cache_stamp, aim_fits, kept, put as cache_put, ready as cache_ready, save as save_kept
+from .cache import _stamp as cache_stamp, aim_fits, carried as cache_carried, kept, put as cache_put, ready as cache_ready, save as save_kept, settled
 from .progress import progressive
 from . import quickcheck, warmers, whoteams
 from .site import Site
@@ -1562,6 +1562,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         except Exception:  # noqa: BLE001
             pass
         if WARM["gen"] == gen:
+            settled(c)         # (every page that could be carried over from before the new matches has been)
             WARM["done"], WARM["busy"], WARM["background"] = WARM["total"], False, False
             if CHECK["due"] and quickcheck.due():
                 CHECK["due"] = False
@@ -1591,6 +1592,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             s = site.settings(c.name)
             notes, sched = site.notes(c), list(s.fixtures) if s else []
             players = [x for k, x in _plan(c) if k in ("squad", "player")][:3]
+            # and three of the pages that were carried over as they were (the first, one halfway and the last)
+            same = [k[1] for k in cache_carried(c, "player") if k == ("player", k[1]) + playerpage.picks(c, k[1], "", "")]
+            players = list(dict.fromkeys(players + [same[i] for i in (0, len(same) // 2, -1)] if same else players))
             CHECK["busy"] = True
             with ProcessPoolExecutor(1, mp_context=mp.get_context("spawn"), initializer=quickcheck.start) as pool:
                 CHECK["pool"] = pool

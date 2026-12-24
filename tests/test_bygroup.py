@@ -49,6 +49,7 @@ def test_a_players_rows_are_theirs(career, table, only):
 
 def test_text_columns_as_pandas_goes_through_them():
     """`for x in <a text column>` and `isin`, against pandas' own way, with missing values, repeats, other kinds of thing among them, and columns in several pieces."""
+    pytest.importorskip("pyarrow")          # (the program itself has none: text is Python's own there, and there is nothing to turn)
     A = pd.Series(["x"]).array.__class__
     plain_iter, plain_isin = A.__iter__.__wrapped__, A.isin.__wrapped__
     columns = [pd.Series(["a", None, "b", "é", "a"]), pd.Series([], dtype="str"), pd.concat([pd.Series(["x"]), pd.Series([None, "y"])]), pd.Series(["a", None], dtype="string"),
