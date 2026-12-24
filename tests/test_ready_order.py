@@ -168,7 +168,22 @@ def test_the_pages_of_every_competition_together_stay_with_one_helper():
         assert RP.scope_of(q.take(2)[0]) == "ODIs" and RP.wide(q.take(1)[0])
     assert len(q) and all(RP.wide(s) for s in q) and RP.wide(q.take(2)[0]), "the rest shared once there's nothing else"
     q = RP.Queue([_asks(every, 9)])
-    assert q.take(0, lambda s: s[0] == "ask" and not RP.wide(s), 1) == [] and len(q) == 9
+    assert q.take(0, *RP.BESIDE, most=1) == [] and len(q) == 9
+
+
+def test_the_server_finishes_what_ready_waits_for_before_the_backgrounds_pages():
+    """24 December: once the helpers had the last of the pages "ready" waits for, the server went on to the background's, and everything was ready half a minute later than it
+    could be. Its own order: a page you might open next; whatever else ready waits for; only then a page for the background. Everyone else's players are the helpers'."""
+    every = "|".join(f"Competition {i}" for i in range(12))
+    squad, looks = [("squad", (f"P{i}", "Tests|ODIs", "")) for i in range(4)], [("look", f"/api/match/{i}") for i in range(3)]
+    q = RP.Queue([[*squad, *_asks("Tests", 3), *_asks(every, 2)], [("ratings", "Tests")], looks, [("player", (f"Q{i}", "Tests", "")) for i in range(5)]])
+    got = []
+    while steps := q.take(0, *RP.BESIDE, most=1):
+        assert len(steps) == 1
+        got += steps
+    assert [k for k, _ in got] == ["ask"] * 3 + ["squad"] * 4 + ["ratings"] + ["look"] * 3
+    assert {k for k, _ in q} == {"ask", "player"} and all(RP.wide(s) for s in q if s[0] == "ask") and len(q) == 7
+    assert [RP.counts((k, "")) for k in ("ask", "squad", "myteam", "look", "player")] == [True, True, True, False, False]
 
 
 def test_which_page_a_player_opens_on_is_what_their_matches_say(season):

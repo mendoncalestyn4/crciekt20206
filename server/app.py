@@ -1529,7 +1529,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             WARM.update(done=0, total=0, busy=False, background=False, career="", want="")
             return None
         n_help = warmers.helpers()
-        counts = lambda step: step[0] not in readyplan.QUIETLY   # noqa: E731 - (the other opponents and everyone else's pages, the long tail, never hold up ready)
+        counts = readyplan.counts
         WARM_TIMES.update(kinds={}, steps=[], failed=[], started=time.time(), main=None, helpers=None, mine=None, comp=None,
                           ready=None, gen=gen)
         cv = threading.Condition()
@@ -1614,13 +1614,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 cv.notify_all()
 
         def take(who: int) -> list:
-            """The next steps for a worker (0: the server itself, which takes a page of the site, one you might open next; everyone else's players, and the pages about
-            every competition together, whose sums keep a core busy for a minute, only when there's no helper)."""
+            """The next steps for a worker (0: the server itself, which has its own order while there are helpers: `readyplan.BESIDE`)."""
             with cv:
                 if not who and state["missed"]:
                     got = [state["missed"].pop(0)]
                 else:
-                    got = todo.take(who, (lambda s: s[0] in readyplan.PAGES and not readyplan.wide(s)) if not who and state["helped"] else None, 0 if who else 1)
+                    got = todo.take(who, *(readyplan.BESIDE if not who and state["helped"] else ()), most=0 if who else 1)
                 for s in got:
                     out[s] = state["rests"](s) if s[0] not in PLAYERS else None
                 return got

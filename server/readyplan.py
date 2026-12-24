@@ -19,6 +19,7 @@ too: 24 December, only the one they had played most was got ready)."""
 from __future__ import annotations
 
 from collections import OrderedDict, deque
+from itertools import product
 from urllib.parse import quote, unquote
 
 import pandas as pd
@@ -293,6 +294,21 @@ def wide(step: tuple) -> bool:
     return scope_of(step).count("|") >= WIDE
 
 
+def counts(step: tuple) -> bool:
+    """Whether the site says ready only once this is done (the other opponents and everyone else's pages, the long tail, never hold it up)."""
+    return step[0] not in QUIETLY
+
+
+def near(step: tuple) -> bool:
+    """A page of the site the server makes itself while it has helpers (the pages about every competition together keep a core busy for a minute with their sums)."""
+    return step[0] in PAGES and not wide(step)
+
+
+# What the server itself takes while it has helpers, the second only when nothing's left of the first, and so on: the pages you might open next; whatever else "ready" waits
+# for; the background's pages (24 December: it went on to those at once, and everything was ready half a minute later than it could be). Everyone else's players are the helpers'.
+BESIDE = (lambda s: near(s) and counts(s), lambda s: counts(s) and not wide(s), near)
+
+
 class Queue:
     """The steps nobody has begun: stage after stage, and in each stage competition by competition, so a worker stays with the competition whose sums it has
     just made and the others take another (24 December: handed out one after the other, each of the four made the sums of all 39 competitions, and held them:
@@ -326,10 +342,11 @@ class Queue:
         rest = [[s for q in one.values() for s in q if s not in gone] for one in self.stages]
         self.fill([steps, *rest])
 
-    def take(self, who: int, fits=None, most: int = 0) -> list[tuple]:
-        """The next steps for this worker, a few of one kind on one competition (`fits`: whether it takes such a step; `most`: no more than these)."""
+    def take(self, who: int, *rules, most: int = 0) -> list[tuple]:
+        """The next steps for this worker, a few of one kind on one competition (`rules`: which steps it takes; the second only when there's nothing left for the
+        first, and so on; none: any step. `most`: no more than these)."""
         others = {s for w, s in self.at.items() if w != who}
-        for join in (self.JOIN, 1):
+        for fits, join in product(rules or (None,), (self.JOIN, 1)):
             for one in self.stages:
                 can = [k for k, q in one.items() if fits is None or fits(q[0])]
                 free = [k for k in can if k not in others]
