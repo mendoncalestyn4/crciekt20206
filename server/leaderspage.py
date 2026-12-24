@@ -17,9 +17,11 @@ from ccstats import deep as D
 from ccstats import leaders as L
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
-from ccstats.stats import counted, KIND, Scope, ordinal, poss
+from ccstats import points as PT
+from ccstats.stats import counted, kind_of, KIND, Scope, ordinal, poss
 
 from . import round9 as R9
+from . import leaderlook as LLK
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
@@ -233,34 +235,11 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
                    best_label="Who's best" if best else "Who's worst"),
         shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals)}{pct_unit}{vs}. {counted(len(pool), 'player')} "
               f"qualif{'ies' if len(pool) == 1 else 'y'}.")
-    # where everyone sits
-    d = stat.dot
-    share, _ = L.better_side(b)
-    named = set(shown.player.head(4))
-    lit = set(shown.player)
-    out["dots"] = dict(
-        title=f"Where everyone sits · {d.y_label} vs {d.x_label.lower()}",
-        x_label=d.x_label, y_label=d.y_label, line=d.line, value=float(d.value) if np.isfinite(d.value) else None,
-        better_below=d.better_below, decimals=stat.decimals,
-        points=[dict(player=p, team=t, x=float(x), y=float(y), ranked=p in lit, named=p in named, hi=p == find)
-                for p, t, x, y in zip(pool.player, pool.teams, pool[d.x], pool[d.y])
-                if np.isfinite(float(x)) and np.isfinite(float(y))],
-        **SG.lines(f"Every qualifying player: {d.y_label.lower()} against {d.x_label.lower()}, with the average "
-                   f"player's line ({d.line_label}).",
-                   f"{share:.0f}% of the {num(len(pool))} qualifying players are on the better side of the line",
-                   "Shows everyone at once, so you can tell a great figure from a lucky one: the further right a dot, "
-                   "the more games it rests on.", best_label="On the better side"),
-        shows=f"{share:.0f}% of the {num(len(pool))} qualifying players are on the better side of the average line "
-              f"({d.line_label}).",
-        explain=[["line", f"Dashed line: the average player in {'these competitions' if len(ticked) > 1 else 'this competition'}"
-                          f"{where}: {d.line_label}. A dot on the line is exactly average."],
-                 ["shade", f"Shaded area ({'below' if d.better_below else 'above'} the line): "
-                           f"{d.below if d.better_below else d.above} This is the better side."],
-                 ["", f"{'Above' if d.better_below else 'Below'} the line: {d.above if d.better_below else d.below}"],
-                 ["", f"Further right: {d.right} The further right a dot is, the more you can trust its position."],
-                 ["dot" if best else "dot neg", "Coloured dots: the players ranked on the left (the top 4 named; "
-                                                "point at any dot for its figures). Grey dots: everyone else who "
-                                                "qualifies."]])
+    # 46D, 46E, 46F: how many and how good, four boxes, and the figure from every innings
+    try:
+        out["look"] = LLK.look(career, scope, disc, b, best, mine, f"{title}{where}", find)
+    except Exception as e:  # noqa: BLE001 - the ranking above still shows
+        out["look"], out["look_missing"] = {}, f"Couldn't be worked out ({type(e).__name__}: {e})"
     out["table"] = _figures(career, scope, b, shown, pool, disc, mine, seasons)
     out["csv"] = f"{' + '.join(ticked)} {stat.label}.csv".replace("/", "-")
     return out
@@ -380,8 +359,8 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
     body = kept(career, ("records", ids, top), lambda: _records(career, ids, int(top), ticked, season))
     ahead = kept(career, ("records_ahead", ids, repr(sched or [])), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched)))
     extra = kept(career, ("records_team", ids, team), lambda: _streaks(career, ids, team, ticked, season))
-    timeline = kept(career, ("records_timeline", ids, q.get("record", "")),
-                    lambda: _timeline(career, ids, q.get("record", ""), ticked, season))
+    timeline = kept(career, ("records_timeline", ids, q.get("record", ""), tuple(mine)),
+                    lambda: _timeline(career, ids, q.get("record", ""), ticked, season, mine))
     # round 9: the best 20, 30 or 40 innings in a row, everyone's or one team's
     long_, of = str(q.get("long", "")), q.get("of", "") if q.get("of", "") in set(teams) else ""
     stretches = kept(career, ("records_stretches", ids, long_, of, tuple(mine)),
@@ -412,38 +391,28 @@ def _still_to_come(career, ticked, season, ups: dict) -> dict:
         "match (their rate this season with their own usual mixed in, and how often they're picked). For a side with matches in Fixtures, the "
         f"match of your schedule that is. 🏁 close: the first two need {RA.CLOSE_GAMES} matches or fewer."), none=(
         "No races here right now." if not season else "Races are for the whole career: clear the seasons to see them."))
-    # on pace for: one competition, its season still going
+    # what it would take (48B): each competition ticked whose season is still going, on its own (a season's record belongs to one competition)
     out["pace"] = None
-    if len(ticked) == 1 and not season:
-        info = E.season_in_progress(career, ticked[0])
-        pace = E.on_pace(career, ticked[0], ups=ups)
-        if len(pace):
-            cur = sorted(here.season.unique())[-1]
-            now, full = info[1:] if info is not None else (int((here.season == cur).sum()), 0)
-            by_plan = pace[pace.by == "schedule"].team.unique()
-            parts = []
-            for what in ("runs", "wickets"):
-                p = pace[pace.what == what].head(8)
-                if p.empty:
-                    parts.append(dict(what=what, none=f"Nobody has played enough yet to project {what}."))
-                    continue
-                p0, rec = p.iloc[0], p.iloc[0].record
-                parts.append(dict(
-                    what=what, record=float(rec) if rec == rec and rec else None,
-                    rows=[dict(player=r.player, team=r.team, value=int(r.projected), now=int(r.so_far), matches=int(r.matches),
-                               beats=bool(r.beats_record), note=f"now {int(r.so_far)} in {counted(r.matches, 'match')}, {counted(r.left, 'match')} to come · "
-                               f"record: {r.record_holder or '–'}") for r in p.itertuples()],
-                    **SG.lines(f"Each player's projected {what} for {ticked[0]} {cur}, against the season record (the "
-                               "dashed line).",
-                               f"{p0.player}, on course for {num(int(p0.projected))} (now {num(int(p0.so_far))} in {counted(p0.matches, 'match')})" + (f", {signed_pct((p0.projected - rec) / rec * 100)} on the record of {num(int(rec))}"
-                                             if rec == rec and rec else ""),
-                               f"Who could break the season {what} record if they keep this up.", best_label="On course for most")))
-            out["pace"] = dict(title=f"On pace for · {ticked[0]} {cur}" + (f" is under way ({now} of about {counted(full, 'match')} played)" if full else ""),
-                               parts=parts, note="Projected: what they have so far, and what to expect of them in the matches their team still has: "
-                                                 "their rate this season with their own usual mixed in. " + (
-                                                     f"Matches still to come: {SG.listed(sorted(by_plan))} by your schedule, the others as many as last season. " if len(by_plan) else
-                                                     "Matches still to come: as many as last season (add yours in Fixtures and it counts those). ")
-                                                 + "🔥 = on course to break the season record (the dashed line).")
+    if not season:
+        going, plans = [], set()
+        for sec in ticked:
+            pace = E.on_pace(career, sec, ups=ups)
+            if pace.empty:
+                continue
+            info = E.season_in_progress(career, sec)
+            of = m[m.section == sec]
+            cur = sorted(of.season.unique())[-1]
+            now, full = info[1:] if info is not None else (int((of.season == cur).sum()), 0)
+            plans |= set(pace[pace.by == "schedule"].team)
+            going.append((sec, f"{sec} {cur}" + (f", {now} of about {counted(full, 'match')} played" if full else "")))
+        if going:
+            rows = {1: 8, 2: 5, 3: 4}.get(len(going), 3)
+            blocks = [dict(section=sec, title=said, parts=LLK.takes(career, sec, ups, rows)) for sec, said in going]
+            out["pace"] = dict(blocks=blocks, lines=LLK.takes_lines(blocks), note=(
+                "What they usually do: their rate this season with their own usual mixed in, and how often they're picked. The chance counts how much "
+                "anybody's matches go up and down. " + (
+                    f"Matches still to come: {SG.listed(sorted(plans))} by your schedule, the others as many as last season." if plans else
+                    "Matches still to come: as many as last season (add yours in Fixtures and it counts those).")))
     return out
 
 
@@ -537,8 +506,8 @@ def _streaks(career, ids, team, ticked, season) -> dict:
         best_label="Longest winning run")))
 
 
-def _timeline(career, ids, pick: str, ticked, season) -> dict:
-    """Record timeline: every time a record was set or beaten, the line flat for as long as it stood."""
+def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
+    """Record timeline: every time a record was set or beaten, a reign for as long as it stood (47A)."""
     from ccstats import seasonal as SN
     tl = SN.record_timeline(career, ids)
     names = [n for n in SN.TIMELINE if n in set(tl.record)]
@@ -556,12 +525,10 @@ def _timeline(career, ids, pick: str, ticked, season) -> dict:
             for r in steps.itertuples()]
     t = table(["#", "Holder", "Record", "Team", "Against", "Set on", "Beaten on"], rows, num=[0],
               links=list(steps.match_id))
-    return dict(names=names, pick=pick, unit=unit, end=f"{end:%Y-%m-%d}",
-                points=[dict(date=f"{r.date:%Y-%m-%d}", y=SN.record_number(pick, r.sort), label=str(r.value),
-                             holder=str(r.holder), id=r.match_id) for r in steps.itertuples()],
+    return dict(names=names, pick=pick, unit=unit, end=f"{end:%Y-%m-%d}", throne=LLK.throne(steps, end, mine),
                 table=t, **SG.lines(
-                    f"Every time the record for {pick.lower()} in {where} was set or beaten; the flat line is how long it "
-                    "stood.", f"{now.value} by {now.holder}, set on {now.date:%d %b %Y}",
+                    f"The record for {pick.lower()} in {where}, from the first match to the latest: each colour is a reign, who held it, with what, and for how "
+                    "long.", f"{now.value} by {now.holder}, set on {now.date:%d %b %Y}",
                     "The history of the record. Equalling a record doesn't count as beating it.", best_label="Stands at"),
                 shows=f"{pick} in {where}: first set at {first.value} by {first.holder} on {first.date:%d %b %Y}, beaten "
                       f"{beaten} time{'' if beaten == 1 else 's'} since. It stands at {now.value} by {now.holder}, set on "
@@ -775,10 +742,10 @@ def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
     """Every team's place by rating at the end of each season (22 December: 15A; the last point is now), for today's top
     ten, yours and the rivals picked, wherever they stand: places among every team rated by then. A career of one or two
     seasons is cut into match days instead."""
-    m = career.matches[career.matches.section == sec]
-    ends = m.groupby("season").date.max().sort_values()
+    from ccstats import rankings as R
+    ends = R.season_ends(career, sec)
     if len(ends) >= 3:
-        points = [(str(s), d) for s, d in ends.items()]
+        points = ends
         by = "season"
     else:
         days = sorted(hist.date.unique())
@@ -788,12 +755,9 @@ def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
         points = [(f"{pd.Timestamp(d).day} {pd.Timestamp(d):%b}", pd.Timestamp(d))
                   for d in dict.fromkeys(days[round(i * (len(days) - 1) / (n - 1))] for i in range(n))]
         by = "day"
-    h = hist.sort_values(["date"], kind="stable")
-    ranks, rates = [], []
-    for _, d in points[:-1]:
-        now = h[h.date <= d].groupby("team").after.last().sort_values(ascending=False)
-        ranks.append({t: i + 1 for i, t in enumerate(now.index)})
-        rates.append({t: round(float(v)) for t, v in now.items()})
+    tables = R.standings(career, sec, [d for _, d in points[:-1]])
+    ranks = [{t: k for t, (k, _) in x.items()} for x in tables]
+    rates = [{t: round(v) for t, (_, v) in x.items()} for x in tables]
     ranks.append({t: i + 1 for i, t in enumerate(elo.team)})             # (now: the table beside it, to the place)
     rates.append({t: round(float(v)) for t, v in zip(elo.team, elo.elo)})
     own = next((t for t in elo.team if t in set(mine)), None)
@@ -827,10 +791,10 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
     picked = [t for t in teams if t in set(all_teams)] or all_teams[:4]
     e0, e1 = elo.iloc[0], elo.iloc[-1]
     out = dict(teams=all_teams, picked=picked,
-               elo=dict(rows=[dict(label=f"{r.team} ({r.elo:.0f})", value=round(r.elo - 1500, 1), text=f"{r.elo - 1500:+.0f}",
-                                   note=f"{counted(r.played, 'match')} · best {r.peak:.0f}") for r in elo.itertuples()],
-                        **SG.lines(f"Every team's rating (Elo) in {sec} now, above (blue) or below (red) the 1500 every team "
-                                   "starts on.", f"{e0.team}, {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)})",
+               elo=dict(ladder=[dict(team=r.team, elo=float(r.elo), note=f"{r.team}: {r.elo:.0f}, {signed_whole(round(r.elo) - 1500)} on the 1500 every side starts on; {counted(r.played, 'match')}, best {r.peak:.0f}")
+                                for r in elo.itertuples()], own=next((t for t in mine if t in set(elo.team)), None),
+                        **SG.lines(f"Every team's rating (Elo) in {sec} now, the best at the top: the bigger the step between two, the further apart they are. Every team "
+                                   "starts on 1500.", f"{e0.team}, {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)})",
                                    "The strongest teams right now, allowing for who they beat: beating a top side counts "
                                    "for more.", best_label="On top"),
                         shows=f"{e0.team} lead on {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)}); {e1.team} are lowest on "
@@ -844,9 +808,10 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                                    "Shows each team's strength over time: rising lines are teams on a run.",
                                    best_label="The highest anyone has been"))
     out["race"] = _rank_race(career, sec, elo, hist, picked if teams else [], mine)
-    out["note"] = (f"Every team starts at 1500. The winner takes points from the loser: up to {R.ELO_K:g} in a league match "
-                   f"and {R.ELO_K_KNOCKOUT:g} in a knockout, more for beating a stronger side. A draw or tie moves the two "
-                   "sides towards each other. Points are only swapped, so the average stays at 1500.")
+    out["note"] = (f"Every team starts at 1500. The winner takes points from the loser, {R.ELO_K:g} at stake in a league match "
+                   f"and {R.ELO_K_KNOCKOUT:g} in a knockout: more for beating a stronger side, up to twice as many for a big win and "
+                   f"about half for a scrape, and up to double in a side's first {R.NEW_GAMES} matches, when nothing much is known of it. A draw or "
+                   "tie moves the two sides towards each other. Points are only swapped, so the average stays at 1500.")
     ids = career.matches[career.matches.section == sec].match_id
     ur = TD.unit_ratings(career, ids)
     out["units"] = table(["Team", "Batting", "#", "Bowling", "#", "Mat"],
@@ -1036,21 +1001,18 @@ def _all_round(career, ids, ticked, where) -> dict:
     for sec, own in TG.apart(career, ids):
         x = E.all_round_matches(career, own, top=10 ** 6)
         if len(x):
-            parts.append(x.assign(section=sec, share=x.score.rank(method="max", ascending=False) / len(x), worth=x.attrs.get("wicket_value", 0)))
+            parts.append(x.assign(section=sec, share=x.score.rank(method="max", ascending=False) / len(x)))
     if not parts:
         return dict(none="Nobody has both scored runs and taken wickets in the same match here yet.")
     every = pd.concat(parts, ignore_index=True)
     # (several competitions: the rarest first, so a T20's best isn't ranked under a Test's for being shorter)
     ar = every.sort_values(["share", "score", "date"] if several else ["score", "date"], ascending=[True, False, True] if several else [False, True]).head(12)
     a0 = ar.iloc[0]
-    worth = "; ".join(f"{fmt(x.worth.iloc[0], 1)} in {x.section.iloc[0]}" for x in parts[:6]) + ("; ..." if len(parts) > 6 else "")
     return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({r.date:%d %b %Y})", team=r.team, value=round(-np.log10(r.share), 2) if several else round(float(r.score)),
                                      text=r.figures, sub=(f"{r.section} · {TG.one_in(r.share)}" + (" · won" if r.won else "")) if several else "won" if r.won else "", hi=False, id=r.match_id) for r in ar.itertuples()],
-                          **SG.lines(f"The best all-round games in {where}: runs and wickets in the same match, each wicket "
-                                     "worth the competition's runs per wicket." + (" The rarest first, each in its own competition: 1 in 500 is the best of 500 games like it there." if several else ""),
+                          **SG.lines(f"The best all-round games in {where}: runs and wickets in the same match, by the site's one points rule." + (" The rarest first, each in its own competition: 1 in 500 is the best of 500 games like it there." if several else ""),
                                      f"{a0.player} v {a0.against}, {a0.figures}, " + (f"{TG.one_in(a0.share)} in {a0.section}" if several else f"a match score of {a0.score:.0f}"),
-                                     f"Ranks the best all-round games. Each wicket counts as the average runs per wicket "
-                                     f"({worth}), so runs and wickets can be added up. Only players who both scored and "
+                                     f"Ranks the best all-round games: {PT.rule('several' if several else kind_of(career.matches[career.matches.match_id.isin(set(ids))]))}. Only players who both scored and "
                                      "took a wicket in the match are listed.", best_label="The best")))
 
 

@@ -122,7 +122,10 @@ READY = (
     "/api/planner?tab=Knocking%20on%20the%20door", "/api/planner?tab=XI%20lab", "/api/planner?tab=Bowling%20plan",
     "/api/planner?tab=Partnerships", "/api/team?tab=Opponents%20and%20stages", "/api/stories?tab=Under%20pressure",
     "/api/insights?tab=The%20captain%27s%20handbook", "/api/analytics?tab=Is%20the%20form%20real%3F", "/api/rankings?tab=The%20great%20race",
-    "/api/rankings?tab=Team%20ratings")
+    "/api/rankings?tab=Team%20ratings",
+    # (the owner's picked charts, 24 December)
+    "/api/insights?tab=A%20side%20up%20close", "/api/insights?tab=A%20player%20up%20close", "/api/insights?tab=Home%20advantage",
+    "/api/insights?tab=Season%20by%20season", "/api/analytics?tab=What%20wins%20games", "/api/preview?tab=About%20them")
 OVERALL = "Overall"   # every competition counted together, as an address and a remembered pick say it (web/src/format.ts)
 
 
@@ -1156,7 +1159,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
     async def player_filtered_(request: Request):
-        """His record with the filters ticked on the player page: any series and opponents (your request, 1 December)."""
+        """Their record with the filters ticked on the player page: any series and opponents (your request, 1 December)."""
         q = request.query_params
         name = q.get("name", "")
         many = lambda k: [x for x in q.get(k, "").split("|") if x]  # noqa: E731

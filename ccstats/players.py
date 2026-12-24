@@ -319,21 +319,13 @@ def upsets(career, section: str, top: int = 15) -> pd.DataFrame:
 
 
 def impact(career, ids) -> pd.DataFrame:
-    """Impact points per player per match: runs, plus each wicket worth the
-    section's runs per wicket (so a wicket and an average innings count the same)."""
-    inn = career.innings[career.innings.match_id.isin(ids)]
-    rpw = inn.runs.sum() / max(inn.wickets.sum(), 1)
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat].groupby(
-        ["match_id", "team", "player"]).runs.sum()
-    w = career.bowling[career.bowling.match_id.isin(ids)].groupby(["match_id", "team", "player"]).wickets.sum()
-    d = pd.concat([b.rename("runs"), w.rename("wickets")], axis=1).fillna(0).reset_index()
-    d["points"] = d.runs + d.wickets * rpw
-    d.attrs["rpw"] = rpw
-    return d
+    """The points of every player in every match, by the site's one rule (points.py): bat, bowl, points, with runs and wickets."""
+    from .points import by_match
+    return by_match(career, ids)
 
 
 def player_of_series(career, ids) -> pd.DataFrame:
-    """One row per bilateral series: the player with the most impact points over the series."""
+    """One row per bilateral series: the player with the most points over the series (points.py)."""
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.series_id != "")]
     if m.empty:
         return pd.DataFrame(columns=["series_id", "player", "team", "runs", "wickets", "points", "matches"])
@@ -354,7 +346,8 @@ def player_of_series(career, ids) -> pd.DataFrame:
 
 def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(batters: last `last` scores, their average v the player's own average;
-    bowlers: last `last` figures, wickets per innings v their own)."""
+    bowlers: last `last` figures, wickets per innings v their own), hottest first by how far from their own usual that is (`z`, form.py)."""
+    from .form import table as going
     inn = innings(career, ids)
     rows = []
     for p, g in inn.groupby("player"):
@@ -369,6 +362,7 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
                          trend=recent - avg, last_date=g.date.iloc[-1]))
     bat = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_avg", "career_avg", "recent_runs",
                                       "trend", "last_date"])
+    bat["z"] = bat.player.map(going(career, ids, "bat", bat.player, last)).astype(float)
     sp = spells(career, ids)
     rows = []
     for p, g in sp.groupby("player"):
@@ -382,12 +376,8 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
                          trend=r.wickets.mean() - g.wickets.mean(), last_date=g.date.iloc[-1]))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ",
                                        "career_econ", "trend", "last_date"])
-    return (bat.sort_values("trend", ascending=False).reset_index(drop=True),
-            bowl.sort_values("trend", ascending=False).reset_index(drop=True))
-
-
-FORM_EARLIER = 4      # earlier innings in a competition before the recent ones there can be set beside them
-USUAL_SPREAD = 20     # innings of the usual spread added to a player's own (as realluck.py does: a short record's own is mostly luck)
+    bowl["z"] = bowl.player.map(going(career, ids, "bowl", bowl.player, last)).astype(float)
+    return tuple(d.sort_values(["z", "trend", "player"], ascending=[False, False, True], na_position="last").reset_index(drop=True) for d in (bat, bowl))
 
 
 def form_is_real(career, ids, last: int = 8, min_innings: int = 12, players=None) -> pd.DataFrame:
@@ -396,38 +386,21 @@ def form_is_real(career, ids, last: int = 8, min_innings: int = 12, players=None
     allowing for how much scores bounce around there and for how few the earlier innings are (23 December: before, four
     earlier innings of 6, 5, 7 and 6 made an ordinary 39 "Real: hot"). Several competitions: each innings in its own.
     `players`: only these."""
+    from . import form as F
     cols = ["player", "team", "recent", "before", "innings", "z", "verdict"]
     inn = innings(career, ids)
     if inn.empty:
         return pd.DataFrame(columns=cols)
-    # how much scores bounce around in each competition, as a share of the batter's own usual (squared): the regulars' together
-    per = inn.groupby(["section", "player"]).runs.agg(["size", "mean", "var"]).reset_index()
-    reg = per[(per["size"] >= 10) & (per["mean"] > 0)]
-    reg = reg if len(reg) else per[(per["size"] >= 2) & (per["mean"] > 0)]
-    cv2 = {sec: float((g["var"] * (g["size"] - 1)).sum() / ((g["mean"] ** 2) * (g["size"] - 1)).sum()) for sec, g in reg.groupby("section")}
+    inn = inn.assign(y=inn.runs.astype(float))
+    spread = F.usual_spread(inn, 2.0)
     rows = []
     for p, g in (inn if players is None else inn[inn.player.isin(set(players))]).groupby("player"):
-        while len(g) >= min_innings:
-            recent, before = g.tail(last), g.iloc[:-last]
-            own = before.groupby("section").runs.agg(["size", "mean", "var"])
-            left = set(recent.section) - set(own.index[own["size"] >= FORM_EARLIER])
-            if not left:
-                break
-            g = g[~g.section.isin(left)]       # (nothing earlier there to set it beside: that competition is left out)
-        else:
+        got = F.against_own(g, last, min_innings, spread, 2.0)
+        if got is None:
             continue
-        due = spread = 0.0
-        for sec, r in recent.groupby("section"):
-            n, mean, var = own.loc[sec]
-            usual = cv2.get(sec, 1.0) * g.runs[g.section == sec].mean() ** 2
-            v = ((n - 1) * var + USUAL_SPREAD * usual) / (n - 1 + USUAL_SPREAD)
-            due, spread = due + len(r) * mean, spread + len(r) * v + len(r) ** 2 * v / n
-        if not spread > 0:
-            continue
-        z = float((recent.runs.sum() - due) / np.sqrt(spread))
+        z = got["z"]
         verdict = ("Real: hot" if z >= 2 else "Real: cold" if z <= -2 else "Maybe" if abs(z) >= 1 else "Probably luck")
-        rows.append(dict(player=p, team=g.team.iloc[-1], recent=recent.runs.mean(), before=due / len(recent), innings=len(g),
-                         z=z, verdict=verdict))
+        rows.append(dict(player=p, team=g.team.iloc[-1], recent=got["recent"], before=got["due"], innings=got["innings"], z=z, verdict=verdict))
     d = pd.DataFrame(rows, columns=cols)
     return d.reindex(d.z.abs().sort_values(ascending=False).index).reset_index(drop=True)
 
@@ -696,8 +669,7 @@ def expected_wins(career, ids) -> pd.DataFrame:
 
 
 def match_winners(career, ids) -> pd.DataFrame:
-    """In every win, the player with the most impact points for the winners (see
-    `impact`).  Per player: how many wins they were the main man in, and their
+    """In every win, the player with the most points for the winners (points.py).  Per player: how many wins they were the main man in, and their
     share of their team's wins."""
     imp = impact(career, ids)
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.winner != "")]
@@ -711,11 +683,24 @@ def match_winners(career, ids) -> pd.DataFrame:
     return g.sort_values(["match_winning", "share"], ascending=False).reset_index(drop=True)
 
 
+LEAN_DAYS = 5       # good days and quiet ones needed before a side is said to lean on somebody
+
+
+def leans_most(d: pd.DataFrame) -> pd.DataFrame:
+    """The one each side leans on most, from everyone's games, fired, pct_fired, pct_not, usual (%) and gap: see `dependence`."""
+    d = d.dropna(subset=["gap"])
+    a, b, k = d.fired, d.games - d.fired, LEAN_DAYS
+    d = d.assign(enough=(a >= k) & (b >= k), sure=(a * d.pct_fired + k * d.usual) / (a + k) - (b * d.pct_not + k * d.usual) / (b + k))
+    d = d.sort_values(["enough", "sure", "player"], ascending=[False, False, True]).groupby("team").head(1)
+    return d.sort_values(["enough", "sure", "team"], ascending=[False, False, True]).drop(columns=["enough", "sure", "usual"]).reset_index(drop=True)
+
+
 def dependence(career, ids, min_games: int = 5) -> pd.DataFrame:
     """For every team, its most important player: team win % when they made a big
     score or took a haul ('fired': 50+ or 3+ wickets in T20, 50+ or 4+ in one-day,
     100+ or 5+ in Tests) against when they didn't.  A big gap means the team leans
-    on them."""
+    on them. At least LEAN_DAYS of each (fewer, only when nobody has as many), and picked by the gap with LEAN_DAYS games at the side's usual added to each,
+    so three good days can't decide it."""
     kind = kind_of_ids(career, ids)
     bar = bars_for(kind)
     multi = kind == "multi"
@@ -733,11 +718,10 @@ def dependence(career, ids, min_games: int = 5) -> pd.DataFrame:
         if len(g) < min_games or len(yes) < 2 or len(no) < 2:
             continue
         rows.append(dict(team=team, player=player, games=len(g), fired=len(yes), pct_fired=_win_pct(yes.result, multi),
-                         pct_not=_win_pct(no.result, multi)))
-    d = pd.DataFrame(rows, columns=["team", "player", "games", "fired", "pct_fired", "pct_not"])
+                         pct_not=_win_pct(no.result, multi), usual=_win_pct(g.result, multi)))
+    d = pd.DataFrame(rows, columns=["team", "player", "games", "fired", "pct_fired", "pct_not", "usual"])
     d["gap"] = d.pct_fired - d.pct_not
-    d = d.dropna(subset=["gap"]).sort_values("gap", ascending=False)
-    d = d.groupby("team").head(1).reset_index(drop=True)
+    d = leans_most(d)
     d.attrs.update(big=bar["big"], haul=bar["haul"])
     return d
 

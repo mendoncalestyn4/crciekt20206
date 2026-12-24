@@ -166,7 +166,7 @@ def danger_men(career, section: str, season: str, team: str, n: int = 3) -> list
         w = w.assign(date=w.match_id.map(date)).sort_values(["date", "match_id", "innings_no"]).tail(5)
         role = "bat" if r.batting >= 2 * max(r.bowling, 0) else "bowl" if r.bowling >= 2 * max(r.batting, 0) else "both"
         out.append(dict(player=r.player, points=float(r.points), matches=int(r.matches), batting=float(r.batting),
-                        bowling=float(r.bowling), fielding=float(r.fielding), role=role,
+                        bowling=float(r.bowling), role=role,
                         innings=[dict(id=x.match_id, date=x.date, opp=opp_of.get(x.match_id, ""), runs=int(x.runs),
                                       balls=int(x.balls), out=bool(x.out)) for x in b.itertuples()],
                         spells=[dict(id=x.match_id, date=x.date, opp=opp_of.get(x.match_id, ""), wickets=int(x.wickets),

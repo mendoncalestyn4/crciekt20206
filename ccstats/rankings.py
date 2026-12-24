@@ -12,8 +12,10 @@ Player rating
 Team Elo
     Every team starts at 1500.  After each match the winner takes points from
     the loser: more for beating a stronger side, fewer for beating a weaker
-    one.  A draw or tie moves the two ratings towards each other.  Points
-    are only swapped, never created, so the average stays 1500.
+    one, more for a big win than for a scrape (win_sizes), and up to double in
+    a side's first twenty games, when nothing much is known of it.  A draw or
+    tie moves the two ratings towards each other.  Points are only swapped,
+    never created, so the average stays 1500.
 """
 
 from __future__ import annotations
@@ -26,6 +28,11 @@ from .stats import Scope, player_tables
 DECAY = 0.9
 MIN_INNINGS = 5
 ELO_START, ELO_K, ELO_K_KNOCKOUT = 1500.0, 20.0, 32.0
+# the size of a win (the owner, 23 December: "very realistic result"; tried on the owner's 5,365 matches, design/ratings/README.md: it says better who wins next; home
+# ground, a pull back to 1500 between seasons and other step sizes made it worse or no better)
+# (PLAIN: the size whose points move as they always did, a 15-run win in a T20; a usual win is a little bigger)
+BY_SIZE, PLAIN, SIZE_RUNS = 0.7, 0.6, {"t20": 25.0, "one": 60.0, "multi": 130.0}
+NEW_GAMES, NEW_TIMES = 20, 2.0          # a side's first games count up to double, less and less over its first twenty
 
 
 def _weighted(values: np.ndarray) -> float:
@@ -114,12 +121,44 @@ def team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     return table.copy(), hist.copy()
 
 
+def win_sizes(career, m: pd.DataFrame) -> dict[str, float]:
+    """{match_id: how big the win was}, 0 (a scrape, or nobody won) to 2 (an innings, or by a street), alike in every format: runs over SIZE_RUNS; wickets over
+    6 in cricket over several days; in white-ball cricket the wickets in hand over 10 and four times the share of the balls left (a chase won with four wickets and five overs
+    to spare was no closer than one with eight wickets and none)."""
+    from .matchstory import BALLS
+    from .stats import KIND
+    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no").groupby("match_id").balls.last()
+    kind, quota, won = m.format.map(KIND).fillna("one"), m.format.map(BALLS).astype(float), m.winner.fillna("") != ""
+    left = ((quota - m.match_id.map(last)).clip(lower=0) / quota).fillna(0)
+    by_wickets = np.where((kind != "multi") & quota.notna() & ~m.rain.fillna(False).astype(bool), m.margin_wickets / 10 + 4 * left, m.margin_wickets / 6)
+    size = np.where(m.innings_win.fillna(False).astype(bool), 2.0, np.where(m.margin_runs.notna(), m.margin_runs / kind.map(SIZE_RUNS), by_wickets).astype(float))
+    return dict(zip(m.match_id, np.where(won, np.clip(np.nan_to_num(size), 0, 2), 0.0)))
+
+
+def season_ends(career, section: str) -> list[tuple[str, pd.Timestamp]]:
+    """[(season, the day of its last match)], in the order they ended."""
+    m = career.matches[career.matches.section == section]
+    return [(str(s), d) for s, d in m.groupby("season").date.max().sort_values().items()]
+
+
+def standings(career, section: str, days) -> list[dict]:
+    """The ratings table at the end of each of these days: {team: (place, rating)}, every side rated by then."""
+    _, hist = team_elo(career, section)
+    h = hist.sort_values("date", kind="stable")
+    out = []
+    for d in days:
+        now = h[h.date <= d].groupby("team").after.last().sort_values(ascending=False)
+        out.append({t: (i + 1, float(v)) for i, (t, v) in enumerate(now.items())})
+    return out
+
+
 def _team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     m = career.matches[career.matches.section == section].sort_values(["date", "match_id"])
     rating: dict[str, float] = {}
     peak: dict[str, float] = {}
     played: dict[str, int] = {}
     hist = []
+    sizes = win_sizes(career, m)
     for r in m.itertuples():
         if r.result_type == "no result":
             continue
@@ -127,7 +166,9 @@ def _team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         ra, rb = rating.get(a, ELO_START), rating.get(b, ELO_START)
         ea = 1 / (1 + 10 ** ((rb - ra) / 400))
         sa = 1.0 if r.winner == a else 0.0 if r.winner == b else 0.5
-        k = ELO_K_KNOCKOUT if r.knockout else ELO_K
+        # a big win moves the points more than a scrape, and a side's first games more than its hundredth (nothing is known of it yet)
+        new = max(0.0, 1 - min(played.get(a, 0), played.get(b, 0)) / NEW_GAMES)
+        k = (ELO_K_KNOCKOUT if r.knockout else ELO_K) * (1 + BY_SIZE * (sizes.get(r.match_id, 0.0) - PLAIN)) * (1 + (NEW_TIMES - 1) * new)
         delta = k * (sa - ea)
         rating[a], rating[b] = ra + delta, rb - delta
         for t, before in ((a, ra), (b, rb)):
@@ -182,17 +223,41 @@ def _rated_games(career, section: str) -> pd.DataFrame:
     return on_career(career, ("rated_games", section), make)
 
 
-def _fit_scale(gap: np.ndarray, won: np.ndarray) -> float:
-    """The weighing that makes the chances match what happened most closely (the most likely, tried in steps of
-    0.05 from 0 to 1.5). Every step is tried at once (19 December: one step at a time was most of a slow page)."""
-    gap, won = np.asarray(gap, dtype=float), np.asarray(won, dtype=float)
-    p = np.clip(1 / (1 + 10 ** (-CAL_GRID[:, None] * gap[None, :] / 400)), 1e-9, 1 - 1e-9)
-    lls = np.sum(won * np.log(p) + (1 - won) * np.log(1 - p), axis=1)
+def _best_step(lls: np.ndarray) -> float:
+    """The step of CAL_GRID with the likeliest results (`lls`: how likely under each): the first as good as the best."""
     best_s, best = 1.0, -np.inf
-    for s, ll in zip(CAL_GRID, lls):   # (the first step as good as the best, as before)
+    for s, ll in zip(CAL_GRID, lls):
         if ll > best + 1e-9:
             best, best_s = float(ll), float(s)
     return best_s
+
+
+def _fit_scale(gap: np.ndarray, won: np.ndarray) -> float:
+    """The weighing that makes the chances match what happened most closely (the most likely, tried in steps of
+    0.05 from 0 to 1.5). Every step is tried at once (19 December: one step at a time was most of a slow page)."""
+    return _best_step(np.sum(_likely(gap, won), axis=1))
+
+
+def _likely(gap, won) -> np.ndarray:
+    """How likely each game's result was (its logarithm) with the ratings weighed by each step of CAL_GRID: a row a step."""
+    gap, won = np.asarray(gap, dtype=float), np.asarray(won, dtype=float)
+    p = np.clip(1 / (1 + 10 ** (-CAL_GRID[:, None] * gap[None, :] / 400)), 1e-9, 1 - 1e-9)
+    return won * np.log(p) + (1 - won) * np.log(1 - p)
+
+
+def _running(career, secs: tuple) -> dict:
+    """These competitions' rated games, oldest first, as running sums: `lls[:, k]` how likely the first k results were with each step,
+    `called` and `fav` how many had a favourite and how often it won. So "as it stood before this date" is one look-up (24
+    December: fitted afresh for each of a side's 500 matches it took seconds)."""
+    from .keep import on_career
+
+    def make():
+        g = _pooled_games(career, secs)
+        gap, won = g.gap.to_numpy(dtype=float), g.won.to_numpy(dtype=float)
+        run = lambda x: np.concatenate([np.zeros((*x.shape[:-1], 1)), np.cumsum(x, axis=-1)], axis=-1)   # noqa: E731
+        return dict(date=g.date.to_numpy(), lls=run(_likely(gap, won)), called=run((gap != 0).astype(float)),
+                    fav=run(np.where(gap > 0, won, 1 - won) * (gap != 0)))
+    return on_career(career, ("running_games", secs), make)
 
 
 def _section_kinds(career) -> dict:
@@ -234,33 +299,24 @@ def chance_scale(career, section: str, before=None) -> dict:
 
     def make():
         kind = kind_of_section(career, section)
-
-        def games(secs):
-            g = _pooled_games(career, tuple(secs))
-            return g if cut is None else g.iloc[:int(np.searchsorted(g.date.to_numpy(), np.datetime64(cut), side="left"))]
-        own = games([section])
         kinds = _section_kinds(career)
         same = [s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section]
-        pool = games(same)
 
-        def fav_of(g):
-            gap, won = g.gap.to_numpy(dtype=float), g.won.to_numpy(dtype=float)
-            called = gap != 0
-            return float(np.mean(np.where(gap[called] > 0, won[called], 1 - won[called])) * 100) if called.any() else np.nan
-
-        def fit(g):
-            return _fit_scale(g.gap.to_numpy(dtype=float), g.won.to_numpy(dtype=float))
-        if len(own) >= CAL_MIN:
+        def games(secs):
+            r = _running(career, tuple(secs))
+            return r, len(r["date"]) if cut is None else int(np.searchsorted(r["date"], np.datetime64(cut), side="left"))
+        (own, n), (pool, n_pool) = games([section]), games(same)
+        fav_of = lambda r, k: float(r["fav"][k] / r["called"][k] * 100) if r["called"][k] else np.nan   # noqa: E731
+        fit = lambda r, k: _best_step(r["lls"][:, k])   # noqa: E731
+        if n >= CAL_MIN:
             # its own record, leaning on its kind's until it has plenty of games (182 Ranji Trophy games alone asked
             # for chances twice as strong as the ratings': the owner's save, 18 December)
-            s_own = fit(own)
-            s = s_own if len(pool) <= len(own) else (len(own) * s_own + CAL_MIN * fit(pool)) / (len(own) + CAL_MIN)
-            return dict(scale=round(float(s), 2), games=int(len(own)), fav_won=fav_of(own), basis="own", kind=kind,
-                        section=section)
-        if len(pool) >= CAL_MIN:
-            return dict(scale=fit(pool), games=int(len(pool)), fav_won=fav_of(pool), basis=kind, kind=kind,
-                        section=section)
-        return dict(scale=1.0, games=int(len(own)), fav_won=fav_of(own), basis="few", kind=kind, section=section)
+            s_own = fit(own, n)
+            s = s_own if n_pool <= n else (n * s_own + CAL_MIN * fit(pool, n_pool)) / (n + CAL_MIN)
+            return dict(scale=round(float(s), 2), games=n, fav_won=fav_of(own, n), basis="own", kind=kind, section=section)
+        if n_pool >= CAL_MIN:
+            return dict(scale=fit(pool, n_pool), games=n_pool, fav_won=fav_of(pool, n_pool), basis=kind, kind=kind, section=section)
+        return dict(scale=1.0, games=n, fav_won=fav_of(own, n), basis="few", kind=kind, section=section)
     return on_career(career, ("chance_scale", section, cut), make)
 
 
@@ -284,12 +340,15 @@ def form_nudge(mine: int, theirs: int) -> float:
 
 
 def met_nudge(won: int, decided: int) -> float:
-    """The full nudge for the past meetings: how many of the decided ones (draws too in multi-day cricket) were won."""
+    """The full nudge for the past meetings: how many of those with a winner were won. (The chance is of winning when somebody does,
+    the draw is taken off after: a drawn meeting says nothing for either side. Counted as not won, it pulled both down.)"""
     return float(np.clip((won / decided - 0.5) * MET_STEP, -MET_CAP, MET_CAP)) if decided >= MET_MIN else 0.0
 
 
 def ground_nudge(home_won: int, decided: int, venue: str) -> float:
-    """The full nudge for the ground: from how often home sides win here, for the side at home or away."""
+    """The full nudge for the ground: from how many of the games with a winner the home side won here, for the side at home or away.
+    (Drawn games counted as home games not won until 24 December: 37% in a Ranji Trophy where home sides win 100 and lose 82, a
+    handicap for being at home.)"""
     if venue not in ("home", "away") or not decided:
         return 0.0
     return float(np.clip((home_won / decided - 0.5) * 0.5 * (1 if venue == "home" else -1), -GROUND_CAP, GROUND_CAP))
@@ -309,7 +368,6 @@ def _nudge_games(career, section: str) -> pd.DataFrame:
         if g.empty or h.empty:
             return pd.DataFrame(columns=cols)
         rated = dict(zip(zip(h.match_id, h.team), h.before))
-        multi = TP.is_multi(g)
         last: dict = {}
         met: dict = {}
         home_won = home_decided = 0
@@ -327,7 +385,7 @@ def _nudge_games(career, section: str) -> pd.DataFrame:
                              float(out == "W")))
             a.append(out)
             b.append(flip.get(out, out))
-            if out in ("W", "L") or (out == "D" and multi):
+            if out in ("W", "L"):
                 met[(team, opp)] = (w + (out == "W"), d + 1)
                 w2, d2 = met.get((opp, team), (0, 0))
                 met[(opp, team)] = (w2 + (out == "L"), d2 + 1)

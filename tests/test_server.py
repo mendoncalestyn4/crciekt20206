@@ -118,7 +118,7 @@ def test_the_style_guide_numbers(live):
     assert st["running"] + st["from4"] + st["from6"] == 128 and st["how_out"] == {"bowled": 1} and st["outs"] == 1
     assert st["among"] == "ODI batters, every season" and set(st["percentiles"]) >= {"Runs", "Average"}
     assert [r["runs"] for r in d["leaders"]["runs"][:3]] == [128, 127, 106]
-    assert d["banner"][0]["record"]["won"] == 2 and d["banner"][0]["rank"] == 1
+    assert d["banner"][0]["record"]["won"] == 2 and d["banner"][0]["rank"] == 3      # (behind India and New Zealand: worked out by hand, 24 December)
 
 
 def test_the_style_guide_numbers_for_the_new_charts(live):
@@ -147,7 +147,7 @@ def test_the_style_guide_numbers_for_the_new_charts(live):
     v = d["venues"]
     assert v["neutral"]["won"] == 2 and v["home"]["played"] == v["away"]["played"] == 0 and v["nation"]
     assert [(h["host"], h["venue"], h["outcomes"]) for h in v["hosts"]] == [("", "neutral", ["W", "W"])]
-    assert [(x["opp"], x["gap"], x["outcome"]) for x in d["strength"]] == [("New Zealand", 20, "W"), ("South Africa", -1, "W")]
+    assert [(x["opp"], x["gap"], x["outcome"]) for x in d["strength"]] == [("New Zealand", 67, "W"), ("South Africa", 22, "W")]   # (the new team ratings, 23 December: a side's first games move it most)
     w = d["winners"]   # H Brook won one; South Africa's B Fortuin was player of the match in the other
     assert [(p["player"], len(p["matches"])) for p in w["players"]] == [("H Brook", 1)] and (w["wins"], w["others"]) == (2, 1)
     s = d["series"]

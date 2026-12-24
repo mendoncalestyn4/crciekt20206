@@ -17,6 +17,8 @@ export const fx = (v: number, d: number) => {
 };
 export const f1 = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : fx(+v, 1));
 export const f2 = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : fx(+v, 2));
+/** A gap with its sign: "+3", "−0.4", and plain "0" when it comes to nothing (never "−0" or "+0.0"). */
+export const sgn = (v: number, dec = 0) => { const s = fx(Math.abs(v), dec); return Number(s) === 0 ? s : `${v > 0 ? "+" : "−"}${s}`; };
 export const pct = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : `${rnd(v)}%`);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -56,6 +58,8 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n: number, one: string, many = /(innings|inns|series)$/.test(one) ? one : /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies`
   : /(ch|sh|ss|x)$/.test(one) ? `${one}es` : `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 /** A series' score in words, from one side: "won 2–1", "lost 0–3", "drew 1–1"; one that can still be caught is only led. */
+/** a record, always in this order: won–lost, or won–drawn–lost when there were draws */
+export const wdl = (won: number, drawn: number | null | undefined, lost: number) => (drawn ? `${won}–${drawn}–${lost}` : `${won}–${lost}`);
 export const seriesWord = (s: { won: number; lost: number; left?: number }) => `${s.left && s.left >= Math.abs(s.won - s.lost)
   ? (s.won > s.lost ? "lead" : s.won < s.lost ? "trail" : "level") : s.won > s.lost ? "won" : s.won < s.lost ? "lost" : "drew"} ${s.won}–${s.lost}`;
 export const initials = (p: string) => p.split(" ").map((x) => x[0] ?? "").join("").slice(0, 2);
@@ -110,6 +114,9 @@ export const fmtOf = (section: string): string => {
   if (part && SHORT[part[1]!]) return `${SHORT[part[1]!]} ${SHORT[part[2]!] ?? part[2]}`;
   return section;
 };
+
+/** A format's games inside a sentence: "Tests", "T20s", "first-class games", "one-day games" (ccstats/stats.py games_of says the same). */
+export const gamesOf = (fmt: string): string => (["Test", "ODI", "T20I", "T20"].includes(fmt) ? `${fmt}s` : `${({ "First-class": "first-class", "The Hundred": "Hundred", "List A": "one-day" } as Record<string, string>)[fmt] ?? fmt} games`);
 
 /** Every competition counted together, as a page's address and the pick remembered from page to page say it (the server turns
  *  it into the competitions there are: server/app.py). */

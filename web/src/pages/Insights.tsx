@@ -3,16 +3,20 @@
 // advantage, season by season, breakout players and innings by innings. Every number comes from the server
 // (server/insightspage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { get, type AnalyticsPage, type ArcTable, type InsightsPage, type NGrid, type Quad, remember } from "../api";
+import { get, type AnalyticsPage, type ArcTable, type FamiliesT, type InsightsPage, type NGrid, remember } from "../api";
 import { Drop, Explain, Formats, Missing, Num, Pick, Tile, three } from "../kit/base";
 import { PName } from "../kit/base";
 import { LandmarkRoads, MonthPiles } from "../kit/insightcharts";
-import { ArcLines, HomeBars, Quadrant, SeasonLine } from "../kit/insights";
+import { Chased, Families, HomeBoards, HomeSides, OwnHome, ParBoards, PitchWear, ThenNow, ThreeAnswers, ThreeTotals, TrendWall, WinsGrid } from "../kit/insightlook";
+import { ArcLines, HomeBars, Quadrant } from "../kit/insights";
 import { ChaseBars, Handbook, Slumps } from "../kit/round9";
-import { BatFirstSides, MatchWinners, StrengthPanel } from "../kit/season";
+import { BatFirstSides, StrengthPanel } from "../kit/season";
+import { BowlersPlan, Situations, Wheel } from "../kit/playerlook";
+import { Cabinet } from "../kit/teamlook";
 import { Grid, SignedBars, TeamIn, WordIn } from "../kit/teams";
+import { ElevenSteps, HeroRing, NextOne, PlaceCards, RunChains, SeasonPairs } from "../kit/upclose";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -31,7 +35,7 @@ export function InsightsHead({ on, crumb }: { on: number; crumb: string }) {
   return <Head title="Insights" crumb={crumb} chips={INSIGHT_PAGES.map((p) => p.label)} on={on} onChip={(i) => go(`${INSIGHT_PAGES[i]!.to}${keep}`)} />;
 }
 
-const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "left", "min", "formats", "what", "order"];
+const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "left", "min", "formats", "what", "order", "player"];
 
 /** A number typed into the page: sent once you stop typing (or press Enter), so a three-figure score isn't asked for
  *  three times on the way. */
@@ -65,7 +69,7 @@ export function Insights() {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
     if ("section" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", left: "" });
-    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", left: "", min: "", formats: "", what: "", order: "" });
+    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", left: "", min: "", formats: "", what: "", order: "", player: "" });
     if (nation) next.nation = nation;
     go(`/insights?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -98,6 +102,10 @@ export function Insights() {
             {d.teams && <Pick label="Only this team's games" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} />}
           </div></Tile>
           {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
+            {d.goals && <Tile span={12} title="Three totals to aim for" right="batting first" note={NI.goals(d)}>
+              <ThreeTotals g={d.goals} /><div className="plain">{d.goals.tell}</div><Explain {...three(d.goals)} />{d.goals.note && <div className="note">† {d.goals.note}</div>}
+              {d.bands && <details className="more"><summary>Score by score: how often each {d.several ? "share of the usual total" : `band of ${d.bands.size} runs`} has won</summary>
+                <SignedBars rows={d.bands.rows} colour={t.blue} /><Explain {...three(d.bands)} /></details>}</Tile>}
             {d.board && <Tile span={12} title={d.board.label} note={NI.board(d)}>
               <div className="kpis"><div><span>Won with {d.score}{d.several ? "% of the usual total" : ""} or more</span><Num v={d.board.pct} px={56} /></div></div>
               <div className="plain" style={{ marginTop: 6 }}>{d.board.pct} {d.board.line}. {d.board.res}.</div></Tile>}
@@ -109,7 +117,7 @@ export function Insights() {
                   <div className="note">{s.note}</div></>}
               </Tile>))}
             {d.sides_note && <div className="note" style={{ gridColumn: "span 12" }}>{d.sides_note}</div>}
-            {d.bands && <Tile span={12} title={`Win % batting first, by ${d.what}`} right={d.several ? `bands of ${d.bands.size}% of the usual` : `bands of ${d.bands.size} runs`} note={NI.bands(d)}>
+            {d.bands && !d.goals && <Tile span={12} title={`Win % batting first, by ${d.what}`} right={d.several ? `bands of ${d.bands.size}% of the usual` : `bands of ${d.bands.size} runs`} note={NI.bands(d)}>
               <SignedBars rows={d.bands.rows} colour={t.blue} /><Explain {...three(d.bands)} /></Tile>}
             {d.strong && <Tile span={12} title="Is it enough against a good side?" right="the stronger and the weaker half" note={NI.strong(d)}>
               <div className="plain" style={{ marginBottom: 8 }}>Win % batting first by {d.what}, against the stronger and the weaker half of the teams
@@ -125,7 +133,7 @@ export function Insights() {
           </div>{oneOnly}</Tile>
           <Tile span={12} title={d.kind === "multi" ? `🎯 ${d.team}: first-innings totals that won, drew and lost` : `🎯 ${d.team}: the score to aim for batting first`} note={d.aim ? NI.aim(d) : undefined}>
             {d.aim_none ? <Missing why={d.aim_none} /> : d.aim && <><Grid t={d.aim} />{d.aim.note && <div className="note"><T>{d.aim.note}</T></div>}</>}
-            {d.aim_lines && <Explain is_={d.aim_lines.is_} for_={d.aim_lines.for_} />}
+            {d.aim_lines && <Explain {...three(d.aim_lines)} />}
           </Tile>
           {d.bat_first && <Tile span={12} title="Batting first v chasing" note={NI.batFirst(d)}><BatFirstSides bf={d.bat_first} who={d.bat_first.who} /><Explain {...three(d.bat_first)} /></Tile>}
           {d.strength && <Tile span={12} title="Against stronger and weaker sides" note={NI.strength(d)}><StrengthPanel rows={d.strength.rows} lanes={d.strength.lanes} who={d.team} />
@@ -141,23 +149,39 @@ export function Insights() {
             {d.chase && <Typed id="in-left" label="Overs left" value={d.chase.left} min={1} max={d.chase.longest} set={(v) => set({ left: v })} />}
           </div>{oneOnly}</Tile>
           <Tile span={12} title="The chasing side's chance" right={d.chase ? "with the time left counted" : undefined} note={d.won ? undefined : d.chase ? N9.chaseTime(d.chase) : NI.chase(d)}>
-            {d.won ? <div className="plain">{d.won}</div> : d.chase_none ? <Missing why={d.chase_none} /> : <>
+            {d.won ? <div className="plain">{d.won}</div> : <>
               <div className="kpis">{d.kpis?.map((k) => <div key={k.k}><span>{k.k}</span><Num v={k.v} px={48} /></div>)}</div>
               <div className="plain" style={{ marginTop: 8 }}>{d.line}</div>
               {d.chase ? <><div style={{ marginTop: 10 }}><Grid t={d.chase.wickets} /></div><ChaseBars c={d.chase} /><div className="note">{d.chase.note}</div></>
                 : d.table && <div style={{ marginTop: 10 }}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</div>}</>}
           </Tile>
+          {d.chased && <ChasedTile d={d} />}
         </>}
 
         {tab === d.tabs[3] && (d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : d.home && <>
           <Tile span={12} className="pickbar"><div className="drops">{comp}</div></Tile>
-          <Tile span={12} title="Home wins against away wins" right="finished matches at home grounds" note={NI.home(d)}>
-            <HomeBars rows={d.home.rows} /><Explain {...three(d.home)} /></Tile></>)}
+          {d.boards && <Tile span={12} title="Home against away, on the scoreboard" right="every match at a home ground" note={NI.homeBoards(d)}>
+            <HomeBoards h={d.boards} /><div className="plain">{d.boards.tell}</div><Explain {...three(d.boards)} />
+            {d.home.rows.length > 1 && <details className="more"><summary>Competition by competition: won at home, won away and neither</summary><HomeBars rows={d.home.rows} /><Explain {...three(d.home)} /></details>}</Tile>}
+          {d.sides_ && <Tile span={12} title="Who's hard to beat at home?" right={`${d.sides_.rows.length} sides, the biggest gain from home first`} note={NI.homeSides(d)}>
+            <HomeSides d={d.sides_} /><div className="plain"><T>{d.sides_.tell}</T></div><Explain {...three(d.sides_)} />
+            {d.sides_.few > 0 && <div className="note">{plural(d.sides_.few, "side")} left out: fewer than {d.sides_.least} matches at home or away.</div>}</Tile>}
+          {d.own && <Tile span={12} title={`${d.own.team}, home and away`} right="against everybody" note={d.own.home ? NI.ownHome(d) : undefined}>
+            <div className="drops"><Pick label="Team" value={d.own.team} options={d.own.teams} set={(v) => set({ team: v })} /></div>
+            <OwnHome o={d.own} />{d.own.tell && <div className="plain">{d.own.tell}</div>}{d.own.is_ && <Explain is_={d.own.is_} best={d.own.best} best_label={d.own.best_label} for_={d.own.for_} />}</Tile>}</>)}
 
         {tab === d.tabs[4] && <>
           <Tile span={12} className="pickbar"><div className="drops">{comp}</div>{d.seasons_note && <div className="note">{d.seasons_note}</div>}</Tile>
           {d.one && <Tile span={12}><div className="plain">{d.one}</div></Tile>}
-          {d.charts?.map((c) => <Tile key={c.id} span={6} title={c.label} note={NI.season(c)}><SeasonLine c={c} /><Explain {...three(c)} /></Tile>)}
+          {d.wall && <Tile span={12} title="Six trends on one wall" right={d.wall.span} note={NI.wall(d)}>
+            <TrendWall w={d.wall} /><div className="plain">{d.wall.tell}</div>
+            <Explain is_={`Six measures of ${d.where ?? "it"}, season by season: the line is the figure, the grey band is what's normal here (most seasons are in it), and the label says whether it's really going anywhere.`}
+              best={(d.charts ?? []).filter((c) => c.best).map((c) => `${c.label.split(" (")[0]}: ${c.best!.replace(/\.$/, "")}`).join("; ")} best_label="First to latest" for_="Whether the game is changing: batting easier or harder, scoring faster, more in boundaries, and whether batting first pays." />
+            {d.by_season && <details className="more"><summary>Every season's figures</summary><Grid t={d.by_season} /></details>}</Tile>}
+          {d.then && <Tile span={12} title="Then and now" right="the first seasons against the latest" note={NI.then(d)}>
+            <ThenNow t={d.then} /><div className="plain">{d.then.tell}</div>
+            <Explain is_="A card for each measure: what it was in the first two seasons, what it is in the latest two, and the change (seasons count by their matches)." best={d.then.cards.map((c) => `${c.label.split(" (")[0]} ${c.change}${c.says.startsWith("points") || !c.change.endsWith("%") ? " points" : ""}`).join("; ")} best_label="The change"
+              for_="What's different from when this career began. Five in every 100 or more (three points for a share) is a change; less than that is noise." /></Tile>}
         </>}
 
         {tab === d.tabs[5] && <>
@@ -184,9 +208,10 @@ export function Insights() {
 
         {tab === d.tabs[6] && (d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           <Tile span={12} className="pickbar"><div className="drops">{comp}</div></Tile>
-          <Tile span={12} title="Each innings of the match" right="how much harder batting gets as the pitch wears" note={d.innings ? NI.innings(d) : undefined}>
-            {d.innings_none ? <div className="plain">{d.innings_none}</div> : d.innings && <><SignedBars rows={d.innings.rows} colour={t.blue} /><Explain {...three(d.innings)} /></>}
+          <Tile span={12} title="Watch the pitch wear" right="each innings of the match" note={d.innings ? NI.innings(d) : undefined}>
+            {d.innings_none ? <div className="plain">{d.innings_none}</div> : d.innings && <><PitchWear w={d.innings.wear} /><div className="plain">{d.innings.wear.tell}</div><Explain {...three(d.innings)} /></>}
           </Tile>
+          {d.chased && <ChasedTile d={d} />}
           <Tile span={6} title="First-innings lead" right="the side that led" note={d.lead ? NI.lead(d) : undefined}>
             {d.lead_none ? <div className="plain">{d.lead_none}</div> : d.lead && <><Grid t={d.lead} />{d.lead.note && <div className="note">{d.lead.note}</div>}</>}
           </Tile>
@@ -238,6 +263,10 @@ export function Insights() {
             <div className="plain" style={{ marginBottom: 10 }}>{d.handbook.intro} Counted again after every match.</div>
             <Handbook h={d.handbook} section={d.section ?? ""} /></Tile></>}
 
+        {/* 23 December: the charts picked for analysis, a side and a player up close */}
+        {d.side && <SideUpClose d={d} comp={comp} set={set} />}
+        {d.up && <PlayerUpClose d={d} comp={comp} set={set} />}
+
         {/* round 8: first-innings lead, series momentum, rain games, the prediction record */}
         {d.tiles && <>
           <Tile span={12} className="pickbar"><div className="drops">{comp}</div></Tile>
@@ -249,6 +278,56 @@ export function Insights() {
       </div>
     </>
   );
+}
+
+type Setter = (changes: Record<string, string>) => void;
+/** A side up close: what follows a win and a defeat, who wins the matches, the place season by season, this season against last, and what each place
+ *  in the order gives (17B, 17D, 19C, 20D, 21H, 22E: the owner's picks of 23 December for analysis). */
+function SideUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set: Setter }) {
+  const s = d.side!;
+  return <>
+    <Tile span={12} className="pickbar"><div className="drops">
+      {comp}
+      <Pick label="Team" value={s.team} options={s.teams} set={(v) => set({ team: v, season: "" })} />
+      <Pick label="Season" value={s.season} options={[{ v: "all", label: "All seasons" }, ...s.seasons]} set={(v) => set({ season: v })} />
+    </div></Tile>
+    {s.chains && <Tile span={12} title="Who broke each run?" right={s.chains.of > s.chains.rows.length ? `the ${s.chains.rows.length} longest of ${s.chains.of}` : "every run of two or more, and what ended it"} note={NI.chains(d)}>
+      <RunChains c={s.chains} /><div className="plain">{s.chains.tell}</div><Explain {...three(s.chains)} /></Tile>}
+    {s.next && <Tile span={12} title="What happens next?" right="after a win, and after a defeat" note={NI.next(d)}>
+      <NextOne n={s.next} /><div className="plain">{s.next.tell}</div><Explain {...three(s.next)} /></Tile>}
+    {!s.chains && !s.next && <Tile span={12} title="Who broke each run?"><Missing why={`${s.team} haven't played enough in ${s.where} yet.`} /></Tile>}
+    {s.heroes && <Tile span={12} title="One player, or the whole team?" right={`how the ${plural(s.heroes.wins, "win")} were shared`} note={NI.heroes(d)}>
+      <HeroRing h={s.heroes} /><div className="plain"><T>{s.heroes.tell}</T></div><Explain {...three(s.heroes)} /></Tile>}
+    {s.places && <Tile span={12} title="The rank, season by season" right={`where ${s.team} finished every season`} note={NI.places(d)}>
+      <PlaceCards p={s.places} /><div className="plain">{s.places.tell}</div><Explain {...three(s.places)} /></Tile>}
+    {s.pairs && <Tile span={12} title="This season against last" right={`${s.pairs.now} and ${s.pairs.before}`} note={NI.pairs(d)}>
+      <SeasonPairs p={s.pairs} /><div className="plain"><T>{s.pairs.tell}</T></div><Explain {...three(s.pairs)} /></Tile>}
+    {s.steps && <Tile span={12} title="Batting depth: the eleven steps" right={`${s.team}, ${s.where}`} note={NI.steps(d)}>
+      <ElevenSteps s={s.steps} /><div className="plain">{s.steps.tell}</div><Explain {...three(s.steps)} /></Tile>}
+  </>;
+}
+
+/** A player up close, for batters and all-rounders: the bowler's plan (23D), every situation in every format (28G) and the wheel of opponents (29D). */
+function PlayerUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set: Setter }) {
+  const u = d.up!, right = u.where ? `${u.team ?? ""}${u.team ? ", " : ""}${u.where}` : undefined;
+  return <>
+    <Tile span={12} className="pickbar"><div className="drops">
+      {comp}
+      {u.names.length > 0 && <Drop label="Player" all={u.names} on={u.player ? [u.player] : []} multi={false} keepOne set={(v) => set({ player: v[0] ?? "" })} />}
+    </div><div className="note">{u.why || "Batters and all-rounders, the most runs first. A bowler is judged by bowling: that's on the bowler's own page."}</div></Tile>
+    {u.none ? <Tile span={12}><Missing why={u.none} /></Tile> : <>
+      {u.plan && <Tile span={12} title="The bowler's plan" right={<T>{`how to get ${u.player} out, stage by stage`}</T>} note={NI.plan(d)}><BowlersPlan p={u.plan} /><Explain {...three(u.plan)} /></Tile>}
+      {u.situations && <Tile span={12} title="Every situation, every format" right={right} note={NI.situations(d)}><Situations s={u.situations} /><Explain {...three(u.situations)} /></Tile>}
+      {u.situations_none && <Tile span={12} title="Every situation, every format" right={right}><Missing why={u.situations_none} /></Tile>}
+      {u.against && <Tile span={12} title="The wheel of opponents" right="how far they reach against each side" note={NI.wheel(d)}><Wheel a={u.against} />{u.against.tell && <div className="plain">{u.against.tell}</div>}<Explain {...three(u.against)} /></Tile>}
+    </>}
+  </>;
+}
+
+/** What can be chased? (52C): the fourth innings on Innings by innings, any chase in the Chase calculator's format. */
+function ChasedTile({ d }: { d: InsightsPage }) {
+  const c = d.chased!;
+  return <Tile span={12} title="What can be chased?" right={c.is_.startsWith("Every fourth") ? "the fourth innings" : "by the target"} note={NI.chased(d)}><Chased c={c} />{c.tell && <div className="plain">{c.tell}</div>}<Explain {...three(c)} /></Tile>;
 }
 
 /** A table of players against the usual career curve: what they did, the usual change over the same seasons, and the
@@ -279,7 +358,6 @@ function Noted({ t }: { t: NGrid }) {
  *  the match-winners chart (your answer 14). Every number comes from the server (server/analyticspage.py). */
 export function Analytics() {
   const { career, noCareer, nation } = useShell();
-  const t = useTheme();
   const [params] = useSearchParams();
   const go = useNavigate();
   const want = Object.fromEntries(AN_KEYS.map((k) => [k, params.get(k) ?? ""]));
@@ -318,8 +396,8 @@ export function Analytics() {
         </div></Tile>
 
         {tab === T_[0] && <>
-          <Tile span={12} title="Runs above expected" right="against the average batter in the same spot" note={d.rae ? NI.rae(d) : undefined}>
-            {d.rae ? <><SignedBars rows={d.rae.rows} /><Explain {...three(d.rae)} /></> : none(d.rae_none)}</Tile>
+          <Tile span={12} title={d.par ? `Above par: the honours board${d.par.boards.length > 1 ? "s" : ""}` : "Runs above expected"} right="against the average batter in the same spot" note={d.rae ? NI.rae(d) : undefined}>
+            {d.rae ? <>{d.par ? <><ParBoards p={d.par} /><div className="plain"><T>{d.par.tell}</T></div></> : <SignedBars rows={d.rae.rows} />}<Explain {...three(d.rae)} /></> : none(d.rae_none)}</Tile>
           {d.rae_table && <Tile span={12} title="Everyone with 5+ innings" note={NI.raeTable(d)}><Noted t={d.rae_table} /></Tile>}
         </>}
 
@@ -329,24 +407,28 @@ export function Analytics() {
           {d.note && <div className="note" style={{ gridColumn: "span 12" }}>{d.note}</div>}
         </>}
 
-        {tab === T_[2] && <Tile span={12} title="What wins games" right="% of games won by the side that did more of each" note={d.wins ? NI.wins(d) : undefined}>
-          {d.wins ? <><SignedBars rows={d.wins.rows} colour={t.blue} /><Explain {...three(d.wins)} /></> : none(d.wins_none)}</Tile>}
+        {tab === T_[2] && <Tile span={12} title={d.wins_grid && d.wins_grid.cols.length > 1 ? "What wins, in every format" : "What wins games"} right="do more of it than the other side, and win this often in 100" note={d.wins ? NI.wins(d) : undefined}>
+          {d.wins_grid ? <><WinsGrid w={d.wins_grid} /><div className="plain">{d.wins_grid.tell}</div><Explain {...three(d.wins_grid)} />
+            {d.wins_grid.more > 0 && <div className="note">{plural(d.wins_grid.more, "more competition")} counted in All together: tick fewer to see each one.</div>}</> : none(d.wins_none)}</Tile>}
 
+        {tab === T_[3] && d.answers && <Tile span={12} title="Three questions, three answers" right={d.where} note={NI.answers(d)}>
+          <ThreeAnswers a={d.answers} /><div className="plain"><T>{d.answers.tell}</T></div>
+          <Explain is_="Three cards: the things that win most games here (how many times in 100 the side that did more of it won), the sides who have won more or fewer than their runs deserve, and the batters furthest above what the average batter makes in the same spots."
+            best={d.answers.tell.replace(/\.$/, "")} best_label="The answers" for_="The whole tab at a glance; What wins games and Runs above expected have the full lists, and luck's is underneath." /></Tile>}
         {tab === T_[3] && <Tile span={12} title="Wins against expected wins" right="from the runs each team scored and gave away" note={d.luck ? NI.luck(d) : undefined}>
           {d.luck ? <><SignedBars rows={d.luck.rows} /><Explain {...three(d.luck)} /></> : none(d.luck_none)}</Tile>}
 
         {tab === T_[4] && <>
           {d.winners && <Tile span={12} title={`Who won ${poss(d.winners.team)} matches`} right="their players of the match in their wins" note={d.winners.players.length ? NI.winners(d) : undefined}>
-            {d.winners.players.length ? <><MatchWinners w={d.winners} />{d.winners.lines && <Explain {...three(d.winners.lines)} />}</> : none(d.winners.shows)}</Tile>}
+            {d.winners.players.length ? <><Cabinet w={d.winners} />{d.winners.lines && <Explain {...three(d.winners.lines)} />}</> : none(d.winners.shows)}</Tile>}
           <Tile span={6} title="Match-winners" right="the winners' biggest contributor in each win" note={d.table ? NI.mwTable(d) : undefined}>{d.table ? <Noted t={d.table} /> : none(d.table_none)}</Tile>
           <Tile span={6} title="Who each team leans on" right={d.leans_head ?? ""} note={d.leans ? NI.leans(d) : undefined}>{d.leans ? <Noted t={d.leans} /> : none(d.leans_none)}</Tile>
         </>}
 
         {tab === T_[5] && <>
-          <Tile span={6} title="Batting styles" right={d.least ? `${d.least}+ balls faced` : "against the usual in the same formats"} note={d.bat ? NI.styles(d, "bat") : undefined}>
-            {d.bat ? <><Quadrant q={d.bat as Quad} /><Explain {...three(d.bat as Quad)} /></> : none(d.bat_none)}</Tile>
-          <Tile span={6} title="Bowling styles" right={d.least ? `${d.least}+ balls bowled` : "against the usual in the same formats"} note={d.bowl ? NI.styles(d, "bowl") : undefined}>
-            {d.bowl ? <><Quadrant q={d.bowl as Quad} /><Explain {...three(d.bowl as Quad)} /></> : none(d.bowl_none)}</Tile>
+          {(["bat", "bowl"] as const).map((k) => { const q = d[k] as FamiliesT | undefined, bat = k === "bat"; return (
+            <Tile key={k} span={12} title={`Four kinds of ${bat ? "batter" : "bowler"}`} right={d.least ? `everybody with ${d.least} balls ${bat ? "faced" : "bowled"}` : "against the usual in the same formats"} note={q ? NI.styles(d, k) : undefined}>
+              {q ? <><Families q={q} /><div className="plain">{q.tell}</div><Explain {...three(q)} /></> : none(bat ? d.bat_none : d.bowl_none)}</Tile>); })}
           {d.note && <div className="note" style={{ gridColumn: "span 12" }}>{d.note}</div>}
         </>}
 

@@ -11,22 +11,22 @@ from ccstats import competitions as CO
 
 from ccstats import extras as E
 from ccstats import mvp as MV
+from ccstats import points as PT
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import wrapped as WR
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import counted, games_of, kind_of, ordinal, poss
 from ccstats.competitions import section_rank
 
 from . import matchpage
+from . import seasonlook as SNL
 from . import styleguide as SG
 from .cache import kept
 from .teampage import XI_HOW, called, fmt, table
 
 INTL = "International cricket"
 WRAP_VIEWS = {"": "This season", "whole": "The whole April to March season", "career": "The whole career"}
-IMPACT_NOTE = ("Impact: runs, plus half the runs above what the format's strike rate would have made off the same balls "
-               "in white-ball cricket; each wicket worth the format's runs per wicket (plus runs kept below its economy in "
-               "white-ball cricket). No fielding is counted. International seasons are calendar years.")
+IMPACT_NOTE = f"Impact: {PT.rule('several')}. No fielding is counted. International seasons are calendar years."
 
 
 def choices(career) -> list[dict]:
@@ -132,7 +132,7 @@ def _year(career, season) -> dict:
 
     def year():
         yr = SN.year_review(career, _sval(career, season))
-        res = dict(title=f"International cricket {season}", counts=[dict(label=f"{f}s", value=d["matches"]) for f, d in yr["formats"].items()],
+        res = dict(title=f"International cricket {season}", counts=[dict(label=games_of(f), value=d["matches"]) for f, d in yr["formats"].items()],
                    cricketer=None, formats=[], note=IMPACT_NOTE)
         # (each in their own terms: a bowler's wickets, a batter's runs)
         intl = SN.international_sections(career)
@@ -246,10 +246,7 @@ def _mvp(career, section, season, how) -> dict:
         res["note"] = ("IPL MVP points, as the IPL counts them, without fielding: 3.5 a wicket, 1 a dot ball, 2.5 a four "
                        "and 3.5 a six (the IPL also gives 2.5 a catch and a stumping; no fielding is counted here)."
                        if how_ == "ipl" else
-                       "Impact points (the match impact on the Player stories page): runs, plus in white-ball cricket half "
-                       "the runs above or below what this competition's usual strike rate would have made off the same "
-                       "balls; each wicket worth this competition's runs per wicket, plus in white-ball cricket the runs "
-                       "kept below its usual economy. No fielding is counted. A name that plays for two "
+                       f"Impact points (the match impact on the Player stories page): {PT.rule(kind_of(career.matches[career.matches.section == section]))}. No fielding is counted. A name that plays for two "
                        "teams in one season is two players, so each team's is listed on its own.")
         return res
     part("mvp", mvp_)
@@ -444,10 +441,19 @@ def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
                 add("best_series", "The best series", f"v {x['against']}", x["score"], "",
                     [f"{x['format']} series · {x['date']}"], x["id"])
         note = _wrapped_note(team, ticked, view)
+        # 44D, 44E: the same figures on one poster, with a panel for each competition when several are ticked
+        there = span[span.section.isin(ticked)]
+        span_name = {"career": "The career", "whole": str(w.get("season", season))}.get(view, str(season))
+
+        def each(s_):
+            own = there[there.section == s_]
+            return WR.matches_wrapped(career, own, team, str(season), ratings_for=rate), own.match_id
+        poster = SNL.poster(career, w, team, ticked, view, f"{ticked[0]} {span_name}" if len(ticked) == 1 and view != "career" else f"{ticked[0]}: the career" if len(ticked) == 1 else f"{team} {span_name}" if view != "career" else f"{team}: the career",
+                            there.match_id, each)
         return dict(none="" if slides else f"{team} haven't played here yet.", comps=pool, ticked=ticked, teams=teams, team=team,
                     section=ticked[0] if len(ticked) == 1 else together,
                     season={"career": "the whole career", "whole": f"the whole {w['season']} season"}.get(view, season),
-                    slides=slides, view=view, views=views, note=note)
+                    slides=slides, poster=poster, view=view, views=views, note=note)
     part("wrapped", wrapped)
     return out
 

@@ -155,10 +155,16 @@ def test_par(demo):
 def test_all_round(demo):
     i = ids(demo)
     ar = E.all_round_matches(demo, i)
-    inn = demo.innings[demo.innings.match_id.isin(i)]
-    rpw = inn.runs.sum() / inn.wickets.sum()
-    assert np.allclose(ar.score, ar.runs + ar.wickets * rpw)
-    assert (ar.runs > 0).all() and (ar.wickets > 0).all()
+    # the site's one points rule, counted by hand from the cards (one innings each in the IPL): a run 1, a fifty 10 more, a hundred another 10, a wicket 16,
+    # four or more 20 more, half the runs above the usual pace and every run saved against the usual economy
+    b, w = demo.batting[demo.batting.did_bat], demo.bowling[demo.bowling.balls > 0]
+    here = set(demo.matches[demo.matches.section == IPL].match_id)
+    pace, cost = (t[t.match_id.isin(here)].runs.sum() / t[t.match_id.isin(here)].balls.sum() for t in (b, w))
+    for x in ar.itertuples():
+        bb, ww = b[(b.match_id == x.match_id) & (b.player == x.player)].iloc[0], w[(w.match_id == x.match_id) & (w.player == x.player)].iloc[0]
+        want = bb.runs + 10 * (bb.runs >= 50) + 10 * (bb.runs >= 100) + (bb.runs - bb.balls * pace) / 2 + 16 * ww.wickets + 20 * (ww.wickets >= 4) + ww.balls * cost - ww.runs
+        assert x.score == pytest.approx(want), x.player
+    assert (ar.runs > 0).all() and (ar.wickets > 0).all() and ar.score.is_monotonic_decreasing
     r = ar.iloc[0]
     assert r.runs == demo.batting[(demo.batting.match_id == r.match_id) & (demo.batting.player == r.player)].runs.sum()
 

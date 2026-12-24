@@ -6,9 +6,11 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { type Explained, get, type GridT, type HowTheyPlay as HowTheyPlayT, type NGrid, type Outcome, type PreviewPage, remember } from "../api";
 import { Explain, Lamps, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
-import { LeaderBars, ShareRing } from "../kit/charts";
-import { BatFirstSides, VenueRecord } from "../kit/season";
-import { Grid, SignedBars } from "../kit/teams";
+import { ShareRing } from "../kit/charts";
+import { BatFirstSides } from "../kit/season";
+import { TeamTalk } from "../kit/previewlook";
+import { HomeAway, Hosts } from "../kit/teamlook";
+import { Grid } from "../kit/teams";
 import { ab, dayY, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -154,18 +156,10 @@ export function Preview() {
                       <div className="last5">{x.spells.map((w) => <Link key={w.id + w.text} className="lk" to={`/matches/${w.id}${keep}`} title={`v ${w.opp} · ${w.date}`}><b>{w.text}</b><small>{ab(w.opp)}</small></Link>)}</div></>}
                   </div>)}</div>
                   {b.danger.shows && <Explain shows={<T>{b.danger.shows}</T>} for_={b.danger.for_ ?? ""} />}</>) : <Missing why={m.danger} />}</Tile>
-              {(["batters", "bowlers"] as const).map((k) => {
-                const s = b[k];
-                return <Tile key={k} span={6} title={k === "batters" ? "Batters in form" : "Bowlers in form"} right={k === "batters" ? "runs, last 10 matches" : "wickets, last 10 matches"} note={s ? NP.inForm(b, k) : undefined}>
-                  {s === null && m[k] ? <Missing why={m[k]} /> : s ? <><LeaderBars rows={s.rows} value={k === "batters" ? "runs" : "wickets"} mine={d.opp} height={44 * s.rows.length + 16}
-                    noTeam label={k === "batters" ? "Batters in form" : "Bowlers in form"} />
-                    <Explain {...three(s)} /></> : <div className="plain">{k === "batters" ? "No innings yet." : "No bowling yet."}</div>}</Tile>;
-              })}
+              <Tile span={12} title="The team talk" right={`how to beat ${d.opp}`} note={b.talk ? NP.talk(b) : undefined}>{b.talk ? <><TeamTalk t={b.talk} />{b.talk.tell && <div className="plain">{b.talk.tell}</div>}<Explain {...three(b.talk)} /></>
+                : m.talk ? <Missing why={m.talk} /> : <div className="plain">No innings here yet.</div>}</Tile>
               <Tile span={6} title="🔑 Key wicket" note={b.key_wicket ? NP.keyWicket(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>The batter whose score decides their results</div>
                 {b.key_wicket ? <Grid t={b.key_wicket} /> : m.key_wicket ? <Missing why={m.key_wicket} /> : <div className="plain">Not enough games yet.</div>}</Tile>
-              <Tile span={6} title="🩹 Weak spot" note={b.weak_spot ? NP.weakSpot(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their average stand for the 1st to 6th wickets v every team here</div>
-                {b.weak_spot ? <><SignedBars rows={b.weak_spot.rows} /><Explain {...three(b.weak_spot)} /></>
-                  : m.weak_spot ? <Missing why={m.weak_spot} /> : <div className="plain">Not enough innings yet.</div>}</Tile>
               <Tile span={6} title="🎯 Attack to target" note={b.attack ? NP.attack(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Their regular bowlers, most expensive first</div>
                 {b.attack ? <><Grid t={b.attack} /><div className="note">{b.attack.note}</div></> : m.attack ? <Missing why={m.attack} /> : <div className="plain">No regular bowlers yet.</div>}</Tile>
               <Tile span={6} title="🏏 How their batters play" note={b.styles ? NP.styles(b) : undefined}><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Average and strike rate against the average batter</div>
@@ -226,7 +220,7 @@ function TheirRecord({ b, opp }: { b: NonNullable<PreviewPage["body"]>; opp: str
         <div className="note">Games shortened by rain are left out of the totals.</div><Explain {...three(bf)} /></>)
         : <Missing why={m.bat_first} />}</Tile>
     <Tile span={6} title={<Titled team={opp} text={`${opp}: home, away and neutral`} />} note={NP.theirWhere(b, opp)}>
-      {wh ? (wh.none !== undefined ? <div className="plain">{wh.none}</div> : <><VenueRecord v={wh} team={opp} who />
+      {wh ? (wh.none !== undefined ? <div className="plain">{wh.none}</div> : <><HomeAway v={wh} /><Hosts v={wh} team={opp} />
         <div className="note">The scorecards don't name the ground, so it goes by the home side{wh.nation ? "'s country" : ""}.</div>
         <Explain {...three(wh)} /></>) : <Missing why={m.where} />}</Tile>
   </>;

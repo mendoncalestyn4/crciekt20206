@@ -10,6 +10,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from . import points as PT
 from . import records as RC
 from .players import innings, kind_of_ids, spells
 from .stats import counted, bars_for, counts_fielding, rest_said, series_score
@@ -139,14 +140,12 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
     kind = kind_of_ids(career, ids)
     b_all = innings(career, ids)
     w_all = spells(career, ids)
-    inn = career.innings[career.innings.match_id.isin(ids)]
     base = dict(kind=kind,
                 avg=b_all.runs.sum() / max(b_all.out.sum(), 1),
                 sr=b_all.runs.sum() / max(b_all.balls.sum(), 1) * 100,
                 bowl_avg=w_all.runs.sum() / max(w_all.wickets.sum(), 1),
                 bowl_sr=w_all.balls.sum() / max(w_all.wickets.sum(), 1),
-                econ=w_all.runs.sum() / max(w_all.balls.sum(), 1) * 6,
-                rpw=inn.runs.sum() / max(inn.wickets.sum(), 1))
+                econ=w_all.runs.sum() / max(w_all.balls.sum(), 1) * 6)
     xi = career.batting[career.batting.match_id.isin(ids)]
     b, w = b_all, w_all
     if team:
@@ -163,14 +162,15 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
                                   hs=("runs", "max"), pos=("position", _mode_group),
                                   top=("position", lambda p: (p <= 2).mean()))
     bowl = w.groupby("player").agg(spells=("wickets", "size"), wkts=("wickets", "sum"), conceded=("runs", "sum"),
-                                   bowled=("balls", "sum"), fivefor=("wickets", lambda x: int((x >= 5).sum())))
+                                   bowled=("balls", "sum"), fivefor=("wickets", lambda x: int((x >= 5).sum())),
+                                   haul=("wickets", lambda x: int((x >= PT.HAUL_FROM).sum())))
     d = pd.DataFrame(index=sorted(set(games.index)))
     d = d.join(bat).join(bowl)
     d["games"] = games
     d["team"] = last_team
     d["stumpings"] = stumpings.reindex(d.index).fillna(0).astype(int)
     d["catches"] = catches.reindex(d.index).fillna(0).astype(int)
-    for c in ("inns", "runs", "outs", "balls", "spells", "wkts", "conceded", "bowled", "fivefor"):
+    for c in ("inns", "runs", "outs", "balls", "spells", "wkts", "conceded", "bowled", "fivefor", "haul"):
         d[c] = d[c].fillna(0).astype(int)
     d["avg"] = d.runs / d.outs.clip(lower=1)
     d["sr"] = np.where(d.balls > 0, d.runs / d.balls.clip(lower=1) * 100, np.nan)
@@ -180,13 +180,13 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
     # batting: average in multi-day cricket; average x strike rate / 100 in white-ball cricket
     d["bat_score"] = d.avg if kind == "multi" else d.avg * d.sr.fillna(0) / 100
     base["bat_score"] = base["avg"] if kind == "multi" else base["avg"] * base["sr"] / 100
-    # bowling: white ball = each wicket worth the section's runs per wicket + runs kept below the section's economy;
+    # bowling: white ball = the site's one points rule (points.py: a wicket 16, a haul 20 more, the runs saved);
     # multi-day = wickets, worth more the lower the average and strike rate, + 2 a five-for
     if kind == "multi":
         ratio = (base["bowl_avg"] / d.bowl_avg + base["bowl_sr"] / d.bowl_sr) / 2
         d["bowl_score"] = (d.wkts * ratio.fillna(0) + 2 * d.fivefor).where(d.wkts > 0, 0.0)
     else:
-        d["bowl_score"] = d.wkts * base["rpw"] + (d.bowled * base["econ"] / 6 - d.conceded)
+        d["bowl_score"] = PT.WICKET * d.wkts + PT.HAUL * d.haul + (d.bowled * base["econ"] / 6 - d.conceded)
     # per innings (for all-rounders and finishers: an average flattered by not-outs at no. 10 doesn't count)
     d["rpi"] = d.runs / d.inns.clip(lower=1)
     d["bat_rpi"] = d.rpi if kind == "multi" else d.rpi * d.sr.fillna(0) / 100
@@ -194,7 +194,7 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
     base["bat_rpi"] = rpi_all if kind == "multi" else rpi_all * base["sr"] / 100
     # the bowling measure per spell for the section as a whole (the economy part adds up to 0 over everyone)
     n_sp = max(len(w_all), 1)
-    base["bowl_per_spell"] = (w_all.wickets.sum() * base["rpw"] / n_sp if kind != "multi"
+    base["bowl_per_spell"] = ((PT.WICKET * w_all.wickets.sum() + PT.HAUL * (w_all.wickets >= PT.HAUL_FROM).sum()) / n_sp if kind != "multi"
                               else (w_all.wickets.sum() + 2 * (w_all.wickets >= 5).sum()) / n_sp)
     d.index.name = "player"
     return d.reset_index(), base
@@ -736,7 +736,6 @@ def season_review(career, section: str, season: str, my_teams: list | None = Non
     from . import insights as I
     from . import myteam as MT
     from . import players as PL
-    from . import winprob as WP
     from .extras import honours
     from .stats import Scope, player_tables
     m = career.matches
@@ -752,7 +751,6 @@ def season_review(career, section: str, season: str, my_teams: list | None = Non
     bat, bowl, _, base = player_tables(career, Scope(sections=[section], seasons=[season]))
     out["top_bat"] = bat.sort_values(["runs", "average"], ascending=False).head(3)
     out["top_bowl"] = bowl[bowl.wickets > 0].sort_values(["wickets", "average"], ascending=[False, True]).head(3)
-    out["best_match"] = WP.best_matches(career, sec_ids, top=3, only=ids)
     up = PL.upsets(career, section, top=10 ** 6)
     out["upset"] = up[up.match_id.isin(ids)].head(1)
     # records broken: the record as it stood before this season, beaten during it (the new mark, and the old one)

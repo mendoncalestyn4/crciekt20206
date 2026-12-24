@@ -210,7 +210,7 @@ def test_every_rivalry_counted_again(two):
     for sec in ("ODIs", "Indian Premier League"):
         d, scale = RL.rivals(two, sec), chance_scale(two, sec)["scale"]
         m = two.matches[(two.matches.section == sec)].sort_values(["date", "match_id"])
-        elo, got = defaultdict(lambda: 1500.0), defaultdict(lambda: [0, 0, 0.0])
+        elo, got, met = defaultdict(lambda: 1500.0), defaultdict(lambda: [0, 0, 0.0]), defaultdict(int)
         for r in m.itertuples():                       # the ratings walked again from the start
             if r.result_type == "no result":
                 continue
@@ -221,17 +221,38 @@ def test_every_rivalry_counted_again(two):
                     k = got[(t, o)]
                     k[0] += 1; k[1] += r.winner == t; k[2] += q
             sa = 1.0 if r.winner == r.home else 0.0 if r.winner == r.away else 0.5
-            move = _elo_k(r) * (sa - 1 / (1 + 10 ** ((b - a) / 400)))
+            move = _elo_k(two, r, min(met[r.home], met[r.away])) * (sa - 1 / (1 + 10 ** ((b - a) / 400)))
             elo[r.home], elo[r.away] = a + move, b - move
+            met[r.home] += 1; met[r.away] += 1
         assert set(got) == set(d["rows"]) and len(got) > 15
         for k, (n, w, e, _) in d["rows"].items():
             assert (n, w) == tuple(got[k][:2]) and e == pytest.approx(got[k][2], abs=1e-6), k
         assert len(team_elo(two, sec)[0]) == len({t for t, _ in got})
 
 
-def _elo_k(r) -> float:
+def _elo_k(career, r, known: int) -> float:
+    """The points at stake in one match, by hand from the rule on the page (24 December): 20, or 32 in a knockout; a little over half of it for a
+    scrape or a match nobody won, up to double for a win by a street; and twice as many while a side is new, down to the usual over its
+    first matches (`known`: how many the newer of the two has played)."""
     from ccstats import rankings as R
-    return R.ELO_K_KNOCKOUT if r.knockout else R.ELO_K
+    from ccstats.matchstory import BALLS
+    from ccstats.stats import KIND
+    kind, size = KIND.get(r.format, "one"), 0.0
+    if r.winner:
+        if r.innings_win:
+            size = 2.0
+        elif r.margin_runs == r.margin_runs:                       # (a margin in runs)
+            size = r.margin_runs / R.SIZE_RUNS[kind]
+        elif r.margin_wickets == r.margin_wickets:                 # in wickets: with the balls left in white-ball cricket
+            quota = BALLS.get(r.format)
+            if kind != "multi" and quota and not r.rain:
+                last = career.innings[career.innings.match_id == r.match_id].sort_values("innings_no").iloc[-1]
+                size = r.margin_wickets / 10 + 4 * max(0, quota - last.balls) / quota
+            else:
+                size = r.margin_wickets / 6
+        size = min(2.0, max(0.0, size))
+    new = max(0.0, 1 - known / R.NEW_GAMES)
+    return (32.0 if r.knockout else 20.0) * (1 + R.BY_SIZE * (size - R.PLAIN)) * (1 + (R.NEW_TIMES - 1) * new)
 
 
 # --------------------------------------------------------------------------- the groups the pages show

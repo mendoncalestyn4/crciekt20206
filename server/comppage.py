@@ -12,6 +12,7 @@ from ccstats import ahead as AH
 from ccstats import odds as OD
 from ccstats import whatfor as WF
 from ccstats import players as PL
+from ccstats import points as PT
 from ccstats import rankings as R
 from ccstats import seasonal as SN
 from ccstats import tables as T
@@ -22,7 +23,7 @@ from ccstats.competitions import event_rank
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import counted, num, poss, series_score
+from ccstats.stats import counted, kind_of, num, poss, series_score
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
@@ -474,10 +475,8 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
             rows.append([label, x["player"], x["team"], f"{WF.did(does, x['runs'], x['wickets'], 'many', wkts='wkt')}"
                          f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
         t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
-        t["note"] = (f"Points: runs, plus each wicket worth this {poss(word)} runs per wicket ({a['rpw']:.1f}), so a wicket and "
-                     f"an average innings count the same, as for Player of the Series. Best batter: the most points from "
-                     f"runs; best bowler: the most from wickets; best all-rounder: the most in all with at least a quarter "
-                     f"from each. No fielding is counted.")
+        t["note"] = (f"Points, as for Player of the Series: {PT.rule(kind_of(career.matches[career.matches.match_id.isin(set(ids))]))}. Best batter: the most points with the "
+                     "bat; best bowler: the most with the ball; best all-rounder: the most in all with at least a quarter from each. No fielding is counted.")
         return t
     part("awards", awards)
 

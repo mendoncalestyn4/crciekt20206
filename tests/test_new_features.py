@@ -471,27 +471,26 @@ def test_match_report_says_who_won_the_series_after_the_last_match(season, caree
 
 
 def test_win_chance_engine(season, career):
+    from ccstats import winmodel as WM
     ids = Scope(sections=[IPL]).match_ids(season.matches)
-    st_ = WP.states(season, ids)
+    st_ = WM.points(season)
+    st_ = st_[st_.match_id.isin(set(ids))]
     m = season.matches[season.matches.match_id.isin(ids) & (season.matches.result_type != "no result")]
     assert st_.match_id.nunique() == len(m)
-    # every state starts each innings at 0 wickets, and leads add up: innings 2 starts at the first innings total
-    s2 = st_[(st_.innings_no == 2) & (st_.wickets == 0)].set_index("match_id").lead
+    # every state starts each innings at 0 wickets, and leads add up: innings 2 starts the first innings total behind (what a rain-cut chase was
+    # after comes from its margin instead)
+    s2 = st_[(st_.innings_no == 2) & (st_.wickets == 0) & ~st_.rain].set_index("match_id").lead
     first = season.innings[(season.innings.innings_no == 1)].set_index("match_id").runs
-    assert (s2 == first.loc[s2.index]).all()
+    assert (-s2 == first.loc[s2.index]).all()
     mid = m.match_id.iloc[5]
-    line = WP.match_line(season, mid, st_, "t20")
-    assert len(line) == len(st_[st_.match_id == mid])
-    ok = line.dropna(subset=["W"])
-    assert ((ok.W + ok.D + ok.L + ok["T"] - 100).abs() < 1e-6).all()
-    assert (ok.W > 0).all() and (ok.W < 100).all()  # small samples are pulled away from certainty
-    ch = WP.chase_chance(st_, "t20", 181, 60, 3)
-    assert abs(ch["win"] + ch["lose"] + ch["draw"] + ch["tie"] - 100) < 1e-6
+    line = WP.match_line(season, mid)
+    assert len(line) == len(st_[st_.match_id == mid]) and line.note.ne("").all()
+    assert ((line.W + line.D + line.L + line["T"] - 100).abs() < 1e-6).all()
+    on = line[line.wickets < 10]
+    assert (on.W > 0).all() and (on.W < 100).all()  # nothing is certain while the match is on
     tests = Scope(sections=["Tests"]).match_ids(career.matches)
     fl = WP.first_innings_lead(career, tests)
     assert fl.matches.sum() <= len(tests)
-    score, why = WP.match_rating(season, mid, line)
-    assert 0 <= score <= 10 and isinstance(why, list)
     assert WP.match_report(season, mid, line).endswith(".")
     o = WP.series_odds(0.5, 0.0, 1, 0, 2)
     assert abs(sum(o.values()) - 100) < 1e-9 and abs(o["A"] - 75) < 1e-9  # 1-0 up with 2 to play at 50/50

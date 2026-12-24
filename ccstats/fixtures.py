@@ -17,7 +17,7 @@ import pandas as pd
 
 from . import names as NM
 from .competitions import KNOWN
-from .stats import counted, ordinal, poss
+from .stats import FORMAT_GAME, counted, ordinal, poss
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
 INTL = {"Test", "ODI", "T20I"}
@@ -55,8 +55,7 @@ def month_label(month: str) -> str:
 
 
 def plural(fmt: str, n: int) -> str:
-    word = {"Test": "Test", "ODI": "ODI", "T20I": "T20I", "T20": "T20", "The Hundred": "Hundred game",
-            "List A": "one-day game", "First-class": "first-class game"}.get(fmt, fmt)
+    word = FORMAT_GAME.get(fmt, fmt)
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 

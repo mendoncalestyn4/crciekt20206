@@ -17,8 +17,13 @@ from .stats import KIND, bars_for
 # --------------------------------------------------------------------------- #
 
 
-def margin_class(r, kind: str) -> str:
-    """'thrashing' / 'comfortable' / 'scrape' for a result with a winner (format bars)."""
+LATE = {"t20": 6, "one": 15}      # balls left for a chase that went to the wire, whatever the wickets in hand ...
+EASY = 1.6                        # ... and how big one is for a thrashing: the wickets in hand over 10 and four times the share of the balls left
+
+
+def margin_class(r, kind: str, left: float | None = None, quota: float | None = None) -> str:
+    """'thrashing' / 'comfortable' / 'scrape' for a result with a winner (format bars). `left`, `quota`: the balls left in a white-ball chase and the
+    balls a side has: won off the last over with seven wickets in hand is a scrape, with ten overs to spare it's a thrashing (23 December)."""
     b = bars_for(kind)
     if r.innings_win:
         return "thrashing"
@@ -29,6 +34,9 @@ def margin_class(r, kind: str) -> str:
             return "scrape"
         return "comfortable"
     if pd.notna(r.margin_wickets):
+        if left is not None and quota:
+            return ("scrape" if r.margin_wickets <= 2 or left <= LATE.get(kind, 6) else
+                    "thrashing" if r.margin_wickets / 10 + 4 * left / quota >= EASY else "comfortable")
         if r.margin_wickets >= b["thrash_wkts"]:
             return "thrashing"
         if r.margin_wickets <= 2:
@@ -40,14 +48,17 @@ def margin_class(r, kind: str) -> str:
 def dominance(career, ids) -> pd.DataFrame:
     """One row per team: wins and defeats split into thrashings, comfortable and
     scrapes (by the format's bars), plus draws and ties."""
+    from .matchstory import BALLS
     m = career.matches[career.matches.match_id.isin(ids)]
+    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no").groupby("match_id").balls.last().to_dict()
     rows = []
     for r in m.itertuples():
         kind = KIND.get(r.format, "t20")
         winner = r.winner or (r.tiebreak_winner if r.result_type == "tie" else "")  # a drawn knockout is a draw
+        quota = BALLS.get(r.format) if kind != "multi" and not bool(getattr(r, "rain", False)) else None      # (a game cut by rain had balls of its own)
         for team in (r.home, r.away):
             if winner:
-                cls = margin_class(r, kind)
+                cls = margin_class(r, kind, max(quota - last.get(r.match_id, 0), 0) if quota else None, quota)
                 rows.append((team, ("won_" if winner == team else "lost_") + cls))
             elif r.result_type == "draw":
                 rows.append((team, "drawn"))
@@ -189,9 +200,14 @@ def clutch(career, ids, min_innings: int = 3) -> tuple[pd.DataFrame, pd.DataFram
 # --------------------------------------------------------------------------- #
 
 
+PAIR_STANDS = {"multi": 30, "one": 120, "t20": 120}       # usual stands added to a pair's own: how much of a pair's lead their next stands keep
+#                                                              (tried on the pairs of the owner's save, one half of their stands against the other)
+
+
 def chemistry(career, ids, team: str = "", min_stands: int = 3) -> pd.DataFrame:
     """Named pairs: their average stand against what the average pair makes for the
-    same wickets here (so openers are compared with opening stands)."""
+    same wickets here (so openers are compared with opening stands); `chemistry` is what to expect of them, in %: a short record together is
+    mostly luck, so usual stands are added to it (PAIR_STANDS). The most first."""
     from . import partnerships as P
     s = P.stands(career, ids)
     # (each stand against the usual for that wicket in its own competition)
@@ -199,12 +215,13 @@ def chemistry(career, ids, team: str = "", min_stands: int = 3) -> pd.DataFrame:
     k = s[s.known]
     if team:
         k = k[k.team == team]
-    k = k.assign(pair=[" & ".join(sorted([a, b])) for a, b in zip(k.batter1, k.batter2)])
+    k = k.assign(pair=[" & ".join(sorted([a, b])) for a, b in zip(k.batter1, k.batter2)],
+                 few=k.match_id.map(career.matches.set_index("match_id").format).map(KIND).map(PAIR_STANDS).fillna(PAIR_STANDS["one"]))
     g = k.groupby(["pair", "team"]).agg(stands=("runs", "size"), average=("runs", "mean"), expected=("expected", "mean"),
-                                        best=("runs", "max")).reset_index()
+                                        best=("runs", "max"), few=("few", "mean")).reset_index()
     g = g[g.stands >= min_stands]
-    g["chemistry"] = (g.average / g.expected.replace(0, np.nan) - 1) * 100
-    return g.sort_values("chemistry", ascending=False).reset_index(drop=True)
+    g["chemistry"] = (g.average / g.expected.replace(0, np.nan) - 1) * 100 * g.stands / (g.stands + g.few)
+    return g.drop(columns="few").sort_values(["chemistry", "stands", "pair"], ascending=[False, False, True]).reset_index(drop=True)
 
 
 def sr_pressure(career, ids, min_innings: int = 3) -> pd.DataFrame:
@@ -248,18 +265,23 @@ def sr_pressure(career, ids, min_innings: int = 3) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
+HOME_GAMES = 15          # usual home games added to a side's own before it's called strong (or weak) at home
+
+
 def fortress(career, ids) -> pd.DataFrame:
-    """Each team's home record against the average home side here."""
+    """Each team's home record against the average home side here: `vs`, in points, settled (HOME_GAMES usual home games added, so three wins from
+    three aren't a fortress). The strongest first."""
     g = TP.games(career, ids)
     home = g[g.venue == "home"]
     avg = TP.record(home)["win_pct"]
     rows = []
     for team, x in home.groupby("team"):
         rec = TP.record(x)
-        rows.append(dict(team=team, **rec, vs=rec["win_pct"] - avg if np.isfinite(rec["win_pct"]) else np.nan))
+        n = rec["decided"]
+        rows.append(dict(team=team, **rec, vs=(rec["win_pct"] - avg) * n / (n + HOME_GAMES) if np.isfinite(rec["win_pct"]) else np.nan))
     d = pd.DataFrame(rows, columns=["team", "played", "won", "lost", "drawn", "tied", "no_result", "win_pct", "decided", "vs"])
     d.attrs["average"] = avg
-    return d.sort_values("win_pct", ascending=False).reset_index(drop=True)
+    return d.sort_values(["vs", "played", "team"], ascending=[False, False, True], na_position="last").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #

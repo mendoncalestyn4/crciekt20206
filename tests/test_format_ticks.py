@@ -92,10 +92,14 @@ def test_one_block_per_format_where_it_only_means_one_format(career):
         if not x["batting"]:
             continue
         assert x["one_length"] is False
-        for k in PP.EACH_ALWAYS_BAT + PP.EACH_LENGTH_BAT:
+        for k in PP.EACH_LENGTH_BAT:
             assert x["batting"][k] is None and k in x["batting"]["each"], k
             assert {e["section"] for e in x["batting"]["each"][k]} <= set(pick)
-        assert x["story"]["rank"] is None and len(x["story"]["each"]["rank"]) >= 1
+        # the charts the owner picked on 23 December are one for all that's ticked, each format against its own usual
+        for k in ("positions", "came_in", "runs_from", "convert", "seasons", "how_out", "against"):
+            assert x["batting"][k] and k not in x["batting"]["each"], k
+        assert x["story"]["look"]["rank"] and x["story"]["look"]["several"]
+        assert x["story"]["compare"] is None and len(x["story"]["each"]["compare"]) >= 1
         assert {e["section"] for e in x["each"]["profile"]} <= set(pick)
         return
     pytest.skip("no player with two formats of different lengths")
@@ -175,23 +179,25 @@ def test_team_record_counted_together(career, i):
     assert int(kp(both, "Played")) == sum(int(kp(p, "Played")) for p in one)
     assert both["ticked"] == [s for s in TPG.in_order(career.matches, two)] and " + " in both["name"]
     assert not both["body"]["missing"]
-    # against the average team: each competition's own average team, weighted by the team's games in it
-    row = next(r for r in both["body"]["vs_average"]["rows"] if r["label"] == "Win %")
-    ids = {s: career.matches[career.matches.section == s].match_id for s in two}
-    tabs = {s: TPG.A.team_table(career, ids[s]) for s in two}
-    w = {s: int(tabs[s].set_index("team").loc[team].played) if team in set(tabs[s].team) else 0 for s in two}
-    ref = sum(tabs[s].win_pct.mean() * w[s] for s in two) / sum(w.values())
-    me = TPG.A.team_table(career, pd.Index(pd.concat(ids.values()))).set_index("team").loc[team].win_pct
-    assert row["value"] == pytest.approx((me - ref) / abs(ref) * 100, abs=0.01)
+    # against the average team: each competition's own average team, both added up by what the figure is out of there (so a side
+    # as good as the average one in every format reads level however its games are split: tests/test_team_charts.py)
+    tabs = {s: TPG.A.team_table(career, career.matches[career.matches.section == s].match_id) for s in two}
+    rows = {r["id"]: r for r in both["body"]["vs_average"]["rows"]}
+    for col, out_of, sign in (("win_pct", "played", 1), ("rpw_for", "lost_wkts", 1), ("rr_against", "bowled", -1), ("wkts_per_match", "played", 1)):
+        at = {s: t.set_index("team").loc[team] for s, t in tabs.items() if team in set(t.team) and np.isfinite(t.set_index("team").loc[team][col])}
+        n = sum(x[out_of] for x in at.values())
+        me = sum(x[col] * x[out_of] for x in at.values()) / n
+        ref = sum(tabs[s][col].mean() * x[out_of] for s, x in at.items()) / n
+        assert rows[col]["pct"] == pytest.approx(sign * (me - ref) / ref * 100, abs=0.01), col
     for tab in TPG.TABS[1:]:
         assert not (TPG.page(career, "|".join(two), "", team, "all", tab)["body"] or {}).get("missing"), tab
 
 
-def test_team_v_team_runs_above_average_each_formats_own(career):
-    """Formats ticked together: each batter's runs above average is the sum of each format's own, for every team in two
-    competitions (in a fixed order: it used to be one team picked at random). Against anyone, a side's numbers don't
-    depend on the other side, so each format's part is read from that format's page against an opponent who played
-    in it (the side picked may not have)."""
+def test_team_v_team_what_each_player_added_each_formats_own(career):
+    """Formats ticked together: what each player added with the bat and saved with the ball is the sum of each format's own,
+    for every team in two competitions (in a fixed order: it used to be one team picked at random). Against anyone, a side's
+    numbers don't depend on the other side, so each format's part is read from that format's page against an opponent who
+    played in it (the side picked may not have)."""
     m = career.matches
     checked = 0
     for team in sorted(set(m.home) | set(m.away)):
@@ -202,7 +208,8 @@ def test_team_v_team_runs_above_average_each_formats_own(career):
         both = TV.page(career, "|".join(two), "", team, "", "any", "", [team])
         if both["none"]:
             continue
-        got = {(r["team"], r["player"]): r["value"] for r in both["body"]["above"]["rows"]}
+        both_ways = lambda r: np.array([r["bat"] or 0.0, r["ball"] or 0.0])   # noqa: E731
+        got = {(r["team"], r["player"]): both_ways(r) for r in both["body"]["added"]["together"]}
         each: dict = {}
         for side, other in ((team, both["b"]), (both["b"], team)):
             for s in two:
@@ -211,9 +218,9 @@ def test_team_v_team_runs_above_average_each_formats_own(career):
                     p = TV.page(career, s, "", side, opp, "any", "", [side])
                     if not p["none"]:
                         break
-                for r in ((p.get("body") or {}).get("above") or {}).get("rows", []) if not p["none"] else []:
+                for r in ((p.get("body") or {}).get("added") or {}).get("together", []) if not p["none"] else []:
                     if r["team"] == side:
-                        each[(side, r["player"])] = each.get((side, r["player"]), 0) + r["value"]
+                        each[(side, r["player"])] = each.get((side, r["player"]), 0) + both_ways(r)
         assert set(got) == set(each), (team, set(got) ^ set(each))
         for k in got:
             assert got[k] == pytest.approx(each[k], abs=0.05), (team, k)

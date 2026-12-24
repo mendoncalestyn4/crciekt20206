@@ -72,6 +72,10 @@ PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bet
          "/teams/planner?tab=XI lab&section=ODIs", "/teams/preview?tab=Head to head&section=ODIs", "/teams/preview?tab=Side by side&section=ODIs",
          "/teams/India?tab=Overview&section=ODIs|T20Is", "/teams/India?tab=Opponents and stages&section=ODIs", "/teams/India?tab=Season&section=ODIs",
          "/teams/India?tab=Series and Tests", "/teams/India?tab=Squad&section=ODIs", "/teams/India?tab=Results",
+         # (24 December: the owner's picked charts: the two up-close tabs, and the pages whose charts change with several formats ticked)
+         "/insights?tab=A side up close&section=ODIs", "/insights?tab=A side up close&section=ODIs|T20Is", "/insights?tab=A player up close&section=ODIs", "/insights?tab=A player up close&section=ODIs|T20Is",
+         "/insights?section=ODIs|T20Is", "/insights?tab=Home advantage&section=ODIs", "/insights?tab=Season by season&section=ODIs|T20Is", "/insights/analytics?section=ODIs|T20Is",
+         "/insights/analytics?tab=What wins games&section=ODIs|T20Is", "/leaders?section=ODIs|T20Is", "/leaders/records?section=Indian Premier League", "/players/stories?tab=Under pressure&section=ODIs|T20Is",
          "/no-such-page"]
 
 

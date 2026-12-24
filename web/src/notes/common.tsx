@@ -11,7 +11,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   "Balls/out": "balls faced per dismissal", "Bdry runs %": "the share of runs scored in 4s and 6s",
   "Runs above avg": "runs above what the average batter here would have made off the same balls (in multi-day cricket, for the same times out)",
   "Runs saved": "runs kept below the average bowler here (and wickets taken above the usual, each worth 8 runs in T20 and 14 in one-day cricket)",
-  "Rank %": "where they rank, as a percentage: 100 is the best", "Impact": "match impact: runs and wickets, each measured against the competition's usual",
+  "Rank %": "where they rank, as a percentage: 100 is the best", "Impact": "match impact, by one rule in every format: a run 1, a fifty 10 more and a hundred another 10; a wicket 16, four or more in an innings 20 more; and the pace of it in white-ball cricket",
   "50+": "scores of 50 or more", "100+": "scores of 100 or more",
   "W–L": "won–lost", "Won–drawn–lost": "won–drawn–lost", "Pts/game": "points per game", "RR for": "runs scored per over",
   "RR against": "runs conceded per over", "v average": "against the average here (+ better)", "Runs v average": "runs against the average here",
@@ -70,17 +70,19 @@ export function chartNote(x: { is_?: string; shows?: ReactNode; best?: string; b
   </>;
 }
 
+/** What a match is worth in points, one rule for every page (ccstats/points.py). */
+export const POINTS = "a run is 1, a fifty 10 more and a hundred another 10; a wicket is 16, four or more in an innings 20 more; in white-ball cricket half the runs above the usual pace and the runs saved against the usual economy count too, over several days a quarter of the runs saved";
+
 /** How a game's excitement rating out of 10 is made (ccstats/excitement.py): the Records, Matches and Season pages. */
-export const EXCITEMENT = <>The excitement rating, out of 10, is worked out within each competition from the whole match: the finish up to 5
-  (a tie, a 1-run or last-ball win 5, a tie and a super over 6½; a chase counts the wickets and balls it had left, whichever was tighter, and a
-  win by wickets counts by what was still needed when the last wicket fell: the last pair making 12 in a T20, 20 in a one-day game or 30 in a
-  Test is the full finish; a draw with the last pair holding on up to 5), twists and turns up to 2 (how far the win chance swung, wicket by
-  wicket, all match, and how often the favourite changed), a comeback up to 1½ (how far behind the winners were at their worst), the stakes
-  up to 1 (a final or series decider 1; a semi-final, qualifier or eliminator 0.7; a league or group game near the end between two sides in the
-  race to go through, or for the title, 0.7, from the points table before it; levelling a series or another knockout 0.5), big moments up to ½ (a
-  hundred, a big haul, both sides scoring big, a big chase) and a shock result up to ½ (the winners' chance before the game from the team
-  ratings, weighed for the competition: under 35% a shock, 15% or less the full ½). The rating stops at 10. A game shortened by rain is
-  judged on its margin only.</>;
+export const EXCITEMENT = <>The excitement rating, out of 10, comes from the whole match, and each match is ranked within its competition. Every match starts at 1.
+  Its drama can add 9 more, from three things, and any one of them can carry a match most of the way: the finish (how tight it was at the end: a tie, a win by
+  a run or two, the last pair in, the last ball, a draw with the last pair holding on), twists and turns (how far the win chance moved in all, wicket by
+  wicket, and how often there was a new favourite) and a comeback (how small the winners' chance once was, or a win after following on). On top come the
+  stakes, up to 1 (a final or series decider 1; a semi-final, qualifier or eliminator 0.7; a league or group game near the end between two sides in the race
+  to go through, or for the title, 0.7, from the points table before it; levelling a series or another knockout 0.5), big moments, up to ½ (a hundred, a big
+  haul, both sides scoring big, a big chase), and a shock result, up to ½ (the winners' chance before the game from the team ratings, weighed for the
+  competition: under 35% a shock, 15% or less the full ½). What goes past 9 counts a little less and nothing is over 10. A usual match gets 4 or 5. A game
+  shortened by rain is judged on its margin only.</>;
 
 /** How a report card's grades are given (ccstats/myteam.report_card): My team and Season review. */
 export const GRADES = <><b>Results</b>: A 70% or more of games with a result won, B 55%, C 45%, D 30%, E less. <b>Batting</b>: runs per

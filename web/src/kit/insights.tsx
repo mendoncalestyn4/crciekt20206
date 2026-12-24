@@ -1,6 +1,6 @@
 // Insights (stage 3): home wins against away wins in every competition, and one measure of scoring season by season.
 import { useMemo } from "react";
-import type { ArcChart, CompareChart, HomeRow, Quad, QuadPoint, SeasonChart } from "../api";
+import type { ArcChart, HomeRow, Quad, QuadPoint } from "../api";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
@@ -40,31 +40,6 @@ export function HomeBars({ rows }: { rows: HomeRow[] }) {
     };
   }, [t, rows]);
   return <EChart option={option} height={Math.max(220, 44 * rows.length + 80)} label="Home wins against away wins" />;
-}
-
-/** One measure in each season: a line through the seasons, each point labelled; hover for how many matches. Several
- *  competitions together: against the usual, dashed at 100, so the line starts near it instead of at nought. */
-export function SeasonLine({ c }: { c: SeasonChart }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t);
-    const vs = [...c.points.map((p) => p.v), c.usual ?? 0], lo = Math.floor((Math.min(...vs) - 3) / 5) * 5, hi = Math.ceil((Math.max(...vs) + 4) / 5) * 5;
-    return {
-      grid: { left: 52, right: c.usual ? 58 : 20, top: 28, bottom: 40 },      // (the usual line is named beyond its end, clear of the points)
-      xAxis: { type: "category", data: c.points.map((p) => p.season), name: "Season", nameLocation: "middle", nameGap: 28, ...L.AX,
-        nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) } },
-      yAxis: { type: "value", ...(c.usual ? { min: lo, max: hi } : { min: 0, boundaryGap: [0, "22%"] }), ...L.AX },   // room above the highest point for its label
-      tooltip: { ...L.TT, trigger: "item", formatter: (p: { dataIndex: number }) => { const x = c.points[p.dataIndex];
-        return x ? `${x.season}: ${x.text}<br/>${x.matches} match${x.matches === 1 ? "" : "es"}` : ""; } },
-      series: [{ type: "line", symbol: "circle", symbolSize: 9, lineStyle: { width: 2.5, color: t.blue }, itemStyle: { color: t.blue },
-        data: c.points.map((p) => p.v),
-        label: { show: true, position: "top", ...L.VAL(12), color: t.ink, formatter: (p: { dataIndex: number }) => c.points[p.dataIndex]?.text ?? "" },
-        ...(c.usual ? { markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: t.dim }, label: { show: true, formatter: "usual", position: "end", color: t.dim, fontFamily: "Inter", fontSize: ts(11) },
-          data: [{ yAxis: c.usual }] } } : {}) }],
-    };
-  }, [t, c]);
-  if (!c.points.length) return <div className="empty">No figures yet.</div>;
-  return <EChart option={option} height={250} label={c.label} />;
 }
 
 /** Every player as a dot, split into four by the average lines (dashed): the best corner's dots blue, the rest grey,
@@ -108,52 +83,6 @@ export function Quadrant({ q }: { q: Quad }) {
 
 /** The colours of the players compared, in the order picked (the first is always blue). */
 export const pickColours = (t: ReturnType<typeof useTheme>) => [t.blue, t.led, t.win, t.violet];
-
-/** One stat for the players compared: a bar each in their own colour, the competition's average dashed. */
-export function CompareBars({ c, order }: { c: CompareChart; order: string[] }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t), pal = pickColours(t);
-    return {
-      grid: { left: 6, right: 70, top: c.reference != null ? 22 : 6, bottom: 6, containLabel: true },
-      xAxis: { type: "value", show: false, scale: false },
-      yAxis: { type: "category", inverse: true, data: c.rows.map((r) => r.player), axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15), margin: 10 } },
-      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = c.rows[p.dataIndex]; return r ? `${r.player}: ${r.text}` : ""; } },
-      series: [{ type: "bar", barWidth: "56%",
-        data: c.rows.map((r) => ({ value: r.value, name: r.player, itemStyle: { color: pal[order.indexOf(r.player) % 4] ?? t.blue } })),
-        label: { show: true, position: "right", ...L.VAL(14), color: t.ink, formatter: (p: { dataIndex: number }) => c.rows[p.dataIndex]?.text ?? "" },
-        ...(c.reference != null ? { markLine: { silent: true, symbol: "none", lineStyle: { color: t.dim, type: "dashed", width: 1.4 },
-          label: { formatter: `average ${c.reference.toFixed(Math.max(c.dec, 1))}`, color: t.dim, fontFamily: "Inter", fontSize: ts(10), position: "end" },
-          data: [{ xAxis: c.reference }] } } : {}) }],
-    };
-  }, [t, c, order]);
-  return <EChart option={option} height={60 + c.rows.length * 40} label={c.label} />;
-}
-
-/** Each player's running total after every innings, a line each in their colour, named at its end. */
-export function CareerCurves({ series, what, order }: { series: { player: string; points: number[] }[]; what: string; order: string[] }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t), pal = pickColours(t);
-    const ax = (name: string, gap: number, extra: object) => ({ type: "value", name, nameLocation: "middle", nameGap: gap, ...L.AX,
-      nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, ...extra });
-    return {
-      grid: { left: 14, right: 110, top: 34, bottom: 24, containLabel: true },
-      // the totals' name above their axis (never against its numbers, however wide they get)
-      xAxis: ax("Innings played", 30, { minInterval: 1 }),
-      yAxis: { ...ax(`Total ${what}`, 12, { minInterval: 1 }), nameLocation: "end", nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11), align: "left" } },
-      tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesName: string; value: [number, number] }) => `<b>${p.seriesName}</b><br/>after innings ${p.value[0]}: ${p.value[1]} ${what}` },
-      series: series.map((s) => { const col = pal[order.indexOf(s.player) % 4] ?? t.blue;
-        return { name: s.player, type: "line", symbol: "circle", symbolSize: 5, showSymbol: s.points.length < 40,
-          lineStyle: { width: 2.5, color: col }, itemStyle: { color: col }, data: s.points.map((v, i) => [i + 1, v]),
-          endLabel: { show: true, formatter: s.player, color: col, fontFamily: "Inter", fontSize: ts(12) },
-          labelLayout: { moveOverlap: "shiftY" } }; }),   // two lines ending together keep their names apart
-    };
-  }, [t, series, what, order]);
-  if (!series.some((s) => s.points.length)) return <div className="empty">No innings yet.</div>;
-  return <EChart option={option} height={380} label={`Total ${what} after each innings`} />;
-}
 
 /** Career arc (stage 5): the usual change since a player's 1st season here, one line for new players and one for those
  *  already playing when the career began; a dashed line at 0 (no change), each point labelled; hover for how many

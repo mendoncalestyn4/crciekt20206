@@ -8,8 +8,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import points as PT
 from .players import innings, kind_of_ids, spells
-from .stats import KIND, fielding_credits, series_score
+from .stats import KIND, series_score
 
 # --------------------------------------------------------------------------- #
 # 89 · danger zones
@@ -165,43 +166,16 @@ def rank_by_season(career, section: str, player: str) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
-FIFTY_BONUS, HUNDRED_BONUS = 15, 10  # T20 match impact, in runs
-
-
 def match_impact(career, ids) -> pd.DataFrame:
-    """One number per player per match.  Batting: runs, and in white-ball cricket
-    half the runs above (or below) what the section's strike rate would have made
-    off the same balls.  Bowling: wickets worth the section's runs per wicket, plus
-    in white-ball cricket the runs kept below the section's economy.  Fielding: a
-    catch or stumping is a quarter of a wicket.  In T20 the fifty is the big score: reaching 50 is worth
-    FIFTY_BONUS more, and a hundred a smaller HUNDRED_BONUS on top (it's rare, so it doesn't swamp the rest)."""
-    kind = kind_of_ids(career, ids)
+    """One number per player per match, by the site's one points rule (points.py): bat, bowl and impact (both together), with runs, wickets, conceded,
+    the date, the opponent and whether they won. The usual pace is each match's own competition's."""
     m = career.matches[career.matches.match_id.isin(ids)]
-    inn_all = career.innings[career.innings.match_id.isin(ids)]
-    rpw = inn_all.runs.sum() / max(inn_all.wickets.sum(), 1)
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
-    f = fielding_credits(career, ids)   # none on the new site (no fielding anywhere)
-    sr = b.runs.sum() / max(b.balls.sum(), 1)
-    econ = w.runs.sum() / max(w.balls.sum(), 1)
-    white = kind != "multi"
-    bonus = ((b.runs >= 50) * FIFTY_BONUS + (b.runs >= 100) * HUNDRED_BONUS) if kind == "t20" else 0
-    bat = b.assign(pts=b.runs + ((b.runs - b.balls * sr) * 0.5 if white else 0) + bonus) \
-        .groupby(["match_id", "team", "player"]).agg(bat=("pts", "sum"), runs=("runs", "sum")).reset_index()
-    bowl = w.assign(pts=w.wickets * rpw + ((w.balls * econ - w.runs) if white else 0)) \
-        .groupby(["match_id", "team", "player"]).agg(bowl=("pts", "sum"), wickets=("wickets", "sum"),
-                                                     conceded=("runs", "sum")).reset_index()
-    fld = f.groupby(["match_id", "team", "player"]).size().rename("dismissals").reset_index()
-    fld["field"] = fld.dismissals * rpw * 0.25
-    d = bat.merge(bowl, on=["match_id", "team", "player"], how="outer").merge(fld, on=["match_id", "team", "player"],
-                                                                             how="outer")
-    d = d.fillna({"bat": 0.0, "bowl": 0.0, "field": 0.0, "runs": 0, "wickets": 0, "conceded": 0, "dismissals": 0})
-    d["impact"] = d.bat + d.bowl + d.field
+    d = PT.by_match(career, m.match_id).rename(columns=dict(points="impact"))
     d = d.merge(m[["match_id", "date", "home", "away", "winner"]], on="match_id")
     d["opponent"] = np.where(d.team == d.home, d.away, d.home)
     d["won"] = d.winner == d.team
-    d.attrs.update(rpw=rpw, kind=kind)
-    return d.sort_values(["date", "match_id"]).reset_index(drop=True)
+    d.attrs.update(kind=kind_of_ids(career, ids))
+    return d.sort_values(["date", "match_id"], kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -519,11 +493,12 @@ def all_formats(career, player: str) -> pd.DataFrame:
 def pick_best(d: pd.DataFrame) -> pd.DataFrame:
     """`best`: the format with the highest score among those with BEST_FROM matches or more, when there are any (16
     December: 3 tour matches at +136% were "best" over 159 Tests); a player with none that long is judged on the
-    short ones."""
+    short ones. A lead is settled first (BEST_FROM usual matches added: 11 good ones don't beat 150 nearly as good)."""
     if len(d) and d.score.notna().any():
         long_ = d[d.matches >= BEST_FROM]
         pool = long_ if long_.score.notna().any() else d
-        d["best"] = d.index.isin(pool.index[pool.score == pool.score.max()])
+        sure = pool.score.where(pool.score < 0, pool.score * pool.matches / (pool.matches + BEST_FROM))
+        d["best"] = d.index.isin(pool.index[sure == sure.max()])
     else:
         d["best"] = False
     return d

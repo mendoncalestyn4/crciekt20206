@@ -19,9 +19,10 @@ from . import moments as MO
 from . import patterns as PT
 from . import realluck as RL
 from . import teamdeep as TD
+from . import walkin as WK
 from .stats import KIND, bars_for
 
-BAT = ("first", "venue", "outcome", "strength", "opposition", "position", "situation", "host", "slot", "bounce", "starters", "settling", "halves", "clutch", "hundred")
+BAT = ("first", "venue", "outcome", "strength", "opposition", "position", "situation", "quarter", "host", "slot", "bounce", "starters", "settling", "halves", "clutch", "hundred")
 BOWL = ("first", "opposition", "host", "slot", "clutch")        # by innings, on economy or average
 BOWL_MATCH = ("bounce", "starters", "settling", "halves")       # by match, on average
 # judged beyond what it does to everybody: a weak attack, a place in the order ...
@@ -80,6 +81,7 @@ def _rows(career, section: str) -> dict:
                      strength=A.opposition_strength(d, strength) if len(d) else None)
         out[side] = d
     out["bat"]["situation"] = situation_of(out["bat"], kind)
+    out["bat"]["quarter"] = WK.named(career, out["bat"].assign(section=section))
     inn, bm = PT.tag(career, ids)
     if len(inn):
         out["bat"] = out["bat"].merge(_flags(inn)[["match_id", "innings_no", "player", "bounce", "starters", "settling", "halves"]], on=["match_id", "innings_no", "player"], how="left")

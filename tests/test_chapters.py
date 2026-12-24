@@ -48,7 +48,7 @@ def test_a_draw_counts_half_over_several_days():
 
 
 def _match(lines, inns, stands, bat, bowl, row, kind="t20", swing=""):
-    line = pd.DataFrame(lines, columns=["label", "innings_no", "wickets", "score", "W"]).assign(D=0.0, L=0.0, T=0.0, n=20.0)
+    line = pd.DataFrame(lines, columns=["label", "innings_no", "wickets", "score", "W"]).assign(D=0.0, L=0.0, T=0.0, note="")
     line.attrs.update(team1="Alpha", team2="Beta", outcome="W" if row["winner"] == "Alpha" else "L")
     points = W.line_points(line, row["result"], kind == "multi")
     return C.chapters(points, line, pd.DataFrame(inns), pd.DataFrame(stands), pd.DataFrame(bat), pd.DataFrame(bowl), SimpleNamespace(**row), kind, swing)
@@ -86,9 +86,9 @@ def test_every_real_match_makes_sense(which, request):
     c = request.getfixturevalue(which)
     m, told = c.matches, 0
     for sec, g in m.groupby("section"):
-        st, kind = W.states(c, g.match_id), W.kind_of_ids(c, g.match_id)
+        kind = W.kind_of_ids(c, g.match_id)
         for row in g.itertuples():
-            line = W.match_line(c, row.match_id, st, kind)
+            line = W.match_line(c, row.match_id)
             if len(line) <= 1:
                 continue
             pts = W.line_points(line, row.result, kind == "multi")

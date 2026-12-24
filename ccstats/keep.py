@@ -564,6 +564,28 @@ def by_matches(career, kind: str, ids, make, code: tuple[str, ...], extra=()):
 
 
 
+LESSONS_FROM, LESSONS_STEP = 100, 1.1
+
+
+def lessons(career) -> frozenset:
+    """The matches that whatever is learnt from the whole career (the win chance's shapes, how sharply wickets and time decide a last innings) is learnt
+    from: the oldest 100, 110, 121, 133 ... of them, the longest such row the career fills (under 100: every one). So the lessons are the same until the
+    career has grown by a tenth, and one new match changes the numbers of its own competition only, not every match's ever played; and the same career
+    always learns the same, however it was put together."""
+    def make():
+        m = career.matches[["match_id", "date"]].sort_values(["date", "match_id"])
+        n, step = len(m), LESSONS_FROM
+        while int(step * LESSONS_STEP) <= n:
+            step = int(step * LESSONS_STEP)
+        return frozenset(m.match_id.head(step) if n > LESSONS_FROM else m.match_id)
+    return on_career(career, ("lessons",), make)
+
+
+def lessons_print(career) -> str:
+    """The lessons' exact contents, as part of the key of what rests on them."""
+    return on_career(career, ("lessons_print",), lambda: part_key(career, "lessons", lessons(career), ()))
+
+
 def _shared(key: str, make):
     """`make()` kept under `key` in memory and in its own file on disk, shared live with the helpers on the other
     cores: read back if any worker has it; waited for if another worker is on it (a claim); else worked out here."""

@@ -6,7 +6,7 @@ import { get, type SeasonPage } from "../api";
 import { Drop, Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { f0, ord, plural } from "../format";
 import { MonthGrid } from "../kit/calendar";
-import { TugOfWar } from "../kit/charts";
+import { MonthCard, SeasonBar, SeriesScenes } from "../kit/seasonlook";
 import { Grid, WordIn } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -68,7 +68,7 @@ export function Season() {
                 ? <Pick label="Season" value={cal.season} options={cal.seasons.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ season: v })} />
                 : <Pick label="Month" value={cal.month} options={cal.months.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ month: v })} />}
             </div>
-            {cal.view === "season" ? <div className="cms" data-chart>{cal.grid.map((mo) => <MonthGrid key={mo.key} mo={mo} keep={keep} today={cal.today} />)}</div>
+            {cal.view === "season" ? <div data-chart>{cal.bar && <SeasonBar bar={cal.bar} team={d.team} />}<div className="mcs">{cal.grid.map((mo) => <MonthCard key={mo.key} mo={mo} keep={keep} today={cal.today} all={cal.bar?.won == null} />)}</div></div>
               : cal.grid[0] && <div data-chart><MonthGrid mo={cal.grid[0]} big keep={keep} today={cal.today} /></div>}
             {cal.caption && <div className="note">{cal.caption}</div>}
             {cal.best && <Explain {...three(cal)} />}
@@ -77,10 +77,9 @@ export function Season() {
             {sr.live && <Tile span={12} title="Still going · each side's chance of winning the series"><Grid t={sr.live} />
               {sr.live.momentum?.map((x) => <div key={x} className="plain" style={{ marginTop: 6 }}><T>{x}</T></div>)}
               {sr.live.note && <div className="note">{sr.live.note}</div>}</Tile>}
-            {(sr.tugs ?? []).map((tg) => <Tile key={tg.id} span={6} title={`${tg.section} · ${tg.team} v ${tg.opp}`}
-              right={tg.story.complete ? "finished" : "under way"}>
-              <TugOfWar matches={tg.matches} progress={tg.progress} team={tg.team ?? ""} opp={tg.opp} height={280} />
-              <div className="note">Above the line {tg.team} lead, below it {tg.opp} do. <T>{tg.title}</T></div>
+            {(sr.tugs ?? []).map((tg) => <Tile key={tg.id} span={12} title={`${tg.section} · ${tg.team} v ${tg.opp}`} right={tg.story.complete ? "finished" : "under way"}
+              note={<p>A panel for every match of the series, the winner's colour on it: both scores, who won and by how much, the player of the match and what they did, and the series score after it. Click a panel for its scorecard.</p>}>
+              <SeriesScenes s={tg} team={tg.team ?? ""} keep={keep} /><div className="plain"><T>{tg.title}</T></div>
               {tg.lines && <Explain {...tg.lines} />}</Tile>)}
             <Tile span={12} title="Finished series · newest first">
               {sr.done ? <Grid t={sr.done} /> : <div className="plain">None finished yet.</div>}

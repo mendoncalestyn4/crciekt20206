@@ -17,7 +17,7 @@ from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import as_word, counted, ordinal, poss
+from ccstats.stats import KIND, as_word, counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -104,12 +104,13 @@ def finder(career, section: str = "", team: str = "", mine: list[str] | None = N
 def ratings(career, section: str) -> pd.DataFrame:
     """Every match's excitement rating in a section (kept: a few seconds for a big section)."""
     ids = career.matches[career.matches.section == section].match_id
-    # kept under the section's own matches (new matches elsewhere never rate it again), on disk too, across updates that
-    # don't change how the rating is worked out
+    # kept under the section's own matches and the ones the win chance is learnt from (new matches elsewhere never rate it again until the career has grown
+    # by a tenth: keep.lessons), on disk too, across updates that don't change how the rating is worked out
     from ccstats import keep as KEEP
     return kept(career, ("excitement", section),
                 lambda: KEEP.by_matches(career, "excitement", ids, lambda: X.rate(career, ids),
-                                        ("ccstats.excitement", "ccstats.competitions"), extra=(section,)))
+                                        ("ccstats.excitement", "ccstats.competitions"),
+                                        extra=(section, KEEP.lessons_print(career), X.weighing(career, section) if len(ids) else 1.0)))
 
 
 def all_ratings(career) -> pd.DataFrame:
@@ -168,8 +169,6 @@ def _rain(r) -> str:
 def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) -> dict | None:
     if len(line) <= 1:
         return None
-    if not line.W.notna().any():
-        return dict(none=f"Win chance through the match: not enough other {as_word(row.section)} games yet to compare this one with.")
     multi = kind == "multi"
     t1, t2 = line.attrs["team1"], line.attrs["team2"]
     pts = W.line_points(line, row.result, multi)
@@ -179,6 +178,8 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
              f"{sw['after']:.0f}%." if sw else "")
     if low:
         shows += f" The winner's lowest point was {low[0]:.0f}% at {W.point_words(low[1])}."
+    if line.attrs.get("rain"):
+        shows += " This game was cut by rain and the card doesn't say how many overs the chase had, so its chances are rough."
     return dict(team1=t1, team2=t2, multi=multi, starts=starts,
                 points=[SG.clean(dict(label=p.label, W=p.W, D=(p.D + (p.T if pd.notna(p.T) else 0)) if multi else p.D,
                                       L=p.L, note=p.note, v=v, at=at))
@@ -186,16 +187,15 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
                 # the match in chapters (the owner's pick of 22 December: the tug of war and the chapters in one chart)
                 chapters=[SG.clean(c) for c in CH.chapters(pts, line, inns, PT.stands(career, [row.match_id]), bat, bowl, row, kind,
                                                            sw["at"] if sw else "")] if inns is not None else [],
-                shows=shows or "Not enough similar games yet.",
+                shows=shows,
                 is_=(f"{poss(t1)} chance of winning" + (" (a draw counting as half a win)" if multi else "") + " at the start of each "
-                     "innings and after every wicket, from how similar games ended, cut into the match's chapters."),
+                     "innings and after every wicket, by the runs, the wickets in hand and " + ("the overs left" if multi else "the target") + ", cut into the match's chapters."),
                 best_label="Biggest swing",
-                best=(f"{sw['where']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else
-                      "Not enough similar games yet."),
-                for_=(f"Shows how the game swung. Each point is how often {as_word(row.section)} games in the same spot (same "
-                      "innings, same wickets down, a similar lead) ended in a win" + (", draw or defeat" if multi else "")
-                      + ". The scorecards have no overs, so it uses runs and wickets only; hover a point for how many "
-                      "games it rests on. The last point is the result."))
+                best=f"{sw['where']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else "none: it never moved",
+                for_=("Shows how the game swung. Each point weighs up what the wickets in hand usually still add against " + (
+                          "how far ahead or behind the side was and the overs left in the match" if multi else "the usual total for the side batting first, and against what was needed in the chase")
+                      + f", learnt from every finished {as_word(row.section)} and never from this match's own result. The scorecards don't print the overs at a wicket, so "
+                      + ("the innings is taken at a steady rate" if multi else "it can't tell a quick start from a slow one") + ". The last point is the result."))
 
 
 def _at(line, inns, n: int) -> list[str]:
@@ -340,15 +340,13 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     series = (f" · Match {int(row.series_match_no)}" + (f" of {int(row.series_length)}" if pd.notna(row.series_length) else "")
               if pd.notna(row.series_match_no) else "")
     # the report, with the turning point from the win chance
-    sec_ids = career.matches[career.matches.section == row.section].match_id
-    states = kept(career, ("states", row.section), lambda: W.states(career, sec_ids))
-    kind = W.kind_of_ids(career, sec_ids)
-    line = W.match_line(career, match_id, states, kind)
+    kind = KIND.get(row.format, "t20")
+    line = W.match_line(career, match_id)
     rt = ratings(career, row.section).set_index("match_id")
     ex = None
     if match_id in rt.index:
         x = rt.loc[match_id]
-        ex = SG.clean(dict(rating=x.rating, rank=x["rank"], of=x["of"], why=x.why, finish=x.finish, twists=x.twists,
+        ex = SG.clean(dict(rating=x.rating, rank=x["rank"], of=x["of"], why=x.why, start=X.START, finish=x.finish, twists=x.twists,
                            comeback=x.comeback, stakes=x.stakes, show=x.show, shock=x.shock,
                            whys=[str(q or "") for q in x.whys], usual=float(rt.rating.mean())))
         # the part that added the most to the rating (its own points, as the rating adds them up)

@@ -271,7 +271,7 @@ def xray(career, team: str, section, seasons: list[str] | None = None) -> dict:
                       f"Weakest: {low(w['job'])}, {ordinal(w['place'])} of {w['of']}. Strongest: {low(b['job'])}, {ordinal(b['place'])} of {b['of']}.")
     out["white"] = white
     first = d[(d.job == b["job"])].iloc[0]
-    out.update(SG.lines(f"Every job in {poss(team)} side among the {counted(w['of'], 'side')} with enough matches in {section} {SG.listed(sorted(use))}: what each is worth in {'% of the runs a side makes in a match, each competition against its own usual side' if several else 'runs a match'}, the best on the right.",
+    out.update(SG.lines(f"Every job in {poss(team)} side among the {counted(w['of'], 'side')} with enough matches in {section} {SG.listed(sorted(use))}: what each is worth in {'% of the runs a side makes in a match, each competition against its own usual side' if several else 'runs a match'}, the best on the top step.",
                         f"{b['job']}, {ordinal(b['place'])} of {b['of']}" + ("" if b["place"] == 1 else f" (the best: {first.team})"),
                         "Shows which job needs a new player, and not only whether it's the batting or the bowling.", best_label="Strongest job"))
     return out
@@ -470,8 +470,6 @@ def chase_time(career, section: str, target: int, now: int, down: int, left: int
     """A multi-day chase as it stands, with the overs left: won, drawn or lost, a wicket either way and more or less time."""
     md = kept(career, ("timeleft", section), lambda: TL.model(career, section))
     need = target - now
-    if md["n"] < TL.FEWEST:
-        return dict(none=f"Too few last innings in the career yet to say what the time left does: {counted(md['n'], 'last innings', 'last innings')} so far, {TL.FEWEST} are needed.")
     longest = md["length"]["overs"]
     left = left if left is not None else TL.usual_left(md, need, down)
     left = int(min(max(left, 1), longest))
@@ -494,6 +492,8 @@ def chase_time(career, section: str, target: int, now: int, down: int, left: int
                         "Shows whether to go for the target or bat out time, and how much time to leave them when you declare.", best_label="Drawn most often"))
     whose = (f"the {counted(md['own'], 'last innings', 'last innings')} in {section}" + (f", and a little from the other {md['n'] - md['own']:,} in multi-day cricket" if md["n"] > md["own"] else "")
              if md["own"] else f"the {counted(md['n'], 'last innings', 'last innings')} in all your multi-day cricket ({section} has none yet)")
+    if md["n"] < TL.FEWEST:       # (a new career: what is usual in cricket, and the few it has)
+        whose = "what is usual in cricket over several days" + (f" and the {counted(md['n'], 'last innings', 'last innings')} your career has had so far" if md["n"] else "")
     out["note"] = (f"Learnt from {whose}: how often the wickets in hand and the overs left were enough for what was needed. A match here lasts about {counted(longest, 'over')}; the overs left are what remains of them. "
                    "The scorecards don't print when each run came, so an innings is taken to have gone at a steady rate between its wickets. Matches cut by rain are left out.")
     return out

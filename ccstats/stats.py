@@ -668,6 +668,15 @@ def as_word(section: str) -> str:
     return FORMAT_WORD.get(section, section)
 
 
+def games_of(fmt: str) -> str:
+    """A format's games inside a sentence: "Tests", "ODIs", "T20Is", "T20s", "first-class games", "one-day games", "Hundred games" (never
+    "First-classs": 24 December; web/src/format.ts gamesOf says the same)."""
+    return f"{FORMAT_GAME.get(fmt, fmt)}s"
+
+
+FORMAT_GAME = {"The Hundred": "Hundred game", "List A": "one-day game", "First-class": "first-class game"}      # (one of them; the others go by their own name)
+
+
 def counted(k, one: str, many: str | None = None) -> str:
     """A number and the word for what it counts: '1 match', '2 matches', '1,204 runs', '1 fifty', '3 innings'. Every
     sentence that counts something goes through it (22 December: a one-match career said "1 matches" and "1 wickets"

@@ -26,11 +26,12 @@ from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import ahead as AH
 from ccstats import winprob as WP
+from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import counted, poss
+from ccstats.stats import a_an, counted, games_of, poss
 from ccstats.stats import elo_move
 from ccstats.stats import num
 
@@ -179,7 +180,7 @@ def page(career, q: dict, mine: list[str], settings) -> dict:
     body = {"Schedule": lambda: _schedule(career, team, tracked, mine_rows, sched, notes, out["scheduled_any"], ctx),
             "Add matches": lambda: {},
             "Change or delete": lambda: _change(career, team, tracked, sched, ctx),
-            "Series": lambda: _series(career, team, tracked, notes, saved_fc, goals),
+            "Series": lambda: _series(career, team, tracked, notes, saved_fc, goals, q.get("section", "")),
             "Calendar": lambda: _calendar(career, team, q, sched),
             "WTC race": lambda: _wtc(career, team, tracked),
             "Milestones": lambda: _milestones(career, team, tracked, mine_rows),
@@ -451,7 +452,17 @@ def _momentum(career, team, s) -> str:
                 lambda: BP.momentum_line(career, ids, length, int(s["won"]), int(s["lost"]), team))
 
 
-def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
+def _scenes(career, team, s) -> dict | None:
+    """A series' matches as scenes (43B): styleguide.series_of's, for a series of the schedule that has begun."""
+    ids = [x for x in s["rows"].match_id if x]
+    sid = set(career.matches.series_id[career.matches.match_id.isin(ids)]) - {""}
+    if len(sid) != 1:
+        return None
+    x = SG.series_of(career, sid.pop(), team)
+    return {k: x[k] for k in ("id", "section", "team", "opp", "story", "matches", "progress", "stars", "decider", "lines")}
+
+
+def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
     groups = FX.series_groups(tracked, team) if len(tracked) else []
     out: dict = dict(none="" if groups else "Add a series on the Add matches tab to see its chances, preview and report here.")
     live = [s for s in groups if s["state"] == "under way"]
@@ -464,7 +475,7 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
         out["live"].append(dict(series=s["series"], opponent=s["opponent"], lead=f"{lead} {s['won']}–{s['lost']}"
                                 + (f" ({s['drawn']} drawn)" if s["drawn"] else ""), left=o["left"],
                                 need=o["need"].capitalize(), odds=_odds(o), scorelines=_scorelines(o),
-                                extras=_extras(career, team, s, notes, goals), momentum=_momentum(career, team, s)))
+                                extras=_extras(career, team, s, notes, goals), momentum=_momentum(career, team, s), scenes=_scenes(career, team, s)))
     out["tournaments"] = []
     for tu in PLN.tournaments_under_way(career, tracked, team):
         name = tu["series"].replace(FX.AUTO, "").split(" · ")[0]
@@ -539,8 +550,9 @@ def _series(career, team, tracked, notes, saved_fc, goals) -> dict:
         x["milestones"] = list(rep["milestones"][:4])
         x["matches"] = [dict(id=r.match_id, date=f"{r.date:%d %b}") for r in rep["matches"].itertuples()]
         x["review"] = _review(career, team, rep["matches"].match_id)
+        x["scenes"] = _scenes(career, team, s)
         out["done"].append(x)
-    out["predictions"] = _predictions(career, team)
+    out["predictions"] = _predictions(career, team, asked)
     return out
 
 
@@ -655,7 +667,7 @@ def _review(career, team, match_ids) -> dict | None:
         out["table"] = table([f"{rv['format']} series", "Won–lost", "Runs per wicket made", "Runs per wicket given"],
                              rows_, num=[2, 3])
     out["caption"] = ("Use more: among your best by impact a match in this series and above their own usual level (all "
-                      f"their earlier {rv['format']}s). Think about dropping: played twice or more, among your lowest and "
+                      f"their earlier {games_of(rv['format'])}). Think about dropping: played twice or more, among your lowest and "
                       "below their usual level: a batter averaging under 20 here, or a bowler giving away a quarter more "
                       "per wicket than usual (or no wickets). A guide from the scorecards: you know their form in the nets.")
     return out
@@ -664,28 +676,47 @@ def _review(career, team, match_ids) -> dict | None:
 PREDICTED_MIN = 20      # games before a format can be named the one the predictions are best in
 
 
-def _predictions(career, team) -> dict | None:
-    """How good the predictions are (your pick, 26 November): every match's chance as it stood before the match."""
+def _predictions(career, team, asked: str = "") -> dict | None:
+    """How good the predictions are (your pick, 26 November), for every format together or any ticked: every match's chance as it stood
+    before the match. When it says 70%, is it 70%? (45A), and the biggest surprises (45C)."""
     pr = kept(career, ("fx-predictions", team), lambda: WP.prediction_record(career, team))
     if not pr["rows"]:
         return None
+    every = in_order(career.matches, WP.how_sure(career, team)["sections"])
+    ticked = [x for x in every if x in str(asked).split("|")] or list(every)
+    h = kept(career, ("fx-how-sure", team, tuple(ticked)), lambda: WP.how_sure(career, team, ticked))
     t = pr["total"]
     rows = [[r["format"], r["games"], r["right"], f"{r['pct']:.0f}%", r["upsets"],
              (f"{r['sure']:.0f}% of {r['sure_n']}" if r["sure_n"] else "–")] for r in pr["rows"]]
+    for g in h["groups"]:
+        far = (g["did"] - g["said"]) / g["wobble"] if g["wobble"] else 0.0
+        g["name"] = f"{g['lo']}% or more" if g["hi"] == 100 else f"{g['lo']}–{g['hi']}%"
+        g["tone"] = "fair" if abs(far) < 1.5 else "off" if abs(far) < 2.5 else "wrong"      # (in luck's usual reach, a little out, or too sure or not sure enough)
     # (the best of the formats with enough games to mean something: one first-class match once made "right 100% of 1 game")
     fair = [r for r in pr["rows"] if r["games"] >= PREDICTED_MIN] or [max(pr["rows"], key=lambda r: r["games"])]
     best = max(fair, key=lambda r: (r["pct"], r["games"]))
-    return dict(table=table(["Format", "Mat", "Favourite won", "Right", "Upsets", "When 65%+ sure"], rows, num=[1, 2, 3, 4]),
+    out_of = [g for g in h["groups"] if g["tone"] != "fair"]
+    if not h["groups"]:
+        tell = "No game here has had a winner yet."
+    elif not out_of:
+        tell = "Honest all the way: in every group the favourite has won about as often as it said."
+    else:
+        g = max(out_of, key=lambda g: abs(g["did"] - g["said"]))
+        tell = (f"When it said {g['name']}, the favourite won {g['right']} of {g['games']} ({g['did']:.0f}%): " + ("too sure there." if g["did"] < g["said"] else "it could have been surer there.")
+                + (f" The other {counted(len(h['groups']) - len(out_of), 'group')} are about right." if len(h["groups"]) - len(out_of) > 1 else ""))
+    w = h["wrong"][0] if h["wrong"] else None
+    name = lambda x: f"{team if x['won'] else x['opp']} beat {x['opp'] if x['won'] else team}"   # noqa: E731
+    away = lambda x: 100 - x["mine"] if x["won"] else x["mine"]   # noqa: E731
+    return dict(options=list(every), ticked=ticked, team=team, games=h["games"], groups=h["groups"], wrong=h["wrong"], tell=tell, table=table(["Format", "Mat", "Favourite won", "Right", "Upsets", "When 65%+ sure"], rows, num=[1, 2, 3, 4]),
                 summary=f"Over {counted(t['games'], f'{team} game')} with a winner, the side the chance favoured won {t['right']} "
-                        f"({t['pct']:.0f}%).",
-                bars=[dict(label=r["format"], value=round(r["pct"], 1), n=r["games"]) for r in pr["rows"]],
-                **SG.lines(f"How often the side the site's chance favoured won {poss(team)} games, in each format.",
-                           f"{best['format']}, right {best['pct']:.0f}% of {counted(best['games'], 'game')}",
-                           "How far to trust the chances on this page: each game's chance is worked out exactly as "
-                           "the site works it out, from only the matches played before it (the ratings, form and head "
-                           "to head as they stood then). Games with no winner (draws, ties, no result) are left out. "
-                           "\"When 65%+ sure\": the games where the favourite had 65% or more of the win-or-lose chance.",
-                           best_label="Most often right"))
+                        f"({t['pct']:.0f}%); most often in {games_of(best['format'])}, {best['pct']:.0f}% of {best['games']}.",
+                lines=SG.lines(f"Every {team} game with a winner, in groups by how sure the site was of the side it favoured (across) and how often that side really won (up). On the dashed line what it says is exactly what happens; a bigger dot is more games.",
+                               f"{h['right']} of {counted(h['games'], 'game')} ({h['right'] / h['games'] * 100:.0f}%)" if h["games"] else "",
+                               "How far to trust the chances on this page: each game's chance is worked out exactly as the site works it out, from only the matches played before it. "
+                               "Games with no winner (draws, ties, no result) are left out.", best_label="Called right"),
+                shock=SG.lines(f"The {len(h['wrong'])} {team} games where the site was surest of one side and the other one won. The bar is the chance it gave each side before the game.",
+                               f"{name(w)}, who had {a_an(round(away(w)))} {away(w):.0f}% chance, {SG._day(w['date'])}" if w else "", "The great upsets, for and against: click one for its scorecard.", best_label="Biggest surprise",
+                               best_id=w["id"] if w else None) if w else None)
 
 
 # --------------------------------------------------------------------------- Calendar, WTC race, Milestones

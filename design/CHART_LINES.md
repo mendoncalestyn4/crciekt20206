@@ -23,7 +23,7 @@ Rules (owner's answers and the decisions told to him):
 - Names open the player menu (the page's `<T>` does this for every known name in a sentence).
 - One short sentence a line, plain words, no code words.
 - A saved picture includes the lines (they are inside the tile).
-- An empty chart shows its "not enough yet" message instead of the lines.
+- An empty chart shows its "not enough yet" message instead of the lines; a chart that is drawn has all three.
 - No fielding anywhere; competitions in the agreed order; formats never mixed in an average.
 - Every number in "Who's best" is checked in a test against the data counted another way.
 
@@ -43,6 +43,12 @@ Where the lines live (how it was built, 17 November):
   overs left, the pairs to expect, the bowling plan, Knocking on the door, when the side is in trouble (`trouble_lines`), what carries over from
   domestic cricket (`carry_lines`) and how new players start (`starts`). The XI lab's are in `server/xilab.py`. The handbook is sentences, each with
   how sure it is, so it has no lines of its own.
+- The owner's 70 picked charts (24 December; what and where: `design/chart-ideas/README.md`) have a file of words each beside their page, and their lines beside their
+  other fields: a side's in `server/teamlook.py`, two sides' in `server/versuslook.py`, a player's in `server/playerlook.py`, two players' in `server/comparelook.py`, Leaders'
+  and Records' in `server/leaderlook.py`, Insights', Analytics' and Stories' in `server/insightlook.py`, the two up-close tabs' in `server/upclose.py`, the poster's in
+  `server/seasonlook.py`. Many have a sentence of their own over the lines (`tell`): what the picture says this time, in words.
+- No line is ever blank: with nothing to name yet the second one says that ("nobody has got them out yet"). `tests/test_small_careers.py` reads every chart of a career of one
+  match, and `tests/test_frozen.py` every kept answer, for a blank one.
 - With several competitions ticked, the lines say so ("in Tests, ODIs and T20Is together") and "Who's best" is by each competition's own usual.
 - A sentence that counts goes through `counted` (server) or `plural` (pages): "1 match", "2 matches"; a format in front
   of another word through `as_word`: "T20I games".

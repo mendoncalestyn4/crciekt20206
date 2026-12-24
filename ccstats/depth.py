@@ -2,8 +2,8 @@
 
 **Squad depth:** for your side in one competition, each role with who started the latest series, the backups (your
 players there in the last two seasons who didn't), and the best domestic players waiting (from Scouting, their
-numbers converted to this level). Each of your players has their rating out of 20 there (the average of their
-attributes, see attributes.py) and their latest marks.
+numbers converted to this level). Each of your players has their rating out of 20 there (their attributes weighed,
+see attributes.py) and their latest marks.
 
 **Inbox:** what happened lately, newest first, one message each: a series result, the player of the series by
 marks, who is struggling and who could replace them, who is knocking on the door from domestic cricket, and
@@ -39,7 +39,8 @@ def _rating(a: dict, job: str) -> float | None:
     if job == "both":
         both = [a["bat_overall"], a["bowl_overall"]]
         return round(float(np.mean([x for x in both if x is not None])), 1) if any(x is not None for x in both) else None
-    return a[f"{job}_overall"]
+    one = a[f"{job}_overall"]
+    return one if one is not None else a["bowl_overall" if job == "bat" else "bat_overall"]      # (listed low in the order, in the side to bowl: their bowling)
 
 
 def squad_depth(career, team: str, section: str) -> dict:

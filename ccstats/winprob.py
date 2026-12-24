@@ -1,227 +1,65 @@
-"""Win chance from the state of a match, learnt from every finished match in the
-same section.
+"""The win chance told: the line of one match from its scorecard, its biggest swing and the winner's lowest point, comebacks; what a first-innings
+lead is worth; the chance before a match, a series' odds, and how those predictions did; and the match report.
 
-A state is: which innings it is (1-4), whether the side batting first is the one
-batting, how many wickets are down in this innings, and how far ahead the side
-batting first is ("lead": its runs so far minus the other side's).  Every match
-gives one state at the start of each innings and one each time a wicket fell.
-The chance of an outcome in a new state is how often matches in a similar state
-(same innings, same side batting, same wickets down, a lead within a few runs)
-ended that way.  Multi-day games have three outcomes (won, drawn, lost); one-day
-games have two (ties are shown as such).  The scorecards give no overs, so the
-chance can only use runs and wickets, never balls left."""
+The chance at any point of a match is winmodel.py's (runs, wickets, the target and, over several days, the time left). The scorecards print no overs
+at the fall of a wicket, so in white-ball cricket it goes by runs and wickets, never balls left."""
 
 from __future__ import annotations
 
 from itertools import product
 
-import weakref
-
 import numpy as np
 import pandas as pd
 
+from . import winmodel as WM
 from .stats import counted, KIND, never_began
 from .stats import a_an, poss, series_winners
-
-BAND = {"t20": 10, "one": 20, "multi": 30}  # runs either side of the lead counted as 'similar'
-MIN_GAMES = 8
-PRIOR_WEIGHT = 5  # small samples are pulled towards the usual result for that innings, so 9 games can't say "100%"
-STATE_COLUMNS = ["match_id", "innings_no", "t1_batting", "wickets", "lead", "score", "outcome", "team1", "team2",
-                 "rain"]
-
-
-def _outcome(r, team1: str) -> str:
-    """W / D / L / T from the side batting first's point of view."""
-    if r.winner == team1:
-        return "W"
-    if r.winner:
-        return "L"
-    if r.result_type == "draw":
-        return "D"
-    if r.result_type == "tie":
-        if r.tiebreak_winner:
-            return "W" if r.tiebreak_winner == team1 else "L"
-        return "T"
-    return ""
-
-
-def states(career, ids) -> pd.DataFrame:
-    """Every state of every finished match in these ids."""
-    m = career.matches[career.matches.match_id.isin(ids) & (career.matches.result_type != "no result")]
-    inn = career.innings[career.innings.match_id.isin(m.match_id)].sort_values(["match_id", "innings_no"])
-    fow = career.fow[career.fow.match_id.isin(m.match_id)].sort_values(["match_id", "innings_no", "wicket"])
-    falls = {k: list(zip(g.wicket, g.score)) for k, g in fow.groupby(["match_id", "innings_no"])}
-    by_match = {k: g for k, g in inn.groupby("match_id")}
-    rows = []
-    for r in m.itertuples():
-        g = by_match.get(r.match_id)
-        if g is None or g.empty:
-            continue
-        team1 = g.team.iloc[0]
-        team2 = r.away if team1 == r.home else r.home
-        out = _outcome(r, team1)
-        if not out:
-            continue
-        rain = bool(getattr(r, "rain", False))  # kept for its own line; never used to judge other games
-        done = {team1: 0, team2: 0}
-        for i in g.itertuples():
-            t1_bat = i.team == team1
-            base = done[team1] - done[team2]
-            sign = 1 if t1_bat else -1
-            rows.append((r.match_id, i.innings_no, t1_bat, 0, base, 0, out, team1, team2, rain))
-            for wk, sc in falls.get((r.match_id, i.innings_no), []):
-                rows.append((r.match_id, i.innings_no, t1_bat, int(wk), base + sign * int(sc), int(sc), out, team1, team2,
-                             rain))
-            done[i.team] = done.get(i.team, 0) + int(i.runs)
-    return pd.DataFrame(rows, columns=STATE_COLUMNS)
-
 
 def kind_of_ids(career, ids) -> str:
     m = career.matches[career.matches.match_id.isin(ids)]
     return KIND.get(m.format.mode().iloc[0], "t20") if len(m) else "t20"
 
 
-_CACHES: dict[int, dict] = {}
-
-
-def _cache_of(st_: pd.DataFrame) -> dict:
-    """Lookups built from one states table, kept beside it (not in its attrs, which pandas copies into every
-    table made from it): tied to that very table, and dropped when it goes."""
-    k = id(st_)
-    c = _CACHES.get(k)
-    if c is None or c["ref"]() is not st_ or c["len"] != len(st_):
-        c = {"ref": weakref.ref(st_, lambda _r, k=k: _CACHES.pop(k, None)), "len": len(st_)}
-        _CACHES[k] = c
-    return c
-
-
-FLIP = np.array([2, 1, 0, 3])   # the other side's result: a win is their defeat (W D L T as 0 1 2 3)
-
-
-def _index(st_: pd.DataFrame) -> dict:
-    """The states grouped by innings as numpy arrays, built once per table, each seen from the side batting: its lead
-    (its runs less the other side's) and its result. Each group in match order (a match's rows together), with the
-    usual result of the innings counted once (each match once, rain games left out) and each match's own result, so a
-    chance that leaves one match out takes it off at once.
-
-    A side batting 4th is chasing whichever side batted first (after a follow-on it's the side that batted first), and
-    a side batting 3rd bats on a lead or a deficit with the other side to bat last either way, so the two orders count
-    together (found by the deep check, 19 December: grouped by which side batted first, a follow-on's last two innings
-    had only other follow-ons to go by, 8 to 14 games, and its line jumped 30 points on a wicket)."""
-    cache = _cache_of(st_)
-    idx = cache.get("index")
-    if idx is None:
-        idx = {}
-        codes = {"W": 0, "D": 1, "L": 2, "T": 3}
-        mids = pd.factorize(st_.match_id)[0] if len(st_) else np.array([], dtype=int)
-        for key, g in st_.assign(_m=mids).groupby("innings_no"):
-            g = g.sort_values("_m", kind="stable")   # (already so: the rows are made match by match)
-            rain = g.rain.to_numpy(dtype=bool) if "rain" in g else np.zeros(len(g), dtype=bool)
-            t1b = g.t1_batting.to_numpy(dtype=bool)
-            oc1 = g.outcome.map(codes).to_numpy()
-            oc = np.where(t1b, oc1, FLIP[oc1])                       # the side batting's result
-            lead = g.lead.to_numpy(dtype=float)
-            ld = np.where(t1b, lead, -lead)                          # the side batting's lead
-            mi, mid = g._m.to_numpy(), g.match_id.to_numpy()
-            dry = np.flatnonzero(~rain)
-            first = dry[_starts(mi[dry])]
-            own = {m_: int(o) for m_, o in zip(mid[first], oc[first])}
-            idx[int(key)] = (g.wickets.to_numpy(), ld, oc, mi, mid, rain, np.bincount(oc[first], minlength=4),
-                             len(first), own)
-        cache["index"] = idx
-    return idx
-
-
-def _starts(x: np.ndarray) -> np.ndarray:
-    """Where each run of equal values starts in `x` (sorted): the first row of each match (np.unique without the
-    sorting: 19 December, the sorting was most of every chance worked out)."""
-    if not len(x):
-        return np.array([], dtype=int)
-    return np.flatnonzero(np.r_[True, x[1:] != x[:-1]])
-
-
-def chance(st_: pd.DataFrame, innings_no: int, t1_batting: bool, wickets: int, lead: float, kind: str,
-           exclude: str | None = None) -> dict:
-    """{W, D, L, T (% for the side batting first), n (matches used), band, wickets_used}: from the games that reached
-    the same innings with the side batting as many wickets down and a similar lead, each seen from its side batting."""
-    empty = dict(W=np.nan, D=np.nan, L=np.nan, T=np.nan, n=0, band=BAND[kind], wickets_used=(wickets, wickets))
-    grp = _index(st_).get(int(innings_no))
-    if grp is None:
-        return empty
-    wk, ld, oc, mi, mid, rain, counts, n_all, own = grp
-    lead = float(lead) if t1_batting else -float(lead)     # the side batting's lead, as the states are kept
-    # a game shortened by rain was decided by its own overs and the rain rule: it says nothing about full games
-    keep = ~rain if exclude is None else (mid != exclude) & ~rain
-    # the usual result for this innings (each match once), for pulling small samples towards
-    gone = own.get(exclude) if exclude is not None else None
-    if gone is not None:
-        counts = counts.copy()
-        counts[gone] -= 1
-        n_all -= 1
-    prior = counts / max(n_all, 1)
-    # widen the runs either side (up to 1.6^4 times the usual band), then the wickets either side, until enough
-    # matches are alike; each wider wicket spread starts again from the usual band of runs (it used to carry on from
-    # the widest, so the band grew to thousands of runs), and the band and wickets given back are the ones used
-    base = BAND[kind]
-    sel, band, used_w = None, base, (wickets, wickets)
-    for wspread in (0, 1, 2):
-        pool = keep & (np.abs(wk - wickets) <= wspread)
-        b = base
-        for step in range(5):
-            cand = pool & (np.abs(ld - lead) <= b)
-            n_matches = len(_starts(mi[cand]))
-            if n_matches >= MIN_GAMES or step == 4:
-                break
-            b *= 1.6
-        sel, band, used_w = cand, b, (max(0, wickets - wspread), min(9, wickets + wspread))
-        if n_matches >= MIN_GAMES:
-            break
-    if sel is None or not sel.any():
-        return empty
-    outs = oc[sel][_starts(mi[sel])]  # one state per match
-    n = len(outs)
-    c = np.bincount(outs, minlength=4)
-    k = PRIOR_WEIGHT
-    pc = {o: (c[i] + k * prior[i]) / (n + k) * 100 for i, o in enumerate("WDLT")}   # for the side batting
-    if not t1_batting:                                                               # for the side batting first
-        pc = dict(W=pc["L"], D=pc["D"], L=pc["W"], T=pc["T"])
-    return dict(**pc, n=n, band=band, wickets_used=used_w)
-
-
 # --------------------------------------------------------------------------- #
 # 100 · the win-chance line of one match
 # --------------------------------------------------------------------------- #
 
-
-def _own_states(section_states: pd.DataFrame, match_id: str):
-    """This match's rows of the section's states (grouped once and kept with them), or None if it isn't there."""
-    cache = _cache_of(section_states)
-    groups = cache.get("by_match")
-    if groups is None:
-        groups = cache["by_match"] = {k: g for k, g in section_states.groupby("match_id", sort=False)}
-    g = groups.get(match_id)
-    return None if g is None else g.reset_index(drop=True)
+LINE = ["step", "label", "innings_no", "wickets", "score", "W", "D", "L", "T", "note"]
 
 
-def match_line(career, match_id: str, section_states: pd.DataFrame, kind: str) -> pd.DataFrame:
-    """The chance for the side batting first at the start of each innings and after every wicket of this match."""
-    own = _own_states(section_states, match_id)
-    if own is None:  # not one of the section's matches: work it out on its own
-        own = states(career, [match_id])
+def match_line(career, match_id: str) -> pd.DataFrame:
+    """The chance for the side batting first at the start of each innings and after every wicket of this match (winmodel.py), with how it
+    stood there in words. Empty for a match with no result."""
+    own = WM.of_match(career, match_id)
     if own.empty:
-        return pd.DataFrame(columns=["step", "label", "innings_no", "wickets", "score", "W", "D", "L", "T", "n"])
-    rows = []
-    t2 = own.team2.iloc[0]
-    t1 = own.team1.iloc[0]
-    for i, s in enumerate(own.itertuples()):
-        ch = chance(section_states, s.innings_no, s.t1_batting, s.wickets, s.lead, kind, exclude=match_id)
-        side = t1 if s.t1_batting else t2
-        label = (f"Start of innings {s.innings_no} ({side})" if s.wickets == 0 else
-                 f"{side} {s.score}/{s.wickets}")
-        rows.append(dict(step=i, label=label, innings_no=s.innings_no, wickets=s.wickets, score=s.score, **ch))
-    d = pd.DataFrame(rows)
-    d.attrs.update(team1=t1, team2=t2, outcome=own.outcome.iloc[0])
+        return pd.DataFrame(columns=LINE)
+    r = career.matches[career.matches.match_id == match_id].iloc[0]
+    t1 = own.team.iloc[0]
+    t2 = r.away if t1 == r.home else r.home
+    first = own["first"].to_numpy(bool)
+    win, lose = own.win.to_numpy(float), own.lose.to_numpy(float)
+    d = pd.DataFrame(dict(
+        step=range(len(own)),
+        label=[f"Start of innings {n} ({t})" if not w else f"{t} {s}/{w}" for n, t, w, s in zip(own.innings_no, own.team, own.wickets, own.score)],
+        innings_no=own.innings_no.to_numpy(int), wickets=own.wickets.to_numpy(int), score=own.score.to_numpy(int),
+        W=np.where(first, win, lose), D=own.draw.to_numpy(float), L=np.where(first, lose, win), T=0.0, note=[_stood(x) for x in own.itertuples()]))
+    won = own.result.iloc[0]      # (the side batting first bats the first innings)
+    d.attrs.update(team1=t1, team2=t2, outcome=won, rain=bool(own.rain.iloc[0]))
     return d
+
+
+def _stood(x) -> str:
+    """How a match stood at one point: "heading for about 172", "45 needed with 4 wickets in hand", "212 ahead with 7 wickets in hand"."""
+    hand = counted(10 - int(x.wickets), "wicket") + " in hand"
+    lead = int(x.lead)
+    if x.kind != "multi":
+        return f"heading for about {x.score + x.more:.0f}" if x.innings_no == 1 else f"{max(1 - lead, 0)} needed with {hand}"
+    time = f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left"
+    if x.innings_no >= 4:
+        return f"{max(1 - lead, 0)} needed with {hand}{time}"
+    if x.innings_no == 1:
+        return f"heading for about {x.score + x.more:.0f}{time}"
+    return (f"{lead} ahead" if lead > 0 else f"{-lead} behind" if lead < 0 else "level") + f" with {hand}{time}"
 
 
 def _as_drawn(ch: pd.Series) -> pd.Series:
@@ -283,44 +121,16 @@ def lowest_for_winner(line: pd.DataFrame) -> tuple[float, str] | None:
 
 
 def line_points(line: pd.DataFrame, result: str = "", multi: bool = True) -> pd.DataFrame:
-    """The points a win-chance chart draws: the line as worked out, where a spot no earlier game reached keeps the
-    point before it (its note says so), and, once the match is over, a last point at the result (100% for the
-    winner; a tie in one-day cricket is 50% for each side, a single line)."""
-    d = line[["label", "W", "D", "L", "T", "n"]].copy().reset_index(drop=True)
-    blank = d.W.isna()
-    d["note"] = [f"from {int(n)} similar game{'s' if int(n) != 1 else ''}" for n in d.n.fillna(0)]
-    d.loc[blank, "note"] = "no earlier game reached this spot: kept from the point before"
-    d[["W", "D", "L", "T"]] = d[["W", "D", "L", "T"]].ffill()
-    d.loc[blank & d.W.isna(), "note"] = "no earlier game reached this spot"
-    d[["W", "D", "L", "T"]] = d[["W", "D", "L", "T"]].bfill()
+    """The points a win-chance chart draws: the line as worked out and, once the match is over, a last point at the result (100% for the winner; a
+    tie in one-day cricket is 50% for each side, a single line)."""
+    d = line[["label", "W", "D", "L", "T", "note"]].copy().reset_index(drop=True)
     out = line.attrs.get("outcome")
     if out in ("W", "D", "L", "T") and len(d):
         end = {k: 100.0 if k == out else 0.0 for k in "WDLT"}
         if out == "T" and not multi:
             end = dict(W=50.0, D=0.0, L=50.0, T=0.0)
-        d = pd.concat([d, pd.DataFrame([dict(label=f"Result: {result}" if result else "Result", n=np.nan,
-                                            note="the result", **end)])], ignore_index=True)
+        d = pd.concat([d, pd.DataFrame([dict(label=f"Result: {result}" if result else "Result", note="the result", **end)])], ignore_index=True)
     return d
-
-
-# --------------------------------------------------------------------------- #
-# 108 · chase calculator
-# --------------------------------------------------------------------------- #
-
-
-def chase_chance(st_: pd.DataFrame, kind: str, target: int, score: int, wickets: int) -> dict:
-    """The chasing side's chance: last innings, target and runs so far.  One-day games:
-    the 2nd innings.  Multi-day games: the 4th innings (the side batting first
-    batted 1st and 3rd in the usual order)."""
-    if kind == "multi":
-        innings_no, t1_bat = 4, False
-    else:
-        innings_no, t1_bat = 2, False
-    lead = (target - 1) - score  # the side batting first's runs minus the chasers'
-    ch = chance(st_, innings_no, t1_bat, wickets, lead, kind)
-    # from the chasing side's point of view
-    return dict(win=ch["L"], draw=ch["D"], lose=ch["W"], tie=ch["T"], n=ch["n"], band=ch["band"],
-                wickets_used=ch["wickets_used"])
 
 
 # --------------------------------------------------------------------------- #
@@ -429,7 +239,7 @@ def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: st
     far the ratings' chances are trusted in this competition (rankings.chance_scale); `trust`: how far form, head to head and
     home ground are beside them (rankings.nudge_trust; None, with no ratings to stand beside: in full)."""
     from . import teamplay as TP
-    from .rankings import form_nudge, ground_nudge, met_nudge, trust_said, win_chance
+    from .rankings import MET_MIN, form_nudge, ground_nudge, met_nudge, trust_said, win_chance
     steps = []
     p = win_chance(ra, rb, scale)
     steps.append(("Ratings", f"Elo {ra:.0f} v {rb:.0f}" + ("" if abs(scale - 1) < 0.05 else
@@ -444,12 +254,14 @@ def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: st
     wa, wb = int((last[mine].outcome == "W").sum()), int((last[opp].outcome == "W").sum())
     nudge("Form", "form", f"won {wa} of their last {len(last[mine])} v {wb} of {len(last[opp])}", form_nudge(wa, wb))
     hrec = TP.record(g[(g.team == mine) & (g.opponent == opp)])
-    if hrec["decided"] >= 3:
-        nudge("Head to head", "met", f"{TP.wdl(hrec)} in {counted(hrec['played'], 'meeting')}", met_nudge(hrec["won"], hrec["decided"]))
+    # (both from the games with a winner: p is the chance of winning when somebody does, and the draw is taken off after)
+    if hrec["won"] + hrec["lost"] >= MET_MIN:
+        nudge("Head to head", "met", f"{TP.wdl(hrec)} in {counted(hrec['played'], 'meeting')}", met_nudge(hrec["won"], hrec["won"] + hrec["lost"]))
     if venue in ("home", "away"):
         rec = TP.record(g[g.venue == "home"])
-        share = f"home sides win {rec['win_pct']:.0f}% here" if rec["decided"] else "nobody has played at home here yet"
-        nudge("Venue", "ground", f"{'at home' if venue == 'home' else 'away'} ({share})", ground_nudge(rec["won"], rec["decided"], venue))
+        n = rec["won"] + rec["lost"]
+        share = f"home sides win {rec['won'] / n * 100:.0f}%{' of the games with a winner' if rec['drawn'] else ''} here" if n else "no home side has won or lost here yet"
+        nudge("Venue", "ground", f"{'at home' if venue == 'home' else 'away'} ({share})", ground_nudge(rec["won"], n, venue))
     multi = TP.is_multi(g)
     d = draw_rate(career, ids) if multi else 0.0
     return dict(win=p * (1 - d) * 100, draw=d * 100, lose=(1 - p) * (1 - d) * 100, steps=steps, multi=multi)
@@ -460,45 +272,109 @@ def chances_before(career, team: str) -> pd.DataFrame:
     site's chance is before the two elevens are weighed in (ratings, form, head to head, venue), from only the matches
     played before it in that competition (the ratings as they stood then). One row per match: match_id, date, format, section, opponent,
     venue, win, draw, lose, outcome."""
-    from . import teamplay as TP
     from .keep import on_career
-    from .records import by_played
-    from .rankings import chance_scale, nudge_trust, team_elo
 
     def make():
         m = career.matches
         mine = m[((m.home == team) | (m.away == team)) & (m.result_type != "no result")]
-        rows = []
-        for sec, ms in mine.groupby("section", sort=False):
-            all_ids = m[m.section == sec].match_id
-            g_all = by_played(career, TP.games(career, all_ids)).reset_index(drop=True)
-            order = list(dict.fromkeys(g_all.match_id))
-            pos = {mid: i for i, mid in enumerate(order)}
-            start: dict = {}
-            for i, mid in enumerate(g_all.match_id):
-                start.setdefault(mid, i)
-            _, hist = team_elo(career, sec)
-            before = hist.set_index(["match_id", "team"]).before
-            for r in ms.itertuples():
-                if r.match_id not in pos:
-                    continue
-                k = pos[r.match_id]
-                earlier = order[:k]                      # every match played before it, in the order played
-                g = g_all.iloc[:start[r.match_id]]       # their rows (the rows are in that order, a match's together)
-                opp = r.away if r.home == team else r.home
-                ra = float(before.get((r.match_id, team), 1500.0))
-                rb = float(before.get((r.match_id, opp), 1500.0))
-                row = g_all[(g_all.match_id == r.match_id) & (g_all.team == team)]
-                venue = row.venue.iloc[0] if len(row) else "neutral"
-                outcome = row.outcome.iloc[0] if len(row) else ""
-                # (weighed as it would have been then: from the games before this one only)
-                c = _chance(career, earlier, g, ra, rb, team, opp, venue, chance_scale(career, sec, before=r.date)["scale"],
-                            nudge_trust(career, sec, before=r.date))
-                rows.append(dict(match_id=r.match_id, date=r.date, format=r.format, section=sec, opponent=opp,
-                                 venue=venue, win=c["win"], draw=c["draw"], lose=c["lose"], outcome=outcome))
+        rows = [r for sec in mine.section.unique() for r in _before(career, sec, team)]
         cols = ["match_id", "date", "format", "section", "opponent", "venue", "win", "draw", "lose", "outcome"]
         return pd.DataFrame(rows, columns=cols).sort_values(["date", "match_id"]).reset_index(drop=True)
     return on_career(career, ("chances_before", team), make)
+
+
+def _before(career, section: str, team: str) -> list[dict]:
+    """The team's matches in one competition with the chance before each. The same sum as `_chance` from only the games before it, with
+    each side's results, the meetings, the home record and the draws kept up as the games go by (24 December: `_chance` afresh for
+    each of a side's 500 matches took 10 seconds; tests/test_team_charts.py holds the two to each other)."""
+    from . import teamplay as TP
+    from .rankings import chance_scale, form_nudge, ground_nudge, met_nudge, nudge_trust, team_elo, win_chance
+    from .records import by_played
+    m = career.matches
+    g = by_played(career, TP.games(career, m[m.section == section].match_id)).drop_duplicates("match_id")
+    _, hist = team_elo(career, section)
+    rated = dict(zip(zip(hist.match_id, hist.team), hist.before))
+    card = m.set_index("match_id")[["format", "result_type", "date"]].to_dict("index")
+    last: dict = {}
+    met: dict = {}
+    home_won = home_n = n = drawn = multi = seen = 0
+    formats: set = set()
+    newest = None
+    flip = {"W": "L", "L": "W"}
+    out = []
+    for mid, one, two, res, venue, kind in zip(g.match_id, g.team, g.opponent, g.outcome, g.venue, g.kind):
+        c = card[mid]
+        a, b = last.setdefault(one, []), last.setdefault(two, [])
+        w, lo = met.get((one, two), (0, 0))
+        if team in (one, two) and c["result_type"] != "no result":
+            me = one == team
+            ra, rb = float(rated.get((mid, team), 1500.0)), float(rated.get((mid, two if me else one), 1500.0))
+            trust = nudge_trust(career, section, before=c["date"])
+            p = win_chance(ra, rb, chance_scale(career, section, before=c["date"])["scale"])
+            wa, wb = a[-5:].count("W"), b[-5:].count("W")
+            where = venue if me or venue == "neutral" else "away" if venue == "home" else "home"
+            for k, full in (("form", form_nudge(wa, wb) if me else form_nudge(wb, wa)), ("met", met_nudge(w if me else lo, w + lo)), ("ground", ground_nudge(home_won, home_n, where))):
+                p = float(np.clip(p + full * trust[k], 0.03, 0.97))
+            d = _draws(career, frozenset(formats), newest, n, drawn) if seen and multi / seen > 0.5 and n else 0.0
+            out.append(dict(match_id=mid, date=c["date"], format=c["format"], section=section, opponent=two if me else one, venue=where,
+                            win=p * (1 - d) * 100, draw=d * 100, lose=(1 - p) * (1 - d) * 100, outcome=res if me else flip.get(res, res)))
+        a.append(res)
+        b.append(flip.get(res, res))
+        if res in flip:
+            met[(one, two)] = (w + (res == "W"), lo + (res == "L"))
+            met[(two, one)] = met[(one, two)][::-1]
+            if venue in ("home", "away"):
+                home_n += 1
+                home_won += res == ("W" if venue == "home" else "L")
+        seen += 1
+        multi += kind == "multi"
+        if c["result_type"] != "no result":
+            n += 1
+            drawn += c["result_type"] == "draw"
+            formats.add(c["format"])
+            newest = c["date"] if newest is None else max(newest, c["date"])
+    return out
+
+
+def _draws(career, formats: frozenset, upto, n: int, drawn: int) -> float:
+    """`draw_rate` from the counts: `drawn` of `n` so far here, pulled towards the usual of these formats in the whole career up to that day."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches
+        m = m[m.format.isin(formats) & (m.result_type != "no result")].sort_values("date", kind="stable")
+        return m.date.to_numpy(), np.concatenate([[0], np.cumsum((m.result_type == "draw").to_numpy(dtype=int))])
+    days, drew = on_career(career, ("draws_by_day", formats), make)
+    k = int(np.searchsorted(days, np.datetime64(pd.Timestamp(upto)), side="right"))
+    usual = (int(drew[k]) + DRAW_USUAL[0]) / (k + DRAW_USUAL[1])
+    return float((drawn + DRAW_FEW * usual) / (n + DRAW_FEW))
+
+
+SURE = (50, 55, 60, 65, 70, 80, 100)      # how sure the site was of the side it favoured, in groups
+
+
+def how_sure(career, team: str, sections=None, surprises: int = 6) -> dict:
+    """When it says 70%, is it 70%? (45A) Every game of the team's with a winner, by how sure the chance was of the side it favoured:
+    {groups: how sure on average, how often that side won and how far luck alone usually moves so many games; wrong: the games it was surest of and wrong
+    about (45C); games, sections}."""
+    c = chances_before(career, team)
+    c = c[c.outcome.isin(["W", "L"])]
+    have = list(c.section.unique())
+    if sections:
+        c = c[c.section.isin(set(sections))]
+    if c.empty:
+        return dict(groups=[], wrong=[], games=0, sections=have)
+    c = c.assign(fav=np.where(c.win >= c.lose, "W", "L"), sure=np.maximum(c.win, c.lose) / (c.win + c.lose) * 100)
+    c = c.assign(right=c.fav == c.outcome)
+    groups = []
+    for lo, hi in zip(SURE, SURE[1:]):
+        g = c[(c.sure >= lo) & ((c.sure < hi) | (hi == 100))]
+        if len(g):
+            p = g.sure.to_numpy(dtype=float) / 100
+            groups.append(dict(lo=lo, hi=hi, games=len(g), right=int(g.right.sum()), said=float(g.sure.mean()), did=float(g.right.mean() * 100), wobble=float(np.sqrt((p * (1 - p)).sum()) / len(g) * 100)))
+    w = c[~c.right].sort_values(["sure", "date"], ascending=[False, False]).head(surprises)
+    wrong = [dict(id=r.match_id, date=r.date, section=r.section, opp=r.opponent, mine=float(r.win / (r.win + r.lose) * 100), won=r.outcome == "W") for r in w.itertuples()]
+    return dict(groups=groups, wrong=wrong, games=len(c), right=int(c.right.sum()), sections=have)
 
 
 def prediction_record(career, team: str) -> dict:
@@ -537,54 +413,8 @@ def series_odds(p_win: float, p_draw: float, wins_a: int, wins_b: int, left: int
 
 
 # --------------------------------------------------------------------------- #
-# 102 · match rating · 101 · match report
+# 101 · match report
 # --------------------------------------------------------------------------- #
-
-
-def match_rating(career, match_id: str, line: pd.DataFrame | None = None) -> tuple[float, list[str]]:
-    """0-10 for how exciting a match was, with the reasons."""
-    from .stats import bars_for
-    r = career.matches.set_index("match_id").loc[match_id]
-    kind = KIND.get(r.format, "t20")
-    bar = bars_for(kind)
-    pts, why = 0.0, []
-    if r.result_type == "tie" or r.super_over:
-        pts += 3.5
-        why.append("tied" + (" and a super over" if r.super_over else ""))
-    elif pd.notna(r.margin_runs) and r.winner and not r.innings_win:
-        close = bar["close_runs"]
-        if r.margin_runs < close:
-            pts += 3 * (1 - r.margin_runs / close) + 1
-            why.append(f"won by only {int(r.margin_runs)} run{'s' if r.margin_runs != 1 else ''}")
-    elif pd.notna(r.margin_wickets) and r.winner and r.margin_wickets <= 2:
-        pts += 3 if r.margin_wickets == 1 else 2
-        why.append(f"won by {int(r.margin_wickets)} wicket{'s' if r.margin_wickets > 1 else ''}")
-    if r.result_type == "draw":
-        inn = career.innings[career.innings.match_id == match_id].sort_values("innings_no")
-        if len(inn) == 4 and inn.wickets.iloc[-1] >= 8:
-            pts += 3
-            why.append(f"drawn with {int(inn.wickets.iloc[-1])} down")
-    if line is not None:
-        low = lowest_for_winner(line)
-        if low and np.isfinite(low[0]) and low[0] < 30:
-            pts += 2.5 * (1 - low[0] / 30)
-            why.append(f"a comeback from {low[0]:.0f}% at {point_words(low[1])}")
-    if r.knockout:
-        pts += 2 if r.stage == "Final" else 1
-        why.append("a final" if r.stage == "Final" else "a knockout")
-    b = career.batting[(career.batting.match_id == match_id)]
-    w = career.bowling[career.bowling.match_id == match_id]
-    if (b.runs >= 100).any():
-        pts += 0.5
-        why.append("a hundred")
-    if (w.wickets >= bar["headline_haul"]).any():
-        pts += 0.5
-        why.append(f"{a_an(int(w.wickets.max()))} {int(w.wickets.max())}-wicket haul")
-    inn = career.innings[career.innings.match_id == match_id]
-    if kind != "multi" and len(inn) == 2 and inn.runs.min() >= (180 if kind == "t20" else 320):
-        pts += 1
-        why.append("both sides scored big")
-    return float(min(10.0, round(pts, 1))), why
 
 
 def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str:
@@ -685,38 +515,20 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     return " ".join(sents)
 
 
-def best_matches(career, ids, top: int = 15, only=None) -> pd.DataFrame:
-    """Every match in these ids rated for excitement, best first (`only`: rate just these of them, still judged
-    against all of `ids`, e.g. one season of a section)."""
-    m = career.matches[career.matches.match_id.isin(ids)]
-    if only is not None:
-        m = m[m.match_id.isin(only)]
-    if m.empty:
-        return pd.DataFrame(columns=["match_id", "date", "home", "away", "result", "rating", "why"])
-    kind = kind_of_ids(career, ids)
-    st_ = states(career, ids)
-    rows = []
-    for r in m.itertuples():
-        line = match_line(career, r.match_id, st_, kind)
-        score, why = match_rating(career, r.match_id, line)
-        rows.append(dict(match_id=r.match_id, date=r.date, home=r.home, away=r.away, result=r.result, stage=r.stage,
-                         rating=score, why=", ".join(why)))
-    return pd.DataFrame(rows).sort_values(["rating", "date"], ascending=[False, False]).head(top).reset_index(drop=True)
-
-
 def comebacks(career, ids, team: str = "", below: float = 25.0) -> pd.DataFrame:
-    """Wins where the winner's chance fell under `below` % at some point."""
+    """Wins where the winner's chance fell under `below` % at some point, the longest way back first. A game cut by rain isn't one: how many
+    overs the chase had isn't printed, so its chances are rough."""
+    cols = ["match_id", "date", "winner", "loser", "low", "at", "result"]
+    d = WM.model(career)["points"]
+    if d.empty:
+        return pd.DataFrame(columns=cols)
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.winner != "")]
     if team:
         m = m[m.winner == team]
-    kind = kind_of_ids(career, ids)
-    st_ = states(career, ids)
-    rows = []
-    for r in m.itertuples():
-        line = match_line(career, r.match_id, st_, kind)
-        low = lowest_for_winner(line)
-        if low and np.isfinite(low[0]) and low[0] < below:
-            rows.append(dict(match_id=r.match_id, date=r.date, winner=r.winner, loser=r.loser, low=low[0], at=low[1],
-                             result=r.result))
-    return pd.DataFrame(rows, columns=["match_id", "date", "winner", "loser", "low", "at", "result"]).sort_values("low") \
-        .reset_index(drop=True)
+    d = d[d.match_id.isin(set(m.match_id)) & ~d.rain]
+    chance = np.where(d.result == "W", d.win, d.lose)          # (each point seen from the side that won)
+    low = pd.DataFrame(dict(match_id=d.match_id, low=chance, no=np.arange(len(d)))).sort_values(["low", "no"]).groupby("match_id", sort=False).head(1)
+    low = low[low.low < below]
+    at = d.iloc[low.no.to_numpy()]
+    low["at"] = [f"Start of innings {n} ({t})" if not w else f"{t} {s}/{w}" for n, t, w, s in zip(at.innings_no, at.team, at.wickets, at.score)]
+    return low.merge(m[["match_id", "date", "winner", "loser", "result"]], on="match_id")[cols].sort_values(["low", "date"], kind="stable").reset_index(drop=True)

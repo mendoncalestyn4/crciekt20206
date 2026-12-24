@@ -231,29 +231,31 @@ def test_the_steps_add_up_to_the_chance(two):
 
 # --------------------------------------------------------------------------- the pages
 def test_a_format_needs_games_to_be_named_the_best_predicted(monkeypatch):
-    """One first-class game, right: "Most often right: First-class, right 100% of 1 game"."""
+    """One first-class game, right: "Most often right: First-class, right 100% of 1 game" (now said in the sentence beside the chart)."""
     from server import fixturespage as FP
     rows = [dict(format="Test", games=60, right=43, pct=71.7, sure=80.0, sure_n=20, upsets=17), dict(format="ODI", games=110, right=70, pct=63.6, sure=70.0, sure_n=30, upsets=40),
             dict(format="First-class", games=1, right=1, pct=100.0, sure=math.nan, sure_n=0, upsets=0)]
     total = dict(games=171, right=114, pct=66.7)
     monkeypatch.setattr(FP, "kept", lambda career, key, make: make())
     monkeypatch.setattr(FP.WP, "prediction_record", lambda career, team: dict(rows=rows, total=total))
-    d = FP._predictions(None, "India")
-    assert d["best"].startswith("Test, right 72% of 60 games"), d["best"]
+    monkeypatch.setattr(FP.WP, "how_sure", lambda career, team, ticked=None: dict(sections=["Tests"], groups=[], wrong=[], games=0, right=0))
+    monkeypatch.setattr(FP, "in_order", lambda matches, sections: list(sections))
+    none = SimpleNamespace(matches=None)
+    assert FP._predictions(none, "India")["summary"].endswith("most often in Tests, 72% of 60.")
     monkeypatch.setattr(FP.WP, "prediction_record", lambda career, team: dict(rows=rows[2:], total=dict(games=1, right=1, pct=100.0)))
-    assert FP._predictions(None, "India")["best"].startswith("First-class, right 100% of 1 game"), "with nothing else, the format there is"
+    assert FP._predictions(none, "India")["summary"].endswith("most often in first-class games, 100% of 1."), "with nothing else, the format there is"
 
 
 def test_no_weak_spot_is_said_when_every_stand_is_better_than_usual(two, monkeypatch):
-    """"Weakest stand: the 3rd wicket, +4%" named a strength as the weak spot."""
+    """"Weakest stand: the 3rd wicket, +4%" named a strength as the weak spot (now said on the team talk's board: 41D)."""
     from server import previewpage as PP
     ws = pd.DataFrame(dict(wicket=[1, 2, 3], stands=[9, 9, 9], average=[50.0, 60.0, 44.0], all=[40.0, 41.0, 42.0], vs=[25.0, 46.3, 4.8]))
     monkeypatch.setattr(PP.PV, "weak_spot", lambda career, ids, opp: ws)
-    got = _part(PP, two, "weak_spot")
-    assert got["best_label"] == "No weak spot" and got["best"].startswith("every stand is better than other sides'; the least strong is the 3rd wicket, +5%"), got["best"]
+    got = _part(PP, two, "talk")
+    assert got["tell"] == "No soft spot: every stand is better than other sides', and the least strong is the 3rd wicket, +5%.", got["tell"]
     monkeypatch.setattr(PP.PV, "weak_spot", lambda career, ids, opp: ws.assign(vs=[25.0, 46.3, -12.0], average=[50.0, 60.0, 37.0]))
-    got = _part(PP, two, "weak_spot")
-    assert got["best_label"] == "Weakest stand" and got["best"].startswith("the 3rd wicket, -12%"), got["best"]
+    got = _part(PP, two, "talk")
+    assert got["worst"] == 3 and got["tell"] == "Their softest stand is the 3rd wicket, -12% on every team's here.", got["tell"]
 
 
 def _part(PP, career, name: str) -> dict:

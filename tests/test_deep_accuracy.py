@@ -195,27 +195,23 @@ def test_fastest_to_counts_every_match_played_in_tests(career):
             assert got.empty == (not (run >= target).any())
 
 
-def test_match_impact_matches_the_formula(season):
-    ids = ids_of(season, IPL)
-    d = PD.match_impact(season, ids)
-    b, w = batted(season, ids), bowled(season, ids)
-    inn = season.innings[season.innings.match_id.isin(ids)]
-    rpw = inn.runs.sum() / inn.wickets.sum()
-    sr = b.runs.sum() / b.balls.sum()
-    econ = w.runs.sum() / w.balls.sum()
+@pytest.mark.parametrize("section", [IPL, "ODIs", "Tests"])
+def test_match_impact_matches_the_formula(season, career, section):
+    """The one points rule (23 December): a run 1, a fifty 10 more, a hundred another 10, a wicket 16, four or more in an innings 20 more; white-ball: half the
+    runs above the usual pace and every run saved; several days: a quarter of the runs saved."""
+    c = season if section == IPL else career
+    ids = ids_of(c, section)
+    d = PD.match_impact(c, ids)
+    b, w = batted(c, ids), bowled(c, ids)
+    pace, econ = b.runs.sum() / b.balls.sum(), w.runs.sum() / w.balls.sum()
+    quick, saved = (0.0, 0.25) if section == "Tests" else (0.5, 1.0)
     assert d.runs.sum() == b.runs.sum() and d.wickets.sum() == w.wickets.sum()
-    f = season.fielding[season.fielding.match_id.isin(ids) & season.fielding.resolved]
-    fifties = d[d.runs >= 50]
-    assert len(fifties)
-    for r in pd.concat([d.sample(25, random_state=1), fifties.head(10)]).itertuples():
-        mb = b[(b.match_id == r.match_id) & (b.player == r.player)]
-        mw = w[(w.match_id == r.match_id) & (w.player == r.player)]
-        mf = f[(f.match_id == r.match_id) & (f.player == r.player)]
-        # T20: a fifty is the big score (+15), a hundred a smaller extra on top (+10)
-        bonus = 15 * int((mb.runs >= 50).sum()) + 10 * int((mb.runs >= 100).sum())
-        want = (mb.runs.sum() + 0.5 * (mb.runs.sum() - mb.balls.sum() * sr) + bonus
-                + mw.wickets.sum() * rpw + (mw.balls.sum() * econ - mw.runs.sum()) + len(mf) * rpw * 0.25)
-        assert r.impact == pytest.approx(want)
+    assert len(d[d.runs >= 50]) and len(d[d.wickets >= 4])
+    for r in pd.concat([d.sample(min(25, len(d)), random_state=1), d[d.runs >= 50].head(10), d[d.wickets >= 4].head(10)]).itertuples():
+        mb, mw = b[(b.match_id == r.match_id) & (b.player == r.player)], w[(w.match_id == r.match_id) & (w.player == r.player)]
+        bat = mb.runs.sum() + 10 * int((mb.runs >= 50).sum()) + 10 * int((mb.runs >= 100).sum()) + quick * (mb.runs.sum() - mb.balls.sum() * pace)
+        bowl = 16 * mw.wickets.sum() + 20 * int((mw.wickets >= 4).sum()) + saved * (mw.balls.sum() * econ - mw.runs.sum())
+        assert (r.bat, r.bowl, r.impact) == (pytest.approx(bat), pytest.approx(bowl), pytest.approx(bat + bowl)), (r.player, r.match_id)
 
 
 def test_with_and_without_wickets_add_up(season):
@@ -269,12 +265,21 @@ THRASH = {"t20": (40, 7), "one": (75, 7), "multi": (150, 8)}
 CLOSE = {"t20": 10, "one": 20, "multi": 50}
 
 
-def classify(r, kind):
+QUOTA = {"T20I": 120, "T20": 120, "ODI": 300, "List A": 300, "The Hundred": 100}      # the balls a side has
+
+
+def classify(r, kind, balls=None):
+    """`balls`: how many the last side batting faced (a white-ball chase goes by the balls left too: 23 December)."""
     runs, wkts = THRASH[kind]
     if r.innings_win:
         return "thrashing"
     if pd.notna(r.margin_runs):
         return "thrashing" if r.margin_runs >= runs else "scrape" if r.margin_runs < CLOSE[kind] else "comfortable"
+    if pd.notna(r.margin_wickets) and kind != "multi" and not r.rain:
+        left = QUOTA[r.format] - balls
+        if r.margin_wickets <= 2 or left <= (6 if kind == "t20" else 15):      # (off the last over, whatever the wickets in hand)
+            return "scrape"
+        return "thrashing" if r.margin_wickets / 10 + 4 * left / QUOTA[r.format] >= 1.6 else "comfortable"
     if pd.notna(r.margin_wickets):
         return "thrashing" if r.margin_wickets >= wkts else "scrape" if r.margin_wickets <= 2 else "comfortable"
     return "scrape"
@@ -286,12 +291,12 @@ def test_dominance_recount(season, career, section):
     ids = ids_of(c, section)
     d = TD.dominance(c, ids).set_index("team")
     m = c.matches[c.matches.match_id.isin(ids)]
-    count = {}
+    count, faced = {}, c.innings.sort_values("innings_no").groupby("match_id").balls.last()
     for r in m.itertuples():
         win = r.winner if r.winner else r.tiebreak_winner
         for t in (r.home, r.away):
             if win:
-                key = ("won_" if win == t else "lost_") + classify(r, KIND.get(r.format, "t20"))
+                key = ("won_" if win == t else "lost_") + classify(r, KIND.get(r.format, "t20"), faced.get(r.match_id))
             else:
                 key = {"draw": "drawn", "tie": "tied"}.get(r.result_type)
             if key:
@@ -408,7 +413,8 @@ def test_chemistry_recount(season):
         assert r.best == mine.runs.max()
         want_exp = np.mean([by_wkt[x] for x in mine.wicket])
         assert r.expected == pytest.approx(want_exp)
-        assert r.chemistry == pytest.approx((mine.runs.mean() / want_exp - 1) * 100)
+        # (a short record together is mostly luck: 120 usual stands are added to a white-ball pair's own)
+        assert r.chemistry == pytest.approx((mine.runs.mean() / want_exp - 1) * 100 * len(mine) / (len(mine) + 120))
 
 
 def test_sr_pressure_recount(season):

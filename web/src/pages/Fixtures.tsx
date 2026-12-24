@@ -4,9 +4,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { get, type GridT, type CalMonth, type Outcome, post } from "../api";
-import { Drop, Explain, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
-import { MonthGrid } from "../kit/calendar";
+import { get, type CalBar, type CalMonth, type GridT, type HowSureT, type Outcome, post, type Series } from "../api";
+import { Drop, Explain, FormatTicks, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
+import { HowSure, MonthCard, SeasonBar, SeriesScenes, Surprises } from "../kit/seasonlook";
 import { DatePick, dayAfter, endOfNextMonth, firstOf } from "../kit/datepick";
 import { EChart } from "../kit/EChart";
 import { look, ts } from "../kit/look";
@@ -17,7 +17,7 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { poss } from "../notes/common";
 import { useTheme } from "../theme";
-import { plural } from "../format";
+import { gamesOf, plural } from "../format";
 import { ROW, CARD, HEAD } from "../kit/sizes";
 
 type Three = { is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string; shows?: string };
@@ -44,8 +44,9 @@ type Extras = { past_title: string; past?: string[]; past_line?: string; past_no
   conditions?: GridT; toss?: string; conditions_none?: string; travel_title?: string; travel_good?: { player: string; text: string }[];
   travel_worse?: { player: string; text: string }[]; travel_none?: string; note: string; is_goal: boolean };
 type Review = { use_more: { player: string; why: string }[]; drop: { player: string; why: string }[]; keep: string[]; table?: GridT; caption: string } | null;
+type Scenes = Pick<Series, "opp" | "matches" | "progress" | "stars" | "story" | "lines"> & { team: string };
 type SeriesBody = { none: string;
-  live: { series: string; opponent: string; lead: string; left: number; need: string; odds: Odds; scorelines: string; extras: Extras; momentum?: string }[];
+  live: { series: string; opponent: string; lead: string; left: number; need: string; odds: Odds; scorelines: string; extras: Extras; momentum?: string; scenes?: Scenes | null }[];
   tournaments: { name: string; record: string; next: string; path?: { lines: string[]; by_wins: [number, number][]; caption: string }; over?: string }[];
   coming: { series: string; opponent: string; format: string; odds: Odds; scorelines: string; form: Record<string, Outcome[]>; h2h: string;
     watch: { team: string; matches: number; bat: [string, number][]; bowl: [string, number][] }[]; battles: string[]; pick: string[]; think: string[];
@@ -53,9 +54,9 @@ type SeriesBody = { none: string;
   forecasts?: string;
   done: { series: string; title: string; result: string; span: string; forecast?: string; pos?: { player: string; team: string; text: string };
     top_bat: [string, string, number][]; top_bowl: [string, string, number][]; bits: string; records: string[]; milestones: string[];
-    matches: { id: string; date: string }[]; review: Review }[];
-  predictions?: (Three & { table: GridT; summary: string; bars: { label: string; value: number; n: number }[] }) | null };
-type Cal = { options?: string[]; ticked?: string[]; none?: string; seasons: { key: string; label: string }[]; season: string; today: string; grid: CalMonth[]; caption?: string } & Three;
+    matches: { id: string; date: string }[]; review: Review; scenes?: Scenes | null }[];
+  predictions?: HowSureT | null };
+type Cal = { options?: string[]; ticked?: string[]; none?: string; seasons: { key: string; label: string }[]; season: string; today: string; grid: CalMonth[]; bar?: CalBar; caption?: string } & Three;
 type Wtc = { none?: string; title?: string; left?: string; table?: GridT; line?: string; caption?: string };
 type Miles = { none?: string; title?: string; table?: GridT; caption?: string };
 type Goal = Record<string, string | number>;
@@ -124,8 +125,8 @@ export function Fixtures() {
             {d.tab === "Schedule" && <ScheduleTab d={d} b={b} keep={keep} run={run} busy={act.isPending} go={(t) => set({ tab: t })} />}
             {d.tab === "Add matches" && <AddTab d={d} run={run} busy={act.isPending} />}
             {d.tab === "Change or delete" && <ChangeTab d={d} b={b} run={run} busy={act.isPending} />}
-            {d.tab === "Series" && <SeriesTab d={d} b={b} keep={keep} run={run} busy={act.isPending} />}
-            {d.tab === "Calendar" && <CalTab b={b} keep={keep} set={set} />}
+            {d.tab === "Series" && <SeriesTab d={d} b={b} keep={keep} set={set} run={run} busy={act.isPending} />}
+            {d.tab === "Calendar" && <CalTab b={b} team={d.team} keep={keep} set={set} />}
             {d.tab === "WTC race" && <WtcTab b={b} />}
             {d.tab === "Milestones" && <MilesTab b={b} />}
             {d.tab === "Goals" && <GoalsTab d={d} b={b} run={run} busy={act.isPending} />}
@@ -535,13 +536,14 @@ function Open({ title, start = false, children }: { title: ReactNode; start?: bo
     {open && <div className="openbody">{children}</div>}</div>;
 }
 
-function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: string; run: Run; busy: boolean }) {
+function SeriesTab({ d, b, keep, set, run, busy }: { d: Page; b: SeriesBody; keep: string; set: (c: Record<string, string>) => void; run: Run; busy: boolean }) {
   const team = d.team;
   return <>
     {b.none && <Tile span={12}><div className="plain">{b.none}</div></Tile>}
     {b.live.map((s) => (
       <Tile key={s.series} span={12} title={`🔴 Under way: ${s.series}`} right={<Logo team={s.opponent} size={CARD} />} note={<><p>A series being played now: the score, what you need from the games left, and your chance of winning, drawing or losing the series. Each game left is given its own chance (the team ratings; form, head to head and venue as far as they've helped before), and every combination of results is counted.</p><p>Here: {s.lead} · {s.left} to play. {s.need}. Likeliest final scores: {s.scorelines}.</p></>}>
         <div className="plain">{s.lead} · {s.left} to play</div>
+        {s.scenes && <SeriesScenes s={s.scenes} team={team} keep={keep} />}
         <div className="plain"><b>{s.need}.</b> <OddsLine team={team} opp={s.opponent} o={s.odds} /></div>
         {s.momentum && <div className="plain" style={{ marginTop: 6 }}>{s.momentum}</div>}
         <div className="note">Likeliest final scores: {s.scorelines}. Each game is worked out from the Elo ratings, with form, head to head and venue as far as they help (see Opponent preview); every combination of the games left is counted.</div>
@@ -563,9 +565,9 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
         <Open title="Open the preview" start={i === 0}>
           <OddsLine team={team} opp={s.opponent} o={s.odds} before />
           <div className="note">Likeliest scores: {s.scorelines}</div>
-          <div className="plain">Form in {s.format}s · {team} <Lamps seq={s.form[team] ?? []} /> · {s.opponent} <Lamps seq={s.form[s.opponent] ?? []} /> · {s.h2h}</div>
+          <div className="plain">Form in {gamesOf(s.format)} · {team} <Lamps seq={s.form[team] ?? []} /> · {s.opponent} <Lamps seq={s.form[s.opponent] ?? []} /> · {s.h2h}</div>
           <div className="two">{s.watch.map((w) => (
-            <div key={w.team} className="plain"><b>{w.team} to watch</b> (last {w.matches} {s.format}s): <T>{[...w.bat.map(([p, v]) => `${p} ${v} runs`),
+            <div key={w.team} className="plain"><b>{w.team} to watch</b> (last {w.matches} {gamesOf(s.format)}): <T>{[...w.bat.map(([p, v]) => `${p} ${v} runs`),
               ...w.bowl.map(([p, v]) => `${p} ${v} wkts`)].join(", ") || "–"}</T></div>))}</div>
           {s.battles.length > 0 && <div className="plain">⚔️ <T>{s.battles.join("; ") + "."}</T></div>}
           {(s.pick.length > 0 || s.think.length > 0) && <div className="plain">{s.pick.length > 0 && <><b>Pick:</b> <T>{s.pick.join(", ") + "."}</T> </>}
@@ -575,7 +577,7 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
           <div className="field"><Link className="btn" to={previewUrl(s.preview, keep)}>Full preview of {s.opponent} →</Link></div>
         </Open>
       </Tile>))}
-    {b.done.length > 0 && <Tile span={12} title="Series reports" note={<><p>Every finished series in your schedule: the result, the forecast made before it started, the Player of the Series (most impact over the series: runs, plus each wicket worth the competition's runs per wicket), the top run-scorers and wicket-takers, records and milestones, and a review of your players (who to use more, keep or think about dropping).</p>{b.forecasts ? <p>{b.forecasts.replace(/\*\*/g, "")}</p> : null}</>}>
+    {b.done.length > 0 && <Tile span={12} title="Series reports" note={<><p>Every finished series in your schedule: the result, the forecast made before it started, the Player of the Series (the most points over the series, by the site's one rule), the top run-scorers and wicket-takers, records and milestones, and a review of your players (who to use more, keep or think about dropping).</p>{b.forecasts ? <p>{b.forecasts.replace(/\*\*/g, "")}</p> : null}</>}>
       {b.forecasts && <div className="plain"><Md s={b.forecasts} /></div>}
       {b.done.map((s) => (
         <Open key={s.series} title={`📋 ${s.title}`}>
@@ -589,7 +591,7 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
           {s.bits && <div className="plain"><T>{s.bits}</T></div>}
           {s.records.map((r) => <div key={r} className="plain">🏆 <T>{r}</T></div>)}
           {s.milestones.map((r) => <div key={r} className="plain">🎯 <T>{r}</T></div>)}
-          <div className="plain">Matches: {s.matches.map((m, i) => <span key={m.id}>{i ? " · " : ""}<MatchLink id={m.id}>{m.date}</MatchLink></span>)}</div>
+          {s.scenes ? <SeriesScenes s={s.scenes} team={team} keep={keep} /> : <div className="plain">Matches: {s.matches.map((m, i) => <span key={m.id}>{i ? " · " : ""}<MatchLink id={m.id}>{m.date}</MatchLink></span>)}</div>}
           {s.review && <div className="review"><div className="plain"><b>🧑‍🏫 Series review: {team}</b></div>
             {s.review.use_more.length > 0 && <div className="plain"><b>📈 Use more:</b> <T>{s.review.use_more.map((r) => `${r.player} (${r.why})`).join("; ")}</T></div>}
             {s.review.drop.length > 0 && <div className="plain"><b>📉 Think about dropping:</b> <T>{s.review.drop.map((r) => `${r.player} (${r.why})`).join("; ")}</T></div>}
@@ -598,42 +600,30 @@ function SeriesTab({ d, b, keep, run, busy }: { d: Page; b: SeriesBody; keep: st
             <div className="note">{s.review.caption}</div></div>}
         </Open>))}
     </Tile>}
-    {b.predictions && <Predictions p={b.predictions} />}
+    {b.predictions && <Predictions p={b.predictions} set={set} />}
   </>;
 }
 
-function Predictions({ p }: { p: NonNullable<SeriesBody["predictions"]> }) {
-  const t = useTheme();
-  const option = useMemo(() => {
-    const L = look(t);
-    return {
-      grid: { left: 6, right: 70, top: 6, bottom: 6, containLabel: true },
-      xAxis: { type: "value", max: 100, show: false },
-      yAxis: { type: "category", inverse: true, data: p.bars.map((x) => x.label), axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(22) },
-        axisTick: { show: false }, axisLine: { show: false } },
-      tooltip: { ...L.TT, formatter: (q: { dataIndex: number }) => `${p.bars[q.dataIndex]?.label}: right ${Math.round(p.bars[q.dataIndex]?.value ?? 0)}% of ${plural(p.bars[q.dataIndex]?.n ?? 0, "game")}` },
-      series: [{ type: "bar", barWidth: "58%", data: p.bars.map((x) => ({ value: x.value, itemStyle: { color: L.MINE } })),
-        label: { show: true, position: "right", ...L.VAL(24), formatter: (q: { value: number }) => `${Math.round(q.value)}%` } }],
-    };
-  }, [t, p.bars]);
-  return (
-    <Tile span={12} title="How good are the predictions" right="each match's chance as it stood before the match">
-      <div className="plain">{p.summary}</div>
-      <div data-chart><EChart option={option} height={Math.max(150, 56 * p.bars.length + 20)} label="How good are the predictions" /></div>
-      <Explain {...three(p)} />
-      <Grid t={p.table} />
-    </Tile>
-  );
+function Predictions({ p, set }: { p: HowSureT; set: (c: Record<string, string>) => void }) {
+  return <>
+    <Tile span={12} title="When it says 70%, is it 70%?" right={`${poss(p.team)} ${plural(p.games, "game")} with a winner`} note={<><p>Before every match the site gives each side a chance, from only the matches played before it. Here every game {p.team} have played is put with the others it was as sure about: how far across says how sure it was of the side it favoured, how high how often that side really won, and a bigger dot is more games.</p>
+      <p>On the dashed line what it says is exactly what happens. Green is within what luck alone usually does to so many games, amber a little out, red too sure (or not sure enough). {p.groups.map((g) => `${g.name}: ${g.right} of ${g.games}`).join(" · ")}.</p></>}>
+      {p.options.length > 1 && <div className="drops"><FormatTicks all={p.options} on={p.ticked} set={(v) => set({ section: v.join("|") })} /></div>}
+      {p.groups.length ? <HowSure h={p} /> : null}<div className="plain">{p.tell}</div>{p.groups.length > 0 && <Explain {...three(p.lines)} />}
+      <details className="more"><summary>Format by format</summary><div className="plain">{p.summary}</div><Grid t={p.table} /></details></Tile>
+    {p.shock && <Tile span={12} title="The biggest surprises" right={`${p.team} matches the site got most wrong`} note={<p>The games where the site was surest of one side and the other one won, the surest first. The bar is each side's chance before the game (a draw left out), from only what had been played by then. Click one for its scorecard.</p>}>
+      <Surprises h={p} /><Explain {...three(p.shock)} /></Tile>}
+  </>;
 }
 
 // ------------------------------------------------------------------ Calendar, WTC race, Milestones
-function CalTab({ b, keep, set }: { b: Cal; keep: string; set: (c: Record<string, string>) => void }) {
+function CalTab({ b, team, keep, set }: { b: Cal; team: string; keep: string; set: (c: Record<string, string>) => void }) {
   if (b.none) return <Tile span={12}><Missing why={b.none} /></Tile>;
   return (
     <Tile span={12} title="The season" note={<><p>Your season as a calendar, month by month: each day with a match shows the opponent and the result (or that it's still to come). Click a played match for its scorecard. Pick another season above.</p>{b.caption ? <p>{b.caption}</p> : null}</>}>
       <div className="drops"><Pick label="Season" value={b.season} options={b.seasons.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ season: v })} />
         {b.options && b.options.length > 1 && <Drop label="Competition" all={b.options} on={b.ticked ?? []} set={(v) => set({ section: v.join("|") })} keepOne />}</div>
-      <div className="cms" data-chart>{b.grid.map((mo) => <MonthGrid key={mo.key} mo={mo} keep={keep} today={b.today} />)}</div>
+      <div data-chart>{b.bar && <SeasonBar bar={b.bar} team={team} />}<div className="mcs">{b.grid.map((mo) => <MonthCard key={mo.key} mo={mo} keep={keep} today={b.today} />)}</div></div>
       {b.caption && <div className="note">{b.caption}</div>}
       {b.best && <Explain {...three(b)} />}
     </Tile>

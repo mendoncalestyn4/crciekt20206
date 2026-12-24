@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type NGrid, type StoriesPage, type TwoTables, remember } from "../api";
 import { Explain, Formats, Luck, Missing, Num, Pick, Tile, three, PName } from "../kit/base";
+import { CarrySide, LeansOn } from "../kit/insightlook";
 import { Grid, SignedBars } from "../kit/teams";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -199,9 +200,12 @@ function Pressure({ d, none }: { d: StoriesPage; none: None }) {
     <Tile span={12} title="Bowlers in big games" right="wickets per innings then against otherwise"
       note={NS.table(NS.WHAT.clutchBowl, c.bowl, { Otherwise: "wickets per innings in every other game", Lift: "how much higher their wickets per innings is in big games, in %" }, c.clutch_note)}>
       {c.bowl ? <Grid t={c.bowl} /> : none(c.bowl_none)}</Tile>
-    <Tile span={6} id="up-carried" title="One-man shows" right="in one innings" note={NS.table(NS.WHAT.one, one.one, { Share: "their runs as a share of the team total" })}>{one.one ? <Grid t={one.one} /> : none()}</Tile>
-    <Tile span={6} title="Who carries their team" right="5+ innings" note={one.share ? NS.share(one) : undefined}>
-      {one.share ? <><SignedBars rows={one.share.rows} colour={t.blue} /><Explain {...three(one.share)} /></> : none(one.share_none)}</Tile>
+    {one.leans && <Tile span={12} id="up-carried" title="The one each side leans on" right={one.leans.right} note={one.leans.cards ? NS.leans(one.leans) : undefined}>
+      {one.leans.cards ? <><LeansOn l={one.leans} /><div className="plain"><T>{one.leans.tell ?? ""}</T></div><Explain is_={one.leans.is_} best={one.leans.best} best_label={one.leans.best_label} for_={one.leans.for_ ?? ""} />
+        {one.share && <details className="more"><summary>The biggest shares of all (5+ innings)</summary><SignedBars rows={one.share.rows} colour={t.blue} /><Explain {...three(one.share)} /></details>}</> : none(one.leans.none)}</Tile>}
+    {one.leans?.side && <Tile span={12} title={`Who carries ${one.leans.side.team}?`} right={one.leans.side.right} note={NS.leansSide(one.leans.side)}>
+      <CarrySide s={one.leans.side} /><div className="plain"><T>{one.leans.side.tell}</T></div><Explain {...three(one.leans.side)} /></Tile>}
+    <Tile span={12} title="One-man shows" right="in one innings" note={NS.table(NS.WHAT.one, one.one, { Share: "their runs as a share of the team total" })}>{one.one ? <Grid t={one.one} /> : none()}</Tile>
     {d.bounce && <Pattern name="Bouncing back" d={d.bounce} none={none} id="up-bounce" />}
   </>;
 }

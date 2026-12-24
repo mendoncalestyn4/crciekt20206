@@ -2196,3 +2196,31 @@ bowler stood among batters (and the other way round) in five lists of the previe
 no new page was among them, and nineteen tabs were opened by no browser test (now a test for both); a saved picture's words turned at another place than the page's on
 Windows; a count of one said as several ("the 1 games with a winner": every count goes through one helper, and `tests/test_words.py` reads the code for it); a
 bowling plan that took eleven wickets. Every page's opening time is saved in `design/SPEED_TIMES.md`.
+
+## 32. 24 December: the owner's 70 picked charts, and the site's own ratings put right
+
+The owner: "Team xray needs a new chart / Like this if u want to redesign more charts we can do it rn", "We can redesign all left charts too idm", "Finish the features.
+Push that and then so these charts"; and, of the numbers: "Logic test of numbers such as match rating z excitement ratings etc etc ... try to fix their logic to be
+more realistic towards real cricket", "Okay if u feel this logic is good move on to the features and finish it".
+
+**The charts.** 40 old charts drawn again as pictures, 141 ideas, 70 picked (`design/chart-ideas/README.md`: the ideas, the picks word for word, and for each pick where it
+is on the site and the test that holds its numbers). The rules every one of them keeps:
+
+| Promise | How it is kept | Checked by |
+|---|---|---|
+| Overall, one format, or any together | each competition against its own usual first, then added up by what the figure is out of there (`teamlook.against`, `deep.fair_index`, `batterlook.usual`, `storylook.worth`) | `tests/test_team_charts.py`, `test_player_charts.py`, `test_insight_charts.py`: a side or a player who is exactly average in every format reads level in any mix of them |
+| Bowlers by bowling, batters by batting | `whatfor.jobs` decides who is on a chart and what is said of them | the same tests, and `tests/test_in_their_own_terms.py` |
+| What a good or a bad position is goes by the format (28E: "varies with format fix that") | every score at the fall of each wicket in that competition, in four equal quarters (`ccstats/walkin.py`) | `test_what_is_a_good_position_is_each_formats_own` |
+| Three lines under every chart, and none blank | `styleguide.lines`; a sentence of its own over them (`tell`) | `tests/test_small_careers.py` (a career of one match), `tests/test_frozen.py` |
+| Real, or could be luck | a difference is only called one beyond what luck alone gives (`beyond_chance`, two standard errors, or the exact sum) | `test_a_word_for_more_than_usual_needs_more_than_luck`, `test_a_trend_is_only_called_one_when_the_seasons_really_go_somewhere` |
+| Your team gold, the other side blue, good green, bad red, never colour alone | `useInks`, `Gap` (`web/src/kit/boards.tsx`) | `tests/test_colours.py`, and the pictures |
+| Nothing lost | the old numbers stay in a fold under the new picture where it doesn't show them all | `tools/nothing_lost.py` |
+| The analysis ones have their place | Insights → A side up close (17B, 17D, 19C, 20D, 21H, 22E) and A player up close (23D, 28G, 29D); 51C beside 51A | `tests/test_web.py` opens both |
+
+**The ratings** (`design/ratings/README.md`: what each number was, what it is, and the trials behind it): the match rating, the win chance, a player's points in a match, the
+marks out of 20, the arrows for form, the team ratings, and eight smaller ones. Tried on 29 famous matches and on the owner's 5,365.
+
+**Found and put right while building them:** with formats ticked together a side was set against the average side unfairly; a draw counted against the home side in what home
+is worth; the chance before each of a side's matches took ten seconds (now 1.5, to the last decimal the same); "balls for every six" left out whoever had none; ten charts had a blank
+second line on a small career; a number sent to a page could be drawn a hundredth out; "5 First-classs in a row", "a 8% chance", "the best of the 1 Tests here" (each with a check for its
+whole kind).

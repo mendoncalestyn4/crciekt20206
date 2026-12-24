@@ -1,9 +1,9 @@
-// The Player page's pieces: bars for one stat split one way (with the player's own overall as a dashed line), the
-// player against everyone (paired bars), every innings with the form line, the conversion funnel, match impact, rank
-// over time, and the standard batting and bowling tables (the same columns in every competition).
+// The Player page's pieces: bars for one stat split one way (with the player's own overall as a dashed line), every innings
+// with the form line, match impact, rank over time, and the standard batting and bowling tables (the same columns in every
+// competition). The charts picked on 23 December are in kit/playerlook.tsx.
 import { useMemo } from "react";
-import type { Bar, FormT, Pair, RecordTableT } from "../api";
-import { f1, ord, rnd, fx } from "../format";
+import type { Bar, FormT, RecordTableT } from "../api";
+import { f1, fx } from "../format";
 import { useTheme } from "../theme";
 import { FEW, Name } from "./base";
 import { alpha, useWidth } from "./charts";
@@ -41,31 +41,6 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
   return <EChart option={option} height={height ?? Math.max(110, 34 + shown.length * 40)} label="Split" />;
 }
 
-/** The player (gold) against everyone here (grey), side by side for each band or position. */
-export function PairedBars({ rows, me, unit = "", dec = 1, others = "Everyone here" }: { rows: Pair[]; me: string; unit?: string; dec?: number; others?: string }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t);
-    return {
-      legend: { top: 0, left: 0, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(14) }, itemWidth: 16, itemHeight: 12 },
-      grid: { left: 6, right: 60, top: 34, bottom: 6, containLabel: true },
-      xAxis: { show: false },
-      yAxis: { type: "category", inverse: true, data: rows.map((r) => (r.key ? `★ ${r.label}` : r.label)), axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15), margin: 10 } },
-      tooltip: { ...L.TT, trigger: "axis", axisPointer: { type: "shadow" }, formatter: (ps: { dataIndex: number }[]) => {
-        const r = rows[ps[0]?.dataIndex ?? 0];
-        return r ? `${r.label}<br/>${me}: <b>${r.me == null ? "–" : fx(+r.me, dec)}${unit}</b><br/>${others}: ${r.all == null ? "–" : fx(+r.all, dec)}${unit}${r.note ? `<br/><span style="opacity:.75">${r.note}</span>` : ""}` : ""; } },
-      series: [
-        { type: "bar", name: me, data: rows.map((r) => r.me), barGap: "15%", itemStyle: { color: t.led, borderRadius: 0 },
-          label: { show: true, position: "right", ...L.VAL(15), formatter: (p: { value: number | null }) => (p.value == null ? "" : `${fx(+p.value, dec)}${unit}`) } },
-        { type: "bar", name: others, data: rows.map((r) => r.all), itemStyle: { color: t.grey, borderRadius: 0 },
-          label: { show: true, position: "right", color: t.dim, fontFamily: "Inter", fontSize: ts(8), formatter: (p: { value: number | null }) => (p.value == null ? "" : `${fx(+p.value, dec)}${unit}`) } },
-      ],
-    };
-  }, [t, rows, me, unit, dec, others]);
-  return <EChart option={option} height={Math.max(150, 50 + rows.length * 56)} label={`Against ${others.toLowerCase()}`} />;
-}
-
 /** Every innings (or innings bowled) as a bar, oldest first; the average over the last few as a line; the average
  *  over all of them dashed. */
 export function FormBars({ f, unit }: { f: FormT; unit: "runs" | "wickets" }) {
@@ -96,30 +71,6 @@ export function FormBars({ f, unit }: { f: FormT; unit: "runs" | "wickets" }) {
   return <div ref={box}><EChart option={option} height={300} label="Form" /></div>;
 }
 
-/** Conversion: the share of innings reaching each score (the player's line, everyone here as grey dots), the key marks
- *  for the format lit up. */
-export function Funnel({ rows }: { rows: { mark: number; pct: number | null; all_pct: number | null; highlight: boolean }[] }) {
-  const t = useTheme();
-  const option = useMemo<Option>(() => {
-    const L = look(t);
-    return {
-      grid: { left: 44, right: 16, top: 30, bottom: 26 },
-      legend: { top: 0, right: 0, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(14) }, itemWidth: 16, itemHeight: 10 },
-      tooltip: { ...L.TT, trigger: "axis", formatter: (ps: { dataIndex: number }[]) => { const r = rows[ps[0]?.dataIndex ?? 0];
-        return r ? `${r.mark}+: <b>${r.pct == null ? "–" : rnd(r.pct)}%</b> of their innings<br/>everyone here: ${r.all_pct == null ? "–" : rnd(r.all_pct)}%` : ""; } },
-      xAxis: { type: "category", data: rows.map((r) => `${r.mark}+`), ...L.AX, splitLine: { show: false } },
-      yAxis: { type: "value", min: 0, max: 100, ...L.AX, axisLine: { show: false }, axisLabel: { ...L.AX.axisLabel, formatter: (v: number) => `${v}%` } },
-      series: [
-        { type: "line", name: "This player", data: rows.map((r) => ({ value: r.pct, symbolSize: r.highlight ? 13 : 7 })), symbol: "circle",
-          lineStyle: { color: t.led, width: 3 }, itemStyle: { color: t.led },
-          label: { show: true, position: "top", ...L.VAL(14), formatter: (p: { value: number | null; dataIndex: number }) => (rows[p.dataIndex]?.highlight && p.value != null ? `${rnd(p.value)}%` : "") } },
-        { type: "scatter", name: "Every batter here", data: rows.map((r) => r.all_pct), symbolSize: 10, itemStyle: { color: t.grey } },
-      ],
-    };
-  }, [t, rows]);
-  return <EChart option={option} height={300} label="Conversion" />;
-}
-
 /** One number a match: green for a win. */
 export function ImpactBars({ rows }: { rows: { label: string; value: number; won: boolean; note: string; id?: string }[] }) {
   const t = useTheme();
@@ -139,47 +90,6 @@ export function ImpactBars({ rows }: { rows: { label: string; value: number; won
     };
   }, [t, rows, w]);
   return <div ref={box}><EChart option={option} height={280} label="Match impact" /></div>;
-}
-
-/** Where they finished each season for runs and wickets (1 at the top). */
-export function RankLines({ rows }: { rows: { season: string; runs_rank: number | null; runs_of: number | null; wickets_rank: number | null; wickets_of: number | null }[] }) {
-  const t = useTheme();
-  const [box, w] = useWidth();
-  const option = useMemo<Option>(() => {
-    const L = look(t), most = Math.max(...rows.map((r) => Math.max(r.runs_of ?? 0, r.wickets_of ?? 0)), 2);
-    // every season's rank is written on the chart while there's room (about 44px a season); with more seasons than fit,
-    // only each line's best and latest (every one stays on hover; found on the owner's save: 15 seasons piled up)
-    const roomy = (Math.max(w, 240) - 64) / Math.max(rows.length, 1) >= 44;
-    const shown = (key: "runs_rank" | "wickets_rank") => {
-      const vals = rows.map((r) => r[key]), have = vals.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0);
-      if (roomy || !have.length) return new Set(have);
-      const best = have.reduce((a, b) => ((vals[b] as number) < (vals[a] as number) ? b : a));
-      return new Set([best, have[have.length - 1]]);
-    };
-    const pad = Math.max(0.6, (most - 1) * 0.15);   // room for a label above the best rank and below the worst
-    // each season's two labels move apart: the higher point's above it, the lower point's below (in a big competition a
-    // 6th and a 71st can sit close together)
-    const other = (key: "runs_rank" | "wickets_rank") => (key === "runs_rank" ? "wickets_rank" : "runs_rank");
-    const at = (r: (typeof rows)[number], key: "runs_rank" | "wickets_rank", dflt: "top" | "bottom") => {
-      const mine = r[key], theirs = r[other(key)];
-      return mine == null || theirs == null ? dflt : mine <= theirs ? "top" : "bottom";
-    };
-    const line = (name: string, key: "runs_rank" | "wickets_rank", c: string, dflt: "top" | "bottom") => { const on = shown(key); return { type: "line", name,
-      data: rows.map((r, i) => ({ value: r[key], label: { show: on.has(i), position: at(r, key, dflt) } })), symbol: "circle", symbolSize: 10,
-      lineStyle: { color: c, width: 3 }, itemStyle: { color: c }, connectNulls: true,
-      label: { show: true, ...L.VAL(14), color: c, formatter: (p: { value: number | null }) => (p.value == null ? "" : ord(p.value)) } }; };
-    return {
-      legend: { top: 0, left: 0, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(14) }, itemWidth: 16, itemHeight: 10 },
-      grid: { left: 44, right: 20, top: 40, bottom: 34 },
-      tooltip: { ...L.TT, trigger: "axis" },
-      xAxis: { type: "category", data: rows.map((r) => String(r.season)), ...L.AX, splitLine: { show: false } },
-      yAxis: { type: "value", inverse: true, min: 1 - pad, max: most + pad, ...L.AX, axisLine: { show: false },
-        axisLabel: { ...L.AX.axisLabel, formatter: (v: number) => (Number.isInteger(v) && v >= 1 && v <= most ? ord(v) : "") } },
-      series: [...(rows.some((r) => r.runs_rank != null) ? [line("Rank by runs", "runs_rank", t.led, "top")] : []),
-        ...(rows.some((r) => r.wickets_rank != null) ? [line("Rank by wickets", "wickets_rank", t.blue, "bottom")] : [])],
-    };
-  }, [t, rows, w]);
-  return <div ref={box}><EChart option={option} height={280} label="Rank over time" /></div>;
 }
 
 /** The standard batting or bowling table: hover a column name for what it means. */

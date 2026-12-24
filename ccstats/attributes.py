@@ -1,9 +1,14 @@
 """Attributes out of 20, the way Football Manager shows a player, and a scout's report in words.
 
-Each attribute is where the player ranks among everyone with enough cricket in the same competition (Tests with
+Each attribute is where the player ranks among everyone who is in a side for the same job there (whatfor.py: batters and
+all-rounders among batters, bowlers and all-rounders among bowlers) with enough cricket in the same competition (Tests with
 Tests, the Ranji Trophy with itself; never across formats): 20 the best there, 10 the middle, 1 the worst. A short
 record is settled before it's ranked (a few dismissals, wickets or innings at the usual level there added, as everywhere
 on the site), so seven good innings can't top a list built on thirty; the words show the numbers as they are.
+
+The overall weighs them by what wins that kind of cricket (WEIGH, the owner, 23 December: "very realistic result"; tried on the half of
+the career they hadn't seen: design/ratings/README.md). Before, it was their plain mean, with tail-enders ranked among the batters, and a
+third of Test batters were "one of the best"; now that is the top tenth.
 
 Batting (batters with 8 innings in first-class cricket, 5 in white-ball cricket):
 - Run-scoring: the average.
@@ -42,6 +47,10 @@ MIN_WICKETS = 3          # wickets needed before "Top-order hunter" is rated at 
 
 BAT = ["Run-scoring", "Tempo", "Boundary hitting", "Consistency", "Big scores", "Against the best"]
 BOWL = ["Wicket-taking", "Control", "Pressure", "Top-order hunter", "Match-winning spells", "Against the best"]
+# what each counts for in the overall, in %
+WEIGH = {"bat": {"multi": (40, 5, 5, 15, 15, 20), "one": (30, 25, 5, 15, 10, 15), "t20": (25, 30, 10, 15, 5, 15)},
+         "bowl": {"multi": (35, 20, 5, 10, 10, 20), "one": (25, 35, 10, 5, 10, 15), "t20": (25, 30, 15, 5, 10, 15)}}
+BEST, GOOD, SQUAD = 0.10, 0.40, 0.80     # the share of the others in the job, best first, that is "one of the best", "good, reliable", "a squad" player
 
 
 def _memo(career, key, make):
@@ -68,6 +77,18 @@ def _settle(num: pd.Series, den: pd.Series, k: float) -> pd.Series:
     """num/den with k of den added at the pool's own rate."""
     rate = num.sum() / max(den.sum(), 1e-9)
     return (num + k * rate) / (den + k)
+
+
+def _overall(d: pd.DataFrame, names: list[str], weights: tuple) -> pd.Series:
+    """The attributes weighed (1-20); one that can't be rated yet is left out and the others count for it."""
+    x, w = d[names].to_numpy(float), np.array(weights, float)
+    on = np.isfinite(x)
+    return pd.Series((np.where(on, x, 0) * w).sum(1) / np.maximum((on * w).sum(1), 1e-9), index=d.index)
+
+
+def _place(overall: pd.Series) -> pd.Series:
+    """Where each stands among them: the share of them at least as good (the best of twenty: 0.05)."""
+    return overall.rank(ascending=False, method="min") / max(len(overall), 1)
 
 
 def table(career, section: str) -> dict:
@@ -100,7 +121,9 @@ def _table(career, section: str) -> dict:
                boundary_runs=("boundary_runs", "sum"), decent=("decent", "sum"), big=("big", "sum"))
     s = b[b.vs_strong].groupby("player").agg(s_runs=("runs", "sum"), s_outs=("out", "sum"))
     bt = bt.join(s).fillna({"s_runs": 0, "s_outs": 0})
-    bt = bt[bt.innings >= ENOUGH_INNS[kind]]
+    from .whatfor import jobs
+    job = jobs(career, section)
+    bt = bt[(bt.innings >= ENOUGH_INNS[kind]) & (bt.index.map(job.get) != "bowl")].copy()         # (batters among batters)
     k = SHRINK[kind]
     if len(bt):
         avg = bt.runs.sum() / max(bt.outs.sum(), 1)
@@ -118,7 +141,8 @@ def _table(career, section: str) -> dict:
             bt[name] = _score(bt[col].fillna(0), False).astype(float)
         # too few starts to say how often they become big scores: no score rather than the pool's own rate
         bt.loc[bt.decent < MIN_STARTS, "Big scores"] = np.nan
-        bt["overall"] = bt[BAT].mean(axis=1)
+        bt["overall"] = _overall(bt, BAT, WEIGH["bat"][kind])
+        bt["place"] = _place(bt.overall)
 
     # ---------------------------------------------------------------- bowling
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)].copy()
@@ -137,7 +161,7 @@ def _table(career, section: str) -> dict:
     wt = wt.join(sw).fillna({"s_runs": 0, "s_wkts": 0, "pressure_n": 0})
     top3 = career.batting[career.batting.match_id.isin(ids) & career.batting.out & (career.batting.bowler != "")]
     wt = wt.join(top3[top3.position <= 3].groupby("bowler").size().rename("top3")).fillna({"top3": 0})
-    wt = wt[wt.balls >= ENOUGH_BALLS[kind]]
+    wt = wt[(wt.balls >= ENOUGH_BALLS[kind]) & (wt.index.map(job.get) != "bat")].copy()
     if len(wt):
         b_avg = wt.runs.sum() / max(wt.wickets.sum(), 1)
         b_sr = wt.balls.sum() / max(wt.wickets.sum(), 1)
@@ -156,7 +180,8 @@ def _table(career, section: str) -> dict:
                                   [True, True, False, False, False, True]):
             wt[name] = _score(wt[col].fillna(wt[col].median()), low).astype(float)
         wt.loc[wt.wickets < MIN_WICKETS, "Top-order hunter"] = np.nan
-        wt["overall"] = wt[BOWL].mean(axis=1)
+        wt["overall"] = _overall(wt, BOWL, WEIGH["bowl"][kind])
+        wt["place"] = _place(wt.overall)
     return dict(bat=bt, bowl=wt, kind=kind, dots=bool(dots), strong=sorted(strong), bars=bars)
 
 
@@ -201,9 +226,9 @@ def player(career, section: str, name: str) -> dict:
     ids = set(m.match_id)
     inns = int((career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.player == name)).sum())
     balls = int(career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == name)].balls.sum())
-    if not out["bat"] and inns:
+    if not out["bat"] and 0 < inns < ENOUGH_INNS[t["kind"]]:
         out["short"]["bat"] = f"{inns} of the {ENOUGH_INNS[t['kind']]} innings needed"
-    if not out["bowl"] and balls:
+    if not out["bowl"] and 0 < balls < ENOUGH_BALLS[t["kind"]]:
         out["short"]["bowl"] = f"{balls // 6} of the {ENOUGH_BALLS[t['kind']] // 6} overs needed"
     return out
 
@@ -229,19 +254,24 @@ def scout_report(career, section: str, name: str) -> dict:
     if not jobs:
         return dict(verdict="", strengths=[], weaknesses=[], notes=[],
                     none=f"Not enough cricket in {section} yet for a report.")
-    # the main job: the better overall, and bowling for anyone who bowls a lot and bats low
+    # rated at both: an all-rounder, judged among the all-rounders by the two together; else at the one they're in the side for
     main = max(jobs, key=lambda j: a[f"{j}_overall"])
     roles = role_labels(career, career.matches[career.matches.section == section].match_id, t["kind"]).set_index("player")
     role = roles.role.get(name, "") if name in roles.index else ""
-    if role == "Bowler" and "bowl" in jobs:
-        main = "bowl"
-    ov = a[f"{main}_overall"]
-    who = {"bat": "batter", "bowl": "bowler"}[main]
-    if "bat" in jobs and "bowl" in jobs and (role == "All-rounder" or min(a["bat_overall"], a["bowl_overall"]) >= 11):
+    who, ov = {"bat": "batter", "bowl": "bowler"}[main], a[f"{main}_overall"]
+    place = float(t[main].place[name])
+    if len(jobs) == 2:
         who = "all-rounder"
-        ov = (a["bat_overall"] + a["bowl_overall"]) / 2
-    verdict = (f"One of the best {who}s in {section}" if ov >= 15 else f"A good, reliable {who} at this level" if ov >= 12
-               else f"A squad {who}: does a job in {section}" if ov >= 8 else f"Struggling as {a_an(who)} {who} at this level")
+        two = ((t["bat"].overall + t["bowl"].overall) / 2).dropna()
+        ov, place = float(two[name]), float(_place(two)[name])
+        if two[name] >= two.max():        # (the best of a handful is one of the best)
+            place = 0.0
+    verdict = (f"One of the best {who}s in {section}" if place <= BEST else f"A good, reliable {who} at this level" if place <= GOOD
+               else f"A squad {who}: does a job in {section}" if place <= SQUAD else f"Struggling as {a_an(who)} {who} at this level")
+    # (a record under twice the least needed for a rating: said, whatever it is)
+    few = all(t[j].loc[name, "innings"] < 2 * ENOUGH_INNS[t["kind"]] if j == "bat" else t[j].loc[name, "balls"] < 2 * ENOUGH_BALLS[t["kind"]] for j in jobs)
+    if few:
+        verdict += f", on a short record ({counted(max(int(t[j].loc[name, 'innings']) for j in jobs), 'innings', 'innings')})"
     strengths, weaknesses = [], []
     for job in jobs:
         for x in a[job]:
@@ -302,7 +332,34 @@ def best_position(career, ids, name: str) -> dict | None:
     """Their best position, when they have batted twice or more in two positions or more: the one where their settled
     average beats the average batter at that position by the most (an opener's average and a no. 7's aren't the same
     thing). `small`: fewer than 5 innings there; then `proven` is their best over 5 innings or more, if elsewhere."""
-    t = position_table(career, ids, name)
+    return best_of(position_table(career, ids, name))
+
+
+def positions_together(career, parts: list, name: str) -> pd.DataFrame:
+    """position_table over several competitions counted together (the owner, 23 December: any formats, everywhere): each
+    competition (`parts`: its matches) sets them against its own average batter in each place, settled its own way, and the
+    edges are added up by their innings there; the average batter's figure is what that batter would have averaged from the
+    same dismissals."""
+    ts = [t for t in (position_table(career, ids, name) for ids in parts) if len(t)]
+    if len(ts) == 1:
+        return ts[0]
+    t = pd.concat(ts, ignore_index=True) if ts else position_table(career, [], name)
+    rows = []
+    for pos, g in t.groupby("position"):
+        outs = g.outs.sum()
+        w = g.outs if outs else g.innings
+        ok = g.all_average.notna()
+        all_ = float((g.all_average * w)[ok].sum() / w[ok].sum()) if (w[ok] > 0).any() else np.nan
+        avg = g.runs.sum() / outs if outs else np.nan
+        ed = g.edge.notna()
+        rows.append(dict(position=pos, innings=int(g.innings.sum()), runs=int(g.runs.sum()), outs=int(outs), balls=int(g.balls.sum()), average=avg, all_average=all_,
+                         settled=np.nan, edge=float((g.edge * g.innings)[ed].sum() / g.innings[ed].sum()) if ed.any() else np.nan,
+                         raw_edge=(avg - all_) / all_ * 100 if all_ and np.isfinite(all_) and np.isfinite(avg) else np.nan))
+    return pd.DataFrame(rows, columns=t.columns)
+
+
+def best_of(t: pd.DataFrame) -> dict | None:
+    """The best position of a table like position_table's (best_position)."""
     ok = t[(t.innings >= BEST_FROM) & t.edge.notna()]
     if len(ok) < 2:
         return None

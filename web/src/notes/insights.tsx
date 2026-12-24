@@ -2,10 +2,72 @@
 // server/analyticspage.py and the engine's insights.py, players.py, winprob.py and arc.py), with the page's own numbers.
 import type { ReactNode } from "react";
 import type { AnalyticsPage, ArcTable, InsightsPage, NGrid } from "../api";
-import { chartNote, gridNote, poss } from "./common";
+import { chartNote, gridNote, POINTS, poss } from "./common";
 
 const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
 const LEFT_OUT = "No-results and games shortened by rain are left out (a rain-shortened first innings wasn't made over the full overs).";
+
+// ---------------------------------------------------------------- the charts picked on 23 December (server/insightlook.py)
+export const goals = (d: InsightsPage): ReactNode => chartNote(d.goals, <>A curve through every finished match: the first-innings total against whether the side batting first won. It gives the total where it wins half the time, three times in four and nine
+  times in ten. A draw or a tie isn't a win, which is why a Test needs so many more than an ODI. {LEFT_OUT}{d.season ? " For one season the curve's shape is the whole competition's, and twenty matches at its usual level are mixed in, as one season is few matches." : ""} These are for two average sides; Score to
+  aim for says it against each opponent.</>);
+
+export const homeBoards = (d: InsightsPage): ReactNode => chartNote(d.boards, <>Every match at a home ground: those the home side won against those the visitors won. The label is the home side's share of the matches with a winner; it's coloured only when it's further from 50 than luck
+  would take it (two standard errors), so a grey one means home isn't worth anything you can see. Runs a wicket: all the runs of each side's innings over the wickets they lost. With many competitions ticked the leagues and the domestic ones are added up, each match counted once.</>);
+
+export const homeSides = (d: InsightsPage): ReactNode => chartNote(d.sides_, <>Each side's wins out of the matches it played, at home and away (a draw or a tie isn't a win). Sides with fewer than {d.sides_?.least} matches either way are left out.{(d.ticked?.length ?? 1) > 1
+    ? " Several competitions: both percentages are of the same mix of them, so a side that plays most of its Tests away and most of its T20s at home isn't compared across formats." : ""} The label is how many points in 100 better they do at home or away. A solid label is a gap luck would seldom make
+  of that many matches; a pale one luck makes often. The records are won–lost, or won–drawn–lost.</>);
+
+export const ownHome = (d: InsightsPage): ReactNode => chartNote(d.own as never, <>{poss(d.own?.team)} matches against each side, at home to the left of the names and away to the right. The longer the bar the more matches; green won, grey drawn or tied, red lost. The number's colour is
+  who has the better of it there. Every match counts once, whatever its format. Pick another team above.</>);
+
+export const wall = (d: InsightsPage): ReactNode => d.wall && <>
+  <p>{d.wall.tell}</p>
+  <p>Each small chart is one measure, season by season. The grey band is what's normal here: the average of the seasons and one spread either side, so about two seasons in three are in it. The label says “going up” or “going down” only when a straight line through the seasons
+    (each counting by its matches) climbs or falls by more than their own ups and downs explain; otherwise it's steady. Point at the line for a season's figure.</p>
+  <p>Runs per wicket and run rate are from every innings; sixes and the share of runs in boundaries from the batting cards; the average first innings and win % batting first leave out matches cut short by rain.</p>
+</>;
+
+export const then = (d: InsightsPage): ReactNode => d.then && <><p>{d.then.tell}</p>
+  <p>The first two seasons against the latest two (one against one while there are fewer than four), each season counting by its matches. The change is in % (for a share, in points), and it's called a change from 5% (or 3 points): less is what seasons do by themselves.</p></>;
+
+export const chased = (d: InsightsPage): ReactNode => chartNote(d.chased, <>Every chase put in a band by its target: {d.chased?.is_.startsWith("Every fourth") ? "in multi-day cricket that's the fourth innings, and the target is what the other side's innings left to get" : "one more than the first innings"}.
+  The column is how they ended: green got there, grey drawn or tied, red fell short; the figure on top is how many of every 100 got there, green from 60, amber from 40. {LEFT_OUT}</>);
+
+export const answers = (d: AnalyticsPage): ReactNode => d.answers && <>
+  <p>{d.answers.tell}</p>
+  <p>What wins: of the matches where one side did more of it, how many times in 100 that side won. Lucky: matches won against the matches their runs scored and given away point to; the three furthest above, and the two furthest below, under the dashed line. Par: the runs the average
+    batter makes coming in at the same place with as many wickets down{d.answers.several ? "; several formats are counted in average innings, so a Test hundred isn't worth more than a T20 one" : ""}.</p>
+</>;
+
+// ---------------------------------------------------------------- a side up close, a player up close (server/upclose.py)
+export const chains = (d: InsightsPage): ReactNode => chartNote(d.side?.chains, <>{poss(d.side?.team)} matches in the order they were played, whatever the format when several are ticked. A run is two or more wins, or two or more defeats, with nothing else between; a draw or a tie ends one, a match without a
+  result doesn't. Each link is a match, with the badge of who it was against (point at it for the score, click it to open it). The broken link is the match that ended the run, and beside it is its player of the match.</>);
+
+export const next = (d: InsightsPage): ReactNode => chartNote(d.side?.next, <>For every match straight after a win, how it went; the same after every defeat. With many of them it's a bar instead of badges. Under it, how many runs lasted one match, two, three and so on. The sentence compares how often they win after a win and after a
+  defeat, and says so when the difference is no more than luck would make of so many matches (two standard errors). A real difference isn't only confidence: a side has good years and bad ones, so results come in spells.</>);
+
+export const heroes = (d: InsightsPage): ReactNode => chartNote(d.side?.heroes, <>The ring is all of {poss(d.side?.team)} wins; {d.side?.heroes?.each ? "a slice for each, a player's own together" : "each player's slice is as big as the number they've won"}. A win is won by its player of the match, from the scorecard; grey is a win where the award went to the
+  other side or wasn't given. The scale: pick two of the wins at random, and how often would they have different heroes? 0 is one player winning them all, the other end somebody else every time.</>);
+
+export const places = (d: InsightsPage): ReactNode => chartNote(d.side?.places, <>The place is by rating (Elo), the same as Rankings: beating a strong side counts for more. The big number is now, green in the top quarter and red in the bottom half; beside it the side next above with the points to catch, and the one next below. A column for the place at the
+  end of every season, the taller the better, gold when it ended at number one; the last one is now. The season picked above doesn't change it.</>);
+
+export const pairs = (d: InsightsPage): ReactNode => chartNote(d.side?.pairs, <>The six batters (and all-rounders) with the most runs for {d.side?.team} this season and the six bowlers (and all-rounders) with the most wickets, each with the season before underneath. The label is the difference; “new” didn't play for them here the season before. They're totals, so
+  fewer matches make fewer runs: point at a player for the innings behind both.{(d.ticked?.length ?? 1) > 1 ? " With several competitions ticked it's all of them added up, season by season from April to March." : ""}</>);
+
+export const steps = (d: InsightsPage): ReactNode => chartNote(d.side?.steps, <>All {poss(d.side?.team)} runs off the bat, split by the place in the order they came from. The dashed step is the average side's share from the same place{(d.ticked?.length ?? 1) > 1 ? ", worked out in each competition and added up by the runs this side made there" : ""}. Green when it's more than the
+  average side gets there, red when it's less: green in one place has to mean red in another, as the eleven add up to 100%. The three panels add the places up.</>);
+
+export const plan = (d: InsightsPage): ReactNode => chartNote(d.up?.plan as never, <>An innings has three stages: new at the crease (before 10), getting set (to 50; 30 in the T20s) and well set. For each one: how often they get there, how often they're out in it, and the way out that works on them more than it does on other top-order batters. “Real” is a
+  way that comes up more often than luck would make it; the rest could be chance.</>);
+
+export const situations = (d: InsightsPage): ReactNode => chartNote(d.up?.situations as never, <>The score they walked in at, from the fall of wickets, against every score a batter in the same place has walked in at in that competition: the worst quarter is in trouble, the best quarter on top, and the half between about level. The big figure is their average then, “others” the
+  average batter's from the same place, and the label the difference (as usual, when it's no more than luck). “In at” is the usual score they came in at.</>);
+
+export const wheel = (d: InsightsPage): ReactNode => chartNote(d.up?.against as never, <>The slices go round from the side they average the most against to the one they average the least. The dashed ring is their average overall{(d.ticked?.length ?? 1) > 1 ? "; with several competitions ticked, how far a slice reaches is against their own usual in the same ones" : ""}. Green is better than usual,
+  gold about the usual, red worse; grey has fewer than {d.up?.against?.few} innings behind it.</>);
 
 // ---------------------------------------------------------------- Insights: is this total enough?
 /** The score asked about: runs, or a share of the usual total when several competitions are counted together. */
@@ -61,22 +123,18 @@ export const strength = (d: InsightsPage): ReactNode => chartNote(d.strength,
 
 // ---------------------------------------------------------------- Insights: chase calculator, home, seasons
 export const chase = (d: InsightsPage): ReactNode => <>
-  <p>From every {d.multi ? "4th-innings" : "2nd-innings"} chase in this competition: the chases that reached the same spot — the same wickets down
-    and needing about the same runs — and how they ended. When there are too few chases that close, the runs band widens (the line under the
-    numbers says how wide). The table shows one wicket either way.</p>
-  <p>The scorecards have no overs or time left, so this is runs and wickets only.</p>
-  {d.kpis ? <p>Here: {d.kpis.map((k) => `${k.k} ${k.v}`).join(" · ")}. {d.line}</p> : d.chase_none ? <p>{d.chase_none}</p> : null}
+  <p>Worked out from every finished chase in this competition (with others of the same length beside them while there are few): how many runs the
+    wickets in hand usually still add, set against the runs needed, and how big the target was to start with. The same sums make the win
+    chance on every match page.</p>
+  <p>The table shows the chance with one wicket more or less down, and how the real chases most like each one ended. The scorecards have no
+    overs, so this is runs and wickets only.</p>
+  {d.kpis ? <p>Here: {d.kpis.map((k) => `${k.k} ${k.v}`).join(" · ")}. {d.line}</p> : null}
 </>;
 
 export const home = (d: InsightsPage): ReactNode => chartNote(d.home,
   <>Each competition's finished matches at home grounds (no-results left out): the share won by the home side (the first-named team on the
     scorecard), the share won by the away side, and the rest (draws and ties). Games at neutral grounds, such as World Cups, are left out.
     Matches in brackets after each name.</>);
-
-export const season = (c: NonNullable<InsightsPage["charts"]>[number]): ReactNode => chartNote(c,
-  <>One point per season of the competition, oldest on the left. Runs per wicket and run rate are from every innings; sixes per match and the
-    share of runs in boundaries from the batting cards; the average first-innings score and win % batting first leave out no-results and
-    rain-shortened games (win % batting first counts decided games only). Hover a point for how many matches it rests on.</>);
 
 // ---------------------------------------------------------------- Insights: breakouts, fading
 export const breakout = (d: InsightsPage, p: NonNullable<InsightsPage["parts"]>[number]): ReactNode => chartNote(p as never,
@@ -94,7 +152,7 @@ export const fading = (d: InsightsPage): ReactNode => d.fading && <>
 // ---------------------------------------------------------------- Insights: innings by innings, career arc
 export const innings = (d: InsightsPage): ReactNode => chartNote(d.innings,
   <>Runs per wicket in the 1st, 2nd, 3rd and 4th innings of every match here (all runs ÷ all wickets in that innings), with the change
-    against the 1st. Hover for how many innings, the average total, the run rate and how often the side was all out.</>);
+    against the 1st. The harder it is than the first innings, the more cracks the pitch has and the darker it is; the hardest is in red. Point at a pitch for the average total and how often the side was all out.</>);
 
 export const lead = (d: InsightsPage): ReactNode => gridNote(<>Every finished match with a first-innings lead, put in a band by the size of the
   lead (each side's first innings against the other's): how often the side that led won, drew and lost.</>, d.lead, extraOf(d.lead));
@@ -121,8 +179,8 @@ export const means = (d: InsightsPage): ReactNode => gridNote("The usual first-i
 
 export const rae = (d: AnalyticsPage): ReactNode => chartNote(d.rae,
   <>Each innings against what the average batter here made coming in at the same position with the same wickets down (0, 1, 2, 3–4, 5+); the
-    differences added up over every innings. Batters with 5+ innings; the twelve furthest above are drawn. Hover a bar for runs, expected runs
-    and their usual position.</>);
+    differences added up over every innings. {d.par && d.par.boards.length > 1 ? "A board for each competition, with its five furthest above: the big figure is the runs above par, the small one how much more than par that is. A name in gold is on more than one board. All of them together, in average innings, are in the table underneath."
+      : "The ten furthest above are on the boards: the big figure is the runs above par, the small one how much more than par that is."}</>);
 
 export const raeTable = (d: AnalyticsPage): ReactNode => gridNote(<>The same sum for everyone with 5+ innings (the first 30). Expected: what the
   average batter would have made in the same spots; Above: runs minus expected; Per inns: Above ÷ innings.</>, d.rae_table, null,
@@ -138,8 +196,8 @@ export const fair = (d: AnalyticsPage, which: "bat" | "bowl"): ReactNode => grid
 
 export const wins = (d: AnalyticsPage): ReactNode => chartNote(d.wins,
   <>For every game with a winner, each measure (a higher run rate, more fours, more sixes, a higher top score, more big stands, the best
-    bowling figures, fewer extras, fewer wickets lost…) is compared between the two sides; the bar is the
-    share of games won by the side with more of it (games level on it left out). The dashed line at 50% is a coin toss. Hover for how many games.</>);
+    bowling figures, fewer extras, fewer wickets lost…) is compared between the two sides; the number is how many times in 100 the side that
+    did better at it won (games level on it left out). 50 is a coin toss; the greener, the more it decides; ★ is what decides most in that competition. Test cards don't give dot balls. What you can't tell from it is which came first: sides that are winning also lose fewer wickets.</>);
 
 export const luck = (d: AnalyticsPage): ReactNode => chartNote(d.luck,
   <>Expected wins come from the share of all runs in its games that a team scored (per wicket in multi-day cricket), fitted to these games; the
@@ -149,8 +207,7 @@ export const winners = (d: AnalyticsPage): ReactNode => d.winners?.lines ? chart
   <>Every win of {d.winners.team} here with its player of the match (from the scorecard) and what they did; each player's bar is how many of those
     wins they were player of the match in.</>) : undefined;
 
-export const mwTable = (d: AnalyticsPage): ReactNode => gridNote(<>In every win, the winning side's player with the most impact (runs, plus each
-  wicket worth the competition's runs per wicket); Wins is how often each player was that, and the share is out of their team's wins. No fielding
+export const mwTable = (d: AnalyticsPage): ReactNode => gridNote(<>In every win, the winning side's player with the most impact ({POINTS}); Wins is how often each player was that, and the share is out of their team's wins. No fielding
   counts. Your teams are highlighted.</>, d.table);
 
 export const leans = (d: AnalyticsPage): ReactNode => gridNote(<>For every team, the player (5+ games, and 2+ each way) whose good days change its results most: the
@@ -159,10 +216,10 @@ export const leans = (d: AnalyticsPage): ReactNode => gridNote(<>For every team,
 
 export const styles = (d: AnalyticsPage, which: "bat" | "bowl"): ReactNode => chartNote(which === "bat" ? d.bat as never : d.bowl as never,
   which === "bat"
-    ? <>Each dot a batter with {d.least ? `${d.least}+ balls faced` : `enough balls faced: ${d.least_said}`}: across is average, up is strike rate; the dashed lines are the average batter
-        {d.least ? " here" : " of the same formats, so 120 is a fifth better than usual"}, cutting the chart into four corners. Hover a dot for the name.</>
-    : <>Each dot a bowler with {d.least ? `${d.least}+ balls bowled` : `enough balls bowled: ${d.least_said}`}: across is economy, up is strike rate (balls per wicket), both lower-is-better so the best
-        corner is bottom left; the dashed lines are the average bowler {d.least ? "here" : "of the same formats, so 80 is a fifth better than usual"}. Hover a dot for the name.</>);
+    ? <>Each dot a batter with {d.least ? `${d.least}+ balls faced` : `enough balls faced: ${d.least_said}`}: across is average, up is strike rate. The four kinds meet at the average batter
+        {d.least ? " here" : " of the same formats, so 120 is a fifth better than usual"}. Named: the six with the most runs, and your team's three with the most; your team's dots are gold. Dots at the very edge are further out than the chart goes. Point at one for its figures.</>
+    : <>Each dot a bowler with {d.least ? `${d.least}+ balls bowled` : `enough balls bowled: ${d.least_said}`}: across is economy, the cheaper the further right; up is balls per wicket, the fewer the higher, so the best are at the top right. The four kinds meet at
+        the average bowler {d.least ? "here" : "of the same formats, so 80 is a fifth better than usual"}. Named: the six with the most wickets, and your team's three with the most; your team's dots are gold. Point at one for its figures.</>);
 
 export const boom = (d: AnalyticsPage): ReactNode => chartNote(d.boom,
   <>Each dot a batter with 8+ innings: across is the share of innings under 10, up the share of big scores; the dashed lines are the middle batter

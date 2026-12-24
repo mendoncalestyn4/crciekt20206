@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Link } from "react-router";
 import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type DoorChange, type DoorT, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
   type PairsT, type ScoutCheckT, type SinceCupT, type SlumpsT, type StretchesT, type XRayT } from "../api";
-import { cap, f1, f2, fmtOf, ord, plural, rnd } from "../format";
+import { cap, f1, f2, fmtOf, plural, rnd, sgn } from "../format";
 import { useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { useTheme } from "../theme";
@@ -13,6 +13,7 @@ import * as N9 from "../notes/round9";
 import { poss } from "../notes/common";
 import { Drop, Explain, Logo, Luck, MatchLink, Missing, Num, PName, three, Tile } from "./base";
 import { useWidth } from "./charts";
+import { JobLadder } from "./teamlook";
 import { inkOn, under } from "./measure";
 import { Grid, WordIn } from "./teams";
 import { ROW } from "./sizes";
@@ -68,7 +69,7 @@ export function MatchBlameBars({ b }: { b: MatchBlame }) {
   const row = (k: "bat" | "bowl", v: number) => (
     <div className="mb-r" key={k}><span className="mb-n">{k === "bat" ? "Batting" : "Bowling"}</span>
       <span className="mb-t"><i className={k} style={{ width: `${(Math.abs(v) / most) * 50}%`, ...(v < 0 ? { right: "50%" } : { left: "50%" }) }} /><u /></span>
-      <b className="nm" style={{ fontSize: 26 }}>{v > 0 ? "+" : v < 0 ? "−" : ""}{Math.abs(v)}</b></div>);
+      <b className="nm" style={{ fontSize: 26 }}>{sgn(v)}</b></div>);
   return <div data-chart style={two}><div className="plain" style={{ marginBottom: 8 }}><b><T>{b.text}</T></b></div>{row("bat", b.bat)}{row("bowl", b.bowl)}</div>;
 }
 
@@ -123,7 +124,7 @@ export function XRayTile({ x, team }: { x: XRayT; team: string }) {
   const comps = x.comps ?? [];
   const name = secs.length > 1 && secs.length === comps.length ? "Overall" : secs.length > 3 ? `${secs.length} formats together` : secs.map(fmtOf).join(" + ");
   return (
-    <Tile span={12} title={`Team X-ray · ${name}`} right={`every job against the other sides' · ${[...now.shown].sort().join(", ") || "no seasons yet"}`} note={N9.xray(now, team)}>
+    <Tile span={12} title={`Team X-ray · ${name}`} right={`the best on the top step · ${[...now.shown].sort().join(", ") || "no seasons yet"}`} note={N9.xray(now, team)}>
       {(comps.length > 1 || now.seasons.length > 1) && <div className="drops" style={{ marginBottom: 8 }}>
         {comps.length > 1 && <Drop label="Competition" all={comps} on={secs} keepOne local set={(v) => { setSecs(v); setPick([]); }} />}
         {now.seasons.length > 1 && <Drop label="Seasons" all={now.seasons} on={pick} none={now.seasons.length > 2 ? "The last two" : "Every season"} set={setPick} />}</div>}
@@ -132,7 +133,7 @@ export function XRayTile({ x, team }: { x: XRayT; team: string }) {
   );
 }
 
-/** Every job as a line of dots, one per side: the better the further right; this side's gold, with its place. */
+/** Every job a column and every place a step, the best on the top one (16B, the owner's pick of 23 December): this side's ticket in gold. */
 export function XRayRows({ x, team, section }: { x: XRayT; team: string; section: string }) {
   const { nation } = useShell();
   const door = `/teams/planner?tab=Knocking on the door&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}${nat(nation)}`;
@@ -140,23 +141,8 @@ export function XRayRows({ x, team, section }: { x: XRayT; team: string; section
   if (x.none) return <div className="plain">{x.none}</div>;
   return (<>
     <div className="verdict2">{x.verdict}</div>
-    <div className="xr" data-chart>
-      {x.rows.map((r) => {
-        const w = r.dots.map((d) => d.worth), lo = Math.min(...w, 0), hi = Math.max(...w, 0), at = (v: number) => 3 + ((v - lo) / (hi - lo || 1)) * 94;
-        const word = r.side === "bat" ? "SR" : "econ", per = x.several ? "% of a side's runs in a match" : " runs a match";
-        const num = (a: number | null, b: number | null) => (x.several ? `${a == null ? "–" : `${rnd(a)}%`}${b == null ? "" : ` · ${word} ${rnd(b)}%`}` : `${f1(a)}${b == null ? "" : ` · ${word} ${r.side === "bat" ? rnd(b) : f2(b)}`}`);
-        return (
-          <div className={`xr-r${r.weak ? " weak" : ""}`} key={r.job}>
-            <div className="xr-n"><span className="pn" style={{ fontSize: 30 }}>{r.job}</span>
-              <small>{r.who.map((p, i) => <span key={p.player}>{i ? ", " : ""}<PName p={p.player} px={14} /></span>)}</small></div>
-            <div className="xr-s"><u style={{ left: `${at(0)}%` }} title="a usual side" />
-              {r.dots.filter((d) => d.team !== team).map((d) => <i key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${d.team}: ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))}${per} against a usual side`} />)}
-              {r.dots.filter((d) => d.team === team).map((d) => <b key={d.team} style={{ left: `${at(d.worth)}%` }} title={`${team}: ${ord(r.place)} of ${r.of}, ${d.worth >= 0 ? "+" : "−"}${f1(Math.abs(d.worth))}${per} against a usual side`}>{r.place}</b>)}</div>
-            <div className="xr-v"><span className="tn">{num(r.average, r.rate)}</span><small>usual {num(r.usual_average, r.rate == null ? null : r.usual_rate)}</small></div>
-            <div className="xr-w">{r.weak ? <><span className="tag bad">Weak</span><Link className="lk" to={door}>Who could do it →</Link></> : r.place === 1 ? <span className="tag">Best of all</span> : <small>{ord(r.place)} of {r.of}</small>}</div>
-          </div>); })}
-    </div>
-    <div className="note">Each dot is a side, the better the further right, by what the job was worth to it in {x.several ? "a share of the runs a side makes in a match (each format against its own usual side)" : "runs a match"}; the line is a usual side. {team} in gold, with the place. Weak: in the last third.
+    <JobLadder x={x} team={team} door={door} />
+    <div className="note">A side's place at a job is by what it was worth to it in {x.several ? "a share of the runs a side makes in a match (each format against its own usual side)" : "runs a match"}. Red: weak, in the last third.
       {" "}<Link className="lk" to={lab}>Try another player in a job in the XI lab →</Link></div>
     <Explain {...three(x)} /></>);
 }
@@ -334,7 +320,7 @@ export function Pairs({ p, team }: { p: PairsT; team: string }) {
       <div className="pr-r" key={r.a + r.b}><span className="cell"><Logo team={team} size={30} /><span><PName p={r.a} px={19} /> <span className="why">&amp;</span> <PName p={r.b} px={19} /></span></span>
         <span className="how" style={{ margin: 0 }}>{r.wicket_said}</span>
         <span className="pr-b" title={`${r.a} and ${r.b}: ${f1(r.expect)} runs to expect for the ${r.wicket_said}; the usual stand for it is ${f1(r.usual)}`}><i style={{ width: `${(r.expect / most) * 100}%` }} />{r.usual != null && <u style={{ left: `${(r.usual / most) * 100}%` }} />}</span>
-        <span className="pr-n"><Num v={rnd(r.expect)} px={26} />{r.over != null && <small>{r.over >= 0 ? "+" : "−"}{rnd(Math.abs(r.over))}</small>}</span>
+        <span className="pr-n"><Num v={rnd(r.expect)} px={26} />{r.over != null && <small>{sgn(r.over)}</small>}</span>
         <span className="how" style={{ margin: 0 }}>{r.stands ? `${plural(r.stands, "stand")} so far: ${r.average != null ? `average ${f1(r.average)}, ` : ""}best ${r.best}` : "never together yet"}</span></div>))}</div>
     <div className="legend"><span><i style={{ background: "var(--led)" }} />runs to expect from the two</span><span><i className="ln" style={{ background: "var(--ink)", width: 4, height: 16 }} />the usual stand for that wicket</span><span>in order of how far above it they are (the small number)</span></div>
     <Explain {...three(p)} />{p.note && <div className="note">{p.note}</div>}</>);

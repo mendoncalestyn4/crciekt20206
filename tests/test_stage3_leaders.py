@@ -114,13 +114,14 @@ def test_several_competitions_are_each_measured_against_their_own_average(career
         assert "each against its own average" in d["statdef"]["note"]
 
 
-def test_both_charts_have_their_three_lines_and_no_fielding(career):
+def test_the_charts_have_their_three_lines_and_no_fielding(career):
     d = LP.stat_by_stat(career, {}, ["England"])
     assert d["discs"] == ["Batting", "Bowling"]   # no Fielding (your decision of 14 November)
     assert [c["section"] for c in d["choices"]] == _sections(career)   # Tests, ODIs, T20Is, franchise, domestic
-    for part in ("bars", "dots"):
+    for name, part in dict(bars=d["bars"], **d["look"]).items():          # (and how many, and how good; the four boxes; the figure from every innings)
         for k in ("is_", "best", "for_"):
-            assert d[part][k].strip(), (part, k)
+            assert part[k].strip(), (name, k)
+    assert set(d["look"]) == {"lists", "four", "each"}
     top = d["bars"]["rows"][0]
     assert d["bars"]["best"].startswith(top["player"])
     assert all(c not in d["table"]["cols"] for c in ("Ct", "St", "Catches", "Stumpings"))
@@ -219,8 +220,8 @@ def test_records_timeline_best_games_and_junk(career):
     tl = d["timeline"]
     steps = SN.record_timeline(career, Scope(sections=d["ticked"]).match_ids(career.matches))
     steps = steps[steps.record == tl["pick"]]
-    assert [p["label"] for p in tl["points"]] == list(steps.value)
-    assert all(a["y"] < b["y"] for a, b in zip(tl["points"], tl["points"][1:])) or tl["pick"].startswith("Lowest")
+    assert [f"{r['value']}{' ' + r['more'] if r['more'] else ''}" for r in tl["throne"]["reigns"]] == list(steps.value)          # (47A: every time it stood, a reign)
+    assert [r["until"] for r in tl["throne"]["reigns"]] == [r["start"] for r in tl["throne"]["reigns"][1:]] + [None]
     for k in ("is_", "best", "for_"):
         assert tl[k] and d["streaks"][k]
     assert [g["rating"] for g in d["games"]] == sorted((g["rating"] for g in d["games"]), reverse=True)

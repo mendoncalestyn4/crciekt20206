@@ -214,39 +214,61 @@ def test_bat_first_and_strength_for_the_team_picked(career):
     assert all(r["gap"] == r["them"] - r["me"] for r in s["rows"])
 
 
-@pytest.mark.parametrize("sec", ["ODIs", "T20Is", "Tests"])
+@pytest.mark.parametrize("sec", ["ODIs", "T20Is"])
 def test_chase_calculator_counted_again(career, sec):
-    """The similar chases: every match whose chase passed through that many wickets down within the band of runs
-    (counted from the win states), the band never wider than 1.6^4 times the usual (it used to grow to thousands of
-    runs), the wickets used inside 0-9."""
-    ids = list(career.matches[career.matches.section == sec].match_id)
+    """The chance is the win model's own (the same one the match pages draw), and the real chases beside it are counted here from the scorecards: every full
+    2nd innings that stood that many down, needing within a fifth (or 5 runs) of the same."""
+    from ccstats import winmodel as WM
+    m = career.matches[(career.matches.section == sec) & ~career.matches.rain & career.matches.winner.ne("")]
     kind = kind_of(career.matches[career.matches.section == sec])
-    st = WP.states(career, ids)
-    for target, now, down in ((181, 60, 3), (300, 150, 5), (250, 80, 0), (120, 100, 9)):
-        c = WP.chase_chance(st, kind, target, now, down)
-        assert c["band"] <= WP.BAND[kind] * 1.6 ** 4 + 1e-9
-        lo, hi = c["wickets_used"]
-        assert 0 <= lo <= down <= hi <= 9
-        if c["n"]:
-            inns = 4 if kind == "multi" else 2
-            # every chase in that innings, whichever side batted first (after a follow-on the side batting first
-            # chases), each seen from the side batting: its runs less the other side's (deep check, 19 December)
-            chasers = now - (target - 1)
-            t1b = st.t1_batting.astype(bool)
-            own = st.lead.where(t1b, -st.lead)
-            x = st[(st.innings_no == inns) & (st.wickets >= lo) & (st.wickets <= hi) & ((own - chasers).abs() <= c["band"])]
-            if "rain" in x:
-                x = x[~x.rain.astype(bool)]
-            assert x.match_id.nunique() == c["n"]
+    tot = career.innings[career.innings.match_id.isin(m.match_id)].set_index(["match_id", "innings_no"])
+    falls = career.fow[(career.fow.innings_no == 2) & career.fow.match_id.isin(m.match_id)]
+
+    def real(need, down):
+        lo, hi = max(1, math.ceil(min(need * 0.8, need - 5))), int(max(need * 1.2, need + 5))
+        n = won = 0
+        for r in m.itertuples():
+            f = falls[(falls.match_id == r.match_id) & (falls.wicket == down)].score
+            if (r.match_id, 2) not in tot.index or (down and f.empty):
+                continue
+            to_get = tot.runs[(r.match_id, 1)] + 1 - (int(f.iloc[0]) if down else 0)
+            if lo <= to_get <= hi:
+                n, won = n + 1, won + (r.winner == tot.team[(r.match_id, 2)])
+        return n, won
+    for target, now, down in ((181, 60, 3), (300, 150, 5), (250, 80, 0), (150, 139, 9)):
         d = page(career, tab="Chase calculator", section=sec, target=target, now=now, down=down)
-        if now >= target:
-            assert d["won"]
-        elif c["n"]:
-            assert d["kpis"][0]["v"] == f"{c['win']:.0f}%"
-            assert "34588" not in d["line"] and f"from {counted(c['n'], as_word(sec) + ' chase')} in the same spot" in d["line"]
-    # the starting figures for each kind of cricket, as on the current site
+        win = WM.chase(career, sec, kind, target, now, down)
+        assert [k["v"] for k in d["kpis"]] == [f"{win:.0f}%", f"{100 - win:.0f}%"] or abs(win % 1 - 0.5) < 1e-6
+        assert f"Needing {target - now} with {counted(10 - down, 'wicket')} left, chasing {target}." in d["line"]
+        assert [r[0] for r in d["table"]["rows"]] == [f"{w} down" for w in sorted({max(0, down - 1), down, min(9, down + 1)})]
+        for row in d["table"]["rows"]:
+            w = int(row[0].split()[0])
+            n, won = real(target - now, w)
+            assert row[1] == f"{WM.chase(career, sec, kind, target, now, w):.0f}%" and row[2] == (f"{won} of {n}" if n else "–"), (sec, target, now, w)
+        n, won = real(target - now, down)
+        assert ("real" in d["line"]) == (n >= 5) and (n < 5 or f"In the {n:,} real" in d["line"])
+    assert page(career, tab="Chase calculator", section=sec, target=100, now=100, down=2)["won"]
     d = page(career, tab="Chase calculator", section=sec)
     assert (d["target"], d["now"], d["down"]) == ({**IP.CHASE_DEFAULTS}[kind] + (3,))
+
+
+def test_a_match_page_and_the_calculator_say_the_same_chance(career):
+    """One chance for one spot: a chase as it stood at a wicket has the match page's figure (but for what that match itself taught)."""
+    from ccstats import winmodel as WM
+    for sec in ("ODIs", "T20Is"):
+        kind = kind_of(career.matches[career.matches.section == sec])
+        d = WM.model(career)["points"]
+        d = d[(d.section == sec) & (d.innings_no == 2) & (d.wickets < 10) & ~d.rain & (d.lead <= 0)]
+        gap = [abs(WM.chase(career, sec, kind, int(1 - x.before), int(x.score), int(x.wickets)) - x.win) for x in d.itertuples()]
+        assert len(gap) > 40 and np.mean(gap) < 3.0 and max(gap) < 12.0, (sec, np.mean(gap), max(gap))      # (one of only seven to fourteen matches here)
+
+
+def test_chase_calculator_over_several_days_is_the_chase_with_the_time_left(career):
+    from ccstats import timeleft as TL
+    d = page(career, tab="Chase calculator", section="Tests", target=250, now=80, down=3)
+    c = TL.chase(TL.model(career, "Tests"), 170, 3, d["chase"]["left"])
+    assert [k["k"] for k in d["kpis"]] == ["Chasers win", "Draw", "Defenders win"] or len(d["kpis"]) >= 3
+    assert d["kpis"][0]["v"] == f"{c['win']:.0f}%" and d["chase"] and "table" not in d
 
 
 def test_home_advantage_counted_again(career):

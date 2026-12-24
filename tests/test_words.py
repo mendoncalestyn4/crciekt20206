@@ -4,6 +4,8 @@ later can't bring it back (the pages themselves are read in tests/test_web.py an
 from __future__ import annotations
 
 import ast
+import gzip
+import json
 import re
 from pathlib import Path
 
@@ -59,18 +61,20 @@ def test_the_helper_itself():
 NOUNS = ("runs|games|matches|wickets|balls|overs|points|places|players|wins|defeats|draws|seasons|times|hundreds|fifties|days|teams|sides|batters|bowlers|years|chases|sixes|"
          "fours|boundaries|tosses|stands|pairs|debuts|tests|names|cards|spells|titles|meetings|competitions|formats|goals|weeks|months")
 # a word in front that isn't a number: a side's or a competition's name, a kind of match, which one it is
-WORDS = re.compile(r"^(poss|as_word|ordinal|a_or_an|a_an|SG\.\w*word|called)\(|^(label|word|venue|team|fmt_|noun|where|kind|unit|who)$|\['format'\]|\.format$|\.title\(\)")
+WORDS = re.compile(r"^(poss|as_word|ordinal|a_or_an|a_an|SG\.\w*word|called)\(|^(label|word|venue|team|fmt_|noun|where|kind|unit|who|what)$|\['format'\]|\.format$|\.title\(\)")
 ALWAYS_MORE = {     # (never one: each is only said from this many up)
     "tags.py": "a tag needs dozens of them", "selection.py": "a big innings or haul", "hall.py": "a first of 50, 100 or more", "players.py": "a landmark, or an innings' balls beside its score",
     "alerts.py": "a row of three or more", "styleguide.py": "the examples' own", "rankings.py": "100 games or more", "preview.py": "said only from two games up"}
 
 
 FINE = {            # (one is said apart in the same sentence, or can't be; or it's a name)
-    ("excitement.py", "flips"): "from three", ("excitement.py", "swing"): "a match's whole swing", ("fixtures.py", "n"): "too many in a series", ("matchstory.py", "len(top)"): "from four",
-    ("matchstory.py", "o"): "from ten overs", ("races.py", "p"): "a player's name", ("scouting.py", "what"): "a kind of competition", ("stats.py", "k"): "the helper itself",
+    ("fixtures.py", "n"): "too many in a series", ("matchstory.py", "len(top)"): "from four",
+    ("matchstory.py", "o"): "from ten overs", ("races.py", "p"): "a player's name", ("stats.py", "k"): "the helper itself",
     ("teamplay.py", "left_"): "one is a win", ("round9.py", "a"): "a figure with decimals", ("round9.py", "b"): "a figure with decimals", ("seasonpage.py", "len(x)"): "one is said apart",
     ("seriesmarkspage.py", "len(r.teams)"): "from three", ("teampage.py", "bars_for(base_kind)['close_runs']"): "a bar of the code", ("teampage.py", "b_['close_runs']"): "a bar of the code",
     ("teampage.py", "venue.replace('all', 'overall')"): "a word", ("teampage.py", "len(tbl) - 1"): "one is said apart", ("tvtpage.py", "' + '.join(map(as_word, secs_of(section)))"): "a word",
+    ("teamlook.py", "'both' if n_sides == 2 else f'all {n_sides}'"): "a word", ("teamlook.py", "WORDS.get(len(h['bowl']), len(h['bowl']))"): "from two", ("teamlook.py", "sides"): "from two",
+    ("seasonlook.py", "g['section']"): "a competition's name", ("seasonlook.py", "what"): "a competition's name", ("upclose.py", "'two of the' if n > 1 else 'the'"): "a word", ("leaderlook.py", "years[:-2] if years.endswith('.0') else years"): "from 1.9 up",
     ("tvtpage.py", "a"): "a side's name", ("tvtpage.py", "b"): "a side's name", ("tvtpage.py", "n_met"): "one is said apart", ("xilab.py", "'four' if bk['u']['main'] == 4 else 'five'"): "a word"}
 
 
@@ -96,3 +100,56 @@ def test_one_of_a_thing_is_never_said_as_several():
     written in the code goes through `counted` (or says one apart in the same sentence)."""
     bad = [w for p in PY if p.name not in ("parser.py", "readback.py", "demo_league.py", "demo.py") and p.name not in ALWAYS_MORE for w in _counts(p)]
     assert not bad, "\n".join(bad)
+
+
+def _tables(x):
+    """Every table in an answer: {cols, rows}."""
+    if isinstance(x, dict):
+        if isinstance(x.get("cols"), list) and isinstance(x.get("rows"), list) and x["rows"] and all(isinstance(r, list) for r in x["rows"]):
+            yield x
+        for v in x.values():
+            yield from _tables(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _tables(v)
+
+
+def test_records_under_one_heading_read_alike():
+    """24 December: "151–5–102" stood under "W–L", and "5–3" under "5–2–3" in the same column. A record is won–lost, or won–drawn–lost for every row of a table as soon as
+    one of them has a draw; read from the kept answers of every page, and from the pages' own code for the order."""
+    kept = {}
+    for name in ("fixtures", "long"):
+        with gzip.open(ROOT / "tests" / "frozen" / f"{name}.json.gz", "rt", encoding="utf-8") as f:
+            kept |= {f"{name}: {u}": a for u, a in json.load(f).items()}
+    a_record, bad, seen = re.compile(r"\d+(?:–\d+){1,2}(?: \(.*\))?$"), [], 0
+    for u, a in kept.items():
+        for t in _tables(a):
+            for k, head in enumerate(t["cols"]):
+                cells = [r[k] for r in t["rows"] if k < len(r) and isinstance(r[k], str) and a_record.match(r[k])]
+                if len(cells) < 2 or len(cells) < len(t["rows"]) / 2 or not re.search(r"[Rr]ecord|[Ww]on|half|W–", str(head)):
+                    continue
+                seen += 1
+                parts = {c.split(" (")[0].count("–") for c in cells}
+                if len(parts) > 1 or (str(head).endswith("W–L") and parts != {1}) or ("drawn" in str(head) and parts != {2}):
+                    bad.append(f"{u[:110]}: {head}: {cells[:4]}")
+    assert seen >= 10 and not bad, "\n".join(sorted(set(bad))[:20])
+    order = [f"{p.name}:{n}" for p in TS for n, s in drawn(p) if re.search(r"\.lost\}[^`]*–\$\{\w+\.drawn", s)]
+    assert not order, f"won–drawn–lost is the order (wdl in web/src/format.ts): {order}"
+
+
+def test_a_competition_has_one_name_in_every_picker():
+    """24 December: "Test + 2 more" on the team page beside "Tests + 2 more" in the box under it."""
+    bad = [f"{p.name}:{n}" for p in TS for n, s in drawn(p) if "<Drop " in s and "say={fmtOf}" in s]
+    assert not bad, bad
+
+
+def test_a_format_is_never_made_plural_by_adding_an_s():
+    """24 December: "most often in First-classs" (and an alert would have said "have won 5 First-classs in a row"): every such place says it with games_of
+    (ccstats/stats.py) or gamesOf (web/src/format.ts)."""
+    from ccstats.competitions import FIRST_CLASS, HUNDRED, LIST_A, T20
+    from ccstats.stats import games_of
+    assert [games_of(f) for f in ("Test", "ODI", "T20I", T20, FIRST_CLASS, LIST_A, HUNDRED)] == ["Tests", "ODIs", "T20Is", "T20s", "first-class games", "one-day games", "Hundred games"]
+    adds = re.compile(r"""(?:\bformat(?:['"]\])?|\bfmt_?)\}s\b""")
+    bad = [f"{p.name}:{n}" for p in [*(ROOT / "server").glob("*.py"), *(ROOT / "ccstats").glob("*.py"), *TS] for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+           if adds.search(line) and "def games_of" not in line and 'return f"{fmt}s" if fmt in' not in line and "`${fmt}s` : `" not in line]
+    assert not bad, bad

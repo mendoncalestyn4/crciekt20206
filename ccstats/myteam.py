@@ -77,7 +77,7 @@ def banner(career, team: str, ups: dict | None = None) -> list[dict]:
                 if r is not None:
                     chances = dict(playoffs=r.playoffs, title=r.title, top=r.top, knockouts=od["knockouts"])
         out.append(dict(section=section, season=season, record=rec, elo=elo, moved=moved, rank=rank, teams=len(table),
-                        position=position, chances=chances))
+                        position=position, chances=chances, ladder=[(str(t), float(e)) for t, e in zip(table.team, table.elo)]))
     return out
 
 
@@ -99,37 +99,15 @@ def same_point(career, team: str, section: str) -> dict:
     return out
 
 
-def form_arrow(scores: list[float], season_avg: float) -> str:
-    if len(scores) < 2 or not np.isfinite(season_avg):
-        return "▬"
-    recent = float(np.mean(scores[-3:]))
-    if recent > season_avg * 1.25:
-        return "▲"
-    if recent < season_avg * 0.75:
-        return "▼"
-    return "▬"
-
-
-def _going(scores: list[float]) -> str:
-    """The form arrow of these scores against their own average."""
-    return form_arrow(scores, float(np.mean(scores)) if scores else np.nan)
-
-
 def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
     """Everyone who has played for the team this season here: games, batting and
-    bowling, their last 5 scores and a form arrow. Several competitions (`section`: a list, with `ids`, the season's matches in
-    them): added up, each innings of the arrow against the usual one in its own competition."""
+    bowling, their last 5 scores and a form arrow (form.py: those scores against their own earlier ones, last season's too). Several competitions
+    (`section`: a list, with `ids`, the season's matches in them): added up, each innings of the arrow against their own usual in its own competition."""
     m = career.matches
     here = m[m.match_id.isin(set(ids))] if ids is not None else m[(m.section == section) & (m.season == season)]
     ids = here[(here.home == team) | (here.away == team)].sort_values("date").match_id
     of = m.set_index("match_id").section
     many = not isinstance(section, str) and len(section) > 1
-    if many:            # what an innings (and a spell) usually brings in each competition
-        eb, ew = career.batting[career.batting.did_bat], career.bowling[career.bowling.balls > 0]
-        usual_b, usual_w = eb.runs.groupby(eb.match_id.map(of)).mean(), ew.wickets.groupby(ew.match_id.map(of)).mean()
-    # (as numbers even for someone who never batted: an empty list of matches gives words, and words can't be divided by)
-    scale = (lambda d, col, usual: list(d[col] / d.match_id.map(of).map(usual).astype(float))) if many else (lambda d, col, usual: list(d[col]))   # noqa: E731
-    usual_b, usual_w = (usual_b, usual_w) if many else (None, None)
     order = {mid: i for i, mid in enumerate(ids)}
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team) & (career.bowling.balls > 0)]
@@ -138,6 +116,11 @@ def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
     from .whatfor import jobs
     job = jobs(career, section)
     w = w.assign(o=w.match_id.map(order)).sort_values(["o", "innings_no"], kind="stable")
+    # their scores this season (the last five at most) against everything they did here before
+    from . import form as F
+    so_far = m[m.section.isin(set(here.section)) & (m.date <= here.date.max())].match_id if len(here) else ids
+    n_bat, n_bowl = b[b.did_bat].player.value_counts().to_dict(), w.player.value_counts().to_dict()
+    z_bat, z_bowl = F.table(career, so_far, "bat", n_bat, n_bat), F.table(career, so_far, "bowl", n_bowl, n_bowl)
     rows = []
     for p, g in b.groupby("player"):
         bb = g[g.did_bat].assign(o=lambda x: x.match_id.map(order)).sort_values(["o", "innings_no"])
@@ -157,7 +140,7 @@ def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
                          last5=" ".join(str(int(x)) for x in ww.wickets.tail(5)) if balls else
                          " ".join(f"{r}{'' if o else '*'}" for r, o in zip(bb.runs.tail(5), bb.out.tail(5))),
                          last5_of="wickets" if balls else "runs",
-                         form=_going(scale(ww, "wickets", usual_w)) if balls else _going(scale(bb, "runs", usual_b)),
+                         form=F.arrow((z_bowl if balls else z_bat).get(p)),
                          recent=bool(set(g.match_id) & last3),
                          low_run=_low_run(list(bb.runs), list(bb.out)),
                          usual_position=float(bb.position.median()) if len(bb) else np.nan,

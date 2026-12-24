@@ -333,12 +333,9 @@ def par_by_wicket(career, ids) -> pd.DataFrame:
 
 
 def all_round_matches(career, ids, top: int = 20) -> pd.DataFrame:
-    """Best single-match efforts with bat and ball together.  A wicket is worth
-    the section's runs per wicket, so 4 wickets in a T20 is worth about as much
-    as 4 x ~25 runs; batting and bowling then add up."""
+    """Best single-match efforts with bat and ball together, by the site's one points rule (points.py)."""
+    from .points import by_match
     m = career.matches[career.matches.match_id.isin(ids)]
-    inn = career.innings[career.innings.match_id.isin(ids)]
-    rpw = inn.runs.sum() / max(inn.wickets.sum(), 1)
     bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
     bowl = career.bowling[career.bowling.match_id.isin(ids)]
     tb = bat.groupby(["match_id", "player", "team"]).agg(runs=("runs", "sum"), scores=("runs", lambda s: " & ".join(map(str, s))),
@@ -347,14 +344,13 @@ def all_round_matches(career, ids, top: int = 20) -> pd.DataFrame:
     t = tb.merge(tw, on=["match_id", "player", "team"], how="outer")
     t = t.astype({"scores": object}).fillna({"runs": 0, "wickets": 0, "conceded": 0, "scores": ""})
     t = t[(t.runs > 0) & (t.wickets > 0)]  # both bat and ball
-    t["score"] = t.runs + t.wickets * rpw
+    t = t.merge(by_match(career, m.match_id)[["match_id", "player", "team", "points"]].rename(columns=dict(points="score")), on=["match_id", "player", "team"])
     t = t.merge(m[["match_id", "date", "home", "away", "winner", "section"]], on="match_id")
     t["against"] = np.where(t.team == t.home, t.away, t.home)
     t["won"] = t.winner == t.team
     # ("0 & 8 runs & 5/40": both innings of a two-innings match)
     t["figures"] = [f"{s} run{'' if s == '1' else 's'} & {int(w)}/{int(c)}" for s, w, c in zip(t.scores, t.wickets, t.conceded)]
     out = t.sort_values(["score", "date"], ascending=[False, True]).head(top).reset_index(drop=True)
-    out.attrs["wicket_value"] = rpw
     return out[["player", "team", "against", "date", "figures", "runs", "wickets", "score", "won", "match_id"]]
 
 
@@ -395,7 +391,9 @@ def team_style(career, ids) -> pd.DataFrame:
             wkts_per_match=i_against.wickets.sum() / n if n else np.nan,
             economy=i_against.runs.sum() / i_against.balls.sum() * 6 if i_against.balls.sum() else np.nan,
             bowled_lbw_pct=took.how_out.isin(["bowled", "lbw"]).mean() * 100 if len(took) else np.nan,
-            caught_pct=(took.how_out == "caught").mean() * 100 if len(took) else np.nan))
+            caught_pct=(took.how_out == "caught").mean() * 100 if len(took) else np.nan,
+            # what each is out of (teamlook.against adds several competitions up by it)
+            off_bat=int(runs_bat), faced=int(i_for.balls.sum()), bowled=int(i_against.balls.sum()), outs=len(took)))
     return pd.DataFrame(rows)
 
 

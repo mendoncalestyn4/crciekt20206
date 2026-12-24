@@ -223,18 +223,17 @@ def test_last_five_follow_the_order_played():
 # --------------------------------------------------------------------------- charts
 
 
-def test_win_chance_lookups_belong_to_their_own_table(career):
-    ids = career.matches[career.matches.section == "Indian Premier League"].match_id
-    st_ = WP.states(career, ids)
-    other = st_.copy()
-    other["outcome"] = "L"  # same length, different table
-    mid = ids.iloc[0]
-    kind = WP.kind_of_ids(career, ids)
-    a = WP.match_line(career, mid, st_, kind)
-    b = WP.match_line(career, mid, other, kind)
-    assert not a.empty and not b.empty
-    assert not a.attrs.get("_index") and "_by_match" not in st_.attrs  # nothing heavy rides along in attrs
-    assert copy.copy(st_).attrs == {} or "_index" not in st_.attrs
+def test_a_careers_win_chances_are_its_own(career):
+    """Two careers with the same matches told differently never share what was learnt from them, and nothing heavy rides along with a line."""
+    from ccstats.keep import copy_with
+    m = career.matches
+    mid = m[(m.section == "Indian Premier League") & (m.result_type == "win") & ~m.rain].match_id.iloc[0]
+    a = WP.match_line(career, mid)
+    r = m.set_index("match_id").loc[mid]
+    told = m.assign(winner=m.winner.where(m.match_id != mid, r.loser), loser=m.loser.where(m.match_id != mid, r.winner))
+    b = WP.match_line(copy_with(career, matches=told), mid)
+    assert {a.attrs["outcome"], b.attrs["outcome"]} == {"W", "L"} and WP.match_line(career, mid).equals(a)
+    assert set(a.attrs) == {"team1", "team2", "outcome", "rain"}
 
 
 def test_the_schedule_reader_reads_every_team_every_way(career):

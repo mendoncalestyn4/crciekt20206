@@ -35,7 +35,7 @@ def players_by_matches(c, n):
 # ------------------------------------------------------------------ the Player page
 def test_every_format_side_by_side_agrees_with_the_engine(career):
     """The page's copy (on the tables kept with the career) gives what ccstats.playerdeep.all_formats gives."""
-    for p in players_by_matches(career, 12):
+    for p in players_by_matches(career, 40):      # (the best format too: the page picked its own, three tour matches over 159 Tests, 24 December)
         # (the page's copy also carries the parts each figure is made from, for "how it's worked out")
         mine, theirs = PP.all_formats(career, p).drop(columns="parts"), PD.all_formats(career, p)
         pd.testing.assert_frame_equal(mine.reset_index(drop=True), theirs.reset_index(drop=True), check_dtype=False)
@@ -68,16 +68,22 @@ def test_the_best_format_line_in_words():
 
 def test_the_best_format_is_judged_on_each_players_role_there(career):
     """On the test scorecards: every row's job comes from the player's role in that competition, and the star sits on
-    the highest score of the side they're judged on."""
+    the highest score of the side they're judged on, a lead counted for less the fewer matches it rests on (as many usual matches added as a
+    format needs to be judged at all), among the formats with enough matches where there are any."""
     seen = set()
-    for p in players_by_matches(career, 20):
+    for p in players_by_matches(career, 40):
         d = PD.all_formats(career, p)
         for r in d.itertuples():
             assert r.job == PD.judged_on(PD.roles_in(career, r.section).get(p))
             assert r.judged in ({"bat", "bowl"} if r.job == "both" else {r.job}) or (r.judged == "" and np.isnan(r.score))
             seen.add(r.job)
-        if d.score.notna().any():
-            assert list(d.best).count(True) >= 1 and d[d.best].score.iloc[0] == d.score.max()
+        scored = [r for r in d.itertuples() if np.isfinite(r.score)]
+        if scored:
+            pool = [r for r in scored if r.matches >= PD.BEST_FROM] or scored
+            worth = {r.section: r.score * (r.matches / (r.matches + PD.BEST_FROM) if r.score > 0 else 1) for r in pool}
+            assert set(d[d.best].section) == {s for s, v in worth.items() if v == max(worth.values())}, (p, worth)
+        else:
+            assert not d.best.any()
     assert {"bat", "bowl"} <= seen
 
 
@@ -415,7 +421,7 @@ def test_teams_page_numbers_are_the_engines(career):
             assert sorted(row[0] for row in ov["every_team"]["rows"]) == sorted(tbl.team)
             bat = player_tables(career, Scope(sections=[sec]), by_team=True)[0]
             top = bat[bat.team == team].sort_values("runs", ascending=False).head(6)
-            assert [x["runs"] for x in ov["top_bat"]["rows"]] == [int(v) for v in top.runs if v > 0]
+            assert [x["runs"] for x in ov["honours"]["bat"]] == [int(v) for v in top.runs if v > 0]
             res = TPG.results_tab(career, sec, "All seasons", team, "all")["results"]
             assert len(res["rows"]) == int(r.played) and sum(row[-1] == "W" for row in res["rows"]) == int(r.won)
             assert len(res["links"]) == len(res["rows"])
@@ -1044,11 +1050,14 @@ def test_team_v_team_batting_first_or_chasing_counted_by_hand(every):
                 g = here[(here.home == t) | (here.away == t)]
                 if which == "each":
                     g = g[(g.home == o) | (g.away == o)]
-                g = g[g.result_type != "no result"]
-                for key, bat in (("first", True), ("chase", False)):
-                    gg = g[(g.match_id.map(first) == t) == bat]
-                    assert side[key] == dict(played=len(gg), won=int((gg.winner == t).sum()),
-                                             lost=int(((gg.winner != t) & (gg.winner != "")).sum())), (x["section"], t, which, key)
+                assert [r["section"] for r in side["rows"]] in ([], [x["section"]])
+                for r in side["rows"]:
+                    for key, bat in (("first", True), ("second", False)):
+                        gg = g[((g.match_id.map(first) == t) == bat) & ((g.winner != "") | (g.result_type == "draw"))]
+                        won, lost, drawn = int((gg.winner == t).sum()), int(((gg.winner != t) & (gg.winner != "")).sum()), int((gg.winner == "").sum())
+                        got = r[key]
+                        assert (got["won"], got["lost"], got["drawn"], got["decided"]) == (won, lost, drawn, won + lost + drawn), (x["section"], t, which, key)
+                        assert got["pct"] == (pytest.approx(won / len(gg) * 100) if len(gg) else None), (x["section"], t, which, key)
             done += 1
     assert done >= 6
 
@@ -1078,12 +1087,17 @@ def test_team_record_overview_charts_counted_by_hand(every):
                 assert r1["start"] == r0["end"] + 1 and r1["o"] != r0["o"]
             for r in runs:
                 assert {x["outcome"] for x in res[r["start"]: r["end"] + 1]} == {r["o"]}
-            st = b["strength"]["rows"]
-            for r in st:
-                opp = r["opp"]
-                assert (r["me"], r["them"]) == (round(elo[(r["id"], team)]), round(elo[(r["id"], opp)]))
-                assert r["gap"] == round(elo[(r["id"], opp)]) - round(elo[(r["id"], team)])   # the gap of the two ratings shown
-            assert {r["id"] for r in st} == {k for k, o in out.items() if (k, team) in elo.index}
+            gaps = {i: round(elo[(i, x.away if x.home == team else x.home)]) - round(elo[(i, team)]) for x in mine.itertuples() if (i := x.match_id, team) in elo.index}
+            groups = {g["key"]: g for g in b["strength"]["groups"]}
+            for key, ok in (("up", lambda g: g > 0), ("down", lambda g: g < 0), ("level", lambda g: g == 0)):      # (level sides: a bar only when they're more than a few)
+                want = {i for i, g in gaps.items() if ok(g)}
+                g = groups.get(key)
+                if g is None:
+                    assert key == "level" and len(want) < max(1, 0.1 * len(gaps))
+                    continue
+                assert {r["id"] for r in g["matches"]} == want and all(r["gap"] == gaps[r["id"]] for r in g["matches"])
+                assert g["won"] == sum(out[i] == "W" for i in want) and g["played"] == len(want)
+                assert g["expect"] == pytest.approx(sum(r["win"] for r in g["matches"]) / 100)
             v = b["venues"]
             for venue in ("home", "away", "neutral"):
                 g = [x for x in mine.itertuples() if ("neutral" if x.neutral else "home" if x.home == team else "away") == venue]
@@ -1119,10 +1133,17 @@ def test_team_record_big_stands_contribution_and_the_usual_line(every):
             assert runs == sorted(st.runs, reverse=True)[:10] and len(runs) == min(10, len(st))
             assert all(r[3].endswith("*") == bool(x.unbroken) for r, x in zip(bs["rows"], PS.big_stands(c, mids, team).itertuples()))
             sh = AIM.team_shares(c, mids, team)
-            co = b["contribution"]
+            work, co = b["contribution"]["rows"], dict(b["contribution"], rows=b["contribution"]["shares"])
             assert [x["player"] for x in co["rows"]] == list(sh.player) and [x["runs"] for x in co["rows"]] == list(sh.runs)
             bat = c.batting[c.batting.match_id.isin(mids) & (c.batting.team == team) & c.batting.did_bat]
             assert co["team_runs"] == int(bat.runs.sum()) == sum(x["runs"] for x in co["rows"])
+            # the shelves: everybody once, their work adding up to all of it, the few who did a third of it on the top one
+            assert sorted(x["player"] for x in work) == sorted(sh.player) and sum(x["share"] for x in work) == pytest.approx(100)
+            assert [x["share"] for x in work] == sorted((x["share"] for x in work), reverse=True)
+            before = 0.0
+            for x in work:
+                assert x["shelf"] == ("carried" if before < 100 / 3 - 1e-9 else "helped" if before < 90 - 1e-9 else "seen"), (team, x)
+                before += x["share"]
             # each share written once, the same as "Who carries the team" writes it
             carry = {r[0]: r[3] for r in b["carry"]["rows"]}
             job = WF.jobs(c, sec)
@@ -1496,7 +1517,8 @@ def test_no_fielding_in_marks_impact_or_mvp_on_the_new_site(career):
     assert old_v.field.sum() > 0 and new_v.field.sum() == 0
     assert np.allclose(new_v.value, new_v.bat + new_v.bowl)
     ids = career.matches.match_id
-    assert PDP.match_impact(career, ids).field.sum() > 0 and PDP.match_impact(new, ids).field.sum() == 0
+    # (since 24 December a match's points have one rule everywhere, ccstats/points.py, with no fielding in it at all)
+    assert not [c for x in (career, new) for c in PDP.match_impact(x, ids).columns if "field" in c or "catch" in c]
     ipl = career.matches[career.matches.section == "Indian Premier League"]
     for how in ("impact", "ipl"):
         t = MV.season_mvp(new, "Indian Premier League", str(ipl.season.iloc[0]), how)

@@ -31,23 +31,29 @@ LENGTH_FROM = 30          # four-innings matches before a competition's own leng
 OTHER = 1.0               # how much further a last innings of another competition counts as being
 STEP = 5                  # overs between the looks at each last innings
 ALIKE = 40                # how many of the matches most like it `alike` counts
-FEWEST = 20               # finished last innings before anything is said
+FEWEST = 20               # finished last innings before a career's own say anything beside the usual
 STAND = [36.0, 38, 39, 36, 35, 31, 23, 17, 13, 10]       # what each wicket usually adds in a last innings ...
 STANDS = 20               # ... counted as this many of them beside the career's own
 RATE = 3.3                # runs an over in a last innings, likewise
 SHAPE = np.array([0.0, 1.15, 0.6, 0.0, 2.05, 0.0, 1.0, 0.55, 0.65, 0.0])      # how sharply wickets and time decide it (`odds`) ...
-PULL_ALL, PULL_OWN = 3.0, 20.0           # ... and how firmly the career's last innings, and a competition's own, are held to it
+PULL_ALL, PULL_OWN = 300.0, 30.0         # ... and how firmly the career's last innings, and a competition's own, are held to it (tried with 5 to 640 of the
+#                                          owner's last innings, judged on others: held loosely, a career's first forty said worse than the usual)
 
 
-def length(career, section: str) -> dict:
+def length(career, section: str, only=None) -> dict:
     """{overs, matches, own}: how many overs a match there has: the 99th in a hundred of its four-innings matches; the
-    format's (all of its competitions) with fewer than LENGTH_FROM; NOMINAL with fewer still."""
+    format's (all of its competitions, of the matches the career learns from) with fewer than LENGTH_FROM; NOMINAL with fewer still. `only`: judged from
+    these matches."""
+    from .keep import lessons
     m = career.matches
     fmt = m[m.section == section].format
     fmt = fmt.iloc[0] if len(fmt) else TEST
     total = _totals(career)
-    for own, secs in ((True, {section}), (False, set(m[m.format == fmt].section))):
-        t = total[total.section.isin(secs)]
+    if only is not None:
+        total = total[total.match_id.isin(only)]
+    mine = total.section == section
+    for own, here in ((True, mine), (False, mine | (total.section.isin(set(m[m.format == fmt].section)) & total.match_id.isin(lessons(career))))):
+        t = total[here]
         if len(t) >= LENGTH_FROM:
             return dict(overs=int(round(np.percentile(t.balls, 99) / 6)), matches=len(t), own=own)
     return dict(overs=NOMINAL.get(fmt, 390), matches=0, own=False)
@@ -55,43 +61,50 @@ def length(career, section: str) -> dict:
 
 def _totals(career) -> pd.DataFrame:
     """Balls bowled in every four-innings multi-day match that wasn't cut by rain: match_id, section, balls."""
-    m = career.matches[career.matches.format.isin([TEST, FIRST_CLASS]) & ~career.matches.rain.fillna(False).astype(bool)
-                       & career.matches.result_type.ne("no result")]
-    i = career.innings[career.innings.match_id.isin(set(m.match_id))]
-    g = i.groupby("match_id").agg(balls=("balls", "sum"), n=("innings_no", "size"))
-    g = g[g.n == 4].reset_index()
-    return g.assign(section=g.match_id.map(m.set_index("match_id").section))
+    from .keep import on_career
+
+    def make():
+        m = career.matches[career.matches.format.isin([TEST, FIRST_CLASS]) & ~career.matches.rain.fillna(False).astype(bool)
+                           & career.matches.result_type.ne("no result")]
+        i = career.innings[career.innings.match_id.isin(set(m.match_id))]
+        g = i.groupby("match_id").agg(balls=("balls", "sum"), n=("innings_no", "size"))
+        g = g[g.n == 4].reset_index()
+        return g.assign(section=g.match_id.map(m.set_index("match_id").section))
+    return on_career(career, ("four_innings_balls",), make)
 
 
-def last_innings(career, sections=None) -> pd.DataFrame:
+def last_innings(career, sections=None, only=None) -> pd.DataFrame:
     """Every finished last innings of a multi-day match (none cut by rain), one row each: match_id, section, date,
     team, setter, target, left (overs when it began), overs, runs, wickets, all_out, result ("chased", "held", "bowled
-    out"), declared (the third innings), falls [(balls, runs)...] at a steady rate between the wickets."""
+    out"), declared (the third innings), falls [(balls, runs)...] at a steady rate between the wickets. `only`: of these matches, as if the career had no
+    others."""
     m = career.matches[career.matches.format.isin([TEST, FIRST_CLASS]) & ~career.matches.rain.fillna(False).astype(bool)
                        & career.matches.result_type.isin(["win", "draw"])]
+    if only is not None:
+        m = m[m.match_id.isin(only)]
     if sections is not None:
         m = m[m.section.isin(set(sections))]
-    i = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no"])
-    f = career.fow[career.fow.match_id.isin(set(m.match_id)) & (career.fow.innings_no == 4)].sort_values(["match_id", "wicket"])
-    falls = {k: g.score.astype(int).tolist() for k, g in f.groupby("match_id")}
+    i = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no"], kind="stable")
+    i = i[i.groupby("match_id").innings_no.transform("size") == 4]
+    f = career.fow[career.fow.match_id.isin(set(i.match_id)) & (career.fow.innings_no == 4)].sort_values(["match_id", "wicket"], kind="stable")
+    falls = f.assign(score=f.score.astype(int)).groupby("match_id").score.agg(list).to_dict()
     info = m.set_index("match_id")
-    long_ = {s: length(career, s)["overs"] for s in m.section.unique()}
+    long_ = {s: length(career, s, only)["overs"] for s in m.section.unique()}
+    sec, day, won = info.section.to_dict(), info.date.to_dict(), info.winner.to_dict()
+    cols = [i[c].to_numpy().reshape(-1, 4) for c in ("match_id", "team", "runs", "balls", "wickets", "all_out", "declared")]
     rows = []
-    for mid, g in i.groupby("match_id", sort=False):
-        if len(g) != 4:
-            continue
-        t, r, b = g.team.tolist(), g.runs.tolist(), g.balls.tolist()
-        chaser = t[3]
+    for mids, t, r, b, w_, out_, dec in zip(*cols):
+        mid, chaser = mids[0], t[3]
         setter = next((x for x in t if x != chaser), "")
         target = sum(x for x, y in zip(r[:3], t[:3]) if y == setter) - sum(x for x, y in zip(r[:3], t[:3]) if y == chaser) + 1
         if target < 1 or b[3] <= 0:
             continue
-        w = info.winner[mid]
+        w = won[mid]
         res = "chased" if w == chaser else "bowled out" if w == setter else "held"
-        rows.append(dict(match_id=mid, section=info.section[mid], date=info.date[mid], team=chaser, setter=setter,
-                         target=int(target), left=max(long_[info.section[mid]] - sum(b[:3]) / 6, b[3] / 6),
-                         overs=b[3] / 6, runs=int(r[3]), wickets=int(g.wickets.iloc[3]), all_out=bool(g.all_out.iloc[3]),
-                         result=res, declared=bool(g.declared.iloc[2]), falls=falls.get(mid, [])))
+        rows.append(dict(match_id=mid, section=sec[mid], date=day[mid], team=chaser, setter=setter,
+                         target=int(target), left=max(long_[sec[mid]] - sum(b[:3]) / 6, b[3] / 6),
+                         overs=b[3] / 6, runs=int(r[3]), wickets=int(w_[3]), all_out=bool(out_[3]),
+                         result=res, declared=bool(dec[2]), falls=falls.get(mid, [])))
     return pd.DataFrame(rows, columns=["match_id", "section", "date", "team", "setter", "target", "left", "overs", "runs",
                                        "wickets", "all_out", "result", "declared", "falls"])
 
@@ -160,41 +173,71 @@ def _against(md: dict, need, down, left) -> tuple:
     return np.log(have / need), np.log(md["rate"] * left / need), np.log(md["rate"] * left / have), np.log((10 - down) / 5)
 
 
+def _seen(md: dict, d: pd.DataFrame, x: pd.DataFrame) -> tuple:
+    """What the shape is learnt from: each innings once at each wicket, as it stood when that wicket had just fallen: (what `odds` weighs up, how it ended,
+    how much it counts). (Never weighed by how long the stand or the innings went on to last: that looks ahead, and made winning look less likely than it
+    was.)"""
+    codes, of = d.result.map(ENDS).to_numpy(int), x.match.to_numpy(int)
+    at = np.unique(of * 10 + x.down.to_numpy(float).astype(int), return_index=True)[1]
+    return _against(md, x.need.to_numpy(float)[at], x.down.to_numpy(float)[at], x.left.to_numpy(float)[at]), codes[of[at]], np.full(len(at), len(d) / len(at))
+
+
+ENDS = {"chased": 0, "held": 1, "bowled out": 2}
+
+
+def _taught(career) -> dict:
+    """What the last innings of the whole career teach (of the matches it learns from, keep.lessons): hand (what the wickets in hand usually add, by wickets
+    down), rate (runs an over), shape (`odds`), taught (from how many)."""
+    from . import keep as K
+
+    def make():
+        d = last_innings(career, only=K.lessons(career)).reset_index(drop=True)
+        added, broken = np.array(STAND) * STANDS, np.full(10, float(STANDS))
+        for falls, runs in zip(d.falls, d.runs):
+            at = [0] + sorted(falls)
+            for k in range(1, len(at)):
+                added[k - 1] += at[k] - at[k - 1]
+                broken[k - 1] += 1
+            if len(at) <= 10:                 # (the stand still going at the end: its runs count, nobody broke it)
+                added[len(at) - 1] += max(runs - at[-1], 0)
+        stand, overs = added / broken, 100.0 * STANDS / 10
+        out = dict(hand=np.array([stand[k:].sum() for k in range(10)]), rate=float((d.runs.sum() + RATE * overs) / (d.overs.sum() + overs)), shape=SHAPE, taught=len(d))
+        if len(d) >= FEWEST:
+            out["shape"] = _learn(*_seen(out, d, looks(d)), SHAPE, PULL_ALL)
+        return out
+    return K.by_matches(career, "last_innings_taught", K.lessons(career), make, ("ccstats.timeleft",))
+
+
+def shape_of(career, section: str) -> dict:
+    """{hand, rate, shape, taught}: what the chances in a last innings of this competition come from: what the whole career teaches, and how its own went."""
+    from . import keep as K
+
+    def make():
+        md, d = dict(_taught(career)), last_innings(career, [section]).reset_index(drop=True)
+        if len(d) and max(len(d), md["taught"]) >= FEWEST:
+            md["shape"] = _learn(*_seen(md, d, looks(d)), md["shape"], PULL_OWN)
+        return md
+    ids = career.matches[career.matches.section == section].match_id
+    return K.by_matches(career, "last_innings_own", ids, make, ("ccstats.timeleft",), extra=(section, K.lessons_print(career)))
+
+
 def model(career, section: str) -> dict:
-    """What `chase` works from: every multi-day last innings of the career as it stood every five overs. {n, own (how
-    many are this competition's own), hand (what the wickets in hand usually add, by wickets down), rate (runs an over),
-    shape (`odds`), match, need, down, left, result, away, length, over_when (the overs left when its last innings
-    usually begin)}"""
-    d = last_innings(career).reset_index(drop=True)
-    x = looks(d)
-    codes = d.result.map({"chased": 0, "held": 1, "bowled out": 2}).to_numpy(int) if len(d) else np.array([], int)
+    """What `chase` and `alike` work from. {n, own (how many are this competition's own), hand, rate, shape (`shape_of`), match, need, down, left, result
+    (every multi-day last innings of the career as it stood every five overs), away, length, over_when (the overs left when its last innings usually
+    begin)}"""
+    from .keep import on_career
+
+    def every():
+        d = last_innings(career).reset_index(drop=True)
+        x = looks(d)
+        return dict(innings=d, match=x.match.to_numpy(int), need=x.need.to_numpy(float), down=x.down.to_numpy(float), left=x.left.to_numpy(float),
+                    result=d.result.map(ENDS).to_numpy(int) if len(d) else np.array([], int))
+    e = on_career(career, ("last_innings_every",), every)
+    d = e["innings"]
     mine = (d.section == section).to_numpy() if len(d) else np.array([], bool)
-    added, broken = np.array(STAND) * STANDS, np.full(10, float(STANDS))
-    for r in d.itertuples():
-        at = [0] + sorted(r.falls)
-        for k in range(1, len(at)):
-            added[k - 1] += at[k] - at[k - 1]
-            broken[k - 1] += 1
-        if len(at) <= 10:                 # (the stand still going at the end: its runs count, nobody broke it)
-            added[len(at) - 1] += max(r.runs - at[-1], 0)
-    stand = added / broken
-    overs = 100.0 * STANDS / 10
-    md = dict(n=len(d), own=int(mine.sum()), hand=np.array([stand[k:].sum() for k in range(10)]),
-              rate=float((d.runs.sum() + RATE * overs) / (d.overs.sum() + overs)), shape=SHAPE,
-              match=x.match.to_numpy(int), need=x.need.to_numpy(float), down=x.down.to_numpy(float), left=x.left.to_numpy(float),
-              result=codes, away=~mine, length=length(career, section),
-              over_when=float(d[mine if mine.any() else slice(None)].left.median()) if len(d) else 0.0)
-    if len(d) >= FEWEST:
-        # learnt from each innings once at each wicket, as it stood when that wicket had just fallen. (Never weighed by how
-        # long the stand or the innings went on to last: that looks ahead, and made winning look less likely than it was.)
-        at = np.unique(md["match"] * 10 + md["down"].astype(int), return_index=True)[1]
-        of = md["match"][at]
-        a, y, w = _against(md, md["need"][at], md["down"][at], md["left"][at]), codes[of], np.full(len(at), len(d) / len(at))
-        md["shape"] = _learn(a, y, w, SHAPE, PULL_ALL)
-        here = mine[of]
-        if here.any():
-            md["shape"] = _learn(tuple(c[here] for c in a), y[here], w[here], md["shape"], PULL_OWN)
-    return md
+    return dict(n=len(d), own=int(mine.sum()), away=~mine, length=length(career, section),
+                over_when=float(d[mine if mine.any() else slice(None)].left.median()) if len(d) else 0.0,
+                **{k: e[k] for k in ("match", "need", "down", "left", "result")}, **shape_of(career, section))
 
 
 def chase(md: dict, need: float, down: int, left: float) -> dict:

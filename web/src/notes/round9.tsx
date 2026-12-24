@@ -34,8 +34,8 @@ export const since = (s: SinceCupT, team: string): ReactNode => chartNote(s,
 
 // xray.py
 export const xray = (x: XRayT, team: string): ReactNode => x.none ? undefined : chartNote(x,
-  <>Each line is one job, each dot a side: the further right, the more that job was worth to it {x.several ? "against a usual side, as a share of the runs a side makes in a match" : "in runs a match against a usual side"} ({x.white === false
-    ? "runs less what the wickets lost usually cost" : "runs less what the balls usually bring, wickets counted too"}{x.several ? ", each format against its own usual side, then added up by the matches played in it" : ""}); the line in the middle is a usual side. {team} in gold, with their place.
+  <>Each column is one job and each step a place, 1st at the top; every badge is a side. The place is by what the job was worth to the side {x.several ? "against a usual side, as a share of the runs a side makes in a match" : "in runs a match against a usual side"} ({x.white === false
+    ? "runs less what the wickets lost usually cost" : "runs less what the balls usually bring, wickets counted too"}{x.several ? ", each format against its own usual side, then added up by the matches played in it" : ""}). {team} are the gold ticket (red where they're weak), and the line shows how the side goes up and down from job to job. Under each job: the figures, the usual side's, the best side's, and who does it.
     A bowler's job is when they came on: the first two take the new ball, the third and fourth are first change.</>,
   <p>Weak: in the last third of the sides. It opens on the last two seasons; pick any others above. Only sides with 8 or more matches in them are compared (3 or more where few have
     that many).</p>);

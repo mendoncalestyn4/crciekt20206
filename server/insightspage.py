@@ -24,10 +24,13 @@ from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import togetherwhole as TW
 from ccstats import whatfor as WF
+from ccstats import winmodel as WM
 from ccstats import winprob as WP
 from ccstats.stats import as_word, counted, kind_of, ordinal, poss
+from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
+from . import upclose as UP
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table
@@ -36,7 +39,7 @@ from ccstats.stats import a_an, signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games",
-        "Prediction record", "Month by month", "Next landmark", "The captain's handbook"]
+        "Prediction record", "Month by month", "Next landmark", "The captain's handbook", "A side up close", "A player up close"]
 ONE_ONLY = {"Score to aim for": "One competition at a time: this plans one match, and a total to aim for in a T20 says nothing about a Test.",
             "Chase calculator": "One competition at a time: this is about one chase, in one format.",
             "The captain's handbook": "One competition at a time: these are rules to play a match by, and each format has its own."}
@@ -99,6 +102,8 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
         season, team, score = str(q.get("season", "")), str(q.get("team", "")), _int(q, "score", 0, 1500)
         body = kept(career, ("insights_total", key, season, team, score, mine_t),
                     lambda: (_total_together if several else _total)(career, ticked if several else sec, season, team, score, mine))
+        season = body.get("season", "")
+        body = dict(body, goals=kept(career, ("insights_goals", key, season), lambda: IK.three_totals(career, ticked, ids_of(career, ticked, season), called(career, ticked) + (f" in {season}" if season else ""))))
     elif tab == TABS[1]:
         team = str(q.get("team", ""))
         body = kept(career, ("insights_aim", sec, team, mine_t), lambda: _aim(career, sec, team, mine))
@@ -106,7 +111,8 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
         args = (_int(q, "target", 1, 1000), _int(q, "now", 0, 1000), _int(q, "down", 0, 9), _int(q, "left", 1, 500))
         body = kept(career, ("insights_chase", sec) + args, lambda: _chase(career, sec, *args))
     elif tab == TABS[3]:
-        body = kept(career, ("insights_home", key), lambda: _home(career, ticked))
+        team = str(q.get("team", ""))
+        body = kept(career, ("insights_home", key, team, mine_t), lambda: _home(career, ticked, team, mine))
     elif tab == TABS[4]:
         body = kept(career, ("insights_seasons", key), lambda: _seasons(career, ticked))
     elif tab == TABS[5]:
@@ -119,6 +125,8 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
     elif tab == "Next landmark":
         args = ("wickets" if q.get("what") == "wickets" else "runs", str(q.get("team", "")), "closest" if q.get("order") == "closest" else "most")
         body = kept(career, ("insights_landmarks", key) + args + (mine_t, repr(sched or [])), lambda: _landmarks(career, ticked, *args, mine, sched))
+    elif tab in ("A side up close", "A player up close"):          # (the owner's picks of 23 December for analysis)
+        body = UP.pages(career, tab, ticked, q, mine)
     elif tab in NEW8:
         from server.cache import aim_fits
         fn = {"First-innings lead": _lead, "Series momentum": _momentum, "Rain games": _rain_games,
@@ -304,6 +312,7 @@ def _aim(career, sec, team, mine) -> dict:
     a = AIM.aim_table(career, sec, team, aim_fits(career))
     out["kind"] = a["kind"]
     words = {"home": f"{team} at home", "away": f"{team} away", "neutral": "Neutral ground"}
+    most = ""                          # (who takes the most to beat: the chart's second line)
     if a["none"]:
         out["aim_none"] = a["none"]
     elif a["kind"] == "multi":
@@ -316,6 +325,10 @@ def _aim(career, sec, team, mine) -> dict:
                               "typical (middle) one in the games won, drawn and lost, with how many games in brackets. In "
                               "multi-day cricket the first-innings total doesn't decide the match on its own (declarations, "
                               "the follow-on and draws do), so this shows the totals that did instead of one target.")
+        won = [r for r in a["rows"] if r["won_n"] >= 3] or [r for r in a["rows"] if r["won_n"]]      # (one win says little)
+        if won:
+            r = max(won, key=lambda r: (r["won"], r["opp"]))
+            most = f"{r['opp']} {'at home' if r['venue'] == 'home' else 'away' if r['venue'] == 'away' else 'on neutral grounds'}, typically {r['won']} in {_n(r['won_n'], 'win')}"
     else:
         vs = a["venues"]
         # (where playing at home is worth nothing, every place has the same two numbers: said once, not three times)
@@ -333,6 +346,9 @@ def _aim(career, sec, team, mine) -> dict:
         rows = [[r["opp"]] + [val(r[v], k) for v in vs for k in ("even", "seventy")] + [r["met"], "few games" if r["few"] else ""]
                 for r in a["rows"]]
         out["aim"] = table(cols, rows, num=list(range(1, 2 * len(vs) + 2)))
+        r = max(a["rows"], key=lambda r: (max(r[v]["seventy"] for v in vs), r["opp"]))
+        v = max(vs, key=lambda v: r[v]["seventy"])
+        most = f"{r['opp']}, {r[v]['seventy']} for a 70% chance" + ("" if same or len(vs) == 1 else {"home": " at home", "away": " away", "neutral": " on a neutral ground"}[v])
         home = a["home"]
         out["aim"]["note"] = (
             f"Batting first against each side: the total for an even game (wins half the time) and for a 70% chance (wins "
@@ -345,11 +361,10 @@ def _aim(career, sec, team, mine) -> dict:
             + (", so the numbers are the same at home, away and on neutral grounds" if same else "")
             + ". Few games: fewer than 10 games behind part of it, treat with care. † a guess beyond the totals made here "
             "(the 70% total higher than any made batting first, or the even total lower than any).")
-    out["aim_lines"] = dict(is_=(f"{poss(team)} score to aim for against every side in {sec}"
-                                 + (", the first-innings totals that won, drew and lost." if a["kind"] == "multi" else
-                                    ", at home, away and on neutral grounds.")),
-                            for_="What to make batting first against whoever is next, wherever it is: the stronger and "
-                                 "weaker half view is on “Is this total enough?”.")
+    out["aim_lines"] = SG.lines(f"{poss(team)} score to aim for against every side in {sec}"
+                                + (", the first-innings totals that won, drew and lost." if a["kind"] == "multi" else ", at home, away and on neutral grounds."),
+                                most, "What to make batting first against whoever is next, wherever it is: the stronger and weaker half view is on “Is this total enough?”.",
+                                best_label="Takes the most to beat")
     ids = list(here.match_id)
     # batting first v chasing, and against stronger and weaker sides (answer 14), for the team picked
     try:
@@ -388,44 +403,32 @@ def _chase(career, sec, target, now, down, left=None) -> dict:
     now = s0 if now is None else now
     down = 3 if down is None else down
     multi = kind == "multi"
-    out: dict = dict(target=target, now=now, down=down, multi=multi)
+    out: dict = dict(target=target, now=now, down=down, multi=multi, chased=kept(career, ("insights_chased", (sec,)), lambda: IK.chased(career, ids, sec, multi)))
     if now >= target:
         out["won"] = "That's the target reached: the chase is won."
         return out
-    if multi:      # round 9: with the overs left, which decide a draw (the count of chases at the same score stays for a
-        #            career with too few last innings to learn from)
+    if multi:      # round 9: with the overs left, which decide a draw
         t = R9.chase_time(career, sec, target, now, down, left)
-        if not t["none"]:
-            return dict(out, chase=t, kpis=t["kpis"], line=t["line"])
-        out["time_none"] = t["none"]
-    st = kept(career, ("win_states", sec), lambda: WP.states(career, ids))
-    c = WP.chase_chance(st, kind, target, now, down)
-    need = target - now
-    if not c["n"]:
-        out["chase_none"] = "No games like this yet."
-        return out
-    out["kpis"] = [dict(k="Chasers win", v=pct(c["win"]))] + ([dict(k="Draw", v=pct(c["draw"]))] if multi else []) + \
-        [dict(k="Defenders win", v=pct(c["lose"]))]
-    lo, hi = c["wickets_used"]
-    wtxt = f"{lo} down" if lo == hi else f"{lo}-{hi} down"
-    near = (f"needing within {counted(c['band'], 'run')} of {need}" if c["band"] < need else
-            "needing any number of runs: there aren't enough chases this close yet to narrow it down")
-    out["line"] = (f"Needing {need} with {counted(10 - down, 'wicket')} left: from {counted(c['n'], f'{as_word(sec)} chase')} in the same spot ({wtxt}, "
-                   f"{near}).")
+        return dict(out, chase=t, kpis=t["kpis"], line=t["line"])
+    need, what = target - now, as_word(sec)
+    win = WM.chase(career, sec, kind, target, now, down)
+    out["kpis"] = [dict(k="Chasers win", v=pct(win)), dict(k="Defenders win", v=pct(100 - win))]
+    seen = WM.alike(career, sec, kind, target, now, down)
+    lo, hi = seen["need"]
+    out["line"] = f"Needing {need} with {counted(10 - down, 'wicket')} left, chasing {target}." + (
+        f" In the {seen['n']:,} real {what} chases most like it ({down} down, needing {lo} to {hi}), {counted(seen['won'], 'side')} got there." if seen["n"] >= 5 else "")
     rows = []
     for w in sorted({max(0, down - 1), down, min(9, down + 1)}):
-        x = WP.chase_chance(st, kind, target, now, w)
-        rows.append([f"{w} down", pct(x["win"])] + ([pct(x["draw"])] if multi else []) + [x["n"]])
-    out["table"] = table(["Wickets down", "Chasers win"] + (["Draw"] if multi else []) + ["Mat"], rows,
-                         num=list(range(1, 4 if multi else 3)), hi=[r[0] == f"{down} down" for r in rows])
-    out["table"]["note"] = ("How much one wicket either way is worth. The scorecards have no overs, so this is runs and "
-                            "wickets only: early in a chase it can't tell a quick start from a slow one."
-                            + (f" How much the time left matters isn't known yet: {out['time_none'][0].lower()}{out['time_none'][1:]}" if multi else ""))
+        x = WM.alike(career, sec, kind, target, now, w)
+        rows.append([f"{w} down", pct(WM.chase(career, sec, kind, target, now, w)), f"{x['won']} of {x['n']}" if x["n"] else "–"])
+    out["table"] = table(["Wickets down", "Chasers win", "Real chases like it won"], rows, num=[1, 2], hi=[r[0] == f"{down} down" for r in rows])
+    out["table"]["note"] = (f"How much one wicket either way is worth. Worked out from every finished {what}: what the wickets in hand usually still add against what's needed, "
+                            "and how big the target was. The scorecards have no overs, so this is runs and wickets only: early in a chase it can't tell a quick start from a slow one.")
     return out
 
 
 # --------------------------------------------------------------------------- home advantage
-def _home(career, ticked: list[str]) -> dict:
+def _home(career, ticked: list[str], team: str, mine: list[str]) -> dict:
     h = I.home_advantage(career)
     h = h[h.section.isin(set(ticked))]
     if h.empty:
@@ -445,7 +448,8 @@ def _home(career, ticked: list[str]) -> dict:
     lo = h.sort_values(["home_pct", "matches"], ascending=[True, False]).iloc[0]
     best = (f"{hi.section}: home sides won {hi.home_pct:.0f}%, away sides {hi.away_pct:.0f}%"
             + (f" (least: {lo.section}, {lo.home_pct:.0f}% against {lo.away_pct:.0f}%). All together: {rows[0]['home']:.0f}% against {rows[0]['away']:.0f}%" if several else ""))
-    return dict(home=dict(rows=rows, **SG.lines(
+    where = "every competition picked" if several else hi.section
+    return dict(boards=IK.home(career, ticked, where), sides_=IK.home_sides(career, ticked, mine, where), own=IK.own_home(career, ticked, team, mine, where), home=dict(rows=rows, **SG.lines(
         f"Home wins against away wins in {'every competition picked' if several else hi.section}, of the matches played at home grounds (finished matches, how many in brackets).", best,
         "Shows how much playing at home is worth in each competition, so you know how much to read into a home or away "
         "result. The first-named team on a scorecard is the home side; World Cups and other ICC events are left out "
@@ -484,7 +488,7 @@ def _seasons(career, ticked) -> dict:
             u = "%" if index or "%" in label else ""
             if u:         # (a share against a share: the difference between the two figures as they read, in points)
                 gap = round(float(fmt(a1[col], dec)) - float(fmt(a0[col], dec)), dec)
-                change = f"{'up' if gap > 0 else 'down'} {counted(f'{abs(gap):.{dec}f}', 'point')}" if gap else "the same"
+                change = f"{'up' if gap > 0 else 'down'} {abs(gap):.{dec}f} point{'' if abs(gap) == 1 else 's'}" if gap else "the same"
             else:
                 change = signed_pct((a1[col] - a0[col]) / a0[col] * 100 if a0[col] else 0)
             best = f"{fmt(a0[col], dec)}{u} in {a0.season}, {fmt(a1[col], dec)}{u} in {a1.season} ({change})."
@@ -495,6 +499,10 @@ def _seasons(career, ticked) -> dict:
         is_ = (f"{label.split(' (')[0]} in each season of {where}, against each competition's own average over all its seasons (100%)." if index else
                f"{label} in each season of {where}.")
         out["charts"].append(dict(label=name, id=col, dec=dec, points=pts, **(dict(usual=100) if index else {}), **SG.lines(is_, best, purpose, best_label="First to latest")))
+    out.update(IK.trends(out["charts"]))
+    if out["charts"] and len(bs) > 1:                # every figure, season by season (under the wall)
+        rows = [[str(r.season), int(r.matches), *(next((p["text"] for p in c["points"] if p["season"] == str(r.season)), "–") for c in out["charts"])] for r in bs.itertuples()]
+        out["by_season"] = table(["Season", "Mat", *(c["label"] for c in out["charts"])], rows[::-1], num=list(range(1, len(out["charts"]) + 2)))
     if several:
         out["seasons_note"] = "Several competitions together: seasons run from April to March, and each competition counts by its matches that season."
     return out
@@ -597,7 +605,8 @@ def _breakouts(career, ticked, season, least, mine=()) -> dict:
     out["parts"] = parts
     out["fading"] = _fading(career, ticked, season, bat, bowl, mine, least)
     out["note"] = ("Each season is measured against that season's own average, so a year when everyone scored more doesn't "
-                   "make everyone look improved. Hover a bar for the before-and-after figures."
+                   "make everyone look improved. Hover a bar for the before-and-after figures. Expect about a third of a rise (or a drop) to be "
+                   "there next season too: the rest is mostly a good (or bad) run."
                    + (" Several formats together: +20% is a fifth of a usual innings better, whatever the format, and only formats played both this season and before count. "
                       "Seasons run from April to March." if several else ""))
     return out
@@ -623,12 +632,13 @@ def _innings(career, ticked) -> dict:
                                   f"{r.run_rate:.2f} · all out {r.all_out_pct:.0f}%"))
         last = ib.iloc[-1]
         lv = float(last.runs_per_wicket)
-        out["innings"] = dict(rows=rows, **SG.lines(
+        out["innings"] = dict(rows=rows, wear=IK.wear(ib, several), **SG.lines(
             f"Runs per wicket in each innings of the match in {where}" + (", against the usual in the same competition (100%)." if several else "."),
             (f"The {ordinal(int(last.innings))} innings averages {say_(lv)} {'of the usual runs' if several else 'runs'} per wicket against {say_(first)} in the 1st"
              + (f" ({signed_pct((lv - first) / first * 100)})." if first else ".")),
             "Shows how much harder batting gets as the pitch wears, which tells you how big a fourth-innings target "
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
+    out["chased"] = kept(career, ("insights_chased", tuple(ticked)), lambda: IK.chased(career, ids, where, True))
     fl = WP.first_innings_lead(career, ids)
     if fl.matches.sum() == 0:
         out["lead_none"] = "No finished games yet."

@@ -3,12 +3,13 @@
 // valuable players; international cricket gets a calendar-year review, awards style.
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { get, type ReviewPage, type XiGrid } from "../api";
+import { get, type PosterT, type ReviewPage, type XiGrid } from "../api";
 import { Drop, Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { LeaderBars } from "../kit/charts";
 import { Grades } from "../kit/myteam";
-import { MatchWinners } from "../kit/season";
+import { Cabinet } from "../kit/teamlook";
 import { Grid } from "../kit/teams";
+import { Poster } from "../kit/seasonlook";
 import { Wrapped } from "../kit/wrapped";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -45,6 +46,7 @@ export function Review() {
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Reviewing the season…</div></>;
   const d = q.data, yr = d.year?.year, rv = d.season_review?.review, mv = d.mvp?.mvp, wr = d.wrapped?.wrapped;
+  const poster = wr?.poster && "title" in wr.poster ? (wr.poster as PosterT) : null;
   const miss = { ...(d.year?.missing ?? {}), ...(d.season_review?.missing ?? {}), ...(d.mvp?.missing ?? {}), ...(d.wrapped?.missing ?? {}) };
   const mine = career?.my_teams[0] ?? null;
   return (
@@ -59,14 +61,15 @@ export function Review() {
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
           {Object.entries(miss).map(([k, v]) => <Tile key={k} span={12} title={k}><Missing why={v} /></Tile>)}
-          {wr && <Tile span={12} title={wr.view === "career" ? "🎁 Your career, wrapped" : "🎁 Your season, wrapped"} note={<p>{poss(wr.team)} {wr.view === "career" ? "career" : "season"} in ten slides: the record, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the {wr.view === "career" ? "career" : "season"} (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: the season picked above, the whole April-to-March season, or the whole career, which adds the titles, the best season and the best series. “Competition”: one of those the team played in it, any ticked together, or Overall (all of them added up).</p>}>
+          {wr && <Tile span={12} title={wr.view === "career" ? "🎁 Your career, wrapped" : "🎁 Your season, wrapped"} note={<p>{poss(wr.team)} {wr.view === "career" ? "career" : "season"} on one poster: the record on the scoreboard, the player of the season in the middle, the top run-scorer and wicket-taker, the highest score, the best bowling, the biggest stand, the longest winning run, the biggest win, the best game (by the excitement rating) and the player of the {wr.view === "career" ? "career" : "season"} (most impact points). Every figure is the team's own in these matches, from the scorecards as printed. “What it covers”: the season picked above, the whole April-to-March season, or the whole career, which adds the titles, the best season and the best series. “Competition”: one of those the team played in it, any ticked together, or Overall (all of them added up).</p>}>
             <div className="drops">
               <Pick label="Team" value={wr.team} options={wr.teams} set={(v) => set({ wteam: v })} />
               <Pick label="What it covers" value={wr.view} options={wr.views} set={(v) => set({ wview: v, wcomp: "" })} />
               {wr.comps.length > 1 && <Drop label="Competition" all={wr.comps} on={wr.ticked} keepOne local set={(v) => set({ wcomp: v.join("|") })} />}
             </div>
-            {wr.none ? <Missing why={wr.none} /> : <><Wrapped slides={wr.slides ?? []} team={wr.team} section={wr.section ?? ""} season={wr.season ?? ""} keep={keep} />
-              {wr.note && <div className="note">{wr.note}</div>}</>}
+            {wr.none ? <Missing why={wr.none} /> : <>{poster && <Poster p={poster} />}
+              {wr.note && <div className="note">{wr.note}</div>}
+              <details className="more"><summary>The same, slide by slide, to save one at a time</summary><Wrapped slides={wr.slides ?? []} team={wr.team} section={wr.section ?? ""} season={wr.season ?? ""} keep={keep} /></details></>}
           </Tile>}
           {yr && <>
             <Tile span={12} title={yr.title} note={<><p>The international year in numbers: how many matches of each kind were played in the calendar year.</p><p>Here: {yr.counts.map((c) => `${c.label} ${c.value}`).join(" · ")}.</p></>}><div className="kpis">{yr.counts.map((c) => (
@@ -94,7 +97,7 @@ export function Review() {
             </Tile>
             <Tile span={7} title="Leading players" note={rv.leaders ? gridNote("The season's top run-scorers and wicket-takers (each with their average), and the breakout batter and bowler: the most improved on their earlier seasons here, in runs above average (or runs saved) an innings.", rv.leaders) : undefined}>{rv.leaders ? <Grid t={rv.leaders} /> : <Missing />}</Tile>
             <Xi xi={rv.xi} />
-            <Tile span={6} title="⭐ Best matches · rated 0–10 for excitement" note={<><p>The season's most exciting games, best first, and its biggest upset (the win the team ratings gave the least chance). {EXCITEMENT}</p>{rv.upset ? <p>Biggest upset: {rv.upset.text}, {rv.upset.why}.</p> : null}</>}>
+            <Tile span={6} title="⭐ Best matches · rated out of 10 for excitement" note={<><p>The season's most exciting games, best first, and its biggest upset (the win the team ratings gave the least chance). {EXCITEMENT}</p>{rv.upset ? <p>Biggest upset: {rv.upset.text}, {rv.upset.why}.</p> : null}</>}>
               {rv.best ? <Grid t={rv.best} keep={keep} /> : <div className="plain">No matches rated yet.</div>}
               {rv.upset && <div className="plain" style={{ marginTop: 12 }}><b>😱 Biggest upset</b>
                 <div><Link className="lk" to={`/matches/${rv.upset.id}${keep}`}>{rv.upset.text}</Link>, {rv.upset.why}</div></div>}
@@ -117,7 +120,7 @@ export function Review() {
           </Tile>}
           {d.winners?.winners && d.winners.winners.players.length > 0 && <Tile span={12} title={`Match-winners · ${d.winners.winners.team}`}
             right={`${plural(d.winners.winners.wins, "win")} · the player of the match in each`}>
-            <MatchWinners w={d.winners.winners} />
+            <Cabinet w={d.winners.winners} />
             {d.winners.winners.lines && <Explain {...d.winners.winners.lines} />}
             {!d.winners.winners.yours && <div className="note">Your team didn't play here, so it's the side with the most wins.</div>}</Tile>}
           {d.winners?.missing.winners && <Tile span={12} title="Match-winners"><Missing why={d.winners.missing.winners} /></Tile>}

@@ -85,16 +85,22 @@ def test_shortened_totals_are_not_compared_with_full_ones(career):
 
 
 def test_win_chances_do_not_learn_from_rain_games(career):
-    s = W.states(career, career.matches.match_id)
+    from ccstats import winmodel as WM
+    s = WM.points(career)
     assert s.groupby("match_id").rain.first().to_dict() == {
         mid: bool(r) for mid, r in zip(career.matches.match_id, career.matches.rain)
         if mid in set(s.match_id)}
-    ch = W.chance(s, 2, False, 0, -150, "t20")
-    full = career.matches[~career.matches.rain & (career.matches.result_type != "no result")]
-    assert ch["n"] <= len(full)
+    # what innings usually add is counted from the full games alone, and no shape is learnt from a cut one
+    a = WM._laid_out(s, {}, [True] * len(s))
+    adds, full = WM._adds(a), s[~s.rain & (s.wickets < 10)]
+    for (kind, k), (_, n, *_rest) in adds.items():
+        assert n.sum() == ((full.kind == kind) & (full.innings_no == k)).sum()
+        g, _, _, _, fit = WM._looked(a, adds, kind, k)
+        assert not (fit & s.rain.to_numpy()[g]).any()
     # a rain game still has its own line
     mid = row(career, "14_apr_2026-chn_v_klk_ipl.txt").match_id
-    assert len(W.match_line(career, mid, s, "t20")) > 0
+    line = W.match_line(career, mid)
+    assert len(line) > 0 and line[["W", "D", "L"]].sum(axis=1).round(6).eq(100).all()
 
 
 # --------------------------------------------------------------------------- declarations (not rain, same check)

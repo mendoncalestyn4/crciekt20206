@@ -1323,13 +1323,15 @@ button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--
 .xl-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px 34px; } .xl-t > div { display: grid; grid-template-columns: 24px minmax(0, 1.4fr) minmax(80px, 1fr) 142px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--edge); }
 .xl-t b { text-align: right; } .xl-t > div > i { font: 600 16px Inter; font-style: normal; color: var(--dim); }
 /* knocking on the door: a card for each change, the one in the team on the left, the one who should come in on the right */
-.chs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 14px 0 12px; align-items: start; } @media (max-width: 1100px) { .chs { grid-template-columns: minmax(0, 1fr); } }
+.chs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 14px 0 12px; align-items: stretch; } @media (max-width: 1100px) { .chs { grid-template-columns: minmax(0, 1fr); } }
 /* the last of an odd number of changes takes the whole line, who for whom on its left and the figures on its right */
 @media (min-width: 1101px) { .chs > .ch:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 52px; align-items: start; }
   .chs > .ch:last-child:nth-child(odd) > * { grid-column: 2; } .chs > .ch:last-child:nth-child(odd) > .ch-h { grid-column: 1; grid-row: 1 / span 5; } .chs > .ch:last-child:nth-child(odd) > .ch-t { margin-top: 0; } .chs > .ch:last-child:nth-child(odd) > .ch-t > div:first-child { border-top: 0; } }
 /* (its figures opened: the whole line for them, a wide table) */
 .chs > .ch.ch:has(> details[open]) { grid-column: 1 / -1; display: block; }
-.ch { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 12px; background: var(--page); min-width: 0; }
+.ch { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px 12px; background: var(--page); min-width: 0; display: flex; flex-direction: column; }
+/* (two side by side are as tall as each other, what can be opened at the foot of both) */
+.chs > .ch > details { margin-top: auto; padding-top: 6px; }
 .ch-h { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; gap: 8px; }
 .ch-k { display: grid; justify-items: center; color: var(--dim); } .ch-k b { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; } .ch-k i { font: 700 34px/1 'Space Grotesk'; font-style: normal; }
 .ch-h small { display: block; color: var(--dim); line-height: 1.4; } .ch-h .r { text-align: right; }

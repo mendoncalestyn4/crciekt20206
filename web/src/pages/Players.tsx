@@ -7,7 +7,7 @@ import { PlayersHead } from "./Stories";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type ByInnings, type DrySpell, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
-import { Cut, Drop, Explain, FormatTicks, Hero, howOf, Logo, Luck, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
+import { Cut, Drop, Explain, FormatTicks, Hero, howOf, Logo, Luck, MatchLink, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
 import { RingList } from "../kit/charts";
 import { MatchWinners } from "../kit/season";
@@ -15,14 +15,15 @@ import { Grid } from "../kit/teams";
 import { Mark } from "../kit/myteam";
 import { AttrGrid, ScoutText } from "../kit/fm";
 import { DangerMeter, Skyline } from "../kit/playercharts";
-import { FormBars, Funnel, ImpactBars, PairedBars, RankLines, RecordTable, SplitBars } from "../kit/player";
+import { EveryMark, Finishers, FourQuestions, Ground, HeadToHeads, PlaceMap, SeasonStack, Shelves, WalkIn, WaysOut } from "../kit/playerlook";
+import { FormBars, ImpactBars, RecordTable, SplitBars } from "../kit/player";
 import { DuelBars, OwnStretch } from "../kit/round9";
 import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, rnd, fx } from "../format";
 import { useReady } from "../ready";
+import { FiveGreatest, ImpactRank, ThreeActs } from "../kit/storylook";
 import * as NP from "../notes/player";
 import { Head, useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
-import { EChart } from "../kit/EChart";
 import { T } from "../shell/names";
 import { sc } from "../kit/look";
 import { ROW } from "../kit/sizes";
@@ -251,26 +252,26 @@ export function PlayerView() {
           {b.compare && <Box span={7} title={`How they compare · v ${b.compare.pool} batters here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
-          <Box span={b.compare ? 5 : 6} title="Where the runs come from" note={NP.runsFromNote(b)}><RingList items={[["Fours", b.runs_from.fours, pal[0]!], ["Sixes", b.runs_from.sixes, pal[1]!], ["Running", b.runs_from.running, pal[2]!]]}
-            centre={String(b.kpis.runs)} sub="runs" /><div className="note">{plural(b.runs_from.n4, "four")} and {plural(b.runs_from.n6, "six")}.</div>
+          <Box span={b.compare ? 5 : 12} title="Where the runs come from" right="the ground" note={NP.runsFromNote(b)}><Ground r={b.runs_from} />
             {b.runs_from.empty ? <div className="note">No runs yet.</div> : <Explain {...lines(b.runs_from)} />}</Box>
-          <Box title="Season by season · runs" note={NP.splitNote(b.seasons, "Their runs in each season here, the latest first.")}><Sp s={b.seasons} dec={0} /></Box>
-          <Box title="How they get out" note={NP.howOutNote(b.how_out)}>{b.how_out ? <><RingList items={b.how_out.rows.map((r, i) => [r.label, r.value ?? 0, pal[i % pal.length]!])} centre={String(b.how_out.rows.reduce((a, r) => a + (r.value ?? 0), 0))} sub="dismissals" />
-            <Explain {...lines(b.how_out)} /></> : <div className="note">Never dismissed.</div>}</Box>
+          <Box span={12} title="Season by season" right="runs, average and hundreds" note={NP.seasonsNote(b)}><SeasonStack rows={b.seasons.rows} star={b.seasons.star} />
+            {b.seasons.tell && <div className="plain">{b.seasons.tell}</div>}<Explain {...lines(b.seasons)} /></Box>
+          <Box span={12} title="How they get out" right={b.how_out ? plural(b.how_out.n, "dismissal") : undefined} note={NP.waysOutNote(b)}>{b.how_out ? <><WaysOut h={b.how_out} /><Explain {...lines(b.how_out)} /></>
+            : <div className="note">Never dismissed.</div>}</Box>
           {per(b.each?.danger, b.danger, (x, sfx) => <Box span={12} title={`Danger zones${sfx}`} right="where the wickets fall" note={NP.dangerNote(x)}>{x.key && <div className="keyz">⭐ {x.key}</div>}
             <DangerMeter rows={x.rows} /><Explain {...lines(x)} /></Box>,
             <Box span={12} title="Danger zones" right="where the wickets fall"><div className="note">Never dismissed here.</div></Box>)}
-          {per(b.each?.funnel, b.funnel, (x, sfx) => <Box span={b.each?.funnel?.length ? 6 : 12} title={`Conversion${sfx}`} right="% of innings reaching each score" note={NP.funnelNote(x)}><Funnel rows={x.rows} />{x.extra && <div className="plain">{x.extra}</div>}
-            <Explain {...lines(x)} /></Box>, <Box span={12} title="Conversion" right="% of innings reaching each score"><div className="note">No innings yet.</div></Box>)}
+          {b.convert ? <Box span={12} title="Conversion" right="four questions about every innings" note={NP.convertNote(b)}><FourQuestions c={b.convert} /><Explain {...lines(b.convert)} />
+            {per(b.each?.funnel, b.funnel, (x, sfx) => <EveryMark rows={x.rows} extra={x.extra} name={sfx.slice(3)} />)}</Box> : <Box span={12} title="Conversion"><div className="note">No innings yet.</div></Box>}
+          {b.convert?.finish && <Box span={12} title="Who finishes the job?" right={`scores of ${b.convert.finish.start} turned into ${b.convert.finish.end}`} note={NP.finishNote(b)}>
+            <Finishers f={b.convert.finish} player={d.player} /><Explain {...lines(b.convert.finish)} /></Box>}
           <Box span={12} title={`Every season in ${d.section}`} right="the same columns as the table at the top" note={NP.seasonTableNote()}><RecordTable t={b.season_table} /></Box>
           {per(d.each?.bat_innings, d.bat_innings, (x, sfx) => <InningsTile x={x} sfx={sfx} />)}
-          <div className="part"><span className="tl2" style={{ fontSize: 32 }}>Average in different situations</span>
-            <span className="note" style={{ margin: 0 }}>Each chart splits the same innings one way. The dashed line is their overall average ({f1(b.splits.overall)}).</span></div>
-          {b.splits.rows.map((s) => <Box key={s.title} title={s.title!} note={NP.splitNote(s, `Their batting average ${s.title ? s.title[0]!.toLowerCase() + s.title.slice(1) : ""}.`)}><Sp s={s} overall={b.splits.overall} /></Box>)}
-          <Tile span={12}><div className="plain">Stronger and weaker teams: teams ranked by their win % here (each counted as if it had already won 2 and lost 2,
-            so one win in one game doesn't make a side strong); the top half are the stronger teams. Stronger half: <b>{b.splits.stronger}</b>.</div></Tile>
-          {per(b.each?.positions, b.positions, (x, sfx) => <Box span={12} title={`At each batting position${sfx}`} right={x.best_position ? `best at no. ${x.best_position}` : "against the average batter there"} note={NP.positionsNote(x)}>
-            <PairedBars rows={x.rows} me={d.player} others="Average batter there" />
+          <Box span={12} title="Head to head, four times" right={`batting average, ${f1(b.splits.overall)} overall`} note={NP.matchUpsNote(b)}><HeadToHeads rows={b.splits.rows} /><Explain {...lines(b.splits)} />
+            <div className="note">Stronger and weaker sides: ranked by their win % here (each counted as if it had already won 2 and lost 2, so one win in one game doesn't make a side strong); the top half are
+              the stronger ones. Stronger half: <b>{b.splits.stronger}</b>.</div></Box>
+          {[b.positions].map((x) => x && <Box key="positions" span={12} title="At each batting position" right={x.best_position ? `best at no. ${x.best_position}` : "where they batted, and how it went"} note={NP.positionsNote(x)}>
+            <PlaceMap years={x.years} few={x.few} />
             <table className="c" style={{ marginTop: 10 }}><thead><tr><th>Position</th><th className="r">Inns</th><th className="r">Runs</th><th className="r">NO</th>
               <th className="r">HS</th><th className="r">Avg</th><th className="r">SR</th><th className="r">50</th><th className="r">100</th><th className="r">Average batter there</th><th className="r" title="Settled: a few innings at the usual level for that position added before comparing">They are (settled)</th></tr></thead>
               <tbody>{x.table.map((r) => (
@@ -281,14 +282,12 @@ export function PlayerView() {
                   <td className="r"><span className="tn dimn">{r.fifties}</span></td><td className="r"><span className="tn dimn">{r.hundreds}</span></td>
                   <td className="r"><span className="tn dimn">{f1(r.all_average)}</span></td>
                   <td className="r"><span className="tn">{r.edge == null ? "–" : `${r.edge >= 0 ? "+" : ""}${rnd(r.edge)}%`}</span></td></tr>))}</tbody></table>
-            <Explain {...lines(x)} />
-            {x.years && <><div className="glabel" style={{ marginTop: 12 }}>Where they batted, season by season</div><PositionYears years={x.years} />
-              <div className="note">Each dot is a position they batted at that season, bigger for more innings there; the line joins their usual position each season (no. 1 at the top).</div></>}</Box>)}
-          {per(b.each?.came_in, b.came_in, (ci, sfx) => <>
-          <Box title={`Average by the situation they walked into${sfx}`} note={NP.cameInNote(ci)}><Sp s={ci} overall={ci.overall ?? b.splits.overall} /></Box>
-          <Box title={`Best rescue innings${sfx}`} right={`came in 3+ down for ${ci.press} or fewer`} note={NP.rescueNote(ci.press)}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th>Against</th><th>Date</th></tr></thead>
-            <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{r.balls}</span></td>
-              <td><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></>)}
+            <Explain {...lines(x)} /></Box>)}
+          {[b.came_in].map((ci) => <Fragment key="came_in">
+          <Box span={12} title="The situation they walked into" right={ci.boards.some(Boolean) ? "four scoreboards" : "opening the innings"} note={NP.cameInNote(ci)}><WalkIn w={ci} team={d.teams[d.teams.length - 1] ?? ""} /><Explain {...lines(ci)} /></Box>
+          <Box title="Best rescue innings" right={`came in 3+ down for ${ci.press_least === ci.press ? ci.press : `${ci.press_least} to ${ci.press}`} or fewer`} note={NP.rescueNote(ci.press, ci.press_least)}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th>Against</th><th>Date</th></tr></thead>
+            <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><MatchLink id={r.id} className="tn lk">{r.score}</MatchLink></td><td className="r"><span className="tn dimn">{r.balls}</span></td>
+              <td><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></Fragment>)}
           {per(b.each?.consistency, b.consistency, (cs, sfx) => <Box title={`Consistency${sfx}`} note={NP.consistencyNote(cs.bar)}><Sub cols={2}>{([[`${cs.bar}+ scores`, `${f0(cs.past_bar_pct)}%`], ["Single figures", `${f0(cs.single_figures_pct)}%`],
             ["Golden ducks", cs.golden_ducks], ["50s → 100s", cs.conversion_pct == null ? "–" : `${f0(cs.conversion_pct)}%`]] as [string, ReactNode][]).map(([k, v]) =>
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
@@ -305,7 +304,7 @@ export function PlayerView() {
             <Sub cols={2}>{([["Them", b.rotation.enough ? f1(b.rotation.value) : "–"], [b.rotation.position ? `Usual for a no. ${b.rotation.position}` : "Usual here", f1(b.rotation.usual)]] as [string, ReactNode][]).map(([k, v]) =>
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>
             <div className="note">{b.rotation.shows} From {plural(b.rotation.runs, "run")} off {plural(b.rotation.balls, "such ball")}.</div></Box>}
-          <Box span={12} title="Against each team" right="average" note={NP.splitNote(b.against, "Their batting average against each team here.")}><Sp s={b.against} overall={b.splits.overall} /></Box>
+          <Box span={12} title="Against each team" right="favourites and nightmares" note={NP.againstNote(b)}><Shelves a={b.against} /><Explain {...lines(b.against)} /></Box>
         </>}
 
         {tab === "Bowling" && w && <>
@@ -337,10 +336,12 @@ export function PlayerView() {
         </>}
 
         {tab === "Story" && st && <>
-          <Box title={`Match impact · ${d.section}`} right="one number a match" note={NP.impactNote(st, d.section)}>{st.impact ? <><ImpactBars rows={st.impact.rows} /><Explain {...lines(st.impact)} /></>
-            : <div className="note">No matches yet.</div>}</Box>
-          {per(st.each?.rank, st.rank, (rk, sfx) => <Box title={`Rank over time${sfx}`} right={`where they finished in ${sfx ? sfx.slice(3) : fmtOf(d.section)}`} note={NP.rankNote(rk)}>{!rk.empty ? <><RankLines rows={rk.rows} /><Explain {...lines(rk)} /></>
-            : <div className="note">No seasons yet.</div>}</Box>, <Box title="Rank over time" right={`where they finished in ${fmtOf(d.section)}`}><div className="note">No seasons yet.</div></Box>)}
+          {st.look?.acts && <Box span={12} title="The career in three acts" right={d.section} note={NP.actsNote(st.look)}><ThreeActs l={st.look} />
+            {st.look.acts.tell && <div className="plain">{st.look.acts.tell}</div>}<Explain {...lines(st.look.acts)} /></Box>}
+          <Box span={12} title={`Match impact and rank · ${d.section}`} right={st.look && st.look.rows.length > 2 ? "season by season" : "every match, oldest first"} note={st.look ? NP.impactRankNote(st.look) : undefined}>{st.look ? <>{st.look.rows.length > 2 || !st.impact ? <ImpactRank l={st.look} /> : <ImpactBars rows={st.impact.rows} />}
+            <div className="plain">{st.look.rank.tell}</div><Explain {...lines(st.look.rank)} />{st.impact?.shows && <div className="note"><T>{st.impact.shows}</T></div>}</> : <div className="note">No matches yet.</div>}</Box>
+          {st.look?.five && <Box span={12} title={st.look.five.cards.length === 5 ? "The five greatest matches" : "The greatest matches"} right={`by impact · ${d.section}`} note={NP.fiveNote(st.look)}><FiveGreatest l={st.look} />
+            {st.look.five.tell && <div className="plain">{st.look.five.tell}</div>}<Explain {...lines(st.look.five)} /></Box>}
           {d.arc && <Box title="Career arc" right="against the usual curve" note={NP.arcNote()}>{d.arc.lines.length ? d.arc.lines.map((x) => (
             <div className="plain" key={x.section + x.text}><span className={`arcv ${x.verdict}`}>{x.verdict === "on" ? "On the curve" : x.verdict === "ahead" ? "Ahead" : "Behind"}</span> · <T>{x.text}</T></div>))
             : <div className="note">{d.arc.none}</div>}<Explain shows="" for_={d.arc.for_} /></Box>}
@@ -576,12 +577,12 @@ function FormatsTile({ f, kind }: { f: NonNullable<PlayerPage["formats"]>; kind:
   );
 }
 
-/** His record with the filters ticked (your request of 1 December): the totals, each series and opponent on its own,
+/** Their record with the filters ticked (your request of 1 December): the totals, each series and opponent on its own,
  *  and every match, each opening its scorecard. */
 function FilteredTile({ f, error, keep }: { f?: PlayerFiltered; error: string; keep: string }) {
-  if (error) return <Tile span={12} title="His record with these filters"><Missing why={error} /></Tile>;
-  if (!f) return <Tile span={12} title="His record with these filters"><div className="empty">Working it out…</div></Tile>;
-  return <Tile span={12} title="His record with these filters" right={f.none ? undefined : plural(f.matches, "match")} note={NP.filteredNote()}>
+  if (error) return <Tile span={12} title="Their record with these filters"><Missing why={error} /></Tile>;
+  if (!f) return <Tile span={12} title="Their record with these filters"><div className="empty">Working it out…</div></Tile>;
+  return <Tile span={12} title="Their record with these filters" right={f.none ? undefined : plural(f.matches, "match")} note={NP.filteredNote()}>
     <div className="plain"><T>{f.said}</T></div>
     {f.none ? <Missing why={f.none} /> : <>
       {f.batting && <><div className="glabel">Batting</div><Grid t={f.batting} keep={keep} /></>}
@@ -602,24 +603,4 @@ function Dry({ rows }: { rows?: DrySpell[] | null }) {
   if (!rows?.length) return null;
   return <div className="note" style={{ marginTop: 8 }}><b>Dry spells</b> (in the order the games were played):{" "}
     {rows.map((r, i) => <span key={r.what}>{i ? " · " : ""}{r.record ? <b>{r.text}</b> : r.text}{r.last ? <span className="how"> Last: {r.last}.</span> : null}</span>)}</div>;
-}
-
-/** Batting position over the years (round 8, idea 17): the positions batted each season, dots sized by innings, the
- *  usual position joined by a line, no. 1 at the top. */
-function PositionYears({ years }: { years: { season: string; usual: number; dots: { position: number; innings: number }[] }[] }) {
-  const t = useTheme();
-  const most = Math.max(1, ...years.flatMap((y) => y.dots.map((d) => d.innings)));
-  const option = {
-    grid: { left: 8, right: 16, top: 12, bottom: 8 },
-    tooltip: { trigger: "item", formatter: (p: { data: { value: [string, number]; n: number } }) => `${p.data.value[0]}: no. ${p.data.value[1]}, ${p.data.n} innings` },
-    xAxis: { type: "category", data: years.map((y) => y.season), axisLabel: { color: t.dim } },
-    yAxis: { type: "value", inverse: true, min: 1, max: 11, interval: 1, axisLabel: { color: t.dim, formatter: (v: number) => `no. ${v}` },
-      splitLine: { lineStyle: { color: t.split } } },
-    series: [
-      { type: "line", data: years.map((y) => [y.season, y.usual]), lineStyle: { color: t.led, width: 2 }, symbol: "none", silent: true, z: 2 },
-      { type: "scatter", z: 3, itemStyle: { color: t.led, opacity: 0.75 },
-        data: years.flatMap((y) => y.dots.map((d) => ({ value: [y.season, d.position], n: d.innings, symbolSize: 6 + 18 * Math.sqrt(d.innings / most) }))) },
-    ],
-  };
-  return <EChart option={option} height={240} label="Batting position each season" />;
 }

@@ -2,9 +2,7 @@
 player with selection advice ("use him more", "think about dropping him") set against their own record before it,
 and the series set against your previous series in the format.
 
-The measure is the match impact used on the Player page and for the season MVP: runs (with a strike-rate part in
-white-ball cricket), wickets worth the section's runs per wicket (with an economy part in white-ball cricket) and a
-little for catches and stumpings."""
+The measure is the match impact used on the Player page and for the season MVP: the site's one points rule (points.py)."""
 
 from __future__ import annotations
 
@@ -23,8 +21,6 @@ def _line(r) -> str:
         bits.append(f"{int(r.runs)}{'' if r.out else '*'} ({int(r.balls_faced)})")
     if r.balls_bowled > 0:
         bits.append(f"{int(r.wickets)}/{int(r.conceded)} ({r.balls_bowled // 6}.{r.balls_bowled % 6} ov)")
-    if r.dismissals:
-        bits.append(f"{int(r.dismissals)} ct/st")
     return " · ".join(bits) or "did not bat or bowl"
 
 

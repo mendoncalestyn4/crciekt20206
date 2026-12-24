@@ -2,8 +2,8 @@
 // number, with the page's own numbers. Each note is written once for its kind of box and filled from the same answer
 // the box draws.
 import type { ReactNode } from "react";
-import type { Batting, Bowling, PlayerPage, Split, Story } from "../api";
-import { poss } from "./common";
+import type { Batting, Bowling, PlayerPage, Split, StoryLookT, WalkInT } from "../api";
+import { POINTS, poss } from "./common";
 import { LUCK } from "./round9";
 import { f1, f2, plural } from "../format";
 
@@ -84,7 +84,8 @@ export function recordNote(kind: "bat" | "bowl"): ReactNode {
 export function formatsNote(): ReactNode {
   return <P>Each format they've played side by side, each measured against the average player there: a 35 average is great in
     T20 but ordinary in Tests, so the comparison with that format's average player is what's fair. Best format: where
-    they're furthest above the average (judged on what they're picked for).</P>;
+    they're furthest above the average (judged on what they're picked for), a lead counting for less the fewer matches it
+    rests on: a few good games in one format don't beat years of nearly as good ones in another.</P>;
 }
 
 export function countriesNote(): ReactNode {
@@ -134,10 +135,61 @@ export function compareNote(b: Batting): ReactNode {
     each format's own rank is weighted by their innings in it.</P>;
 }
 
+const PLACES = "the usual batter in the same places in the order here (a number eleven is set against number elevens; with several competitions ticked, each innings against its own competition's usual)";
+
 export function runsFromNote(b: Batting): ReactNode {
   const r = b.runs_from;
-  return <P>Their {plural(b.kpis.runs, "run")} split three ways: from fours ({plural(r.n4, "four")}), from sixes ({plural(r.n6, "six")}) and from running
-    (everything else). The ring shows the shares.</P>;
+  return <P>Their {plural(b.kpis.runs, "run")} as a cricket ground: the middle is what they ran, the outfield the {plural(r.n4, "four")}, and beyond the rope the {plural(r.n6, "six", "sixes")}, each
+    part as big as its share. The bars beside it set each share against {PLACES}.</P>;
+}
+
+export function seasonsNote(b: Batting): ReactNode {
+  const r = b.seasons.rows[b.seasons.rows.length - 1];
+  return <>
+    <P>A column for each season, oldest on the left. The bar is the runs (the best season is the deeper one) with a ★ for every {b.seasons.star}; above it is the average: green when it beats what {PLACES} averaged
+      that season, the short line, and red when it doesn't. Point at a season for its innings, hundreds and fifties.</P>
+    {r ? <P>Latest: {r.season}, {plural(r.runs, "run")} in {plural(r.innings, "innings", "innings")}, average {r.average == null ? "– (never out)" : f1(r.average)}{r.usual == null ? "" : `, the usual batter ${f1(r.usual)}`}.</P> : null}
+  </>;
+}
+
+export function waysOutNote(b: Batting): ReactNode {
+  const h = b.how_out;
+  return <P>A card for each way of being out: how many of their {h ? plural(h.n, "dismissal") : "dismissals"} came that way and what share that is, then how often {PLACES} goes that way. "More" and "less" in colour: luck alone would
+    give a gap like that one time in forty or less (and it's at least 3 points). "A bit more" and "a bit less", in grey: there's a gap, but it could well be luck. The rest are "as usual". The strip is every dismissal together.</P>;
+}
+
+export function convertNote(b: Batting): ReactNode {
+  const q = b.convert?.rows[0];
+  return <>
+    <P>Four questions, each out of the times it could be asked: do they get in, go on, finish it and go big? The marks follow the format: 20, 50, 100 and 150 in one-day and longer cricket; 10, 30, 50 and 100 in T20s, where the
+      fifty is the big score. Under each board, {PLACES}.</P>
+    {q?.share != null ? <P>Here: they {q.what} in {q.did} of {plural(q.could, "innings", "innings")}, {Math.round(q.share)} times in 100{q.usual == null ? "" : `, usually ${Math.round(q.usual)}`}.</P> : null}
+    <P>The small table under them is every mark: the share of their innings that got to 10, 20, 30 and so on, and every batter's here.</P>
+  </>;
+}
+
+export function finishNote(b: Batting): ReactNode {
+  const f = b.convert?.finish;
+  if (!f) return null;
+  return <P>Everybody with {f.least} or more scores of {f.start} here, by how often they turned one into {f.end}: the whole bar is their chances, the gold part the ones they finished. The first eight, this player
+    and the last two are shown, out of {f.of}. {f.single ? "The pale row is the usual batter of the first seven in the order." : "They're in order of the bold figure: how many more times in 100 they finish than the usual batter of the first seven in the order would, in the same competitions (the small figures say both)."}</P>;
+}
+
+export function matchUpsNote(b: Batting): ReactNode {
+  return <>
+    <P>Four match-ups, each between two halves of the same innings, by batting average (runs ÷ times out): the better half is on the left and takes more of the bar (wins are always on the left). A neutral ground, a draw, a tie or no result is said
+      underneath. Over everything they average {b.splits.overall == null ? "–" : f1(b.splits.overall)}.</P>
+    <P>{LUCK}</P>
+  </>;
+}
+
+export function againstNote(b: Batting): ReactNode {
+  const a = b.against;
+  return <>
+    <P>Every side they've batted against, on a shelf by their average against it over their usual one here ({f1(a.own)}{a.single ? "" : ", each competition against its own"}): favourites, a quarter better or more; enjoys them, better than usual; as usual, down to 13% worse;
+      nightmares, worse than that. A pale card is fewer than {a.few} innings. Point at one for the best score and the fifties.</P>
+    {a.luck ? <P>{LUCK}</P> : null}
+  </>;
 }
 
 export function splitNote(s: Split | null | undefined, what: string, extra?: ReactNode): ReactNode {
@@ -170,41 +222,35 @@ export function dangerNote(x: { shows?: string; key?: string; dismissals?: numbe
   </>;
 }
 
-export function funnelNote(x: { shows?: string }): ReactNode {
-  return <>
-    <P>The share of their innings that reach each score (10, 20, 30… up to 50 in T20, up to 150 in one-day cricket and 200 in
-      multi-day) against every batter here (grey dots): how often they turn a start into a big score. The key marks for the
-      format are picked out (20 and 50 in T20; 30, 50, 80 and 100 in one-day; 50, 80 and 100 in multi-day).</P>
-    {here(x)}
-  </>;
-}
 
 export function seasonTableNote(): ReactNode {
   return <P>Every season of this competition, newest first, with the same columns as the table at the top of the tab (point at
     a column name for what it means).</P>;
 }
 
-export function positionsNote(x: { shows?: string; best_position?: number | null }): ReactNode {
+export function positionsNote(x: { shows?: string; best_position?: number | null; few?: number }): ReactNode {
   return <>
-    <P>Each position they've batted at on its own: innings, runs, not outs, best score, average, strike rate, 50s and 100s, and
-      the average batter at that position here. <b>They are (settled)</b>: how much better (+) or worse than that batter they
-      are, after a few innings at the usual level for the position are added to theirs, so a couple of lucky innings don't
-      decide it. ★ their best position{x.best_position ? <> (no. {x.best_position})</> : null}, from 2 innings there. {LUCK}</P>
+    <P>The map: a row for each place in the order they've batted at, a column for each season. The number in a disc is their average there that season, the small one how many innings, and the disc grows with them. Green beats the usual batter in that place that season,
+      red doesn't, grey is under {x.few ?? 5} innings. The line follows the place they batted at most.</P>
+    <P>The table: each place on its own over every season shown, with the average batter there. <b>They are (settled)</b>: how much better (+) or worse than that batter they are, after a few innings at the usual level for the position are added to theirs, so a couple of lucky
+      innings don't decide it. ★ their best position{x.best_position ? <> (no. {x.best_position})</> : null}, from 2 innings there. {LUCK}</P>
     {here(x)}
   </>;
 }
 
-export function cameInNote(x: { shows?: string }): ReactNode {
+export function cameInNote(x: WalkInT): ReactNode {
+  const b = x.boards.find((y) => y != null);
   return <>
-    <P>Their batting average by the score when they walked in (worked out from the fall of wickets: the no. 5 walks in when the
-      3rd wicket falls); the dashed line is their average overall. {LUCK}</P>
-    {here(x)}
+    <P>Four scoreboards for the four states a side can be in when they walk in. What's good and what's bad is worked out for each competition on its own: every score at the fall of each wicket there is put in order and cut into four equal quarters, from the worst (in trouble) to the
+      best (on top); under each board is what that means at the wicket its own score is for. The score comes from the fall of wickets: the no. 5 walks in when the 3rd wicket falls.</P>
+    <P>The big figure is what they average from there; "others" is the usual batter in the same place in the order, coming in from the same state. {LUCK}</P>
+    {b ? <P>Here: {b.name.toLowerCase()}, {f1(b.average)} from {plural(b.n, "innings", "innings")}{b.usual == null ? "" : `, others ${f1(b.usual)}`}.</P> : null}
   </>;
 }
 
-export function rescueNote(press: number): ReactNode {
-  return <P>Their best innings after coming in with 3 or more wickets down for {press} or fewer: the score they came in at, what
-    they made, balls faced, the opponent and the date.</P>;
+export function rescueNote(press: number, least = press): ReactNode {
+  return <P>Their best innings after coming in with 3 or more wickets down for {press} or fewer{least === press ? "" : ` (${least} in the shortest competition ticked)`}: the score they came in at, what
+    they made (click it for the match), balls faced, the opponent and the date.</P>;
 }
 
 export function consistencyNote(bar: number): ReactNode {
@@ -272,21 +318,18 @@ export function bunniesNote(s: Split | null | undefined): ReactNode {
 }
 
 // ------------------------------------------------------------------ story
-export function impactNote(st: Story, section: string): ReactNode {
-  return <>
-    <P>One number for each match in {section}, batting and bowling together. Batting: their runs, and in white-ball cricket half
-      the runs above (or below) what the competition's usual strike rate would have made off the same balls (in T20 a bonus
-      for reaching 50, and a smaller one for 100). Bowling: each wicket worth the competition's runs per wicket, plus in
-      white-ball cricket the runs kept below its usual economy. Green bars are matches their side won.</P>
-    {here(st.impact)}
-  </>;
+/** 30E, 30F, 30G: what each match was worth, told three ways. */
+const worthSaid = (l: StoryLookT) => <P>What a match was worth, batting and bowling together: {POINTS}. {l.several ? <>Several formats: each match as a share of {l.usual_said} in the same format, so a T20 and a Test can stand side by side.</>
+  : <>The usual is {l.usual_said} in this competition.</>}</P>;
+export function actsNote(l: StoryLookT): ReactNode {
+  return <><P>The career cut where it changes: before the first season in {l.acts?.top_said} {l.who} {l.here}, from it to the last of them, and since. A column is a season, with the place that season on top (a crown for number one).</P>{worthSaid(l)}{here(l.acts)}</>;
 }
-
-export function rankNote(rk: { shows?: string }): ReactNode {
-  return <>
-    <P>Where they finished in each season here: their place among everyone for runs and for wickets (1 is the most).</P>
-    {here(rk)}
-  </>;
+export function impactRankNote(l: StoryLookT): ReactNode {
+  return <><P>A column for each season: the average impact of a match, in colour when it was above the usual one (the dashed line). The disc is the place among all the {l.who} {l.here} that season: gold first, silver 2nd or 3rd, blue in the
+    top ten, grey below. Under it, how many of their matches were won.</P>{worthSaid(l)}{here(l.rank)}</>;
+}
+export function fiveNote(l: StoryLookT): ReactNode {
+  return <><P>The matches with the most impact, the biggest first. “Usual matches”: how many times {l.usual_said} in that format it was worth. Click one for the match.</P>{worthSaid(l)}{here(l.five)}</>;
 }
 
 export function arcNote(): ReactNode {

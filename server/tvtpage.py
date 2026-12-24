@@ -11,33 +11,17 @@ import pandas as pd
 
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
+from ccstats import teamlook as TL
 from ccstats import teamplay as TP
-from ccstats.stats import as_word, counted, WICKET_VALUE, Scope, player_tables, poss, signed_counted
+from ccstats.stats import as_word, counted, player_tables, poss
 
 from . import styleguide as SG
+from . import versuslook as VLK
 from .cache import kept
-from .teampage import _n, _teams, choices, fmt, named, seasons_of, secs_of, where
-from ccstats.stats import num
+from .teampage import _teams, called, choices, fmt, named, seasons_of, secs_of, where
+from .teamlook import step
 
 GROUNDS = ("all", "a_home", "b_home", "neutral")
-
-
-def _num(v, d=1):
-    return fmt(v, d) if v is not None and not (isinstance(v, float) and np.isnan(v)) else "–"
-
-
-def profile(r) -> list[str]:
-    """Everything worth knowing about a player's row, line by line, as the old site's hover box has it."""
-    g = r.get if hasattr(r, "get") else (lambda k, default=None: getattr(r, k, default))
-    if g("economy") is not None and g("wickets") is not None:
-        return [f"{int(g('innings'))} inns · {_n(g('wickets'), 'wicket')} · best {g('best')}",
-                f"average {_num(g('average'))} · economy {_num(g('economy'), 2)} · strike rate {_num(g('strike_rate'))}",
-                f"{_n(g('hauls'), 'four-for')} · runs saved {'+' if (g('runs_saved') or 0) > 0 else ''}{_num(g('runs_saved'))}"]
-    return [f"{int(g('innings'))} inns · {counted(g('runs'), 'run')} · high score {g('high_score_text') or '–'}",
-            f"average {_num(g('average'))} · strike rate {_num(g('strike_rate'))}",
-            f"{_n(g('hundreds'), 'hundred')} · {_n(g('fifties'), 'fifty', 'fifties')} · {_n(g('fours'), 'four')} · "
-            f"{_n(g('sixes'), 'six', 'sixes')}",
-            f"runs above average {'+' if (g('runs_above_average') or 0) > 0 else ''}{_num(g('runs_above_average'))}"]
 
 
 def _edge(label: str, a: str, b: str) -> dict:
@@ -186,6 +170,25 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         return dict(team=team, sub=games_of(team, venue_a if team == a else venue_b, b if team == a else a), figures=figs)
     part("tiles", lambda: [tile(a, rec_a, rec_b), tile(b, rec_b, rec_a)])
 
+    secs = [x for x in secs_of("|".join(base_scope.sections)) if (here.section == x).any()]
+    in_sec = {x: set(here.match_id[here.section == x]) for x in secs}
+    inside = f"in {called(career, secs)}" + (where_scope[where_scope.index(" in "):] if " in " in where_scope else "")
+    said = f"{'in their meetings' if h2h else 'in their own games'} {inside}"
+    fair_ = not h2h and len(secs) > 1
+
+    def fair_rows():
+        """Two sides' own games in several competitions: how much better or worse than the average side there, each competition on its own,
+        then added up (a side with more T20s than the other would look quicker and more often out). {measure: (a's %, b's %)}."""
+        out = {}
+        for team, venue in ((a, venue_a), (b, venue_b)):
+            t = [A.team_table(career, in_sec[x], venue if venue in ("home", "away") else "all") if venue != "neutral" else
+                 A.team_table(career, here.match_id[(here.section == x) & here.neutral.astype(bool)]) for x in secs]
+            f = [TP.bat_first_table(career, in_sec[x])[0] for x in secs]
+            for col, out_of, more in TL.MEASURES + [("bf_win_pct", "bf_decided", True), ("ch_win_pct", "ch_decided", True)]:
+                d = TL.against(f if col.endswith("_win_pct") else t, col, out_of, more)
+                out.setdefault(col, {})[team] = float(d.pct[team]) if team in d.index else np.nan
+        return {k: (v.get(a, np.nan), v.get(b, np.nan)) for k, v in out.items()}
+
     def tape():
         rows = [("Win %", "win_pct", "high", 0), ("Runs per wicket (batting)", "rpw_for", "high", 1),
                 ("Run rate (batting)", "rr_for", "high", 2), ("Avg score batting first", "first_innings_avg", "high", 0),
@@ -193,7 +196,17 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
                 ("Wickets taken per match", "wkts_per_match", "high", 1), ("Win % batting first", "bf_pct", "high", 0),
                 ("Win % chasing" if limited else "Win % batting second", "ch_pct", "high", 0)]
         got, a_wins, b_wins = [], 0, 0
+        fair = fair_rows() if fair_ else {}
         for label, col, better, d in rows:
+            if fair_:
+                va, vb = fair[{"bf_pct": "bf_win_pct", "ch_pct": "ch_win_pct"}.get(col, col)]
+                if not (np.isfinite(va) and np.isfinite(vb)):
+                    continue
+                gap = abs(round(va) - round(vb))
+                a_better, b_better = bool(gap and va > vb), bool(gap and vb > va)
+                a_wins, b_wins = a_wins + a_better, b_wins + b_better
+                got.append(dict(label=label, a=1.0, b=1.0, at=step(va), bt=step(vb), a_better=a_better, b_better=b_better, edge=float(gap), gap=counted(gap, "point") if gap else "level"))
+                continue
             va, vb = rec_a[col], rec_b[col]
             if not (np.isfinite(va) and np.isfinite(vb)):
                 continue
@@ -210,7 +223,8 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         # the biggest lead of the first side at the top, the other side's biggest at the bottom (22 December: 14B)
         got.sort(key=lambda r: -r["edge"] if r["a_better"] else r["edge"] if r["b_better"] else 0)
         return dict(rows=got, verdict=verdict,
-                    is_=f"Which side is better on each measure, {a} to the left and {b} to the right, and by how much.", best_label="Ahead",
+                    is_=f"Which side is better on each measure, {a} to the left and {b} to the right, and by how much."
+                        + (" The figures are how much better or worse each is than the average side of every format, each on its own, then added up." if fair_ else ""), best_label="Ahead",
                     best=(f"level, {counted(a_wins, 'measure')} each" if a_wins == b_wins else
                           f"{a if a_wins > b_wins else b}, better on {max(a_wins, b_wins)} of {a_wins + b_wins} measures"),
                     shows=f"{a} are better on {a_wins} of {a_wins + b_wins} measures, {b} on {b_wins}.",
@@ -238,146 +252,22 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
     part("meetings", meetings)
 
     def bat_first():
-        """Both sides batting first and chasing, in the games picked above (the style guide's chart)."""
-        sides = [dict(team=t, **SG.bat_first(career, t, ids_)) for t, ids_ in ((a, ids_a), (b, ids_b))]
-        second = "batting second" if sides[0]["multi"] else "chasing"
-        what = f"their meetings in {where_scope}" if h2h else f"each side's own games against anyone in {where_scope}"
-        def better(x):
-            sh = [(w, r["won"] / r["played"] * 100) for w, r in (("batting first", x["first"]), (second, x["chase"]))
-                  if r["played"]]   # out of the games played, as the chart says it
-            if not sh:
-                return f"{x['team']}: no games yet"
-            top = max(sh, key=lambda t: t[1])
-            if len(sh) == 2 and sh[0][1] == sh[1][1]:
-                return f"{x['team']}: level, {top[1]:.0f}% won each way"
-            return f"{x['team']}: {top[0]}, {top[1]:.0f}% won"
-        return dict(sides=sides, is_=f"Each side's wins and defeats batting first and {second}, in {what}, with the totals that "
-                                     "decided them.", best_label="Better at", best="; ".join(better(x) for x in sides),
-                    shows=f"Each side's record batting first and {second}, in {what}, with the totals defended, "
-                                       f"lost with, chased down and failed to chase.",
-                    for_="Which side is happier setting a total and which chasing one: think about it at the toss.")
+        """Bat or bowl, format by format, for each side (38C)."""
+        every = {x: here.match_id[here.section == x] for x in secs}
+        return dict(sides=[dict(team=t, **VLK.toss(career, t, [(x, [q for q in ids_ if q in in_sec[x]], every[x]) for x in secs], f"{'against ' + (b if t == a else a) if h2h else 'against anyone'} {inside}")) for t, ids_ in ((a, ids_a), (b, ids_b))])
     part("bat_first", bat_first)
 
-    _, _, _, base = kept(career, ("player_tables", repr(base_scope)), lambda: player_tables(career, base_scope))
-    ta = kept(career, ("player_tables_by_team", repr(scope_for(a, b))), lambda: player_tables(career, scope_for(a, b), by_team=True))
-    tb = kept(career, ("player_tables_by_team", repr(scope_for(b, a))), lambda: player_tables(career, scope_for(b, a), by_team=True))
-    bat_a, bowl_a = ta[0][ta[0].team == a].copy(), ta[1][ta[1].team == a].copy()
-    bat_b, bowl_b = tb[0][tb[0].team == b].copy(), tb[1][tb[1].team == b].copy()
-    def against(d, bs, bowling: bool):
-        """Runs above (or saved against) the average player of `bs`, the baseline of the matches counted."""
-        if not bowling:
-            return (d.runs - d.outs * bs.average) if bs.kind == "multi" else (d.runs - d.balls * bs.strike_rate / 100)
-        return (d.wickets * bs.bowl_average - d.runs) if bs.kind == "multi" else (
-            (d.balls * bs.economy / 6 - d.runs) + (d.wickets - d.balls / bs.bowl_strike_rate) * WICKET_VALUE[bs.kind])
-
-    ref_sr, ref_bsr = base.strike_rate, base.bowl_strike_rate
-    secs_here = list(base_scope.sections)
-    if len(secs_here) == 1:
-        for d in (bat_a, bat_b):
-            d["runs_above_average"] = against(d, base, False)
-        for d in (bowl_a, bowl_b):
-            d["runs_saved"] = against(d, base, True)
-    else:   # several competitions ticked: each player's runs against each competition's own average, added up
-        add = {k: [] for k in ("bat_a", "bat_b", "bowl_a", "bowl_b")}
-        sr_w, bsr_w = [], []
-        for sec in secs_here:
-            bs = kept(career, ("player_tables", repr(replace(base_scope, sections=[sec]))),
-                      lambda: player_tables(career, replace(base_scope, sections=[sec])))[3]
-            if not bs.matches:
-                continue
-            for side, team, other in (("a", a, b), ("b", b, a)):
-                sc = replace(scope_for(team, other), sections=[sec])
-                t = kept(career, ("player_tables_by_team", repr(sc)), lambda: player_tables(career, sc, by_team=True))
-                bt, bw = t[0][t[0].team == team], t[1][t[1].team == team]
-                add[f"bat_{side}"].append(pd.Series(against(bt, bs, False).values, index=bt.player))
-                add[f"bowl_{side}"].append(pd.Series(against(bw, bs, True).values, index=bw.player))
-                sr_w.append((bs.strike_rate, bt.balls.sum()))
-                bsr_w.append((bs.bowl_strike_rate, bw.balls.sum()))
-        for name, d, col in (("bat_a", bat_a, "runs_above_average"), ("bat_b", bat_b, "runs_above_average"),
-                             ("bowl_a", bowl_a, "runs_saved"), ("bowl_b", bowl_b, "runs_saved")):
-            tot = pd.concat(add[name]).groupby(level=0).sum() if add[name] else pd.Series(dtype=float)
-            d[col] = d.player.map(tot).fillna(0.0).values
-        # the dashed lines: each competition's own rate, weighted by the balls these two sides faced (or bowled) in it
-        if sum(w for _, w in sr_w):
-            ref_sr = sum(v * w for v, w in sr_w if w) / sum(w for _, w in sr_w)
-        if sum(w for _, w in bsr_w):
-            ref_bsr = sum(v * w for v, w in bsr_w if w) / sum(w for _, w in bsr_w)
-
-    def dots(da, db, x, y):
-        return [dict(player=r.player, team=r.team, x=getattr(r, x), y=getattr(r, y), note=profile(r))
-                for d in (da, db) for r in d.itertuples()]
-
-    def bat_dots():
-        fast = lambda d: (d[d.balls > 0].runs / d[d.balls > 0].balls * 100 > ref_sr).mean() * 100  # noqa: E731
-        return dict(points=dots(bat_a[bat_a.balls > 0], bat_b[bat_b.balls > 0], "balls", "runs"), slope=ref_sr / 100,
-                    line=f"average strike rate {fmt(ref_sr, 1)}", x="Balls faced", y="Runs",
-                    is_=f"Every batter of both sides: runs (up) against balls faced (across), {a} gold and {b} blue.",
-                    best_label="Most runs",
-                    best=SG.best_line(zip(pd.concat([bat_a.player, bat_b.player]), pd.concat([bat_a.runs, bat_b.runs])),
-                                      fmt=lambda v: counted(v, "run")),
-                    shows=f"{fast(bat_a):.0f}% of {poss(a)} batters and {fast(bat_b):.0f}% of {poss(b)} score faster than the "
-                          f"average of {fmt(ref_sr, 1)} per 100 balls here" + (" (each competition's own, weighted by the balls they faced in it)."
-                          if len(secs_here) > 1 else "."),
-                    for_="Compares the two batting line-ups player by player: who scores quickly and who has faced the most.",
-                    keys=[f"Dashed line: the section's average scoring rate.",
-                          "Shaded area (above the line): scores faster than the average batter in this section.",
-                          "Further right: faced more balls. Top-right dots are the big, quick scorers each side relies on."])
-    part("bat_dots", bat_dots)
-
-    def bowl_dots():
-        often = lambda d: (d[d.balls > 0].wickets / d[d.balls > 0].balls * ref_bsr > 1).mean() * 100  # noqa: E731
-        return dict(points=dots(bowl_a, bowl_b, "balls", "wickets"), slope=1 / ref_bsr,
-                    line=f"a wicket every {fmt(ref_bsr, 1)} balls", x="Balls bowled", y="Wickets",
-                    is_=f"Every bowler of both sides: wickets (up) against balls bowled (across), {a} gold and {b} blue.",
-                    best_label="Most wickets",
-                    best=SG.best_line(zip(pd.concat([bowl_a.player, bowl_b.player]), pd.concat([bowl_a.wickets, bowl_b.wickets])),
-                                      fmt=lambda v: f"{v:,.0f} wicket{'s' if v != 1 else ''}", minimum=lambda _, v: v > 0),
-                    shows=f"{often(bowl_a):.0f}% of {poss(a)} bowlers and {often(bowl_b):.0f}% of {poss(b)} take wickets more "
-                          f"often than one every {fmt(ref_bsr, 1)} balls.",
-                    for_="Compares the two attacks bowler by bowler: who takes wickets and who has done the most bowling.",
-                    keys=["Dashed line: the section's average wicket rate.",
-                          "Shaded area (above the line): takes wickets more often than the average bowler.",
-                          "Further right: bowled more. Top-right dots are the main strike bowlers."])
-    part("bowl_dots", bowl_dots)
-
-    def bars(da, db, col):
-        sa, sb = da.sort_values(col, ascending=False), db.sort_values(col, ascending=False)
-        return [dict(player=r.player, team=r.team, value=getattr(r, col), note=profile(r)) for d in (sa, sb) for r in d.itertuples()]
-
-    def above():
-        ba, bb = bat_a[bat_a.innings > 0], bat_b[bat_b.innings > 0]
-        pa, pb = (bat_a.runs_above_average > 0).mean() * 100, (bat_b.runs_above_average > 0).mean() * 100
-        return dict(rows=bars(ba, bb, "runs_above_average"),
-                    is_="Every batter of both sides: runs made above (right) or below (left) what an average batter here would "
-                        "have made.",
-                    best=SG.best_line(zip(pd.concat([ba.player, bb.player]), pd.concat([ba.runs_above_average, bb.runs_above_average])),
-                                      fmt=lambda v: signed_counted(v, "run")),
-                    shows=f"{pa:.0f}% of {poss(a)} batters and {pb:.0f}% of {poss(b)} beat the average batter. Team totals: "
-                          f"{a} {bat_a.runs_above_average.sum():+,.0f}, {b} {signed_counted(bat_b.runs_above_average.sum(), 'run')}.",
-                    for_="Runs scored minus what an average batter in this section would have made: who is pulling their "
-                         "weight. Right of the line beat the average.")
-    part("above", above)
-
-    def saved():
-        pa, pb = (bowl_a.runs_saved > 0).mean() * 100, (bowl_b.runs_saved > 0).mean() * 100
-        return dict(rows=bars(bowl_a, bowl_b, "runs_saved"),
-                    is_="Every bowler of both sides: runs saved against an average bowler here (right), or given away (left).",
-                    best=SG.best_line(zip(pd.concat([bowl_a.player, bowl_b.player]), pd.concat([bowl_a.runs_saved, bowl_b.runs_saved])),
-                                      fmt=lambda v: signed_counted(v, "run")),
-                    shows=f"{pa:.0f}% of {poss(a)} bowlers and {pb:.0f}% of {poss(b)} beat the average bowler. Team totals: "
-                          f"{a} {bowl_a.runs_saved.sum():+,.0f}, {b} {signed_counted(bowl_b.runs_saved.sum(), 'run')} saved.",
-                    for_="Runs kept below the section average, with extra wickets turned into runs: which bowlers really "
-                         "help. Right of the line beat the average.")
-    part("saved", saved)
-
-    def top_side_by_side():
-        top = lambda d, col: d.sort_values(col, ascending=False).head(5).reset_index(drop=True)  # noqa: E731
-        ra, rb, wa, wb = top(bat_a, "runs"), top(bat_b, "runs"), top(bowl_a, "wickets"), top(bowl_b, "wickets")
-        n = max(len(ra), len(rb), len(wa), len(wb))
-        cell = lambda d, i, f: f(d.iloc[i]) if i < len(d) else ""  # noqa: E731
-        return dict(cols=[f"{a} runs", f"{b} runs", f"{a} wickets", f"{b} wickets"],
-                    rows=[[cell(ra, i, lambda r: f"{r.player} {r.runs}"), cell(rb, i, lambda r: f"{r.player} {r.runs}"),
-                           cell(wa, i, lambda r: f"{r.player} {r.wickets}"), cell(wb, i, lambda r: f"{r.player} {r.wickets}")]
-                          for i in range(n)], num=[], hi=[], links=[])
-    part("top", top_side_by_side)
+    def tables(team, other):
+        """The side's batting and bowling tables and the competition's usual, for each competition ticked."""
+        out = []
+        for x in secs:
+            base = replace(base_scope, sections=[x])
+            bs = kept(career, ("player_tables", repr(base)), lambda base=base: player_tables(career, base))[3]
+            sc = replace(scope_for(team, other), sections=[x])
+            t = kept(career, ("player_tables_by_team", repr(sc)), lambda sc=sc: player_tables(career, sc, by_team=True))
+            if bs.matches:
+                out.append((t[0][t[0].team == team], t[1][t[1].team == team], bs))
+        return out
+    part("duels", lambda: VLK.duels(career, a, b, {a: tables(a, b), b: tables(b, a)}, secs, said))      # 39D, 39E
+    part("added", lambda: VLK.added(career, a, b, {t: [(in_sec[x], [q for q in ids_ if q in in_sec[x]]) for x in secs] for t, ids_ in ((a, ids_a), (b, ids_b))}, secs, said))   # 40D, 40E
     return out

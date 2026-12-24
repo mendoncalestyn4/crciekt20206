@@ -1,4 +1,12 @@
-"""The win-chance line's sentences (the biggest swing, the winner's lowest point) read the line as the chart draws it."""
+"""The win chance (ccstats/winmodel.py) and the line's sentences (the biggest swing, the winner's lowest point), which read the line as the chart draws it."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from ccstats import winmodel as WM
+from ccstats import winprob as W
 
 
 def test_the_biggest_swing_and_lowest_point_never_land_on_a_blank():
@@ -69,38 +77,77 @@ def test_no_match_page_says_a_swing_came_at_a_wicket():
     assert not [s for s in told if re.search(r"came at|^at ", s)], [s for s in told if re.search(r"came at|^at ", s)][:3]
 
 
-def test_a_follow_on_chase_counts_every_chase_seen_from_the_side_batting():
-    """Found by the deep check, 19 December: the chance was grouped by which side batted first, so the last two innings
-    of a follow-on (the side batting first bats last) had only other follow-ons to go by, 8 to 14 games, and the line
-    jumped 30 points on one wicket. Every 3rd and 4th innings now counts together, seen from the side batting: the
-    same spot gives the same chance whichever side batted first (turned round for the side batting first)."""
-    from pathlib import Path
+@pytest.fixture(scope="module")
+def career():
     from ccstats.loader import Career
-    from ccstats import winprob as W
     fx = sorted((Path(__file__).parent / "fixtures").glob("*.txt"))
-    c = Career.build("chases", [(f.name, f.read_bytes()) for f in fx])
-    ids = c.matches[c.matches.section == "Tests"].match_id
-    st = W.states(c, ids)
-    seen = 0
-    for inn in (3, 4):
-        for wk in (0, 2, 5):
-            for lead in (-250, -120, -40, 0, 60, 200):
-                a = W.chance(st, inn, True, wk, lead, "multi")
-                b = W.chance(st, inn, False, wk, -lead, "multi")
-                if not a["n"]:
-                    continue
-                seen += 1
-                assert a["n"] == b["n"]
-                assert (round(a["W"], 6), round(a["D"], 6), round(a["L"], 6)) == \
-                       (round(b["L"], 6), round(b["D"], 6), round(b["W"], 6)), (inn, wk, lead, a, b)
-    assert seen >= 10
-    # the follow-on Test: England, who batted first, chase in the 4th innings from every Test chase, not just follow-ons
-    fo = c.matches.set_index("source").loc["9_sep_2026-eng_v_pak_3rd_tst.txt"].match_id
-    line = W.match_line(c, fo, st, "multi")
-    last = line[line.innings_no == 4]
-    # (it's the test career's only follow-on: before, it had no other game to go by at all, "no earlier game reached
-    # this spot" at every point of the chase; now the other Tests' chases)
-    assert len(last) >= 4 and (last.n >= 2).all(), last[["label", "n"]]
+    return Career.build("chances", [(f.name, f.read_bytes()) for f in fx])
+
+
+def test_the_same_spot_gives_the_same_chance_whichever_side_batted_first(career):
+    """Found by the deep check, 19 December: the chance was grouped by which side batted first, so a follow-on's chase had only other follow-ons to go by.
+    Every state is seen from the side batting; the line turns it round for the side batting first."""
+    fo = career.matches.set_index("source").loc["9_sep_2026-eng_v_pak_3rd_tst.txt"].match_id       # England batted first and last: a follow-on
+    line, own = W.match_line(career, fo), WM.of_match(career, fo)
+    last = own.innings_no.to_numpy() == 4
+    assert last.sum() >= 4 and own["first"].to_numpy()[last].all()
+    assert line.W.to_numpy()[last] == pytest.approx(own.win.to_numpy()[last]) and line.L.to_numpy()[last] == pytest.approx(own.lose.to_numpy()[last])
+    other = own.innings_no.to_numpy() == 2
+    assert line.W.to_numpy()[other] == pytest.approx(own.lose.to_numpy()[other])
+
+
+def test_every_chance_is_a_chance_and_the_result_is_the_end(career):
+    """The whole kind, every match of the test career: win, draw and defeat add up to 100 at every point, nobody has no chance while it's on, a one-day game can't be
+    drawn, and a side all out in the last innings has lost (or won) for certain."""
+    d = WM.model(career)["points"]
+    assert np.isfinite(d[["win", "draw", "lose"]]).all().all() and np.allclose(d.win + d.draw + d.lose, 100)
+    on = d[d.wickets < 10]
+    assert on[["win", "lose"]].min().min() >= 100 * WM.LEAST - 1e-9 and (d[d.kind != "multi"].draw == 0).all()
+    ends = d[(d.wickets >= 10) & (d.match_id != d.match_id.shift(-1))]
+    want = ends.result.map({"W": 100.0, "L": 0.0, "D": 0.0, "T": 50.0})
+    assert len(ends) and np.allclose(ends.win, want)
+
+
+def test_needing_less_with_more_in_hand_is_never_a_smaller_chance(career):
+    """307 for 9 chasing 309 was given 38%, counted together with needing 20 (the owner's save). Now needing fewer runs, or having more wickets, is never worse: every
+    target, score and wicket of a white-ball chase."""
+    for sec, kind, targets in (("ODIs", "one", (180, 250, 309)), ("T20Is", "t20", (120, 165, 210))):
+        for target in targets:
+            grid = np.array([[WM.chase(career, sec, kind, target, score, down) for score in range(0, target, 6)] for down in range(10)])
+            assert (np.diff(grid, axis=1) >= -1e-9).all(), (sec, target)
+            assert (np.diff(grid, axis=0) <= 1e-9).all(), (sec, target)
+            assert WM.chase(career, sec, kind, target, target, 5) == 100 and WM.chase(career, sec, kind, target, 10, 10) == 0
+    # two runs to get with the last pair in is an even fight or better; twenty with them is a long shot
+    assert WM.chase(career, "ODIs", "one", 309, 307, 9) >= 50 and WM.chase(career, "ODIs", "one", 309, 289, 9) <= 25
+
+
+def test_a_first_match_leans_on_what_is_usual():
+    """24 December: learnt from a handful of matches alone, the chance was worse than a coin toss (a career of ten Tests gave a side 474 behind 75%). A new career
+    starts from the shapes of thousands of matches, and one match hardly moves them."""
+    from ccstats.loader import Career
+    fx = {f.name: f for f in (Path(__file__).parent / "fixtures").glob("*.txt")}
+    for name in ("10_jul_2026-wrc_v_glc_blast_-_s.txt", "17_apr_2026-ban_v_nz_1st_odi.txt", "9_sep_2026-eng_v_pak_3rd_tst.txt"):
+        c = Career.build("one", [(name, fx[name].read_bytes())])
+        md = WM.model(c)
+        for key, shape in md["shapes"].items():
+            assert np.abs(shape - WM.SHAPE[key]).max() < 0.1, (name, key)
+        assert np.isfinite(md["points"][["win", "draw", "lose"]]).all().all()
+
+
+def test_the_chance_says_what_happens():
+    """The one thing a chance must do: of the states said about so much, about so many were won. Every state of the 106 real scorecards here together, each match's own
+    result left out of its own chance. (On the owner's 5,365 matches: within two or three points in every band, whatever the wickets down.)"""
+    import pandas as pd
+    from ccstats.loader import Career
+    here = Path(__file__).parent
+    new = here / "fixtures_2026" / "new_playthrough.zip"
+    c = Career.build("all", [(new.name, new.read_bytes())] + [(f.name, f.read_bytes()) for f in sorted((here / "fixtures").glob("*.txt"))])
+    d = WM.model(c)["points"]
+    d = d[(d.wickets < 10) & d.result.isin(["W", "L", "D"]) & ~d.rain]
+    assert d.match_id.nunique() >= 100
+    g = d.groupby(pd.cut(d.win, [0, 15, 35, 65, 85, 100]), observed=True).agg(n=("win", "size"), said=("win", "mean"), won=("result", lambda x: (x == "W").mean() * 100))
+    assert (g.n >= 150).all() and ((g.said - g.won).abs() <= 9).all(), g.round(1).to_string()
+    assert g.won.is_monotonic_increasing, g.round(1).to_string()
 
 
 def test_a_lines_points_are_said_in_words():

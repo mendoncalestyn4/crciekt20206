@@ -3,7 +3,7 @@
 // it works without the internet; they're only loaded by a page that shows a map.
 import { useEffect, useMemo, useState } from "react";
 import type { MapPlace, WhereMapT } from "../api";
-import { ab, plural, rnd } from "../format";
+import { ab, plural, rnd, wdl } from "../format";
 import { useTheme } from "../theme";
 import { T } from "../shell/names";
 import { Explain, Lamp, Logo, MatchLink, three } from "./base";
@@ -23,7 +23,7 @@ export function useHeat() {
 }
 
 const said = (p: MapPlace) => p.town || p.place;
-const rec = (p: MapPlace) => `${p.won}–${p.lost}${p.drawn ? `–${p.drawn}` : ""}`;
+const rec = (p: MapPlace) => wdl(p.won, p.drawn, p.lost);
 
 export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
   const t = useTheme(), heat = useHeat();

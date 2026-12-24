@@ -24,6 +24,7 @@ from ccstats import luckgroups as LG
 from ccstats import moments as MO
 from ccstats import players as PL
 from ccstats import playerdeep as PD
+from ccstats import points as PTS
 from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
 from ccstats import whatfor as WF
@@ -35,6 +36,7 @@ from ccstats.stats import counted, Scope, bars_for, player_tables, poss
 from ccstats.competitions import ordered as in_order
 
 from . import myteam
+from . import playerlook as LOOK
 from . import styleguide as SG
 from .cache import kept
 from ccstats.stats import signed_pct
@@ -430,7 +432,7 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
 
 def filtered(career, player: str, section: str = "", season: str = "", series: list[str] | None = None,
              opponents: list[str] | None = None) -> dict:
-    """His record in the matches you pick (your request of 1 December): the series ticked (else the page's competitions
+    """Their record in the matches you pick (your request of 1 December): the series ticked (else the page's competitions
     and season), against the opponents ticked (else anyone). KeyError for a player who hasn't played."""
     section, season = picks(career, player, section, season)
     secs = section.split("|")
@@ -693,8 +695,8 @@ def _merge_funnel(frames: list[pd.DataFrame]) -> pd.DataFrame | None:
 
 # the parts that follow one format's rules, or set them against everyone with that format's own measures: with several
 # formats ticked, one block per format (always for these; the rest only when the formats differ in length)
-EACH_ALWAYS_BAT = ("positions",)
-EACH_LENGTH_BAT = ("danger", "funnel", "came_in", "consistency", "streaks")
+# (the places in the order, conversion and the walk in count any competitions together since 23 December, each against its own usual)
+EACH_LENGTH_BAT = ("danger", "funnel", "consistency", "streaks")
 EACH_LENGTH_BOWL = ("match_pattern", "with_without", "streaks")
 
 
@@ -760,15 +762,15 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
 
         def batting():
             b = _batting(career, player, label, season, ids, inns, bat_t, kind, season_of, secs)
-            part = {s: kept(career, ("bat_part", player, s, season),
-                            lambda: _batting(career, player, s, season, p["ids"], p["inns"], p["bat_t"], p["kind"]))
+            part = {s: kept(career, ("bat_rules", player, s, season),
+                            lambda: _own_rules(career, p["ids"], player, p["inns"], p["bat_t"], p["kind"]))
                     for s, p in per.items() if len(p["inns"])}
             b["compare"] = _weighted_compare([(part[s].get("compare"), len(per[s]["inns"])) for s in part])
             if one_length:
                 b["danger"] = _danger(career, ids, player, dz=_merge_danger([PD.danger_zones(career, per[s]["ids"], player) for s in part]))
                 b["funnel"] = _funnel(career, ids, player, fn=_merge_funnel([PD.funnel(career, per[s]["ids"], player) for s in part]))
             b["each"] = {k: [dict(section=s, data=part[s][k]) for s in part if part[s][k] is not None]
-                         for k in EACH_ALWAYS_BAT + (() if one_length else EACH_LENGTH_BAT)}
+                         for k in (() if one_length else EACH_LENGTH_BAT)}
             for k in b["each"]:
                 b[k] = None
             b["stretch"] = _stretch(career, player, [s for s, p in per.items() if len(p["inns"])], "bat")
@@ -799,10 +801,9 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
     def story():
         mis = [kept(career, ("impact", s, season), lambda: PD.match_impact(career, p["ids"])) for s, p in per.items()]
         mi = pd.concat(mis, ignore_index=True) if mis else None
-        st = _story(career, player, label, season, ids, kind, my_matches, mi=mi)
-        st["rank"] = st["compare"] = None
-        st["each"] = dict(rank=[dict(section=s, data=_rank(career, s, player)) for s in per],
-                          compare=[dict(section=s, data=_compare(career, player, s, my_matches, WF.jobs(career, s).get(player, "both"))) for s in per])
+        st = _story(career, player, label, season, ids, kind, my_matches, mi=mi, secs=secs, label=season_of)
+        st["compare"] = None
+        st["each"] = dict(compare=[dict(section=s, data=_compare(career, player, s, my_matches, WF.jobs(career, s).get(player, "both"))) for s in per])
         if not one_length:   # the milestones and the big days follow each format's own marks
             st["milestones"] = st["fires"] = None
             st["each"].update(milestones=[dict(section=s, data=_milestones(career, s, season, p["ids"], player)) for s, p in per.items()],
@@ -822,7 +823,7 @@ def _profile(p: dict) -> dict:
     shown = [x for k in (p.get("show") or ["bat", "bowl"]) for x in (a.get(k) or []) if x.get("score") is not None]
     top = max(shown, key=lambda x: x["score"]) if shown else None
     return dict(p, is_="Their attributes here out of 20, each measured against everyone in the competition (10 is the middle).",
-                best_label="Their best", best=f"{top['name']}: {top['score']:.0f} out of 20" if top else "",
+                best_label="Their best", best=f"{top['name']}: {top['score']:.0f} out of 20" if top else "too little cricket here to mark them yet",
                 for_="Their strengths and weaknesses at a glance, the way the game's own player screens show them.")
 
 
@@ -935,7 +936,7 @@ def _formats(career, player) -> dict | None:
                 for_="Compares formats fairly: a 35 average is great in T20 but ordinary in Tests, so each format is measured "
                      "against its own average (bowling: lower average is better, so + means better). The best format "
                      "goes by what they're picked for there: a batter's batting, a bowler's bowling, an all-rounder's "
-                     "better of the two.")
+                     "better of the two; a lead from a few matches counts for less.")
 
 
 def _best_format_line(b) -> str:
@@ -971,9 +972,7 @@ def all_formats(career, player) -> pd.DataFrame:
         r["job"] = PD.judged_on(PD.roles_in(career, sec).get(player))
         r["score"], r["judged"] = PD.format_score(r["job"], r["bat_vs"], r["matches"], r["bowl_vs"], r["wickets"])
         rows.append(r)
-    d = pd.DataFrame(rows)
-    d["best"] = (d.score == d.score.max()) if len(d) and d.score.notna().any() else False
-    return d
+    return PD.pick_best(pd.DataFrame(rows))
 
 
 def _won(career, player, my_matches, team_of) -> list[dict]:
@@ -995,7 +994,7 @@ def _winners(career, player, my_matches, team_of) -> dict:
                       f"they played ({len(won) / wins * 100:.0f}%)." if wins else "Their side hasn't won a game they played yet."),
                 is_="The wins they were player of the match in, and what they did each time.",
                 best_label="Their share",
-                best=(f"{count(len(won), 'win')} of the {count(wins, 'win')} their side had ({len(won) / wins * 100:.0f}%)" if wins else ""),
+                best=(f"{count(len(won), 'win')} of the {count(wins, 'win')} their side had ({len(won) / wins * 100:.0f}%)" if wins else "no win in a game they played yet"),
                 for_="How often they win games on their own: the matches their side won with them as player of the match.")
 
 
@@ -1008,6 +1007,35 @@ def _marks(career, player) -> list[dict]:
 # ------------------------------------------------------------------ batting
 RAW = {"venue": {say(x): x for x in ("home", "away", "neutral")}, "outcome": {say(x): x for x in ("won", "lost", "drawn", "tied", "no result")},
        "bowled": {"Their side batted first": "Batting first", "Their side bowled first": "Chasing"}}
+# the two halves each match-up on the Batting tab sets against each other (26D); a neutral ground, a draw, a tie or no result is
+# said beside them
+SAID = {"Batting first": "batting first", "Chasing": "chasing", "Home": "at home", "Away": "away", "Stronger half": "against stronger sides", "Weaker half": "against weaker sides",
+        "Won": "in wins", "Lost": "in defeats"}
+PAIRS = {"first": ("Batting first", "Chasing"), "venue": ("Home", "Away"), "strength": ("Stronger half", "Weaker half"), "outcome": ("Won", "Lost")}
+
+
+def _strengths(career, secs, season, ids) -> dict[str, dict]:
+    """How strong each side is in each of these competitions (analysis.team_strength), each on its own: a side can be strong in
+    T20Is and weak in Tests."""
+    sec = career.matches.set_index("match_id").section
+    here = pd.Series(list(ids), dtype=object)
+    return {s: kept(career, ("strength", s, season, len(here)), lambda s=s: A.team_strength(career, here[here.map(sec) == s])) for s in secs}
+
+
+def _halves(inns: pd.DataFrame, strengths: dict[str, dict]) -> pd.Series:
+    """"Stronger half" or "Weaker half" for each innings' opponents, by the strengths in its own competition."""
+    out = pd.Series(None, index=inns.index, dtype=object)
+    for s, d in strengths.items():
+        at = inns.section == s
+        if at.any() and d:
+            out[at] = A.opposition_strength(inns[at], d)
+    return out
+
+
+def _stronger(strengths: dict[str, dict]) -> str:
+    """The stronger half of each competition's sides, by name."""
+    top = {s: ", ".join(sorted(t for t, v in d.items() if v > np.median(list(d.values())))) or "–" for s, d in strengths.items() if d}
+    return "–" if not top else next(iter(top.values())) if len(top) == 1 else "; ".join(f"{s}: {v}" for s, v in top.items())
 
 
 def _duels(career, secs, ids, pairs: list[tuple[str, str]]) -> dict:
@@ -1026,6 +1054,31 @@ def _stretch(career, player, secs: list[str], side: str) -> list[dict]:
     from . import round9 as R9
     got = [R9.own_stretch(career, s, player, side) for s in secs]
     return [x for x in got if x]
+
+
+def _own_rules(career, ids, player: str, inns, bat_t, kind) -> dict:
+    """The batting parts that go by one kind of cricket's own rules: where they rank among everyone, the danger zones, the
+    share reaching every mark, consistency and streaks (several competitions of different lengths: once for each)."""
+    out: dict = {}
+    pool = bat_t[bat_t.innings >= 3]
+    me = pool[pool.player == player]
+    stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
+             "Runs above average": "runs_above_average"}
+    out["compare"] = (dict(pool=int(len(pool)), values={k: round(float((pool[v] <= me[v].iloc[0]).mean() * 100))
+                                                         for k, v in stats.items() if v in pool and pd.notna(me[v].iloc[0])})
+                      if len(pool) >= 8 and len(me) else None)
+    if out["compare"] and out["compare"]["values"]:
+        top_k = max(out["compare"]["values"], key=lambda k: out["compare"]["values"][k])
+        out["compare"].update(is_="Where they rank among the batters here with 3 or more innings, measure by measure (100 is the best).",
+                              best_label="Their strongest", best=f"{top_k}: better than or level with {out['compare']['values'][top_k]}% of them",
+                              for_="Shows what kind of batter they are against everyone else here.")
+    out["danger"] = _danger(career, ids, player)
+    out["funnel"] = _funnel(career, ids, player)
+    cs = A.consistency(inns, kind)
+    out["consistency"] = dict(bar=cs["bar"], past_bar_pct=cs["past_bar_pct"], single_figures_pct=cs["single_figures_pct"],
+                              golden_ducks=cs["golden_ducks"], conversion_pct=SG.clean(cs["conversion_pct"]))
+    out["streaks"] = E.batting_streaks(inns, kind)
+    return out
 
 
 def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=None, secs=None) -> dict:
@@ -1054,53 +1107,17 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     out: dict = dict(kpis=dict(innings=int(b.innings), runs=int(b.runs), average=SG.clean(b.average), strike_rate=SG.clean(b.strike_rate),
                                high_score=b.high_score_text, hundreds=int(b.hundreds), fifties=int(b.fifties),
                                outs=int(b.outs), balls=int(b.balls)), form=form)   # what the rates are worked out from
-    pool = bat_t[bat_t.innings >= 3]
-    me = pool[pool.player == player]
-    stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
-             "Runs above average": "runs_above_average"}
-    out["compare"] = (dict(pool=int(len(pool)), values={k: round(float((pool[v] <= me[v].iloc[0]).mean() * 100))
-                                                         for k, v in stats.items() if v in pool and pd.notna(me[v].iloc[0])})
-                      if len(pool) >= 8 and len(me) else None)
-    if out["compare"] and out["compare"]["values"]:
-        top_k = max(out["compare"]["values"], key=lambda k: out["compare"]["values"][k])
-        out["compare"].update(is_="Where they rank among the batters here with 3 or more innings, measure by measure (100 is the best).",
-                              best_label="Their strongest", best=f"{top_k}: better than or level with {out['compare']['values'][top_k]}% of them",
-                              for_="Shows what kind of batter they are against everyone else here.")
-    n4, n6 = int(inns.fours.sum()), int(inns.sixes.sum())
-    rf = dict(fours=n4 * 4, sixes=n6 * 6, running=int(inns.runs.sum()) - n4 * 4 - n6 * 6, n4=n4, n6=n6)
-    tot = rf["fours"] + rf["sixes"] + rf["running"]
-    rf["shows"] = (f"{rf['fours'] / tot * 100:.0f}% of their {counted(tot, 'run')} came in fours, {rf['sixes'] / tot * 100:.0f}% in sixes "
-                   f"and {rf['running'] / tot * 100:.0f}% from running between the wickets." if tot > 0 else "No runs yet.")
-    rf["for_"] = "How they score: a boundary hitter, or someone who works the ones and twos."
-    rf["is_"] = "Their runs split into fours, sixes and running between the wickets."
-    if tot > 0:
-        part = max((("fours", rf["fours"]), ("sixes", rf["sixes"]), ("running", rf["running"])), key=lambda x: x[1])
-        rf["best_label"], rf["best"] = "Most runs from", f"{part[0]}: {part[1]:,} ({part[1] / tot * 100:.0f}%)"
-    else:   # an empty chart says so instead of the three lines
-        rf["empty"] = True
-    out["runs_from"] = rf
-    ss = A.split_batting(inns, "season").sort_values("season", ascending=False)
-    top = ss.sort_values("runs", ascending=False).iloc[0]
-    out["seasons"] = dict(rows=bars(ss, "season", "runs", [f"{i} innings · average {fmt(a)}" for i, a in zip(ss.innings, ss.average)]),
-                          shows=(f"Most runs in {top.season}: {int(top.runs):,} ({top.runs / max(ss.runs.sum(), 1) * 100:.0f}% of their "
-                                 f"{int(ss.runs.sum()):,} here), average {fmt(top.average)}." if ss.runs.sum() else "No runs here yet."),
-                          is_="Their runs in each season here, the latest first.", best_label="Best season",
-                          best=f"{top.season}: {counted(top.runs, 'run')}, average {fmt(top.average)}",
-                          for_="Shows whether they are getting better or fading, season by season.")
-    ho = A.how_out(inns)
-    out["how_out"] = None if ho.empty else dict(
-        rows=[dict(label=say(h), value=int(v)) for h, v in ho.items()],
-        shows=(f"Out once here: {say(ho.index[0]).lower()}." if ho.sum() == 1 else
-               f"{ho.iloc[0] / ho.sum() * 100:.0f}% of their {int(ho.sum())} dismissals are {say(ho.index[0]).lower()}."),
-        is_="How they have been out, by kind of dismissal.", best_label="Most often",
-        best=f"{say(ho.index[0]).lower()}: {int(ho.iloc[0])} of {int(ho.sum())} ({ho.iloc[0] / ho.sum() * 100:.0f}%)",
-        for_="How bowlers get them out: a weakness to work on with your own players, or to attack in an opponent.")
-    out["danger"] = _danger(career, ids, player)
-    out["funnel"] = _funnel(career, ids, player)
+    out.update(_own_rules(career, ids, player, inns, bat_t, kind))
+    # the owner's picks of 23 December (server/playerlook.py): the ground, five ways to go, the seasons, conversion
+    label_of = dict(zip(inns.match_id, inns.season))
+    out["runs_from"] = LOOK.ground(career, secs, player, ids)
+    out["seasons"] = LOOK.seasons(career, secs, player, ids, label_of)
+    out["how_out"] = LOOK.ways(career, secs, player, ids)
+    out["convert"] = LOOK.convert(career, secs, player, ids)
     out["season_table"] = table(A.batting_record(career, ids, player, by="season", season_of=season_of).drop(columns=["Ct", "St"])   # no fielding
                                 .sort_values("season", ascending=False),
                                 "season", False, fifties_first=kind == "t20")
-    strength = kept(career, ("strength", section, season), lambda: A.team_strength(career, ids))
+    strength = _strengths(career, secs, season, ids)
     splits = []
     for by, title, d, why in (
             ("first", "Batting first or chasing", inns.assign(s=np.where(inns.batting_first, "Batting first", "Chasing")),
@@ -1108,24 +1125,29 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
             ("outcome", "In wins, defeats and draws", inns.assign(s=inns.outcome.map(say)),
              "Shows whether their runs come when the team wins, or when the game is already lost."),
             ("venue", "Home or away", inns.assign(s=inns.venue.map(say)), "Shows how much home conditions help them."),
-            ("strength", "Against stronger or weaker teams", inns.assign(s=A.opposition_strength(inns, strength)),
+            ("strength", "Against stronger or weaker teams", inns.assign(s=_halves(inns, strength)),
              "Shows whether they score against the good sides too, or fill their boots against the weak ones.")):
         t = A.split_batting(d, "s")
-        splits.append(dict(title=title, rows=bars(t, "s", "average", [f"{n} innings, {counted(r, 'run')}, strike rate {fmt(s)}"
-                                                                      for n, r, s in zip(t.innings, t.runs, t.strike_rate)]),
+        a_, b_ = PAIRS[by]
+        two = t[t.s.isin([a_, b_]) & t.average.notna()]
+        ahead = two.sort_values("average", ascending=False).s.iloc[0] if len(two) == 2 else None
+        splits.append(dict(by=by, pair=[a_, b_], ahead=ahead, title=title, rows=[dict(r, n=int(n), runs=int(k)) for r, n, k in zip(
+                               bars(t, "s", "average", [f"{n} innings, {counted(r, 'run')}, strike rate {fmt(s)}" for n, r, s in zip(t.innings, t.runs, t.strike_rate)]), t.innings, t.runs)],
                            shows=split_shows(t, "s", "average", avg, "innings"), for_=why,
                            is_=f"Their batting average {title[0].lower() + title[1:]}; the dashed line is their average overall.",
                            best_label="Best", best=split_best(t, "s", "average"),
                            luck=_luck(career, secs, player, "bat", by, d.assign(s=[RAW.get(by, {}).get(x, x) for x in d.s]), "s",
-                                      (lambda x: RAW.get(by, {}).get(x, x))(split_top(t, "s", "average")))))
-    med = np.median(list(strength.values())) if strength else 0
-    out["splits"] = dict(overall=avg, rows=splits,
-                         stronger=", ".join(sorted(t for t, v in strength.items() if v > med)) or "–")
-    out["positions"] = _positions(career, ids, inns, secs)
-    out["came_in"] = _came_in(inns, kind, avg, career, secs)
-    cs = A.consistency(inns, kind)
-    out["consistency"] = dict(bar=cs["bar"], past_bar_pct=cs["past_bar_pct"], single_figures_pct=cs["single_figures_pct"],
-                              golden_ducks=cs["golden_ducks"], conversion_pct=SG.clean(cs["conversion_pct"]))
+                                      None if ahead is None else RAW.get(by, {}).get(ahead, ahead))))
+    gaps = [(r["value"], q["value"], x, r["label"], q["label"]) for x in splits if x["ahead"]
+            for r in x["rows"] if r["label"] == x["ahead"] for q in x["rows"] if q["label"] in x["pair"] and q["label"] != x["ahead"]]
+    wide = max(gaps, key=lambda g: g[0] - g[1]) if gaps else None
+    out["splits"] = dict(overall=avg, rows=splits, stronger=_stronger(strength),
+                         is_="Four match-ups, each between two halves of the same innings: the half with the better average has the bigger share of the bar, and the mark "
+                             "says whether it's more than luck.",
+                         best_label="Widest", best="not enough innings on both sides of any of them yet" if wide is None else f"{SAID[wide[3]]} {fmt(wide[0])}, {SAID[wide[4]]} {fmt(wide[1])}",
+                         for_="Shows when to count on them: setting a total or chasing, at home or away, against good sides or weak ones, and whether their runs come when the side wins.")
+    out["positions"] = _positions(career, ids, inns, secs, label_of)
+    out["came_in"] = _came_in(career, secs, player, ids, inns)
     nm = A.nemesis(career, ids, player).head(6)
     outs = int(inns.out.sum())
     out["nemesis"] = None if nm.empty else dict(
@@ -1137,7 +1159,6 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
         best=SG.best_line([(r.bowler, r.dismissals) for r in nm.itertuples()], fmt=lambda v: count(v, "time")),
         **_duels(career, secs, ids, [(player, r.bowler) for r in nm.itertuples()]),
         for_="The bowlers who have their number: keep them away from these bowlers, or bring these bowlers on when this batter comes in.")
-    out["streaks"] = E.batting_streaks(inns, kind)
     ch = kept_ids(career, ("chasing", section, season), ids, lambda: E.chasing(career, ids, min_innings=1), "ccstats.extras")
     ch = ch[ch.player == player]
     out["chasing"] = None if ch.empty else SG.rows(ch, ["won_innings", "won_average", "lost_innings", "lost_average", "not_out_in_wins"])[0]
@@ -1145,15 +1166,8 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
         out["chasing"].update(finished=int(b.get("chases_finished", 0) or 0), finish_runs=ST.FINISH_RUNS[kind])
     out["rotation"] = _rotation(career, section, season, ids, inns, b)
     out["dry"] = _dry(DS.batting(career, ids, player))
-    t = A.split_batting(inns, "opposition").sort_values("runs", ascending=False)
-    out["against"] = dict(rows=bars(t, "opposition", "average", [f"{n} innings, {counted(r, 'run')}, best {h}" for n, r, h in zip(t.innings, t.runs, t.high)]),
-                          shows=split_shows(t[t.innings >= 2] if (t.innings >= 2).any() else t, "opposition", "average", avg, "innings")
-                          + " (teams they have batted against at least twice)",
-                          is_="Their batting average against each team here; the dashed line is their average overall.",
-                          best_label="Best against", best=(lambda x: x if x == NOT_YET or not (t.innings >= 2).any()
-                                                           else x + " (2+ innings)")(split_best(t, "opposition", "average")),
-                          luck=_luck(career, secs, player, "bat", "opposition", inns, "opposition", split_top(t, "opposition", "average")),
-                          for_="Shows which opponents they like and which ones keep them quiet.")
+    ag = LOOK.against(career, secs, player, ids)
+    out["against"] = dict(ag, luck=_luck(career, secs, player, "bat", "opposition", inns, "opposition", ag["best_team"]))
     return out
 
 
@@ -1188,16 +1202,22 @@ def _rotation(career, section, season, ids, inns, b) -> dict | None:
     return out
 
 
-def _positions(career, ids, inns, secs=()) -> dict | None:
-    """Every position they have batted at on its own (no. 3, no. 4, no. 5...): innings, runs, not outs, best score,
-    average, strike rate, 50s and 100s, the average batter at that position here, and their edge on that batter,
-    settled (attributes.position_table); their best is the biggest settled edge, from 2 innings there (as the scout
-    report says it)."""
+def _positions(career, ids, inns, secs=(), label_of=None) -> dict | None:
+    """Every place in the order they have batted at (27B): season by season, each place's innings and average against the
+    usual batter there; and, in the table, each place on its own: innings, runs, not outs, best score, average, strike rate,
+    50s and 100s, the average batter there, and their edge on that batter, settled (attributes.position_table; several
+    competitions each against its own: positions_together). Their best is the biggest settled edge, from 2 innings there (as
+    the scout report says it)."""
     if inns.empty:
         return None
     player = inns.player.iloc[0]
-    t = AT.position_table(career, ids, player).set_index("position")
-    best = AT.best_position(career, ids, player)
+    if len(secs) > 1:
+        sec = career.matches.set_index("match_id").section
+        here = pd.Series(list(ids)).map(sec)
+        full = AT.positions_together(career, [[i for i, x in zip(ids, here) if x == s] for s in secs], player)
+    else:
+        full = AT.position_table(career, ids, player)
+    t, best = full.set_index("position"), AT.best_of(full)
     rows = []
     for pos, g in inns.groupby("position"):
         r = t.loc[pos]
@@ -1222,26 +1242,23 @@ def _positions(career, ids, inns, secs=()) -> dict | None:
         shows = f"Has batted twice or more only at no. {x['position']}, so there's no other position to compare it with."
     else:
         shows = "No position with 2 innings yet, so no best one to name."
-    # where they batted, season by season (round 8, idea 17): each position's innings, and the usual one
-    years = []
-    if "season" in inns:
-        for season, g in inns.groupby("season", sort=True):
-            n = g.position.value_counts()
-            years.append(dict(season=str(season), usual=int(n.index[0]),
-                              dots=[dict(position=int(p), innings=int(k)) for p, k in sorted(n.items())]))
-    return dict(rows=[dict(label=f"No. {x['position']}", me=x["average"], all=x["all_average"], key=x["best"],
-                           note=f"{x['innings']} innings, {counted(x['runs'], 'run')}, strike rate {fmt(x['strike_rate'])}") for x in rows],
-                table=rows, best_position=best["position"] if best else None, shows=shows,
-                years=years if len(years) > 1 else None,
-                is_="Their average at each batting position here (gold), against the average batter at that position (grey).",
+    # where they batted, season by season, and how it went there: the usual place is the one with most innings
+    years: list[dict] = []
+    for r in LOOK.places(career, secs, player, ids, label_of or dict(zip(inns.match_id, inns.season))):
+        if not years or years[-1]["season"] != r["season"]:
+            years.append(dict(season=r["season"], usual=0, dots=[]))
+        years[-1]["dots"].append({k: v for k, v in r.items() if k != "season"})
+    for y in years:
+        y["usual"] = max(y["dots"], key=lambda x: (x["innings"], -x["position"]))["position"]
+    return dict(table=rows, best_position=best["position"] if best else None, shows=shows, years=years, few=LOOK.FEW_PLACE,
+                is_="A row for each place in the order, a column for each season: the number is their average there and the small one the innings, the bigger the disc the more of them. Green is "
+                    f"above the usual batter in that place, red below, grey under {LOOK.FEW_PLACE} innings; the line follows their usual place.",
                 best_label="Best position", luck=_luck(career, secs, player, "bat", "position", inns, "position", best["position"]) if best and secs else None,
                 best=(f"no. {best['position']}: {counted(best['runs'], 'run')}"
                       + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
                       + f", {signed_pct(best['edge'])} on the average no. {best['position']} (settled)") if best else shows,
-                for_="Tells you where to bat them: each position against the average batter there (gold is them, grey the "
-                     "average batter at that position). 'They are' is settled: a few innings at the usual level for that "
-                     "position are added before comparing, so two big scores count for a lot but can't decide it alone; "
-                     "★ is their best, from 2 innings there.")
+                for_="Tells you where to bat them. In the table, 'They are' is settled: a few innings at the usual level for that position are added before "
+                     "comparing, so two big scores count for a lot but can't decide it alone; ★ is their best, from 2 innings there.")
 
 
 def _danger(career, ids, player, dz: pd.DataFrame | None = None) -> dict | None:
@@ -1323,23 +1340,18 @@ def _funnel(career, ids, player, fn: pd.DataFrame | None = None) -> dict | None:
                      + " in this format; the grey dots are every batter here.")
 
 
-def _came_in(inns, kind, avg, career=None, secs=()) -> dict:
-    ci = inns.dropna(subset=["came_in_score"]).copy()
-    press = bars_for(kind)["pressure_score"]   # (it depends on the format: 3 down for 40 is trouble in a T20, 250 a platform in a Test)
-    ci["situation"] = LG.situation_of(ci, kind) if len(ci) else pd.Series(dtype=str)
-    t = A.split_batting(ci, "situation")
-    shows = split_shows(t, "situation", "average", avg, "innings")
-    if len(ci):
-        wk = float(ci.came_in_wickets.mean())
-        shows += f" On average they came in at {ci.came_in_score.mean():.0f} for {fmt(wk, 0 if wk.is_integer() else 1)}."
-    r = ci[ci.situation.str.startswith("Under")].sort_values("runs", ascending=False).head(5)
-    return dict(rows=bars(t, "situation", "average", [f"{n} innings" for n in t.innings]), shows=shows,
-                is_="Their batting average by the score when they walked in; the dashed line is their average overall.",
-                best_label="Best", best=split_best(t, "situation", "average"),
-                luck=_luck(career, secs, inns.player.iloc[0], "bat", "situation", ci, "situation", split_top(t, "situation", "average")) if secs and len(ci) else None,
-                for_="Shows whether they handle pressure. The score comes from the fall of wickets: the number 5 walks in when the 3rd wicket falls.",
-                press=press, overall=avg, rescue=[dict(at=f"{int(x.came_in_score)}/{int(x.came_in_wickets)}", score=f"{x.runs}{'' if x.out else '*'}",
-                                          balls=int(x.balls), against=x.opposition, date=SG.clean(x.date)) for x in r.itertuples()])
+def _came_in(career, secs, player: str, ids, inns) -> dict:
+    """The four scoreboards (28E: ccstats/walkin.py says what's a good and a bad position in each competition), whether the best
+    of them is more than luck, and the best innings begun in trouble: 3 or more down for few, by each competition's own bar."""
+    out = LOOK.walked_into(career, secs, player, ids)
+    d = LOOK.mine_of(career, secs, player, ids)
+    if out["best_name"]:
+        out["luck"] = _luck(career, secs, player, "bat", "quarter", d, "quarter", out["best_name"])
+    bar = {s: bars_for(PL.kind_of_ids(career, career.matches.match_id[career.matches.section == s]))["pressure_score"] for s in secs}
+    r = d[(d.came_in_wickets >= 3) & (d.came_in_score <= d.section.map(bar))].sort_values(["runs", "date"], ascending=[False, True]).head(5)
+    return dict(out, press=max(bar.values()), press_least=min(bar.values()),
+                rescue=[dict(at=f"{int(x.came_in_score)}/{int(x.came_in_wickets)}", score=f"{x.runs}{'' if x.out else '*'}", balls=int(x.balls),
+                             against=x.opposition, date=SG.clean(x.date), id=str(x.match_id), section=x.section) for x in r.itertuples()])
 
 
 # ------------------------------------------------------------------ bowling
@@ -1797,41 +1809,11 @@ def _impact(mi: pd.DataFrame, player: str, kind: str, job: str = "both") -> dict
         rows=[dict(label=f"v {r.opponent} · {r.date:%d %b %Y}", value=round(float(r.impact)), won=bool(r.won), id=r.match_id,
                    note=did(r)) for r in mine.itertuples()],
         shows=f"Average {mine.impact.mean():.0f} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
-              f"Best: {best.impact:.0f} v {best.opponent} ({did(best)}). Green bars are wins.",
+              f"Best: {best.impact:.0f} v {best.opponent} ({did(best)}).",
         is_="Their match impact in every match here, oldest first (green: a win).", best_label="Best match",
         best=f"{best.impact:.0f} v {best.opponent}, {best.date:%d %b %Y} ({did(best)})",
         best_id=str(best.match_id),
-        for_="Puts batting and bowling on one scale: runs, plus each wicket worth the competition's runs per wicket"
-             + (", with scoring speed and economy counted in white-ball cricket." if kind != "multi" else ".")
-             + (" Each format is counted with its own runs per wicket." if kind == "several" else ""))
-
-
-def _rank(career, section, player) -> dict | None:
-    rk = kept(career, ("rank_by_season", section, player), lambda: PD.rank_by_season(career, section, player))
-    if rk.empty:
-        return None
-    # a bowler is ranked on wickets alone and a batter on runs alone (the owner's rule of 23 December: ccstats/whatfor.py)
-    job = WF.jobs(career, section).get(player, "both")
-    other = "runs_rank" if job == "bowl" else "wickets_rank" if job == "bat" else ""
-    if other and rk[{"runs_rank": "wickets_rank", "wickets_rank": "runs_rank"}[other]].notna().any():
-        rk = rk.assign(**{other: np.nan})
-    # the latest season they played (not a later one they sat out), and their best rank for each job, best first:
-    # a bowler's peak is a wickets rank, not where their few runs put them
-    played = rk[rk.runs_rank.notna() | rk.wickets_rank.notna()]
-    r0 = played.iloc[-1] if len(played) else rk.iloc[-1]
-    bits = []
-    if np.isfinite(r0.runs_rank):
-        bits.append(f"{ordinal(r0.runs_rank)} of {r0.runs_of} for runs")
-    if np.isfinite(r0.wickets_rank):
-        bits.append(f"{ordinal(r0.wickets_rank)} of {r0.wickets_of} for wickets")
-    peaks = sorted((rk[col].min(), f"{ordinal(rk[col].min())} for {word} ({rk.season[rk[col].idxmin()]})")
-                   for col, word in (("runs_rank", "runs"), ("wickets_rank", "wickets")) if rk[col].notna().any())
-    return dict(rows=SG.rows(rk, ["season", "runs_rank", "runs_of", "wickets_rank", "wickets_of"]),
-                is_="Where they finished each season here, for " + {"bat": "runs", "bowl": "wickets"}.get(job, "runs and for wickets") + " (1 is the top).",
-                best_label="Best finish", best="; ".join(t for _, t in peaks) if peaks else "", empty=not peaks,
-                shows=(f"In {r0.season}: " + (", ".join(bits) or "no runs or wickets") + "."
-                       + (f" Best: {'; '.join(t for _, t in peaks)}." if peaks else "")),
-                for_="A career story at a glance: when they peaked and whether they're climbing or fading.")
+        for_=f"Puts batting and bowling on one scale: {PTS.rule(kind)}.")
 
 
 def _milestones(career, section, season, ids, player) -> dict:
@@ -1855,8 +1837,9 @@ def _fires(career, section, season, ids, player) -> dict:
     return dict(rows=rows, none=f"{no} here yet.")
 
 
-def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFrame | None = None) -> dict:
-    """`mi`: every player's match impact here, given when several formats are counted together (each its own)."""
+def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFrame | None = None, secs: list[str] | None = None, label=None) -> dict:
+    """`mi`: every player's match impact here, given when several formats are counted together (each its own); then also the competitions (`secs`)
+    and every match's April-to-March year (`label`)."""
     out: dict = {}
     # (what they're in a side for: a bowler's story is told in wickets, a batter's in runs, an all-rounder's in both)
     job = WF.jobs(career, section if mi is None else None).get(player, "both")
@@ -1865,7 +1848,9 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
         out["impact"] = _impact(mi, player, mi.attrs["kind"], job)
     else:
         out["impact"] = _impact(mi, player, "several", job)
-    out["rank"] = _rank(career, section, player)
+    # 30E, 30F, 30G: what each match was worth, told three ways
+    one = career.matches[career.matches.section == section].set_index("match_id").season.astype(str) if not secs else None
+    out["look"] = LOOK.story(career, secs or [section], player, ids, label if one is None else one, season in ("", "All seasons"))
     out["milestones"] = _milestones(career, section, season, ids, player)
     ach = kept(career, ("achievements",), lambda: PD.achievements(career))
     ma = ach[(ach.player == player) & ach.match_id.isin(set(ids))]

@@ -133,20 +133,19 @@ def test_badges_are_recounted_from_the_scorecards(career):
     assert a.date.is_monotonic_decreasing
 
 
-def test_win_chance_lines_use_the_sections_states_correctly(career):
+def test_win_chance_lines_are_the_cards_own_states(career):
+    """Each match's line, state by state against its scorecard: the start of every innings, then every wicket at the score it fell at."""
     for sec in career.matches.section.unique():
-        ids = career.matches[career.matches.section == sec].match_id
-        st_ = WP.states(career, ids)
-        kind = WP.kind_of_ids(career, ids)
-        for mid in list(ids)[:5]:
-            own = WP.states(career, [mid])
-            fast = WP.match_line(career, mid, st_, kind)
-            if own.empty:
-                assert fast.empty
+        for mid in career.matches[career.matches.section == sec].match_id[:5]:
+            line = WP.match_line(career, mid)
+            if career.matches.set_index("match_id").result_type[mid] == "no result":
+                assert line.empty
                 continue
-            # the same states, worked out on their own, give the same line
-            assert len(fast) == len(own)
-            assert list(fast.innings_no) == list(own.innings_no) and list(fast.wickets) == list(own.wickets)
+            want = []
+            for i in career.innings[career.innings.match_id == mid].sort_values("innings_no").itertuples():
+                f = career.fow[(career.fow.match_id == mid) & (career.fow.innings_no == i.innings_no)].sort_values("wicket")
+                want += [(i.innings_no, 0, 0)] + [(i.innings_no, int(a), int(b)) for a, b in zip(f.wicket, f.score)]
+            assert list(zip(line.innings_no, line.wickets, line.score)) == want
 
 
 def test_honours_are_worked_out_once_and_cannot_be_changed_by_a_page(career):

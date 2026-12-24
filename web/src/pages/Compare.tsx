@@ -1,11 +1,13 @@
-// Compare players (stage 3): up to four side by side (your answer 22: the competition dropdown with tick boxes), every
-// stat as its own chart, how each career has built up, and "plays like" (answers 12, 15, 16). Every number comes from
+// Compare players (stage 3): up to four side by side (your answer 22: the competition dropdown with tick boxes): the fight card, the
+// start, the peak and now, whose is it? (the owner's picks of 23 December), and "plays like" (answers 12, 15, 16). Every number comes from
 // the server (server/comparepage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type ComparePage, remember } from "../api";
 import { Drop, Explain, Missing, Pick, Tile, three } from "../kit/base";
-import { CareerCurves, CompareBars, pickColours } from "../kit/insights";
+import { FightCard, ThreeRounds, WhoseIsIt } from "../kit/comparelook";
+import { pickColours } from "../kit/insights";
+import * as NC from "../notes/compare";
 import { Grid } from "../kit/teams";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -50,7 +52,7 @@ export function Compare() {
     <>
       {head}
       <div className="grid">
-        <div className="intro">Pick a competition and up to four players. Each chart shows one stat, with the competition's average as a dashed line.</div>
+        <div className="intro">Pick a competition and up to four players. They go round by round on every measure, then career against career.</div>
         <Tile span={12} className="pickbar"><div className="drops">
           <Drop label="Competition" all={comps} on={d.ticked ?? []} set={(v) => set({ section: v.join("|"), players: "" })} keepOne note={note} />
           <Pick label="Season" value={d.season ?? ""} options={[{ v: "", label: "All seasons" }, ...(d.seasons ?? [])]} set={(v) => set({ season: v })} />
@@ -61,6 +63,12 @@ export function Compare() {
         {d.combined && <div className="note">{d.combined}</div>}</Tile>
         {d.few && <Tile span={12}><div className="plain">{d.few}</div></Tile>}
 
+        {d.fight && <Tile span={12} title="The fight card" right={d.where} note={NC.fight(d.fight, order)}><FightCard f={d.fight} order={order} />
+          {d.fight.tell && <div className="plain">{d.fight.tell}</div>}<Explain {...three(d.fight)} /></Tile>}
+        {order.length > 1 && <Tile span={12} title="The start, the peak and now" right={d.rounds ? d.rounds.measure : d.where} note={d.rounds ? NC.rounds(d.rounds) : undefined}>{d.rounds ? <><ThreeRounds r={d.rounds} />
+          {d.rounds.tell && <div className="plain">{d.rounds.tell}</div>}<Explain {...three(d.rounds)} /></> : <div className="plain">Once each of them has ten innings here, their first, best and last ones are set against each other.</div>}</Tile>}
+        {d.things && <Tile span={12} title="Whose is it? What each one has" right={d.where} note={NC.things(d.things)}><WhoseIsIt w={d.things} /><Explain {...three(d.things)} /></Tile>}
+        {d.summary && order.length > 0 && <Tile span={12} title="All the figures" right={d.where} note={gridNote("The players picked side by side on every figure here, each in their own column.", d.summary)}><Grid t={{ ...d.summary, dim: [], badges: [] }} /></Tile>}
         {d.like && <Tile span={12} title={`Plays like ${d.like.player}`} right={d.like.section} note={<><p>The players whose figures here are most like {poss(d.like.player)}, the closest first, with how alike they are and their own figures; add any of them to the comparison (four at most).</p>{d.like.own ? <p>{d.like.player}: {d.like.own}</p> : null}{d.like.note ? <p>{d.like.note}</p> : null}{d.like.rows[0] ? <p>Closest: {d.like.rows[0].player} ({d.like.rows[0].alike}), {d.like.rows[0].figures}.</p> : null}</>}>
           {order.length > 1 && <div className="drops" style={{ marginBottom: 10 }}><Pick label="Find who plays like" value={d.like.player} options={order} set={(v) => set({ like: v })} /></div>}
           {d.like.none ? <div className="plain">{d.like.none}</div> : <>
@@ -75,12 +83,6 @@ export function Compare() {
               </div>))}</div></>}
           <div className="note">{d.like.note}</div></Tile>}
 
-        {d.summary && order.length > 0 && <Tile span={12} title={d.where} note={gridNote("The players picked side by side on every figure here, each in their own column.", d.summary)}><Grid t={{ ...d.summary, dim: [], badges: [] }} /></Tile>}
-        {d.charts && order.length > 1 && <div className="glabel" style={{ gridColumn: "span 12" }}>Stat by stat</div>}
-        {order.length > 1 && d.charts?.map((c) => (
-          <Tile key={c.id} span={6} title={c.label} right={c.better}><CompareBars c={c} order={order} /><Explain {...three(c)} /></Tile>))}
-        {d.curves && order.length > 0 && <Tile span={12} title={`Career so far · total ${d.curves.what} after each innings`}>
-          <CareerCurves series={d.curves.series} what={d.curves.what} order={order} /><Explain {...three(d.curves)} /></Tile>}
       </div>
     </>
   );

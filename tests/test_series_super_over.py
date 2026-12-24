@@ -264,5 +264,5 @@ def test_the_pages_word_for_a_series():
     ts = (HERE.parent / "web" / "src" / "format.ts").read_text(encoding="utf-8")
     assert "export const seriesWord" in ts
     # nobody writes "won 2–1" on a page by hand: it always goes through seriesWord, which knows one still being played
-    loose = [f"{f.name}" for f in (HERE.parent / "web" / "src").rglob("*.tsx") if re.search(r"`(?:won|lost|drew) \$\{\w+\.won\}", f.read_text(encoding="utf-8"))]
+    loose = [f"{f.name}" for f in (HERE.parent / "web" / "src").rglob("*.tsx") if re.search(r"`(?:won|lost|drew) \$\{\w+\.won\}[–-]", f.read_text(encoding="utf-8"))]
     assert not loose, loose

@@ -11,7 +11,7 @@ import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
 import { poss } from "../notes/common";
 import * as NP from "../notes/preview";
-import { f1, plural, rnd } from "../format";
+import { f1, plural, rnd, sgn } from "../format";
 import { CARD } from "../kit/sizes";
 
 type P = PreviewPage;
@@ -52,11 +52,11 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
       {f.rows.length ? <table className="c"><tbody>{f.rows.map((r) => (
         <tr key={r.player}><td><PName p={r.player} px={21} /></td><td><span className="why">{r.what}: {r.line}</span><div className="how">last 5: {r.last}</div></td>
           <td className="r"><span className="tn">{r.lift}</span></td></tr>))}</tbody></table>
-        : <div className="note">Nobody playing above their usual in their last 5 right now.</div>}</Tile>)}
+        : <div className="note">Nobody is hot right now: nobody's last 5 are in the best tenth of their own innings.</div>}</Tile>)}
     {me && <Tile span={12} title="🔮 Predicted result" note={pr ? NP.predicted(d, w) : undefined}>
       {pr ? <><div className="plain"><b>{pr.line}</b></div><Grid t={pr.steps} />
         {pr.movers && pr.movers.length > 0 && <div className="plain mvl"><b>Who moves it most:</b>{pr.movers.map((x) => (
-          <span className="mvr" key={x.player}><Logo team={x.team} size={32} /><PName p={x.player} px={18} /><b className={x.points >= 0 ? "up" : "down"}>{x.points >= 0 ? "+" : "−"}{f1(Math.abs(x.points))}</b></span>))}
+          <span className="mvr" key={x.player}><Logo team={x.team} size={32} /><PName p={x.player} px={18} /><b className={x.points >= 0 ? "up" : "down"}>{sgn(x.points, 1)}</b></span>))}
           <span className="how">points of {poss(me)} chance, against a usual player in the same place</span></div>}
         <div className="note">{pr.note}</div></> : <Missing why={h.missing.predicted} />}</Tile>}
 

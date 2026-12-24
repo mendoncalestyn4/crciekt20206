@@ -243,7 +243,7 @@ export function StyleGuide() {
         <Part title="The squad" sub="Everyone who played this season: Broadcast's TV table with the last five innings." />
         <Tile span={12} title={`Every player · ${team} · ${d.section} ${d.season}`}>
           {d.squad?.length ? <><SquadTable rows={d.squad} mark={mineBat[0]?.player} />
-            <div className="note">Form: ▲ scoring more in the last five than before, ▼ less, ▬ about the same. Highlighted: the top run-scorer.</div></>
+            <div className="note">Form: ▲ hot, ▼ cold, ▬ about their usual. Highlighted: the top run-scorer.</div></>
             : <Missing why={miss.squad} />}
         </Tile>
 

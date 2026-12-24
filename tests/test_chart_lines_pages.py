@@ -82,10 +82,9 @@ def test_every_chart_on_the_other_pages_has_its_three_lines(every):
     assert not bad, bad[:20]
     # every kind of chart turned up somewhere
     ends = {w.rsplit("/", 1)[-1] for w in found}
-    for k in ("lines", "record_lines", "runs_lines", "lines_runs", "lines_wickets", "win", "wickets", "race", "mvp",
-              "vs_average", "top_bat", "top_bowl", "depth", "stands", "streaks", "venues", "calendar", "tape",
-              "bat_first", "bat_dots", "bowl_dots", "above", "saved", "batters", "bowlers", "weak_spot", "how_out",
-              "where", "contribution", "how_they_play", "discipline", "strength"):
+    for k in ("lines", "record_lines", "runs_lines", "host_lines", "honours", "win", "wickets", "race", "mvp", "fight", "ladders", "board",
+              "depth", "stands", "streaks", "venues", "calendar", "tape", "bat_first", "duel", "boards", "best", "sum", "talk", "how_out",
+              "where", "contribution", "idcard", "bars", "discipline", "strength"):
         assert k in ends, (k, sorted(ends))
 
 
@@ -99,12 +98,13 @@ def test_my_team_whos_best_counted_again(career):
     bat = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     runs = bat.groupby("player").runs.sum().sort_values(ascending=False)
     top = runs[runs == runs.iloc[0]]
-    assert any(b["lines_runs"]["best"].startswith(p) for p in top.index[:3])
-    assert f"{runs.iloc[0]:,} run" in b["lines_runs"]["best"]
+    said = b["honours"]["best"]      # "J Root, 912 runs (18% of the team's); S Bashir, 31 wickets (24%)"
+    assert any(said.startswith(p) for p in top.index)
+    assert f"{runs.iloc[0]:,} run" in said and f"({runs.iloc[0] / bat.runs.sum() * 100:.0f}% of the team's)" in said
     bowl = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team)]
     if bowl.wickets.sum():
         w = bowl.groupby("player").wickets.sum().sort_values(ascending=False)
-        assert f"{w.iloc[0]:,} wicket" in b["lines_wickets"]["best"]
+        assert f"{w.iloc[0]:,} wicket" in said and f"({w.iloc[0] / w.sum() * 100:.0f}%)" in said
     # the highest total this season, each competition on its own
     rs = d["season"]["results"]
     inn = career.innings[career.innings.match_id.isin([r["id"] for r in rs]) & (career.innings.team == team)]
@@ -142,8 +142,8 @@ def test_teams_top_scorers_counted_again(career):
     ids = set(m[m.section == sec].match_id)
     bat = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     runs = bat.groupby("player").runs.sum().sort_values(ascending=False)
-    assert f"{runs.iloc[0]:,} runs" in d["top_bat"]["best"]
-    assert d["top_bat"]["best"].split(",")[0] in set(runs[runs == runs.iloc[0]].index)
+    assert f"{runs.iloc[0]:,} runs" in d["honours"]["best"]
+    assert d["honours"]["best"].split(",")[0] in set(runs[runs == runs.iloc[0]].index)
     # discipline: your team against everyone, the fewest extras a match first
     if d.get("discipline"):
         assert "a match" in d["discipline"]["best"]

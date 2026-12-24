@@ -14,13 +14,16 @@ from ccstats.partnerships import suffix
 
 import pandas as pd
 
+from ccstats import form as FM
 from ccstats import playerdeep as PD
 from ccstats import players as PL
+from ccstats import points as PT
 from ccstats import teamdeep as TD
 from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats.stats import counted, kind_of, poss
 
+from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
@@ -90,13 +93,12 @@ SAME_MIX = "Several formats together: the figure it's set against is their own i
 def _form(career, ids, hi, ticked) -> dict:
     fb, fw = TG.form_guide(career, ids)
     out: dict = {}
-    arrow = lambda t, base: "▲" if t > 0.25 * base else "▼" if t < -0.25 * base else "▬"   # noqa: E731
     if fb.empty:
         out["bat_none"] = "Batters need 6+ innings."
     else:
         x = fb.head(30)
         out["bat"] = table(["Player", "Team", "Last 5", "Avg last 5", "Avg here", ""],
-                           [[r.player, r.team, r.last, fmt(r.recent_avg, 1), fmt(r.career_avg, 1), arrow(r.trend, r.career_avg)]
+                           [[r.player, r.team, r.last, fmt(r.recent_avg, 1), fmt(r.career_avg, 1), FM.arrow(r.z)]
                             for r in x.itertuples()], num=[3, 4], hi=hi(x.team))
     if fw.empty:
         out["bowl_none"] = "Bowlers need 6+ innings."
@@ -104,9 +106,9 @@ def _form(career, ids, hi, ticked) -> dict:
         x = fw.head(30)
         out["bowl"] = table(["Player", "Team", "Last 5", "Wkts/inns last 5", "Wkts/inns", "Econ last 5", ""],
                             [[r.player, r.team, r.last, fmt(r.recent_wpi, 1), fmt(r.career_wpi, 1), fmt(r.recent_econ, 2),
-                              arrow(r.trend, r.career_wpi)] for r in x.itertuples()], num=[3, 4, 5], hi=hi(x.team))
-    out["note"] = ("▲ hotter than usual (25%+ above their own average) · ▼ colder · ▬ about normal. Your team's players are "
-                   "lit up. Analytics → Is the form real? says whether a hot run is more than luck."
+                              FM.arrow(r.z)] for r in x.itertuples()], num=[3, 4, 5], hi=hi(x.team))
+    out["note"] = ("▲ hot: their last five are in the best tenth of what their own innings give · ▼ cold: in the worst tenth · ▬ about their usual, "
+                   "as most are most of the time. Hottest first. Your team's players are lit up. Analytics → Is the form real? asks whether a longer run is more than luck."
                    + (f" {SAME_MIX}" if len(ticked) > 1 else ""))
     return out
 
@@ -186,7 +188,7 @@ def _heroes(career, ids, ticked) -> dict:
 def _pressure(career, ids, ticked, season, mine, hi) -> dict:
     """Everything done under pressure in one place (round 9, B11): who scores when the side is in trouble, the best rescue
     innings, big games, who carries their team, and the innings after a failure."""
-    return dict(**R9.trouble(career, tuple(ids), ticked, mine), clutch=_clutch(career, ids, hi, ticked), carried=_carried(career, ids, ticked, season),
+    return dict(**R9.trouble(career, tuple(ids), ticked, mine), clutch=_clutch(career, ids, hi, ticked), carried=dict(_carried(career, ids, ticked, season), leans=IK.leans_on(career, ids, ticked, season, mine, called(career, ticked))),
                 bounce=_pattern(career, ids, "bounce", hi, ticked))
 
 
@@ -281,12 +283,13 @@ def _pairs(career, ids, hi, ticked) -> dict:
         out["chem_none"] = "No pair has 3 named stands yet."
     else:
         x = chem.head(15)
-        out["chem"] = table(["Pair", "Team", "Stands", "Avg stand", "Expected", "Chemistry"],
+        out["chem"] = table(["Pair", "Team", "Stands", "Avg stand", "Usual stand", "To expect"],
                             [[r.pair, r.team, int(r.stands), f"{r.average:.1f}", f"{r.expected:.1f}", _pct_s(r.chemistry)] for r in x.itertuples()],
                             num=[2, 3, 4, 5], hi=hi(x.team))
         out["chem"]["luck"] = R9.pair_marks(career, tuple(ids), [tuple(r.pair.split(" & ")) for r in x.itertuples()], list(x.team))
-        out["chem"]["note"] = (f"Expected: what the average pair makes for the same wickets {'in the same competitions' if several else 'here'}, so an opening pair is compared "
-                               "with opening stands. +50% = half as much again.")
+        out["chem"]["note"] = (f"Usual stand: what the average pair makes for the same wickets {'in the same competitions' if several else 'here'}, so an opening pair is compared "
+                               "with opening stands. To expect: how much more than that their next stands should bring; most of a short record together is luck, so usual stands "
+                               "are added to it. +10% is a tenth more than the usual pair.")
     sp = TD.sr_pressure(career, ids)
     if sp.empty:
         out["pressure_none"] = "White-ball cricket only, and batters need 3+ named stands."
@@ -314,7 +317,7 @@ def _series(career, ids, ticked) -> dict:
     t = table(["Started", *(["Competition"] if several else []), "Series", "Player", "For", "Runs", "Wkts", "Impact"],
               [[f"{r.start:%b %Y}", *([r.section] if several else []), f"{r.home} v {r.away}", r.player, r.team, *WF.two(job.get(r.player), r.runs, r.wickets), f"{r.points:.0f}"]
                for r in ps.itertuples()], num=[k + int(several) for k in (4, 5, 6)])
-    t["note"] = "Impact = runs, plus each wicket worth the competition's runs per wicket."
+    t["note"] = f"Impact: {PT.rule('several')}."
     return dict(series=t)
 
 
@@ -377,7 +380,7 @@ def _impact(career, ids, ticked, season, hi) -> dict:
                                  WF.did(job.get(r.player), r.runs, r.wickets, r.of, wkts="wkt")] for r in top.itertuples()], num=[3 + int(several)], hi=hi(top.team),
                                links=list(top.match_id)))
     if several:
-        out["top"]["note"] = "Impact by each competition's own rules. " + R9.RARE.replace("innings", "matches")
+        out["top"]["note"] = "Impact against each competition's own usual pace. " + R9.RARE.replace("innings", "matches")
     of = "times" if several else "impact"
     g = mi.groupby("player").agg(matches=(of, "size"), avg=(of, "mean"), team=("team", "last")).reset_index()
     g = g[g.matches >= max(3, int(g.matches.quantile(0.5)))].sort_values("avg", ascending=False).head(12)
@@ -385,16 +388,12 @@ def _impact(career, ids, ticked, season, hi) -> dict:
         where = _where(career, ticked, season)
         t0 = g.iloc[0]
         if several:
-            says = SG.lines(f"Impact per match of the regulars in {where}, against the average player's in the same competitions: 2.0 is twice as much. Runs, plus each wicket worth its "
-                            "competition's runs per wicket, with scoring speed and economy counted in white-ball cricket.",
+            says = SG.lines(f"Impact per match of the regulars in {where}, against the average player's in the same competitions: 2.0 is twice as much. Impact: {PT.rule('several')}.",
                             f"{t0.player}, {t0.avg:.1f} times the average player's", "One number for everything a player does in a match with bat and ball, so a batter and a bowler can be compared.",
                             best_label="Most impact per match")
         else:
             mean = float(mi.impact.mean())
-            white = mi.attrs.get("kind") != "multi"
-            says = SG.lines(f"Impact per match of the regulars in {where}: runs, plus each wicket worth the competition's "
-                            f"runs per wicket ({mi.attrs['rpw']:.0f})"
-                            + (", with scoring speed and economy counted in white-ball cricket." if white else "."),
+            says = SG.lines(f"Impact per match of the regulars in {where}: {PT.rule(mi.attrs.get('kind', 'one'))}.",
                             f"{t0.player}, {t0.avg:.0f} a match ({signed_pct((t0.avg / mean - 1) * 100)} on "
                             f"the average player's {mean:.0f})" if mean else f"{t0.player}, {t0.avg:.0f} a match",
                             "One number for everything a player does in a match with bat and ball, so a batter and "

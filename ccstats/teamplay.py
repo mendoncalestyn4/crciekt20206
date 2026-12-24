@@ -115,6 +115,13 @@ def wdl(rec: dict, draws: bool | None = None) -> str:
     return s + (f" ({', '.join(extra)})" if extra else "")
 
 
+def records(recs) -> list[str]:
+    """`wdl` for every row of one table (dicts or rows): all of them with the draws in, or none, so they read alike under each other."""
+    recs = [r if isinstance(r, dict) else r._asdict() for r in recs]
+    draws = any(r["drawn"] for r in recs)
+    return [wdl(r, draws) for r in recs]
+
+
 def is_multi(g: pd.DataFrame) -> bool:
     return bool(len(g)) and (g.kind == "multi").mean() > 0.5
 

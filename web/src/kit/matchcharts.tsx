@@ -290,17 +290,18 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
   return <div ref={box}><EChart option={option} height={430} label="The race, wicket by wicket" /></div>;
 }
 
-const PARTS: [string, keyof Excitement, string][] = [["The finish", "finish", "5"], ["Twists and turns", "twists", "2"], ["A comeback", "comeback", "1½"],
+/** (the first three share up to 9 between them, any one of them most of it: only the last three have a most of their own) */
+const PARTS: [string, keyof Excitement, string][] = [["The finish", "finish", ""], ["Twists and turns", "twists", ""], ["A comeback", "comeback", ""],
   ["The stakes", "stakes", "1"], ["Big moments", "show", "½"], ["A shock result", "shock", "½"]];
 
-/** Chart 5: the rating out of 10 on a dial, the coloured arc made of what earned it, a notch at the usual rating here,
- *  and beside it each part with its points, how many it could have given, and why. */
+/** Chart 5: the rating out of 10 on a dial, the coloured arc made of what earned it (after the 1 every match starts at), a notch at the usual rating
+ *  here, and beside it each part with its points and why. */
 export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) {
   const t = useTheme();
   const [box, w] = useWidth();
   const cols = [t.led, t.blue, t.win, t.warm, t.violet, t.teal];
-  // (a tie settled by a super over is the one finish that earns more than 5: "+6.5 of 6½", never "of 5")
-  const parts = PARTS.map(([name, key, most], i) => ({ name, most: key === "finish" && Number(ex.finish ?? 0) > 5 ? "6½" : most, v: Number(ex[key] ?? 0), col: cols[i]!, why: ex.whys?.[i] ?? "" }));
+  const parts = [{ name: "Every match starts at", most: "", v: Number(ex.start ?? 0), col: t.grey, why: "" },
+    ...PARTS.map(([name, key, most], i) => ({ name, most, v: Number(ex[key] ?? 0), col: cols[i]!, why: ex.whys?.[i] ?? "" }))];
   const size = Math.min(w, 430), r = Math.max(80, size / 2 - 58), th = Math.max(26, r * 0.2), cx = size / 2, cy = r + 46, big = Math.round(r * 0.4), H = cy + 26 + Math.ceil(big * 1.22);
   const ang = (v: number) => Math.PI - (Math.min(v, 10) / 10) * Math.PI, pt = (v: number, rr: number): [number, number] => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
   const arc = (a: number, b: number, r1: number, r2: number) => { const [x1, y1] = pt(a, r1), [x2, y2] = pt(b, r1), [x3, y3] = pt(b, r2), [x4, y4] = pt(a, r2); return `M${x1} ${y1} A${r1} ${r1} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r2} ${r2} 0 0 0 ${x4} ${y4} Z`; };
@@ -312,7 +313,7 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
     <div ref={box} className="meter" data-chart>
       {w > 0 && <svg width={size} height={H} role="img" aria-label={`Excitement ${f1(ex.rating)} out of 10`}>
         <path d={arc(0, 10, r, r - th)} fill={t.track} />
-        {arcs.map((p) => <path key={p.name} d={arc(p.a, p.b, r, r - th)} fill={p.col} stroke={t.tile} strokeWidth={2}><title>{`${p.name}: +${p.v >= 1 ? f1(p.v) : f2(p.v)}`}</title></path>)}
+        {arcs.map((p) => <path key={p.name} d={arc(p.a, p.b, r, r - th)} fill={p.col} stroke={t.tile} strokeWidth={2}><title>{`${p.name}: ${p.v >= 1 ? f1(p.v) : f2(p.v)}`}</title></path>)}
         {Array.from({ length: 11 }, (_, v) => { const [x1, y1] = pt(v, r + 5), [x2, y2] = pt(v, r + 12), [x3, y3] = pt(v, r + 25); return <g key={v}><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={t.dim} strokeWidth={2} />
           <text x={x3} y={y3} dominantBaseline="central" textAnchor="middle" fontFamily="Inter" fontWeight={600} fontSize={f} fill={t.dim}>{v}</text></g>; })}
         {usual != null && <line x1={ux} y1={uy} x2={ux2} y2={uy2} stroke={t.ink} strokeWidth={4} strokeLinecap="round"><title>{`a usual ${what}: ${f1(usual)}`}</title></line>}
@@ -322,10 +323,10 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
           <tspan dx={3} fontFamily="Inter" fontWeight={600} fontSize={sc(15)} fill={t.dim}>out of 10</tspan></text>
       </svg>}
       <div className="earned"><div className="k3">What earned it</div>
-        {parts.map((p) => (
+        {parts.map((p, i) => (
           <div className={`er${p.v > 0 ? "" : " none"}`} key={p.name}><i style={{ background: p.v > 0 ? p.col : t.track }} />
             <span className="nm">{p.name}{p.v > 0 && p.why ? <small><T>{p.why}</T></small> : null}</span>
-            <span className="v" style={{ color: p.v > 0 ? p.col : t.dim }}>{p.v > 0 ? `+${p.v >= 1 ? f1(p.v) : f2(p.v)}` : "–"}<small> of {p.most}</small></span></div>))}
+            <span className="v" style={{ color: p.v > 0 ? p.col : t.dim }}>{p.v > 0 ? `${i ? "+" : ""}${p.v >= 1 ? f1(p.v) : f2(p.v)}` : "–"}{p.most ? <small> of {p.most}</small> : null}</span></div>))}
         {usual != null && <div className="note">The notch on the dial: a usual {what}, {f1(usual)}.</div>}
       </div>
     </div>

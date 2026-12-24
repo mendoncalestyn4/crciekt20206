@@ -123,7 +123,7 @@ def test_batter_v_bowler_adds_competitions_up(career):
 def test_match_impact_has_no_fielding(league):
     sec = league.matches.section.iloc[0]
     mi = PD.match_impact(league, ids_of(league, [sec]))
-    assert (mi.field == 0).all()
+    assert not [c for c in mi.columns if "field" in c or "catch" in c]
     assert (mi.impact.round(6) == (mi.bat + mi.bowl).round(6)).all()
 
 

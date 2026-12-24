@@ -50,6 +50,10 @@ def test_every_number_on_every_page_is_as_frozen():
     moved = {u: d for u in kept if (d := differences(kept[u], now.get(u)))}
     assert not moved, ("numbers moved (if meant: python tools/freeze.py save \"why\"):\n" +
                        "\n".join(f"{u}\n    " + "\n    ".join(d) for u, d in list(moved.items())[:10]))
+    # and every chart in them has its three lines, none of them blank (24 December)
+    from test_small_careers import blank_lines
+    blank = sorted({f"{u.split('?')[0]}{w}" for u in now for w in blank_lines(now[u])})
+    assert not blank, blank
 
 
 def test_every_page_is_among_the_kept_answers():

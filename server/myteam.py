@@ -33,6 +33,7 @@ from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
 from . import styleguide as SG
+from . import teamlook as TLK
 from .cache import aim_fits, kept
 from .teampage import called, ids_of, secs_of
 from ccstats.stats import elo_move
@@ -116,7 +117,7 @@ def banner(career, team: str, cal: dict | None = None, sched: list | None = None
         elo = (f"Elo {b['elo']:.0f} {'▲' if b['moved'] > 0 else '▼' if b['moved'] < 0 else '▬'}{abs(b['moved']):.0f}"
                if np.isfinite(b["elo"]) else "")
         tiles.append(SG.clean(dict(section=b["section"], season=b["season"], record=dict(b["record"]), elo=b["elo"],
-                                   moved=b["moved"], rank=b["rank"], teams=b["teams"],
+                                   moved=b["moved"], rank=b["rank"], teams=b["teams"], ladder=[dict(team=t, elo=e) for t, e in b["ladder"]],
                                    position=list(b["position"]) if b["position"] else None)))
         if elo:
             caps.append(f"{b['section']}: {elo}, {b['rank']} of {b['teams']} in the ratings"
@@ -126,13 +127,14 @@ def banner(career, team: str, cal: dict | None = None, sched: list | None = None
                + (" Chances: the rest of the season played out 2,000 times, your schedule's games first (Seasons → title race)."
                   if any(b.get("chances") for b in bn) else "")) if caps else ""
     ranked = [t for t in tiles if t.get("rank") is not None]
-    top = min((t["rank"] for t in ranked), default=None)
-    best = [t for t in ranked if t["rank"] == top]
+    # the best placed: by the share of the sides above it, so 3rd of 12 is a better place than 1st of 2
+    first = min(ranked, key=lambda t: ((t["rank"] - .5) / t["teams"], t["rank"]), default=None)
+    top = first["rank"] if first else None
+    best = [t for t in ranked if t["rank"] == top and t["teams"] * 2 >= first["teams"]] if first else []
     names = [t["section"] for t in best]
     who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
     return dict(tiles=tiles, caption=caption,
-                lines=SG.lines(f"Where {team} stand in each competition's team ratings (Elo) now: the bar is every team in it, "
-                               "the dot their place.",
+                lines=SG.lines(f"A ladder for each competition's team ratings (Elo): the best side on the top step, the steps as far apart as the ratings are, {team} in gold.",
                                (f"{who}, {SG._ordinal(top)} of {best[0]['teams']}" if len(best) == 1 else
                                 f"{who}, {SG._ordinal(top)} in each") if best else "",
                                "Shows where the side is strongest and where it has ground to make up.", "Best placed"))
@@ -369,13 +371,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False).head(3), ["player", "wickets", "economy"])))
     piece("alerts", lambda: MT.alerts(career, team, section, season, sq, several))
     where = f"{poss(team)} players in {where_} {season}"
-    piece("lines_runs", lambda: SG.lines(f"Runs by {where}, the top five.",
-                                         SG.best_line(zip(sq.player, sq.runs), fmt=lambda v: f"{v:,.0f} run{'s' if v != 1 else ''}"),
-                                         "Who is carrying the batting this season."))
-    piece("lines_wickets", lambda: SG.lines(f"Wickets by {where}, the top five.",
-                                            SG.best_line(zip(sq.player, sq.wickets), fmt=lambda v: f"{v:,.0f} wicket{'s' if v != 1 else ''}",
-                                                         minimum=lambda _, v: v > 0),
-                                            "Who is taking the wickets this season."))
+    piece("honours", lambda: TLK.honours(career, now_ids if several else ids_of(career, secs, season), team, f"in {where_} {season}"))      # 21E
     piece("headlines", lambda: E.headlines(career, n_matches=8, limit=6, team=team))
     tag = lambda s: f" ({s})" if several else ""   # noqa: E731 - a record belongs to one competition: which one is said
 
@@ -485,10 +481,11 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
             every += [t for t in a if t not in every]
             todo |= set(b)
         opps = sched_o + [t for t in every if t != team and t not in sched_o]
-        return dict(rows=[dict(opponent=r.opponent, played=int(r.played), record=TP.wdl(r._asdict()), win_pct=pct(r.win_pct),
+        first = list(op.head(6).itertuples())
+        return dict(rows=[dict(opponent=r.opponent, played=int(r.played), record=rec, win_pct=pct(r.win_pct),
                                favourite=bool(r.favourite), bogey=bool(r.bogey),
                                luck=R9.rival_mark(career, secs, team, r.opponent, bool(r.favourite)) if r.favourite or r.bogey else None)
-                          for r in op.head(6).itertuples()],
+                          for r, rec in zip(first, TP.records(first))],
                     next=[dict(team=t, note="next match" if sched_o and t == sched_o[0] else "in your schedule"
                                if t in sched_o else "no games yet" if t in todo else "") for t in opps])
     piece("rivals", rivals)
@@ -564,7 +561,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     piece("blame", lambda: R9.bat_or_ball(career, team, only or secs, [r["id"] for r in rs]))        # round 9: bat or ball
     piece("series", lambda: series_list(rs, team))
     piece("tug", lambda: _tug(career, rs, team))
-    piece("venues", lambda: SG.venues(rs, team))
+    piece("venues", lambda: SG.venues(rs, team, in_order(career.matches, list({r["section"] for r in rs}))))
     piece("winners", lambda: SG.match_winners(rs, team))
     piece("scores", lambda: SG.scores(rs, team, "This season", section_rank(career.matches), boards=6))
     piece("history", lambda: SG.rows(MT.history(career, team), ["season", "section", "played", "won", "lost", "drawn",

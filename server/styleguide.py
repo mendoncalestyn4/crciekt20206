@@ -26,11 +26,22 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import FORMAT_WORD, as_word, poss, series_winner
+from ccstats.stats import FORMAT_WORD, as_word, counted, poss, series_winner
 
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
 NO_MATCHES = ("No matches in this career yet. Play a match in Cricket Captain (with Autosave scorecards on in Options) "
               "and this page fills in within about 20 seconds.")
+
+
+def sent(f: float) -> float:
+    """A number for a page with two decimals, or as many as it takes for the page's own rounding to come out as the server's:
+    43.2534 cut to 43.25 would be drawn as 43.2 beside a sentence that says 43.3."""
+    r = round(f, 2)
+    if r != f and round(abs(r) * 100) % 10 in (0, 5):       # (only a last 5, or a whole half, can be rounded the other way again)
+        k = 3
+        while k < 12 and (round(r, 2) != round(f, 2) or round(r, 1) != round(f, 1) or round(r) != round(f)):
+            r, k = round(f, k), k + 1
+    return r
 
 
 def clean(v):
@@ -47,7 +58,7 @@ def clean(v):
         f = float(v)
         if not math.isfinite(f):
             return None
-        return int(f) if f.is_integer() else round(f, 2)
+        return int(f) if f.is_integer() else sent(f)
     if isinstance(v, pd.Timestamp):
         return v.strftime("%Y-%m-%d")
     if v is None or v is pd.NA or v is pd.NaT:
@@ -148,7 +159,7 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
         out.append(dict(id=r.match_id, date=clean(r.date), section=r.section, event=r.event, opp=opp, outcome=outcome,
                         counts="W" if who == team else "L" if who else "", result=r.result, us=_score(inn, team), them=_score(inn, opp),
                         no=clean(r.series_match_no), of=clean(r.series_length), series=r.series_id,
-                        headline=MS.pom_headline(career, r.match_id),
+                        headline=MS.pom_headline(career, r.match_id), did=MS.pom_did(career, r.match_id),
                         margin_runs=clean(r.margin_runs), margin_wickets=clean(r.margin_wickets),
                         innings_win=bool(r.innings_win), rain=bool(r.rain), batted_first=first == team,
                         venue="neutral" if r.neutral else ("home" if r.home == team else "away"),
@@ -314,7 +325,7 @@ def series_of(career, sid: str, team: str) -> dict:
                 shows=_series_shows(team, opp, played, progress, decider, bool(story["complete"])),
                 for_="How the series swung: the score after every match, so you can see when it was won or lost and "
                      "whether it went to a decider.",
-                lines=lines(f"The series score after every match, from {poss(team)} side.", best[0],
+                lines=lines(f"Every match of the series in order, with the series score after it, from {poss(team)} side.", best[0],
                             "How the series swung: the score after every match, so you can see when it was won or lost and "
                             "whether it went to a decider.", best[1]),
                 most_runs=rows(sb, ["player", "team", "runs", "balls", "inns", "outs", "hs"]),
@@ -370,10 +381,10 @@ def _series_shows(team: str, opp: str, played: list[dict], progress: list[dict],
 
 
 def lines(is_: str, best: str, for_: str, best_label: str | None = None, best_id: str | None = None) -> dict:
-    """A chart's three lines (design/CHART_LINES.md), kept together under the chart's `lines` key; an empty `best`
-    (nothing to name yet) leaves the chart's own "not enough yet" message to say so. A `best` that names one match
+    """A chart's three lines (design/CHART_LINES.md), kept together under the chart's `lines` key; with nothing to name yet
+    the second one says so (no line is ever blank: tests/test_frozen.py reads them all). A `best` that names one match
     carries its id (`best_id`), so it opens the match when clicked (every match named anywhere is clickable)."""
-    return dict(is_=is_, best=best, for_=for_, **({"best_label": best_label} if best_label else {}),
+    return dict(is_=is_, best=best or "nothing to name yet", for_=for_, **({"best_label": best_label} if best_label else {}),
                 **({"best_id": str(best_id)} if best_id else {}))
 
 
@@ -572,10 +583,22 @@ def calendar(career, team: str, only=None) -> dict:
                                  "Shows streaks: how long the good and bad spells lasted.", "Longest winning run"))
 
 
-def venues(rs: list[dict], team: str) -> dict:
+BLOCKS = 16          # matches at home or away in a competition that are drawn one by one (18C); more than that as a bar
+EACH = 60            # and at one host, in the list under it
+PLACE_HOLD = 8       # matches at the side's own rate added before one place is called its best
+
+
+def venues(rs: list[dict], team: str, order=()) -> dict:
     """The record at home, away and on neutral grounds, then host by host (the scorecards don't name the ground, so
-    it goes by the home side: for a national side, the country)."""
+    it goes by the home side: for a national side, the country). `rows`: competition by competition (`order`: theirs), home against
+    away, with each match when there are few enough to draw one by one (the wins first)."""
     out = {k: _record([r for r in rs if r["venue"] == k]) for k in ("home", "away", "neutral")}
+    secs = [s for s in order if any(r["section"] == s for r in rs)] or sorted({r["section"] for r in rs})
+    cell = lambda s, k: [r for r in rs if r["section"] == s and r["venue"] == k]   # noqa: E731
+    few = all(len(cell(s, k)) <= BLOCKS for s in secs for k in ("home", "away"))
+    one = lambda x: [dict(id=r["id"], opp=r["opp"], outcome=r["outcome"], date=r["date"], result=r["result"])   # noqa: E731
+                     for r in sorted(x, key=lambda r: ("WDTNRL".index(r["outcome"][0]), r["date"]))]
+    out["rows"] = [dict(section=s, **{k: dict(_record(cell(s, k)), matches=one(cell(s, k)) if few and k != "neutral" else []) for k in ("home", "away", "neutral")}) for s in secs]
     hosts: dict[str, list[dict]] = {}
     for r in rs:
         hosts.setdefault("" if r["venue"] == "neutral" else r["host"], []).append(r)
@@ -583,15 +606,27 @@ def venues(rs: list[dict], team: str) -> dict:
                                  outcomes=[r["outcome"] for r in x], **_record(x)) for h, x in hosts.items()]),
                           key=lambda h: (-h["played"], h["venue"] != "home", h["host"]))
     out["nation"] = nation_of([team]) == team
-    # the best place: the highest share of games won, from 2 games there (fewer only when there are no others)
-    def share(h):
-        decided = h["won"] + h["lost"]
-        return h["won"] / decided * 100 if decided else None
-    hs = [h for h in out["hosts"] if h["played"] >= 2] or out["hosts"]
+    # the best place: by the wins and the defeats there with PLACE_HOLD more at the side's own rate added, so two wins from two don't beat 29 from 42
+    won, decided = sum(h["won"] for h in out["hosts"]), sum(h["won"] + h["lost"] for h in out["hosts"])
+    rate = won / decided if decided else .5
+    settled = lambda h: (h["won"] + PLACE_HOLD * rate) / (h["won"] + h["lost"] + PLACE_HOLD)   # noqa: E731
     where = lambda h: "neutral grounds" if not h["host"] else h["host"] + (" (home)" if h["venue"] == "home" else "")  # noqa: E731
-    out["lines"] = lines(f"{poss(team)} record at home, away and on neutral grounds, then {'country by country' if out['nation'] else 'ground by ground'}.",
-                         best_line([(where(h), share(h)) for h in hs], fmt=lambda v: f"{v:.0f}% of the games with a winner won"),
-                         "Shows how much home helps and where the side struggles away.", "Best place")
+    known = [h for h in out["hosts"] if h["won"] + h["lost"]]
+    top = max(known, key=lambda h: (settled(h), h["played"])) if known else None
+    out["each"] = max((h["played"] for h in out["hosts"]), default=0) <= EACH
+    # home against away: who does better where, of the matches won, lost or drawn
+    part = lambda r: r["won"] / (r["won"] + r["lost"] + r["drawn"]) * 100 if r["won"] + r["lost"] + r["drawn"] else None   # noqa: E731
+    h, a = part(out["home"]), part(out["away"])
+    of = lambda k: f"won {part(out[k]):.0f}% of {out[k]['won'] + out[k]['lost'] + out[k]['drawn']}"   # noqa: E731
+    more = "" if h is None and a is None else f"home, {of('home')}" if a is None else f"away, {of('away')}" if h is None else (
+        f"level: {of('home')} at home, {of('away')} away" if round(h) == round(a) else f"at home, {of('home')} (away {of('away')})" if h > a else f"away, {of('away')} (at home {of('home')})")
+    out["lines"] = lines(f"{poss(team)} matches at home (left) and away (right)"
+                         + (", a row for each competition" if len(secs) > 1 else "") + (": a block for each match, the wins nearest the middle, so the further the green reaches the better" if few else
+                                                                                       ": the longer the bar the more matches, the wins nearest the middle")
+                         + ".", more or "no match with a result at home or away yet", "Shows how much home helps, and in which format.", "Better")
+    out["host_lines"] = lines(f"{poss(team)} results {'in each country' if out['nation'] else 'at each ground'}{', in order' if out['each'] else ': green won, grey drawn, red lost'}; the longer the bar, the more matches there.",
+                              "no match with a winner yet" if top is None else f"{where(top)}, won {top['won']} of the {counted(top['won'] + top['lost'], 'match', 'matches')} with a winner",
+                              "Shows where the side does well and where it struggles.", "Best place")
     return out
 
 
@@ -696,7 +731,7 @@ def match_winners(rs: list[dict], team: str) -> dict:
     for r in rs:
         if r["outcome"] == "W" and r["pom"] and r["pom_team"] == team:
             by.setdefault(r["pom"], []).append(dict(id=r["id"], date=r["date"], section=r["section"], opp=r["opp"],
-                                                    headline=r["headline"]))
+                                                    headline=r["headline"], did=r["did"]))
     wins = sum(r["outcome"] == "W" for r in rs)
     players = [dict(player=p, matches=x) for p, x in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
     others = wins - sum(len(x) for x in by.values())
@@ -712,9 +747,10 @@ def match_winners(rs: list[dict], team: str) -> dict:
                       f"(the award went to the other side, or wasn't given).")
     else:
         shows = f"{team} have no wins with a player of the match yet."
-    return dict(players=players, wins=wins, others=others, shows=shows,
+    dates = [x["date"] for p in players for x in p["matches"]]
+    return dict(players=players, wins=wins, others=others, shows=shows, years=bool(dates) and (pd.Timestamp(max(dates)) - pd.Timestamp(min(dates))).days > 366,
                 for_="Who wins the games: one player carrying the side, or the wins shared around.",
-                lines=lines(f"{poss(team)} players of the match in their wins, the most first, with each win.",
+                lines=lines(f"A cabinet with a place for each of {poss(team)} players of the match in a win, the most first: a cup is one win, with who it was against and what they did.",
                             best_line([(p["player"], len(p["matches"])) for p in players],
                                       fmt=lambda v: f"{v:.0f} win{'s' if v != 1 else ''}"),
                             "Who wins the games: one player carrying the side, or the wins shared around."))

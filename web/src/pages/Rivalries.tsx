@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type LeaderRow, type RivalriesPage, remember } from "../api";
 import { Drop, Explain, Missing, Pick, PName, Tile } from "../kit/base";
-import { fmtOf } from "../format";
 import { Grid, TeamIn, WordIn } from "../kit/teams";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -52,7 +51,7 @@ export function Rivalries() {
         <Tile span={12} title="Pick a competition">
           <div className="plain">Every pair of teams that have met, the record between them, and who has done best in those games. Several
             competitions ticked are counted together.</div>
-          <div className="drops">{d.choices.length > 1 && <Drop label="Competition" all={d.choices.map((x) => x.section)} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne say={fmtOf} />}
+          <div className="drops">{d.choices.length > 1 && <Drop label="Competition" all={d.choices.map((x) => x.section)} on={d.ticked} set={(v) => set({ section: v.join("|") })} keepOne />}
             {d.seasons && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} none="All seasons" set={(v) => set({ season: v.join("|") })} />}</div>
           {d.gone && <div className="note">{d.gone}</div>}
         </Tile>

@@ -6,15 +6,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
 import { Cut, Drop, Explain, Lamps, Logo, Luck, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
-import { SquadTable, Story, Ticker, TopList } from "../kit/blocks";
-import { RankTrack, Ring } from "../kit/charts";
+import { SquadTable, Story, Ticker } from "../kit/blocks";
+import { Ring } from "../kit/charts";
 import { DepthRow, Msg } from "../kit/fm";
 import { AdviceList, AfterLines, Grades, MarksTable, NextUp } from "../kit/myteam";
 import { useInbox } from "./Inbox";
-import { MatchWinners, ScoreSum, Streaks, VenueRecord } from "../kit/season";
+import { ScoreSum, Streaks } from "../kit/season";
+import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, f0, f1, f2, fmtOf, ord, rnd, seriesWord } from "../format";
+import { dayY, f0, f1, f2, fmtOf, ord, rnd, seriesWord, wdl } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -71,8 +72,6 @@ export function MyTeam() {
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
   const label = cal ? `${cal.year}–${String(cal.year + 1).slice(2)} season` : "";
   const b = d.block, tiles = d.banner?.tiles ?? [];
-  // the season's series beside the record home and away only when they're about as tall: a league side's one season isn't put beside a list of every ground
-  const pair = Boolean(d.series) && (wk("venues") || (d.venues != null && 70 + 62 * Math.min(6, d.series!.length) > 0.6 * (250 + 41 * Math.min(8, d.venues.hosts.length))));
   const hows = b?.trophies?.map((r) => r.how) ?? [], beaten = b?.trophies?.map((r) => r.runners_up) ?? [], finishes = (d.history ?? []).map((r) => r.finish || "–");
   const bn = b?.name ?? b?.section ?? "";      // the competitions in detail, as a title says them
   const chips = d.teams.length > 1 ? d.teams : undefined;
@@ -98,7 +97,7 @@ export function MyTeam() {
 
         {/* the season below, in every format or the ones ticked (your rule of 23 December) */}
         {(d.season_formats?.all.length ?? 0) > 1 && <div className="part"><span className="tl2">This season</span>
-          <Drop label="Formats" all={d.season_formats!.all} on={d.season_formats!.on.length ? d.season_formats!.on : d.season_formats!.all} keepOne local say={fmtOf} set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div>}
+          <Drop label="Formats" all={d.season_formats!.all} on={d.season_formats!.on.length ? d.season_formats!.on : d.season_formats!.all} keepOne local set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div>}
         <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={TOP} /><div><Num v={`${won}–${lost}`} px={48} />
             <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
@@ -183,27 +182,29 @@ export function MyTeam() {
         {wk("tug") && <Tile span={12} title="Series score"><Working /></Tile>}
         {d.tug && <Tile span={12} title={`Series score · v ${d.tug.opp}`} right={d.tug.story.complete ? "the end-of-series graphic" : seriesPlaces(d.tug).left ? "under way" : "over, with a scorecard missing"} note={N.tugNote(d)}>
           <SeriesTV s={d.tug} team={d.team} />{d.tug.tv && <Explain {...d.tug.tv} />}</Tile>}
-        {wk("venues") && <Tile span={6} title="Home, away and neutral"><Working /></Tile>}
-        {d.venues && <Tile span={pair || wk("series") ? 6 : 12} title="Home, away and neutral" note={N.venuesNote(d)}><VenueRecord v={d.venues} team={d.team} />
+        {wk("venues") && <Tile span={12} title="Home against away"><Working /></Tile>}
+        {d.venues && <Tile span={12} title="Home against away, format by format" right={d.venues.rows.some((r) => r.home.matches.length || r.away.matches.length) ? "one block for each match" : "the longer, the more matches"} note={N.venuesNote(d)}><HomeAway v={d.venues} />
           {d.venues.lines && <Explain {...d.venues.lines} />}</Tile>}
+        {d.venues && <Tile span={6} title={d.venues.nation ? "Country by country" : "Ground by ground"} right="every result there, in order" note={N.hostsNote(d)}><Hosts v={d.venues} team={d.team} />
+          {d.venues.host_lines && <Explain {...d.venues.host_lines} />}</Tile>}
         {wk("series") && <Tile span={6} title="Series this season"><Working /></Tile>}
-        {d.series && <Tile span={pair ? 6 : 12} title="Series this season" note={N.seriesListNote()}>
+        {d.series && <Tile span={6} title="Series this season" note={N.seriesListNote()}>
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={CARD} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
               <span className="tag">{s.tournament ? `${s.won}–${s.lost}` : seriesWord(s)}</span></div>))}</div>
         </Tile>}
         {wk("winners") && <Tile span={12} title="Match-winners"><Working /></Tile>}
-        {d.winners && <Tile span={12} title="Match-winners" right="your players of the match in your wins" note={N.winnersNote(d)}><MatchWinners w={d.winners} />
+        {d.winners && <Tile span={12} title="Match-winners" right="the trophy cabinet: a cup for every win" note={N.winnersNote(d)}><Cabinet w={d.winners} />
           {d.winners.lines && <Explain {...d.winners.lines} />}</Tile>}
-        {tiles.some((t) => t.rank != null) && <Tile span={12} title={`Where ${d.team} rank · team rating (Elo)`} note={N.rankNote(d)}>
-          <RankTrack banner={tiles} height={Math.max(150, 80 + tiles.length * 60)} />
+        {tiles.some((t) => t.rank != null) && <Tile span={12} title={`Where ${d.team} rank · team rating (Elo)`} right="every side on its step" note={N.rankNote(d)}>
+          <RatingLadders tiles={tiles} team={d.team} />
           {d.banner?.lines && <Explain {...d.banner.lines} />}</Tile>}
 
         {wk("block") && <Tile span={12} title={d.section ?? "This competition"}><Working /></Tile>}
         {b && <>
           <div className="part"><span className="tl2">{bn} {b.season}</span>
-            {d.sections && d.sections.length > 1 && <Drop label="Competition" all={d.sections} on={b.sections ?? [b.section]} keepOne say={fmtOf} set={(v) => set("section", v.join("|"))} />}</div>
+            {d.sections && d.sections.length > 1 && <Drop label="Competition" all={d.sections} on={b.sections ?? [b.section]} keepOne set={(v) => set("section", v.join("|"))} />}</div>
           <Tile span={6} title={`${bn} ${b.season} so far`} note={N.soFarNote(bn, b.season)}>
             {b.so_far ? <><div className="row2" style={{ gap: 12, marginBottom: 10 }}><span className="k3" style={{ margin: 0 }}>Last 5</span><Lamps seq={b.so_far.last5} /></div>
               {b.so_far.line && <div className="plain">{b.so_far.line}</div>}
@@ -212,7 +213,7 @@ export function MyTeam() {
                 <div className="note">Grades against the average team in {(b.sections?.length ?? 1) > 1 ? "each competition" : "this competition"} this season: A well above, C about average, E well below.</div></>}</>
               : <Missing why={b.missing.so_far} />}
           </Tile>
-          <Tile span={6} title="Your stars this season" right="▲▼ form over the last 3 innings" note={N.starsNote()}>
+          <Tile span={6} title="Your stars this season" right="▲▼ form: hot or cold" note={N.starsNote()}>
             {b.stars && (b.stars.bat.length || b.stars.bowl.length) ? <table className="c"><tbody>
               {b.stars.bat.map((r) => <tr key={`b${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{r.runs}</span> runs</td>
                 <td className="r"><span className="tn dimn">avg {f1(r.average)}</span></td><td className="r">{r.form}</td></tr>)}
@@ -227,15 +228,8 @@ export function MyTeam() {
             <SinceCup s={x} team={d.team} section={x.section} /></Tile>)}
           {b.xray ? <XRayTile x={b.xray} team={d.team} /> : b.missing.xray && <Tile span={12} title="Team X-ray"><Missing why={b.missing.xray} /></Tile>}
           {sq.length > 0 && <>
-            <Tile span={4} title="Top run-scorers" note={N.topNote("runs")}><TopList rows={[...sq].sort((x, y) => y.runs - x.runs).slice(0, 5)} value="runs" />
-              {b.lines_runs && <Explain {...b.lines_runs} />}</Tile>
-            <Tile span={4} title="Top wicket-takers" note={N.topNote("wickets")}>{sq.some((x) => x.wickets > 0) ? <TopList rows={[...sq].filter((x) => x.wickets > 0).sort((x, y) => y.wickets - x.wickets).slice(0, 5)} value="wickets" gold /> : <Missing why="No wickets yet." />}
-              {sq.some((x) => x.wickets > 0) && b.lines_wickets && <Explain {...b.lines_wickets} />}</Tile>
-            <Tile span={4} title="How you win" note={N.howWinNote(b.how_you_win?.second.word ?? "chasing")}>{b.how_you_win ? <>
-              {([["Batting first", b.how_you_win.first], [b.how_you_win.second.word.replace(/^./, (x) => x.toUpperCase()), b.how_you_win.second]] as const).map(([k, x]) => (
-                <div className="hw" key={k}><span>{k}</span><b>{x.pct}</b><div className="bar"><i style={{ width: `${x.decided ? (x.won / x.decided) * 100 : 0}%` }} /></div><small>won {x.won} of {x.decided}</small></div>))}
-              {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}
-              {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>
+            <Tile span={12} title="Top run-scorers and wicket-takers" right="the honours board" note={N.honoursNote(b.honours)}>{b.honours ? <><HonoursBoard h={b.honours} />{honoursKey(b.honours)}
+              {b.honours.tell && <div className="plain">{b.honours.tell}</div>}<Explain {...b.honours} /></> : <Missing why={b.missing.honours ?? "No games yet."} />}</Tile>
             <Tile span={12} title={`Squad · everyone who has played for ${d.team} in ${(b.sections?.length ?? 1) > 1 ? `${bn.charAt(0).toLowerCase()}${bn.slice(1)}` : b.section} ${b.season}`} note={N.squadNote()}>
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games{(b.sections?.length ?? 0) > 1 ? " of any of them" : ""}.</div></Tile>
@@ -256,6 +250,11 @@ export function MyTeam() {
             <div className="note">Starters: who played in the latest series here. The number is their rating out of 20 here (the average of their attributes; – means
               not enough cricket here yet); the small marks are their last three series, newest first. Waiting: {d.depth.pool ?? "the best eligible players"}, and how much
               better than your weakest in the role they are after the conversion (green: 10% or more).</div></Tile>}
+          {sq.length > 0 && <Tile span={6} title="How you win" note={N.howWinNote(b.how_you_win?.second.word ?? "chasing")}>{b.how_you_win ? <>
+              {([["Batting first", b.how_you_win.first], [b.how_you_win.second.word.replace(/^./, (x) => x.toUpperCase()), b.how_you_win.second]] as const).map(([k, x]) => (
+                <div className="hw" key={k}><span>{k}</span><b>{x.pct}</b><div className="bar"><i style={{ width: `${x.decided ? (x.won / x.decided) * 100 : 0}%` }} /></div><small>won {x.won} of {x.decided}</small></div>))}
+              {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}
+              {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>}
           <Tile span={6} title={`📰 ${d.team} headlines`} note={N.headlinesNote(d.team)}>{b.headlines?.length ? <ul className="dots">{b.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>
             : <div className="note">Nothing big in your recent games.</div>}</Tile>
           <Tile span={6} title="Milestones and records in sight" note={N.milestonesNote()}>{b.milestones?.length ? <table className="c"><tbody>{b.milestones.map((r) => (
@@ -300,7 +299,7 @@ export function MyTeam() {
           <Cut rows={d.history} part={[16, 12]}>{(rows) => <table className="c"><thead><tr><th>Season</th><th className="lead">Competition</th><th className="r">Record</th><th className="r">Win %</th><th>Finished</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.season + r.section}><td><span className="tn dimn">{r.season}</span></td><td className="lead"><Name p={r.section} px={20} /></td>
-                <td className="r"><span className="tn">{r.won}–{r.lost}{r.drawn ? `–${r.drawn}` : ""}</span></td>
+                <td className="r"><span className="tn">{wdl(r.won, r.drawn, r.lost)}</span></td>
                 <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><WordIn v={r.finish || "–"} all={finishes} /></td></tr>))}</tbody></table>}</Cut>
         </Tile>}
         <Tile span={d.history?.length || wk("history") ? 6 : 12} title="📝 Your match notes" note={N.notesNote()}>

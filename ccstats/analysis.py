@@ -545,7 +545,7 @@ def nrr_innings(career, ids) -> pd.DataFrame:
 
 TEAM_TABLE_COLUMNS = ["team", "played", "won", "lost", "drawn", "tied", "win_pct", "rpw_for", "rpw_against", "rr_for",
                       "rr_against", "nrr", "first_innings_avg", "wkts_per_match", "conceded", "bowled", "taken",
-                      "fielded"]
+                      "fielded", "lost_wkts", "faced", "first_n"]      # (what each figure is out of, so several competitions add up fairly: teamlook.against)
 
 
 def team_table(career, ids, venue: str = "all") -> pd.DataFrame:
@@ -610,7 +610,7 @@ def team_table(career, ids, venue: str = "all") -> pd.DataFrame:
             first_innings_avg=np.float64(get(fm, team, "sum")) / fn if fn else np.nan,
             wkts_per_match=np.int64(ww) / n,
             # what the bowling figures are made from (for "how it's worked out")
-            conceded=wr, bowled=wb, taken=ww, fielded=int(nw.get(team, 0))))
+            conceded=wr, bowled=wb, taken=ww, fielded=int(nw.get(team, 0)), lost_wkts=bw_, faced=bb, first_n=fn))
     return pd.DataFrame(rows, columns=TEAM_TABLE_COLUMNS)
 
 

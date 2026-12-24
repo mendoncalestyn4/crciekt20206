@@ -2,7 +2,7 @@
 // explanation of what the box shows, every column and number, with this page's own numbers. Each note is written once
 // for its kind of box and filled from the same answer the box draws (never a number the box doesn't show).
 import type { ReactNode } from "react";
-import type { MyTeam, Result } from "../api";
+import type { HonoursT, MyTeam, Result } from "../api";
 import { poss } from "./common";
 import { seriesPlaces } from "../kit/teamcharts";
 import { LUCK } from "./round9";
@@ -28,8 +28,8 @@ export function ratingNote(d: MyTeam): ReactNode {
     <P>One box for each competition {d.team} play this season (the most games first). The big number is the record in it
       this season (won–lost), counting the same April-to-March season as the Season box, so the boxes add up to it.</P>
     <P><b>Elo</b> is the team rating: every team starts at 1500; after each match the winner takes points from the loser,
-      more for beating a stronger side (20 points at stake in a normal match, 32 in a knockout), and a draw or tie moves
-      both towards each other, so the average stays 1500. ▲▼ is how much it moved over the last 5 games; the rank is
+      more for beating a stronger side and for a big win (20 points at stake in a normal match, 32 in a knockout; up to twice that for a win by
+      an innings, about half for a scrape), and a draw or tie moves both towards each other, so the average stays 1500. ▲▼ is how much it moved over the last 5 games; the rank is
       among every team rated in that competition{t ? <> (here {t.section}: Elo {t.elo == null ? "–" : rnd(t.elo)}
       {t.rank ? <>, {t.rank} of {t.teams}</> : null})</> : null}. The line under the box says where you are in the table.</P>
   </>;
@@ -143,10 +143,15 @@ export function venuesNote(d: MyTeam): ReactNode {
   if (!v) return null;
   const s = (r: { won: number; lost: number; played: number }) => `${r.won} won, ${r.lost} lost of ${r.played}`;
   return <>
-    <P>This season's record at home ({s(v.home)}), away ({s(v.away)}) and on neutral grounds ({s(v.neutral)}), as each
-      scorecard gives the ground.</P>
-    <P>Below: each host, with every result there in order.</P>
+    <P>Home on the left ({s(v.home)}), away on the right ({s(v.away)}), a row for each competition. Every block is a match of this season, with the other side's badge: green won, red lost, grey drawn, tied or no
+      result. The wins stand nearest the middle, so the further the green reaches the better the side is there. Click one for the match.</P>
+    <P>The percentage is of the matches won, lost or drawn. On neutral grounds: {s(v.neutral)}.</P>
   </>;
+}
+
+export function hostsNote(d: MyTeam): ReactNode {
+  return <P>Each host, with every result of this season there in order: green won, red lost, grey drawn, tied or no result; the longer the bar, the more matches. The scorecards don't name the ground, so it goes
+    by the home side{d.venues?.nation ? "'s country" : ""}.</P>;
 }
 
 export function seriesListNote(): ReactNode {
@@ -170,12 +175,12 @@ export function winnersNote(d: MyTeam): ReactNode {
   const w = d.winners;
   if (!w) return null;
   return <P>Who won {poss(d.team)} matches this season: each player named player of the match in a win ({plural(w.wins, "win")}
-    {w.others ? <>, {w.others} of them by someone not listed</> : null}), with the matches they won and what they did in them.</P>;
+    {w.others ? <>, {w.others} of them by someone not listed</> : null}), each cup one of those matches, with who it was against and what they did. Click one for the match. Every one of them is listed under the cabinet.</P>;
 }
 
 export function rankNote(d: MyTeam): ReactNode {
-  return <P>Where {d.team} stand in each competition's team ratings (Elo) right now: each bar is every team rated in that
-    competition, best on the left, and the dot is {poss(d.team)} place. Elo is explained in the competition boxes at the top.</P>;
+  return <P>A ladder for each competition's team ratings (Elo) right now: the best side on the top step, the steps as far apart as the ratings are, {d.team} in gold. Above it, how many points to the next side up
+    and the next one down. The ratings never mix formats, so each has its own ladder. Elo is explained in the competition boxes at the top.</P>;
 }
 
 export function soFarNote(section: string, season: string): ReactNode {
@@ -191,14 +196,15 @@ export function soFarNote(section: string, season: string): ReactNode {
 
 export function starsNote(): ReactNode {
   return <P>Your top three run-scorers (runs and average: runs per time out) and wicket-takers (wickets and economy: runs
-    per over) in this competition this season. ▲ their last 3 innings average a quarter more than their season average, ▼
-    a quarter less. "Worth a look": a top-seven batter out for under 10 in 3 innings or more in a row, or a player left
+    per over) in this competition this season. ▲ hot: their last five innings this season are in the best tenth of what their own earlier innings here give; ▼
+    cold: in the worst tenth. "Worth a look": a top-seven batter out for under 10 in 3 innings or more in a row, or a player left
     out of your last 3 XIs whose runs or wickets per game would stand out.</P>;
 }
 
-export function topNote(what: "runs" | "wickets"): ReactNode {
-  return <P>The top five {what === "runs" ? "run-scorers" : "wicket-takers"} for you in this competition this season, with
-    their {what}.</P>;
+export function honoursNote(h: HonoursT | null | undefined): ReactNode {
+  if (!h) return null;
+  return <><P>{h.is_}</P><P>Under each name the average{h.white ? ", the strike rate or economy" : ""} and how many {h.star[1]} or {h.haul[1]}. In gold {h.gold_bat} or {h.gold_bowl}; in blue {h.blue_bat} or three wickets.</P>
+    {h.best ? <P>{h.best_label ?? "Top"}: {h.best}.</P> : null}</>;
 }
 
 export function howWinNote(word: string): ReactNode {
@@ -208,8 +214,8 @@ export function howWinNote(word: string): ReactNode {
 
 export function squadNote(): ReactNode {
   return <P>Everyone who has played for you in this competition this season. Mat: matches; Runs; Avg: runs per time out;
-    SR: runs per 100 balls; Wkts: wickets; Econ: runs per over; their last 5 scores, oldest first; Form: ▲ the last 3
-    innings average a quarter more than their season average, ▼ a quarter less. Greyed out: not in the last 3 games.</P>;
+    SR: runs per 100 balls; Wkts: wickets; Econ: runs per over; their last 5 scores, oldest first; Form: ▲ hot, those
+    scores are in the best tenth of what their own earlier innings here give, ▼ cold, in the worst tenth (a bowler by wickets). Greyed out: not in the last 3 games.</P>;
 }
 
 export function depthNote(section: string): ReactNode {
@@ -257,7 +263,7 @@ export function trophiesNote(d: MyTeam): ReactNode {
 export function historyNote(d: MyTeam): ReactNode {
   const h = d.history ?? [];
   return <P>Every season of every competition {d.team} have played, newest first ({plural(h.length, "season")} here): the
-    record (won–lost, and drawn when there were draws), win % (wins out of decided games) and where they finished: 🏆 for
+    record (won–lost, or won–drawn–lost when there were draws), win % (wins out of decided games) and where they finished: 🏆 for
     a title, the knockout stage they went out in, or their place in the table.</P>;
 }
 

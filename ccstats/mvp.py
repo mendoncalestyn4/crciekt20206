@@ -2,10 +2,8 @@
 
 Two ways to count, both from the scorecards:
 
-* Impact points (every format): the match impact used on the Player stories page.  Runs, plus in white-ball cricket
-  half the runs above (or below) what the section's strike rate would have made off the same balls; each wicket worth
-  the section's runs per wicket, plus in white-ball cricket the runs kept below the section's economy; a catch or
-  stumping a quarter of a wicket.  The averages are the whole section's, so seasons compare.
+* Impact points (every format): the match impact used on the Player stories page, the site's one points rule
+  (points.py).  The usual pace is the whole competition's, so seasons compare.
 * IPL MVP points (T20 and The Hundred, whose scorecards print dot balls): 3.5 a wicket, 1 a dot ball, 2.5 a four,
   3.5 a six, 2.5 a catch and 2.5 a stumping, as the IPL counts them.
 
@@ -35,7 +33,6 @@ def season_mvp(career, section: str, season: str, how: str = "impact") -> pd.Dat
     turns up for two teams in one season is two players (the game prints both the same way; see the Data check
     page), so each team's is counted on its own."""
     m = career.matches
-    sec_ids = m[m.section == section].match_id
     ids = m[(m.section == section) & (m.season == season)].match_id
     if ids.empty:
         return pd.DataFrame(columns=MVP_COLUMNS)
@@ -56,10 +53,8 @@ def season_mvp(career, section: str, season: str, how: str = "impact") -> pd.Dat
         d["fielding"] = d.caught * p["catch"] + d.stumped * p["stumping"]
     else:
         from .playerdeep import match_impact
-        imp = match_impact(career, sec_ids)  # the section's averages
-        imp = imp[imp.match_id.isin(ids)].groupby(["player", "team"])[["bat", "bowl", "field"]].sum()
-        d = played.join(imp, how="left").fillna(0).rename(columns={"bat": "batting", "bowl": "bowling",
-                                                                  "field": "fielding"})
+        imp = match_impact(career, ids).groupby(["player", "team"])[["bat", "bowl"]].sum()
+        d = played.join(imp, how="left").fillna(0).rename(columns={"bat": "batting", "bowl": "bowling"}).assign(fielding=0.0)
     d["points"] = d.batting + d.bowling + d.fielding
     d["per_match"] = d.points / d.matches.replace(0, np.nan)
     d = d.reset_index()[MVP_COLUMNS]

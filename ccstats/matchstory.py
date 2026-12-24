@@ -129,6 +129,42 @@ def _margin(r) -> tuple[str, str]:
     return "", ""
 
 
+def _how(k: dict, match_id: str, bat: dict | None, bowl: dict | None) -> tuple[bool, bool, bool]:
+    """(more by the bat than the ball, both, batted twice): what a player's match is told by."""
+    inn = k["inn"].get(match_id, ())                                      # (innings_no, team, runs, wickets, balls)
+    per_wicket = sum(x[2] for x in inn) / max(sum(x[3] for x in inn), 1)  # a wicket is worth this many runs here
+    by_bat = (bat["runs"] if bat else 0) >= (bowl["wickets"] * per_wicket if bowl else 0)
+    return by_bat, bool(bat and bowl and bat["runs"] >= 30 and bowl["wickets"] >= 2), bool(bat and bat["innings"] > 1)
+
+
+def pom_did(career, match_id: str) -> str:
+    """What the player of the match did (`did`); '' when there's no player of the match, or the scorecards can't place them."""
+    p = _lines(career)["meta"][match_id].player_of_match
+    return did(career, match_id, p) if p else ""
+
+
+def did(career, match_id: str, player: str, job: str = "") -> str:
+    """What a player did in a match, as short as it goes: "90 and 161", "72*", "4 for 28", or "64 and 3 for 41" ("23 & 95*, 8 for 129") when it was
+    both. `job` ("bat", "bowl"): what they're in the side for, said first and alone unless the other half was really something."""
+    k = _lines(career)
+    f = figures(career, match_id, player)
+    bat, bowl = f["bat"], f["bowl"]
+    if bat is None and bowl is None:
+        return ""
+    by_bat, both, twice = _how(k, match_id, bat, bowl)
+    runs, wkts = (bat["text"].replace(" & ", " and ") if bat else ""), (f"{bowl['wickets']} for {bowl['runs']}" if bowl else "")
+    if job in ("bat", "bowl"):                  # (a bowler's fifty, or a batter's three wickets: whatfor.py's marks)
+        from .stats import KIND
+        from .whatfor import BIG, HAUL
+        kind = KIND.get(k["meta"][match_id].format, "one")
+        both = bool(bat and bowl) and (bowl["wickets"] >= HAUL[kind] if job == "bat" else bat["runs"] >= BIG[kind])
+        if not both:
+            return (runs or wkts) if job == "bat" else (wkts or runs)
+    if both:                                    # "75 and 6 for 29"; after two innings "23 & 95*, 8 for 129"
+        return f"{bat['text']}, {wkts}" if twice else f"{runs} and {wkts}"
+    return runs if by_bat and bat else wkts or runs
+
+
 def pom_headline(career, match_id: str) -> str:
     """A headline about the player of the match: what they did and what it meant. '' when there's no player of the
     match."""
@@ -143,10 +179,7 @@ def pom_headline(career, match_id: str) -> str:
     if not t or (bat is None and bowl is None):            # the scorecards can't place them: say just that much
         return f"{p} is player of the match" + (f" as {r.winner} win" if r.winner else "")
     inn = sorted(k["inn"].get(match_id, ()), key=lambda x: x[0])      # (innings_no, team, runs, wickets, balls)
-    per_wicket = sum(x[2] for x in inn) / max(sum(x[3] for x in inn), 1)  # a wicket is worth this many runs here
-    by_bat = (bat["runs"] if bat else 0) >= (bowl["wickets"] * per_wicket if bowl else 0)
-    allround = bool(bat and bowl and bat["runs"] >= 30 and bowl["wickets"] >= 2)
-    twice = bool(bat and bat["innings"] > 1)
+    by_bat, allround, twice = _how(k, match_id, bat, bowl)
     if allround and twice:
         who = f"{p} does it all: {bat['text'].replace(' & ', ' and ')} with the bat, {bowl['wickets']} for {bowl['runs']} with the ball,"
     elif allround:

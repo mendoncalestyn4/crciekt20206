@@ -10,7 +10,7 @@ from ccstats.loader import Career
 from server import playerpage as PP
 from serverkit import FIXTURES
 
-BAT = ["form", "compare", "runs_from", "seasons", "how_out", "danger", "funnel", "positions", "came_in", "nemesis", "against"]
+BAT = ["form", "compare", "runs_from", "seasons", "how_out", "danger", "funnel", "positions", "came_in", "nemesis", "against", "convert", "splits"]
 BOWL = ["form", "seasons", "how_wickets", "quality", "bunnies"]
 
 
@@ -32,7 +32,7 @@ def _check(part, where):
 
 def test_every_player_page_chart_has_its_three_lines(career):
     names = sorted(set(career.batting.player) | set(career.bowling.player))
-    seen = 0
+    seen, told = 0, set()
     for p in names[::4]:
         d = PP.page(career, p)
         if d["card"] and len(d["card"]["last10"]) > 1:
@@ -54,10 +54,14 @@ def test_every_player_page_chart_has_its_three_lines(career):
                 seen += 1
         for s in (w["splits"]["rows"] if w else []):
             _check(s, (p, "bowling split", s["title"]))
-        for k in ("impact", "rank"):
-            if st and st.get(k):
-                _check(st[k], (p, "story", k))
-    assert seen >= 50
+        look = (st or {}).get("look") or {}
+        for k, x in dict(impact=(st or {}).get("impact"), **{k: look.get(k) for k in ("rank", "acts", "five")}).items():
+            if x:
+                _check(x, (p, "story", k))
+                told.add(k)
+        if b and b["convert"] and b["convert"]["finish"]:
+            _check(b["convert"]["finish"], (p, "who finishes the job"))
+    assert seen >= 50 and told >= {"impact", "rank", "five"}
 
 
 def test_whos_best_on_the_player_page_counted_again_from_the_scorecards(career):

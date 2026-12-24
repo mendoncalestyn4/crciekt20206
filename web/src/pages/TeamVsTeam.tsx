@@ -5,13 +5,14 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type TvtPage, remember } from "../api";
 import { Explain, FormatTicks, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
-import { BatFirstSides } from "../kit/season";
-import { Grid, TeamBars, TwoScatter, WhoIsBetter } from "../kit/teams";
+import { WhoIsBetter } from "../kit/teams";
+import { AddedUp, BestWorst, Duels, TossRows, TwoBoards } from "../kit/versuslook";
 import { dayY, NO_MATCHES } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { poss } from "../notes/common";
+import * as NV from "../notes/versus";
 import { TEAM_PAGES } from "./Teams";
 import { TOP } from "../kit/sizes";
 
@@ -95,26 +96,18 @@ export function TeamVsTeam() {
                 : <button className="btn quiet" style={{ marginTop: 10 }} onClick={() => setAll(true)}>All {b.meetings.rows.length} meetings</button>)}</>}
           </Tile>
           {b.bat_first ? b.bat_first.sides.map((x, i) => (
-            <Tile key={x.team} span={6} title={`${x.team}: batting first or ${x.multi ? "batting second" : "chasing"}`} className={i === 0 ? "tvA" : "tvB"}>
-              <BatFirstSides bf={x} who={x.team} />
-              {i === 0 ? <div className="note">Games shortened by rain are left out of the totals.</div> : null}
-              <Explain {...three(b.bat_first!)} /></Tile>))
-            : <Tile span={12} title="Batting first or chasing"><Missing why={m.bat_first} /></Tile>}
+            <Tile key={x.team} span={6} title={`${x.team}: bat or bowl?`} right={x.rows.length > 1 ? "format by format" : undefined} className={i === 0 ? "tvA" : "tvB"} note={x.rows.length ? NV.toss(x) : undefined}>
+              {x.rows.length ? <><TossRows t={x} /><div className="plain">{x.tell}</div><Explain {...three(x)} /></> : <div className="plain">No games decided here yet.</div>}</Tile>))
+            : <Tile span={12} title="Bat or bowl?"><Missing why={m.bat_first} /></Tile>}
           <div className="part"><span className="tl2">Player by player</span></div>
-          {([["bat_dots", "Batters: runs v balls faced"], ["bowl_dots", "Bowlers: wickets v balls bowled"]] as const).map(([k, title]) => {
-            const s = b[k];
-            return <Tile key={k} span={6} title={title} note={s ? <><p>{s.is_} {s.shows}</p>
-                <ul className="dots">{s.keys.map((x, i) => <li key={x}>{i === 0 ? `${x.replace(/\.$/, "")} (${s.line}).` : x}</li>)}</ul><p>{s.for_}</p></> : undefined}>
-              {s ? <><TwoScatter points={s.points} a={p.a} slope={s.slope} x={s.x} y={s.y} />
-                <Explain {...three(s)} /></>
-                : <Missing why={m[k]} />}</Tile>;
-          })}
-          {([["above", "Every batter: runs above average"], ["saved", "Every bowler: runs saved"]] as const).map(([k, title]) => {
-            const s = b[k];
-            return <Tile key={k} span={6} title={title}>
-              {s ? <><TeamBars rows={s.rows} a={p.a} /><Explain {...three(s)} /></> : <Missing why={m[k]} />}</Tile>;
-          })}
-          <Tile span={12} title="Top performers side by side">{b.top ? <Grid t={b.top} keep={keep} /> : <Missing why={m.top} />}</Tile>
+          {b.duels && (b.duels.bat.length > 0 || b.duels.ball.length > 0) ? <>
+            <Tile span={12} title="Bat against bat, ball against ball" right={`${p.a} v ${p.b}`} note={NV.duels(b.duels)}><Duels d={b.duels} a={p.a} b={p.b} /><div className="plain">{b.duels.duel.tell}</div><Explain {...three(b.duels.duel)} /></Tile>
+            <Tile span={12} title="The two honours boards" right={`${p.a} v ${p.b}`} note={NV.boards(b.duels)}><TwoBoards d={b.duels} a={p.a} b={p.b} /><Explain {...three(b.duels.boards)} /></Tile></>
+            : <Tile span={12} title="Bat against bat, ball against ball">{m.duels ? <Missing why={m.duels} /> : <div className="plain">Nobody has batted or bowled here yet.</div>}</Tile>}
+          {b.added?.together.length ? <>
+            <Tile span={12} title="The best and the worst, with bat and ball" right={`${p.a} v ${p.b}`} note={NV.best(p.ticked.length > 1)}><BestWorst d={b.added} a={p.a} /><div className="plain">{b.added.best.tell}</div><Explain {...three(b.added.best)} /></Tile>
+            <Tile span={12} title="Bat and ball added up" right={`${b.added.together.length} players`} note={NV.sum(b.added, p.ticked.length > 1)}><AddedUp d={b.added} a={p.a} b={p.b} />{b.added.sum.tell && <div className="plain">{b.added.sum.tell}</div>}<Explain {...three(b.added.sum)} /></Tile></>
+            : m.added ? <Tile span={12} title="The best and the worst, with bat and ball"><Missing why={m.added} /></Tile> : null}
         </>}
       </div>
     </>

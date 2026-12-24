@@ -91,12 +91,12 @@ def story(career, r) -> str:
         return f"{word}."
     bat = career.batting[(career.batting.match_id == r.match_id) & career.batting.did_bat & (career.batting.team == r.winner)]
     bowl = career.bowling[(career.bowling.match_id == r.match_id) & (career.bowling.team == r.winner)]
-    inn = career.innings[career.innings.match_id == r.match_id]
-    rpw = inn.runs.sum() / max(inn.wickets.sum(), 1)
+    from .points import by_match
     best_b = bat.sort_values("runs", ascending=False).head(1)
     w = bowl.groupby("player")[["wickets", "runs"]].sum().sort_values(["wickets", "runs"], ascending=[False, True]).head(1)
-    bat_pts = float(best_b.runs.iloc[0]) if len(best_b) else 0
-    bowl_pts = float(w.wickets.iloc[0]) * rpw if len(w) else 0
+    pts = by_match(career, [r.match_id]).set_index(["team", "player"])           # (which of the two did more: points.py)
+    bat_pts = float(pts.bat.get((r.winner, best_b.player.iloc[0]), 0)) if len(best_b) else 0
+    bowl_pts = float(pts.bowl.get((r.winner, w.index[0]), 0)) if len(w) else 0
     if pd.notna(r.margin_wickets):
         how = f"chased it down with {int(r.margin_wickets)} wicket{'s' if r.margin_wickets != 1 else ''} left"
     elif pd.notna(r.margin_runs):

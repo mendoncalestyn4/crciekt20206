@@ -76,14 +76,22 @@ export type Calendar = { year: number; start: string; end: string; results: Resu
   months: (Record_ & { year: number; month: number; names: string[]; extra: Result[] })[];
   formats: { section: string; kind: "multi" | "one" | "t20" }[]; streaks: Run[]; lines?: Three; record_lines?: Three; runs_lines?: Three };
 export type Venues = { home: Record_; away: Record_; neutral: Record_; nation: boolean;
-  hosts: (Record_ & { host: string; venue: "home" | "away" | "neutral"; outcomes: Outcome[] })[]; lines?: Three };
+  hosts: (Record_ & { host: string; venue: "home" | "away" | "neutral"; outcomes: Outcome[] })[]; lines?: Three; /** the same for the list of hosts */ host_lines?: Three; /** few enough at each host to draw every result */ each: boolean;
+  /** competition by competition (18C); each match only when there are few enough to draw one by one */
+  rows: ({ section: string } & Record<"home" | "away" | "neutral", Record_ & { matches: { id: string; opp: string; outcome: Outcome; date: string; result: string }[] }>)[] };
+/** The team talk (41D): their batters and bowlers in form, their stands against every team's, and what to do about it. */
+export type TeamTalkT = { batters: { player: string; runs: number; said: string; note: string }[]; bowlers: { player: string; wickets: number; said: string; note: string }[];
+  stands: { wicket: number; value: number; said: string; note: string }[]; worst: number | null; so: { k: "bat" | "bowl" | "stand"; text: string }[]; tell: string } & Three;
+/** The six best with their last five innings (21E): [runs or wickets, not out, 2 gold / 1 blue / 0]. */
+export type HonoursT = { bat: HonoursRow[]; bowl: HonoursRow[]; star: [string, string]; haul: [string, string]; fast: boolean; white: boolean; gold_bat: string; blue_bat: string; gold_bowl: string; tell: string } & Three;
+export type HonoursRow = { player: string; runs?: number; wickets?: number; innings: number; average: number | null; rate: number | null; big: number; last: [number, boolean, 0 | 1 | 2][] };
 export type Strength = { id: string; date: string; section: string; opp: string; outcome: Outcome; me: number; them: number; gap: number };
 export type Brief = { score: number; opp: string; date: string; result: string } | null;
 export type BatFirst = { first: { played: number; won: number; lost: number }; chase: { played: number; won: number; lost: number };
   multi: boolean; avg_set?: number | null; lowest_defended?: Brief; highest_lost?: Brief; highest_chased?: Brief; lowest_missed?: Brief };
 export type Scores = Record_ & { avg_made: number | null; avg_conceded: number | null; shows?: string; for_?: string; lines?: Three };
-export type Winners = { players: { player: string; matches: { id: string; date: string; section: string; opp: string; headline: string }[] }[];
-  wins: number; others: number; shows?: string; for_?: string; line?: string; lines?: Three };
+export type Winners = { players: { player: string; matches: { id: string; date: string; section: string; opp: string; headline: string; /** "90 and 161", "4 for 28" */ did?: string }[] }[];
+  wins: number; others: number; /** the dates need their year (more than one season) */ years?: boolean; shows?: string; for_?: string; line?: string; lines?: Three };
 export type BatRow = { player: string; position: number; did_bat: boolean; how_out: string; dismissal: string; runs: number;
   balls: number; fours: number; sixes: number; out: boolean };
 export type BowlRow = { player: string; balls: number; maidens: number | null; runs: number; wickets: number; dots: number | null };
@@ -157,7 +165,7 @@ export type Finder = { section: string; ticked: string[]; name: string; team: st
 export type BestGame = { id: string; rating: number; rank: number; of: number; home: string; away: string; date: string;
   section: string; event: string; name: string; result: string; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number };
 export type BestGames = { section: string; team: string; rows: BestGame[] };
-export type Excitement = { rating: number; rank: number; of: number; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; whys?: string[]; usual?: number; lines?: Three };
+export type Excitement = { rating: number; rank: number; of: number; why: string; start?: number; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; whys?: string[]; usual?: number; lines?: Three };
 /** `v`: the tug of war's number (the win chance of the side batting first; over several days a draw counts half) */
 export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string; v?: number | null; at?: string };
 /** one stretch of the match one side won (ccstats/chapters.py): from point `a` to point `b`; `{t}` in the title is `team`, `{x}` the side batting */
@@ -205,7 +213,7 @@ export type SelectionPage = { team: string; rules: string; recall_line?: string;
 export type Advice = { player: string; role: string; why: string; verdict: string; elsewhere?: string; own: { bat: string; bowl: string; raw_bat: string; raw_bowl: string }; picks: Pick[] };
 export type ReportCard = { series: string; label: string; format: string; among: string; section: string; start: string; end: string; players: MarkRow[];
   earlier: { label: string; series: string; format: string; top: { player: string; mark: number }[] }[]; advice: Advice[] };
-export type BannerTile = Banner & { position: [string, string, number, number] | null };
+export type BannerTile = Banner & { position: [string, string, number, number] | null; /** every side rated there, the best first */ ladder: { team: string; elo: number }[] };
 export type SeriesItem = { key: string; opp: string; event: string; section: string; start: string; end: string; won: number; lost: number;
   other: number; played: number; tournament: boolean; /** matches still to come */ left?: number };
 export type SectionBlock = {
@@ -219,7 +227,7 @@ export type SectionBlock = {
   projections?: { season: string; left: string; note: string; rows: { player: string; what: string; so_far: number; matches: number; left: number; projected: number;
     record: number; holder: string; beats: boolean; section?: string }[] } | null;
   era?: { text: string; link: string } | null;
-  lines_runs?: Three | null; lines_wickets?: Three | null;
+  honours?: HonoursT | null;
   how_you_win: { first: { pct: string; won: number; decided: number }; second: { word: string; pct: string; won: number; decided: number }; extra: string;
     /** the winning recipe's top ingredient (round 8, idea 14) */
     recipe?: string } | null;
@@ -280,6 +288,36 @@ export type PlayersLanding = {
   squads: { team: string; section: string; season: string;
     players: { player: string; job?: Job; games: number; runs: number; average: number | null; wickets: number; economy: number | null; bowled?: boolean; parts?: Parts }[] }[];
 };
+/** Shares of the runs, in points of 100. */
+export type Mix = { four: number; six: number; run: number };
+export type SeasonRow = { season: string; innings: number; runs: number; outs: number; average: number | null; usual: number | null; stars: number; hundreds: number; fifties: number };
+/** How they've been out, each way beside the usual (23A); `state`: more or less than luck would give. */
+export type WaysOutT = { rows: { way: string; n: number; share: number; usual: number | null; state: "more" | "less" | "bit_more" | "bit_less" | "same" }[]; n: number; tell: string } & Lines;
+/** Four questions about every innings (25E), and who finishes the job (25H). */
+export type ConvertT = { rows: { ask: string; what: string; t20: string; least: number | null; could: number; did: number; share: number | null; usual: number | null }[];
+  finish: ({ rows: { place: number; player: string; team: string; chances: number; done: number; share: number; usual: number; me: boolean }[]; of: number; least: number;
+    start: string; end: string; usual: number; single: boolean; mine: { chances: number; done: number } | null } & Lines) | null } & Lines;
+/** A split whose two halves are set against each other (26D): `pair` the two, `ahead` the one with the better average. */
+export type MatchUp = Split & { by: "first" | "venue" | "strength" | "outcome"; pair: [string, string]; ahead: string | null; is_?: string; best?: string; best_label?: string };
+export type PlaceYear = { season: string; usual: number; dots: { position: number; innings: number; runs: number; outs: number; average: number | null; usual: number | null }[] };
+/** The four scoreboards (28E): coming in with the side in trouble, behind, ahead, on top; `means`: what that is in each competition. */
+export type WalkInT = { boards: ({ name: string; n: number; average: number | null; usual: number | null; least: number | null; at: string; stars: number; runs: number; outs: number;
+    best: { score: string; at: string; opp: string; id: string }; means: { section: string; words: string }[] } | null)[];
+  opening: { n: number; runs: number; outs: number; average: number | null; usual: number | null; least: number | null } | null; unknown: number; stars: string; tell: string } & Lines;
+/** What each match was worth, told three ways (30E, 30F, 30G): `rows` season by season, `several`: as % of the usual match in the same formats. */
+export type StoryLookT = { rows: { season: string; matches: number; won: number; value: number; usual: number; place: number | null; of: number }[]; several: boolean; unit: string; usual: number;
+  average: number; matches: number; who: string; here: string; usual_said: string; rank: { tell: string } & Lines;
+  acts: ({ top: number; top_said: string; tell: string; acts: { act: "arrival" | "top" | "since"; name: string; seasons: number[]; at_top: number; matches: number; value: number;
+    best: { value: number; opp: string; id: string; section: string } }[] } & Lines) | null;
+  five?: { tell: string; cards: { id: string; value: number; times: number | null; opp: string; section: string; date: string; did: string; outcome: "W" | "L" | "D"; result: string }[] } & Lines };
+/** Every opponent on its shelf (29A) by `ratio`, their average against it over their usual one. */
+export type AgainstT = { rows: { team: string; innings: number; runs: number; outs: number; average: number | null; own: number; ratio: number | null; hundreds: number; fifties: number;
+    high: number; shelf: number | null }[]; shelves: { name: string; says: string }[]; own: number; few: number; single: boolean; tell: string } & Lines;
+/** The bowler's plan (23D): three stages of an innings, and the way that works on them more than on others. */
+export type PlanT = { cards: { name: string; span: string; reached: number; out: number; past: number | null; past_usual: number | null;
+    way: { way: string; n: number; share: number; usual: number; real: boolean } | null }[]; tell: string } & Lines;
+/** Every situation, every format (28G). */
+export type SituationsT = { rows: { section: string; cells: { name: string; n: number; average: number | null; usual: number | null; least: number | null; at: string | null }[] }[]; tell: string } & Lines;
 export type Batting = {
   kpis: { innings: number; runs: number; average: number | null; strike_rate: number | null; high_score: string; hundreds: number; fifties: number;
     outs: number; balls: number };
@@ -288,18 +326,19 @@ export type Batting = {
   stretch?: BestStretch[];
   /** dry spells (round 8, idea 22; ccstats/dryspells.py) */
   dry?: DrySpell[] | null;
-  runs_from: { fours: number; sixes: number; running: number; n4: number; n6: number; shows?: string; for_?: string; empty?: boolean } & Lines;
-  seasons: Split; how_out: Split | null;
+  /** the owner's picks of 23 December (server/playerlook.py): the ground, five ways to go, the seasons, conversion */
+  runs_from: { fours: number; sixes: number; running: number; n4: number; n6: number; empty?: boolean; tell?: string; share?: Mix; whole?: Mix; usual?: Mix | null } & Lines;
+  seasons: { rows: SeasonRow[]; star: string; tell: string } & Lines; how_out: WaysOutT | null; convert: ConvertT | null;
   danger: { key: string; dismissals: number; rows: Band[]; shows: string; for_: string } | null;
   funnel: { rows: { mark: number; pct: number | null; all_pct: number | null; highlight: boolean }[]; extra: string; shows: string; for_: string } | null;
   season_table: RecordTableT;
-  splits: { overall: number | null; stronger: string; rows: Split[] };
-  positions: { rows: Pair[]; best_position: number | null; is_?: string; best?: string; best_label?: string; best_id?: string; shows: string; for_: string;
+  splits: { overall: number | null; stronger: string; rows: MatchUp[] } & Lines;
+  positions: { best_position: number | null; is_?: string; best?: string; best_label?: string; best_id?: string; luck?: LuckMark | null; shows: string; for_: string;
     table: { position: number; innings: number; runs: number; not_outs: number; average: number | null; strike_rate: number | null;
       fifties: number; hundreds: number; high: string; all_average: number | null; edge: number | null; best: boolean; small: boolean; parts?: Parts }[];
-    /** where they batted season by season (round 8, idea 17) */
-    years?: { season: string; usual: number; dots: { position: number; innings: number }[] }[] | null } | null;
-  came_in: Split & { press: number; overall?: number | null; rescue: { at: string; score: string; balls: number; against: string; date: string }[] };
+    /** where they batted season by season, and how it went (27B): `few`, fewer innings than this drawn grey */
+    years: PlaceYear[]; few: number } | null;
+  came_in: WalkInT & { press: number; press_least: number; rescue: { at: string; score: string; balls: number; against: string; date: string; id: string; section: string }[] };
   consistency: { bar: number; past_bar_pct: number | null; single_figures_pct: number | null; golden_ducks: number; conversion_pct: number | null };
   nemesis: Duels | null; streaks: { streak: string; longest: number; current: number }[];
   chasing: { won_innings: number; won_average: number | null; lost_innings: number; lost_average: number | null; not_out_in_wins: number;
@@ -307,9 +346,9 @@ export type Batting = {
   /** strike rotation (round 8, idea 4): runs per 100 balls that weren't fours or sixes, against the usual at their position */
   rotation?: { value: number | null; balls: number; runs: number; enough: boolean; min: number; position: number | null;
     usual: number | null; shows: string } | null;
-  against: Split;
+  against: AgainstT;
   /** formats ticked together: the parts shown one block per format (server/playerpage.py _several) */
-  each?: Partial<{ [K in "positions" | "danger" | "funnel" | "came_in" | "consistency" | "streaks"]: Each<NonNullable<Batting[K]>>[] }>;
+  each?: Partial<{ [K in "danger" | "funnel" | "consistency" | "streaks"]: Each<NonNullable<Batting[K]>>[] }>;
 };
 /** One format's own block of a part, when several formats are ticked together. */
 export type Each<X> = { section: string; data: X | null; missing?: string };
@@ -326,18 +365,18 @@ export type Bowling = {
 };
 export type Story = {
   impact: { rows: { label: string; value: number; won: boolean; note: string; id?: string }[]; shows: string; for_: string } | null;
-  rank: { rows: { season: string; runs_rank: number | null; runs_of: number | null; wickets_rank: number | null; wickets_of: number | null }[]; shows: string; for_: string; empty?: boolean } & Lines | null;
+  look?: StoryLookT | null;
   milestones: { unit: string; rows: { milestone: string; took: string; fastest: string; date: string }[] };
   badges: { badge: string; detail: string; id: string; date: string }[];
   firsts: { date: string; what: string; detail: string; id: string; against: string }[];
   fires: { rows: { label: string; times: number; when: string; other: string }[]; none: string };
   quirks: string[];
   compare: { seasons: string[]; per: Record<string, Record<string, { v: number | null; text: string; better: "high" | "low" | null }>> } | null;
-  each?: Partial<{ [K in "rank" | "compare" | "milestones" | "fires"]: Each<NonNullable<Story[K]>>[] }>;
+  each?: Partial<{ [K in "compare" | "milestones" | "fires"]: Each<NonNullable<Story[K]>>[] }>;
 };
 export type Bounce = { shown: boolean; poor: number; followed: number; after: string; usual: string; after_avg: number | null;
   usual_avg: number | null; line: string };
-/** His record with the filters ticked: any series and opponents (your request of 1 December). */
+/** Their record with the filters ticked: any series and opponents (your request of 1 December). */
 export type PlayerFiltered = { player: string; series: string[]; opponents: string[]; matches: number; said: string; none?: string;
   batting?: GridT | null; bowling?: GridT | null; by_series?: GridT; by_opponent?: GridT; games?: GridT };
 export type PlayerPage = {
@@ -431,24 +470,41 @@ export type TeamChoice = { section: string; matches: number; seasons: string[]; 
 export type TeamHead = { none: string; elsewhere?: string[]; kpis?: { k: string; v: string; how?: string }[]; last5?: string[]; runs?: string;
   venue_note?: string; ratings?: string; limited?: boolean };
 export type Contribution = { player: string; matches: number; runs: number; run_share: number; wickets: number; wicket_share: number };
+/** The team page's picked charts (server/teamlook.py). A place among the sides: "strong" the top third, "weak" the last. */
+export type Zone = "strong" | "middle" | "weak" | "";
+type Told = Three & { tell: string };
+export type AverageT = { one: boolean; sides: number; none?: string; score: [number, number, number]; limits: Record<"strong" | "middle" | "weak", string>;
+  /** `usual`: the average side's from the same games; `sides`: every side with its step on the ladder; `above`: how many of them beat the average */
+  rows: { id: string; label: string; word: string; mine: string; usual: string; pct: number; says: string; won: "mine" | "usual" | ""; place: number; of: number; zone: Zone; best: { team: string; text: string };
+    mine_step: string; above: number; sides: [string, string][] }[];
+  tickets: { section: string; label: string; word: string; text: string; place: number; of: number; zone: Zone }[];
+  formats: { section: string; kind: string; matches: number; cells: Record<string, { text: string; pct: number; says: string; place: number; of: number; zone: Zone }> }[];
+  fight: Told; ladders: Told; board: Told; table?: Three };
+export type ExpectedT = { most: number; tell: string; worst: { id: string; text: string } | null; groups: { key: "up" | "down" | "level"; label: string; played: number; won: number; lost: number; drawn: number; other: number; expect: number;
+  matches: { id: string; opp: string; outcome: Outcome; date: string; gap: number; win: number; section: string }[]; sides: { opp: string; played: number; won: number; expect: number }[];
+  by: { section: string; played: number; won: number; expect: number }[] }[] } & Three;
+export type InningsT = { total: number; usual: number; tell: string; rows: { wicket: number; average: number; usual: number; stands: number; best: string; gap: number; tone: "up" | "down" | "";
+  pair: { a: string; b: string; runs: number; stands: number; best: string } | null }[] } & Three;
+export type ShelvesT = { limits: string[]; even: number; tell: string; rows: { player: string; share: number; shelf: "carried" | "helped" | "seen"; job: string; bat: boolean; did: string; matches: number }[] } & Three;
+export type WayT = { id: string; label: string; word: string; mine: string; usual: string; value: number; average: number; pct: number; z: number; plain: boolean; called: string; place: string };
+export type IdentityT = { ways: WayT[]; card: WayT[]; matches: number; formats: { section: string; kind: string; matches: number; ways: WayT[]; rest: WayT[] }[]; idcard: Told; bars: Three; styles?: Told };
 export type TeamBody = {
   missing: Record<string, string>;
   then_now?: { note: string; blocks: { section: string; none: string; comps: ThenNow[] }[] } | null;
   eras?: { note: string; blocks: { section: string; none: string; eras: Era[]; seasons: NGrid }[] } | null;
-  vs_average?: ({ title: string; right: string; rows: SignedBar[] } & Explained) | null;
-  strength?: ({ rows: Strength[]; lanes: string[] } & Explained) | null;
+  vs_average?: AverageT | null;
+  strength?: ExpectedT | null;
   venues?: (Venues & Explained) | null;
   streaks?: ({ results: Result[]; streaks: Run[] } & Explained) | null;
-  top_bat?: ({ rows: { player: string; team: string; runs: number; note: string }[] } & Explained) | null;
-  top_bowl?: ({ rows: { player: string; team: string; wickets: number; note: string }[] } & Explained) | null;
+  honours?: HonoursT | null;
   depth?: ({ rows: Bar[] } & Explained) | null;
-  stands?: ({ rows: Bar[] } & Explained) | null;
+  stands?: InningsT | null;
   openers?: GridT | null; collapses?: GridT | null; carry?: (GridT & Explained) | null; usual?: (GridT & Explained & { line?: string }) | null; big_stands?: GridT | null;
-  contribution?: ({ rows: Contribution[]; team_runs: number; team_wickets: number } & Explained) | null;
-  how_they_play?: ({ rows: SignedBar[]; every: boolean } & Explained) | null;
+  contribution?: (ShelvesT & { shares: Contribution[]; team_runs: number; team_wickets: number }) | null;
+  how_they_play?: (IdentityT & { every: boolean }) | null;
   discipline?: ({ rows: { player: string; team: string; extras: number; note: string }[]; every: boolean } & Explained) | null;
   every_team?: NGrid | null;
-  bat_first?: NGrid | null; close?: (NGrid & { games: GridT | null }) | null; start?: NGrid | null; targets?: NGrid | null;
+  bat_first?: (TossT & { table: NGrid | null }) | null; close?: (NGrid & { games: GridT | null }) | null; start?: NGrid | null; targets?: NGrid | null;
   dominance?: NGrid | null; comebacks?: NGrid | null; chases?: NGrid | null; recipe?: NGrid | null;
   stages?: GridT | null; bounce?: GridT | null; opponents?: GridT | null; fortress?: NGrid | null; revenge?: GridT | null;
   race?: ({ options: string[]; picked?: string; none: string; lines: RaceLine[] } & Explained) | null; halves?: GridT | null;
@@ -467,17 +523,22 @@ export type TeamPage = { choices: TeamChoice[]; played?: string[]; page: { secti
 export type TapeRow = { label: string; a: number; b: number; at: string; bt: string; a_better: boolean; b_better: boolean; edge: number; gap: string };
 export type Dot = { player: string; team: string; x: number; y: number; note: string[] };
 export type TeamBarRow = { player: string; team: string; value: number; note: string[] };
+/** Team against team, the picked charts (server/versuslook.py). */
+type WonWay = { won: number; decided: number; lost: number; drawn: number; pct: number | null; every: number | null };
+export type TossT = { rows: { section: string; kind: string; first: WonWay; second: WonWay; call: "first" | "second" | "few" | ""; multi: boolean; facts: { label: string; score: number; opp?: string; date?: string; result?: string }[] }[]; tell: string } & Three;
+type DuelMan = { player: string; value: number; avg: string; rate: string; sub: string; avg_won: boolean; rate_won: boolean };
+export type DuelsT = { bat: [DuelMan | null, DuelMan | null][]; ball: [DuelMan | null, DuelMan | null][]; score_bat: [number, number]; score_ball: [number, number]; one: boolean; fast: boolean;
+  heads: { bat: string[]; ball: string[] }; duel: Told; boards: Three };
+export type AddedT = { panels: { team: string; kind: "bat" | "ball"; name: string; total: number; rows: { player: string; value: number }[] }[];
+  together: { player: string; team: string; bat: number | null; ball: number | null; both: number }[]; best: Told; sum: Told };
 export type TvtBody = {
   missing: Record<string, string>;
   tiles?: { team: string; sub: string; figures: { k: string; v: string; up: boolean }[] }[] | null;
   tape?: ({ rows: TapeRow[]; verdict: string } & Explained) | null;
   meetings?: { none: string; line: string; rows: { id: string; date: string; stage: string; match: string; result: string }[] } | null;
-  bat_first?: ({ sides: (BatFirst & { team: string })[] } & Explained) | null;
-  bat_dots?: ({ points: Dot[]; slope: number; line: string; x: string; y: string; keys: string[] } & Explained) | null;
-  bowl_dots?: ({ points: Dot[]; slope: number; line: string; x: string; y: string; keys: string[] } & Explained) | null;
-  above?: ({ rows: TeamBarRow[] } & Explained) | null;
-  saved?: ({ rows: TeamBarRow[] } & Explained) | null;
-  top?: GridT | null;
+  bat_first?: { sides: (TossT & { team: string })[] } | null;
+  duels?: DuelsT | null;
+  added?: AddedT | null;
 };
 export type TvtPage = { choices: TeamChoice[]; page: { section: string; ticked: string[]; name: string; seasons: string[]; season: string; teams: string[]; todo: string[]; a: string; b: string;
   others?: string[]; which: string; ground: string; grounds: { key: string; label: string }[]; where_help?: string; info: string; none: string;
@@ -526,9 +587,7 @@ export type PreviewBody = {
   matchups?: (NGrid | { title: string; none: string })[] | null;
   bat_first?: ((BatFirst & Explained & { who: string; none?: undefined }) | { none: string }) | null;
   where?: ((Venues & Explained & { who: string; none?: undefined }) | { none: string }) | null;
-  batters?: ({ rows: { player: string; team: string; runs: number }[]; notes: string[] } & Explained) | null;
-  bowlers?: ({ rows: { player: string; team: string; wickets: number }[]; notes: string[] } & Explained) | null;
-  key_wicket?: GridT | null; weak_spot?: ({ rows: SignedBar[] } & Explained) | null; attack?: NGrid | null; styles?: GridT | null;
+  talk?: TeamTalkT | null; key_wicket?: GridT | null; attack?: NGrid | null; styles?: GridT | null;
   chase?: (NGrid & { extremes: { label: string; text: string; id: string }[] }) | null;
   venues?: Record<string, NGrid> | null; big?: GridT | null; trend?: { last: string[]; line: string } | null;
   how_out?: ({ rows: Bar[]; outs?: number } & Explained) | null; depth?: ({ rows: Bar[] } & Explained) | null;
@@ -598,16 +657,32 @@ export type Hosts = { competition: string; year: number; hosts: string[]; teams:
   record: GridT | null; line: string };
 
 // ------------------------------------------------------------------ Seasons · Season (stage 2)
-export type CalChip = { kind: "W" | "L" | "D" | "T" | "NR" | "UP" | "N"; text: string; tip: string; id: string | null; opp?: string;
+export type CalChip = { kind: "W" | "L" | "D" | "T" | "NR" | "UP" | "N"; text: string; tip: string; id: string | null; opp?: string; code?: string;
   long?: string; event?: string; games?: { id: string; text: string; result: string }[] };
 export type CalMonth = { key: string; year: number; month: number; name: string; first: number; days_in: number;
-  days: Record<string, CalChip[]>; notes: { kind: "played" | "tocome"; text: string }[]; won: number; lost: number; played: number;
+  days: Record<string, CalChip[]>; notes: { kind: "played" | "tocome"; text: string }[]; won: number; drawn?: number; lost: number; played: number;
+  /** each series or tournament of the month added up */
+  foot?: { opp: string; comp: string; name: string; code: string; won: number; drawn: number; lost: number; other: number }[];
+  /** series and tournaments of the schedule in this month, without dates yet */
+  coming?: { opp: string; name: string; where: string; n: number; text: string }[];
   extra?: CalChip[]; mark?: string; best?: boolean };
+export type CalBar = { when: string; played: number; left?: number; won?: number; drawn?: number; lost?: number; other?: number;
+  sections: { section: string; kind: string; played: number; won?: number; drawn?: number; lost?: number; other?: number }[] };
+/** When it says 70%, is it 70%? and the biggest surprises (server/fixturespage.py _predictions). */
+export type HowSureT = { options: string[]; ticked: string[]; team: string; games: number; tell: string; summary: string; table: GridT; lines: Three; shock: Three | null;
+  groups: { lo: number; hi: number; name: string; games: number; right: number; said: number; did: number; wobble: number; tone: "fair" | "off" | "wrong" }[];
+  wrong: { id: string; date: string; section: string; opp: string; mine: number; won: boolean }[] };
+/** The poster of a season (server/seasonlook.py). */
+type PosterRecord = { played: number; won: number; drawn: number; lost: number; tied: number; no_result: number; win_pct: number };
+export type PosterT = { title: string; team: string; record: PosterRecord; star: { player: string; line: string; more: string; points: string } | null; star_name: string; game_name: string;
+  cards: { key: string; name: string; big: string; who: string; sub: string; id: string | null; player: boolean; /** in the row of its own at the foot */ foot: boolean }[]; matches: { id: string; opp: string; o: Outcome; date: string }[]; sides: { opp: string; played: number; won: number }[];
+  game: { title: string; why: string; rank: string; rating: string; id: string } | null;
+  panels: { section: string; kind: string; record: PosterRecord; player: string; line: string; rows: { name: string; player: string; big: string; id?: string | null }[] }[] };
 export type SeasonPage = { teams: string[]; team: string; tabs: string[]; tab: string; none: string; options?: string[]; ticked?: string[];
   ranks?: { season: string; note?: string; rows: { section: string; teams: number; matches: number; runs: number; wickets: number;
     runs_rank: number; wickets_rank: number; runs_top: string; wickets_top: string }[] };
   calendar?: { view: "season" | "month"; seasons: { key: string; label: string }[]; season: string; months: { key: string; label: string }[];
-    month: string; today: string; grid: CalMonth[]; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; best_id?: string;
+    month: string; today: string; grid: CalMonth[]; bar?: CalBar; caption?: string; shows?: string; for_?: string; none?: string; is_?: string; best?: string; best_label?: string; best_id?: string;
     options?: string[]; ticked?: string[] };
   series?: { none: string; live: (GridT & { note?: string; momentum?: string[] }) | null; done: GridT | null; note?: string; tugs?: (Series & { title: string })[] };
   progress?: { none: string; rows: { name: string; event: string; season: string; played: string; pct: number | null; stage: string; leader: string }[]; note?: string } };
@@ -629,7 +704,7 @@ export type ReviewPage = { choices: { key: string; section: string; season: stri
 export type WrapSlide = { key: string; kicker: string; head: string; big: string; unit: string; lines: string[]; id: string | null };
 /** `comps`: the competitions the team played in what's picked (`view`: the season, the whole April-to-March season, the career) */
 export type Wrap = { none: string; comps: string[]; ticked: string[]; teams: string[]; team: string; section?: string; season?: string;
-  slides?: WrapSlide[]; note?: string; view: string; views: { v: string; label: string }[] };
+  slides?: WrapSlide[]; poster?: PosterT | Record<string, never>; note?: string; view: string; views: { v: string; label: string }[] };
 export type HonoursPage = { tabs: string[]; tab: string; none: string; boards?: (GridT & { title: string })[]; note?: string;
   cabinet?: GridT | null; cabinet_none?: string;
   /** which teams' titles (your answer of 12 December): All, International, Franchise, Domestic, then the competitions ticked */
@@ -650,9 +725,42 @@ export type SbsBar = { player: string; team: string; value: number; text: string
 /** Every team's place by rating at the end of each season (server/leaderspage.py _rank_race) */
 export type RankRaceT = { labels: string[]; by: "season" | "day"; of: number;
   teams: { team: string; ranks: (number | null)[]; ratings: (number | null)[]; mine: boolean; follow: boolean }[] } & Explained;
-export type SbsDot = { title: string; x_label: string; y_label: string; line: "slope" | "flat"; value: number | null; better_below: boolean;
-  decimals: number; points: { player: string; team: string; x: number; y: number; ranked: boolean; named: boolean; hi: boolean }[];
-  explain: [string, string][] } & Explained;
+/** The Insights, Analytics and Stories pages' picked charts (server/insightlook.py, 23 December). */
+export type GoalsT = { boards: { key: string; name: string; says: string; rows: { section: string; kind: string; value: number; beyond: boolean }[]; others: { section: string; value: number }[] }[]; tell: string; note: string } & Three;
+export type HomeBoardsT = { boards: { name: string; kind: string; home: number; away: number; says: string; tone: "" | "home" | "away"; rpw: string; level: number; drawn: boolean }[];
+  lines: { name: string; home: number; away: number; says: string; tone: "" | "home" | "away" }[]; tell: string } & Three;
+/** won, drawn or tied, lost */
+export type WDL = [number, number, number];
+export type HomeSidesT = { rows: { team: string; home: number; away: number; gap: number; says: string; tone: "" | "home" | "away"; sure: boolean; mine: boolean; hr: WDL; ar: WDL }[]; tell: string; few: number; least: number } & Three;
+export type OwnHomeT = { teams: string[]; team: string; none?: string; home?: WDL; away?: WDL; home_pct?: string; away_pct?: string; rows: { opp: string; h: WDL; a: WDL }[]; tell?: string } & Partial<Three>;
+export type WallT = { cards: { id: string; label: string; dec: number; points: { season: string; v: number; text: string; matches: number }[]; low: number; high: number; way: -1 | 0 | 1; says: string }[]; tell: string; span: string };
+export type ThenT = { cards: { id: string; label: string; a: string; b: string; change: string; way: -1 | 0 | 1; says: string; was: string; now: string }[]; tell: string };
+export type WearT = { rows: { no: number; value: string; change: number; n: number; total: number; out: number }[]; several: boolean; tell: string };
+export type ChasedT = { rows: { band: string; won: number; other: number; lost: number; played: number; pct: number }[]; drawn: boolean; tell: string } & Three;
+export type WinsT = { names: string[]; cols: { section: string; name: string; kind: string; cells: Record<string, number>; best: string }[]; more: number; tell: string } & Three;
+export type ParT = { boards: { section: string; kind: string; rows: { player: string; team: string; above: number; pct: number; runs: number; mine: boolean; twice: boolean }[] }[]; tell: string };
+export type AnswersT = { wins: { name: string; value: number }[]; luck: { team: string; won: number; due: number; luck: number }[]; par: { player: string; team: string; runs: number; due: number; above: number }[]; several: boolean; tell: string };
+export type LeansT = { none?: string; cards?: { team: string; player: string; share: number; innings: number; good: string | null; goods: number; bad: string | null; bads: number; mine: boolean }[]; fires?: string; fails?: string; several?: boolean; tell?: string; right?: string;
+  side?: { team: string; right: string; even: number; tell: string; cols: { section: string; kind: string; rows: { player: string; share: number; innings: number; says: string }[] }[] } & Three } & Partial<Three>;
+/** Insights: a side up close and a player up close (server/upclose.py), the charts picked for analysis on 23 December. */
+export type OneMatch = { id: string; opp: string; o: Outcome; section: string; date: string };
+export type ChainsT = { rows: { o: "W" | "L"; n: number; start: string; end: string; matches: OneMatch[]; by: (OneMatch & { headline: string; result: string }) | null }[]; of: number; tell: string } & Three;
+export type NextT = { sides: { o: "W" | "L"; title: string; n: number; same: number; pct: number | null; says: string; matches: OneMatch[]; tally: WDL; lasted: number[] }[]; tell: string } & Three;
+export type HeroesT = { players: { player: string; n: number; did: string[] }[]; more: number; rest: number; heroes: number; wins: number; others: number; each: boolean; even: number; top: number; tell: string } & Three;
+export type PlacesT = { cards: { section: string; kind: string; place: number; of: number; rows: { season: string; place: number | null; of: number }[]; above: { team: string; points: number } | null; below: { team: string; points: number } | null }[]; tell: string } & Three;
+export type TwoSeasonsT = { now: string; before: string; parts: { what: string; rows: { player: string; now: number; before: number; innings: number; innings_before: number; change: number; new: boolean }[] }[]; tell: string } & Three;
+export type StepsT = { rows: { position: number; share: number; usual: number; innings: number; says: string }[]; groups: { name: string; start: number; end: number; share: number; usual: number }[]; tell: string } & Three;
+export type SideT = { teams: string[]; team: string; seasons: string[]; season: string; where: string; chains?: ChainsT; next?: NextT; heroes?: HeroesT; places?: PlacesT; pairs?: TwoSeasonsT; steps?: StepsT };
+export type OnePlayerT = { names: string[]; none?: string; player?: string; team?: string; where?: string; why?: string; plan?: PlanT | null; situations?: SituationsT; situations_none?: string; against?: AgainstT };
+/** Stat by stat's picked charts (server/leaderlook.py): how many and how good (46D), four boxes (46E), the figure from every innings (46F). */
+export type LookRow = { player: string; team: string; innings: number; many: string; good: string; value: number | null; mine: boolean; find: boolean; line?: string; said?: string };
+export type TwoListsT = { innings: boolean; left: { name: string; rows: LookRow[] }; right: { name: string; rows: LookRow[] }; both: string[]; tell: string } & Three;
+export type FourT = { boxes: { key: "new" | "great" | "learn" | "serve"; name: string; said: string; count: number; rows: LookRow[] }[]; noun: string; lot: number; tell: string } & Three;
+export type EachT = { rows: LookRow[]; average: number | null; average_text: string; title: string; low: boolean; noun: string; least: number; fair: boolean; tell: string } & Three;
+/** The record timeline as reigns (47A), and what it would take to break the season's records (48B). */
+export type ThroneT = { reigns: { n: number; holder: string; team: string; value: string; /** "(20 inns, 2036)" */ more: string; start: string; until: string | null; days: number; long: string; id: string; player: boolean; mine: boolean }[]; tell: string; start: string; end: string };
+export type TakesT = { what: string; none?: string; dec?: number; record?: number; holder?: string; tell?: string;
+  rows: { player: string; team: string; usual: number; need: number; chance: number; says: string; word: string; tone: "good" | "near" | "far" | "no"; now: number; left: number; matches: number; projected: number; by: string }[]; best?: string };
 export type StatByStat = {
   choices: { section: string; matches: number }[]; ticked: string[]; section: string; seasons: string[]; picked_seasons: string[];
   discs: string[]; disc: string; events: string[]; picked_events: string[]; teams: string[]; picked_teams: string[];
@@ -664,21 +772,19 @@ export type StatByStat = {
   minimum?: { options: { v: number; label: string }[]; value: number }; names?: string[]; find?: string; only?: string[];
   statdef?: { label: string; definition: string; note: string }; none?: string; found?: string;
   bars?: { title: string; rows: SbsBar[]; reference: number | null; decimals: number; lower: boolean } & Explained;
-  dots?: SbsDot; table?: NGrid & { bold: number }; csv?: string;
+  look?: { none?: string; lists?: TwoListsT; four?: FourT; each?: EachT }; look_missing?: string; table?: NGrid & { bold: number }; csv?: string;
 };
 export type RecTable = GridT & { title: string; near: string };
-export type PacePart = { what: string; none?: string; record?: number | null;
-  rows?: { player: string; team: string; value: number; now: number; matches: number; beats: boolean; note: string }[] } & Partial<Explained>;
 export type RecordsPage = {
   choices: { section: string; matches: number }[]; ticked: string[]; section: string; seasons: string[]; season: string; picked_seasons?: string[]; tops: string[];
   top: string; teams: string[]; team: string; none?: string; where?: string; groups?: { group: string; tables: RecTable[] }[]; caption?: string;
-  pace?: { title: string; parts: PacePart[]; note: string } | null;
+  pace?: { blocks: { section: string; title: string; parts: TakesT[] }[]; lines: Three; note: string } | null;
   /** milestone races (round 8, idea 20; ccstats/races.py) */
   races?: { rows: Race[]; note: string; none: string } | null;
   stands?: { wicket: number; rows: { place: number; runs: string; who: string; team: string; against: string; date: string; id: string }[] }[];
   games?: BestGame[]; runs?: NGrid; streaks?: ({ results: Result[]; streaks: Run[] } & Explained) | null; stretches?: StretchesT | null;
   timeline?: { names: string[]; none?: string; pick?: string; unit?: string; end?: string;
-    points?: { date: string; y: number; label: string; holder: string; id: string }[]; table?: GridT } & Partial<Explained>;
+    throne?: ThroneT; table?: GridT } & Partial<Explained>;
 };
 export type RankRow = { rank: number; player: string; team: string; rating: string; move: string; peak: string; peak_date: string;
   at_one: number; inns: number; series: number; how: string; mine: boolean };
@@ -691,7 +797,7 @@ export type RankingsPage = {
   players?: string[]; picked?: string[]; lines?: { player: string; points: { date: string; rating: number; rank: number }[] }[] |
     ({ teams: { team: string; points: { date: string; elo: number; id: string }[] }[] } & Explained);
   peaks?: { rows: SbsBar[] } & Explained; reigns?: NGrid; is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string;
-  teams?: string[]; elo?: { rows: SignedBar[] } & Explained; race?: RankRaceT | null; note?: string; units?: NGrid; team?: string;
+  teams?: string[]; elo?: { ladder: { team: string; elo: number; note: string }[]; own: string | null } & Explained; race?: RankRaceT | null; note?: string; units?: NGrid; team?: string;
   strength?: ({ rows: Strength[]; lanes: string[] } & Explained) | null;
   date?: string; first?: string; last?: string; ends?: { label: string; date: string }[]; race9?: GreatRaceT;
 };
@@ -723,21 +829,24 @@ export type InsightsPage = {
     rows?: { player: string; team: string; what: string; now: string; before: string; drop: string; line: string; pick: string }[] };
   board?: { label: string; pct: string; line: string; res: string }; teams?: string[]; team?: string;
   sides?: InsightSide[]; sides_note?: string; bands?: { rows: SignedBar[]; size: number } & Three; strong?: NGrid;
-  kind?: string; aim?: NGrid; aim_none?: string; aim_lines?: { is_: string; for_: string };
+  kind?: string; aim?: NGrid; aim_none?: string; aim_lines?: Lines;
   bat_first?: BatFirst & Three & { who: string }; strength?: ({ rows: Strength[]; lanes: string[]; shows?: string } & Three) | null;
-  target?: number; now?: number; down?: number; won?: string; chase_none?: string; kpis?: { k: string; v: string }[]; line?: string; table?: NGrid;
-  home?: { rows: HomeRow[] } & Three;
+  target?: number; now?: number; down?: number; won?: string; kpis?: { k: string; v: string }[]; line?: string; table?: NGrid;
+  /** what home is worth (50D, 50E, 50F), and every competition's own bar */
+  home?: { rows: HomeRow[] } & Three; boards?: HomeBoardsT | null; sides_?: HomeSidesT | null; own?: OwnHomeT;
+  side?: SideT; up?: OnePlayerT;
+  goals?: GoalsT | null; chased?: ChasedT | null; wall?: WallT; then?: ThenT; by_season?: NGrid;
   one?: string; charts?: SeasonChart[];
   mins?: number[]; min?: number; earlier?: boolean; first?: string;
   parts?: ({ title: string; sub: string; none?: string; rows?: SignedBar[] } & Partial<Three>)[]; note?: string;
-  innings?: { rows: SignedBar[] } & Three; innings_none?: string; lead?: NGrid; lead_none?: string; follow?: NGrid; follow_none?: string;
+  innings?: { rows: SignedBar[]; wear: WearT } & Three; innings_none?: string; lead?: NGrid; lead_none?: string; follow?: NGrid; follow_none?: string;
   arc_none?: string; arc_charts?: ArcChart[]; arc_mine?: ArcTable; arc_top?: ArcTable; arc_note?: string;
   /** month by month: a side's season in piles of matches; `formats` it played, `ticked` the ones picked (none: every one) */
   months?: { month: string; matches: Result[]; said: string }[]; formats?: string[]; ticked?: string[]; record?: string; unbeaten?: string;
   /** next landmark: how far each player is from the next `step` runs or wickets here */
   what_?: "runs" | "wickets"; order?: "most" | "closest"; step?: number; landmarks?: Landmark[]; land_none?: string; land_of?: number;
   /** round 9: what the career has proved about each kind of cricket; a multi-day chase with the overs left */
-  handbook?: HandbookT; chase?: ChaseTime; time_none?: string;
+  handbook?: HandbookT; chase?: ChaseTime;
 } & Explained;
 export type Landmark = { player: string; team: string; total: number; innings: number; start: number; landmark: number; need: number; inns: number; closest: boolean;
   /** the match of your schedule it should come in: "around the 2nd Test v India (Jul 2039)"; "" with nothing scheduled for their side */
@@ -753,10 +862,13 @@ export type ArcTable = { title: string; sub: string; none?: string; rows: ArcRow
 export type QuadPoint = { player: string; team: string; x: number; y: number; style: string };
 export type Quad = { points: QuadPoint[]; x_label: string; y_label: string; x_ref: number; y_ref: number; x_low: boolean; y_low: boolean;
   corners: string[] } & Three;
+/** The style map as four kinds (54A, 54C): `fam` a player's place in `boxes`; `named` the few whose names are on it. */
+export type FamiliesT = Omit<Quad, "points"> & { points: (QuadPoint & { fam: number; mine: boolean; named: boolean })[]; boxes: { name: string; says: string; tone: "win" | "fast" | "calm" | "none"; count: number }[]; noun: string; tell: string };
 export type AnalyticsPage = {
   choices: { section: string; matches: number }[]; tabs: string[]; tab: string; section?: string; ticked?: string[]; where?: string; seasons?: string[]; season?: string; none?: string;
   rae?: { rows: SignedBar[] } & Three; rae_table?: NGrid; rae_none?: string;
-  bat?: NGrid | Quad; bowl?: NGrid | Quad; bat_none?: string; bowl_none?: string; note?: string; least?: number | null; least_said?: string;
+  par?: ParT | null; wins_grid?: WinsT | null; answers?: AnswersT;
+  bat?: NGrid | FamiliesT; bowl?: NGrid | FamiliesT; bat_none?: string; bowl_none?: string; note?: string; least?: number | null; least_said?: string;
   wins?: { rows: SignedBar[]; reference: number } & Three; wins_none?: string;
   luck?: { rows: SignedBar[] } & Three; luck_none?: string;
   table?: NGrid; table_none?: string; leans?: NGrid; leans_none?: string; leans_head?: string;
@@ -794,17 +906,20 @@ export type StoriesPage = {
   pick?: string; both_none?: string; kpis?: { k: string; v: string; how?: string }[]; verdict?: string; meetings?: NGrid;
   clutch_note?: string;
 } & Partial<TroubleT>;
-export type StoriesCarried = { one?: NGrid; share?: { rows: SignedBar[] } & Three; share_none?: string };
+export type StoriesCarried = { leans?: LeansT; one?: NGrid; share?: { rows: SignedBar[] } & Three; share_none?: string };
 export type PickOptT = { v: string; label: string; note?: string };
 
 /** Compare players (stage 3, server/comparepage.py). */
-export type CompareChart = { id: string; label: string; better: string; reference: number | null; dec: number;
-  rows: { player: string; value: number; text: string }[] } & Three;
 export type ComparePage = {
   choices: { section: string; matches: number }[]; ticked?: string[]; section?: string; seasons?: string[]; season?: string;
   discs?: string[]; disc?: string; none?: string; names?: string[]; players?: string[]; where?: string; one?: boolean; few?: string;
-  summary?: GridT; charts?: CompareChart[]; combined?: string;
-  curves?: { series: { player: string; points: number[] }[]; what: string } & Three;
+  summary?: GridT; combined?: string;
+  /** the fight card (31A): a round for each measure; `small`: the plain figure where `values` are against the usual */
+  fight?: { rows: { id: string; label: string; values: string[]; small: string[]; won: boolean[]; usual: string; what: string; low: boolean }[]; score: number[]; innings: number[]; teams: string[]; tell: string } & Three;
+  /** the start, the peak and now (32F), and whose is it? (32H) */
+  rounds?: ({ players: string[]; n: number; score: number[]; up: boolean; measure: string; tell: string;
+    rows: { name: string; sub: string; values: (number | null)[]; shown: string[]; when: string[]; won: boolean[] }[] } & Three) | null;
+  things?: ({ players: string[]; cards: { name: string; values: string[]; own: boolean[] }[] } & Three) | null;
   like?: { player: string; section: string; full: boolean; own: string; none: string; note: string;
     rows: { player: string; team: string; alike: string; figures: string; picked: boolean }[] };
 };

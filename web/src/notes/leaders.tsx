@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import type { HallPage, RankingsPage, RecordsPage, RecTable, StatByStat } from "../api";
 import { dayY } from "../format";
-import { chartNote, EXCITEMENT, gridNote, poss } from "./common";
+import { chartNote, EXCITEMENT, gridNote, POINTS, poss } from "./common";
 
 const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
 
@@ -17,12 +17,18 @@ export const sbsBars = (d: StatByStat): ReactNode => chartNote(d.bars,
     {d.bars?.reference != null ? (d.view === "Best" ? " The average player's figure is underneath." : " The dashed line is the average player here.") : ""}{d.ticked.length > 1 ? " The competitions picked are counted together, each player measured against each competition's own average." : ""} Find
     a player above to light them up.</>, defOf(d));
 
-export const sbsDots = (d: StatByStat): ReactNode => d.dots && <>
-  {d.dots.is_ ? <p>{d.dots.is_}</p> : null}
-  <p>Each dot is one qualifying player: up is {d.dots.y_label.toLowerCase()}, across is {d.dots.x_label.toLowerCase()} (how much the figure rests on).
-    The dashed line is the average player; the shaded side is the better side. The coloured dots are the players ranked above.</p>
-  {d.dots.shows ? <p>Here: {d.dots.shows}</p> : null}
-</>;
+const who = (d: StatByStat) => (d.disc === "Batting" ? "batters and all-rounders" : "bowlers and all-rounders");
+const fairly = (d: StatByStat) => (d.ticked.length > 1 ? <p>Several competitions are ticked, so the second figure is how much better each player is than the usual in each of them, added up by how much
+  they've played there: a T20 innings is never set against a Test one.</p> : null);
+
+export const sbsLists = (d: StatByStat): ReactNode => chartNote(d.look?.lists, <>Two questions the podium can't answer at once: who has done the most of it, and who does it best. The same {who(d)} are in both; the second list asks for
+  enough innings to mean something (the number is under the chart), and it follows Best or Worst above. A gold line joins anybody who's on both; your team's players are in gold.</>, fairly(d));
+
+export const sbsFour = (d: StatByStat): ReactNode => chartNote(d.look?.four, <>Every one of the {who(d)} who qualify is in exactly one box. “Played a lot” is a round number of innings that about one in six of them have reached ({d.look?.four?.lot} here);
+  better or worse is against the average. The names: the best four of the new stars, the four with the most of the greats and of those still learning, and the four with the most innings of the long servants.</>, fairly(d));
+
+export const sbsEach = (d: StatByStat): ReactNode => chartNote(d.look?.each, <>Only {d.look?.each?.noun} with {d.look?.each?.least} innings or more, so nobody gets here on a good month. The bar is the figure, the dashed line the average, and what it
+  rests on is written at the end. Your team's players are in gold.</>, fairly(d));
 
 export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figures of the players ranked above, the ranked figure in bold.
   {d.disc === "Batting" ? " Runs above avg: runs above what the average batter here would have made off the same balls." : " Runs saved: runs kept below the average bowler here, wickets above the usual counted in runs."}</>,
@@ -34,8 +40,11 @@ export const recTable = (t: RecTable, where?: string): ReactNode => gridNote(<>T
   t, t.near ? <p>{t.near.replace(/^😬 Near miss · /, "Near miss: ").replace(/^🤝 /, "")}</p> : null);
 
 export const pace = (d: RecordsPage): ReactNode => d.pace && <>
-  <p>{d.pace.title}. {d.pace.note}</p>
-  {d.pace.parts.map((p) => p.best ? <p key={p.what}>{p.what[0]!.toUpperCase() + p.what.slice(1)}: {p.best}.</p> : p.none ? <p key={p.what}>{p.none}</p> : null)}
+  <p>Blue: what the player usually makes (or takes) in a match of their side's, counting how often they're picked. Red outline: what they'd need in every one of the matches left to pass the season's record. When the
+    blue fills the outline, they're on course. {d.pace.note}</p>
+  <p>The chance: how often somebody with that usual, over that many matches, would get there, given how much players' matches go up and down in that competition. 50% or more is on course, 20% within reach, 3% a long shot. A record
+    belongs to one competition, so each one ticked is on its own.</p>
+  <p>Best chance: {d.pace.lines.best}.</p>
 </>;
 
 export const stands = (d: RecordsPage): ReactNode => {
@@ -63,8 +72,8 @@ export const runs = (d: RecordsPage): ReactNode => gridNote("Each team's longest
   d.runs, extraOf(d.runs));
 
 export const timeline = (d: RecordsPage): ReactNode => d.timeline && chartNote(d.timeline,
-  <>Each step is the record being set or beaten, by the date it happened; the line stays flat for as long as the record stood. Equalling a record
-    doesn't count as beating it. The table lists every holder in order, with when it was beaten.</>,
+  <>The band is time, from the first time the record was set to the latest match; each colour is a reign, as long as the record stood. A reign too short for its words has a pin above it: the number is its line in the table
+    underneath. The crown is on the record that stands. Your team's reigns are in gold; the other colours only tell neighbours apart. Equalling a record doesn't count as beating it.</>,
   d.timeline.shows ? <p>{String(d.timeline.shows)}</p> : null);
 
 // ---------------------------------------------------------------- rankings
@@ -103,8 +112,8 @@ export const peaks = (d: RankingsPage): ReactNode => chartNote(d.peaks,
 export const reigns = (d: RankingsPage): ReactNode => gridNote("Every spell at No. 1, newest first: from the day they went top to their last day there.", d.reigns, extraOf(d.reigns));
 
 export const elo = (d: RankingsPage): ReactNode => chartNote(d.elo,
-  <>Each team's rating (Elo) now, as its gap from the 1500 every team starts on (blue above, red below); the rating itself is in brackets. Hover a
-    bar for matches played and the best it reached.</>, d.note ? <p>{d.note}</p> : null);
+  <>Each rung is a team, the best at the top, with its rating (Elo) now on the right. The space between two rungs is as big as the gap in their ratings: sides close together are close on the ladder. Every team starts on
+    1500. Point at a rung for matches played and the best it reached.</>, d.note ? <p>{d.note}</p> : null);
 
 export const rankRace = (d: RankingsPage): ReactNode => d.race ? chartNote(d.race,
   <>Each line is a team's place by rating (Elo), {d.race.by === "season" ? "worked out at the end of every season; the last point is now" : "on days spread through the career; the last point is now"}. 1st is at the
@@ -150,8 +159,8 @@ export const hallBars = (d: HallPage): ReactNode => chartNote(d.bars, d.tab === 
       of the matches they played here.</>
   : d.tab === "Batting duos"
     ? <>The pairs with the most runs together, from stands where the scorecard shows who batted together; the small figure is how many stands.</>
-    : <>Each player's runs and wickets in one match added up, every wicket worth the competition's runs per wicket; only players who both scored
-        runs and took a wicket in the match are listed. Click a bar for the match.</>);
+    : <>Each player's match with bat and ball added up: {POINTS}. Only players who both scored runs and took a wicket in the match are listed. Click a
+        bar for the match.</>);
 
 export const big = (d: HallPage): ReactNode => gridNote("Player of the Match awards in knockout games (finals included) and in finals alone, the most finals first.", d.big ?? null);
 

@@ -253,7 +253,7 @@ def _five_seasons(career):
         turn = [(k * (y + 2)) % 5 < y for k in range(len(x))]
         x["winner"] = [(a if w == h else h) if t and w in (h, a) else w for t, w, h, a in zip(turn, x.winner, x.home, x.away)]
         out.append(x)
-    return SimpleNamespace(matches=pd.concat(out, ignore_index=True))
+    return SimpleNamespace(matches=pd.concat(out, ignore_index=True), innings=career.innings)
 
 
 def test_the_rank_race_is_the_ratings_season_by_season(career):
@@ -290,26 +290,28 @@ def test_the_rank_race_is_the_ratings_season_by_season(career):
     # one season: cut into match days, the last point the ratings now
     m1 = career.matches[career.matches.section == sec]
     from types import SimpleNamespace
-    one = SimpleNamespace(matches=m1)
+    one = SimpleNamespace(matches=m1, innings=career.innings)
     elo, hist = R._team_elo(one, sec)
     race = LP._rank_race(one, sec, elo, hist, [], [])
     assert race["by"] == "day" and 2 <= len(race["labels"]) <= 10
     assert [t["ranks"][-1] for t in race["teams"]] == list(range(1, len(race["teams"]) + 1))
     # a single match day has nothing to race over
-    first = SimpleNamespace(matches=m1[m1.date == m1.date.min()])
+    first = SimpleNamespace(matches=m1[m1.date == m1.date.min()], innings=career.innings)
     assert LP._rank_race(first, sec, *R._team_elo(first, sec), [], []) is None
 
 
-def test_a_rival_from_below_the_top_ten_is_drawn_when_picked():
+def test_a_rival_from_below_the_top_ten_is_drawn_when_picked(monkeypatch):
     """Found on 23 December: picking West Indies (13th in T20Is on the owner's save) did nothing."""
     from types import SimpleNamespace
     import pandas as pd
+    from ccstats import rankings as R
     from server import leaderspage as LP
     teams, days = [f"Side {i:02d}" for i in range(1, 15)], pd.to_datetime(["2026-06-01", "2027-06-01", "2028-06-01"])
     m = pd.DataFrame(dict(section="S", season=["2026", "2027", "2028"], date=days))
     hist = pd.DataFrame([dict(date=d, team=t, after=1700.0 - 10 * ((i + 3 * k) % 14)) for k, d in enumerate(days) for i, t in enumerate(teams)])
     elo = hist[hist.date == days[-1]].sort_values("after", ascending=False).rename(columns=dict(after="elo"))[["team", "elo"]].reset_index(drop=True)
     now = list(elo.team)
+    monkeypatch.setattr(R, "team_elo", lambda career, section: (elo, hist))
 
     def race(follow, mine):
         r = LP._rank_race(SimpleNamespace(matches=m), "S", elo, hist, follow, mine)

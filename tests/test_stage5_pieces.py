@@ -52,7 +52,7 @@ def test_breakers_table_and_player_line_add_up(c):
 def test_stands_broken_on_stat_by_stat(c):
     sec = c.matches.section.value_counts().index[0]
     board = L.board(c, Scope(sections=[sec]), "Bowling", "stands_broken")
-    assert board.stat.id == "stands_broken" and board.measures == ["all"]
+    assert board.stat.id == "stands_broken" and board.measures == L.measures_for(Scope(sections=[sec]), c)
     ids = c.matches[c.matches.section == sec].match_id
     counts = BR.broken(c, ids).bowler.value_counts()
     for r in board.table.itertuples():

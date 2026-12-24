@@ -10,7 +10,7 @@ import { useTheme } from "../theme";
 import { sc, ts } from "./look";
 import { inkOn, under } from "./measure";
 import { T } from "../shell/names";
-import { ab, fmtOf, OVERALL, plural } from "../format";
+import { ab, OVERALL, plural } from "../format";
 import { gridNote } from "../notes/common";
 import type { GridT, LuckMark } from "../api";
 
@@ -242,7 +242,7 @@ export function Explain({ is_, best, best_label, best_id, shows, for_, luck }: {
  *  (they aren't in its address). */
 export function FormatTicks({ all, on, set, label = "Competition", local = false }: { all: string[]; on: string[]; set: (v: string[]) => void; label?: string; local?: boolean }) {
   if (all.length < 2) return null;
-  return <div className="drops one"><Drop label={label} all={all} on={on} set={set} keepOne say={fmtOf} local={local} /></div>;
+  return <div className="drops one"><Drop label={label} all={all} on={on} set={set} keepOne local={local} /></div>;
 }
 
 /** The competition picker of a page (your rule of 23 December: every chart and table for every format together, for one, or

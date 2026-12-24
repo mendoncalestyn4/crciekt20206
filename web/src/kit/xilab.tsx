@@ -3,14 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type CSSProperties } from "react";
 import { get, type LabPlayer, type LabT } from "../api";
-import { f1, plural, rnd } from "../format";
+import { f1, plural, rnd, sgn } from "../format";
 import { useTheme } from "../theme";
 import { T } from "../shell/names";
 import { Explain, Logo, Missing, Num, Pick, PName, three, Tile } from "./base";
 import { inkOn, under } from "./measure";
 import { InOut } from "./round9";
 
-const pts = (v: number) => (Math.abs(v) < 0.05 ? "0.0" : `${v > 0 ? "+" : "−"}${f1(Math.abs(v))}`);
+const pts = (v: number) => sgn(v, 1);
 /** What a player is worth in runs a match, in their own terms: a batter adds runs, a bowler saves them ("costs" below a usual player). */
 const said = (v: number, by: "bat" | "bowl") => (Math.abs(v) < 0.05 ? ["as usual", ""] : [v < 0 ? "costs" : by === "bat" ? "adds" : "saves", f1(Math.abs(v))]);
 

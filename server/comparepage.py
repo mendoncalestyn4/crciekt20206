@@ -9,16 +9,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from ccstats import analysis as A
 from ccstats import compare as CP
 from ccstats import leaders as L
 from ccstats.stats import Scope
 
+from . import comparelook as CLK
 from . import styleguide as SG
 from .cache import kept
 from .teampage import choices, fmt, secs_of
-from ccstats.stats import signed_pct
-from ccstats.stats import num
 
 BAT_FIELDS = [("Inns", "innings", 0), ("Runs", "runs", 0), ("Avg", "average", 2), ("SR", "strike_rate", 1),
               ("HS", "high_score_text", None), ("100", "hundreds", 0), ("50", "fifties", 0), ("0", "ducks", 0),
@@ -75,51 +73,22 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
     out["summary"] = dict(cols=[""] + chosen, rows=[[label] + [shown(rows.loc[p, col], d)
                                                             for p in chosen] for label, col, d in fields],
                           num=list(range(1, len(chosen) + 1)), hi=[], links=[])
-    # one chart per stat (the stat-by-stat page's definitions), the average marked when one competition is picked
-    charts = []
-    for st in L.stats_for(base, disc):
-        vals = [(p, rows.loc[p, st.column]) for p in chosen]
-        ok = [(p, float(v)) for p, v in vals if v is not None and np.isfinite(float(v))]
-        ref = st.reference if one and st.reference is not None and np.isfinite(st.reference) else None
-        if ok:
-            bp, bv = (max if st.better == "high" else min)(ok, key=lambda x: x[1])
-            vs = f" ({signed_pct((bv - ref) / abs(ref) * 100)} on the average of {fmt(ref, max(st.decimals, 1))})" if ref else ""
-            best = f"{bp}, {fmt(bv, st.decimals)}{vs}"
-        else:
-            best = ""
-        charts.append(dict(id=st.id, label=st.label, better="higher is better" if st.better == "high" else "lower is better",
-                           reference=round(float(ref), 4) if ref is not None else None, dec=st.decimals,
-                           rows=[dict(player=p, value=round(float(v), 4) if v is not None and np.isfinite(float(v)) else 0,
-                                      text=shown(float(v), st.decimals) if v is not None and np.isfinite(float(v)) else "–") for p, v in vals],
-                           **SG.lines(f"{st.label} of the players picked in {where}"
-                                      + (", the competition's average dashed." if ref is not None else "."),
-                                      best, st.definition, best_label="Best of them")))
-    out["charts"] = charts
+    # a round for each stat (31A: the stat-by-stat page's definitions), then the careers side by side (32F, 32H)
+    if len(chosen) > 1:
+        out["fight"] = CLK.fight(career, scope, L.stats_for(base, disc), rows, chosen, one, disc, where)
+        out["fight"]["innings"] = [int(rows.loc[p, "innings"]) for p in chosen]
+        last_team = (career.batting if disc == "Batting" else career.bowling)
+        last_team = last_team[last_team.player.isin(chosen) & last_team.match_id.isin(set(scope.match_ids(m)))]
+        when = m.set_index("match_id").date
+        team = last_team.assign(when=last_team.match_id.map(when)).sort_values("when", kind="stable").groupby("player").team.last()
+        out["fight"]["teams"] = [str(team.get(p, "")) for p in chosen]
     if not one:
-        out["combined"] = ("Several competitions are counted together: runs above average and runs saved are each worked out "
-                           "against its own competition's average and added up; the other figures are the plain totals, so "
-                           "no average line is drawn.")
-    # how each career has built up
+        out["combined"] = ("Several competitions are counted together: averages, strike rates and the like are each set against the usual in "
+                           "their own competition and then added up (+20% is a fifth better than usual), and so are runs above average and "
+                           "runs saved; runs, wickets and the other counts are the plain totals.")
     ids = list(scope.match_ids(m))
-    what = "runs" if disc == "Batting" else "wickets"
-    curves, ends = [], []
-    for p in chosen:
-        d = A.batting_innings(career, ids, p) if disc == "Batting" else A.bowling_spells(career, ids, p)
-        y = d[what].cumsum().astype(int).tolist()
-        curves.append(dict(player=p, points=y))
-        if y:
-            ends.append((p, y[-1], len(y)))
-    if ends:
-        lead = max(ends, key=lambda x: x[1])
-        rate = max(ends, key=lambda x: x[1] / x[2])
-        best = (f"{lead[0]}, {num(lead[1])} {what} in {lead[2]} innings; {rate[0]} gets there fastest, "
-                f"{rate[1] / rate[2]:.{2 if what == 'wickets' else 1}f} an innings")
-    else:
-        best = ""
-    out["curves"] = dict(series=curves, what=what, **SG.lines(
-        f"Each player's total {what} in {where} after every innings.", best,
-        "Shows how each career has built up. A steeper line means more per innings; where a line ends shows how many "
-        "innings they've played.", best_label="Most so far"))
+    if len(chosen) > 1:
+        out.update(CLK.careers(career, ticked, ids, chosen, disc, where, not season))
     # plays like (answers 15, 16): inside the one competition where the player has played most here
     like = like if like in set(chosen) else (chosen[0] if chosen else "")
     if like:

@@ -12,11 +12,13 @@ in the engine (ccstats/players.py, teamplay.py); this only turns them into what 
 from __future__ import annotations
 
 from ccstats import players as PL
+from ccstats import points as PT
 from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import whatfor as WF
-from ccstats.stats import Scope, counted, player_tables
+from ccstats.stats import Scope, counted, kind_of, player_tables
 
+from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
@@ -43,7 +45,7 @@ def analytics_page(career, q: dict, mine: list[str]) -> dict:
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, section="|".join(ticked), ticked=ticked,
                 seasons=seasons, season=season, where=_where(career, ticked, season))
     team = str(q.get("team", ""))
-    key = ("analytics", tab, tuple(ticked), season) + ((team, tuple(mine)) if tab in (TABS[4], TABS[8]) else ())
+    key = ("analytics", tab, tuple(ticked), season) + ((team, tuple(mine)) if tab in (TABS[0], TABS[4], TABS[5], TABS[8]) else ())
     body = kept(career, key, lambda: _tab(career, tab, ticked, season, team, mine))
     return SG.clean({**head, **body})
 
@@ -56,19 +58,25 @@ def _tab(career, tab, ticked, season, team, mine) -> dict:
     ids = ids_of(career, ticked, season)
     where, several = _where(career, ticked, season), len(ticked) > 1
     if tab == TABS[0]:
-        return _rae(career, ids, where, several)
+        return dict(_rae(career, ids, where, several), par=IK.above_par(career, ids, ticked, where, mine))
     if tab == TABS[1]:
         return _fair(career, ids, several)
     if tab == TABS[2]:
-        return _what_wins(career, ids, where, several)
+        return dict(_what_wins(career, ids, where, several), wins_grid=IK.wins(career, ids, ticked, where))
     if tab == TABS[3]:
-        return _luck(career, ids, where, several)
+        x = _luck(career, ids, where, several)
+        return dict(x, answers=IK.three_answers(career, ids, where)) if "luck" in x else x
     if tab == TABS[4]:
         return _winners(career, ids, where, career.matches[career.matches.match_id.isin(set(ids))], team, mine, several)
     if tab == TABS[5]:
         m = career.matches
         real = next((x for x in m[m.section == ticked[0]].season.unique() if str(x) == season), None)
-        return _styles_together(career, ids, where) if several else _styles(career, Scope(sections=ticked, seasons=[real] if season else []), where)
+        out = _styles_together(career, ids, where) if several else _styles(career, Scope(sections=ticked, seasons=[real] if season else []), where)
+        for disc, table_, what in (("bat", career.batting, "runs"), ("bowl", career.bowling, "wickets")):
+            if disc in out:
+                much = table_[table_.match_id.isin(set(ids))].groupby("player")[what].sum()
+                out[disc] = IK.families(career, out[disc], disc, ticked, mine, much)
+        return out
     if tab == TABS[6]:
         return _boom(career, ids, where, several)
     if tab == TABS[7]:
@@ -87,13 +95,13 @@ def _rae(career, ids, where, several=False) -> dict:
     spots = "Situations are grouped by wickets down when they came in: 0, 1, 2, 3-4, 5+."
     if several:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position with the same number of wickets down "
-                        "in the same competition, counted in average innings there (blue above, red below).",
+                        "in the same competition, counted in average innings there.",
                         f"{t0.player}, worth {t0.worth:+.0f} average innings ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
                         "Fair credit for batting position and for the format: 30 runs more than expected is a whole innings in a T20 and half of one in a Test. " + spots,
                         best_label="Most above expected")
     else:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
-                        "with the same number of wickets down (blue above, red below).",
+                        "with the same number of wickets down.",
                         f"{t0.player}, {t0.above:+.0f} ({counted(t0.runs, 'run')} against {t0.expected:.0f} expected, {signed_pct(edge)})",
                         "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
                         "opener making 30 at 0 for 0. " + spots, best_label="Most above expected")
@@ -180,20 +188,21 @@ def _winners(career, ids, where, here, team, mine, several=False) -> dict:
         out["table"] = table(["Player", "Team", "Wins", "Share of team's wins"],
                              [[r.player, r.team, int(r.match_winning), pct(r.share)] for r in x.itertuples()],
                              num=[2, 3], hi=[r.team in set(mine) for r in x.itertuples()])
-        out["table"]["note"] = "Contribution = runs, plus each wicket worth the competition's runs per wicket."
+        out["table"]["note"] = f"Contribution: {PT.rule('several' if several else kind_of(here))}."
     dp = TG.dependence(career, ids)
     if dp.empty:
         out["leans_none"] = "Not enough games yet."
     else:
-        out["leans"] = table(["Team", "Player", "When fires", "When not", "Gap"],
-                             [[r.team, r.player, pct(r.pct_fired), pct(r.pct_not), f"{r.gap:+.0f}"] for r in dp.itertuples()],
-                             num=[2, 3, 4], hi=[r.team in set(mine) for r in dp.itertuples()])
+        out["leans"] = table(["Team", "Player", "Mat", "Fired", "When fires", "When not", "Gap"],
+                             [[r.team, r.player, int(r.games), int(r.fired), pct(r.pct_fired), pct(r.pct_not), f"{r.gap:+.0f}"] for r in dp.itertuples()],
+                             num=[2, 3, 4, 5, 6], hi=[r.team in set(mine) for r in dp.itertuples()])
         out["leans_head"] = ("Win % when their key player fires (a big score or a haul by each format's own bar) v when not" if several else
                              f"Win % when their key player fires ({dp.attrs.get('big', 50)}+ or {dp.attrs.get('haul', 3)}+ "
                              "wickets) v when not")
-        if several:
-            out["leans"]["note"] = (f"A big score: {TG.bars_said(career, ids, 'big')}. A haul: {TG.bars_said(career, ids, 'haul')} in an innings. "
-                                    "When not: the rest of their games, in the same mix of formats.")
+        sure = (f"Picked by the surest gap ({PL.LEAN_DAYS} games at the side's usual are added to each side of it), from at least {PL.LEAN_DAYS} games each way "
+                "where somebody has them; the surest first.")
+        out["leans"]["note"] = ((f"A big score: {TG.bars_said(career, ids, 'big')}. A haul: {TG.bars_said(career, ids, 'haul')} in an innings. "
+                                 "When not: the rest of their games, in the same mix of formats. ") if several else "") + sure
     # the match-winners chart (answer 14): the team picked, yours when you play here, else the side with the most wins
     teams = sorted(set(here.home) | set(here.away))
     if teams:
@@ -224,7 +233,7 @@ def _styles_together(career, ids, where) -> dict:
         best = b[b["style"] == STYLES_BAT[0]]
         out["bat"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.average), 1), y=round(float(r.strike_rate), 1), style=r.style) for r in b.itertuples()],
                           x_label="Average, % of the usual", y_label="Strike rate, % of the usual", x_ref=100, y_ref=100, x_low=False, y_low=False, corners=STYLES_BAT,
-                          **SG.lines(f"Every regular batter in {where}, by average and strike rate against the usual in the same competitions; the dashed lines are the usual (100%).",
+                          **SG.lines(f"Every regular batter in {where}, by average and strike rate against the usual in the same competitions; the four kinds meet at the usual (100%).",
                                      f"{len(best) / len(b) * 100:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): above the usual on both"
                                      + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else ""),
                                      "Tells you how each batter scores, whatever formats they play: fast or steady, reliable or not.", best_label="Best corner"))
@@ -235,11 +244,11 @@ def _styles_together(career, ids, where) -> dict:
         best = w[w["style"] == STYLES_BOWL[3]]
         out["bowl"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.economy), 1), y=round(float(r.strike_rate), 1), style=r.style) for r in w.itertuples()],
                            x_label="Economy, % of the usual", y_label="Balls per wicket, % of the usual", x_ref=100, y_ref=100, x_low=True, y_low=True, corners=STYLES_BOWL,
-                           **SG.lines(f"Every regular bowler in {where}, by economy and balls per wicket against the usual in the same competitions; the dashed lines are the usual (100%).",
-                                      f"{len(best) / len(w) * 100:.0f}% of the {counted(len(w), 'bowler')} take wickets and keep it tight (bottom left): under the usual on both"
+                           **SG.lines(f"Every regular bowler in {where}, by economy and balls per wicket against the usual in the same competitions; the four kinds meet at the usual (100%), the best at the top right.",
+                                      f"{len(best) / len(w) * 100:.0f}% of the {counted(len(w), 'bowler')} take wickets and keep it tight (top right): under the usual on both"
                                       + (f", {best.iloc[0].player} the most runs saved of them" if len(best) else ""),
                                       "Tells you who takes wickets and who keeps it tight, whatever formats they play.", best_label="Best corner"))
-    out["note"] = "The dashed lines are the usual batter and bowler of the same competitions. Blue dots are in the best corner."
+    out["note"] = "The four kinds meet at the usual batter and bowler of the same competitions."
     return out
 
 
@@ -259,8 +268,8 @@ def _styles(career, scope, where) -> dict:
                           x_label="Average", y_label="Strike rate", x_ref=round(float(base.average), 2),
                           y_ref=round(float(base.strike_rate), 2), x_low=False, y_low=False,
                           corners=STYLES_BAT,
-                          **SG.lines(f"Every batter in {where} with {least}+ balls faced, by average and strike rate; the dashed "
-                                     "lines are the average batter here.",
+                          **SG.lines(f"Every batter in {where} with {least}+ balls faced, by average and strike rate; the four "
+                                     "kinds meet at the average batter here.",
                                      (f"{share:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): "
                                       f"above {base.average:.1f} and {base.strike_rate:.1f} at once"
                                       + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else "")),
@@ -278,14 +287,14 @@ def _styles(career, scope, where) -> dict:
                            x_ref=round(float(base.economy), 2), y_ref=round(float(base.bowl_strike_rate), 2), x_low=True, y_low=True,
                            corners=STYLES_BOWL,
                            **SG.lines(f"Every bowler in {where} with {least}+ balls bowled, by economy and strike rate; the "
-                                      "dashed lines are the average bowler here.",
-                                      (f"{share:.0f}% of the {counted(len(w), 'bowler')} take wickets and keep it tight (bottom left): "
+                                      "four kinds meet at the average bowler here, the best at the top right.",
+                                      (f"{share:.0f}% of the {counted(len(w), 'bowler')} take wickets and keep it tight (top right): "
                                        f"cheaper than {base.economy:.2f} an over and a wicket quicker than every "
                                        f"{counted(base.bowl_strike_rate, 'ball')}"
                                        + (f", {best.iloc[0].player} the most runs saved of them" if len(best) else "")),
                                       "Tells you who takes wickets and who keeps it tight, so you know who to bowl when you "
                                       "need a wicket and who when you need to stop the runs.", best_label="Best corner"))
-    out["note"] = "The dashed lines are the competition's average batter and bowler. Blue dots are in the best corner."
+    out["note"] = "The four kinds meet at the competition's average batter and bowler."
     return out
 
 
@@ -353,7 +362,8 @@ def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
     a, b = avg["first"], avg["second"]
     if not a["decided"]:
         return dict(toss_none="No finished games yet.")
-    edge = lambda diff, n: "a clear edge" if abs(diff) >= 10 and n >= 20 else "a slight edge" if abs(diff) >= 4 else "no real edge either way"   # noqa: E731
+    # more than luck: two standard errors of so many games is a clear edge, 1.3 a slight one (a fair coin's 30 games were "a clear edge" one time in three)
+    edge = lambda diff, n: "a clear edge" if n and abs(diff) >= 100 / n ** 0.5 else "a slight edge" if n and abs(diff) >= 65 / n ** 0.5 else "no real edge either way"   # noqa: E731
     advice = lambda diff, n, word: "Either" if edge(diff, n).startswith("no") else "Bat first" if diff > 0 else word   # noqa: E731
     if several:
         won, lost = a["won"], b["won"]                     # (every game with a winner counts once, whatever its format)

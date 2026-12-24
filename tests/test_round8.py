@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -94,68 +93,7 @@ def test_every_chance_from_the_ratings_goes_through_the_weighing():
     assert R.win_chance(1500, 1500, 0.7) == 0.5 and R.win_chance(1800, 1500, 0.0) == 0.5
 
 
-# --------------------------------------------------------------------------- the match rating from the whole match
-def _fin(**kw):
-    base = dict(super_over="", result_type="win", innings_win=False, margin_runs=float("nan"),
-                margin_wickets=float("nan"), winner="B", format="T20", rain=False)
-    return SimpleNamespace(**{**base, **kw})
-
-
-def _chase_card(chased: int, balls: int, at_nine: int):
-    """A T20 chase of 161 won by 1 wicket: (innings, falls of wickets), the 9th wicket down at `at_nine`."""
-    inn = pd.DataFrame([dict(innings_no=1, team="A", runs=160, wickets=7, balls=120),
-                        dict(innings_no=2, team="B", runs=chased, wickets=9, balls=balls)])
-    fow = pd.DataFrame([dict(innings_no=2, wicket=w, score=s) for w, s in
-                        zip(range(1, 10), [10, 20, 30, 40, 50, 60, 70, 80, at_nine])])
-    return inn, fow
-
-
-def test_a_win_by_wickets_counts_by_what_the_last_pair_had_to_make():
-    """18 December, the owner's pick (idea C): a last pair making 20 is a thriller with overs to spare; one needing 1
-    isn't, off the last over or not. A 1-wicket T20 win with 20 balls left: the last pair making 12 or more is the
-    full finish, making 1 a little over half."""
-    inn, fow = _chase_card(161, 100, 141)                           # needed 20 at 141/9
-    f, words = EX.finish(_fin(margin_wickets=1), inn, "t20", fow)
-    assert f == pytest.approx(1.0) and words == "won by 1 wicket, the last pair making 20"
-    inn, fow = _chase_card(161, 100, 160)                           # needed 1 at 160/9
-    f, words = EX.finish(_fin(margin_wickets=1), inn, "t20", fow)
-    bl = math.exp(-20 / 6)
-    assert f == pytest.approx(1 - (1 - (0.5 + 0.5 / 12)) * (1 - bl)) and words == "won by 1 wicket"
-    # without the falls of wickets (an old caller) the finish is the wickets' and balls' alone
-    assert EX.finish(_fin(margin_wickets=1), inn, "t20")[0] == pytest.approx(1.0)
-
-
-def test_a_super_over_is_the_top_finish_there_is():
-    """18 December: with the finish worth 5 of the 10, a tie and a super over has to stay above every other finish
-    (under the first draft it fell to 5th). The whole kind: every result a T20, one-day game or Test can have."""
-    so, _ = EX.finish(_fin(super_over="B", result_type="tie", winner=""), pd.DataFrame(), "t20")
-    assert so == EX.SUPER_OVER > 1
-    top = 0.0
-    for kind, fmt, balls in (("t20", "T20", 120), ("one", "ODI", 300), ("multi", "First-class", 0)):
-        for runs in range(1, 300, 3):
-            top = max(top, EX.finish(_fin(margin_runs=runs, winner="A", format=fmt), pd.DataFrame(), kind)[0])
-        for w in range(1, 11):
-            for left in range(0, max(balls, 1), 7):
-                inn, fow = _chase_card(161, (balls or 300) - left, 141)
-                top = max(top, EX.finish(_fin(margin_wickets=w, format=fmt), inn, kind, fow)[0])
-    assert top <= 1.0 < so
-
-
-def test_twists_and_turns_from_the_win_chance_line():
-    """How far the chances moved in all (half the summed changes, in points) and how often the favourite changed,
-    counting only the points the model judged from enough matches."""
-    n = EX.W.MIN_GAMES
-    line = pd.DataFrame(dict(W=[50, 80, 30, 70, 20, 90], D=0, L=[50, 20, 70, 30, 80, 10], T=0, n=n))
-    swing = (30 + 50 + 40 + 50 + 70)            # each step moves W and L by the same, so half the sum is W's move
-    # (level at the start, so the first side named is the favourite there: it changes 4 times after)
-    t, words = EX.twists(line, "t20")
-    assert t == pytest.approx(min(1.0, 0.65 * swing / 200 + 0.35 * min(1.0, 4 / 6)))
-    assert words == "the favourite changed 4 times"
-    t, words = EX.twists(line.head(3), "t20")   # 50-50, 80-20, 30-70: 80 points moved, the favourite changed once
-    assert t == pytest.approx(0.65 * 80 / 200 + 0.35 / 6) and words == "the win chance swung 80 points"
-    assert EX.twists(line.assign(n=n - 1), "t20") == (0.0, "")     # judged from too few matches: nothing
-
-
+# --------------------------------------------------------------------------- the match rating from the whole match (its parts: tests/test_excitement.py)
 def test_a_shock_result_from_the_winners_chance_before_the_game():
     """Under 35% a shock (judged on the chance as shown), 15% or less the full half point; the words say the chance
     as it's shown and never contradict the line."""
@@ -208,6 +146,7 @@ def test_every_a_or_an_before_a_changing_word_is_worked_out():
                 found.append(f"{f.name}:{i}")
     for f in (ROOT / "web" / "src").rglob("*.ts*"):
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), start=1):
+            line = re.sub(r"A \$\{[^}]*\} \$\{[^}]*\} 0 ", "", line)      # (a curve in a drawing, not a word)
             if re.search(r"\b[aA]n? \$\{", line):
                 found.append(f"{f.name}:{i}")
     assert not found, found

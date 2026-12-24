@@ -41,8 +41,8 @@ export const plan = (d: P): ReactNode => <>
 </>;
 
 export const form = (f: NonNullable<NonNullable<P["head"]>["form"]>[number]): ReactNode => <>
-  <p>{poss(f.team)} three players most above their own usual right now: batters by their average over their last 5 innings against their average here,
-    bowlers by wickets an innings over their last 5 against their own; the figure on the right is how far above (5+ innings, current players only).</p>
+  <p>{poss(f.team)} players who are hot right now, three at most: batters by the runs, bowlers by the wickets of their last 5 innings, in the best tenth of what their own innings
+    here give. The figure on the right is how far above their usual they are (9+ innings, current players only).</p>
   {f.rows[0] ? <p>First: {f.rows[0].player}, {f.rows[0].what}: {f.rows[0].line} ({f.rows[0].lift}); last 5: {f.rows[0].last}.</p> : null}
 </>;
 
@@ -124,22 +124,17 @@ export const how = (b: Body): ReactNode => b.how && !b.how.none ? <>
 
 export const danger = (b: Body): ReactNode => b.danger && !b.danger.none ? <>
   <p>{b.danger.shows}</p>
-  <p>Impact points are Season review's MVP points: runs and wickets, and in white-ball cricket how fast or cheaply they came.{b.danger.note ? ` ${b.danger.note}` : ""}</p>
+  <p>Impact points are Season review's MVP points.{b.danger.note ? ` ${b.danger.note}` : ""}</p>
   {b.danger.men[0] ? <p>First: {b.danger.men[0].player}, {b.danger.men[0].line}.</p> : null}
 </> : undefined;
 
-export const inForm = (b: Body, k: "batters" | "bowlers"): ReactNode => chartNote(b[k],
-  k === "batters"
-    ? <>Runs by their batters in their last 10 games here, the top six; hover a bar for innings, average, strike rate and best.</>
-    : <>Wickets by their bowlers in their last 10 games here, the top six; hover a bar for innings, economy and average.</>);
+export const talk = (b: Body): ReactNode => chartNote(b.talk,
+  <>Red: runs by their batters in their last 10 games here, with their last five scores (the latest on the right). Blue: wickets by their bowlers in those games. Green: their average stand for each of the 1st to 6th wickets (runs of
+    every stand, unbroken ones too, ÷ the stands that were broken) against every team's for the same wicket; after the 6th it's the tail, never called a weak spot. The red ring is the weakest. Hover a bar for more.</>);
 
 export const keyWicket = (b: Body): ReactNode => gridNote(<>Their batters (5+ innings) whose score decides their results: the team's win % when they
   make a decent score (20 in T20, 30 in one-day, 50 in a Test) against when they don't; Gap is the difference in points. The top one is lit up.</>,
   b.key_wicket);
-
-export const weakSpot = (b: Body): ReactNode => chartNote(b.weak_spot,
-  <>Their average stand for each of the 1st to 6th wickets here (runs of every stand, unbroken ones included, ÷ the stands that were broken) against every team's
-    average for the same wicket, in %; 2+ stands needed. The stands after the 6th wicket are the tail's, so they are never called a weak spot. Hover a bar for the two averages and how many stands.</>);
 
 export const attack = (b: Body): ReactNode => gridNote(<>Their regular bowlers (60+ balls here), most expensive first: by economy in limited-overs
   cricket, by average in multi-day cricket.</>, b.attack, b.attack?.note ? <p>{b.attack.note}</p> : null);

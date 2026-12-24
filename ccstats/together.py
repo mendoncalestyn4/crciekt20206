@@ -87,7 +87,7 @@ def one_in(share: float) -> str:
 # --------------------------------------------------------------------------- 18 · form guide · 48 · is the form real?
 def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(batters, bowlers) as players.form_guide; several competitions: the last five innings in any of them, set beside the
-    player's own usual in those same competitions, hottest first by how far above it they are."""
+    player's own usual in those same competitions, hottest first (form.py)."""
     secs = [s for s, _ in apart(career, ids)]
     bat, bowl = PL.form_guide(career, ids, last, min_innings) if len(secs) <= 1 else _form_guide(career, ids, last, min_innings)
     return WF.only(career, secs, "bat", bat), WF.only(career, secs, "bowl", bowl)
@@ -123,8 +123,9 @@ def _form_guide(career, ids, last: int, least: int) -> tuple[pd.DataFrame, pd.Da
                          recent_wpi=r.wickets.mean(), career_wpi=r.own.mean(), recent_econ=r.runs.sum() / r.balls.sum() * 6,
                          career_econ=r.given.sum() / r.sent.sum() * 6, trend=r.wickets.mean() - r.own.mean(), last_date=g.date.iloc[-1]))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ", "career_econ", "trend", "last_date"])
-    by = lambda d, usual: d.assign(_k=d.trend / d[usual].where(d[usual] > 0)).sort_values(["_k", "player"], ascending=[False, True]).drop(columns="_k").reset_index(drop=True)   # noqa: E731
-    return by(bat, "career_avg"), by(bowl, "career_wpi")
+    from .form import table as going
+    by = lambda d, side: d.assign(z=d.player.map(going(career, ids, side, d.player, last)).astype(float)).sort_values(["z", "player"], ascending=[False, True], na_position="last").reset_index(drop=True)   # noqa: E731
+    return by(bat, "bat"), by(bowl, "bowl")
 
 
 def form_is_real(career, ids, last: int = 8, min_innings: int = 12) -> pd.DataFrame:
@@ -492,11 +493,12 @@ def dependence(career, ids, min_games: int = 5) -> pd.DataFrame:
     j = d[d.fired].groupby(by).agg(a=("w", "size"), w1=("w", "sum"), n1=("n", "sum")).join(d[~d.fired].groupby(by).agg(b=("w", "size"), w0=("w", "sum"), n0=("n", "sum")), how="outer").fillna(0).reset_index()
     j["e"] = np.where(j.n0 > 0, j.n1 * j.w0 / j.n0.where(j.n0 > 0), 0.0)
     j["m"] = np.where(j.n0 > 0, j.n1, 0)
-    g = j.groupby(["team", "player"])[["a", "b", "w1", "n1", "e", "m"]].sum().reset_index()
+    g = j.groupby(["team", "player"])[["a", "b", "w1", "n1", "w0", "n0", "e", "m"]].sum().reset_index()
     g = g[(g.a + g.b >= min_games) & (g.a >= 2) & (g.b >= 2)]
-    t = pd.DataFrame(dict(team=g.team, player=g.player, games=(g.a + g.b).astype(int), fired=g.a.astype(int), pct_fired=g.w1 / g.n1.where(g.n1 > 0) * 100, pct_not=g.e / g.m.where(g.m > 0) * 100))
+    t = pd.DataFrame(dict(team=g.team, player=g.player, games=(g.a + g.b).astype(int), fired=g.a.astype(int), pct_fired=g.w1 / g.n1.where(g.n1 > 0) * 100, pct_not=g.e / g.m.where(g.m > 0) * 100,
+                          usual=(g.w1 + g.w0) / (g.n1 + g.n0).where(g.n1 + g.n0 > 0) * 100))
     t["gap"] = t.pct_fired - t.pct_not
-    t = t.dropna(subset=["gap"]).sort_values(["gap", "player"], ascending=[False, True]).groupby("team").head(1).reset_index(drop=True)
+    t = PL.leans_most(t)
     t.attrs.update(big=None, haul=None)
     return t
 

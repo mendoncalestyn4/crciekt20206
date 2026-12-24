@@ -63,16 +63,15 @@ def _over(career, mine: pd.DataFrame, team: str, ratings_for=None) -> tuple[pd.D
     for sec in sorted(mine.section.unique()):
         imp = match_impact(career, m[m.section == sec].match_id)
         parts.append(imp[imp.match_id.isin(ids) & (imp.team == team)])
-    imp = pd.concat(parts) if parts else pd.DataFrame(columns=["player", "team", "match_id", "bat", "bowl", "field"])
-    mvp = pd.DataFrame(columns=["player", "team", "matches", "batting", "bowling", "fielding", "points"])
+    imp = pd.concat(parts) if parts else pd.DataFrame(columns=["player", "team", "match_id", "bat", "bowl"])
+    mvp = pd.DataFrame(columns=["player", "team", "matches", "batting", "bowling", "points"])
     if len(imp):
         xi = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
         played = xi.groupby("player").match_id.nunique()
-        g = imp.groupby("player")[["bat", "bowl", "field"]].sum()
+        g = imp.groupby("player")[["bat", "bowl"]].sum()
         mvp = pd.DataFrame({"player": played.index, "team": team, "matches": played.values})
-        mvp = mvp.assign(batting=mvp.player.map(g.bat).fillna(0.0), bowling=mvp.player.map(g.bowl).fillna(0.0),
-                         fielding=mvp.player.map(g.field).fillna(0.0))
-        mvp["points"] = mvp.batting + mvp.bowling + mvp.fielding
+        mvp = mvp.assign(batting=mvp.player.map(g.bat).fillna(0.0), bowling=mvp.player.map(g.bowl).fillna(0.0))
+        mvp["points"] = mvp.batting + mvp.bowling
         mvp = mvp.sort_values(["points", "player"], ascending=[False, True]).reset_index(drop=True)
     return rt, mvp
 
@@ -219,5 +218,5 @@ def _wrap(career, ids: set, team: str, rt: pd.DataFrame, mvp: pd.DataFrame, base
     if len(mvp):
         p = mvp.iloc[0]
         out["player"] = dict(player=p.player, points=float(p.points), matches=int(p.matches), batting=float(p.batting),
-                             bowling=float(p.bowling), fielding=float(p.fielding))
+                             bowling=float(p.bowling))
     return out

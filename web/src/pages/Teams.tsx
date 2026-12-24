@@ -5,11 +5,14 @@ import { useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type Era, type GridT, type NGrid, type Outcome, type TeamBody, type TeamPage, type ThenNow, remember } from "../api";
 import { Cut, Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile, type Short } from "../kit/base";
-import { LeaderBars, RingList, ShareRing } from "../kit/charts";
-import { SplitBars } from "../kit/player";
+import { LeaderBars, ShareRing } from "../kit/charts";
 import { BatOrBall, XRayTile } from "../kit/round9";
-import { StrengthPanel, Streaks, VenueRecord } from "../kit/season";
-import { Grid, PositionRace, SignedBars } from "../kit/teams";
+import { Streaks } from "../kit/season";
+import { AllShares, AverageFight, EveryFormat, IdentityCard, MoreOrLess, numberWord, SevenLadders, Shelves, StandByStand, StrongWeak, WaysByFormat, WinsExpected, WorstDefeat } from "../kit/sidelook";
+import { HomeAway, HonoursBoard, honoursKey, Hosts } from "../kit/teamlook";
+import { honoursNote } from "../notes/myteam";
+import { Grid, PositionRace } from "../kit/teams";
+import { TossRows } from "../kit/versuslook";
 import { WhereMap } from "../kit/wheremap";
 import { NO_MATCHES, rnd, fx } from "../format";
 import { useReady } from "../ready";
@@ -17,7 +20,8 @@ import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { chartNote, gridNote, poss } from "../notes/common";
 import * as N9 from "../notes/round9";
-import { useTheme } from "../theme";
+import * as NT from "../notes/teams";
+import * as NV from "../notes/versus";
 import { TOP } from "../kit/sizes";
 
 const VENUES: [string, string][] = [["Overall", "all"], ["Home", "home"], ["Away", "away"]];
@@ -98,7 +102,7 @@ export function Teams() {
             {h.ratings && <div className="plain">{h.ratings}</div>}
             {h.venue_note && <div className="note">📍 {h.venue_note}</div>}
           </Tile>
-          {!b ? <div className="empty">Working out {p.tab.toLowerCase()}…</div> : <Body tab={p.tab} b={b} team={p.team} keep={keep}
+          {!b ? <div className="empty">Working out {p.tab.toLowerCase()}…</div> : <Body tab={p.tab} b={b} team={p.team} keep={keep} scope={scope}
             race={(r) => set({ race: r })} />}
         </>}
       </div>
@@ -125,70 +129,38 @@ function GridTile({ g, title, span = 6, sub, none = "Nothing yet.", keep, missin
   );
 }
 
-/** Every player of the team: matches, runs and wickets with their share of the team's, sorted by a click on a column
- *  (runs first), next to a donut of the runs: the top six run-scorers and everyone else. */
-function Contributions({ c }: { c: NonNullable<TeamBody["contribution"]> }) {
-  const t = useTheme();
-  const [key, setKey] = useState<"runs" | "wickets" | "matches" | "player">("runs");
-  const [all, setAll] = useState(false);
-  const rows = [...c.rows].sort((a, b) => (key === "player" ? a.player.localeCompare(b.player)
-    : b[key] - a[key] || (key === "runs" ? b.wickets - a.wickets : b.runs - a.runs) || a.player.localeCompare(b.player)));
-  const shown = all ? rows : rows.slice(0, 15);
-  const byRuns = [...c.rows].sort((a, b) => b.runs - a.runs), pal = [t.led, t.warm, t.cream, t.win, t.blue, t.orange];
-  const rest = byRuns.slice(6).reduce((a, r) => a + r.runs, 0);
-  const ring: [string, number, string][] = [...byRuns.slice(0, 6).map((r, i) => [r.player, r.runs, pal[i]!] as [string, number, string]),
-    ...(rest ? [[`${byRuns.length - 6} others`, rest, t.grey] as [string, number, string]] : [])];
-  const th = (k: typeof key, label: string, right = true) => (
-    <th className={`${right ? "r " : ""}sortable${key === k ? " on" : ""}`} onClick={() => setKey(k)} title={`Sort by ${label.toLowerCase()}`}>{label}{key === k ? " ▾" : ""}</th>);
-  const topR = Math.max(...c.rows.map((r) => r.run_share), 1), topW = Math.max(...c.rows.map((r) => r.wicket_share), 1);
-  // (the number centred with its bar under it, so the numbers line up under their heading: your request of 1 December)
-  const bar = (v: number, top: number) => <span className="sharecell"><span className="tn dimn">{fx(v, 1)}%</span><span className="bar"><i style={{ width: `${(v / top) * 100}%` }} /></span></span>;
-  return <>
-    <div className="contrib" data-chart>
-      <div><div className="k3" style={{ marginTop: 0 }}>The runs off the bat</div><RingList items={ring} centre={String(c.team_runs)} sub="runs" /></div>
-      <div><table className="c"><thead><tr>{th("player", "Player", false)}{th("matches", "Mat")}{th("runs", "Runs")}<th className="r">Of the runs</th>{th("wickets", "Wkts")}<th className="r">Of the wickets</th></tr></thead>
-        <tbody>{shown.map((r) => <tr key={r.player}><td><T>{r.player}</T></td><td className="r"><span className="tn dimn">{r.matches}</span></td>
-          <td className="r"><span className="tn">{r.runs}</span></td><td className="r">{bar(r.run_share, topR)}</td>
-          <td className="r"><span className="tn">{r.wickets}</span></td><td className="r">{bar(r.wicket_share, topW)}</td></tr>)}</tbody></table>
-        {rows.length > 15 && !all && <button className="btn quiet" style={{ marginTop: 10 }} onClick={() => setAll(true)}>All {rows.length} players</button>}</div>
-    </div>
-    <Explain {...three(c)} />
-  </>;
-}
-
-function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: string; keep: string; race: (r: string) => void }) {
-  const t = useTheme();
-  const m = b.missing;
+function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; team: string; keep: string; race: (r: string) => void; /** "Tests · 2038" */ scope: string }) {
+  const m = b.missing, va = b.vs_average, hp = b.how_they_play;
   if (tab === "Overview") return <>
-    <Tile span={12} title={b.vs_average?.title ?? "Against the average team"} note={chartNote(b.vs_average, <>Each bar is one measure (results, batting, bowling…) against the average team in the same games: right of the middle is better, left worse, by the percentage shown. The line under the title says which games count.</>)}>
-      {b.vs_average && <div className="how" style={{ marginTop: -4 }}>{b.vs_average.right}</div>}
-      {b.vs_average ? <><SignedBars rows={b.vs_average.rows} /><Explain {...three(b.vs_average)} /></>
-        : <Missing why={m.vs_average} />}</Tile>
+    {va?.rows.length ? <>
+      <Tile span={12} title={`${team} against the average side`} right={scope} note={NT.fight(va, team)}><AverageFight d={va} team={team} /><div className="plain">{va.fight.tell}</div><Explain {...three(va.fight)} /></Tile>
+      <Tile span={12} title={`${numberWord(va.rows.length)} ladders`} right={`${team} among the ${va.sides}`} note={NT.ladders(va, team)}><SevenLadders d={va} team={team} /><div className="plain">{va.ladders.tell}</div><Explain {...three(va.ladders)} /></Tile>
+      <Tile span={12} title="Strong, middling, weak" right={va.formats.length > 1 ? "every format ticked" : scope} note={NT.board(va, team)}><StrongWeak d={va} /><div className="plain">{va.board.tell}</div><Explain {...three(va.board)} />
+        {va.formats.length < 2 && <div className="note">Tick more formats at the top to see them side by side, with a table of the same measures in each.</div>}</Tile>
+      {va.table && <Tile span={12} title="The same measures, in every format" right="against the average side of each" note={NT.table(va, team)}><EveryFormat d={va} /><Explain {...three(va.table)} /></Tile>}</>
+      : <Tile span={12} title="Against the average side">{m.vs_average ? <Missing why={m.vs_average} /> : <div className="plain">{va?.none ?? "No matches yet."}</div>}</Tile>}
     <Tile span={12} title="Runs of results" right="every match in order" note={chartNote(b.streaks, <>Every match in the order played: a green square won, red lost, grey drawn, tied or no result. The longest winning and losing runs are marked, and the run they're on now is at the end.</>)}>
       {b.streaks ? <><Streaks cal={b.streaks} /><Explain {...three(b.streaks)} /></>
         : m.streaks ? <Missing why={m.streaks} /> : <div className="plain">No matches yet.</div>}</Tile>
-    <Tile span={12} title="Against stronger and weaker sides" right="by the ratings (Elo) just before each match" note={chartNote(b.strength, <>Each match placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour is the result, and each row is one competition. A win far to the right beat a much stronger side. A no-result isn't rated.</>)}>
-      {b.strength ? <><StrengthPanel rows={b.strength.rows} lanes={b.strength.lanes} who={team} /><Explain {...three(b.strength)} /></>
+    <Tile span={12} title="What should have happened, and what did" right="against stronger and weaker sides" note={b.strength ? NT.expected(b.strength, team) : undefined}>
+      {b.strength?.groups.length ? <><WinsExpected x={b.strength} /><div className="plain">{b.strength.tell}</div><WorstDefeat x={b.strength} /><Explain {...three(b.strength)} /></>
         : m.strength ? <Missing why={m.strength} /> : <div className="plain">No rated matches yet (a no-result isn't rated).</div>}</Tile>
-    <Tile span={12} title="Home, away and neutral" note={chartNote(b.venues, <>Their record at home, away and on neutral grounds, then each host with every result there in order. The scorecards don't name the ground, so it goes by the home side{b.venues?.nation ? "'s country" : ""}.</>)}>
-      {b.venues ? <><VenueRecord v={b.venues} team={team} />
+    <Tile span={12} title="Home against away" right={b.venues && b.venues.rows.some((r) => r.home.matches.length || r.away.matches.length) ? "one block for each match" : "the longer, the more matches"} note={chartNote(b.venues, <>Home on the left, away on the right, a row for each competition, the wins nearest the middle: green won, red lost, grey drawn, tied or no result. Then each host with every result there in order. The scorecards don't name the ground, so it goes by the home side{b.venues?.nation ? "'s country" : ""}.</>)}>
+      {b.venues ? <><HomeAway v={b.venues} /><Explain {...three(b.venues)} />
+        <div className="k3" style={{ marginTop: 16 }}>{b.venues.nation ? "Country by country" : "Ground by ground"}</div><Hosts v={b.venues} team={team} />
         <div className="note">The scorecards don't name the ground, so it goes by the home side{b.venues.nation ? "'s country" : ""}.</div>
-        <Explain {...three(b.venues)} /></>
+        {b.venues.host_lines && <Explain {...b.venues.host_lines} />}</>
         : m.venues ? <Missing why={m.venues} /> : <div className="plain">No matches yet.</div>}</Tile>
-    <Tile span={6} title="Top run-scorers" note={chartNote(b.top_bat, <>Their top run-scorers in the games picked above, with their runs; each bar against the leader's.</>)}>
-      {b.top_bat ? (b.top_bat.rows.length ? <><LeaderBars rows={b.top_bat.rows} value="runs" mine={team} height={44 * b.top_bat.rows.length + 16} noTeam label="Top run-scorers" />
-        <Explain {...three(b.top_bat)} /></> : <div className="plain">No runs yet.</div>) : <Missing why={m.top_bat} />}</Tile>
-    <Tile span={6} title="Top wicket-takers" note={chartNote(b.top_bowl, <>Their top wicket-takers in the games picked above, with their wickets; each bar against the leader's.</>)}>
-      {b.top_bowl ? (b.top_bowl.rows.length ? <><LeaderBars rows={b.top_bowl.rows} value="wickets" mine={team} height={44 * b.top_bowl.rows.length + 16} noTeam label="Top wicket-takers" />
-        <Explain {...three(b.top_bowl)} /></> : <div className="plain">No wickets yet.</div>) : <Missing why={m.top_bowl} />}</Tile>
+    <Tile span={12} title="Top run-scorers and wicket-takers" right="the honours board" note={honoursNote(b.honours)}>
+      {b.honours ? <><HonoursBoard h={b.honours} />{honoursKey(b.honours)}{b.honours.tell && <div className="plain">{b.honours.tell}</div>}<Explain {...three(b.honours)} /></> : <Missing why={m.honours} />}</Tile>
+    <Tile span={12} title="The innings, stand by stand" right={`${team} against the usual side`} note={b.stands?.rows.length ? NT.innings(b.stands, team) : undefined}>
+      {b.stands?.rows.length ? <><StandByStand s={b.stands} team={team} />{b.stands.tell && <div className="plain">{b.stands.tell}</div>}<Explain {...three(b.stands)} /></>
+        : m.stands ? <Missing why={m.stands} /> : <div className="plain">No partnerships yet.</div>}</Tile>
     <Tile span={6} title="Batting depth" right="share of the runs" note={chartNote(b.depth, <>The team's runs split by where in the order they came from (the top order, the middle order and the tail, 8–11), as shares of all their runs, against the average team here (the line under the ring).</>)}>
       {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={String(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />
         <div className="note">The average team here: {b.depth.rows.map((r) => `${r.label.toLowerCase()} ${rnd(r.ref ?? 0)}%`).join(", ")}.</div>
         {b.depth.best && <Explain {...three(b.depth)} />}</>
         : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
-    <Tile span={6} title="Average partnership for each wicket" note={chartNote(b.stands, <>The average stand for each wicket (1st wicket the opening stand, and so on), worked out from the fall of wickets, unbroken stands at the end of an innings counted too.</>)}>
-      {b.stands ? <><SplitBars rows={b.stands.rows} dec={1} />{b.stands.best && <Explain {...three(b.stands)} />}</>
-        : <Missing why={m.stands} />}</Tile>
     <GridTile g={b.collapses} title="Collapses" sub="4 or more wickets lost for 30 runs or fewer" none="No collapses. Nice." keep={keep} missing={m.collapses} />
     <GridTile g={b.big_stands} title="Big stands" sub="the team's biggest partnerships here (* not out)" none="No stands yet." keep={keep} missing={m.big_stands} short={{ part: [7, 5] }} />
     <GridTile span={12} g={b.openers} title="Opening pairs" sub="the two players who opened, and their stands" none="No innings yet." keep={keep} missing={m.openers} />
@@ -196,16 +168,18 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
       <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Each player's share of the team's runs and wickets</div>
       {m.carry ? <Missing why={m.carry} /> : b.carry ? <><Grid t={b.carry} keep={keep} />{b.carry.shows && <Explain shows={<T>{b.carry.shows}</T>} for_={b.carry.for_} />}</>
         : <div className="plain">No runs or wickets yet.</div>}</Tile>
-    <Tile span={12} title="Every player's contribution" right="share of the runs off the bat and of the wickets" note={b.contribution ? <><p>Every player who played: matches, runs and their share of the team's runs off the bat (extras belong to no one), wickets and their share of the team's wickets. Click a column name to sort by it.</p><p>The ring: the team's {b.contribution.team_runs.toLocaleString("en-GB")} runs, the top six run-scorers and everyone else.</p></> : undefined}>
-      {b.contribution ? <Contributions c={b.contribution} /> : m.contribution ? <Missing why={m.contribution} /> : <div className="plain">No runs or wickets yet.</div>}</Tile>
+    <Tile span={12} title="Carried it, helped, hardly seen" right="every player's share of the side's work" note={b.contribution?.rows.length ? NT.shelves(b.contribution, team) : undefined}>
+      {b.contribution?.rows.length ? <><Shelves s={b.contribution} /><div className="plain">{b.contribution.tell}</div><Explain {...three(b.contribution)} /><AllShares c={b.contribution} /></>
+        : m.contribution ? <Missing why={m.contribution} /> : <div className="plain">No runs or wickets yet.</div>}</Tile>
     <Tile span={12} title="The usual score at each wicket" note={gridNote("The typical score when each wicket fell (the middle score of all their innings), against their opponents in the same games: a team that loses early wickets cheaply shows lower numbers at the top.", b.usual)}>
       <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>The typical score when each wicket fell, against their opponents in the same games</div>
       {m.usual ? <Missing why={m.usual} /> : b.usual ? <>{b.usual.line && <div className="plain" style={{ marginBottom: 8 }}><b><T>{b.usual.line}</T></b></div>}<Grid t={b.usual} keep={keep} />{b.usual.shows && <Explain shows={<T>{b.usual.shows}</T>} for_={b.usual.for_} />}</>
         : <div className="plain">No wickets have fallen yet.</div>}</Tile>
-    {b.how_they_play !== null && <Tile span={7} title={`How ${team} play`} note={chartNote(b.how_they_play, <>Their style against the average team here: more (right) or less (left) of each thing, such as boundaries, dot balls or extras. More isn't better or worse; it's how they go about it.</>)}>
-      <div className="how" style={{ marginTop: -4 }}>More (right) or less (left) than the average team, not better or worse{b.how_they_play?.every ? " · every game here" : ""}</div>
-      {b.how_they_play ? <><SignedBars rows={b.how_they_play.rows} colour={t.orange} /><Explain {...three(b.how_they_play)} /></>
-        : <Missing why={m.how_they_play} />}</Tile>}
+    {hp?.ways.length ? <>
+      <Tile span={12} title="The identity card" right={`how ${team} play${hp.every ? " · every game here" : ""}`} note={NT.idcard(hp, team)}><IdentityCard d={hp} team={team} scope={scope} /><div className="plain">{hp.idcard.tell}</div><Explain {...three(hp.idcard)} /></Tile>
+      {hp.styles && <Tile span={12} title="One side, a style for each format" right={`${team}, format by format`} note={NT.styles(hp, team)}><WaysByFormat d={hp} />{hp.styles.tell && <div className="plain">{hp.styles.tell}</div>}<Explain {...three(hp.styles)} /></Tile>}
+      <Tile span={7} title="More or less than the others" right={hp.every ? "every game here" : scope} note={NT.bars(hp, team)}><MoreOrLess d={hp} team={team} /><Explain {...three(hp.bars)} /></Tile></>
+      : b.how_they_play !== null && <Tile span={7} title={`How ${team} play`}>{m.how_they_play ? <Missing why={m.how_they_play} /> : <div className="plain">Only one side has played here yet.</div>}</Tile>}
     {b.discipline !== null && <Tile span={5} title="Discipline" note={chartNote(b.discipline, <>Extras each team gives away per match (wides, no-balls, byes and leg-byes), fewest first.</>)}>
       <div className="how" style={{ marginTop: -4 }}>Extras given away per match, fewest first{b.discipline?.every ? " · every game here" : ""}</div>
       {b.discipline ? <><LeaderBars rows={b.discipline.rows} value="extras" mine={team} height={34 * b.discipline.rows.length + 16} noTeam nameSize={17} valSize={20}
@@ -216,7 +190,10 @@ function Body({ tab, b, team, keep, race }: { tab: string; b: TeamBody; team: st
   if (tab === "How they win") return <>
     {b.blame ? <Tile span={12} title="Bat or ball: what to fix first" right="what was mainly behind each defeat and win" note={N9.blame(b.blame, team)}><BatOrBall b={b.blame} /></Tile>
       : m.blame && <Tile span={12} title="Bat or ball: what to fix first"><Missing why={m.blame} /></Tile>}
-    <GridTile g={b.bat_first} title="Batting first or chasing" span={12} keep={keep} missing={m.bat_first} />
+    {b.bat_first && b.bat_first.rows.length > 0 ? <Tile span={12} title="Bat or bowl?" right={b.bat_first.rows.length > 1 ? "format by format" : undefined} note={NV.toss(b.bat_first)}>
+      <TossRows t={b.bat_first} /><div className="plain">{b.bat_first.tell}</div><Explain {...three(b.bat_first)} />
+      {b.bat_first.table && <details className="more"><summary>The records behind it, beside every team's</summary><Grid t={b.bat_first.table} keep={keep} />{b.bat_first.table.note && <div className="note">{b.bat_first.table.note}</div>}</details>}</Tile>
+      : <Tile span={12} title="Bat or bowl?"><Missing why={m.bat_first ?? "No games decided here yet."} /></Tile>}
     <GridTile g={b.recipe} title="Their winning recipe" span={12} keep={keep} missing={m.recipe} />
     <Tile span={6} title="Close games" note={b.close ? gridNote("Their record in close games: won by under 10 runs in a T20 (20 in one-day cricket, 50 in a Test) or by 1 or 2 wickets, or tied; then those games.", b.close) : undefined}>
       {b.close?.right && <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.close.right[0]!.toUpperCase() + b.close.right.slice(1)}</div>}

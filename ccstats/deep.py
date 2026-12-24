@@ -106,7 +106,12 @@ def fair_index(career, scope: Scope, disc: str, stat_id: str, split: str) -> tup
     for part in parts_of(career, scope, split):
         bat, bowl, fld, base = player_tables(career, part)
         table = {"Batting": bat, "Bowling": bowl, "Fielding": fld}[disc]
-        stat = next((s for s in stat_definitions(base)[DISC_KEY[disc]] if s.id == stat_id), None)
+        defs = stat_definitions(base)[DISC_KEY[disc]]
+        if stat_id == "stands_broken" and len(table):          # (a count of its own, beside the table's)
+            from . import leaders as L
+            table = L.with_stands(career, part, table)
+            defs = L.stats_for(base, disc, table)
+        stat = next((s for s in defs if s.id == stat_id), None)
         if stat is None or table.empty:
             continue
         d = stat.dot

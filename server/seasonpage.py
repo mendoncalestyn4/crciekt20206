@@ -164,6 +164,7 @@ def _calendar(career, team, q, sched, only=None) -> dict:
                 played = [c for c in mo["extra"] if c["kind"] in ("W", "L", "D", "T", "NR")]
                 mo["won"] += sum(c["kind"] == "W" for c in played)
                 mo["lost"] += sum(c["kind"] == "L" for c in played)
+                mo["drawn"] += sum(c["kind"] == "D" for c in played)
                 mo["played"] += len(played) if team != ALL else len(extra)
         if team != ALL:   # the best month lit up: the most wins over defeats (more games first among equals)
             busy = [i for i, mo in enumerate(out["grid"]) if mo["played"]]
@@ -173,11 +174,21 @@ def _calendar(career, team, q, sched, only=None) -> dict:
     span = games[games.match_id.map(year_of) == y] if out["view"] == "season" else \
         games[(games.date.dt.year == int(out["month"][:4])) & (games.date.dt.month == int(out["month"][5:]))]
     when = season_label(y) if out["view"] == "season" else CAL.month_name[int(out["month"][5:])] + " " + out["month"][:4]
+    # the bar over the twelve months: what was played, and each competition's own record (for every team: how many matches)
+    from .teamlook import kind_in
+    bar = [dict(section=x, kind=kind_in(career, x), played=len(g), **(_tally([FX._outcome(r, team) for r in g.itertuples()]) if team != ALL else {}))
+           for x in in_order(m, span.section.unique()) for g in [span[span.section == x]]]
+    left = 0
+    if todo is not None and len(todo) and "anchor" in todo:
+        a = todo.anchor.dropna()
+        left = int(((a.map(season_of) == y) if out["view"] == "season" else (a.dt.year == int(out["month"][:4])) & (a.dt.month == int(out["month"][5:]))).sum())
+    out["bar"] = dict(left=left, when=f"{y}–{str(y + 1)[-2:]}" if out["view"] == "season" else when, played=int(len(span)), sections=bar,
+                      **({k: sum(b[k] for b in bar) for k in ("won", "drawn", "lost", "other")} if team != ALL else {}))
     if team != ALL:
         w = int((span.winner == team).sum())
         lost = int(((span.winner != team) & (span.winner != "")).sum())
         out["caption"] = ("Green: won · red: lost · grey: drawn, tied or no result · dashed: still to come (from your schedule; "
-                          "a series without dates is listed at the top of its month). T = Test, O = ODI, 20 = T20. Click a "
+                          "a series without dates is listed at the foot of its month). T = Test, O = ODI, 20 = T20. Click a "
                           "result for its scorecard.")
         shows = f"{team} in {when}: played {len(span)}, won {w}, lost {lost}."
         best = next((mo for mo in out.get("grid", []) if mo.get("best")), None)
@@ -202,13 +213,19 @@ def _calendar(career, team, q, sched, only=None) -> dict:
     return out
 
 
+def _tally(outs: list[str]) -> dict:
+    """Results counted: won, drawn, lost, and the rest (tied, no result)."""
+    n = {k: outs.count(k) for k in ("W", "D", "L")}
+    return dict(won=n["W"], drawn=n["D"], lost=n["L"], other=len(outs) - sum(n.values()))
+
+
 def _chip(r, team) -> dict:
     """A game played just outside the season's twelve months but part of it (the IPL's 29 March start)."""
     if team == ALL:
         return dict(kind="N", text=f"{r.date:%d %b} · {r.home} v {r.away}", tip=r.result, id=r.match_id)
     opp = r.away if r.home == team else r.home
     o = FX._outcome(r, team)
-    return dict(kind=o, text=f"{r.date:%d %b} · {o} v {opp}", tip=f"v {opp} · {r.format} · {r.result}", id=r.match_id)
+    return dict(kind=o, text=f"{r.date:%d %b} · {o} v {opp}", tip=f"v {opp} · {r.format} · {r.result}", id=r.match_id, opp=opp, code=SHORT.get(r.format, r.format[:2]))
 
 
 def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
@@ -216,6 +233,8 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
     g = games[(games.date.dt.year == yy) & (games.date.dt.month == mm)].sort_values(["date", "match_id"])
     days: dict[int, list[dict]] = {}
     notes: list[dict] = []
+    foot: dict = {}
+    coming: list[dict] = []
     if team == ALL:
         for d, x in (g.groupby(g.date.dt.day) if len(g) else []):
             tip = "\n".join(f"{r.home} v {r.away} · {r.result}" for r in x.itertuples())
@@ -231,10 +250,10 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
             o = FX._outcome(r, team)
             venue = "neutral" if r.neutral else ("home" if r.home == team else "away")
             days.setdefault(r.date.day, []).append(dict(
-                kind=o, text=f"{o}" + ("" if o == "NR" else f" {SHORT.get(r.format, r.format[:2])}"), opp=opp,
+                kind=o, text=f"{o}" + ("" if o == "NR" else f" {SHORT.get(r.format, r.format[:2])}"), opp=opp, code=SHORT.get(r.format, r.format[:2]),
                 tip=f"v {opp} · {r.format} · {VENUE_WORD[venue]} · {r.result}", id=r.match_id,
                 long=f"{o} v {opp}", event=shown_name(r.section, r.event)))
-        # who they played that month: "v Afghanistan · Tests 0–1", "Indian Premier League 5–3"
+        # who they played that month: "v Afghanistan · Tests 0–1", "Indian Premier League 5–3" (and the same for the month's foot)
         parts: dict = {}
         # the month's line counts the tournament's games just outside the season's months too (also), as its record does
         for r in (pd.concat([also, g]) if also is not None and len(also) else g).itertuples():
@@ -243,6 +262,9 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
             who = f"v {opp}" if bilateral else shown_name(r.section, r.event)
             k = (who, FX.plural(r.format, 2).split(" ", 1)[1] if bilateral else "")
             parts.setdefault(k, []).append(FX._outcome(r, team))
+            foot.setdefault(k, dict(opp=opp if bilateral else "", comp="" if bilateral else r.section, name=k[1] if bilateral else who, code=SHORT.get(r.format, r.format[:2])))
+        for k, outs in parts.items():
+            foot[k].update(_tally(outs))
         for (who, fm), outs in parts.items():
             w, lo = outs.count("W"), outs.count("L")
             other = [f"{outs.count(k)} {k}" for k in ("D", "T", "NR") if outs.count(k)]
@@ -255,7 +277,7 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
                     d = pd.Timestamp(r["date"])
                     if (d.year, d.month) == (yy, mm):
                         days.setdefault(d.day, []).append(dict(
-                            kind="UP", text=f"{SHORT.get(r['format'], str(r['format'])[:2])} {(who or r['series'])[:3]}",
+                            kind="UP", text=f"{SHORT.get(r['format'], str(r['format'])[:2])} {(who or r['series'])[:3]}", opp=who, code=SHORT.get(r["format"], str(r["format"])[:2]),
                             tip=f"v {who} · {r['format']} · {VENUE_WORD.get(r['venue'], '')} · to come".replace(" ·  ·", " ·"),
                             id=None, long=f"⏳ v {who or r['series'].replace(FX.AUTO, '')}"))
                     continue
@@ -268,12 +290,14 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
                 what = (f"{stage} to come" if stage else f"{left} match{'es' if left != 1 else ''} to come"
                         if rows[0]["kind"] == "match" else "to come")
                 notes.append(dict(kind="tocome", text=f"⏳ {name} · {what}, dates to come"))
+                r0 = rows[0]
+                coming.append(dict(opp=r0["opponent"] or "", name=FX.plural(r0["format"], left) if r0["kind"] == "match" else name.split(" · ")[0], where=VENUE_WORD.get(r0["venue"], "") if r0["kind"] == "match" else stage or "to come", n=left if r0["kind"] == "match" else 0, text=f"{name}: {what}, dates to come"))
     first = (CAL.weekday(yy, mm, 1))   # Monday 0
     played = [c for v in days.values() for c in v if c["kind"] in ("W", "L", "D", "T", "NR")]
     return dict(key=f"{yy}-{mm:02d}", year=yy, month=mm, name=CAL.month_name[mm], first=first,
                 days_in=CAL.monthrange(yy, mm)[1], days={str(k): v for k, v in days.items()}, notes=notes,
-                won=sum(c["kind"] == "W" for c in played), lost=sum(c["kind"] == "L" for c in played),
-                played=len(played) if team != ALL else int(len(g)))
+                won=sum(c["kind"] == "W" for c in played), lost=sum(c["kind"] == "L" for c in played), drawn=sum(c["kind"] == "D" for c in played),
+                played=len(played) if team != ALL else int(len(g)), foot=list(foot.values()), coming=coming)
 
 
 def _series(career, team, only=None) -> dict:

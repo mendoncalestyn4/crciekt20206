@@ -1,6 +1,7 @@
 // The new Stats Pack website: your careers' numbers from the stats server, in the look you chose.
 import "./fonts.css";
 import "./styles.css";
+import "./picks.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

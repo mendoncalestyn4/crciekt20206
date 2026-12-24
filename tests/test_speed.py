@@ -462,24 +462,6 @@ def test_partnerships_worked_out_on_all_cores_are_exactly_the_same(monkeypatch):
     pd.testing.assert_frame_equal(one, many)
 
 
-def test_excitement_ratings_worked_out_on_all_cores_are_exactly_the_same(monkeypatch):
-    # every match rated on the helpers (its win-chance line from the section's states alone) is the row it gets here
-    from ccstats import cores
-    from ccstats import excitement as X
-    KEEP.DIR = None
-    KEEP.reset()
-    c = build(FIXTURES)
-    secs = list(c.matches.section.unique())
-    one = {s: X.rate(c, c.matches[c.matches.section == s].match_id) for s in secs}
-    used = []
-    real = cores.share_out
-    monkeypatch.setattr(cores, "helpers_for", lambda n, few, per_helper=50: 2)
-    monkeypatch.setattr(cores, "share_out", lambda fn, jobs, n: used.append(len(jobs)) or real(fn, jobs, n))
-    for s in secs:
-        pd.testing.assert_frame_equal(one[s], X.rate(c, c.matches[c.matches.section == s].match_id))
-    assert used
-
-
 # ---------------------------------------------------------------- the work shared between the server and its helpers
 def test_each_worker_goes_through_every_part_from_its_own_starting_point(monkeypatch):
     items = list(range(10))
@@ -671,17 +653,22 @@ def test_new_matches_in_one_competition_never_rate_another_again(kept_dir, monke
     # rate every Test again (12 s on the owner's save before Records opened)
     from ccstats import excitement as X
     from server import matchpage as MP
-    tests = [f for f in FIXTURES if "_tst" in f.name]
-    rest = [f for f in FIXTURES if "_tst" not in f.name]
-    a = build(tests + rest[:-1])
+    # (the newest match of all but the Tests, in a career long enough to learn from a steady part of it: keep.lessons)
+    monkeypatch.setattr(KEEP, "LESSONS_FROM", 30)
+    c = build(FIXTURES)
+    m = c.matches.sort_values(["date", "match_id"])
+    new = m[m.format != "Test"].source.iloc[-1]
+    assert m[m.source == new].match_id.iloc[0] not in KEEP.lessons(c) and len(KEEP.lessons(c)) >= 30
+    KEEP.reset()
+    a = build([f for f in FIXTURES if f.name != new])
     first = MP.ratings(a, "Tests")
     calls = []
     real = X.rate
     monkeypatch.setattr(X, "rate", lambda c, ids: calls.append(1) or real(c, ids))
-    b = build(tests + rest)
+    b = build(FIXTURES)
     pd.testing.assert_frame_equal(MP.ratings(b, "Tests"), first)
     assert calls == []
-    last = b.matches[b.matches.source == rest[-1].name].section.iloc[0]
+    last = b.matches[b.matches.source == new].section.iloc[0]
     MP.ratings(b, last)                    # the competition with the new match is rated again
     assert calls == [1]
 

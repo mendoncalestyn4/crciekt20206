@@ -54,6 +54,19 @@ def words_of(x, where=""):
         yield where, x
 
 
+def blank_lines(x, where=""):
+    """Every chart (a part with what it is and what it's for) with one of its three lines left blank: with nothing to name yet the second one says so (24
+    December: ten charts had a blank one on a career of a few matches)."""
+    if isinstance(x, dict):
+        if "is_" in x and "for_" in x and not x.get("empty"):
+            yield from (f"{where}.{k}" for k in ("is_", "best", "for_") if not (isinstance(x.get(k), str) and x[k].strip()))
+        for k, v in x.items():
+            yield from blank_lines(v, f"{where}.{k}")
+    elif isinstance(x, list):
+        for v in x:
+            yield from blank_lines(v, f"{where}[]")
+
+
 # the pages with the "Overall, one, or any together" picker
 TOGETHER = {f"/api/{x}" for x in ("stories", "analytics", "insights", "rankings", "hall", "team", "teamvteam", "statbystat", "records", "rivalries", "compare",
                                   "teamleaders", "player", "myteam", "xray")}
@@ -98,6 +111,8 @@ def look(files, tmp):
     said = [(u.split("?")[0], where, words) for u, v in got.items() for where, words in words_of(v)]
     lost = sorted({(a, b, w[:120]) for a, b, w in said if "Couldn't be worked out" in w})
     assert not lost, lost
+    blank = sorted({(u.split("?")[0], where) for u, v in got.items() for where in blank_lines(v)})
+    assert not blank, blank
     wrong = sorted({(a, b, w[max(0, m.start() - 40):m.end() + 30]) for a, b, w in said for r in SLIPS for m in r.finditer(w)})
     assert not wrong, wrong[:20]
 

@@ -57,17 +57,17 @@ def test_a_teams_top_scorers_and_contributions_match_each_players_own_figures(ca
         here = m[m.section == sec]
         for team in sorted(set(here.home) | set(here.away))[:3]:
             body = TPG.page(career, sec, "", team, "all", "Overview")["body"]
-            if not body or not body.get("top_bat"):
+            if not body or not body.get("honours"):
                 continue
             ids = set(here.match_id)
             bat = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
-            for r in body["top_bat"]["rows"]:
+            for r in body["honours"]["bat"]:
                 assert r["runs"] == int(bat[bat.player == r["player"]].runs.sum()), (sec, team, r["player"])
-            for r in (body.get("contribution") or {}).get("rows", []):
+            for r in (body.get("contribution") or {}).get("shares", []):
                 assert r["runs"] == int(bat[bat.player == r["player"]].runs.sum()), (sec, team, r["player"])
             # the parts add up to the whole: every player's runs off the bat are the team's runs off the bat
             if body.get("contribution"):
-                assert sum(r["runs"] for r in body["contribution"]["rows"]) == body["contribution"]["team_runs"]
+                assert sum(r["runs"] for r in body["contribution"]["shares"]) == body["contribution"]["team_runs"]
             checked += 1
     assert checked >= 4
 
@@ -224,3 +224,15 @@ def test_a_tie_won_in_a_super_over_is_a_win_in_the_points_table_and_a_tie_in_the
         so = (mine.result_type == "tie") & (mine.tiebreak_winner == team)
         assert int(row[g["cols"].index("W")]) == int((mine.winner == team).sum() + so.sum()), team
     assert "super over counts as a win" in g["note"]
+
+
+def test_a_number_sent_reads_the_same_with_any_decimals():
+    """24 December: a number is sent with two decimals, or with as many as it takes for the page's own rounding to say what the server's sentence says: 43.2534 cut to
+    43.25 was drawn as 43.2 beside "43.3" (and, put right for one decimal only, 7.4545 would have been drawn as 7.46)."""
+    import random
+    rng, longer = random.Random(4), 0
+    for f in [43.2534, 7.4545, 170.4545454, 0.5, 2.5, 1 / 3, 99.995, 0.005, -43.2534, -0.0449, 1e-9] + [rng.uniform(-300, 300) for _ in range(20000)]:
+        x = SG.sent(f)
+        assert [round(x, d) for d in (0, 1, 2)] == [round(f, d) for d in (0, 1, 2)], (f, x)
+        longer += len(repr(x).split(".")[-1]) > 2
+    assert longer < 3000, "most numbers still go with two decimals"

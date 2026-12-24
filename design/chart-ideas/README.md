@@ -5,7 +5,7 @@ orginal + 3/4 ideas each in this order labelled", "We can redesign all left char
 "All these ideas come together overall and can be changed for just one format too right or combine 2 together? I want that logic everywhere in
 the site", "You keep evrything and do the rest of the work I'll be back and update u which to do".
 
-All 40 originals and 141 ideas were sent as pictures on 23 December, about 9:20 to 10:00 IST. **The owner's picks are at the end of this page.** Every built one gets the format picker (Overall, one format, any together) unless it's marked "one at a time".
+All 40 originals and 141 ideas were sent as pictures on 23 December, about 9:20 to 10:00 IST. **The owner's picks are at the end of this page, all 70 built on 24 December, each with where it is and the test that holds its numbers.** Every built one gets the format picker (Overall, one format, any together) unless it's marked "one at a time".
 
 How to draw them again: `js/` holds every drawing (mock-ups, never site code; `core.js` and `m0.js` are the toolbox), `numbers/` the small
 scripts that worked out the extra numbers on the loaded career, `capture.py` keeps a page's answers and today's tiles, `render.py` draws,
@@ -112,43 +112,43 @@ Drawn by `js/p*.js`, with the original sent first each time.
 
 | | Pick | Also in analysis | State |
 |---|---|---|---|
-| 16 | 16B The ladder | | to build |
-| 17 | stays as it is | 17B Who broke each run?, 17D What happens next? | to build (the two in analysis) |
-| 18 | 18C Home against away, format by format | | to build |
-| 19 | 19A The trophy cabinet | 19C One man, or the whole team? | to build |
-| 20 | 20A The three ladders | 20D The rank, season by season | to build |
-| 21 | 21E The honours board | 21H This season against last | to build |
-| 22 | 22A The ground ("the older one"; it replaces 22I, picked a few minutes before) | 22E Batting depth: the eleven steps | to build |
-| 23 | 23A Five ways to go | 23D The bowler's plan | to build |
-| 24 | 24B Runs, average and hundreds in one | | to build |
-| 25 | 25E Four questions about every innings and 25H Who finishes the job?, both | | to build |
-| 26 | 26D Head to head, four times | | to build |
-| 27 | 27B Where they batted, and how it went | | to build |
-| 28 | 28E Four scoreboards, switched on, with good and bad positions worked out for each format ("what is a good or bad position varies with format fix that") | 28G Every situation, every format | to build |
-| 29 | 29A Favourites and nightmares | 29D The wheel of opponents | to build |
-| 30 | 30E The career in three acts, 30F Impact and rank in one and 30G The five greatest matches, all three | | to build |
-| 31 | 31A The fight card | | to build |
-| 32 | 32F The start, the peak and now and 32H Whose is it?, both | | to build |
-| 33 | 33E England against the average side, 33F Seven ladders, 33G Strong, middling, weak and 33H The same seven, in every format, all four | | to build |
-| 34 | 34B What should have happened, and what did | | to build |
-| 35 | 35E The innings, stand by stand | | to build |
-| 36 | 36F Carried it, helped, hardly seen | | to build |
-| 37 | 37E The identity card, 37F One side, three styles and 37G More or less than the others, all three | | to build |
-| 38 | 38C Bat or bowl? Format by format | | to build |
-| 39 | 39D Bat against bat, ball against ball and 39E The two honours boards, both | | to build |
-| 40 | 40D The best and the worst, with bat and ball and 40E Bat and ball added up, both (batters against the usual one in the same place) | | to build |
-| 41 | 41D The team talk, with the figures on the board | | to build |
-| 42 | 42E The season calendar, remade | | to build |
-| 43 | 43B The series in three scenes | | to build |
-| 44 | 44D The poster (44E is what it looks like with more than one format ticked) | | to build |
-| 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | to build |
-| 46 | 46D How many, and how good, 46E Four boxes and 46F Runs from every innings, all three | | to build |
-| 47 | 47A Who held the throne | | to build |
-| 48 | 48B What it would take | | to build |
-| 49 | 49F Three totals to aim for | | to build |
-| 50 | 50D Home against away, on the scoreboard, 50E Who's hard to beat at home? and 50F Your side, home and away, all three | | to build |
-| 51 | 51A Six trends on one wall | 51C Then and now | to build |
-| 52 | 52A Watch the pitch wear and 52C What can be chased?, both "where it should be" (Insights: Innings by innings) | | to build |
-| 53 | 53D What wins, in every format, 53F Above par: three honours boards and 53G Three questions, three answers, all three (the luck list stays under 53G) | | to build |
-| 54 | 54A Four kinds of batter and 54C Four kinds of bowler, both | | to build |
-| 55 | 55D The one each side leans on and 55F Who carries your side?, both ("Most impact per match" stays as it is) | | to build |
+| 16 | 16B The ladder | | built: My team and Teams → Squad (`kit/teamlook.tsx`; the sums are `ccstats/xray.py`'s own tests) |
+| 17 | stays as it is | 17B Who broke each run?, 17D What happens next? | built: 17B and 17D: Insights → A side up close (`ccstats/upclose.py`); `tests/test_insight_charts.py`. Runs of results stays as it was |
+| 18 | 18C Home against away, format by format | | built: My team, Teams → Overview, Opponent preview → Side by side (`styleguide.venues`); `tests/test_pages.py`, `test_server.py` |
+| 19 | 19A The trophy cabinet | 19C One man, or the whole team? | built: My team, Analytics → Match-winners (`styleguide.match_winners`); 19C: Insights → A side up close; `tests/test_insight_charts.py` |
+| 20 | 20A The three ladders | 20D The rank, season by season | built: My team and Rankings → Team ratings; 20D: Insights → A side up close (`rankings.standings`); `tests/test_insight_charts.py` |
+| 21 | 21E The honours board | 21H This season against last | built: My team and Teams → Overview (`ccstats/teamlook.py`); 21H: Insights → A side up close; `tests/test_team_charts.py`, `tests/test_insight_charts.py` |
+| 22 | 22A The ground ("the older one"; it replaces 22I, picked a few minutes before) | 22E Batting depth: the eleven steps | built: Player → Batting (`ccstats/batterlook.py`); 22E: Insights → A side up close; `tests/test_player_charts.py`, `tests/test_insight_charts.py` |
+| 23 | 23A Five ways to go | 23D The bowler's plan | built: Player → Batting; 23D: Insights → A player up close; `tests/test_player_charts.py` |
+| 24 | 24B Runs, average and hundreds in one | | built: Player → Batting; `tests/test_player_charts.py` |
+| 25 | 25E Four questions about every innings and 25H Who finishes the job?, both | | built: Player → Batting; `tests/test_player_charts.py` |
+| 26 | 26D Head to head, four times | | built: Player → Batting (`playerpage._batting`); `tests/test_chart_lines_players.py` |
+| 27 | 27B Where they batted, and how it went | | built: Player → Batting; `tests/test_player_charts.py` |
+| 28 | 28E Four scoreboards, switched on, with good and bad positions worked out for each format ("what is a good or bad position varies with format fix that") | 28G Every situation, every format | built: Player → Batting (`ccstats/walkin.py`: each format's own quarters); 28G: Insights → A player up close; `tests/test_player_charts.py` |
+| 29 | 29A Favourites and nightmares | 29D The wheel of opponents | built: Player → Batting; 29D: Insights → A player up close; `tests/test_player_charts.py` |
+| 30 | 30E The career in three acts, 30F Impact and rank in one and 30G The five greatest matches, all three | | built: Player → Story (`ccstats/storylook.py`); `tests/test_player_charts.py` |
+| 31 | 31A The fight card | | built: Players → Compare (`ccstats/comparelook.py`); `tests/test_stage3_compare.py` |
+| 32 | 32F The start, the peak and now and 32H Whose is it?, both | | built: Players → Compare; `tests/test_player_charts.py` |
+| 33 | 33E England against the average side, 33F Seven ladders, 33G Strong, middling, weak and 33H The same seven, in every format, all four | | built: Teams → Overview (`teamlook.against`); `tests/test_team_charts.py` |
+| 34 | 34B What should have happened, and what did | | built: Teams → Overview (`winprob.chances_before`); `tests/test_team_charts.py` |
+| 35 | 35E The innings, stand by stand | | built: Teams → Overview; `tests/test_team_charts.py` |
+| 36 | 36F Carried it, helped, hardly seen | | built: Teams → Overview; `tests/test_team_charts.py` |
+| 37 | 37E The identity card, 37F One side, three styles and 37G More or less than the others, all three | | built: Teams → Overview; `tests/test_team_charts.py` |
+| 38 | 38C Bat or bowl? Format by format | | built: Team v team, and Teams → How they win (`ccstats/versuslook.py`); `tests/test_team_charts.py` |
+| 39 | 39D Bat against bat, ball against ball and 39E The two honours boards, both | | built: Team v team; `tests/test_team_charts.py` |
+| 40 | 40D The best and the worst, with bat and ball and 40E Bat and ball added up, both (batters against the usual one in the same place) | | built: Team v team; `tests/test_team_charts.py` |
+| 41 | 41D The team talk, with the figures on the board | | built: Opponent preview → About them (`previewpage._team_talk`); `tests/test_round9_chances.py` |
+| 42 | 42E The season calendar, remade | | built: Seasons → Season → Calendar (and Fixtures → Calendar); `tests/test_season_charts.py` |
+| 43 | 43B The series in three scenes | | built: Fixtures → Series, and Seasons → Season → Series tracker (`kit/seasonlook.tsx`); `tests/test_season_charts.py` |
+| 44 | 44D The poster (44E is what it looks like with more than one format ticked) | | built: Seasons → Season review (`server/seasonlook.py`); `tests/test_season_charts.py` |
+| 45 | 45A When it says 70%, is it 70%? and 45C The biggest surprises, both | | built: Fixtures → Series (`winprob.how_sure`); `tests/test_season_charts.py` |
+| 46 | 46D How many, and how good, 46E Four boxes and 46F Runs from every innings, all three | | built: Leaders → Stat by stat (`ccstats/leaderlook.py`); `tests/test_insight_charts.py` |
+| 47 | 47A Who held the throne | | built: Leaders → Record books; `tests/test_insight_charts.py` |
+| 48 | 48B What it would take | | built: Leaders → Record books; `tests/test_insight_charts.py` |
+| 49 | 49F Three totals to aim for | | built: Insights → Is this total enough? (`ccstats/insightlook.py`); `tests/test_insight_charts.py` |
+| 50 | 50D Home against away, on the scoreboard, 50E Who's hard to beat at home? and 50F Your side, home and away, all three | | built: Insights → Home advantage; `tests/test_insight_charts.py` |
+| 51 | 51A Six trends on one wall | 51C Then and now | built: Insights → Season by season; `tests/test_insight_charts.py` |
+| 52 | 52A Watch the pitch wear and 52C What can be chased?, both "where it should be" (Insights: Innings by innings) | | built: Insights → Innings by innings, and Chase calculator; `tests/test_insight_charts.py` |
+| 53 | 53D What wins, in every format, 53F Above par: three honours boards and 53G Three questions, three answers, all three (the luck list stays under 53G) | | built: Analytics → What wins games, Runs above expected, Luck; `tests/test_insight_charts.py` |
+| 54 | 54A Four kinds of batter and 54C Four kinds of bowler, both | | built: Analytics → Style maps; `tests/test_stage3_analytics.py` |
+| 55 | 55D The one each side leans on and 55F Who carries your side?, both ("Most impact per match" stays as it is) | | built: Player stories → Under pressure; `tests/test_insight_charts.py` |

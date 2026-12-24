@@ -11,7 +11,7 @@ second look never says it again. Only your teams and their players are alerted o
 from __future__ import annotations
 
 import pandas as pd
-from .stats import KIND, num, series_score
+from .stats import KIND, games_of, num, series_score
 
 STREAK_WINS = (3, 5, 10)
 STREAK_LOSSES = (3,)
@@ -92,10 +92,10 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
             n_played = len(outs)
             if last == "W" and run in STREAK_WINS:
                 say(f"streak|{team}|{fmt}|W|{run}|{n_played}", "streak", "On a roll",
-                    f"{team} have won {run} {fmt}s in a row.")
+                    f"{team} have won {run} {games_of(fmt)} in a row.")
             if last == "L" and run in STREAK_LOSSES:
                 say(f"streak|{team}|{fmt}|L|{run}|{n_played}", "streak", "A losing run",
-                    f"{team} have lost {run} {fmt}s in a row.")
+                    f"{team} have lost {run} {games_of(fmt)} in a row.")
         # ------------------------------------------------------------ No. 1 in the team ratings
         from .rankings import team_elo
         for sec in here.section.unique():
@@ -152,7 +152,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
             if len(now) and len(earlier) >= MIN_BEST and int(now.runs.max()) > int(earlier.runs.max()) and (
                     job.get(p) != "bowl" or int(now.runs.max()) >= BIG[KIND.get(r.format, "one")]):
                 say(f"bestbat|{p}|{r.format}|{r.match_id}", "best", "Career best",
-                    f"{p} makes {int(now.runs.max())}, a career best in {r.format}s (was {int(earlier.runs.max())}).")
+                    f"{p} makes {int(now.runs.max())}, a career best in {games_of(r.format)} (was {int(earlier.runs.max())}).")
             pw = bowl[bowl.match_id.isin(fmt_ids) & (bowl.player == p)]
             nw = pw[pw.match_id == r.match_id]
             ew = pw[(pw.match_id != r.match_id) & pw.match_id.isin(m[m.date < r.date].match_id)]
@@ -161,7 +161,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
                 best_was = ew.sort_values(["wickets", "runs"], ascending=[False, True]).iloc[0]
                 if best_now.wickets >= (3 if job.get(p) == "bat" else 1) and (best_now.wickets, -best_now.runs) > (best_was.wickets, -best_was.runs):
                     say(f"bestbowl|{p}|{r.format}|{r.match_id}", "best", "Career best",
-                        f"{p} takes {int(best_now.wickets)}/{int(best_now.runs)}, career-best bowling in {r.format}s "
+                        f"{p} takes {int(best_now.wickets)}/{int(best_now.runs)}, career-best bowling in {games_of(r.format)} "
                         f"(was {int(best_was.wickets)}/{int(best_was.runs)}).")
     for sec in new.section.unique():
         try:

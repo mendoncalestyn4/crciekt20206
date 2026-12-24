@@ -52,7 +52,7 @@ def test_one_series_at_a_glance(browser, live):  # noqa: F811
 def test_the_player_filters(browser, live):  # noqa: F811
     pg, said = opened(browser, live, "/players/S Gill")
     try:
-        assert pg.locator("text=His record with these filters").count() == 0
+        assert pg.locator("text=Their record with these filters").count() == 0
         for n in (0, 1):     # tick two series (each tick goes into the page's address)
             if pg.locator(".dropmenu").count() == 0:
                 pg.click(".drop:has(.droplab:text-is('Series')) .dropbtn")
@@ -60,15 +60,15 @@ def test_the_player_filters(browser, live):  # noqa: F811
             pg.wait_for_function(f"(new URL(location.href).searchParams.get('series') || '').split('|').filter(Boolean).length === {n + 1}",
                                  timeout=60000)
         pg.keyboard.press("Escape")
-        pg.wait_for_selector("text=His record with these filters", timeout=60000)
+        pg.wait_for_selector("text=Their record with these filters", timeout=60000)
         pg.wait_for_selector("text=Series by series", timeout=60000)
-        assert pg.locator(".t:has(.tl:has-text('His record with these filters')) tbody tr").count() >= 4
+        assert pg.locator(".t:has(.tl:has-text('Their record with these filters')) tbody tr").count() >= 4
         pg.click(".drop:has(.droplab:text-is('Opponent')) .dropbtn")
         pg.click(".dropmenu .droprow button:has-text('West Indies')")
         pg.wait_for_selector("text=against West Indies", timeout=60000)
         assert pg.evaluate(f"(\n{FIT}\n)()") == []
         pg.click("button:has-text('Clear filters')")
-        pg.wait_for_function("!document.body.innerText.includes('His record with these filters')", timeout=60000)
+        pg.wait_for_function("!document.body.innerText.includes('Their record with these filters')", timeout=60000)
         assert "series=" not in pg.url and "opps=" not in pg.url
         assert said == [], said
     finally:

@@ -11,12 +11,14 @@ import numpy as np
 import pandas as pd
 
 from ccstats import aim as AIM
+from ccstats import form as FM
 from ccstats import howtheyplay as HP
 from ccstats import moments as MO
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
 from ccstats import extras as E
 from ccstats import players as PL
+from ccstats import points as PT
 from ccstats import fixtures as FX
 from ccstats import preview as PV
 from ccstats import seasonal as SN
@@ -25,7 +27,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import counted, often, ordinal, poss
+from ccstats.stats import counted, kind_of, often, ordinal, poss
 from ccstats.competitions import ordered as in_order
 
 from . import round9 as R9
@@ -299,23 +301,23 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
 
 def _in_form(career, ids, team: str, n: int = 3) -> list[dict]:
     """The side's 3 most in-form players (stage 5): their last 5 innings (or bowling innings) against their own usual,
-    batters and bowlers on the same footing (how far above their own average they are), each at what they're in the side for,
+    batters and bowlers on the same footing (form.py: in the best tenth of what their own innings give), each at what they're in the side for,
     current players only."""
-    fb, fw = TG.form_guide(career, ids, last=5, min_innings=5)
+    fb, fw = TG.form_guide(career, ids, last=5, min_innings=5 + FM.EARLIER)
     now = set(_current(career, ids, team))
     rows = []
     for r in fb[fb.team == team].itertuples():
-        if r.player in now and r.career_avg > 0:
-            rows.append((r.recent_avg / r.career_avg - 1, dict(player=r.player, what="batting", last=r.last,
+        if r.player in now and r.career_avg > 0 and FM.arrow(r.z) == FM.UP:
+            rows.append((r.z, r.recent_avg / r.career_avg - 1, dict(player=r.player, what="batting", last=r.last,
                          line=f"averaging {r.recent_avg:.1f} in the last 5 (usually {r.career_avg:.1f})")))
     for r in fw[fw.team == team].itertuples():
-        if r.player in now and r.career_wpi > 0:
-            rows.append((r.recent_wpi / r.career_wpi - 1, dict(player=r.player, what="bowling", last=r.last,
+        if r.player in now and r.career_wpi > 0 and FM.arrow(r.z) == FM.UP:
+            rows.append((r.z, r.recent_wpi / r.career_wpi - 1, dict(player=r.player, what="bowling", last=r.last,
                          line=f"{r.recent_wpi:.1f} wickets an innings in the last 5 (usually {r.career_wpi:.1f})")))
     rows.sort(key=lambda x: -x[0])
     seen, out = set(), []
-    for lift, d in rows:
-        if lift <= 0 or d["player"] in seen:
+    for _, lift, d in rows:
+        if d["player"] in seen:
             continue
         seen.add(d["player"])
         out.append(dict(d, lift=f"{signed_pct(lift * 100)}"))
@@ -655,7 +657,7 @@ def _danger_men(career, ids, opp, where_note) -> dict:
                      f"({x['batting']:.0f} batting, {x['bowling']:.0f} bowling)")
     return dict(none="", season=season, note=note, men=men,
                 shows=f"{poss(opp)} three players with the most impact points in {where_note} in {season} (the points "
-                      f"of Season review's MVPs: runs and wickets, and how fast or cheaply they came), each with their "
+                      f"of Season review's MVPs: {PT.rule(kind_of(career.matches[career.matches.section == section]))}), each with their "
                       f"last five innings and spells here.",
                 for_="The players to plan for: who is hurting sides right now, and how they've gone lately.")
 
@@ -725,6 +727,56 @@ def _by_country(career, ids, me, opp, where_note) -> dict:
 
 
 
+QUOTA = {"t20": "four overs", "one": "ten overs"}
+DOWN = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five"}
+
+
+def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
+    """The team talk (41D, the owner's pick of 23 December): their batters in form (runs in their last 10 games here, the last five scores),
+    their bowlers in form (wickets, economy), and their average stand for each of the 1st to 6th wickets against every team's; then what
+    to do about it, in three short lines."""
+    bat, bowl = pv["batters"], pv["bowlers"]
+    kind = kind_of(career.matches[career.matches.match_id.isin(set(ids))])
+    ws = PV.weak_spot(career, ids, opp)
+    ws = ws[ws.stands >= 2]
+    if bat.empty and bowl.empty and ws.empty:
+        return None
+    when = career.matches.set_index("match_id").date
+    b = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.team == opp) & career.batting.did_bat & career.batting.player.isin(set(bat.head(6).player))]
+    b = b.assign(when=b.match_id.map(when)).sort_values(["when", "match_id", "innings_no"], kind="stable")
+    last = {p: " ".join(f"{int(r.runs)}{'' if r.out else '*'}" for r in g.tail(5).itertuples()) for p, g in b.groupby("player")}
+    tot, totw = float(bat.runs.sum()), float(bowl.wickets.sum())
+    batters = [dict(player=r.player, runs=int(r.runs), said=last.get(r.player, ""), note=f"{counted(r.innings, 'innings', 'innings')} · average {fmt(r.average, 1)} · strike rate {fmt(r.strike_rate, 1)} · best {r.best}")
+               for r in bat.head(6).itertuples()]
+    bowlers = [dict(player=r.player, wickets=int(r.wickets), said=f"{fmt(r.economy, 1)} an over, {counted(r.innings, 'innings', 'innings')}", note=f"economy {fmt(r.economy, 2)} · average {fmt(r.average, 1)}")
+               for r in bowl[bowl.wickets > 0].head(6).itertuples()]
+    stands = [dict(wicket=int(r.wicket), value=float(r.vs), said=f"{counted(r.average, 'run')}, others {r.all:.0f}", note=counted(r.stands, "stand")) for r in ws.itertuples()]
+    worst = min(stands, key=lambda x: x["value"]) if stands else None
+    short = lambda p: p.split(" ", 1)[-1]   # noqa: E731 - "Sarkar", as a captain says it
+    so = []
+    if batters:
+        top = batters[:2] if len(batters) > 1 and batters[1]["runs"] >= 0.6 * batters[0]["runs"] else batters[:1]
+        so.append(dict(k="bat", text=f"{SG.listed([short(x['player']) for x in top])} early"))
+    if bowlers:
+        who = poss(short(bowlers[0]["player"]))
+        so.append(dict(k="bowl", text=f"See off {who} {QUOTA[kind]}" if kind in QUOTA else f"Be patient with {short(bowlers[0]['player'])}"))
+    if worst:
+        w = worst["wicket"]
+        so.append(dict(k="stand", text="The new ball at the stumps: go for the first wicket" if w == 1 else f"{DOWN[w - 1]} down: best bowler back, field in"))
+    best = []
+    if batters:
+        r = batters[0]
+        best.append(f"{r['player']}, {counted(r['runs'], 'run')}" + (f" ({r['runs'] / tot * 100:.0f}% of theirs)" if tot else ""))
+    if bowlers:
+        r = bowlers[0]
+        best.append(f"{r['player']}, {counted(r['wickets'], 'wicket')}" + (f" ({r['wickets'] / totw * 100:.0f}%)" if totw else ""))
+    tell = "" if not worst else (f"Their softest stand is the {ordinal(worst['wicket'])} wicket, {signed_pct(worst['value'])} on every team's here." if worst["value"] < 0 else
+                                 f"No soft spot: every stand is better than other sides', and the least strong is the {ordinal(worst['wicket'])} wicket, {signed_pct(worst['value'])}.")
+    return dict(batters=batters, bowlers=bowlers, stands=stands, worst=None if worst is None else worst["wicket"], so=so, tell=tell, **SG.lines(
+        f"The dressing-room board for {opp}: their batters in form (runs in their last 10 games here, the last five scores beside them), their bowlers in form, and how their stands for the first six wickets compare with every team's; the ring is the weakest.",
+        "; ".join(best), "Who to get early, who to see off, and which wicket to push hardest for.", best_label="In form"))
+
+
 def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
     out, part = _parts()
     pv = _pv(career, ids, opp)
@@ -733,35 +785,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
     part("big_players", lambda: _big_players(career, ids, opp, where_note))
     part("by_country", lambda: _by_country(career, ids, me, opp, where_note))
 
-    def in_form(which):
-        top = pv[which].head(6)
-        if top.empty:
-            return None
-        if which == "batters":
-            tot = pv["batters"].runs.sum()
-            share = top.runs.iloc[0] / tot * 100 if tot else 0
-            return dict(rows=[dict(player=r.player, team=opp, runs=int(r.runs)) for r in top.itertuples()],
-                        notes=[f"{i} innings · average {fmt(a, 1)} · strike rate {fmt(s, 1)} · best {b}"
-                               for i, a, s, b in zip(top.innings, top.average, top.strike_rate, top.best)],
-                        is_=f"Runs by {poss(opp)} batters in their last 10 games here, the top six.",
-                        best=SG.best_line(zip(pv["batters"].player, pv["batters"].runs), fmt=lambda v: counted(v, "run") + (f" ({v / tot * 100:.0f}% of theirs)" if tot else "")),
-                        shows=f"{top.player.iloc[0]} has {counted(top.runs.iloc[0], 'run')} in their last 10 games, {share:.0f}% of the "
-                              f"{counted(tot, 'run')} {poss(opp)} batters made in that time.",
-                        for_="Who is scoring for them right now: the batters to plan for and get out early.")
-        totw = pv["bowlers"].wickets.sum()
-        share = top.wickets.iloc[0] / totw * 100 if totw else 0
-        return dict(rows=[dict(player=r.player, team=opp, wickets=int(r.wickets)) for r in top.itertuples()],
-                    notes=[f"{i} innings · economy {fmt(e, 2)} · average {fmt(a, 1)}"
-                           for i, e, a in zip(top.innings, top.economy, top.average)],
-                    is_=f"Wickets by {poss(opp)} bowlers in their last 10 games here, the top six.",
-                    best=SG.best_line(zip(pv["bowlers"].player, pv["bowlers"].wickets),
-                                      fmt=lambda v: f"{v:,.0f} wicket{'s' if v != 1 else ''}" + (f" ({v / totw * 100:.0f}% of theirs)" if totw else ""),
-                                      minimum=lambda _, v: v > 0),
-                    shows=f"{top.player.iloc[0]} has {counted(top.wickets.iloc[0], 'wicket')} in their last 10 games, {share:.0f}% of "
-                          f"the {int(totw)} {opp} took.",
-                    for_="Who is taking their wickets right now: the bowlers to see off or play carefully.")
-    part("batters", lambda: in_form("batters"))
-    part("bowlers", lambda: in_form("bowlers"))
+    part("talk", lambda: _team_talk(career, ids, opp, pv))        # 41D: the batters and bowlers in form and the weak spot, on one board
 
     def key_wicket():
         kw = PV.key_wicket(career, ids, opp)
@@ -772,24 +796,6 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
                      [[x.player, int(x.innings), pct(x.win_good), pct(x.win_bad), f"{x.gap:+.0f}"] for x in h.itertuples()],
                      num={1, 2, 3, 4}, hi=[True] + [False] * (len(h) - 1))
     part("key_wicket", key_wicket)
-
-    def weak_spot():
-        ws = PV.weak_spot(career, ids, opp)
-        ws = ws[ws.stands >= 2]
-        if ws.empty:
-            return None
-        best_, worst_ = ws.sort_values("vs").iloc[-1], ws.sort_values("vs").iloc[0]
-        return dict(rows=[dict(label=f"{ordinal(int(w))} wicket", value=v, text=f"{signed_pct(v)} · {a:.0f} v {b:.0f}", note=counted(n, "stand"))
-                          for w, v, a, b, n in zip(ws.wicket, ws.vs, ws.average, ws["all"], ws.stands)],
-                    is_="Their average stand for each of the 1st to 6th wickets here (after that it's the tail), above (blue) or below (red) every team's average for that wicket.",
-                    best_label="Weakest stand" if worst_.vs < 0 else "No weak spot",
-                    best=("" if worst_.vs < 0 else "every stand is better than other sides'; the least strong is ")
-                         + f"the {ordinal(int(worst_.wicket))} wicket, {signed_pct(worst_.vs)} ({worst_.average:.0f} v {counted(worst_['all'], 'run')})",
-                    shows=f"Their {ordinal(int(best_.wicket))} wicket stand is {signed_pct(best_.vs)} against every team's "
-                          f"({best_.average:.0f} v {counted(best_['all'], 'run')}); the {ordinal(int(worst_.wicket))} is {signed_pct(worst_.vs)} "
-                          f"({worst_.average:.0f} v {worst_['all']:.0f}). Blue: better than average; red: worse.",
-                    for_="Finds where their batting order is soft, so you know which wicket to push hardest for.")
-    part("weak_spot", weak_spot)
 
     def attack():
         at = PV.attack_to_target(career, ids, opp)
@@ -821,8 +827,9 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
     def chase():
         ce = PV.chase_extremes(career, ids, opp)
         second = "Batting second" if ce["multi"] else "Chasing"
-        t = table(["", "W–L", "Win %"], [["Batting first", TP.wdl(ce["first"]), pct(ce["first"]["win_pct"])],
-                                        [second, TP.wdl(ce["second"]), pct(ce["second"]["win_pct"])]], num={2})
+        one, two = TP.records([ce["first"], ce["second"]])
+        t = table(["", "Record", "Win %"], [["Batting first", one, pct(ce["first"]["win_pct"])],
+                                           [second, two, pct(ce["second"]["win_pct"])]], num={2})
         links = []
         if ce["best_chase"]:
             r_, w_, mid, o_ = ce["best_chase"]
@@ -841,7 +848,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
             theirs = {"Home": "away", "Away": "home", "Neutral": "neutral"}[where]
             r_ = vr[theirs]
             shown = [v for v in ("home", "away", "neutral") if vr[v]["played"]]
-            t = table(["", "Record", "Win %"], [[f"{v.title()} games", TP.wdl(vr[v]), pct(vr[v]["win_pct"])] for v in shown],
+            t = table(["", "Record", "Win %"], [[f"{v.title()} games", rec, pct(vr[v]["win_pct"])] for v, rec in zip(shown, TP.records([vr[v] for v in shown]))],
                       num={2}, hi=[v == theirs for v in shown])
             you = {"Home": "With you at home, they're away", "Away": "With you away, they're at home",
                    "Neutral": "On a neutral ground"}[where]
@@ -853,9 +860,9 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
 
     def big():
         bm = PV.big_matches(career, ids, opp)
-        rows = [[label, TP.wdl(r_), pct(r_["win_pct"])] for label, r_ in
-                (("Knockouts", bm["knockouts"]), ("Finals", bm["finals"]), ("Series deciders", bm["deciders"])) if r_["played"]]
-        return table(["", "W–L", "Win %"], rows, num={2}) if rows else None
+        met = [(label, r_) for label, r_ in (("Knockouts", bm["knockouts"]), ("Finals", bm["finals"]), ("Series deciders", bm["deciders"])) if r_["played"]]
+        rows = [[label, rec, pct(r_["win_pct"])] for (label, r_), rec in zip(met, TP.records([r_ for _, r_ in met]))]
+        return table(["", "Record", "Win %"], rows, num={2}) if rows else None
     part("big", big)
 
     def trend():

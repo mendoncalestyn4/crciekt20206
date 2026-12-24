@@ -2,10 +2,9 @@
 batter, bowler and all-rounder; every team ranked with its batting and bowling; who's batting and bowling best; the
 best openers, batting pairs and bowling pairs.
 
-The best player is picked as Player of the Series is (players.impact): runs, plus each wicket worth the tournament's
-runs per wicket, so a wicket and an average innings count the same. The best batter has the most of those points from
-runs, the best bowler the most from wickets, the best all-rounder the most in all among players with at least a
-quarter of their points from each. No fielding anywhere."""
+The best player is picked as Player of the Series is: the most points by the site's one rule (points.py). The best batter has the most of those
+points with the bat, the best bowler the most with the ball, the best all-rounder the most in all among players with at least a quarter of
+their points from each. No fielding anywhere."""
 
 from __future__ import annotations
 
@@ -27,20 +26,17 @@ def points(career, ids) -> pd.DataFrame:
     imp = PL.impact(career, ids)
     xi = career.batting[career.batting.match_id.isin(ids)]
     played = xi.groupby(["player", "team"]).match_id.nunique().rename("matches")
-    g = imp.groupby(["player", "team"]).agg(runs=("runs", "sum"), wickets=("wickets", "sum"), points=("points", "sum"))
+    g = imp.groupby(["player", "team"]).agg(runs=("runs", "sum"), wickets=("wickets", "sum"), batting=("bat", "sum"), bowling=("bowl", "sum"), points=("points", "sum"))
     d = pd.concat([played, g], axis=1).fillna(0).reset_index()
-    d["batting"] = d.runs
-    d["bowling"] = d.points - d.runs
     for col in ("matches", "runs", "wickets"):
         d[col] = d[col].astype(int)
-    d.attrs["rpw"] = imp.attrs.get("rpw", 0.0)
     return d.sort_values(["points", "runs", "player"], ascending=[False, False, True]).reset_index(drop=True)
 
 
 def awards(career, ids) -> dict:
     """{"player", "batter", "bowler", "all_rounder"}: each a row of `points`, or None when no one qualifies."""
     d = points(career, ids)
-    out: dict = dict(player=None, batter=None, bowler=None, all_rounder=None, rpw=d.attrs.get("rpw", 0.0))
+    out: dict = dict(player=None, batter=None, bowler=None, all_rounder=None)
     if d.empty or d.points.max() <= 0:
         return out
     pick = lambda df, col: df.sort_values([col, "points", "player"], ascending=[False, False, True]).iloc[0].to_dict()  # noqa: E731

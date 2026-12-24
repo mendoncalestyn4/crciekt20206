@@ -47,17 +47,22 @@ class Board:
     measure: str
 
 
+def with_stands(career, scope: Scope, table: pd.DataFrame) -> pd.DataFrame:
+    """A bowling table with the stands of 50+ each has broken (stage 5: partnership breakers), in the same matches."""
+    from . import breakers as BR
+    b = BR.broken(career, scope.match_ids(career.matches))
+    if scope.teams:
+        b = b[b.team.isin(scope.teams)]
+    return table.assign(stands_broken=table.player.map(b.bowler.value_counts()).fillna(0).astype(int))
+
+
 def tables(career, scope: Scope, disc: str) -> tuple[pd.DataFrame, Baseline]:
     """The batting or bowling table for the selection. Several competitions ticked: runs above average (or runs saved)
     is each competition's own, added up."""
     bat, bowl, _, base = player_tables(career, scope)
     table = bat if disc == "Batting" else bowl
-    if disc == "Bowling" and len(table):    # stands of 50+ broken (stage 5: partnership breakers), in the same matches
-        from . import breakers as BR
-        b = BR.broken(career, scope.match_ids(career.matches))
-        if scope.teams:
-            b = b[b.team.isin(scope.teams)]
-        table = table.assign(stands_broken=table.player.map(b.bowler.value_counts()).fillna(0).astype(int))
+    if disc == "Bowling" and len(table):
+        table = with_stands(career, scope, table)
     if len(scope.sections) > 1 and len(table):
         col = AGAINST[disc]
         fair, _ = D.fair_index(career, scope, disc, col, "section")
@@ -103,7 +108,7 @@ def board(career, scope: Scope, disc: str, stat_id: str, best: bool = True, mini
     default_min = next((v for v in reversed(options[:3]) if (table["balls"] >= v).sum() >= 12), options[0])
     if minimum not in options:
         minimum = default_min
-    measures = measures_for(scope, career) if raw.id != "stands_broken" else ["all"]   # a count: no fair form
+    measures = measures_for(scope, career)
     if measure not in measures:
         measure = "all"
     stat = raw
