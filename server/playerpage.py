@@ -870,7 +870,7 @@ def _several(career, player, out, piece, secs, season, season_of, my_matches, ct
                                            [s for s, p in per.items() if len(p["spells"])])
 
     def story():
-        mis = [kept(career, ("impact", s, season), lambda: PD.match_impact(career, p["ids"])) for s, p in per.items()]
+        mis = [_impacts(career, s, season, p["ids"]) for s, p in per.items()]
         mi = pd.concat(mis, ignore_index=True) if mis else None
         st = _story(career, player, label, season, ids, kind, my_matches, mi=mi, secs=secs, label=season_of, one_length=one_length)
         st["compare"] = None
@@ -1884,6 +1884,13 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
 _IMPACTS: dict = {}
 
 
+def _impacts(career, section: str, season: str, ids) -> pd.DataFrame:
+    """Everybody's match impact in one competition, or one season of it: kept under those matches and the competition's usual pace, which every match there moves a little. (24
+    December: a past season's was kept under its own matches only, so after new ones came in it was still by the old pace: 144 where it should have said 145.)"""
+    pace = PTS.usual(career).loc[section]
+    return kept_ids(career, ("impact", section, season, pace.kind, float(pace.bat), float(pace.ball)), ids, lambda: PD.match_impact(career, ids), "ccstats.playerdeep")
+
+
 def _everybodys_impact(mi: pd.DataFrame) -> tuple:
     """({player: their rows}, everybody's average by name, how many matches each average is of), once for a table (the last few kept, and the table with them: every
     player's page there is set beside the same)."""
@@ -1949,7 +1956,7 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     # (what they're in a side for: a bowler's story is told in wickets, a batter's in runs, an all-rounder's in both)
     job = WF.jobs(career, section if mi is None else None).get(player, "both")
     if mi is None:
-        mi = kept_ids(career, ("impact", section, season), ids, lambda: PD.match_impact(career, ids), "ccstats.playerdeep")
+        mi = _impacts(career, section, season, ids)
         out["impact"] = _impact(mi, player, mi.attrs["kind"], job)
     else:
         out["impact"] = _impact(mi, player, "several", job)

@@ -2262,3 +2262,8 @@ career as it was went on being worked out; every state of the career since the l
 backup left the pages not got ready. Two that could lose something, both there for a long time: a match that came in during the few seconds a Data check change takes was undone by it and never read
 again (careers are now changed one at a time: `site.changing`), and a host you picked, or an alert already said, while new matches were being read could be put back as it was (`CareerStore.YOURS` now
 has everything you can change).
+
+**One wrong number, found by comparing every answer after such a batch with the same worked out from nothing** (15,516 the same, 40 not, all of one kind): a past season's match impact on a player's
+page was kept under that season's matches only, though it goes by the competition's usual pace, which every new match moves a little: 144 where it should have said 145. (In the version of the
+morning too.) Read by eye it had been passed as right, so now every sum that is kept and used again is worked out afresh and set beside it: on that batch 5,658 of them, of 37 kinds, all right but
+that one (`tools/deepcheck/kept_sums.py`), and with two made-up years in the tests (`tests/test_kept_sums.py`).

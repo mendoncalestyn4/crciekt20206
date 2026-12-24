@@ -13,3 +13,5 @@ Each reads a career or a folder of scorecards given on the command line; none ho
 - `hurried.py`: one of those batches with the pauses its cards really had (ten to twenty bursts over several minutes), so
   most of them arrive while the site is still busy with the ones before; a robot opening pages meanwhile, the program
   killed on the way when asked; how long everything took, the memory, and the same comparison at the end.
+- `kept_sums.py`: whether every sum kept from before new matches is what it is when it's worked out again with them in, for
+  every page of a career (`tests/test_kept_sums.py` does the same with two made-up years).
