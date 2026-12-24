@@ -20,6 +20,7 @@ from harvest import read as answers  # noqa: E402
 from truth import read as read_truth  # noqa: E402
 
 CHECKS: dict = {}
+STAND_OF_NOBODY = "--before" in sys.argv        # (answers of the version of 24 December: a stand of 0 by nobody after a wicket with the last ball)
 
 
 def check(name: str, kind: str, at: str):
@@ -62,6 +63,11 @@ class Look:
 
 def per(a, b, of=1.0):
     return a / b * of if b else None
+
+
+def mean_of(vals):
+    vals = [v for v in vals if v is not None]
+    return sum(vals) / len(vals) if vals else None
 
 
 def ordinal(n: int) -> str:
@@ -328,7 +334,7 @@ def stands_of(x) -> list[tuple[int, int, bool]]:
     for k, s in enumerate(fall, start=1):
         out.append((k, s - last, False))
         last = s
-    if not x.all_out and len(fall) < 10:
+    if not x.all_out and len(fall) < 10 and (x.runs > last or (STAND_OF_NOBODY or sum(b.how.lower().startswith("not out") for b in x.bat) >= 2)):
         out.append((len(fall) + 1, x.runs - last, True))
     return out
 
@@ -556,7 +562,8 @@ def crest(look, got):
 def main() -> None:
     import charts_matches  # noqa: F401
     import charts_players  # noqa: F401
-    home, folder, only = sys.argv[1], sys.argv[2], sys.argv[3:]
+    import charts_teams  # noqa: F401
+    home, folder, only = sys.argv[1], sys.argv[2], [x for x in sys.argv[3:] if not x.startswith("--")]
     t0 = time.time()
     t = read_truth(home)
     names = [n for n in CHECKS if not only or any(n.startswith(x) for x in only)]

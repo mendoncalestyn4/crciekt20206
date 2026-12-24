@@ -139,6 +139,8 @@ def read(home, name: str = "", career=None) -> Truth:
     for i, no, pos, out_ in zip(b.match_id.astype(str), b.innings_no, b.position, b.out):
         put.setdefault((i, int(no)), {})[int(pos)] = bool(out_)
     b = c.innings[c.innings.match_id.astype(str).isin(right)]
+    w = c.bowling[c.bowling.match_id.astype(str).isin(right)]
+    ball = {(i, int(no), p): (int(x), int(y), int(z)) for i, no, p, x, y, z in zip(w.match_id.astype(str), w.innings_no, w.player, w.balls, w.runs, w.wickets)}
     whole = {(i, int(no)): x for i, no, *x in zip(b.match_id.astype(str), b.innings_no, b.runs, b.wickets, b.all_out)}
     for i, r in enumerate(rows.to_dict("records")):
         card = SC.parse(c.texts[r["source"]])
@@ -173,6 +175,9 @@ def read(home, name: str = "", career=None) -> Truth:
                 outs = put.get((m.id, no), {})
                 for b in n.bat:
                     b.out = outs.get(b.pos, b.out)
+                for w in n.bowl:
+                    if (m.id, no, w.player) in ball:
+                        w.balls, w.runs, w.wkts = ball[m.id, no, w.player]
                 si = whole.get((m.id, no))
                 if si:
                     n.runs, n.wkts, n.all_out = int(si[0]), int(si[1]), bool(si[2])
