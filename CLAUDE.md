@@ -113,6 +113,8 @@ Read these at the start of every session. They come from the owner and hold unti
   only the two that prove the speed work itself (62 and 66). Every core busy, no stopping in between.
 - **24 December, about 20:50 IST: stop before the 73 checks** (the owner: "Stop before going to 73 checks ill need to approve the time of pages"; this replaces "automatically start"):
   after the speed update, give them the list of every page's time before and now, and wait. None of the 73 begins until they've said yes to the times.
+  (About 22:15 the same evening three more were added, told to them when they asked for any others: 74 every window shape, 75 a whole evening like theirs on Windows, 76 everything they ever asked for: 76 in all.
+  Asked to "talk on the 73" while the update is finished: they were told what the groups are, the order, about 4 days, a short note each evening and one update at the end.)
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short

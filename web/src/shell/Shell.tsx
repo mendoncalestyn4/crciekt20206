@@ -190,7 +190,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={theme.data}>
       <ShellContext.Provider value={shared}><NamesProvider on={Boolean(career.data)}>
-        <nav className="rail"><div className="rail-in">
+        <nav className="rail"><div className="rail-in"><div className="rail-list">
           <Link className="mark" to={`/${keep}`} title="Stats Pack">SP</Link>
           {SECTIONS.map((s) => (
             <NavLink key={s.to} to={`${s.to}${keep}`} end={s.to === "/"} data-tour={s.label.toLowerCase().replace(/ /g, "-")}
@@ -198,12 +198,11 @@ export function Shell({ children }: { children: ReactNode }) {
               {s.icon}{s.label}{s.to === "/inbox" && (inbox.data?.unread ?? 0) > 0 && <b className="badge">{inbox.data!.unread > 99 ? "99+" : inbox.data!.unread}</b>}
               {s.to === "/settings" && (problems.data?.count ?? 0) > 0 && <b className="badge bad" title="Problems the site noticed: see Settings → Problems">{problems.data!.count > 99 ? "99+" : problems.data!.count}</b>}
               {s.to === "/settings" && !(problems.data?.count) && program.data?.updated && <b className="badge new" title="Updated: see Settings → What's new">new</b>}</NavLink>))}
-          {ready.data?.busy && ready.data.total > 0 && <div className="ready" title="Getting every page ready, your team and players first: the site can be used meanwhile, and a page not ready yet works itself out when you open it">
-            Getting ready<span className="bar"><i style={{ width: `${Math.round((ready.data.done / ready.data.total) * 100)}%` }} /></span>
-            {Math.round((ready.data.done / ready.data.total) * 100)}%</div>}
+          <div className="rail-foot">{ready.data?.busy && ready.data.total > 0 && <div className="ready" title="Getting every page ready, your team and players first: the site can be used meanwhile, and a page not ready yet works itself out when you open it">
+            Getting<br />ready {Math.round((ready.data.done / ready.data.total) * 100)}%<span className="bar"><i style={{ width: `${Math.round((ready.data.done / ready.data.total) * 100)}%` }} /></span></div>}
           {watch && watch.folders > 0 && <div className="watch" title={`Watching ${watch.folders} Scorecards folder${watch.folders > 1 ? "s" : ""}; new matches are added by themselves`}>
-            <i />Watching<br />{new Date(watch.at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</div>}
-        </div></nav>
+            <i />Watching<br />{new Date(watch.at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</div>}</div>
+        </div></div></nav>
         <main className="main"><UpdateBar /><Broken at={loc.pathname + loc.search}>{children}</Broken></main>
         {finder && <Finder close={() => setFinder(false)} keep={keep} />}
         <PlayerMenu keep={keep} />

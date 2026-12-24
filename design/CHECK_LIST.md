@@ -1,4 +1,4 @@
-# The deep checks (73: 61 kinds, 4 added on 24 December and 8 more the same day)
+# The deep checks (76: 61 kinds, 4 added on 24 December, 8 more the same day, and 3 that evening)
 
 **24 December, about 15:43 IST, the owner: "Add the ones missing do all the checks".** All 73 are to be done, in the order at the end of this list, starting by
 themselves right after the speed update is out. No other word is needed.
@@ -138,11 +138,19 @@ of their own. (Told with it: about 180 hours of machine time one after another, 
 | 72 | **The right logo and colours beside every name,** on every page, after names are joined, teams changed and careers switched. | Another side's logo (one such fault was put right on 24 December) | short |
 | 73 ⭐ | **The owner's own rules on every page:** bowlers by their bowling, each format against its own usual, no fielding, the competition order, your side gold, "they", straight lines of logos, long lists short, the three lines under every chart. | A rule kept on most pages, not all | medium |
 
+## J. Added on 24 December, evening (told to the owner at about 22:15 IST, when they asked "is any other bug check you want to do to fix it all?")
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 74 ⭐ | **Every window shape.** Every page in short, tall and small windows, at Windows' own 100%, 125%, 150% and 175%, with the site at each of its four sizes: the menu from top to bottom, nothing cut at any edge, the last thing on every page reachable. Begun with the owner's own find: the side bar cut short on their PC. | Something only a screen of another shape shows | medium |
+| 75 ⭐ | **One whole evening like the owner's,** with the real program on Windows (a made-up career): opened, matches coming in in bursts, pages opened meanwhile, formats picked, a name joined, the schedule and a goal set, closed, updated, opened again; after each step every page as it should be. | What only goes wrong when things happen one after the other | medium |
+| 76 ⭐ | **Everything the owner ever asked for:** every request and every bug since the start (the plan, the checklists of every round, this conversation), each looked at again on the final version. | A wish or a fix lost on the way | long |
+
 ## The order (told to the owner on 24 December; their yes the same afternoon)
 
-1. **Everything that is new first:** 1, 3, 11 (as part of 64), 12, 37, 40, 42, 44, 45, 52, 53, 59, 60, 62, 63, 64, and of the added ones 66, 68, 69, 73.
+1. **Everything that is new first:** 1, 3, 11 (as part of 64), 12, 37, 40, 42, 44, 45, 52, 53, 59, 60, 62, 63, 64, and of the added ones 66, 68, 69, 73, 74, 76.
 2. **The rest of the numbers, then the stress:** what's left of A (2, 4 to 10, 13 to 19), all of C (28 to 36), 65, and 67, 70, 71, 72.
-3. **Everything else:** B (20 to 27) and what's left of D (38, 39, 41, 43, 46 to 51), E (54), F (55 to 58) and G (61).
+3. **Everything else:** B (20 to 27) and what's left of D (38, 39, 41, 43, 46 to 51), E (54), F (55 to 58), G (61) and 75.
 
 Two or three run side by side. Each one: run, every find put right at its cause with its own test and a check for its whole kind, then run again until it finds nothing; an evening note says
 what was done and found. What each found is written in `design/deepcheck/` as it ends. 57 (the speed) was begun by the speed work; 1 and 62 have a head start from 24 December.

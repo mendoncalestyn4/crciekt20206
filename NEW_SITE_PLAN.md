@@ -2256,7 +2256,7 @@ match would have stopped at 515 of 585 pages and waited for ever (never in an up
 it.
 
 **And from testing it the way matches really arrive** (24 December, evening; the owner: "take as long as u want"). One real batch of 233 matches, with the pauses it had: before, the last one was
-in after 32 to 79 seconds and My team new after 60 to 107, with 7.6 GB of memory; now 6 and 26 seconds, and under half the memory. What was wrong: every file in the Scorecards folder was looked at
+in after 32 to 79 seconds and My team new after 60 to 107, with 7.6 GB of memory; now 6 and 26 seconds with nobody looking (18 and 39 with My team open in a window), and 6.5 GB, the program and its three helpers together. What was wrong: every file in the Scorecards folder was looked at
 one by one every two seconds, and beside a page being worked out each had to wait its turn (25 seconds instead of a fiftieth of one); the round before stopped the new round's helpers; pages for the
 career as it was went on being worked out; every state of the career since the last save stayed in memory; the kept sums had no limit on the disk; a schedule changed midway, an upload or a restored
 backup left the pages not got ready. Two that could lose something, both there for a long time: a match that came in during the few seconds a Data check change takes was undone by it and never read
@@ -2267,3 +2267,10 @@ has everything you can change).
 page was kept under that season's matches only, though it goes by the competition's usual pace, which every new match moves a little: 144 where it should have said 145. (In the version of the
 morning too.) Read by eye it had been passed as right, so now every sum that is kept and used again is worked out afresh and set beside it: on that batch 5,658 of them, of 37 kinds, all right but
 that one (`tools/deepcheck/kept_sums.py`), and with two made-up years in the tests (`tests/test_kept_sums.py`).
+
+**And with a window open, as it is when you play** (24 December, late evening, found while the last times were taken): My team was new 8 seconds after a match was in when nobody was looking, but
+28 when its page was open: the list of every step to do was put together beside it, and the open page's own questions, twice a second, went through every match again to see which team played last.
+Now the page you have open is worked out on its own and the rest is laid out once it's there (`yours_first` in `server/app.py`); the helpers begin meanwhile on what every match changes, whatever it
+is (`readyplan.always`: the news, the list of players, the Inbox, My team's formats, Scouting); and those questions are answered once for each state of the career. The bar says it's busy before any
+page hears of the matches (each asks at once how far it is, and when that said "ready", not again for half a minute). Tests: `tests/test_midway.py`, `test_ready_order.py`, `test_bygroup.py`; the
+hard run (`tools/deepcheck/hurried.py`) keeps a window open the way a browser does. `tools/open_times.py` times every page in the browser, from the click until it's whole.

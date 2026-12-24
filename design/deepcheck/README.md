@@ -1,4 +1,4 @@
-# The 73 deep checks: where they stand
+# The 76 deep checks: where they stand
 
 What each one does is in `design/CHECK_LIST.md`; the owner's yes for all of them: 24 December, about 15:43 IST. **Not begun: they wait for the owner's yes to the list of page times**
 (24 December, about 20:50 IST: "Stop before going to 73 checks ill need to approve the time of pages"). They then go in the order written there.
@@ -20,6 +20,8 @@ on what, what it found and what was done about it.
 | 68 | Every forecast and countdown | | |
 | 69 | Every suggestion makes sense | | |
 | 73 | The owner's own rules on every page | | |
+| 74 | Every window shape | | the owner's find of 24 December: the side bar cut short on their PC |
+| 76 | Everything the owner ever asked for | | |
 | 37 | Every page, tab and pick in the browser | | |
 | 40 | My own eyes | | |
 | 42 | What's drawn is what was sent | | |
@@ -84,3 +86,4 @@ on what, what it found and what was done about it.
 | 57 | Speed watch | | begun: every page timed on 24 December (`design/SPEED_TIMES.md`) |
 | 58 | The calendar | | |
 | 61 | Everything, not samples | | |
+| 75 | One whole evening like the owner's, with the real program on Windows | | |
