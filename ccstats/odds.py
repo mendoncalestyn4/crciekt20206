@@ -27,7 +27,7 @@ def _rating_at(career, section: str, before: pd.Timestamp | None, elo: tuple | N
     table, hist = elo if elo is not None else team_elo(career, section)
     if before is None:
         return dict(zip(table.team, table.elo))
-    h = hist[hist.date < before].sort_values("date")
+    h = hist[hist.date < before].sort_values("date", kind="stable")
     out = h.groupby("team").after.last().to_dict()
     for t in table.team:
         out.setdefault(t, ELO_START)

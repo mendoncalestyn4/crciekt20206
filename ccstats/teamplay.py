@@ -348,7 +348,7 @@ def season_halves(career, ids, team: str) -> pd.DataFrame:
     rows = []
     early, late = [], []
     for season, x in t.groupby("season"):
-        x = x.sort_values("date")
+        x = x.sort_values("date", kind="stable")
         h = len(x) // 2
         e, lt = x.iloc[:len(x) - h], x.iloc[len(x) - h:]
         early.append(e)
@@ -621,7 +621,7 @@ def qualification_defaults(career, event: str, season: str) -> dict:
         per = pd.concat([lg.home, lg.away]).value_counts()
         games = int(per.median())
         if len(ko):
-            first_round = ko.sort_values("date")
+            first_round = ko.sort_values("date", kind="stable")
             teams_ko = set(first_round.home) | set(first_round.away)
             places = max(1, len(teams_ko) // n_groups)
             extra = len(teams_ko) - places * n_groups if n_groups > 1 else 0
@@ -653,7 +653,7 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
     last = race[race["round"] == race.groupby("group")["round"].transform("max")]
     rows = []
     for grp, g in last.groupby("group", sort=False):
-        g = g.sort_values("position")
+        g = g.sort_values("position", kind="stable")
         cut_rate = None
         if len(g) > places:
             q = g.iloc[places - 1]  # the team in the last qualifying place now

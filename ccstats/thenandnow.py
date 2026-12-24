@@ -40,8 +40,8 @@ def season(career, section: str, team: str, s) -> dict:
     bat = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
     bowl = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team)]
     did = bat[bat.did_bat.astype(bool)]
-    runs = did.groupby("player").runs.sum().sort_values(ascending=False)
-    wkts = bowl.groupby("player").wickets.sum().sort_values(ascending=False)
+    runs = did.groupby("player").runs.sum().sort_values(ascending=False, kind="stable")
+    wkts = bowl.groupby("player").wickets.sum().sort_values(ascending=False, kind="stable")
     games = bat.groupby("player").match_id.nunique()
     return dict(season=str(s), matches=len(g), won=won, lost=lost, other=len(done) - won - lost,
                 win_pct=won / len(done) * 100 if len(done) else None,

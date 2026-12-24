@@ -94,7 +94,7 @@ def _body(career, tab: str) -> dict:
     if tab == "Games left out":
         left = career.leftovers
         conf = checks.replay_conflicts(career)
-        mm = career.matches.sort_values("date", ascending=False)
+        mm = career.matches.sort_values("date", ascending=False, kind="stable")
         return dict(
             explain=("**Games from an earlier playthrough.** When you reload a save and play part of a season again, the "
                      "game saves each replayed match over its old file. But a match with different teams gets a new file, "

@@ -277,7 +277,7 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
     st = PT.stands(career, [mid])
     out = []
     for r in inns.itertuples():
-        s = st[st.innings_no == r.innings_no].sort_values("wicket")
+        s = st[st.innings_no == r.innings_no].sort_values("wicket", kind="stable")
         steps = [dict(wicket=int(x.wicket), score=int(x.end), start=int(x.start), stand=int(x.runs),
                       unbroken=bool(x.unbroken), batters=[x.batter1, x.batter2] if x.known else [], **w)
                  for x, w in zip(s.itertuples(), WB.name_stands(career, s))]
@@ -293,7 +293,7 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
         par = [dict(wicket=int(w), par=float(v), innings=int(n)) for w, v, n in zip(p.wicket, p.par, p.innings)]
     big = best = ""
     if len(st):
-        b = st.sort_values("runs", ascending=False).iloc[0]
+        b = st.sort_values("runs", ascending=False, kind="stable").iloc[0]
         n = int(b.wicket)
         who = f" by {b.batter1} and {b.batter2}" if b.known else ""
         tot = of_match(career, "innings", mid, team=b.team).runs.sum()
@@ -325,7 +325,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     if match_id not in meta.index:
         raise KeyError(match_id)
     row = of_match(career, "matches", match_id).iloc[0]
-    inns = of_match(career, "innings", match_id).sort_values("innings_no")
+    inns = of_match(career, "innings", match_id).sort_values("innings_no", kind="stable")
     card = SG.scorecard(career, match_id)
     # each innings as the scorecard prints it: its length, extras, total, and whether it followed on
     first_team = inns.team.iloc[0] if len(inns) else ""
@@ -361,7 +361,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     bat = of_match(career, "batting", match_id, did_bat=True)
     bowl = of_match(career, "bowling", match_id)
     top_bat = bat.sort_values(["runs", "balls"], ascending=[False, True]).head(3)
-    top_bowl = bowl.assign(k=bowl.wickets * 1000 - bowl.runs).sort_values("k", ascending=False).head(3)
+    top_bowl = bowl.assign(k=bowl.wickets * 1000 - bowl.runs).sort_values("k", ascending=False, kind="stable").head(3)
     sides = []
     for side in [t for t in mine if t in (row.home, row.away)]:
         c = TR.match_card(career, match_id, side)

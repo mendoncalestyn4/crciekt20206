@@ -189,7 +189,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
         for kind in ("batting", "bowling"):
             if pr.empty or kind not in pr:
                 continue
-            top = list(pr.dropna(subset=[kind]).sort_values(kind, ascending=False).player.head(10))
+            top = list(pr.dropna(subset=[kind]).sort_values(kind, ascending=False, kind="stable").player.head(10))
             key = f"top10|{sec}|{kind}"
             was = set(seen.get(key, []))
             seen[key] = top

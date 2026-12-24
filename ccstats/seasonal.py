@@ -135,7 +135,7 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
     if team:
         xi, b, w = xi[xi.team == team], b[b.team == team], w[w.team == team]
     games = xi.groupby("player").match_id.nunique()
-    last_team = xi.assign(d=xi.match_id.map(career.matches.set_index("match_id").date)).sort_values("d") \
+    last_team = xi.assign(d=xi.match_id.map(career.matches.set_index("match_id").date)).sort_values("d", kind="stable") \
         .groupby("player").team.last()
     f = career.fielding[career.fielding.match_id.isin(ids) & career.fielding.resolved]
     if team:
@@ -218,7 +218,7 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
     picks = []
 
     def take(pool: pd.DataFrame, by: list[str], slot: str, n: int, why) -> int:
-        pool = pool[~pool.player.isin(taken)].sort_values(by + ["player"], ascending=[False] * len(by) + [True])
+        pool = pool[~pool.player.isin(taken)].sort_values(by + ["player"], ascending=[False] * len(by) + [True], kind="stable")
         got = 0
         for r in pool.head(n).itertuples():
             taken.append(r.player)
@@ -408,7 +408,7 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
     wcols = ["player", "spells_vs", "wkts_vs", "avg_vs", "econ_vs", "avg", "econ", "change", "verdict"]
     if mine.empty:
         return pd.DataFrame(columns=bcols), pd.DataFrame(columns=wcols)
-    latest = mine.sort_values("date").season.iloc[-1]
+    latest = mine.sort_values("date", kind="stable").season.iloc[-1]
     xi = career.batting[career.batting.match_id.isin(mine[mine.season == latest].match_id) & (career.batting.team == team)]
     squad = set(xi.player)
     b = innings(career, mine.match_id)
@@ -514,7 +514,7 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
     # series score after this match
     if r.series_id:
         sg = TP.series_games(career, m[m.series_id == r.series_id].match_id)
-        sg = sg[sg.team == team].sort_values("no")
+        sg = sg[sg.team == team].sort_values("no", kind="stable")
         if mid in set(sg.match_id):
             sg = sg[sg.no <= int(sg[sg.match_id == mid].no.iloc[0])]
         there = m[m.match_id.isin(set(sg.match_id))]
@@ -788,7 +788,7 @@ def year_review(career, year: str) -> dict:
         per[["runs", "wickets"]] = per[["runs", "wickets"]].astype(int)
         bat, bowl, _, _ = player_tables(career, Scope(sections=[sec], seasons=[year]))
         out["formats"][fmt] = dict(section=sec, matches=len(ids), player=per.head(3), xi=best_xi(career, ids),
-                                   top_bat=bat.sort_values("runs", ascending=False).head(1),
+                                   top_bat=bat.sort_values("runs", ascending=False, kind="stable").head(1),
                                    top_bowl=bowl[bowl.wickets > 0].sort_values(["wickets", "average"],
                                                                                 ascending=[False, True]).head(1))
         total.append(per.assign(fmt=fmt))

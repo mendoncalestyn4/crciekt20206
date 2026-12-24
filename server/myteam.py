@@ -363,8 +363,8 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
     piece("squad", lambda: SG.rows(sq, ["player", "job", "games", "runs", "average", "strike_rate", "wickets", "economy",
                                         "last5", "last5_of", "form", "recent", "bowled", "parts"]))
     piece("stars", lambda: dict(
-        bat=SG.rows(sq.sort_values("runs", ascending=False).head(3), ["player", "runs", "average", "form"]),
-        bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False).head(3), ["player", "wickets", "economy"])))
+        bat=SG.rows(sq.sort_values("runs", ascending=False, kind="stable").head(3), ["player", "runs", "average", "form"]),
+        bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False, kind="stable").head(3), ["player", "wickets", "economy"])))
     piece("alerts", lambda: MT.alerts(career, team, section, season, sq, several))
     where = f"{poss(team)} players in {where_} {season}"
     piece("honours", lambda: TLK.honours(career, now_ids if several else ids_of(career, secs, season), team, f"in {where_} {season}"))      # 21E
@@ -565,7 +565,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
 
     def my_notes():
         m = career.matches
-        g = m[((m.home == team) | (m.away == team)) & m.source.isin(list(notes))].sort_values("date", ascending=False)
+        g = m[((m.home == team) | (m.away == team)) & m.source.isin(list(notes))].sort_values("date", ascending=False, kind="stable")
         return [dict(id=r.match_id, date=r.date, home=r.home, away=r.away, note=notes[r.source]) for r in g.head(10).itertuples()]
     piece("notes", my_notes)
     # on this day (stage 5): earlier years' matches on today's date by the game's calendar; nothing when there are none
@@ -588,7 +588,7 @@ def scouting(career, team: str) -> dict:
     mine = mine.assign(section=mine.best_match.map(career.matches.set_index("match_id").section))
     out = []
     for sec in in_order(career.matches, MT.sections_of(career, team)):   # the agreed order
-        done = mine[mine.section == sec].sort_values("end")
+        done = mine[mine.section == sec].sort_values("end", kind="stable")
         row = dict(section=sec, series=done.label.iloc[-1] if len(done) else "", advice=[], none="")
         if done.empty:
             row["none"] = "No series or tournament finished here yet, so nobody has marks to judge."
@@ -664,7 +664,7 @@ def _recalls(career, team: str, section: str, n: int = 8) -> list[dict]:
     if d.empty:
         return []
     date = career.matches.set_index("match_id").date
-    d = d.assign(date=d.match_id.map(date)).sort_values("date", ascending=False).head(n)
+    d = d.assign(date=d.match_id.map(date)).sort_values("date", ascending=False, kind="stable").head(n)
     out = []
     for r in d.itertuples():
         avg = lambda runs, outs: f"{runs / outs:.1f}" if outs else "never out"   # noqa: E731

@@ -50,7 +50,7 @@ def dominance(career, ids) -> pd.DataFrame:
     scrapes (by the format's bars), plus draws and ties."""
     from .matchstory import BALLS
     m = career.matches[career.matches.match_id.isin(ids)]
-    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no").groupby("match_id").balls.last().to_dict()
+    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last().to_dict()
     rows = []
     for r in m.itertuples():
         kind = KIND.get(r.format, "t20")
@@ -74,7 +74,7 @@ def dominance(career, ids) -> pd.DataFrame:
     t["lost"] = t.lost_thrashing + t.lost_comfortable + t.lost_scrape
     # +1 for each thrashing, -1 for each heavy defeat, per game played
     t["index"] = (t.won_thrashing - t.lost_thrashing) / (t.won + t.lost + t.drawn + t.tied).replace(0, np.nan) * 100
-    return t.reset_index().sort_values("index", ascending=False).reset_index(drop=True)
+    return t.reset_index().sort_values("index", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -134,7 +134,7 @@ def unit_ratings(career, ids) -> pd.DataFrame:
     d = d.dropna(subset=["batting", "bowling"])  # a side with nothing to rate yet (e.g. only abandoned games) isn't listed
     d["batting_rank"] = d.batting.rank(ascending=False, method="min").astype(int)
     d["bowling_rank"] = d.bowling.rank(ascending=False, method="min").astype(int)
-    return d.sort_values("batting", ascending=False).reset_index(drop=True)
+    return d.sort_values("batting", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -185,8 +185,8 @@ def clutch(career, ids, min_innings: int = 3) -> tuple[pd.DataFrame, pd.DataFram
                              other_wpi=each(b), other_econ=rate(b, 6), clutch_avg=per(a), other_avg=per(b)))[keep].reset_index(drop=True)
     bowl["lift"] = (bowl.clutch_wpi / bowl.other_wpi.replace(0, np.nan) - 1) * 100
     bat.attrs["kind"] = bowl.attrs["kind"] = kind
-    return (bat.sort_values("lift", ascending=False).reset_index(drop=True),
-            bowl.sort_values("lift", ascending=False).reset_index(drop=True))
+    return (bat.sort_values("lift", ascending=False, kind="stable").reset_index(drop=True),
+            bowl.sort_values("lift", ascending=False, kind="stable").reset_index(drop=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -293,14 +293,14 @@ def squad_changes(career, ids, team: str) -> pd.DataFrame:
     intl = (m.level == "International").all()  # bilateral series and World Cups alike
     if intl:
         m = m.assign(period=np.where(m.series_id != "", m.series_id, m.event + " " + m.season))
-        order = m.groupby("period").date.min().sort_values()
+        order = m.groupby("period").date.min().sort_values(kind="stable")
         def opponents_in(p):
             g_ = m[m.period == p]
             return ", ".join(sorted((set(g_.home) | set(g_.away)) - {team}))
         label = {p: f"{m[m.period == p].event.iloc[0]} v {opponents_in(p)} ({d:%b %Y})" for p, d in order.items()}
     else:
         m = m.assign(period=m.season)
-        order = m.groupby("period").date.min().sort_values()
+        order = m.groupby("period").date.min().sort_values(kind="stable")
         label = {p: str(p) for p in order.index}
     b = career.batting[career.batting.match_id.isin(m.match_id) & (career.batting.team == team)]
     w = career.bowling[career.bowling.match_id.isin(m.match_id) & (career.bowling.team == team)]
@@ -365,9 +365,9 @@ def bowler_match_pattern(career, ids, min_matches: int = 2) -> pd.DataFrame:
     avg = lambda x: (x.runs / x.wickets.where(x.wickets > 0)).reindex(n.index)   # noqa: E731
     first, second = (both[nth == i].groupby("player")[["runs", "wickets"]].sum() for i in (0, 1))
     struck = (both.wickets > 0).groupby([both.player, both.match_id]).all().groupby("player").mean() * 100
-    best = g[["wickets", "runs"]].sum().assign(k=lambda x: x.wickets * 1000 - x.runs).sort_values("k").groupby("player").tail(1).droplevel("match_id").reindex(n.index)
+    best = g[["wickets", "runs"]].sum().assign(k=lambda x: x.wickets * 1000 - x.runs).sort_values("k", kind="stable").groupby("player").tail(1).droplevel("match_id").reindex(n.index)
     d = pd.DataFrame(dict(player=n.index, team=w.drop_duplicates("player", keep="last").set_index("player").team.reindex(n.index).to_numpy(), matches=n.to_numpy(),
                           first_avg=avg(first).to_numpy(float), second_avg=avg(second).to_numpy(float), both_pct=struck.reindex(n.index).to_numpy(float),
                           best_match=[f"{int(a)}/{int(b)}" for a, b in zip(best.wickets, best.runs)]), columns=cols)
     d["change"] = (d.second_avg / d.first_avg - 1) * 100
-    return d.sort_values("matches", ascending=False).reset_index(drop=True)
+    return d.sort_values("matches", ascending=False, kind="stable").reset_index(drop=True)

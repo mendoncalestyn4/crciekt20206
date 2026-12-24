@@ -455,7 +455,7 @@ def _marks_part(career, ids, every: pd.DataFrame | None = None) -> pd.DataFrame:
     hb = {k: f"{int(w)}/{int(c)}" for k, w, c in zip(zip(hb.series, hb.team, hb.player), hb.wickets, hb.conceded)}
     idx = list(zip(s.series, s.team, s.player))
     s["best_bowling"] = [hb.get(i, "") for i in idx]
-    top = v.sort_values("value", ascending=False).groupby(["series", "team", "player"]).head(1)
+    top = v.sort_values("value", ascending=False, kind="stable").groupby(["series", "team", "player"]).head(1)
     top = {(r.series, r.team, r.player): r for r in top.itertuples()}
     s["best_match"] = [top[i].match_id for i in idx]
     s["best"] = [_moment(top[i]) for i in idx]
@@ -494,7 +494,7 @@ def _labels(m: pd.DataFrame) -> dict:
     teams: dict = {}
     for sid, team in played:
         teams.setdefault(sid, []).append(team)
-    for first in m.sort_values("date").groupby("series", sort=False).head(1).itertuples():
+    for first in m.sort_values("date", kind="stable").groupby("series", sort=False).head(1).itertuples():
         sid = first.series
         for team in teams[sid]:
             if first.series_id:
@@ -537,7 +537,7 @@ def _team_report(career, team: str) -> list[dict]:
     last_at = {k: i for i, k in enumerate(order.series)}
     out = []
     for sid, g in sorted(s.groupby("series"), key=lambda kv: -last_at.get(kv[0], -1)):
-        g = g.sort_values("rank")
+        g = g.sort_values("rank", kind="stable")
         out.append(dict(series=sid, label=g.label.iloc[0], format=g.format.iloc[0], reference=g.reference.iloc[0],
                         start=g.start.min(), end=g.end.max(), players=g.to_dict("records")))
     return out

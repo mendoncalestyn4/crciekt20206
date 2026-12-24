@@ -201,7 +201,7 @@ def _tables(sec_states: pd.DataFrame, date, whats=KINDS) -> dict[str, pd.DataFra
         return r.round(9)   # a weighted average of 7s is 7, not 7.000000000000001
 
     bat, bowl = rate("bat_mark"), rate("bowl_mark")
-    team = last.sort_values("date").groupby("player").team.last()
+    team = last.sort_values("date", kind="stable").groupby("player").team.last()
     agg = last.groupby("player").agg(bat_inns=("bat_inns", "sum"), bowl_inns=("bowl_inns", "sum"),
                                      series=("series", "nunique"), seasons=("season", "nunique"))
     base = agg.join(bat.rename("bat")).join(bowl.rename("bowl")).join(team)
@@ -442,7 +442,7 @@ def combined(career, sections: list[str], what: str) -> pd.DataFrame:
     a = pd.concat(rows, ignore_index=True)
     g = a.assign(wr=a.rating * a.inns).groupby("player")
     out = pd.DataFrame({"rating": g.wr.sum() / g.inns.sum(), "inns": g.inns.sum(), "formats": g.section.nunique(),
-                        "team": a.sort_values("inns").groupby("player").team.last()})
+                        "team": a.sort_values("inns", kind="stable").groupby("player").team.last()})
     parts: dict[str, list[str]] = {}
     for p_, s_, r_, i_ in zip(a.player, a.section, a.rating, a.inns):
         parts.setdefault(p_, []).append(f"{s_} {r_:.1f} ({int(i_)} inns)")

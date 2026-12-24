@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("FIXED_REPO") or Path(__file__).resolve().parents[2])
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+BEFORE = "--before" in sys.argv        # (answers of the version of 24 December: a lone bowling line of a name two of a side have went to the higher in the order)
 KINDS = {"Test": "multi", "First-class": "multi", "ODI": "one", "List A": "one", "T20": "t20", "T20I": "t20", "The Hundred": "t20", "Hundred": "t20", "100-ball": "t20"}
 
 
@@ -158,7 +159,7 @@ def read(home, name: str = "", career=None) -> Truth:
         m.margin, m.by, m.innings_win = (int(g["n"]), "runs" if g["unit"].startswith("run") else "wickets", bool(g["inns"])) if g else (0, "", False)
         m.motm = card["motm"]
         m.inns = []
-        teams = {card["home"], card["away"]}
+        teams, xi = {card["home"], card["away"]}, SC.elevens(card)
         for no, x in enumerate(in_order(card, [x for x in card["innings"] if x["label"] != "Super over"], third.get(m.id, "")), start=1):
             n = Inn()
             n.match, n.no, n.nth, n.team = m, no, SC.team_innings(x["label"]), x["team"]
@@ -169,7 +170,7 @@ def read(home, name: str = "", career=None) -> Truth:
             n.bat = [Bat(player=rename(nm, x["team"]), pos=p, how=b["how"], runs=b["runs"], balls=b["balls"], fours=b["fours"], sixes=b["sixes"], batted=b["batted"], out=b["out"], team=x["team"], opp=n.opp, inn=n)
                      for p, (b, nm) in enumerate(zip(x["bat"], SC.suffixed_batting(x)), start=1)]
             n.bowl = [Bowl(player=rename(nm, n.opp), balls=b["balls"] or 0, second=b["second"], kind=x["second"], runs=b["runs"] or 0, wkts=b["wkts"] or 0, team=n.opp, opp=x["team"], inn=n)
-                      for b, nm in zip(x["bowl"], SC.suffixed_bowling(x)) if not b.get("unread")]
+                      for b, nm in zip(x["bowl"], SC.suffixed_bowling(x, None if BEFORE else xi.get(n.opp))) if not b.get("unread")]
             n.last = False
             if m.right:            # (a card the site put right, as Data check says: a "retired hurt" the falls count as out)
                 outs = put.get((m.id, no), {})
@@ -203,6 +204,32 @@ def played_by(m: Match) -> dict[str, set]:
         if x.opp not in batted:
             out[x.opp] |= {w.player for w in x.bowl}
     return out
+
+
+def worth(m: Match, pace: tuple[float, float] | None = None) -> dict[tuple[str, str], float]:
+    """{(side, player): what they did in the match by the points rule the pages say}: a run 1, a fifty 10 more and a hundred another 10; a wicket 16, four or more in an innings 20 more; in
+    white-ball cricket half the runs above the usual pace and the runs saved against the usual economy, over several days a quarter of the runs saved. `pace`: runs a ball off the bat, and
+    given away (the match's own when left out)."""
+    bats = [b for x in m.inns for b in x.bat if b.batted]
+    balls = [w for x in m.inns for w in x.bowl if w.balls]
+    if pace is None:
+        pace = (sum(b.runs for b in bats) / max(sum(b.balls for b in bats), 1), sum(w.runs for w in balls) / max(sum(w.balls for w in balls), 1))
+    quick, saved = (0.0, 0.25) if m.kind == "multi" else (0.5, 1.0)
+    out: dict = defaultdict(float)
+    for b in bats:
+        out[b.team, b.player] += b.runs + 10 * (b.runs >= 50) + 10 * (b.runs >= 100) + quick * (b.runs - b.balls * pace[0])
+    for w in balls:
+        out[w.team, w.player] += 16 * w.wkts + 20 * (w.wkts >= 4) + saved * (w.balls * pace[1] - w.runs)
+    return out
+
+
+def award(m: Match) -> tuple[str, str] | None:
+    """(side, player) of the player of the match: the card prints a name; of two who are printed that way, the one who did more."""
+    fit = [(s, p) for s, ps in played_by(m).items() for p in sorted(ps) if p == m.motm or p.split(" (")[0] == m.motm] if m.motm else []
+    if len(fit) < 2:
+        return fit[0] if fit else None
+    did = worth(m)
+    return max(fit, key=lambda k: (round(did.get(k, 0.0), 6), k[0] == m.winner, -len(k[1])))
 
 
 def mode(xs):

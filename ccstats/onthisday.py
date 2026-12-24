@@ -34,7 +34,7 @@ def on_this_day(career, team: str, when: pd.Timestamp | None = None) -> list[dic
         bat = of_match(career, "batting", r.match_id, team=team)
         bowl = of_match(career, "bowling", r.match_id, team=team)
         moments = [f"{b.player} {int(b.runs)}{'*' if not bool(b.out) else ''}" for b in
-                   bat[bat.runs >= 100].sort_values("runs", ascending=False).itertuples()]
+                   bat[bat.runs >= 100].sort_values("runs", ascending=False, kind="stable").itertuples()]
         moments += [f"{w.player} {int(w.wickets)}/{int(w.runs)}" for w in
                     bowl[bowl.wickets >= HAUL[kind]].sort_values(["wickets", "runs"], ascending=[False, True]).itertuples()]
         opp = r.away if r.home == team else r.home

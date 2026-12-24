@@ -178,10 +178,10 @@ def seasons_of(career, section: str, team: str = "") -> list[str]:
     (those `team` played in, when given)."""
     secs = secs_of(section)
     m = career.matches
-    if len(secs) == 1:
-        return sorted(map(str, m[m.section == secs[0]].season.unique()), reverse=True)
-    yl = year_labels(career, secs)
     mine = m[m.section.isin(secs) & ((m.home == team) | (m.away == team) if team else True)]
+    if len(secs) == 1:
+        return sorted(map(str, mine.season.unique()), reverse=True)
+    yl = year_labels(career, secs)
     return sorted({yl[i] for i in mine.match_id if i in yl.index}, reverse=True)
 
 
@@ -358,7 +358,7 @@ def overview(career, section, season, team, venue) -> dict:
         out = dict(rows=[dict(label=g, value=s, note=f"{counted(r, 'run')} · average team {ref.get(g, 0):.0f}%", runs=int(r),
                               ref=float(ref.get(g, 0))) for g, s, r in zip(dep.group, dep.share, dep.runs)], shows="", for_="")
         if len(dep) and dep.runs.sum():
-            top_g = dep.sort_values("share", ascending=False).iloc[0]
+            top_g = dep.sort_values("share", ascending=False, kind="stable").iloc[0]
             out["shows"] = (f"{top_g.share:.0f}% of {poss(team)} runs come from the {top_g.group.lower()} (the average "
                             f"team: {ref.get(top_g.group, 0):.0f}%). The tail (8-11) makes {dep.share.iloc[-1]:.0f}%.")
             out["for_"] = ("Shows how deep the batting goes: if the top order makes most of the runs, early wickets hurt "
@@ -379,7 +379,7 @@ def overview(career, section, season, team, venue) -> dict:
         # meaning per stat); an unbroken best carries a *
         op = op.assign(broken=~op.unbroken.astype(bool))
         g = op.groupby("pair").agg(stands=("runs", "size"), runs=("runs", "sum"), broken=("broken", "sum")
-                                   ).sort_values("runs", ascending=False)
+                                   ).sort_values("runs", ascending=False, kind="stable")
         best = op.sort_values(["runs", "unbroken"], ascending=False).drop_duplicates("pair").set_index("pair")
         rows = [[p, int(r.stands), int(r.runs), f"{r.runs / r.broken:.1f}" if r.broken else None,
                  f"{int(best.runs[p])}{'*' if best.unbroken[p] else ''}"] for p, r in g.iterrows()]
@@ -461,7 +461,7 @@ def overview(career, section, season, team, venue) -> dict:
                   [[p, int(n)] + WF.halves(job.get(p), [int(r), pct(rs, 1)], [int(w), pct(ws, 1)], (rs, ws))
                    for p, n, r, rs, w, ws in zip(top.player, top.matches, top.runs, top.run_share, top.wickets, top.wicket_share)],
                   num={1, 2, 3, 4, 5})
-        bat, bowl = sh.sort_values("runs", ascending=False), sh.sort_values("wickets", ascending=False)
+        bat, bowl = sh.sort_values("runs", ascending=False, kind="stable"), sh.sort_values("wickets", ascending=False, kind="stable")
         bits = []
         if tr and len(bat) and bat.runs.iloc[0] > 0:
             three = bat.run_share.head(3).sum()
@@ -674,8 +674,8 @@ def how_they_win(career, section, season, team, venue) -> dict:
             [f"{r.date:%d %b %Y}", r.opponent, {"W": "Won", "L": "Lost", "T": "Tied"}.get(r.outcome, r.outcome),
              (_n(int(r.margin_runs), "run") if pd.notna(r.margin_runs) else
               _n(int(r.margin_wickets), "wkt") if pd.notna(r.margin_wickets) else "tie")]
-            for r in g.sort_values("date", ascending=False).head(8).itertuples()],
-            links=list(g.sort_values("date", ascending=False).head(8).match_id)) if len(g) else None
+            for r in g.sort_values("date", ascending=False, kind="stable").head(8).itertuples()],
+            links=list(g.sort_values("date", ascending=False, kind="stable").head(8).match_id)) if len(g) else None
         return out
     P("close", close)
 
@@ -880,12 +880,12 @@ def season_tab(career, section, season, team, venue, race: str = "") -> dict:
         rc = rc[rc.group == grp]
         out["lines"] = [dict(team=t, points=[dict(round=int(r["round"]), position=int(r.position),
                                                   points=r.points if "points" in rc.columns else None,
-                                                  played=int(r.played)) for _, r in g.sort_values("round").iterrows()])
+                                                  played=int(r.played)) for _, r in g.sort_values("round", kind="stable").iterrows()])
                         for t, g in rc.groupby("team", sort=False)]
-        mine = rc[rc.team == team].sort_values("round")
+        mine = rc[rc.team == team].sort_values("round", kind="stable")
         out["shows"] = (f"{team} are {int(mine.position.iloc[-1])} of {rc.team.nunique()} after {counted(mine.played.iloc[-1], 'game')}; "
                         f"their best was {int(mine.position.min())} and their lowest {int(mine.position.max())}.")
-        final = rc.sort_values("round").groupby("team").tail(1)
+        final = rc.sort_values("round", kind="stable").groupby("team").tail(1)
         leaders = list(final[final.position == final.position.min()].team)
         pos = int(mine.position.iloc[-1])
         out.update(is_=f"Every team's place in the {pick[0]} {pick[1]} table after each match day.", best_label="On top",
@@ -1095,7 +1095,7 @@ def results_tab(career, section, season, team, venue) -> dict:
         tm = A.team_matches(career, ids, team)
         if venue != "all":
             tm = tm[tm.venue == venue]
-        res = tm.sort_values("date", ascending=False)
+        res = tm.sort_values("date", ascending=False, kind="stable")
         bf = games_all[games_all.team == team].set_index("match_id").batted_first
         stage = bool(res.stage.astype(bool).any())
         cols = ["Date", "Opponent", "Venue"] + (["Stage"] if stage else []) + ["Batted", "Result", ""]
@@ -1175,7 +1175,7 @@ def eras_tab(career, section, season, team, venue) -> dict:
             section=sec, eras=found,
             seasons=table(["Season", "Rating at the end", "Finished", "Near the top"],
                           [[str(r.season), f"{r.rating:.0f}", f"{ordinal(int(r.rank))} of {int(r.teams)}", "✓" if r.top else ""]
-                           for r in mine.sort_values("season", ascending=False).itertuples()], num={1}),
+                           for r in mine.sort_values("season", ascending=False, kind="stable").itertuples()], num={1}),
             none=("" if found else
                   f"No era yet: {team} hasn't finished {ER.MIN_SEASONS} seasons in a row in the top {top} of the team "
                   f"ratings in {sec}." if len(mine) else f"{team} hasn't played {sec} yet.")))

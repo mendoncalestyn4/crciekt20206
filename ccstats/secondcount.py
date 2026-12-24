@@ -246,15 +246,27 @@ def suffixed_batting(inn: dict) -> list[str]:
     return out
 
 
-def suffixed_bowling(inn: dict) -> list[str]:
-    """Two bowlers printed alike: the one who bowled more is "(2)" (taken to bat lower, as the batting list's (2))."""
-    by: dict = {}
+def elevens(card: dict) -> dict:
+    """{side: how many of its eleven are printed by each name}."""
+    out: dict = {}
+    for x in card["innings"]:
+        if x["label"] != "Super over":
+            out[x["team"]] = Counter(b["name"] for b in x["bat"]) | out.get(x["team"], Counter())
+    return out
+
+
+def suffixed_bowling(inn: dict, eleven: Counter | None = None) -> list[str]:
+    """Two bowlers printed alike: the one who bowled more is "(2)" (taken to bat lower, as the batting list's (2)); so is the only one of the two who bowled. `eleven`: the
+    bowling side's (elevens)."""
+    lines: dict = {}
     for j, w in enumerate(inn["bowl"]):
-        by.setdefault(w["name"], []).append(j)
+        lines.setdefault(w["name"], []).append((w["balls"] or 0, j))
     out = [""] * len(inn["bowl"])
-    for name, idx in by.items():
-        for n, j in enumerate(sorted(idx, key=lambda j: inn["bowl"][j]["balls"] or 0), start=1):
-            out[j] = name if n == 1 else f"{name} ({n})"
+    for name, got in lines.items():
+        last = max((eleven or {}).get(name, 1), len(got))
+        for back, (_, j) in enumerate(sorted(got, reverse=True, key=lambda x: (x[0], x[1]))):
+            k = last - back
+            out[j] = name if k == 1 else f"{name} ({k})"
     return out
 
 
@@ -396,13 +408,13 @@ class Count:
             self.team[(sec, card[one])][how if how != "won" else "won" if side == one else "lost"] += 1
         if no_ball_bowled(inns):
             return              # (a game abandoned without a ball counts for nobody)
-        batted = {x["team"] for x in inns}
+        batted, xi = {x["team"] for x in inns}, elevens(card)
         for x in inns:
             other = next(iter(teams - {x["team"]}), "")
             self.totals.setdefault(sec, []).append((x["total"], bowled_out(x), x["team"], other, mid))
             for b, name in zip(x["bat"], suffixed_batting(x)):
                 self.bat.setdefault(self.rename(name, x["team"]), {}).setdefault(sec, []).append((mid, b["batted"], b["runs"], b["balls"], b["out"], b["fours"], b["sixes"], x["team"]))
-            for w, name in zip(x["bowl"], suffixed_bowling(x)):
+            for w, name in zip(x["bowl"], suffixed_bowling(x, xi.get(other))):
                 who = self.rename(name, other)
                 if other not in batted:                # (a side that never batted: its bowlers played)
                     self.bat.setdefault(who, {}).setdefault(sec, []).append((mid, False, 0, 0, False, 0, 0, other))

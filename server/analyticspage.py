@@ -226,7 +226,7 @@ def _styles_together(career, ids, where) -> dict:
     said = {"t20": f"{STYLE_MINS['t20']} in T20s", "one": f"{STYLE_MINS['one']} in one-day games", "multi": f"{STYLE_MINS['multi']} in multi-day games"}
     here = set(TG.kinds(career, ids).values())
     out: dict = dict(least=None, least_said=", ".join(v for k, v in said.items() if k in here) + " (or a part of each)")
-    b = PL.batting_styles(bat, NS(average=100.0, strike_rate=100.0)).sort_values("above", ascending=False)
+    b = PL.batting_styles(bat, NS(average=100.0, strike_rate=100.0)).sort_values("above", ascending=False, kind="stable")
     if len(b) < 3:
         out["bat_none"] = "Not enough batters yet."
     else:
@@ -237,7 +237,7 @@ def _styles_together(career, ids, where) -> dict:
                                      f"{len(best) / len(b) * 100:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): above the usual on both"
                                      + (f", {best.iloc[0].player} the most runs added of them" if len(best) else ""),
                                      "Tells you how each batter scores, whatever formats they play: fast or steady, reliable or not.", best_label="Best corner"))
-    w = PL.bowling_styles(bowl, NS(economy=100.0, bowl_strike_rate=100.0)).sort_values("above", ascending=False)
+    w = PL.bowling_styles(bowl, NS(economy=100.0, bowl_strike_rate=100.0)).sort_values("above", ascending=False, kind="stable")
     if len(w) < 3:
         out["bowl_none"] = "Not enough bowlers yet."
     else:
@@ -262,7 +262,7 @@ def _styles(career, scope, where) -> dict:
         out["bat_none"] = "Not enough batters yet."
     else:
         share = (b["style"] == "Scores lots, scores fast").mean() * 100
-        best = b[b["style"] == "Scores lots, scores fast"].sort_values("runs_above_average", ascending=False)
+        best = b[b["style"] == "Scores lots, scores fast"].sort_values("runs_above_average", ascending=False, kind="stable")
         out["bat"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.average), 2), y=round(float(r.strike_rate), 2),
                                        style=r.style) for r in b.itertuples()],
                           x_label="Average", y_label="Strike rate", x_ref=round(float(base.average), 2),
@@ -280,7 +280,7 @@ def _styles(career, scope, where) -> dict:
         out["bowl_none"] = "Not enough bowlers yet."
     else:
         share = (w["style"] == "Wicket-taker and tight").mean() * 100
-        best = w[w["style"] == "Wicket-taker and tight"].sort_values("runs_saved", ascending=False)
+        best = w[w["style"] == "Wicket-taker and tight"].sort_values("runs_saved", ascending=False, kind="stable")
         out["bowl"] = dict(points=[dict(player=r.player, team=r.teams, x=round(float(r.economy), 2), y=round(float(r.strike_rate), 2),
                                         style=r.style) for r in w.itertuples()],
                            x_label="Economy (runs per over)", y_label="Strike rate (balls per wicket)",
@@ -391,7 +391,7 @@ def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
         out["comps_table"] = table(["Competition", "Batting first won", "Batting second won", "Drawn", "Mat", "Advice"], rows, num=[1, 2, 3, 4])
         out["comps_table"]["note"] = "Each competition on its own: this is what to go by at the toss, as what's true of Tests needn't be of T20s."
     rows = []
-    for r in bft.sort_values("team").itertuples():
+    for r in bft.sort_values("team", kind="stable").itertuples():
         if not (r.bf_decided and r.ch_decided):
             continue
         d = (r.bf_win_pct or 0) - (r.ch_win_pct or 0)

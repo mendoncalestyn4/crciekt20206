@@ -25,12 +25,12 @@ def race(career, section, what: str = "runs", team: str = "", top: int = TOP) ->
     info = m.set_index("match_id")
     if len(secs) == 1:
         step = d.match_id.map(info.season).astype(str)
-        order = info.assign(_s=info.season.astype(str)).groupby("_s").date.min().sort_values()
+        order = info.assign(_s=info.season.astype(str)).groupby("_s").date.min().sort_values(kind="stable")
     else:                       # several together: April to March, as everywhere formats are ticked together
         from .seasonal import april_seasons
         y = april_seasons(m)
         step = d.match_id.map(y).map(lambda v: f"{int(v)}–{(int(v) + 1) % 100:02d}")
-        order = info.assign(_s=y.map(lambda v: f"{int(v)}–{(int(v) + 1) % 100:02d}")).groupby("_s").date.min().sort_values()
+        order = info.assign(_s=y.map(lambda v: f"{int(v)}–{(int(v) + 1) % 100:02d}")).groupby("_s").date.min().sort_values(kind="stable")
     if len(order) < 2:
         month = info.date.dt.to_period("M")
         step = d.match_id.map(month)

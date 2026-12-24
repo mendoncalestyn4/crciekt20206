@@ -314,7 +314,7 @@ def _series(career, ids, ticked) -> dict:
     m = career.matches
     job = WF.jobs(career, set(m[m.match_id.isin(set(ids))].section))
     first = m[m.series_id != ""].groupby("series_id").agg(start=("date", "min"), home=("home", "first"), away=("away", "first"))
-    ps = ps.join(first, on="series_id").sort_values("start", ascending=False)
+    ps = ps.join(first, on="series_id").sort_values("start", ascending=False, kind="stable")
     t = table(["Started", *(["Competition"] if several else []), "Series", "Player", "For", "Runs", "Wkts", "Impact"],
               [[f"{r.start:%b %Y}", *([r.section] if several else []), f"{r.home} v {r.away}", r.player, r.team, *WF.two(job.get(r.player), r.runs, r.wickets), f"{r.points:.0f}"]
                for r in ps.itertuples()], num=[k + int(several) for k in (4, 5, 6)])
@@ -374,7 +374,7 @@ def _impact(career, ids, ticked, season, hi) -> dict:
     mi = TG.match_impact(career, ids)
     if mi.empty:
         return dict(impact_none="No matches yet.")
-    top = mi.sort_values(["share", "impact"] if several else ["impact"], ascending=[True, False] if several else False).head(15)
+    top = mi.sort_values(["share", "impact"] if several else ["impact"], ascending=[True, False] if several else False, kind="stable").head(15)
     job = WF.jobs(career, ticked)
     out: dict = dict(top=table(["Match", *(["Competition"] if several else []), "Player", "Team", "Impact", *(["How rare"] if several else []), "Did"],
                                [[f"v {r.opponent}, {r.date:%d %b %Y}", *([r.section] if several else []), r.player, r.team, f"{r.impact:.0f}", *([TG.one_in(r.share)] if several else []),
@@ -384,7 +384,7 @@ def _impact(career, ids, ticked, season, hi) -> dict:
         out["top"]["note"] = "Impact against each competition's own usual pace. " + R9.RARE.replace("innings", "matches")
     of = "times" if several else "impact"
     g = mi.groupby("player").agg(matches=(of, "size"), avg=(of, "mean"), team=("team", "last")).reset_index()
-    g = g[g.matches >= max(3, int(g.matches.quantile(0.5)))].sort_values("avg", ascending=False).head(12)
+    g = g[g.matches >= max(3, int(g.matches.quantile(0.5)))].sort_values("avg", ascending=False, kind="stable").head(12)
     if len(g):
         where = _where(career, ticked, season)
         t0 = g.iloc[0]

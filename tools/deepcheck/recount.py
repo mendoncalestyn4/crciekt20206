@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from ccstats.secondcount import (READ_AT, RESULT, bowled_out, own_sums, parse, same_team, suffixed_batting, suffixed_bowling,   # noqa: E402
+from ccstats.secondcount import (READ_AT, RESULT, bowled_out, elevens, own_sums, parse, same_team, suffixed_batting, suffixed_bowling,   # noqa: E402
                                  team_innings)
 
 
@@ -100,7 +100,7 @@ def totals_check(c, kept_cards: dict, rename, fixed: set) -> dict:
             continue
         sec = sec_of.get(mid)
         S_ = per_sec.setdefault(sec, dict(bat={}, bowl={}, bm={}))
-        batted_teams = {x["team"] for x in inns}
+        batted_teams, xi = {x["team"] for x in inns}, elevens(dict(innings=inns))
         for inn in inns:
             other = next(iter(teams - {inn["team"]}), "")
             for b, nm in zip(inn["bat"], suffixed_batting(inn)):
@@ -123,7 +123,7 @@ def totals_check(c, kept_cards: dict, rename, fixed: set) -> dict:
                     key = (b["runs"], not b["out"])
                     if r["hs"] is None or key > r["hs"]:
                         r["hs"] = key
-            for w, nm in zip(inn["bowl"], suffixed_bowling(inn)):
+            for w, nm in zip(inn["bowl"], suffixed_bowling(inn, xi.get(other))):
                 if w.get("unread"):
                     continue
                 who = rename(nm, other)

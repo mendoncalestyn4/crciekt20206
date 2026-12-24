@@ -140,7 +140,7 @@ def verdicts(career, section: str, per: pd.DataFrame | None = None, least: int =
         cut = CLEAR * float(np.sqrt(g[0][5] + end[5]))
         rows.append((p, job, fs, k, upto, len(g), own, usual, diff,
                      "ahead" if diff >= cut else "behind" if diff <= -cut else "on", g[-1][3], g[-1][4], float(g[-1][1])))
-    return pd.DataFrame(rows, columns=cols).sort_values("diff", ascending=False).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=cols).sort_values("diff", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def ordinal(n: int) -> str:

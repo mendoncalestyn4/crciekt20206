@@ -274,13 +274,13 @@ def quirks(career, ids, who: str | None = None) -> dict[str, pd.DataFrame]:
     nine = inn[inn.out & (inn.runs >= 90) & (inn.runs <= 99)]
     nineties = (nine.groupby("player").agg(times=("runs", "size"), scores=("runs", lambda s: ", ".join(map(str, s))),
                                            team=("team", "last"))
-                .sort_values("times", ascending=False).reset_index())
+                .sort_values("times", ascending=False, kind="stable").reset_index())
     ducks = inn[(inn.runs == 0) & inn.out]
     two = ducks.groupby(["match_id", "player"]).size()
     pair_keys = two[two >= 2].index
     pr = ducks.set_index(["match_id", "player"]).loc[list(pair_keys)].reset_index() if len(pair_keys) else ducks.iloc[:0]
     pairs = (pr.drop_duplicates(["match_id", "player"]).groupby("player").agg(pairs=("match_id", "size"), team=("team", "last"))
-             .sort_values("pairs", ascending=False).reset_index())
+             .sort_values("pairs", ascending=False, kind="stable").reset_index())
     no = inn.assign(_not=~inn.out.astype(bool)).groupby("player").agg(innings=("runs", "size"), not_outs=("_not", "sum"), team=("team", "last"))
     no["pct"] = no.not_outs / no.innings * 100
     not_outs = no[no.not_outs > 0].sort_values(["not_outs", "pct"], ascending=False).reset_index()
@@ -292,7 +292,7 @@ def heroes_in_defeat(career, ids, top: int = 15) -> tuple[pd.DataFrame, pd.DataF
     inn = innings(career, ids)
     lost = inn[inn.result == "L"].sort_values(["runs", "balls"], ascending=[False, True]).head(top)
     sp = spells(career, ids)
-    sl = sp[sp.result == "L"].assign(k=lambda x: x.wickets * 1000 - x.runs).sort_values("k", ascending=False).head(top)
+    sl = sp[sp.result == "L"].assign(k=lambda x: x.wickets * 1000 - x.runs).sort_values("k", ascending=False, kind="stable").head(top)
     return lost.reset_index(drop=True), sl.drop(columns="k").reset_index(drop=True)
 
 
@@ -304,12 +304,12 @@ def carried(career, ids, min_innings: int = 5, who: str | None = None) -> tuple[
     inn = inn.assign(share=inn.runs / inn.team_total * 100)
     kind = kind_of_ids(career, ids)
     floor = {"t20": 25, "one": 40, "multi": 50}[kind]
-    top = inn[inn.runs >= floor].sort_values("share", ascending=False).head(15).reset_index(drop=True)
+    top = inn[inn.runs >= floor].sort_values("share", ascending=False, kind="stable").head(15).reset_index(drop=True)
     g = inn.groupby("player").agg(innings=("runs", "size"), runs=("runs", "sum"), team_runs=("team_total", "sum"),
                                   team=("team", "last"))
     g = g[g.innings >= min_innings]
     g["share"] = g.runs / g.team_runs * 100
-    return top, g.sort_values("share", ascending=False).reset_index()
+    return top, g.sort_values("share", ascending=False, kind="stable").reset_index()
 
 
 # --------------------------------------------------------------------------- #
@@ -342,7 +342,7 @@ def upsets(career, section: str, top: int = 15) -> pd.DataFrame:
         rows.append(dict(match_id=mid, date=date, winner=w, loser=loser, winner_elo=rw, loser_elo=rl,
                          chance=win_chance(rw, rl, scale) * 100, result=result.get(mid, "")))
     d = pd.DataFrame(rows, columns=["match_id", "date", "winner", "loser", "winner_elo", "loser_elo", "chance", "result"])
-    return d[d.chance < UPSET_BELOW].sort_values("chance").head(top).reset_index(drop=True)
+    return d[d.chance < UPSET_BELOW].sort_values("chance", kind="stable").head(top).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -434,7 +434,7 @@ def form_is_real(career, ids, last: int = 8, min_innings: int = 12, players=None
         verdict = ("Real: hot" if z >= 2 else "Real: cold" if z <= -2 else "Maybe" if abs(z) >= 1 else "Probably luck")
         rows.append(dict(player=p, team=team[-1], recent=got["recent"], before=got["due"], innings=got["innings"], z=z, verdict=verdict))
     d = pd.DataFrame(rows, columns=cols)
-    return d.reindex(d.z.abs().sort_values(ascending=False).index).reset_index(drop=True)
+    return d.reindex(d.z.abs().sort_values(ascending=False, kind="stable").index).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -476,7 +476,7 @@ def team_share(career, player: str) -> pd.DataFrame:
         out.append(dict(section=key[0], season=key[1], team=key[2], matches=len(ids), team_matches=games, runs=int(runs), team_runs=team_runs,
                         run_share=int(runs) / team_runs * 100 if team_runs else np.nan, wickets=int(took), team_wickets=team_wkts,
                         wicket_share=int(took) / team_wkts * 100 if team_wkts else np.nan, _last=last))
-    d = pd.DataFrame(out).sort_values("_last", ascending=False)
+    d = pd.DataFrame(out).sort_values("_last", ascending=False, kind="stable")
     return d[cols].reset_index(drop=True)
 
 
@@ -539,7 +539,7 @@ def firsts(career, player: str) -> pd.DataFrame:
         r = first(w, 3, lo)
         add(label, r, f"{r[3]}/{r[4]}" if r is not None else "")
     from .bygroup import rows_of
-    potm = rows_of(career, career.matches, "player_of_match", player).sort_values("date")
+    potm = rows_of(career, career.matches, "player_of_match", player).sort_values("date", kind="stable")
     if len(potm):
         p = potm.iloc[0]
         opp = p.away if any(r[1] == p.match_id and r[3] == p.home for r in b) else p.home
@@ -564,7 +564,7 @@ def after_hundred(career, ids, min_hundreds: int = 1, who: str | None = None) ->
         rows.append(dict(player=p, team=team[-1], hundreds=len(idx), next_scores=", ".join(f"{x}{'' if y else '*'}" for x, y in zip(r, o)),
                          next_avg=r.sum() / max(o.sum(), 1), average=runs.sum() / max(outs.sum(), 1)))
     return pd.DataFrame(rows, columns=["player", "team", "hundreds", "next_scores", "next_avg", "average"]) \
-        .sort_values("hundreds", ascending=False).reset_index(drop=True)
+        .sort_values("hundreds", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -590,7 +590,7 @@ def runs_above_expected(career, ids, min_innings: int = 5) -> pd.DataFrame:
     g["usual_position"] = g.index.map(most_often(inn.player, inn.position))
     g = g[g.innings >= min_innings]
     g["per_innings"] = g.above / g.innings
-    return g.sort_values("above", ascending=False).reset_index()
+    return g.sort_values("above", ascending=False, kind="stable").reset_index()
 
 
 def adjusted_averages(career, ids, min_innings: int = 5) -> pd.DataFrame:
@@ -617,7 +617,7 @@ def adjusted_averages(career, ids, min_innings: int = 5) -> pd.DataFrame:
     g["settled"] = (g.runs + k * base) / (g.outs + k)
     g["tag"] = np.where(g.outs >= RELIABLE[kind], "reliable", "still settling")
     g.attrs["base"] = base
-    return g.sort_values("settled", ascending=False).reset_index()
+    return g.sort_values("settled", ascending=False, kind="stable").reset_index()
 
 
 def adjusted_bowling(career, ids, min_innings: int = 5) -> pd.DataFrame:
@@ -640,7 +640,7 @@ def adjusted_bowling(career, ids, min_innings: int = 5) -> pd.DataFrame:
     g["adjusted"] = g.adj_runs / g.wickets.replace(0, np.nan)
     g["settled"] = (g.runs + k * base) / (g.wickets + k)
     g["tag"] = np.where(g.wickets >= RELIABLE[kind], "reliable", "still settling")
-    return g.sort_values("settled").reset_index()
+    return g.sort_values("settled", kind="stable").reset_index()
 
 
 # --------------------------------------------------------------------------- #
@@ -684,7 +684,7 @@ def what_wins(career, ids) -> pd.DataFrame:
         n = sum(a != b for a, b in both)
         if n:
             rows.append(dict(measure=label, games=n, won_pct=sum(a != b and (a > b) == more_is for a, b in both) / n * 100))
-    return pd.DataFrame(rows, columns=["measure", "games", "won_pct"]).sort_values("won_pct", ascending=False).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=["measure", "games", "won_pct"]).sort_values("won_pct", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def expected_wins(career, ids) -> pd.DataFrame:
@@ -723,7 +723,7 @@ def expected_wins(career, ids) -> pd.DataFrame:
     d["expected"] = d.expected_pct / 100 * d.decided
     d["luck"] = d.won - d.expected
     d.attrs["power"] = best
-    return d.sort_values("luck", ascending=False).reset_index(drop=True)[
+    return d.sort_values("luck", ascending=False, kind="stable").reset_index(drop=True)[
         ["team", "played", "decided", "won", "expected", "luck", "win_pct", "expected_pct"]]
 
 
@@ -739,7 +739,7 @@ def match_winners(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.winner != "")]
     w = imp.merge(m[["match_id", "winner"]], on="match_id")
     w = w[w.team == w.winner]
-    top = w.sort_values("points", ascending=False).groupby("match_id").head(1)
+    top = w.sort_values("points", ascending=False, kind="stable").groupby("match_id").head(1)
     wins = m.groupby("winner").size()
     g = top.groupby(["player", "team"]).agg(match_winning=("match_id", "size")).reset_index()
     g["team_wins"] = g.team.map(wins).fillna(0).astype(int)
@@ -835,7 +835,7 @@ def boom_or_bust(career, ids, min_innings: int = 8) -> pd.DataFrame:
                             (d.low_pct <= lo) & (d.big_pct <= bg)],
                            ["Boom or bust", "Reliable and big", "Steady, rarely big"], "Struggling")
     d.attrs.update(big=big, low_median=lo, big_median=bg)
-    return d.sort_values("spread", ascending=False).reset_index(drop=True)
+    return d.sort_values("spread", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -868,7 +868,7 @@ def batting_order(career, ids, team: str, min_innings: int = 2) -> pd.DataFrame:
     if d.empty:
         return d.assign(best=[])
     q = _settled_spots(d[d.innings >= min_innings])
-    best = q.sort_values("vs_avg", ascending=False).groupby("player").head(1).set_index("player").group
+    best = q.sort_values("vs_avg", ascending=False, kind="stable").groupby("player").head(1).set_index("player").group
     # "" where no group has enough innings (not fillna: with no one qualifying the column is numbers, not text)
     d["best"] = d.player.map(lambda p: best.get(p, ""))
     d.attrs["base"] = base_rpi.to_dict()
@@ -948,7 +948,7 @@ def bowling_plan(career, ids, team: str, min_balls: int = 30) -> pd.DataFrame:
                          middle=int(mid), tail=int(tail), economy=econ, strike_rate=sr, tags=" · ".join(tags)))
     d = pd.DataFrame(rows, columns=["player", "innings", "balls", "runs", "wickets", "top", "middle", "tail", "economy",
                                     "strike_rate", "tags"])
-    d = d.sort_values("wickets", ascending=False).reset_index(drop=True)
+    d = d.sort_values("wickets", ascending=False, kind="stable").reset_index(drop=True)
     d.attrs.update(economy=econ0, strike_rate=sr0, average=avg0, by_average=by_average)
     return d
 
@@ -984,7 +984,7 @@ def knocking(career, ids, team: str, share: float = 0.4, job=None) -> pd.DataFra
         if why:
             rows.append(dict(player=p, games=int(k), runs_per_inns=r, wkts_per_inns=wk, why=" · ".join(why)))
     return pd.DataFrame(rows, columns=["player", "games", "runs_per_inns", "wkts_per_inns", "why"]) \
-        .sort_values("games", ascending=False).reset_index(drop=True)
+        .sort_values("games", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def batting_pairs(career, ids, team: str = "", min_stands: int = 2) -> pd.DataFrame:
@@ -1000,7 +1000,7 @@ def batting_pairs(career, ids, team: str = "", min_stands: int = 2) -> pd.DataFr
     g = s.groupby(["pair", "team"]).agg(stands=("runs", "size"), runs=("runs", "sum"), best=("runs", "max"), broken=("broken", "sum"), big_stands=("big", "sum")).reset_index()
     # the average is over the stands that were broken, as a batting average is over the times out (one meaning)
     g["average"] = g.runs / g.broken.replace(0, np.nan)
-    g = g[g.stands >= min_stands].sort_values("runs", ascending=False).reset_index(drop=True)
+    g = g[g.stands >= min_stands].sort_values("runs", ascending=False, kind="stable").reset_index(drop=True)
     g.attrs["stand"] = stand
     return g
 
@@ -1046,7 +1046,7 @@ def record_watch(career, section: str) -> pd.DataFrame:
     for what, t in (("Career runs", b.groupby("player").runs.sum()), ("Career wickets", w.groupby("player").wickets.sum())):
         if len(t) < 2:
             continue
-        t = t.sort_values(ascending=False)
+        t = t.sort_values(ascending=False, kind="stable")
         holder, best = t.index[0], t.iloc[0]
         for p, v in t.iloc[1:6].items():
             if best and v >= best * 0.85:
@@ -1063,7 +1063,7 @@ def record_watch(career, section: str) -> pd.DataFrame:
             if past.empty or cur not in per.index.get_level_values(0):
                 continue
             (s_, holder), best = past.idxmax(), past.max()
-            now = per.xs(cur, level=0).sort_values(ascending=False)
+            now = per.xs(cur, level=0).sort_values(ascending=False, kind="stable")
             for p, v in now.head(5).items():
                 if best and v >= best * 0.75:
                     rows.append(dict(record=what, holder=f"{holder} ({s_})", record_value=int(best), chaser=p,

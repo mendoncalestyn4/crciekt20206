@@ -100,7 +100,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
     best_of = {int(k): max(g.itertuples(), key=lambda r: (r.wickets, -r.runs)) for k, g in bowling.groupby("innings_no")}
     top_of = {int(k): max(g.itertuples(), key=lambda r: (r.runs, -r.balls)) for k, g in batting.groupby("innings_no")}
     runs_of = {(int(r.innings_no), r.player): (int(r.runs), bool(r.out)) for r in batting.itertuples()}
-    by_no = {int(k): g.sort_values("wicket") for k, g in stands.groupby("innings_no")}
+    by_no = {int(k): g.sort_values("wicket", kind="stable") for k, g in stands.groupby("innings_no")}
     used: set = set()
 
     def first_new(*options: str) -> str:

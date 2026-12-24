@@ -73,7 +73,7 @@ def review(career, team: str, section: str) -> dict:
                 scores = runs_so_far[-RUN:]                           # the run itself, innings by innings
                 out["kept"].append(dict(player=p, did=f"{RUN} innings under {POOR_RUNS[kind]} ({', '.join(map(str, scores))})",
                                         date=xis[r.o][1], match_id=r.match_id, kept_for=xis[r.o + 1][1], next_id=xis[r.o + 1][0]))
-    bw = bowl.assign(o=lambda x: x.match_id.map(order)).groupby(["player", "o"]).wickets.sum().reset_index().sort_values("o")
+    bw = bowl.assign(o=lambda x: x.match_id.map(order)).groupby(["player", "o"]).wickets.sum().reset_index().sort_values("o", kind="stable")
     for p, g in bw.groupby("player"):
         dry = 0
         for r in g.itertuples():
@@ -112,7 +112,7 @@ def _recalls(career) -> pd.DataFrame:
     xi = b[["match_id", "team", "player"]].drop_duplicates().assign(section=lambda d: d.match_id.map(sec),
                                                                    o=lambda d: d.match_id.map(pos))
     # the side's own games in each competition, numbered in the order played
-    games = xi[["team", "section", "match_id", "o"]].drop_duplicates(["team", "match_id"]).sort_values("o")
+    games = xi[["team", "section", "match_id", "o"]].drop_duplicates(["team", "match_id"]).sort_values("o", kind="stable")
     games["n"] = games.groupby(["team", "section"]).cumcount()
     xi = xi.merge(games[["team", "match_id", "n"]], on=["team", "match_id"]).sort_values(["team", "section", "player", "n"])
     g = xi.groupby(["team", "section", "player"])

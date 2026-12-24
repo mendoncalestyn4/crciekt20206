@@ -32,7 +32,7 @@ def ingredients(career, ids, team: str) -> pd.DataFrame:
     if mine.empty:
         return pd.DataFrame()
     inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
-    firsts = inn[inn.team_innings == 1] if "team_innings" in inn else inn.sort_values("innings_no").groupby(
+    firsts = inn[inn.team_innings == 1] if "team_innings" in inn else inn.sort_values("innings_no", kind="stable").groupby(
         ["match_id", "team"]).head(1)
     par = float(firsts.runs.median()) if len(firsts) else np.nan
     extras_usual = float(inn.extras.median()) if "extras" in inn and len(inn) else np.nan

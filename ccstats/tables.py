@@ -67,7 +67,7 @@ def first_innings_lead(innings: pd.DataFrame) -> str:
     the side batting second passes the first side's total, or once both first innings are complete (all out or
     declared) with one side ahead. Otherwise (the second side's innings unfinished and behind, only one side batted,
     or level scores) no one has it, and both sides get the points for a draw without the lead."""
-    first = innings[innings.team_innings == 1].sort_values("innings_no")
+    first = innings[innings.team_innings == 1].sort_values("innings_no", kind="stable")
     if len(first) < 2:
         return ""
     a, b = first.iloc[0], first.iloc[1]
@@ -189,7 +189,7 @@ def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
     """[(group name, table, points rule)] for the league (non-knockout) matches.
     Bilateral internationals have no league: they get one table of every
     team's record, ordered by wins, with no points."""
-    m = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values("date")
+    m = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values("date", kind="stable")
     if m.empty:
         return []
     comp, fmt = m.competition.iloc[0], m.format.iloc[0]
@@ -223,7 +223,7 @@ def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
                              points=points, nrr=tt.nrr[team], rpw_for=tt.rpw_for[team], rpw_against=tt.rpw_against[team]))
         t = pd.DataFrame(rows)
         keys = (["points"] if pts else []) + ["won"] + (["nrr"] if fmt in LIMITED else []) + ["lost"]
-        t = t.sort_values(keys, ascending=[False] * (len(keys) - 1) + [True]).reset_index(drop=True)
+        t = t.sort_values(keys, ascending=[False] * (len(keys) - 1) + [True], kind="stable").reset_index(drop=True)
         t.index = t.index + 1
         out.append((label, t, rule_text))
     return out
@@ -253,7 +253,7 @@ def series_table(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.series_id != "")]
     rows = []
     for sid, g in m.groupby("series_id", sort=False):
-        g = g.sort_values("date")
+        g = g.sort_values("date", kind="stable")
         a, b = g.home.iloc[0], g.away.iloc[0]
         sw = series_winners(g)        # (a super-over win counts in a series)
         wa, wb = sw.count(a), sw.count(b)
@@ -274,7 +274,7 @@ def series_table(career, ids) -> pd.DataFrame:
                          top_wickets=f"{bowl.idxmax()} ({int(bowl.max())})" if len(bowl) and bowl.max() > 0 else "–",
                          match_ids=list(g.match_id)))
     return pd.DataFrame(rows, columns=["series_id", "start", "teams", "score", "played", "length", "drawn", "result",
-                                       "top_runs", "top_wickets", "match_ids"]).sort_values("start", ascending=False)
+                                       "top_runs", "top_wickets", "match_ids"]).sort_values("start", ascending=False, kind="stable")
 
 
 def series_leaders(career, ids, n: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:

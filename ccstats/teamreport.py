@@ -52,13 +52,13 @@ def match_card(career, match_id: str, team: str, top: int = 3) -> dict | None:
     d = _figures(career, [match_id], team)
     if d.empty:
         return None
-    d = d.sort_values("impact", ascending=False)
+    d = d.sort_values("impact", ascending=False, kind="stable")
     best = d.head(top)
     # who did least: batted (top seven) or bowled, and not already among the best
     order = of_match(career, "batting", match_id, team=team)
     top7 = set(order[order.position <= 7].player)
     used = d[(d.player.isin(top7) | (d.balls_bowled > 0)) & ~d.player.isin(best.player)]
-    worst = used.sort_values("impact").head(min(top - 1, max(len(used), 0)))
+    worst = used.sort_values("impact", kind="stable").head(min(top - 1, max(len(used), 0)))
     return dict(best=[(r.player, _line(r), float(r.impact)) for r in best.itertuples()],
                 worst=[(r.player, _line(r), float(r.impact)) for r in worst.itertuples()],
                 kind=d.attrs.get("kind", ""))
@@ -73,7 +73,7 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
     and the series against the side's previous `earlier` series in the format (win %, runs per wicket made and
     conceded)."""
     m = career.matches
-    ids = list(m[m.match_id.isin(match_ids)].sort_values("date").match_id)
+    ids = list(m[m.match_id.isin(match_ids)].sort_values("date", kind="stable").match_id)
     if not ids:
         return None
     fmt = m.set_index("match_id").format[ids[0]]
@@ -119,7 +119,7 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
                 return "think about dropping"
         return "keep"
     per["verdict"] = [verdict(r) for r in per.itertuples()]
-    per = per.sort_values("per_game", ascending=False).reset_index(drop=True)
+    per = per.sort_values("per_game", ascending=False, kind="stable").reset_index(drop=True)
 
     def why(r) -> str:
         bits = []
@@ -148,7 +148,7 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
     prev = m[(m.format == fmt) & (m.date < start) & (m.series_id != "") & ((m.home == team) | (m.away == team))]
     prev_series = []
     for sid, g in sorted(prev.groupby("series_id"), key=lambda kv: kv[1].date.min())[-earlier:]:
-        first = g.sort_values("date").iloc[0]
+        first = g.sort_values("date", kind="stable").iloc[0]
         opp = first.away if first.home == team else first.home
         prev_series.append(dict(label=f"v {opp} ({first.date:%b %Y})", **team_line(g.match_id)))
     return dict(format=fmt, players=per, now=team_line(ids), earlier=prev_series)

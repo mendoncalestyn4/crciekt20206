@@ -330,9 +330,9 @@ def rate(career, ids) -> pd.DataFrame:
         return pd.DataFrame(columns=RATING_COLUMNS)
     kind = W.kind_of_ids(career, ids)
     of = set(m.match_id)
-    inns = {k: g for k, g in career.innings[career.innings.match_id.isin(of)].sort_values("innings_no").groupby("match_id")}
+    inns = {k: g for k, g in career.innings[career.innings.match_id.isin(of)].sort_values("innings_no", kind="stable").groupby("match_id")}
     falls: dict = {}
-    fow = career.fow[career.fow.match_id.isin(of)].sort_values("wicket")
+    fow = career.fow[career.fow.match_id.isin(of)].sort_values("wicket", kind="stable")
     for mid, no, wk, sc in zip(fow.match_id, fow.innings_no, fow.wicket, fow.score):
         falls.setdefault((mid, int(no)), []).append((int(wk), int(sc)))
     top_score = career.batting[career.batting.match_id.isin(of)].groupby("match_id").runs.max()

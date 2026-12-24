@@ -239,8 +239,8 @@ def travellers(career, team: str, fmt: str, host: str | None = None, min_inns: i
     w = wh.merge(wa, left_index=True, right_index=True, suffixes=("_home", "_away"), how="inner")
     w = w[(w.balls_home >= min_balls) & (w.balls_away >= min_balls)].copy()
     w["diff"] = w.avg_home - w.avg_away  # positive: cheaper wickets away, so better on the road
-    return dict(label=label, bat=b.reset_index().sort_values("diff", ascending=False),
-                bowl=w.reset_index().sort_values("diff", ascending=False), away_games=len(away_ids),
+    return dict(label=label, bat=b.reset_index().sort_values("diff", ascending=False, kind="stable"),
+                bowl=w.reset_index().sort_values("diff", ascending=False, kind="stable"), away_games=len(away_ids),
                 home_games=len(home_ids))
 
 
@@ -252,7 +252,7 @@ def series_history(career, team: str, opp: str, fmt: str) -> dict:
     x = m[(m.format == fmt) & (((m.home == team) & (m.away == opp)) | ((m.home == opp) & (m.away == team)))]
     rows = []
     for sid, g in x.groupby(x.series_id.where(x.series_id != "", x.match_id), sort=False):
-        g = g.sort_values("date")
+        g = g.sort_values("date", kind="stable")
         w, lo, d = series_score(g, team)
         first = g.iloc[0]
         venue = "neutral" if first.neutral else ("home" if first.home == team else "away")
@@ -341,8 +341,8 @@ def series_records(career, team: str, opp: str, fmt: str, games: int = 3) -> lis
     out = []
     bat = career.batting[career.batting.match_id.isin(x.match_id)].merge(x[["match_id", "series_id"]], on="match_id")
     bowl = career.bowling[career.bowling.match_id.isin(x.match_id)].merge(x[["match_id", "series_id"]], on="match_id")
-    runs = bat.groupby(["series_id", "player", "team"]).runs.sum().sort_values(ascending=False)
-    wkts = bowl.groupby(["series_id", "player", "team"]).wickets.sum().sort_values(ascending=False)
+    runs = bat.groupby(["series_id", "player", "team"]).runs.sum().sort_values(ascending=False, kind="stable")
+    wkts = bowl.groupby(["series_id", "player", "team"]).wickets.sum().sort_values(ascending=False, kind="stable")
     pair = x[((x.home == team) & (x.away == opp)) | ((x.home == opp) & (x.away == team))]
     pw = FX.players_to_watch(career, team, fmt)
     if len(runs):
@@ -368,7 +368,7 @@ def series_records(career, team: str, opp: str, fmt: str, games: int = 3) -> lis
         for side, other in ((team, opp), (opp, team)):
             i = inn[inn.team == side]
             if len(i):
-                top = i.sort_values("runs", ascending=False).iloc[0]
+                top = i.sort_values("runs", ascending=False, kind="stable").iloc[0]
                 out.append(f"📈 {poss(side)} highest {fmt} total against {other}: {int(top.runs)}"
                            + ("" if top.all_out or top.wickets >= 10 else f"/{int(top.wickets)}"))
     return out
@@ -574,7 +574,7 @@ def tournament_path(career, team: str, event: str, season, known=()) -> dict | N
     left = int(r.left)
     need = next((k for k in sorted(path) if path[k] >= 90 and runs.get(k, 0) >= 20), None)
     by_wins = [dict(wins=k, chance=float(path[k]), runs=int(runs.get(k, 0))) for k in sorted(path) if runs.get(k, 0) >= 20]
-    likely = t[(t.team != team)].sort_values("playoffs", ascending=False).head(3)
+    likely = t[(t.team != team)].sort_values("playoffs", ascending=False, kind="stable").head(3)
     return dict(event=event, season=str(season), position=pos, of=len(grp), group=str(r.group) if od["groups"] > 1 else "",
                 points=float(r.points), left=left, places=int(od["places"]), playoffs=float(r.playoffs),
                 title=float(r.title) if np.isfinite(r.title) else np.nan, need=need, by_wins=by_wins,
@@ -592,7 +592,7 @@ def last_meeting(career, team: str, opp: str, fmt: str) -> dict | None:
     r = g.sort_values(["date", "match_id"]).iloc[-1]
     b = of_match(career, "batting", r.match_id, did_bat=True)
     w = of_match(career, "bowling", r.match_id)
-    top = b.groupby(["player", "team"]).runs.sum().sort_values(ascending=False)
+    top = b.groupby(["player", "team"]).runs.sum().sort_values(ascending=False, kind="stable")
     best = w.groupby(["player", "team"]).agg(wickets=("wickets", "sum"), runs=("runs", "sum"))
     best = best.sort_values(["wickets", "runs"], ascending=[False, True])
     from .fixtures import _outcome

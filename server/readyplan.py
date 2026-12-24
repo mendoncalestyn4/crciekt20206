@@ -114,7 +114,7 @@ def _squad(career, team: str) -> list[str]:
     m = career.matches[(career.matches.home == team) | (career.matches.away == team)]
     if m.empty:
         return []
-    last = m.sort_values("date").iloc[-1]
+    last = m.sort_values("date", kind="stable").iloc[-1]
     names: dict = {}
     for ids in (m.match_id[(m.section == last.section) & (m.season == last.season)], m.match_id[m.date > last.date - pd.Timedelta(days=365)]):
         b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]

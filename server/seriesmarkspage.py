@@ -32,7 +32,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
     there = [g for g in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if g in groups]
     groups = ["All"] + there
     # (opens on the group and competition of your team's latest series, else international)
-    latest_mine = s[s.team.isin(mine)].sort_values("end").tail(1)
+    latest_mine = s[s.team.isin(mine)].sort_values("end", kind="stable").tail(1)
     group = q.get("group") if q.get("group") in groups else (
         latest_mine.group.iloc[0] if len(latest_mine) and latest_mine.group.iloc[0] in groups else (there[0] if there else "All"))
     g = s if group == "All" else s[s.group == group]
@@ -41,7 +41,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
     ticked = [c for c in comps if c in (q.get("comp") or "").split("|")] or mine_in or comps
     g = g[g.section.isin(ticked)]
     one = g.groupby("series").agg(label=("label", "first"), start=("start", "min"), end=("end", "max"),
-                                  teams=("team", lambda t: sorted(set(t)))).reset_index().sort_values("end", ascending=False)
+                                  teams=("team", lambda t: sorted(set(t)))).reset_index().sort_values("end", ascending=False, kind="stable")
     series = [dict(v=r.series, label=f"{r.label} · {' v '.join(r.teams) if len(r.teams) <= 2 else f'{len(r.teams)} teams'}",
                    mine=bool(set(r.teams) & set(mine))) for r in one.itertuples()]
     pick = q.get("series") if q.get("series") in set(one.series) else (
@@ -61,7 +61,7 @@ def _one(career, s: pd.DataFrame, pick: str, mine: list[str]) -> dict:
     job = WF.jobs(career, x.section.iloc[0] if "section" in x else None)
     sides = []
     for t in teams:
-        p = x[x.team == t].sort_values("rank")
+        p = x[x.team == t].sort_values("rank", kind="stable")
         sides.append(dict(team=t, mine=t in mine, rows=[dict(
             player=r.player, mark=float(r.mark), said=MK.said(r.mark), games=int(r.games), line=r.line, best=r.best,
             best_match=r.best_match, rank=int(r["rank"]), of=int(r["of"])) for _, r in p.iterrows()]))
@@ -96,7 +96,7 @@ def _improved(s: pd.DataFrame, x: pd.DataFrame) -> dict | None:
         before = s[(s.player == r.player) & (s.team == r.team) & (s.format == r.format) & (s.end < r.start)]
         if before.empty:
             continue
-        prev = before.sort_values("end").iloc[-1]
+        prev = before.sort_values("end", kind="stable").iloc[-1]
         rise = float(r.mark) - float(prev.mark)
         if rise >= IMPROVED and (best is None or rise > best["rise"]):
             best = dict(player=r.player, team=r.team, rise=round(rise, 1), now=MK.said(r.mark), before=MK.said(prev.mark),

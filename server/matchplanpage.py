@@ -404,7 +404,7 @@ def weak_spots(career, ids, me: str) -> list[str]:
     ws = PV.weak_spot(career, ids, me)
     ws = ws[ws.stands >= 3] if len(ws) else ws
     if len(ws):
-        r = ws.sort_values("vs").iloc[0]
+        r = ws.sort_values("vs", kind="stable").iloc[0]
         if r.vs < 0:
             lines.append(f"Your {ordinal(int(r.wicket))} wicket stand averages {r.average:.0f}, against {r['all']:.0f} for every "
                          f"side here.")
@@ -445,7 +445,7 @@ def selection_messages(career, sched: list, team: str) -> list[dict]:
     if fmt_ in FMT_SECTION and FMT_SECTION[fmt_] in set(m.section):
         section = FMT_SECTION[fmt_]
     else:
-        x = m[(m.format == fmt_) & ((m.home == team) | (m.away == team))].sort_values("date")
+        x = m[(m.format == fmt_) & ((m.home == team) | (m.away == team))].sort_values("date", kind="stable")
         if x.empty:
             return []
         section = x.section.iloc[-1]

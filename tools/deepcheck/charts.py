@@ -1,4 +1,4 @@
-"""charts.py HOME HARVEST [names...]: every figure of the picked charts counted again from the scorecards (deep checks 11 and 64), by code written apart from the site's: it reads the cards
+"""charts.py HOME HARVEST [names...] [--before] [--most=N] [--part=K/N]: every figure of the picked charts counted again from the scorecards (deep checks 11 and 64), by code written apart from the site's: it reads the cards
 through truth.py, follows what each chart says about itself, and is set beside every answer harvest.py kept (each side in each of its competitions, each player, each match, each way of
 picking formats). Nothing here calls the site's sums; what it takes from the career is what no card says (truth.py).
 
@@ -560,11 +560,17 @@ def crest(look, got):
 
 # ------------------------------------------------------------------ the run
 def main() -> None:
+    import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
+    import charts_insights  # noqa: F401
     import charts_matches  # noqa: F401
     import charts_players  # noqa: F401
+    import charts_story  # noqa: F401
     import charts_teams  # noqa: F401
     home, folder, only = sys.argv[1], sys.argv[2], [x for x in sys.argv[3:] if not x.startswith("--")]
+    said = dict(x[2:].split("=") for x in sys.argv[3:] if "=" in x)
+    most = int(said.get("most", 0))                                     # (only the first of each kind)
+    part, of = map(int, said.get("part", "0/1").split("/"))             # (--part=0/3, 1/3, 2/3: the same visit looked at by three at once)
     t0 = time.time()
     t = read_truth(home)
     names = [n for n in CHECKS if not only or any(n.startswith(x) for x in only)]
@@ -573,7 +579,11 @@ def main() -> None:
     for kind in kinds:
         if not (Path(folder) / f"{kind}.jsonl.gz").is_file():
             continue
-        for url, status, got in answers(folder, kind):
+        for k, (url, status, got) in enumerate(answers(folder, kind)):
+            if most and k >= most:
+                break
+            if k % of != part:
+                continue
             if status != 200 or not isinstance(got, dict):
                 continue
             for n in names:
@@ -597,7 +607,7 @@ def main() -> None:
         seen[k] += 1
         if seen[k] <= 4:
             print("  ", *map(lambda q: str(q)[:260], w), sep=" | ")
-    Path(folder, "wrong.json").write_text(json.dumps([list(map(str, w)) for w in wrong], ensure_ascii=False, indent=0))
+    Path(folder, "wrong.json" if of == 1 else f"wrong{part}.json").write_text(json.dumps([list(map(str, w)) for w in wrong], ensure_ascii=False, indent=0))
 
 
 if __name__ == "__main__":

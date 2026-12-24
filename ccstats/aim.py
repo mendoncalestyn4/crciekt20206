@@ -282,7 +282,7 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
         inn = career.innings[career.innings.match_id.isin(meet_all.match_id) & (career.innings.team == me)
                              & (career.innings.team_innings == 1)]
         for venue in VENUES:
-            meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False)
+            meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False, kind="stable")
             games = []
             for r in meet.itertuples():
                 x = inn[inn.match_id == r.match_id]
@@ -322,7 +322,7 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
             a = _at(d[d.team == opp], mm, opp, theirs_venue)
             res["they_usual"] = int(round(float(a.runs.median()))) if len(a) else None
             res["they_usual_n"] = int(len(a))
-        meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False)
+        meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False, kind="stable")
         inn = career.innings[career.innings.match_id.isin(meet.match_id)]
         res["meetings"] = [dict(id=x, date=f"{dt:%d %b %Y}", first=_first(inn, x), result=r)
                            for x, dt, r in zip(meet.match_id, meet.date, meet.result)]
@@ -343,7 +343,7 @@ def _venue(mm, mid, team) -> str:
 
 def _first(inn, mid) -> str:
     """'India 175/6 · England 160' : each side's innings in order."""
-    g = inn[inn.match_id == mid].sort_values("innings_no")
+    g = inn[inn.match_id == mid].sort_values("innings_no", kind="stable")
     return " · ".join(f"{r.team} {r.runs}" + ("" if r.all_out else f"/{r.wickets}") for r in g.itertuples())
 
 

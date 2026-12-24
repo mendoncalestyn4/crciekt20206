@@ -202,3 +202,59 @@ def test_numbers_in_the_middle_of_a_sentence_have_their_comma(two):
         b = two.batting[two.batting.did_bat & (two.batting.team == "India") & two.batting.match_id.isin(two.matches.match_id[two.matches.section.isin(["Tests", "ODIs", "T20Is"])])]
         assert got[0] == b.runs.sum() and f"{got[0]:,}" in text
 
+
+
+# --------------------------------------------------------------------------- 20 · a side up close, every season: "the average side" was only the side's own opponents
+def test_the_average_side_is_the_same_whichever_side_is_looked_at(two):
+    """In one competition, every season picked: what the average side gets from each place in the order can't depend on whose page it is."""
+    from server import upclose as UP
+    for sec in ("ODIs", "Ranji Trophy"):
+        m = two.matches[two.matches.section == sec]
+        teams = sorted(set(m.home) | set(m.away))[:6]
+        got = {t: UP.side(two, [sec], t, "all", [])["steps"]["rows"] for t in teams}
+        for t in teams[1:]:
+            assert [(r["position"], round(r["usual"], 6)) for r in got[t]] == [(r["position"], round(r["usual"], 6)) for r in got[teams[0]]], (sec, t)
+
+
+def test_a_side_is_set_beside_a_season_it_played_in(two):
+    """The seasons to pick from are the side's own: a side in only one of the seasons used to be set beside a season without a match ("2034 had 0")."""
+    from server import teampage as TP
+    from server import upclose as UP
+    m = two.matches
+    for sec in m.section.unique():
+        here = m[m.section == sec]
+        for t in sorted(set(here.home) | set(here.away))[:4]:
+            own = sorted({str(s) for s, h, a in zip(here.season, here.home, here.away) if t in (h, a)}, reverse=True)
+            assert TP.seasons_of(two, sec, t) == own
+            p = UP.side(two, [sec], t, "all", []).get("pairs")
+            assert p is None or {p["now"], p["before"]} <= set(own)
+
+
+def test_the_longest_run_of_defeats_is_said_for_a_side_that_wins_nearly_always():
+    """Thirteen runs of five wins and one of two defeats: the twelve longest runs are all of wins, and the sentence left the defeats out."""
+    from server import upclose as UP
+    rs, n = [], 0
+    for k in range(13):
+        for o in "W" * 5 + ("LL" if k == 6 else "D"):
+            n += 1
+            rs.append(dict(id=f"m{n:03d}", opp="Others", outcome=o, section="ODIs", date=f"2026-{1 + n // 28:02d}-{1 + n % 28:02d}", headline="", result=""))
+    c = UP._chains(rs, "Side", "ODIs", True)
+    assert c["of"] == 14 and len(c["rows"]) == 13 and [r["n"] for r in c["rows"] if r["o"] == "L"] == [2]
+    assert "The longest run of wins is 5" in c["tell"] and "The longest run of defeats is 2" in c["tell"] and "the longest run of defeats)" in c["is_"]
+    assert [r["start"] for r in c["rows"]] == sorted(r["start"] for r in c["rows"])
+
+
+# --------------------------------------------------------------------------- 23 · bouncing back: the whole of the next game
+def test_the_next_game_after_a_poor_one_is_all_of_it():
+    """A Test with a duck in it, then one with 40 and 60: "their next game brought 100 runs", not 40. Two poor innings in one match are one poor game."""
+    from ccstats import moments as MO
+    b = Book()
+    for n, (first, second) in enumerate((((0, True), (4, True)), ((40, True), (60, True)), ((9, True), (70, True)), ((10, True), (3, False)), ((5, True), (80, True)), ((20, True), (30, False))), start=1):
+        b.match(f"m{n}", f"2026-0{n}-01", "A", "B", section="Tests", fmt="Test", winner="A")
+        for no, (r, o) in ((1, first), (3, second)):
+            b.inns(f"m{n}", no, "A", "B", [("A1", r, 50, o), *[(f"A{k}", 20, 40, True) for k in range(2, 12)]])
+            b.inns(f"m{n}", no + 1, "B", "A", [(f"B{k}", 15, 40, True) for k in range(1, 12)])
+    c = b.career()
+    x = MO.bounce_back(c, set(c.matches.match_id), "A1")["bat"]
+    assert (x["poor"], x["followed"], x["shown"]) == (4, 3, True)
+    assert (x["after"]["runs"], x["after"]["innings"]) == (40 + 60 + 10 + 3 + 20 + 30, 6)

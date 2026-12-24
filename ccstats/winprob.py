@@ -428,7 +428,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     from . import partnerships as P
     from .analysis import collapses
     r = career.matches.set_index("match_id").loc[match_id]
-    inn = of_match(career, "innings", match_id).sort_values("innings_no")
+    inn = of_match(career, "innings", match_id).sort_values("innings_no", kind="stable")
     if inn.empty:
         return ""
     bat = of_match(career, "batting", match_id, did_bat=True)
@@ -443,8 +443,8 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     # the first innings: a collapse and recovery, or a big score
     col = collapses(career, [match_id], first.team)
     col = col[col.innings_no == first.innings_no]
-    big = stands[(stands.innings_no == first.innings_no)].sort_values("runs", ascending=False).head(1)
-    top1 = bat[bat.innings_no == first.innings_no].sort_values("runs", ascending=False).head(1)
+    big = stands[(stands.innings_no == first.innings_no)].sort_values("runs", ascending=False, kind="stable").head(1)
+    top1 = bat[bat.innings_no == first.innings_no].sort_values("runs", ascending=False, kind="stable").head(1)
     s = "Not a ball was bowled" if never_began(first) else f"{first.team} made {tot(first)}"
     lead_by = (f", led by {poss(top1.player.iloc[0])} {top1.runs.iloc[0]}{'' if top1.out.iloc[0] else '*'}"
                if len(top1) and top1.runs.iloc[0] >= 30 else "")
@@ -484,7 +484,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
         sents.append(best[1])
     # the rest of the innings
     for i in inn.iloc[1:].itertuples():
-        t = bat[bat.innings_no == i.innings_no].sort_values("runs", ascending=False).head(1)
+        t = bat[bat.innings_no == i.innings_no].sort_values("runs", ascending=False, kind="stable").head(1)
         lead = f", led by {poss(t.player.iloc[0])} {t.runs.iloc[0]}{'' if t.out.iloc[0] else '*'}" if len(t) and t.runs.iloc[0] >= 30 else ""
         if never_began(i):          # (an abandoned game: the card lists the innings as 0/0 in 0 overs)
             sents.append(f"{i.team} never got to bat.")

@@ -457,7 +457,7 @@ def _scores(career) -> dict:
     from .keep import on_career
 
     def make():
-        i = career.innings.sort_values("innings_no")
+        i = career.innings.sort_values("innings_no", kind="stable")
         out: dict = {}
         for mid, team, runs, wkts, all_out, declared in zip(*(i[c].tolist() for c in ("match_id", "team", "runs", "wickets", "all_out", "declared"))):
             out.setdefault((mid, team), []).append(f"{runs}" if all_out else f"{runs}/{wkts}{'d' if declared else ''}")
@@ -533,7 +533,7 @@ def _auto_since(career, fx: pd.DataFrame, team: str, anchor_of):
     g = m[(m.home == team) | (m.away == team)]
     if g.empty:
         return min(anchors) if anchors else None
-    last = g.sort_values("date").iloc[-1]
+    last = g.sort_values("date", kind="stable").iloc[-1]
     season_start = g[(g.section == last.section) & (g.season == last.season)].date.min()
     return min([pd.Timestamp(year=last.date.year, month=1, day=1), season_start] + anchors)
 
@@ -594,7 +594,7 @@ def place(t: pd.DataFrame, m: pd.DataFrame, gaps: dict) -> pd.DataFrame:
     t["estimated"] = False
     own_of = t["_anchor"] if "_anchor" in t.columns else pd.Series(pd.NaT, index=t.index)
     for _, g in t.groupby(["team", "series"], sort=False):
-        g = g.sort_values("no")
+        g = g.sort_values("no", kind="stable")
         played = g[g.status == "played"]
         if not (g.kind == "match").all():  # a tournament: its games by date, what's left the day after the last
             last = pd.to_datetime(played.played_date).max() if len(played) else pd.NaT
@@ -658,7 +658,7 @@ def place(t: pd.DataFrame, m: pd.DataFrame, gaps: dict) -> pd.DataFrame:
             if not (b.kind == "match").all():
                 continue
             lp = pd.to_datetime(g[(g.series == s) & (g.status == "played")].played_date).max()
-            soft = b[b.date == ""].sort_values("no")
+            soft = b[b.date == ""].sort_values("no", kind="stable")
             later = [h for h in hard if pd.notna(h) and h > lp]
             if soft.empty or not later or t.loc[soft.index, "anchor"].max() < min(later):
                 continue
@@ -720,7 +720,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
     # bilateral series and one-off matches, earliest first (undated last)
     groups = []
     for key, g in fx[fx.opponent != ""].groupby(["team", "series", "opponent", "format"], sort=False):
-        g = g.sort_values("no")
+        g = g.sort_values("no", kind="stable")
         a = anchor_of(g.iloc[0])
         groups.append((a if pd.notna(a) else pd.Timestamp.max, key, g))
     for _, (team, _series, opp, fmt), g in sorted(groups, key=lambda x: x[0]):
@@ -733,7 +733,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
         picked = []
         series_c = cand[cand.series_id != ""]
         if fmt in BILATERAL and len(series_c):
-            starts = series_c.groupby("series_id").date.min().sort_values()
+            starts = series_c.groupby("series_id").date.min().sort_values(kind="stable")
             if pd.notna(a):
                 near = (starts - a).abs()
                 near = near[near <= pd.Timedelta(days=window + (31 if not g.iloc[0]["date"] else 0))]
@@ -785,7 +785,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
             out_rows.append(played(row, mid, team, r["opponent"]) if mid else to_come(row))
         if (team, series) in extra:
             more, length = extra[(team, series)]
-            latest = g.sort_values("no").iloc[-1]
+            latest = g.sort_values("no", kind="stable").iloc[-1]
             base = {k: latest[k] for k in COLUMNS}
             last_no = int(g.no.max() or len(g))
             for k in range(1, max(len(more), length - len(g)) + 1):
@@ -911,7 +911,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
         for (event, season), g in others.groupby(["event", "season"], sort=False):
             if g.date.max() < since:
                 continue
-            first = g.sort_values("date").iloc[0]
+            first = g.sort_values("date", kind="stable").iloc[0]
             r = dict(id=f"auto:{team}:{event}:{season}", team=team, series=f"{event} {season}{AUTO}", opponent="",
                      format=first.format, no=0, venue="neutral" if first.neutral else "", date="",
                      month=f"{first.date:%Y-%m}", games=0)
@@ -981,7 +981,7 @@ def series_groups(tracked: pd.DataFrame, team: str) -> list[dict]:
     out = []
     g = tracked[(tracked.team == team) & (tracked.kind == "match")]
     for (series, opp, fmt), x in g.groupby(["series", "opponent", "format"], sort=False):
-        x = x.sort_values("no")
+        x = x.sort_values("no", kind="stable")
         w, lo = int((x.outcome == "W").sum()), int((x.outcome == "L").sum())
         d = int((x.outcome == "D").sum())
         played = int((x.status == "played").sum())
@@ -1135,11 +1135,11 @@ def players_to_watch(career, team: str, fmt: str, last: int = 10) -> dict:
     """The side's leading run-scorers and wicket-takers in their last `last` matches in this format."""
     m = career.matches
     from .records import by_played
-    mine = by_played(career, m[(m.format == fmt) & ((m.home == team) | (m.away == team))].sort_values("date")).tail(last).match_id
+    mine = by_played(career, m[(m.format == fmt) & ((m.home == team) | (m.away == team))].sort_values("date", kind="stable")).tail(last).match_id
     b = career.batting[career.batting.match_id.isin(mine) & (career.batting.team == team) & career.batting.did_bat]
     w = career.bowling[career.bowling.match_id.isin(mine) & (career.bowling.team == team)]
-    return dict(bat=b.groupby("player").runs.sum().sort_values(ascending=False).head(2),
-                bowl=w.groupby("player").wickets.sum().sort_values(ascending=False).head(2), matches=len(mine))
+    return dict(bat=b.groupby("player").runs.sum().sort_values(ascending=False, kind="stable").head(2),
+                bowl=w.groupby("player").wickets.sum().sort_values(ascending=False, kind="stable").head(2), matches=len(mine))
 
 
 # --------------------------------------------------------------------------- #
@@ -1169,7 +1169,7 @@ def wtc_race(career, tracked: pd.DataFrame, team: str) -> dict | None:
     pts, n = (int(me.points.iloc[0]), int(me.played.iloc[0])) if len(me) else (0, 0)
     r_ = len(todo)
     others = table[table.team != team]
-    second = others.sort_values("pct", ascending=False)
+    second = others.sort_values("pct", ascending=False, kind="stable")
     bar = float(second.pct.iloc[1]) if len(others) >= 2 else 0.0
     ids = format_ids(career, team, "Test")
     probs = []
@@ -1222,7 +1222,7 @@ def milestone_countdown(career, tracked: pd.DataFrame, team: str) -> pd.DataFram
     m = career.matches
     out = []
     for fmt, fx in up.groupby("format", sort=False):
-        mine = by_played(career, m[(m.format == fmt) & ((m.home == team) | (m.away == team))].sort_values("date"))
+        mine = by_played(career, m[(m.format == fmt) & ((m.home == team) | (m.away == team))].sort_values("date", kind="stable"))
         if mine.empty:
             continue
         recent = set(mine.tail(5).match_id)  # the current squad: played in the last 5 matches
@@ -1430,21 +1430,21 @@ def series_report(career, s: dict, team: str) -> dict:
     from . import records as RC
     from .rankings import team_elo
     mids = [x for x in s["rows"].match_id if x]
-    m = career.matches[career.matches.match_id.isin(mids)].sort_values("date")
+    m = career.matches[career.matches.match_id.isin(mids)].sort_values("date", kind="stable")
     if m.empty:
         return {}
     b = career.batting[career.batting.match_id.isin(mids) & career.batting.did_bat]
     w = career.bowling[career.bowling.match_id.isin(mids) & (career.bowling.balls > 0)]
     pos = PL.player_of_series(career, mids)
-    top_b = b.groupby(["player", "team"]).runs.sum().sort_values(ascending=False).head(3)
-    top_w = w.groupby(["player", "team"]).wickets.sum().sort_values(ascending=False).head(3)
+    top_b = b.groupby(["player", "team"]).runs.sum().sort_values(ascending=False, kind="stable").head(3)
+    top_w = w.groupby(["player", "team"]).wickets.sum().sort_values(ascending=False, kind="stable").head(3)
     hs = b.sort_values(["runs", "balls"], ascending=[False, True]).head(1)
-    bb = w.assign(k=w.wickets * 1000 - w.runs).sort_values("k", ascending=False).head(1)
+    bb = w.assign(k=w.wickets * 1000 - w.runs).sort_values("k", ascending=False, kind="stable").head(1)
     sec = m.section.iloc[0]
     _, hist = team_elo(career, sec)
     elo = {}
     for t in (team, s["opponent"]):
-        h = hist[hist.match_id.isin(mids) & (hist.team == t)].sort_values("date")
+        h = hist[hist.match_id.isin(mids) & (hist.team == t)].sort_values("date", kind="stable")
         if len(h):
             elo[t] = (float(h.before.iloc[0]), float(h.after.iloc[-1]))
     recs = [msg for _, msg in RC.new_record_lines(career, list(m.source))]

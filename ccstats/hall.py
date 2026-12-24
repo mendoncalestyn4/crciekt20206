@@ -244,7 +244,7 @@ def _firsts(career, team: str) -> pd.DataFrame:
                 add(("chase300t",), x.date, "team", "First fourth-innings chase of 300 or more", f"{r.runs}/{r.wickets} v {x.opp}", r.match_id, x.section)
     # series: the first won, away, in each country, and the first clean sweep
     for sid, g in m[m.series_id != ""].groupby("series_id", sort=False):
-        g = g.sort_values("date")
+        g = g.sort_values("date", kind="stable")
         length = int(g.series_length.max()) if g.series_length.notna().any() else len(g)
         won, lost, _ = series_score(g, team)
         if len(g) < length or won <= lost:
@@ -260,7 +260,7 @@ def _firsts(career, team: str) -> pd.DataFrame:
             add(("sweep",), last.date, "team", "First clean sweep", f"{won}–0 v {last.opp} ({last.section})", last.match_id, last.section)
     # titles
     h = honours(career)
-    h = h[h.champion_teams.map(lambda t: team in t) & ~h.how.str.contains("so far")].sort_values("date")
+    h = h[h.champion_teams.map(lambda t: team in t) & ~h.how.str.contains("so far")].sort_values("date", kind="stable")
     for r in h.itertuples():
         add(("title",), r.date, "team", "First title", f"{r.section} {r.season} ({r.how})", "", "")
     # top of the team ratings
@@ -346,14 +346,14 @@ def _firsts(career, team: str) -> pd.DataFrame:
         ps = ps[ps.team == team]
         if len(ps):
             ends = career.matches[career.matches.series_id.isin(ps.series_id)].groupby("series_id").date.max()
-            ps = ps.assign(date=ps.series_id.map(ends)).sort_values("date")
+            ps = ps.assign(date=ps.series_id.map(ends)).sort_values("date", kind="stable")
             r = ps.iloc[0]
             add(("pos",), r.date, "player", "First Player of the Series", f"{r.player} ({sec})", "", sec)
     from . import ranking as RK
     for sec in m.section.unique():
         for what in RK.KINDS:
             h = RK.history(career, sec, what)
-            top = h[(h["rank"] == 1) & (h.team == team)].sort_values("date")
+            top = h[(h["rank"] == 1) & (h.team == team)].sort_values("date", kind="stable")
             if len(top):
                 r = top.iloc[0]
                 add(("no1",), r.date, "player", "First player ranked No. 1", f"{r.player} ({sec}, {what})", "", sec)

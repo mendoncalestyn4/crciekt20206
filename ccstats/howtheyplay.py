@@ -36,7 +36,7 @@ def seasons(career, ids, team: str) -> tuple[str, str, dict]:
     m = career.matches[career.matches.match_id.isin(ids)]
     if m.empty:
         return "", "", {}
-    order = m.groupby("season").date.max().sort_values()
+    order = m.groupby("season").date.max().sort_values(kind="stable")
     this = order.index[-1]
     mine = m[(m.home == team) | (m.away == team)]
     n = mine.season.value_counts().to_dict()

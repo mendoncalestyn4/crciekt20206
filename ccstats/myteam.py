@@ -70,7 +70,7 @@ def banner(career, team: str, ups: dict | None = None) -> list[dict]:
         g = TP.games(career, ids)
         rec = TP.record(g[g.team == team])
         table, hist = team_elo(career, section)
-        h = hist[hist.team == team].sort_values("date")
+        h = hist[hist.team == team].sort_values("date", kind="stable")
         elo = float(h.after.iloc[-1]) if len(h) else np.nan
         moved = elo - (float(h.after.iloc[-6]) if len(h) > 5 else float(h.before.iloc[0])) if len(h) else np.nan
         rank = int(table.index[table.team == team][0]) if (table.team == team).any() else None
@@ -122,7 +122,7 @@ def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
     (`section`: a list, with `ids`, the season's matches in them): added up, each innings of the arrow against their own usual in its own competition."""
     m = career.matches
     here = m[m.match_id.isin(set(ids))] if ids is not None else m[(m.section == section) & (m.season == season)]
-    ids = here[(here.home == team) | (here.away == team)].sort_values("date").match_id
+    ids = here[(here.home == team) | (here.away == team)].sort_values("date", kind="stable").match_id
     of = m.set_index("match_id").section
     many = not isinstance(section, str) and len(section) > 1
     order = {mid: i for i, mid in enumerate(ids)}
@@ -321,7 +321,7 @@ def _history_row(career, team: str, g: pd.DataFrame, section, season) -> dict:
             continue
         ko = e[e.knockout & ((e.home == team) | (e.away == team))]
         if len(ko):
-            lastko = ko.sort_values("date").iloc[-1]
+            lastko = ko.sort_values("date", kind="stable").iloc[-1]
             finish.append(f"{event}: {lastko.stage or 'knockouts'}")
             continue
         for label, t, _ in league_tables(career, e.match_id):

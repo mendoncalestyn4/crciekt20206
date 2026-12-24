@@ -55,7 +55,7 @@ def name(first: str, last: str) -> str:
 def eras(career, section: str, team: str, ranks: pd.DataFrame | None = None) -> list[dict]:
     """The team's eras in this competition, oldest first."""
     r = season_ranks(career, section) if ranks is None else ranks
-    r = r[r.team == team].sort_values("season")
+    r = r[r.team == team].sort_values("season", kind="stable")
     out, run = [], []
     for row in list(r.itertuples()) + [None]:
         if row is not None and row.top:
@@ -77,8 +77,8 @@ def _era(career, section, team, run) -> dict:
     others = len(res) - won - lost
     bat = career.batting[career.batting.match_id.isin(ids.match_id) & (career.batting.team == team)]
     bowl = career.bowling[career.bowling.match_id.isin(ids.match_id) & (career.bowling.team == team)]
-    runs = bat.groupby("player").runs.sum().sort_values(ascending=False)
-    wkts = bowl.groupby("player").wickets.sum().sort_values(ascending=False)
+    runs = bat.groupby("player").runs.sum().sort_values(ascending=False, kind="stable")
+    wkts = bowl.groupby("player").wickets.sum().sort_values(ascending=False, kind="stable")
     best = max(run, key=lambda x: x.rating)
     return dict(name=name(seasons[0], seasons[-1]), first=str(seasons[0]), last=str(seasons[-1]), seasons=[str(s) for s in seasons],
                 ranks=[dict(season=str(x.season), rank=int(x.rank), teams=int(x.teams), rating=round(float(x.rating)))

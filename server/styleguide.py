@@ -94,7 +94,7 @@ def pick_team(career, mine: list[str]) -> str | None:
 
 def score_of(career, match_id: str, team: str) -> str:
     """'245/6' or '180' (all out) or '310/4d & 120', for one side of a match."""
-    inn = of_match(career, "innings", match_id, team=team).sort_values("innings_no")
+    inn = of_match(career, "innings", match_id, team=team).sort_values("innings_no", kind="stable")
     return " & ".join(f"{int(i.runs)}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
                       for i in inn.itertuples())
 
@@ -148,7 +148,7 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
     have = {k: _LINES.get(k) for k in keys if k[0] is not None}
     todo = {k[1] for k in keys if have.get(k) is None}
     inns = {k: list(x.itertuples()) for k, x in career.innings[career.innings.match_id.isin(todo)]
-            .sort_values("innings_no").groupby("match_id")}
+            .sort_values("innings_no", kind="stable").groupby("match_id")}
     out = []
     for key, r in zip(keys, g.itertuples()):
         if r.match_id not in todo:
@@ -184,7 +184,7 @@ _LINES: dict = {}       # (a match's contents, the match, the team) -> its line 
 def scorecard(career, match_id: str) -> dict:
     """The whole scorecard, one card per innings, with the player of the match's figures, story and partnerships."""
     r = career.matches.set_index("match_id").loc[match_id]
-    inn = of_match(career, "innings", match_id).sort_values("innings_no")
+    inn = of_match(career, "innings", match_id).sort_values("innings_no", kind="stable")
     cards = []
     for i in inn.itertuples():
         bt = of_match(career, "batting", match_id, innings_no=i.innings_no)
@@ -193,10 +193,10 @@ def scorecard(career, match_id: str) -> dict:
         cards.append(dict(innings_no=int(i.innings_no), team=i.team, runs=int(i.runs), wickets=int(i.wickets),
                           balls=int(i.balls), overs=overs(i.balls), all_out=bool(i.all_out), declared=bool(i.declared),
                           extras=int(i.extras),
-                          bat=rows(bt.sort_values("position"), ["player", "position", "did_bat", "how_out", "dismissal",
+                          bat=rows(bt.sort_values("position", kind="stable"), ["player", "position", "did_bat", "how_out", "dismissal",
                                                                 "runs", "balls", "fours", "sixes", "out"]),
                           bowl=rows(bw, ["player", "balls", "maidens", "runs", "wickets", "dots"]),
-                          fow=rows(fw.sort_values("wicket"), ["wicket", "score"])))
+                          fow=rows(fw.sort_values("wicket", kind="stable"), ["wicket", "score"])))
     st = PT.stands(career, [match_id])
     pom = None
     if r.player_of_match:
@@ -220,9 +220,9 @@ def leaders(career, ids) -> dict:
         runs=rows(bat.sort_values(["runs", "balls"], ascending=[False, True]).head(10), b_cols),
         wickets=rows(bowl.sort_values(["wickets", "runs"], ascending=[False, True]).head(10), w_cols),
         sixes=rows(bat[bat.sixes > 0].sort_values(["sixes", "runs"], ascending=False).head(6), b_cols),
-        average=rows(bat[bat.innings >= 4].sort_values("average", ascending=False).head(6), b_cols),
-        strike_rate=rows(bat[bat.balls >= 60].sort_values("strike_rate", ascending=False).head(6), b_cols),
-        economy=rows(bowl[bowl.balls >= 60].sort_values("economy").head(6), w_cols))
+        average=rows(bat[bat.innings >= 4].sort_values("average", ascending=False, kind="stable").head(6), b_cols),
+        strike_rate=rows(bat[bat.balls >= 60].sort_values("strike_rate", ascending=False, kind="stable").head(6), b_cols),
+        economy=rows(bowl[bowl.balls >= 60].sort_values("economy", kind="stable").head(6), w_cols))
 
 
 def _scope_of(career, ids) -> Scope:
@@ -237,7 +237,7 @@ def star(career, team: str, section: str, season: str) -> dict:
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.team == team)]
     if b.empty:
         raise ValueError("Nobody has batted for the team this season yet.")
-    p = b.groupby("player").runs.sum().sort_values(ascending=False).index[0]
+    p = b.groupby("player").runs.sum().sort_values(ascending=False, kind="stable").index[0]
     m = career.matches.set_index("match_id")
     mine = b[b.player == p].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "innings_no"])
     opp = [m.away[x] if m.home[x] == team else m.home[x] for x in mine.match_id]
@@ -265,7 +265,7 @@ def star(career, team: str, section: str, season: str) -> dict:
                                 parts=dict(runs=int(x.runs), outs=int(x.outs), bf=int(x.balls), inns=int(x.innings))))
     rating = None
     rt = player_ratings(career, section)
-    rt = rt[rt.team == team].dropna(subset=["batting"]).sort_values("batting", ascending=False).reset_index(drop=True)
+    rt = rt[rt.team == team].dropna(subset=["batting"]).sort_values("batting", ascending=False, kind="stable").reset_index(drop=True)
     if (rt.player == p).any():
         i = int(rt.index[rt.player == p][0])
         rating = dict(value=clean(rt.batting[i]), rank=i + 1)
@@ -764,9 +764,9 @@ def match_winners(rs: list[dict], team: str) -> dict:
 
 def ratings(career, section: str) -> dict:
     pr = player_ratings(career, section)
-    return dict(bat=rows(pr.dropna(subset=["batting"]).sort_values("batting", ascending=False).head(8),
+    return dict(bat=rows(pr.dropna(subset=["batting"]).sort_values("batting", ascending=False, kind="stable").head(8),
                          ["player", "team", "batting", "batting_innings"]),
-                bowl=rows(pr.dropna(subset=["bowling"]).sort_values("bowling", ascending=False).head(8),
+                bowl=rows(pr.dropna(subset=["bowling"]).sort_values("bowling", ascending=False, kind="stable").head(8),
                           ["player", "team", "bowling", "bowling_innings"]))
 
 

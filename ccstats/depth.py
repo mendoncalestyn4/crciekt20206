@@ -57,7 +57,7 @@ def squad_depth(career, team: str, section: str) -> dict:
     out = []
 
     def row(p, starts, rating, spinner=False, games=0):
-        hist = mine[mine.player == p].assign(o=lambda d: d.series.map(order)).sort_values("o")
+        hist = mine[mine.player == p].assign(o=lambda d: d.series.map(order)).sort_values("o", kind="stable")
         return dict(player=p, starts=starts, rating=rating, spinner=spinner, marks=[round(float(x), 1) for x in hist.mark.head(3)],
                     games=games)
     for name, roles, job, group, usual in ROLES:

@@ -437,8 +437,8 @@ def slumps(career, section, mine: list[str]) -> dict:
     out = dict(where=where, next=a, patch=b, advice=SL.advice(a), none="" if a else f"Not enough slumps yet to say what usually follows one ({SL.MIN_KNOWN} are needed).", line=SL.line(a, where))
     for k in ("slump", "patch"):
         x = now[now.kind == k]
-        x = x.sort_values("depth", ascending=k == "slump")
-        x = pd.concat([x[x.team.isin(mine_s)], x[~x.team.isin(mine_s)].head(12)]).sort_values("depth", ascending=k == "slump")
+        x = x.sort_values("depth", ascending=k == "slump", kind="stable")
+        x = pd.concat([x[x.team.isin(mine_s)], x[~x.team.isin(mine_s)].head(12)]).sort_values("depth", ascending=k == "slump", kind="stable")
         nx = a if k == "slump" else b
         t = table(["Player", "Team", *(["Competition"] if several else []), "Usual", "Last 10", "To expect"],
                   [[r.player, r.team, *([r.section] if several else []), fmt(r.usual, 1), fmt(r.then, 1), fmt(r.usual * nx["share"] / 100, 1) if nx else "–"] for r in x.itertuples()], num=[2 + several, 3 + several, 4 + several],

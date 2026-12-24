@@ -77,12 +77,12 @@ def page(career, q: dict, mine: list[str], sched: list | None = None) -> dict:
     event = q.get("event", "")
     if event not in events:   # the competition your team played in last, else the one with the most matches
         mm = m[m.home.isin(mine) | m.away.isin(mine)] if mine else m.iloc[0:0]
-        event = str(mm.sort_values("date").event.iloc[-1]) if len(mm) else events[0]
+        event = str(mm.sort_values("date", kind="stable").event.iloc[-1]) if len(mm) else events[0]
     seasons = next(c["seasons"] for c in ch if c["event"] == event)
     season = q.get("season", "")
     if season not in seasons:
         mm = m[(m.event == event) & (m.home.isin(mine) | m.away.isin(mine))] if mine else m.iloc[0:0]
-        season = str(mm.sort_values("date").season.iloc[-1]) if len(mm) else seasons[0]
+        season = str(mm.sort_values("date", kind="stable").season.iloc[-1]) if len(mm) else seasons[0]
     tab = q.get("tab", "") if q.get("tab", "") in TABS else TABS[0]
     out.update(event=event, season=season, tabs=TABS, tab=tab)
     sval = next(s for s in m[m.event == event].season.unique() if str(s) == season)
@@ -175,7 +175,7 @@ def _parts():
 
 def _score(inn, mid, team) -> str:
     parts = [f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}{'d' if r.declared else ''}"
-             for r in inn[(inn.match_id == mid) & (inn.team == team)].sort_values("innings_no").itertuples()]
+             for r in inn[(inn.match_id == mid) & (inn.team == team)].sort_values("innings_no", kind="stable").itertuples()]
     return " & ".join(parts) or "–"
 
 
@@ -288,7 +288,7 @@ def _body(career, event, season, ids) -> dict:
                      "runs per wicket).")
         each = []
         for r in ser.itertuples():
-            g = m[m.match_id.isin(r.match_ids)].sort_values("date")
+            g = m[m.match_id.isin(r.match_ids)].sort_values("date", kind="stable")
             h, a = g.home.iloc[0], g.away.iloc[0]
             each.append(dict(label=f"{r.teams} · {r.score} · {r.result}", team=h, id=r.series_id, teams=r.teams,
                              matches=table(
@@ -378,7 +378,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
             hist = hist.copy()
             hist.loc[latest, col] = hist.loc[latest, "team"].map(now["table"].set_index("team")[col]).values
         teams = sorted(set(hist.team)) if len(hist) else []
-        fav = hist[hist.date == hist.date.max()].sort_values(col, ascending=False).team.iloc[0] if len(hist) else ""
+        fav = hist[hist.date == hist.date.max()].sort_values(col, ascending=False, kind="stable").team.iloc[0] if len(hist) else ""
         pick = q.get("pick", "")
         if pick not in teams:
             pick = next((t for t in mine if t in teams), fav)
@@ -409,10 +409,10 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         if len(hist) and hist.date.nunique() > 1:
             res["lines"] = [dict(team=tm, points=[dict(date=f"{d:%Y-%m-%d}", chance=round(float(v), 1))
                                                   for d, v in zip(g.date, g[col])])
-                            for tm, g in hist.sort_values("date").groupby("team")]
+                            for tm, g in hist.sort_values("date", kind="stable").groupby("team")]
             # only the days the side has a chance worked out (a side can have none on some days: idxmax of nothing
             # would be an error in pandas 3)
-            mine_h = hist[(hist.team == pick) & hist[col].notna()].sort_values("date")
+            mine_h = hist[(hist.team == pick) & hist[col].notna()].sort_values("date", kind="stable")
             if len(mine_h):
                 best = mine_h.loc[mine_h[col].idxmax()]
                 known = hist.dropna(subset=[col])

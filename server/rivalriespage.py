@@ -104,7 +104,7 @@ def _close(career, ids, a, b) -> dict:
 
     def meetings():
         g = m[m.match_id.isin(ids) & (((m.home == a) & (m.away == b)) | ((m.home == b) & (m.away == a)))].sort_values(
-            "date", ascending=False)
+            "date", ascending=False, kind="stable")
         return table(["Date", "Stage", "Home", "Away", "Result"],
                      [[f"{d:%d %b %Y}", s or "", h, w, r] for d, s, h, w, r in zip(g.date, g.stage, g.home, g.away, g.result)],
                      links=list(g.match_id))

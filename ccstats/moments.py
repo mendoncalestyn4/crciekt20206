@@ -138,39 +138,36 @@ def by_host(career, ids, players=None, team: str = "") -> pd.DataFrame:
 
 def bounce_back(career, ids, player: str) -> dict:
     """After a poor game (a duck or under 10 with the bat; no wicket for 30+ with the ball), the next game's figures
-    against the player's usual. Each part shows from BOUNCE_MIN poor games, the next game being their next one here
-    that they batted (or bowled) in."""
+    against the player's usual: all of it, both innings of a Test (only its first was counted until 25 December, under
+    the words "their next game brought"). Each part shows from BOUNCE_MIN such games (`followed`), the next game being
+    their next one here that they batted (or bowled) in."""
     date = of_matches(career, "date")
     out = {}
 
-    def after(rows: list, poor) -> tuple[int, list]:
-        """(how many poor ones, the ones of their next game after each): `rows`, the earliest first, each beginning with (date, match, innings)."""
+    def after(rows: list, poor) -> tuple[int, list, int]:
+        """(how many poor ones, what they did in the next game after each, how many games that is): `rows`, the earliest first, each beginning with (date, match, innings)."""
         bad = [poor(x) for x in rows]
-        return sum(bad), [rows[j] for j in _next_game([x[1] for x in rows], bad)]
+        games = _next_games([x[1] for x in rows], bad)
+        return sum(bad), [x for x in rows if x[1] in games], len(games)
     b = of_player(career, "batting", player, ids, only="did_bat")
     b = sorted((date[i], i, n, at, r, o, k) for at, (i, n, r, o, k) in enumerate(zip(*(b[c].tolist() for c in ("match_id", "innings_no", "runs", "out", "balls")))))
-    n, then = after(b, lambda x: x[4] < LOW and x[5])          # out for a duck or under 10 (a not-out 4* is no failure)
-    out["bat"] = dict(poor=n, followed=len(then), after=_sum_bat(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bat(*([x[k] for x in b] for k in (4, 5, 6))),
-                      shown=len(then) >= BOUNCE_MIN, games=[dict(id=x[1], runs=int(x[4]), out=bool(x[5])) for x in then])
+    n, then, games = after(b, lambda x: x[4] < LOW and x[5])          # out for a duck or under 10 (a not-out 4* is no failure)
+    out["bat"] = dict(poor=n, followed=games, after=_sum_bat(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bat(*([x[k] for x in b] for k in (4, 5, 6))),
+                      shown=games >= BOUNCE_MIN, games=[dict(id=x[1], runs=int(x[4]), out=bool(x[5])) for x in then])
     w = of_player(career, "bowling", player, ids, only="balls")
     w = sorted((date[i], i, n, at, k, r, b_) for at, (i, n, k, r, b_) in enumerate(zip(*(w[c].tolist() for c in ("match_id", "innings_no", "wickets", "runs", "balls")))))
-    n, then = after(w, lambda x: x[4] == 0 and x[5] >= DEAR)
-    out["bowl"] = dict(poor=n, followed=len(then), after=_sum_bowl(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bowl(*([x[k] for x in w] for k in (4, 5, 6))),
-                       shown=len(then) >= BOUNCE_MIN, games=[dict(id=x[1], wickets=int(x[4]), runs=int(x[5])) for x in then])
+    n, then, games = after(w, lambda x: x[4] == 0 and x[5] >= DEAR)
+    out["bowl"] = dict(poor=n, followed=games, after=_sum_bowl(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bowl(*([x[k] for x in w] for k in (4, 5, 6))),
+                       shown=games >= BOUNCE_MIN, games=[dict(id=x[1], wickets=int(x[4]), runs=int(x[5])) for x in then])
     return out
 
 
-def _next_game(mids: list, poor: list) -> list:
-    """For each poor row (`mids`, the rows' matches in played order), the first row of the next match after it (a Test's second innings is the
-    same game, not the one after)."""
-    out: list = []
-    for i, bad in enumerate(poor):
-        if not bad:
-            continue
-        j = next((k for k in range(i + 1, len(mids)) if mids[k] != mids[i]), None)
-        if j is not None and (not out or out[-1] != j):
-            out.append(j)
-    return out
+def _next_games(mids: list, poor: list) -> set:
+    """The matches straight after one with a poor row in it (`mids`: the rows' matches, in the order played): a Test's second innings is the same game,
+    not the one after."""
+    games = list(dict.fromkeys(mids))
+    bad = {m for m, p in zip(mids, poor) if p}
+    return {b for a, b in zip(games, games[1:]) if a in bad}
 
 
 def danger_men(career, section: str, season: str, team: str, n: int = 3) -> list[dict]:

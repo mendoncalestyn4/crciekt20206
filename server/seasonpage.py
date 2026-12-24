@@ -87,7 +87,7 @@ def _ranks(career, team) -> dict:
     mine = m[(m.home == team) | (m.away == team)]
     if mine.empty:
         return dict(rows=[], season="")
-    y = int(year_of[mine.sort_values("date").match_id.iloc[-1]])
+    y = int(year_of[mine.sort_values("date", kind="stable").match_id.iloc[-1]])
     here = m[m.match_id.map(year_of) == y]
     rows = []
     for sec in in_order(m, mine[mine.match_id.map(year_of) == y].section.unique()):   # the agreed order
@@ -132,7 +132,7 @@ def _calendar(career, team, q, sched, only=None) -> dict:
         return out
     latest = games.date.max() if len(games) else None
     nxt = todo.anchor.min() if todo is not None and len(todo) and todo.anchor.notna().any() else None
-    last_id = games.sort_values("date").match_id.iloc[-1] if len(games) else None
+    last_id = games.sort_values("date", kind="stable").match_id.iloc[-1] if len(games) else None
     now = season_of(nxt) if nxt is not None else int(year_of[last_id]) if last_id is not None else seasons[0]
     y = int(q["season"]) if str(q.get("season", "")).isdigit() and int(q["season"]) in seasons else (now if now in seasons else seasons[0])
     out["season"] = str(y)
@@ -151,8 +151,8 @@ def _calendar(career, team, q, sched, only=None) -> dict:
         mine = games[games.match_id.map(year_of) == y]      # this season's games, a tournament kept whole
         # a tournament of this season started before April (the IPL on 29 March) or ran past March: its games go in
         # April's (or March's) tile, listed at the top with their dates, so its record matches its points table
-        before = mine[mine.date < pd.Timestamp(f"{y}-04-01")].sort_values("date")
-        after = mine[mine.date > pd.Timestamp(f"{y + 1}-03-31")].sort_values("date")
+        before = mine[mine.date < pd.Timestamp(f"{y}-04-01")].sort_values("date", kind="stable")
+        after = mine[mine.date > pd.Timestamp(f"{y + 1}-03-31")].sort_values("date", kind="stable")
         months = [(y if mo >= 4 else y + 1, mo) for mo in SEASON_MONTHS]
         out["grid"] = [_month(career, team, mine, todo, yy, mm, also=before if i == 0 else after if i == 11 else None)
                        for i, (yy, mm) in enumerate(months)]
@@ -352,7 +352,7 @@ def _series(career, team, only=None) -> dict:
         g = m[m.match_id.isin(r.match_ids)]
         tugs.append(SG.series_of(career, r.series_id, team if team in (g.home.iloc[0], g.away.iloc[0]) else g.home.iloc[0]))
     if team != ALL and len(done):
-        last = done.sort_values("start").iloc[-1]
+        last = done.sort_values("start", kind="stable").iloc[-1]
         tugs.append(SG.series_of(career, last.series_id, team))
     out["tugs"] = [dict(t, title=f"{t['story']['headline']}" if t.get("story") else "") for t in tugs[:8]]
     return out
@@ -373,7 +373,7 @@ def _progress(career, team, only=None) -> dict:
         if len(final) == 1 and (final.winner.iloc[0] or final.tiebreak_winner.iloc[0]):
             stage = f"Finished: {final.winner.iloc[0] or final.tiebreak_winner.iloc[0]} won"
         elif len(ko):
-            stage = f"Knockouts ({ko.sort_values('date').stage.iloc[-1]})"
+            stage = f"Knockouts ({ko.sort_values('date', kind='stable').stage.iloc[-1]})"
         else:
             stage = "League stage"
         lt = T.league_tables(career, g.match_id)

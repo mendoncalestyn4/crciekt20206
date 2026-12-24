@@ -676,7 +676,7 @@ def _rank_history(career, sec, what, picked) -> dict:
         return dict(none=f"Nobody has been ranked in {sec} yet, so there's no rankings history.")
     b = RK.board(career, sec, what)
     now = b["table"]
-    every = list(dict.fromkeys(list(now.player) + list(h.sort_values("rating", ascending=False).player)))
+    every = list(dict.fromkeys(list(now.player) + list(h.sort_values("rating", ascending=False, kind="stable").player)))
     players = [p for p in picked if p in set(every)][:6] or list(now.player.head(5)) or every[:5]
     lines = [dict(player=p, points=[dict(date=f"{d:%Y-%m-%d}", rating=round(float(r), 2), rank=int(k))
                                     for d, r, k in zip(g.date, g.rating, g["rank"])])
@@ -818,7 +818,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                                    "for more.", best_label="On top"),
                         shows=f"{e0.team} lead on {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)}); {e1.team} are lowest on "
                               f"{e1.elo:.0f} ({signed_whole(round(e1.elo) - 1500)})."))
-    rise = elo.sort_values("peak", ascending=False).iloc[0]
+    rise = elo.sort_values("peak", ascending=False, kind="stable").iloc[0]
     out["lines"] = dict(teams=[dict(team=t, points=[dict(date=f"{d:%Y-%m-%d}", elo=round(float(a), 1), id=mid)
                                                     for d, a, mid in zip(g.date, g.after, g.match_id)])
                                for t in picked for g in [hist[hist.team == t]]],
@@ -862,7 +862,7 @@ def _rank_totals(career, ticked, date, mine, seasons="") -> dict:
     except ValueError:
         upto = latest
     upto = min(max(upto, m.date.min()), latest)
-    ends = m.groupby("season").date.max().sort_values()
+    ends = m.groupby("season").date.max().sort_values(kind="stable")
     out = dict(date=f"{upto:%Y-%m-%d}", first=f"{m.date.min():%Y-%m-%d}", last=f"{latest:%Y-%m-%d}",
                seasons=every, picked_seasons=picked,
                ends=[dict(label=f"End of {s} season", date=f"{d:%Y-%m-%d}") for s, d in ends.items()][::-1])
@@ -1026,7 +1026,7 @@ def _all_round(career, ids, ticked, where) -> dict:
         return dict(none="Nobody has both scored runs and taken wickets in the same match here yet.")
     every = pd.concat(parts, ignore_index=True)
     # (several competitions: the rarest first, so a T20's best isn't ranked under a Test's for being shorter)
-    ar = every.sort_values(["share", "score", "date"] if several else ["score", "date"], ascending=[True, False, True] if several else [False, True]).head(12)
+    ar = every.sort_values(["share", "score", "date"] if several else ["score", "date"], ascending=[True, False, True] if several else [False, True], kind="stable").head(12)
     ar = E.with_figures(career, ar)
     a0 = ar.iloc[0]
     return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({r.date:%d %b %Y})", team=r.team, value=round(-np.log10(r.share), 2) if several else round(float(r.score)),

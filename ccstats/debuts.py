@@ -33,7 +33,7 @@ def classes(career, section) -> list[dict]:
     order = by_played(career, m[["match_id"]].copy()).match_id.tolist()
     pos = {mid: i for i, mid in enumerate(order)}
     xi = b[["match_id", "player", "team"]].drop_duplicates(["match_id", "player"]).assign(o=lambda d: d.match_id.map(pos))
-    xi = xi.sort_values("o")
+    xi = xi.sort_values("o", kind="stable")
     first = xi.groupby("player").first()
     first["season"] = first.match_id.map(season)
     seasons = sorted(season.unique())

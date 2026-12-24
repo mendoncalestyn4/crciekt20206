@@ -84,16 +84,16 @@ def test_bounce_back_counted_by_hand(career):
             bb = MO.bounce_back(career, ids, p)
             b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == p) & career.batting.did_bat]
             rows = sorted(b.itertuples(), key=lambda r: (m.date[r.match_id], r.match_id, r.innings_no))
-            after = []
+            after = []                      # (all of the next match: both innings of a Test)
             for i, r in enumerate(rows):
                 if r.runs < MO.LOW and r.out:
-                    nxt = next((x for x in rows[i + 1:] if x.match_id != r.match_id), None)
-                    if nxt is not None and (not after or after[-1] is not nxt):
-                        after.append(nxt)
+                    nxt = next((x.match_id for x in rows[i + 1:] if x.match_id != r.match_id), None)
+                    after += [x for x in rows if x.match_id == nxt and x not in after]
+            games = {x.match_id for x in after}
             assert bb["bat"]["poor"] == sum(r.runs < MO.LOW and r.out for r in rows)
             assert [g["id"] for g in bb["bat"]["games"]] == [x.match_id for x in after]
             assert bb["bat"]["after"]["runs"] == sum(x.runs for x in after)
-            assert bb["bat"]["shown"] == (len(after) >= MO.BOUNCE_MIN)
+            assert (bb["bat"]["followed"], bb["bat"]["shown"]) == (len(games), len(games) >= MO.BOUNCE_MIN)
             shown += bb["bat"]["shown"]
             w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == p) & (career.bowling.balls > 0)]
             ws = sorted(w.itertuples(), key=lambda r: (m.date[r.match_id], r.match_id, r.innings_no))

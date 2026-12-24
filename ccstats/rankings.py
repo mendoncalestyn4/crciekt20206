@@ -127,7 +127,7 @@ def win_sizes(career, m: pd.DataFrame) -> dict[str, float]:
     to spare was no closer than one with eight wickets and none)."""
     from .matchstory import BALLS
     from .stats import KIND
-    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no").groupby("match_id").balls.last()
+    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last()
     kind, quota, won = m.format.map(KIND).fillna("one"), m.format.map(BALLS).astype(float), m.winner.fillna("") != ""
     left = ((quota - m.match_id.map(last)).clip(lower=0) / quota).fillna(0)
     by_wickets = np.where((kind != "multi") & quota.notna() & ~m.rain.fillna(False).astype(bool), m.margin_wickets / 10 + 4 * left, m.margin_wickets / 6)
@@ -138,7 +138,12 @@ def win_sizes(career, m: pd.DataFrame) -> dict[str, float]:
 def season_ends(career, section: str) -> list[tuple[str, pd.Timestamp]]:
     """[(season, the day of its last match)], in the order they ended."""
     m = career.matches[career.matches.section == section]
-    return [(str(s), d) for s, d in m.groupby("season").date.max().sort_values().items()]
+    return [(str(s), d) for s, d in m.groupby("season").date.max().sort_values(kind="stable").items()]
+
+
+def in_order(rating: dict[str, float]) -> list[str]:
+    """The sides from the best rating down; two that are level stand in the order of their names, today as at the end of any season."""
+    return sorted(rating, key=lambda t: (-round(rating[t], 6), t))
 
 
 def standings(career, section: str, days) -> list[dict]:
@@ -147,8 +152,8 @@ def standings(career, section: str, days) -> list[dict]:
     h = hist.sort_values("date", kind="stable")
     out = []
     for d in days:
-        now = h[h.date <= d].groupby("team").after.last().sort_values(ascending=False)
-        out.append({t: (i + 1, float(v)) for i, (t, v) in enumerate(now.items())})
+        now = h[h.date <= d].groupby("team").after.last().to_dict()
+        out.append({t: (i + 1, float(now[t])) for i, t in enumerate(in_order(now))})
     return out
 
 
@@ -176,8 +181,7 @@ def _team_elo(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
             peak[t] = max(peak.get(t, ELO_START), rating[t])
             hist.append(dict(match_id=r.match_id, date=r.date, team=t, before=before, after=rating[t],
                              opponent=b if t == a else a, result=r.result))
-    table = pd.DataFrame([dict(team=t, elo=v, played=played[t], peak=peak[t]) for t, v in rating.items()],
-                         columns=["team", "elo", "played", "peak"]).sort_values("elo", ascending=False).reset_index(drop=True)
+    table = pd.DataFrame([dict(team=t, elo=rating[t], played=played[t], peak=peak[t]) for t in in_order(rating)], columns=["team", "elo", "played", "peak"])
     table.index = table.index + 1
     return table, pd.DataFrame(hist, columns=["match_id", "date", "team", "before", "after", "opponent", "result"])
 

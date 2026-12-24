@@ -343,9 +343,9 @@ def key_players(career, ids, team: str) -> dict:
     here = set(career.matches[career.matches.match_id.isin(set(ids))].section)
     bt = only(career, here, "bat", bt[bt.innings >= MIN_INNS]) if len(bt) else bt
     bw = only(career, here, "bowl", bw[bw.spells >= MIN_SPELLS]) if len(bw) else bw
-    top = bt[bt.player.isin(top6)].sort_values("rating", ascending=False) if len(bt) else bt
-    rest = bt[~bt.player.isin(top6)].sort_values("rating", ascending=False) if len(bt) else bt
-    bw = bw.sort_values("rating", ascending=False) if len(bw) else bw
+    top = bt[bt.player.isin(top6)].sort_values("rating", ascending=False, kind="stable") if len(bt) else bt
+    rest = bt[~bt.player.isin(top6)].sort_values("rating", ascending=False, kind="stable") if len(bt) else bt
+    bw = bw.sort_values("rating", ascending=False, kind="stable") if len(bw) else bw
     n = len(top)
     key = top.head(min(3, max(1, (n + 1) // 2))) if n else top
     weak = top.iloc[len(key):].tail(2).iloc[::-1] if n > len(key) else top.iloc[0:0]
@@ -373,7 +373,7 @@ def must_prove(career, ids, me: str) -> pd.DataFrame:
     keys = set(MK.series_key(m))
     s = s[(s.team == me) & s.series.isin(keys) & s.player.isin(set(side.player))]
     rows = []
-    last = s.sort_values("end").groupby("player").tail(1).set_index("player") if len(s) else s
+    last = s.sort_values("end", kind="stable").groupby("player").tail(1).set_index("player") if len(s) else s
     bt = batters(career, ids, me, list(side.player))
     bw = bowlers(career, ids, me, list(side.player))
     bt = bt.set_index("player") if len(bt) else bt
@@ -431,8 +431,8 @@ def scorers(career, ids, team: str, players: list[str]) -> dict:
     if bt.empty:
         return dict(fast=bt, anchors=bt)
     bt = bt[(bt.innings >= MIN_INNS) & (bt.pos <= 7)]
-    fast = bt[bt.sr >= 1.1 * bt.usual_sr].sort_values("sr", ascending=False)
-    anchors = bt[(bt.sr <= 0.9 * bt.usual_sr) & (bt.average >= bt.usual_avg)].sort_values("average", ascending=False)
+    fast = bt[bt.sr >= 1.1 * bt.usual_sr].sort_values("sr", ascending=False, kind="stable")
+    anchors = bt[(bt.sr <= 0.9 * bt.usual_sr) & (bt.average >= bt.usual_avg)].sort_values("average", ascending=False, kind="stable")
     return dict(fast=fast, anchors=anchors)
 
 
@@ -485,7 +485,7 @@ def bowl_at(career, ids, me: str, opp: str, their_batters: list[str], my_players
         if p not in pos.index:
             continue
         lo, hi = (1, 3) if pos[p] <= 3 else (4, 7) if pos[p] <= 7 else (8, 11)
-        x = here[here.position.between(lo, hi)].groupby("bowler").size().sort_values(ascending=False)
+        x = here[here.position.between(lo, hi)].groupby("bowler").size().sort_values(ascending=False, kind="stable")
         if len(x):
             out.append(dict(batter=p, bowler=x.index[0], why=f"takes the most wickets of nos. {lo} to {hi} here ({int(x.iloc[0])})"))
     return out
@@ -505,7 +505,7 @@ def best_pairs(career, ids, team: str, players: list[str] | None = None) -> dict
         if len(f):
             f = f.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(f.batter1, f.batter2)])
             t = f.groupby("pair").runs.agg(["size", "mean", "max"])
-            t = t[t["size"] >= 3].sort_values("mean", ascending=False)
+            t = t[t["size"] >= 3].sort_values("mean", ascending=False, kind="stable")
             out["opening"] = [dict(pair=k, stands=int(r["size"]), average=float(r["mean"]), best=int(r["max"]))
                               for k, r in t.head(3).iterrows()]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
@@ -753,12 +753,12 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     first = inn[inn.innings_no == 1]
     total = int(first.runs.iloc[0]) if len(first) else None
     first_bat = career.batting[(career.batting.match_id == match_id) & (career.batting.innings_no == 1)
-                               & career.batting.did_bat].sort_values("position")
+                               & career.batting.did_bat].sort_values("position", kind="stable")
 
     def short_tip(target: int) -> str:
         """Batting first and short: how the innings went (the owner, 18 December: "how can I improve it")."""
         top = first_bat.head(3)
-        best = first_bat.sort_values("runs", ascending=False).head(1)
+        best = first_bat.sort_values("runs", ascending=False, kind="stable").head(1)
         tops = ", ".join(f"{x.player} {int(x.runs)}{'' if x.out else '*'}" for x in top.itertuples())
         start = (" The start cost you: the top three made under a third of the runs." if top.runs.sum() < total / 3 else
                  " The top three did their share: the middle and lower order were short.")
@@ -771,7 +771,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     def over_tip(limit: int) -> str:
         """Bowling first and they made too many: who did it, and who of yours gets them out (unless that batter is
         one of the plan's, whose own row says so)."""
-        best = first_bat.sort_values("runs", ascending=False).head(1)
+        best = first_bat.sort_values("runs", ascending=False, kind="stable").head(1)
         if best.empty:
             return f"{total - limit} over the {limit}."
         p, runs = best.player.iloc[0], int(best.runs.iloc[0])

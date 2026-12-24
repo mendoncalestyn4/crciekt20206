@@ -113,7 +113,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
     from .stats import finished_chase
     done = bat[finished_chase(career, bat)]
     if len(done):
-        fc = done.sort_values("date").groupby("player").agg(n=("runs", "size"), team=("team", "last"), date=("date", "max"),
+        fc = done.sort_values("date", kind="stable").groupby("player").agg(n=("runs", "size"), team=("team", "last"), date=("date", "max"),
                                                             match_id=("match_id", "last"), source=("source", "last"),
                                                             best=("runs", "max")).reset_index()
         finish("Most chases finished", fc, "player", lambda x: [f"{n} (best {b}*)" for n, b in zip(x.n, x.best)], fc.n, "team", nobody)
@@ -234,9 +234,9 @@ def new_record_lines(career, sources: list[str], min_matches: int = 5) -> list[t
         st_ = P.stands(career, ids)
         if len(st_) >= 2:
             src = career.matches.set_index("match_id").source
-            overall = st_.sort_values("runs", ascending=False).index[0]  # already shouted about as "Highest partnerships"
+            overall = st_.sort_values("runs", ascending=False, kind="stable").index[0]  # already shouted about as "Highest partnerships"
             for w, g in st_.groupby("wicket"):
-                g = g.sort_values("runs", ascending=False)
+                g = g.sort_values("runs", ascending=False, kind="stable")
                 if len(g) < 2 or g.runs.iloc[0] < 50 or g.runs.iloc[1] == g.runs.iloc[0] or g.index[0] == overall:
                     continue
                 top_ = g.iloc[0]

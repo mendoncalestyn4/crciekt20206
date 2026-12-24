@@ -435,7 +435,7 @@ def _home(career, ticked: list[str], team: str, mine: list[str]) -> dict:
     if h.empty:
         return dict(none="No home-and-away matches yet (ICC events are played at neutral venues).")
     rank = {s: i for i, s in enumerate(ticked)}
-    h = h.assign(k=h.section.map(lambda s: rank.get(s, 999))).sort_values("k")   # the agreed order of competitions
+    h = h.assign(k=h.section.map(lambda s: rank.get(s, 999))).sort_values("k", kind="stable")   # the agreed order of competitions
     row = lambda r, name: dict(label=f"{name} ({num(r.matches)})", section=r.section, home=float(r.home_pct),   # noqa: E731 - (rounded once, where it's shown)
                                away=float(r.away_pct), other=100 - float(r.home_pct) - float(r.away_pct),
                                home_text=f"{num(r.home_wins)} of {num(r.matches)}", away_text=f"{num(r.away_wins)} of {num(r.matches)}",
@@ -521,11 +521,11 @@ def _fading(career, ticked, season, bat, bowl, mine, least) -> dict:
     from ccstats import scouting as SC
     several = len(ticked) > 1
     mine_s = set(mine)
-    show, rows = (lambda v: f"{round(v)}%") if several else (lambda v: fmt(v, 1)), []
+    show, rows = (lambda v: f"{fmt(v, 0)}%") if several else (lambda v: fmt(v, 1)), []
     for d, job in ((bat, "bat"), (bowl, "bowl")):
         if d.empty:
             continue
-        for r in d[d.jump <= -d.fade].sort_values("jump").itertuples():
+        for r in d[d.jump <= -d.fade].sort_values("jump", kind="stable").itertuples():
             teams = [t for t in str(r.teams).split(" / ") if t in mine_s]
             if not teams:
                 continue
@@ -575,7 +575,7 @@ def _breakouts(career, ticked, season, least, mine=()) -> dict:
         bat, bowl = I.breakouts(career, ticked[0], real, least)
         # (batters on their batting, bowlers on their bowling: the owner's rule of 23 December)
         bat, bowl = WF.only(career, ticked, "bat", bat), WF.only(career, ticked, "bowl", bowl)
-    show = (lambda v: f"{round(v)}%") if several else (lambda v: fmt(v, 1))
+    show = (lambda v: f"{fmt(v, 0)}%") if several else (lambda v: fmt(v, 1))
     jump = _points if several else (lambda v: signed_num(v, 1))
     parts = []
     for d, title, unit in ((bat, "Batters", "runs added"), (bowl, "Bowlers", "runs saved")):
@@ -641,7 +641,7 @@ def _innings(career, ticked) -> dict:
         out["lead"] = table(["Lead", "Mat", "Won", "Drawn", "Lost"],
                             [[r.band, int(r.matches), pct(r.won), pct(r.drawn), pct(r.lost)] for r in played.itertuples()],
                             num=[1, 2, 3, 4])
-        big = fl[fl.matches >= 3].sort_values("won", ascending=False).head(1)
+        big = fl[fl.matches >= 3].sort_values("won", ascending=False, kind="stable").head(1)
         if len(big):
             out["lead"]["note"] = (f"A lead of {big.band.iloc[0]} won {big.won.iloc[0]:.0f}% of {counted(big.matches.iloc[0], 'game')}. "
                                    "Bigger leads also mean fewer draws, because the side behind has to bat twice to "
@@ -925,7 +925,7 @@ def _landmarks(career, ticked, what, team, order, mine, sched=None) -> dict:
         d = d.sort_values(["inns", "need", "total"], ascending=[True, True, False])
     unit = lambda n: what if n != 1 else what[:-1]   # noqa: E731
     top = d.head(12)
-    lead = d.sort_values("total", ascending=False).iloc[0]
+    lead = d.sort_values("total", ascending=False, kind="stable").iloc[0]
     away = lambda r: "the next innings" if r.inns == 1 else f"about {int(r.inns)} innings"   # noqa: E731
     said = lambda r: f"{r.player}, {int(r.need)} {unit(int(r.need))} from {int(r.landmark):,} ({away(r)})"   # noqa: E731
     return dict(out, landmarks=[dict(player=r.player, team=r.team, total=int(r.total), innings=int(r.innings), start=int(r.start), landmark=int(r.landmark),

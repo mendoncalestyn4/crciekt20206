@@ -7,7 +7,9 @@ HOME is a careers' folder; the site is opened on it (use a copy: it gets its pag
   players  every player, for everything together, and each of the competitions they've played in when they have at least 5 matches there
   matches  every match
   teams    every side in every competition it has played in, every tab
-  comps    every competition, every season, every tab"""
+  comps    every competition, every season, every tab
+  close    Insights' two up-close tabs: every side in each of its competitions (the latest season, and all of them), the owner's sides in every way of picking formats, and
+           the ten with the most runs in every competition"""
 
 from __future__ import annotations
 
@@ -52,6 +54,13 @@ def addresses(career, teams: list[str], what: list[str]) -> dict[str, list[str]]
         out["teams"] = [_a("/api/team", team=t, section=s, season="", venue="", tab=tab) for s, t in sorted(rows) for tab in teampage.TABS]
     if "comps" in what:
         out["comps"] = [_a("/api/competition", event=c["event"], season=s, tab=tab) for c in comppage.choices(career) for s in c["seasons"] for tab in comppage.TABS]
+    if "close" in what:
+        rows = sorted({(s, t) for s, h, a in zip(m.section, m.home, m.away) for t in (h, a)})
+        side = [_a("/api/insights", tab="A side up close", section=s, team=t, season=x) for s, t in rows for x in ("", "all")]
+        side += [_a("/api/insights", tab="A side up close", section=w, team=t, season="all") for t, x in walk.picks(career, teams).items() for w in walk.ways(x["sections"]) if "|" in w]
+        d = career.batting[career.batting.did_bat][["match_id", "player", "runs"]].merge(m[["match_id", "section"]], on="match_id")
+        g = d.groupby(["section", "player"]).runs.agg(["sum", "size"]).query("size >= 5").sort_values("sum", ascending=False).groupby("section").head(10)
+        out["close"] = side + [_a("/api/insights", tab="A player up close", section=s, player=p) for s, p in g.index]
     return {k: list(dict.fromkeys(v)) for k, v in out.items()}
 
 

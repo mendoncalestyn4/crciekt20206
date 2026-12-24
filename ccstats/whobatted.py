@@ -178,8 +178,8 @@ def name_stands(career, rows) -> list[dict]:
     cards: dict = {}
     if need:
         ids = {k[0] for k in need}
-        bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat.astype(bool)].sort_values("position")
-        fow = career.fow[career.fow.match_id.isin(ids)].sort_values("wicket")
+        bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat.astype(bool)].sort_values("position", kind="stable")
+        fow = career.fow[career.fow.match_id.isin(ids)].sort_values("wicket", kind="stable")
         inn = career.innings[career.innings.match_id.isin(ids)]
         order: dict = {}
         for r in bat.itertuples():

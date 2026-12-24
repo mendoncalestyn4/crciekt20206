@@ -51,7 +51,7 @@ def within(career, section: str, teams: list[str]) -> pd.DataFrame:
                                 ("", by_player)):
                 if pool.empty:
                     continue
-                pool = pool.sort_values(ascending=False)
+                pool = pool.sort_values(ascending=False, kind="stable")
                 holder, best = pool.index[0], int(pool.iloc[0])
                 for p in now_players:
                     if p == holder or p not in pool.index:

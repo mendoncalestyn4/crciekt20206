@@ -306,7 +306,7 @@ def _finishers(career, secs, ids) -> pd.DataFrame:
 def finish_least(g: pd.DataFrame, most: int = 25) -> int:
     """How many chances put a player on the list: 25, fewer in a competition where hardly anybody has had as many (the twelfth
     most, never under 5)."""
-    n = g.chances.sort_values(ascending=False).to_numpy()
+    n = g.chances.sort_values(ascending=False, kind="stable").to_numpy()
     return int(max(5, min(most, n[11] if len(n) > 11 else n[-1] if len(n) else 5)))
 
 

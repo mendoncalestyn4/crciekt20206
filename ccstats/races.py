@@ -128,7 +128,7 @@ def won_in(career, ids, which, label: str = "") -> dict[str, list[str]]:
                 continue
             rivals = b[(b.index != p) & (b["last"] >= day[mid] - pd.Timedelta(days=365)) & (b.total < lm) & (b.total >= (1 - RACE_WITHIN) * lm)]
             if len(rivals):
-                r = rivals.sort_values("total", ascending=False).iloc[0]
+                r = rivals.sort_values("total", ascending=False, kind="stable").iloc[0]
                 out[mid].append(f"{p} wins the race to {lm:,} {(label + ' ') if label else ''}{UNIT[what]} "
                                 f"({r.name} is on {int(r.total):,})")
     return out

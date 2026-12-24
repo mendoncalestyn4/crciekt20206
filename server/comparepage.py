@@ -58,7 +58,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
     names = sorted(table.player)
     chosen = [p for p in dict.fromkeys(picked) if p in set(names)][:4]
     if not picked or not chosen:
-        chosen = list(table.sort_values("runs" if disc == "Batting" else "wickets", ascending=False).player.head(2))
+        chosen = list(table.sort_values("runs" if disc == "Batting" else "wickets", ascending=False, kind="stable").player.head(2))
     where = " + ".join(ticked) + (f" {season}" if season else "")
     one = len(ticked) == 1
     out: dict = dict(names=names, players=chosen, where=where, one=one)

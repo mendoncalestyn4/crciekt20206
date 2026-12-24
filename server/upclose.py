@@ -54,7 +54,8 @@ def side(career, ticked: list[str], team: str, season: str, mine: list[str]) -> 
     # (every season picked: the latest one that's nearly whole beside the one before)
     full = [len(_played(career, ticked, s, team)) for s in seasons[:3]]
     out["pairs"] = _pairs(career, ticked, team, season if not every else next((s for s, a, b in zip(seasons, full, full[1:]) if a >= 0.7 * b), seasons[0]), seasons, where)
-    out["steps"] = _steps(career, ticked, ids if every else ids_of(career, ticked, season), team, where)
+    # (everybody's matches, not only this side's: "the average side" is every side in the competition. Every season picked used to set it beside its own opponents: 25 December)
+    out["steps"] = _steps(career, ticked, ids_of(career, ticked, "" if every else season), team, where)
     return SG.clean({k: v for k, v in out.items() if v is not None})
 
 
@@ -75,14 +76,19 @@ def _chains(rs: list[dict], team: str, where: str, every: bool) -> dict | None:
     rows = [dict(o=o[a], n=b - a + 1, start=rs[a]["date"], end=rs[b]["date"], matches=[_m(r) for r in rs[a:b + 1]], by=None if b + 1 == len(rs) else dict(_m(rs[b + 1]), headline=rs[b + 1]["headline"], result=rs[b + 1]["result"]))
             for a, b in got]
     many = len(rows)
-    if many > ROWS:                             # the longest, still in the order they came
-        keep = sorted(sorted(range(many), key=lambda i: (-rows[i]["n"], -i))[:ROWS])
-        rows = [rows[i] for i in keep]
-    best = {k: max((r for r in rows if r["o"] == k), key=lambda r: r["n"], default=None) for k in ("W", "L")}
+    best = {k: max((i for i in range(many) if rows[i]["o"] == k), key=lambda i: (rows[i]["n"], i), default=None) for k in ("W", "L")}      # (of two as long, the later)
+    shown = f" (the {ROWS} longest of {many})"
+    keep = set(range(many)) if many <= ROWS else set(sorted(range(many), key=lambda i: (-rows[i]["n"], -i))[:ROWS])       # the longest, still in the order they came
+    for k, i in best.items():                   # (a side that wins twelve in a row now and then has lost two in a row as well: the sentence says it, so it's drawn)
+        if i is not None and i not in keep:
+            keep.add(i)
+            shown = f" (the {ROWS} longest of {many}, and the longest run of {WORDS[k][1]})"
+    best = {k: None if i is None else rows[i] for k, i in best.items()}
+    rows = [rows[i] for i in sorted(keep)]
     say = [f"The longest run of {WORDS[k][1]} is {r['n']}, " + (f"ended by {r['by']['opp']}" if k == "W" and r["by"] and r["by"]["o"] == "L" else f"ended against {r['by']['opp']}" if r["by"] else "and it's still going") + "." for k, r in best.items() if r]
     top = max(rows, key=lambda r: r["n"])
     return dict(rows=rows, of=many, tell=" ".join(say), **SG.lines(
-        f"Every run of two or more wins, or two or more defeats, {team} have had in {where}" + (f" (the {ROWS} longest of {many})" if many > ROWS else "") + ", in order: a link for each match, and the broken one at the end is the match that stopped it, with who did it.",
+        f"Every run of two or more wins, or two or more defeats, {team} have had in {where}" + (shown if many > ROWS else "") + ", in order: a link for each match, and the broken one at the end is the match that stopped it, with who did it.",
         f"{top['n']} {WORDS[top['o']][1]} in a row", "What breaks a bad run, and who ends a good one.", best_label="The longest"))
 
 
@@ -187,7 +193,7 @@ def _steps(career, ticked, ids, team, where) -> dict | None:
     rows = [dict(position=int(r.position), share=float(r.share), usual=float(r.usual), innings=int(r.innings),
                  says=("–" if not np.isfinite(r.average) else f"avg {r.average:.0f}") if one else ("–" if not np.isfinite(r.index) else f"{r.index:.0f}% of usual")) for r in d.itertuples()]
     groups = [dict(name=n, start=a, end=b, share=float(d.share[d.position.between(a, b)].sum()), usual=float(d.usual[d.position.between(a, b)].sum())) for n, a, b in GROUPS]
-    gap = d.assign(g=d.share - d.usual).sort_values("g")
+    gap = d.assign(g=d.share - d.usual).sort_values("g", kind="stable")
     hi, lo = gap.iloc[-1], gap.iloc[0]
     tell = f"More than most sides from no. {int(hi.position)} ({hi.share:.0f}% of the runs, usually {hi.usual:.0f}%); less from no. {int(lo.position)} ({lo.share:.0f}%, usually {lo.usual:.0f}%)."
     top = max(groups, key=lambda g: g["share"])

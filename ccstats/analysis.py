@@ -264,7 +264,7 @@ def bunnies(career, ids, player: str) -> pd.DataFrame:
     """Batters this bowler has dismissed, most often first, with their batting position."""
     b = got_out(career, player, ids)
     g = Grouped(b, "player")
-    return pd.DataFrame(dict(player=g.keys, dismissals=g.size(), usual_position=g.median("position"))).sort_values("dismissals", ascending=False).reset_index(drop=True)
+    return pd.DataFrame(dict(player=g.keys, dismissals=g.size(), usual_position=g.median("position"))).sort_values("dismissals", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def wicket_quality(career, ids, player: str) -> dict:
@@ -373,7 +373,7 @@ def _collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.D
     out = []
     for _, r in inn.iterrows():
         try:
-            f = fow.get_group((r.match_id, r.innings_no)).sort_values("wicket")
+            f = fow.get_group((r.match_id, r.innings_no)).sort_values("wicket", kind="stable")
         except KeyError:
             continue
         scores = [0] + list(f.score)  # score when each wicket fell, with the start of the innings
@@ -435,7 +435,7 @@ def keepers(career, ids, team: str | None = None) -> pd.DataFrame:
     if team:
         f = f[f.team == team]
     return (f.groupby(["player", "team"]).size().rename("stumpings").reset_index()
-            .sort_values("stumpings", ascending=False).reset_index(drop=True))
+            .sort_values("stumpings", ascending=False, kind="stable").reset_index(drop=True))
 
 
 def position_record(career, ids, player: str) -> pd.DataFrame:

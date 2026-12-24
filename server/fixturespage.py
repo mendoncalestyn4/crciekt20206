@@ -141,7 +141,7 @@ def _preview_link(career, team: str, opp: str, fmt_: str, venue: str) -> dict:
         here = m[m.format == fmt_]
         any_f = here[(here.home == team) | (here.away == team)]
         any_f = any_f if len(any_f) else here
-        return any_f.sort_values("date").section.iloc[-1] if len(any_f) else ""
+        return any_f.sort_values("date", kind="stable").section.iloc[-1] if len(any_f) else ""
     section = SN.international_sections(career).get(fmt_, "") if fmt_ in FX.INTL else KEEP.on_career(career, ("latest_section", team, fmt_), own)
     return dict(section=section, mine=team, opp=opp, where={"home": "Home", "away": "Away"}.get(venue, "Neutral"))
 
@@ -345,7 +345,7 @@ def _preview_any(career, team, mine_rows, ctx) -> dict | None:
         return None
     formats = ctx["formats"]
     defaults = {}
-    last_ = m[((m.home == team) | (m.away == team)) & m.format.isin(formats)].sort_values("date")
+    last_ = m[((m.home == team) | (m.away == team)) & m.format.isin(formats)].sort_values("date", kind="stable")
     latest = last_.format.iloc[-1] if len(last_) else formats[0]
     for o in opts:
         their = todo[todo.opponent == o] if todo is not None and len(todo) else None

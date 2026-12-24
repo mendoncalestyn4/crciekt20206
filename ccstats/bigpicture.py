@@ -159,7 +159,7 @@ def rain_games(career, ids, mine: list[str]) -> dict:
             yours[t] = dict(W=int((x.winner == t).sum()), L=int(((x.winner != t) & (x.winner != "")).sum()),
                             NR=int((x.winner == "").sum()))
     rows = [dict(date=f"{x.date:%d %b %Y}", match=f"{x.home} v {x.away}", result=x.result, match_id=x.match_id)
-            for x in r.sort_values("date", ascending=False).itertuples()]
+            for x in r.sort_values("date", ascending=False, kind="stable").itertuples()]
     return dict(games=len(r), decided=len(won), rule=int(rule.sum()), first=first, second=len(won) - first,
                 no_result=int((r.result_type == "no result").sum()), yours=yours, rows=rows, share=len(r) / len(m) * 100)
 
@@ -211,7 +211,7 @@ def plan_record(career, section: str, teams: list[str], fit_for=None, last: int 
     nothing to judge."""
     from .matchplan import plan_review
     m = career.matches
-    mine = m[(m.section == section) & (m.home.isin(teams) | m.away.isin(teams))].sort_values("date").tail(last)
+    mine = m[(m.section == section) & (m.home.isin(teams) | m.away.isin(teams))].sort_values("date", kind="stable").tail(last)
     tot = dict(calls=0, hits=0, toss=0, toss_hits=0, score=0, score_hits=0, games=0)
     for r in mine.itertuples():
         team = r.home if r.home in teams else r.away

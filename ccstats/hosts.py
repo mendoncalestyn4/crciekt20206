@@ -51,7 +51,7 @@ def hostable(career) -> pd.DataFrame:
         teams = pd.concat([g.home, g.away]).value_counts()
         rows.append(dict(competition=comp, season=str(season), year=int(g.date.min().year), start=g.date.min(),
                          end=g.date.max(), games=len(g), teams=list(teams.index)))
-    return pd.DataFrame(rows, columns=cols).sort_values("start", ascending=False).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=cols).sort_values("start", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def edition_of(career, competition: str, season: str) -> dict | None:
@@ -142,4 +142,4 @@ def host_record(career) -> pd.DataFrame:
             rows.append(dict(competition=comp, season=str(season), year=int(g.date.min().year), host=h,
                              games=len(mine), won=int((mine.winner == h).sum()),
                              lost=int(((mine.winner != h) & (mine.winner != "")).sum()), finish=finish))
-    return pd.DataFrame(rows, columns=cols).sort_values("year", ascending=False).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=cols).sort_values("year", ascending=False, kind="stable").reset_index(drop=True)

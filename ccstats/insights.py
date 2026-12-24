@@ -62,7 +62,7 @@ def home_advantage(career) -> pd.DataFrame:
         rows.append(dict(section=sec, matches=len(g), home_wins=home, away_wins=away, other=len(g) - home - away,
                          home_pct=home / len(g) * 100, away_pct=away / len(g) * 100))
     return pd.DataFrame(rows, columns=["section", "matches", "home_wins", "away_wins", "other", "home_pct", "away_pct"]) \
-        .sort_values("matches", ascending=False)
+        .sort_values("matches", ascending=False, kind="stable")
 
 
 def season_row(career, g: pd.DataFrame) -> dict:
@@ -86,7 +86,7 @@ def by_season(career, section: str) -> pd.DataFrame:
     m = career.matches[career.matches.section == section]
     rows = [dict(season=season, **season_row(career, g)) for season, g in m.groupby("season")]
     return pd.DataFrame(rows, columns=["season", "matches", "runs_per_wicket", "run_rate", "sixes_per_match", "boundary_pct",
-                                       "first_innings_avg", "bat_first_win_pct"]).sort_values("season")
+                                       "first_innings_avg", "bat_first_win_pct"]).sort_values("season", kind="stable")
 
 
 def breakouts(career, section: str, season: str, min_innings: int = 5) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -119,7 +119,7 @@ def breakouts(career, section: str, season: str, min_innings: int = 5) -> tuple[
         out["jump"] = out.now - out.before
         out["fade"] = ARC.CLEAR * one[label] * np.sqrt(1 / out.now_innings + 1 / out.before_innings)
         out["teams"] = now.teams[both]
-        return out.sort_values("jump", ascending=False).reset_index().rename(columns={"index": "player"})
+        return out.sort_values("jump", ascending=False, kind="stable").reset_index().rename(columns={"index": "player"})
 
     return compare(now_b, before_b, "runs_above_average", "bat"), compare(now_w, before_w, "runs_saved", "bowl")
 

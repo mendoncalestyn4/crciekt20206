@@ -14,7 +14,7 @@ from .bygroup import of_match
 
 
 def _score_text(career, mid: str, team: str) -> str:
-    inn = of_match(career, "innings", mid, team=team).sort_values("innings_no")
+    inn = of_match(career, "innings", mid, team=team).sort_values("innings_no", kind="stable")
     parts = [f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}{'d' if r.declared else ''}" for r in inn.itertuples()]
     return " & ".join(parts) or "–"
 
@@ -66,17 +66,17 @@ def _meetings(career, ids, mine: str, opp: str) -> dict:
         w["economy"] = w.runs / w.balls.replace(0, np.nan) * 6
         players = set(bat[bat.team == team].player)
         potm = games[games.player_of_match.isin(players)].player_of_match.value_counts()
-        key[team] = dict(runs=b.sort_values("runs", ascending=False).head(3),
+        key[team] = dict(runs=b.sort_values("runs", ascending=False, kind="stable").head(3),
                          wickets=w[w.wickets > 0].sort_values(["wickets", "economy"], ascending=[False, True]).head(3),
                          potm=potm.head(3), current=recent_xi(career, ids, team))
     cards = []
     for r in games[::-1].itertuples():
         side = {}
         for team in (r.home, r.away):
-            b = bat[(bat.match_id == r.match_id) & (bat.team == team)].sort_values("runs", ascending=False)
+            b = bat[(bat.match_id == r.match_id) & (bat.team == team)].sort_values("runs", ascending=False, kind="stable")
             w = bowl[(bowl.match_id == r.match_id) & (bowl.team == team)]
             w = w.groupby("player")[["wickets", "runs"]].sum().assign(k=lambda x: x.wickets * 1000 - x.runs) \
-                .sort_values("k", ascending=False)
+                .sort_values("k", ascending=False, kind="stable")
             side[team] = dict(score=_score_text(career, r.match_id, team),
                               top_bat=(f"{b.player.iloc[0]} {b.runs.iloc[0]}{'' if b.out.iloc[0] else '*'}" if len(b) else "–"),
                               top_bowl=(f"{w.index[0]} {int(w.wickets.iloc[0])}/{int(w.runs.iloc[0])}" if len(w) else "–"))
@@ -98,7 +98,7 @@ def story(career, r) -> str:
     bat = of_match(career, "batting", r.match_id, did_bat=True, team=r.winner)
     bowl = of_match(career, "bowling", r.match_id, team=r.winner)
     from .points import by_match
-    best_b = bat.sort_values("runs", ascending=False).head(1)
+    best_b = bat.sort_values("runs", ascending=False, kind="stable").head(1)
     w = bowl.groupby("player")[["wickets", "runs"]].sum().sort_values(["wickets", "runs"], ascending=[False, True]).head(1)
     pts = by_match(career, [r.match_id]).set_index(["team", "player"])           # (which of the two did more: points.py)
     bat_pts = float(pts.bat.get((r.winner, best_b.player.iloc[0]), 0)) if len(best_b) else 0
@@ -199,7 +199,7 @@ def key_wicket(career, ids, team: str, min_innings: int = 5) -> pd.DataFrame:
     d = pd.DataFrame(rows, columns=["player", "innings", "good", "win_good", "win_bad"])
     d["gap"] = d.win_good - d.win_bad
     d.attrs.update(bar=bar, multi=multi)
-    return d.dropna(subset=["gap"]).sort_values("gap", ascending=False).reset_index(drop=True)
+    return d.dropna(subset=["gap"]).sort_values("gap", ascending=False, kind="stable").reset_index(drop=True)
 
 
 WEAK_UPTO = 6   # a weak spot is one of the 1st to 6th wickets: the batting, never the tail (the owner, 15 December)
@@ -233,7 +233,7 @@ def attack_to_target(career, ids, team: str, min_balls: int = 60) -> pd.DataFram
     t["economy"] = t.runs / t.balls * 6
     t["average"] = t.runs / t.wickets.replace(0, np.nan)
     key = "average" if kind == "multi" else "economy"
-    t = t.sort_values(key, ascending=False, na_position="first").reset_index()
+    t = t.sort_values(key, ascending=False, na_position="first", kind="stable").reset_index()
     t.attrs.update(economy=econ0, average=avg0, key=key)
     return t
 
@@ -246,8 +246,8 @@ def batting_strip(career, ids, team: str, top: int = 7) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids)]
     secs = list(m.section.unique())
     bat, _, _, base = player_tables(career, Scope(sections=secs), by_team=True)
-    mine = only(career, secs, "bat", bat[bat.team == team].sort_values("runs", ascending=False)).head(top)
-    return batting_styles(mine, base).sort_values("runs", ascending=False).reset_index(drop=True) if len(mine) else mine
+    mine = only(career, secs, "bat", bat[bat.team == team].sort_values("runs", ascending=False, kind="stable")).head(top)
+    return batting_styles(mine, base).sort_values("runs", ascending=False, kind="stable").reset_index(drop=True) if len(mine) else mine
 
 
 def chase_extremes(career, ids, team: str) -> dict:
@@ -264,12 +264,12 @@ def chase_extremes(career, ids, team: str) -> dict:
         if len(chase):
             c = inn[inn.match_id.isin(chase.match_id) & (inn.team == team) & (inn.innings_no == 2)]
             if len(c):
-                r = c.sort_values("runs", ascending=False).iloc[0]
+                r = c.sort_values("runs", ascending=False, kind="stable").iloc[0]
                 best_chase = (int(r.runs), int(r.wickets), r.match_id, r.opposition)
         if len(defend):
             d = inn[inn.match_id.isin(defend.match_id) & (inn.team == team) & (inn.innings_no == 1)]
             if len(d):
-                r = d.sort_values("runs").iloc[0]
+                r = d.sort_values("runs", kind="stable").iloc[0]
                 low_defend = (int(r.runs), int(r.wickets), r.match_id, r.opposition, bool(r.all_out))
     return dict(first=TP.record(t[t.batted_first]), second=TP.record(t[~t.batted_first]), multi=multi,
                 best_chase=best_chase, low_defend=low_defend)
@@ -302,7 +302,7 @@ def trend(career, ids, team: str, last: int = 5) -> dict:
                elo_now=np.nan, elo_then=np.nan, elo_rank=None, teams=0)
     if m.section.nunique() == 1 and len(t):
         table, hist = team_elo(career, m.section.iloc[0])
-        h = hist[hist.team == team].sort_values("date")
+        h = hist[hist.team == team].sort_values("date", kind="stable")
         if len(h):
             out["elo_now"] = float(h.after.iloc[-1])
             out["elo_then"] = float(h.after.iloc[-last - 1]) if len(h) > last else float(h.before.iloc[0])
@@ -358,7 +358,7 @@ def game_plan(career, ids, mine: str, opp: str) -> list[str]:
     ws = weak_spot(career, ids, opp)
     ws = ws[ws.stands >= 3]
     if len(ws):
-        r = ws.sort_values("vs").iloc[0]
+        r = ws.sort_values("vs", kind="stable").iloc[0]
         if r.vs <= -20:
             n = int(r.wicket)
             lines.append(f"**Their weak spot: the {ordinal(n)} wicket.** "

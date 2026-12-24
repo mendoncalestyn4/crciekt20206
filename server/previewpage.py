@@ -66,7 +66,7 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
     def place_of(team, fmt_):
         if fmt_ in FMT_SECTION and FMT_SECTION[fmt_] in intl:
             return INTL, FMT_SECTION[fmt_]
-        x = m[(m.format == fmt_) & ((m.home == team) | (m.away == team))].sort_values("date")
+        x = m[(m.format == fmt_) & ((m.home == team) | (m.away == team))].sort_values("date", kind="stable")
         return (x.section.iloc[-1] if len(x) else None), None
 
     pick, fmt_pick, mine, opp = q.get("section", ""), q.get("format", ""), q.get("mine", ""), q.get("opp", "")
@@ -86,7 +86,7 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
         elif not asked and (last_pick in intl or last_pick in choices):   # no next match: the competition you last picked anywhere
             pick, fmt_pick = (INTL, last_pick) if last_pick in intl else (last_pick, "")
         elif asked or mine_order:
-            last_ = m[m.home.isin(asked or mine_order) | m.away.isin(asked or mine_order)].sort_values("date")
+            last_ = m[m.home.isin(asked or mine_order) | m.away.isin(asked or mine_order)].sort_values("date", kind="stable")
             if len(last_):
                 r_ = last_.iloc[-1]
                 me_ = r_.home if r_.home in (asked or mine_order) else r_.away
@@ -107,7 +107,7 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
     if pick == INTL:
         formats = intl + ["All"]
         if fmt_pick not in formats:
-            mg = group[group.home.isin(mine_order) | group.away.isin(mine_order)].sort_values("date")
+            mg = group[group.home.isin(mine_order) | group.away.isin(mine_order)].sort_values("date", kind="stable")
             fmt_pick = mg.section.iloc[-1] if len(mg) else intl[0]
         sections = intl if fmt_pick == "All" else [fmt_pick]
     else:
@@ -140,7 +140,7 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
         if sched_opps and sched_opps[0] in opp_opts:
             opp = sched_opps[0]
         else:
-            met_ = here[(here.home == mine) | (here.away == mine)].sort_values("date")
+            met_ = here[(here.home == mine) | (here.away == mine)].sort_values("date", kind="stable")
             last_opp = (met_.away.iloc[-1] if met_.home.iloc[-1] == mine else met_.home.iloc[-1]) if len(met_) else None
             opp = last_opp if last_opp in opp_opts else opp_opts[0]
 
@@ -532,7 +532,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
             these, batters = tuple(ids), list(d.player)
             lucks = [R9.duel_mark(career, pool, x.player, x.bowler, these, batters) for x in d.itertuples()]
             t = table(["Bowler", "Batter", "Out", "Usual", "Innings met", "Runs (balls) in those innings"],
-                      [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{x.runs_when_out} ({x.balls_when_out})"]
+                      [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{num(x.runs_when_out)} ({num(x.balls_when_out)})"]
                        for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])
             t["luck"] = [dict(state=k["state"], tip=k["tip"]) for k in lucks]
             t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {_n(d.dismissals.iloc[0], 'time')} v {d.player.iloc[0]}.")
@@ -883,7 +883,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         n = pv["how_out_n"]
         return dict(rows=[dict(label=say(h), value=float(v), n=int(n[h])) for h, v in how.items()], outs=int(n.sum()),
                     is_="How their batters got out here, as a share of all their dismissals (run-outs included).",
-                    best_label="Most often", best=f"{say(how.index[0]).lower()}, {how.iloc[0]:.0f}% ({int(n[how.index[0]])})",
+                    best_label="Most often", best=f"{say(how.index[0]).lower()}, {how.iloc[0]:.0f}% ({num(n[how.index[0]])})",
                     shows=f"{how.iloc[0]:.0f}% of their dismissals are {say(how.index[0]).lower()}"
                           + (f" and {how.iloc[1]:.0f}% {say(how.index[1]).lower()}" if len(how) > 1 else "") + ".",
                     for_="How to get them out: a high bowled or lbw share means attacking the stumps works; a high caught "
@@ -897,7 +897,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         out_ = dict(rows=[dict(label=g, value=s, note=counted(r, "run"), runs=int(r)) for g, s, r in zip(dep.group, dep.share, dep.runs)],
                     shows="", for_="")
         if len(dep):
-            d0 = dep.sort_values("share", ascending=False).iloc[0]
+            d0 = dep.sort_values("share", ascending=False, kind="stable").iloc[0]
             out_["shows"] = f"{d0.share:.0f}% of their runs come from the {d0.group.lower()} ({counted(d0.runs, 'run')})."
             out_.update(is_="Their runs here by where they bat, as a share of all their runs.", best_label="Most runs from",
                         best=f"the {d0.group.lower()}, {d0.share:.0f}% ({counted(d0.runs, 'run')})")

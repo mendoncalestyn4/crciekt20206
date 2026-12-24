@@ -244,7 +244,7 @@ def _top(career, goal: dict, tracked=None) -> dict:
     where = f"{ordinal(pos)} of {size}" + (f" in {lead}" if group else "") if pos else ""
     if n == 0:   # reach the knockouts
         if len(ko):
-            return _r(1, f"Through to the knockouts ({ko.sort_values('date').stage.iloc[0] or 'knockout'}).", "achieved")
+            return _r(1, f"Through to the knockouts ({ko.sort_values('date', kind='stable').stage.iloc[0] or 'knockout'}).", "achieved")
         if st == "complete" or (len(here[here.knockout.astype(bool)]) and T.league_finished(league)):
             return _r(0, f"Didn't reach the knockouts{' (' + where + ')' if where else ''}.", "missed")
         if not pos:
@@ -462,7 +462,7 @@ def _topscorer(career, goal: dict, tracked=None) -> dict:
         return _r(0, "Not started yet.", "to come")
     t = career.batting if what == "runs" else career.bowling
     col = "runs" if what == "runs" else "wickets"
-    tot = t[t.match_id.isin(here.match_id)].groupby("player")[col].sum().sort_values(ascending=False)
+    tot = t[t.match_id.isin(here.match_id)].groupby("player")[col].sum().sort_values(ascending=False, kind="stable")
     unit = "runs" if what == "runs" else "wickets"
     if tot.empty or tot.iloc[0] <= 0:
         return _r(0, f"No {unit} yet.", "to come")
@@ -590,7 +590,7 @@ def choices(career, team: str) -> dict:
     fmts = [f for f in ("Test", "ODI", "T20I", "First-class", "List A", "T20", "The Hundred") if (mine.format == f).any()]
     opps = sorted((set(mine.home) | set(mine.away)) - {team})
     b = career.batting[career.batting.team == team]
-    order = b.groupby("player").match_id.nunique().sort_values(ascending=False)
+    order = b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable")
     return dict(sections=secs, leagues=leagues, seasons=by_sec, years=[dict(v=str(y), label=april_label(y)) for y in years],
                 formats=fmts, opponents=opps, players=list(order.index))
 

@@ -44,17 +44,20 @@ def picks(career, teams: list[str]) -> dict:
     return out
 
 
+def ways(secs: list[str]) -> list[str]:
+    """The ways of picking formats that are asked for: the first three by themselves, two together, all of them."""
+    return list(dict.fromkeys(w for w in [*secs[:3], "|".join(secs[1:3] or secs), "|".join(secs)] if w))
+
+
 def addresses(career, teams: list[str]) -> list[str]:
     """Every page and tab: on one competition, on two together, and on everything the team plays ("Overall")."""
     from server import analyticspage, comppage, fixturespage, insightspage, leaderspage, plannerpage, previewpage, seasonpage, storiespage, teampage
     out: list[str] = []
     for t, x in picks(career, teams).items():
         secs = x["sections"]
-        ways = [*secs[:3], "|".join(secs[1:3] or secs), "|".join(secs)]
-        ways = list(dict.fromkeys(w for w in ways if w))
         out += [_a("/api/myteam", team=t), _a("/api/inbox"), _a("/api/players"), _a("/api/scouting", team=t)]
         out += [_a("/api/myteam", team=t, section=s) for s in secs[:3]]
-        for w in ways:
+        for w in ways(secs):
             out += [_a("/api/team", team=t, section=w, season="", venue="", tab=tab) for tab in teampage.TABS]
             out += [_a("/api/xray", team=t, section=w), _a("/api/records", section=w, team=t), _a("/api/rivalries", section=w), _a("/api/seriesmarks", section=w, team=t),
                     _a("/api/teamleaders", section=w, teams=t), _a("/api/matches", section=w, team=t), _a("/api/matches/best", section=w, team=t)]

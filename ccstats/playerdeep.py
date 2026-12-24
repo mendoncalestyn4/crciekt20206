@@ -413,7 +413,7 @@ def team_achievements(career, team: str, ids=None) -> pd.DataFrame:
         if (r.section, str(r.season)) not in held:
             continue
         rows.append(dict(badge="Champions", detail=f"{r.section} {r.season}", date=r.date))
-    return pd.DataFrame(rows, columns=["badge", "detail", "date"]).sort_values("date", ascending=False).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=["badge", "detail", "date"]).sort_values("date", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -431,7 +431,7 @@ def batter_v_bowler(career, batter: str, bowler: str, ids=None) -> dict:
     met = bat.merge(bowl[["match_id", "innings_no", "team", "wickets", "runs"]].rename(
         columns={"team": "bowl_team", "wickets": "bowl_wkts", "runs": "bowl_runs"}), on=["match_id", "innings_no"])
     met = met[met.bowl_team != met.team]
-    met = met.merge(career.matches[["match_id", "date", "section"]], on="match_id").sort_values("date")
+    met = met.merge(career.matches[["match_id", "date", "section"]], on="match_id").sort_values("date", kind="stable")
     got = met[met.out & (met.bowler == bowler)]
     return dict(innings=met, dismissals=len(got), meetings=len(met),
                 runs=int(met.runs.sum()), runs_when_out=int(got.runs.sum()))

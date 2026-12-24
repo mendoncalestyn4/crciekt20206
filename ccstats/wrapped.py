@@ -116,7 +116,7 @@ def career_wrapped(career, team: str, section="", ratings_for=None) -> dict:
         key = (w - l, w)
         if top is None or key > top[0]:
             top = (key, dict(against=opp, score=f"{w}–{l}", format=str(g.format.iloc[0]), date=_date(g.date.min()),
-                             id=str(g.sort_values("date").match_id.iloc[0])))
+                             id=str(g.sort_values("date", kind="stable").match_id.iloc[0])))
     out["best_series"] = top[1] if top else None
     # records set: the record books' top places (each competition's own) that the team or one of its players holds now
     from .records import records

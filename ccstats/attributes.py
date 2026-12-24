@@ -373,11 +373,11 @@ def best_of(t: pd.DataFrame) -> dict | None:
         return dict(position=int(r.position), innings=int(r.innings), runs=int(r.runs), average=float(r.average)
                     if pd.notna(r.average) else None, all_average=float(r.all_average), edge=float(r.edge),
                     small=bool(r.innings < SMALL))
-    out = one(ok.sort_values("edge", ascending=False).iloc[0])
+    out = one(ok.sort_values("edge", ascending=False, kind="stable").iloc[0])
     # best on a few innings: say too where they're best over a longer run (5 innings or more), if somewhere else
     long = ok[ok.innings >= SMALL]
-    out["proven"] = (one(long.sort_values("edge", ascending=False).iloc[0])
-                     if out["small"] and len(long) and long.sort_values("edge", ascending=False).iloc[0].position != out["position"]
+    out["proven"] = (one(long.sort_values("edge", ascending=False, kind="stable").iloc[0])
+                     if out["small"] and len(long) and long.sort_values("edge", ascending=False, kind="stable").iloc[0].position != out["position"]
                      else None)
     return out
 

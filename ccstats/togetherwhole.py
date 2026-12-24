@@ -115,7 +115,7 @@ def by_year(career, sections) -> pd.DataFrame:
         f = f[f.outcome.isin(["won", "lost"])]
         r["bat_first_win_pct"] = (f.outcome == "won").mean() * 100 if len(f) else np.nan
         rows.append(r)
-    return pd.DataFrame(rows, columns=["season", "matches", *INDEXED, "bat_first_win_pct"]).sort_values("season").reset_index(drop=True)
+    return pd.DataFrame(rows, columns=["season", "matches", *INDEXED, "bat_first_win_pct"]).sort_values("season", kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- every player, year by year
@@ -166,7 +166,7 @@ def breakouts(career, sections, year: str, min_innings: int = 5) -> tuple[pd.Dat
                                     teams=("teams", lambda t: " / ".join(sorted({p for v in t for p in str(v).split(" / ")}))))
         g["now"], g["before"], g["fade"] = g.v / g.now_innings, g.e / g.now_innings, ARC.CLEAR * np.sqrt(g.f) / g.now_innings
         g["jump"] = g.now - g.before
-        g["section"] = j.sort_values("n", ascending=False).drop_duplicates("player").set_index("player").section
+        g["section"] = j.sort_values("n", ascending=False, kind="stable").drop_duplicates("player").set_index("player").section
         g = g[(g.now_innings >= min_innings) & (g.before_innings >= min_innings)]
         out.append(g.reset_index().sort_values(["jump", "player"], ascending=[False, True])[["player", "now_innings", "now", "before_innings", "before", "jump", "teams", "fade", "section"]].reset_index(drop=True))
     return out[0], out[1]

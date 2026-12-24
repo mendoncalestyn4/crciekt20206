@@ -422,7 +422,7 @@ def _last_side(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids)]
     pos = {mid: i for i, mid in enumerate(by_played(career, m).match_id)}
     b = career.batting[career.batting.match_id.isin(ids)][["match_id", "team", "player"]].drop_duplicates()
-    b = b.assign(at=b.match_id.map(pos), where=b.match_id.map(m.set_index("match_id").section)).sort_values("at")
+    b = b.assign(at=b.match_id.map(pos), where=b.match_id.map(m.set_index("match_id").section)).sort_values("at", kind="stable")
     return b.groupby("player")[["team", "where"]].last().rename(columns={"team": "side"})
 
 
@@ -771,8 +771,8 @@ def shortlist(career, team: str, target: str, per_role: int = 5) -> dict:
         c = pool[pool.role.isin(roles) & (pool.keeper if keepers else True)]
         o = own[own.role.isin(roles) & (own.keeper if keepers else True)]
         c = c[[_enough(r, job) for r in c.itertuples()]] if len(c) else c
-        c = c.assign(_score=index(c, job, kind)).sort_values("_score", ascending=False).head(per_role)
-        o = o.assign(_score=index(o, job, kind)).sort_values("_score", ascending=False)
+        c = c.assign(_score=index(c, job, kind)).sort_values("_score", ascending=False, kind="stable").head(per_role)
+        o = o.assign(_score=index(o, job, kind)).sort_values("_score", ascending=False, kind="stable")
         scored = o[o._score.notna()]
         weakest = scored.iloc[-1] if len(scored) else None
         picks = []

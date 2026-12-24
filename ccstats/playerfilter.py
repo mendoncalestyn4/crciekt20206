@@ -106,7 +106,7 @@ def record(career, player: str, ids) -> dict:
 
     def split(by) -> list[dict]:
         rows = []
-        for k in dict.fromkeys(by(i) for i in m.sort_values("date").index):
+        for k in dict.fromkeys(by(i) for i in m.sort_values("date", kind="stable").index):
             mids = [i for i in m.index if by(i) == k]
             rows.append(dict(what=k, matches=len(mids), batting=_bat(b[b.match_id.isin(mids)]),
                              bowling=_bowl(w[w.match_id.isin(mids)])))
@@ -115,11 +115,11 @@ def record(career, player: str, ids) -> dict:
     out["series"] = [dict(r, what=labels.get(r["what"], r["what"])) for r in split(lambda i: key[i])]
     out["opponents"] = split(lambda i: opp.get(i, ""))
     games = []
-    for mid, r in m.sort_values("date").iterrows():
+    for mid, r in m.sort_values("date", kind="stable").iterrows():
         bb, ww = b[b.match_id == mid], w[(w.match_id == mid) & (w.balls > 0)]
-        bats = [f"{int(x.runs)}{'' if x.out else '*'} ({int(x.balls)})" for x in bb[bb.did_bat].sort_values("innings_no").itertuples()]
+        bats = [f"{int(x.runs)}{'' if x.out else '*'} ({int(x.balls)})" for x in bb[bb.did_bat].sort_values("innings_no", kind="stable").itertuples()]
         bowls = [f"{int(x.wickets)}/{int(x.runs)} ({x.balls // 6}.{x.balls % 6})" if x.balls % 6 else
-                 f"{int(x.wickets)}/{int(x.runs)} ({x.balls // 6})" for x in ww.sort_values("innings_no").itertuples()]
+                 f"{int(x.wickets)}/{int(x.runs)} ({x.balls // 6})" for x in ww.sort_values("innings_no", kind="stable").itertuples()]
         games.append(dict(id=mid, date=r.date, opponent=opp.get(mid, ""), series=labels.get(key[mid], ""),
                           batting=" & ".join(bats) or "–", bowling=" & ".join(bowls) or "–", result=r.result))
     out["games"] = games

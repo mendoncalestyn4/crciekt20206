@@ -85,7 +85,7 @@ def journey(career, player: str) -> pd.DataFrame:
         rows.append(dict(first=min(days), last=max(days), team=team, section=comp, season=year,
                          matches=len(ids), runs=int(sum(made[i] for i in ids)), wickets=int(sum(took.get(i, 0) for i in ids))))
     return pd.DataFrame(rows, columns=["first", "last", "team", "section", "season", "matches", "runs", "wickets"]) \
-        .sort_values("first").reset_index(drop=True)
+        .sort_values("first", kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -124,9 +124,9 @@ def deadly_duos(career, ids) -> tuple[pd.DataFrame, pd.DataFrame]:
     f = career.fielding[career.fielding.match_id.isin(ids) & career.fielding.resolved]
     pairs = f[f.player != f.bowler]
     duo = (pairs.groupby(["player", "bowler", "team", "kind"]).size().rename("wickets").reset_index()
-           .sort_values("wickets", ascending=False).reset_index(drop=True))
+           .sort_values("wickets", ascending=False, kind="stable").reset_index(drop=True))
     cab = (f[(f.player == f.bowler) & (f.kind == "caught")].groupby(["bowler", "team"]).size().rename("wickets")
-           .reset_index().sort_values("wickets", ascending=False).reset_index(drop=True))
+           .reset_index().sort_values("wickets", ascending=False, kind="stable").reset_index(drop=True))
     return duo, cab
 
 
@@ -187,7 +187,7 @@ def rivalry_players(career, ids, a: str, b: str) -> tuple[pd.DataFrame, pd.DataF
     tb["average"] = np.where(tb.outs > 0, tb.runs / tb.outs.replace(0, np.nan), np.nan)
     tw = bowl.groupby(["player", "team"]).agg(wickets=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum")).reset_index()
     tw["average"] = np.where(tw.wickets > 0, tw.runs / tw.wickets.replace(0, np.nan), np.nan)
-    return (tb.sort_values("runs", ascending=False).reset_index(drop=True),
+    return (tb.sort_values("runs", ascending=False, kind="stable").reset_index(drop=True),
             tw[tw.wickets > 0].sort_values(["wickets", "runs"], ascending=[False, True]).reset_index(drop=True))
 
 
@@ -225,7 +225,7 @@ def _season_best(career, section: str) -> dict:
             for s in seasons[:-1]:
                 t = player_tables(career, Scope(sections=[section], seasons=[s]))[i]
                 if len(t):
-                    top = t.sort_values(what, ascending=False).iloc[0]
+                    top = t.sort_values(what, ascending=False, kind="stable").iloc[0]
                     hist.append((int(top[what]), top.player, s))
             out[what] = max(hist) if hist else (0, "", "")
         return out
@@ -272,7 +272,7 @@ def discipline(career, ids) -> pd.DataFrame:
     for c in ("extras", "wides", "no_balls", "byes", "leg_byes"):
         g[f"{c}_per_match"] = g[c] / g.matches
     g["extras_per_100_balls"] = np.where(g.balls > 0, g.extras / g.balls.replace(0, np.nan) * 100, np.nan)
-    return g.sort_values("extras_per_match").reset_index(drop=True)
+    return g.sort_values("extras_per_match", kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -317,7 +317,7 @@ def chasing(career, ids, min_innings: int = 2, who: str | None = None) -> pd.Dat
                         "not_out_in_wins": a.not_out_in_wins.astype(int).to_numpy(),
                         "lost_innings": a.lost_innings.astype(int).to_numpy(), "lost_average": avg(a.lost_runs, a.lost_outs)},
                        columns=cols)
-    return out.sort_values("runs", ascending=False).reset_index(drop=True)
+    return out.sort_values("runs", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -433,7 +433,7 @@ def opponent_preview(career, ids, opponent: str, recent: int = 5) -> dict:
     col = A.collapses(career, tm.match_id, opponent)
     inns_count = int((career.innings.match_id.isin(tm.match_id) & (career.innings.team == opponent)).sum())
     return dict(matches=tm, recent=tm.tail(recent), kind=kind,
-                batters=fb.sort_values("runs", ascending=False).reset_index(drop=True),
+                batters=fb.sort_values("runs", ascending=False, kind="stable").reset_index(drop=True),
                 bowlers=fw[fw.balls > 0].sort_values(["wickets", "economy"], ascending=[False, True]).reset_index(drop=True),
                 how_out=how, how_out_n=how_n, collapses=len(col), innings=inns_count,
                 depth=A.batting_depth(career, tm.match_id, opponent))
@@ -515,7 +515,7 @@ def _honours(career) -> pd.DataFrame:
     rows = [dict(got[i]) for i in range(len(groups)) if got[i] is not None]
     return pd.DataFrame(rows, columns=["section", "season", "champions", "champion_teams", "runners_up", "how", "top_runs",
                                        "top_wickets", "final_potm", "date", "hosts"]) \
-        .sort_values(["date"], ascending=False).reset_index(drop=True)
+        .sort_values(["date"], ascending=False, kind="stable").reset_index(drop=True)
 
 
 def _honour_row(career, g, event, season, latest, knockouts: bool, scope) -> dict | None:
@@ -526,7 +526,7 @@ def _honour_row(career, g, event, season, latest, knockouts: bool, scope) -> dic
     champ = runner = potm = ""
     how = ""
     teams: list[str] = []
-    final = g[g.stage == "Final"].sort_values("date")
+    final = g[g.stage == "Final"].sort_values("date", kind="stable")
     if len(final) == 1:
         f = final.iloc[0]
         champ = f.winner or f.tiebreak_winner
