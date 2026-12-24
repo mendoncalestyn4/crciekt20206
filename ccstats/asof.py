@@ -12,7 +12,8 @@ TABLES = ("innings", "batting", "bowling", "fielding", "fow")
 
 
 def before(career, day):
-    """The career with only the matches played before `day`, kept while the career is open."""
+    """The career with only the matches played before `day`: the last two asked for are held (24 December: each is a copy of every table, and looking back at 55 plans
+    held 55 of them, close to two gigabytes)."""
     from .keep import match_prints, on_career
     day = pd.Timestamp(day).normalize()
 

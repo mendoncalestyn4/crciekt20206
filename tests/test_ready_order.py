@@ -109,8 +109,23 @@ def test_a_helper_goes_back_to_the_competitions_it_already_has_the_sums_of():
     assert not len(q) and len(got) == len(set(got)), "nothing left behind, nothing twice"
 
 
+def test_each_kind_of_page_about_every_competition_together_is_shared_out_on_its_own():
+    """After a match each of these is done again, a minute's work: one helper did all of them at the very end while the others had nothing to do. The records of 39 competitions
+    are made of other sums than their stories, so each kind goes to a helper of its own, and no two of them to the same one while another waits."""
+    every = "|".join(f"Competition {i}" for i in range(12))
+    asks = lambda page: [("ask", f"/api/{page}?section={quote(every, safe='')}&tab={i}") for i in range(6)]   # noqa: E731
+    q = RP.Queue([asks("stories") + asks("insights") + asks("records")])
+    kind = lambda got: {s[1].split("?")[0] for s in got}   # noqa: E731
+    first = {w: kind(q.take(w)) for w in (1, 2, 3)}
+    assert all(len(x) == 1 for x in first.values()) and len(set.union(*first.values())) == 3, first
+    while len(q) > 9:
+        assert all(kind(q.take(w)) == first[w] for w in (1, 2, 3))
+    assert RP.scope_of(asks("stories")[0]).split("§")[0].split("|") == every.split("|"), "the competitions it is about are still told"
+
+
 def test_the_pages_of_every_competition_together_stay_with_one_helper():
-    """Their sums are a minute's work and hundreds of megabytes: made once, by one helper, as long as there's anything else to do; never by the server itself."""
+    """Of one kind of page: their sums are half a minute's work and hundreds of megabytes: made once, by one helper, as long as there's anything else to do; never by the
+    server itself."""
     every = "|".join(f"Competition {i}" for i in range(12))
     q = RP.Queue([_asks(every, 30) + _asks("Tests", 1), _asks("ODIs", 12)])
     assert RP.wide(q.take(1)[0]) and RP.scope_of(q.take(2)[0]) == "Tests"

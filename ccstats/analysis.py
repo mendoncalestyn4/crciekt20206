@@ -410,11 +410,14 @@ def team_strength(career, ids) -> dict[str, float]:
     pulled towards 50% as if each side had already won 2 and lost 2, so one win in one game doesn't make a side
     strong: 1 from 1 is 60%, 9 from 12 is 69%."""
     m = career.matches[career.matches.match_id.isin(ids)]
-    out = {}
-    for team in set(m.home) | set(m.away):
-        mine = m[(m.home == team) | (m.away == team)]
-        out[team] = float(((mine.winner == team).sum() + STRENGTH_PRIOR / 2) / (len(mine) + STRENGTH_PRIOR) * 100)
-    return out
+    played: dict = {}
+    won: dict = {}
+    for home, away, winner in zip(m.home.tolist(), m.away.tolist(), m.winner.tolist()):       # (counted in one go: 24 December, a table cut out for every side, for every page)
+        for team in dict.fromkeys((home, away)):
+            played[team] = played.get(team, 0) + 1
+            if winner == team:
+                won[team] = won.get(team, 0) + 1
+    return {team: (won.get(team, 0) + STRENGTH_PRIOR / 2) / (n + STRENGTH_PRIOR) * 100 for team, n in played.items()}
 
 
 def opposition_strength(inns: pd.DataFrame, strength: dict[str, float]) -> pd.Series:

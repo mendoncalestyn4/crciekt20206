@@ -324,3 +324,95 @@ def test_the_last_day_of_every_side_and_who_is_still_playing(season):
     assert SP.day_of(season, "Nowhere") == m.date.max()
     who = SP.playing(season, "ODIs", "England")
     assert isinstance(who, frozenset) and set(season.batting.player[season.batting.team == "England"]) <= who
+
+
+def test_the_badges_of_every_competition_are_those_of_all_its_matches_at_once(season):
+    """Each competition's badges are kept on their own and put together: the same rows, in the same order, as every match gone through at once; and a hundred on debut is what the
+    cards say: the first game for the side there, when the side had played three or more there before."""
+    from ccstats import playerdeep as PD
+    m = season.matches
+    every = PD.achievements(season)
+    pd.testing.assert_frame_equal(every, PD._achievements(season, m.match_id))
+    assert len(every) > 50 and every.badge.nunique() > 8
+    for ids in (m.match_id[m.section == "Tests"], set(m.match_id[m.section.isin(["Tests", "T20 Blast", "ODIs"])]), list(m.match_id)[::3]):
+        pd.testing.assert_frame_equal(PD.achievements(season, ids), PD._achievements(season, ids))
+    assert PD.achievements(season, []).empty and list(PD.achievements(season, []).columns) == list(every.columns)
+    day, sec = dict(zip(m.match_id, m.date)), dict(zip(m.match_id, m.section))
+    b = season.batting
+    games: dict = {}
+    for i, t in set(zip(b.match_id, b.team)):
+        games.setdefault((t, sec[i]), []).append(day[i])
+    seen: dict = {}
+    for t in (b, season.bowling):
+        for i, p, side in zip(t.match_id, t.player, t.team):
+            k = (p, side, sec[i])
+            seen[k] = min(seen.get(k, (day[i], i)), (day[i], i))
+    runs = {(r.match_id, r.player, r.team) for r in b[b.runs >= 100].itertuples()}
+    want = {(p, i) for (p, side, s), (d, i) in seen.items() if (i, p, side) in runs and sum(x < d for x in games[side, s]) >= 3}
+    got = every[every.badge == "Hundred on debut"]
+    assert set(zip(got.player, got.match_id)) == want
+
+
+def test_who_won_and_how_strong_each_side_is_counted_in_one_go(season):
+    from ccstats import analysis as A
+    from ccstats import players as PL
+    for ids in (season.matches.match_id, season.matches.match_id[season.matches.section == "ODIs"]):
+        m = season.matches[season.matches.match_id.isin(ids)]
+        out = PL._outcomes(season, ids)
+        assert type(out) is dict and len(out) == 2 * len(m)
+        d = season.batting[season.batting.match_id.isin(ids)][["match_id", "team"]].drop_duplicates()
+        assert [out[k] for k in zip(d.match_id, d.team)] == PL._result_of(season, d).tolist()
+        strong = A.team_strength(season, ids)
+        assert set(strong) == set(m.home) | set(m.away)
+        for team in list(strong)[:8]:
+            mine = m[(m.home == team) | (m.away == team)]
+            assert strong[team] == ((mine.winner == team).sum() + 2) / (len(mine) + 4) * 100
+
+
+def test_only_two_careers_of_past_days_are_held(season):
+    """Each is a copy of every table: looking back at 55 plans held 55 of them, close to two gigabytes (24 December)."""
+    from ccstats import asof
+    days = sorted(season.matches.date.dropna().unique())[20:80:10]
+    for d in days:
+        assert asof.before(season, d).matches.date.max() < pd.Timestamp(d)
+    held = [k for k in season._on_career if isinstance(k, tuple) and k and k[0] == "as_of"]
+    assert len(held) == KEEP.FEW["as_of"] == 2 and asof.before(season, days[-1]) is asof.before(season, days[-1])
+
+
+def test_a_look_back_at_a_plan_is_kept_until_something_it_rests_on_changes(tmp_path):
+    """The same as worked out afresh; not worked out again after a match in another kind of cricket (after every new match each of the last five plans in every competition was,
+    16 seconds of one page); worked out again after one in its own competition, or an earlier one anywhere (the eleven suggested that day goes by them all)."""
+    import longcareer as LC
+    from ccstats import matchplan as MP
+    cards = [(n, t.encode()) for n, t in LC.generate(seasons=1)]
+
+    def build(some):
+        c = Career.build("Plans", some)
+        c.count_fielding = False
+        return c
+    old = KEEP.DIR
+    KEEP.DIR = tmp_path / "kept"
+    KEEP.reset()
+    asked, real = [], MP._plan_review
+    try:
+        MP._plan_review = lambda c, i, t, f=None: asked.append(i) or real(c, i, t, f)
+        whole = build(cards)
+        m = whole.matches.sort_values(["date", "match_id"])
+        mine = m[m.section == "T20 Blast"].iloc[-2]                                                    # (its plan, and one match of the competition after it)
+        after = m[m.date > mine.date]
+        other, own, early = after[after.section == "Ranji Trophy"], after[after.section == "T20 Blast"], m[(m.date < mine.date) & (m.section == "Tests")]
+        plan = lambda c: MP.plan_review(c, mine.match_id, mine.home, C.aim_fits(c))   # noqa: E731
+        first = plan(whole)
+        assert first and first["points"] and asked == [mine.match_id]
+        assert first == real(whole, mine.match_id, mine.home, C.aim_fits(whole))
+        for gone, again in ((other, 0), (own, 1), (early, 1)):
+            assert len(gone), again
+            asked.clear()
+            KEEP.reset()
+            c = build([x for x in cards if x[0] != gone.iloc[-1].source])
+            got = plan(c)
+            assert len(asked) == again, (gone.iloc[-1].section, asked)
+            assert got == real(c, mine.match_id, mine.home, C.aim_fits(c))
+    finally:
+        MP._plan_review, KEEP.DIR = real, old
+        KEEP.reset()

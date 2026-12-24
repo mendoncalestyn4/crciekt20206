@@ -23,7 +23,7 @@ from . import playerdeep as PD
 from . import players as PL
 from . import teamdeep as TD
 from . import whatfor as WF
-from .bygroup import each
+from .bygroup import each, most_often
 from .competitions import brief, ordered
 from .stats import KIND, Scope, bars_for, player_tables
 
@@ -386,7 +386,7 @@ def runs_above_expected(career, ids, min_innings: int = 5) -> pd.DataFrame:
     d = pd.concat(each, ignore_index=True)
     if len(parts) > 1:
         inn = PL.innings(career, ids)
-        team, usually = inn.groupby("player").team.last(), inn.groupby("player").position.agg(lambda s: int(s.mode().iloc[0]))
+        team, usually = inn.groupby("player").team.last(), most_often(inn.player, inn.position)
         d = d.groupby("player")[["innings", "runs", "expected", "above", "worth"]].sum().reset_index()
         d["team"], d["usual_position"] = d.player.map(team), d.player.map(usually)
         d["per_innings"] = d.above / d.innings

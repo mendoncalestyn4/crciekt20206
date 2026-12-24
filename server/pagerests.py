@@ -25,13 +25,13 @@ CARRIED: dict[str, set[str]] = {
     "/api/hall": {"Inductions", "Player of the Match", "Batting duos", "All-round matches"},
     "/api/stories": {"Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", "Under pressure", "Quirks", "After a hundred", "Pairs", "Player of the Series",
                      "Fastest to", "Match impact", "Badges", "Batter v bowler", "Partnership breakers", "Series starters", "Settling in", "Early and late", "Debut classes"},
-    "/api/insights": {"Season by season", "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games", "Prediction record", "Next landmark",
+    "/api/insights": {"Season by season", "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games", "Next landmark",
                       "A side up close", "A player up close"},
     "/api/analytics": {"Runs above expected", "Fair averages", "What wins games", "Luck", "Match-winners", "Style maps", "Boom or bust", "Bat or bowl first?"},
     "/api/rankings": {"", "Players", "Rankings history", "Team ratings", "Teams by runs and wickets", "The great race"},
     **{page: {""} for page in ("/api/records", "/api/compare", "/api/teamleaders", "/api/rivalries", "/api/matches/best", "/api/competition")}}
-# the ones that weigh anything by the team ratings' chances (upsets and shocks, the excitement of a match, the races, the predictions)
-BY_CHANCES: set[tuple[str, str]] = {("/api/competition", ""), ("/api/records", ""), ("/api/matches/best", ""), ("/api/insights", "Prediction record")}
+# the ones that weigh anything by the team ratings' chances (upsets and shocks, the excitement of a match, the races)
+BY_CHANCES: set[tuple[str, str]] = {("/api/competition", ""), ("/api/records", ""), ("/api/matches/best", "")}
 # and the one that marks what's new (🆕: a record set in one of the ten matches played last)
 BY_LATEST: set[tuple[str, str]] = {("/api/records", "")}
 # {(page, tab): why it's worked out again after every match}
@@ -41,6 +41,7 @@ ALWAYS_AFRESH: dict[tuple[str, str], str] = {
     ("/api/insights", "Score to aim for"): "a competition with few matches is told from the others of its kind",
     ("/api/insights", "Chase calculator"): "the last innings most like it are looked for in every multi-day competition",
     ("/api/insights", "The captain's handbook"): "its rules are counted over every multi-day competition",
+    ("/api/insights", "Prediction record"): "your past plans go by what a score is worth, learnt from every game of that length",
     ("/api/insights", "Home advantage"): "every international format's home advantage stands beside the ones ticked",
     ("/api/insights", "Month by month"): "one side's season in every format it plays",
     ("/api/stories", "Upsets"): "it says how often the side rated higher has won in every competition of the kind",
@@ -84,17 +85,15 @@ def own_answer(name: tuple, secs: list[str]) -> bool:
 
 def of(career, address: str, shown: list[str] | None, own: str) -> str | None:
     """The fingerprint of all that a page rests on (None: it's always worked out again). `own`: that of your teams, schedule, goals and picks."""
-    from ccstats import local as L
     from ccstats.rankings import learnt_beside
-    from .playerpage import _section_prints
+    from .playerpage import _section_prints, rest_print
     secs, (page, q) = about(career, address, shown), _split(address)
     prints = _section_prints(career)
     if not secs or any(s not in prints for s in secs):
         return None
     this = (page, q.get("tab", ""))
     beside, latest = learnt_beside(career) if this in BY_CHANCES else {}, _latest(career, secs) if this in BY_LATEST else []
-    rest = KEEP.on_career(career, ("rests_on",), lambda: repr((KEEP.lessons_print(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))))
-    return hashlib.sha1(json.dumps([rest, own, [(s, prints[s], beside.get(s)) for s in secs], latest]).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([rest_print(career), own, [(s, prints[s], beside.get(s)) for s in secs], latest]).encode()).hexdigest()
 
 
 def _latest(career, secs: list[str]) -> list[str]:

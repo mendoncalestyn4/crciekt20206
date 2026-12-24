@@ -328,27 +328,31 @@ def picks(career, player: str, section: str = "", season: str = "") -> tuple[str
     return "|".join(secs), season
 
 
-def _section_prints(career) -> dict[str, str]:
-    """{competition: a fingerprint of everything a player's page takes from it}: every match there exactly as read (keep.match_prints) and what each of its
-    players is in a side for (it goes by the rest of their cricket too: ccstats/whatfor.py); and the same of the competitions its series are marked with (one
-    with few series is marked against the others of its kind: marks.marked_together)."""
+_section_prints = MK.section_prints          # {competition: a fingerprint of everything a page takes from it}
+
+
+def rest_print(career) -> str:
+    """The fingerprint of what every page rests on, whatever it's about: the matches the win chances are learnt from, your Data check choices, the names as they were
+    read and the tables' columns."""
+    from ccstats import local as L
+
     def make():
         import hashlib
-        jobs = WF.job_prints(career)
-        own = {s: (s, KEEP.set_print(career, ids), jobs.get(s, "")) for s, ids in career.matches.groupby("section").match_id}
-        return {s: hashlib.sha1(repr((s, [own[x] for x in g])).encode()).hexdigest() for g in MK.marked_together(career) for s in g}
-    return KEEP.on_career(career, ("section_prints",), make)
+        return hashlib.sha1(repr((KEEP.lessons_print(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))).encode()).hexdigest()
+    return KEEP.on_career(career, ("rests_on",), make)
 
 
 def rests_on(career, key: tuple) -> str:
     """The fingerprint of all that a player's page rests on (server/cache.py: a page is carried over from the career's last state when it's the same): the
-    competitions they have played in, in their agreed order, the matches the win chances are learnt from, and your Data check choices."""
-    import hashlib
-    from ccstats import local as L
-    prints = _section_prints(career)
-    secs = [s for s in _agreed(career) if s in _where(career)[key[1]][0]]
-    rest = KEEP.on_career(career, ("rests_on",), lambda: repr((KEEP.lessons_print(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))))
-    return hashlib.sha1(repr((rest, [(s, prints[s]) for s in secs])).encode()).hexdigest()
+    competitions they have played in, in their agreed order, and what every page rests on. (Worked out once for all who have played in the same ones: 24 December, asked for
+    every one of 4,200 players at each new match it took two seconds.)"""
+    known, place = KEEP.on_career(career, ("rests_of",), lambda: ({}, {s: i for i, s in enumerate(_agreed(career))}))
+    secs = tuple(sorted(_where(career)[key[1]][0], key=place.__getitem__))
+    if secs not in known:
+        import hashlib
+        prints = _section_prints(career)
+        known[secs] = hashlib.sha1(repr((rest_print(career), [(s, prints[s]) for s in secs])).encode()).hexdigest()
+    return known[secs]
 
 
 RESTS["player"] = rests_on
@@ -516,7 +520,7 @@ def filtered(career, player: str, section: str = "", season: str = "", series: l
     out = dict(player=player, series=series, opponents=opponents, matches=r["matches"],
                said=f"{player} in {where}" + (f", against {', '.join(opponents)}" if opponents else ""))
     if not r["matches"]:
-        out["none"] = "He didn't play in any match those picks leave. Tick fewer, or clear the filters."
+        out["none"] = "They didn't play in any match those picks leave. Tick fewer, or clear the filters."
         return SG.clean(out)
 
     def line(x, bowling: bool) -> list:

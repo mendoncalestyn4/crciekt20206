@@ -520,7 +520,7 @@ def test_a_card_that_does_not_add_up_is_put_right_by_the_fair_guess():
     assert sum(w.runs for w in inn.bowling) == inn.total
     assert not [p for p in validate_match(m) if "innings 1" in p and "Worcestershire" in p]
     assert len(m.guesses) == 2 and "shared between the bowlers by balls bowled" in m.guesses[0]
-    assert "wickets the batting card credits him with" in m.guesses[1] and "M Taylor 3→2" in m.guesses[1]
+    assert "wickets the batting card credits them with" in m.guesses[1] and "M Taylor 3→2" in m.guesses[1]
     clean = parse_scorecard(text, f.name)
     assert clean.guesses == [] and not validate_match(clean)
     # unitemised extras short of the total

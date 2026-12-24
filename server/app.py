@@ -1410,7 +1410,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     ROUND: list = [None]     # the round going on: a function that lays its steps out again (another format picked, your schedule changed), or None
 
-    def warm(quiet: bool = False):
+    def warm(quiet: bool = False, new: bool = False):
         """Get every page ready before anyone asks (your picks, 14 November): your team and players first, then every
         page, then everyone else (server/readyplan.py). The site is usable meanwhile: whenever you open a page, this waits until it's
         answered. Everything worked out is kept on disk as it goes (cache.py), so it happens once; a new match starts
@@ -1571,15 +1571,23 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 except Exception:  # noqa: BLE001 - a full disk: kept in memory, worked out again next start
                     pass
 
+        laid_out = threading.Event()              # the steps are there to be taken (and whether the helpers are wanted: state["helped"])
+
         def share() -> None:
-            """The helpers, for as long as there are steps left."""
+            """The helpers, for as long as there are steps left. After new matches they're started while the steps are still being laid out: each reads the career
+            first (24 December: laid out, then started, the first of them began eleven seconds after a match)."""
             from concurrent.futures import ProcessPoolExecutor
             import multiprocessing as mp
             try:
                 with ProcessPoolExecutor(n_help, mp_context=mp.get_context("spawn"), initializer=warmers.start,
                                          initargs=(str(site.store.root), c.name)) as pool:
                     HELPERS[0] = pool
-                    if not going():               # (the site closed while they were being started)
+                    for _ in range(n_help):
+                        pool.submit(warmers.awake)
+                    while not laid_out.wait(0.5):
+                        if not going():
+                            break
+                    if not going() or not state["helped"]:       # (the site closed while they were being started, or a few steps that are sooner done here)
                         stop_helpers()
                         return
                     stamp = cache_stamp(c)
@@ -1600,18 +1608,24 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     state["helped"] = False
                     cv.notify_all()
 
-        lay_out()
-        if not going():
-            return
-        with WARM_LOCK:
-            if WARM["gen"] == gen:
-                WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
-        ROUND[0] = lay_out
-        # your team's own page first, here and now; the helpers begin beside it (a few steps are done sooner here than helpers can be started)
-        first = take(0) if any(s[0] == "myteam" for s in todo) else []
-        helping = threading.Thread(target=share, daemon=True) if n_help and len(todo) >= HELP_FROM else None
-        if helping:
-            state["helped"] = True
+        helping = threading.Thread(target=share, daemon=True) if n_help else None
+        early = helping is not None and new and not quiet          # (every match leaves more to do than HELP_FROM; an opening mostly has nothing)
+        if early:
+            helping.start()
+        try:
+            lay_out()
+            if not going():
+                return
+            with WARM_LOCK:
+                if WARM["gen"] == gen:
+                    WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
+            ROUND[0] = lay_out
+            # your team's own page first, here and now; the helpers begin beside it (a few steps are done sooner here than helpers can be started)
+            first = take(0) if any(s[0] == "myteam" for s in todo) else []
+            state["helped"] = helping is not None and len(todo) >= HELP_FROM
+        finally:
+            laid_out.set()
+        if state["helped"] and not early:
             helping.start()
         for step in first:
             do(step)
@@ -1862,7 +1876,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     if name == site.current():
                         begun.append(name)
                         WARM["career"] = name
-                        threading.Thread(target=warm, daemon=True, name="getting ready").start()
+                        threading.Thread(target=warm, kwargs=dict(new=True), daemon=True, name="getting ready").start()
                 try:
                     found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived))
                 finally:

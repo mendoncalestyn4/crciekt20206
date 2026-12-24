@@ -5,6 +5,8 @@ card and the all-format view."""
 
 from __future__ import annotations
 
+from bisect import bisect_left
+
 import numpy as np
 import pandas as pd
 
@@ -218,11 +220,33 @@ def with_without(career, ids, player: str) -> dict:
 # --------------------------------------------------------------------------- #
 
 
+BADGE_COLUMNS = ["player", "team", "badge", "match_id", "date", "detail"]
+
+
 def achievements(career, ids=None) -> pd.DataFrame:
-    """Badges earned in these matches (all of them by default): player, badge, date, match.
-    Worked out on whole columns at once (a big career has tens of thousands of innings)."""
+    """Badges earned in these matches (all of them by default): player, badge, date, match, the latest first. A badge is earned within one competition (a debut there,
+    three big scores in a row there), so each competition's are kept under its own matches and put together (24 December: every match's again in each of the four
+    programs after every new one, ten seconds each time)."""
+    from .keep import by_matches, each_section, matches_of, sections_of
+    if not hasattr(career, "batting") or not len(career.matches):
+        return pd.DataFrame(columns=BADGE_COLUMNS)
+    parts = []
+    for sec, some in each_section(career, sections_of(career, career.matches.match_id if ids is None else ids), ids):
+        if some is None:
+            here = matches_of(career, sec)
+            parts.append(by_matches(career, "badges", here, lambda here=here: _achievements(career, here), ("ccstats.playerdeep",), extra=(sec,)))
+        elif some:
+            parts.append(_achievements(career, some))
+    parts = [d for d in parts if len(d)]
+    if not parts:
+        return pd.DataFrame(columns=BADGE_COLUMNS)
+    return pd.concat(parts, ignore_index=True).sort_values(["date", "badge", "player"], ascending=[False, True, True], kind="stable").reset_index(drop=True)
+
+
+def _achievements(career, ids) -> pd.DataFrame:
+    """`achievements` worked out for these matches, on whole columns at once (a big career has tens of thousands of innings)."""
     from .stats import bars_for
-    m = career.matches if ids is None else career.matches[career.matches.match_id.isin(ids)]
+    m = career.matches[career.matches.match_id.isin(set(ids))]
     ids = m.match_id
     info = m.set_index("match_id")
     kind_of = info.format.map(lambda f: KIND.get(f, "t20"))
@@ -267,22 +291,19 @@ def achievements(career, ids=None) -> pd.DataFrame:
     mb = b[b.kind == "multi"]
     if len(mb):
         g = mb.assign(h=mb.runs >= 100, z=(mb.runs == 0) & mb.out).groupby(["match_id", "player"], sort=False).agg(
-            n=("runs", "size"), hundreds=("h", "sum"), ducks=("z", "sum"), team=("team", "first"), date=("date", "first"),
-            detail=("runs", lambda r: " & ".join(map(str, r)))).reset_index()
+            n=("runs", "size"), hundreds=("h", "sum"), ducks=("z", "sum"), team=("team", "first"), date=("date", "first")).reset_index()
         x = g[(g.n >= 2) & (g.hundreds >= 2)]
-        add(x, "Hundred in both innings", x.detail)
+        add(x, "Hundred in both innings", _in_each_innings(mb, x, mb.runs))      # (only for these few: said for every match of everybody it took a second)
         x = g[(g.n >= 2) & (g.ducks >= 2)]
         add(x, "Pair", ["0 & 0"] * len(x))
     mw = w[w.kind == "multi"]
     if len(mw):
-        g = mw.assign(f=mw.wickets >= 5, fig=[f"{a}/{c}" for a, c in zip(mw.wickets, mw.runs)]).groupby(
-            ["match_id", "player"], sort=False).agg(n=("wickets", "size"), wk=("wickets", "sum"), rs=("runs", "sum"),
-                                                    fives=("f", "sum"), team=("team", "first"), date=("date", "first"),
-                                                    figs=("fig", lambda f: " & ".join(f))).reset_index()
+        g = mw.assign(f=mw.wickets >= 5).groupby(["match_id", "player"], sort=False).agg(
+            n=("wickets", "size"), wk=("wickets", "sum"), rs=("runs", "sum"), fives=("f", "sum"), team=("team", "first"), date=("date", "first")).reset_index()
         x = g[g.wk >= 10]
         add(x, "Ten in a match", [f"{int(a)}/{int(c)}" for a, c in zip(x.wk, x.rs)])
         x = g[(g.n >= 2) & (g.fives >= 2)]
-        add(x, "Five-for in both innings", x.figs)
+        add(x, "Five-for in both innings", _in_each_innings(mw, x, [f"{a}/{c}" for a, c in zip(mw.wickets, mw.runs)]))
     # ---- carried the bat: an opener not out when the innings was all out
     inn = career.innings[career.innings.match_id.isin(ids)][["match_id", "innings_no", "all_out", "runs"]]
     cand = b[(b.position <= 2) & ~b.out & (b.kind != "t20")].merge(inn.rename(columns={"runs": "total"}),
@@ -313,10 +334,14 @@ def achievements(career, ids=None) -> pd.DataFrame:
     in_debut = b[np.array([k in debut_games for k in zip(b.match_id, b.player, b.team)], dtype=bool)]  # (an empty list would pick columns)
     first = in_debut.sort_values(["runs", "innings_no"], ascending=[False, True], kind="stable") \
         .drop_duplicates(["match_id", "player", "team"])
+    days: dict = {}                      # {(side, competition): the days of its games, sorted}
+    for t, s_, d in zip(team_games.team.tolist(), team_games.section.tolist(), team_games.date.tolist()):
+        if d == d:                       # (a match without a date is before nothing)
+            days.setdefault((t, s_), []).append(d)
+    days = {k: sorted(x) for k, x in days.items()}
     rows = []
     for r in first[first.runs >= 100].itertuples():
-        before = team_games[(team_games.team == r.team) & (team_games.section == r.section) & (team_games.date < r.date)]
-        if len(before) >= 3:
+        if bisect_left(days.get((r.team, r.section), []), r.date) >= 3:
             rows.append((r.player, r.team, r.match_id, r.date, f"{r.runs}{'' if r.out else '*'}"))
     if rows:
         x = pd.DataFrame(rows, columns=["player", "team", "match_id", "date", "detail"])
@@ -352,9 +377,17 @@ def achievements(career, ids=None) -> pd.DataFrame:
         x = s_.iloc[hits]
         add(x, "", x.section)
         parts[-1]["badge"] = [f"Three {int(bv)}s in a row" for bv in bars[hits]]  # the bar of that section's format
-    cols = ["player", "team", "badge", "match_id", "date", "detail"]
-    d = pd.concat(parts, ignore_index=True)[cols] if parts else pd.DataFrame(columns=cols)
+    d = pd.concat(parts, ignore_index=True)[BADGE_COLUMNS] if parts else pd.DataFrame(columns=BADGE_COLUMNS)
     return d.sort_values(["date", "badge", "player"], ascending=[False, True, True], kind="stable").reset_index(drop=True)
+
+
+def _in_each_innings(d: pd.DataFrame, who: pd.DataFrame, said) -> list[str]:
+    """What each of `who` (match_id, player) did in each innings of that match, " & " between them (`said`: each row of `d` in words)."""
+    want: dict = {k: [] for k in zip(who.match_id.tolist(), who.player.tolist())}
+    for mid, p, x in zip(d.match_id.tolist(), d.player.tolist(), said):
+        if (mid, p) in want:
+            want[mid, p].append(str(x))
+    return [" & ".join(want[k]) for k in zip(who.match_id.tolist(), who.player.tolist())]
 
 
 def team_achievements(career, team: str, ids=None) -> pd.DataFrame:

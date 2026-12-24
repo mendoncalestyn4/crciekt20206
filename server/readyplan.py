@@ -232,17 +232,20 @@ def plan(career, mine: list[str], last: dict | None = None) -> list[tuple]:
     return [s for x in stages(career, mine, last) for s in x]
 
 
+WIDE = 8        # so many competitions together: a kind of page each for the helpers, as they share hardly any sums
+
+
 def scope_of(step: tuple) -> str:
-    """The competitions a step's sums are about ("Tests|ODIs"); a page about a team, or about none, is on its own."""
+    """The competitions a step's sums are about ("Tests|ODIs"); a page about a team, or about none, is on its own. The pages about very many competitions
+    together go by the kind of page as well ("Tests|ODIs|...§stories"): the stories of all 39 are made of other sums than their records (24 December: all of them were
+    left to one helper, which took a minute after every match while the others had nothing to do)."""
     kind, x = step
     if kind in PLAYERS:
         return x[1]
     if kind == "ask" and "section=" in x:
-        return unquote(x.split("section=", 1)[1].split("&", 1)[0])
+        secs = unquote(x.split("section=", 1)[1].split("&", 1)[0])
+        return f"{secs}§{x.split('?', 1)[0].split('/')[2]}" if secs.count("|") >= WIDE else secs
     return x if kind == "ratings" else f"{kind} {x}"
-
-
-WIDE = 8        # so many competitions together: their pages stay with one helper as long as there's anything else to do
 
 
 def wide(step: tuple) -> bool:
@@ -309,7 +312,7 @@ class Queue:
                     del one[pick]
                     self.stages = [x for x in self.stages if x]
                 self.at[who] = pick
-                self.been.setdefault(who, set()).update(pick.split("|"))
+                self.been.setdefault(who, set()).update(pick.split("§", 1)[0].split("|"))
                 return got
         self.at.pop(who, None)
         return []
@@ -317,6 +320,6 @@ class Queue:
     def _new_to(self, scope: str, who: int) -> int:
         """How much more this worker would have to make for these competitions than the one who has the most of it by now: the sums of a competition it has been
         on are there already, whatever stage that was in (below nothing: it's the one)."""
-        secs = scope.split("|")
+        secs = scope.split("§", 1)[0].split("|")
         new = {w: sum(s not in been for s in secs) for w, been in self.been.items()}
         return new.pop(who, len(secs)) - min(new.values(), default=len(secs))

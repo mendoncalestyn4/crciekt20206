@@ -31,15 +31,14 @@ def kind_of_ids(career, ids) -> str:
     return _for_these(ids, ("kind_of_ids",), make, career.matches)
 
 
-def _outcomes(career, ids) -> pd.Series:
-    """(match_id, team) -> W / L / D / T / NR."""
+def _outcomes(career, ids) -> dict:
+    """{(match_id, team): W / L / D / T / NR}. (A plain dict: as a table's column it took a thousandth of a second for every twenty rows that asked, 24 December.)"""
     m = career.matches[career.matches.match_id.isin(ids)]
     rows = {}
-    for r in m.itertuples():
-        for t, o in ((r.home, r.away), (r.away, r.home)):
-            rows[(r.match_id, t)] = ("W" if r.winner == t else "L" if r.winner == o else "D" if r.result_type == "draw"
-                                     else "T" if r.result_type == "tie" else "NR")
-    return pd.Series(rows, dtype=object)
+    for mid, home, away, winner, kind in zip(*(m[c].tolist() for c in ("match_id", "home", "away", "winner", "result_type"))):
+        for t, o in ((home, away), (away, home)):
+            rows[mid, t] = "W" if winner == t else "L" if winner == o else "D" if kind == "draw" else "T" if kind == "tie" else "NR"
+    return rows
 
 
 def _whole(career, key: str, make):
@@ -121,7 +120,7 @@ def win_when(career, ids, min_times: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     kind = kind_of_ids(career, ids)
     bar = bars_for(kind)
     multi = kind == "multi"
-    out = _outcomes(career, ids).to_dict()
+    out = _outcomes(career, ids)
     played = _matches_of(career, ids)
     inn = innings(career, ids)
     big = set(zip(inn[inn.runs >= bar["big"]].match_id, inn[inn.runs >= bar["big"]].player))

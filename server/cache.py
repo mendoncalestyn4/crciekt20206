@@ -338,4 +338,8 @@ def aim_fits(career):
     """The score to aim for's fit for each length of game, kept with the career (the slow part, shared by Opponent
     preview and My team)."""
     from ccstats import aim as AIM
-    return lambda length: kept(career, ("aim_model", length), lambda: AIM.model(career, length))
+
+    def fit_for(length):
+        return kept(career, ("aim_model", length), lambda: AIM.model(career, length))
+    fit_for.rests_on = lambda length: AIM.rests_on(career, length)          # (for what's kept of a sum that goes by it)
+    return fit_for

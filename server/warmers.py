@@ -56,6 +56,11 @@ def start(home: str, name: str) -> None:
         gc.set_threshold(20000, 20, 20)
 
 
+def awake() -> bool:
+    """Nothing but the start itself: asked of each helper the moment new matches are in, so they've read the career by the time the steps are laid out."""
+    return _site is not None and _site.career() is not None
+
+
 def work(steps: list, stamp: str, which: tuple = (0, 1)) -> bytes:
     """These steps of getting ready ([(kind, what)], server/app.py: _plan), done here exactly as the server does them; then every answer kept on the way, for
     the server to keep: {done: [(step, seconds)], more: steps found on the way, values: [(name, answer)], made: {a page's address: (the competitions it opened on, the

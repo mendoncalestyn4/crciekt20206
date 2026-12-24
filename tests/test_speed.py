@@ -6,6 +6,7 @@
 - the speed guard: once the site has got its pages ready, every page answers in under a second.
 """
 
+import json
 import time
 
 import pandas as pd
@@ -646,6 +647,36 @@ def test_new_matches_taken_in_the_quick_way_are_checked_against_a_full_redo(tmp_
         assert not [p for p in probs.get("problems", []) if "check after new matches" in str(p)], probs
     finally:
         live.stop()
+
+
+def test_the_check_after_new_matches_looks_at_pages_carried_over_too(tmp_path, monkeypatch):
+    """24 December: the site's pages that nothing changed for are carried over a match as they are; a few of them, others each time, are worked out from nothing on a spare core and
+    must be the same. One that isn't: everything saved is thrown away and it's said in Settings → Problems."""
+    from server import cache as CA
+    from server import quickcheck as QC
+    from server.app import create_app
+    assert QC.some([], "x") == [] and len(QC.some([str(i) for i in range(50)], "x")) == QC.CARRIED
+    assert QC.some([str(i) for i in range(50)], "x") == QC.some([str(i) for i in range(50)][::-1], "x") != QC.some([str(i) for i in range(50)], "y")
+    store, _, _ = make_pc(tmp_path, n=6, team="India")
+    app = create_app(store, watch_every=0)
+    c = app.state.site.career()
+    page = "/api/stories?section=T20Is&tab=Form%20guide"
+    right = QC.as_sent(app, page)
+    assert json.loads(right)["tab"] == "Form guide"
+    # (what the helper does, here: the career read afresh, nothing kept)
+    old = KEEP.DIR
+    try:
+        got = QC.pages(str(store.root), c.name, ["India"], {}, [], [], [], [page])
+    finally:
+        KEEP.DIR = old
+    assert got == {f"Page: {page}": right}
+    # a carried-over page with an old number in it
+    key = next(k for k in c._kept["values"] if k[0] == "stories")
+    bad = json.loads(json.dumps(CA.held(c, key)[1], default=str))
+    bad["none"] = "an old answer"
+    c._kept["values"][key] = bad
+    c._kept.get("open", {}).pop(key, None)
+    assert "an old answer" in QC.first_difference(QC.as_sent(app, page), right)
 
 
 def test_new_matches_in_one_competition_never_rate_another_again(kept_dir, monkeypatch):

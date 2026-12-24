@@ -201,3 +201,17 @@ def test_no_name_in_the_code_is_undefined():
             bad += [f"{p.name}: {s.get_name()} in {t.get_name()}" for s in t.get_symbols() if s.is_referenced() and s.is_global() and s.get_name() not in known and not s.is_parameter() and not s.is_local()
                     and not (s.get_name().startswith("__") and s.get_name().endswith("__"))]
     assert not bad, bad
+
+
+def test_nobody_is_called_he_or_she():
+    """A name on a scorecard doesn't say who somebody is: every sentence the site shows says "they" (24 December: four still said "he" or "him", one on a player's page when
+    the picks leave no match, three on Data check)."""
+    says = re.compile(r"\b(he|his|him|himself|she|her|hers|herself)\b", re.I)
+    bad = []
+    for p in PY:
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        notes = {id(x.body[0].value) for x in ast.walk(tree) if isinstance(x, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and x.body and isinstance(x.body[0], ast.Expr)}
+        bad += [f"{p.name}:{x.lineno}: {x.value[:80]!r}" for x in ast.walk(tree) if isinstance(x, ast.Constant) and isinstance(x.value, str) and id(x) not in notes and says.search(x.value)]
+    for p in TS:
+        bad += [f"{p.name}:{n}: {s.strip()[:80]}" for n, s in drawn(p) if says.search(s)]
+    assert not bad, "\n".join(bad)

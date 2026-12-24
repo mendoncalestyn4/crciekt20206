@@ -782,7 +782,7 @@ def _correct(match: Match) -> None:
        "retired hurt" again in the 2nd, while the total, the fall of wickets and the bowlers' figures all count him
        out. When exactly one batter in the innings is printed retired hurt, the total, the fall of wickets and the
        bowlers' wickets (with the run-outs) all count one wicket more than the batting card's dismissals, and exactly
-       one bowler has one wicket more than the batting card credits him with (every other bowler matching), the
+       one bowler has one wicket more than the batting card credits them with (every other bowler matching), the
        batter counts as out to that bowler, how not printed.
     2. **No-balls or wides left off the bowlers.** When the bowlers' runs (with the byes, leg-byes and penalties) fall
        short of the total by exactly the innings' no-balls, or exactly its wides, those runs are recorded as not
@@ -808,7 +808,7 @@ def _correct(match: Match) -> None:
                 b.not_out, b.how_out, b.bowler = False, NOT_PRINTED, who
                 match.corrections.append(
                     f"{where}: {b.player} is printed retired hurt, but the total, the fall of wickets and the bowlers' "
-                    f"figures all count him out, and {who} has one wicket more than the batting card credits him "
+                    f"figures all count them out, and {who} has one wicket more than the batting card credits them "
                     f"with: counted out to {who}, how not printed")
         if inn.bowling:
             short = inn.total - (sum(w.runs for w in inn.bowling) + inn.byes + inn.leg_byes + inn.penalties)
@@ -912,7 +912,7 @@ def fair_fix(match: Match) -> list[str]:
                 for w in inn.bowling:
                     w.wickets = credited.get(w.player, 0)
                 notes.append(f"{where}: the bowlers' wickets didn't match the wickets that fell; each bowler given the "
-                             f"wickets the batting card credits him with ({', '.join(changed)})")
+                             f"wickets the batting card credits them with ({', '.join(changed)})")
     return notes
 
 

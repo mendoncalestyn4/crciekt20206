@@ -319,6 +319,21 @@ def marked_together(career, sums: _Sums | None = None) -> list[tuple[str, ...]]:
     return on_career(career, ("marked_together", counts_fielding(career)), make)
 
 
+def section_prints(career) -> dict[str, str]:
+    """{competition: a fingerprint of everything a page or a sum takes from it}: every match there exactly as read (keep.match_prints) and what each of its
+    players is in a side for (it goes by the rest of their cricket too: ccstats/whatfor.py); and the same of the competitions its series are marked with (one
+    with few series is marked against the others of its kind: marked_together)."""
+    from . import keep as KEEP
+    from .whatfor import job_prints
+
+    def make():
+        import hashlib
+        jobs = job_prints(career)
+        own = {s: (s, KEEP.set_print(career, ids), jobs.get(s, "")) for s, ids in career.matches.groupby("section").match_id}
+        return {s: hashlib.sha1(repr((s, [own[x] for x in g])).encode()).hexdigest() for g in marked_together(career) for s in g}
+    return KEEP.on_career(career, ("section_prints",), make)
+
+
 def _series_marks(career, ids) -> pd.DataFrame:
     """Every player's series (or tournament) in these matches, marked. For the whole career each competition's marks are kept under the exact contents of its
     own matches (24 December: after every new match, every competition's were worked out again)."""

@@ -50,7 +50,13 @@ def longest(career, ids, side: str, team: str = "") -> int:
 
 
 def best(career, ids, n: int, side: str, team: str = "") -> pd.DataFrame:
-    """Every player's best stretch of `n` innings in a row, the best first (COLS); empty when nobody has that many."""
+    """Every player's best stretch of `n` innings in a row, the best first (COLS); empty when nobody has that many. Kept under those matches: every player's page asks
+    where their own best stands among everybody's."""
+    from .keep import by_matches
+    return by_matches(career, "best_stretches", ids, lambda: _best(career, ids, n, side, team), ("ccstats.stretches",), extra=(n, side, team))
+
+
+def _best(career, ids, n: int, side: str, team: str = "") -> pd.DataFrame:
     d = rows(career, ids, side, team)
     if d.empty:
         return pd.DataFrame(columns=COLS)

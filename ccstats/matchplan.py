@@ -269,10 +269,9 @@ def batters(career, ids, team: str, players: list[str] | None = None) -> pd.Data
     me = rows_of(career, career.batting, "team", team, tuple(ids), "did_bat")
     if players is not None:
         me = me[me.player.isin(players)]
-    dates = of_matches(career, "date")
+    me = me.assign(d=me.match_id.map(of_matches(career, "date"))).sort_values(["d", "innings_no"])        # (once for all of them, not one after the other)
     rows = []
     for p, g in me.groupby("player"):
-        g = g.assign(d=g.match_id.map(dates)).sort_values(["d", "innings_no"])
         n = len(g)
         runs, outs, balls = int(g.runs.sum()), int(g.out.sum()), int(g.balls.sum())
         ua, us = pool.avg.reindex(g.position).to_numpy(), pool.sr.reindex(g.position).to_numpy()
@@ -309,11 +308,10 @@ def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.Data
     me = me.assign(order=me.groupby(["match_id", "innings_no"]).cumcount() + 1)            # (one side bowls an innings: who came on when is told from its own rows)
     if players is not None:
         me = me[me.player.isin(players)]
-    dates = of_matches(career, "date")
+    me = me.assign(d=me.match_id.map(of_matches(career, "date"))).sort_values(["d", "innings_no"])
     rows = []
     k = SETTLE_INNS * 30    # balls of the usual added
     for p, g in me.groupby("player"):
-        g = g.assign(d=g.match_id.map(dates)).sort_values(["d", "innings_no"])
         runs, wk, balls = int(g.runs.sum()), int(g.wickets.sum()), int(g.balls.sum())
         s_runs, s_balls, s_wk = runs + k * u_econ / 6, balls + k, wk + k / u_sr
         s_avg, s_econ, s_sr = s_runs / s_wk, s_runs / s_balls * 6, s_balls / s_wk
@@ -668,7 +666,26 @@ def plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         return _plan_review(career, match_id, team, fit_for)
     from .keep import on_career
     return on_career(career, ("plan_review", match_id, team, fit_for is None),
-                     lambda: _plan_review(career, match_id, team, fit_for))
+                     lambda: _kept_review(career, match_id, team, fit_for))
+
+
+def _kept_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
+    """_plan_review, kept on disk too under all it rests on, so a match elsewhere leaves it as it is (24 December: after every new match each of the last five games in
+    every competition was looked back on again, 16 seconds of one page): its competition's matches, what its players are in a side for and what their series are marked
+    with (marks.section_prints), every match before that day (the eleven suggested then), and the games the score to aim for is learnt from (aim.rests_on: a `fit_for`
+    that can't say is never kept)."""
+    from . import keep as KEEP
+    from .marks import section_prints
+    m = career.matches
+    at = m[m.match_id == match_id]
+    says = getattr(fit_for, "rests_on", None)
+    if at.empty or (fit_for is not None and says is None):
+        return _plan_review(career, match_id, team, fit_for)
+    from .aim import LENGTH
+    r = at.iloc[0]
+    fit = "" if fit_for is None or KIND.get(r.format, "t20") == "multi" else says(LENGTH.get(r.format, "t20"))
+    return KEEP.by_matches(career, "plan_review", m.match_id[m.section == r.section], lambda: _plan_review(career, match_id, team, fit_for), ("ccstats.matchplan",),
+                           extra=(match_id, team, fit_for is None, fit, section_prints(career)[r.section], KEEP.set_print(career, m.match_id[m.date < r.date])))
 
 
 def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:

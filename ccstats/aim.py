@@ -201,12 +201,21 @@ def _calls(z: np.ndarray, sec: np.ndarray, n_sec: int, y: np.ndarray, w: np.ndar
     return right
 
 
+def _games_of(career, length: str) -> pd.Series:
+    return career.matches.match_id[career.matches.format.map(LENGTH).fillna("t20") == length]
+
+
+def rests_on(career, length: str) -> str:
+    """The exact contents of the games one length's fit is learnt from."""
+    from .keep import on_career, set_print
+    return on_career(career, ("aim_rests_on", length), lambda: set_print(career, _games_of(career, length)))
+
+
 def model(career, length: str) -> dict | None:
     """The fit for one length of game (every competition of it in the career), or None with too few games for it. Kept under those games: a Test
     changes nothing about what a T20 total is worth."""
     from .keep import by_matches
-    ids = career.matches.match_id[career.matches.format.map(LENGTH).fillna("t20") == length]
-    return by_matches(career, "aim_model", ids, lambda: _model(career, length), ("ccstats.aim",), extra=(length,))
+    return by_matches(career, "aim_model", _games_of(career, length), lambda: _model(career, length), ("ccstats.aim",), extra=(length,))
 
 
 def _model(career, length: str) -> dict | None:

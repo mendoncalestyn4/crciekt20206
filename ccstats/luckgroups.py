@@ -203,6 +203,25 @@ def _of_player(career, secs: tuple, table: str, player: str) -> pd.DataFrame:
     return each[0].reset_index(drop=True) if len(each) == 1 else pd.concat(each, ignore_index=True)
 
 
+def _own_rows(career, secs: tuple, table: str, player: str, ids) -> pd.DataFrame:
+    """A player's rows in these competitions, of these matches only when some are given: found once for the dozen splits a page asks about."""
+    from .keep import ids_key, lately
+
+    def make():
+        d = _of_player(career, secs, table, player)
+        if ids is None or d.empty:
+            return d
+        keep = match_flags(career, ids)[at_matches(career, d.match_id)]
+        return d if keep.all() else d[keep]
+    return lately(career, ("luck_own", secs, table, player, None if ids is None else ids_key(ids)), make)
+
+
+def _own_worth(career, secs: tuple, table: str, player: str, ids, d: pd.DataFrame, measure: str) -> pd.DataFrame:
+    """What each of those rows was worth (`valued`), once for them."""
+    from .keep import ids_key, lately
+    return lately(career, ("luck_worth", secs, table, player, None if ids is None else ids_key(ids), measure), lambda: valued(d, measure))
+
+
 def judge(career, secs, player: str, side: str, by: str, which, better: bool | None = True, ids=None, measure: str = "", own=None) -> dict:
     """One player in one group of a split: realluck.judge's answer, with `unit` (what its gap counts: "runs an innings",
     "runs an over" or "runs a spell"), `beyond` (judged beyond what it does to everybody) and `own` (the player's own part).
@@ -211,24 +230,23 @@ def judge(career, secs, player: str, side: str, by: str, which, better: bool | N
     table, usual_measure = measures(side, by)
     measure = measure or usual_measure
     t = trait_for(career, secs, side, by, measure)
-    d = own if own is not None else _of_player(career, secs, table, player)
     none = dict(state=RL.EARLY, sure=None, gap=None, expect=None, all=None, n=0)
+    if own is not None:
+        d = own if own.empty else own[own.player.to_numpy() == player]
+        if ids is not None and not d.empty:
+            d = d[match_flags(career, ids)[at_matches(career, d.match_id)]]
+    else:
+        d = _own_rows(career, secs, table, player, ids)
     if t is None or d.empty:
         return none
     # (their own rows as plain lists: 24 December, a page asks for a dozen of these)
-    keep = np.ones(len(d), dtype=bool) if own is None else d.player.to_numpy() == player
-    if ids is not None:
-        keep &= match_flags(career, ids)[at_matches(career, d.match_id)]
-    if not keep.any():
-        return none
-    said = d[by].to_numpy(dtype=object)[keep]
+    said = d[by].to_numpy(dtype=object)
     known = np.array([not (x is None or x != x) for x in said.tolist()], dtype=bool)
     on = np.array([str(x) == str(which) for x in said.tolist()], dtype=bool) & known
     there = int(on.sum())
     if there < RL.MIN_THERE or int(known.sum()) - there < RL.MIN_THERE:       # (too few to say anything: nothing to work out)
         return dict(none, n=there, unit="runs an over" if measure == "economy" else "runs an innings" if side == "bat" else "runs a spell", beyond=by in BEYOND, own=None)
-    d = d if keep.all() else d[keep]
-    v = fair(valued(d, measure), by)
+    v = fair(valued(d, measure) if own is not None else _own_worth(career, secs, table, player, ids, d, measure), by)
     size = float(d.runs.sum() / len(d)) if measure != "economy" else float(d.runs.sum() / d.balls.sum())
     least = RL.MATTERS["bowl" if measure == "economy" else "bat"] * size
     w = v.balls.to_numpy(float)[known] if measure == "economy" else np.ones(int(known.sum()))

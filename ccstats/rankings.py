@@ -203,8 +203,8 @@ def win_chance(ra: float, rb: float, scale: float = 1.0) -> float:
 
 def _rated_games(career, section: str) -> pd.DataFrame:
     """Every game in the section with a winner: its date, the gap between the two ratings before it (the first-named
-    side's minus the other's) and whether the first-named side won."""
-    from .keep import on_career
+    side's minus the other's) and whether the first-named side won. Kept under the competition's own matches: every chance of its kind of cricket goes by these."""
+    from .keep import by_matches, on_career
 
     def make():
         _, h = team_elo(career, section)
@@ -220,7 +220,8 @@ def _rated_games(career, section: str) -> pd.DataFrame:
         won = (a.index.map(m.winner) == a.team.to_numpy())
         return pd.DataFrame(dict(date=a.date.to_numpy(), gap=(a.before - b.before).to_numpy(dtype=float),
                                  won=np.asarray(won, dtype=float)), columns=cols)
-    return on_career(career, ("rated_games", section), make)
+    return on_career(career, ("rated_games", section), lambda: by_matches(
+        career, "rated_games", career.matches.match_id[career.matches.section == section], make, ("ccstats.rankings",), extra=(section,)))
 
 
 def _best_step(lls: np.ndarray) -> float:

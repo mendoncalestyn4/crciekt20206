@@ -2224,3 +2224,28 @@ marks out of 20, the arrows for form, the team ratings, and eight smaller ones. 
 is worth; the chance before each of a side's matches took ten seconds (now 1.5, to the last decimal the same); "balls for every six" left out whoever had none; ten charts had a blank
 second line on a small career; a number sent to a page could be drawn a hundredth out; "5 First-classs in a row", "a 8% chance", "the best of the 1 Tests here" (each with a check for its
 whole kind).
+
+## 33. 24 December: the speed work, and the site that checks its own numbers
+
+The owner: "Finish speed test nicely get it as fast as losst" [possible], "Bring it as low as low as u can", "Don't aim , see how long it goes , be time less but make it as fast as u can the
+pages", "ensure that asap i open the site all the site all the numbers load so after 4-5 mind waiting ... evrything loads instant", "My team evrything related to the team I'm playing must be loaded
+first all my players all domestic of the country I'm playing"; and "Does this have a number check which checks the numbers and if incase they don't match it finds the error and fixes it ?", "Not
+weekly when the site doesn't have any work like no scorecards and no calculation let it check the site nicely", "And make it write what's the error so u can fix it when I paste the ss".
+
+**What was built** (the times: `design/SPEED_TIMES.md`):
+
+| Promise | Where | How it is held |
+|---|---|---|
+| Your team, your players, every page about your team, your country's cricket, then the rest | `server/readyplan.py` | `tests/test_ready_order.py`: the order, and that no step is left out |
+| Every core of the PC works on it, each staying with the competition whose sums it has just made | `readyplan.Queue`, `server/warmers.py` | the same tests; `test_speed.py` with real helpers |
+| Every sum is worked out once, for each competition by itself, and kept until that competition has a new match | `ccstats/keep.py` (`by_matches`, `by_groups`, `lessons`) | each quick sum set beside the plain one on made-up careers (`test_quick_sums.py`, `test_bygroup.py`, `test_extras.py`) and on the owner's career |
+| After a new match only what it changed is worked out again; the other pages are carried over as they are | `playerpage.rests_on` (players), `server/pagerests.py` (the site's pages) | only pages shown to rest on nothing else are carried (`CARRIED`; the rest say why not in `ALWAYS_AFRESH`): `tests/test_carried.py`, and `tools/deepcheck/carried_pages.py` on the owner's career: hundreds of matches coming in at once, 1,767 pages carried over and worked out afresh, not one letter different |
+| And it is looked at again on the PC | `server/quickcheck.py`: after each match, My team, some players and six carried-over pages worked out from nothing on a spare core | a difference throws the saved work away and is noted in Settings → Problems |
+| The site checks its own numbers whenever it has nothing to do | `server/numbercheck.py`, with a counter of its own that shares no code with the site's (`ccstats/secondcount.py`) | `tests/test_number_check.py`; on the owner's career every figure of 5,365 scorecards, every side's record, every record book and the players' pages |
+| It steps aside at once for any work, carries on where it was, starts over when a match comes in | `app._nothing_to_do`, `numbers.json` in the career's folder | the same tests |
+| What's wrong is put right if it was only saved wrong, and otherwise said in one line: the page, who, the format and season, which number, what the site says, what the scorecards say, which scorecard | Settings → Problems | the same tests, with a mistake put in on purpose |
+
+**Found and put right on the way:** the Hall's Firsts went through the matches in the order of their own codes, not the order they were played (the first ODI total of 300 was shown as one of
+November 2027; it was in July 2026; the first 200 in a T20, 500 in a Test, chase of 300 and side out for under 100 could be wrong the same way); the team's logo beside each player's name was
+remembered by the career's place in the computer's memory, which the next career (after two names were joined on Data check) could be given again; after the saved work was thrown away a wrong
+page came straight back from memory; eight tabs that look at other competitions too would have kept an old number after a match elsewhere (found before it went out, by comparing).
