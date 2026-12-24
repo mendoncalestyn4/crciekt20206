@@ -567,8 +567,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             if career is None or settings is None:
                 career, settings = site.store.load(name)
             new = career.with_fixes(fixes)
-            site.store.save(new, settings)
-            site.keep(name, new)
+            site.store.save(new, settings, together=site.lock, then=lambda: site.keep(name, new))
             DCSTATE.update(busy=False, done=message, error="", at=time.time())
             hub.publish({"type": "datacheck", "career": name, "message": message})
             asyncio.run_coroutine_threadsafe(_rewarm(), LOOP[0]) if LOOP[0] else None

@@ -8,6 +8,7 @@ installing a new version of the site never touches them.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import io
 import json
@@ -220,23 +221,29 @@ class CareerStore:
     # what you set on the pages (saved with save_settings); a career save never takes these from a stale copy
     YOURS = ("my_teams", "notes", "remembered", "fixtures", "goals", "teams_asked", "forecasts", "inbox")
 
-    def save(self, career: Career, settings: CareerSettings) -> None:
+    def save(self, career: Career, settings: CareerSettings, together=contextlib.nullcontext(), then=None) -> None:
+        """`together` (a lock) is held from the moment the career's file changes until `then()` is done: whoever shows the career open puts the new one in its place
+        there, so nobody asking in between finds the file changed and reads all of it again (24 December: a page asked for in that moment did)."""
         d = self._dir(career.name)
         d.mkdir(parents=True, exist_ok=True)
-        write_atomic(d / "career.stats-pack.zip", career.to_pack())
-        if (d / "settings.json").is_file():
-            # the folder watcher loads the settings, rebuilds the career for a few seconds, then saves: anything you
-            # changed meanwhile (a schedule edit, a note) is on disk now, so it's taken from there, never overwritten
-            # (read here, right before writing, after the slow part)
-            try:
-                _, fresh = self.load_settings(career.name, fresh=True)
-                for k in self.YOURS:
-                    setattr(settings, k, getattr(fresh, k))
-            except (OSError, ValueError, TypeError):
-                pass
-        settings.updated = time.time()
-        write_atomic(d / "settings.json", json.dumps(asdict(settings), indent=1))
-        write_atomic(self.root / "last.json", json.dumps({"career": career.name}))
+        packed = career.to_pack()
+        with together:
+            write_atomic(d / "career.stats-pack.zip", packed)
+            if (d / "settings.json").is_file():
+                # the folder watcher loads the settings, rebuilds the career for a few seconds, then saves: anything you
+                # changed meanwhile (a schedule edit, a note) is on disk now, so it's taken from there, never overwritten
+                # (read here, right before writing, after the slow part)
+                try:
+                    _, fresh = self.load_settings(career.name, fresh=True)
+                    for k in self.YOURS:
+                        setattr(settings, k, getattr(fresh, k))
+                except (OSError, ValueError, TypeError):
+                    pass
+            settings.updated = time.time()
+            write_atomic(d / "settings.json", json.dumps(asdict(settings), indent=1))
+            write_atomic(self.root / "last.json", json.dumps({"career": career.name}))
+            if then is not None:
+                then()
 
     def load_settings(self, name: str, fresh: bool = False) -> tuple[Path, CareerSettings]:
         d = self._dir(name)

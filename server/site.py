@@ -25,7 +25,7 @@ class Site:
     def __init__(self, store: CareerStore | None = None):
         self.store = store or CareerStore()
         self.watcher = Watcher(self.store)
-        self._lock = threading.RLock()
+        self.lock = threading.RLock()
         self._careers: dict[str, tuple[tuple, Career]] = {}   # name -> (file signature, career)
         self._venues: dict[str, tuple[tuple, Career]] = {}    # name -> (schedule, career with its home / away)
         self._logos: tuple[tuple, LG.LogoBook] | None = None
@@ -48,7 +48,7 @@ class Site:
         name = self.current() if name is None else name
         if not name or name not in self.names():
             return None
-        with self._lock:
+        with self.lock:
             try:
                 sig = self._sig(name)
             except OSError:
@@ -108,7 +108,7 @@ class Site:
         """The career as read (before your schedule's home and away), from memory when it's open: a Data check
         change starts from it instead of reading it from disk again."""
         self.career(name)
-        with self._lock:
+        with self.lock:
             hit = self._careers.get(name)
             return hit[1] if hit is not None else None
 
@@ -116,13 +116,13 @@ class Site:
         """A career just saved (a Data check change): kept in memory as it is, never read back from disk again."""
         career.count_fielding = False
         career.name = name
-        with self._lock:
+        with self.lock:
             self._careers[name] = (self._sig(name), career)
             self._venues.pop(name, None)
 
     def forget(self, name: str) -> None:
         """Drop a career from memory (its file changed under us, e.g. after a sync)."""
-        with self._lock:
+        with self.lock:
             self._careers.pop(name, None)
             self._venues.pop(name, None)
 
@@ -155,7 +155,7 @@ class Site:
         name = self.current()
         if not name:
             raise KeyError("no career")
-        with self._lock:
+        with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             text = text.strip()
             if text:
@@ -186,7 +186,7 @@ class Site:
         name = self.current()
         if not name:
             raise KeyError("no career")
-        with self._lock:
+        with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             r = dict(s.remembered or {})
             r[kind] = value
@@ -196,7 +196,7 @@ class Site:
 
     def update_named(self, name: str, change):
         """`update_settings` for a career by name (the folder watcher's career may not be the one on screen)."""
-        with self._lock:
+        with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             out = change(s)
             self.store.save_settings(s)
@@ -228,7 +228,7 @@ class Site:
         name = self.current()
         if not name:
             raise KeyError("no career")
-        with self._lock:
+        with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             out = change(s)
             self.store.save_settings(s)
@@ -246,7 +246,7 @@ class Site:
         name = self.current()
         if not name:
             raise KeyError("no career")
-        with self._lock:
+        with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             box = dict(s.inbox or {})
             for key, ids in (("read", read), ("removed", removed)):
@@ -274,13 +274,13 @@ class Site:
         LOGOS_EVERY seconds: every logo on a page looked through the game's Scorecards folder, thousands of files, so
         a page asking for dozens of logos at once showed some of them late, found 16 December)."""
         places = tuple(str(p) for p in self.logo_places())
-        with self._lock:
+        with self.lock:
             at, where = self._logos_looked
             if self._logos is not None and where == places and time.time() - at < self.LOGOS_EVERY:
                 return self._logos[1]
         found = LG.find([Path(p) for p in places])
         stamp = LG.stamp(found)
-        with self._lock:
+        with self.lock:
             self._logos_looked = (time.time(), places)
             if self._logos is None or self._logos[0] != stamp:
                 self._logos = (stamp, LG.LogoBook(found))

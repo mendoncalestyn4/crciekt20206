@@ -197,6 +197,7 @@ def test_no_name_in_the_code_is_undefined():
         while todo:
             t = todo.pop()
             todo += t.get_children()
-            # (Python calls every name of a function that is itself named "top" global: hence the last two)
-            bad += [f"{p.name}: {s.get_name()} in {t.get_name()}" for s in t.get_symbols() if s.is_referenced() and s.is_global() and s.get_name() not in known and not s.is_parameter() and not s.is_local()]
+            # (Python calls every name of a function that is itself named "top" global: hence the last two; and names like __conditional_annotations__ are its own, in 3.14)
+            bad += [f"{p.name}: {s.get_name()} in {t.get_name()}" for s in t.get_symbols() if s.is_referenced() and s.is_global() and s.get_name() not in known and not s.is_parameter() and not s.is_local()
+                    and not (s.get_name().startswith("__") and s.get_name().endswith("__"))]
     assert not bad, bad

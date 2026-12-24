@@ -180,7 +180,7 @@ export function Insights() {
             {d.by_season && <details className="more"><summary>Every season's figures</summary><Grid t={d.by_season} /></details>}</Tile>}
           {d.then && <Tile span={12} title="Then and now" right="the first seasons against the latest" note={NI.then(d)}>
             <ThenNow t={d.then} /><div className="plain">{d.then.tell}</div>
-            <Explain is_="A card for each measure: what it was in the first two seasons, what it is in the latest two, and the change (seasons count by their matches)." best={d.then.cards.map((c) => `${c.label.split(" (")[0]} ${c.change}${c.says.startsWith("points") || !c.change.endsWith("%") ? " points" : ""}`).join("; ")} best_label="The change"
+            <Explain is_="A card for each measure: what it was in the first two seasons, what it is in the latest two, and the change (seasons count by their matches)." best={d.then.cards.map((c) => `${c.label.split(" (")[0]} ${c.change}${c.change.endsWith("%") ? "" : /^\D?1$/.test(c.change) ? " point" : " points"}`).join("; ")} best_label="The change"
               for_="What's different from when this career began. Five in every 100 or more (three points for a share) is a change; less than that is noise." /></Tile>}
         </>}
 

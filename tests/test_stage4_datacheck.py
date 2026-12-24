@@ -128,6 +128,10 @@ def test_a_change_starts_from_the_open_career_and_keeps_it_open(pc, monkeypatch)
     real = store.load
     monkeypatch.setattr(store, "load", lambda name: (reads.append(name), real(name))[1])
     monkeypatch.setattr(Career, "from_pack", classmethod(lambda cls, data: (_ for _ in ()).throw(AssertionError("rebuilt"))))
+    # (a slow disk: pages asked for between the file's change and the new career's taking its place. Found on a slow Windows machine, 24 December)
+    from ccstats import local as LO
+    write = LO.write_atomic
+    monkeypatch.setattr(LO, "write_atomic", lambda *a, **k: (write(*a, **k), time.sleep(0.4))[0])
     s.post("/api/datacheck", dict(action="leave_out", match_id=mid))
     assert wait_done(s)["error"] == ""
     after = site.career()
