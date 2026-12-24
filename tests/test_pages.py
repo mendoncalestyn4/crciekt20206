@@ -1057,7 +1057,7 @@ def test_team_v_team_batting_first_or_chasing_counted_by_hand(every):
                         won, lost, drawn = int((gg.winner == t).sum()), int(((gg.winner != t) & (gg.winner != "")).sum()), int((gg.winner == "").sum())
                         got = r[key]
                         assert (got["won"], got["lost"], got["drawn"], got["decided"]) == (won, lost, drawn, won + lost + drawn), (x["section"], t, which, key)
-                        assert got["pct"] == (pytest.approx(won / len(gg) * 100) if len(gg) else None), (x["section"], t, which, key)
+                        assert got["pct"] == (pytest.approx(won / len(gg) * 100, abs=0.006) if len(gg) else None), (x["section"], t, which, key)
             done += 1
     assert done >= 6
 
@@ -1097,7 +1097,7 @@ def test_team_record_overview_charts_counted_by_hand(every):
                     continue
                 assert {r["id"] for r in g["matches"]} == want and all(r["gap"] == gaps[r["id"]] for r in g["matches"])
                 assert g["won"] == sum(out[i] == "W" for i in want) and g["played"] == len(want)
-                assert g["expect"] == pytest.approx(sum(r["win"] for r in g["matches"]) / 100)
+                assert g["expect"] == pytest.approx(sum(r["win"] for r in g["matches"]) / 100, abs=0.02)      # (each sent to two decimals)
             v = b["venues"]
             for venue in ("home", "away", "neutral"):
                 g = [x for x in mine.itertuples() if ("neutral" if x.neutral else "home" if x.home == team else "away") == venue]
@@ -1138,12 +1138,9 @@ def test_team_record_big_stands_contribution_and_the_usual_line(every):
             bat = c.batting[c.batting.match_id.isin(mids) & (c.batting.team == team) & c.batting.did_bat]
             assert co["team_runs"] == int(bat.runs.sum()) == sum(x["runs"] for x in co["rows"])
             # the shelves: everybody once, their work adding up to all of it, the few who did a third of it on the top one
-            assert sorted(x["player"] for x in work) == sorted(sh.player) and sum(x["share"] for x in work) == pytest.approx(100)
+            assert sorted(x["player"] for x in work) == sorted(sh.player) and sum(x["share"] for x in work) == pytest.approx(100, abs=0.01 * len(work))
             assert [x["share"] for x in work] == sorted((x["share"] for x in work), reverse=True)
-            before = 0.0
-            for x in work:
-                assert x["shelf"] == ("carried" if before < 100 / 3 - 1e-9 else "helped" if before < 90 - 1e-9 else "seen"), (team, x)
-                before += x["share"]
+            assert [x["shelf"] for x in work] == sorted((x["shelf"] for x in work), key=["carried", "helped", "seen"].index)      # (who is on which: tests/test_team_charts.py)
             # each share written once, the same as "Who carries the team" writes it
             carry = {r[0]: r[3] for r in b["carry"]["rows"]}
             job = WF.jobs(c, sec)

@@ -21,8 +21,8 @@ export function RunChains({ c }: { c: ChainsT }) {
   return (
     <div data-chart className="rch" style={ink}>{c.rows.map((r) => { const show = r.matches.length > 9 ? r.matches.slice(-8) : r.matches, cut = r.matches.length - show.length; return (
       <div key={r.start + r.o} className={`rch-r ${tone(r.o)}`}><b className="nm">{r.n}</b><span className="rch-w"><b>{r.o === "W" ? "wins" : "defeats"} in a row</b><small>{r.start.slice(0, 4) === r.end.slice(0, 4) ? day(r.start) : dayY(r.start)} – {dayY(r.end)}</small></span>
-        <span className="rch-c">{cut > 0 && <em>+{cut}</em>}{show.map((m) => <MatchLink key={m.id} id={m.id} className={`rch-l ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={32} /></MatchLink>)}
-          {r.by && <><svg className="rch-x" width="14" height="40" viewBox="0 0 14 40" aria-hidden><path d="M9 3 L3 14 L11 20 L4 28 L8 37" /></svg><MatchLink id={r.by.id} className={`rch-l broken ${tone(r.by.o)}`} title={said(r.by)}><Disc team={r.by.opp} px={32} /></MatchLink></>}</span>
+        <span className="rch-c">{cut > 0 && <em>+{cut}</em>}{show.map((m) => <MatchLink key={m.id} id={m.id} className={`rch-l ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={38} /></MatchLink>)}
+          {r.by && <><svg className="rch-x" width="14" height="40" viewBox="0 0 14 40" aria-hidden><path d="M9 3 L3 14 L11 20 L4 28 L8 37" /></svg><MatchLink id={r.by.id} className={`rch-l broken ${tone(r.by.o)}`} title={said(r.by)}><Disc team={r.by.opp} px={38} /></MatchLink></>}</span>
         <span className="rch-e">{r.by ? <><b>{r.by.headline || r.by.result}</b><small>{fmtOf(r.by.section)} v {r.by.opp}, {dayY(r.by.date)}</small></> : <><b>Still going</b><small>the latest match is part of it</small></>}</span></div>); })}</div>
   );
 }
@@ -33,7 +33,7 @@ export function NextOne({ n }: { n: NextT }) {
   return (
     <div data-chart className="nxt" style={ink}>{n.sides.map((s) => { const most = Math.max(1, ...s.lasted), all = Math.max(1, s.tally[0] + s.tally[1] + s.tally[2]); return (
       <div key={s.o} className={`nxt-s ${tone(s.o)}`}><b className="pn">{s.title}</b><div className="nxt-h"><b className="nm">{s.pct == null ? "–" : `${rnd(s.pct)}%`}</b><span><b>{s.says}</b><small>{s.same} of {plural(s.n, "time")}</small></span></div>
-        {s.matches.length > 0 ? <div className="nxt-m">{s.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`nxt-o ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={30} /></MatchLink>)}</div>
+        {s.matches.length > 0 ? <div className="nxt-m">{s.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`nxt-o ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={38} /></MatchLink>)}</div>
           : s.n > 0 && <div className="nxt-b">{([["w_", s.tally[0], "won"], ["d_", s.tally[1], "drawn or tied"], ["l_", s.tally[2], "lost"]] as const).map(([c, v, w]) => (v ? <i key={w} className={c} style={{ flexGrow: v }} title={`${v} ${w}`}>{v / all > 0.07 ? `${v} ${v / all > 0.2 ? w : ""}` : ""}</i> : null))}</div>}
         <small className="nxt-t">how long the runs lasted</small><div className="nxt-l">{s.lasted.map((v, i) => <span key={i}><b className="nm">{v ? `${v}×` : "–"}</b><i style={{ height: v ? Math.max(5, (v / most) * 62) : 0 }} /><small>{i === s.lasted.length - 1 ? `${i + 1} or more` : plural(i + 1, "match")}</small></span>)}</div></div>); })}</div>
   );
@@ -66,8 +66,8 @@ function PlaceCard({ c }: { c: PlacesT["cards"][number] }) {
   const col = c.place <= Math.ceil(c.of / 4) ? "good_" : c.place <= Math.ceil(c.of / 2) ? "mid_" : "bad_", marks = [1, Math.round(of / 2), of].filter((v, i, a) => a.indexOf(v) === i);
   return (
     <div className="plc-c"><div className="plc-h"><span><b className="pn">{short(c.section)}</b><span className={`plc-n ${col}`}><b className="nm">{c.place}</b><span><small>{ord(c.place).replace(/\d+/, "")}</small><small>of {c.of}</small></span></span></span>
-      <span className="plc-w">{c.above ? <span className="bad_"><Disc team={c.above.team} px={31} /><span><b>{c.above.team}</b><small>▲ {plural(c.above.points, "point")} to catch</small></span></span> : <span className="good_"><span><b>Nobody above</b><small>top of the table</small></span></span>}
-        {c.below && <span className="good_"><Disc team={c.below.team} px={31} /><span><b>{c.below.team}</b><small>▼ {plural(c.below.points, "point")} behind</small></span></span>}</span></div>
+      <span className="plc-w">{c.above ? <span className="bad_"><Disc team={c.above.team} px={38} /><span><b>{c.above.team}</b><small>▲ {plural(c.above.points, "point")} to catch</small></span></span> : <span className="good_"><span><b>Nobody above</b><small>top of the table</small></span></span>}
+        {c.below && <span className="good_"><Disc team={c.below.team} px={38} /><span><b>{c.below.team}</b><small>▼ {plural(c.below.points, "point")} behind</small></span></span>}</span></div>
       <div ref={box}><svg width={W} height={H} role="img" aria-label={`${c.section}: ${c.rows.map((r) => `${r.season} ${r.place ?? "–"}`).join(", ")}`}>
         {marks.map((v) => <g key={v}><line x1={L} x2={W} y1={Y(v)} y2={Y(v)} /><text x={L - 7} y={Y(v) + 5} textAnchor="end">{ord(v)}</text></g>)}
         {c.rows.map((r, i) => { const last = i === c.rows.length - 1, x = L + i * w + 1.5; return r.place == null ? null : <g key={r.season}><title>{`${r.season}: ${ord(r.place)} of ${r.of}${last ? " now" : ""}`}</title><rect x={x} width={Math.max(2, w - 3)} y={Y(r.place)} height={Math.max(4, foot - Y(r.place))} rx={4} className={last ? "now_" : r.place === 1 ? "one_" : undefined} />

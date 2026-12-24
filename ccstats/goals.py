@@ -110,10 +110,8 @@ def label(goal: dict) -> str:
     if k == "hauls":
         what = "hundreds" if goal.get("what") == "hundreds" else "five-fors"
         n = int(goal.get("target") or 0)
-        if n == 1:
-            what = "a hundred" if what == "hundreds" else "a five-for"
-            return f"{p}: {what} in {_games(goal.get('format', ''))} in {april_label(sea)}"
-        return f"{p}: {n} {what} in {_games(goal.get('format', ''))} in {april_label(sea)}"
+        what = ("a hundred" if what == "hundreds" else "a five-for") if n == 1 else counted(n, what[:-1])
+        return f"{p}: {what} in {_games(goal.get('format', ''))} in {april_label(sea)}"
     return "Goal"
 
 
@@ -485,9 +483,9 @@ def _topscorer(career, goal: dict, tracked=None) -> dict:
         later = f"; on course for about {final.get(p, 0.0):,.0f}{' ' + by if by else ''}, {rest[1]} about {rest[0]:,.0f}" if rest[1] else ""
     if p in leaders:
         shared = f" (level with {', '.join(x for x in leaders if x != p)})" if len(leaders) > 1 else ""
-        return _r(1, f"Top with {mine:,} {unit}{shared}{later}.", "achieved" if over else "on course" if course in (None, True) else "at risk")
+        return _r(1, f"Top with {counted(mine, unit[:-1])}{shared}{later}.", "achieved" if over else "on course" if course in (None, True) else "at risk")
     rank = int((tot > mine).sum()) + 1
-    text = f"{ordinal(rank)} with {mine:,} {unit}, {top - mine:,} behind {leaders[0]} ({top:,}){later}."
+    text = f"{ordinal(rank)} with {counted(mine, unit[:-1])}, {top - mine:,} behind {leaders[0]} ({top:,}){later}."
     return _r(mine / top if top else 0, text, "missed" if over else "on course" if course else "at risk")
 
 
@@ -557,7 +555,7 @@ def _hauls(career, goal: dict, tracked=None) -> dict:
     else:
         b = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == p)]
         got, unit = int((b.wickets >= 5).sum()), "five-for"
-    text = f"{got} {unit}{'s' if got != 1 else ''} of {n}"
+    text = f"{counted(got, unit)} of {n}"
     if n and got >= n:
         return _r(1, text + ".", "achieved")
     if _april_over(career, year):

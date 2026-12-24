@@ -2,9 +2,9 @@
 
 Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on the test career, 652 lines of design/INVENTORY.md that are words (not the old test career's numbers) looked for.
 
-- **Found on the new site in the same words (or all their words on one page): 561.** These are the baseline: the weekly run fails if any of them goes missing.
-  (564 until 24 December: three sentences were replaced on purpose by the picks of round 9, listed below with what stands in their place.)
-- **Not found word for word: 91.** Each is listed below with its hand tick from the stage checklists (where it moved, or why it went with your yes); these are read again at the switch-over.
+- **Found on the new site in the same words (or all their words on one page): 551.** These are the baseline: the weekly run fails if any of them goes missing.
+  (564 until 24 December: three sentences were replaced on purpose by the picks of round 9, and ten more lines by the picked charts and the ratings' round, listed below with what stands in their place.)
+- **Not found word for word: 101.** Each is listed below with its hand tick from the stage checklists (where it moved, or why it went with your yes); these are read again at the switch-over.
 
 ## Analytics (4)
 
@@ -22,8 +22,9 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 
 - *caption* Click a match to open its scorecard. The side that went through is highlighted. — ✓ Seasons · Competitions · Knockouts: the note under the bracket ("…the side that went through is lit")
 
-## Data check (4)
+## Data check (5)
 
+- *tab* Team catches · 37 — ✓ No fielding on the site (14 November); the word was only found by chance elsewhere on the page
 - *markdown* **3 of these have a clear answer**, usually the side's wicketkeeper or the player who takes most of that side's catches. The reason is shown
 - *button* Accept all 3 suggestions
 - *markdown* **Or choose yourself.** The suggestion is already picked where there is one. Leave any you're not sure about.
@@ -82,8 +83,9 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 - *markdown* **Your bowlers v Sri Lanka's batters** — ✓ Teams · Opponent preview · Head to head tab
 - *caption* 🎯 Best weapon: J Archer, 1 time v D Fernando. — ✓ Teams · Opponent preview · Head to head tab
 
-## Player stories (6)
+## Player stories (7)
 
+- *caption* Expected: what the average pair makes for the same wickets here, so an opening pair is compared with opening stands. +50% = half as much again. — ✓ Player stories · Partnership chemistry: the ⓘ says the same sum, now settled by how many stands they have had together (the ratings' round, 23 December)
 - *caption* Nobody yet: only possible in two-innings matches. — ✓ Players · Player stories · Quirks: the Pairs box isn't shown where a side bats once; where it is, the ⓘ says it
 - *markdown* **Milestone watch** · close to a round number in ODIs (all seasons)
 - *caption* Nobody has 3+ 4-wicket hauls yet.
@@ -91,8 +93,14 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 - *markdown* **Biggest upsets in ODIs** · wins the ratings gave the least chance (all seasons)
 - *markdown* **England**: 🏆 Clean sweep 3–0 (v Pakistan, Tests)
 
-## Players (18)
+## Players (24)
 
+- *caption* Each chart splits the same innings one way. The dashed line is their overall average (–). — ✓ Player · Batting · Head to head, four times (26D, the owner's pick of 23 December): the same four splits, their average overall among them
+- *markdown* Catches 0 — ✓ No fielding on the site (14 November); the word was only found by chance elsewhere on the page
+- *markdown* Catches 3 — ✓ No fielding on the site (14 November); the word was only found by chance elsewhere on the page
+- *markdown* What it shows: Not enough innings to compare yet. What it's for: Shows how much home conditions help them. — ✓ Player · Batting · Head to head, four times (26D, the owner's pick of 23 December): the same four splits, their average overall among them
+- *markdown* What it shows: Not enough innings to compare yet. What it's for: Shows whether they score against the good sides too, or fill their boots against the weak ones. — ✓ Player · Batting · Head to head, four times (26D, the owner's pick of 23 December): the same four splits, their average overall among them
+- *subheader* Average in different situations — ✓ Player · Batting · Head to head, four times (26D, the owner's pick of 23 December): the same four splits, their average overall among them
 - *markdown* Type a name in the box above. Every player who has batted or bowled in this career is listed. — ✓ Players · Find a player (search box, and your squads)
 - *markdown* **Every format side by side** · each against the average player in that format, so they can be compared — ✓ Players · the top of the page (career card, tables for every competition, every format, career journey)
 - *markdown* Opener Role in ODIs, from where they bat (usually no. 1) and how much they bowl — ✓ Players · the top of the page (career card, tables for every competition, every format, career journey)
@@ -151,8 +159,10 @@ Made by `tools/nothing_lost.py`: 232 pages and tabs of the new site opened on th
 - *markdown* **How to use your bowlers** · where their wickets come from, and what they cost — ✓ Teams · Team planner
 - *markdown* **Knocking on the door** · played under 40% of the games but did well when picked — ✓ Teams · Team planner · Qualification tab
 
-## Teams (3)
+## Teams (5)
 
+- *caption* England win more often chasing. 'Every team' is how often the side batting first (or second) wins in ODIs. Ties and no-results are left out of win %. — ✓ Teams · How they win · Bat or bowl? (38C) and Overview · Against the average side (33E to 33H), the owner's picks of 23 December, the same numbers format by format
+- *markdown* **England against the average team in ODIs** · % better (blue) or worse (red) than the average of all 11 teams — ✓ Teams · How they win · Bat or bowl? (38C) and Overview · Against the average side (33E to 33H), the owner's picks of 23 December, the same numbers format by format
 - *markdown* 🧤 **Wicketkeeper:** T Banton (1 stumping) — ✓ Teams · Team record · Overview: Wicketkeeper
 - *caption* The scorecards don't mark the keeper, so anyone who has made a stumping for this team is flagged as one. — ✓ Teams · Team record
 - *caption* The average home side here wins 50%. A fortress is well above that: winning there is worth more. — ✓ Teams · Team record · Opponents and stages tab

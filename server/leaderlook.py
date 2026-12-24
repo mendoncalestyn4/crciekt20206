@@ -46,7 +46,7 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
         return f"{v:,.0f}"
 
     def words(v) -> str:            # the figure in a sentence: "48.0 an innings", "+87% on the usual"
-        return f"{_figure(two, v, True)} on the usual" if fair else f"no {two.unit[0]} yet" if np.isposinf(v) else two.said.format(_figure(two, v, False))
+        return "level with the usual" if fair and np.isfinite(v) and _figure(two, v, True) == "0%" else f"{_figure(two, v, True)} on the usual" if fair else f"no {two.unit[0]} yet" if np.isposinf(v) else two.said.format(_figure(two, v, False))
 
     def row(r, **kw) -> dict:
         side = WT.team_of(team, r.player, ticked)
@@ -71,7 +71,7 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
     lists = dict(innings=two.many != "innings", left=dict(name=two.most, rows=[row(r) for r in long.itertuples()]), right=dict(name=good_name, rows=[row(r) for r in short.itertuples()]), both=both, tell=tell,
                  **SG.lines(f"Two lists of the same {noun} in {where}. On the left: {_low(two.most)}. On the right: {_low(good_name)} (from {counted(some, 'innings', 'innings')})"
                             + (", against the usual in each competition, added up" if fair else "") + ". A line joins anybody who's on both: good, and for long.",
-                            f"{top.player}, {many(top.many)} {two.unit[1]}; {first.player}, {words(first.good)}", "Who has done the most, and who has done it best: seldom the same names.", best_label="Top of each"))
+                            f"{top.player}, {counted(int(top.many), *two.unit)}; {first.player}, {words(first.good)}", "Who has done the most, and who has done it best: seldom the same names.", best_label="Top of each"))
     # ---- four boxes: played a lot or not, better than average or not
     old, up = d.n >= lot, d.beat
     boxes = []
@@ -151,10 +151,10 @@ def takes(career, section: str, ups: dict | None, rows: int = 8) -> list[dict]:
         a = x.iloc[0]
         tell = f"{a.player} has the best chance, {_pc(a.chance)}: {a.need:.{dec}f} a match needed where {a.usual:.{dec}f} is usual."
         if a.chance >= 99.95:
-            tell = f"{a.player} has already broken it, with {int(a.so_far):,} {what}."
+            tell = f"{a.player} has already broken it, with {counted(int(a.so_far), what[:-1])}."
         elif not (x.chance >= 3).any():
             tell = f"The record looks safe: nobody has as much as a 3% chance. {a.player} comes closest, needing {a.need:.{dec}f} a match where {a.usual:.{dec}f} is usual."
-        out.append(dict(what=what, dec=dec, rows=said, record=rec, holder=holder, tell=tell, best=f"{a.player}, {_pc(a.chance)} (now {int(a.so_far):,}, on course for {int(a.projected):,} {what})"))
+        out.append(dict(what=what, dec=dec, rows=said, record=rec, holder=holder, tell=tell, best=f"{a.player}, {_pc(a.chance)} (now {int(a.so_far):,}, on course for {counted(int(a.projected), what[:-1])})"))
     return out
 
 

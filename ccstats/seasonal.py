@@ -102,15 +102,15 @@ def near_miss(name: str, t: pd.DataFrame) -> str:
     elif name in ("Best bowling in an innings", "Best bowling in a match", "Most wickets in a season"):
         unit = 100000 if "season" in name else 1000
         (w0, c0), (w1, c1) = _split(s0, unit), _split(s1, unit)
-        gap = (f"{w0 - w1} wicket{'s' if w0 - w1 != 1 else ''} short" if w0 != w1
-               else f"the same wickets for {c1 - c0} more run{'s' if c1 - c0 != 1 else ''}")
+        gap = (f"{counted(w0 - w1, 'wicket')} short" if w0 != w1
+               else f"the same wickets for {counted(c1 - c0, 'more run')}")
     elif name.startswith("Lowest"):
         g = int(s1 - s0)
-        gap = f"{g} run{'s' if g != 1 else ''} more"
+        gap = f"{counted(g, 'run')} more"
     else:
         unit = "six" if "sixes" in name else "run"
         g = int(s0 - s1)
-        gap = f"{g} {unit}{'es' if unit == 'six' and g != 1 else 's' if g != 1 else ''} short"
+        gap = f"{counted(g, unit)} short"
     who = r1.holder
     return f"closest: {r1.value} by {who} ({gap})"
 

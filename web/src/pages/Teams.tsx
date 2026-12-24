@@ -14,7 +14,7 @@ import { honoursNote } from "../notes/myteam";
 import { Grid, PositionRace } from "../kit/teams";
 import { TossRows } from "../kit/versuslook";
 import { WhereMap } from "../kit/wheremap";
-import { NO_MATCHES, rnd, fx } from "../format";
+import { NO_MATCHES, plural, rnd, fx } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -296,7 +296,7 @@ function ThenNowTile({ section, none, comps, team }: { section: string; none: st
 
 /** One era: its name, the seasons with where they finished, the results, the peak rating and the key players. */
 function EraTile({ e, section, team }: { e: Era; section: string; team: string }) {
-  const list = (xs: { player: string; value: number }[], unit: string) => xs.length ? xs.map((x, i) => <span key={x.player}>{i ? ", " : ""}<T>{x.player}</T> <span className="tn dimn">{x.value.toLocaleString("en-GB")} {unit}</span></span>) : <span className="dimn">–</span>;
+  const list = (xs: { player: string; value: number }[], unit: string) => xs.length ? xs.map((x, i) => <span key={x.player}>{i ? ", " : ""}<T>{x.player}</T> <span className="tn dimn">{plural(x.value, unit)}</span></span>) : <span className="dimn">–</span>;
   return (
     <Tile span={12} title={`${team}: ${e.name}`} right={`${section} · ${e.seasons.length} seasons near the top`} note={<p>An era: {e.seasons.length} seasons in a row near the top of {poss(section)} team ratings (Elo), named after its best players. The seasons with where they finished, the results, the peak rating and the key run-scorers and wicket-takers.</p>}>
       <div className="kpis">
@@ -306,8 +306,8 @@ function EraTile({ e, section, team }: { e: Era; section: string; team: string }
       </div>
       <div className="plain" style={{ marginTop: 8 }}>{e.ranks.map((r, i) => <span key={r.season}>{i ? " · " : ""}{r.season}: <b>{ordinal(r.rank)}</b> of {r.teams}</span>)}</div>
       {e.outside && <div className="how" style={{ marginTop: 4 }}>Win % in this era against {e.outside}.</div>}
-      <div className="plain" style={{ marginTop: 8 }}><b>Most runs:</b> {list(e.runs, "runs")}</div>
-      <div className="plain" style={{ marginTop: 4 }}><b>Most wickets:</b> {list(e.wickets, "wkts")}</div>
+      <div className="plain" style={{ marginTop: 8 }}><b>Most runs:</b> {list(e.runs, "run")}</div>
+      <div className="plain" style={{ marginTop: 4 }}><b>Most wickets:</b> {list(e.wickets, "wkt")}</div>
     </Tile>
   );
 }

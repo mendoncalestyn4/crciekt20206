@@ -9,7 +9,7 @@ import { useInks } from "./boards";
 import { useWidth } from "./charts";
 import { ts } from "./look";
 import { numWide, useFonts, wide } from "./measure";
-import { Disc } from "./teamlook";
+import { Disc, Plate } from "./teamlook";
 
 /** The two of a pair, each on one line in `room` pixels and both the same size: at `px`, smaller when a name is long. */
 function PairNames({ a, b, px, room }: { a: string; b: string; px: number; room: number }) {
@@ -30,7 +30,7 @@ export function AverageFight({ d, team }: { d: AverageT; team: string }) {
       {d.rows.map((r) => (<div className="sf-r" key={r.id}>
         <span className="sf-w" data-z={r.zone}>{ord(r.place)} of {r.of}</span><b className={`nm sf-v${r.won === "mine" ? " win" : ""}`}>{r.mine}</b>
         <span className="sf-n"><b>{r.label}</b><small data-w={r.won}>{r.says}</small></span><b className={`nm sf-v${r.won === "usual" ? " win avg" : ""}`}>{r.usual}</b>
-        <span className="sf-t"><Disc team={r.best.team} px={31} title={r.best.team} /><span>best: <b>{r.best.text}</b></span></span></div>))}
+        <span className="sf-t"><Disc team={r.best.team} px={38} title={r.best.team} /><span>best: <b>{r.best.text}</b></span></span></div>))}
     </div>
   );
 }
@@ -52,7 +52,7 @@ export function SevenLadders({ d, team }: { d: AverageT; team: string }) {
       return (<div className="ld7-c" key={r.id}><b className="ld7-n">{r.label}</b><b className="nm">{d.one ? r.mine : r.mine_step}</b><small data-z={r.zone}>{ord(r.place)} of {r.of}</small>
         <div className="ld7-l">{list.map((i, k) => { const [t, v] = r.sides[i]!, own = i === me, line = i >= r.above && (k === 0 ? 0 : list[k - 1]! + 1) <= r.above && r.above > 0; return (
           <div key={t} className={`ld7-s${own ? " own" : ""}${line ? " line" : ""}${k && i > list[k - 1]! + 1 ? " jump" : ""}`} title={`${t}: ${ord(i + 1)} of ${r.of} for ${r.word} (${v})`}>
-            {cut && <i>{i + 1}</i>}<Disc team={t} px={24} /><span>{ab(t)}</span><b>{v}</b></div>); })}</div></div>); })}</div>
+            {cut && <i>{i + 1}</i>}<Plate team={t} /><span>{ab(t)}</span><b>{v}</b></div>); })}</div></div>); })}</div>
   );
 }
 
@@ -88,8 +88,8 @@ export function WinsExpected({ x }: { x: ExpectedT }) {
   return (
     <div data-chart className="we" style={ink}>{x.groups.map((g) => { const gap = g.won - g.expect, tone = Math.abs(gap) < 0.5 ? "par" : gap > 0 ? "over" : "short"; return (
       <div className="we-g" key={g.key}><div className="we-l"><span className="pn">{g.label}</span><small>{g.played ? `${plural(g.played, "match")}: ${([[g.won, "won"], [g.drawn, "drawn"], [g.other, "tied"], [g.lost, "lost"]] as [number, string][]).filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(", ")}` : "None yet"}</small>
-        <div className="we-m">{g.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`we-d o-${m.outcome}`} title={`v ${m.opp}, ${dayY(m.date)}: ${wonOf(m.outcome)} (${aAn(rnd(m.win))} ${rnd(m.win)}% chance to win; ${m.gap ? `${Math.abs(m.gap)} points ${m.gap > 0 ? "stronger" : "weaker"}` : "level"}). Open the match`}><Disc team={m.opp} px={32} /></MatchLink>)}
-          {g.sides.slice(0, 10).map((s) => <span key={s.opp} className="we-o" title={`v ${s.opp}: won ${s.won} of ${s.played}, ${f1(s.expect)} to expect`}><Disc team={s.opp} px={32} /><small>{s.won} of {s.played}</small></span>)}
+        <div className="we-m">{g.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`we-d o-${m.outcome}`} title={`v ${m.opp}, ${dayY(m.date)}: ${wonOf(m.outcome)} (${aAn(rnd(m.win))} ${rnd(m.win)}% chance to win; ${m.gap ? `${Math.abs(m.gap)} points ${m.gap > 0 ? "stronger" : "weaker"}` : "level"}). Open the match`}><Disc team={m.opp} px={38} /></MatchLink>)}
+          {g.sides.slice(0, 10).map((s) => <span key={s.opp} className="we-o" title={`v ${s.opp}: won ${s.won} of ${s.played}, ${f1(s.expect)} to expect`}><Disc team={s.opp} px={38} /><small>{s.won} of {s.played}</small></span>)}
           {g.sides.length > 10 && <small className="we-x">and {plural(g.sides.length - 10, "other side")}</small>}</div></div>
         <div className="we-r">{g.played > 0 && <><Bar v={g.expect} of={g.played} say={`${f1(g.expect)} to expect`} kind="pale" /><Bar v={g.won} of={g.played} say={`${g.won} won`} kind={tone} />
           <div className="we-a">{Array.from({ length: Math.floor(g.played / step) }, (_, i) => (i + 1) * step).map((v) => <span key={v} style={{ left: `${(v / x.most) * 100}%` }}>{v}</span>)}</div>
@@ -159,7 +159,7 @@ export function IdentityCard({ d, team, scope }: { d: IdentityT; team: string; s
   const top = d.card.slice(0, 2), rest = d.card.slice(2);
   return (
     <div data-chart className="id"><div className="id-h"><span className="pn">Identity card</span><b>{scope}</b></div>
-      <div className="id-b"><div className="id-f"><div className="id-c"><Logo team={team} size={150} on="light" fallback /><span className="pn" style={{ fontSize: Math.min(38, 200 / (wide(team.toUpperCase(), 100, 400, "Bebas Neue") / 100)) }}>{team}</span></div><div className="id-m"><small>{d.matches === 1 ? "match" : "matches"}</small><b className="nm">{d.matches}</b></div></div>
+      <div className="id-b"><div className="id-f"><div className="id-c"><Logo team={team} size={124} on="light" fallback /><span className="pn" style={{ fontSize: Math.min(38, 200 / (wide(team.toUpperCase(), 100, 400, "Bebas Neue") / 100)) }}>{team}</span></div><div className="id-m"><small>{d.matches === 1 ? "match" : "matches"}</small><b className="nm">{d.matches}</b></div></div>
         <div className="id-r">{top.map((w, i) => (<div key={w.id} className="id-w"><span><small>{i ? "and" : "first of all"}</small><span className="pn">{w.called}</span></span><span className="id-s"><b className="nm">{w.mine}</b><small>{w.word}, the average side {w.usual} · {w.place}</small></span></div>))}
           <div className="id-o">{rest.map((w) => <div key={w.id}><small>{w.label}</small><b className="nm">{w.mine}</b><small>average {w.usual}</small><b className={w.plain ? "" : "odd"}>{w.called}</b></div>)}</div></div></div></div>
   );

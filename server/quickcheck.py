@@ -14,7 +14,9 @@ import os
 
 def start() -> None:
     """The helper's start: below normal priority where the computer allows (a check never slows the game)."""
+    from ccstats.cores import end_with_the_program
     from .warmers import _lower_priority
+    end_with_the_program()
     _lower_priority()
 
 

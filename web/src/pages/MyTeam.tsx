@@ -15,7 +15,7 @@ import { ScoreSum, Streaks } from "../kit/season";
 import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, f0, f1, f2, fmtOf, ord, rnd, seriesWord, wdl } from "../format";
+import { dayY, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -272,8 +272,8 @@ export function MyTeam() {
             note={<p>{b.projections.note}</p>}>
             <table className="c"><thead><tr><th>Player</th><th className="r">So far</th><th className="r">On course for</th><th className="r">Season record</th></tr></thead>
               <tbody>{b.projections.rows.map((r) => <tr key={`${r.player}-${r.what}-${r.section ?? ""}`}><td><PName p={r.player} px={21} />{r.section ? <div className="how">{r.section}</div> : null}</td>
-                <td className="r"><span className="tn dimn">{r.so_far} {r.what}</span></td>
-                <td className="r"><span className="tn">{r.beats ? "★ " : ""}{r.projected} {r.what}</span></td>
+                <td className="r"><span className="tn dimn">{plural(r.so_far, r.what.slice(0, -1))}</span></td>
+                <td className="r"><span className="tn">{r.beats ? "★ " : ""}{plural(r.projected, r.what.slice(0, -1))}</span></td>
                 <td className="r"><span className="how">{r.record ? `${r.record} · ${r.holder}` : "–"}</span></td></tr>)}</tbody></table>
             <div className="note">{b.projections.left}</div></Tile>}
           <Tile span={6} title="Rivals at a glance" right="most-played opponents here" note={N.rivalsNote(d)}>

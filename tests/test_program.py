@@ -9,6 +9,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
+import re
+import sys
 import zipfile
 from pathlib import Path
 
@@ -326,3 +329,62 @@ def test_a_window_on_its_way_counts_as_open(live):
     assert post(s, action="focus")[1] == {"windows": 0, "opening": True}
     prog.window_asked = time.time() - 120                   # asked long ago and never shown: a window is opened
     assert post(s, action="focus")[1]["opening"] is False
+
+
+@pytest.mark.parametrize("start", ["ccstats.cores:end_with_the_program", "server.quickcheck:start"])
+def test_no_helper_outlives_a_program_closed_by_force(tmp_path, start):
+    """24 December: four helpers of a copy closed by force were still there half an hour later, with 3 GB of memory between them. Each ends with the program that started
+    it, however that ended."""
+    import subprocess
+    import time
+    module, fn = start.split(":")
+    (tmp_path / "prog.py").write_text(f"""import os, sys, time
+sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})
+def here(_): time.sleep(0.3); return os.getpid()
+if __name__ == "__main__":
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+    from {module} import {fn} as start
+    pool = ProcessPoolExecutor(2, mp_context=mp.get_context("spawn"), initializer=start)
+    print(*sorted(set(pool.map(here, range(6)))), flush=True)
+    time.sleep(600)
+""", encoding="utf-8")
+    p = subprocess.Popen([sys.executable, str(tmp_path / "prog.py")], stdout=subprocess.PIPE, text=True)
+    helpers = [int(x) for x in p.stdout.readline().split()]
+    assert helpers and all(_running(x) for x in helpers)
+    p.kill()                    # (closed by force: nothing of its own gets to run)
+    p.wait(20)
+    until = time.time() + 20
+    while time.time() < until and any(_running(x) for x in helpers):
+        time.sleep(0.2)
+    assert [x for x in helpers if _running(x)] == []
+
+
+def _running(pid: int) -> bool:
+    """Whether a program with this number is running (one that ended and waits to be cleared up isn't)."""
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return code.value == 259
+    try:
+        os.kill(pid, 0)
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z" if Path("/proc").is_dir() else True
+    except (OSError, IndexError):
+        return False
+
+
+def test_every_helper_ends_with_the_program():
+    """Every place the program starts helpers gives them that start (a new one without it fails here)."""
+    root, bad = Path(__file__).resolve().parents[1], []
+    for p in [*(root / "server").glob("*.py"), *(root / "ccstats").glob("*.py"), *(root / "desktop").rglob("*.py")]:
+        text = p.read_text(encoding="utf-8")
+        for m in re.finditer(r"ProcessPoolExecutor\((?!\))[^\n]*(?:\n[^\n]*)?", text):
+            if not re.search(r"initializer=(?:end_with_the_program|quickcheck\.start|warmers\.start)", m.group(0)):
+                bad.append(f"{p.name}: {m.group(0)[:90]}")
+    assert not bad, bad

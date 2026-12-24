@@ -6,6 +6,8 @@ import type { AddedT, DuelsT, TossT } from "../api";
 import { dayY, fmtOf, rnd, sgn } from "../format";
 import { PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
+import { floor, ts } from "./look";
+import { useFonts, wide } from "./measure";
 import { Disc } from "./teamlook";
 import { poss } from "../notes/common";
 
@@ -34,8 +36,11 @@ export function TossRows({ t }: { t: TossT }) {
 type Man = NonNullable<DuelsT["bat"][number][0]>;
 export function Duels({ d, a, b }: { d: DuelsT; a: string; b: string }) {
   const ink = useInks();
+  useFonts();
+  // the bars get the room left by the average, the widest words beside a bar and the gaps, so no words ever reach past the edge
+  const words = Math.max(0, ...[...d.bat, ...d.ball].flat().map((p) => (p ? Math.max(ts(20) * (wide(p.player.toUpperCase(), 100, 400, "Bebas Neue") / 100 + p.player.length * 0.045 + 0.08), wide(p.sub, Math.max(floor(), 13.5), 500)) : 0))), kept = Math.ceil(words) + 150;
   const Side = ({ p, top, right }: { p: Man | null; top: number; right?: boolean }) => (<div className={`bvb-s${right ? " right" : ""}${p?.avg_won ? " win" : ""}`}>{p && <>
-    <b className="bvb-a nm" title="average">{p.avg}</b><i style={{ width: `calc((100% - 346px) * ${p.value / top} + 46px)` }}><b className="nm">{th(p.value)}</b></i><span><PName p={p.player} px={20} /><small>{p.sub}</small></span></>}</div>);
+    <b className="bvb-a nm" title="average">{p.avg}</b><i style={{ width: `calc((100% - ${kept}px) * ${p.value / top} + 46px)` }}><b className="nm">{th(p.value)}</b></i><span><PName p={p.player} px={20} /><small>{p.sub}</small></span></>}</div>);
   const Part = ({ rows, score, words }: { rows: DuelsT["bat"]; score: [number, number]; words: string }) => { const top = Math.max(1, ...rows.flat().map((p) => p?.value ?? 0)); return (<>
     <div className="bvb-h"><span><Disc team={a} px={40} /><span className="pn sideA">{a}</span></span><b className={`nm${score[0] > score[1] ? " sideA" : ""}`}>{score[0]}</b><span className="pn bvb-w">{words}</span><b className={`nm${score[1] > score[0] ? " sideB" : ""}`}>{score[1]}</b><span className="end"><span className="pn sideB">{b}</span><Disc team={b} px={40} /></span></div>
     <div className="bvb-k">{d.one ? "average" : "average, against the usual"}</div>
@@ -71,7 +76,7 @@ const FIRST = 10, LAST = 4;
 export function AddedUp({ d, a, b }: { d: AddedT; a: string; b: string }) {
   const ink = useInks(), [all, setAll] = useState(false), list = d.together, hi = Math.max(1, ...list.map((r) => r.both)), lo = Math.max(1, ...list.map((r) => -r.both)), zero = lo / (hi + lo), cut = !all && list.length > FIRST + LAST + 1;
   const line = (r: AddedT["together"][number], n: number) => { const up = r.both >= 0, w = Math.abs(r.both) / (hi + lo), side = r.team === a ? "sideA" : "sideB"; return (
-    <div className="au-r" key={r.team + r.player}><b className="au-n">{n}</b><Disc team={r.team} px={31} /><PName p={r.player} px={20} /><div className="au-x"><u style={{ left: `${zero * 100}%` }} /><i className={up ? side : "low"} style={{ left: `${(up ? zero : zero - w) * 100}%`, width: `max(3px, ${w * 100}%)` }} /></div>
+    <div className="au-r" key={r.team + r.player}><b className="au-n">{n}</b><Disc team={r.team} px={38} /><PName p={r.player} px={20} /><div className="au-x"><u style={{ left: `${zero * 100}%` }} /><i className={up ? side : "low"} style={{ left: `${(up ? zero : zero - w) * 100}%`, width: `max(3px, ${w * 100}%)` }} /></div>
       <span className="nm">{r.bat == null ? "–" : plus(r.bat)}</span><span className="nm">{r.ball == null ? "–" : plus(r.ball)}</span><b className={`nm ${up ? side : "low"}`}>{plus(r.both)}</b></div>); };
   return (<div data-chart className="au" style={ink}><div className="au-h"><span className="au-l"><span><i className="sideA" />{a}</span><span><i className="sideB" />{b}</span></span><small>with the bat</small><small>with the ball</small><small>together</small></div>
     {cut ? <>{list.slice(0, FIRST).map((r, i) => line(r, i + 1))}<button className="bv-m" onClick={() => setAll(true)}>{list.length - FIRST - LAST} more in between: show them</button>{list.slice(-LAST).map((r, i) => line(r, list.length - LAST + i + 1))}</> : list.map((r, i) => line(r, i + 1))}

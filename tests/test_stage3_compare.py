@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from ccstats import compare as CP
+from ccstats import deep as D
 from ccstats import demo_league as DL
 from ccstats import leaders as L
 from ccstats.loader import Career
@@ -58,17 +59,33 @@ def test_figures_equal_stat_by_stat(career):
         row = next(r for r in d["summary"]["rows"] if r[0] == label)
         for p, v in zip(d["players"], row[1:]):
             assert v.replace(",", "") == f"{t.loc[p, col]:.1f}"
-        assert d["combined"] and all(c["reference"] is None for c in d["charts"])
+        # the fight card, several formats: a rate is each one's against its own usual, added up; the plain figure small beside it
+        rows, i = d["fight"]["rows"], L.stats_for(L.board(career, Scope(sections=["ODIs", "T20Is"]), disc, "").base, disc, table)
+        assert d["combined"] and {r["usual"] for r in rows} == {"", "against the usual in each"}
+        for r in rows:
+            st = next(s for s in i if s.id == r["id"])
+            if r["usual"]:
+                fair, _ = D.fair_index(career, Scope(sections=["ODIs", "T20Is"]), disc, st.id, "section")
+                assert r["values"] == [f"{fair[p]:+.0f}%".replace("-", "−") if p in fair else "–" for p in d["players"]], r
+        assert d["fight"]["score"] == [sum(r["won"][k] and sum(r["won"]) == 1 for r in rows) for k in range(len(d["players"]))]
     d = page(career, section="ODIs")
-    assert any(c["reference"] is not None for c in d["charts"])
+    assert any(r["usual"].startswith("usual ") for r in d["fight"]["rows"]) and not any("against" in r["usual"] for r in d["fight"]["rows"])
 
 
-def test_career_curves_counted_again(career):
-    d = page(career, section="ODIs")
-    ids = set(career.matches[career.matches.section == "ODIs"].match_id)
-    for s in d["curves"]["series"]:
-        b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.player == s["player"])]
-        assert s["points"][-1] == int(b.runs.sum()) and len(s["points"]) == len(b)
+def test_whose_is_it_and_the_three_rounds_counted_again(league):
+    """What stands where the career curves did (32F, 32H): both players' totals on the cards, and the start, the peak and now from their own innings."""
+    sec = league.matches.section.iloc[0]
+    d = page(league, section=sec)
+    m = league.matches.set_index("match_id")
+    b = league.batting[league.batting.did_bat & league.batting.match_id.map(m.section).eq(sec)]
+    own = {p: b[b.player == p].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"], kind="stable") for p in d["things"]["players"]}
+    card = {c["name"]: c for c in d["things"]["cards"]}
+    assert card["Runs"]["values"] == [f"{x.runs.sum():,}" for x in own.values()] and card["Highest score"]["values"] == [str(x.runs.max()) for x in own.values()]
+    assert card["Runs"]["own"] == [x.runs.sum() == max(y.runs.sum() for y in own.values()) and len({y.runs.sum() for y in own.values()}) > 1 for x in own.values()]
+    r = d["rounds"]
+    for row, cut in ((r["rows"][0], lambda x: x.head(r["n"])), (r["rows"][2], lambda x: x.tail(r["n"]))):
+        for v, x in zip(row["values"], own.values()):
+            assert v == pytest.approx(cut(x).runs.sum() / cut(x).out.sum(), abs=0.006)
 
 
 def test_plays_like_counted_again(league):

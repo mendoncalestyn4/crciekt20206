@@ -27,6 +27,8 @@ def _lower_priority() -> None:
 def start(home: str, name: str) -> None:
     """Each helper's start: the same career, as the server sees it (home and away from your schedule included)."""
     global _site
+    from ccstats.cores import end_with_the_program
+    end_with_the_program()
     _lower_priority()
     from ccstats import keep as KEEP
     from ccstats.local import CareerStore

@@ -163,14 +163,14 @@ def _pairs(career, ticked, team, season, seasons, where) -> dict | None:
         rows = [dict(r, change=r["now"] - r["before"], new=not r["innings_before"]) for r in t[job]]
         parts.append(dict(what=word, rows=rows))
     up = [max((r for r in p["rows"] if not r["new"]), key=lambda r: r["change"], default=None) for p in parts]
-    say = [f"{r['player']} took the biggest step up with the {tool}, {r['before']:,} {p['what']} to {r['now']:,}" for r, p, tool in zip(up, parts, ("bat", "ball")) if r and r["change"] > 0]
+    say = [f"{r['player']} took the biggest step up with the {tool}, {counted(r['before'], p['what'][:-1])} to {r['now']:,}" for r, p, tool in zip(up, parts, ("bat", "ball")) if r and r["change"] > 0]
     n = [len(x) for x in ids]
     fair = f" {season} has {counted(n[0], 'match')} so far and {before} had {n[1]}, so compare what they did, not only how much." if n[0] < 0.7 * n[1] else ""
     top = [p["rows"][0] for p in parts if p["rows"]]
     tell = "; ".join(say) + "." if say else "Nobody has done more than the season before."
     return dict(parts=parts, now=season, before=before, tell=tell[:1].upper() + tell[1:] + fair, **SG.lines(
         f"{poss(team)} leading run-scorers and wicket-takers of {season} in {called(career, ticked)}: the solid bar is {season}, the pale one {before}, and the label how much more or less.",
-        "; ".join(f"{r['player']}, {r['now']:,} {p['what']} ({r['before']:,} before)" for r, p in zip(top, [p for p in parts if p["rows"]])), "Who has stepped up, and who has gone quiet.", best_label="The most"))
+        "; ".join(f"{r['player']}, {counted(r['now'], p['what'][:-1])} ({r['before']:,} before)" for r, p in zip(top, [p for p in parts if p["rows"]])), "Who has stepped up, and who has gone quiet.", best_label="The most"))
 
 
 GROUPS = (("Top order", 1, 3), ("Middle order", 4, 7), ("Tail", 8, 11))

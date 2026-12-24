@@ -18,7 +18,7 @@ export function TwoLists({ d }: { d: TwoListsT }) {
   const ink = useInks(), both = new Set(d.both), n = Math.max(d.left.rows.length, d.right.rows.length), at = (rows: LookRow[], p: string) => rows.findIndex((r) => r.player === p) * STEP + TALL / 2;
   const List = ({ x, right }: { x: TwoListsT["left"]; right?: boolean }) => (
     <div className={`tl2l${right ? " good2" : ""}`}><b className="pn">{x.name}</b>{x.rows.map((r, i) => (
-      <div key={r.player} className={`tl2r${both.has(r.player) ? " both_" : ""}${side(r)}`} style={{ height: TALL }}><i>{i + 1}</i><Disc team={r.team} px={32} title={r.team} /><PName p={r.player} px={17} />
+      <div key={r.player} className={`tl2r${both.has(r.player) ? " both_" : ""}${side(r)}`} style={{ height: TALL }}><i>{i + 1}</i><Disc team={r.team} px={38} title={r.team} /><PName p={r.player} px={17} />
         <small>{right || d.innings ? plural(r.innings, "innings") : ""}</small><b className="nm">{right ? r.good : r.many}</b></div>))}</div>);
   return (
     <div data-chart className="tl2x" style={ink}><List x={d.left} />
@@ -34,7 +34,7 @@ export function FourBoxes({ d }: { d: FourT }) {
   return (
     <div data-chart className="fbx" style={ink}>{d.boxes.map((b) => (
       <div key={b.key} className={`fbx-b b-${b.key}`}><div className="fbx-h"><span><b className="pn">{b.name}</b><small>{b.said}</small></span><span><b className="nm">{b.count.toLocaleString("en-GB")}</b><small>{d.noun}</small></span></div>
-        <div className="fbx-n">{b.rows.map((r) => <span key={r.player} className={side(r).trim() || undefined}><Disc team={r.team} px={36} title={r.team} /><span><PName p={r.player} px={15} /><small>{r.line}</small></span></span>)}
+        <div className="fbx-n">{b.rows.map((r) => <span key={r.player} className={side(r).trim() || undefined}><Disc team={r.team} px={38} title={r.team} /><span><PName p={r.player} px={15} /><small>{r.line}</small></span></span>)}
           {b.rows.length === 0 && <small className="fbx-0">nobody yet</small>}</div></div>))}</div>
   );
 }
@@ -48,7 +48,7 @@ export function EachBars({ d }: { d: EachT }) {
   return (
     <div data-chart className="eab" style={ink}><div className="eab-r eab-h"><i /><span /><span /><div ref={box}>{mid != null && <b style={{ left: Math.max(0, Math.min(mid - word / 2, W + said - word)) }}>{d.average_text}</b>}</div></div>
       {d.rows.map((r, i) => { const val = r.value ?? 0, a = Math.min(zero, X(val)), w = Math.max(3, Math.abs(X(val) - zero)), px = 19, fits = numWide(r.good, px) + 18 < w, left = val < 0, end = Math.max(zero, a + w), tail = (fits ? 0 : numWide(r.good, px) + 8) + wide(r.said ?? "", 15, 500), from = mid != null && mid > end && mid < end + 16 + tail ? mid : end; return (
-        <div key={r.player} className={`eab-r${side(r)}`}><i>{i + 1}</i><Disc team={r.team} px={32} title={r.team} /><PName p={r.player} px={17} />
+        <div key={r.player} className={`eab-r${side(r)}`}><i>{i + 1}</i><Disc team={r.team} px={38} title={r.team} /><PName p={r.player} px={17} />
           <div className="eab-t"><span className={`eab-b${left ? " less_" : ""}`} style={{ left: a, width: w }}>{fits && <b className="nm" style={{ fontSize: px }}>{r.good}</b>}</span>{mid != null && <i className="eab-m" style={{ left: mid }} />}
             <small style={{ left: from + 12 }}>{!fits && <b className="nm" style={{ fontSize: px }}>{r.good}</b>}{r.said}</small></div></div>); })}</div>
   );
@@ -103,7 +103,7 @@ export function WhatItTakes({ p }: { p: TakesT }) {
   const ink = useInks(), dec = p.dec ?? 0, say = (v: number) => (dec ? f1(v) : f0(v)), top = Math.max(1, ...p.rows.map((r) => Math.max(r.usual, r.need))) * 1.02, runs = p.what === "runs";
   return (
     <div data-chart className="tak" style={ink}><div className="tak-r tak-h"><span /><span /><span><b className="u_">usually {runs ? "makes" : "takes"}</b><b className="n_">needs in every match left</b></span><span>the chance</span></div>
-      {p.rows.map((r) => (<div key={r.player} className="tak-r" title={`${r.player}: ${f0(r.now)} so far in ${plural(r.matches, "match")}, ${r.left} left; on course for ${f0(r.projected)}. The record is ${f0(p.record)}.`}><Disc team={r.team} px={36} title={r.team} />
+      {p.rows.map((r) => (<div key={r.player} className="tak-r" title={`${r.player}: ${f0(r.now)} so far in ${plural(r.matches, "match")}, ${r.left} left; on course for ${f0(r.projected)}. The record is ${f0(p.record)}.`}><Disc team={r.team} px={38} title={r.team} />
         <span className="tak-w"><PName p={r.player} px={16} /><small>{f0(r.now)} now, {r.left} left</small></span>
         <span className="tak-b"><i style={{ width: `${(100 * Math.max(r.need, 0)) / top}%` }} /><u style={{ width: `${(100 * r.usual) / top}%` }}><b className="nm">{say(r.usual)}</b></u><b className="nm" style={{ left: `${(100 * Math.max(r.need, r.usual)) / top}%` }}>{r.need > 0 ? say(r.need) : "done"}</b></span>
         <em className={`t-${r.tone}`}>{r.word}<small>{r.says}</small></em></div>))}</div>

@@ -18,6 +18,21 @@ def helpers_for(n_jobs: int, few: int, per_helper: int = 50) -> int:
     return max(0, min(MOST_HELPERS, os.cpu_count() or 1, n_jobs // per_helper))
 
 
+def end_with_the_program() -> None:
+    """Every helper's start: it ends the moment the program does, however that was (closed by force, a crash, the computer killing it). Without this the helpers
+    waited for work for ever, each holding its copy of the career: found on 24 December, four of them with 3 GB between them."""
+    import multiprocessing as mp
+    import threading
+    program = mp.parent_process()
+    if program is None:
+        return
+
+    def wait() -> None:
+        program.join()
+        os._exit(0)
+    threading.Thread(target=wait, name="ends with the program", daemon=True).start()
+
+
 def share_out(batch_fn, jobs: list, n: int) -> list | None:
     """`batch_fn(list of jobs) -> list of answers` run over `jobs` on `n` helpers: the answers in the jobs' order;
     None when it can't be done that way (fewer than two helpers, or helpers that can't start on a locked-down PC), and
@@ -29,7 +44,7 @@ def share_out(batch_fn, jobs: list, n: int) -> list | None:
     size = max(20, len(jobs) // (n * 4))
     batches = [jobs[i:i + size] for i in range(0, len(jobs), size)]
     try:
-        with ProcessPoolExecutor(n, mp_context=mp.get_context("spawn")) as pool:
+        with ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=end_with_the_program) as pool:
             out: list = []
             for got in pool.map(batch_fn, batches):
                 out += got

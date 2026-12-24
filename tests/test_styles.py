@@ -1,4 +1,4 @@
-"""The style sheet itself (web/src/styles.css): a new piece's style never lands on another piece that uses the same short
+"""The style sheets themselves (web/src/styles.css, and picks.css for the owner's picked charts): a new piece's style never lands on another piece that uses the same short
 name. Found on 23 December: the TV graphic's ".tv" (a grid) also took every table of class "tv", whose columns then slid
 out from under their headings on most pages."""
 import re
@@ -8,9 +8,9 @@ SRC = Path(__file__).parent.parent / "web" / "src"
 TABLE_TAGS = {"table", "thead", "tbody", "tr", "td", "th"}
 
 
-def _rules():
+def _rules(files=("styles.css", "picks.css")):
     """(selector, declarations) of every rule, inside @media and @container too."""
-    css = re.sub(r"/\*.*?\*/", "", (SRC / "styles.css").read_text(encoding="utf-8"), flags=re.S)
+    css = re.sub(r"/\*.*?\*/", "", "\n".join((SRC / f).read_text(encoding="utf-8") for f in files), flags=re.S)
     return [(sel.strip().split("{")[-1].strip(), body) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)]
 
 
@@ -39,6 +39,13 @@ def test_no_layout_style_is_worn_by_a_table_and_by_something_else():
                 if tags & TABLE_TAGS and tags - TABLE_TAGS:
                     wrong.append((name[1], sorted(tags)))
     assert not wrong, wrong
+
+
+def test_the_two_style_sheets_never_style_the_same_name():
+    """24 December: 70 new charts with a sheet of their own. A short name styled on its own in one of them is never styled on its own in the other: the later one
+    would quietly move the older piece."""
+    alone = [{m[1] for sel, _ in _rules((f,)) for one in sel.split(",") if (m := re.fullmatch(r"\.([\w-]+)", one.strip()))} for f in ("styles.css", "picks.css")]
+    assert min(len(x) for x in alone) > 300 and not alone[0] & alone[1], alone[0] & alone[1]
 
 
 def _top_level():

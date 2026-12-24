@@ -9,7 +9,7 @@ import { Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
 import { numWide, wide } from "./measure";
 import { savePicture, slugOf } from "./savepic";
-import { Disc } from "./teamlook";
+import { Disc, Plate } from "./teamlook";
 
 const short = (s: string) => (s.length > 12 ? fmtOf(s) : s);
 
@@ -28,7 +28,7 @@ export function SeasonBar({ bar, team }: { bar: CalBar; team: string }) {
 export function MonthCard({ mo, keep, today, all }: { mo: CalMonth; keep: string; today?: string; all?: boolean }) {
   const coming = mo.coming ?? [], left = Object.values(mo.days).flat().filter((c) => c.kind === "UP").length + coming.reduce((a, c) => a + c.n, 0), tone = all ? (mo.played ? "every" : "none_") : mo.played ? (mo.won > mo.lost ? "good_" : mo.lost > mo.won ? "bad_" : "even_") : left || coming.length ? "next_" : "none_";
   const rec = (w: number, d: number, l: number) => wdl(w, d, l), chip = (c: CalMonth["days"][string][number], i: number) => {
-    const inner = c.kind === "N" ? <b>{c.text}</b> : <>{c.opp ? <Disc team={c.opp} px={20} /> : null}<b>{c.code}</b></>, cls = `mc-c o-${c.kind}`;
+    const inner = c.kind === "N" ? <b>{c.text}</b> : <>{c.opp ? <Plate team={c.opp} /> : null}<b>{c.code}</b></>, cls = `mc-c o-${c.kind}`;
     return c.id ? <Link key={i} to={`/matches/${c.id}${keep}`} className={cls} title={c.tip}>{inner}</Link> : <span key={i} className={cls} title={c.tip}>{inner}</span>; };
   return (
     <div className={`mc ${tone}`}><div className="mc-h"><span className="pn">{mo.name}</span><small>{mo.year}</small>{mo.best && <i title="The best month: most wins over defeats">★ best</i>}{mo.mark && <i title="Part of this season's tournament, played just outside its months">{mo.mark}</i>}
@@ -37,8 +37,8 @@ export function MonthCard({ mo, keep, today, all }: { mo: CalMonth; keep: string
       <div className="mc-g">{DAYS.map((d, i) => <span key={i} className="mc-w">{d}</span>)}{Array.from({ length: mo.first }, (_, k) => <span key={`e${k}`} />)}
         {Array.from({ length: mo.days_in }, (_, k) => { const d = k + 1, chips = mo.days[String(d)] ?? [], iso = `${mo.key}-${String(d).padStart(2, "0")}`; return <span key={d} className={`mc-d${iso === today ? " now_" : ""}`} title={iso === today ? "The latest match in your career" : undefined}>{chips.length ? chips.map(chip) : d}</span>; })}</div>
       {mo.foot?.length || coming.length ? <div className="mc-f">{(mo.foot ?? []).map((f) => (
-        <span key={f.opp + f.name} className={f.won > f.lost ? "good_" : f.lost > f.won ? "bad_" : "even_"} title={`${f.opp ? `v ${f.opp}: ` : ""}${f.name} ${rec(f.won, f.drawn, f.lost)}${f.other ? `, ${f.other} tied or no result` : ""}`}>{f.opp ? <Disc team={f.opp} px={24} /> : <Logo comp={f.comp} size={24} />}<span>{(mo.foot?.length ?? 0) > 2 ? f.code : short(f.name)}</span><b className="nm">{rec(f.won, f.drawn, f.lost)}</b></span>))}
-        {coming.map((c) => <span key={c.text} className="next_" title={c.text}>{c.opp ? <Disc team={c.opp} px={24} /> : null}<span>{c.name}</span><small>{c.where}</small></span>)}</div> : null}</div>
+        <span key={f.opp + f.name} className={f.won > f.lost ? "good_" : f.lost > f.won ? "bad_" : "even_"} title={`${f.opp ? `v ${f.opp}: ` : ""}${f.name} ${rec(f.won, f.drawn, f.lost)}${f.other ? `, ${f.other} tied or no result` : ""}`}>{f.opp ? <Plate team={f.opp} /> : <Logo comp={f.comp} size={28} />}<span>{(mo.foot?.length ?? 0) > 2 ? f.code : short(f.name)}</span><b className="nm">{rec(f.won, f.drawn, f.lost)}</b></span>))}
+        {coming.map((c) => <span key={c.text} className="next_" title={c.text}>{c.opp ? <Plate team={c.opp} /> : null}<span>{c.name}</span><small>{c.where}</small></span>)}</div> : null}</div>
   );
 }
 
@@ -81,8 +81,8 @@ export function Poster({ p }: { p: PosterT }) {
               {p.star && <><span className="po-st"><Star /> {p.star_name} <Star /></span><PName p={p.star.player} px={Math.min(64, fit(p.star.player, 440, 96) / 1.45)} style={{ whiteSpace: "nowrap" }} /><b className="po-l">{p.star.line}</b><small>{p.star.more}</small><small>{p.star.points}</small></>}</div>
             <div className="po-side">{cards.slice(half).map((c) => <Card key={c.key} c={c} />)}</div></div>}
         {foot.length > 0 && <div className="po-cs">{foot.map((c) => <Card key={c.key} c={c} />)}</div>}
-        {p.matches.length > 0 && !many && <div className="po-m">{p.matches.map((m) => <MatchLink key={m.id} id={m.id} title={`v ${m.opp}, ${dayY(m.date)}`}><Disc team={m.opp} px={37} /><i className={`o-${m.o}`}>{m.o}</i></MatchLink>)}</div>}
-        {p.sides.length > 0 && !many && <div className="po-m">{p.sides.slice(0, 14).map((s) => <span key={s.opp} title={`v ${s.opp}: won ${s.won} of ${s.played}`}><Disc team={s.opp} px={37} /><small>{ab(s.opp)}</small><b className="nm">{s.won} of {s.played}</b></span>)}</div>}
+        {p.matches.length > 0 && !many && <div className="po-m">{p.matches.map((m) => <MatchLink key={m.id} id={m.id} title={`v ${m.opp}, ${dayY(m.date)}`}><Disc team={m.opp} px={38} /><i className={`o-${m.o}`}>{m.o}</i></MatchLink>)}</div>}
+        {p.sides.length > 0 && !many && <div className="po-m">{p.sides.slice(0, 14).map((s) => <span key={s.opp} title={`v ${s.opp}: won ${s.won} of ${s.played}`}><Disc team={s.opp} px={38} /><small>{ab(s.opp)}</small><b className="nm">{s.won} of {s.played}</b></span>)}</div>}
         {p.game && <MatchLink id={p.game.id} className="po-g"><span><small className="po-k">{p.game_name}</small><span className="pn">{p.game.title}</span></span><span className="po-w"><b>{p.game.why}</b><small>{p.game.rank}</small></span><span className="po-10"><b className="nm">{p.game.rating}</b><small>out of 10</small></span></MatchLink>}
       </div></div>
     <div className="field" style={{ marginTop: 10 }}><button className="btn sm" onClick={save}>{saving ? "Saving…" : "Save the poster as a picture"}</button></div>
@@ -91,7 +91,7 @@ export function Poster({ p }: { p: PosterT }) {
 
 // ------------------------------------------------------------------ 45A · when it says 70%, is it 70%?
 export function HowSure({ h }: { h: HowSureT }) {
-  const [box, W0] = useWidth(), ink = useInks(), W = Math.max(320, W0 || 760), H = 370, L = 62, B = 58, T = 12, top = Math.max(1, ...h.groups.map((g) => g.games));
+  const [box, W0] = useWidth(), ink = useInks(), W = Math.max(320, W0 || 760), H = 388, L = 62, B = 58, T = 30, top = Math.max(1, ...h.groups.map((g) => g.games));
   const lo = Math.min(50, ...h.groups.map((g) => Math.floor(g.did / 10) * 10)), hi = Math.min(100, Math.max(90, ...h.groups.map((g) => Math.ceil(Math.max(g.said, g.did) / 10) * 10)));
   const X = (v: number) => L + ((v - 48) / (hi + 2 - 48)) * (W - L - 16), Y = (v: number) => T + (1 - (v - lo + 2) / (hi - lo + 4)) * (H - T - B), ticks = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10);
   return (
@@ -100,7 +100,7 @@ export function HowSure({ h }: { h: HowSureT }) {
       {ticks.map((v) => <g key={v}><line className="hs-l" x1={X(48)} x2={X(hi + 2)} y1={Y(v)} y2={Y(v)} /><text x={L - 12} y={Y(v) + 5} textAnchor="end">{v}%</text></g>)}
       {Array.from({ length: (hi - 50) / 10 + 1 }, (_, i) => 50 + i * 10).map((v) => <text key={v} x={X(v)} y={H - B + 24} textAnchor="middle">{v}%</text>)}
       <line className="hs-e" x1={X(48)} y1={Y(48)} x2={X(hi + 2)} y2={Y(hi + 2)} />
-      <text className="hs-g" x={X(48) + 14} y={T + 22}>won more than it said</text><text className="hs-b" x={X(hi + 2) - 12} y={H - B - 12} textAnchor="end">won less than it said</text><text className="hs-a" x={(L + W) / 2} y={H - 8} textAnchor="middle">how sure the site was →</text>
+      <text className="hs-g" x={X(48)} y={T - 12}>▲ above the line: won more than it said</text><text className="hs-b" x={X(hi + 2)} y={T - 12} textAnchor="end">▼ below it: won less</text><text className="hs-a" x={(L + W) / 2} y={H - 8} textAnchor="middle">how sure the site was →</text>
       {h.groups.map((g) => { const r = 17 + 13 * Math.sqrt(g.games / top); return <g key={g.name} className={`g-${g.tone}`}><title>{`It said ${g.name} (${f1(g.said)}% on average) in ${plural(g.games, "game")}: the favourite won ${g.right}, ${f1(g.did)}%`}</title><line x1={X(g.said)} x2={X(g.said)} y1={Y(g.said)} y2={Y(g.did)} /><circle cx={X(g.said)} cy={Y(g.did)} r={r} /><text x={X(g.said)} y={Y(g.did) + 5.5} textAnchor="middle">{rnd(g.did)}%</text></g>; })}
     </svg></div>
     <div className="hs-t"><div><b>It said</b><b>It happened</b><span /></div>{h.groups.map((g) => <div key={g.name} className={`g-${g.tone}`}><b className="nm">{g.name}</b><b className="nm hs-v">{rnd(g.did)}%</b><small>{g.right} of {g.games}</small></div>)}</div></div>

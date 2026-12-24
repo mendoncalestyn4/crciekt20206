@@ -62,9 +62,11 @@ def mark(j: dict, real: str, luck: str = "") -> dict:
 
 
 def _much(v: float, unit: str) -> str:
-    """"about 4 runs an innings", "about 0.2 runs an over", "about 6 points"."""
+    """"about 4 runs an innings", "about 0.2 runs an over", "about 6 points", "about 1 point"."""
     v = abs(v)
-    return f"about {v:.1f} {unit}" if v < 1.95 and unit != "points" else f"about {v:.0f} {unit}"
+    if unit == "points":
+        return f"about {counted(v, 'point')}" if v >= 0.5 else "under a point"
+    return f"about {v:.1f} {unit}" if v < 1.95 else f"about {v:.0f} {unit}"
 
 
 def split_mark(career, secs, player: str, side: str, by: str, which, better: bool | None = True, ids=None, measure: str = "", own=None) -> dict:

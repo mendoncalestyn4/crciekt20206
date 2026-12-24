@@ -202,7 +202,7 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
             elif len(row) and row[stat.column].isna().all():
                 why = f"they have no {stat.label.lower()} figure yet"
             elif len(row) and int(row["balls"].max()) < b.minimum:
-                why = (f"{int(row['balls'].max())} {unit} so far, under the minimum of {b.minimum}: set Minimum to "
+                why = (f"{counted(int(row['balls'].max()), unit.replace('balls', 'ball'), unit)} so far, under the minimum of {b.minimum}: set Minimum to "
                        "qualify lower to see them")
             else:
                 why = "they don't qualify with these settings"

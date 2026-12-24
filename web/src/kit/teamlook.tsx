@@ -13,9 +13,13 @@ import { ROW } from "./sizes";
 
 const th = (n: number) => rnd(n).toLocaleString("en-GB");
 
-/** A side's badge on a white disc, as every picked chart has it. */
+/** A side's badge on a white disc, as every picked chart has it: 38px or more, so the badge on it is never under 28 (tests/layout_rules.js). */
 export function Disc({ team, px, ring, title, style }: { team: string; px: number; ring?: boolean; title?: string; style?: CSSProperties }) {
   return <span className={`dsc${ring ? " ring" : ""}`} title={title} style={{ width: px, height: px, ...style }}><Logo team={team} size={Math.round(px * 0.74)} on="light" fallback /></span>;
+}
+/** The same where there's little room (a day of the calendar, a step of a ladder): the badge on a white plate hardly bigger than it. */
+export function Plate({ team }: { team: string }) {
+  return <span className="plq"><Logo team={team} size={28} on="light" fallback /></span>;
 }
 
 // ------------------------------------------------------------------ 16B · the ladder
@@ -25,7 +29,7 @@ export function JobLadder({ x, team, door }: { x: XRayT; team: string; door: str
   const [box, W0] = useWidth(), ink = useInks();
   useFonts();
   const W = Math.max(620, W0 || 1200), rows = x.rows, bats = rows.filter((r) => r.side === "bat").length, n = Math.max(...rows.map((r) => r.dots.length));
-  const x0 = 44, split = bats && bats < rows.length ? 22 : 0, cw = (W - x0 - split) / rows.length, sh = 42, px = 37, at = (j: number) => x0 + cw * (j + 0.5) + (j >= bats ? split : 0);
+  const x0 = 44, split = bats && bats < rows.length ? 22 : 0, cw = (W - x0 - split) / rows.length, sh = 42, px = 38, at = (j: number) => x0 + cw * (j + 0.5) + (j >= bats ? split : 0);
   const own = rows.map((r) => r.dots.findIndex((d) => d.team === team));
   // every step up to 14 sides; of more, the first ten, the ones this side stands on and the last
   const steps: { i: number; y: number }[] = [], gaps: number[] = [];
@@ -54,7 +58,7 @@ export function JobLadder({ x, team, door }: { x: XRayT; team: string; door: str
         {rows.map((r, j) => r.dots.map((d, i) => (d.team === team || !steps.some((s) => s.i === i) ? null
           : <Disc key={`${r.job}${d.team}`} team={d.team} px={px} ring={i === 0} title={`${d.team}: ${ord(i + 1)} of ${r.of} at ${r.job.toLowerCase()}`} style={{ position: "absolute", left: at(j) - px / 2, top: mid(i) - px / 2 }} />)))}
         {rows.map((r, j) => (own[j]! < 0 ? null : <span key={r.job} className={`jl-t${r.weak ? " weak" : ""}`} title={`${team}: ${ord(r.place)} of ${r.of} at ${r.job.toLowerCase()}`} style={{ left: at(j) - tw / 2, top: mid(own[j]!) - sh / 2, width: tw, height: sh }}>
-          {tw >= 78 && <Disc team={team} px={33} />}<b>{ord(r.place)}</b></span>))}</div>
+          {tw >= 94 && <Disc team={team} px={38} />}<b>{ord(r.place)}</b></span>))}</div>
       <div className="jl-g jl-f" style={cols}><span className="jl-k">avg</span>{rows.map((r, j) => [j === bats && split ? <span key="s" /> : null, (
         <div key={r.job}><b className={`nm${r.weak ? " weak" : ""}`}>{fig(r.average)}</b><small>{per ? "of the usual average" : `usual ${fig(r.usual_average)}`}</small><small title={r.best_team}>best {fig(r.best_average)}</small>
           {r.rate != null && <small className="jl-r"><b>{r.side === "bat" ? "SR" : "econ"} {rate(r, r.rate)}</b>{per ? "" : `, usual ${rate(r, r.usual_rate)}`}</small>}
@@ -101,7 +105,7 @@ function Cup({ opp, px }: { opp: string; px: number }) {
   return (<span className="cup" style={{ width: px, height: px * 0.94 }}><svg viewBox="0 0 120 113" width={px} height={px * 0.94} aria-hidden>
     <path d="M22 8 H4 C4 42 14 58 36 60 M98 8 h18 C116 42 106 58 84 60" fill="none" stroke="#a87a13" strokeWidth="8" />
     <path d="M22 2 H98 V44 C98 66 84 76 67 80 V94 H86 V111 H34 V94 H53 V80 C36 76 22 66 22 44 Z" fill="#dda92e" stroke="#a87a13" strokeWidth="4" /><path d="M33 9 h7 c0 24 4 40 14 49 l-6 7 C36 54 33 34 33 9 Z" fill="#ffe08a" opacity=".85" /></svg>
-    <Disc team={opp} px={Math.round(px * 0.39)} /></span>);
+    <Disc team={opp} px={38} /></span>);
 }
 const CUPS = 3, SHELVES = 26;      // cups shown for one player (the rest are said), and in the cabinet before "Show all"
 export function Cabinet({ w }: { w: Winners }) {
@@ -123,14 +127,14 @@ export function Cabinet({ w }: { w: Winners }) {
 }
 
 // ------------------------------------------------------------------ 20A · a ladder for each format
-const RUNGS = 12, RUNG = 42;
+const RUNGS = 12, RUNG = 46;
 type Rung = { team: string; elo: number; place: number; note?: string };
 /** The ladder itself: each side a rung, the space between two as big as the gap in their ratings. `room`: how much taller it is than its rungs. */
 export function Rungs({ list, team, room = 96 }: { list: Rung[]; team: string; room?: number }) {
   const drop = list.map((s, i) => (i && s.place === list[i - 1]!.place + 1 ? Math.max(0, list[i - 1]!.elo - s.elo) : 0)), sum = drop.reduce((a, b) => a + b, 0) || 1;
   let y = 14; const ys = list.map((_, i) => { if (i) y += RUNG + (drop[i]! / sum) * room; return y; });
   return (<div className="rl-l" style={{ height: Math.max(...ys) + RUNG + 8 }}><i className="rl-r" /><i className="rl-r two" />{list.map((s, i) => (
-    <div key={s.team} className={`rl-o${s.team === team ? " me" : ""}`} style={{ top: ys[i] }} title={s.note}><span className="rl-p">{s.place}</span><span className="rl-b"><Disc team={s.team} px={33} /><span className={`rl-n${s.team.length > 13 ? " long" : ""}`}>{s.team}</span></span><b className="nm">{th(s.elo)}</b></div>))}</div>);
+    <div key={s.team} className={`rl-o${s.team === team ? " me" : ""}`} style={{ top: ys[i] }} title={s.note}><span className="rl-p">{s.place}</span><span className="rl-b"><Disc team={s.team} px={38} /><span className={`rl-n${s.team.length > 13 ? " long" : ""}`}>{s.team}</span></span><b className="nm">{th(s.elo)}</b></div>))}</div>);
 }
 /** How tall a ladder of `n` rungs is. */
 export const rungsHeight = (n: number, room = 96) => 14 + RUNG * n + (n > 1 ? room : 0) + 8;

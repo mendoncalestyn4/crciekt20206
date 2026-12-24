@@ -478,7 +478,7 @@ def _seasons(career, ticked) -> dict:
         out["one"] = f"Only one season of {where} so far. Come back after the next one to see how the game changes."
     for label, col, dec, purpose in SEASON_MEASURES:
         index = several and col in TW.INDEXED        # (against each competition's own average: 100 is the usual)
-        dec, unit = (0, "%") if index else (dec, "")
+        dec, unit = (0, "%") if index else (dec, "%" if "%" in label else "")
         name = label.split(" (")[0] + ", against the usual" if index else label
         vals = bs[["season", col, "matches"]].dropna()
         pts = [dict(season=str(r.season), v=round(float(getattr(r, col)), 4), text=fmt(float(getattr(r, col)), dec) + unit,

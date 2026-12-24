@@ -102,6 +102,35 @@ def test_one_of_a_thing_is_never_said_as_several():
     assert not bad, "\n".join(bad)
 
 
+# the word for what's counted, when it comes from a variable ("{n} {what}")
+A_WORD = re.compile(r"\b(what|what_|unit|unit_of|noun|word|thing|things)\b")
+FINE_WORD = {       # (never one, a figure with decimals, or the word already fits the number)
+    ("arc.py", "more"): "a word", ("depth.py", "r.next"): "a landmark", ("fixtures.py", "n"): "the helper itself", ("fixtures.py", "goal.get('format')"): "a format's name", ("goals.py", "k"): "the name beside it fits the number",
+    ("matchstory.py", "who"): "a name", ("planning.py", "w"): "from three", ("planning.py", "lo"): "from three", ("planning.py", "unbeaten"): "from five", ("planning.py", "ub"): "from four", ("planning.py", "lv"): "from three",
+    ("teamplay.py", "a_an(noun)"): "a word", ("fixturespage.py", "r.next"): "a landmark", ("insightlook.py", "len(pts)"): "from three", ("insightspage.py", "int(r.need)"): "unit() fits the number", ("insightspage.py", "step"): "a landmark",
+    ("leaderlook.py", "len(d)"): "from three", ("leaderspage.py", "int(r.now_run)"): "won, lost or drawn", ("myteam.py", "r.next"): "a landmark", ("myteam.py", "r.landmark"): "a landmark", ("playerlook.py", "val(average)"): "a figure with decimals",
+    ("playerlook.py", "val(big['value'])"): "a figure with decimals", ("playerlook.py", "val(mid['value'])"): "a figure with decimals", ("playerpage.py", "r.milestone"): "a landmark", ("playerpage.py", "r.taken"): "50 wickets or 1,000 runs take more than one",
+    ("round9.py", "v"): "a figure with decimals, or two and more", ("round9.py", "SG.with_team(t.player, t.team)"): "a name", ("storiespage.py", "r.next"): "a landmark", ("storiespage.py", "ms"): "a landmark",
+    ("storiespage.py", "r.taken"): "50 wickets or 1,000 runs take more than one",
+    ("insightcharts.tsx", "n(r.total)"): "unit() fits the number", ("sidelook.tsx", "w.mine"): "a figure", ("storylook.tsx", "said(l, r.value)"): "a figure with decimals", ("wrapped.tsx", "line"): "words", ("wrapped.tsx", "s.big"): "the server's own words",
+    ("insights.tsx", "d.step"): "a landmark", ("Insights.tsx", 'aAn(d.what ?? "")'): "a word", ("Leaders.tsx", 'r.landmark.toLocaleString("en-GB")'): "a landmark"}
+
+
+def test_one_of_a_thing_is_never_said_as_several_when_the_word_comes_from_a_variable():
+    """24 December: "took the biggest step up with the ball, 1 wickets to 26" on a side up close, the word written as {what}. Such a number goes through `counted` (or `plural` on the page) too."""
+    bad = []
+    for p in PY:
+        for x in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            if isinstance(x, ast.JoinedStr):
+                for a, b, c in zip(x.values, x.values[1:], x.values[2:]):
+                    if isinstance(a, ast.FormattedValue) and isinstance(b, ast.Constant) and re.fullmatch(r"\s", str(b.value)) and isinstance(c, ast.FormattedValue) and A_WORD.search(ast.unparse(c.value)) \
+                            and (p.name, ast.unparse(a.value)) not in FINE_WORD:
+                        bad.append(f"{p.name}:{x.lineno}: {{{ast.unparse(a.value)}}} {{{ast.unparse(c.value)}}}")
+    for p in TS:
+        bad += [f"{p.name}:{n}: {m.group(0)}" for n, s in drawn(p) for m in re.finditer(r"\$?\{([^{}]+)\} \$?\{([^{}]+)\}", s) if A_WORD.search(m.group(2)) and (p.name, m.group(1)) not in FINE_WORD]
+    assert not bad, "\n".join(bad)
+
+
 def _tables(x):
     """Every table in an answer: {cols, rows}."""
     if isinstance(x, dict):
@@ -152,4 +181,22 @@ def test_a_format_is_never_made_plural_by_adding_an_s():
     adds = re.compile(r"""(?:\bformat(?:['"]\])?|\bfmt_?)\}s\b""")
     bad = [f"{p.name}:{n}" for p in [*(ROOT / "server").glob("*.py"), *(ROOT / "ccstats").glob("*.py"), *TS] for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
            if adds.search(line) and "def games_of" not in line and 'return f"{fmt}s" if fmt in' not in line and "`${fmt}s` : `" not in line]
+    assert not bad, bad
+
+
+def test_no_name_in_the_code_is_undefined():
+    """24 December: a name left behind when a piece moved to another file is only noticed when that very line runs, on the owner's PC. Every name the server and the
+    engine use is one the file knows."""
+    import builtins
+    import symtable
+    bad = []
+    for p in PY:
+        top = symtable.symtable(p.read_text(encoding="utf-8"), str(p), "exec")
+        known = {s.get_name() for s in top.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()} | set(dir(builtins)) | {"__file__", "__name__", "__doc__"}
+        todo = [top]
+        while todo:
+            t = todo.pop()
+            todo += t.get_children()
+            # (Python calls every name of a function that is itself named "top" global: hence the last two)
+            bad += [f"{p.name}: {s.get_name()} in {t.get_name()}" for s in t.get_symbols() if s.is_referenced() and s.is_global() and s.get_name() not in known and not s.is_parameter() and not s.is_local()]
     assert not bad, bad

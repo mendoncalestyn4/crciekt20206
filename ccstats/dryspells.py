@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .stats import KIND
+from .stats import KIND, counted
 
 DRY_MIN = 5          # innings (or spells) before a player's dry spells are shown
 ALERT_MIN = 10       # a dry spell is told in the Inbox once it's their longest ever and at least this long
@@ -85,12 +85,12 @@ def bowling(career, ids, player: str) -> list[dict]:
 
 def line(r: dict) -> str:
     """The dry spell in words: '7 innings since a fifty (their longest wait: 19).'"""
-    one = r["unit"][:-1] if r["unit"].endswith("s") else r["unit"]
+    one = "innings" if r["unit"] == "innings" else r["unit"][:-1]
     if r["never"]:
-        return f"No {r['noun'].split(' ', 1)[1]} yet in {r['now']} {r['unit']}."
+        return f"No {r['noun'].split(' ', 1)[1]} yet in {counted(r['now'], one)}."
     if r["now"] == 0:
         n = r["longest"]
-        return f"{r['noun'][0].upper()}{r['noun'][1:]} in their latest {one} (their longest wait: {n} {r['unit'] if n != 1 else one})."
+        return f"{r['noun'][0].upper()}{r['noun'][1:]} in their latest {one} (their longest wait: {counted(n, one)})."
     if r["record"]:
-        return f"{r['now']} {r['unit']} since {r['noun']}: their longest wait ever, right now."
-    return f"{r['now']} {r['unit']} since {r['noun']} (their longest wait: {r['longest']})."
+        return f"{counted(r['now'], one)} since {r['noun']}: their longest wait ever, right now."
+    return f"{counted(r['now'], one)} since {r['noun']} (their longest wait: {r['longest']})."

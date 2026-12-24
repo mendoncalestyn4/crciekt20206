@@ -1319,7 +1319,7 @@ def _player_goal(career, tracked, goal: dict) -> dict:
     t = career.batting if what == "runs" else career.bowling
     now = int(t[t.match_id.isin(ids) & (t.player == p)][what].sum())
     done = min(now / target, 1.0) if target else 0.0
-    text = f"{now:,} of {target:,} {what}" + (f" in {year}" if year else "")
+    text = f"{now:,} of {counted(target, what[:-1])}" + (f" in {year}" if year else "")
     if done >= 1:
         return dict(done=done, text=text, status="achieved")
     if year and _year_over(career, year):

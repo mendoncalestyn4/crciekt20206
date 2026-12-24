@@ -429,10 +429,10 @@ def test_a_name_in_a_sentence_or_on_a_chart_opens_the_player_menu(browser, site)
         pg.wait_for_selector(".pm-pop")
         assert pg.inner_text(".pm-pop .pm-t") == bowler
         pg.keyboard.press("Escape")
-        # and on the axis of a drawn chart (Leaders: every player's bar)
-        pg.goto(live.url("/leaders"))
+        # and on the axis of a drawn chart (Rankings: the top ten's bars)
+        pg.goto(live.url("/leaders/rankings"))
         pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
-        leader = live.json("/api/statbystat")["bars"]["rows"][0]["player"]
+        leader = live.json("/api/rankings")["bars"]["rows"][0]["player"]
         first, last = leader.split(" ", 1)
         pg.locator(".t [data-chart] svg text").filter(has_text=re.compile(rf"^{re.escape(first)}\s+{re.escape(last)}$")).first.click()
         pg.wait_for_selector(".pm-pop")

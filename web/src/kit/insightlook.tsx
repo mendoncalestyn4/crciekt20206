@@ -40,7 +40,7 @@ export function HomeBoards({ h }: { h: HomeBoardsT }) {
 export function HomeSides({ d }: { d: HomeSidesT }) {
   const ink = useInks(), most = Math.max(1, ...d.rows.map((r) => Math.max(r.home, r.away))), own = d.rows.findIndex((r) => r.mine);
   const Row = ({ r }: { r: HomeSidesT["rows"][number] }) => (
-    <div className={`hms-r${r.mine ? " own_" : ""}`}><Disc team={r.team} px={36} /><span className="pn">{r.team}</span><span className="hms-t"><Bar v={r.home} c="h_" /><Bar v={r.away} c="a_" /></span>
+    <div className={`hms-r${r.mine ? " own_" : ""}`}><Disc team={r.team} px={38} /><span className="pn">{r.team}</span><span className="hms-t"><Bar v={r.home} c="h_" /><Bar v={r.away} c="a_" /></span>
       <small>{rec(r.hr)} at home<br />{rec(r.ar)} away</small><em className={`t-${r.tone || "none"}${r.sure ? "" : " pale"}`}>{r.says}</em></div>);
   const Bar = ({ v, c }: { v: number; c: string }) => <span className={`hms-b ${c}`}><i style={{ width: `${(v / most) * 86}%` }} /><b className="nm">{rnd(v)}%</b></span>;
   return (
@@ -57,7 +57,7 @@ export function OwnHome({ o }: { o: OwnHomeT }) {
   if (!o.home || !o.away) return <div className="plain">{o.none}</div>;
   return (
     <div data-chart className="hmo" style={ink}><div className="hmo-h"><span><b className="nm">{rec(o.home)}</b><small>{o.home_pct} won</small></span><span><b className="pn h_">At home</b><Disc team={o.team} px={42} /><b className="pn a_">Away</b></span><span><small>{o.away_pct} won</small><b className="nm">{rec(o.away)}</b></span></div>
-      <Cut rows={o.rows} wide={[16, 13]} part={[16, 13]}>{(rows) => <>{rows.map((r) => <div key={r.opp} className="hmo-r"><Side v={r.h} left /><span className="hmo-n"><Disc team={r.opp} px={33} /><span className={`pn${r.opp.length > 14 ? " long" : ""}`}>{r.opp}</span></span><Side v={r.a} /></div>)}</>}</Cut></div>
+      <Cut rows={o.rows} wide={[16, 13]} part={[16, 13]}>{(rows) => <>{rows.map((r) => <div key={r.opp} className="hmo-r"><Side v={r.h} left /><span className="hmo-n"><Disc team={r.opp} px={38} /><span className={`pn${r.opp.length > 14 ? " long" : ""}`}>{r.opp}</span></span><Side v={r.a} /></div>)}</>}</Cut></div>
   );
 }
 
@@ -69,7 +69,7 @@ function Spark({ c }: { c: WallT["cards"][number] }) {
     <div ref={box}><svg className="twl-s" width={W} height={H} role="img" aria-label={`${c.label}, season by season: ${c.points.map((p) => `${p.season} ${p.text}`).join(", ")}`}>
       <rect x={0} width={W - room + 8} y={Y(c.high)} height={Math.max(2, Y(c.low) - Y(c.high))} rx={5} /><path d={v.map((x, i) => `${i ? "L" : "M"} ${X(i)} ${Y(x)}`).join(" ")} />
       {c.points.map((p, i) => <g key={p.season}><title>{`${p.season}: ${p.text} (${plural(p.matches, "match")})`}</title><circle className="hit" cx={X(i)} cy={Y(p.v)} r={12} />{i === v.length - 1 && <circle className="now" cx={X(i)} cy={Y(p.v)} r={6.5} />}</g>)}
-      <text x={W - room + 14} y={Math.min(H - 6, Math.max(20, Y(last.v) + 9))}>{last.text}</text></svg></div>
+      <text x={W - room + 14} y={Math.min(H - 8, Math.max(27, Y(last.v) + 9))}>{last.text}</text></svg></div>
   );
 }
 export function TrendWall({ w }: { w: WallT }) {
@@ -137,7 +137,7 @@ export function WinsGrid({ w }: { w: WinsT }) {
 // ------------------------------------------------------------------ 53F · above par: the honours boards
 export function ParBoards({ p }: { p: ParT }) {
   const Rows = ({ rows, from = 0 }: { rows: ParT["boards"][number]["rows"]; from?: number }) => <>{rows.map((r, i) => (
-    <div key={r.player} className={`apb-r${r.twice ? " twice" : ""}`}><b className="hob-p">{from + i + 1}</b><Disc team={r.team} px={32} title={r.team} /><span className="hob-n"><PName p={r.player} px={18} /><small>{r.pct > 0 ? `${r.pct}% more` : `${-r.pct}% fewer`}, {f0(r.runs)} runs</small></span><Flip v={f0(r.above)} px={r.above > 9999 ? 24 : 29} /></div>))}</>;
+    <div key={r.player} className={`apb-r${r.twice ? " twice" : ""}`}><b className="hob-p">{from + i + 1}</b><Disc team={r.team} px={38} title={r.team} /><span className="hob-n"><PName p={r.player} px={18} /><small>{r.pct > 0 ? `${r.pct}% more` : `${-r.pct}% fewer`}, {f0(r.runs)} runs</small></span><Flip v={f0(r.above)} px={r.above > 9999 ? 24 : 29} /></div>))}</>;
   const head = (b: ParT["boards"][number], s: string) => <div className={`apb-h kf-${b.kind}`}><b className="pn">{short(b.section)}</b><small>{s}</small></div>;
   if (p.boards.length === 1) { const b = p.boards[0]!, half = Math.ceil(b.rows.length / 2); return (
     <div data-chart className="bds pair apb"><Board legs={false}>{head(b, "runs above par")}<Rows rows={b.rows.slice(0, half)} /></Board>{b.rows.length > half && <Board legs={false}>{head(b, "runs above par")}<Rows rows={b.rows.slice(half)} from={half} /></Board>}</div>); }
@@ -151,7 +151,7 @@ export function ThreeAnswers({ a }: { a: AnswersT }) {
     <div data-chart className="q3" style={ink}>
       <Card c="w_" title="What wins?">{a.wins.map((x, i) => <div key={x.name} className="q3-w"><b className="pn">{x.name}</b><small>{i ? "" : "in 100"}</small><span><i style={{ width: `${x.value}%` }} /></span><b className="nm">{rnd(x.value)}</b></div>)}</Card>
       <Card c="l_" title="Who's been lucky?">{a.luck.length ? a.luck.map((x, i) => <div key={x.team} className={`q3-r${i && x.luck < 0 && a.luck[i - 1]!.luck >= 0 ? " cut_" : ""}`}><Disc team={x.team} px={40} /><span><b className="pn">{x.team}</b><small>won {x.won}, deserved {rnd(x.due)}</small></span><b className={`nm ${x.luck > 0 ? "good_" : "bad_"}`}>{sgn(x.luck)}</b></div>) : <div className="plain">Nobody: every side has won about what its runs deserved.</div>}</Card>
-      <Card c="p_" title="Who beats par?">{a.par.map((x) => <div key={x.player} className="q3-r"><Disc team={x.team} px={40} title={x.team} /><span><PName p={x.player} px={17} /><small>{f0(x.runs)} runs, par {f0(x.due)}</small></span><b className="nm blue_">{x.above < 0 ? "−" : "+"}{f0(Math.abs(x.above))}{a.several ? <small>average innings</small> : null}</b></div>)}</Card></div>
+      <Card c="p_" title="Who beats par?">{a.par.map((x) => <div key={x.player} className="q3-r"><Disc team={x.team} px={40} title={x.team} /><span><PName p={x.player} px={17} /><small>{f0(x.runs)} runs, par {f0(x.due)}</small></span><span className="q3-v"><b className="nm blue_">{x.above < 0 ? "−" : "+"}{f0(Math.abs(x.above))}</b>{a.several ? <small>average innings</small> : null}</span></div>)}</Card></div>
   );
 }
 

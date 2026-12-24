@@ -43,7 +43,7 @@ export function Ground({ r }: { r: Batting["runs_from"] }) {
         return (<g key={name}>
           <path d={`M ${px} ${py} L ${X - 30} ${y - 8} H ${X - 8}`} fill="none" stroke={c} strokeWidth="2.2" /><circle cx={px} cy={py} r="4.5" fill={c} stroke="#fff" strokeWidth="2" />
           <text x={X} y={y - (wideOne ? 6 : 14)} className="gnd-n" fill={c}>{name}</text><text x={X} y={y + (wideOne ? 17 : 6)} className="gnd-s">{said}</text>
-          <text x={wideOne ? X + 306 : W} y={y + (wideOne ? 8 : -12)} textAnchor="end" className="gnd-p" fill={c}>{whole}%</text>
+          <text x={wideOne ? X + 306 : W} y={y + (wideOne ? 8 : -9)} textAnchor="end" className="gnd-p" fill={c}>{whole}%</text>
           <rect x={bx} y={y + (wideOne ? -21 : 15)} width={Math.max(2, sh * k)} height={wideOne ? 18 : 11} rx="4" fill={c} />
           {wideOne && <text x={bx + Math.max(2, sh * k) + 8} y={y - 6} className="gnd-v" fill={c}>{small(sh)}</text>}
           {v != null && <><rect x={bx} y={y + (wideOne ? 2 : 29)} width={Math.max(2, v * k)} height={wideOne ? 18 : 11} rx="4" className="gnd-u" />
@@ -84,7 +84,7 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
   const tops = Math.max(1, ...rows.map((r) => r.runs)), over = (r: SeasonRow) => { const k = Math.ceil(r.stars / per); return (k > 3 ? 1 : k) * (starPx + 1) + 12 - (1 - r.runs / tops) * barH; };
   const y0 = topH + Math.max(34, 14 + Math.max(...rows.map(over))), H = y0 + barH + 58;
   const most = tops, avgs = rows.flatMap((r) => [r.average ?? 0, r.usual ?? 0]), aMax = Math.max(20, ...avgs) * 1.16;
-  const best = rows.reduce((a, r) => (r.runs > a.runs ? r : a), rows[0]!), at = (i: number) => x0 + cw * (i + 0.5), ay = (v: number) => 14 + (1 - v / aMax) * (topH - 30), step = aMax > 90 ? 40 : aMax > 45 ? 20 : 10;
+  const best = rows.reduce((a, r) => (r.runs > a.runs ? r : a), rows[0]!), at = (i: number) => x0 + cw * (i + 0.5), ay = (v: number) => 14 + (1 - v / aMax) * (topH - 30), step = [10, 20, 40, 50, 100, 200, 500, 1000].find((s) => aMax / s < 4.6) ?? 2000;
   const good = under(t.win), bad = under(t.loss), name = sc(Math.max(12, Math.min(20, (cw - 4) / (Math.max(...rows.map((r) => r.season.length)) * 0.44)))), num = sc(Math.max(12, Math.min(17, cw / 3.4))), every = Math.ceil((wide("2033–34", name, 400, "Bebas Neue") + 6) / cw);
   const line = rows.map((r, i) => (r.average == null ? null : `${at(i)} ${ay(r.average)}`)).filter(Boolean).join(" L ");
   const starsOf = (r: SeasonRow, i: number) => { const px = starPx, top = y0 + barH - (r.runs / most) * barH - 8; const rowsOf = Math.ceil(r.stars / per);
@@ -140,7 +140,7 @@ export function Finishers({ f, player }: { f: NonNullable<ConvertT["finish"]>; p
 /** Every mark, as the old chart had it: how often they reach 10, 20, 30... beside every batter here. */
 export function EveryMark({ rows, extra, name }: { rows: NonNullable<Batting["funnel"]>["rows"]; extra?: string; name?: string }) {
   return (<div className="marks"><div className="glabel">Every mark{name ? ` · ${name}` : ""}: how often an innings gets there</div>
-    <div className="mk" style={{ gridTemplateColumns: `max-content repeat(${rows.length}, minmax(0, 1fr))` }}>
+    <div className="mrk" style={{ gridTemplateColumns: `max-content repeat(${rows.length}, minmax(0, 1fr))` }}>
       <span />{rows.map((r) => <b key={r.mark} className={r.highlight ? "on" : ""}>{r.mark}</b>)}
       <small>Them</small>{rows.map((r) => <span key={r.mark} className="tn">{r.pct == null ? "–" : `${rnd(r.pct)}%`}</span>)}
       <small>Everyone</small>{rows.map((r) => <span key={r.mark} className="tn dimn">{r.all_pct == null ? "–" : `${rnd(r.all_pct)}%`}</span>)}</div>
@@ -273,7 +273,7 @@ export function Wheel({ a }: { a: AgainstT }) {
         return (<g key={r.team}><title>{`${r.team}: ${f1(r.average)}, ${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")}, ${plural(r.hundreds, "hundred")}`}</title>
           <path d={`M ${p(out, a0)} A ${out} ${out} 0 ${big} 1 ${p(out, a1)} L ${p(r0, a1)} A ${r0} ${r0} 0 ${big} 0 ${p(r0, a0)} Z`} fill={c} />
           <text x={cx + Math.max(r0 + 13, at) * Math.sin(m)} y={cy - Math.max(r0 + 13, at) * Math.cos(m) + 6} textAnchor="middle" className="wh-v" fill={inkOn(c)}>{rnd(r.average!)}</text>
-          <foreignObject x={right ? lx : lx - 230} y={ly - 23} width="230" height="46"><div className={`wh-l${right ? "" : " end"}`}><span className="disc"><Logo team={r.team} size={24} on="light" fallback /></span><span><span className="pn">{r.team}</span><small>{plural(r.runs, "run")}, {plural(r.innings, "inns", "inns")}</small></span></div></foreignObject></g>); })}
+          <foreignObject x={right ? lx : lx - 230} y={ly - 23} width="230" height="46"><div className={`wh-l${right ? "" : " end"}`}><span className="disc"><Logo team={r.team} size={28} on="light" fallback /></span><span><span className="pn">{r.team}</span><small>{plural(r.runs, "run")}, {plural(r.innings, "inns", "inns")}</small></span></div></foreignObject></g>); })}
       <circle cx={cx} cy={cy} r={ring} className="wh-r" /><circle cx={cx} cy={cy} r={r0 - 3} className="wh-c" /><text x={cx} y={cy + 4} textAnchor="middle" className="wh-o">{f1(a.own)}</text><text x={cx} y={cy + 21} textAnchor="middle" className="wh-s">overall</text>
     </svg>{out_.length > 0 && <div className="note">Left off the wheel, met least: {out_.map((r) => `${r.team} (${f1(r.average)} in ${plural(r.innings, "innings", "innings")})`).join(", ")}.</div>}</div>
   );

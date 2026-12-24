@@ -37,7 +37,8 @@ export const WHAT: Record<string, ReactNode> = {
   batPairs: <>Pairs who batted together in 2+ stands, from innings where the scorecard shows who batted together.</>,
   bowlPairs: <>Two bowlers who both bowled in the same innings (3+ times): their wickets and runs added together in those innings.</>,
   chem: <>Named pairs with 3+ stands: their average stand against what the average pair makes for the same wickets here, so openers are compared
-    with opening stands. Chemistry: how much more (or less) they make, in %.</>,
+    with opening stands. Chemistry: how much more (or less) to expect of them than of the average pair, in %. A few stands together are mostly luck, so
+    usual stands are added to their own first (30 in multi-day cricket, 120 in white-ball).</>,
   pressure: <>White-ball cricket, batters who usually bat in the top 7 with 3+ named stands: how fast their partners score in innings they bat
     together, against the same partners' strike rate in their other innings. The slowest first, then the fastest.</>,
   series: <>For every bilateral series, the player with the most impact over the whole series, newest first. {IMPACT}.</>,
