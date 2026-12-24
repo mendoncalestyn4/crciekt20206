@@ -10,7 +10,7 @@ Everything here was measured on the owner's save of 5,365 matches, on this machi
 | | Before | Now |
 |---|---:|---:|
 | A new match: My team (from the moment the game has saved the scorecard; now with the site open on it, before with nobody looking) | 47 s | 19 s |
-| A new match: everything (every page, tab and player ready again) | 4 min 48 s | 1 min 27 s |
+| A new match: everything (every page, tab and player ready again; the middle of two runs, 1 min 27 s and 1 min 43 s) | 4 min 48 s | 1 min 35 s |
 | A whole batch: everything (233 matches in 19 bursts, as you step through the game; counted from the last one) | not measured | 3 min 53 s |
 | From nothing (a new career, or the first opening after a big update; My team is there after about 30 s) | 5 min 38 s | 4 min 43 s |
 | Opening it again (with nothing new since you closed it) | not measured | 3 s |
