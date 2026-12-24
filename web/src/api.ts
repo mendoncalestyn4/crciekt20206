@@ -152,7 +152,8 @@ export type StyleGuide = {
   squad?: SquadRow[] | null;
 };
 
-export type Live = { type: "matches"; career: string; added: number; records: string[]; alerts?: { kind: string; title: string; text: string }[] }
+type News = { career: string; records: string[]; alerts?: { kind: string; title: string; text: string }[] };
+export type Live = ({ type: "matches"; added: number } & News) | ({ type: "news" } & News)
   | { type: "datacheck"; career: string; message: string } | { type: "problem"; what: string }
   | { type: "failed"; career: string; files: { file: string; reason: string }[] }
   | { type: "checked"; at: number; folders: number };

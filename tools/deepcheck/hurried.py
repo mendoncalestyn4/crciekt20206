@@ -80,7 +80,7 @@ class Program:
         """Closed the ordinary way (what was worked out is saved); how long it took."""
         t = time.time()
         self.p.send_signal(signal.SIGINT)
-        self.p.wait(300)
+        self.p.wait(600)
         return time.time() - t
 
 
@@ -151,7 +151,7 @@ class Watch:
                     if page is not None and (now := self.ask("/api/career")) and now["matches"] != n:
                         break
                     time.sleep(0.5)
-            time.sleep(0.25)
+            time.sleep(0.5)
 
     def robot(self, r: random.Random) -> None:
         while not self.over:

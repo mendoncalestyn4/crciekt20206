@@ -160,11 +160,11 @@ export function Shell({ children }: { children: ReactNode }) {
       const e = JSON.parse(m.data) as Live;
       if ((e as { type: string }).type === "focus") { window.focus(); return; }   // the program opened again: this window comes forward
       if (e.type === "checked") setWatch({ at: e.at, folders: e.folders });
-      else if (e.type === "matches") {
-        toast("new", "New matches", `${e.added} new match${e.added > 1 ? "es" : ""} added to ${e.career}`);
+      else if (e.type === "matches" || e.type === "news") {     // (the records and alerts come a few seconds after the matches: the pages never wait for them, 24 December)
+        if (e.type === "matches") toast("new", "New matches", `${e.added} new match${e.added > 1 ? "es" : ""} added to ${e.career}`);
         e.records.forEach((r) => toast("rec", "New record!", r));
         (e.alerts ?? []).forEach((a) => toast((a.kind === "streak" && a.title.startsWith("A losing")) || a.kind === "slump" ? "bad" : "good", a.title, a.text));
-        void qc.invalidateQueries();
+        if (e.type === "matches") void qc.invalidateQueries();
       } else if (e.type === "failed") {
         toast("bad", "Couldn't read", `${e.files.length} file${e.files.length > 1 ? "s" : ""} couldn't be read: ${e.files.map((f) => f.file).join(", ")}`);
       }

@@ -48,6 +48,8 @@ Read these at the start of every session. They come from the owner and hold unti
   version (on Windows too). Standing checks: no two boxes side by side share a name (they were copied on every
   redraw: the endless repeating player page); a page left open stops asking the server once it's whole, and never redraws
   itself in full (only the menu); the heaviest pages scroll at 60 frames a second, while the site gets ready too.
+  And test it **the way the owner plays** (24 December): matches come in ten to twenty small bursts over several minutes, most of them while the site is still busy with the ones before
+  (`tools/deepcheck/hurried.py`, `tests/test_midway.py`); never only one match at a time or a whole batch at once.
 - **No input from the owner** (14 November: "I don't do any input, only you do it"): suggest only things that run by
   themselves or that Claude does; never ideas that need the owner's screenshots, files or regular effort.
 - **Overlap, never wait for checks** (18 December, the owner: "over lap never wait for tests move on to the next and fix
@@ -84,6 +86,7 @@ Read these at the start of every session. They come from the owner and hold unti
   (2026.12.24.238). What is left of the speed work: `design/SPEED_TIMES.md`. "Bring it as low as low as u can", "if u can get it more faster please do". When it is
   finished and tested: the update; **the exact time of every page, before and after, as a list** ("After it's done give me a list of the exact time it was before and what you got it to"); the
   pictures; then the 61 deep checks gone through together first.
+  (24 December, about 18:18 IST, when it had moved from 7 to 9:30: "no wororoee take as long as u want".)
   **No deadline** (about 10:00 IST, the owner: "Don't aim , see how long it goes , be time less but make it as fast as u can the pages", "So it's more nice if it loads faster"):
   no finishing time is promised or aimed for; the work goes on until the pages are as fast as they can be.
   **Everything instant 4 to 5 minutes after opening** (24 December, the owner: "ensure that asap i open the site all the site all the numbers load so after 4-5 mind waiting ( set

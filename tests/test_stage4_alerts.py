@@ -235,25 +235,26 @@ def test_career_bests_counted_again_from_the_whole_tables(seasons):
 
 
 def test_my_team_never_waits_for_the_news_of_a_batch(tmp_path, monkeypatch):
-    """The news of new matches (records and alerts) is worked out beside My team's page, not before it: with a batch of 233 the page came half a minute late (24 December)."""
+    """The news of new matches (records and alerts) is worked out after My team's page or beside it, never before: with a batch of 233 the page came half a minute late (24
+    December)."""
     import threading
     from server import myteam
     from server import site as S
     store, folder, _ = make_pc(tmp_path, n=6, team="India")
     free, asked, made = threading.Event(), threading.Event(), []
-    alerts, page = S.Site.alerts, myteam.page
+    news, page = S.Site.news, myteam.page
 
     def slow(self, career, added):
         if added:                        # (the news of these matches takes as long as this test likes)
             asked.set()
             assert free.wait(240)
-        return alerts(self, career, added)
+        return news(self, career, added)
 
     def noted(career, *a, **kw):
         out = page(career, *a, **kw)
         made.append((len(career.matches), free.is_set()))
         return out
-    monkeypatch.setattr(S.Site, "alerts", slow)
+    monkeypatch.setattr(S.Site, "news", slow)
     monkeypatch.setattr(myteam, "page", noted)
     live = Live(create_app(store, watch_every=0.3))
 

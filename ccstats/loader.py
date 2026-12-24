@@ -218,6 +218,20 @@ class Career:
     @classmethod
     def build(cls, name: str, files: Iterable[tuple], fixes: Fixes | None = None,
               existing: dict[str, str] | None = None, times: dict[str, float] | None = None) -> "Career":
+        """(One at a time: what each build keeps for the next is shared by all of them.)"""
+        with _BUILDING:
+            return cls._build(name, files, fixes, existing, times)
+
+    def read_ahead(self) -> None:
+        """Everything the next new match needs of the cards already in this career is read and worked out now, while there's nothing else to do: the first match after the
+        program was opened took five seconds longer to be in than the ones after it (24 December)."""
+        with _BUILDING:
+            if not _READ:
+                self._build(self.name, [], self.fixes, existing=self.texts, times=self.times)
+
+    @classmethod
+    def _build(cls, name: str, files: Iterable[tuple], fixes: Fixes | None = None,
+               existing: dict[str, str] | None = None, times: dict[str, float] | None = None) -> "Career":
         """Read files (plain .txt or zips) into a career.  `existing` are texts
         already in the career, so adding a new batch keeps what was there; `times`
         are when the game saved each file (from the Scorecards folder), used to
@@ -688,6 +702,7 @@ _JOIN_ROWS: dict = {}  # each match's appearances for the automatic joins, likew
 _SPLIT_NAMES: dict = {}   # each match's names for the automatic splits, likewise
 _READ: dict = {}      # each card as read in the latest build (a read card is never changed after it's read)
 _CHECKED: dict = {}   # each card's problems by its overs limit (validate_match: the card alone decides them)
+_BUILDING = threading.RLock()        # (held for as long as a career is being built)
 _FRESH = threading.local()   # .on: this thread builds from scratch, nothing kept between builds used (the checks)
 
 

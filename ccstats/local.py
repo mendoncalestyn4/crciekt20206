@@ -145,6 +145,7 @@ class CareerSettings:
     alert_log: list = field(default_factory=list)  # what happened, newest last: for the daily summary
     daily: dict = field(default_factory=dict)  # the daily summary: the day it was last shown
     hosts: dict = field(default_factory=dict)  # tournaments' hosts: {"ODI World Cup|2027": ["South Africa"]} (hosts.py)
+    untold: list = field(default_factory=list)  # the matches whose news (records, alerts) is still to be told: their files
 
 
 def write_atomic(path: Path, data: str | bytes) -> None:
@@ -235,7 +236,8 @@ class CareerStore:
         return out
 
     # what you set on the pages (saved with save_settings); a career save never takes these from a stale copy
-    YOURS = ("my_teams", "notes", "remembered", "fixtures", "goals", "teams_asked", "forecasts", "inbox")
+    # (24 December: a tournament's host picked, the schedule's own history and the alerts already said could be lost that way)
+    YOURS = ("my_teams", "notes", "remembered", "fixtures", "goals", "teams_asked", "forecasts", "inbox", "fixture_changes", "hosts", "daily", "alerts_seen", "alert_log", "untold")
 
     def save(self, career: Career, settings: CareerSettings, together=contextlib.nullcontext(), then=None) -> None:
         """`together` (a lock) is held from the moment the career's file changes until `then()` is done: whoever shows the career open puts the new one in its place

@@ -205,14 +205,14 @@ def test_what_the_burst_in_between_never_came_to_is_still_carried_over(tmp_path,
 
 def test_work_still_coming_in_for_the_career_as_it_was_is_not_what_the_next_one_carries_over_from(kept_dir, cards):          # noqa: F811
     c, d = build(cards[:120], "Same"), build(cards[:121], "Same")
-    p = c.batting.player.iloc[0]
-    key = lambda c: ("player", p) + PP.picks(c, p, "", "")   # noqa: E731
-    C.kept(c, key(c), lambda: "was")
-    C.kept(d, key(d), lambda: "is")
+    p, late = list(dict.fromkeys(c.batting.player))[:2]
+    key = lambda c, p: ("player", p) + PP.picks(c, p, "", "")   # noqa: E731
+    C.kept(c, key(c, p), lambda: "was")
+    C.kept(d, key(d, p), lambda: "is")
     assert C._LAST["Same"] is d._kept
     c._gone = True
-    C.kept(c, ("player", "somebody else", "Tests", ""), lambda: "late")
-    assert C._LAST["Same"] is d._kept
+    C.kept(c, key(c, late), lambda: "late")
+    assert key(c, late) in c._kept["rests"] and C._LAST["Same"] is d._kept
 
 
 @pytest.mark.parametrize("what", ["a schedule", "an upload"])
@@ -370,3 +370,197 @@ def test_the_kept_sums_are_tidied_up_oldest_first_and_never_what_this_round_used
     file(parts / "p10.pickle", 5000, 0)
     assert KEEP.tidy(now - 1) == 1 and sorted(p.stem for p in parts.glob("*.pickle")) == ["p0", "p10", "p9"]
     KEEP.reset()
+
+
+def _listen(live, seen: list):
+    """Everything the open pages are told, as it's told."""
+    import urllib.request
+    stream = urllib.request.urlopen(live.url("/api/events"), timeout=300)
+
+    def read():
+        try:
+            for line in stream:
+                if line.startswith(b"data: "):
+                    seen.append((time.time(), json.loads(line[6:])))
+        except Exception:  # noqa: BLE001 - the program was closed
+            pass
+    threading.Thread(target=read, daemon=True).start()
+    return stream
+
+
+def _log(store) -> list:
+    return [(x["kind"], x["title"], x["text"]) for x in store.load_settings("My career")[1].alert_log]
+
+
+def _odis() -> list:
+    """The one-day internationals among the test cards, in the order they were played (eleven: the last four break three records, win a title and carry two streaks on)."""
+    from serverkit import by_date
+    where = build([(f.name, f.read_bytes()) for f in FIXTURES]).matches.set_index("source").section
+    return [f for f in sorted(FIXTURES, key=by_date) if where.get(f.name) == "ODIs"]
+
+
+@pytest.fixture
+def short_plan(monkeypatch):
+    """(Only the first pages are got ready: what these tests are about happens in the first seconds of it.)"""
+    from server import app as A
+    real = A.readyplan.stages
+    monkeypatch.setattr(A.readyplan, "stages", lambda *a, **k: [real(*a, **k)[0], real(*a, **k)[1][:12]])
+
+
+@pytest.mark.parametrize("helpers", ["2", "0"])
+def test_the_news_of_new_matches_never_holds_up_the_pages_and_is_the_same_news(tmp_path, monkeypatch, short_plan, helpers):
+    """The records and alerts took the main core four seconds after every burst of matches, before the open pages were even told that they're in. Now the pages are told at once, and a helper
+    (or, without one, the server once My team is there) works out the news: word for word what it was, each match counted once."""
+    files = _odis()
+    monkeypatch.setenv("STATS_PACK_HELPERS", helpers)
+    from server.app import create_app
+    from server.site import Site
+    before, new = files[:-4], files[-4:]
+    # as it was: everything in one go
+    old_store, old_folder, _ = make_pc(tmp_path / "old", files=before, team="England")
+    old = Site(old_store)
+    old.alerts(old.career(), [])
+    for f in new:
+        shutil.copy2(f, old_folder / f.name)
+    was = old.sync()
+    assert [e["type"] for e in was] == ["matches"] and was[0]["added"] == 4 and len(was[0]["records"]) == 3 and len(was[0]["alerts"]) >= 3
+    store, folder, _ = make_pc(tmp_path / "new", files=before, team="England")
+    live, seen = Live(create_app(store, watch_every=0.3)), []
+    site, stream = live.app.state.site, None
+    try:
+        _until(lambda: _all_ready(live))
+        stream = _listen(live, seen)
+        with site.changing:                  # (all four at once, so both have the same news to tell)
+            for f in new:
+                shutil.copy2(f, folder / f.name)
+        _until(lambda: any(e["type"] == "news" for _, e in seen), 120)
+        got = {t: [e for _, e in seen if e["type"] == t] for t in ("matches", "news")}
+        assert [(e["added"], e["records"], e["alerts"]) for e in got["matches"]] == [(4, [], [])] and len(got["news"]) == 1
+        assert got["news"][0]["records"] == was[0]["records"] and got["news"][0]["alerts"] == was[0]["alerts"]
+        assert next(t for t, e in seen if e["type"] == "matches") <= next(t for t, e in seen if e["type"] == "news")
+        _until(lambda: _all_ready(live))
+        assert _log(store) == _log(old_store) and store.load_settings("My career")[1].untold == []
+        assert store.load_settings("My career")[1].alerts_seen == old_store.load_settings("My career")[1].alerts_seen
+    finally:
+        live.stop()
+        if stream is not None:
+            stream.close()
+
+
+def test_news_that_was_not_told_before_the_program_was_closed_is_told_when_it_is_opened_again(tmp_path, monkeypatch, short_plan):
+    monkeypatch.setenv("STATS_PACK_HELPERS", "0")
+    from server.app import create_app
+    from server.site import Site
+    files = _odis()
+    store, folder, _ = make_pc(tmp_path, files=files[:-6], team="England")
+    site = Site(store)
+    site.alerts(site.career(), [])
+    for f in files[-6:]:
+        shutil.copy2(f, folder / f.name)
+    e = site.sync(later=True)
+    assert e[0]["added"] == 6 and e[0]["records"] == e[0]["alerts"] == [] and _log(store) == []
+    assert site.untold(site.career()) == store.load_settings("My career")[1].untold and len(site.untold(site.career())) == 6
+    live = Live(create_app(store, watch_every=0.3))          # (closed here; opened again)
+    try:
+        _until(lambda: store.load_settings("My career")[1].untold == [], 120)
+        assert [x for x in _log(store) if x[0] == "matches"] == [("matches", "New matches", "6 new matches")]
+        _until(lambda: _all_ready(live))
+        assert len([x for x in _log(store) if x[0] == "matches"]) == 1
+    finally:
+        live.stop()
+
+
+def test_a_match_that_comes_in_while_a_data_check_change_is_made_is_never_undone_by_it(tmp_path, monkeypatch, short_plan):
+    """Both read the career, change it and save it, seconds later: whoever saved last undid the other, and a match lost that way was never read again (its file had been seen)."""
+    from ccstats.loader import Career
+    monkeypatch.setenv("STATS_PACK_HELPERS", "0")
+    from server.app import create_app
+    store, folder, _ = make_pc(tmp_path, files=FIXTURES[:8], team="England")
+    real, going = Career.with_fixes, threading.Event()
+
+    def slow(self, fixes):
+        going.set()
+        time.sleep(1.5)
+        return real(self, fixes)
+    monkeypatch.setattr(Career, "with_fixes", slow)
+    live = Live(create_app(store, watch_every=0.2))
+    site = live.app.state.site
+    try:
+        out = site.career().matches.match_id.iloc[0]
+        status, _, body = live.post("/api/datacheck", dict(action="leave_out", match_id=out))
+        assert status == 200, body
+        assert going.wait(20)
+        shutil.copy2(FIXTURES[8], folder / FIXTURES[8].name)          # (the match ends just now)
+        _until(lambda: FIXTURES[8].name in site.career().texts, 30)
+        time.sleep(2.5)
+        c, on_disk = site.career(), store.load("My career")[0]
+        for x in (c, on_disk):
+            assert FIXTURES[8].name in set(x.matches.source) and out not in set(x.matches.match_id) and out in set(x.leftovers.match_id)
+    finally:
+        live.stop()
+
+
+def test_nothing_you_change_while_new_matches_are_read_is_lost(tmp_path):
+    """The career's settings are saved with it, as they were when the reading began: whatever changed meanwhile is taken from the disk."""
+    import dataclasses
+    from ccstats.local import CareerSettings, CareerStore
+    store, _, _ = make_pc(tmp_path, n=3)
+    c, stale = store.load("My career")
+    now = store.load_settings("My career", fresh=True)[1]
+    changed = {f.name: getattr(now, f.name) for f in dataclasses.fields(CareerSettings) if f.name not in ("name", "folder", "updated")}
+    for k, v in changed.items():
+        changed[k] = {"changed": k} if isinstance(v, dict) else [f"changed {k}"] if isinstance(v, list) else (not v) if isinstance(v, bool) else v
+        setattr(now, k, changed[k])
+    store.save_settings(now)
+    store.save(c, stale)
+    after = CareerStore(store.root).load_settings("My career", fresh=True)[1]
+    assert {k: getattr(after, k) for k in changed} == changed
+
+
+def test_the_first_new_match_after_opening_finds_everything_read(tmp_path, monkeypatch, short_plan):
+    from ccstats import loader as LD
+    monkeypatch.setenv("STATS_PACK_HELPERS", "0")
+    from server.app import create_app
+    store, folder, _ = make_pc(tmp_path, files=FIXTURES[:8], team="England")
+    for x in (LD._READ, LD._ROWS, LD._JOIN_ROWS, LD._SPLIT_NAMES):
+        x.clear()                         # (the program just opened)
+    live = Live(create_app(store, watch_every=0.3))
+    try:
+        assert not LD._READ or live.json("/api/warmup")["total"]
+        _until(lambda: len(LD._READ) == 8 and len(LD._ROWS) == 8, 120)
+        made = []
+        real = LD._match_rows
+        monkeypatch.setattr(LD, "_match_rows", lambda m, *a: (made.append(m.match_id), real(m, *a))[1])
+        shutil.copy2(FIXTURES[8], folder / FIXTURES[8].name)
+        _until(lambda: live.json("/api/career")["matches"] == 9, 60)
+        assert len(set(made)) == 1, "the cards already there were gone through again"
+    finally:
+        live.stop()
+
+
+def test_a_folder_that_never_answers_holds_nothing_up_for_long(tmp_path, monkeypatch, short_plan):
+    """While new matches are read everything else waits a moment. A folder on a disk that has gone to sleep, or a network that has gone away, is waited for only so long."""
+    from server import app as A
+    from server.site import Site
+    monkeypatch.setenv("STATS_PACK_HELPERS", "0")
+    monkeypatch.setattr(A, "HOLD_MOST", 1.0)
+    awake, reading, real = threading.Event(), threading.Event(), Site.sync
+
+    def sync(self, arrived=None, begun=None, **k):
+        if arrived is None:
+            return []                    # (the opening)
+        begun()
+        reading.set()
+        awake.wait(120)
+        return []
+    monkeypatch.setattr(Site, "sync", lambda self, arrived=None, begun=None, every=0, later=False: sync(self, arrived, begun))
+    store, folder, _ = make_pc(tmp_path, files=FIXTURES[:4], team="England")
+    live = Live(A.create_app(store, watch_every=0.3))
+    try:
+        assert reading.wait(30)
+        t = time.time()
+        assert live.json("/api/player?name=H Brook")["player"] == "H Brook"           # (a page nobody has worked out yet, asked for until it's whole)
+        assert time.time() - t < 30 and real is not Site.sync and not awake.is_set()
+    finally:
+        awake.set()
+        live.stop()

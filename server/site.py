@@ -6,6 +6,8 @@ Watcher), so the two sites can run side by side on the same careers."""
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
 import threading
 import time
@@ -26,6 +28,9 @@ class Site:
         self.store = store or CareerStore()
         self.watcher = Watcher(self.store)
         self.lock = threading.RLock()
+        # held by whoever reads a career, changes it and saves it (new matches, a Data check change, an upload, a backup put back), from the first to the last: two of them at
+        # once, and the one that saved last undid the other (24 December: a match that came in while two names were being joined was gone, and never read again)
+        self.changing = threading.RLock()
         self._careers: dict[str, tuple[tuple, Career]] = {}   # name -> (file signature, career)
         self._venues: dict[str, tuple[tuple, Career]] = {}    # name -> (schedule, career with its home / away)
         self._logos: tuple[tuple, LG.LogoBook] | None = None
@@ -221,25 +226,48 @@ class Site:
             self.store.save_settings(s)
         return out
 
-    def alerts(self, career: Career, added: list[str]) -> list[dict]:
-        """The new alerts for these new matches (ccstats/alerts.py), each said once, and kept in the log the daily
-        summary reads."""
+    def news(self, career: Career, added: list[str]) -> dict:
+        """The news of these new matches, worked out and not told yet: {records: the ones they broke, alerts: goals reached, series won, milestones, career bests,
+        streaks, ranking moves (ccstats/alerts.py), seen: what has been said, with these}."""
         from ccstats import alerts as AL
+        from ccstats.records import new_records
+        out, s = dict(records=[], alerts=[], seen=None), self.settings(career.name)
+        with contextlib.suppress(Exception):       # (neither must ever stop the news of new matches)
+            out["records"] = new_records(career, added)[:5]
+        if s is not None:
+            with contextlib.suppress(Exception):
+                out["alerts"], out["seen"] = AL.check(career, added, list(s.my_teams), list(s.goals), dict(s.alerts_seen))
+        return out
+
+    def news_of(self, career: Career, added) -> str:
+        """What the news of these matches goes by besides the career, in short: your teams, your goals and what has been said already."""
         s = self.settings(career.name)
-        if s is None:
-            return []
-        teams = [t for t in s.my_teams]
-        found, seen = AL.check(career, added, teams, list(s.goals), dict(s.alerts_seen))
-        now = time.time()
-        log = [dict(at=now, kind="matches", title="New matches", text=f"{len(added)} new match{'es' if len(added) != 1 else ''}")] \
-            if added else []
-        log += [dict(at=now, **a) for a in found]
+        by = [s.my_teams, s.goals, s.alerts_seen] if s is not None else []
+        return hashlib.sha1(json.dumps([list(added), by], sort_keys=True, default=str).encode()).hexdigest()
+
+    def told(self, name: str, added, news: dict) -> None:
+        """This news is told: kept in the log the daily summary reads, each alert said once, and its matches aren't waiting for theirs any more."""
+        now, gone = time.time(), set(added)
+        log = [dict(at=now, kind="matches", title="New matches", text=f"{len(added)} new match{'es' if len(added) != 1 else ''}")] if added else []
+        log += [dict(at=now, **a) for a in news["alerts"]] + [dict(at=now, kind="record", title="New record!", text=r) for r in news["records"]]
 
         def put(x):
-            x.alerts_seen = seen
+            if news["seen"] is not None:
+                x.alerts_seen = news["seen"]
             x.alert_log = (list(x.alert_log) + log)[-400:]
-        self.update_named(career.name, put)
-        return found
+            x.untold = [i for i in x.untold if i not in gone]
+        self.update_named(name, put)
+
+    def untold(self, career: Career) -> list[str]:
+        """The new matches whose news is still to be told, in the order they came."""
+        s, there = self.settings(career.name), set(career.texts)
+        return [i for i in (s.untold if s is not None else []) if i in there]
+
+    def alerts(self, career: Career, added: list[str]) -> list[dict]:
+        """The alerts for these new matches, worked out and told in one go."""
+        news = dict(self.news(career, added), records=[])
+        self.told(career.name, added, news)
+        return news["alerts"]
 
     def update_settings(self, change):
         """Change the career's saved settings in one step (read fresh, `change(settings)`, saved), so two changes at
@@ -306,12 +334,12 @@ class Site:
             return self._logos[1]
 
     # ------------------------------------------------------------------ watching
-    def sync(self, arrived=None, begun=None, every: float = 0) -> list[dict]:
+    def sync(self, arrived=None, begun=None, every: float = 0, later: bool = False) -> list[dict]:
         """Check every watched Scorecards folder once (and make the weekly backups), as the old site does every
         20 seconds. Returns what happened, for the browser: new matches (with any records they broke), files that
-        couldn't be read. `arrived(name)` is called as soon as a career has its new matches, before the records and the
-        alerts are looked for (24 December: the pages begin to be got ready then, not seconds later). `begun()`, `every`: ccstats/local.py's Watcher."""
-        from ccstats.records import new_records
+        couldn't be read. `arrived(name, how many)` is called as soon as a career has its new matches (24 December: the pages begin
+        to be got ready then, not seconds later). `begun()`, `every`: ccstats/local.py's Watcher. `later`: the records and the alerts of the career
+        on screen are left for whoever gets its pages ready (`untold`), so nothing waits for them."""
         self.checked_at = time.time()
         events: list[dict] = []
         try:   # every career's weekly backup, each one checked by reading it back (your picks, 26 November)
@@ -324,34 +352,27 @@ class Site:
             try:
                 # (the career with the new matches takes its place the moment it's saved: 24 December, it was read back from its file, every card's
                 # rows worked out a second time)
-                res = self.watcher.sync(folder, together=self.lock, then=self.keep, begun=begun, held=self.raw, every=every)
+                with self.changing:
+                    res = self.watcher.sync(folder, together=self.lock, then=self.keep, begun=begun, held=self.raw, every=every)
             except Exception:  # noqa: BLE001 - a half-written file or a busy disk: the next check tries again
                 continue
             if res is None:
                 continue
             res.career.report = res.career.report_as_read()      # (what became of the new files is in `res`; the career says what it does when it's opened)
             if res.added:
+                name, news = res.career.name, dict(records=[], alerts=[])
+                after = later and name == self.current()
+                if after:          # (written down first, so it's told even if the program is closed in the next seconds)
+                    self.update_named(name, lambda x, new=res.added: setattr(x, "untold", list(dict.fromkeys([*x.untold, *new]))[-5000:]))
                 if arrived is not None:
-                    arrived(res.career.name)
-                # (the career as the pages show it, with your schedule's home and away sides: an alert says what the page says, and the pages
-                # find what it needed ready)
-                seen = self.career(res.career.name) or res.career
-                try:
-                    records = new_records(seen, res.added)[:5]
-                except Exception:  # noqa: BLE001 - the records must never stop the news of new matches
-                    records = []
-                try:   # goals reached, series won, milestones, career bests, streaks, ranking moves (stage 4)
-                    alerts = self.alerts(seen, res.added)[:8]
-                except Exception:  # noqa: BLE001 - an alert must never stop the news of new matches
-                    alerts = []
-                if records:
-                    try:
-                        self.update_named(res.career.name, lambda x: setattr(x, "alert_log", (list(x.alert_log) + [
-                            dict(at=time.time(), kind="record", title="New record!", text=r) for r in records])[-400:]))
-                    except Exception:  # noqa: BLE001
-                        pass
-                events.append(dict(type="matches", career=res.career.name, added=len(res.added), records=records,
-                                   alerts=alerts))
+                    arrived(name, len(res.added))
+                if not after:
+                    # (the career as the pages show it, with your schedule's home and away sides: an alert says what the page says, and the pages
+                    # find what it needed ready)
+                    news = self.news(self.career(name) or res.career, res.added)
+                    with contextlib.suppress(Exception):       # (a full disk)
+                        self.told(name, res.added, news)
+                events.append(dict(type="matches", career=name, added=len(res.added), records=news["records"], alerts=news["alerts"][:8]))
             if res.failed:
                 events.append(dict(type="failed", career=res.career.name,
                                    files=[dict(file=f, reason=why) for f, why in res.failed]))

@@ -183,6 +183,9 @@ async def _body(request: Request) -> dict:
     return data
 
 
+HOLD_MOST = 30.0        # seconds the pages being worked out wait at most for the watched folder to be read (one on a disk that has gone to sleep holds nothing up for longer)
+
+
 def _short_turns() -> None:
     """The program's threads take turns of a thousandth of a second, not five (and on Windows its clock ticks that often: a turn there lasted until the next tick, a sixty-fourth of a
     second). Whoever waits for the disk or the browser gives its turn away each time, and beside a page being worked out it waited a whole turn for every small file and every answer
@@ -230,14 +233,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return None
         s = site.settings(c.name)
         m = c.matches
-        order = m.sort_values(["date", "match_id"])
         return {"name": c.name, "matches": int(len(m)),
                 "sections": in_order(m, m.section.unique()),   # the agreed order (Tests, ODIs, T20Is, ...)
                 "seasons": sorted(map(str, m.season.unique()), reverse=True),
                 "my_teams": site.my_teams(c), "my_teams_picked": site.my_teams(c, unplayed=True),
                 "teams_asked": bool(s.teams_asked) if s else True,
                 "folder": s.folder if s else "", "checked_at": site.checked_at or None,
-                "latest": order.date.iloc[-1].strftime("%Y-%m-%d") if len(order) else None}
+                "latest": m.date.max().strftime("%Y-%m-%d") if len(m) else None}
 
     async def career(request: Request):
         info = await anyio.to_thread.run_sync(_career_info)
@@ -488,8 +490,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 st.save_preference("logos_folder", str(b.get("folder", "")).strip())
                 return dict(message="Logos folder saved")
             raise settingspage.Refused(f"Unknown change {action!r}.")
+
+        def alone():
+            if action not in ("add_folder", "demo", "rename", "remove", "reset", "restore"):       # (never "browse": Windows' own window, open for as long as you like)
+                return go()
+            with site.changing:
+                return go()
         try:
-            out = await anyio.to_thread.run_sync(go)
+            out = await anyio.to_thread.run_sync(alone)
         except settingspage.Refused as e:
             return _error(str(e), 400)
         except OSError as e:          # a full disk or a protected folder: said plainly, with what to do
@@ -516,7 +524,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             if not b.get("finish"):
                 return dict(token=token, got=len(box["files"]))
             files = UPLOADS.pop(token, {"files": []})["files"]
-            out = settingspage.from_upload(site, files, str(b.get("finish")), str(b.get("name", "")))
+            with site.changing:
+                out = settingspage.from_upload(site, files, str(b.get("finish")), str(b.get("name", "")))
             return dict(out, message=f"Loaded into {out['name']}")
         try:
             out = await anyio.to_thread.run_sync(go)
@@ -570,13 +579,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             made, why = site.store.checked_backup(name, note="before-data-check")
             if why:
                 problems.add("server", "backups", why, career=name)
-            # the career already open (never read from disk again), changed, saved, and kept open as it is
-            career = site.raw(name)
-            settings = site.settings(name)
-            if career is None or settings is None:
-                career, settings = site.store.load(name)
-            new = career.with_fixes(fixes)
-            site.store.save(new, settings, together=site.lock, then=lambda: site.keep(name, new))
+            with site.changing:
+                # the career already open (never read from disk again), changed, saved, and kept open as it is
+                career = site.raw(name)
+                settings = site.settings(name)
+                if career is None or settings is None:
+                    career, settings = site.store.load(name)
+                new = career.with_fixes(fixes)
+                site.store.save(new, settings, together=site.lock, then=lambda: site.keep(name, new))
             DCSTATE.update(busy=False, done=message, error="", at=time.time())
             hub.publish({"type": "datacheck", "career": name, "message": message})
             asyncio.run_coroutine_threadsafe(_rewarm(), LOOP[0]) if LOOP[0] else None
@@ -1398,6 +1408,17 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         own, picked = _own(c)
         return lambda step: ("got ready", *step, picked if step[0] in readyplan.PAGES and "section=" not in step[1] else own)     # (one without: it opens on the formats picked last)
 
+    def _news(c, added: tuple) -> dict:
+        """The records and the alerts of these new matches (4 seconds after a few of them): worked out by a helper beside My team, which comes first (24 December)."""
+        return kept(c, ("news", site.news_of(c, added)), lambda: site.news(c, list(added)))
+
+    def _tell(c, added: tuple) -> None:
+        """The news is in: said once, and kept in the log the daily summary reads."""
+        news = _news(c, added)
+        site.told(c.name, added, news)
+        if LOOP[0] is not None and (news["records"] or news["alerts"]):
+            LOOP[0].call_soon_threadsafe(hub.publish, dict(type="news", career=c.name, records=news["records"], alerts=news["alerts"][:8]))
+
     def _step(c, kind, x) -> list | None:
         """One step of getting ready. Returns the steps found on the way, if any (everyone who could come into your team)."""
         if kind == "myteam":
@@ -1417,6 +1438,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             matchpage.ratings(c, x)
         elif kind == "scouting":
             kept(c, ("scouting", x), lambda: myteam.scouting(c, x))
+        elif kind == "news":
+            _news(c, x)
         elif kind == "candidates":
             # everyone who could come into your team: Scouting's picks, and Squad depth's players waiting, in every
             # competition the team plays (each one's page a step of its own, the page you open going first meanwhile)
@@ -1432,17 +1455,17 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return [("mine", (p, *playerpage.picks(c, p, r.get("section", ""), r.get("season", "")))) for p in dict.fromkeys(names) if p in playerpage._where(c)]
         return None
 
-    TAKING: list = [False]   # new matches are being read, and the news of them put together
+    TAKING: list = [0.0]     # since when the watched folder is being read (0: it isn't)
 
-    def _hold(most: float = 30.0) -> None:
+    def _hold() -> None:
         """Waits while new matches are being taken in. (24 December: a program does one thing at a time; with My team, the steps being laid out and the new matches all at it
         together, eight cards took sixteen seconds to be in, and four on their own.)"""
-        end = time.monotonic() + most
-        while TAKING[0] and time.monotonic() < end:
+        while (since := TAKING[0]) and time.monotonic() - since < HOLD_MOST:
             time.sleep(0.02)
     HOLD[0] = _hold
     ROUND: list = [None]     # the round going on: a function that lays its steps out again (another format picked, your teams changed), or None
     OF: list = [None]        # the career the last round was for
+    AHEAD: list = [False]    # whether the cards of the career have been read ahead for the next new match
 
     def warm(quiet: bool = False, new: bool = False):
         """Get every page ready before anyone asks (your picks, 14 November): your team and players first, then every
@@ -1510,6 +1533,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             if going():
                 WARM["want"] = want
             laid = _stages(c)
+            if fresh := site.untold(c):         # (the news of the matches that have just come in: the first thing a helper does; the server, when there's none, once My team is there)
+                page = [laid[0].pop(0)] if laid and laid[0][0][0] == "myteam" else []
+                laid.insert(0, [*page, ("news", tuple(fresh))])
             steps = {s for x in laid for s in x}
             ready = {s for s in steps if s[0] != "candidates" and _is_ready(c, s, rests)}       # (who could come in is asked again: their pages are steps too)
             with cv:
@@ -1530,6 +1556,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
         def finish(step, took: float, name=None, made=None) -> None:
             _timed(gen, step[0], step[1], took)
+            if step[0] == "news" and going():
+                with contextlib.suppress(Exception):        # (a full disk: told after the next match)
+                    _tell(c, step[1])
             if name is not None:
                 cache_put(c, name, True)
                 made = made or MADE.pop(step[1], None) if step[0] in readyplan.PAGES else None
@@ -1929,6 +1958,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             out["since"] = round(time.time() - WARM_TIMES["started"], 1) if WARM_TIMES["started"] else None
         return _json(out)
 
+    def _read_ahead(c) -> None:
+        """The cards of the career on screen read ahead for its next new match, once, while there's nothing else to do (Career.read_ahead)."""
+        with contextlib.suppress(Exception):
+            raw, s = site.raw(c.name), site.settings(c.name)
+            if raw is not None and s is not None and s.folder:
+                raw.read_ahead()
+
     LOOKED: list = [None]
 
     def _changed() -> str:
@@ -1960,25 +1996,30 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             try:
                 ASKING[0] += 1          # the background preparation steps aside while new matches are taken in,
                 aside: list = [1]       # until they're in the career (24 December: My team waited for the news of a batch of 233, half a minute)
-                begun: list = []
+                begun, told = [], []
 
                 def back(aside=aside) -> None:          # (always in the site's own loop, so the count is never changed from two places at once)
                     if aside:
                         ASKING[0] -= aside.pop()
 
-                def arrived(name: str, begun=begun, back=back):
+                def arrived(name: str, added: int, begun=begun, back=back):
+                    LOOP[0].call_soon_threadsafe(hub.publish, dict(type="matches", career=name, added=added, records=[], alerts=[]))        # (every open page asks again now, not once the news is in)
+                    told.append(name)
                     if name == site.current():
                         begun.append(name)
                         WARM["career"] = name
                         threading.Thread(target=warm, kwargs=dict(new=True), daemon=True, name="getting ready").start()
                         LOOP[0].call_soon_threadsafe(back)
                 try:
-                    found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived, lambda: TAKING.__setitem__(0, True), 0 if first else watch_every * 5))
+                    found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived, lambda: TAKING.__setitem__(0, time.monotonic()), 0 if first else watch_every * 5, True))
                 finally:
-                    TAKING[0] = False
+                    TAKING[0] = 0.0
                     back()
                 for e in found:
-                    hub.publish(e)
+                    if e.get("type") != "matches" or e["career"] not in told:
+                        hub.publish(e)
+                    elif e["records"] or e["alerts"]:         # (another career's than the one on screen)
+                        hub.publish(dict(e, type="news"))
                     if e.get("type") == "problem":   # a backup that couldn't be made or didn't read back
                         problems.add("server", e.get("where", "backups"), e.get("what", ""), career=e.get("career", ""))
                     if e.get("type") == "failed":   # kept in Settings → Problems: a career keeps only what it could read
@@ -2010,7 +2051,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     c = site.career()
                     if c is not None:
                         await anyio.to_thread.run_sync(lambda: save_kept(c, every=120))
-                    if c is not None and not NUMBERS["busy"] and numbercheck.on() and _nothing_to_do(WARM["gen"]) and NUMBERS["agreed"] != cache_stamp(c):
+                    if c is not None and not AHEAD[0] and _nothing_to_do(WARM["gen"]):
+                        AHEAD[0] = True
+                        await anyio.to_thread.run_sync(_read_ahead, c)
+                    elif c is not None and not NUMBERS["busy"] and numbercheck.on() and _nothing_to_do(WARM["gen"]) and NUMBERS["agreed"] != cache_stamp(c):
                         threading.Thread(target=_check_numbers, args=(c, WARM["gen"]), daemon=True, name="checking the numbers").start()
                 hub.publish({"type": "checked", "at": time.time(), "folders": len(site.folders())})
             except Exception:  # noqa: BLE001 - a check that fails is tried again next time
