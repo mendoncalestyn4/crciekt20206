@@ -149,6 +149,53 @@ def test_ready_means_ready_even_when_a_helper_skips_a_page(tmp_path, monkeypatch
         live.stop()
 
 
+def test_a_pc_that_lets_no_helper_be_started_still_gets_everything_ready_after_a_new_match(tmp_path, monkeypatch):
+    """After new matches the helpers are started before the steps are laid out (each reads the career first). On a PC that doesn't allow it they've failed by the time the steps
+    are there: the server does it all itself, and never waits for helpers that have come and gone (24 December: the pages were ready,
+    but it went on waiting for ever, and the site never got to check its own numbers)."""
+    import concurrent.futures as cf
+    import shutil
+    from server import app as A
+    said: list = []
+
+    class Never:
+        def __init__(self, *a, **k):
+            said.append("helpers asked for")
+            raise PermissionError("not allowed on this PC")
+    laid = A.readyplan.stages
+
+    def slowly(*a, **k):
+        time.sleep(0.5)             # (as on a big career: the helpers have failed meanwhile)
+        said.append("steps laid out")
+        return laid(*a, **k)
+    monkeypatch.setenv("STATS_PACK_HELPERS", "2")
+    monkeypatch.setattr(cf, "ProcessPoolExecutor", Never)
+    monkeypatch.setattr(A.readyplan, "stages", slowly)
+    store, folder, _ = make_pc(tmp_path, n=8, team="India")
+    live = Live(A.create_app(store, watch_every=0.3))
+
+    def ready(most=240):
+        end = time.time() + most
+        while time.time() < end:
+            w = live.json("/api/warmup?detail=1")
+            if w["total"] and w["done"] == w["total"] and not w["busy"] and not w["background"] and w["helpers"] is not None:       # (over: nothing waits for helpers any more)
+                return True
+            time.sleep(0.2)
+        return False
+    try:
+        assert ready() and said[:2] == ["steps laid out", "helpers asked for"]        # (an opening mostly has nothing to do: the helpers wait until it's known that it does)
+        said.clear()
+        n = live.json("/api/career")["matches"]
+        shutil.copy2(FIXTURES[8], folder / FIXTURES[8].name)
+        end = time.time() + 60
+        while time.time() < end and (live.json("/api/career")["matches"] == n or "steps laid out" not in said):
+            time.sleep(0.1)
+        assert said[:2] == ["helpers asked for", "steps laid out"]
+        assert ready(), live.json("/api/warmup?detail=1")
+    finally:
+        live.stop()
+
+
 def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch):
     """Found 12 December (the owner: "once I exit the loading already done won't happen again, but it was happening
     again"): after closing and opening again, every player's page was handed to the helper cores to work out afresh.

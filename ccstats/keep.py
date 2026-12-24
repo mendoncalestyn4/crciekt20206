@@ -500,7 +500,7 @@ def on_career(career, key, make):
 # everybody's sums in one set of matches, megabytes each, worth holding only while pages about those matches are being made: the last few sets of each kind (24 December:
 # getting every page ready held all of them, two gigabytes in each of the four processes)
 FEW = {"as_of": 2, "some_innings": 4, "story_seasons": 6, "situations": 6, "batting_by_slot": 6, "duels_due": 8, "duels": 24, "spell_book": 8, "story_worth": 8, "every_score": 8,
-       "luck_valued": 6, "luck_sums": 600, "luck_trait": 100, "everybodys": 400, "finishers_of": 60, "rows_by": 400}
+       "luck_valued": 6, "luck_sums": 600, "luck_trait": 100, "everybodys": 400, "finishers_of": 60, "rows_by": 400, "in_order": 60}
 _turn = [0]
 
 
@@ -808,9 +808,36 @@ def lessons(career) -> frozenset:
     return on_career(career, ("lessons",), make)
 
 
-def lessons_print(career) -> str:
-    """The lessons' exact contents, as part of the key of what rests on them."""
-    return on_career(career, ("lessons_print",), lambda: part_key(career, "lessons", lessons(career), ()))
+def _said(x) -> bytes:
+    """A value made of numbers, words, lists and tables of numbers, written out so that the same values are always the same text (a number to its last digit)."""
+    if isinstance(x, dict):
+        return b"{" + b",".join(sorted(_said(k) + b":" + _said(v) for k, v in x.items())) + b"}"
+    if isinstance(x, (tuple, list)):
+        return b"(" + b",".join(map(_said, x)) + b")"
+    if hasattr(x, "tobytes") and hasattr(x, "shape"):
+        return f"{x.dtype}{x.shape}".encode() + x.tobytes()
+    return repr(x).encode()
+
+
+def learnt(career) -> str:
+    """The fingerprint of what the whole career teaches: the win chance's shapes, what innings usually add, how sharply wickets and time decide a last innings. It goes by what
+    was learnt, never by the matches it was learnt from (24 December: a batch of new cards gives 28 old matches their season's new name, "2036/37" for "2036", and two of them
+    a player's fuller name; nothing learnt from them moved, but everything resting on it was worked out again, every page of the site)."""
+    from . import timeleft, winmodel
+    return on_career(career, ("learnt",), lambda: hashlib.sha1(_said([winmodel._taught(career), timeleft._taught(career)])).hexdigest())
+
+
+def learnt_there(career, section: str) -> tuple:
+    """What else of the lessons one competition's chances go by: which of its own matches are among them (a match never judges itself), and how many overs a match there has
+    (told from the others of its format while it has few)."""
+    from . import timeleft
+
+    def make():
+        m = career.matches
+        ids, among = m.match_id[m.section == section], lessons(career)
+        some = sorted(i for i in ids if i in among)
+        return hashlib.sha1("|".join(some).encode()).hexdigest() if len(some) < len(ids) else "all", tuple(sorted(timeleft.length(career, section).items()))
+    return on_career(career, ("learnt_there", section), make)
 
 
 def _there(key: str) -> bool:

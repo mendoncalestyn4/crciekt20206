@@ -281,6 +281,56 @@ def test_what_a_page_rests_on_sees_every_change(kept_dir, season, cards):
     assert PP.rests_on(other, ("player", p)) != was
 
 
+def _altered(career, table: str, change):
+    """The same career with one of its tables changed, and nothing worked out for it yet."""
+    import copy
+    other = copy.copy(career)
+    for k in ("_on_career", "_kept", "_schema_print", "_disk_stamp", "_played_order", "_played_pos"):
+        other.__dict__.pop(k, None)
+    setattr(other, table, change(getattr(career, table).copy()))
+    return other
+
+
+def test_a_page_goes_by_what_was_learnt_not_by_how_those_matches_are_written(kept_dir, season, monkeypatch):
+    """Found with the owner's own batches of cards, 24 December: more cards of a season give its earlier matches the season's new name ("2036/37" for "2036"), and a second player
+    of the same name gives the first a fuller one. Those matches had taught the win chances, so every page of the site was worked out again, though nothing learnt had moved. Now
+    only the pages about that competition are; a score that changes among the lessons is still seen by all; and so is a match that joins them, by its own competition."""
+    from ccstats.marks import marked_together
+    m, among = season.matches, KEEP.lessons(season)
+    sec = next(s for s in ("Ranji Trophy", "T20 Blast", "Tests") if (m.section[m.match_id.isin(among)] == s).any())
+    one = m[m.match_id.isin(among) & (m.section == sec)].match_id.iloc[0]
+    beside = next(set(g) for g in marked_together(season) if sec in g)
+    whose = season.batting[season.batting.match_id == one].player.iloc[0]
+    for table, change in (("matches", lambda t: t.assign(season=t.season.where(t.match_id != one, "2099/00"))),
+                          ("batting", lambda t: t.assign(player=t.player.where((t.match_id != one) | (t.player != whose), whose + " (Kent)")))):
+        other = _altered(season, table, change)
+        assert {i for i, x in KEEP.match_prints(other).items() if x != KEEP.match_prints(season)[i]} == {one}
+        assert KEEP.learnt(other) == KEEP.learnt(season) and PP.rest_print(other) == PP.rest_print(season)
+        was, now = PP._section_prints(season), PP._section_prints(other)
+        # (a name that changes is another player: those it leaves may be there for something else now)
+        assert beside <= {s for s in was if was[s] != now[s]} and (table == "batting" or beside == {s for s in was if was[s] != now[s]})
+    scored = _altered(season, "innings", lambda t: t.assign(runs=t.runs.where((t.match_id != one) | (t.innings_no != 1), t.runs + 60)))
+    assert KEEP.learnt(scored) != KEEP.learnt(season) and PP.rest_print(scored) != PP.rest_print(season)
+    # every match among the lessons: a competition that had one outside them goes by another set of its own now
+    outside = set(m.section[~m.match_id.isin(among)])
+    assert outside and set(m.section) - outside
+    assert all((KEEP.learnt_there(season, s)[0] == "all") == (s not in outside) for s in set(m.section))
+    monkeypatch.setattr(KEEP, "lessons", lambda c: frozenset(c.matches.match_id))
+    other = _altered(season, "matches", lambda t: t)
+    assert {s for s in outside if KEEP.learnt_there(other, s) == KEEP.learnt_there(season, s)} == set()
+
+
+def test_the_same_numbers_are_always_the_same_text():
+    """What was learnt is told from anything else by its numbers alone: the same after it's been kept on disk and read back, another when the last digit of one moves."""
+    import pickle
+    x = dict(shapes={("multi", 1): (np.array([0.1, 0.2]), np.eye(2))}, adds={("t20", 2): (1.5, 3, "a", None, [True])}, rate=0.1 + 0.2)
+    said = KEEP._said(x)
+    assert said == KEEP._said(pickle.loads(pickle.dumps(x))) == KEEP._said(dict(reversed(list(x.items()))))
+    for change in (dict(x, rate=0.3), dict(x, shapes={("multi", 1): (np.array([0.1, 0.2]), np.eye(2) * (1 + 1e-15))}), dict(x, shapes={("multi", 1): (np.array([[0.1, 0.2]]), np.eye(2))}),
+                   dict(x, adds={("t20", 2): (1.5, 3, "a", None, [False])}), {k: v for k, v in x.items() if k != "rate"}):
+        assert KEEP._said(change) != said
+
+
 def test_a_new_match_is_taken_in_once_and_is_the_career_read_from_its_file(tmp_path, monkeypatch):
     """24 December: with every new match the career was read back from its file, every card's rows worked out a second time (and a third by each helper)."""
     import shutil

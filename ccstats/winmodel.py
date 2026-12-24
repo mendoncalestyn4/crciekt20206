@@ -280,7 +280,7 @@ def _model(career) -> dict:
                 ids = career.matches[career.matches.section == s].match_id
                 t = here[fit[here]]
                 own_p, own_turn = K.by_matches(career, "win_leaning", ids, lambda t=t: learn(f, x[t], y[t], p, LEAN) if len(t) else (p, turn),
-                                               ("ccstats.winmodel",), extra=(s, k, K.lessons_print(career)))
+                                               ("ccstats.winmodel",), extra=(s, k, K.learnt(career), K.learnt_there(career, s)))
                 leans[s, k] = own_p
                 each.append((here, own_p, own_turn, np.ones(len(here), bool)))
         for rows, p_, turn_, taught in each:

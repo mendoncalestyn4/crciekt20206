@@ -332,13 +332,13 @@ _section_prints = MK.section_prints          # {competition: a fingerprint of ev
 
 
 def rest_print(career) -> str:
-    """The fingerprint of what every page rests on, whatever it's about: the matches the win chances are learnt from, your Data check choices, the names as they were
-    read and the tables' columns."""
+    """The fingerprint of what every page rests on, whatever it's about: what the win chances have learnt from the whole career (keep.learnt), your Data check choices, the
+    names as they were read and the tables' columns."""
     from ccstats import local as L
 
     def make():
         import hashlib
-        return hashlib.sha1(repr((KEEP.lessons_print(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))).encode()).hexdigest()
+        return hashlib.sha1(repr((KEEP.learnt(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))).encode()).hexdigest()
     return KEEP.on_career(career, ("rests_on",), make)
 
 

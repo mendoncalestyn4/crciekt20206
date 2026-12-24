@@ -111,7 +111,7 @@ def ratings(career, section: str) -> pd.DataFrame:
     return kept(career, ("excitement", section),
                 lambda: KEEP.by_matches(career, "excitement", ids, lambda: X.rate(career, ids),
                                         ("ccstats.excitement", "ccstats.competitions"),
-                                        extra=(section, KEEP.lessons_print(career), X.weighing(career, section) if len(ids) else 1.0)))
+                                        extra=(section, KEEP.learnt(career), KEEP.learnt_there(career, section), X.weighing(career, section) if len(ids) else 1.0)))
 
 
 def all_ratings(career) -> pd.DataFrame:

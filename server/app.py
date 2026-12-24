@@ -1438,7 +1438,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         done: set = set()                                 # the steps done in this round
         seen: set = set()                                 # every step there is so far
         left: Counter = Counter()                         # of each kind that counts, how many aren't done
-        state = dict(missed=[], helped=False, rests=None, whole=0)       # steps the helpers couldn't do; whether any helper is there; `_rests` as things stand; how many count
+        state = dict(missed=[], helped=False, gone=False, rests=None, whole=0)       # steps the helpers couldn't do; whether any helper is there, or they've come and gone; `_rests` as things stand; how many count
 
         def going() -> bool:
             return WARM["gen"] == gen and site.career() is c
@@ -1605,7 +1605,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             finally:
                 HELPERS[0] = None
                 with cv:
-                    state["helped"] = False
+                    state["helped"], state["gone"] = False, True
                     cv.notify_all()
 
         helping = threading.Thread(target=share, daemon=True) if n_help else None
@@ -1622,7 +1622,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             ROUND[0] = lay_out
             # your team's own page first, here and now; the helpers begin beside it (a few steps are done sooner here than helpers can be started)
             first = take(0) if any(s[0] == "myteam" for s in todo) else []
-            state["helped"] = helping is not None and len(todo) >= HELP_FROM
+            with cv:         # (started early and stopped already, on a PC that lets no other program be started: the server does it all, or it would wait for them for ever: 24 December)
+                state["helped"] = helping is not None and not state["gone"] and len(todo) >= HELP_FROM
         finally:
             laid_out.set()
         if state["helped"] and not early:
@@ -1869,18 +1870,24 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         first = True
         while True:
             try:
-                ASKING[0] += 1          # the background preparation steps aside while new matches are taken in
-                begun: list = []        # (new matches: the helpers begin as soon as they're in the career, the server once their news is ready)
+                ASKING[0] += 1          # the background preparation steps aside while new matches are taken in,
+                aside: list = [1]       # until they're in the career (24 December: My team waited for the news of a batch of 233, half a minute)
+                begun: list = []
 
-                def arrived(name: str, begun=begun):
+                def back(aside=aside) -> None:          # (always in the site's own loop, so the count is never changed from two places at once)
+                    if aside:
+                        ASKING[0] -= aside.pop()
+
+                def arrived(name: str, begun=begun, back=back):
                     if name == site.current():
                         begun.append(name)
                         WARM["career"] = name
                         threading.Thread(target=warm, kwargs=dict(new=True), daemon=True, name="getting ready").start()
+                        LOOP[0].call_soon_threadsafe(back)
                 try:
                     found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived))
                 finally:
-                    ASKING[0] -= 1
+                    back()
                 for e in found:
                     hub.publish(e)
                     if e.get("type") == "problem":   # a backup that couldn't be made or didn't read back

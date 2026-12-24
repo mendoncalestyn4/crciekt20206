@@ -416,3 +416,71 @@ def test_a_look_back_at_a_plan_is_kept_until_something_it_rests_on_changes(tmp_p
     finally:
         MP._plan_review, KEEP.DIR = real, old
         KEEP.reset()
+
+
+def test_a_sum_by_competition_is_worked_out_again_only_where_there_is_something_new(tmp_path):
+    """keep.by_groups (the stands, the marks and the rankings go through it): every competition's in one go the first time, then only that of the competition with the new
+    match; one asked for alone is that one; read back after a restart; and always what the matches themselves say."""
+    import longcareer as LC
+    cards = [(n, t.encode()) for n, t in LC.generate(seasons=1)]
+    asked: list = []
+
+    def groups(c):
+        return {s: list(d.match_id) for s, d in c.matches.groupby("section", observed=True)}
+
+    def runs(c, ids):
+        return int(c.batting.runs[c.batting.match_id.isin(ids)].sum())
+
+    def ask(c, kind="runs", want=None):
+        own = groups(c)
+
+        def make(gs):
+            asked.append(sorted(gs))
+            return {g: runs(c, own[g]) for g in gs}
+        asked.clear()
+        got = KEEP.by_groups(c, kind, own, make, ("ccstats.marks",), want=want)
+        assert got == ({g: runs(c, ids) for g, ids in own.items()} if want is None else runs(c, own[want]))
+        return [x for x in asked]
+    old = KEEP.DIR
+    KEEP.DIR = tmp_path / "kept"
+    KEEP.reset()
+    try:
+        whole = Career.build("Groups", cards)
+        every = sorted(groups(whole))
+        assert len(every) > 5
+        last = {s: d.source.iloc[-1] for s, d in whole.matches.sort_values(["date", "match_id"]).groupby("section", observed=True)}
+        without = lambda *secs: Career.build("Groups", [x for x in cards if x[0] not in {last[s] for s in secs}])      # noqa: E731 - (as it stood before the last match in each of these)
+        assert ask(without("Ranji Trophy")) == [every]                          # the first time: all in one go
+        assert ask(whole) == [["Ranji Trophy"]] and ask(whole) == []             # a match there: that one alone, once
+        KEEP.reset()
+        assert ask(Career.build("Groups", cards)) == []                          # the program opened again: nothing
+        many = every[:4]
+        assert ask(without(*many)) == [many]                                     # several at once: those, in one go
+        assert ask(whole, "others", want="Tests") == [every]                     # one asked for while none is there: all in one go, as another will be next
+        assert ask(without("ODIs"), "others", want="ODIs") == [["ODIs"]] and ask(without("ODIs", "Tests"), "others", want="ODIs") == []
+    finally:
+        KEEP.DIR = old
+        KEEP.reset()
+
+
+def test_a_match_the_game_never_dated_goes_by_the_time_it_is_put_beside(season):
+    """What a match is known by holds when it was played (the order of play goes by it): one with no file time (an upload) by the time it's put beside, so giving it that very
+    time changes nothing, and another time changes that match, never another."""
+    m = season.matches.sort_values(["date", "match_id"]).reset_index(drop=True)
+    at = {s: 1_700_000_000.0 + 60 * i for i, s in enumerate(m.source)}
+    upload, i = m.source[40], m.match_id[40]
+
+    def prints(times):
+        c = Career.build("Times", [])
+        for t in KEEP.TABLES:
+            setattr(c, t, getattr(season, t))
+        c.times = times
+        return KEEP.match_prints(c)
+    none = prints({})
+    assert set(none) == set(m.match_id)
+    bare = prints({k: v for k, v in at.items() if k != upload})
+    beside = prints(at | {upload: at[m.source[39]]})          # (the newest one dated on or before it)
+    assert bare == beside
+    moved = prints(at | {upload: at[upload] + 1})
+    assert {k for k in moved if moved[k] != bare[k]} == {i}
+    assert all(none[k] != bare[k] for k in none)

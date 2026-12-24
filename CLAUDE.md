@@ -105,7 +105,11 @@ Read these at the start of every session. They come from the owner and hold unti
 - **24 December, about 15:43 IST: all the deep checks** (the owner: "Add the ones missing do all the checks"): the 8 that were missing are on the list (`design/CHECK_LIST.md`, 73 now) and
   all 73 are to be done, in the order written there. This is the go: they start by themselves as soon as the speed update is out, with no other word needed,
   and may begin before it (about 15:47 IST: "After that automatically start the deep 73 checks", "U can start it right now too idm").
+  **The speed work first, on its own, and checked deeply** (about 16:03 IST: "Check this speed work deeply too don't mess up doing both work at once , if u want stop all 73 and focus
+  only on the speed test"; a minute before: "work all the cores ... begin all the work left even the deep checks all 73 don't stop"): the 73 begin when the speed update is out; before it
+  only the two that prove the speed work itself (62 and 66). Every core busy, no stopping in between.
 - Explain in plain words, not code words.
+- **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
 - Commit and push after every finished piece (on the branch you were told to use), so a machine reset loses nothing.

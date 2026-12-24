@@ -15,7 +15,7 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from .bygroup import each, most_often, of_match, of_matches, of_player, rows_of
+from .bygroup import each, most_often, of_match, of_matches, of_player, places, rows_of
 from .keep import _for_these
 from .stats import KIND, bars_for
 
@@ -201,41 +201,63 @@ def milestone_watch(career, ids) -> pd.DataFrame:
     return d.sort_values(["share", "next"], ascending=[True, False]).drop(columns="share").reset_index(drop=True)
 
 
+def _in_order(career, ids) -> tuple[dict, np.ndarray]:
+    """({each of these matches: its place in the order of their dates}, the same by the matches' rows in career.matches: past them all for any other, and for -1, no match),
+    held for the last few sets of matches asked for."""
+    from . import keep as KEEP
+
+    def make():
+        m = career.matches.reset_index(drop=True)
+        m = m[m.match_id.isin(ids)].sort_values(["date", "match_id"])
+        place = np.full(len(career.matches) + 1, len(m) + 1)
+        place[m.index.to_numpy()] = np.arange(len(m))
+        return {x: i for i, x in enumerate(m.match_id)}, place
+    return KEEP.on_career(career, ("in_order", KEEP.ids_key(ids)), make)
+
+
 def milestones_reached(career, ids, match_id: str) -> list[str]:
     """Round numbers passed in one match (runs, wickets, matches, hundreds in these matches up to it)."""
-    m = career.matches[career.matches.match_id.isin(ids)].sort_values(["date", "match_id"])
-    upto = list(m.match_id)
-    if match_id not in upto:
+    at, place = _in_order(career, ids)
+    if match_id not in at:
         return []
-    upto = upto[:upto.index(match_id) + 1]
+    here = at[match_id]
     here_b, here_w = of_match(career, "batting", match_id), of_match(career, "bowling", match_id)
-    b = career.batting[career.batting.player.isin(set(here_b.player)) & career.batting.match_id.isin(upto)]
-    w = career.bowling[career.bowling.player.isin(set(here_w.player)) & career.bowling.match_id.isin(upto)]
     out = []
-    # (each player's sums in one go through their own rows: a search of everybody's for each of the 22 took a second of a series' page)
-    runs, hundreds, games, took = Counter(), Counter(), {}, Counter()
-    for p, mid, did, r in zip(b.player.tolist(), b.match_id.tolist(), b.did_bat.tolist(), b.runs.tolist()):
-        runs[p] += r if did else 0
-        hundreds[p] += r >= 100
-        games.setdefault(p, set()).add(mid)
-    for p, n in zip(w.player.tolist(), w.wickets.tolist()):
-        took[p] += n
-    for p, x in here_b[here_b.did_bat].groupby("player"):
-        total = int(runs[p])
-        before = total - int(x.runs.sum())
+    # (each player's sums from their own rows: a search of everybody's for each of the 22 took a second of a series' page, and one of the whole table for each
+    # match half a second of a batch of new ones)
+    runs, hundreds, games, took = Counter(), Counter(), Counter(), Counter()
+    for p in dict.fromkeys(here_b.player):
+        t, rows, of = places(career, "batting", p)
+        upto = place[of] <= here
+        r = t.runs.to_numpy()[rows[upto]]
+        runs[p] = int(r[t.did_bat.to_numpy()[rows[upto]].astype(bool)].sum())
+        hundreds[p], games[p] = int((r >= 100).sum()), len(np.unique(of[upto]))
+    for p in dict.fromkeys(here_w.player):
+        t, rows, of = places(career, "bowling", p)
+        took[p] = int(t.wickets.to_numpy()[rows[place[of] <= here]].sum())
+    made: dict = {}          # {batter: each innings of theirs in this match}
+    for p, did, r in zip(here_b.player.tolist(), here_b.did_bat.tolist(), here_b.runs.tolist()):
+        if did:
+            made.setdefault(p, []).append(r)
+    for p in sorted(made):
+        total = runs[p]
+        before = total - int(sum(made[p]))
         for s in STEPS["runs"]:
             if before < s <= total and s >= 500:
                 out.append(f"{p} passes {s:,} runs")
-        if (x.runs >= 100).any() and hundreds[p] in STEPS["hundreds"]:
+        if max(made[p]) >= 100 and hundreds[p] in STEPS["hundreds"]:
             out.append(f"{p} makes hundred number {hundreds[p]}")
-    for p, x in here_w.groupby("player"):
-        total = int(took[p])
-        before = total - int(x.wickets.sum())
+    now = Counter()
+    for p, n in zip(here_w.player.tolist(), here_w.wickets.tolist()):
+        now[p] += n
+    for p in sorted(now):
+        total = took[p]
+        before = total - int(now[p])
         for s in STEPS["wickets"]:
             if before < s <= total and s >= 50:
                 out.append(f"{p} reaches {s} wickets")
     for p in here_b.player.unique():
-        n = len(games[p])
+        n = games[p]
         if n in STEPS["matches"] and n >= 50:
             out.append(f"{p} plays match number {n}")
     return out

@@ -134,3 +134,142 @@ def test_a_series_whose_length_isnt_printed_never_stops_the_alerts():
     # every other alert still arrives; only that series' "won" can't be judged without its length
     assert [a for a in full if a["kind"] != "series"] == [a for a in out if a["kind"] != "series"]
     assert len([a for a in full if a["kind"] != "series"]) > 0
+
+
+@pytest.fixture(scope="module")
+def seasons():
+    """Two made-up seasons, some 300 matches."""
+    import longcareer as LC
+    c = Career.build("Two seasons", [(n, t.encode()) for n, t in LC.generate(seasons=2)])
+    c.count_fielding = False
+    return c
+
+
+def test_the_quick_sums_of_a_batch_are_the_plain_ones(seasons, monkeypatch):
+    """A batch of 233 new matches took 22 seconds of sums (24 December): every player's innings looked for in the whole table, for each player of each match. The races won and
+    the milestones of every match, each beside the plain way: everybody's sums before the match, and after it."""
+    from ccstats import players as PL
+    from ccstats import races as RA
+    monkeypatch.setattr(RA, "STEP", {"runs": 150, "wickets": 5})           # (landmarks near enough for two seasons to have races)
+    monkeypatch.setattr(RA, "RARE", 40)
+    monkeypatch.setattr(PL, "STEPS", {k: tuple(sorted({*v, *range(500, 3000, 100), *range(50, 90, 5)})) for k, v in PL.STEPS.items()} | {"hundreds": (1, 2, 3)})
+    c = seasons
+    m = c.matches
+
+    def won(ids, match_id, label):
+        import pandas as pd
+        order = list(m[m.match_id.isin(ids)].sort_values(["date", "match_id"]).match_id)
+        k = order.index(match_id)
+        before, after, day, out = RA._tallies(c, order[:k]), RA._tallies(c, order[:k + 1]), m.set_index("match_id").date[match_id], []
+        for what in ("runs", "wickets"):
+            a, b = after[what].set_index("player").total, before[what].set_index("player")
+            for p in a.index:
+                was, now = int(b.total.get(p, 0)) if p in b.index else 0, int(a[p])
+                lm = ((was // RA.STEP[what]) + 1) * RA.STEP[what]
+                if not (was < lm <= now) or int((b.total >= lm).sum()) >= RA.RARE:
+                    continue
+                rivals = b[(b.index != p) & (b["last"] >= day - pd.Timedelta(days=365)) & (b.total < lm) & (b.total >= (1 - RA.RACE_WITHIN) * lm)]
+                if len(rivals):
+                    r = rivals.sort_values("total", ascending=False).iloc[0]
+                    out.append(f"{p} wins the race to {lm:,} {label} {what} ({r.name} is on {int(r.total):,})")
+        return out
+
+    def miles(ids, match_id):
+        order = list(m[m.match_id.isin(ids)].sort_values(["date", "match_id"]).match_id)
+        upto = set(order[:order.index(match_id) + 1])
+        b, w, out = c.batting[c.batting.match_id.isin(upto)], c.bowling[c.bowling.match_id.isin(upto)], []
+        here_b, here_w = b[b.match_id == match_id], w[w.match_id == match_id]
+        for p, x in here_b[here_b.did_bat].groupby("player"):
+            mine = b[b.player == p]
+            total = int(mine.runs[mine.did_bat].sum())
+            out += [f"{p} passes {s:,} runs" for s in PL.STEPS["runs"] if total - int(x.runs.sum()) < s <= total and s >= 500]
+            if (x.runs >= 100).any() and (n := int((mine.runs >= 100).sum())) in PL.STEPS["hundreds"]:
+                out.append(f"{p} makes hundred number {n}")
+        for p, x in here_w.groupby("player"):
+            total = int(w[w.player == p].wickets.sum())
+            out += [f"{p} reaches {s} wickets" for s in PL.STEPS["wickets"] if total - int(x.wickets.sum()) < s <= total and s >= 50]
+        for p in here_b.player.unique():
+            if (n := b[b.player == p].match_id.nunique()) in PL.STEPS["matches"] and n >= 50:
+                out.append(f"{p} plays match number {n}")
+        return out
+    races = miles_ = 0
+    for sec in m.section.value_counts().index[:6]:
+        ids = m.match_id[m.section == sec]
+        some = list(ids)[::4]
+        got = RA.won_in(c, ids, some, sec)
+        for i in some:
+            assert got[i] == won(set(ids), i, sec) == RA.won_now(c, ids, i, sec), (sec, i)
+            lines = PL.milestones_reached(c, ids, i)
+            assert lines == miles(set(ids), i), (sec, i)
+            races, miles_ = races + len(got[i]), miles_ + len(lines)
+    assert races >= 10 and miles_ >= 10, (races, miles_)
+    assert RA.won_now(c, m.match_id[m.section == "Tests"], "not a match") == [] == PL.milestones_reached(c, m.match_id, "not a match")
+
+
+def test_career_bests_counted_again_from_the_whole_tables(seasons):
+    c, m = seasons, seasons.matches
+    mine = list(m.home.value_counts().index[:6])
+    new = m.sort_values(["date", "match_id"]).tail(120)
+    got, _ = AL.check(c, list(new.source), mine, [], {"started": True})
+    got = {a["text"] for a in got if a["kind"] == "best"}
+    from ccstats.whatfor import BIG, jobs
+    from ccstats.stats import KIND, games_of
+    want = set()
+    for r in new.itertuples():
+        job, day = jobs(c, r.section), m.set_index("match_id").date
+        fmt = set(m.match_id[(m.format == r.format)])
+        for t in {r.home, r.away} & set(mine):
+            for p in set(c.batting.player[(c.batting.match_id == r.match_id) & (c.batting.team == t)]):
+                b = c.batting[(c.batting.player == p) & c.batting.did_bat & c.batting.match_id.isin(fmt)]
+                now, was = b[b.match_id == r.match_id], b[b.match_id.map(day) < r.date]
+                if len(now) and len(was) >= AL.MIN_BEST and now.runs.max() > was.runs.max() and (job.get(p) != "bowl" or now.runs.max() >= BIG[KIND[r.format]]):
+                    want.add(f"{p} makes {now.runs.max()}, a career best in {games_of(r.format)} (was {was.runs.max()}).")
+            for p in set(c.bowling.player[(c.bowling.match_id == r.match_id) & (c.bowling.team == t)]):
+                w = c.bowling[(c.bowling.player == p) & c.bowling.match_id.isin(fmt)]
+                now, was = w[w.match_id == r.match_id], w[w.match_id.map(day) < r.date]
+                if was.match_id.nunique() >= AL.MIN_BEST:
+                    a, b = (min((-x, y) for x, y in zip(d.wickets, d.runs)) for d in (now, was))
+                    if a < b and -a[0] >= (3 if job.get(p) == "bat" else 1):
+                        want.add(f"{p} takes {-a[0]}/{a[1]}, career-best bowling in {games_of(r.format)} (was {-b[0]}/{b[1]}).")
+    assert got == want and len(want) >= 20, (len(got), len(want), list(got ^ want)[:5])
+
+
+def test_my_team_never_waits_for_the_news_of_a_batch(tmp_path, monkeypatch):
+    """The news of new matches (records and alerts) is worked out beside My team's page, not before it: with a batch of 233 the page came half a minute late (24 December)."""
+    import threading
+    from server import myteam
+    from server import site as S
+    store, folder, _ = make_pc(tmp_path, n=6, team="India")
+    free, asked, made = threading.Event(), threading.Event(), []
+    alerts, page = S.Site.alerts, myteam.page
+
+    def slow(self, career, added):
+        if added:                        # (the news of these matches takes as long as this test likes)
+            asked.set()
+            assert free.wait(240)
+        return alerts(self, career, added)
+
+    def noted(career, *a, **kw):
+        out = page(career, *a, **kw)
+        made.append((len(career.matches), free.is_set()))
+        return out
+    monkeypatch.setattr(S.Site, "alerts", slow)
+    monkeypatch.setattr(myteam, "page", noted)
+    live = Live(create_app(store, watch_every=0.3))
+
+    def until(what, most=200):
+        end = time.time() + most
+        while time.time() < end and not what():
+            time.sleep(0.05)
+        return what()
+    try:
+        assert until(lambda: made)                       # (the opening: My team is there)
+        n = made[-1][0]
+        for f in FIXTURES[6:8]:
+            shutil.copy2(f, folder / f.name)
+        assert asked.wait(60)
+        assert until(lambda: any(k > n and not late for k, late in made)), made         # (made with the new matches in it while their news is still being worked out)
+        assert live.json("/api/career")["matches"] > n and not free.is_set()
+    finally:
+        free.set()
+        live.stop()

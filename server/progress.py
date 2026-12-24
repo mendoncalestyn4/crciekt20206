@@ -92,12 +92,13 @@ def progressive(career, key, build, pieces, busy=None, wait: float = WAIT, behin
         return None
     if not job["done"].is_set():
         job["frame"].wait()          # (the frame comes in well under a second: the names and picks only)
-    if job["done"].is_set():
-        if job["error"] is not None:
-            raise job["error"]
-        return job["value"]
-    into = job["into"]
-    snap = dict(into)
-    snap["missing"] = dict(snap.get("missing") or {})
-    snap["working"] = pieces(snap) if callable(pieces) else [p for p in pieces if p not in snap]
-    return snap
+    if not job["done"].is_set():
+        snap = dict(job["into"])
+        snap["missing"] = dict(snap.get("missing") or {})
+        snap["working"] = pieces(snap) if callable(pieces) else [p for p in pieces if p not in snap]
+        if snap["working"]:
+            return snap
+        job["done"].wait()       # (every piece is there, it's being finished this very moment: the whole page, never one that only looks whole, 24 December)
+    if job["error"] is not None:
+        raise job["error"]
+    return job["value"]

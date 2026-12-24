@@ -99,28 +99,36 @@ def races(career, ids, label: str = "", ups: dict | None = None) -> pd.DataFrame
 def won_now(career, ids, match_id: str, label: str = "") -> list[str]:
     """Races won in one match: a player passes a landmark here while another active player was within RACE_WITHIN of
     it before the match. ['M Gates wins the race to 15,000 Test runs (M Armstrong is on 13,950)']."""
+    return won_in(career, ids, [match_id], label)[match_id]
+
+
+def won_in(career, ids, which, label: str = "") -> dict[str, list[str]]:
+    """The races won in each of these matches (won_now), everybody's sums gone through once for them all: a batch of 233 new matches asked for them 233 times over
+    (24 December)."""
     m = career.matches[career.matches.match_id.isin(set(ids))].sort_values(["date", "match_id"])
-    order = list(m.match_id)
-    if match_id not in order:
-        return []
-    upto = order[:order.index(match_id) + 1]
-    before = _tallies(career, upto[:-1])
-    after = _tallies(career, upto)
-    day = m.set_index("match_id").date[match_id]
-    out = []
-    for what in ("runs", "wickets"):
-        a = after[what].set_index("player").total
-        b = before[what].set_index("player")
-        for p in a.index:
-            was = int(b.total.get(p, 0)) if p in b.index else 0
-            now = int(a[p])
+    at, day = {x: i for i, x in enumerate(m.match_id)}, dict(zip(m.match_id, m.date))
+    out: dict[str, list[str]] = {x: [] for x in which}
+    for what, t in (("runs", career.batting), ("wickets", career.bowling)):
+        per = t[t.match_id.isin(at)].groupby(["player", "match_id"])[what].sum().reset_index(name="v")
+        if per.empty:
+            continue
+        per = per.assign(o=per.match_id.map(at).astype(int)).sort_values(["player", "o"])
+        per["now"] = per.groupby("player").v.cumsum()
+        here = per[per.match_id.isin([x for x in out if x in at])]
+        for mid, p, v, now, o in zip(*(here[c].tolist() for c in ("match_id", "player", "v", "now", "o"))):
+            was = int(now - v)
             lm = ((was // STEP[what]) + 1) * STEP[what]
-            if not (was < lm <= now) or int((b.total >= lm).sum()) >= RARE:
+            if not (was < lm <= int(now)):
                 continue
-            rivals = b[(b.index != p) & (b["last"] >= day - pd.Timedelta(days=365))
-                       & (b.total < lm) & (b.total >= (1 - RACE_WITHIN) * lm)]
+            # (few get here: where everybody stood before this match)
+            before = per[per.o < o]
+            g = before.assign(date=before.match_id.map(day)).groupby("player")
+            b = pd.DataFrame(dict(total=g.v.sum(), last=g.date.max()))
+            if int((b.total >= lm).sum()) >= RARE:
+                continue
+            rivals = b[(b.index != p) & (b["last"] >= day[mid] - pd.Timedelta(days=365)) & (b.total < lm) & (b.total >= (1 - RACE_WITHIN) * lm)]
             if len(rivals):
                 r = rivals.sort_values("total", ascending=False).iloc[0]
-                out.append(f"{p} wins the race to {lm:,} {(label + ' ') if label else ''}{UNIT[what]} "
-                           f"({r.name} is on {int(r.total):,})")
+                out[mid].append(f"{p} wins the race to {lm:,} {(label + ' ') if label else ''}{UNIT[what]} "
+                                f"({r.name} is on {int(r.total):,})")
     return out

@@ -19,6 +19,11 @@ LASTING = ("goal|", "join|")   # said about something that stays true: remembere
 MIN_BEST = 5       # a career best counts once the player has had this many innings (or bowled in this many matches)
 
 
+def _said_as(section: str) -> str:
+    """A competition's name in front of "runs" or "wickets" ("Test", "IPL"; nothing for one with a long name of two parts)."""
+    return {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}.get(section) or ("" if " · " in section else section)
+
+
 def _outcome(r, team: str) -> str:
     from .fixtures import _outcome as out
     return out(r, team)
@@ -108,62 +113,73 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
             if top == team and was != team:
                 say(f"no1|{team}|{sec}|{len(m)}", "rank", "No. 1!", f"{team} go to No. 1 in the {sec} team ratings.")
     # ---------------------------------------------------------------- your players: milestones, career bests, top 10
+    # (a batch of 233 new matches took 22 seconds here, a search of every innings there has been for each player of each match: now each player's own rows, once: 24 December)
+    from . import dryspells as DS
+    from . import races as RA
+    from .bygroup import of_match, of_player
     from .players import milestones_reached
     from .rankings import player_ratings
-    bat, bowl = career.batting, career.bowling
-    for r in new.itertuples():
+    from .whatfor import BIG, jobs
+    when = dict(zip(m.match_id.tolist(), zip(m.format.tolist(), m.date.tolist())))
+    yours = [r for r in new.itertuples() if r.home in mine or r.away in mine]
+    ids_of, last_of, won, waits, own = {}, {}, {}, {}, {}
+    for sec in dict.fromkeys(r.section for r in yours):
+        ids_of[sec] = m[m.section == sec].match_id
+        last_of[sec] = new[new.section == sec].sort_values(["date", "match_id"]).match_id.iloc[-1]
+        won[sec] = RA.won_in(career, ids_of[sec], [r.match_id for r in yours if r.section == sec], _said_as(sec))
+
+    def innings(p: str) -> tuple[list, list]:
+        """Every innings they batted in, as (match, runs), and every one they bowled in, as (match, wickets, runs)."""
+        if p not in own:
+            b, w = of_player(career, "batting", p, only="did_bat"), of_player(career, "bowling", p)
+            own[p] = ([x for x in zip(b.match_id.tolist(), b.runs.tolist()) if x[0] in when],
+                      [x for x in zip(w.match_id.tolist(), w.wickets.tolist(), w.runs.tolist()) if x[0] in when])
+        return own[p]
+    for r in yours:
         teams_here = [t for t in mine if t in (r.home, r.away)]
-        if not teams_here:
-            continue
-        sec_ids = m[m.section == r.section].match_id
-        ours = set(bat[(bat.match_id == r.match_id) & bat.team.isin(teams_here)].player) | \
-            set(bowl[(bowl.match_id == r.match_id) & bowl.team.isin(teams_here)].player)
+        sec_ids, job = ids_of[r.section], jobs(career, r.section)
+        here_b, here_w = of_match(career, "batting", r.match_id), of_match(career, "bowling", r.match_id)
+        ours = sorted(set(here_b[here_b.team.isin(teams_here)].player) | set(here_w[here_w.team.isin(teams_here)].player))
         for line in milestones_reached(career, sec_ids, r.match_id):
             if any(line.startswith(p + " ") for p in ours):
                 say(f"mile|{r.match_id}|{line}", "milestone", "Milestone reached", f"{line} ({r.section}).")
         # milestone races (round 8, idea 20): won here by one of yours, or one of yours in a race that's now close
-        from . import races as RA
-        label = {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}.get(r.section) or (
-            "" if " · " in r.section else r.section)
-        for line in RA.won_now(career, sec_ids, r.match_id, label):
+        for line in won[r.section][r.match_id]:
             if any(line.startswith(p + " ") for p in ours):
                 say(f"racewon|{r.match_id}|{line}", "milestone", "Race won", f"{line}.")
-        if r.match_id == new[new.section == r.section].sort_values(["date", "match_id"]).match_id.iloc[-1]:
-            for x in RA.races(career, sec_ids, label).itertuples():
+        if r.match_id == last_of[r.section]:
+            for x in RA.races(career, sec_ids, _said_as(r.section)).itertuples():
                 if x.close and any(y["player"] in ours for y in x.runners):
                     say(f"raceclose|{r.section}|{x.what}|{x.landmark}", "milestone", "A close race", x.text)
         # dry spells (round 8, idea 22): once a wait becomes their longest ever here (and is ALERT_MIN or more), said
         # once for that wait (its key is the last fifty, wicket... it's counted from)
-        from . import dryspells as DS
-        from .whatfor import BIG, jobs
-        job = jobs(career, r.section)
         for p in ours:            # (a bowler waits for wickets, never for a fifty; a batter the other way round)
-            does = job.get(p, "both")
-            for d in (DS.batting(career, sec_ids, p) if does != "bowl" else []) + (DS.bowling(career, sec_ids, p) if does != "bat" else []):
-                if d["record"] and d["now"] >= DS.ALERT_MIN:
-                    say(f"dry|{p}|{r.section}|{d['what']}|{d['last_id']}", "slump", "A long wait",
-                        f"{p}, {r.section}: {DS.line(d)}")
+            if (r.section, p) not in waits:
+                does = job.get(p, "both")
+                waits[r.section, p] = [d for d in (DS.batting(career, sec_ids, p) if does != "bowl" else []) + (DS.bowling(career, sec_ids, p) if does != "bat" else [])
+                                       if d["record"] and d["now"] >= DS.ALERT_MIN]
+            for d in waits[r.section, p]:
+                say(f"dry|{p}|{r.section}|{d['what']}|{d['last_id']}", "slump", "A long wait",
+                    f"{p}, {r.section}: {DS.line(d)}")
         # career bests in this format, against their own earlier innings (5 at least)
-        fmt_ids = set(m[(m.format == r.format) & (m.date <= r.date)].match_id)
         for p in ours:
-            pb = bat[bat.match_id.isin(fmt_ids) & (bat.player == p) & bat.did_bat]
-            now = pb[pb.match_id == r.match_id]
-            earlier = pb[(pb.match_id != r.match_id) & pb.match_id.isin(m[m.date < r.date].match_id)]
+            batted, bowled = innings(p)
+            now = [x[1] for x in batted if x[0] == r.match_id]
+            earlier = [x[1] for x in batted if when[x[0]][0] == r.format and when[x[0]][1] < r.date] if now else []
             # (a bowler's best with the bat is news only when it's a real score, a batter's best bowling only from three wickets)
-            if len(now) and len(earlier) >= MIN_BEST and int(now.runs.max()) > int(earlier.runs.max()) and (
-                    job.get(p) != "bowl" or int(now.runs.max()) >= BIG[KIND.get(r.format, "one")]):
+            if len(earlier) >= MIN_BEST and int(max(now)) > int(max(earlier)) and (
+                    job.get(p) != "bowl" or int(max(now)) >= BIG[KIND.get(r.format, "one")]):
                 say(f"bestbat|{p}|{r.format}|{r.match_id}", "best", "Career best",
-                    f"{p} makes {int(now.runs.max())}, a career best in {games_of(r.format)} (was {int(earlier.runs.max())}).")
-            pw = bowl[bowl.match_id.isin(fmt_ids) & (bowl.player == p)]
-            nw = pw[pw.match_id == r.match_id]
-            ew = pw[(pw.match_id != r.match_id) & pw.match_id.isin(m[m.date < r.date].match_id)]
-            if len(nw) and ew.match_id.nunique() >= MIN_BEST:
-                best_now = nw.sort_values(["wickets", "runs"], ascending=[False, True]).iloc[0]
-                best_was = ew.sort_values(["wickets", "runs"], ascending=[False, True]).iloc[0]
-                if best_now.wickets >= (3 if job.get(p) == "bat" else 1) and (best_now.wickets, -best_now.runs) > (best_was.wickets, -best_was.runs):
+                    f"{p} makes {int(max(now))}, a career best in {games_of(r.format)} (was {int(max(earlier))}).")
+            now = [x[1:] for x in bowled if x[0] == r.match_id]
+            before = [x for x in bowled if when[x[0]][0] == r.format and when[x[0]][1] < r.date] if now else []
+            if len({x[0] for x in before}) >= MIN_BEST:
+                better = lambda x: (x[0], -x[1])      # noqa: E731 - (more wickets, then fewer runs)
+                best_now, best_was = max(now, key=better), max((x[1:] for x in before), key=better)
+                if best_now[0] >= (3 if job.get(p) == "bat" else 1) and better(best_now) > better(best_was):
                     say(f"bestbowl|{p}|{r.format}|{r.match_id}", "best", "Career best",
-                        f"{p} takes {int(best_now.wickets)}/{int(best_now.runs)}, career-best bowling in {games_of(r.format)} "
-                        f"(was {int(best_was.wickets)}/{int(best_was.runs)}).")
+                        f"{p} takes {int(best_now[0])}/{int(best_now[1])}, career-best bowling in {games_of(r.format)} "
+                        f"(was {int(best_was[0])}/{int(best_was[1])}).")
     for sec in new.section.unique():
         try:
             pr = player_ratings(career, sec)
@@ -233,6 +249,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
     """Your players on a hot streak or in a slump, competition by competition, said once per run (the key is the run's
     first innings, or first match for bowling, so a fourth fifty in a row doesn't say it again): (key, kind, title,
     text) for each."""
+    from .bygroup import of_player
     from .whatfor import jobs
     if new.empty or not mine:
         return []
@@ -242,7 +259,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
     bat, bowl = career.batting, career.bowling
     out = []
     for sec in new.section.unique():
-        ids = set(m[m.section == sec].match_id)
+        ids = tuple(m[m.section == sec].match_id)
         fmt = m[m.section == sec].format.iloc[0]
         kind = KIND.get(fmt, "one")
         now = set(new[new.section == sec].match_id)
@@ -250,7 +267,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
         ours = bat[bat.match_id.isin(now) & bat.team.isin(mine)].player.unique().tolist() + \
             bowl[bowl.match_id.isin(now) & bowl.team.isin(mine)].player.unique().tolist()
         for p in dict.fromkeys(ours):
-            b = bat[bat.match_id.isin(ids) & (bat.player == p) & bat.did_bat.astype(bool)]
+            b = of_player(career, "batting", p, ids, "did_bat")
             b = b.assign(o=b.match_id.map(pos)).sort_values(["o", "innings_no"])
             if len(b) and b.match_id.iloc[-1] in now and job.get(p) != "bowl":
                 runs = b.runs.astype(int).tolist()
@@ -266,7 +283,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
                     out.append((f"slumpbat|{p}|{sec}|{first}", "slump", "A lean spell",
                                 f"{p} has {low} innings in a row under {SLUMP_BAT[kind]} in {sec} "
                                 f"({', '.join(str(r) for r in runs[-low:])})."))
-            w = bowl[bowl.match_id.isin(ids) & (bowl.player == p)]
+            w = of_player(career, "bowling", p, ids)
             if len(w) and job.get(p) != "bat":
                 per = w.groupby("match_id").wickets.sum()
                 per = per.reindex(sorted(per.index, key=lambda x: pos[x]))

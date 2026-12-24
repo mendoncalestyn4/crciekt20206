@@ -176,6 +176,18 @@ def of_player(career, table: str, player: str, ids=None, only: str = "") -> pd.D
     return rows_of(career, getattr(career, table), "player", player, ids, only)
 
 
+def places(career, table: str, player: str) -> tuple:
+    """(the career's `table`, where this player's rows stand in it, each one's match: its row in career.matches, or -1): of_player for a sum that goes through a few
+    columns of dozens of players' rows, without making a table of each (that takes half a thousandth of a second)."""
+    from .keep import on_career
+    t = getattr(career, table)
+    r = on_career(career, ("rows_by", "player", id(t)), lambda: _Rows(career, t, "player"))
+    if r.t() is not t:
+        r.__init__(career, t, "player")
+    at = r.at.get(player, NONE)
+    return t, at, r.match(t)[at]
+
+
 ANY = object()      # (of_match: any but nought)
 
 

@@ -43,6 +43,24 @@ def test_a_slow_page_comes_in_parts_then_whole_and_is_worked_out_once():
     assert progressive(c, ("p",), build, ["first", "second"]) is whole
 
 
+def test_a_page_whose_parts_are_all_there_is_sent_finished():
+    """Found on 24 December with the kept answers on a busy machine: every part of a player's page was there while the last touches were being put to it, and it was sent as if it
+    were whole, though what comes after the last part wasn't in it."""
+    career = Career()
+    let_go = threading.Event()
+
+    def build(into, shown):
+        into["title"] = "frame"
+        shown()
+        into["a"] = 1
+        let_go.wait(20)
+        into["last touch"] = True
+        return into
+    threading.Timer(0.5, let_go.set).start()
+    got = progressive(career, ("page", "finishing"), build, ["a"], wait=0.1)
+    assert got == {"title": "frame", "a": 1, "last touch": True}
+
+
 def test_a_quick_page_is_sent_whole():
     c = Career()
     got = progressive(c, ("q",), lambda into, shown: dict(into, team="B", missing={}, first=1), ["first"])

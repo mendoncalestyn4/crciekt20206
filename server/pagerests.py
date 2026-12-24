@@ -3,7 +3,7 @@ same as before it is carried over as it was, instead of being worked out again f
 Blast. (A player's page has its own: playerpage.rests_on.)
 
 A page about some competitions rests on: every match there exactly as read, what each player there is in a side for, and the competitions their series are marked with
-(playerpage._section_prints); the matches the win chances are learnt from; your Data check choices; and your teams, schedule, goals and picks. The few in BY_CHANCES rest on how
+(playerpage._section_prints); what the win chances have learnt from the whole career; your Data check choices; and your teams, schedule, goals and picks. The few in BY_CHANCES rest on how
 far the ratings' chances are trusted there too, which is learnt from every competition of the kind (rankings.learnt_beside), and those in BY_LATEST on which matches were played
 last. Nothing else is let in.
 

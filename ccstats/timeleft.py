@@ -218,7 +218,7 @@ def shape_of(career, section: str) -> dict:
             md["shape"] = _learn(*_seen(md, d, looks(d)), md["shape"], PULL_OWN)
         return md
     ids = career.matches[career.matches.section == section].match_id
-    return K.by_matches(career, "last_innings_own", ids, make, ("ccstats.timeleft",), extra=(section, K.lessons_print(career)))
+    return K.by_matches(career, "last_innings_own", ids, make, ("ccstats.timeleft",), extra=(section, K.learnt(career), K.learnt_there(career, section)))
 
 
 def model(career, section: str) -> dict:
