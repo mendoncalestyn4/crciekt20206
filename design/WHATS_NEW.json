@@ -13,7 +13,9 @@
    "The site's own ratings, tested against real cricket and put right. The match rating was tried on 29 famous matches (a usual match is now about 4.5, and 1 in 100 reaches 9.8). A player's points follow one rule in every format: a run 1, a fifty 10 more, a hundred another 10, a wicket 16, four or more in an innings 20 more, and the pace of it in one-day and T20 cricket. The site's best player of a match is now the game's own Player of the Match in about seven matches of ten (in Tests it was three).",
    "The win chance of a match is learnt from every score of your career and misses by less in every competition; needing 2 with the last pair in no longer looks like needing 20. Team ratings: a big win moves them more than a scrape, and a side's first twenty matches the most. Marks out of 20 rank batters among batters and bowlers among bowlers. An arrow for form only shows when the last five are really out of the ordinary.",
    "Put right: with several formats ticked, a side was compared with the average side unfairly (an ordinary side could read 9% better); a draw counted as a match the home side had failed to win when the site worked out what home is worth; somebody without a six (or a wicket, or a maiden) was left out of \"balls for every six\" altogether; an alert could say \"5 First-classs in a row\"."
-  ]
+  ],
+  "version": "2026.12.24.238",
+  "date": "24 Dec 2026"
  },
  {
   "notes": [

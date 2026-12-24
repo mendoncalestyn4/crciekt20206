@@ -74,5 +74,6 @@ runs above average and runs saved (a wicket at 8 and 14 runs is close to the rai
 
 ## At the end
 
-- [ ] The famous matches and the "said against happened" tables become tests; every changed number has its own; the notes and the glossary
-  say the new rules in plain words; `WHATS_NEW.json`; the frozen answers renewed; old against new shown to the owner on the site itself.
+- [x] The famous matches are a test (`tests/famous.py`, `tests/test_excitement.py`), and so is "said against happened" (`tests/test_winprob.py`); every changed number has
+  its own; the notes and the glossary say the new rules in plain words; `WHATS_NEW.json`; the frozen answers renewed; old against new shown to the owner in pictures on
+  23 December (15:01 IST). Out with the 70 charts: version 2026.12.24.238 (24 December, 08:57 IST).

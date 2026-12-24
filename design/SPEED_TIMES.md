@@ -11,10 +11,10 @@ by the one before. The full list: `design/speed/2026-12-24-before.json`.
 - All 265 answers together: **1,779 s** (30 minutes) of work.
 - 7 pages 30 s or more; 45 pages 10 to 30 s; 54 pages 5 to 10 s; 49 pages 2 to 5 s; 44 pages 1 to 2 s; 80 pages under a second.
 
-## Where the speed work stands (24 December, 08:50 IST: half done, stopped at the owner's word)
+## Where the speed work stands (24 December)
 
-**The owner, 24 December: "don't start anything (only push what is mid way".** What is below is on the branch but **not in any update yet**: it goes out only after the whole
-suite, the 20-season career and the Windows checks have passed on it, and the times have been measured again.
+**The owner, 24 December, 08:55 IST: "Finish speed test nicely get it as fast as losst" [possible].** What is below is on the branch but **not in any update yet**: it goes out only after
+the whole suite, the 20-season career and the Windows checks have passed on it, and the times have been measured again.
 
 What the version before it takes, on the owner's career (4 cores): the program ready from nothing 338 s; **after one new match: in the career after 6 s, My team new after 47 s, everything
 ready after 288 s** (possible newcomers' pages 96 s, the site's own pages 66 s, the inbox 30 s, scouting 12 s, My team 10 s).
