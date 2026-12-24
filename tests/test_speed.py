@@ -177,7 +177,7 @@ def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch
 
     class Pool(CF.ProcessPoolExecutor):
         def submit(self, fn, *a, **k):
-            handed.append(getattr(fn, "__name__", str(fn)))
+            handed.extend(a[0] if a and isinstance(a[0], list) else [])      # (the steps of getting ready in this hand)
             return super().submit(fn, *a, **k)
     monkeypatch.setattr(CF, "ProcessPoolExecutor", Pool)
     made = []
@@ -189,7 +189,7 @@ def test_opening_again_never_works_out_again_what_was_kept(tmp_path, monkeypatch
         w = ready(live)
         assert w["done"] == w["total"]
         assert made == [], f"worked out again: {made[:5]}"
-        assert "players" not in handed, "players' pages handed to the helpers again"
+        assert [s for s in handed if s[0] in ("squad", "mine", "player_in", "player")] == [], "players' pages handed to the helpers again"
         assert time.time() - t < 60
     finally:
         live.stop()

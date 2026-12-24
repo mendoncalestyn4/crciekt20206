@@ -113,9 +113,11 @@ def split_suggestions(career) -> pd.DataFrame:
     and season - maybe two different players with the same name."""
     appear = pd.concat([career.batting[["match_id", "team", "player"]], career.bowling[["match_id", "team", "player"]]])
     appear = appear.drop_duplicates().merge(career.matches[["match_id", "section", "season"]], on="match_id")
-    g = appear.groupby(["player", "section", "season"]).team.apply(lambda s: sorted(set(s)))
-    rows = [dict(player=p, section=sec, season=season, teams=teams)
-            for (p, sec, season), teams in g.items() if len(teams) > 1]
+    # (only the names with a second team somewhere are gone through one by one: a career has a few of them among twenty thousand seasons)
+    by = ["player", "section", "season"]
+    each = appear[[*by, "team"]].drop_duplicates()
+    each = each[each.duplicated(by, keep=False)]
+    rows = [dict(player=p, section=sec, season=season, teams=sorted(g.team)) for (p, sec, season), g in each.groupby(by)] if len(each) else []
     return pd.DataFrame(rows, columns=["player", "section", "season", "teams"])
 
 
@@ -135,25 +137,35 @@ def two_countries(career) -> pd.DataFrame:
     split_already = {(x["player"], x["team"]) for x in career.fixes.splits}
     one = set(getattr(career.fixes, "one_player", []))   # (choices saved before 2 December have none)
     rows = []
-    for player, g in ap.groupby("player", sort=True):
-        if g.home.nunique() < 2 or player in one:
+    two = ap[["player", "home"]].drop_duplicates()
+    ap = ap[ap.player.isin(set(two.player[two.duplicated("player", keep=False)]))]       # (everybody else has one country: most of the career)
+    who: dict = {}           # {name: {country: ({team: its matches}, the days)}}
+    capped: dict = {}        # {name: the national sides}
+    for player, h, team, mid, day, level in zip(ap.player.tolist(), ap.home.tolist(), ap.team.tolist(), ap.match_id.tolist(), ap.date.tolist(), ap.level.tolist()):
+        sides, days_ = who.setdefault(player, {}).setdefault(h, ({}, set()))
+        sides.setdefault(team, set()).add(mid)
+        days_.add(day)
+        if level == "International":
+            capped.setdefault(player, set()).add(team)
+    for player in sorted(who):
+        at = who[player]
+        if len(at) < 2 or player in one:
             continue
-        games = g.groupby("home").match_id.nunique().sort_values(ascending=False, kind="stable")
-        keep = sorted(games.index, key=lambda h: (-games[h], h))[0]
+        games = {h: len(set().union(*sides.values())) for h, (sides, _) in at.items()}
+        order = sorted(games, key=lambda h: (-games[h], h))
+        keep = order[0]
         separate = []
-        for h in [x for x in sorted(games.index, key=lambda h: (-games[h], h)) if x != keep]:
-            mine = g[g.home == h]
-            teams = mine.groupby("team").match_id.nunique().sort_values(ascending=False, kind="stable")
-            teams = sorted(teams.index, key=lambda t: (-teams[t], t))
+        for h in order[1:]:
+            sides = at[h][0]
+            teams = sorted(sides, key=lambda t: (-len(sides[t]), t))
             if all((player, t) in split_already for t in teams):
                 continue
             separate.append(dict(country=h, teams=teams, games=int(games[h]), new_name=f"{player} ({teams[0]})"))
         if not separate:
             continue
-        days = g.groupby("home").date.apply(set)
-        same_day = any(days[keep] & days[x["country"]] for x in separate)
-        keep_teams = sorted(set(g[g.home == keep].team))
-        national = set(g[g.level == "International"].team)
+        same_day = any(at[keep][1] & at[x["country"]][1] for x in separate)
+        keep_teams = sorted(at[keep][0])
+        national = capped.get(player, set())
         where = lambda h: f"for {h}" if h in national else f"in {poss(h)} domestic cricket"  # noqa: E731
         n = lambda k: f"{k} game{'s' if k != 1 else ''}"  # noqa: E731
         why = (("Played for both on the same day, which one player can't: two players. " if same_day else "")
@@ -179,10 +191,14 @@ def replay_conflicts(career) -> pd.DataFrame:
         finals = g[g.stage == "Final"]
         if len(finals) > 1:
             flagged |= set(finals.match_id)
-        for day, d in g.groupby("date"):
-            teams = list(d.home) + list(d.away)
-            clash = {t for t in teams if teams.count(t) > 1}
-            flagged |= set(d[d.home.isin(clash) | d.away.isin(clash)].match_id)
+        on: dict = {}          # {a day: {a side: its knockouts}}
+        for mid, day, h, a in zip(g.match_id.tolist(), g.date.tolist(), g.home.tolist(), g.away.tolist()):
+            if day == day:     # (a match without a date is on no day)
+                for side in (h, a):
+                    on.setdefault(day, {}).setdefault(side, []).append(mid)
+        flagged |= {mid for sides in on.values() for ids in sides.values() if len(ids) > 1 for mid in ids}
+        if not flagged:
+            continue
         for r in g[g.match_id.isin(flagged)].itertuples():
             rows.append(dict(match_id=r.match_id, group=f"{event} {season}", date=r.date, stage=r.stage,
                              home=r.home, away=r.away, result=r.result))

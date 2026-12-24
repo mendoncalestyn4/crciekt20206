@@ -227,16 +227,18 @@ def _firsts(career, team: str) -> pd.DataFrame:
     # totals, chases and bowling a side out
     big = {"one": 300, "t20": 200, "multi": 500}
     fmt_kind = by_id.format.map(KIND)
-    for r in inns.sort_values(["match_id", "innings_no"]).itertuples():
-        x = by_id.loc[r.match_id]
+    place = dict(zip(m.match_id, range(len(m))))            # (oldest first: 24 December, in the order of the matches' own codes a later one could be "the first")
+    of = {r.match_id: r for r in m.itertuples()}
+    ended = inns.groupby("match_id").innings_no.max().to_dict()
+    for r in sorted(inns.itertuples(), key=lambda r: (place[r.match_id], r.innings_no)):
+        x = of[r.match_id]
         k = fmt_kind[r.match_id]
         if r.team == team and r.runs >= big.get(k, 999):
             add(("total", k), x.date, "team", f"First total of {big[k]} or more ({ {'one': 'one-day', 't20': 'T20', 'multi': 'Tests and first-class'}[k] })",
                 f"{r.runs}{'' if r.all_out else '/' + str(r.wickets)} v {x.opp}", r.match_id, x.section)
         if r.team != team and r.all_out and r.runs < 100:
             add(("under100",), x.date, "team", "First time bowling a side out for under 100", f"{x.opp} {r.runs}", r.match_id, x.section)
-        last = inns[inns.match_id == r.match_id].innings_no.max()
-        if r.team == team and x.won and r.innings_no == last and r.runs >= 300:
+        if r.team == team and x.won and r.innings_no == ended[r.match_id] and r.runs >= 300:
             if k == "one" and r.innings_no == 2:
                 add(("chase300",), x.date, "team", "First chase of 300 or more in a one-day game", f"{r.runs}/{r.wickets} v {x.opp}", r.match_id, x.section)
             if k == "multi" and r.innings_no == 4:
@@ -268,9 +270,12 @@ def _firsts(career, team: str) -> pd.DataFrame:
         if hist.empty:
             continue
         rating: dict[str, float] = {}
-        for (d, mid), g in hist.groupby(["date", "match_id"], sort=True):
-            for x in g.itertuples():
-                rating[x.team] = x.after
+        hs = hist.sort_values(["date", "match_id"], kind="stable")
+        rows = list(zip(hs.date.tolist(), hs.match_id.tolist(), hs.team.tolist(), hs.after.tolist()))
+        for i, (d, mid, side, after) in enumerate(rows):
+            rating[side] = after
+            if i + 1 < len(rows) and rows[i + 1][:2] == (d, mid):      # (both sides of a match, then the table)
+                continue
             if team in rating and len(rating) > 1 and rating[team] > max(v for t_, v in rating.items() if t_ != team):
                 add(("elo", sec), d, "team", f"First time top of the team ratings in {sec}", f"{rating[team]:.0f}", mid, sec)
                 break
@@ -280,7 +285,7 @@ def _firsts(career, team: str) -> pd.DataFrame:
                                     opp=lambda x: x.match_id.map(by_id.opp))
     first_game = by_played(career, career.batting[career.batting.match_id.isin(m.match_id) & (career.batting.team == team)]) \
         .assign(section=lambda x: x.match_id.map(by_id.section)).groupby(["player", "section"]).match_id.first()
-    for r in b.itertuples():
+    for r in b[b.runs >= 50].itertuples():
         s = f"{r.runs}{'' if r.out else '*'} v {r.opp}"
         if r.runs >= 50:
             add(("fifty",), r.date, "player", "First fifty", f"{r.player} {s}", r.match_id, r.section)
@@ -296,20 +301,23 @@ def _firsts(career, team: str) -> pd.DataFrame:
     w = career.bowling[career.bowling.match_id.isin(m.match_id) & (career.bowling.team == team) & (career.bowling.balls > 0)]
     w = by_played(career, w).assign(date=lambda x: x.match_id.map(by_id.date), section=lambda x: x.match_id.map(by_id.section),
                                     opp=lambda x: x.match_id.map(by_id.opp))
-    for r in w.itertuples():
+    for r in w[w.wickets >= 5].itertuples():
         if r.wickets >= 5:
             add(("fivefor",), r.date, "player", "First five-for", f"{r.player} {r.wickets}/{r.runs} v {r.opp}", r.match_id, r.section)
     tenm = w.groupby(["match_id", "player"], sort=False).agg(wickets=("wickets", "sum"), runs=("runs", "sum"), date=("date", "first"),
                                                              section=("section", "first"), opp=("opp", "first")).reset_index()
     for r in tenm[tenm.wickets >= 10].itertuples():
         add(("ten",), r.date, "player", "First 10 wickets in a match", f"{r.player} {r.wickets}/{r.runs} v {r.opp}", r.match_id, r.section)
+    ours = career.batting[career.batting.match_id.isin(m.match_id) & (career.batting.team == team)]
+    ours = set(zip(ours.match_id.tolist(), ours.player.tolist()))
     for r in m[m.player_of_match != ""].itertuples():
-        if r.player_of_match in set(career.batting[(career.batting.match_id == r.match_id) & (career.batting.team == team)].player):
+        if (r.match_id, r.player_of_match) in ours:
             add(("pom",), r.date, "player", "First Player of the Match", f"{r.player_of_match} v {r.opp}", r.match_id, r.section)
+            break
     st = P.stands(career, m.match_id)
     if len(st):
         st = by_played(career, st[st.team == team]).assign(date=lambda x: x.match_id.map(by_id.date), section=lambda x: x.match_id.map(by_id.section))
-        for r in st.itertuples():
+        for r in st[st.runs >= 100].itertuples():
             for n in (100, 200):
                 if r.runs >= n and ("stand", n) not in seen:      # (only the first of each counts)
                     who = f"{r.batter1} & {r.batter2}" if r.known else f"the {r.wicket}{P.suffix(r.wicket)} wicket"

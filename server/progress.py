@@ -30,6 +30,18 @@ def _give_way() -> None:
 KEEP.GIVE_WAY[0] = _give_way
 
 
+def settle(most: float = 900.0) -> None:
+    """Wait until every page being worked out here is whole (a helper hands a page back whole)."""
+    import time
+    end = time.time() + most
+    while time.time() < end:
+        with _lock:
+            job = next(iter(_jobs.values()), None)
+        if job is None:
+            return
+        job["done"].wait(1.0)
+
+
 def progressive(career, key, build, pieces, busy=None, wait: float = WAIT, behind: bool = False):
     """The page `build(into, shown)` makes, kept under `key`: whole when it's ready within `wait` seconds (or kept
     already), else what's ready so far with "working": the names in `pieces` not worked out yet (or `pieces(so far)`

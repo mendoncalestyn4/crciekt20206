@@ -81,7 +81,9 @@ Read these at the start of every session. They come from the owner and hold unti
   (`design/ratings/README.md`), then the 61 charts left, then the speed work (every page's time saved first), then stop, show the pictures and go through the 61
   deep checks together.
 - **24 December, about 08:55 IST: the speed work goes on** (the owner: "Finish speed test nicely get it as fast as losst" [possible]): the version with the 70 charts and the new ratings is out
-  (2026.12.24.238). What is left of the speed work: `design/SPEED_TIMES.md`. When it is finished and tested: the update, the pictures, then the 61 deep checks gone through together first.
+  (2026.12.24.238). What is left of the speed work: `design/SPEED_TIMES.md`. "Bring it as low as low as u can", "if u can get it more faster please do". When it is
+  finished and tested: the update; **the exact time of every page, before and after, as a list** ("After it's done give me a list of the exact time it was before and what you got it to"); the
+  pictures; then the 61 deep checks gone through together first.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.

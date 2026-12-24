@@ -247,21 +247,10 @@ def career_print(career) -> str:
     got = getattr(career, "_disk_print", None)
     if got and got[0] == sig:
         return got[1]
-    import pandas as pd
-    h = hashlib.sha1()
-    for source in sorted(career.texts):
-        h.update(source.encode())
-        t = career.texts[source]
-        h.update(t.encode() if isinstance(t, str) else bytes(t))
-    h.update(career.fixes.to_json().encode())
     from . import local     # the game's name files read (a renamed competition or team)
-    h.update(repr(sorted(local._names_read.items())).encode())
-    for name in ("matches", "innings", "batting", "bowling", "fow", "fielding"):
-        t = getattr(career, name, None)
-        if isinstance(t, pd.DataFrame):
-            h.update(name.encode() + repr(list(t.columns)).encode() + repr(list(map(str, t.dtypes))).encode())
-            if len(t):
-                h.update(pd.util.hash_pandas_object(t.astype(str), index=False).to_numpy().tobytes())
+    # (every row of every table is in its match's own fingerprint: match_prints. 24 December: they were all written out as text and gone through a second time,
+    # a second for each start, each new match and each helper)
+    h = hashlib.sha1(repr((career.fixes.to_json(), sorted(local._names_read.items()), _schema(career), set_print(career, career.matches.match_id))).encode())
     fp = h.hexdigest()[:20]
     try:
         object.__setattr__(career, "_disk_print", (sig, fp))
@@ -493,27 +482,47 @@ def _unclaim(key: str) -> None:
             pass
 
 
+_HASHED: dict = {}       # {a table's id: (the table itself, weakly held, its matches' fingerprints)}: a copy of a career with other home sides has the same batting
+
+
+def _table_prints(name: str, t) -> tuple:
+    """One table's part: its matches, and for each the sum of its rows' fingerprints (each row's with its place in the match). Worked out once for a table."""
+    import weakref
+    import numpy as np
+    import pandas as pd
+    got = _HASHED.get(id(t))
+    if got is not None and got[0]() is t:
+        return got[1]
+    mix = np.uint64(0x9E3779B97F4A7C15)
+    rows = pd.util.hash_pandas_object(t, index=False).to_numpy(dtype="uint64")
+    codes, uniq = pd.factorize(t.match_id, sort=False)
+    # each row's place in its match (0, 1, 2 ...): the rows put match by match, as they come
+    order = np.argsort(codes, kind="stable")
+    start = np.zeros(len(uniq) + 1, dtype="int64")
+    np.cumsum(np.bincount(codes, minlength=len(uniq)), out=start[1:])
+    pos = np.empty(len(codes), dtype="uint64")
+    pos[order] = (np.arange(len(codes)) - start[codes[order]]).astype("uint64")
+    with np.errstate(over="ignore"):
+        h = rows ^ ((pos + np.uint64(1)) * mix)
+        h = h * np.uint64(0xBF58476D1CE4E5B9) + np.uint64(len(name))
+        acc = np.add.reduceat(h[order], start[:-1]) if len(uniq) else np.zeros(0, dtype="uint64")
+    value = (list(uniq), [f"{name[0]}{v:x}" for v in acc.tolist()])
+    k = id(t)
+    _HASHED[k] = (weakref.ref(t, lambda _, k=k: _HASHED.pop(k, None)), value)
+    return value
+
+
 def match_prints(career) -> dict:
     """{match_id: a fingerprint of everything read for that match}, worked out once per career."""
     def make():
-        import numpy as np
         import pandas as pd
         out: dict = {}
-        mix = np.uint64(0x9E3779B97F4A7C15)
         for name in TABLES:
             t = getattr(career, name, None)
             if not isinstance(t, pd.DataFrame) or not len(t) or "match_id" not in t:
                 continue
-            rows = pd.util.hash_pandas_object(t, index=False).to_numpy(dtype="uint64")
-            pos = t.groupby("match_id", sort=False).cumcount().to_numpy(dtype="uint64")
-            codes, uniq = pd.factorize(t.match_id, sort=False)
-            with np.errstate(over="ignore"):
-                h = rows ^ ((pos + np.uint64(1)) * mix)
-                h = h * np.uint64(0xBF58476D1CE4E5B9) + np.uint64(len(name))
-            acc = np.zeros(len(uniq), dtype="uint64")
-            np.add.at(acc, codes, h)
-            for mid, v in zip(uniq, acc):          # (the table's initial and its sum, as text)
-                out[mid] = out.get(mid, "") + f"{name[0]}{int(v):x}"
+            for mid, v in zip(*_table_prints(name, t)):          # (the table's initial and its sum, as text)
+                out[mid] = out.get(mid, "") + v
         # and when the game saved its card (the order you played matches in goes by it: records.played_order)
         times = getattr(career, "times", None) or {}
         m = career.matches
@@ -522,6 +531,28 @@ def match_prints(career) -> dict:
                 out[mid] = out.get(mid, "") + f"t{times.get(src)!r}"
         return out
     return on_career(career, ("match_prints",), make)
+
+
+def _match_numbers(career) -> tuple:
+    """({match: its row}, two whole numbers for each match made of its fingerprint): a set of matches is told from any other by the sums of theirs, whatever
+    order they're named in. (24 December: every match named one after the other took 12 thousandths of a second a key, thousands of times over.)"""
+    def make():
+        import numpy as np
+        prints = match_prints(career)
+        raw = b"".join(hashlib.sha1(f"{mid}={v}".encode()).digest()[:16] for mid, v in prints.items())
+        return {str(mid): i for i, mid in enumerate(prints)}, np.frombuffer(raw, dtype="<u8").reshape(-1, 2)
+    return on_career(career, ("match_numbers",), make)
+
+
+def set_print(career, ids) -> str:
+    """The exact contents of these matches (in any order, each once) as a short text."""
+    at, numbers = _match_numbers(career)
+    mine = set(ids) if isinstance(ids, (set, frozenset, dict)) else set(ids.tolist() if hasattr(ids, "tolist") else ids)
+    mine = {str(i) for i in mine}
+    rows = [at[i] for i in mine if i in at]
+    a, b = numbers[rows].sum(axis=0).tolist() if rows else (0, 0)
+    gone = sorted(mine.difference(at)) if len(rows) < len(mine) else []
+    return f"{len(mine)}:{a:x}:{b:x}:{gone!r}"
 
 
 def _schema(career) -> str:
@@ -551,11 +582,7 @@ def _fielding(career) -> str:
 def part_key(career, kind: str, ids, code: tuple[str, ...], extra=()) -> str:
     """The key a sum of these matches is kept under: what it is, the code it's worked out with, anything else it
     depends on (`extra`), and the exact contents of each of its matches."""
-    prints = match_prints(career)
-    h = hashlib.sha1(f"{kind}|{version_of(*code)}|{_schema(career)}|{_fielding(career)}|{extra!r}".encode())
-    for mid in sorted(set(map(str, ids))):
-        h.update(f"{mid}={prints.get(mid, '-')};".encode())
-    return h.hexdigest()
+    return hashlib.sha1(f"{kind}|{version_of(*code)}|{_schema(career)}|{_fielding(career)}|{extra!r}|{set_print(career, ids)}".encode()).hexdigest()
 
 
 def by_matches(career, kind: str, ids, make, code: tuple[str, ...], extra=()):
@@ -657,11 +684,6 @@ def _remember(key, value) -> None:
         _parts[key] = value
         while len(_parts) > PART_MEMORY:
             _parts.pop(next(iter(_parts)))
-
-
-def ids_key(ids) -> tuple:
-    """A set of matches as a key (the same matches in any order are the same key)."""
-    return tuple(sorted(set(map(str, ids))))
 
 
 def reset() -> None:

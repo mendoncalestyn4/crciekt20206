@@ -35,6 +35,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import coded as CO
 from .analysis import BOWLER_BALLS
 from .batorball import COST
 from .stats import KIND
@@ -94,22 +95,35 @@ def _totals(career) -> dict:
     from .keep import on_career
 
     def make():
-        m = career.matches
-        sec, when = dict(zip(m.match_id, m.section)), dict(zip(m.match_id, m.date))
-        a = career.batting
-        a = a.assign(section=a.match_id.map(sec), _d=a.match_id.map(when))
-        by = ["section", "player"]
-        b = a[a.did_bat].groupby(by).agg(r=("runs", "sum"), b=("balls", "sum"), o=("out", "sum"), inns=("runs", "size"))
-        w = career.bowling[career.bowling.balls > 0]
-        w = w.assign(section=w.match_id.map(sec))
-        w = w.groupby(by).agg(wr=("runs", "sum"), wb=("balls", "sum"), ww=("wickets", "sum")).join(
-            w.drop_duplicates(by + ["match_id"]).groupby(by).size().rename("spells"))
-        g = a.drop_duplicates(by + ["match_id"]).groupby(by).size().rename("games").to_frame()
-        last = a.sort_values(["_d", "match_id", "innings_no"], kind="stable").groupby(by).tail(RECENT)
-        g["place"] = last.groupby(by).position.median()
-        d = g.join(b, how="outer").join(w, how="outer")
-        d[SUMS] = d[SUMS].astype("float64").fillna(0)
-        return {k: x.droplevel(0) for k, x in d.groupby(level=0)}
+        c, a, w = CO.of(career), career.batting, career.bowling        # (in whole numbers: ccstats/coded.py)
+        P, N = max(len(c.names), 1), max(len(c.names) * len(c.sections), 1)
+        in_ = (c.bat.m >= 0) & (c.bat.p >= 0)
+        m, pl = c.bat.m[in_], c.bat.p[in_]
+        key = c.sec[m] * P + pl
+        did = a.did_bat.to_numpy()[in_].astype(bool)
+        r, b, o, inns = CO.total(key[did], N, a.runs.to_numpy()[in_][did], a.balls.to_numpy()[in_][did], a.out.to_numpy()[in_][did], np.ones(int(did.sum())))
+        bowls = (c.bowl.m >= 0) & (c.bowl.p >= 0) & (w.balls.to_numpy() > 0)
+        wm, wp = c.bowl.m[bowls], c.bowl.p[bowls]
+        wk = c.sec[wm] * P + wp
+        wr, wb, ww = CO.total(wk, N, w.runs.to_numpy()[bowls], w.balls.to_numpy()[bowls], w.wickets.to_numpy()[bowls])
+
+        def matches(m_, p_):                    # (a match counts once, however many innings)
+            each = np.unique(m_.astype("int64") * P + p_)
+            return np.bincount(c.sec[each // P] * P + each % P, minlength=N)
+        games, spells = matches(m, pl), matches(wm, wp)
+        # where they bat now: the middle one of their last innings there, in the order of play
+        order = np.lexsort((a.innings_no.to_numpy()[in_], c.when[m], key))
+        k = key[order]
+        end = np.append(np.flatnonzero(np.diff(k)), len(k) - 1) if len(k) else np.empty(0, dtype="int64")
+        last = np.repeat(end, np.diff(np.concatenate([[-1], end]))) - np.arange(len(k)) < RECENT
+        place = CO.median(k[last], a.position.to_numpy()[in_][order][last], N)
+        has = np.flatnonzero((games > 0) | (spells > 0))
+        d = pd.DataFrame(dict(games=games, place=place, r=r, b=b, o=o, inns=inns, wr=wr, wb=wb, ww=ww, spells=spells)).iloc[has]
+        d.index = pd.Index(c.names[has % P], name="player")
+        d["games"] = d.games.astype("float64")
+        d["spells"] = d.spells.astype("float64")
+        where = has // P
+        return {c.sections[s]: d[where == s] for s in np.unique(where)}
     return on_career(career, ("worth_totals",), make)
 
 
@@ -122,19 +136,32 @@ def _here(career, section: str) -> pd.DataFrame:
 def usual(career, section: str) -> dict:
     """The usual here: for each place in the order the average, runs a ball, wickets a ball, balls and times out a match
     (`slot`), the same for players by where they usually bat (`place`), and the regular and part-time bowlers'."""
-    return _kept(career, "worth_usual", section, lambda: _usual(career, section))
+    # (worked out from this competition's own matches, and kept under them: 24 December, a new match in one competition had every other one's worked out again)
+    from .keep import by_matches, on_career
+    return on_career(career, ("worth_usual", section), lambda: by_matches(
+        career, "worth_usual", career.matches.match_id[career.matches.section == section], lambda: _usual(career, section), ("ccstats.worth",), extra=(section,)))
+
+
+def _slots(career) -> dict:
+    """{competition: runs, balls and times out for each place in the order}, every competition's in one go."""
+    from .keep import on_career
+
+    def make():
+        m, b = career.matches, career.batting
+        b = b[b.did_bat]
+        sec = b.match_id.map(dict(zip(m.match_id, m.section)))
+        d = b[["runs", "balls", "out"]].groupby([sec.rename("section"), b.position]).sum()
+        return {k: x.droplevel(0) for k, x in d.groupby(level=0)}
+    return on_career(career, ("worth_slots",), make)
 
 
 def _usual(career, section: str) -> dict:
-    m = career.matches[career.matches.section == section]
-    ids = set(m.match_id)
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+    ids = set(career.matches.match_id[career.matches.section == section])
     sides = max(len(ids) * 2, 1)
-
-    def rates(g):
-        r, n, o = g.runs.sum(), g.balls.sum(), g.out.sum()
-        return pd.DataFrame(dict(avg=r / o.replace(0, np.nan), rpb=r / n.replace(0, np.nan), opb=o / n.replace(0, np.nan), balls=n / sides, outs=o / sides))
-    slot = rates(b.groupby("position")).reindex(ORDER)
+    d = _slots(career).get(section)
+    d = pd.DataFrame(columns=["runs", "balls", "out"], dtype="int64") if d is None else d
+    r, n, o = d.runs, d.balls, d.out
+    slot = pd.DataFrame(dict(avg=r / o.replace(0, np.nan), rpb=r / n.replace(0, np.nan), opb=o / n.replace(0, np.nan), balls=n / sides, outs=o / sides)).reindex(ORDER)
     tot = _here(career, section)
     at = tot.place.round().clip(1, 11)
     q = tot.groupby(at)[["r", "b", "o"]].sum()
@@ -177,7 +204,10 @@ def _usual(career, section: str) -> dict:
     bowls = pd.DataFrame({c: band.map(lambda k, c=c: of[k][c]) for c in ("avg", "rpb", "wpb", "bat", "pace")}, index=ORDER)
     bat = dict(avg=tot.r.sum() / max(tot.o.sum(), 1), rpb=tot.r.sum() / max(tot.b.sum(), 1), opb=tot.o.sum() / max(tot.b.sum(), 1))
     main, share = MAIN[_kind(career, section)]
-    return dict(kind=_kind(career, section), matches=len(ids), slot=slot.fillna(bat), place=place.fillna(bat), bowl=every, regular=regular, part=parts, bowls=bowls,
+    slot = slot.fillna(bat)
+    # (`at`: a place's own five numbers at hand: they're asked for once a player and place, many thousands of times)
+    at_ = {int(r[0]): tuple(map(float, r[1:])) for r in slot[["avg", "rpb", "opb", "balls", "outs"]].itertuples()}
+    return dict(kind=_kind(career, section), matches=len(ids), slot=slot, at=at_, place=place.fillna(bat), bowl=every, regular=regular, part=parts, bowls=bowls,
                 main=main, balls=every["balls"] / sides * share, wickets=tot.ww.sum() / sides * share)
 
 
@@ -197,6 +227,24 @@ def _others(career, section: str) -> list[str]:
     return [s for s in f.index if f[s] == _kind(career, section) and s != section]
 
 
+def _gaps(career, section: str) -> pd.DataFrame:
+    """What everybody has done in one competition against its own usual at their place (the columns of `_elsewhere`): worked out once, for every other
+    competition that asks."""
+    from .keep import on_career
+
+    def make():
+        u = usual(career, section)
+        d = _here(career, section)
+        at = d.place.round().clip(1, 11)
+        f = _start(u, at, _regular(d, u["kind"]))
+        d["V"], d["O"] = d.r - d.o * f["avg"], d.o
+        d["Q"], d["B"] = d.r - d.b * f["rpb"], d.b
+        d["WV"], d["WQ"] = d.ww * f["bavg"] - d.wr, d.wb * f["brpb"] - d.wr
+        d["pg"] = d.place * d.games
+        return d[["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "pg", "spells", "inns"]]
+    return on_career(career, ("worth_gaps", section), make)
+
+
 def _elsewhere(career, section: str) -> pd.DataFrame:
     """What each player has done in other cricket of the same kind, each competition against its own usual at their
     place: V (runs above it for their times out), O, Q (runs above it off their balls), B, WV, WO, WQ, WB (the same bowling,
@@ -207,17 +255,7 @@ def _elsewhere(career, section: str) -> pd.DataFrame:
         from .scouting import countries
         shared = countries(career)
         shared = set(shared[shared.shared].player) if len(shared) else set()
-        parts = []
-        for s in _others(career, section):
-            u = usual(career, s)
-            d = _here(career, s)
-            at = d.place.round().clip(1, 11)
-            f = _start(u, at, _regular(d, u["kind"]))
-            d["V"], d["O"] = d.r - d.o * f["avg"], d.o
-            d["Q"], d["B"] = d.r - d.b * f["rpb"], d.b
-            d["WV"], d["WQ"] = d.ww * f["bavg"] - d.wr, d.wb * f["brpb"] - d.wr
-            d["pg"] = d.place * d.games
-            parts.append(d[["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "pg", "spells", "inns"]])
+        parts = [_gaps(career, s) for s in _others(career, section)]
         if not parts:
             return pd.DataFrame(columns=["V", "O", "Q", "B", "WV", "ww", "WQ", "wb", "games", "pg", "spells", "inns", "place", "bowls"])
         d = pd.concat(parts).groupby(level=0).sum()
@@ -363,15 +401,20 @@ def _levels(career, section: str) -> pd.DataFrame:
     d["load"] = d.wb / d.games.replace(0, np.nan)            # balls a match: who bowls most in an eleven
     d["load"] = d["load"].fillna(d.e_wb / d.e_games.replace(0, np.nan)).fillna(0.0)
     out = d[["avg", "rpb", "opb", "bowl_avg", "bowl_rpb", "wpb", "place", "bowls", "load", "games", "inns", "spells", "o", "b", "ww", "wb", "other", "new"]]
-    return out.assign(bat_all=[batting_worth(u, r, int(p)) for r, p in zip(out.itertuples(), at)], bowl_all=bowling_worth(u, out))
+    s = u["slot"].reindex(at.astype(int))
+    if u["kind"] == "multi":
+        bat = (out.avg.to_numpy() - s.avg.to_numpy()) * s.outs.to_numpy()
+    else:
+        bat = ((out.rpb.to_numpy() - s.rpb.to_numpy()) - (out.opb.to_numpy() - s.opb.to_numpy()) * COST[u["kind"]]) * s.balls.to_numpy()
+    return out.assign(bat_all=bat, bowl_all=bowling_worth(u, out))
 
 
 def batting_worth(u: dict, r, slot: int) -> float:
     """Runs a match above the usual batter at that place in the order."""
-    s = u["slot"].loc[min(max(int(slot), 1), 11)]
+    s = u["at"][min(max(int(slot), 1), 11)]
     if u["kind"] == "multi":
-        return float((r.avg - s.avg) * s.outs)
-    return float(((r.rpb - s.rpb) - (r.opb - s.opb) * COST[u["kind"]]) * s.balls)
+        return float((r.avg - s[0]) * s[4])
+    return float(((r.rpb - s[1]) - (r.opb - s[2]) * COST[u["kind"]]) * s[3])
 
 
 def bowling_worth(u: dict, r):

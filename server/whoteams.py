@@ -11,34 +11,34 @@ draws beside the name (web/src/kit/teams.tsx Grid). Which team, in order:
 
 from __future__ import annotations
 
-import threading
 from urllib.parse import parse_qs, urlsplit
 
 PLAYER_COLUMNS = {"Player", "Batter", "Bowler", "Name", "Keeper", "Captain", "Who", "Holder"}
 TEAM_COLUMNS = {"Team", "Side", "For"}
-_LOCK = threading.Lock()
-_CACHE: dict = {}
 
 
 def lookup(career) -> dict:
-    """{(player, section): team, (player, None): latest team, (player, "intl"): national side}, kept per career."""
-    key = (id(career), len(career.matches))
-    with _LOCK:
-        if key in _CACHE:
-            return _CACHE[key]
-    m = career.matches[["match_id", "date", "section", "level"]]
-    rows = career.batting[["match_id", "team", "player"]].merge(m, on="match_id")
-    rows = rows.sort_values(["date", "match_id"])
-    out: dict = {}
-    for p, sec, team, lvl in zip(rows.player, rows.section, rows.team, rows.level):
-        out[(p, sec)] = team
-        out[(p, None)] = team
-        if lvl == "International":
-            out[(p, "intl")] = team
-    with _LOCK:
-        _CACHE.clear()
-        _CACHE[key] = out
-    return out
+    """{(player, section): team, (player, None): latest team, (player, "intl"): national side}, kept with the career. (24 December: it was kept under the
+    career's place in memory, which the next career, after a name joined on Data check, could have been given again.)"""
+    from ccstats.keep import on_career
+
+    def make():
+        m, b = career.matches.sort_values(["date", "match_id"], kind="stable"), career.batting
+        when, sec = dict(zip(m.match_id.tolist(), range(len(m)))), m.section.tolist()
+        world = (m.level == "International").tolist()
+        ids, teams, players = b.match_id.tolist(), b.team.tolist(), b.player.tolist()
+        at = [when.get(i, -1) for i in ids]
+        out: dict = {}
+        for k in sorted(range(len(at)), key=at.__getitem__):          # (match by match, the oldest first; the latest one stays)
+            i = at[k]
+            if i < 0:
+                continue
+            p, team = players[k], teams[k]
+            out[(p, sec[i])] = out[(p, None)] = team
+            if world[i]:
+                out[(p, "intl")] = team
+        return out
+    return on_career(career, ("who_teams",), make)
 
 
 def _sections(data: dict, where: str) -> list[str]:

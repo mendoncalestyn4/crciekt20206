@@ -13,7 +13,7 @@ TABLES = ("innings", "batting", "bowling", "fielding", "fow")
 
 def before(career, day):
     """The career with only the matches played before `day`, kept while the career is open."""
-    from .keep import on_career
+    from .keep import match_prints, on_career
     day = pd.Timestamp(day).normalize()
 
     def make():
@@ -26,5 +26,8 @@ def before(career, day):
             d = getattr(career, t, None)
             if d is not None:
                 setattr(out, t, d[d.match_id.isin(ids)].reset_index(drop=True) if "match_id" in d.columns else d)
+        # (every one of its matches is exactly the career's: their fingerprints are taken along, not worked out again for each day looked back to)
+        prints = match_prints(career)
+        on_career(out, ("match_prints",), lambda: {i: prints[i] for i in m.match_id})
         return out
     return on_career(career, ("as_of", str(day.date())), make)

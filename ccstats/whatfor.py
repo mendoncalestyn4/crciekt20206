@@ -16,6 +16,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import coded as CO
 from .analysis import BOWLER_BALLS
 from .stats import KIND, counted
 
@@ -31,23 +32,30 @@ def table(career) -> pd.DataFrame:
     from .keep import on_career
 
     def make():
-        m = career.matches
-        sec, kind = dict(zip(m.match_id, m.section)), dict(zip(m.match_id, m.format.map(KIND).fillna("one")))
-        b = career.batting[["match_id", "player", "position", "did_bat", "runs"]].assign(section=lambda d: d.match_id.map(sec))
-        by = ["section", "player"]
-        games = b.drop_duplicates(["match_id", "player"])
-        due = games.match_id.map(kind).map(BOWLER_BALLS).astype(float)
-        g = games.assign(due=due).groupby(by).agg(games=("match_id", "size"), due=("due", "sum"))
-        w = career.bowling[["match_id", "player", "balls"]].assign(section=lambda d: d.match_id.map(sec))
-        g = g.join(w.groupby(by).balls.sum(), how="left").fillna(dict(balls=0))
-        g["place"] = b.groupby(by).position.median()
-        did = b[b.did_bat.astype(bool)]
-        top = did[did.position <= 7].groupby("section").runs.mean()
-        inn = did.groupby(by).runs.agg(["sum", "size"])
+        # (all of it in whole numbers: ccstats/coded.py; a key for each competition and player who has been in a side there)
+        c, a = CO.of(career), career.batting
+        P, N = max(len(c.names), 1), max(len(c.names) * len(c.sections), 1)
+        in_ = (c.bat.m >= 0) & (c.bat.p >= 0)
+        m, pl, pos = c.bat.m[in_], c.bat.p[in_], a.position.to_numpy()[in_]
+        key = c.sec[m] * P + pl
+        due = career.matches.format.map(KIND).fillna("one").map(BOWLER_BALLS).astype(float).to_numpy()
+        each = np.unique(m.astype("int64") * P + pl)                       # (a match counts once, however often they batted in it)
+        em, ek = each // P, c.sec[each // P] * P + each % P
+        games = np.bincount(ek, minlength=N)
+        has = np.flatnonzero(games)
+        wi = (c.bowl.m >= 0) & (c.bowl.p >= 0)
+        balls, = CO.total(c.sec[c.bowl.m[wi]] * P + c.bowl.p[wi], N, career.bowling.balls.to_numpy()[wi])
+        g = pd.DataFrame(dict(section=c.sections[has // P], player=c.names[has % P], games=games[has], due=np.bincount(ek, due[em], N)[has], balls=balls[has],
+                              place=CO.median(key, pos, N)[has]))
+        did = a.did_bat.to_numpy()[in_].astype(bool)
+        runs = a.runs.to_numpy()[in_]
+        front = did & (pos <= 7)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            top = np.bincount(c.sec[m[front]], runs[front].astype("float64"), len(c.sections)) / np.bincount(c.sec[m[front]], minlength=len(c.sections))
+        made, inns = np.bincount(key[did], runs[did].astype("float64"), N)[has], np.bincount(key[did], minlength=N)[has]
         # (five innings of the usual kind for where they bat, so one duck doesn't make somebody a bowler)
-        usual = pd.Series(g.index.get_level_values(0), index=g.index).map(top)
-        g["share"] = (inn["sum"].reindex(g.index).fillna(0) + 5 * usual * np.where(g.place <= 7.5, 0.8, 0.3)) / (inn["size"].reindex(g.index).fillna(0) + 5) / usual
-        g = g.reset_index()
+        usual = pd.Series(top[has // P])
+        g["share"] = (made + 5 * usual * np.where(g.place <= 7.5, 0.8, 0.3)) / (inns + 5) / usual
         whole = g.groupby("player")[["balls", "due", "games"]].sum()
         rest = g[["player"]].join(whole, on="player")
         o_b, o_d, o_g = rest.balls - g.balls, rest.due - g.due, rest.games - g.games
@@ -59,7 +67,7 @@ def table(career) -> pd.DataFrame:
         bowls |= (g.place >= 8) & (g.games + o_g <= 2) & (rest.balls == 0)
         bats = (g.place <= 7.5) & (g.share.fillna(1) >= BATS)
         g["job"] = np.select([bowls & bats, bowls], ["both", "bowl"], "bat")
-        return g.set_index(by)[["games", "x", "place", "share", "job"]]
+        return g.set_index(["section", "player"])[["games", "x", "place", "share", "job"]]
     return on_career(career, ("what_for",), make)
 
 

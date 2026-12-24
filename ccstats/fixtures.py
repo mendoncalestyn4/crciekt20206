@@ -449,9 +449,20 @@ def _outcome(r, team: str) -> str:
 
 
 def _score(career, mid: str, team: str) -> str:
-    inn = career.innings[(career.innings.match_id == mid) & (career.innings.team == team)].sort_values("innings_no")
-    return " & ".join(f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}{'d' if r.declared else ''}"
-                      for r in inn.itertuples()) or "–"
+    return _scores(career).get((mid, team)) or "–"
+
+
+def _scores(career) -> dict:
+    """{(match, side): its totals there as they're said, "326/8" or "210 & 145/3d"}, every match's in one go."""
+    from .keep import on_career
+
+    def make():
+        i = career.innings.sort_values("innings_no")
+        out: dict = {}
+        for mid, team, runs, wkts, all_out, declared in zip(*(i[c].tolist() for c in ("match_id", "team", "runs", "wickets", "all_out", "declared"))):
+            out.setdefault((mid, team), []).append(f"{runs}" if all_out else f"{runs}/{wkts}{'d' if declared else ''}")
+        return {k: " & ".join(x) for k, x in out.items()}
+    return on_career(career, ("scores_said",), make) if hasattr(career, "matches") else make()
 
 
 KO_NEXT = {"Quarter-final": "Semi-final", "Semi-final": "Final", "Qualifier 1": "Final", "Qualifier 2": "Final"}
@@ -853,6 +864,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
         taken_eds.update((team, e, s_) for e, s_ in zip(cand.event, cand.season))
         tournament_rows({k: r[k] for k in COLUMNS}, cand, False)
     # whatever the team played from the start of its schedule that isn't in it: added, series by series
+    ended = m.groupby("series_id").date.max().to_dict() if auto else {}      # {a series: the day of its last match}
     for team in auto:
         since = _auto_since(career, fx, team, anchor_of)
         if since is None:
@@ -860,11 +872,10 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
         rest = m[((m.home == team) | (m.away == team)) & ~m.match_id.isin(claimed)]
         bilateral = rest[rest.competition.isin(BILATERAL)]
         for sid in bilateral.series_id.where(bilateral.series_id != "", bilateral.match_id).unique():
-            # the whole series, so a match already in the schedule elsewhere isn't taken for a missing one
-            g = (m[m.series_id == sid] if (m.series_id == sid).any() else m[m.match_id == sid]).sort_values(
-                ["date", "match_id"])
-            if g.date.max() < since:
+            if (ended[sid] if sid in ended else info.date[sid]) < since:
                 continue
+            # the whole series, so a match already in the schedule elsewhere isn't taken for a missing one
+            g = (m[m.series_id == sid] if sid in ended else m[m.match_id == sid]).sort_values(["date", "match_id"])
             first = g.iloc[0]
             opp = first.away if first.home == team else first.home
             venue = "neutral" if first.neutral else ("home" if first.home == team else "away")

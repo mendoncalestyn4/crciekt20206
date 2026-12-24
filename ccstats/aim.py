@@ -175,8 +175,41 @@ def _adjusted(d: pd.DataFrame, st: dict) -> np.ndarray:
     return out
 
 
+def _calls(z: np.ndarray, sec: np.ndarray, n_sec: int, y: np.ndarray, w: np.ndarray, ridge: float = 1.0) -> np.ndarray:
+    """Each game judged from all the others: whether the curve fitted again without it (`_fit`, from `w`, the whole's) calls it right. The first step of
+    that fit is taken for every game at once (the sums without a game are the whole's less its own); where what is left after it could still change
+    the call, the game is fitted again to the end. (24 December: 3,400 fits one after the other took a second of My team.)"""
+    c = w[1:]
+    p = 1 / (1 + np.exp(-np.clip(w[0] * z + c[sec], -30, 30)))
+    r, q = y - p, p * (1 - p)
+    a, b, d = q @ (z * z) + 1e-9, np.bincount(sec, q * z, n_sec), ridge + 1e-9 + np.bincount(sec, q, n_sec)
+    g0, g = r @ z, np.bincount(sec, r, n_sec) - ridge * c
+    bi, di, gi = b[sec] - q * z, d[sec] - q, g[sec] - r
+    left = (b * b / d).sum() - (b * b / d)[sec] + bi * bi / di
+    pull = (b * g / d).sum() - (b * g / d)[sec] + bi * gi / di
+    s0 = ((g0 - r * z) - pull) / ((a - q * z * z) - left)
+    s1 = (gi - bi * s0) / di
+    by = (w[0] + s0) * z + c[sec] + s1                      # how far from even it's called
+    size = np.abs(s0) * (1 + np.abs(z)) + np.abs(s1)          # (what's left after a step is of the order of its square)
+    right = (by > 0) == (y == 1)
+    keep = np.ones(len(z), bool)
+    for i in np.nonzero(~(np.abs(by) > 20 * size ** 2 + 1e-6))[0]:
+        keep[i] = False
+        wi = _fit(z[keep], sec[keep], n_sec, y[keep], start=w)
+        keep[i] = True
+        right[i] = ((wi[0] * z[i] + wi[1 + sec[i]]) > 0) == (y[i] == 1)
+    return right
+
+
 def model(career, length: str) -> dict | None:
-    """The fit for one length of game (every competition of it in the career), or None with too few games for it."""
+    """The fit for one length of game (every competition of it in the career), or None with too few games for it. Kept under those games: a Test
+    changes nothing about what a T20 total is worth."""
+    from .keep import by_matches
+    ids = career.matches.match_id[career.matches.format.map(LENGTH).fillna("t20") == length]
+    return by_matches(career, "aim_model", ids, lambda: _model(career, length), ("ccstats.aim",), extra=(length,))
+
+
+def _model(career, length: str) -> dict | None:
     d = _first_innings_all(career)
     d = d[d.length == length].reset_index(drop=True)
     if len(d) < 2 or d.won.nunique() < 2:
@@ -196,16 +229,7 @@ def model(career, length: str) -> dict | None:
     if w[0] <= 0:                     # more runs must mean more wins, or the fit says nothing about totals
         return None
     # each game judged from all the others: the curve fitted again without it (its adjustment already is)
-    right = np.zeros(len(d), bool)
-    right0 = np.zeros(len(d), bool)
-    keep = np.ones(len(d), bool)
-    for i in range(len(d)):
-        keep[i] = False
-        wi = _fit(z[keep], sec[keep], len(secs), y[keep], start=w)
-        wi0 = _fit(z0[keep], sec[keep], len(secs), y[keep], start=w0)
-        keep[i] = True
-        right[i] = ((wi[0] * z[i] + wi[1 + sec[i]]) > 0) == (y[i] == 1)
-        right0[i] = ((wi0[0] * z0[i] + wi0[1 + sec[i]]) > 0) == (y[i] == 1)
+    right, right0 = _calls(z, sec, len(secs), y, w), _calls(z0, sec, len(secs), y, w0)
     d = d.assign(right=right, right0=right0)
     return dict(w=w, sd=sd, secs=si, st=st, games=d.groupby("section").size().to_dict(),
                 right=d.groupby("section").right.mean().to_dict(), right0=d.groupby("section").right0.mean().to_dict(),

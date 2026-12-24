@@ -45,6 +45,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import coded as CO
 from .analysis import role_labels
 from . import marks as MK
 from . import stillplaying as SP
@@ -98,18 +99,28 @@ def countries(career) -> pd.DataFrame:
 
 def _two_sides(career) -> set:
     """Names that played for two sides in one competition and season: two men (until they're split by name)."""
-    m = career.matches[["match_id", "section", "season", "level"]]
-    rows = career.batting[["match_id", "team", "player"]].drop_duplicates().merge(m, on="match_id")
-    rows = rows[rows.level.isin(["International", "Domestic", "Franchise"])]
-    n = rows.groupby(["player", "section", "season"]).team.nunique()
-    return set(n[n > 1].index.get_level_values("player"))
+    c, ms = CO.of(career), career.matches
+    b = c.bat
+    season = pd.factorize(ms.season)[0]
+    ok = (b.m >= 0) & (b.p >= 0) & (b.t >= 0)
+    ok &= np.isin(b.m, np.flatnonzero(ms.level.isin(["International", "Domestic", "Franchise"]).to_numpy() & (season >= 0) & (c.sec >= 0)))
+    Y, T = int(season.max(initial=0)) + 1, len(c.teams) + 1
+    each = np.unique(((c.sec[b.m[ok]].astype("int64") * Y + season[b.m[ok]]) * T + b.t[ok]) * len(c.names) + b.p[ok])       # (competition, season, side, name), once each
+    where = each // len(c.names) // T * len(c.names) + each % len(c.names)
+    n = np.unique(where, return_counts=True) if len(each) else (each, each)
+    return set(c.names[n[0][n[1] > 1] % len(c.names)].tolist()) if len(each) else set()
 
 
 def _countries(career) -> pd.DataFrame:
     m = career.matches[["match_id", "level", "country"]]
-    rows = career.batting[["match_id", "team", "player"]].drop_duplicates().merge(m, on="match_id")
-    rows["country"] = np.where(rows.level == "International", rows.team, rows.country)
-    n = rows.groupby(["player", "level", "country"]).match_id.nunique().rename("games").reset_index()
+    c = CO.of(career)
+    ok = (c.bat.m >= 0) & (c.bat.p >= 0) & (c.bat.t >= 0)
+    # each name's matches for each side once, then each one's country: the side itself when it's a national one, else the competition's (whole numbers: ccstats/coded.py)
+    each = np.unique((c.bat.m[ok].astype("int64") * len(c.teams) + c.bat.t[ok]) * len(c.names) + c.bat.p[ok])
+    mi, side, who = each // len(c.names) // max(len(c.teams), 1), each // len(c.names) % max(len(c.teams), 1), each % max(len(c.names), 1)
+    rows = pd.DataFrame(dict(player=c.names[who], level=m.level.to_numpy(dtype=object)[mi], m=mi))
+    rows["country"] = np.where(rows.level == "International", c.teams[side], m.country.to_numpy(dtype=object)[mi])
+    n = rows.groupby(["player", "level", "country"]).m.nunique().rename("games").reset_index()
     two = _two_sides(career)
     # one pass over every name (most games first in each level, ties by country A to Z, as a stable sort of the
     # grouped rows gives), instead of sorting each name's few rows on their own
