@@ -8,7 +8,9 @@ loaded first all my players all domestic of the country I'm playing", and everyt
 5. Every other page, with every tab, on the formats you last picked, then on each international format, those together, and everything together.
 6. The other competitions, and each one's seasons; everyone who has played for your teams again, in each of their formats, and your squad with their
    formats together.
-7. Everyone else, most matches first (in the background: the site says ready before them).
+7. In the background, once the site says ready: the pages of your last matches; Opponent preview against each of the sides your teams are about to meet or have just met, in
+   every format; every competition's earlier seasons (24 December: every page opened at once, but these picks took one to four seconds the first time); and everyone else,
+   most matches first.
 
 Each step is (kind, what): what server/app.py's `_step` can do. The tabs come from the pages' own lists, so a new one can't be forgotten; and every
 address says which formats it's for, so what was got ready is what opens, whatever was picked last (a player's page opens on the formats picked last
@@ -26,7 +28,11 @@ from ccstats.competitions import ordered as in_order
 
 INTERNATIONALS = ("Tests", "ODIs", "T20Is")
 PLAYERS = ("squad", "mine", "home", "player_in", "player")     # the kinds of step that are a player's page: (name, competitions, season)
-BATCH = {"squad": 3, "mine": 4, "home": 8, "player_in": 4, "player": 8, "ask": 2}      # how many a helper is handed at a time (one, of everything else)
+BATCH = {"squad": 3, "mine": 4, "home": 8, "player_in": 4, "player": 8, "ask": 2, "look": 5}      # how many a helper is handed at a time (one, of everything else)
+PAGES = ("ask", "look")               # the kinds that are a page of the site: its address
+QUIETLY = ("look", "player")          # the kinds made in the background: the site says ready before them
+LATEST = 10                           # your matches whose pages are got ready: the last ones played
+OPPONENTS = (6, 3)                    # the opponents got ready in each format: for the side you're playing as, and for your other teams
 
 
 def address(path: str, **q) -> str:
@@ -43,6 +49,24 @@ def of_team(team: str) -> list[str]:
             *(address("planner", team=team, tab=t) for t in plannerpage.NAMES),
             *(address("season", team=team, tab=t) for t in seasonpage.TABS),
             address("teamvteam", a=team), address("teamvteam", a=team, which="any"), address("selection", team=team)]
+
+
+def opponents(career, team: str, section: str, coming=(), most: int = 6) -> list[str]:
+    """The sides this team is about to meet there (`coming`: (team, format, opponent) for each match in your schedule), then those it met last, each once."""
+    from ccstats.records import played_order
+    o = played_order(career)
+    o = o[(o.section == section) & ((o.home == team) | (o.away == team))]
+    if o.empty:
+        return []
+    met = [a if h == team else h for h, a in zip(o.home[::-1], o.away[::-1])]
+    return list(dict.fromkeys([x for t, f, x in coming if t == team and f == o.format.iloc[-1] and x in met] + met))[:most]
+
+
+def against(career, team: str, section: str, coming=(), most: int = 6) -> list[str]:
+    """Opponent preview with each of these opponents picked, with every tab, as the page itself asks for it."""
+    from . import previewpage
+    where = dict(section=previewpage.INTL, format=section) if section in INTERNATIONALS else dict(section=section)
+    return [address("preview", **where, mine=team, opp=o, tab=t) for o in opponents(career, team, section, coming, most) for t in previewpage.TABS]
 
 
 def of_formats(section: str = "") -> list[str]:
@@ -110,10 +134,12 @@ def _first_players(career) -> dict:
     return best
 
 
-def stages(career, mine: list[str], last: dict | None = None) -> list[list[tuple]]:
+def stages(career, mine: list[str], last: dict | None = None, coming=()) -> list[list[tuple]]:
     """Every step, in order and each once, in stages (nothing of a later stage is begun while there's something of an earlier one nobody's on). `mine`: your
     teams, the one that played last first. `last`: the formats and the season you last picked on any page ({"section": ..., "season": ...}): what every page
-    opens on."""
+    opens on. `coming`: (team, format, opponent) of each match in your schedule."""
+    from ccstats.myteam import sections_of
+    from ccstats.records import played_order
     from . import playerpage as PP
     last = last or {}
     m = career.matches
@@ -170,10 +196,13 @@ def stages(career, mine: list[str], last: dict | None = None) -> list[list[tuple
     as_it_opens("mine", ever)
     # 3. every page about the side you're playing as, then your other teams
     stage()
-    add("ask", *(of_team(now) if now else []))
+    plays = {t: sections_of(career, t) for t in mine}
+    if now:
+        add("myteam", *((now, s) for s in plays[now]))       # (My team with each of its formats picked)
+        add("ask", *of_team(now))
     for t in mine[1:]:
         stage()
-        add("myteam", t)
+        add("myteam", t, *((t, s) for s in plays[t]))
         add("scouting", t)
         add("candidates", t)
         add("ask", *of_team(t))
@@ -221,15 +250,24 @@ def stages(career, mine: list[str], last: dict | None = None) -> list[list[tuple
     for p in squads[0] if squads else []:         # (your squad: the internationals together, and everything they've played together)
         for some in ([s for s in intl if s in where[p][0]], list(where[p][0])):
             player("squad", p, "|".join(some))
-    # 7. everyone else
+    # 7. in the background: what you'd pick next, then everyone else
+    stage()
+    o = played_order(career)
+    add("look", *(f"/api/match/{i}" for i in o.match_id[o.home.isin(mine) | o.away.isin(mine)][::-1][:LATEST]))
+    for t in mine:
+        for s in plays[t]:
+            add("look", *against(career, t, s, coming, OPPONENTS[t != now]))
+    stage()
+    for e in events.index:
+        add("look", *(address("competition", event=e, season=y) for y in sorted(set(m.season[m.event == e].astype(str)), reverse=True)))
     stage()
     as_it_opens("player", everyone)
     return [x for x in out if x]
 
 
-def plan(career, mine: list[str], last: dict | None = None) -> list[tuple]:
+def plan(career, mine: list[str], last: dict | None = None, coming=()) -> list[tuple]:
     """Every step in its order (`stages`)."""
-    return [s for x in stages(career, mine, last) for s in x]
+    return [s for x in stages(career, mine, last, coming) for s in x]
 
 
 WIDE = 8        # so many competitions together: a kind of page each for the helpers, as they share hardly any sums
@@ -242,6 +280,8 @@ def scope_of(step: tuple) -> str:
     kind, x = step
     if kind in PLAYERS:
         return x[1]
+    if kind == "look":              # (every tab with one opponent is made of much the same sums, and so are the seasons of one competition, and your last matches)
+        return "matches" if x.startswith("/api/match/") else x.rsplit("&season=" if x.startswith("/api/competition") else "&tab=", 1)[0]
     if kind == "ask" and "section=" in x:
         secs = unquote(x.split("section=", 1)[1].split("&", 1)[0])
         return f"{secs}§{x.split('?', 1)[0].split('/')[2]}" if secs.count("|") >= WIDE else secs

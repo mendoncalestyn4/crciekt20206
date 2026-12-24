@@ -35,7 +35,12 @@ def recent_xi(career, ids, team: str, games: int = 3) -> set[str]:
 
 def meetings(career, ids, mine: str, opp: str) -> dict:
     """Your record against them: W/D/L, last 5, how the games were won, typical
-    scores, key players on both sides and one card per game."""
+    scores, key players on both sides and one card per game. (Two tabs of the preview ask for the same one: worked out once, 24 December. Read only.)"""
+    from . import keep as KEEP
+    return KEEP.on_career(career, ("meetings", KEEP.ids_key(ids), mine, opp), lambda: _meetings(career, ids, mine, opp))
+
+
+def _meetings(career, ids, mine: str, opp: str) -> dict:
     m = career.matches[career.matches.match_id.isin(ids)]
     games = m[((m.home == mine) & (m.away == opp)) | ((m.home == opp) & (m.away == mine))].sort_values(["date", "match_id"])
     g = TP.games(career, games.match_id)

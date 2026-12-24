@@ -122,6 +122,23 @@ def asked_of(section: str, every: list[str]) -> list[str]:
     return [s for s in every if s in asked]
 
 
+def yours(career, secs: list[str], mine: list[str]) -> list[str]:
+    """Those of your teams that have played in these competitions, the one that played there last first: the ones a page about them goes by, and is kept under. (24
+    December: by the side of yours that had played last anywhere, a page about Tests was another page, and worked out again when it was opened, once you had played
+    for your league side.)"""
+    from ccstats.keep import on_career
+    from ccstats.records import played_order
+
+    def make():
+        o, last = played_order(career), {}
+        o = o[o.section.isin(set(secs))]
+        for i, sides in enumerate(zip(o.home.tolist(), o.away.tolist())):
+            last.update(dict.fromkeys(sides, i))
+        return last
+    last = on_career(career, ("last_played_in", tuple(sorted(secs))), make)
+    return sorted((t for t in mine if t in last), key=lambda t: (-last[t], t))
+
+
 def named(section: str) -> str:
     """The competitions ticked, as the page says them: "Tests + ODIs"."""
     return " + ".join(secs_of(section))

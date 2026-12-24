@@ -359,7 +359,9 @@ def dots(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w: p
     def pct(g: list) -> float:
         balls = sum(x.balls for x in g)
         return sum(x.dots for x in g) / balls * 100 if balls else np.nan
-    usual = on_career(career, ("usual_dots", id(w)), lambda: {slot: pct([x for x in book.every if x.main and has(x) and x.slot == slot]) for slot in order(kind)})
+    if "dots" not in book._usual:          # (with the book itself: kept under the table's place in memory it could be another table's, once that one was gone: 24 December)
+        book._usual["dots"] = {slot: pct([x for x in book.every if x.main and has(x) and x.slot == slot]) for slot in order(kind)}
+    usual = book._usual["dots"]
     rows = []
     for slot in order(kind):
         g = [x for x in me if x.slot == slot]

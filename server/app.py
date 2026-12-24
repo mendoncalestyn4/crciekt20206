@@ -340,8 +340,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     async def match_(request: Request):
         mid = request.path_params["mid"]
+
+        def make(c):          # (kept like any other page; your note on the match is put in as it stands now)
+            mine = site.my_teams(c)
+            got = kept(c, ("match", mid, tuple(mine)), lambda: matchpage.page(c, mid, mine, {}))
+            return {**got, "note": site.notes(c).get(got["source"], "")}
         try:
-            data = await _with_career(lambda c: matchpage.page(c, mid, site.my_teams(c), site.notes(c)))()
+            data = await _with_career(make)()
         except KeyError:
             return _error("There's no such match in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
@@ -1357,7 +1362,14 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     def _stages(c) -> list[list[tuple]]:
         """Every page to get ready, in order (server/readyplan.py): your team first, your players, then every page there is."""
-        return readyplan.stages(c, myteam.teams_by_latest(c, site.my_teams(c)), site.remembered(c))
+        from ccstats.fixtures import upcoming
+        mine = myteam.teams_by_latest(c, site.my_teams(c))
+        try:
+            up = upcoming(c, site.schedule(c), tuple(mine))
+            coming = list(zip(up.team, up.format, up.opponent)) if len(up) else []
+        except Exception:  # noqa: BLE001 - a schedule that can't be read: the opponents met last are the ones got ready
+            coming = []
+        return readyplan.stages(c, mine, site.remembered(c), coming)
 
     def _plan(c) -> list[tuple]:
         return [s for x in _stages(c) for s in x]
@@ -1372,13 +1384,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     def _rests(c):
         """The name each step that's done is kept under, with what it rests on as things stand now: done again when that changes."""
         own, picked = _own(c)
-        return lambda step: ("got ready", *step, picked if step[0] == "ask" and "section=" not in step[1] else own)     # (one without: it opens on the formats picked last)
+        return lambda step: ("got ready", *step, picked if step[0] in readyplan.PAGES and "section=" not in step[1] else own)     # (one without: it opens on the formats picked last)
 
     def _step(c, kind, x) -> list | None:
         """One step of getting ready. Returns the steps found on the way, if any (everyone who could come into your team)."""
         if kind == "myteam":
-            _myteam(c, x, "")
-        elif kind == "ask":
+            _myteam(c, *(x if isinstance(x, tuple) else (x, "")))       # (or with one of its formats picked)
+        elif kind in readyplan.PAGES:
             names: set = set()
             token = ASKED.set(names)
             try:
@@ -1429,7 +1441,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             WARM.update(done=0, total=0, busy=False, background=False, career="", want="")
             return
         n_help = warmers.helpers()
-        counts = lambda step: step[0] != "player"   # noqa: E731 - (everyone else's pages, the long tail, never hold up ready)
+        counts = lambda step: step[0] not in readyplan.QUIETLY   # noqa: E731 - (the other opponents and everyone else's pages, the long tail, never hold up ready)
         WARM_TIMES.update(kinds={}, steps=[], failed=[], started=time.time(), main=None, helpers=None, mine=None, comp=None,
                           ready=None, gen=gen)
         cv = threading.Condition()
@@ -1472,7 +1484,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             _timed(gen, step[0], step[1], took)
             if name is not None:
                 cache_put(c, name, True)
-                made = made or MADE.pop(step[1], None) if step[0] == "ask" else None
+                made = made or MADE.pop(step[1], None) if step[0] in readyplan.PAGES else None
                 if made:           # (what it rests on beside what it's made of: carried over a new match while that's the same)
                     page_made(c, step[1], pagerests.of(c, step[1], made[0], name[-1]), made[1], made[0])
             with cv:
@@ -1513,7 +1525,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 if not who and state["missed"]:
                     got = [state["missed"].pop(0)]
                 else:
-                    got = todo.take(who, (lambda s: s[0] == "ask" and not readyplan.wide(s)) if not who and state["helped"] else None, 0 if who else 1)
+                    got = todo.take(who, (lambda s: s[0] in readyplan.PAGES and not readyplan.wide(s)) if not who and state["helped"] else None, 0 if who else 1)
                 for s in got:
                     out[s] = state["rests"](s) if s[0] not in PLAYERS else None
                 return got
@@ -1563,7 +1575,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                         state["missed"] += [s for s in batch if s not in back]
                         cv.notify_all()
                 for step, took in got["done"] if got else []:
-                    finish(step, took, names.get(step), got["made"].get(step[1]) if step[0] == "ask" else None)
+                    finish(step, took, names.get(step), got["made"].get(step[1]) if step[0] in readyplan.PAGES else None)
                 if got is None:
                     return
                 try:
@@ -1813,7 +1825,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         name = rests(step)
         if cache_ready(c, name):
             return True
-        if step[0] == "ask" and page_carried(c, step[1], lambda shown: pagerests.of(c, step[1], shown, name[-1]),
+        if step[0] in readyplan.PAGES and page_carried(c, step[1], lambda shown: pagerests.of(c, step[1], shown, name[-1]),
                                              lambda k, shown: pagerests.own_answer(k, pagerests.about(c, step[1], shown) or [])):
             cache_put(c, name, True)
             return True

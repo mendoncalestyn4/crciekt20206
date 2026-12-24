@@ -500,7 +500,7 @@ def on_career(career, key, make):
 # everybody's sums in one set of matches, megabytes each, worth holding only while pages about those matches are being made: the last few sets of each kind (24 December:
 # getting every page ready held all of them, two gigabytes in each of the four processes)
 FEW = {"as_of": 2, "some_innings": 4, "story_seasons": 6, "situations": 6, "batting_by_slot": 6, "duels_due": 8, "duels": 24, "spell_book": 8, "story_worth": 8, "every_score": 8,
-       "luck_valued": 6, "luck_sums": 600, "luck_trait": 100, "everybodys": 400, "finishers_of": 60, "rows_by": 400, "in_order": 60}
+       "luck_valued": 6, "luck_sums": 600, "luck_trait": 100, "everybodys": 400, "finishers_of": 60, "rows_by": 400, "in_order": 60, "meetings": 12}
 _turn = [0]
 
 

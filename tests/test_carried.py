@@ -95,7 +95,7 @@ def test_a_page_nothing_changed_for_is_carried_over_and_is_the_page_itself(kept_
         assert x == y, (p, first_difference(x, y))
 
 
-def _opener(tmp_path):
+def _opener(tmp_path, mine=()):
     """The program, on whichever career it's given: `open(career, address)` gives a page as the browser gets it, the competitions it opened on and the names of the answers it
     asked for."""
     import asyncio
@@ -104,6 +104,8 @@ def _opener(tmp_path):
     from server.app import create_app
     app, now = create_app(CareerStore(tmp_path / "home"), watch_every=0), [None]
     app.state.site.career = lambda name=None: now[0]
+    if mine:
+        app.state.site.my_teams = lambda career=None, unplayed=False: list(mine)
 
     def open_(career, address: str):
         path, _, query = address.partition("?")
@@ -197,6 +199,41 @@ def test_every_page_carried_over_many_new_matches_elsewhere_is_the_page_itself(t
     assert len(carried) > len(pages) * .6, (len(carried), len(pages))
     wrong = _not_the_same(open_, after, again, carried)
     assert not wrong, wrong[:5]
+
+
+def test_a_page_carried_over_is_the_one_that_opens_whichever_of_your_sides_played_last(tmp_path, kept_dir, cards):
+    """Found with the owner's own batches, 24 December: a page was kept under your teams in the order they had played last, anywhere. After a match for another side of yours the
+    pages about every other competition were carried over, and then worked out again when they were opened, under another name."""
+    from server import myteam
+    from server import pagerests as PR
+    from server import readyplan as RP
+    whole = build(cards)
+    o = list(by_played(whole, whole.matches).itertuples())
+
+    def two_of_yours():
+        """(how far the career goes, the side that plays last in it, one that had played last before that, in a competition the first never plays in, and that one)"""
+        for k in range(len(o) - 1, 100, -1):
+            for late in (o[k].home, o[k].away):
+                since = next((i for i in range(k - 1, -1, -1) if late in (o[i].home, o[i].away)), None)
+                theirs = {r.section for r in o[:k + 1] if late in (r.home, r.away)}
+                for r in o[since + 1:k] if since is not None else ():
+                    if r.section not in theirs and sum(x.section == r.section for x in o[:k]) >= 5:
+                        return k, late, r.home, r.section
+        raise AssertionError("no such match")
+    k, late, other, sec = two_of_yours()
+    upto = {r.source for r in o[:k + 1]}
+    after, before = build([x for x in cards if x[0] in upto]), build([x for x in cards if x[0] in upto - {o[k].source}])
+    mine = [other, late]
+    assert myteam.teams_by_latest(before, mine)[0] == other and myteam.teams_by_latest(after, mine)[0] == late
+    open_ = _opener(tmp_path, mine)
+    pages = [a for a in RP.of_formats(sec) if PR.about(after, a, ["x"])]
+    carried = _made_and_carried(open_, before, after, pages)
+    assert len(carried) > 30
+    had = set(after._kept["values"])
+    for a in carried:
+        open_(after, a)
+    again = [k for k in after._kept["values"] if k not in had and PR.own_answer(k, [sec])]
+    assert not again, again[:5]
 
 
 def test_every_tab_is_carried_over_or_says_why_not():

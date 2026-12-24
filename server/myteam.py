@@ -81,7 +81,7 @@ def teams_by_latest(career, mine: list[str]) -> list[str]:
     for t in mine:
         g = MT.last_game(career, t)
         if g is not None:
-            last[t] = g.saved_at if "saved_at" in g else g.date
+            last[t] = g.name          # (its place in the order of play: by the file's time alone, the matches of an upload, which have none, were all level: 24 December)
     return sorted(last, key=lambda t: last[t], reverse=True)
 
 

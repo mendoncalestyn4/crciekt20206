@@ -1,0 +1,424 @@
+{
+ "ccstats/ahead.py": {
+  "ahead": [
+   "teams"
+  ]
+ },
+ "ccstats/analysis.py": {
+  "one_place_each": [
+   "b"
+  ]
+ },
+ "ccstats/asof.py": {
+  "match_prints": [
+   "m",
+   "prints"
+  ]
+ },
+ "ccstats/batterlook.py": {
+  "everybodys": [
+   "counted"
+  ],
+  "some_innings": [
+   "d"
+  ]
+ },
+ "ccstats/byinnings.py": {
+  "batting_by_slot": [
+   "sl"
+  ]
+ },
+ "ccstats/keep.py": {
+  "disk": [
+   "make"
+  ],
+  "group_keys": [
+   "code",
+   "extra",
+   "groups"
+  ],
+  "part": [
+   "make"
+  ]
+ },
+ "ccstats/luckgroups.py": {
+  "luck_trait": [
+   "s"
+  ],
+  "luck_valued": [
+   "d"
+  ]
+ },
+ "ccstats/marks.py": {
+  "marked_together": [
+   "sums"
+  ]
+ },
+ "ccstats/rankings.py": {
+  "nudge_pool": [
+   "secs"
+  ],
+  "nudge_trust": [
+   "every",
+   "kind"
+  ]
+ },
+ "ccstats/tags.py": {
+  "batted_first_at": [
+   "i"
+  ]
+ },
+ "ccstats/worth.py": {
+  "(name, section)": [
+   "make"
+  ]
+ },
+ "server/app.py": {
+  "key": [
+   "mine",
+   "notes",
+   "sched"
+  ],
+  "myteam": [
+   "mine",
+   "notes",
+   "sched"
+  ]
+ },
+ "server/comppage.py": {
+  "key": [
+   "ids",
+   "sval"
+  ],
+  "odds": [
+   "event",
+   "extra",
+   "games",
+   "mine_left",
+   "places",
+   "season"
+  ],
+  "odds-history": [
+   "event",
+   "extra",
+   "games",
+   "mine_left",
+   "places",
+   "season"
+  ],
+  "tournament": [
+   "ids"
+  ]
+ },
+ "server/fixturespage.py": {
+  "fx-track": [
+   "sched"
+  ],
+  "momentum_line": [
+   "ids"
+  ]
+ },
+ "server/insightspage.py": {
+  "insights_aim": [
+   "mine"
+  ],
+  "insights_arc": [
+   "mine",
+   "ticked"
+  ],
+  "insights_breakouts": [
+   "mine",
+   "ticked"
+  ],
+  "insights_chased": [
+   "ids"
+  ],
+  "insights_goals": [
+   "ticked"
+  ],
+  "insights_home": [
+   "mine",
+   "ticked"
+  ],
+  "insights_innings": [
+   "ticked"
+  ],
+  "insights_kinds": [
+   "every",
+   "m"
+  ],
+  "insights_landmarks": [
+   "mine",
+   "ticked"
+  ],
+  "insights_r8": [
+   "fn",
+   "mine",
+   "ticked"
+  ],
+  "insights_seasons": [
+   "ticked"
+  ],
+  "insights_total": [
+   "mine",
+   "sec",
+   "several",
+   "ticked"
+  ]
+ },
+ "server/leaderspage.py": {
+  "key": [
+   "picked_events",
+   "picked_groups",
+   "picked_innings",
+   "picked_seasons",
+   "picked_single",
+   "picked_teams",
+   "picked_venues",
+   "ticked"
+  ],
+  "records": [
+   "season",
+   "ticked"
+  ],
+  "records_ahead": [
+   "season",
+   "ticked"
+  ],
+  "records_stretches": [
+   "teams"
+  ],
+  "records_team": [
+   "season",
+   "ticked"
+  ],
+  "records_timeline": [
+   "season",
+   "ticked"
+  ]
+ },
+ "server/leaderteams.py": {
+  "team_leaders": [
+   "here"
+  ]
+ },
+ "server/matchpage.py": {
+  "excitement": [
+   "ids"
+  ],
+  "lead_line": [
+   "ids"
+  ]
+ },
+ "server/myteam.py": {
+  "games": [
+   "ids_all"
+  ],
+  "races": [
+   "ups"
+  ],
+  "recipe": [
+   "m"
+  ]
+ },
+ "server/pagerests.py": {
+  "section_of_source": [
+   "m"
+  ]
+ },
+ "server/plannerpage.py": {
+  "planner": [
+   "ids",
+   "season",
+   "section",
+   "tab",
+   "team"
+  ],
+  "planner_lab": [
+   "every"
+  ]
+ },
+ "server/playerpage.py": {
+  "after_hundred": [
+   "ids"
+  ],
+  "bat_rules": [
+   "p"
+  ],
+  "bowl_part": [
+   "p"
+  ],
+  "carried": [
+   "ids"
+  ],
+  "chasing": [
+   "ids"
+  ],
+  "fastest": [
+   "ids"
+  ],
+  "impact": [
+   "ids",
+   "p"
+  ],
+  "key": [
+   "ids",
+   "make",
+   "module"
+  ],
+  "matches_in": [
+   "m"
+  ],
+  "part": [
+   "fn",
+   "ids",
+   "label"
+  ],
+  "pattern": [
+   "ids"
+  ],
+  "patterns": [
+   "alone",
+   "every",
+   "here"
+  ],
+  "player_tables": [
+   "only"
+  ],
+  "quirks": [
+   "ids"
+  ],
+  "roles": [
+   "ids",
+   "kind",
+   "per"
+  ],
+  "rotation_by_position": [
+   "ids"
+  ],
+  "slots": [
+   "ids",
+   "kind"
+  ],
+  "spells": [
+   "ids",
+   "sl"
+  ],
+  "strength": [
+   "sec"
+  ],
+  "tags": [
+   "job",
+   "kind"
+  ],
+  "win_when": [
+   "ids"
+  ]
+ },
+ "server/previewpage.py": {
+  "preview_head": [
+   "ids",
+   "me",
+   "opp",
+   "where_default",
+   "where_note"
+  ],
+  "preview_tab": [
+   "ids",
+   "me",
+   "opp",
+   "where_note"
+  ]
+ },
+ "server/progress.py": {
+  "key": [
+   "build",
+   "job"
+  ]
+ },
+ "server/rivalriespage.py": {
+  "rivalries": [
+   "ids"
+  ],
+  "rivalry": [
+   "a",
+   "b",
+   "ids"
+  ]
+ },
+ "server/round9.py": {
+  "bat_or_ball": [
+   "m"
+  ],
+  "slumps": [
+   "m"
+  ],
+  "slumps_now": [
+   "m",
+   "of"
+  ],
+  "stretches": [
+   "ids"
+  ],
+  "xray": [
+   "ids"
+  ],
+  "xray_who": [
+   "ids"
+  ]
+ },
+ "server/seasonpage.py": {
+  "april_seasons": [
+   "m"
+  ],
+  "momentum_line": [
+   "m"
+  ]
+ },
+ "server/seriesmarkspage.py": {
+  "series_marks_page": [
+   "s"
+  ]
+ },
+ "server/teampage.py": {
+  "position_race": [
+   "race_ids"
+  ],
+  "squad_innings": [
+   "here"
+  ]
+ },
+ "server/tvtpage.py": {
+  "tvt": [
+   "a",
+   "b",
+   "base_scope",
+   "ground",
+   "h2h",
+   "here",
+   "ids_a",
+   "ids_b",
+   "venue_a",
+   "venue_b",
+   "where_scope"
+  ]
+ },
+ "server/upclose.py": {
+  "upclose_player": [
+   "ticked"
+  ],
+  "upclose_side": [
+   "ticked"
+  ]
+ },
+ "server/xilab.py": {
+  "lab_best": [
+   "last",
+   "out_",
+   "squad_"
+  ],
+  "lab_suggested": [
+   "ids"
+  ]
+ }
+}

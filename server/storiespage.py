@@ -27,7 +27,7 @@ from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
-from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, signed, table
+from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, signed, table, yours
 from ccstats.stats import signed_pct
 from ccstats.stats import num
 
@@ -59,6 +59,7 @@ def stories_page(career, q: dict, mine: list[str]) -> dict:
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab,
                 ticked=ticked, section="|".join(ticked), seasons=seasons, season=season, at=OLD_TABS.get(q.get("tab"), ""))
     extra = (str(q.get("batter", "")), str(q.get("bowler", ""))) if tab == "Batter v bowler" else ()
+    mine = yours(career, ticked, mine)
     key = ("stories", tab, tuple(ticked), season, tuple(mine)) + extra
     body = kept(career, key, lambda: _tab(career, tab, ticked, season, mine, *extra))
     return SG.clean({**head, **body})

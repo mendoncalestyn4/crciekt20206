@@ -14,6 +14,7 @@ from ccstats import scouting as SCT
 from ccstats.loader import Career
 from serverkit import FIXTURES, Live, make_pc
 from server import playerpage as PP
+from server import previewpage
 from server import readyplan as RP
 
 MINE = ["England", "Gujarat Titans"]
@@ -79,6 +80,40 @@ def test_your_team_first_then_your_players_then_your_country_then_everything_els
     for p in now:
         for s in [*PP._where(c)[p][0], "|".join(PP._where(c)[p][0])]:
             assert (p, *PP.picks(c, p, s)) in page_of, (p, s)
+
+
+def test_what_you_would_pick_next_is_got_ready_too(season):
+    """24 December: every page opened at once, but My team with another format picked, Preview with another opponent and an earlier season took one to four seconds the first time.
+    My team's formats come with your team's pages; the rest in the background, before everyone else's pages."""
+    from ccstats.myteam import sections_of
+    from ccstats.records import played_order
+    c, m = season, season.matches
+    o = played_order(c)
+    met = {}
+    for sec in sections_of(c, "England"):
+        d = o[(o.section == sec) & ((o.home == "England") | (o.away == "England"))]
+        met[sec] = list(dict.fromkeys(a if h == "England" else h for h, a in zip(d.home[::-1], d.away[::-1])))
+        assert RP.opponents(c, "England", sec, (), 6) == met[sec][:6]
+    sec = max(met, key=lambda s: len(met[s]))
+    fmt = m.format[m.section == sec].iloc[0]
+    coming = [("England", fmt, met[sec][-1]), ("England", fmt, "A side never met"), ("Kent", fmt, met[sec][1]), ("England", "another format", met[sec][1])]
+    assert len(met[sec]) > 1 and RP.opponents(c, "England", sec, coming, 3) == list(dict.fromkeys([met[sec][-1], *met[sec]]))[:3]          # (the one in your schedule first)
+    plan = RP.plan(c, MINE, None, coming)
+    at = {s: i for i, s in enumerate(plan)}
+    assert {("myteam", (t, s)) for t in MINE for s in sections_of(c, t)} <= set(at)
+    assert max(at["myteam", ("England", s)] for s in met) < min(at["ask", u] for u in RP.of_team("England"))
+    look = [i for i, (k, _) in enumerate(plan) if k == "look"]
+    assert max(i for i, (k, _) in enumerate(plan) if k not in RP.QUIETLY) < min(look) and max(look) < min(_of(plan, "player"))
+    asked = {x for k, x in plan if k == "look"}
+    for s in met:
+        for u in RP.against(c, "England", s, coming, RP.OPPONENTS[0]):
+            assert u in asked, u
+    assert {f"/api/match/{i}" for i in o.match_id[o.home.isin(MINE) | o.away.isin(MINE)].tail(RP.LATEST)} <= asked
+    for e, y in set(zip(m.event, m.season.astype(str))):
+        assert RP.address("competition", event=e, season=y) in asked
+    # one helper makes every tab with one opponent, one after the other
+    one = [x for x in plan if x[0] == "look" and "/preview" in x[1]]
+    assert len({RP.scope_of(x) for x in one}) == len(one) / len(previewpage.TABS)
 
 
 @pytest.mark.parametrize("last", [{}, {"section": "ODIs"}, {"section": "Tests|ODIs|T20Is", "season": "2026"}, {"section": "County Championship · Division 1", "season": "All seasons"},
@@ -171,7 +206,7 @@ def test_every_page_with_every_tab_is_there_and_opens(tmp_path):
     try:
         plan = live.app.state.plan(live.app.state.site.career())
         asks = [x for k, x in plan if k == "ask"]
-        assert len(asks) == len(set(asks)) > 200
+        assert len(asks) == len(set(asks)) > 200 and not {x for k, x in plan if k == "look"} & set(asks)
         team = [u for u in asks if "team=India" in u or "mine=India" in u or "a=India" in u]
         assert len(team) >= 34 and max(map(asks.index, team)) < asks.index(RP.of_formats()[0])
         plain = [u for u in asks if "section=" not in u]
@@ -180,6 +215,16 @@ def test_every_page_with_every_tab_is_there_and_opens(tmp_path):
             assert not (isinstance(d, dict) and d.get("error")), u
             if "tab" in q and "/planner" not in u:        # (the Planner leaves out Qualification where there's nothing to qualify for)
                 assert (d.get("tab") or (d.get("page") or {}).get("tab")) == q["tab"][0], (u, d.get("tab"))
+        # and what's got ready in the background opens on the very picks its address names: the opponent, the format, the season
+        look = [x for k, x in plan if k == "look"]
+        assert {u.split("?")[0].rsplit("/", 1)[0] if "/match/" in u else u.split("?")[0] for u in look} == {"/api/match", "/api/preview", "/api/competition"}
+        for u in look[::3]:
+            d, q = _ask(live, u), {k: v[0] for k, v in parse_qs(urlsplit(u).query).items()}
+            assert not d.get("error"), u
+            if "/preview" in u:
+                assert (d["mine"], d["opp"], d["tab"], d["section"], d["format"]) == (q["mine"], q["opp"], q["tab"], q["section"], q.get("format", "")), u
+            elif "/competition" in u:
+                assert d["season"] == q["season"] and (d["event"] == q["event"] or (d["event"] or {}).get("id") == q["event"]), (u, d["season"], d["event"])
     finally:
         live.stop()
 
@@ -209,7 +254,8 @@ def test_once_ready_nothing_is_worked_out_when_a_page_is_opened(tmp_path, monkey
 
         def opened():
             had = set(c._kept["values"])
-            for u in [x for k, x in plan if k == "ask"] + ["/api/myteam", "/api/inbox", "/api/players", "/api/scouting?team=India"]:
+            for u in [x for k, x in plan if k in RP.PAGES] + ["/api/myteam", *(f"/api/myteam?team=India&section={quote(s)}" for k, x in plan if k == "myteam" and x[0] == "India" for s in x[1:]),
+                                                              "/api/inbox", "/api/players", "/api/scouting?team=India"]:
                 _ask(live, u)
             for p in PP._where(c):
                 with urlopen(f"http://127.0.0.1:{live.port}/api/player?name={quote(p)}", timeout=120) as r:

@@ -1885,12 +1885,12 @@ _IMPACTS: dict = {}
 
 
 def _everybodys_impact(mi: pd.DataFrame) -> tuple:
-    """({player: their rows}, everybody's average, how many matches each average is of), once for a table (the last few kept, and the table with them: every
+    """({player: their rows}, everybody's average by name, how many matches each average is of), once for a table (the last few kept, and the table with them: every
     player's page there is set beside the same)."""
     got = _IMPACTS.get(id(mi))
     if got is None or got[0] is not mi:
         g = mi.groupby("player").impact
-        got = _IMPACTS[id(mi)] = (mi, (dict(g.indices), g.mean().to_numpy(), g.size().to_numpy()))
+        got = _IMPACTS[id(mi)] = (mi, (dict(g.indices), g.mean().round(9), g.size()))
         while len(_IMPACTS) > 40:
             _IMPACTS.pop(next(iter(_IMPACTS), None), None)
     return got[1]
@@ -1906,12 +1906,12 @@ def _impact(mi: pd.DataFrame, player: str, kind: str, job: str = "both") -> dict
         return None
     best = mine.sort_values("impact", ascending=False).iloc[0]
     need = min(3, len(mine))   # rank among players with as many games (up to 3), so one-off games don't count
-    per = mean[size >= need]
-    rank = int((per > mine.impact.mean()).sum()) + 1
+    per, own = mean[size >= need], float(mean[player])        # (their own as it is among everybody's: added up another way it was a hair less than itself)
+    rank = int((per > own).sum()) + 1
     return dict(
         rows=[dict(label=f"v {r.opponent} · {r.date:%d %b %Y}", value=round(float(r.impact)), won=bool(r.won), id=r.match_id,
                    note=did(r)) for r in mine.itertuples()],
-        shows=f"Average {mine.impact.mean():.0f} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
+        shows=f"Average {own:.0f} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
               f"Best: {best.impact:.0f} v {best.opponent} ({did(best)}).",
         is_="Their match impact in every match here, oldest first (green: a win).", best_label="Best match",
         best=f"{best.impact:.0f} v {best.opponent}, {best.date:%d %b %Y} ({did(best)})",

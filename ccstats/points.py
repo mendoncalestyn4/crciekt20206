@@ -96,7 +96,10 @@ def by_match(career, ids) -> pd.DataFrame:
     took, sent, gave = w.wickets.to_numpy()[j], w.balls.to_numpy()[j], w.runs.to_numpy()[j]
     out = dict(match_id=c.ids[who // (T * P)], team=c.teams[(who // P) % T], player=c.names[who % P],
                bat=np.bincount(ib, batting(runs, balls, "", bat[si], _of(PACE, kind)[si]), n), bowl=np.bincount(iw, bowling(took, sent, gave, "", ball[sj], _of(SAVED, kind)[sj]), n))
-    out["points"] = out["bat"] + out["bowl"]
+    # (to nine places: the same match is worth the very same number whatever was added up before it, so level is level and a half is a half on every page: 24 December, a player's
+    # own average counted as better than itself, and 47.5 was 47 on one page and 48 on the next)
+    out["bat"], out["bowl"] = np.round(out["bat"], 9), np.round(out["bowl"], 9)
+    out["points"] = np.round(out["bat"] + out["bowl"], 9)
     for name, at_, v in (("runs", ib, runs), ("wickets", iw, took), ("conceded", iw, gave)):
         out[name] = np.bincount(at_, v.astype("float64"), n).astype("int64")
     d = pd.DataFrame(out)

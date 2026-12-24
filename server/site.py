@@ -65,9 +65,9 @@ class Site:
             hosts = dict(s.hosts or {}) if s is not None else {}
             if not fx and not hosts:
                 return c
-            key = (json.dumps(fx, sort_keys=True, default=str), json.dumps(hosts, sort_keys=True), id(c))
+            key = (json.dumps(fx, sort_keys=True, default=str), json.dumps(hosts, sort_keys=True))
             v = self._venues.get(name)
-            if v is None or v[0] != key:
+            if v is None or v[0] != key or v[2] is not c:          # (the career itself, held here: its place in memory could be another's once it's gone)
                 adj = c
                 try:     # the tournaments' hosts (ccstats/hosts.py), then the schedule's neutral series
                     adj = HO.with_hosts(adj, hosts)
@@ -79,7 +79,7 @@ class Site:
                     except Exception:  # noqa: BLE001 - a schedule that can't be read must never stop the site
                         pass
                 adj.count_fielding = False
-                self._venues[name] = (key, adj)
+                self._venues[name] = (key, adj, c)
             return self._venues[name][1]
 
     def current(self) -> str | None:

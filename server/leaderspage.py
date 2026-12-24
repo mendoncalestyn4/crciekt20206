@@ -26,7 +26,7 @@ from . import leaderlook as LLK
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
-from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons
+from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons, yours
 from ccstats.stats import signed_pct
 from ccstats.stats import signed_whole
 from ccstats.stats import num
@@ -49,6 +49,7 @@ def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES))
     every = [c["section"] for c in ch]
     ticked = asked_of(q.get("section", ""), every) or [every[0]]
+    mine = yours(career, ticked, mine)
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
@@ -342,7 +343,7 @@ def race_label(section: str) -> str:
 def record_books(career, section: str) -> dict:
     """A competition's record books over every season, the very answer the page is sent (for the check of the site's own numbers: numbercheck.py)."""
     ids = tuple(sorted(Scope(sections=[section], seasons=[]).match_ids(career.matches)))
-    return SG.clean(kept(career, ("records", ids, "10"), lambda: _records(career, ids, 10, [section], "")))
+    return SG.clean(kept(career, ("records", ids, "10", (section,), ""), lambda: _records(career, ids, 10, [section], "")))
 
 
 def records_page(career, q: dict, mine: list[str], sched: list | None = None) -> dict:
@@ -354,6 +355,7 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES))
     every = [c["section"] for c in ch]
     ticked = asked_of(q.get("section", ""), every) or [every[0]]
+    mine = yours(career, ticked, mine)
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
@@ -363,14 +365,16 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
     ids = tuple(sorted(Scope(sections=ticked, seasons=picked).match_ids(m)))
     teams = sorted(set(here.home) | set(here.away))
     team = q.get("team", "") if q.get("team", "") in set(teams) else next((t for t in mine if t in set(teams)), teams[0] if teams else "")
-    body = kept(career, ("records", ids, top), lambda: _records(career, ids, int(top), ticked, season))
-    ahead = kept(career, ("records_ahead", ids, repr(sched or [])), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched)))
-    extra = kept(career, ("records_team", ids, team), lambda: _streaks(career, ids, team, ticked, season))
-    timeline = kept(career, ("records_timeline", ids, q.get("record", ""), tuple(mine)),
+    # (said by what is ticked and picked as well as by the matches: a competition's only season is the same matches as all of its seasons, said another way: 24 December)
+    said = (tuple(ticked), season)
+    body = kept(career, ("records", ids, top, *said), lambda: _records(career, ids, int(top), ticked, season))
+    ahead = kept(career, ("records_ahead", ids, repr(sched or []), *said), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched)))
+    extra = kept(career, ("records_team", ids, team, *said), lambda: _streaks(career, ids, team, ticked, season))
+    timeline = kept(career, ("records_timeline", ids, q.get("record", ""), tuple(mine), *said),
                     lambda: _timeline(career, ids, q.get("record", ""), ticked, season, mine))
     # round 9: the best 20, 30 or 40 innings in a row, everyone's or one team's
     long_, of = str(q.get("long", "")), q.get("of", "") if q.get("of", "") in set(teams) else ""
-    stretches = kept(career, ("records_stretches", ids, long_, of, tuple(mine)),
+    stretches = kept(career, ("records_stretches", ids, long_, of, tuple(mine), tuple(ticked)),
                      lambda: R9.stretches(career, ids, ticked, int(long_) if long_.isdigit() else None, of, 10, mine, teams))
     return SG.clean(dict(stretches=stretches, choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked,
                          section="|".join(ticked), seasons=seasons, season=season, picked_seasons=picked, tops=list(RECORD_TOPS), top=top,
@@ -563,6 +567,7 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
     # any competitions together (the owner's rule of 23 December); only the team ratings stay one at a time: a side is rated by
     # who it beat in that competition, and being strong in Tests says nothing of T20s
     ticked = asked[:1] if tab == RANK_TABS[2] else asked
+    mine = yours(career, ticked, mine)
     what = q.get("what") if q.get("what") in RANK_KINDS else "batting"
     if tab == RANK_TABS[2]:
         what = "batting"
@@ -571,7 +576,7 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
                 tabs=RANK_TABS, tab=tab, kinds=[dict(id=k, label=v) for k, v in RANK_KINDS.items()],
                 what=what)
     if tab == RANK_TABS[0]:
-        body = kept(career, ("rank_players", tuple(ticked), what), lambda: _rank_players(career, ticked, what, mine))
+        body = kept(career, ("rank_players", tuple(ticked), what, tuple(mine)), lambda: _rank_players(career, ticked, what, mine))
     elif tab == RANK_TABS[1]:
         picked = tuple(x for x in str(q.get("players", "")).split("|") if x)
         body = kept(career, ("rank_history", tuple(ticked), what, picked),
@@ -902,14 +907,15 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
                 tabs=HALL_TABS, tab=tab, seasons=seasons, season=season, picked_seasons=picked)
     ids = tuple(sorted(Scope(sections=ticked, seasons=picked).match_ids(m)))
     where = called(career, ticked) + (f" {season}" if season else "")
+    mine = yours(career, ticked, mine)          # (but for the Firsts, one side's in every competition: `team`, above)
     if tab == HALL_TABS[0]:
         body = kept(career, ("hall_ind", tuple(ticked), tuple(mine)), lambda: _inducted(career, ticked, mine))
     elif tab == HALL_TABS[1]:
-        body = kept(career, ("hall_pom", ids), lambda: _pom(career, ids, where))
+        body = kept(career, ("hall_pom", ids, where), lambda: _pom(career, ids, where))
     elif tab == HALL_TABS[2]:
-        body = kept(career, ("hall_duos", ids, tuple(mine)), lambda: _duos(career, ids, where, mine))
+        body = kept(career, ("hall_duos", ids, where, tuple(mine)), lambda: _duos(career, ids, where, mine))
     elif tab == HALL_TABS[3]:
-        body = kept(career, ("hall_ar", ids, tuple(ticked)), lambda: _all_round(career, ids, ticked, where))
+        body = kept(career, ("hall_ar", ids, where, tuple(ticked)), lambda: _all_round(career, ids, ticked, where))
     else:
         body = dict(teams=teams, team=team, **kept(career, ("hall_firsts", team), lambda: _firsts(career, team)))
     return SG.clean({**head, **body})

@@ -33,7 +33,7 @@ from . import styleguide as SG
 from . import upclose as UP
 from .cache import aim_fits, kept
 from .leaderspage import _strength_of
-from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table
+from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
 from ccstats.competitions import ordered as in_order
 from ccstats.stats import a_an, signed_pct
 
@@ -97,6 +97,7 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
         ticked = [s for s in options if s in set(asked)] or (options if tab == "Home advantage" else options[:1])
     sec, several, key = ticked[0], len(ticked) > 1, tuple(ticked)
     head.update(section="|".join(ticked), ticked=ticked, options=options, where=called(career, ticked), one_only=ONE_ONLY.get(tab, ""))
+    mine = yours(career, ticked, mine)
     mine_t = tuple(mine)
     if tab == TABS[0]:
         season, team, score = str(q.get("season", "")), str(q.get("team", "")), _int(q, "score", 0, 1500)
@@ -403,7 +404,7 @@ def _chase(career, sec, target, now, down, left=None) -> dict:
     now = s0 if now is None else now
     down = 3 if down is None else down
     multi = kind == "multi"
-    out: dict = dict(target=target, now=now, down=down, multi=multi, chased=kept(career, ("insights_chased", (sec,)), lambda: IK.chased(career, ids, sec, multi)))
+    out: dict = dict(target=target, now=now, down=down, multi=multi, chased=kept(career, ("insights_chased", (sec,), sec, multi), lambda: IK.chased(career, ids, sec, multi)))
     if now >= target:
         out["won"] = "That's the target reached: the chase is won."
         return out
@@ -639,7 +640,7 @@ def _innings(career, ticked) -> dict:
              + (f" ({signed_pct((lv - first) / first * 100)})." if first else ".")),
             "Shows how much harder batting gets as the pitch wears, which tells you how big a fourth-innings target "
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
-    out["chased"] = kept(career, ("insights_chased", tuple(ticked)), lambda: IK.chased(career, ids, where, True))
+    out["chased"] = kept(career, ("insights_chased", tuple(ticked), where, True), lambda: IK.chased(career, ids, where, True))
     fl = WP.first_innings_lead(career, ids)
     if fl.matches.sum() == 0:
         out["lead_none"] = "No finished games yet."

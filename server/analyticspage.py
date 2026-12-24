@@ -22,7 +22,7 @@ from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
-from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table
+from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
 from ccstats.stats import signed_pct
 from ccstats.stats import num
 
@@ -44,8 +44,8 @@ def analytics_page(career, q: dict, mine: list[str]) -> dict:
     season = season if season in seasons else ""
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, section="|".join(ticked), ticked=ticked,
                 seasons=seasons, season=season, where=_where(career, ticked, season))
-    team = str(q.get("team", ""))
-    key = ("analytics", tab, tuple(ticked), season) + ((team, tuple(mine)) if tab in (TABS[0], TABS[4], TABS[5], TABS[8]) else ())
+    team, mine = str(q.get("team", "")) if tab in (TABS[0], TABS[4], TABS[5], TABS[8]) else "", yours(career, ticked, mine)
+    key = ("analytics", tab, tuple(ticked), season, team, tuple(mine))
     body = kept(career, key, lambda: _tab(career, tab, ticked, season, team, mine))
     return SG.clean({**head, **body})
 

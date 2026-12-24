@@ -99,11 +99,39 @@ def _name(home: Path) -> str:
     return max(CareerStore(home).names(), key=lambda n: len(CareerStore(home).load(n)[0].matches))
 
 
+def plain(x):
+    """An answer as lists, words and numbers only, a table with every one of its rows, a set in order: written out, the same answer is always the same text."""
+    import numpy as np
+    import pandas as pd
+    if isinstance(x, dict):
+        return {str(k): plain(v) for k, v in x.items()}
+    if isinstance(x, pd.DataFrame):
+        return dict(columns=[str(c) for c in x.columns], index=plain(list(x.index)), rows={str(c): plain(x.iloc[:, i].tolist()) for i, c in enumerate(x.columns)}, attrs=plain(x.attrs))
+    if isinstance(x, pd.Series):
+        return dict(index=plain(list(x.index)), values=plain(x.tolist()))
+    if isinstance(x, (set, frozenset)):
+        return sorted(map(str, x))
+    if isinstance(x, (list, tuple)):
+        return [plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return plain(x.tolist())
+    if isinstance(x, np.generic):
+        return x.item()
+    return x if isinstance(x, (str, int, float, bool, type(None))) else str(x)
+
+
+# (the pages themselves, each of which both must hold: the rest are sums on the way, which a program that carries pages over has no need of)
+PAGES = ("player", "myteam", "inbox", "scouting", "match", "stories", "analytics", "competition", "records", "records_ahead", "records_team", "records_timeline", "records_stretches", "statbystat",
+         "rank_players", "rank_history", "rank_teams", "rank_great_race", "rank_totals", "hall_ind", "hall_pom", "hall_duos", "hall_ar", "team_tab", "preview_tab", "preview_head", "planner",
+         "planner_lab", "tvt", "rivalries", "rivalry", "got ready")
+
+
 def compare(grown, file: Path, label: str, differs) -> Counter:
     """Every answer of the grown program beside the fresh one's."""
     from ccstats import keep as KEEP
     from server import cache as CA
-    from server.quickcheck import first_difference, same_text
+    from server.quickcheck import first_difference
+    same_text = lambda x: json.dumps(plain(x), sort_keys=True)   # noqa: E731
     got = CA._read(file)
     assert got is not None and got["stamp"] == CA._stamp(grown), "not the same career"
     theirs, box, n = got["values"], grown._kept, Counter()
@@ -124,6 +152,10 @@ def compare(grown, file: Path, label: str, differs) -> Counter:
         n["not the same"] += 1
         carried = "carried over" if k in set(box["carried"]) else "worked out again"
         print(f"{label} · {str(k)[:300]} · {carried} · {first_difference(a, b)[:700].replace('(quick)', '(grown)').replace('(full redo)', '(from nothing)')}", file=differs, flush=True)
+    # a page the fresh one has ready and the grown one hasn't: it would be worked out only when it's opened
+    for k in (k for k in theirs if k[0] in PAGES and k not in box["values"]):
+        n["not ready"] += 1
+        print(f"{label} · {str(k)[:300]} · not ready in the grown program", file=differs, flush=True)
     n["only in the fresh one"] = sum(k[0] != "got ready" and k not in box["values"] for k in theirs)
     n["carried over"] = len(box["carried"]) + len(box.get("pages_carried", []))
     n["kept sums"] = len(list((KEEP.DIR / "parts").glob("*.pickle"))) if KEEP.DIR else 0
