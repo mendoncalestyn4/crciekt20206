@@ -11,7 +11,7 @@ from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import worth as WO
-from ccstats.stats import Scope, counted, signed_num
+from ccstats.stats import Scope, counted, enough, signed_num
 
 from . import round9 as R9
 from . import styleguide as SG
@@ -167,7 +167,7 @@ def _bowling(career, ids, team, section, picked) -> dict:
         # (for every season together: those still playing first, whoever has stopped greyed out under them; it's the next game that's planned)
         now = set(bp.player) if picked else SP.playing(career, section, team)
         rows = list(bp[bp.player.isin(now)].itertuples()) + list(bp[~bp.player.isin(now)].itertuples())
-        t = table(["Bowler", "Inns", "Wkts", "Top 3", "4-7", "8-11", "Avg" if by_avg else "Econ", "SR", "Use as"],
+        t = table(["Bowler", "Inns", "Wkts", "Top 3", "4–7", "8–11", "Avg" if by_avg else "Econ", "SR", "Use as"],
                   [[r.player, int(r.innings), int(r.wickets), int(r.top), int(r.middle), int(r.tail),
                     fmt(r.economy, 2) if not by_avg else fmt(r.economy / 6 * r.strike_rate, 1) if r.wickets else "–",
                     fmt(r.strike_rate, 1), r.tags] for r in rows], num={1, 2, 3, 4, 5, 6, 7},
@@ -227,6 +227,8 @@ def _pairs(career, ids, team, section, picked) -> dict:
         wp = PL.bowling_pairs(career, ids, team)
         if wp.empty:
             return dict(none="No pairs yet.")
+        least = enough(wp.innings)            # (three innings together don't put a pair on top)
+        wp = wp[wp.innings >= least]
         return table(["Pair", "Inns", "Wkts", "Wkts/inns", "Econ"],
                      [[r.pair, int(r.innings), int(r.wickets), f"{r.per_innings:.1f}", fmt(r.economy, 2)] for r in wp.head(15).itertuples()],
                      num={1, 2, 3, 4}, parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.innings))

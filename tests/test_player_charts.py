@@ -54,11 +54,11 @@ def test_the_usual_is_the_same_place_in_the_same_competition(two):
     for r, got in zip(mine.itertuples(), u):
         x = al[(al.section == r.section) & (al.position == 4)]
         assert got == pytest.approx(x.runs.sum() / x.o.sum())
-    # too few in that place: the whole competition's stands in
+    # too few in that place: with the places next to it, as many as it takes; not enough in the whole competition: nobody's
     u = BL.usual(every, mine, "runs", "o", 10 ** 6)
     assert np.isnan(u).all()
     u = BL.usual(every, mine, "runs", "o", int(al[(al.section == "Tests") & (al.position == 4)].o.sum()) + 1)
-    x = al[al.section == "Tests"]
+    x = al[(al.section == "Tests") & al.position.between(3, 5)]
     assert u[list(mine.section).index("Tests")] == pytest.approx(x.runs.sum() / x.o.sum())
 
 
@@ -93,9 +93,9 @@ def test_the_ground_and_the_ways_out(two):
                 # (the shares in its sentences are the ones on the ground: 46.502% was 46% on it and 47% in the line under it; 24 December)
                 part = {"fours": "four", "sixes": "six", "running": "run"}[g["best"].split(":")[0]]
                 assert g["best"].endswith(f"({g['whole'][part]}%)")
-                own = re.match(r"(?:More|Less) (in fours|in sixes|run) than usual: (\d+)% of their runs", g["tell"])
+                own = re.match(r"(?:More|Less) (in fours|in sixes|run between the wickets) than usual: (\d+)% of their runs", g["tell"])
                 if own:
-                    assert int(own[2]) == g["whole"][{"in fours": "four", "in sixes": "six", "run": "run"}[own[1]]]
+                    assert int(own[2]) == g["whole"][{"in fours": "four", "in sixes": "six", "run between the wickets": "run"}[own[1]]]
                 else:
                     assert re.findall(r"(\d+)%", g["tell"]) == [str(g["whole"][k]) for k in ("four", "six", "run")]
             w = PLK.ways(two, secs, p, None)

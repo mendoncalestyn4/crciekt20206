@@ -313,7 +313,7 @@ export type StoryLookT = { rows: { season: string; matches: number; won: number;
   five?: { tell: string; cards: { id: string; value: number; times: number | null; opp: string; section: string; date: string; did: string; outcome: "W" | "L" | "D"; result: string }[] } & Lines };
 /** Every opponent on its shelf (29A) by `ratio`, their average against it over their usual one. */
 export type AgainstT = { rows: { team: string; innings: number; runs: number; outs: number; average: number | null; own: number; ratio: number | null; hundreds: number; fifties: number;
-    high: number; shelf: number | null }[]; shelves: { name: string; says: string }[]; own: number; few: number; single: boolean; tell: string } & Lines;
+    high: number; shelf: number | null }[]; shelves: { name: string; says: string }[]; own: number | null; few: number; single: boolean; tell: string } & Lines;
 /** The bowler's plan (23D): three stages of an innings, and the way that works on them more than on others. */
 export type PlanT = { cards: { name: string; span: string; reached: number; out: number; past: number | null; past_usual: number | null;
     way: { way: string; n: number; share: number; usual: number; real: boolean } | null }[]; tell: string } & Lines;

@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, a_an, bars_for, series_winners, win_pct
+from .stats import KIND, a_an, average, bars_for, series_winners, win_pct
 
 GAME_COLUMNS = ["match_id", "date", "section", "event", "season", "format", "kind", "knockout", "stage", "series_id",
                 "team", "opponent", "venue", "outcome", "batted_first", "first_score", "target", "own_first",
@@ -512,7 +512,7 @@ def innings_by_number(career, ids) -> pd.DataFrame:
         x = inn[inn.innings_no == no]
         if x.empty:
             continue
-        rows.append(dict(innings=no, innings_played=len(x), runs_per_wicket=x.runs.sum() / max(x.wickets.sum(), 1),
+        rows.append(dict(innings=no, innings_played=len(x), runs_per_wicket=average(x.runs.sum(), x.wickets.sum()),
                          average_total=x.runs.mean(), run_rate=x.runs.sum() / max(x.balls.sum(), 1) * 6,
                          all_out_pct=x.all_out.mean() * 100))
     return pd.DataFrame(rows, columns=["innings", "innings_played", "runs_per_wicket", "average_total", "run_rate",

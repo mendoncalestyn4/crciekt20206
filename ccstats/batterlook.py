@@ -27,7 +27,7 @@ BIG = {"multi": 100, "one": 100, "t20": 50}                            # a seaso
 WAYS = ("caught", "bowled", "lbw", "run out", "stumped")
 ORDER_TOP = 7                  # where nobody has batted often enough in a place, the usual of the first seven stands in
 FEW = 10                       # fewer innings than this: shown, but pale
-PLACE = [["section", "position"], ["section"]]                          # the usual batter in the same place in the order, else anywhere in it
+PLACE = [["section", "position"], ["section"]]                          # the usual batter in the same place in the order (with its nearest places where few have batted), else anywhere in it
 SEASON_PLACE = [["section", "season", "position"], *PLACE]              # that season, else ever
 
 
@@ -87,8 +87,16 @@ class Every:
             else:
                 g = self.sums[i]
                 n = g[den]
-                r = ((g[num] if num in g else n * 0) / n.where(n > 0)).where(n >= least).astype(float)
-                got = dict(zip(r.index.tolist(), r.tolist()))
+                top = g[num] if num in g else n * 0
+                got = dict(zip(g.index.tolist(), (top / n.where(n > 0)).where(n >= least).astype(float).tolist()))
+                if self.keys[i][-1] == "position" and "position" not in sum(self.keys[i + 1: i + 2], []):       # (a place few have batted at: with the places nearest to it, as many as it takes)
+                    all_ = {k: (float(a), float(b)) for k, a, b in zip(g.index.tolist(), top.tolist(), n.tolist())}
+                    for *rest, at in [k for k, v in got.items() if v != v]:
+                        for far in range(1, 12):
+                            some = [all_[(*rest, x)] for x in range(int(at) - far, int(at) + far + 1) if (*rest, x) in all_]
+                            if (b := sum(y for _, y in some)) >= least and b > 0:
+                                got[(*rest, at)] = sum(x for x, _ in some) / b
+                                break
             self.rates[(i, num, den, least)] = got
         return got
 
@@ -387,7 +395,8 @@ SHELVES = ((1.25, "Favourites"), (1.0, "Enjoys them"), (0.87, "As usual"), (0.0,
 
 def shelf(ratio: float | None) -> int | None:
     """Which shelf a side sits on by their average against it over their usual one: 0 favourites (a quarter better or more), 1 enjoys
-    them, 2 as usual, 3 nightmares (13% worse or more). None: never out against them."""
+    them, 2 as usual, 3 nightmares (13% worse or more). None: never out against them. (Exactly their usual is as usual: somebody who has only ever played one side.)"""
     if ratio is None:
         return None
-    return next(i for i, (lo, _) in enumerate(SHELVES) if ratio >= lo)
+    r = round(ratio, 9)
+    return 2 if r == 1 else next(i for i, (lo, _) in enumerate(SHELVES) if r >= lo)

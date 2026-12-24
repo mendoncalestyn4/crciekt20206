@@ -186,7 +186,7 @@ export function matchUpsNote(b: Batting): ReactNode {
 export function againstNote(b: Batting): ReactNode {
   const a = b.against;
   return <>
-    <P>Every side they've batted against, on a shelf by their average against it over their usual one here ({f1(a.own)}{a.single ? "" : ", each competition against its own"}): favourites, a quarter better or more; enjoys them, better than usual; as usual, down to 13% worse;
+    <P>Every side they've batted against, on a shelf by their average against it over their usual one here ({a.own == null ? "never out yet" : f1(a.own)}{a.single ? "" : ", each competition against its own"}): favourites, a quarter better or more; enjoys them, better than usual; as usual, down to 13% worse;
       nightmares, worse than that. A pale card is fewer than {a.few} innings. Point at one for the best score and the fifties.</P>
     {a.luck ? <P>{LUCK}</P> : null}
   </>;

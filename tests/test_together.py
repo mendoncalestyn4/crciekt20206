@@ -156,10 +156,11 @@ def test_a_figure_is_set_beside_the_same_mix_of_competitions(two):
         for s in {xs[k][0] for k in after}:
             n, there = sum(xs[k][0] == s for k in after), [x for x in xs if x[0] == s]
             runs += n * sum(x[1] for x in there) / len(there)
-            outs += n * max(sum(x[2] for x in there), 1) / len(there)
+            outs += n * sum(x[2] for x in there) / len(there)
         g = got.loc[p]
         assert g.hundreds == sum(x[1] >= 100 for x in xs)
-        assert near(g.next_avg, sum(xs[k][1] for k in after) / max(sum(xs[k][2] for k in after), 1)) and near(g.average, runs / outs), p
+        out_then = sum(xs[k][2] for k in after)                  # (never out in them: no average)
+        assert (near(g.next_avg, sum(xs[k][1] for k in after) / out_then) if out_then else np.isnan(g.next_avg)) and near(g.average, runs / outs), p
         seen += len({x[0] for x in xs}) > 1
     assert seen > 3
     # clutch: the pressure games of each format on its own, then the rest of the player's innings in the same formats
@@ -174,12 +175,13 @@ def test_a_figure_is_set_beside_the_same_mix_of_competitions(two):
         off = [x for x in by[r.player] if not (x[3] in big or (x[3], x[4]) in fourth)]
         both = {x[0] for x in on} & {x[0] for x in off}
         on, off = [x for x in on if x[0] in both], [x for x in off if x[0] in both]
-        assert r.clutch_innings == len(on) and near(r.clutch_avg, sum(x[1] for x in on) / max(sum(x[2] for x in on), 1))
+        out_then = sum(x[2] for x in on)
+        assert (r.clutch_innings, r.other_innings) == (len(on), len(off)) and (near(r.clutch_avg, sum(x[1] for x in on) / out_then) if out_then else np.isnan(r.clutch_avg))
         u = v = 0.0
         for s in both:
             n, there = sum(x[0] == s for x in on), [x for x in off if x[0] == s]
             u += n * sum(x[1] for x in there) / len(there)
-            v += n * max(sum(x[2] for x in there), 1) / len(there)
+            v += n * sum(x[2] for x in there) / len(there)
         assert near(r.other_avg, u / v), r.player
 
 

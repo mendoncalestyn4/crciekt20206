@@ -74,14 +74,23 @@ def test_sides_as_good_as_each_other_read_level_whatever_mix_they_play():
     assert not body["discipline"]["share"] and {r["extras"] for r in body["discipline"]["rows"]} == {40.0}          # (two innings of 20 a match)
 
 
-def test_your_side_is_always_among_the_twelve(two):
-    m = two.matches[two.matches.section == "T20Is"]
-    worst = E.discipline(two, list(m.match_id)).team.iloc[-1]
-    if m.home.nunique() < 13:
-        pytest.skip("fewer than thirteen sides")
-    d = TPG.page(two, "T20Is", "", worst, "", "Overview")
-    rows = d["body"]["discipline"]["rows"]
-    assert len(rows) == 12 and rows[-1]["team"] == worst and rows[-1]["place"] > 12
+def test_your_side_is_always_among_the_twelve():
+    """Fourteen sides, the last of them the one that gives most away: its own page's list of twelve has it, with its place."""
+    b, sides, n = Book(), [f"Side {k:02d}" for k in range(1, 15)], 0
+    for gap in (1, 3, 5):
+        for k, x in enumerate(sides):
+            y, n = sides[(k + gap) % 14], n + 1
+            mid = f"d{n:02d}"
+            b.match(mid, f"2030-{1 + n // 28:02d}-{1 + n % 28:02d}", x, y, section="T20 Blast", fmt="T20", winner=x)
+            for no, (t, o) in enumerate(((x, y), (y, x)), start=1):
+                b.inns(mid, no, t, o, [(f"{t} {q}", 12, 11, q < 7) for q in range(1, 12)], extras=int(o[-2:]))
+                b.bowl(mid, no, o, t, [(f"{o} {q}", 24, 28, 1) for q in range(7, 12)])
+    c = b.career()
+    c.innings["extras"] = c.innings["wides"] = c.innings.opposition.str[-2:].astype(int)
+    table = E.discipline(c, list(c.matches.match_id))
+    assert len(table) == 14 and table.team.iloc[-1] == "Side 14"
+    rows = TPG.page(c, "T20 Blast", "", "Side 14", "", "Overview")["body"]["discipline"]["rows"]
+    assert len(rows) == 12 and rows[-1]["team"] == "Side 14" and rows[-1]["place"] == 14, rows
 
 
 # --------------------------------------------------------------------------- 6 · no stand of nobody
@@ -376,3 +385,117 @@ def test_a_level_series_is_said_for_the_side_at_home():
     assert (level["series"], round(level["won"], 1), round(level["lost"], 1)) == (7, round(500 / 7, 1), round(200 / 7, 1))
     said = " ".join(IP._momentum(c, ["ODIs"], [])["tiles"][0]["lines"])
     assert "Level at 1–1 in a 3-match series, the home side won 71% of 7 series and lost 29%." in said and "named first" not in str(IP._momentum(c, ["ODIs"], []))
+
+
+# --------------------------------------------------------------------------- 29 · a batter never out "averaged" the runs themselves
+def _never_out():
+    """A bats for a side in five games and is never out; the others are always out."""
+    b = Book()
+    for k in range(8):
+        mid = f"n{k}"
+        b.match(mid, f"2030-01-{k + 1:02d}", "A", "B", section="ODIs", fmt="ODI", winner="A" if k % 2 else "B")
+        for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+            b.inns(mid, no, t, o, [(f"{t}{x}", 20 + x, 30, not (t == "A" and x == 1)) for x in range(1, 12)])
+            b.bowl(mid, no, o, t, [(f"{o}{x}", 60, 50, 1 if x > 9 else 0) for x in range(7, 12)])
+    return b.career()
+
+
+def test_somebody_never_out_has_no_average_anywhere():
+    from ccstats import players as PL
+    from ccstats import seasonal as SN
+    from ccstats import stats as ST
+    from ccstats import together as TG
+    from server import playerlook as LOOK
+    c = _never_out()
+    ids = tuple(c.matches.match_id)
+    none = lambda v: v != v                                      # noqa: E731
+    assert none(ST.average(74, 0)) and ST.average(74, 2) == 37.0
+    bat, _ = SN.picks_against(c, ids, "A", "B")
+    r = bat.set_index("player").loc["A1"]
+    assert none(r.avg_vs) and none(r.avg) and r.runs_vs == 21 * 8
+    assert bat.set_index("player").loc["A2"].avg_vs == 22.0
+    for guide in (PL.form_guide(c, ids)[0], TG.form_guide(c, ids)[0]):
+        assert none(guide.set_index("player").loc["A1"].recent_avg) and guide.set_index("player").loc["A2"].recent_avg == 22.0
+    form = PP._form([21] * 8, [0] * 8)
+    assert form["overall"] is None and form["rolling"] == [None] * 8 and PP._form([21] * 8, [1] * 8)["overall"] == 21.0
+    shelf = LOOK.against(c, ["ODIs"], "A1", ids)
+    assert shelf["own"] is None and "21" not in shelf["is_"] and all(s["says"] for s in shelf["shelves"])
+
+
+# --------------------------------------------------------------------------- 30 · "averages 121.5 in big games, 12.6 otherwise: +864%", over three innings
+def test_a_list_asks_for_enough_innings_by_the_careers_own_numbers():
+    from ccstats.stats import enough
+    assert enough([]) == 3 and enough([3, 3, 4]) == 3 and enough([40] * 30) == 12 and enough([9] * 15 + [3] * 200) == 9 and enough([50, 40, 8]) == 8
+
+
+def test_a_big_gap_is_said_so_a_reader_can_picture_it():
+    from ccstats.stats import beside_usual
+    assert beside_usual(45.2, 34.5, "their 34.5") == "+31% on their 34.5" and beside_usual(20.0, 40.0) == "−50%"
+    assert beside_usual(294.0, 45.5, "their 45.5") == "6.5 times their 45.5" and beside_usual(81.0, 14.7) == "5.5 times as many"
+
+
+def test_a_best_and_a_worst_have_innings_behind_them():
+    """"Best drawn: 294.0 (+546% on their 45.5 overall)", from two innings (463 lines on a third of the owner's players)."""
+    t = pd.DataFrame(dict(s=["Won", "Lost", "Drawn"], innings=[40, 31, 2], average=[52.0, 38.8, 294.0]))
+    assert PP.split_shows(t, "s", "average", 45.5, "innings") == "Best won: 52.0 in 40 innings (+14% on their 45.5 overall); worst lost: 38.8 in 31 (−15%)."
+    assert PP.split_best(t, "s", "average").startswith("Won") and PP.split_top(t, "s", "average") == "Won"
+    small = t.assign(innings=[3, 2, 1])                          # (hardly anything yet: the ones with two or more)
+    assert PP.split_top(small, "s", "average") == "Won" and "294" not in PP.split_shows(small, "s", "average", 45.5, "innings")
+
+
+def test_a_pick_is_more_than_luck_on_both_pages(two):
+    from ccstats import realluck as RL
+    from server import round9 as R9
+    m = two.matches[two.matches.section == "Indian Premier League"]
+    ids, seen = list(m.match_id), 0
+    for team in sorted(set(m.home))[:3]:
+        for opp in sorted(set(m.home) - {team})[:4]:
+            for d, n in zip(R9.picks(two, ids, team, opp), ("inns_vs", "spells_vs")):
+                for r in d.itertuples():
+                    seen += 1
+                    assert (r.mark != "") == (r.luck is not None and r.luck["state"] == RL.REAL) and (r.mark == "" or getattr(r, n) >= 5)
+                    assert r.verdict.startswith("Pick") == (r.mark == "pick") and r.verdict.startswith("Think") == (r.mark == "think"), r
+    assert seen > 50
+
+
+def test_nobody_leads_a_list_on_a_handful_of_innings(two):
+    """Every list of players set against themselves (Player stories): whoever is on it has as many innings each way as the list says, and it's never the three it was."""
+    from server import storiespage as SP
+    m, seen = two.matches, 0
+    ids = tuple(m[m.section == "T20Is"].match_id)
+    hi = lambda teams: [False] * len(teams)                      # noqa: E731
+    for page, count in ((SP._pattern(two, ids, "starters", hi, ["T20Is"]), 2), (SP._pattern(two, ids, "bounce", hi, ["T20Is"]), 2), (SP._clutch(two, ids, hi, ["T20Is"]), 2),
+                        (dict(enumerate(x["table"] for x in SP._fire(two, ids, hi, ["T20Is"])["parts"] if "table" in x)), 2)):
+        for t in page.values():
+            if isinstance(t, dict) and t.get("rows"):
+                least = int(re.search(r"(\d+) (?:times|innings|matches)", t["note"][t["note"].rfind(".", 0, -1) + 1:] or t["note"])[1])
+                assert min(r[count] for r in t["rows"]) >= least >= 3, (t["cols"], least)
+                seen += least > 3
+    assert seen >= 3
+
+
+# --------------------------------------------------------------------------- 31 · a new competition's number eleven was set beside the average batter of all places
+def test_a_place_few_have_batted_at_goes_with_its_neighbours():
+    import numpy as np
+    from ccstats.stats import _SLOTS, UsualBatter, places_together
+    outs = np.zeros(_SLOTS)
+    outs[1:12] = [30, 25, 40, 19, 3, 22, 21, 20, 8, 7, 4]
+    at = places_together(outs).tolist()
+    assert at[1:4] == [1, 2, 3] and at[4] == at[5] == 4 and at[6:9] == [6, 7, 8] and at[9] == at[10] == at[11] == at[8]      # (19 and 3 together; 8, 7 and 4 aren't 20 between them: with the one before)
+    assert set(places_together(np.array([0.0, 5, 4, 3] + [0] * 9))[1:].tolist()) == {1}                                          # (hardly anybody out yet: all together)
+    # openers who make 40 and a tail that makes 4, twelve times out at each place: nobody's marked up or down for where they bat
+    pos = np.repeat(np.arange(1, 12), 12)
+    runs = np.where(pos <= 3, 40, np.where(pos <= 7, 22, 4))
+    got = UsualBatter("multi", pos, runs, runs * 2, np.ones(len(pos))).added(pos - 1, 11, pos, runs, runs * 2, np.ones(len(pos)))
+    assert abs(got.sum()) < 1e-6 and abs(got[10]) < 12 * 4 and abs(got[0]) < 1e-6, got
+    whole = 12 * (4 - runs.mean())
+    assert got[10] > whole / 2                                   # (against everybody at once: 12 × 16 runs short)
+
+
+def test_the_usual_batter_of_a_thin_place_is_its_neighbours():
+    from ccstats import batterlook as BL
+    d = pd.DataFrame(dict(section="ODIs", position=[1] * 30 + [2] * 30 + [9] * 5 + [10] * 6 + [11] * 4, runs=[50] * 60 + [10] * 5 + [6] * 6 + [2] * 4, o=1))
+    e = BL.Every(BL.PLACE, [d.groupby(k)[["runs", "o"]].sum() for k in BL.PLACE])
+    mine = pd.DataFrame(dict(section="ODIs", position=[1, 11, 10]))
+    top, last, ten = BL.usual(e, mine, "runs", "o", 10).tolist()
+    assert top == 50.0 and last == pytest.approx((36 + 8) / 10) and ten == pytest.approx((50 + 36 + 8) / 15)

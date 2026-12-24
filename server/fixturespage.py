@@ -29,6 +29,7 @@ from ccstats import ahead as AH
 from ccstats import winprob as WP
 from ccstats.competitions import ordered as in_order
 
+from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
@@ -499,9 +500,8 @@ def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
             watch.append(dict(team=side, matches=pw["matches"], bat=[[p, int(v)] for p, v in pw["bat"].items()],
                               bowl=[[p, int(v)] for p, v in pw["bowl"].items()]))
         ids_ = FX.format_ids(career, team, s["format"])
-        pb, pw_ = SN.picks_against(career, ids_, team, s["opponent"])
-        good = list(dict.fromkeys(list(pb[pb.verdict.str.startswith("Pick")].player) + list(pw_[pw_.verdict.str.startswith("Pick")].player)))
-        doubt = list(dict.fromkeys(list(pb[pb.verdict.str.startswith("Think")].player) + list(pw_[pw_.verdict.str.startswith("Think")].player)))
+        pb, pw_ = R9.picks(career, ids_, team, s["opponent"])
+        good, doubt = (list(dict.fromkeys([*pb[pb["mark"] == k].player, *pw_[pw_["mark"] == k].player])) for k in ("pick", "think"))
         out["coming"].append(dict(
             series=s["series"], opponent=s["opponent"], format=s["format"], odds=_odds(o), scorelines=_scorelines(o),
             form={team: fh["form"][team], s["opponent"]: fh["form"][s["opponent"]]},

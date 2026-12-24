@@ -159,7 +159,7 @@ def about(look, got):
     if b.get("depth"):
         tot = sum(i.runs for i in mine)
         for r in b["depth"]["rows"]:
-            lo, hi = map(int, re.search(r"\((\d+)-(\d+)\)", r["label"]).groups())
+            lo, hi = map(int, re.search(r"\((\d+)[-–](\d+)\)", r["label"]).groups())
             x = sum(i.runs for i in mine if lo <= i.pos <= hi)
             look.eq(r["label"], r["runs"], x)
             look.eq(r["label"] + " share", r["value"], per(x, tot, 100), by=0.051)

@@ -215,9 +215,9 @@ def test_two_innings_in_a_spot_never_beat_two_hundred_in_another():
     and 5. Spots with 5 innings or more decide; a player with none that long keeps the short ones."""
     import pandas as pd
     from ccstats.players import suggested_order, _settled_spots
-    d = pd.DataFrame(dict(player=["Gates", "Gates", "Pope", "New"], group=["Openers (1-2)", "4 and 5", "Openers (1-2)", "No. 3"],
+    d = pd.DataFrame(dict(player=["Gates", "Gates", "Pope", "New"], group=["Openers (1–2)", "4 and 5", "Openers (1–2)", "No. 3"],
                           innings=[2, 234, 40, 3], vs_avg=[107.9, 7.3, 5.0, 12.0]))
     assert set(map(tuple, _settled_spots(d)[["player", "group"]].values)) == {
-        ("Gates", "4 and 5"), ("Pope", "Openers (1-2)"), ("New", "No. 3")}
+        ("Gates", "4 and 5"), ("Pope", "Openers (1–2)"), ("New", "No. 3")}
     order = suggested_order(d)
     assert order[order.player == "Gates"].group.iloc[0] == "4 and 5"

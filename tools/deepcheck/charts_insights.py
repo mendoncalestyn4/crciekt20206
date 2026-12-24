@@ -231,7 +231,7 @@ def each_innings(look, got):
             look.eq(f"chasing {r['band']}", (r["won"], r["other"], r["lost"], r["played"]), (q["won"], q["other"], q["lost"], sum(q.values())))
         look.eq("every chase", sum(r["played"] for r in ch["rows"]), sum(sum(q.values()) for q in c.values()))
         w, n = sum(q["won"] for q in c.values()), sum(sum(q.values()) for q in c.values())
-        look.eq("all the chases", ch["best"].replace(",", ""), f"{w} of {n} chases ({w / n * 100:.0f}%)")
+        look.eq("all the chases", ch["best"].replace(",", ""), f"{w} of {n} chase{'' if n == 1 else 's'} ({w / n * 100:.0f}%)")
     ld = got.get("lead")
     if ld and ms[0].kind == "multi":
         c = defaultdict(Counter)
@@ -344,16 +344,16 @@ def one_of(look, got, tab, path="/api/analytics"):
 
 @check("fair averages, boom or bust, form", "pages", "/api/analytics")
 def singles(look, got):
-    from charts_stories import NUM, rows
+    from charts_stories import NUM, rows, there
     from charts_story import job_table
     t = look.t
     if sec := one_of(look, got, "Fair averages"):
         bat, bowl = book(t, sec, "Batting"), book(t, sec, "Bowling")
-        for r in rows(got["bat"]):
+        for r in rows(there(look, got, "bat")):
             q = bat[r["Player"]]
             look.eq(f"{r['Player']} innings", r["Inns"], q.n)
             look.text(f"{r['Player']} average", r["Avg"], per(q.runs, q.outs), 2)
-        for r in rows(got["bowl"]):
+        for r in rows(there(look, got, "bowl")):
             q = bowl[r["Player"]]
             look.eq(f"{r['Player']} spells", r["Inns"], q.n)
             look.text(f"{r['Player']} bowling average", r["Avg"], per(q.runs, q.wkts), 2)
@@ -362,7 +362,9 @@ def singles(look, got):
         for i in innings(t)[0][sec]:
             by[i.p].append(i)
             kind = i.kind
-        b = got["boom"]
+        b = there(look, got, "boom")
+        if not b:
+            return
         big = int(b["y_label"].split("+")[0].split()[-1])
         look.eq("the marks", big in {"t20": (30,), "one": (50,), "multi": (50, 100)}[kind] and "under 10" in b["x_label"], True)
         job, xs, ys = job_table(t, sec), [], []
@@ -375,11 +377,11 @@ def singles(look, got):
             xs.append(p["x"])
             ys.append(p["y"])
         mid = lambda v: (sorted(v)[(len(v) - 1) // 2] + sorted(v)[len(v) // 2]) / 2      # noqa: E731
-        look.eq("the middle batter", (round(b["x_ref"], 1), round(b["y_ref"], 1)), (round(mid(xs), 1), round(mid(ys), 1)))
+        look.eq("the middle batter", (abs(b["x_ref"] - mid(xs)) <= 0.051, abs(b["y_ref"] - mid(ys)) <= 0.051), (True, True))
         want = {p for p, v in by.items() if len(v) >= 8 and job.get(p) in ("bat", "both")}
         look.eq("everybody with 8 innings", len(b["points"]), len(want))
     if sec := one_of(look, got, "Is the form real?"):
-        for r in rows(got["form"]):
+        for r in rows(there(look, got, "form")):
             v = [i.runs for i in innings(t)[1][r["Player"]] if i.section == sec]
             look.eq(f"{r['Player']} innings", r["Inns"], len(v))
             look.text(f"{r['Player']} last 8", r["Last 8 (runs per inns)"], sum(v[-8:]) / 8, 1)
@@ -398,7 +400,7 @@ def singles(look, got):
 
 @check("luck and the match-winners", "pages", "/api/analytics")
 def lucky(look, got):
-    from charts_stories import rows
+    from charts_stories import rows, there
     from charts_story import FIFTY, HAUL, points, sides, team_in
     from truth import award
     t = look.t
@@ -445,7 +447,7 @@ def rest(look, got):
 
     from charts_close import rated
     from charts_myteam import this_year
-    from charts_stories import NUM, rows
+    from charts_stories import NUM, rows, there
     from charts_players import innings as every_innings
     from charts_players import spells
     from truth import BEFORE

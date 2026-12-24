@@ -18,7 +18,7 @@ import pandas as pd
 
 from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import realluck as RL
-from .stats import KIND, counted, often, series_winners
+from .stats import KIND, average, counted, often, series_winners
 
 VENUES = ("home", "away", "neutral")
 FLIP = {"home": "away", "away": "home", "neutral": "neutral"}
@@ -292,7 +292,7 @@ def batters(career, ids, team: str, players: list[str] | None = None) -> pd.Data
         rows.append(dict(player=p, innings=n, runs=runs, outs=outs, balls=balls, average=runs / outs if outs else np.nan,
                          sr=runs / balls * 100 if balls else np.nan, usual_avg=u_avg, usual_sr=u_sr, rating=float(rating),
                          pos=float(g.position.median()), last=" ".join(f"{int(r)}{'' if o else '*'}" for r, o in zip(last.runs, last.out)),
-                         last_avg=last.runs.sum() / max(int(last.out.sum()), 1),
+                         last_avg=average(last.runs.sum(), last.out.sum()),
                          how=top_how.index[0] if len(top_how) else "", how_pct=float(top_how.iloc[0] / top_how.sum() * 100) if len(top_how) else None))
     return pd.DataFrame(rows, columns=BAT_COLS)
 
@@ -325,7 +325,7 @@ def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.Data
         rows.append(dict(player=p, spells=len(g), wickets=wk, runs=runs, balls=balls,
                          average=runs / wk if wk else np.nan, economy=runs / balls * 6, strike_rate=balls / wk if wk else np.nan,
                          rating=float(rating), new_ball=float((g.order <= 2).mean() * 100),
-                         wpi=wk / len(g), last=" ".join(f"{int(a)}-{int(b)}" for a, b in zip(last.wickets, last.runs)),
+                         wpi=wk / len(g), last=" ".join(f"{int(a)}/{int(b)}" for a, b in zip(last.wickets, last.runs)),
                          last_wpi=float(last.wickets.mean())))
     return pd.DataFrame(rows, columns=BOWL_COLS)
 

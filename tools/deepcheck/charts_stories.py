@@ -7,11 +7,18 @@ from collections import Counter, defaultdict
 
 from charts import check, per
 from charts_close import rated
-from charts_players import ave, innings, quarter, spells
+from charts_players import ave, innings, quarter, said_ave, spells
 from charts_story import FIFTY, GOALS, HAUL, deciders, job_table, points, sides, team_in
 from truth import award
 
 NUM = lambda v: None if str(v) in ("–", "") else float(str(v).replace(",", "").replace("−", "-").replace("+", "").rstrip("%*"))      # noqa: E731
+
+
+def there(look, got: dict, key: str):
+    """This part of an answer; when it isn't in it, the page has to say why ("Batters need 6+ innings.")."""
+    if got.get(key) is None:
+        look.eq(f"{key}: why there's nothing yet", any(isinstance(v, str) and v for k, v in got.items() if "none" in k or k in ("empty", "missing")), True)
+    return got.get(key)
 
 
 def rows(tb) -> list[dict]:
@@ -46,12 +53,12 @@ def a2(look, what, v, want, dec=1):
 def small(look, got):
     t = look.t
     if sec := story(look, got, "Form guide"):
-        for r in rows(got["bat"]):
+        for r in rows(there(look, got, "bat")):
             g = mine(t, r["Player"], sec)
             look.eq(f"{r['Player']} last five", r["Last 5"], " ".join(f"{i.runs}{'' if i.out else '*'}" for i in g[-5:]))
-            a2(look, f"{r['Player']} average of them", r["Avg last 5"], sum(i.runs for i in g[-5:]) / max(sum(i.out for i in g[-5:]), 1))
-            a2(look, f"{r['Player']} average", r["Avg here"], sum(i.runs for i in g) / max(sum(i.out for i in g), 1))
-        for r in rows(got["bowl"]):
+            a2(look, f"{r['Player']} average of them", r["Avg last 5"], said_ave(g[-5:]))
+            a2(look, f"{r['Player']} average", r["Avg here"], said_ave(g))
+        for r in rows(there(look, got, "bowl")):
             g = [w for w, _, _ in bowled(t, r["Player"], sec)]
             look.eq(f"{r['Player']} last five spells", r["Last 5"], " ".join(f"{w.wkts}/{w.runs}" for w in g[-5:]))
             a2(look, f"{r['Player']} wickets a spell", r["Wkts/inns last 5"], sum(w.wkts for w in g[-5:]) / len(g[-5:]))
@@ -59,10 +66,10 @@ def small(look, got):
             a2(look, f"{r['Player']} economy of them", r["Econ last 5"], per(sum(w.runs for w in g[-5:]), sum(w.balls for w in g[-5:]), 6), 2)
     if sec := story(look, got, "Heroes in defeat"):
         lost = [i for i in innings(t)[0][sec] if i.m.side(i.team) == "L"]
-        n = [int(re.match(r"(\d+)", r["Score"])[1]) for r in rows(got["bat"])]
+        n = [int(re.match(r"(\d+)", r["Score"])[1]) for r in rows(there(look, got, "bat"))]
         look.eq("the best scores in a defeat", n, sorted((i.runs for i in lost), reverse=True)[:len(n)])
         w = sorted(((w.wkts, -w.runs) for w, m, _ in spells(t)[0][sec] if m.side(w.team) == "L"), reverse=True)
-        look.eq("the best figures in a defeat", [tuple(int(q) * s for q, s in zip(r["Figures"].split("/"), (1, -1))) for r in rows(got["bowl"])], w[:len(rows(got["bowl"]))])
+        look.eq("the best figures in a defeat", [tuple(int(q) * s for q, s in zip(r["Figures"].split("/"), (1, -1))) for r in rows(there(look, got, "bowl"))], w[:len(rows(there(look, got, "bowl")))])
     if sec := story(look, got, "Quirks"):
         by = defaultdict(list)
         for i in innings(t)[0][sec]:
@@ -80,14 +87,14 @@ def small(look, got):
         look.eq("most not outs", [r["Not out"] for r in rows(got.get("not_outs"))], sorted((sum(not i.out for i in v) for v in by.values()), reverse=True)[:len(rows(got.get("not_outs")))])
         if got.get("pairs"):
             pair = {p: sum(n >= 2 for n in Counter(i.m.id for i in v if i.runs == 0 and i.out).values()) for p, v in by.items()}
-            look.eq("most pairs", [next(v for k, v in r.items() if k != "Player" and isinstance(v, int)) for r in rows(got["pairs"])], sorted((n for n in pair.values() if n), reverse=True)[:len(rows(got["pairs"]))])
+            look.eq("most pairs", [next(v for k, v in r.items() if k != "Player" and isinstance(v, int)) for r in rows(there(look, got, "pairs"))], sorted((n for n in pair.values() if n), reverse=True)[:len(rows(there(look, got, "pairs")))])
     if sec := story(look, got, "After a hundred"):
-        for r in rows(got["after"]):
+        for r in rows(there(look, got, "after")):
             g = mine(t, r["Player"], sec)
             nxt = [g[k + 1] for k, i in enumerate(g[:-1]) if i.runs >= 100]
             look.eq(f"{r['Player']} hundreds and what came next", (r["Hundreds"], r["Next innings"]), (sum(i.runs >= 100 for i in g), ", ".join(f"{i.runs}{'' if i.out else '*'}" for i in nxt)))
-            a2(look, f"{r['Player']} average next", r["Avg next innings"], sum(i.runs for i in nxt) / max(sum(i.out for i in nxt), 1))
-            a2(look, f"{r['Player']} average", r["Avg overall"], sum(i.runs for i in g) / max(sum(i.out for i in g), 1))
+            a2(look, f"{r['Player']} average next", r["Avg next innings"], said_ave(nxt))
+            a2(look, f"{r['Player']} average", r["Avg overall"], said_ave(g))
 
 
 @check("Stories: win when they fire, milestones", "pages", "/api/stories")
@@ -105,7 +112,7 @@ def fire(look, got):
             if w.wkts >= HAUL[kind]:
                 haul[w.player].add(m.id)
         for p, ids in zip(got["parts"], (big, haul)):
-            for r in rows(p["table"]):
+            for r in rows(there(look, p, "table")):
                 q = r["Player"]
                 g = [m for m in ms if q in {x for ps in sides(m).values() for x in ps}]
                 w = lambda v: (lambda c: per(c["W"], c["W"] + c["L"] + c["D"], 100))(Counter(m.side(team_in(m, q)) for m in v))      # noqa: E731, B023
@@ -115,13 +122,13 @@ def fire(look, got):
                 look.text(f"{q} otherwise", r["Win % otherwise"], b, 0, "%")
                 look.eq(f"{q} lift", NUM(r["Lift"]), None if a is None or b is None else a - b, by=0.5 + 1e-9)
     if sec := story(look, got, "Milestones and records"):
-        for r in rows(got["miles"]):
+        for r in rows(there(look, got, "miles")):
             goal, what = r["Milestone"].replace(",", "").split(" ", 1)
             p = r["Player"]
             now = sum(i.runs for i in mine(t, p, sec)) if what == "runs" else sum(w.wkts for w, _, _ in bowled(t, p, sec)) if what == "wickets" else None
             if now is not None:
                 look.eq(f"{p} {r['Milestone']}", (NUM(r["Now"]), NUM(r["Needs"])), (now, int(goal) - now))
-        for r in rows(got["records"]):
+        for r in rows(there(look, got, "records")):
             p, q = r["Holder"].rsplit(" ", 1)
             runs = {}
             if r["Record"] == "Career runs":
@@ -137,7 +144,7 @@ def fire(look, got):
                 look.eq(f"{r['Record']}: {r['Chaser']}", (NUM(r["Now"]), NUM(r["Needs"])), (runs[r["Chaser"]], max(runs.values()) + 1 - runs[r["Chaser"]]))
     if sec := story(look, got, "Fastest to"):
         kind = next(iter(t.pick(section=sec))).kind
-        for f in got["fast"]:
+        for f in there(look, got, "fast") or []:
             q = re.match(r"Fastest to ([\d,]+) (runs|wickets)", f["title"])
             goal = int(q[1].replace(",", ""))
             look.eq(f"{f['title']} is one of the goals", goal in GOALS[kind][q[2]], True)
@@ -176,17 +183,17 @@ def pairs(look, got):
                     for b in w[i + 1:]:
                         k = both[x.opp, frozenset((a.player, b.player))]
                         k[0], k[1], k[2], k[3] = k[0] + 1, k[1] + a.wkts + b.wkts, k[2] + a.runs + b.runs, k[3] + a.balls + b.balls
-        for r in rows(got["bowl"]):
+        for r in rows(there(look, got, "bowl")):
             k = both.get((r["Team"], frozenset(r["Pair"].split(" & "))))
             if not look.eq(f"{r['Pair']} bowled together", bool(k), True):
                 continue
             look.eq(f"{r['Pair']}", (r["Inns"], r["Wkts"]), (k[0], k[1]))
             a2(look, f"{r['Pair']} wickets an innings", r["Wkts/inns"], k[1] / k[0])
             a2(look, f"{r['Pair']} economy", r["Econ"], per(k[2], k[3], 6), 2)
-        n = [r["Runs"] for r in rows(got["bat"])]
+        n = [r["Runs"] for r in rows(there(look, got, "bat"))]
         look.eq("the most runs together first", n, sorted(n, reverse=True))
     if sec := story(look, got, "Partnership breakers"):
-        for r in rows(got["breakers"]):
+        for r in rows(there(look, got, "breakers")):
             p = r["Bowler"]
             ms = len({m.id for _, m, _ in bowled(t, p, sec)})
             look.eq(f"{p} can't have broken more than they took wickets", r["Stands broken"] <= sum(w.wkts for w, _, _ in bowled(t, p, sec)), True)
@@ -309,7 +316,7 @@ def impact(look, got):
     if sec := story(look, got, "Match impact"):
         pts = points(t, sec)
         all_ = sorted((v for d in pts.values() for v in d.values()), reverse=True)
-        n = [NUM(r["Impact"]) for r in rows(got["top"])]
+        n = [NUM(r["Impact"]) for r in rows(there(look, got, "top"))]
         look.eq("the biggest", all(abs(a - b) <= 0.5 + 1e-6 for a, b in zip(n, all_)), True)
         g = defaultdict(list)
         for d in pts.values():
@@ -355,7 +362,7 @@ def impact(look, got):
                     first.setdefault(p, m)
         c = Counter(m.season for m in first.values())
         latest = {p for m in t.pick(section=sec, season=max(seasons)) for ps in sides(m).values() for p in ps}
-        for r in rows(got["classes"]):
+        for r in rows(there(look, got, "classes")):
             s = str(r["Class"]).split(" ")[0]
             if s in c:
                 look.eq(f"class of {s}", (r["Debuts"], r["Still playing"]), (c[s], sum(first[p].season == s for p in latest)))

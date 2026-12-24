@@ -17,7 +17,7 @@ import pandas as pd
 
 from .bygroup import each, most_often, of_match, of_matches, of_player, places, rows_of
 from .keep import _for_these
-from .stats import KIND, bars_for, win_pct
+from .stats import KIND, average, bars_for, win_pct
 
 SHRINK = {"t20": 8, "one": 6, "multi": 5}  # dismissals of "average" added when settling an average
 RELIABLE = {"t20": 15, "one": 12, "multi": 10}  # dismissals before an average is called reliable
@@ -144,7 +144,7 @@ def win_when(career, ids, min_times: int = 3) -> tuple[pd.DataFrame, pd.DataFram
                              other_games=len(no), pct_other=win_pct(*count(no))))
         d = pd.DataFrame(rows, columns=["player", "team", "times", "won_when", "pct_when", "other_games", "pct_other"])
         d["lift"] = d.pct_when - d.pct_other
-        d = d.sort_values(["pct_when", "times"], ascending=False).reset_index(drop=True)
+        d = d.sort_values(["lift", "times", "player"], ascending=[False, False, True], na_position="last").reset_index(drop=True)
         d.attrs.update(big=bar["big"], haul=bar["haul"])
         res.append(d)
     return res[0], res[1]
@@ -380,8 +380,7 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
         if len(runs) < min_innings or np.median(place) > 7:  # batters only: a tail-ender's low scores are no news
             continue
         r, o = runs[-last:], out[-last:]
-        avg = runs.sum() / max(out.sum(), 1)
-        recent = r.sum() / max(o.sum(), 1)
+        avg, recent = average(runs.sum(), out.sum()), average(r.sum(), o.sum())
         rows.append(dict(player=p, team=team[-1], innings=len(runs),
                          last=" ".join(f"{x}{'' if q else '*'}" for x, q in zip(r.tolist(), o.tolist())),
                          recent_avg=recent, career_avg=avg, recent_runs=int(r.sum()),
@@ -556,7 +555,7 @@ def after_hundred(career, ids, min_hundreds: int = 1, who: str | None = None) ->
             continue
         r, o = runs[nxt], outs[nxt].astype(bool)
         rows.append(dict(player=p, team=team[-1], hundreds=len(idx), next_scores=", ".join(f"{x}{'' if y else '*'}" for x, y in zip(r, o)),
-                         next_avg=r.sum() / max(o.sum(), 1), average=runs.sum() / max(outs.sum(), 1)))
+                         next_avg=average(r.sum(), o.sum()), average=average(runs.sum(), outs.sum())))
     return pd.DataFrame(rows, columns=["player", "team", "hundreds", "next_scores", "next_avg", "average"]) \
         .sort_values("hundreds", ascending=False, kind="stable").reset_index(drop=True)
 
@@ -575,7 +574,7 @@ def runs_above_expected(career, ids, min_innings: int = 5) -> pd.DataFrame:
     e = entry_scores(career)
     inn = inn.merge(e, on=["match_id", "innings_no", "position"], how="left")
     wk = inn.came_in_wickets.fillna(0)
-    inn["situation"] = np.select([wk == 0, wk == 1, wk == 2, wk <= 4], ["0", "1", "2", "3-4"], "5+")
+    inn["situation"] = np.select([wk == 0, wk == 1, wk == 2, wk <= 4], ["0", "1", "2", "3–4"], "5+")
     exp = inn.groupby(["position", "situation"]).runs.mean().rename("expected")
     inn = inn.join(exp, on=["position", "situation"])
     inn["above"] = inn.runs - inn.expected
@@ -835,7 +834,7 @@ def boom_or_bust(career, ids, min_innings: int = 8) -> pd.DataFrame:
 # 59 · batting order helper · 60 · bowling plan · 63 · knocking on the door · 65 · pairs
 # --------------------------------------------------------------------------- #
 
-GROUPS = {"Openers (1-2)": [1, 2], "No. 3": [3], "4 and 5": [4, 5], "6 and 7": [6, 7], "8 to 11": [8, 9, 10, 11]}
+GROUPS = {"Openers (1–2)": [1, 2], "No. 3": [3], "4 and 5": [4, 5], "6 and 7": [6, 7], "8 to 11": [8, 9, 10, 11]}
 
 
 def batting_order(career, ids, team: str, min_innings: int = 2) -> pd.DataFrame:
@@ -887,7 +886,7 @@ def suggested_order(order: pd.DataFrame, recent_players: list[str] | None = None
     who beat the average there by most, most innings there breaking ties."""
     if order.empty:
         return pd.DataFrame(columns=["slot", "player", "group", "vs_avg", "innings"])
-    slots = [("1", "Openers (1-2)"), ("2", "Openers (1-2)"), ("3", "No. 3"), ("4", "4 and 5"), ("5", "4 and 5"),
+    slots = [("1", "Openers (1–2)"), ("2", "Openers (1–2)"), ("3", "No. 3"), ("4", "4 and 5"), ("5", "4 and 5"),
              ("6", "6 and 7"), ("7", "6 and 7")]
     pool = order if not recent_players else order[order.player.isin(recent_players)]
     pool = _settled_spots(pool[pool.innings >= 2]).sort_values(["vs_avg", "innings"], ascending=False)

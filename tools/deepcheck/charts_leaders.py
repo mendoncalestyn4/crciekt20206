@@ -28,6 +28,7 @@ def lists(t, secs) -> dict:
     """{record: [(number to rank by, more is better, who, team, date, match)]} of everything that could be in it."""
     out = defaultdict(list)
     runs, wk = defaultdict(lambda: [0, 0, None, None, None]), defaultdict(lambda: [0, 0, None, None, None])
+    match_list = any(m.kind == "multi" for m in t.matches if m.section in secs)         # (with a competition of two innings a side among them, every match counts)
     for m in t.matches:
         if m.section not in secs:
             continue
@@ -57,7 +58,7 @@ def lists(t, secs) -> dict:
                     q[0], q[1], q[2] = q[0] + w.wkts, q[1] + w.runs, w.team
                     r = wk[w.player, m.season]
                     r[0], r[1], r[2], r[3] = r[0] + w.wkts, r[1] + w.runs, w.team, m
-        if m.kind == "multi":
+        if match_list:
             for p, (a, b, tm) in both.items():
                 out["Best bowling in a match"].append(((a, -b), p, tm, m))
     for (p, s), r in runs.items():

@@ -17,8 +17,8 @@ def test_the_biggest_swing_and_lowest_point_never_land_on_a_blank():
     from ccstats import winprob as W
     line = pd.DataFrame(dict(label=["start", "a", "b", "c", "d"], W=[42.0, 30.0, np.nan, 36.0, np.nan],
                              L=[50.0, 60.0, np.nan, 52.0, np.nan]))
-    line.attrs["outcome"] = "L"
     sw = W.biggest_swing(line)
+    line.attrs["outcome"] = "L"
     assert sw == dict(at="a", since="start", where="between start and a", before=42.0, after=30.0, change=-12.0)
     assert all(np.isfinite([sw["before"], sw["after"], sw["change"]]))
     assert W.lowest_for_winner(line) == (50.0, "start")
@@ -35,9 +35,9 @@ def test_a_blank_keeps_the_point_before_it_not_the_one_after():
     import pandas as pd
     from ccstats import winprob as W
     line = pd.DataFrame(dict(label=["start", "blank", "after"], W=[50.0, np.nan, 20.0], L=[40.0, np.nan, 70.0]))
-    line.attrs["outcome"] = "W"
     assert W.biggest_swing(line) == dict(at="after", since="start", where="between start and after", before=50.0,
                                          after=20.0, change=-30.0)
+    line.attrs["outcome"] = "W"
     assert W.lowest_for_winner(line) == (20.0, "after")
 
 
@@ -50,11 +50,25 @@ def test_a_swing_is_said_over_the_stretch_it_happened_in():
     from ccstats import winprob as W
     line = pd.DataFrame(dict(label=["Start of innings 2 (India)", "India 22/4", "India 97/6", "India 164/7"],
                              W=[50.0, 55.0, 95.0, 50.0], L=[50.0, 45.0, 5.0, 50.0]))
-    line.attrs["outcome"] = "W"
     sw = W.biggest_swing(line)
     assert sw["where"] == "between India 97/6 and 164/7" and (sw["before"], sw["after"]) == (95.0, 50.0)
     line2 = line.assign(W=[50.0, 85.0, 90.0, 88.0])
     assert W.biggest_swing(line2)["where"] == "between the start of India's innings and India 22/4"
+
+
+def test_the_last_stretch_is_a_stretch_like_any_other():
+    """Found on 25 December in a made-up career: a side 81% to win at 189/6 lost to the stand that followed (81 points, the biggest fall on the chart), and the page said the biggest swing was
+    one of 39 points in the first innings. In every match: no two points of the line as drawn are further apart than the swing it tells of."""
+    import pandas as pd
+    line = pd.DataFrame(dict(label=["Start of innings 2 (India)", "India 22/4", "India 150/6"], W=[50.0, 88.0, 81.0], L=[50.0, 12.0, 19.0], D=[0.0] * 3, T=[0.0] * 3, note=[""] * 3))
+    for out, end in (("L", 0.0), ("T", 50.0)):
+        line.attrs["outcome"] = out
+        sw = W.biggest_swing(line)
+        assert (sw["at"], sw["after"]) == ((W.THE_END, end) if out == "L" else ("India 22/4", 88.0))
+    line.attrs["outcome"] = "L"
+    assert W.biggest_swing(line)["where"] == "between India 150/6 and the end"
+    line.attrs["outcome"] = ""                       # (no result: the line ends at the last wicket)
+    assert W.biggest_swing(line)["at"] == "India 22/4"
 
 
 def test_no_match_page_says_a_swing_came_at_a_wicket():

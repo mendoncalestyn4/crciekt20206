@@ -1,0 +1,159 @@
+"""counted.py --seeds 1-5 --work DIR [--out DIR] [--procs 3] [--years 3] [--scale 0.6] [--what pages,players,matches,close] [--home FOLDER]: random careers (makecareer.py), every page of theirs asked and every figure of the
+picked charts, tables and sentences counted again from the scorecards (charts.py). What a career of the owner's never had (a super over in a final, a follow-on won, a side all out at nine down, a
+league of one season) turns up here, hundreds of careers a night on GitHub's machines (farm.sh), and a small one on every run of the tests (tests/test_recounted.py).
+
+--home: a careers' folder that's there already, instead of made-up ones. Writes seed-N.json into --out (the careers themselves go when they've been looked at, unless something was found);
+a line a seed. Pass: nothing different, nothing that couldn't be looked at."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("FIXED_REPO") or HERE.parents[1])
+sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(HERE)]
+
+
+def career_of(cards: Path, home: Path, mine: list[str]):
+    """The site's own folder for these scorecards, read as the program reads a save."""
+    from ccstats.local import CareerStore, Watcher
+    store = CareerStore(home)
+    Watcher(store).create("Random", cards)
+    _, s = store.load_settings("Random")
+    s.my_teams, s.teams_asked = list(dict.fromkeys(mine)), True
+    store.save_settings(s)
+    return store
+
+
+def ask(port: int, u: str, most: float = 600):
+    t0 = time.time()
+    while True:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{u}", timeout=most) as r:
+                got = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 503 and time.time() - t0 < most:
+                time.sleep(0.2)
+                continue
+            return e.code, e.read().decode("utf-8", "replace")[:2000]
+        if isinstance(got, dict) and got.get("working") and time.time() - t0 < most:
+            time.sleep(0.05)
+            continue
+        return 200, got
+
+
+def everything(store, what: list[str], each: int = 1):
+    """(kind, address, status, answer) of every page there is for this career, asked one after another."""
+    os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    from harvest import addresses
+    from server.app import create_app
+    from serverkit import Live
+    app = create_app(store, web=ROOT / "web" / "dist", watch_every=0)
+    live = Live(app)
+    try:
+        career = app.state.site.career()
+        for kind, urls in addresses(career, app.state.site.my_teams(career), what).items():
+            for u in urls[:: each]:
+                yield kind, u, *ask(live.port, u)
+    finally:
+        live.stop()
+
+
+def count(store, answers) -> dict:
+    """Every check of charts.py on these answers: {"figures", "pages", "wrong": [...], "stumbled": [...], "refused": [...], "by": {check: figures}}."""
+    import charts
+    from truth import read as read_truth
+    charts.every_check()
+    t = read_truth(store.root)
+    tally, wrong, stumbled, refused, pages = Counter(), [], [], [], 0
+    for kind, u, status, got in answers:
+        pages += 1
+        if status != 200:
+            refused.append((u, status, str(got)[:300]))
+            continue
+        if isinstance(got, dict):
+            for name, (kinds, _, fn) in charts.CHECKS.items():
+                if kind in kinds.split():
+                    try:
+                        fn(charts.Look(t, u, tally, wrong, name), got)
+                    except Exception as e:      # noqa: BLE001
+                        import traceback
+                        stumbled.append((name, u, f"{type(e).__name__}: {e}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])))
+    return dict(figures=sum(tally.values()), pages=pages, wrong=wrong, stumbled=stumbled, refused=refused, by=dict(tally))
+
+
+def one(seed: int, work: Path, out: Path, years: int, scale: float, what: list[str], home: str = "") -> dict:
+    import makecareer as MC
+    from ccstats.local import CareerStore
+    t0 = time.time()
+    work.mkdir(parents=True, exist_ok=True)
+    if home:
+        store = CareerStore(Path(home))
+    else:
+        facts = MC.make(seed, work / "cards", years=years, scale=scale)
+        store = career_of(work / "cards", work / "home", facts["my_teams"])
+    got = count(store, everything(store, what))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"seed-{seed}.json").write_text(json.dumps({k: got[k] for k in ("figures", "pages", "wrong", "stumbled", "refused", "by")}, ensure_ascii=False, indent=0, default=str), encoding="utf-8")
+    if not (got["wrong"] or got["stumbled"] or got["refused"]):
+        shutil.rmtree(work, ignore_errors=True)
+    print(f"seed {seed}: {got['figures']:,} figures on {got['pages']:,} pages, {len(got['wrong'])} different, {len(got['stumbled'])} it couldn't look at, {len(got['refused'])} not answered, "
+          f"{time.time() - t0:.0f} s", flush=True)
+    return got
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seeds", default="1")
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--years", type=int, default=3)
+    ap.add_argument("--scale", type=float, default=0.6)
+    ap.add_argument("--what", default="pages,players,matches,close")
+    ap.add_argument("--home", default="")
+    ap.add_argument("--part", default="1/1", help="K/N: only this share of the seeds")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--procs", type=int, default=1, help="so many careers at once, each in a program of its own")
+    a = ap.parse_args()
+    lo, _, hi = a.seeds.partition("-")
+    k, n = map(int, a.part.split("/"))
+    if a.procs > 1:
+        rest = [x for x in sys.argv[1:] if not x.startswith(("--part", "--procs")) and sys.argv[sys.argv.index(x) - 1] not in ("--part", "--procs")]
+        ps = [subprocess.Popen([sys.executable, "-u", __file__, *rest, "--part", f"{(k - 1) * a.procs + i + 1}/{n * a.procs}"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               encoding="utf-8") for i in range(a.procs)]
+        [print(p.communicate()[0], flush=True) for p in ps]
+        return
+    kinds, bad = Counter(), 0
+    for seed in list(range(int(lo), int(hi or lo) + 1))[k - 1:: n]:
+        try:
+            got = one(seed, Path(a.work) / f"seed-{seed}", Path(a.out or a.work), a.years, a.scale, a.what.split(","), a.home)
+        except Exception as e:      # noqa: BLE001
+            import traceback
+            print(f"seed {seed}: {type(e).__name__}: {e}", traceback.format_exc()[-1500:], flush=True)
+            bad += 1
+            continue
+        import re
+        for w in got["wrong"]:
+            key = (w[0], re.sub(r"[\d.]+", "#", re.sub(r"^.* (?=\w+$)", "… ", str(w[2]))))
+            kinds[key] += 1
+            if kinds[key] <= 3:
+                print("  ", seed, *map(lambda q: str(q)[:240], w), sep=" | ", flush=True)
+        for w in got["stumbled"] + got["refused"]:
+            kinds[(w[0] if len(w) == 4 else "refused", str(w[2])[:60])] += 1
+            if kinds[(w[0] if len(w) == 4 else "refused", str(w[2])[:60])] <= 2:
+                print("   !", seed, *map(lambda q: str(q)[:400], w), sep=" | ", flush=True)
+        bad += bool(got["wrong"] or got["stumbled"] or got["refused"])
+    print(f"{bad} careers with something")
+
+
+if __name__ == "__main__":
+    main()

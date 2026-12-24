@@ -94,7 +94,8 @@ def wtc(look, got):
     lo, hi = datetime(int(a[1]), 6, 1), datetime(int(a[1]) + 2, 6, 1)
     c = defaultdict(Counter)
     nine = {r[1] for r in b["table"]["rows"]}         # (its nine sides: a Test against Afghanistan, Ireland or Zimbabwe isn't one of the championship's)
-    look.eq("nine sides", len(nine), 9)
+    real = {"Australia", "Bangladesh", "England", "India", "New Zealand", "Pakistan", "South Africa", "Sri Lanka", "West Indies"}
+    look.eq("its sides", nine, {x for m in look.t.pick(section="Tests") if set(m.teams) <= real and lo <= m.date < hi and not m.knockout for x in m.teams})
     for m in look.t.pick(section="Tests"):
         if lo <= m.date < hi and not m.knockout and "Final" not in str(m.stage) and not m.no_ball() and set(m.teams) <= nine:
             for s in m.teams:

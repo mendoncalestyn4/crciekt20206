@@ -2,6 +2,7 @@
 
   - a number of a thousand or more without its comma in a sentence (years, dates and team ratings aside);
   - "1 runs", "2 match"; "a 8", "an 5"; a word said twice; two spaces; a space before a comma; an empty bracket; "nan", "None", "undefined", "inf"; -0, +0; a hyphen for a minus; two full stops;
+  - a range or a bowler's figures with a hyphen ("no. 1-2", "3-67"): 1–2 and 3/67 everywhere;
   - "he", "him", "his", "she", "her" of a player (always "they");
   - fielding (catches, stumpings) anywhere but in how somebody got out;
   - a sentence with a hole in it ("beaten by .").
@@ -29,15 +30,16 @@ RULES = {
     "not a word": re.compile(r"\bnan\b|\bNaN\b|\bNone\b(?! of\b)|\bundefined\b|\bnull\b|\binf\b|\bInfinity\b|\bNaT\b"),
     "nought with a sign": re.compile(r"(?<![\d.])[-+−]0(?:\.0+)?(?![\d.])"),
     "a hyphen for a minus": re.compile(r"(?:^|(?<=[ (]))-\d+(?:\.\d+)?%?(?=$|[ ),.;])"),
+    "a hyphen in a range or a figure": re.compile(r"(?<![\w.:/–-])\d{1,3}-\d{1,3}(?![\w.:/–-])"),
     "stops": re.compile(r"(?<!\.)\.\.(?!\.)|,,|;\.|:\.|\.;|,\."),
     "he or she": re.compile(r"\b(?:he|him|his|she|her|hers|himself|herself|He|His|She|Her)\b"),
     "fielding": re.compile(r"\b(?:catches|stumpings|ct/st|run-out credits?)\b", re.I),
     "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),
 }
 # what is right though a rule says it isn't: (the rule, what the sentence has in it)
-FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of|over the \d+:")),
+FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
         ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
-        ("many with one", re.compile(r"T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here")),
+        ("many with one", re.compile(r"over the \d+:|T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here")),
         ("1 with many", re.compile(r"(?:Division|Group|no\.|No\.|innings|number|top|rank|Round) 1 (?:matches|games|teams|sides|runs|wickets|seasons)")),
         ("fielding", re.compile(r"[Nn]o fielding|caught|Catches win"))]
 

@@ -292,7 +292,7 @@ def over_match(career, ids, name: str, sl: pd.DataFrame | None = None, w: pd.Dat
     out = dict(rows=pd.DataFrame(rows), early=fe["average"], late=fl["average"], early_innings=fe["innings"],
                late_innings=fl["innings"], gain=gain(fe["average"], fl["average"]),
                usual_early=ue["average"], usual_late=ul["average"], usual_gain=gain(ue["average"], ul["average"]))
-    out["enough"] = bool(fe["innings"] >= SMALL and fl["innings"] >= SMALL and fe["wickets"] and fl["wickets"]
+    out["enough"] = bool(min(fe["innings"], fl["innings"], fe["wickets"], fl["wickets"]) >= SMALL
                          and np.isfinite(out["usual_gain"]))
     diff = out["gain"] - out["usual_gain"] if out["enough"] else np.nan
     out["verdict"] = "" if not out["enough"] else "later" if diff > SAME else "earlier" if diff < -SAME else "same"

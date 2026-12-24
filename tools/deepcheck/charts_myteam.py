@@ -62,7 +62,8 @@ def season(look, got):
     s, ms = g["season"], this_year(look.t, team)
     look.eq("which matches", [r["id"] for r in s["results"]], [m.id for m in ms])
     for r, m in zip(s["results"], ms):
-        look.eq(f"{m.id}", (r["outcome"], r["opp"], r["section"], r["result"].split(" · ")[0], r["venue"]), (out(m, team), m.other(team), m.section, m.result, m.where(team)))
+        look.eq(f"{m.id}", (r["outcome"], r["opp"], r["section"], r["result"].split(" · ")[0].replace(" (DLS)", ""), r["venue"]),
+                (out(m, team), m.other(team), m.section, m.result.replace(" (DLS)", ""), m.where(team)))         # (the site says so itself when the margin can't be the totals' own)
         ours = [(x.runs, x.outs, x.all_out) for x in m.inns if x.team == team]
         theirs = [(x.runs, x.outs, x.all_out) for x in m.inns if x.team != team]
         look.eq(f"{m.id} scores", ([(x["runs"], x["wkts"], x["all_out"]) for x in r["ours"]], [(x["runs"], x["wkts"], x["all_out"]) for x in r["theirs"]]), (ours, theirs))
@@ -126,7 +127,8 @@ def ticker(look, got):
     team, g = o
     mine = [m for m in look.t.matches if team in m.teams]
     look.eq("the latest", [r["id"] for r in g["ticker"]], [m.id for m in mine[::-1][:len(g["ticker"])]])
-    look.eq("the last one", g["latest"]["result"]["id"], mine[-1].id)
+    if "latest" in g:           # (the owner's own team only: another side's page has the ticker alone)
+        look.eq("the last one", g["latest"]["result"]["id"], mine[-1].id)
 
 
 def battery(o: list[str]) -> list:
@@ -179,6 +181,13 @@ def blamed(t, section: str) -> dict:
             if x.balls:
                 for q in (by[year(m.date)], whole):
                     q[0], q[1], q[2], q[3] = q[0] + x.runs, q[1] + x.wkts, q[2] + x.balls, q[3] + 1
+    if whole[3] < 10 and ms:            # (hardly a competition yet: every one of its kind of cricket in the career)
+        whole = [0, 0, 0, 0]
+        for m in t.matches:
+            if m.kind == ms[0].kind and m.how != "no result":
+                for x in m.inns:
+                    if x.balls:
+                        whole = [whole[0] + x.runs, whole[1] + x.wkts, whole[2] + x.balls, whole[3] + 1]
     out_ = {}
     for m in ms:
         if m.how != "win":
@@ -203,7 +212,7 @@ def blame(look, got):
         return
     team, g = o
     now = {m.id for m in this_year(look.t, team)}
-    bad = [0, 0]
+    bad, ever = [0, 0], [0, 0]
     for r in g["blame"]["rows"]:
         b = blamed(look.t, r["section"])
         for key, ids in (("now", now), ("all", None)):
@@ -222,9 +231,12 @@ def blame(look, got):
                     look.eq(f"{r['section']} {key} {k}", (x[k]["n"], x[k]["bat"], x[k]["ball"]), (c[k], c[k, "bat"], c[k, "ball"]))
             if key == "now" and x.get("lost"):
                 bad = [bad[0] + x["lost"]["bat"], bad[1] + x["lost"]["ball"]]
+            if key == "all" and x.get("lost"):
+                ever = [ever[0] + x["lost"]["bat"], ever[1] + x["lost"]["ball"]]
     v = re.search(r"behind (\d+) of the (\d+) defeats", g["blame"]["verdict"])
     if v:
-        look.eq("the verdict", (int(v[1]), int(v[2])), (max(bad), sum(bad)))
+        n = ever if "over the career" in g["blame"]["verdict"] else bad           # (level this season, or nothing lost yet: the career's say)
+        look.eq("the verdict", (int(v[1]), int(v[2])), (max(n), sum(n)))
 
 
 @check("My team: this season's series", "pages", "/api/myteam")
@@ -261,7 +273,8 @@ def venues(look, got):
         for r in v["rows"]:
             x = [m for m in ms if m.where(team) == w and m.section == r["section"]]
             look.eq(f"{r['section']} {w}", row(r[w]), five(x))
-            look.eq(f"{r['section']} {w} matches", sorted(q["id"] for q in r[w]["matches"]), sorted(m.id for m in x))
+            if r[w]["matches"] or w != "neutral":           # (drawn one by one at home and away only)
+                look.eq(f"{r['section']} {w} matches", sorted(q["id"] for q in r[w]["matches"]), sorted(m.id for m in x))
     look.eq("every match has a host", sum(h["played"] for h in v["hosts"]), len(ms))
 
 
@@ -382,7 +395,7 @@ def block(look, got):
         c = Counter(out(m, team) for m in x)
         look.eq(f"v {r['opponent']}", (r["played"], r["record"].split(" (")[0]), (len(x), f"{c['W']}–{c['D']}–{c['L']}" if r["record"].split(" (")[0].count("–") == 2 else f"{c['W']}–{c['L']}"))
     s = b.get("since_cup")
-    if s:
+    if s and s["match"]:
         last = t.by_id[s["match"]]
         x = [m for m in ms if m.order > last.order]
         c = Counter(out(m, team) for m in x)

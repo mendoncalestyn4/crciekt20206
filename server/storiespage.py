@@ -21,7 +21,7 @@ from ccstats import points as PT
 from ccstats import teamdeep as TD
 from ccstats import together as TG
 from ccstats import whatfor as WF
-from ccstats.stats import counted, kind_of, poss
+from ccstats.stats import counted, enough, kind_of, poss
 
 from . import insightlook as IK
 from . import round9 as R9
@@ -140,6 +140,13 @@ def _milestones(career, all_ids, ticked, hi) -> dict:
     return out
 
 
+def _enough(d, *cols) -> tuple:
+    """(the rows with enough behind them, how many that is): `cols` count the innings each way, and the fewer of them has to be as many as stats.enough says of this list."""
+    n = d[list(cols)].min(axis=1) if len(d) else []
+    least = enough(n)
+    return (d[n >= least].reset_index(drop=True) if len(d) else d), least
+
+
 # --------------------------------------------------------------------------- win when they fire (the current 8)
 def _fire(career, ids, hi, ticked) -> dict:
     wb, ww = TG.win_when(career, ids)
@@ -152,14 +159,14 @@ def _fire(career, ids, hi, ticked) -> dict:
         if d.empty:
             part["none"] = f"Nobody has 3+ {what} yet."
         else:
-            x = d.head(20)
+            some, least = _enough(d, "times")
+            x = some.head(20)
             part["table"] = table(["Player", "Team", "Times", "Win % then", "Win % otherwise", "Lift"],
                                   [[r.player, r.team, int(r.times), pct(r.pct_when), pct(r.pct_other), signed(r.lift)]
                                    for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
             part["table"]["luck"] = [R9.fire_mark(career, ticked, r.player, side, ids) for r in x.itertuples()]        # round 9
-            if several:
-                part["table"]["note"] = (("A big score" if side == "bat" else "A haul") + f", by each format's own bar: {TG.bars_said(career, ids, bars)}"
-                                         + ("" if side == "bat" else " in an innings") + ". Win % otherwise: in the rest of their games, in the same mix of formats. The most lift first.")
+            part["table"]["note"] = ("" if not several else ("A big score" if side == "bat" else "A haul") + f", by each format's own bar: {TG.bars_said(career, ids, bars)}"
+                                     + ("" if side == "bat" else " in an innings") + ". Win % otherwise: in the rest of their games, in the same mix of formats. ") + f"{least} times or more to be listed, the most lift first."
         out["parts"].append(part)
     return out
 
@@ -273,12 +280,12 @@ def _pairs(career, ids, hi, ticked) -> dict:
                               + (f" Big stands, by each format's own bar: {TG.bars_said(career, ids, 'stand')}." if several else ""))
     wp = TG.bowling_pairs(career, ids)
     if len(wp):
-        x = wp.head(20)
+        some, least = _enough(wp, "innings")
+        x = some.head(20)
         out["bowl"] = table(["Pair", "Team", "Inns", "Wkts", "Wkts/inns", *(["Of the usual"] if several else []), "Econ"],
                             [[r.pair, r.team, int(r.innings), int(r.wickets), f"{r.per_innings:.1f}", *([pct(r.share)] if several else []), fmt(r.economy, 2)] for r in x.itertuples()],
                             num=[2, 3, 4, 5, 6] if several else [2, 3, 4, 5], hi=hi(x.team), parts=[dict(bruns=int(r.runs), bballs=int(r.balls)) for r in x.itertuples()])
-        if several:
-            out["bowl"]["note"] = "Of the usual: their wickets against what the usual two bowlers take in as many innings of the same competitions. The most first."
+        out["bowl"]["note"] = ("Of the usual: their wickets against what the usual two bowlers take in as many innings of the same competitions. The most first. " if several else "") + f"{least} innings together or more to be listed."
     chem = TD.chemistry(career, ids)
     if chem.empty:
         out["chem_none"] = "No pair has 3 named stands yet."
@@ -295,6 +302,7 @@ def _pairs(career, ids, hi, ticked) -> dict:
     if sp.empty:
         out["pressure_none"] = "White-ball cricket only, and batters need 3+ named stands."
     else:
+        sp, least = _enough(sp, "innings")
         x = pd.concat([sp.head(6), sp.tail(6)]).drop_duplicates("player")
         out["pressure"] = table(["Batter", "Team", "Inns", "Partners' SR with them", "Partners' SR otherwise", "Effect"],
                                 [[r.player, r.team, int(r.innings), fmt(r.partner_sr_with, 1), fmt(r.partner_sr_without, 1),
@@ -502,25 +510,29 @@ def _clutch(career, ids, hi, ticked) -> dict:
     multi = cb.attrs.get("kind") in ("multi", "several")
     fourth = multi and (not several or "multi" in TG.kinds(career, ids).values())
     out: dict = dict(clutch_note=f"Big games: knockouts, close games (by {'each' if several else 'this'} format's margins) and series deciders"
-                     + (", plus the 4th innings of a multi-day game." if fourth else ".") + " Players need 3+ innings each way."
+                     + (", plus the 4th innings of a multi-day game." if fourth else ".") + ""
                      + (" Otherwise: the rest of their games, in the same mix of formats." if several else ""))
     if cb.empty:
         out["bat_none"] = "Not enough big games yet."
     else:
+        cb, least = _enough(cb, "clutch_innings", "other_innings")
         x = cb.head(15)
         out["bat"] = table(["Batter", "Team", "Big-game inns", "Avg then", "Avg otherwise", "Lift"],
                            [[r.player, r.team, int(r.clutch_innings), fmt(r.clutch_avg, 1), fmt(r.other_avg, 1), _pct_s(r.lift)]
                             for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
         out["bat"]["luck"] = _lucks(career, ids, x, "bat", "clutch", "big")
+        out["bat"]["note"] = f"{least} innings or more each way to be listed."
     if cw.empty:
         out["bowl_none"] = "Not enough big games yet."
     else:
+        cw, least = _enough(cw, "clutch_innings", "other_innings")
         x = cw.head(15)
         out["bowl"] = table(["Bowler", "Team", "Big-game inns", "Wkts/inns then", "Otherwise", "Avg then" if multi else "Econ then", "Lift"],
                             [[r.player, r.team, int(r.clutch_innings), f"{r.clutch_wpi:.2f}", f"{r.other_wpi:.2f}",
                               fmt(r.clutch_avg, 1) if multi else fmt(r.clutch_econ, 2), _pct_s(r.lift)] for r in x.itertuples()],
                             num=[2, 3, 4, 5, 6], hi=hi(x.team))
         out["bowl"]["luck"] = _lucks(career, ids, x, "bowl", "clutch", "big", "average")
+        out["bowl"]["note"] = f"{least} innings or more each way to be listed."
     return out
 
 
@@ -558,17 +570,17 @@ def _breakers(career, ids, hi) -> dict:
 PATTERN = {   # situation: (what the first figure is, what it's against, the note)
     "bounce": ("after a failure", "usually",
                "The innings straight after one out for under 10 (a not-out is never a failure), against all their innings; "
-               "bowling: the match after one they bowled in without a wicket. 3 or more each way to be listed."),
+               "bowling: the match after one they bowled in without a wicket."),
     "starters": ("in a first match", "later",
                  "Their first match of each series (a bilateral series, or a tournament or league season) against the later "
-                 "matches of those series; only series they played at least twice. 3 or more each way to be listed."),
+                 "matches of those series; only series they played at least twice."),
     "settling": ("first season", "after",
                  "Their first season here against the seasons after, every season counted (the season picked doesn't "
                  "apply). A first season only counts when the career saw this competition before it, as a player may have "
-                 "played it before the career began. 3 or more each way to be listed."),
+                 "played it before the career began."),
     "halves": ("first half", "second half",
                "Their team's league games in each season split in two halves by date (the first half has the odd game), "
-               "knockouts left out. 3 or more each way to be listed."),
+               "knockouts left out."),
 }
 
 
@@ -583,13 +595,14 @@ def _pattern(career, ids, situation: str, hi, ticked) -> dict:
         if d.empty:
             out[f"{side}_none"] = "Nobody has enough innings each way yet." if side == "bat" else "Nobody has enough matches each way yet."
             continue
+        d, least = _enough(d, "times", "others")
         x = d.head(30)
         out[side] = table(["Player", "Team", count, f"Avg {this}", f"Avg {rest}", "Difference"],
                           [[r.player, r.team, int(r.times), fmt(r.this["average"], 1), fmt(r.rest["average"], 1),
                             signed(r.difference, 1)] for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
         out[side]["luck"] = _lucks(career, ids, x, side, situation, "after" if situation == "bounce" else "first")
         out[side]["note"] = ("Difference: their average in it less the other (higher is better)." if side == "bat" else
-                             "Difference: the other average less theirs in it (fewer runs a wicket is better, so higher is better).")
+                             "Difference: the other average less theirs in it (fewer runs a wicket is better, so higher is better).") + f" {least} {'innings' if side == 'bat' else 'matches'} or more each way to be listed."
     return out
 
 

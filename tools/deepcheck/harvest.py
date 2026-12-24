@@ -73,6 +73,8 @@ def main() -> None:
     ap.add_argument("--most", type=int, default=0)
     ap.add_argument("--ways", type=int, default=4, help="how many ask at once")
     ap.add_argument("--now", action="store_true", help="don't wait until every page is ready")
+    ap.add_argument("--part", default="1/1", help="K/N: only this share of each list (several sites side by side, each with its own copy of the folder)")
+    ap.add_argument("--only", default="", help="a file of addresses, one a line (what's after a tab is left out): only these of the list")
     ap.add_argument("--quiet", action="store_true", help="nothing got ready beforehand: each page worked out when it's asked for (one program, little memory)")
     a = ap.parse_args()
     os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
@@ -92,7 +94,11 @@ def main() -> None:
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{u}", timeout=900) as r:
                     raw = r.read()
-                if b'"working"' in raw[:4000] and json.loads(raw).get("working") and time.time() - t0 < 600:
+                # (a page sent before it's whole says which parts are still to come, wherever in the answer that stands: until 25 December only its first 4,000 letters were looked at, and one
+                # page in twenty-five was kept with parts missing)
+                if b'"working"' in raw and isinstance(x := json.loads(raw), dict) and x.get("working"):
+                    if time.time() - t0 > 900:
+                        return 599, json.dumps(f"never whole: {x['working']}").encode(), time.time() - t0
                     time.sleep(0.25)
                     continue
                 return 200, raw, time.time() - t0
@@ -110,7 +116,10 @@ def main() -> None:
         time.sleep(1)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    k, n = map(int, a.part.split("/"))
+    only = {x.split("\t")[0] for x in Path(a.only).read_text(encoding="utf-8").splitlines()} if a.only else None
     for kind, urls in lists.items():
+        urls = [u for u in urls if only is None or u in only][k - 1:: n]
         urls = urls[: a.most] if a.most else urls
         todo, done, t0, bad, slow = queue.Queue(), queue.Queue(maxsize=200), time.time(), 0, []
         [todo.put(u) for u in urls]

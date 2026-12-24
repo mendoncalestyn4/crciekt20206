@@ -13,7 +13,7 @@ import pandas as pd
 from . import points as PT
 from . import records as RC
 from .players import innings, kind_of_ids, spells
-from .stats import counted, bars_for, counts_fielding, rest_said, series_score
+from .stats import average, counted, bars_for, counts_fielding, rest_said, series_score
 from .bygroup import of_match
 
 # --------------------------------------------------------------------------- #
@@ -398,12 +398,15 @@ def combined_international(career, what: str = "batting") -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
-def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -> tuple[pd.DataFrame, pd.DataFrame]:
+FEW_AGAINST = 5       # innings against a side before a record there says anything
+
+
+def picks_against(career, ids, team: str, opponent: str, min_innings: int = FEW_AGAINST) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Your squad (everyone who played for you in your latest season here) ranked
     by their record against this opponent, against their own record here: every game of theirs in this
     competition, for an earlier side too (only those for you were counted until 25 December, and the mark beside
     it, more than luck or not, counted them all).
-    Batting lists those who usually bat in the top 7.
+    Those with `min_innings` against them first (until 25 December two were enough, and two good days came first at "+442%"). Batting lists those who usually bat in the top 7.
     Batting: average (multi-day) or average x strike rate / 100 (white ball).
     Bowling: average (multi-day) or average x economy / 6 (white ball, lower is better)."""
     kind = kind_of_ids(career, ids)
@@ -424,9 +427,9 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
     w = w[w.player.isin(squad & who(career, here, "bowl"))]
 
     def bat_measure(x):
-        avg = x.runs.sum() / max(x.out.sum(), 1)
+        low = x.runs.sum() / max(x.out.sum(), 1)          # (never out: this at the least, for the order of the list; no average is said)
         sr = x.runs.sum() / max(x.balls.sum(), 1) * 100
-        return avg, sr, (avg if kind == "multi" else avg * sr / 100)
+        return average(x.runs.sum(), x.out.sum()), sr, (low if kind == "multi" else low * sr / 100)
 
     def bowl_measure(x):
         wk = x.wickets.sum()
@@ -451,7 +454,8 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
         ch = (m_v / m_ - 1) * 100 if m_ else np.nan
         rows.append(dict(player=p, inns_vs=len(v), runs_vs=int(v.runs.sum()), avg_vs=a_v, sr_vs=s_v, avg=a, sr=s, change=ch,
                          verdict=verdict(ch, len(v))))
-    bat = pd.DataFrame(rows, columns=bcols).sort_values(["change", "player"], ascending=[False, True]).reset_index(drop=True)
+    first = lambda d, n, up: d.assign(_few=d[n] < min_innings).sort_values(["_few", "change", "player"], ascending=[True, up, True]).drop(columns="_few").reset_index(drop=True)   # noqa: E731
+    bat = first(pd.DataFrame(rows, columns=bcols), "inns_vs", False)
     rows = []
     for p, g in w.groupby("player"):
         v = g[g.opposition == opponent]
@@ -463,7 +467,7 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
         rows.append(dict(player=p, spells_vs=len(v), wkts_vs=int(v.wickets.sum()), avg_vs=a_v, econ_vs=e_v, avg=a, econ=e,
                          change=ch, verdict=verdict(ch, len(v), better_high=False) if v.wickets.sum() or len(v) < min_innings
                          else ("Think again: no wickets v them" if len(v) >= min_innings else "Too few games v them")))
-    bowl = pd.DataFrame(rows, columns=wcols).sort_values(["change", "player"]).reset_index(drop=True)
+    bowl = first(pd.DataFrame(rows, columns=wcols), "spells_vs", True)
     bat.attrs["kind"] = bowl.attrs["kind"] = kind
     bat.attrs["season"] = latest
     return bat, bowl
@@ -547,9 +551,9 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
         before = b[(b.player == p) & (b.match_id != mid)]
         runs = int(g.runs.sum())
         if len(before) >= 2:
-            avg = before.runs.sum() / max(before.out.sum(), 1)
-            if runs >= max(bars["decent"], 1.5 * avg):
-                form.append((p, "▲", f"{runs} (season average before this: {avg:.1f})"))
+            made, outs = int(before.runs.sum()), int(before.out.sum())
+            if runs >= max(bars["decent"], 1.5 * made / max(outs, 1)):
+                form.append((p, "▲", f"{runs} (season average before this: {made / outs:.1f})" if outs else f"{runs} ({counted(made, 'run')} without being out in {len(before)} innings before this)"))
             elif before.runs.tail(3).mean() >= bars["decent"] and runs < bars["low"] and g.position.min() <= 7:
                 form.append((p, "▼", f"{runs} after averaging {before.runs.tail(3).mean():.0f} in their last 3"))
     w = spells(career, [mid])

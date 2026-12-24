@@ -498,7 +498,7 @@ def chead(look, got):
     k = {x["k"]: x["v"] for x in h["kpis"]}
     look.eq("played", k["Played"], str(len(ms)))
     look.eq("won and lost", k["Won–Lost"], f"{c['W']}–{c['L']}")
-    look.text("win %", k["Win %"], c["W"] / len(ms) * 100, 0, "%")
+    look.text("win %", k["Win %"], per(c["W"], len(ms) if STAND_OF_NOBODY else c["W"] + c["L"] + c["D"], 100), 0, "%")
     if "Drawn" in k:
         look.eq("drawn", k["Drawn"], str(c["D"]))
     run = best_w = best_l = 0
@@ -560,7 +560,8 @@ def crest(look, got):
 
 
 # ------------------------------------------------------------------ the run
-def main() -> None:
+def every_check() -> dict:
+    """All of them, whichever file they're in: {name: (kinds of answer, address, the check)}."""
     import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
     import charts_insights  # noqa: F401
@@ -573,6 +574,11 @@ def main() -> None:
     import charts_stories  # noqa: F401
     import charts_story  # noqa: F401
     import charts_teams  # noqa: F401
+    return CHECKS
+
+
+def main() -> None:
+    every_check()
     home, folder, only = sys.argv[1], sys.argv[2], [x for x in sys.argv[3:] if not x.startswith("--")]
     said = dict(x[2:].split("=") for x in sys.argv[3:] if "=" in x)
     most = int(said.get("most", 0))                                     # (only the first of each kind)

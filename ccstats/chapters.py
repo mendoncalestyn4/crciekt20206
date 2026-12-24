@@ -15,6 +15,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .stats import ordinal, poss
+from .winprob import THE_END
 
 MOST = {"t20": 7, "one": 7, "multi": 8}
 TURN = {"t20": 8.0, "one": 8.0, "multi": 7.0}            # a turn counts from this many points
@@ -83,7 +84,7 @@ def _surnames(names) -> dict[str, str]:
 def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, stands: pd.DataFrame, batting: pd.DataFrame,
              bowling: pd.DataFrame, row, kind: str, swing_at: str = "") -> list[dict]:
     """The chapters of one match. `points`: winprob.line_points (the last one the result); `line`: the line it came from;
-    `swing_at`: the label of the point after the biggest single swing (its chapter is marked)."""
+    `swing_at`: the label of the point after the biggest single swing (its chapter is marked), or winprob.THE_END."""
     multi = kind == "multi"
     v = share(points, multi)
     if len(v) < 2 or any(x is None for x in v):
@@ -233,7 +234,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 words = f"{runs} more{for_}: {done}"
         out.append(dict(a=a, b=b, no=k, side=side, gain=gained if side else "", title=title, team=gained, batting=X, words=words,
                         before=round(v[a], 1), after=round(v[b], 1), swing=False))
-    at = next((q for q, lab in enumerate(points.label.tolist()) if lab == swing_at), None) if swing_at else None
+    at = len(points) - 1 if swing_at == THE_END else next((q for q, lab in enumerate(points.label.tolist()) if lab == swing_at), None) if swing_at else None
     for c in out:
         c["swing"] = at is not None and c["a"] < at <= c["b"]
     return out

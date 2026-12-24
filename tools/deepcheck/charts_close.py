@@ -6,7 +6,7 @@ import math
 from collections import Counter, defaultdict
 
 from charts import check, ordinal, per
-from charts_players import PLACE, Usual, ave, innings, mean, quarter, spells, usual
+from charts_players import PLACE, WALKED, Usual, ave, innings, mean, quarter, said_ave, spells, usual
 
 WORDS = {"W": ("win", "wins"), "L": ("defeat", "defeats")}
 
@@ -361,7 +361,7 @@ def situations(look, got):
         g = [i for i in mine if i.section == s]
         for i in innings(look.t)[0][s]:
             quarter(look.t, i)
-        f = lambda i: usual(look.t, i.section, "28", (lambda r: (r.q, r.pos), lambda r: r.q, lambda r: 0), lambda r: r.runs, lambda r: r.out, 15)(i)      # noqa: E731
+        f = lambda i: usual(look.t, i.section, "28", WALKED, lambda r: r.runs, lambda r: r.out, 15)(i)      # noqa: E731
         for c, qs in zip(r["cells"], ((0,), (1, 2), (3,))):
             h = [i for i in g if i.q in qs]
             look.eq(f"{s} {c['name']}", c["n"], len(h))
@@ -383,7 +383,7 @@ def wheel(look, got):
     a = d["against"]
     own = {s: ave([i for i in mine if i.section == s]) for s in secs}
     whole = sum(i.runs for i in mine) / max(sum(i.out for i in mine), 1)
-    look.eq("their own", a["own"], whole, by=0.0051)
+    look.eq("their own", a["own"], said_ave(mine), by=0.0051)
     look.eq("the sides", sorted(r["team"] for r in a["rows"]), sorted({i.opp for i in mine}))
     for r in a["rows"]:
         g = [i for i in mine if i.opp == r["team"]]

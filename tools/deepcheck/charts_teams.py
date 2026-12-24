@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from charts import Side, check, per
+from charts import STAND_OF_NOBODY, Side, check, per
 from charts_players import ave, innings, spells
 
 WORTH = {"t20": 8, "one": 14}
@@ -200,10 +200,23 @@ def c40(look, got):
                 z = at[q.pos]
                 z[0], z[1], z[2] = z[0] + q.runs, z[1] + q.balls, z[2] + q.out
             R, B, O = (sum(z[k] for z in at.values()) for k in range(3))
+            if not STAND_OF_NOBODY:         # (a place where fewer than twenty have been out goes with the next one, the last of them with the one before)
+                whole, some = [], []
+                for q in range(1, 13):
+                    some.append(q)
+                    if sum(at[z][2] for z in some if z in at) >= 20:
+                        whole.append(some)
+                        some = []
+                if some and whole:
+                    whole[-1] += some
+                for some in whole or [some]:
+                    z = [sum(at[q][k] for q in some if q in at) for k in range(3)]
+                    for q in some:
+                        at[q] = z
             for q in al:
                 if q.team != t or q.m.id not in ids:
                     continue
-                r, bl, ou = at[q.pos] if at[q.pos][2] >= 20 else (R, B, O)
+                r, bl, ou = at[q.pos] if at[q.pos][2] >= 20 or not STAND_OF_NOBODY else (R, B, O)
                 bat[q.p] += q.runs - (q.out * r / ou if kind == "multi" else q.balls * r / bl) + (0 if kind == "multi" else (q.balls * ou / bl - q.out) * WORTH[kind])
             sp = [(w, m, n) for m in look.t.pick(section=s) if not m.no_ball() for n in m.inns for w in n.bowl]        # (one who bowled only a wide too)
             r, bl, wk = sum(w.runs for w, _, _ in sp), sum(w.balls for w, _, _ in sp), sum(w.wkts for w, _, _ in sp)
@@ -220,6 +233,7 @@ def c40(look, got):
     for r in d["together"]:
         bat, ball = want[r["team"]]
         look.eq(f"together {r['player']}", r["both"], bat.get(r["player"], 0) + ball.get(r["player"], 0), 0.0101)
-        look.eq(f"together {r['player']} bat and ball", (round(r["bat"], 1), round(r["ball"], 1)), (round(bat.get(r["player"], 0), 1), round(ball.get(r["player"], 0), 1))) if False else None
+        look.eq(f"together {r['player']} with the bat", r["bat"] or 0, bat.get(r["player"], 0), 0.0101)
+        look.eq(f"together {r['player']} with the ball", r["ball"] or 0, ball.get(r["player"], 0), 0.0101)
         look.eq("the most first", last is None or r["both"] <= last + 1e-6, True)
         last = r["both"]

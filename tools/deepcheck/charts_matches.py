@@ -36,7 +36,7 @@ def card(look, got):
     for c, x in zip(cards, m.inns):
         who = f"innings {x.no} "
         look.eq(who + "total", (c["runs"], c["wickets"], c["balls"], c["all_out"]), (x.runs, x.wkts, x.balls, x.all_out))
-        look.eq(who + "as said", c["total_text"].replace(" dec", "").replace("d", "").split(" ")[0], score(x))
+        look.eq(who + "as said", c["total_text"].split(" ")[0].rstrip("d"), score(x))
         if x.extras is not None:
             look.eq(who + "extras", c["extras"], x.extras)
             look.eq(who + "extras said", int(re.search(r"\d+", c["extras_text"])[0]), x.extras)
@@ -138,7 +138,7 @@ def race(look, got):
     t = look.t
     if not hasattr(t, "_par"):
         t._par = {}
-    for r in w["par"]:
+    for r in w["par"] or []:
         k = (m.section, r["wicket"])
         if k not in t._par:
             t._par[k] = sorted(s for q in t.pick(section=m.section) for y in q.inns for z, s in y.falls if z == r["wicket"])

@@ -25,7 +25,7 @@ from . import teamdeep as TD
 from . import whatfor as WF
 from .bygroup import each, most_often
 from .competitions import brief, ordered
-from .stats import KIND, Scope, bars_for, player_tables
+from .stats import KIND, Scope, average, bars_for, player_tables
 
 
 # --------------------------------------------------------------------------- the pieces
@@ -56,21 +56,20 @@ def _batters(d: pd.DataFrame) -> set:
     return set(pos[pos <= 7].index)
 
 
-def beside(d: pd.DataFrame, on, off, num: str, den: str, floor: float = 0.0) -> pd.DataFrame:
+def beside(d: pd.DataFrame, on, off, num: str, den: str) -> pd.DataFrame:
     """For every player, a figure (the sum of `num` over the sum of `den`) in their rows `on`, and the same figure in their rows
     `off` weighed to the same mix of competitions as `on`: columns this, rest, n (rows `on`), others (rows `off`), and the
-    sums x, y of `on`. Only competitions with both count, as there is nothing to compare with in the others. `floor`: the
-    least a sum of `den` counts as (an average with nobody out). In one competition these are the plain figures."""
+    sums x, y of `on`. Only competitions with both count, as there is nothing to compare with in the others. In one
+    competition these are the plain figures."""
     k = ["player", "section"]
     a = d[on].groupby(k).agg(n=(num, "size"), x=(num, "sum"), y=(den, "sum"))
     b = d[off].groupby(k).agg(others=(num, "size"), u=(num, "sum"), v=(den, "sum"))
     j = a.join(b, how="inner").reset_index()
     if j.empty:
         return pd.DataFrame(columns=["n", "others", "x", "y", "this", "rest"])
-    j["u"], j["v"] = j.n * j.u / j.others, j.n * (j.v.clip(lower=floor) if floor else j.v) / j.others
+    j["u"], j["v"] = j.n * j.u / j.others, j.n * j.v / j.others
     g = j.groupby("player").agg(n=("n", "sum"), others=("others", "sum"), x=("x", "sum"), y=("y", "sum"), u=("u", "sum"), v=("v", "sum")).astype(float)
-    y = g.y.clip(lower=floor) if floor else g.y
-    g["this"], g["rest"] = g.x / y.where(y > 0), g.u / g.v.where(g.v > 0)
+    g["this"], g["rest"] = g.x / g.y.where(g.y > 0), g.u / g.v.where(g.v > 0)
     return g.astype({"n": int, "others": int})[["n", "others", "x", "y", "this", "rest"]]
 
 
@@ -106,7 +105,7 @@ def _form_guide(career, ids, last: int, least: int) -> tuple[pd.DataFrame, pd.Da
         if len(runs) < least:
             continue
         r, o = runs[-last:], out[-last:]
-        recent, usual = r.sum() / max(o.sum(), 1), own[-last:].sum() / outs[-last:].sum()
+        recent, usual = average(r.sum(), o.sum()), own[-last:].sum() / outs[-last:].sum()
         rows.append(dict(player=p, team=team[-1], innings=len(runs),
                          last=", ".join(f"{x}{'' if q else '*'} {brief(s)}" for x, q, s in zip(r.tolist(), o.tolist(), sec[-last:])),
                          recent_avg=recent, career_avg=usual, recent_runs=int(r.sum()), trend=recent - usual, last_date=pd.Timestamp(date[-1])))
@@ -227,7 +226,7 @@ def after_hundred(career, ids, min_hundreds: int = 1) -> pd.DataFrame:
     inn = PL.innings(career, ids)
     inn = inn[inn.player.isin(set(inn.player[inn.runs >= 100]))]
     inn = inn.assign(after=(inn.runs >= 100).groupby(inn.player).shift(1).fillna(False).astype(bool))
-    b = beside(inn, inn.after, pd.Series(True, index=inn.index), "runs", "out", floor=1)
+    b = beside(inn, inn.after, pd.Series(True, index=inn.index), "runs", "out")
     rows = []
     for p, g in inn.groupby("player"):
         x, n = g[g.after], int((g.runs >= 100).sum())
@@ -246,7 +245,7 @@ def pattern(career, ids, situation: str, side: str = "bat", minimum: int = 3) ->
     secs = [s for s, _ in apart(career, ids)]
     if len(secs) <= 1:
         return WF.only(career, secs, side, PT.table(career, ids, situation, side, minimum))
-    cols = ["player", "team", "times", "this", "rest", "difference"]
+    cols = ["player", "team", "times", "others", "this", "rest", "difference"]
     inn, bm = PT.tag(career, ids)
     d = inn if side == "bat" else bm.assign(section=bm.match_id.map(_sections(career)))
     d = d[d.player.isin(WF.who(career, secs, side))]
@@ -260,7 +259,7 @@ def pattern(career, ids, situation: str, side: str = "bat", minimum: int = 3) ->
     g = beside(d, on, off, "runs", "out" if side == "bat" else "wickets")
     g = g[(g.n >= minimum) & (g.others >= minimum)]
     team = d.groupby("player").team.last()
-    t = pd.DataFrame(dict(player=g.index, team=team.reindex(g.index).to_numpy(), times=g.n.to_numpy(), this=[dict(average=v) for v in g.this], rest=[dict(average=v) for v in g.rest],
+    t = pd.DataFrame(dict(player=g.index, team=team.reindex(g.index).to_numpy(), times=g.n.to_numpy(), others=g.others.to_numpy(), this=[dict(average=v) for v in g.this], rest=[dict(average=v) for v in g.rest],
                           difference=((g.this - g.rest) if side == "bat" else (g.rest - g.this)).to_numpy(float)), columns=cols)
     t["_k"] = t.difference / g.rest.where(g.rest > 0).to_numpy(float)
     return t.sort_values(["_k", "times", "player"], ascending=[False, False, True], na_position="last", kind="stable").drop(columns="_k").reset_index(drop=True)
@@ -284,14 +283,14 @@ def clutch(career, ids, min_innings: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     inn = inn[inn.player.isin(_batters(inn) & WF.who(career, secs, "bat"))]
     sp = sp[sp.player.isin(WF.who(career, secs, "bowl"))].assign(one=1, overs=lambda d: d.balls / 6)
     ib, wb = then(inn), then(sp)
-    a, s = beside(inn, ib, ~ib, "runs", "out", floor=1), beside(inn, ib, ~ib, "runs", "balls", floor=1)
+    a, s = beside(inn, ib, ~ib, "runs", "out"), beside(inn, ib, ~ib, "runs", "balls")
     q = (a.n >= min_innings) & (a.others >= min_innings)
-    bat = pd.DataFrame(dict(player=a.index, team=inn.groupby("player").team.last().reindex(a.index).to_numpy(), clutch_innings=a.n.to_numpy(), clutch_avg=a.this.to_numpy(float),
+    bat = pd.DataFrame(dict(player=a.index, team=inn.groupby("player").team.last().reindex(a.index).to_numpy(), clutch_innings=a.n.to_numpy(), other_innings=a.others.to_numpy(), clutch_avg=a.this.to_numpy(float),
                             clutch_sr=s.this.to_numpy(float) * 100, other_avg=a.rest.to_numpy(float), other_sr=s.rest.to_numpy(float) * 100))[q.to_numpy(bool)]
     bat["lift"] = (bat.clutch_avg / bat.other_avg.where(bat.other_avg > 0) - 1) * 100
     w, e, v = beside(sp, wb, ~wb, "wickets", "one"), beside(sp, wb, ~wb, "runs", "overs"), beside(sp, wb, ~wb, "runs", "wickets")
     q = (w.n >= min_innings) & (w.others >= min_innings)
-    bowl = pd.DataFrame(dict(player=w.index, team=sp.groupby("player").team.last().reindex(w.index).to_numpy(), clutch_innings=w.n.to_numpy(), clutch_wpi=w.this.to_numpy(float),
+    bowl = pd.DataFrame(dict(player=w.index, team=sp.groupby("player").team.last().reindex(w.index).to_numpy(), clutch_innings=w.n.to_numpy(), other_innings=w.others.to_numpy(), clutch_wpi=w.this.to_numpy(float),
                              clutch_econ=e.this.to_numpy(float), other_wpi=w.rest.to_numpy(float), other_econ=e.rest.to_numpy(float), clutch_avg=v.this.to_numpy(float),
                              other_avg=v.rest.to_numpy(float)))[q.to_numpy(bool)]
     bowl["lift"] = (bowl.clutch_wpi / bowl.other_wpi.where(bowl.other_wpi > 0) - 1) * 100

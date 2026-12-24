@@ -36,7 +36,7 @@ from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
 from ccstats import dryspells as DS
 from ccstats import stats as ST
-from ccstats.stats import counted, high_text, Scope, player_tables, poss, plain, signed_num
+from ccstats.stats import MANY_TIMES, average, beside_usual, counted, high_text, Scope, player_tables, poss, plain, signed_num
 from ccstats.competitions import ordered as in_order
 from ccstats.walkin import QUARTERS
 
@@ -49,7 +49,7 @@ from ccstats.stats import num
 
 BAT_HELP = {"Mat": "Matches played", "Inns": "Innings batted", "NO": "Not outs", "Runs": "Runs", "HS": "Highest score (* = not out)",
             "Avg": "Runs per dismissal", "BF": "Balls faced", "SR": "Runs per 100 balls", "100": "Hundreds",
-            "50": "Fifties (50-99)", "0": "Ducks", "4s": "Fours", "6s": "Sixes",
+            "50": "Fifties (50–99)", "0": "Ducks", "4s": "Fours", "6s": "Sixes",
             "Bdry balls %": "Share of balls faced that went for four or six (the cards don't print dot balls)",
             "Balls/bdry": "Balls faced for each four or six", "Balls/out": "Balls faced for each time out"}
 BOWL_HELP = {"Mat": "Matches played", "Inns": "Innings bowled in", "Overs": "Six-ball overs (The Hundred's balls are converted)",
@@ -132,19 +132,26 @@ def landing(career, mine: list[str]) -> dict:
 
 
 # ------------------------------------------------------------------ pieces
+def fair_parts(t: pd.DataFrame, value: str, count: str = "innings") -> pd.DataFrame:
+    """The parts of a split a best and a worst are picked from: those with ten innings (or overs, `count`) behind them where two or more have as many, else five, three, two. (Until 25 December
+    any would do: "Best drawn: 294.0 (+546% on their 45.5 overall)", from two innings.)"""
+    t = t[t[value].notna()]
+    return next((t[t[count] >= n] for n in (10, 5, 3, 2) if (t[count] >= n).sum() >= 2), t)
+
+
 def split_shows(t: pd.DataFrame, col: str, value: str, overall: float, what: str, low_better: bool = False,
                 dec: int = 1) -> str:
-    """'Best X: 45.2 (+31% on their 34.5 overall); worst Y: 20.1 (−42%).' for one split chart."""
-    t = t[t[value].notna()]
+    """'Best X: 45.2 in 12 innings (+31% on their 34.5 overall); worst Y: 20.1 in 31 (−42%).' for one split chart; `what`: what its parts are counted in ("innings", "overs")."""
+    t = fair_parts(t, value, what)
     if t.empty or overall is None or not np.isfinite(overall) or not overall:
         return f"Not enough {what} to compare yet."
     t = t.sort_values(value, ascending=low_better, kind="stable")
     hi, lo = t.iloc[0], t.iloc[-1]
     if len(t) == 1:     # one group only: nothing to be best or worst against (the read-through of 3 December)
         return f"Only {in_words(hi[col])} so far ({fmt(hi[value], dec)}): nothing to compare it with yet."
-    pc = lambda v: signed_pct((v - overall) / overall * 100)  # noqa: E731
-    out = f"Best {in_words(hi[col])}: {fmt(hi[value], dec)} ({pc(hi[value])} on their {fmt(overall, dec)} overall)"
-    out += f"; worst {in_words(lo[col])}: {fmt(lo[value], dec)} ({pc(lo[value])})"
+    many = lambda r: f"{fmt(r[value], dec)} in {r[what]:.0f}"  # noqa: E731
+    out = f"Best {in_words(hi[col])}: {many(hi)} {what} ({beside_usual(hi[value], overall, f'their {fmt(overall, dec)}')} overall)"
+    out += f"; worst {in_words(lo[col])}: {many(lo)} ({beside_usual(lo[value], overall)})" if lo[value] / overall < MANY_TIMES else f"; worst {in_words(lo[col])}: {many(lo)}"
     return out + "."
 
 
@@ -165,22 +172,16 @@ def _teams(CAT) -> set:
     return got
 
 
-def split_best(t: pd.DataFrame, col: str, value: str, low_better: bool = False, dec: int = 1, count: str = "innings",
-               minimum: int = 2) -> str:
-    """The "Who's best" line of a split chart (design/CHART_LINES.md): its best part with the number, from parts with
-    `minimum` innings (or overs, `count`) when there are any; lower is better for economy."""
-    t = t[t[value].notna()]
-    if (t[count] >= minimum).any():
-        t = t[t[count] >= minimum]
+def split_best(t: pd.DataFrame, col: str, value: str, low_better: bool = False, dec: int = 1, count: str = "innings") -> str:
+    """The "Who's best" line of a split chart (design/CHART_LINES.md): its best part with the number, from the same parts as its sentence (fair_parts); lower is better for economy."""
+    t = fair_parts(t, value, count)
     return (SG.best_line([(say(str(r[col])), r[value]) for _, r in t.iterrows()], fmt=lambda v: fmt(v, dec), lower=low_better)
             or NOT_YET)
 
 
-def split_top(t: pd.DataFrame, col: str, value: str, low_better: bool = False, count: str = "innings", minimum: int = 2):
+def split_top(t: pd.DataFrame, col: str, value: str, low_better: bool = False, count: str = "innings"):
     """The part `split_best` names first, as it stands in the column (None when it names none)."""
-    t = t[t[value].notna()]
-    if (t[count] >= minimum).any():
-        t = t[t[count] >= minimum]
+    t = fair_parts(t, value, count)
     if t.empty:
         return None
     return t.assign(_v=t[value].astype(float) * (1 if low_better else -1), _s=[say(str(x)) for x in t[col]]).sort_values(["_v", "_s"], kind="stable")[col].iloc[0]
@@ -260,11 +261,11 @@ def _form(values, outs=None, labels=(), ids=()) -> dict:
             roll.append(round(float(np.mean(part)), 2))
         else:
             o = sum(outs[i + 1 - w:i + 1])
-            roll.append(round(sum(part) / max(o, 1), 1))
+            roll.append(round(sum(part) / o, 1) if o else None)       # (never out in them: no average)
     if outs is None:
         overall = round(float(np.mean(v)), 2) if n else None
     else:
-        overall = round(sum(v) / max(sum(outs), 1), 1) if n else None
+        overall = round(sum(v) / sum(outs), 1) if sum(outs) else None
     return dict(values=v, rolling=roll, labels=list(labels), window=w, overall=overall, ids=[str(x) for x in ids])
 
 
@@ -1016,10 +1017,12 @@ def _formats(career, player) -> dict | None:
 def _best_format_line(b) -> str:
     """'Best format: IPL, where they are 112% better than the average batter (judged on what they're picked for).';
     below average everywhere it says worse, not '-46% better'."""
-    s = round(float(b.score))
-    how = f"{s:,}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
-    return (f"Best format: {b.section}, where they are {how} the average {'bowler' if b.judged == 'bowl' else 'batter'} "
-            "(judged on what they're picked for).")
+    s, who = round(float(b.score)), "bowler" if b.judged == "bowl" else "batter"
+    if b.matches < PD.BEST_FROM:
+        return (f"Best format so far: {b.section}, where they are {'above' if s > 0 else 'below' if s < 0 else 'level with'} the average {who}, but {counted(int(b.matches), 'match')} there "
+                f"{'is' if b.matches == 1 else 'are'} too few to say by how much (judged on what they're picked for).")
+    how = f"{1 + s / 100:.1f} times as good as" if s >= 100 * (MANY_TIMES - 1) else f"{s}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
+    return f"Best format: {b.section}, where they are {how} the average {who} (judged on what they're picked for)."
 
 
 def all_formats(career, player) -> pd.DataFrame:
@@ -1168,9 +1171,10 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     form = _form(inns.runs, list(inns.out.astype(int)), labels, inns.match_id)
     n = min(form["window"], len(inns))
     last = inns.tail(n)
-    recent = last.runs.sum() / max(last.out.sum(), 1)
-    form["shows"] = (f"{len(inns)} innings. Their last {n} average {recent:.1f} against {fmt(avg)} overall "
-                     f"({signed_pct((recent - avg) / avg * 100)})." if avg else f"{len(inns)} innings, never dismissed.")
+    recent = average(last.runs.sum(), last.out.sum())
+    form["shows"] = (f"{len(inns)} innings, never dismissed." if avg is None else f"{len(inns)} innings. Not out in any of their last {n} ({counted(int(last.runs.sum()), 'run')}); they average {fmt(avg)} overall."
+                     if recent != recent else f"{len(inns)} innings. Their last {n} average {recent:.1f} against {fmt(avg)} overall"
+                     + (f" ({beside_usual(recent, avg)})." if avg else "."))
     form["for_"] = "Shows whether they are in form right now, not just how good they are over the whole career."
     form["is_"] = "Every innings here as a building, oldest first, as tall as the runs made; the lit gold ones are fifties or more."
     form["seasons"] = [str(x) for x in inns.season]            # (the skyline is cut into seasons underneath)
@@ -1178,7 +1182,8 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     big = [f"{n50 - n100} {'fifty' if n50 - n100 == 1 else 'fifties'}"] * (n50 > n100) + [f"{n100} hundred{'' if n100 == 1 else 's'}"] * (n100 > 0)
     form["tell"] = (f"{SG.listed(big) if big else 'No fifties yet'} in {len(inns)} innings"
                     + (f", a score of 50 or more about every {len(inns) / n50:.1f}" if n50 > 1 else "") + "."
-                    + (f" The last {n} average {recent:.1f}, against {fmt(avg)} over every innings here." if avg and len(inns) > n else ""))
+                    + ("" if avg is None or len(inns) <= n else f" Not out in any of the last {n}, against an average of {fmt(avg)} over every innings here." if recent != recent
+                       else f" The last {n} average {recent:.1f}, against {fmt(avg)} over every innings here."))
     top_i = inns.assign(_k=inns.runs * 2 + ~inns.out).sort_values("_k", kind="stable").iloc[-1]
     form["best_label"] = "Best innings"
     form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls} v {top_i.opposition}, {top_i.date:%d %b %Y}"
@@ -1434,6 +1439,10 @@ def _came_in(career, secs, player: str, ids, inns) -> dict:
 
 
 # ------------------------------------------------------------------ bowling
+FEW_WKTS = 5        # wickets each way before two bowling averages are set against each other in words
+FEW_SPELLS = 5      # spells with a wicket, and without, before a bowler is called a strike bowler or a container
+
+
 def _bowl_rules(career, player, section, season, ids, spells, kind) -> dict:
     """The bowling parts that go by one kind of cricket's own rules (EACH_LENGTH_BOWL): the two innings of a match, the spells with and without a wicket, streaks."""
     out: dict = dict(match_pattern=None)
@@ -1446,15 +1455,17 @@ def _bowl_rules(career, player, section, season, ids, spells, kind) -> dict:
             r = me.iloc[0]
             out["match_pattern"] = dict(first=fmt(r.first_avg), second=fmt(r.second_avg), both=f"{r.both_pct:.0f}% of {counted(r.matches, 'match')}",
                                         best=r.best_match,
-                                        shows=(f"Their average is {signed_pct(r.change)} in the second innings ({fmt(r.second_avg)} against "
-                                               f"{fmt(r.first_avg)}).") if np.isfinite(r.change) else "",
+                                        shows=("" if not np.isfinite(r.change) else f"They average {fmt(r.second_avg)} in the second innings, against {fmt(r.first_avg)} in the first"
+                                               + (f" ({beside_usual(r.second_avg, r.first_avg)})." if min(r.first_wkts, r.second_wkts) >= FEW_WKTS else ": only a few wickets so far.")),
                                         for_="Shows whether they get better as the pitch wears (lower is better) and how often they strike in "
                                              "both innings: the ones to bowl on a final day.")
     ww = PD.with_without(career, ids, player)
     a, b = ww["with"], ww["without"]
     test = ww["kind"] == "multi"
     shows = for_ = ""
-    if np.isfinite(a["economy"]) and np.isfinite(b["economy"]) and a["economy"]:
+    if min(a["spells"], b["spells"]) < FEW_SPELLS:
+        shows = f"Too few spells yet to say which kind they are: {FEW_SPELLS} with a wicket and {FEW_SPELLS} without are needed." if a["spells"] + b["spells"] else ""
+    elif np.isfinite(a["economy"]) and np.isfinite(b["economy"]) and a["economy"]:
         d = (b["economy"] - a["economy"]) / a["economy"] * 100
         word = ("a strike bowler: when the wickets don't come, the runs do" if d > 15 else
                 "a container: tight whether or not the wickets come" if d < 5 else "in between")
@@ -1482,7 +1493,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     n = min(form["window"], len(spells))
     rw, aw = spells.tail(n).wickets.mean(), spells.wickets.mean()
     form["shows"] = (f"{len(spells)} innings bowled. Their last {n} average {rw:.2f} wickets an innings against {aw:.2f} overall"
-                     + (f" ({signed_pct((rw - aw) / aw * 100)})." if aw else "."))
+                     + (f" ({beside_usual(rw, aw)})." if aw else "."))
     form["for_"] = "Shows whether they are taking wickets right now, not just over the whole career."
     form["is_"] = f"Their wickets in every innings they bowled here, oldest first; the line is their wickets an innings over the last {form['window']}."
     top_s = spells.assign(_k=spells.wickets * 1000 - spells.runs).sort_values("_k", kind="stable").iloc[-1]
@@ -1529,14 +1540,14 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
                  f"of the {q['total']} of their {counted(tw, 'wicket')} the cards give to them alone (the rest are printed with a "
                  "name another bowler in the match shares)" if q else "")
     out["quality"] = None if not q else dict(
-        rows=[dict(label="Top order (1-3)", value=q["top_order"]), dict(label="Middle order (4-7)", value=q["middle_order"]),
-              dict(label="Tail (8-11)", value=q["tail"])],
-        shows=("Their one wicket here: a " + ("top-order batter (1-3)." if q["top_order"] else "middle-order batter (4-7)." if q["middle_order"]
-                                              else "tail-ender (8-11).") if q["total"] == tw == 1 else
-               f"{q['top_seven_pct']:.0f}% {of_theirs} are specialist batters (positions 1-7): {q['top_order']} top "
+        rows=[dict(label="Top order (1–3)", value=q["top_order"]), dict(label="Middle order (4–7)", value=q["middle_order"]),
+              dict(label="Tail (8–11)", value=q["tail"])],
+        shows=("Their one wicket here: a " + ("top-order batter (1–3)." if q["top_order"] else "middle-order batter (4–7)." if q["middle_order"]
+                                              else "tail-ender (8–11).") if q["total"] == tw == 1 else
+               f"{q['top_seven_pct']:.0f}% {of_theirs} are specialist batters (positions 1–7): {q['top_order']} top "
                f"order, {q['middle_order']} middle order, {q['tail']} tail."),
         is_="Where the batters they got out bat: top order, middle order or tail.", best_label="Most wickets",
-        best=SG.best_line([("Top order (1-3)", q["top_order"]), ("Middle order (4-7)", q["middle_order"]), ("Tail (8-11)", q["tail"])],
+        best=SG.best_line([("Top order (1–3)", q["top_order"]), ("Middle order (4–7)", q["middle_order"]), ("Tail (8–11)", q["tail"])],
                           fmt=lambda v: f"{v:.0f} of {q['total']}"),
         for_="Shows whether their wickets are the ones that matter or mostly tail-enders.")
     bn = A.bunnies(career, ids, player).head(6)
@@ -1556,7 +1567,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
             ("opposition", "Against each team", spells, "opposition")]):
         t = A.split_bowling(d, col).sort_values("wickets", ascending=False, kind="stable")
         splits.append(dict(title=title, rows=bars(t, col, "economy", [f"{counted(wk, 'wicket')}, average {fmt(a)}" for wk, a in zip(t.wickets, t.average)]),
-                           shows=split_shows(t[t.balls >= 12] if (t.balls >= 12).any() else t, col, "economy",
+                           shows=split_shows(t.assign(overs=t.balls / 6), col, "economy",
                                              econ if econ is not None else np.nan,
                                              "overs", low_better=True, dec=2) + " Lower is better.",
                            for_="Shows whether they bowl better defending a total or chasing one." if i == 0 else
@@ -1604,6 +1615,8 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
     def words(v, dec: int = 1, unit: str = "") -> str:   # "4.9 better", "0.20 worse", "the same"
         if v is None or not np.isfinite(v):
             return ""
+        if unit == "%" and v <= -100 * (MANY_TIMES - 1):       # ("705% worse" says nothing to anybody)
+            return f"{1 - v / 100:.1f} times as many"
         return "the same" if round(abs(v), dec) == 0 else f"{abs(v):.{dec}f}{unit} {'better' if v > 0 else 'worse'}"
 
     def verdicts(d: pd.DataFrame, say) -> str:
@@ -1732,8 +1745,8 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
                                 "earlier": "They do their best work early in the match, on a fresh pitch.",
                                 "same": "They change about as much as everyone does."}[om["verdict"]])
                 else:
-                    shows = (f"Not enough innings yet to say: that needs {BI.SMALL} or more early (1st and 2nd innings) and late "
-                             "(3rd and 4th), with wickets in both.")
+                    shows = (f"Not enough yet to say: that needs {BI.SMALL} innings and {BI.SMALL} wickets or more early (1st and 2nd innings), and as "
+                             "many late (3rd and 4th).")
                 views.append(dict(
                     key="match", label="Over the match",
                     cols=[_col("innings", "Inns"), _col("wickets", "Wkts"), _col("average", "Avg", "n", 1),
@@ -1988,7 +2001,8 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     if len(share):
         lines.append(f"🏋️ Makes {share.share.iloc[0]:.1f}% of their team's runs in the innings they bat.")
     if len(ah):
-        lines.append(f"💯➡️ After a hundred: {ah.next_scores.iloc[0]} (average {fmt(ah.next_avg.iloc[0])} against {fmt(ah.average.iloc[0])} overall).")
+        then = ah.next_avg.iloc[0]
+        lines.append(f"💯➡️ After a hundred: {ah.next_scores.iloc[0]} ({f'not out in any of them; averages {fmt(ah.average.iloc[0])} overall' if then != then else f'average {fmt(then)} against {fmt(ah.average.iloc[0])} overall'}).")
     out["quirks"] = lines
     out["compare"] = _compare(career, player, section, my_matches, job)
     return out

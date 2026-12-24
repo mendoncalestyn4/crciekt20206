@@ -196,13 +196,13 @@ def player(career, ids, name: str, alone: bool = False) -> dict:
 
 
 def table(career, ids, situation: str, side: str = "bat", minimum: int = 3) -> pd.DataFrame:
-    """Every player for one situation: how many times it happened, their figures in it and the rest, and the
+    """Every player for one situation: how many times it happened (and how many others there were), their figures in it and the rest, and the
     difference (average in it minus the rest's; for bowling the rest's minus it, so higher is better either way);
     players with `minimum` innings (bowling: matches) in it and in the rest."""
     inn, bm = tag(career, ids)
     d = inn if side == "bat" else bm
     if d.empty:
-        return pd.DataFrame(columns=["player", "team", "times", "this", "rest", "difference"])
+        return pd.DataFrame(columns=["player", "team", "times", "others", "this", "rest", "difference"])
     # (every player's sums in one go: player by player it was a second and a half of each of these tabs, in every format)
     who, names = pd.factorize(d.player, sort=True)
     yes = lambda c: d[c].to_numpy(dtype=bool)   # noqa: E731
@@ -224,8 +224,8 @@ def table(career, ids, situation: str, side: str = "bat", minimum: int = 3) -> p
         if a[0] < minimum or b[0] < minimum:
             continue
         x, y = fn(*a), fn(*b)
-        rows.append(dict(player=names[k], team=team[k], times=a[0], this=x, rest=y,
+        rows.append(dict(player=names[k], team=team[k], times=a[0], others=b[0], this=x, rest=y,
                          difference=(x["average"] - y["average"]) if side == "bat" else (y["average"] - x["average"])))
-    out = pd.DataFrame(rows, columns=["player", "team", "times", "this", "rest", "difference"])
+    out = pd.DataFrame(rows, columns=["player", "team", "times", "others", "this", "rest", "difference"])
     return out.sort_values(["difference", "times", "player"], ascending=[False, False, True], na_position="last",
                            kind="stable").reset_index(drop=True)

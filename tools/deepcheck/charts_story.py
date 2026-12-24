@@ -9,7 +9,7 @@ import re
 from collections import Counter, defaultdict
 
 from charts import check, per
-from charts_players import ave, high, innings, spells
+from charts_players import ave, high, innings, said_ave, spells
 from truth import award, played_by, worth
 
 GOALS = {"t20": dict(runs=(500, 1000, 2000), wickets=(25, 50, 100)), "one": dict(runs=(1000, 2000, 5000), wickets=(50, 100, 150)),
@@ -329,11 +329,11 @@ def quirks(look, got):
     look.eq("their share", x.split("Makes ")[1].split("%")[0] if x else None, f"{r / tot * 100:.1f}" if tot else None)
     nxt = [mine[j + 1] for j, i in enumerate(mine[:-1]) if i.runs >= 100]
     x = find("After a hundred")
-    look.eq("after a hundred", x.split("hundred: ")[1].split(" (average")[0] if x else "", ", ".join(f"{i.runs}{'' if i.out else '*'}" for i in nxt))
+    look.eq("after a hundred", x.split("hundred: ")[1].split(" (")[0] if x else "", ", ".join(f"{i.runs}{'' if i.out else '*'}" for i in nxt))
     if x and nxt:
-        g = re.search(r"average ([\d.,]+) against ([\d.,]+) overall", x)
-        look.text("after a hundred, on average", g[1], sum(i.runs for i in nxt) / max(sum(i.out for i in nxt), 1), 1)
-        look.text("overall", g[2], sum(i.runs for i in mine) / max(sum(i.out for i in mine), 1), 1)
+        g = re.search(r"average ([\d.,]+) against ([\d.,–]+) overall", x) or re.search(r"(not out in any of them); averages ([\d.,–]+) overall", x)
+        look.text("after a hundred, on average", g[1] if g[1][0] != "n" else "–", said_ave(nxt), 1)
+        look.text("overall", g[2], said_ave(mine), 1)
 
 
 @check("two seasons side by side", "players", "")

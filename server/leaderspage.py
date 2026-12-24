@@ -67,7 +67,8 @@ def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
     innings_all = innings_choices(here, disc)                                          # 15 Dec: 1st/2nd, Tests 1st to 4th
     picked_innings = [i for i in innings_all if i["id"] in set(_list(q, "inns"))]
     single = q.get("single") == "1" and disc == "Batting"
-    picked_groups = [g for g in L.GROUPS if g in set(_list(q, "pos"))] if disc == "Batting" and not single else []
+    asked = {g.replace("1-2", "1–2") for g in _list(q, "pos")}               # (an address kept from before 25 December: "Openers (1-2)")
+    picked_groups = [g for g in L.GROUPS if g in asked] if disc == "Batting" and not single else []
     picked_single = sorted({int(x) for x in _list(q, "posn") if x.isdigit() and 1 <= int(x) <= 11}) if single else []
     view = "Worst" if q.get("view") == "Worst" else "Best"
     top = q.get("top") if q.get("top") in TOPS else "10"
@@ -102,7 +103,7 @@ def _where(groups, single, venues) -> str:
     if single:
         where = ", batting at no. " + ", ".join(str(x) for x in single)
     elif groups:
-        where = ", batting " + " + ".join(("as openers" if g == "Openers (1-2)" else f"at {g.lower()}") for g in groups)
+        where = ", batting " + " + ".join(("as openers" if g == "Openers (1–2)" else f"at {g.lower()}") for g in groups)
     if venues:
         where += ", " + " / ".join(v.lower() for v in venues) + " games"
     return where

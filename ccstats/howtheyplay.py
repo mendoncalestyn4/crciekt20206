@@ -24,7 +24,7 @@ from .stats import kind_of
 CHEAP = {"t20": 30, "one": 50, "multi": 75}
 ATTACK = {"t20": 18, "one": 32, "multi": 55}          # balls a wicket, or fewer
 SQUEEZE = {"t20": 7.5, "one": 5.0, "multi": 3.0}      # runs an over, under
-PARTS = [("Openers (1-2)", 1, 2), ("Top order (3-4)", 3, 4), ("Middle order (5-7)", 5, 7), ("Lower order (8-11)", 8, 11)]
+PARTS = [("Openers (1–2)", 1, 2), ("Top order (3–4)", 3, 4), ("Middle order (5–7)", 5, 7), ("Lower order (8–11)", 8, 11)]
 FASTER = 1.10
 SHIFT = 1.15
 MIN_MATCHES = 5   # fewer matches than this in the season: a note and last season offered

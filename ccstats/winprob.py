@@ -75,14 +75,20 @@ def _as_drawn(ch: pd.Series) -> pd.Series:
     return pd.Series(ch, dtype=float).reset_index(drop=True).ffill().bfill()
 
 
+THE_END = "the end"        # where the last stretch of a match ends: no wicket, the result
+
+
 def biggest_swing(line: pd.DataFrame, multi: bool = False) -> dict | None:
     """The step where the side batting first's chance moved most, on the line as drawn (over several days a draw counts as
     half a win, as in the match page's tug of war: 22 December, so the page and its sentence say the same numbers): `at` the point it was measured
     at, `since` the real point before it, and `where` the stretch in words. The chance is worked out at the start of
     each innings and after every wicket, so a swing measured at a wicket happened in the stand before it (found by the
     deep check, 19 December: "the turning point came at India 164/7: South Africa's chance went from 95% to 66%", as
-    if India losing a wicket had cost South Africa; it was India's stand of 67 since 97/6)."""
+    if India losing a wicket had cost South Africa; it was India's stand of 67 since 97/6). The last stretch, from the last wicket to the result, counts like any other,
+    as the chart draws it (25 December: a side 81% to win at 189/6 lost to the stand that followed, and "the biggest swing" was one of 39 points an hour before)."""
     w = _as_drawn(line.W + (line.D.fillna(0) + line["T"].fillna(0)) / 2 if multi else line.W).to_numpy()
+    end = {"W": 100.0, "L": 0.0, "D": 50.0, "T": 50.0}.get(line.attrs.get("outcome"))
+    w = w if end is None or not np.isfinite(w).any() else np.append(w, end)
     if len(w) < 2 or not np.isfinite(w).any():
         return None
     diffs = np.diff(w)
@@ -91,7 +97,7 @@ def biggest_swing(line: pd.DataFrame, multi: bool = False) -> dict | None:
     j = i
     while j > 0 and not np.isfinite(real[j]):   # (a blank keeps the point before it: the stretch starts there)
         j -= 1
-    since, at = str(line.label.iloc[j]), str(line.label.iloc[i + 1])
+    since, at = str(line.label.iloc[j]), str(line.label.iloc[i + 1]) if i + 1 < len(line) else THE_END
     return dict(at=at, since=since, where=_stretch(since, at), before=w[i], after=w[i + 1], change=diffs[i])
 
 
@@ -143,7 +149,7 @@ def line_points(line: pd.DataFrame, result: str = "", multi: bool = True) -> pd.
 # 137 · first-innings lead (multi-day)
 # --------------------------------------------------------------------------- #
 
-LEAD_BANDS = [(0, 49), (50, 99), (100, 199), (200, 299), (300, None)]
+LEAD_BANDS = [(1, 49), (50, 99), (100, 199), (200, 299), (300, None)]
 
 
 def first_innings_lead(career, ids) -> pd.DataFrame:

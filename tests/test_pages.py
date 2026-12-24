@@ -59,11 +59,15 @@ def test_the_best_format_goes_by_what_they_are_picked_for():
 
 
 def test_the_best_format_line_in_words():
-    row = lambda s, judged: pd.Series(dict(section="IPL", score=s, judged=judged))   # noqa: E731
+    row = lambda s, judged, n=40: pd.Series(dict(section="IPL", score=s, judged=judged, matches=n))   # noqa: E731
     assert PP._best_format_line(row(112.4, "bat")) == ("Best format: IPL, where they are 112% better than the average "
                                                        "batter (judged on what they're picked for).")
     assert "46% worse than the average bowler" in PP._best_format_line(row(-46.2, "bowl"))   # never "-46% better"
     assert "level with the average batter" in PP._best_format_line(row(0.3, "bat"))
+    # (25 December: "1,256% better than the average batter", from two matches)
+    assert "3.8 times as good as the average batter" in PP._best_format_line(row(282.0, "bat"))
+    few = PP._best_format_line(row(1256.0, "bat", 2))
+    assert few.startswith("Best format so far: IPL, where they are above the average batter, but 2 matches there are too few") and "%" not in few
 
 
 def test_the_best_format_is_judged_on_each_players_role_there(career):
@@ -809,7 +813,7 @@ def test_team_record_carry_usual_and_the_score_to_aim_are_the_engines(every):
         assert [r[1] for r in b["usual"]["rows"]] == list(u.usual)
         for r in b["usual"]["rows"]:
             if r[2] != "–":
-                assert r[3] == f"{r[1] - r[2]:+d}"
+                assert r[3] == f"{r[1] - r[2]:+d}".replace("-", "−")
     # the score to aim for: mixed formats say why; Tests show the first-innings totals that won, drew and lost; one-day
     # and T20 cricket the engine's totals, how sure it is and the meetings
     def opp(sec):

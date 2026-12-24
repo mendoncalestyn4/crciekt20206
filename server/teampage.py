@@ -362,7 +362,7 @@ def overview(career, section, season, team, venue) -> dict:
         if len(dep) and dep.runs.sum():
             top_g = dep.sort_values("share", ascending=False, kind="stable").iloc[0]
             out["shows"] = (f"{top_g.share:.0f}% of {poss(team)} runs come from the {top_g.group.lower()} (the average "
-                            f"team: {ref.get(top_g.group, 0):.0f}%). The tail (8-11) makes {dep.share.iloc[-1]:.0f}%.")
+                            f"team: {ref.get(top_g.group, 0):.0f}%). The tail (8–11) makes {dep.share.iloc[-1]:.0f}%.")
             out["for_"] = ("Shows how deep the batting goes: if the top order makes most of the runs, early wickets hurt "
                            "this team more than most.")
             out.update(is_=f"{poss(team)} runs by where they bat, as a share of all their runs, with the average team's.",
@@ -670,7 +670,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
         one, two = TP.records([cg["close"], cg["other"]])
         out = table(["", "Record", "Win %"], [["Close games", one, pct(cg["close"]["win_pct"])],
                                               ["Other games", two, pct(cg["other"]["win_pct"])]], num={2})
-        out["right"] = f"won or lost by under {bars_for(base_kind)['close_runs']} runs or by 1-2 wickets, or tied"
+        out["right"] = f"won or lost by under {bars_for(base_kind)['close_runs']} runs or by 1–2 wickets, or tied"
         g = cg["rows"]
         out["games"] = table(["Date", "Opponent", "", "Margin"], [
             [f"{r.date:%d %b %Y}", r.opponent, {"W": "Won", "L": "Lost", "T": "Tied"}.get(r.outcome, r.outcome),
@@ -726,10 +726,10 @@ def how_they_win(career, section, season, team, venue) -> dict:
                      ["Defeats", int(r_.lost_thrashing), int(r_.lost_comfortable), int(r_.lost_scrape)]], num={1, 2, 3})
         rank_ = int(list(dm.team).index(team)) + 1 if team in set(dm.team) else None
         label = {"home": "home", "away": "away"}.get(venue, "")
-        out["note"] = ((f"Thrashing: {b_['thrash_runs']}+ runs, {b_['thrash_wkts']}+ wickets or an innings. Scrape: under {b_['close_runs']} runs or 1-2 wickets. "
+        out["note"] = ((f"Thrashing: {b_['thrash_runs']}+ runs, {b_['thrash_wkts']}+ wickets or an innings. Scrape: under {b_['close_runs']} runs or 1–2 wickets. "
                         if base_kind == "multi" else
                         f"Thrashing: {b_['thrash_runs']}+ runs, or a chase with overs to spare (six wickets in hand and a quarter of the balls left, or as good as that). "
-                        f"Scrape: under {b_['close_runs']} runs, 1-2 wickets, or a chase won in the last {'over' if base_kind == 't20' else '15 balls'}. ")
+                        f"Scrape: under {b_['close_runs']} runs, 1–2 wickets, or a chase won in the last {'over' if base_kind == 't20' else '15 balls'}. ")
                        + f"Dominance index {signed_num(r_['index'])} (thrashings won minus heavy defeats, per 100 "
                        + (f"games): {rank_} of {len(dm)} here." if venue == "all" or rank_ is None else f"{label} games).")
                        + (f" Draws: {int(r_.drawn)}." if r_.drawn else ""))

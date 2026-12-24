@@ -7,6 +7,7 @@ import re
 from collections import Counter, defaultdict
 
 from charts import check, per
+from truth import BEFORE
 
 WAY = {"c": "caught", "b": "bowled", "lbw": "lbw", "run": "run out", "st": "stumped", "hit": "hit wicket"}
 MARKS = {"multi": (20, 50, 100, 150), "one": (20, 50, 100, 150), "t20": (10, 30, 50, 100)}
@@ -73,6 +74,9 @@ def quarter(t, i) -> int:
     return i.q
 
 
+WIDEN: list = []        # (the keys that end in the place in the order, where the next one asks for no place at all)
+
+
 class Usual:
     """What everybody comes to with the same values of the first of these keys that has at least `least` of the denominator."""
 
@@ -84,7 +88,17 @@ class Usual:
                 kk = k(r)
                 a[kk] += num(r)
                 b[kk] += den(r)
-            self.tab.append({x: a[x] / b[x] for x in b if b[x] >= least and b[x]})
+            tab = {x: a[x] / b[x] for x in b if b[x] >= least and b[x]}
+            if not BEFORE and k in WIDEN:           # (a place few have batted at: with those nearest to it, one further each way until there are enough)
+                for x in [x for x in b if x not in tab]:
+                    put = (lambda v, x=x: v) if not isinstance(x, tuple) else (lambda v, x=x: (*x[:-1], v))
+                    at = x[-1] if isinstance(x, tuple) else x
+                    for far in range(1, 12):
+                        some = [put(v) for v in range(at - far, at + far + 1) if put(v) in b]
+                        if sum(b[z] for z in some) >= max(least, 1e-9):
+                            tab[x] = sum(a[z] for z in some) / sum(b[z] for z in some)
+                            break
+            self.tab.append(tab)
 
     def __call__(self, r):
         for k, t in zip(self.keys, self.tab):
@@ -95,7 +109,9 @@ class Usual:
 
 
 PLACE = (lambda r: r.pos, lambda r: 0)
-SEASON = (lambda r: (r.season, r.pos), lambda r: r.pos, lambda r: 0)
+SEASON = (lambda r: (r.season, r.pos), PLACE[0], lambda r: 0)
+WALKED = (lambda r: (r.q, r.pos), lambda r: r.q, lambda r: 0)
+WIDEN += [PLACE[0], WALKED[0]]
 
 
 def usual(t, section, name, keys, num, den, least):
@@ -160,6 +176,11 @@ def ave(rows):
     return sum(i.runs for i in rows) / o if o else None
 
 
+def said_ave(rows):
+    """An average as a page says it: never out, none (until 25 December some pages said the runs themselves)."""
+    return sum(i.runs for i in rows) / max(sum(i.out for i in rows), 1) if BEFORE and rows else ave(rows)
+
+
 @check("a batter's figures", "players pages", "")
 def bat_figures(look, got):
     o = picked(look, got)
@@ -176,17 +197,20 @@ def bat_figures(look, got):
     f = b["form"]
     look.eq("every innings", f["values"], [i.runs for i in mine])
     look.eq("every innings' match", f["ids"], [i.m.id for i in mine])
-    look.eq("the last ones", [round(x, 6) if x is not None else None for x in f["rolling"][-3:]],
-            [None if n < f["window"] else round((sum(i.runs for i in mine[n - f["window"]:n]) / max(sum(i.out for i in mine[n - f["window"]:n]), 1)), 6) for n in range(max(1, len(mine) - 2), len(mine) + 1)]) \
-        if len(mine) >= 3 and False else None
+    w = f["window"]
+    look.eq("the window", w, 10 if len(mine) >= 20 else 5)
+    want = [None if n < w else said_ave(mine[n - w:n]) for n in range(1, len(mine) + 1)]
+    look.eq("the line over the last ones", all((a is None) == (z is None) and (a is None or abs(a - z) <= 0.0501) for a, z in zip(f["rolling"], want)) and len(want) == len(f["rolling"]), True)
+    look.eq("the dashed line", f["overall"], said_ave(mine), by=0.0501)
     n50, n100 = sum(i.runs >= 50 for i in mine), sum(i.runs >= 100 for i in mine)
     big = ([f"{n50 - n100} {'fifty' if n50 - n100 == 1 else 'fifties'}"] if n50 > n100 else []) + ([f"{n100} hundred{'' if n100 == 1 else 's'}"] if n100 else [])
     look.eq("the skyline's sentence", f["tell"].split(" in ")[0], " and ".join(big) if big else "No fifties yet")
     n = min(f["window"], len(mine))
     last = mine[-n:]
-    if outs and len(mine) > n:
-        look.eq("the last ten", re.search(r"The last (\d+) average ([\d.]+), against ([\d.]+)", f["tell"]).groups(),
-                (str(n), f"{sum(i.runs for i in last) / max(sum(i.out for i in last), 1):.1f}", f"{runs / outs:.1f}"))
+    if outs and len(mine) > n and said_ave(last) is None:
+        look.eq("not out in the last ten", re.search(r"Not out in any of the last (\d+), against an average of ([\d.]+)", f["tell"]).groups(), (str(n), f"{runs / outs:.1f}"))
+    elif outs and len(mine) > n:
+        look.eq("the last ten", re.search(r"The last (\d+) average ([\d.]+), against ([\d.]+)", f["tell"]).groups(), (str(n), f"{said_ave(last):.1f}", f"{runs / outs:.1f}"))
     best = max(mine, key=lambda i: (i.runs, not i.out))
     look.eq("the best innings", f["best"].split(" off ")[0], f"{best.runs}{'' if best.out else '*'}")
     for r in b["season_table"]["rows"]:
@@ -224,10 +248,13 @@ def c22(look, got):
         for k, v in u.items():
             look.eq(f"usual {k}", d["usual"][k], v)
         gap = {"in fours": ("four", share["four"] - u["four"]), "in sixes": ("six", share["six"] - u["six"]), "run": ("run", share["run"] - u["run"])}
-        top = max(gap, key=lambda k: abs(gap[k][1]))
-        if abs(gap[top][1]) >= 3.01:
-            look.eq("the sentence", d["tell"].split(" than usual")[0], f"{'More' if gap[top][1] > 0 else 'Less'} {top}")
-            look.eq("the sentence's numbers", sorted(map(int, re.findall(r"(\d+)%", d["tell"]))), sorted((round(share[gap[top][0]] - 1e-9), round(u[gap[top][0]] - 1e-9))), 1)
+        most = max(abs(g) for _, g in gap.values())
+        if most >= 3.01:
+            word, what = re.match(r"(More|Less) (in fours|in sixes|run)(?: between the wickets)? than usual", d["tell"]).groups()
+            k, g = gap[what]
+            look.eq("the sentence", (word, abs(abs(g) - most) < 1e-6), ("More" if g > 0 else "Less", True))            # (the biggest gap there is; two as big: either)
+            a, b = map(int, re.findall(r"(\d+)%", d["tell"]))
+            look.eq("the sentence's numbers", (a, abs(b - u[k]) <= 0.5 + 1e-6), (d["whole"][k], True))                # (theirs as the ground above it says it)
     # the same share said twice on the chart must be the same number
     said = re.search(r"\((\d+)%\)", d["best"])
     part = {"fours": "four", "sixes": "six", "running": "run"}[d["best"].split(":")[0]]
@@ -405,7 +432,7 @@ def c28(look, got):
         for s in secs:
             for i in innings(t)[0][s]:
                 quarter(t, i)
-        u = mean(usual(t, i.section, "28", (lambda r: (r.q, r.pos), lambda r: r.q, lambda r: 0), lambda r: r.runs, lambda r: r.out, 15)(i) for i in g)
+        u = mean(usual(t, i.section, "28", WALKED, lambda r: r.runs, lambda r: r.out, 15)(i) for i in g)
         look.eq(b["name"] + " usual", b["usual"], u)
         best = max(g, key=lambda i: (i.runs, not i.out))
         look.eq(b["name"] + " best", b["best"]["score"], f"{best.runs}{'' if best.out else '*'}")
@@ -440,7 +467,7 @@ def c29(look, got):
     d = got["batting"]["against"]
     own = {s: ave([i for i in mine if i.section == s]) for s in secs}
     whole = sum(i.runs for i in mine) / max(sum(i.out for i in mine), 1)
-    look.eq("their own", d["own"], whole)
+    look.eq("their own", d["own"], said_ave(mine))
     look.eq("the sides", sorted(r["team"] for r in d["rows"]), sorted({i.opp for i in mine}))
     for r in d["rows"]:
         g = [i for i in mine if i.opp == r["team"]]
@@ -452,7 +479,7 @@ def c29(look, got):
         look.eq(r["team"] + " their usual", r["own"], u)
         q = None if a is None or not u else a / u
         look.eq(r["team"] + " ratio", r["ratio"], q)
-        look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 0 if q >= 1.25 else 1 if q >= 1 else 2 if q >= 0.87 else 3)
+        look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 0 if q >= 1.25 - 1e-9 else 1 if q > 1 + (-1e-9 if BEFORE else 1e-9) else 2 if q >= 0.87 - 1e-9 else 3)
 
 
 @check("a batter's older charts", "players pages", "")

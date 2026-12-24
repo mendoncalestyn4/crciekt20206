@@ -186,15 +186,15 @@ def test_picks_against_recount(season):
     for r in bat.itertuples():
         v = b[(b.player == r.player) & (b.opposition == opp)]
         assert r.inns_vs == len(v) and r.runs_vs == v.runs.sum()
-        assert r.avg_vs == pytest.approx(v.runs.sum() / max(v.out.sum(), 1))
+        assert r.avg_vs == pytest.approx(v.runs.sum() / v.out.sum()) if v.out.sum() else pd.isna(r.avg_vs)          # (never out there: no average)
         g = b[b.player == r.player]
-        mv = r.avg_vs * r.sr_vs / 100
+        mv = v.runs.sum() / max(v.out.sum(), 1) * r.sr_vs / 100
         mo = (g.runs.sum() / max(g.out.sum(), 1)) * (g.runs.sum() / max(g.balls.sum(), 1) * 100) / 100
         if mo:
             assert r.change == pytest.approx((mv / mo - 1) * 100)
         else:  # no runs at all here: nothing to compare with
             assert pd.isna(r.change)
-        if r.inns_vs >= 2:
+        if r.inns_vs >= SN.FEW_AGAINST:
             assert r.verdict.startswith("Pick") == (r.change >= 25)
             assert r.verdict.startswith("Think") == (r.change <= -25)
     w = season.bowling[season.bowling.match_id.isin(ids) & (season.bowling.balls > 0)]

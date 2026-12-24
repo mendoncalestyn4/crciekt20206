@@ -14,7 +14,7 @@ from ccstats import matchstory as MS
 from ccstats import storylook as SL
 from ccstats import walkin as WK
 from ccstats import whatfor as WF
-from ccstats.stats import counted, plain
+from ccstats.stats import average, counted, plain
 
 from . import styleguide as SG
 
@@ -69,11 +69,11 @@ def ground(career, secs, player: str, ids) -> dict:
     out.update(share=dict(four=got["four"], six=got["six"], run=got["run"]), whole=dict(four=w4, six=w6, run=wr), usual=got["usual"])
     part = max((("fours", out["fours"], w4), ("sixes", out["sixes"], w6), ("running", out["running"], wr)), key=lambda x: x[1])
     u = got["usual"]
-    gap = {} if u is None else {"in fours": got["four"] - u["four"], "in sixes": got["six"] - u["six"], "run": got["run"] - u["run"]}
+    gap = {} if u is None else {"in fours": got["four"] - u["four"], "in sixes": got["six"] - u["six"], "run between the wickets": got["run"] - u["run"]}
     big = sorted((k for k in gap if abs(gap[k]) >= 3), key=lambda k: -abs(gap[k]))
     tell = "" if u is None else (f"About the usual mix: {w4}% in fours, {w6}% in sixes and {wr}% run." if not big else
-                                 f"{'More' if gap[big[0]] > 0 else 'Less'} {big[0]} than usual: { {'in fours': w4, 'in sixes': w6, 'run': wr}[big[0]]}% of their runs, against "
-                                 f"{u[{'in fours': 'four', 'in sixes': 'six', 'run': 'run'}[big[0]]]:.0f}%.")
+                                 f"{'More' if gap[big[0]] > 0 else 'Less'} {big[0]} than usual: { {'in fours': w4, 'in sixes': w6}.get(big[0], wr)}% of their runs, against "
+                                 f"{u[{'in fours': 'four', 'in sixes': 'six'}.get(big[0], 'run')]:.0f}%.")
     return dict(out, tell=tell, is_="The ground is all of their runs: the middle is what they ran, the outfield fours and beyond the rope sixes, each part as big as "
                 f"its share. Beside it, {USUAL}.",
                 best_label="Most runs from", best=f"{part[0]}: {part[1]:,} ({part[2]}%)",
@@ -250,12 +250,12 @@ def situations(career, secs, player: str, ids=None) -> list[dict]:
 def against(career, secs, player: str, ids) -> dict:
     d = mine_of(career, secs, player, ids)
     rows = BL.opponents(d)
-    own = d.runs.sum() / max(int(d.out.sum()), 1)
-    single = len(secs) == 1
+    own = average(d.runs.sum(), d.out.sum())
+    own, single = None if own != own else own, len(secs) == 1
     rows = [dict(r, shelf=BL.shelf(r["ratio"])) for r in rows]
     names = [n for _, n in BL.SHELVES]
-    edge = [f1(own * lo) for lo, _ in BL.SHELVES]
-    says = ([f"{edge[0]} and more", f"{edge[1]} to {edge[0]}", f"{edge[2]} to {edge[1]}", f"under {edge[2]}"] if single else
+    edge = [f1(own * lo) if own is not None else "" for lo, _ in BL.SHELVES]
+    says = ([f"{edge[0]} and more", f"{edge[1]} to {edge[0]}", f"{edge[2]} to {edge[1]}", f"under {edge[2]}"] if single and own is not None else
             ["a quarter better or more", "better than usual", "about their usual", "13% worse or more"])
     known = [r for r in rows if r["average"] is not None]
     enough = next((x for x in ([r for r in known if r["innings"] >= n] for n in (BL.FEW, 3, 2)) if x), [])
@@ -263,7 +263,7 @@ def against(career, secs, player: str, ids) -> dict:
     lo = min(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 else None
     line = lambda r: f"{r['team']}, {f1(r['average'])} in {r['innings']} innings"   # noqa: E731
     return dict(rows=rows, shelves=[dict(name=n, says=s) for n, s in zip(names, says)], own=own, few=BL.FEW, single=single,
-                is_=f"Every side on a shelf by their average against it, beside their usual {f1(own)}" + (" (each competition against its own usual)" if not single else "")
+                is_="Every side on a shelf by their average against it, " + ("once they've been out" if own is None else f"beside their usual {f1(own)}") + (" (each competition against its own usual)" if not single else "")
                     + f". A pale one is fewer than {BL.FEW} innings.",
                 best_label="Best against", best="nobody has got them out yet" if hi is None else line(hi), best_team=None if hi is None else hi["team"],
                 tell="" if lo is None or hi is None or lo is hi else f"The hardest{'' if lo['innings'] >= BL.FEW else ' so far'}: {line(lo)}{'' if lo['innings'] >= BL.FEW else ', too few to be sure'}.",

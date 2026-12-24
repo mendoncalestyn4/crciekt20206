@@ -92,7 +92,7 @@ def _rae(career, ids, where, several=False) -> dict:
     top = rae.head(12)
     t0 = top.iloc[0]
     edge = t0.above / t0.expected * 100 if t0.expected else 0
-    spots = "Situations are grouped by wickets down when they came in: 0, 1, 2, 3-4, 5+."
+    spots = "Situations are grouped by wickets down when they came in: 0, 1, 2, 3–4, 5+."
     if several:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position with the same number of wickets down "
                         "in the same competition, counted in average innings there.",

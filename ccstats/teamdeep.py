@@ -171,8 +171,9 @@ def clutch(career, ids, min_innings: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     names, team, a, b, keep = split(inn, ("runs", "out", "balls"))
     if len(inn):
         keep &= ~(inn.groupby("player").position.median().reindex(names).to_numpy(dtype=float) > 7)     # batters and all-rounders: a tail-ender's runs in a final aren't the story
-    avg, rate = lambda x: x["runs"] / np.maximum(x["out"], 1), lambda x, per: x["runs"] / np.maximum(x["balls"], 1) * per   # noqa: E731
-    bat = pd.DataFrame(dict(player=pd.Series(names, dtype=inn.player.dtype), team=pd.Series(team, dtype=inn.team.dtype), clutch_innings=a["n"], clutch_avg=avg(a), clutch_sr=rate(a, 100),
+    avg = lambda x: np.divide(x["runs"], x["out"], out=np.full(len(names), np.nan), where=x["out"] > 0)   # noqa: E731  (never out: no average)
+    rate = lambda x, per: x["runs"] / np.maximum(x["balls"], 1) * per   # noqa: E731
+    bat = pd.DataFrame(dict(player=pd.Series(names, dtype=inn.player.dtype), team=pd.Series(team, dtype=inn.team.dtype), clutch_innings=a["n"], other_innings=b["n"], clutch_avg=avg(a), clutch_sr=rate(a, 100),
                             other_avg=avg(b), other_sr=rate(b, 100)))[keep].reset_index(drop=True)
     bat["lift"] = (bat.clutch_avg / bat.other_avg.replace(0, np.nan) - 1) * 100
     sp = spells(career, ids)
@@ -181,7 +182,7 @@ def clutch(career, ids, min_innings: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     names, team, a, b, keep = split(sp, ("wickets", "runs", "balls"))
     each = lambda x: x["wickets"] / np.maximum(x["n"], 1)   # noqa: E731
     per = lambda x: np.divide(x["runs"], x["wickets"], out=np.full(len(names), np.nan), where=x["wickets"] > 0)   # noqa: E731
-    bowl = pd.DataFrame(dict(player=pd.Series(names, dtype=sp.player.dtype), team=pd.Series(team, dtype=sp.team.dtype), clutch_innings=a["n"], clutch_wpi=each(a), clutch_econ=rate(a, 6),
+    bowl = pd.DataFrame(dict(player=pd.Series(names, dtype=sp.player.dtype), team=pd.Series(team, dtype=sp.team.dtype), clutch_innings=a["n"], other_innings=b["n"], clutch_wpi=each(a), clutch_econ=rate(a, 6),
                              other_wpi=each(b), other_econ=rate(b, 6), clutch_avg=per(a), other_avg=per(b)))[keep].reset_index(drop=True)
     bowl["lift"] = (bowl.clutch_wpi / bowl.other_wpi.replace(0, np.nan) - 1) * 100
     bat.attrs["kind"] = bowl.attrs["kind"] = kind
@@ -361,13 +362,13 @@ def bowler_match_pattern(career, ids, min_matches: int = 2) -> pd.DataFrame:
     both, nth = w[two], g.cumcount()[two]
     n = both.groupby("player").match_id.nunique()
     n = n[n >= min_matches]
-    cols = ["player", "team", "matches", "first_avg", "second_avg", "both_pct", "best_match"]
+    cols = ["player", "team", "matches", "first_avg", "second_avg", "first_wkts", "second_wkts", "both_pct", "best_match"]
     avg = lambda x: (x.runs / x.wickets.where(x.wickets > 0)).reindex(n.index)   # noqa: E731
     first, second = (both[nth == i].groupby("player")[["runs", "wickets"]].sum() for i in (0, 1))
     struck = (both.wickets > 0).groupby([both.player, both.match_id]).all().groupby("player").mean() * 100
     best = g[["wickets", "runs"]].sum().assign(k=lambda x: x.wickets * 1000 - x.runs).sort_values("k", kind="stable").groupby("player").tail(1).droplevel("match_id").reindex(n.index)
     d = pd.DataFrame(dict(player=n.index, team=w.drop_duplicates("player", keep="last").set_index("player").team.reindex(n.index).to_numpy(), matches=n.to_numpy(),
-                          first_avg=avg(first).to_numpy(float), second_avg=avg(second).to_numpy(float), both_pct=struck.reindex(n.index).to_numpy(float),
+                          first_avg=avg(first).to_numpy(float), second_avg=avg(second).to_numpy(float), first_wkts=first.wickets.reindex(n.index).to_numpy(int), second_wkts=second.wickets.reindex(n.index).to_numpy(int), both_pct=struck.reindex(n.index).to_numpy(float),
                           best_match=[f"{int(a)}/{int(b)}" for a, b in zip(best.wickets, best.runs)]), columns=cols)
     d["change"] = (d.second_avg / d.first_avg - 1) * 100
     return d.sort_values("matches", ascending=False, kind="stable").reset_index(drop=True)

@@ -112,6 +112,7 @@ def test_every_real_match_makes_sense(which, request):
                 # never across two innings: every point inside is of the innings it began in
                 assert all(line.innings_no.iloc[i] == x["no"] for i in range(x["a"], min(x["b"], len(line)))), names
             assert sum(x["swing"] for x in got) == (1 if sw else 0)
+            assert not sw or abs(sw["change"]) == pytest.approx(max(abs(b - a) for a, b in zip(v, v[1:])), abs=.06), (row.match_id, sw)       # (as big as the biggest on the chart)
     assert told > (15 if which == "career" else 30)
 
 

@@ -98,6 +98,27 @@ def split_mark(career, secs, player: str, side: str, by: str, which, better: boo
     return mark(j, real, luck)
 
 
+def picks(career, ids, team: str, opponent: str) -> tuple:
+    """Your batters and bowlers against a side (seasonal.picks_against), each with `mark` ("pick", "think" or "") and `luck`, the mark beside it. Somebody is a pick, or one to think again
+    about, only when their record there is more than luck; a good one that could be luck is said to be just that (until 25 December: "Pick" from two innings, beside "could be luck")."""
+    from ccstats.seasonal import picks_against
+    secs = tuple(career.matches[career.matches.match_id.isin(set(ids))].section.unique())
+    out = []
+    for side, d in zip(("bat", "bowl"), picks_against(career, ids, team, opponent)):
+        words, marks, lucks = [], [], []
+        for r in d.itertuples():
+            good, bad = r.verdict.startswith("Pick"), r.verdict.startswith("Think")
+            k = split_mark(career, secs, r.player, side, "opposition", opponent, good, ids, "" if side == "bat" else "average") if good or bad else None
+            real = k is not None and k["state"] == RL.REAL
+            words.append(r.verdict if real or not (good or bad) else f"{'Good' if good else 'Poor'} so far, but could be luck")
+            marks.append("" if not real else "pick" if good else "think")
+            lucks.append(k)
+        new = d.assign(verdict=words, mark=marks, luck=lucks)
+        new.attrs.update(d.attrs)
+        out.append(new)
+    return tuple(out)
+
+
 def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -> dict:
     """Who gets whom out: how often it was against how often it would be expected (B3). `ids`: the matches counted;
     `whole`: the competition whose pairs say how much pairs really differ (these matches, when left out); `batters`: all the

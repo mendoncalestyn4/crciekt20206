@@ -309,8 +309,8 @@ def _in_form(career, ids, team: str, n: int = 3) -> list[dict]:
     rows = []
     for r in fb[fb.team == team].itertuples():
         if r.player in now and r.career_avg > 0 and FM.arrow(r.z) == FM.UP:
-            rows.append((r.z, r.recent_avg / r.career_avg - 1, dict(player=r.player, what="batting", last=r.last,
-                         line=f"averaging {r.recent_avg:.1f} in the last 5 (usually {r.career_avg:.1f})")))
+            went = f"averaging {r.recent_avg:.1f}" if r.recent_avg == r.recent_avg else f"{counted(r.recent_runs, 'run')} without being out"
+            rows.append((r.z, r.recent_avg / r.career_avg - 1, dict(player=r.player, what="batting", last=r.last, line=f"{went} in the last 5 (usually {'averages ' if r.recent_avg != r.recent_avg else ''}{r.career_avg:.1f})")))
     for r in fw[fw.team == team].itertuples():
         if r.player in now and r.career_wpi > 0 and FM.arrow(r.z) == FM.UP:
             rows.append((r.z, r.recent_wpi / r.career_wpi - 1, dict(player=r.player, what="bowling", last=r.last,
@@ -321,7 +321,7 @@ def _in_form(career, ids, team: str, n: int = 3) -> list[dict]:
         if d["player"] in seen:
             continue
         seen.add(d["player"])
-        out.append(dict(d, lift=f"{signed_pct(lift * 100)}"))
+        out.append(dict(d, lift="not out" if lift != lift else signed_pct(lift * 100)))
         if len(out) == n:
             break
     return out
@@ -579,7 +579,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
     if bw["wickets"]:
         bowl.append(f"The new-ball pair (the first two bowlers on) took {one(bw['new_ball_share'])}% of the wickets "
                     f"({bw['new_ball']} of {bw['wickets']}); {one(bw['top_order_share'])}% of the batters they got out "
-                    f"were top-order (1-3).")
+                    f"were top-order (1–3).")
     style = ("attack and squeeze" if bw["attack"] and bw["squeeze"] else "attack" if bw["attack"] else
              "squeeze" if bw["squeeze"] else "neither attack nor squeeze")
     if bw["balls_per_wicket"]:
@@ -618,7 +618,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
                rules=(f"Read by fixed rules, the same for every team (no overs on a scorecard): 3 down cheaply is the 3rd "
                       f"wicket by {bw['cheap_line']}; attacking is a wicket every {counted(bw['attack_line'], 'ball')} or fewer; "
                       f"squeezing is under {bw['squeeze_line']} an over; the new-ball pair is the first two bowlers on the "
-                      f"card; blasting from the start is openers scoring 10% faster than the middle order (5-7), and the "
+                      f"card; blasting from the start is openers scoring 10% faster than the middle order (5–7), and the "
                       f"other way round is building, then blasting."))
     return out
 
@@ -654,7 +654,7 @@ def _danger_men(career, ids, opp, where_note) -> dict:
     for x in men:
         x["innings"] = [dict(i, date=f"{i['date']:%d %b %y}", text=f"{i['runs']}{'' if i['out'] else '*'} ({i['balls']})")
                         for i in x["innings"]]
-        x["spells"] = [dict(w, date=f"{w['date']:%d %b %y}", text=f"{w['wickets']}-{w['runs']}") for w in x["spells"]]
+        x["spells"] = [dict(w, date=f"{w['date']:%d %b %y}", text=f"{w['wickets']}/{w['runs']}") for w in x["spells"]]
         x["line"] = (f"{num(round(x['points']))} impact points in {_n(x['matches'], 'match', 'matches')} "
                      f"({num(round(x['batting']))} batting, {num(round(x['bowling']))} bowling)")
     return dict(none="", season=season, note=note, men=men,
@@ -941,7 +941,7 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
         return out
 
     def xi():
-        pb, pw = SN.picks_against(career, ids, me, opp)
+        pb, pw = R9.picks(career, ids, me, opp)
         multi_x = pb.attrs.get("kind") == "multi"
         res = dict(title=f"Your {pb.attrs.get('season', '')} squad against {opp}",
                    right="each player's record v them against their own record here", none="", bat=None, bowl=None, lines=[])
@@ -949,45 +949,38 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
             res["none"] = f"None of your current squad has played {opp} here yet."
             return res
 
-        def mark(v):
-            return "pick" if v.startswith("Pick") else "think" if v.startswith("Think") else ""
-
         def signed_pct(v):
             t = signed(v)
             return t if t == "–" else t + "%"
         if multi_x:
             res["bat"] = table(["Player", "Inns v them", "Runs", "Avg v them", "Avg overall", "Change", "Verdict"],
                                [[r.player, int(r.inns_vs), int(r.runs_vs), fmt(r.avg_vs, 1), fmt(r.avg, 1), signed_pct(r.change), r.verdict]
-                                for r in pb.itertuples()], num={1, 2, 3, 4, 5}, hi=[mark(r.verdict) == "pick" for r in pb.itertuples()])
+                                for r in pb.itertuples()], num={1, 2, 3, 4, 5}, hi=[r.mark == "pick" for r in pb.itertuples()])
         else:
             res["bat"] = table(["Player", "Inns v them", "Runs", "Avg v them", "SR v them", "Avg overall", "SR overall", "Change",
                                 "Verdict"],
                                [[r.player, int(r.inns_vs), int(r.runs_vs), fmt(r.avg_vs, 1), fmt(r.sr_vs, 0), fmt(r.avg, 1),
                                  fmt(r.sr, 0), signed_pct(r.change), r.verdict] for r in pb.itertuples()],
-                               num={1, 2, 3, 4, 5, 6, 7}, hi=[mark(r.verdict) == "pick" for r in pb.itertuples()])
-        res["bat"]["dim"] = [mark(r.verdict) == "think" for r in pb.itertuples()]
+                               num={1, 2, 3, 4, 5, 6, 7}, hi=[r.mark == "pick" for r in pb.itertuples()])
+        res["bat"]["dim"] = [r.mark == "think" for r in pb.itertuples()]
         cols_ = (["Player", "Innings v them", "Wkts", "Avg v them"] + ([] if multi_x else ["Econ v them"]) + ["Avg overall"]
                  + ([] if multi_x else ["Econ overall"]) + ["Change", "Verdict"])
         res["bowl"] = table(cols_, [[r.player, int(r.spells_vs), int(r.wkts_vs), fmt(r.avg_vs, 1)] + ([] if multi_x else [fmt(r.econ_vs, 2)])
                                     + [fmt(r.avg, 1)] + ([] if multi_x else [fmt(r.econ, 2)]) + [signed_pct(r.change), r.verdict]
                                     for r in pw.itertuples()],
-                            num=set(range(1, len(cols_) - 1)), hi=[mark(r.verdict) == "pick" for r in pw.itertuples()])
-        res["bowl"]["dim"] = [mark(r.verdict) == "think" for r in pw.itertuples()]
-        secs = tuple(career.matches[career.matches.match_id.isin(set(ids))].section.unique())
+                            num=set(range(1, len(cols_) - 1)), hi=[r.mark == "pick" for r in pw.itertuples()])
+        res["bowl"]["dim"] = [r.mark == "think" for r in pw.itertuples()]
         for side, d_ in (("bat", pb), ("bowl", pw)):            # round 9: is it more than luck?
-            res[side]["luck"] = [R9.split_mark(career, secs, r.player, side, "opposition", opp, mark(r.verdict) == "pick", ids, "" if side == "bat" else "average")
-                                 if mark(r.verdict) else None for r in d_.itertuples()]
+            res[side]["luck"] = list(d_.luck)
         for what_, d_ in (("batting", pb), ("bowling", pw)):
-            good_ = list(d_[d_.verdict.str.startswith("Pick")].player)
-            bad_ = list(d_[d_.verdict.str.startswith("Think")].player)
+            good_, bad_ = list(d_[d_.mark == "pick"].player), list(d_[d_.mark == "think"].player)
             if good_ or bad_:
                 res["lines"].append(f"{what_.capitalize()}: " + (f"pick {', '.join(good_)}" if good_ else "")
                                     + ("; " if good_ and bad_ else "") + (f"think again about {', '.join(bad_)}" if bad_ else "") + ".")
         res["note"] = (("Measured on average, as in multi-day cricket." if multi_x else
                         "Batting measured on average × strike rate; bowling on average × economy (lower is better).")
-                       + " Change: their figure v this opponent against their own figure here; Pick = 25% or more better v "
-                       "them, Think again = 25% or more worse. Needs 2 innings v them. Squad = everyone who played for you in "
-                       "your latest season here; batting lists those who usually bat in the top 7.")
+                       + f" Change: their figure v this opponent against their own figure here; Pick = 25% or more better v them, Think again = 25% or more worse, from {SN.FEW_AGAINST} innings on and "
+                       "only when it's more than luck. Squad = everyone who played for you in your latest season here; batting lists those who usually bat in the top 7.")
         return res
     part("xi", xi)
     part("suggested", lambda: suggested(career, ids, me, opp))       # round 9: the eleven to pick, with your chance, and a way into the XI lab

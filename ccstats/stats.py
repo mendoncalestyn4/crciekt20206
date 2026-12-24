@@ -122,7 +122,7 @@ def _rows(df: pd.DataFrame, scope: "Scope", matches: pd.DataFrame) -> pd.DataFra
     return df
 
 
-POSITION_GROUPS = {"Openers (1-2)": [1, 2], "No. 3": [3], "4 and 5": [4, 5], "6 and 7": [6, 7],
+POSITION_GROUPS = {"Openers (1–2)": [1, 2], "No. 3": [3], "4 and 5": [4, 5], "6 and 7": [6, 7],
                    "8 to 11": [8, 9, 10, 11]}
 
 
@@ -187,13 +187,52 @@ def kinds_of(matches: pd.DataFrame) -> tuple:
     return tuple(k for k in ("multi", "one", "t20") if k in here)
 
 
+def enough(times, most: int = 12, place: int = 15, least: int = 3) -> int:
+    """How often something has to have happened to a player before a list goes by what they did then. Worked out from the career itself: as often as it happened to the fifteenth of them,
+    12 at the most and 3 at the least. (Until 25 December three innings were always enough, so three lucky ones came first: "averages 121.5 in big games, 12.6 otherwise: +864%".)"""
+    n = sorted((int(x) for x in times), reverse=True)
+    return max(least, min(most, n[place - 1] if len(n) >= place else n[-1] if n else least))
+
+
+MANY_TIMES = 2.5       # from here a gap is said as so many times the usual: nobody can picture "+546%"
+
+
+def beside_usual(v: float, usual: float, whose: str = "") -> str:
+    """How a figure stands beside the usual one, in a sentence: "+31% on their 34.5" (`whose`: "their 34.5"), and from two and a half times on, "6.5 times their 45.5"."""
+    r = v / usual
+    if r >= MANY_TIMES:
+        return f"{r:,.0f} times {whose}" if whose and r >= 100 else f"{r:.1f} times {whose}" if whose else f"{r:.1f} times as many"
+    return signed_pct((r - 1) * 100) + (f" on {whose}" if whose else "")
+
+
 def _safe(a, b):
     return a / b if b else np.nan
 
 
+def average(runs, outs) -> float:
+    """Runs for each time out (or given away for each wicket). Never out, or no wicket: no average, shown "–" everywhere; never the runs themselves, as if they had been out once
+    (until 25 December a batter never out against a side "averaged" their 74 there, on ten pages out of the hundreds that say an average)."""
+    return float(runs) / float(outs) if outs else np.nan
+
+
 # --------------------------------------------------------------------------- what a player is worth in runs: one rule for the whole site
-PLACE = 20             # times out at a place in the order before it has a usual of its own: the thinner places share one
-_SLOTS = 13            # (places 1 to 12, and 0: the thin ones together)
+PLACE = 20             # times out at a place in the order before it has a usual of its own: a thinner one shares its next one's
+_SLOTS = 13            # (places 1 to 12)
+
+
+def places_together(outs) -> np.ndarray:
+    """{place: the group it belongs to}: every place in the order where PLACE have been out by itself, and one where fewer have been together with the next (the last with the one before),
+    until there are PLACE between them. A new competition's opener is set beside openers and its number eleven beside the tail from the first week (until 25 December the thin places all
+    shared one, whichever they were: with every place thin a number eleven was marked down for not being the average batter)."""
+    at, first, n, last = np.zeros(_SLOTS, dtype="int64"), 1, 0.0, 0
+    for p in range(1, _SLOTS):
+        at[p] = first
+        n += outs[p]
+        if n >= PLACE:
+            last, first, n = first, p + 1, 0.0
+    if first < _SLOTS and last:
+        at[first:] = last
+    return at
 
 
 class UsualBatter:
@@ -207,8 +246,7 @@ class UsualBatter:
     def __init__(self, kind: str, position, runs, balls, outs):
         self.kind = kind
         pos = np.clip(np.asarray(position, dtype="int64"), 1, _SLOTS - 1)
-        thin = np.bincount(pos, np.asarray(outs, dtype="float64"), _SLOTS) < PLACE
-        self.at = np.where(thin, 0, np.arange(_SLOTS))
+        self.at = places_together(np.bincount(pos, np.asarray(outs, dtype="float64"), _SLOTS))
         r, b, o = (np.bincount(self.at[pos], np.asarray(x, dtype="float64"), _SLOTS) for x in (runs, balls, outs))
         self.known = o > 0 if kind == "multi" else b > 0
         nil = lambda top, low: np.divide(top, low, out=np.zeros(_SLOTS), where=low > 0)   # noqa: E731
