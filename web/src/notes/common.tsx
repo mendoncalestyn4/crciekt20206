@@ -9,8 +9,8 @@ import { STAT_WORDS } from "../format";
 export const COLUMN_WORDS: Record<string, string> = {
   "Bdry balls %": "the share of balls faced that went for 4 or 6", "Balls/bdry": "balls faced per boundary",
   "Balls/out": "balls faced per dismissal", "Bdry runs %": "the share of runs scored in 4s and 6s",
-  "Runs above avg": "runs above what the average batter here would have made off the same balls (in multi-day cricket, for the same times out)",
-  "Runs saved": "runs kept below the average bowler here (and wickets taken above the usual, each worth 8 runs in T20 and 14 in one-day cricket)",
+  "Runs added": "runs more than the usual batter in the same place in the order makes, every innings added up: from as many balls, with every time out fewer than usual worth 8 runs in a T20 and 14 in a one-day game (in multi-day cricket, for as many times out)",
+  "Runs saved": "runs fewer than the usual bowler gives away, every innings added up: from as many balls, with every wicket more than usual worth 8 runs in a T20 and 14 in a one-day game (in multi-day cricket, for as many wickets)",
   "Rank %": "where they rank, as a percentage: 100 is the best", "Impact": "match impact, by one rule in every format: a run 1, a fifty 10 more and a hundred another 10; a wicket 16, four or more in an innings 20 more; and the pace of it in white-ball cricket",
   "50+": "scores of 50 or more", "100+": "scores of 100 or more",
   "W–L": "won–lost", "Won–drawn–lost": "won–drawn–lost", "Pts/game": "points per game", "RR for": "runs scored per over",

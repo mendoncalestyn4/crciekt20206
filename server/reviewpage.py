@@ -15,7 +15,7 @@ from ccstats import points as PT
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import wrapped as WR
-from ccstats.stats import counted, games_of, kind_of, ordinal, poss
+from ccstats.stats import counted, games_of, kind_of, num, ordinal, poss, signed_num
 from ccstats.competitions import section_rank
 
 from . import matchpage
@@ -179,10 +179,10 @@ def _season(career, section, season, mine) -> dict:
         bb, bw = rv["breakout_bat"], rv["breakout_bowl"]
         if len(bb):
             r = bb.iloc[0]
-            rows.append(["Breakout batter", r.player, f"{r.now:+.1f} runs an innings above average (was {r.before:+.1f})"])
+            rows.append(["Breakout batter", r.player, f"{signed_num(r.now, 1)} runs added an innings (was {signed_num(r.before, 1)})"])
         if len(bw):
             r = bw.iloc[0]
-            rows.append(["Breakout bowler", r.player, f"{r.now:+.1f} runs saved an innings (was {r.before:+.1f})"])
+            rows.append(["Breakout bowler", r.player, f"{signed_num(r.now, 1)} runs saved an innings (was {signed_num(r.before, 1)})"])
         res["leaders"] = table(["", "Player", ""], rows) if rows else None
         # the season's best matches on the match excitement rating (the one the Matches pages use)
         rt = matchpage.ratings(career, section)
@@ -424,7 +424,7 @@ def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
         if x:
             add("player", "Player of the career" if view == "career" else "Player of the season", x["player"],
                 f"{x['points']:.0f}", "impact points",
-                [f"{x['matches']} match{'es' if x['matches'] != 1 else ''} · batting {x['batting']:.0f}, bowling {x['bowling']:.0f}"])
+                [f"{counted(x['matches'], 'match')} · batting {num(round(x['batting']))}, bowling {num(round(x['bowling']))}"])
         if view == "career":   # the career's own slides: titles, the best season, the best series
             x = w.get("titles")
             if x:

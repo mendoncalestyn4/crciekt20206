@@ -40,7 +40,7 @@ export function FourBoxes({ d }: { d: FourT }) {
 }
 
 // ------------------------------------------------------------------ 46F · the figure from every innings
-/** The best who have played a lot, each a bar to the figure from every innings, the average as a dashed line. Figures round nought (runs above average, % better
+/** The best who have played a lot, each a bar to the figure from every innings, the average as a dashed line. Figures round nought (runs added, % better
  *  than the usual) go right of the line when better and left when worse. */
 export function EachBars({ d }: { d: EachT }) {
   const [box, W0] = useWidth(), ink = useInks(), said = Math.max(60, ...d.rows.map((r) => wide(r.said ?? "", 15, 500))) + 16, W = Math.max(200, (W0 || 800) - said);

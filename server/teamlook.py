@@ -8,7 +8,7 @@ import pandas as pd
 from ccstats import teamlook as TL
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
-from ccstats.stats import KIND, counted, ordinal, poss
+from ccstats.stats import KIND, counted, ordinal, poss, plain
 
 from . import styleguide as SG
 
@@ -16,7 +16,7 @@ WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
 
 def f1(v) -> str:
-    return "–" if v is None or pd.isna(v) else f"{v:.1f}"
+    return plain(v)
 
 
 def star_words(kinds: set) -> tuple[str, str, str, str]:

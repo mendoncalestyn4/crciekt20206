@@ -560,6 +560,7 @@ def crest(look, got):
 
 # ------------------------------------------------------------------ the run
 def main() -> None:
+    import charts_compare  # noqa: F401
     import charts_matches  # noqa: F401
     import charts_players  # noqa: F401
     import charts_teams  # noqa: F401

@@ -50,7 +50,7 @@ PAGES = ["/", "/inbox", "/style-guide", "/settings", "/players", "/players/J Bet
          "/insights/analytics?tab=Fair averages&section=Indian Premier League", "/insights/analytics?tab=What wins games",
          "/insights/analytics?tab=Luck", "/insights/analytics?tab=Match-winners&section=ODIs",
          "/insights/analytics?tab=Style maps&section=Indian Premier League", "/insights/analytics?tab=Boom or bust&section=Indian Premier League",
-         "/insights/analytics?tab=Is the form real%3F", "/insights/analytics?tab=Bat or bowl first%3F",
+         "/insights/analytics?tab=Is the form real?", "/insights/analytics?tab=Bat or bowl first?",
          "/players/stories?section=Indian Premier League", "/players/stories?tab=Milestones and records&section=ODIs",
          "/players/stories?tab=Win when they fire&section=Indian Premier League", "/players/stories?tab=Heroes in defeat",
          "/players/stories?tab=Carried the team&section=Indian Premier League", "/players/stories?tab=Quirks&section=Tests",

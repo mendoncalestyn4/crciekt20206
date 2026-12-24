@@ -9,7 +9,7 @@ import pandas as pd
 
 from ccstats import leaderlook as LL
 from ccstats import whatfor as WF
-from ccstats.stats import counted, often, ordinal, poss
+from ccstats.stats import counted, often, ordinal, poss, signed_num
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -19,7 +19,7 @@ LIST, ROWS, BEST = 10, 12, 4
 
 
 def _figure(two: LL.Two, v: float, fair: bool) -> str:
-    return "none" if np.isposinf(v) else "–" if not np.isfinite(v) else step(v) if fair else f"{v:,.{two.dec}f}{'%' if two.pct else ''}"
+    return "none" if np.isposinf(v) else "–" if not np.isfinite(v) else step(v) if fair else signed_num(v, two.dec) if two.top in LL.FLAT else f"{v:,.{two.dec}f}{'%' if two.pct else ''}"
 
 
 def _low(words: str) -> str:
@@ -36,17 +36,20 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
     d = d[d.player.isin(can)]
     if len(d) < 3:
         return dict(none=f"Fewer than three {'batters' if disc == 'Batting' else 'bowlers'} qualify with these picks: how many and how good, the four boxes and the figure from every innings need three.")
-    fair = several and two.top not in ("runs_above_average", "runs_saved")
+    fair, flat = several, two.top in LL.FLAT
     lot, some = LL.enough(d.n)
     team = WT.lookup(career)
     noun = "batters" if disc == "Batting" else "bowlers"
     own = set(mine)
 
     def many(v) -> str:
-        return f"{v:,.0f}"
+        return signed_num(v) if flat else f"{v:,.0f}"
 
-    def words(v) -> str:            # the figure in a sentence: "48.0 an innings", "+87% on the usual"
-        return "level with the usual" if fair and np.isfinite(v) and _figure(two, v, True) == "0%" else f"{_figure(two, v, True)} on the usual" if fair else f"no {two.unit[0]} yet" if np.isposinf(v) else two.said.format(_figure(two, v, False))
+    def total(v) -> str:            # "4,539 runs", "+774 runs added"
+        return f"{signed_num(v)} {two.unit[abs(round(v)) != 1]}" if flat else counted(int(v), *two.unit)
+
+    def words(v) -> str:            # the figure in a sentence: "48.0 an innings", "+87% on the usual", "+12% of a usual innings"
+        return "as good as usual" if flat and np.isfinite(v) and _figure(two, v, fair) in ("0", "0%") else f"{_figure(two, v, True)} of a usual innings" if fair and flat else "level with the usual" if fair and np.isfinite(v) and _figure(two, v, True) == "0%" else f"{_figure(two, v, True)} on the usual" if fair else f"no {two.unit[0]} yet" if np.isposinf(v) else two.said.format(_figure(two, v, False))
 
     def row(r, **kw) -> dict:
         side = WT.team_of(team, r.player, ticked)
@@ -72,7 +75,7 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
     lists = dict(innings=two.many != "innings", left=dict(name=two.most, rows=[row(r) for r in long.itertuples()]), right=dict(name=good_name, rows=[row(r) for r in short.itertuples()]), both=both, tell=tell,
                  **SG.lines(f"Two lists of the same {noun} in {where}. On the left: {_low(two.most)}. On the right: {_low(good_name)} (from {counted(some, 'innings', 'innings')})"
                             + (", against the usual in each competition, added up" if fair else "") + ". A line joins anybody who's on both: good, and for long.",
-                            f"{top.player}, {counted(int(top.many), *two.unit)}; {first.player}, {words(first.good)}", "Who has done the most, and who has done it best: seldom the same names.", best_label="Top of each"))
+                            f"{top.player}, {total(top.many)}; {first.player}, {words(first.good)}", "Who has done the most, and who has done it best: seldom the same names.", best_label="Top of each"))
     # ---- four boxes: played a lot or not, better than average or not
     old, up = d.n >= lot, d.beat
     boxes = []
@@ -80,8 +83,8 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
                                    ("learn", "Still learning", f"under {lot} innings, below average", d[~old & ~up], ["many", "up"]), ("serve", "The long servants", f"{lot} innings or more, below average", d[old & ~up], ["n", "many"])):
         names = x[x.n >= some] if key == "new" and (x.n >= some).sum() >= BEST else x
         names = names.sort_values(by + ["player"], ascending=[False, False, True], kind="stable").head(BEST)
-        boxes.append(dict(key=key, name=name, said=said, count=len(x), rows=[row(r, line=f"{counted(int(r.many), *two.unit)}, {words(r.good)}" if np.isfinite(r.good) else f"{words(r.good)}, {counted(int(r.n), 'innings', 'innings')}") for r in names.itertuples()]))
-    usual = f"the usual in each competition ({_low(two.each)})" if fair else f"the average, {_figure(two, avg, False)} ({_low(two.each)})"
+        boxes.append(dict(key=key, name=name, said=said, count=len(x), rows=[row(r, line=f"{total(r.many)}, {words(r.good)}" if np.isfinite(r.good) else f"{words(r.good)}, {counted(int(r.n), 'innings', 'innings')}") for r in names.itertuples()]))
+    usual = f"the usual{' in each competition' if fair else ''} ({_low(two.each)})" if fair or flat else f"the average, {_figure(two, avg, False)} ({_low(two.each)})"
     n = {x["key"]: x["count"] for x in boxes}
     share = (n["new"] + n["great"]) / len(d) * 100
     four = dict(boxes=boxes, noun=noun, lot=lot, tell=f"{n['great']:,} of the {len(d):,} have played {lot} innings and are still better than average." if n["great"] else f"Nobody with {lot} innings is better than average.",
@@ -96,8 +99,8 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
     without = int(((order.n >= need) & ~np.isfinite(order.good)).sum())
     show = lasted.head(ROWS)
     lead = show.iloc[0] if len(show) else None
-    each = dict(rows=[row(r, said=(f"{counted(int(r.many), *two.unit)} in " if two.many != "innings" else "") + counted(int(r.n), "innings", "innings")) for r in show.itertuples()], average=0.0 if fair else (float(avg) if np.isfinite(avg) else None),
-                average_text="the usual in each" if fair else f"the average {noun[:-1]}, {_figure(two, avg, False)}", title=two.each, low=two.low and not fair, noun=noun, least=need, fair=fair,
+    each = dict(rows=[row(r, said=(f"{total(r.many)} in " if two.many != "innings" else "") + counted(int(r.n), "innings", "innings")) for r in show.itertuples()], average=0.0 if fair else (float(avg) if np.isfinite(avg) else None),
+                average_text="the usual in each" if fair else f"the usual {noun[:-1]}" if flat else f"the average {noun[:-1]}, {_figure(two, avg, False)}", title=two.each, low=two.low and not fair, noun=noun, least=need, fair=fair,
                 tell=(f"{lead.player} {'leads' if best else 'is last'} with {words(lead.good)}, over {lead.n:,} innings." + (f" {counted(without, noun[:-1], noun)} with as many {'has' if without == 1 else 'have'} none at all, so no bar." if without else "") if lead is not None else ""),
                 **(SG.lines(f"{two.each}, for the {counted(len(lasted), noun[:-1], noun)} with {need} innings or more in {where}, the {'best' if best else 'worst'} first"
                             + (": against the usual in each competition, added up" if fair else "") + ". The dashed line is the average" + (", and less is better: the shorter the bar, the better" if two.low and not fair else "") + ". What it rests on is at the end.",

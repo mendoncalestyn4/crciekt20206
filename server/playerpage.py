@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from ccstats.bygroup import of_matches, of_player, rows_of
+from ccstats.few import Few
 from ccstats import playerfilter as PF
 from ccstats import analysis as A
 from ccstats import attributes as AT
@@ -35,7 +36,7 @@ from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
 from ccstats import dryspells as DS
 from ccstats import stats as ST
-from ccstats.stats import counted, Scope, player_tables, poss
+from ccstats.stats import counted, high_text, Scope, player_tables, poss, plain
 from ccstats.competitions import ordered as in_order
 from ccstats.walkin import QUARTERS
 
@@ -65,9 +66,7 @@ def say(word: str) -> str:
 
 
 def fmt(v, d: int = 1) -> str:
-    if v is None or (isinstance(v, (float, np.floating)) and not np.isfinite(v)):
-        return "–"
-    return f"{v:.{d}f}" if d else f"{int(round(v))}"
+    return plain(v, d)
 
 
 def ordinal(n) -> str:
@@ -1018,7 +1017,7 @@ def _best_format_line(b) -> str:
     """'Best format: IPL, where they are 112% better than the average batter (judged on what they're picked for).';
     below average everywhere it says worse, not '-46% better'."""
     s = round(float(b.score))
-    how = f"{s}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
+    how = f"{s:,}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
     return (f"Best format: {b.section}, where they are {how} the average {'bowler' if b.judged == 'bowl' else 'batter'} "
             "(judged on what they're picked for).")
 
@@ -1139,7 +1138,7 @@ def _own_rules(career, ids, player: str, inns, bat_t, kind) -> dict:
     pool = bat_t[bat_t.innings >= 3]
     me = pool[pool.player == player]
     stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
-             "Runs above average": "runs_above_average"}
+             "Runs added": "runs_above_average"}
     out["compare"] = (dict(pool=int(len(pool)), values={k: round(float((pool[v] <= me[v].iloc[0]).mean() * 100))
                                                          for k, v in stats.items() if v in pool and pd.notna(me[v].iloc[0])})
                       if len(pool) >= 8 and len(me) else None)
@@ -1305,7 +1304,7 @@ def _positions(career, ids, inns, secs=(), label_of=None) -> dict | None:
         rows.append(dict(position=int(pos), innings=len(g), runs=int(g.runs.sum()), not_outs=int((~g.out).sum()),
                          average=SG.clean(r.average), strike_rate=SG.clean(g.runs.sum() / g.balls.sum() * 100 if g.balls.sum() else None),
                          fifties=int(((g.runs >= 50) & (g.runs < 100)).sum()), hundreds=int((g.runs >= 100).sum()),
-                         high=f"{int(g.runs.max())}{'' if g.loc[g.runs.idxmax(), 'out'] else '*'}",
+                         high=high_text(g.runs, g.out),
                          all_average=SG.clean(r.all_average), edge=SG.clean(r.edge),
                          small=bool(len(g) < AT.SMALL), best=best is not None and best["position"] == int(pos),
                          parts=dict(runs=int(g.runs.sum()), outs=int(g.out.sum()), bf=int(g.balls.sum()), inns=len(g))))
@@ -1882,7 +1881,7 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
 
 
 # ------------------------------------------------------------------ story
-_IMPACTS: dict = {}
+_IMPACTS = Few(40)
 
 
 def _impacts(career, section: str, season: str, ids) -> pd.DataFrame:
@@ -1898,9 +1897,7 @@ def _everybodys_impact(mi: pd.DataFrame) -> tuple:
     got = _IMPACTS.get(id(mi))
     if got is None or got[0] is not mi:
         g = mi.groupby("player").impact
-        got = _IMPACTS[id(mi)] = (mi, (dict(g.indices), g.mean().round(9), g.size()))
-        while len(_IMPACTS) > 40:
-            _IMPACTS.pop(next(iter(_IMPACTS), None), None)
+        got = _IMPACTS.put(id(mi), (mi, (dict(g.indices), g.mean().round(9), g.size())))
     return got[1]
 
 

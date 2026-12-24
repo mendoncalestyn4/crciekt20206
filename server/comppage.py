@@ -23,7 +23,7 @@ from ccstats.competitions import event_rank
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import counted, kind_of, num, poss, series_score
+from ccstats.stats import counted, kind_of, num, poss, series_score, signed_num
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
@@ -234,7 +234,7 @@ def _body(career, event, season, ids) -> dict:
                 if c in text:
                     return "" if v is None or v != v else str(v)
                 if c == "nrr":
-                    return "–" if v != v else f"{v:+.3f}"
+                    return signed_num(v, 3)
                 return fmt(v, dec.get(c, 0))
             rows = [[cell(c, getattr(r, c)) for c, _ in cols] for r in t.itertuples()]
             g = table([h for _, h in cols], rows, num={i for i, (c, _) in enumerate(cols) if c not in text})
@@ -473,7 +473,7 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
             # (the best batter by runs, the best bowler by wickets, the player of it by what they're in a side for)
             does = {"batter": "bat", "bowler": "bowl", "all_rounder": "both"}.get(key) or job.get(x["player"], "both")
             rows.append([label, x["player"], x["team"], f"{WF.did(does, x['runs'], x['wickets'], 'many', wkts='wkt')}"
-                         f" in {x['matches']} match{'es' if x['matches'] != 1 else ''}", f"{x['points']:.0f}"])
+                         f" in {counted(x['matches'], 'match')}", num(round(x["points"]))])
         t = table(["Award", "Player", "Team", "In the " + word, "Points"], rows, num={4})
         t["note"] = (f"Points, as for Player of the Series: {PT.rule(kind_of(career.matches[career.matches.match_id.isin(set(ids))]))}. Best batter: the most points with the "
                      "bat; best bowler: the most with the ball; best all-rounder: the most in all with at least a quarter from each. No fielding is counted.")

@@ -32,7 +32,7 @@ from ccstats import worth as WO
 from ccstats import xray as XR
 from ccstats.bygroup import rows_of
 from ccstats.competitions import ordered as in_order
-from ccstats.stats import KIND, as_word, counted, ordinal, poss
+from ccstats.stats import KIND, as_word, counted, ordinal, poss, signed_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -651,7 +651,7 @@ def scout_check(career, team: str, section: str) -> dict:
     out = dict(section=section, none="", conversions=None, carry=[], score=[], mine=None, starts=None)
     if conv:
         out["conversions"] = table(["Competition", "Played both", "Measured", "Batting 50", "Bowling 30"],
-                                   [[c["feeder"], c["players"], "–" if c["measured"] is None else f"{c['measured']:+.0f}%", f"{c['fifty']:.1f}", f"{c['thirty']:.1f}"] for c in conv], num=[1, 2, 3, 4])
+                                   [[c["feeder"], c["players"], "–" if c["measured"] is None else signed_pct(c["measured"]), f"{c['fifty']:.1f}", f"{c['thirty']:.1f}"] for c in conv], num=[1, 2, 3, 4])
         out["conversions"]["note"] = (f"Measured: how much more (or less) the players who have played in both average in {section} than there. Batting 50 and Bowling 30: what Scouting counts an average of 50, or of 30 with the ball, there as here: "
                                       "the measured gap, pulled towards the usual one while few have played both, and never easier than that.")
     words = dict(avg="A batting average", rate="A strike rate", bowl="A bowling average", econ="An economy")

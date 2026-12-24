@@ -98,7 +98,7 @@ def _close(career, ids, a, b) -> dict:
         return dict(rows=[dict(player=p, team=t, wickets=int(w), note=f"average {fmt(av, 1)} · {counted(bl, 'ball')}")
                           for p, t, w, av, bl in zip(top.player, top.team, top.wickets, top.average, top.balls)],
                     shows=f"{top.player.iloc[0]} has {counted(top.wickets.iloc[0], 'wicket')} in these games, "
-                          f"{top.wickets.iloc[0] / max(tw, 1) * 100:.0f}% of the {tw} taken.",
+                          f"{top.wickets.iloc[0] / max(tw, 1) * 100:.0f}% of the {num(tw)} taken.",
                     for_="The bowlers who do the damage in this fixture.")
     part("wickets", most_wickets)
 

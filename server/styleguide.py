@@ -145,13 +145,14 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
     prints = KEEP.match_prints(career)
     g = g.sort_values(["date", "match_id"])
     keys = [(prints.get(mid), mid, team) for mid in g.match_id]
-    todo = {k[1] for k in keys if k[0] is None or k not in _LINES}
+    have = {k: _LINES.get(k) for k in keys if k[0] is not None}
+    todo = {k[1] for k in keys if have.get(k) is None}
     inns = {k: list(x.itertuples()) for k, x in career.innings[career.innings.match_id.isin(todo)]
             .sort_values("innings_no").groupby("match_id")}
     out = []
     for key, r in zip(keys, g.itertuples()):
         if r.match_id not in todo:
-            out.append(copy.deepcopy(_LINES[key]))     # (a copy: whoever takes it may change it)
+            out.append(copy.deepcopy(have[key]))     # (a copy: whoever takes it may change it)
             continue
         opp = r.away if r.home == team else r.home
         outcome = ("W" if r.winner == team else "L" if r.winner == opp else
@@ -248,7 +249,7 @@ def star(career, team: str, section: str, season: str) -> dict:
         bat, _, _, _ = player_tables(career, Scope(sections=[section]))
         pool, among = bat[bat.innings >= 3], f"{as_word(section)} batters, every season"
     stats = {"Runs": "runs", "Average": "average", "Strike rate": "strike_rate", "Boundary runs %": "boundary_pct",
-             "Runs above average": "runs_above_average"}
+             "Runs added": "runs_above_average"}
     me = pool[pool.player == p]
     pct = {k: round(float((pool[v] <= me[v].iloc[0]).mean() * 100)) for k, v in stats.items()
            if v in pool and len(me) and pd.notna(me[v].iloc[0])}

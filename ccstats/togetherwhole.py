@@ -14,7 +14,7 @@ from . import insights as I
 from . import teamplay as TP
 from . import together as TG
 from . import whatfor as WF
-from .stats import KIND, Scope, player_tables
+from .stats import Scope, player_tables
 
 BAND = 10            # % of the usual total in one band
 NEAR = 5             # and either side of the share asked about
@@ -119,13 +119,10 @@ def by_year(career, sections) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- every player, year by year
-FADE = {"bat": {"t20": 5.0, "one": 8.0, "multi": 10.0}, "bowl": {"t20": 4.0, "one": 6.0, "multi": 8.0}}   # a clear drop, in runs an innings
-
-
 def player_years(career, sections) -> pd.DataFrame:
-    """One row per player, job ("bat" / "bowl"), competition and year: innings, `value` (runs above average, or runs saved, an
-    innings against that year's average there, as a % of a usual innings there), `fade` and `margin` (a clear drop, and a clear
-    lead on the usual career, in the same %), teams, and `does` (whether they're in a side for it: whatfor.py)."""
+    """One row per player, job ("bat" / "bowl"), competition and year: innings, `value` (runs added, or runs saved, an innings against
+    that year's usual there, as a % of a usual innings there), `wob` (how much one innings goes up and down there, in the same %:
+    arc.wobble), teams, and `does` (whether they're in a side for it: whatfor.py)."""
     from .keep import on_career
     secs = tuple(dict.fromkeys(sections))
 
@@ -133,17 +130,16 @@ def player_years(career, sections) -> pd.DataFrame:
         m = career.matches[career.matches.section.isin(set(secs))]
         year = years(career, secs)
         m = m.assign(year=m.match_id.map(year))
-        rows = []
+        rows, one = [], {sec: ARC.wobble(career, sec) for sec in secs if (m.section == sec).any()}
         for (sec, y), g in m.groupby(["section", "year"]):
             b, w, _, base = player_tables(career, Scope(sections=[sec], only=tuple(g.match_id)))
-            kind = KIND.get(g.format.iloc[0], "one")
             w = w[w.innings > 0]
             for job, t, col, usual in (("bat", b[b.innings > 0], "runs_above_average", base.runs_per_innings), ("bowl", w, "runs_saved", w.runs.sum() / max(w.innings.sum(), 1))):
                 if t.empty or not usual or not np.isfinite(usual):
                     continue
                 rows.append(pd.DataFrame(dict(player=t.player, job=job, section=sec, year=y, innings=t.innings.astype(int), value=t[col] / t.innings / usual * 100,
-                                              fade=FADE[job][kind] / usual * 100, margin=ARC.MARGIN[job][kind] / usual * 100, teams=t.teams)))
-        d = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["player", "job", "section", "year", "innings", "value", "fade", "margin", "teams"])
+                                              wob=one[sec][job] / usual * 100, teams=t.teams)))
+        d = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["player", "job", "section", "year", "innings", "value", "wob", "teams"])
         who = {job: WF.who(career, secs, job) for job in ("bat", "bowl")}
         return d.assign(does=[p in who[j] for p, j in zip(d.player, d.job)])
     return on_career(career, ("player_years", secs), make)
@@ -151,24 +147,24 @@ def player_years(career, sections) -> pd.DataFrame:
 
 def breakouts(career, sections, year: str, min_innings: int = 5) -> tuple[pd.DataFrame, pd.DataFrame]:
     """insights.breakouts for several competitions: a player's year against their earlier years in the same competitions, weighed to
-    where they played this year; now, before and jump in % of a usual innings. Also `fade` (their formats' own bar for a clear drop)
-    and `section` (where they played most this year)."""
+    where they played this year; now, before and jump in % of a usual innings. Also `fade` (how far a change must go
+    to be more than luck over so many innings: arc.CLEAR) and `section` (where they played most this year)."""
     d = player_years(career, sections)
     out = []
     for job in ("bat", "bowl"):
         x = d[(d.job == job) & d.does]
         x = x.assign(v=x.value * x.innings)
         k = ["player", "section"]
-        now = x[x.year == year].groupby(k).agg(n=("innings", "sum"), v=("v", "sum"), fade=("fade", "mean"), teams=("teams", "last"))
+        now = x[x.year == year].groupby(k).agg(n=("innings", "sum"), v=("v", "sum"), wob=("wob", "mean"), teams=("teams", "last"))
         old = x[x.year < year].groupby(k).agg(m=("innings", "sum"), u=("v", "sum"))
         j = now.join(old, how="inner").reset_index()
         if j.empty:
             out.append(pd.DataFrame(columns=["player", "now_innings", "now", "before_innings", "before", "jump", "teams", "fade", "section"]))
             continue
-        j["e"], j["f"] = j.n * j.u / j.m, j.n * j.fade
+        j["e"], j["f"] = j.n * j.u / j.m, j.wob ** 2 * (j.n + j.n ** 2 / j.m)      # (luck's own size, squared, in this year's innings and in what the earlier ones say of them)
         g = j.groupby("player").agg(now_innings=("n", "sum"), v=("v", "sum"), before_innings=("m", "sum"), e=("e", "sum"), f=("f", "sum"),
                                     teams=("teams", lambda t: " / ".join(sorted({p for v in t for p in str(v).split(" / ")}))))
-        g["now"], g["before"], g["fade"] = g.v / g.now_innings, g.e / g.now_innings, g.f / g.now_innings
+        g["now"], g["before"], g["fade"] = g.v / g.now_innings, g.e / g.now_innings, ARC.CLEAR * np.sqrt(g.f) / g.now_innings
         g["jump"] = g.now - g.before
         g["section"] = j.sort_values("n", ascending=False).drop_duplicates("player").set_index("player").section
         g = g[(g.now_innings >= min_innings) & (g.before_innings >= min_innings)]
@@ -178,18 +174,18 @@ def breakouts(career, sections, year: str, min_innings: int = 5) -> tuple[pd.Dat
 
 def arc_seasons(career, sections) -> pd.DataFrame:
     """arc.seasons for several competitions: one row per player, job and year, everything they played in it together (`value` in % of a
-    usual innings), n counting the years they played at all. `cut`: what makes them clearly ahead of the usual career. Already
+    usual innings), n counting the years they played at all, `luck` how far luck alone moves such a year's value (squared). Already
     playing when the career began: whoever was first seen in a competition's opening year."""
     d = player_years(career, sections)
-    cols = ["player", "job", "season", "n", "innings", "value", "from_start", "teams", "cut"]
+    cols = ["player", "job", "season", "n", "innings", "value", "from_start", "teams", "luck"]
     if d.empty:
         return pd.DataFrame(columns=cols)
     opening = d.groupby("section").year.min()
     first = d.sort_values(["year", "innings"], ascending=[True, False]).drop_duplicates("player").set_index("player")
     old = first.year == first.section.map(opening)
-    x = d[d.does].assign(v=lambda q: q.value * q.innings, c=lambda q: q.margin * q.innings)
+    x = d[d.does].assign(v=lambda q: q.value * q.innings, c=lambda q: q.wob ** 2 * q.innings)
     g = x.groupby(["player", "job", "year"]).agg(innings=("innings", "sum"), v=("v", "sum"), c=("c", "sum"), teams=("teams", lambda t: " / ".join(sorted({p for v in t for p in str(v).split(" / ")})))).reset_index()
-    g["value"], g["cut"] = g.v / g.innings, g.c / g.innings
+    g["value"], g["luck"] = g.v / g.innings, g.c / g.innings ** 2
     seen = d[["player", "year"]].drop_duplicates().sort_values(["player", "year"])
     seen["n"] = seen.groupby("player").cumcount() + 1
     g = g.merge(seen, on=["player", "year"]).rename(columns={"year": "season"})

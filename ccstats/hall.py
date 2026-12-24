@@ -117,8 +117,7 @@ def next_in(career, section: str, n: int = 8) -> pd.DataFrame:
         best = None
         for label, need in routes(kind_of(career, section)):
             share = min(getattr(r, k) / v for k, v in need.items())
-            left = [f"{v - getattr(r, k):,} {'Player of the Match awards' if k == 'pom' else k}"
-                    for k, v in need.items() if getattr(r, k) < v]
+            left = [counted(v - getattr(r, k), dict(runs="run", wickets="wicket", pom="Player of the Match award")[k]) for k, v in need.items() if getattr(r, k) < v]
             if best is None or share > best[0]:
                 best = (share, " and ".join(left) + (" (for " + label + ")" if len(need) > 1 else ""))
         rows.append(dict(player=r.player, team=r.team, share=best[0], needs=best[1], runs=int(r.runs),

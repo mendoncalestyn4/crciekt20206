@@ -13,7 +13,7 @@ from ccstats import analysis as A
 from ccstats import catalogue as CAT
 from ccstats import teamlook as TL
 from ccstats import teamplay as TP
-from ccstats.stats import as_word, counted, player_tables, poss
+from ccstats.stats import as_word, counted, player_tables, poss, signed_num
 
 from . import styleguide as SG
 from . import versuslook as VLK
@@ -164,7 +164,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         figs = [dict(k="Played", v=f"{int(r.played)}", up=False),
                 dict(k="Won–Lost", v=f"{int(r.won)}–{int(r.lost)}", up=bool(r.won > other.won)),
                 dict(k="Win %", v=f"{r.win_pct:.0f}", up=bool(r.win_pct > other.win_pct))]
-        figs.append(dict(k="Net run rate", v=f"{r.nrr:+.2f}", up=bool(r.nrr > other.nrr)) if limited else
+        figs.append(dict(k="Net run rate", v=signed_num(r.nrr, 2), up=bool(r.nrr > other.nrr)) if limited else
                     dict(k="Drawn", v=f"{int(r.drawn)}", up=False))
         figs.append(dict(k="Highest", v=f"{high_total(team, ids_a if team == a else ids_b)}", up=False))
         return dict(team=team, sub=games_of(team, venue_a if team == a else venue_b, b if team == a else a), figures=figs)

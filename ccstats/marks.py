@@ -28,7 +28,7 @@ import pandas as pd
 
 from .analysis import BOWLER_BALLS
 from .records import by_played
-from .stats import BALL_QUOTA, KIND, counts_fielding, fielding_credits, poss
+from .stats import BALL_QUOTA, counted, counts_fielding, fielding_credits, KIND, poss
 
 SPEED = 0.5            # how much of the runs above the match's run rate count for a batter (white-ball)
 CATCH = 0.25           # a catch or stumping, in wickets
@@ -208,9 +208,9 @@ def _figures(r, job: str = "both") -> str:
         avg = f"at {r.runs / r.outs:.1f}" if r.outs else "never out"
         tons = f", {int(r.hundreds)} hundred{'s' if r.hundreds != 1 else ''}" if r.hundreds else (
             f", {int(r.fifties)} fift{'ies' if r.fifties != 1 else 'y'}" if r.fifties else "")
-        bits.append(f"{int(r.runs)} run{'s' if r.runs != 1 else ''} {avg}{tons}")
+        bits.append(f"{counted(r.runs, 'run')} {avg}{tons}")
     if r.balls_bowled > 0 and job != "bat":
-        bits.append(f"{int(r.wickets)} wkt{'s' if r.wickets != 1 else ''}"
+        bits.append(counted(r.wickets, "wkt")
                     + (f" at {r.conceded / r.wickets:.1f}" if r.wickets else f" for {int(r.conceded)}"))
     if r.dismissals:
         bits.append(f"{int(r.dismissals)} ct/st")
@@ -478,7 +478,7 @@ def _moment(r) -> str:
     if r.balls_bowled == 0 or (r.bat >= r.bowl and r.runs > 0):
         if r.runs == 0:
             return f"{int(r.dismissals)} ct/st {where}" if r.dismissals else f"0 {where}"
-        return f"{int(r.runs)} of {poss(r.team)} {int(r.runs_own)} {where}"
+        return f"{int(r.runs)} of {poss(r.team)} {int(r.runs_own):,} {where}"
     took = int(r.took)
     return f"{int(r.wickets)}/{int(r.conceded)}, {int(r.wickets)} of the {took} wicket{'s' if took != 1 else ''} {r.team} took {where}"
 

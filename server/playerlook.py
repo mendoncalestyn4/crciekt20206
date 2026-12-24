@@ -14,7 +14,7 @@ from ccstats import matchstory as MS
 from ccstats import storylook as SL
 from ccstats import walkin as WK
 from ccstats import whatfor as WF
-from ccstats.stats import counted
+from ccstats.stats import counted, plain
 
 from . import styleguide as SG
 
@@ -25,7 +25,7 @@ SAY = {"caught": "caught", "bowled": "bowled", "lbw": "lbw", "run out": "run out
 
 
 def f1(v) -> str:
-    return "–" if v is None or pd.isna(v) else f"{v:.1f}"
+    return plain(v)
 
 
 def pct(v, d: int = 0) -> str:

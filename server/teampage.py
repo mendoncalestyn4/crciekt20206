@@ -21,7 +21,7 @@ from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
-from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, player_tables, poss
+from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, player_tables, poss, signed_num, plain
 from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
@@ -38,9 +38,7 @@ WORD = dict(W="won", L="lost", D="drawn", T="tied", NR="no result")
 
 # --------------------------------------------------------------------------- small helpers, as the old site has them
 def fmt(v, decimals: int) -> str:
-    if v is None or (isinstance(v, float) and not np.isfinite(v)):
-        return "–"
-    return f"{v:.{decimals}f}" if decimals else f"{int(round(v))}"
+    return plain(v, decimals)
 
 
 def pct(v, decimals: int = 0) -> str:
@@ -51,7 +49,7 @@ def pct(v, decimals: int = 0) -> str:
 def signed(v, decimals: int = 0) -> str:
     if v is None or (isinstance(v, float) and not np.isfinite(v)):
         return "–"
-    return f"{v:+.{decimals}f}"
+    return signed_num(v, decimals)
 
 
 _n = counted    # ("1 match", "2 matches")
@@ -243,7 +241,7 @@ def head(career, section: str, season: str, team: str, venue: str) -> dict:
     sk = A.streaks(list(tm.outcome))
     cur = sk["current"]
     kpis = [("Played", f"{int(me.played)}"), ("Won–Lost", f"{int(me.won)}–{int(me.lost)}"), ("Win %", f"{me.win_pct:.0f}%")]
-    kpis += [("Net run rate", f"{me.nrr:+.2f}")] if limited else [("Drawn", f"{int(me.drawn)}")]
+    kpis += [("Net run rate", signed_num(me.nrr, 2))] if limited else [("Drawn", f"{int(me.drawn)}")]
     kpis += [("Current run", f"{cur[1]} {WORD.get(cur[0], '')}" if cur[0] else "–")]
     # how it's worked out (your pick of 14 November): point at the win % for its sum
     how = {"Win %": f"{int(me.won)} won ÷ {int(me.played)} played × 100 = {me.win_pct:.0f}%"
@@ -555,8 +553,11 @@ def overview(career, section, season, team, venue) -> dict:
         kinds = pd.concat([each_one(i) for _, i in each]).groupby("team")[["matches", "wides", "no_balls", "byes", "leg_byes"]].sum()
         rate = lambda t, k: fmt(kinds.at[t, k] / kinds.at[t, "matches"], 1)   # noqa: E731
         disc = disc[disc.value.notna()].reset_index(drop=True) if several else disc.sort_values(["value", "team"], kind="stable").reset_index(drop=True)
+        lines = dict(for_="Free runs given away. A few extras a match can be the difference in a close game.", best_label="Fewest extras",
+                     is_="Extras each team gives away, as a share of what the average side of the same competitions does, fewest first: 100% is the usual." if several else
+                         "Extras each team gives away per match here, fewest first.")
         if disc.empty:
-            return dict(every=venue != "all", rows=[], shows="Nobody here has given an extra away yet.", share=several, is_="", best="", best_label="", for_="")
+            return dict(every=venue != "all", rows=[], shows="Nobody here has given an extra away yet.", share=several, best="everybody level, not one given away yet", **lines)
         d = disc.head(12)
         if team not in set(d.team):        # (your side is always there: last of the twelve, when it's lower down)
             d = pd.concat([disc.head(11), disc[disc.team == team]])
@@ -568,10 +569,7 @@ def overview(career, section, season, team, venue) -> dict:
                               note=f"wides {rate(r.team, 'wides')} · no-balls {rate(r.team, 'no_balls')} · byes {rate(r.team, 'byes')} · leg byes {rate(r.team, 'leg_byes')} per match") for r in d.itertuples()],
                    shows=f"{team} give away {fmt(me.value, 1)} extras a match ({rate(team, 'wides')} wides, {rate(team, 'no_balls')} no-balls), "
                          f"{signed_pct((me.value - me.usual) / me.usual * 100)} against the average of {fmt(me.usual, 1)}{' in the same formats' if several else ''}: {ordinal(int(me.place))} of {int(me['of'])} for discipline.",
-                   for_="Free runs given away. A few extras a match can be the difference in a close game.",
-                   is_="Extras each team gives away, as a share of what the average side of the same competitions does, fewest first: 100% is the usual." if several else
-                       "Extras each team gives away per match here, fewest first.", best_label="Fewest extras",
-                   best=f"{first.team}, {said(first)}" + ("" if first.team == team or me.place == 1 else f" · {team} {ordinal(int(me.place))}, {said(me)}"))
+                   **lines, best=f"{first.team}, {said(first)}" + ("" if first.team == team or me.place == 1 else f" · {team} {ordinal(int(me.place))}, {said(me)}"))
         return out
     P("discipline", discipline)
 
@@ -657,7 +655,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
             return dict(title=title, none=f"Fewer than {RCP.RECIPE_MIN} games each way for any ingredient yet.")
         out = table(["Ingredient", "Won with it", "Mat", "Won without", "Mat", "Difference"],
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
-                      f"{r['diff']:+.0f} pts"] for r in rows], num={1, 2, 3, 4, 5})
+                      f"{signed_num(r['diff'])} pts"] for r in rows], num={1, 2, 3, 4, 5})
         out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",
                    note=f"Each of {poss(team)} games here with a result (draws count as not won), split by whether it "
                         f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "
@@ -730,7 +728,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
                         if base_kind == "multi" else
                         f"Thrashing: {b_['thrash_runs']}+ runs, or a chase with overs to spare (six wickets in hand and a quarter of the balls left, or as good as that). "
                         f"Scrape: under {b_['close_runs']} runs, 1-2 wickets, or a chase won in the last {'over' if base_kind == 't20' else '15 balls'}. ")
-                       + f"Dominance index {r_['index']:+.0f} (thrashings won minus heavy defeats, per 100 "
+                       + f"Dominance index {signed_num(r_['index'])} (thrashings won minus heavy defeats, per 100 "
                        + (f"games): {rank_} of {len(dm)} here." if venue == "all" or rank_ is None else f"{label} games).")
                        + (f" Draws: {int(r_.drawn)}." if r_.drawn else ""))
         return out

@@ -887,7 +887,7 @@ def fair_fix(match: Match) -> list[str]:
             add = _share(gap, balls, [w.runs for w in inn.bowling])
             for w, a in zip(inn.bowling, add):
                 w.runs += a
-            what = ", ".join(f"{w.player} {a:+d}" for w, a in zip(inn.bowling, add) if a)
+            what = ", ".join(f"{w.player} {a:+d}".replace(" -", " −") for w, a in zip(inn.bowling, add) if a)
             notes.append(f"{where}: {abs(gap)} run{'s' if abs(gap) != 1 else ''} "
                          f"{'no bowler was charged with' if gap > 0 else 'too many charged to the bowlers'}, shared "
                          f"between the bowlers by balls bowled ({what})")
@@ -896,7 +896,7 @@ def fair_fix(match: Match) -> list[str]:
             add = _share(bgap, balls, balls)
             for w, a in zip(inn.bowling, add):
                 w.balls += a
-            what = ", ".join(f"{w.player} {a:+d}" for w, a in zip(inn.bowling, add) if a)
+            what = ", ".join(f"{w.player} {a:+d}".replace(" -", " −") for w, a in zip(inn.bowling, add) if a)
             notes.append(f"{where}: the bowlers' balls made {sum(balls)}, not the innings' {inn.balls}; the "
                          f"difference shared by balls bowled ({what} ball{'s' if abs(bgap) != 1 else ''})")
         run_outs = sum(b.how_out in RUN_OUTS for b in batted)

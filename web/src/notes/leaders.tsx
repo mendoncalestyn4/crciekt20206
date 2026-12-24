@@ -31,7 +31,7 @@ export const sbsEach = (d: StatByStat): ReactNode => chartNote(d.look?.each, <>O
   rests on is written at the end. Your team's players are in gold.</>, fairly(d));
 
 export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figures of the players ranked above, the ranked figure in bold.
-  {d.disc === "Batting" ? " Runs above avg: runs above what the average batter here would have made off the same balls." : " Runs saved: runs kept below the average bowler here, wickets above the usual counted in runs."}</>,
+  {d.disc === "Batting" ? " Runs added: runs more than the usual batter in the same place in the order makes, times out fewer than usual counted in runs." : " Runs saved: runs fewer than the usual bowler gives away, wickets more than usual counted in runs."}</>,
   d.table, extraOf(d.table));
 
 // ---------------------------------------------------------------- records

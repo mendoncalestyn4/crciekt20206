@@ -177,10 +177,60 @@ class Baseline:
     boundary_ball_rate: float = float("nan")   # balls faced that went for 4 or 6, per ball
     balls_per_out: float = float("nan")        # balls faced per dismissal
     rotation: float = float("nan")             # runs per 100 balls that weren't fours or sixes (round 8, idea 4)
+    runs_per_spell: float = float("nan")       # runs conceded per innings bowled
+    kinds: tuple = ()                          # every kind of cricket in play (`kind` is the most common one)
+
+
+def kinds_of(matches: pd.DataFrame) -> tuple:
+    """Every kind of cricket in play here, in the order multi, one, t20."""
+    here = {KIND.get(f, "t20") for f in matches.format.unique()}
+    return tuple(k for k in ("multi", "one", "t20") if k in here)
 
 
 def _safe(a, b):
     return a / b if b else np.nan
+
+
+# --------------------------------------------------------------------------- what a player is worth in runs: one rule for the whole site
+PLACE = 20             # times out at a place in the order before it has a usual of its own: the thinner places share one
+_SLOTS = 13            # (places 1 to 12, and 0: the thin ones together)
+
+
+class UsualBatter:
+    """The usual batter at each place in the order, from these innings (arrays, a row an innings), and the runs anybody adds against them.
+
+    Several days: their runs, less the usual average at that place for every time out. A one-innings game: the pace and the wicket both count, as they do for a
+    bowler (`runs_saved`): their runs, less what the usual batter there makes off as many balls, and WICKET_VALUE for every time out fewer than usual off so
+    many (25 December: the pace alone made staying in worth nothing; with the wicket the figure says the total batting first and the winner better, `tools/deepcheck`).
+    Against the place they bat at, so nobody is marked up for opening or down for being a number eleven. What everybody added comes to nothing."""
+
+    def __init__(self, kind: str, position, runs, balls, outs):
+        self.kind = kind
+        pos = np.clip(np.asarray(position, dtype="int64"), 1, _SLOTS - 1)
+        thin = np.bincount(pos, np.asarray(outs, dtype="float64"), _SLOTS) < PLACE
+        self.at = np.where(thin, 0, np.arange(_SLOTS))
+        r, b, o = (np.bincount(self.at[pos], np.asarray(x, dtype="float64"), _SLOTS) for x in (runs, balls, outs))
+        self.known = o > 0 if kind == "multi" else b > 0
+        nil = lambda top, low: np.divide(top, low, out=np.zeros(_SLOTS), where=low > 0)   # noqa: E731
+        self.average, self.pace, self.out = nil(r, o), nil(r, b), nil(o, b)
+
+    def added(self, who, n: int, position, runs, balls, outs) -> np.ndarray:
+        """The runs each of `n` batters added (`who`: the batter of every row, 0 to n - 1)."""
+        if not self.known.any():
+            return np.full(n, np.nan)
+        k = np.asarray(who, dtype="int64") * _SLOTS + self.at[np.clip(np.asarray(position, dtype="int64"), 1, _SLOTS - 1)]
+        r, b, o = (np.bincount(k, np.asarray(x, dtype="float64"), n * _SLOTS).reshape(n, _SLOTS) for x in (runs, balls, outs))      # (whole numbers first: the order of the rows never shows)
+        each = r - o * self.average if self.kind == "multi" else r - b * self.pace + (b * self.out - o) * WICKET_VALUE[self.kind]
+        return (each * self.known).sum(axis=1)
+
+
+def runs_saved(kind: str, balls, runs, wickets, everybody: tuple[float, float, float]):
+    """The same for a bowler, against the usual one (`everybody`: the balls, runs and wickets of all of them). Several days: what the usual bowler gives away for as many
+    wickets, less what they gave away. A one-innings game: the runs under the usual economy, and WICKET_VALUE for every wicket more than usual from so many balls."""
+    b, r, w = (float(x) for x in everybody)
+    if kind == "multi":
+        return wickets * _safe(r, w) - runs
+    return (balls * _safe(r, b) - runs) + (wickets - balls * _safe(w, b)) * WICKET_VALUE[kind]
 
 
 # a chase seen home (round 8, idea 13; the owner, 18 December: "only if they get enough runs"): not out at the end of a
@@ -321,7 +371,8 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     fin = finished_chase(career, batted)
     b["chases_finished"] = (batted[fin].groupby(keys).size().reindex(b.index).fillna(0).astype(int)
                             if fin.any() else 0)
-    b["runs_above_average"] = (b.runs - b.outs * base_avg) if kind == "multi" else (b.runs - b.balls * base_sr / 100)
+    usual = UsualBatter(kind, *(all_batted[c] for c in ("position", "runs", "balls", "out")))
+    b["runs_above_average"] = usual.added(g.at, g.n, g.col("position"), *(g.col(only(x)) for x in (runs, balls, out)))
     b["high_score_text"] = [
         "" if pd.isna(h) else f"{int(h)}{'' if o else '*'}" for h, o in zip(b.high_score, b.high_score_out)]
     b = b.reset_index()
@@ -367,10 +418,7 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     w["strike_rate"] = np.where(w.wickets > 0, w.balls / w.wickets.replace(0, np.nan), np.nan)
     w["average"] = np.where(w.wickets > 0, w.runs / w.wickets.replace(0, np.nan), np.nan)
     w["dot_pct"] = np.where(w.dot_balls > 0, w.dots / w.dot_balls.replace(0, np.nan) * 100, np.nan)
-    if kind == "multi":
-        w["runs_saved"] = w.wickets * base_bavg - w.runs
-    else:
-        w["runs_saved"] = (w.balls * base_econ / 6 - w.runs) + (w.wickets - w.balls / base_bsr) * WICKET_VALUE[kind]
+    w["runs_saved"] = runs_saved(kind, w.balls, w.runs, w.wickets, (tb_balls, tb_runs, tb_wkts))
     for c in ["innings", "balls", "runs", "wickets", "hauls", "five_fors"]:
         w[c] = w[c].astype(int)
     w = w.reset_index()
@@ -404,6 +452,7 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
         balls_per_out=_safe(tot_balls, all_batted.out.sum()),
         rotation=_safe((all_batted.runs - 4 * all_batted.fours - 6 * all_batted.sixes).clip(lower=0).sum(),
                        (all_batted.balls - all_batted.fours - all_batted.sixes).clip(lower=0).sum()) * 100,
+        runs_per_spell=_safe(tb_runs, (all_bowl.balls > 0).sum()), kinds=kinds_of(matches),
     )
     return b, w, f, base
 
@@ -439,14 +488,26 @@ class Stat:
     dot: DotChart
     reference: float | None = None  # average line on the ranking chart
     keepers_only: bool = False
+    signed: bool = False  # a figure round nought (runs added, runs saved): always with its + or −
 
 
 def _f1(v):
     return "–" if v is None or not np.isfinite(v) else f"{v:.1f}"
 
 
+def worth_words(kinds: tuple, side: str) -> str:
+    """What "runs added" (`side` "bat") or "runs saved" ("bowl") counts, for the kinds of cricket in play (UsualBatter, runs_saved)."""
+    short, days = [k for k in ("t20", "one") if k in kinds], "multi" in kinds
+    what, wicket, over_days = (("Runs more than the usual batter in the same place in the order makes", "every time out fewer than usual", "for as many times out") if side == "bat" else
+                               ("Runs fewer than the usual bowler gives away", "every wicket more than usual", "for as many wickets"))
+    worth = " and ".join(f"{WICKET_VALUE[k]} runs{'' if len(kinds) == 1 else ' in a T20' if k == 't20' else ' in a one-day game'}" for k in short)
+    parts = [f"from as many balls{' in a one-innings game' if days else ''}, with {wicket} worth {worth}"] * bool(short) + [over_days + (" over several days" if short else "")] * days
+    return f"{what}{':' if len(parts) > 1 else ''} {'; '.join(parts)}. Every innings added up: 0 is as good as usual."
+
+
 def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
-    k = base.kind
+    kinds = base.kinds or (base.kind,)
+    seen = [x for x in FINISH_RUNS if x in kinds]
     bat = [
         Stat("runs", "Runs", "runs", "high", 0, "Total runs scored. Rewards volume, so players who bat often rise to the top.",
              DotChart("innings", "runs", "Innings batted", "Runs", "slope", base.runs_per_innings,
@@ -458,7 +519,7 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
                       "Scores more runs per dismissal than average: a better average.", "Gets out more cheaply than average.",
                       "Has been dismissed more often, so the average rests on more innings."), reference=base.average),
         Stat("strike_rate", "Strike rate", "strike_rate", "high", 1,
-             "Runs per 100 balls faced. Higher is better." + (" In multi-day cricket it matters much less than the average." if k == "multi" else ""),
+             "Runs per 100 balls faced. Higher is better." + (" In multi-day cricket it matters much less than the average." if "multi" in kinds else ""),
              DotChart("balls", "runs", "Balls faced", "Runs", "slope", base.strike_rate / 100, f"strike rate {_f1(base.strike_rate)}",
                       "Scores faster than the average batter.", "Scores slower than average.", "Has faced more balls."),
              reference=base.strike_rate),
@@ -496,21 +557,20 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
                       "Gets stuck between boundaries more than average.", "Has faced more of those balls."),
              reference=base.rotation),
         *([Stat("chases_finished", "Chases finished", "chases_finished", "high", 0,
-                f"Won chases seen home: not out at the end with {FINISH_RUNS[k]} or more of their own (so a bowler on 2* at "
-                "the end never counts).",
+                "Won chases seen home: not out at the end with "
+                + " and ".join(f"{FINISH_RUNS[x]} or more{'' if len(seen) == 1 else ' in a T20' if x == 't20' else ' in a one-day game'}" for x in seen)
+                + " of their own (so a bowler on 2* at the end never counts).",
                 DotChart("innings", "chases_finished", "Innings batted", "Chases finished", "slope", 0.0, "",
                          "Sees chases home more often.", "Sees chases home less often.", "Has batted more often."))]
-          if k in FINISH_RUNS else []),
+          if seen else []),
         Stat("ducks", "Ducks", "ducks", "low", 0, "Dismissed without scoring. Lower is better, so 'Best' shows the fewest.",
              DotChart("innings", "ducks", "Innings batted", "Ducks", "slope", base.duck_rate, "average duck rate",
                       "Out for nought more often than average.", "Out for nought less often than average.",
                       "Has batted more often.", better_below=True)),
-        Stat("runs_above_average", "Runs above average", "runs_above_average", "high", 1,
-             ("Runs scored minus what an average batter would score for the same number of dismissals." if k == "multi" else
-              "Runs scored minus what an average batter would score from the same balls. Rewards scoring a lot and scoring fast."),
-             DotChart("balls", "runs_above_average", "Balls faced", "Runs above average", "flat", 0.0, "0 = exactly average",
-                      "Better than the average batter in this selection.", "Worse than average.",
-                      "Has faced more balls, so the figure is more reliable.")),
+        Stat("runs_above_average", "Runs added", "runs_above_average", "high", 0, worth_words(kinds, "bat"),
+             DotChart("balls", "runs_above_average", "Balls faced", "Runs added", "flat", 0.0, "0 = as good as usual",
+                      "Better than the usual batter in the same place.", "Worse than usual.",
+                      "Has faced more balls, so the figure is more reliable."), signed=True),
     ]
     bowl = [
         Stat("wickets", "Wickets", "wickets", "high", 0, "Total wickets taken.",
@@ -546,13 +606,10 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
         Stat("hauls", "4+ wicket hauls", "hauls", "high", 0, "Innings with four or more wickets.",
              DotChart("innings", "hauls", "Innings bowled", "4+ wicket hauls", "slope", base.haul_rate, "average rate",
                       "Takes big hauls more often than average.", "Takes big hauls less often.", "Has bowled in more innings.")),
-        Stat("runs_saved", "Runs saved", "runs_saved", "high", 1,
-             ("Runs an average bowler would have conceded for the same wickets, minus the runs actually conceded." if k == "multi" else
-              f"Runs kept below the average for the balls bowled, plus extra wickets (each worth {WICKET_VALUE['t20']} runs in T20 "
-              f"cricket and {WICKET_VALUE['one']} in one-day cricket)."),
-             DotChart("balls", "runs_saved", "Balls bowled", "Runs saved", "flat", 0.0, "0 = exactly average",
-                      "Better than the average bowler in this selection.", "Worse than average.",
-                      "Has bowled more, so the figure is more reliable.")),
+        Stat("runs_saved", "Runs saved", "runs_saved", "high", 0, worth_words(kinds, "bowl"),
+             DotChart("balls", "runs_saved", "Balls bowled", "Runs saved", "flat", 0.0, "0 = as good as usual",
+                      "Better than the usual bowler in this selection.", "Worse than usual.",
+                      "Has bowled more, so the figure is more reliable."), signed=True),
     ]
     field_ = [
         Stat("catches", "Catches", "catches", "high", 0,
@@ -643,24 +700,45 @@ def poss(name) -> str:
     return name + ("'" if name.endswith(("s", "S")) else "'s")
 
 
+def high_text(runs, out) -> str:
+    """The highest of these scores: "34", and "34*" when one of that many wasn't out."""
+    runs, out = np.asarray(runs), np.asarray(out, dtype=bool)
+    best = int(runs.max())
+    return f"{best}{'' if out[runs == best].all() else '*'}"
+
+
 def signed_pct(v) -> str:
-    """'+31%', '-42%', and '0%' for a change that rounds to nothing (never '-0%' or '+0%': the read-through of 3
-    December)."""
-    r = int(round(float(v)))
-    return "0%" if r == 0 else f"{r:+d}%"
+    """'+31%', '−42%', and '0%' for a change that rounds to nothing (never '-0%' or '+0%': the read-through of 3
+    December). One minus on the whole site, "−" (25 December: "-42%" stood beside "−15%")."""
+    return signed_num(v) + "%"
 
 
 def elo_move(a, b) -> str:
     """'1597 → 1631 (+34)': the change is the two whole ratings shown subtracted (never +33 for 1597 → 1631), and
     'no change' when they're equal (never '-0'). The read-through of 3 December."""
     ra, rb = int(round(float(a))), int(round(float(b)))
-    return f"{ra} → {rb} ({'no change' if ra == rb else f'{rb - ra:+d}'})"
+    return f"{ra} → {rb} ({'no change' if ra == rb else signed_num(rb - ra)})"
 
 
 def signed_whole(v) -> str:
-    """'+153', '-96', and '0' (never '-0')."""
-    r = int(round(float(v)))
-    return "0" if r == 0 else f"{r:+d}"
+    """'+153', '−96', and '0' (never '-0')."""
+    return signed_num(v)
+
+
+def plain(v, dec: int = 1) -> str:
+    """A figure as it's read: "24.0", "−1.5", "0.0" (never "−0.0"), and "–" when there's none."""
+    if v is None or v != v or v in (float("inf"), float("-inf")):
+        return "–"
+    v = round(float(v), dec) + 0.0
+    return (f"{v:.{dec}f}" if dec else f"{int(v)}").replace("-", "−")
+
+
+def signed_num(v, dec: int = 0) -> str:
+    """A figure round nought, with its sign and its thousands: "+1,180", "−96", "+5.6", and "0" (never "−0")."""
+    if v is None or not np.isfinite(float(v)):
+        return "–"
+    v = round(float(v), dec)
+    return "0" if v == 0 else f"{v:+,.{dec}f}".replace("-", "−")
 
 
 def num(v) -> str:
@@ -672,7 +750,7 @@ def num(v) -> str:
         return str(v)
     if f != f or f in (float("inf"), float("-inf")):
         return str(v)
-    return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-9 else str(v)
+    return f"{int(round(f)):,}".replace("-", "−") if abs(f - round(f)) < 1e-9 else str(v)
 
 
 FORMAT_WORD = {"T20Is": "T20I", "ODIs": "ODI", "Tests": "Test"}
@@ -706,9 +784,9 @@ def counted(k, one: str, many: str | None = None) -> str:
 
 
 def signed_counted(v, one: str) -> str:
-    """A gain or a loss with its word: "+12 runs", "-1 run", "+1,204 runs"."""
+    """A gain or a loss with its word: "+12 runs", "−1 run", "+1,204 runs"."""
     v = int(round(float(v)))
-    return f"{v:+,} {counted(abs(v), one).split(' ', 1)[1]}"
+    return f"{signed_num(v)} {counted(abs(v), one).split(' ', 1)[1]}"
 
 
 def often(k) -> str:

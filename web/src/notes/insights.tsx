@@ -138,13 +138,13 @@ export const home = (d: InsightsPage): ReactNode => chartNote(d.home,
 
 // ---------------------------------------------------------------- Insights: breakouts, fading
 export const breakout = (d: InsightsPage, p: NonNullable<InsightsPage["parts"]>[number]): ReactNode => chartNote(p as never,
-  <>Each player's {p.title.startsWith("Bat") ? "runs above average" : "runs saved"} per innings in {d.season} against the same per innings over
-    every earlier season here, each season measured against its own average (so a year when everyone scored more doesn't make everyone look
+  <>Each player's {p.title.startsWith("Bat") ? "runs added" : "runs saved"} per innings in {d.season} against the same per innings over
+    every earlier season here, each season measured against its own usual (so a year when everyone scored more doesn't make everyone look
     better). They need {d.min}+ innings in {d.season} and {d.min}+ before. The bar is the rise; hover it for both figures.</>);
 
 export const fading = (d: InsightsPage): ReactNode => d.fading && <>
   <p>Your players this season clearly below their own earlier seasons here, on the same measure as the breakouts ({d.min}+ innings both ways).
-    Drop: the change per innings (runs above average batting, runs saved bowling).</p>
+    Drop: the change per innings (runs added batting, runs saved bowling).</p>
   {d.fading.note ? <p>{d.fading.note}</p> : <p>{d.fading.none}</p>}
   {d.fading.rows?.[0] ? <p>First row: {d.fading.rows[0].player} ({d.fading.rows[0].team}), {d.fading.rows[0].what}: {d.fading.rows[0].line}; suggested: {d.fading.rows[0].pick}.</p> : null}
 </>;
@@ -168,7 +168,7 @@ export const arcChart = (c: NonNullable<InsightsPage["arc_charts"]>[number], not
 
 export const arcTable = (t: ArcTable, note?: string): ReactNode => <>
   <p>{t.title === "Your players against the usual curve" ? "Your players still in the side" : "Everyone still playing here"}: their own change since
-    their first season here against the usual change over the same number of seasons. Their change and Usual are runs an innings (above average
+    their first season here against the usual change over the same number of seasons. Their change and Usual are runs an innings (added
     batting, saved bowling); “ahead” means clearly better than the usual curve, “behind” clearly worse.</p>
   {note ? <p>{note}</p> : null}
   {t.rows[0] ? <p>First row: {t.rows[0].player}: {t.rows[0].line}</p> : null}

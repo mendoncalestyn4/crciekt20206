@@ -13,6 +13,7 @@ import pandas as pd
 from . import ahead as AH
 from . import deep as D
 from . import extras as E
+from . import leaders as LD
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ BAT = {
     "rotation": Two("Most runs between boundaries", "other_runs", ("run between boundaries", "runs between boundaries"), "Best at it", "Slowest at it", "other_runs", "other_balls", 100, each="Runs from 100 balls that weren't hit for four or six", said="{} from 100 such balls"),
     "chases_finished": Two("Most chases finished", "chases_finished", ("chase finished", "chases finished"), "Most often", "Least often", "chases_finished", "innings", 100, 0, True, each="How often they see a chase home", said="a chase seen home in {} of innings"),
     "ducks": Two("Most innings", "innings", ("innings", "innings"), "Fewest ducks", "Most ducks", "ducks", "innings", 100, 1, True, True, each="How often they're out for nought", said="out for nought in {} of innings"),
-    "runs_above_average": Two("Most above average", "runs_above_average", ("run above average", "runs above average"), "Most an innings", "Fewest an innings", "runs_above_average", "innings", each="Runs above average, innings by innings", said="{} above average an innings"),
+    "runs_above_average": Two("Most runs added", "runs_above_average", ("run added", "runs added"), "Most an innings", "Fewest an innings", "runs_above_average", "innings", each="Runs added, innings by innings", said="{} an innings"),
 }
 BOWL = {
     "wickets": Two("Most wickets", "wickets", ("wicket", "wickets"), "Most often", "Least often", "balls", "wickets", low=True, each="Balls for every wicket", said="a wicket every {} balls"),
@@ -56,8 +57,9 @@ BOWL = {
     "maidens": Two("Most maidens", "maidens", ("maiden", "maidens"), "Most often", "Least often", "maiden_overs", "maidens", low=True, each="Overs for every maiden", said="a maiden every {} overs"),
     "hauls": Two("Most four-wicket hauls", "hauls", ("four-wicket haul", "four-wicket hauls"), "Most often", "Least often", "hauls", "innings", 100, 0, True, each="How often they take four", said="four wickets in {} of innings"),
     "stands_broken": Two("Most big stands broken", "stands_broken", ("big stand broken", "big stands broken"), "Most often", "Least often", "innings", "stands_broken", low=True, each="Innings for every big stand broken", said="a big stand broken every {} innings"),
-    "runs_saved": Two("Most runs saved", "runs_saved", ("run saved", "runs saved"), "Most an innings", "Fewest an innings", "runs_saved", "innings", each="Runs saved, innings by innings", said="{} saved an innings"),
+    "runs_saved": Two("Most runs saved", "runs_saved", ("run saved", "runs saved"), "Most an innings", "Fewest an innings", "runs_saved", "innings", each="Runs saved, innings by innings", said="{} an innings"),
 }
+FLAT = ("runs_above_average", "runs_saved")      # (already against the usual: runs added, runs saved)
 ROUND = (2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500)
 
 
@@ -77,9 +79,9 @@ def two_ways(career, scope, disc: str, stat_id: str, pool: pd.DataFrame, several
     (deep.fair_index), and the average is 0."""
     two = (BAT if disc == "Batting" else BOWL)[stat_id]
     d = pool.assign(n=pool.innings.astype(int), many=pool[two.many].astype(float))
-    flat = two.top in ("runs_above_average", "runs_saved")
-    if several and not flat:
-        fair, _ = D.fair_index(career, scope, disc, stat_id, "section")
+    flat = two.top in FLAT
+    if several:
+        fair = LD.an_innings(career, scope, disc) if flat else D.fair_index(career, scope, disc, stat_id, "section")[0]
         d["good"] = d.player.map(fair).astype(float)
         d["up"], avg = d.good, 0.0
     else:
@@ -91,7 +93,7 @@ def two_ways(career, scope, disc: str, stat_id: str, pool: pd.DataFrame, several
         avg = 0.0 if flat else float(top.sum()) / whole * two.times if whole else np.nan
         d["up"] = -d.good if two.low else d.good
     d = d[d.good.notna()]
-    d["beat"] = d.up > (-avg if two.low and not (several and not flat) else avg)
+    d["beat"] = d.up > (-avg if two.low and not several else avg)
     return two, d, avg
 
 

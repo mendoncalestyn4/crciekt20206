@@ -56,6 +56,22 @@ def test_every_number_on_every_page_is_as_frozen():
     assert not blank, blank
 
 
+def test_every_kept_answer_is_of_the_tab_it_was_asked_for():
+    """Found on 25 December: two tabs with a question mark in their name were asked for by a wrong address ("first%253F"), so the browser tests and this copy looked at the tab the page
+    opens on instead, twice, and at those two never."""
+    from urllib.parse import parse_qs, urlparse
+    from server.storiespage import OLD_TABS
+    with gzip.open(FROZEN / "fixtures.json.gz", "rt", encoding="utf-8") as f:
+        kept = json.load(f)
+    other = []
+    for u, got in kept.items():
+        asked = parse_qs(urlparse(u).query).get("tab", [""])[0]
+        page = got.get("page") if isinstance(got, dict) and isinstance(got.get("page"), dict) else got
+        if asked and isinstance(page, dict) and "tab" in page and page["tab"] != asked and asked not in OLD_TABS:
+            other.append((u, page["tab"]))
+    assert not other, other
+
+
 def test_every_page_is_among_the_kept_answers():
     """Found on 23 December: the addresses had last been noted on 1 December, so nothing the new pages say was kept. A page added to the browser tests now
     means noting them again: python tools/freeze.py urls, then save and save-long."""

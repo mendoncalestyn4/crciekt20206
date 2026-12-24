@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from . import teamplay as TP
-from .stats import KIND, WICKET_VALUE
+from .stats import KIND, UsualBatter, runs_saved
 
 FEW = 5                # games each way before one way is called better
 CLEAR = 5.0            # points of win % between the two before it is a difference at all
@@ -77,17 +77,10 @@ def bowlers(tables: list) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- 40 · what every player added
-PLACE = 20             # times out in a place in the order before it has a usual of its own (else: the usual of every batter)
-
-
 def added(career, groups: list, team: str) -> pd.DataFrame:
-    """Every player of the side: runs with the bat above the usual batter in the same place in the order (so a number eleven isn't marked down for
-    being one), runs saved with the ball against the usual bowler, and the two together. `groups`: (every match the usual comes from, the side's
-    own to count) for each competition: each player against each competition's own usual, added up.
-
-    With the bat in multi-day cricket: the runs, less the usual average in that place for every time out. In a one-innings game both the speed
-    and the wicket count, as they do for a bowler: the runs, less the usual for the balls faced there, and a wicket (WICKET_VALUE) for every
-    time out fewer than usual off so many balls. The ball is the same sum turned round (the site's "runs saved")."""
+    """Every player of the side: runs added with the bat against the usual batter in the same place in the order (so a number eleven isn't marked down for
+    being one), runs saved with the ball against the usual bowler, and the two together: the site's one rule for both (stats.UsualBatter, stats.runs_saved).
+    `groups`: (every match the usual comes from, the side's own to count) for each competition: each player against each competition's own usual, added up."""
     bat, ball = [], []
     for every, own in groups:
         ids, mine = set(every), set(own)
@@ -97,25 +90,13 @@ def added(career, groups: list, team: str) -> pd.DataFrame:
         b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat.astype(bool)]
         w = career.bowling[career.bowling.match_id.isin(ids)]
         if len(b):
-            out = b.out.astype(bool)
-            g = pd.DataFrame(dict(pos=b.position, runs=b.runs, balls=b.balls, outs=out)).groupby("pos").sum()
-            whole = g.sum()
-            ok = g.outs >= PLACE
+            innings = lambda x: (x.position, x.runs, x.balls, x.out.astype(bool))   # noqa: E731
             x = b[(b.team == team) & b.match_id.isin(mine)]
-            at = lambda s, all_: x.position.map(s.where(ok)).fillna(all_).to_numpy(dtype=float)   # noqa: E731
-            runs, balls, outs = x.runs.to_numpy(dtype=float), x.balls.to_numpy(dtype=float), x.out.astype(bool).to_numpy(dtype=float)
-            if kind == "multi":
-                v = runs - outs * at(g.runs / g.outs.where(g.outs > 0), whole.runs / max(whole.outs, 1))
-            else:
-                v = (runs - balls * at(g.runs / g.balls.where(g.balls > 0), whole.runs / max(whole.balls, 1))
-                     + (balls * at(g.outs / g.balls.where(g.balls > 0), whole.outs / max(whole.balls, 1)) - outs) * WICKET_VALUE[kind])
-            bat.append(pd.Series(v, index=x.player.to_numpy()))
+            who, names = pd.factorize(x.player, sort=True)
+            bat.append(pd.Series(np.nan_to_num(UsualBatter(kind, *innings(b)).added(who, len(names), *innings(x))), index=names))
         if len(w) and w.wickets.sum():
-            x = w[(w.team == team) & w.match_id.isin(mine)]
-            runs, balls, wkts = (x[c].to_numpy(dtype=float) for c in ("runs", "balls", "wickets"))
-            avg, econ, rate = w.runs.sum() / w.wickets.sum(), w.runs.sum() / max(w.balls.sum(), 1), w.wickets.sum() / max(w.balls.sum(), 1)
-            v = wkts * avg - runs if kind == "multi" else balls * econ - runs + (wkts - balls * rate) * WICKET_VALUE[kind]
-            ball.append(pd.Series(v, index=x.player.to_numpy()))
+            x = w[(w.team == team) & w.match_id.isin(mine)].groupby("player")[["balls", "runs", "wickets"]].sum()
+            ball.append(runs_saved(kind, x.balls, x.runs, x.wickets, (w.balls.sum(), w.runs.sum(), w.wickets.sum())))
     one = lambda parts: pd.concat(parts).groupby(level=0).sum() if parts else pd.Series(dtype=float)   # noqa: E731
     d = pd.DataFrame(dict(bat=one(bat), ball=one(ball)))
     d["batted"], d["bowled"] = d.bat.notna(), d.ball.notna()

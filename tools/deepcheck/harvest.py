@@ -64,12 +64,13 @@ def main() -> None:
     ap.add_argument("--most", type=int, default=0)
     ap.add_argument("--ways", type=int, default=4, help="how many ask at once")
     ap.add_argument("--now", action="store_true", help="don't wait until every page is ready")
+    ap.add_argument("--quiet", action="store_true", help="nothing got ready beforehand: each page worked out when it's asked for (one program, little memory)")
     a = ap.parse_args()
     os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
     from ccstats.local import CareerStore
     from server.app import create_app
     from serverkit import Live
-    app = create_app(CareerStore(Path(a.home)), web=ROOT / "web" / "dist", watch_every=1.0)          # (it gets its pages ready as on a PC)
+    app = create_app(CareerStore(Path(a.home)), web=ROOT / "web" / "dist", watch_every=0 if a.quiet else 1.0)          # (it gets its pages ready as on a PC)
     live = Live(app)
     career = app.state.site.career()
     teams = [t for t in a.teams.split("|") if t] or app.state.site.my_teams(career)
@@ -92,7 +93,7 @@ def main() -> None:
                     continue
                 return e.code, json.dumps(e.read().decode("utf-8", "replace")[:3000]).encode(), time.time() - t0
     t0 = time.time()
-    while not a.now:
+    while not (a.now or a.quiet):
         x = json.loads(ask("/api/warmup?detail=1")[1])
         if x.get("ready") is not None and not x["busy"] and not x["background"]:
             print(f"ready after {time.time() - t0:.0f} s; failed: {x.get('failed')}", flush=True)

@@ -27,7 +27,7 @@ from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
 from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons, yours
-from ccstats.stats import signed_pct
+from ccstats.stats import signed_num, signed_pct
 from ccstats.stats import signed_whole
 from ccstats.stats import num
 
@@ -39,8 +39,8 @@ def _list(q: dict, key: str) -> list[str]:
     return [x for x in str(q.get(key, "")).split("|") if x]
 
 
-def _value(v, decimals: int) -> str:
-    return fmt(v, decimals) if decimals or v is None or not np.isfinite(v) else f"{int(round(v)):,}"
+def _value(v, decimals: int, sign: bool = False) -> str:
+    return signed_num(v, decimals) if sign else fmt(v, decimals) if decimals or v is None or not np.isfinite(v) else f"{int(round(v)):,}"
 
 
 def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
@@ -195,7 +195,7 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
         if len(hit):
             pos = int(hit[0]) + 1
             out["found"] = (f"🔎 {find}: {ordinal(pos)} of {len(rk)} on {stat.label.lower()} "
-                            f"({_value(rk.at[hit[0], stat.column], stat.decimals)}), highlighted on both charts"
+                            f"({_value(rk.at[hit[0], stat.column], stat.decimals, stat.signed)}), highlighted on both charts"
                             + (f" (outside the top {n_top} in the bar chart: pick a bigger Show to see their bar)."
                                if pos > n_top else "."))
         else:
@@ -224,18 +224,18 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     out["bars"] = dict(
         title=f"{view} {min(n_top, len(pool))} · {stat.label}",
         rows=[dict(player=r.player, team=r.teams, value=float(getattr(r, stat.column)),
-                   text=_value(float(getattr(r, stat.column)), stat.decimals), hi=r.player == find, place=k,
+                   text=_value(float(getattr(r, stat.column)), stat.decimals, stat.signed), hi=r.player == find, place=k,
                    badge=WT.team_of(look, r.player, ticked), behind=_value(back, stat.decimals), **({"line": _podium_line(r, disc, stat.column)} if k <= 3 else {}))
               for r, (k, back) in zip(shown.itertuples(), placed)],
         reference=ref if ref is not None and np.isfinite(ref) else None,
         decimals=stat.decimals, lower=lower,
         **SG.lines(f"Every qualifying player in {title}{where} ranked on {stat.label.lower()}, the {word} "
                    f"{min(n_top, len(pool))} shown.",
-                   SG.best_line(zip(pool.player, pool[stat.column]), fmt=lambda v: _value(v, stat.decimals) + pct_unit,
+                   SG.best_line(zip(pool.player, pool[stat.column]), fmt=lambda v: _value(v, stat.decimals, stat.signed) + pct_unit,
                                 lower=lower == best) + (vs if len(pool) else ""),
                    f"{stat.definition} Ranks who is {word} at this one thing.",
                    best_label="Who's best" if best else "Who's worst"),
-        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals)}{pct_unit}{vs}. {counted(len(pool), 'player')} "
+        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals, stat.signed)}{pct_unit}{vs}. {counted(len(pool), 'player')} "
               f"qualif{'ies' if len(pool) == 1 else 'y'}.")
     # 46D, 46E, 46F: how many and how good, four boxes, and the figure from every innings
     try:
@@ -256,7 +256,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
         cols = [("player", "Player"), ("teams", "Team"), ("matches", "Mat"), ("innings", "Inns"), ("not_outs", "NO"),
                 ("runs", "Runs"), ("balls", "BF"), ("high_score_text", "HS"), ("average", "Avg"),
                 ("strike_rate", "SR"), ("hundreds", "100"), ("fifties", "50"), ("ducks", "0"), ("fours", "4s"),
-                ("sixes", "6s"), ("boundary_pct", "Bdry runs %"), ("runs_above_average", "Runs above avg")]
+                ("sixes", "6s"), ("boundary_pct", "Bdry runs %"), ("runs_above_average", "Runs added")]
     else:
         last = ("dot_pct", "Dot %") if base.has_dots else ("maidens", "Mdns")
         cols = [("player", "Player"), ("teams", "Team"), ("innings", "Inns"), ("overs", "Overs"), ("runs", "Runs"),
@@ -280,8 +280,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
             heads.insert(spot + 2, f"v {prev}")
     roles = A.role_labels(career, scope.match_ids(career.matches), base.kind).set_index("player")
     heads.insert(2, "Role")
-    dec = {"average": 1, "strike_rate": 1, "boundary_pct": 1, "bdry_balls_pct": 1, "balls_per_out": 1, "runs_above_average": 1, "runs_saved": 1, "dot_pct": 1,
-           "economy": 2}
+    dec = {"average": 1, "strike_rate": 1, "boundary_pct": 1, "bdry_balls_pct": 1, "balls_per_out": 1, "dot_pct": 1, "economy": 2}
     rows, parts, hi = [], [], []
     for i, r in zip(shown.index, shown.itertuples()):
         row = []
@@ -291,6 +290,8 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
                 row.append(SG.overs(int(r.balls)))
             elif k == "fair":
                 row.append(f"{signed_pct(v)}" if "%" in stat.label and v is not None and np.isfinite(v) else fmt(v, 1))
+            elif k in L.AGAINST.values():
+                row.append(signed_num(v))
             elif k in dec:
                 row.append(fmt(v, dec[k]))
             elif k in ("player", "teams", "high_score_text", "best", "best_match"):
@@ -304,7 +305,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
                 text = "–"
             else:
                 good = (change > 0) == (stat.better == "high")
-                text = (("▲ " if good else "▼ ") + (f"{change:+.{stat.decimals}f}" if stat.decimals else f"{change:+.0f}")
+                text = (("▲ " if good else "▼ ") + signed_num(change, stat.decimals)
                         if change else "▬ 0")
             row.insert(spot + 2, text)
         role = " · ".join([roles.role[r.player]] + list(roles.tags[r.player])) if r.player in roles.index else "–"

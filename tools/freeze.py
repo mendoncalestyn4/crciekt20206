@@ -4,6 +4,7 @@ fails, unless the change is meant: then this is run again and the reason written
 
     python tools/freeze.py urls      # open every page of the browser tests and note which answers they ask for
     python tools/freeze.py urls new  # (when a page is added) the same for the pages added since
+    python tools/freeze.py moved     # what isn't as it was frozen, put together by the page and the figure (looked at before saving)
     python tools/freeze.py save "why the numbers changed"    # keep a new frozen copy, with the reason
     python tools/freeze.py save-long "why"                   # the same for the 20-season career (the weekly check)
 
@@ -12,8 +13,11 @@ The careers: "fixtures" (the test scorecards, played as India, as the browser te
 
 from __future__ import annotations
 
+import atexit
 import gzip
 import json
+import re
+import shutil
 import sys
 import tempfile
 from datetime import date
@@ -32,11 +36,18 @@ SKIP = ("/api/events", "/api/health", "/api/problems", "/api/warmup", "/api/prog
         "/api/backups", "/api/logo")
 
 
+def _folder(prefix: str) -> Path:
+    """A folder for this run, gone when it ends (the made-up careers left half a gigabyte each behind: 24 December)."""
+    d = Path(tempfile.mkdtemp(prefix=prefix))
+    atexit.register(shutil.rmtree, d, ignore_errors=True)
+    return d
+
+
 def site():
     """The fixture career as the browser tests have it: every test scorecard but the two played last, as India."""
     from server.app import create_app
     from serverkit import FIXTURES, LATEST, Live, make_pc
-    tmp = Path(tempfile.mkdtemp(prefix="freeze-"))
+    tmp = _folder("freeze-")
     store, _, _ = make_pc(tmp, team="India", files=[f for f in FIXTURES if f not in LATEST])
     store.save_preference("tour_done", True)
     return Live(create_app(store, web=ROOT / "web" / "dist", watch_every=0))
@@ -46,7 +57,7 @@ def long_site(folder_files: list[Path]):
     """The 20-season made-up career (tests/longcareer.py) served the same way."""
     from server.app import create_app
     from serverkit import Live, make_pc
-    tmp = Path(tempfile.mkdtemp(prefix="freeze-long-"))
+    tmp = _folder("freeze-long-")
     store, _, _ = make_pc(tmp, team="India", files=folder_files)
     store.save_preference("tour_done", True)
     return Live(create_app(store, web=ROOT / "web" / "dist", watch_every=0))
@@ -59,7 +70,7 @@ def long_urls() -> list[str]:
 
 def long_files() -> list[Path]:
     import longcareer as LC
-    d = Path(tempfile.mkdtemp(prefix="long-files-"))
+    d = _folder("long-files-")
     out = []
     for name, text in LC.generate(seasons=20):
         (d / name).write_text(text, encoding="utf-8")
@@ -109,7 +120,7 @@ def ask_in_parts(which: str, urls: list[str]) -> dict:
     """The answers of the "fixtures" or the "long" career, a third of them from each of three sites running side by side (an answer doesn't
     depend on what was asked before it)."""
     import subprocess
-    tmp = Path(tempfile.mkdtemp(prefix="freeze-parts-"))
+    tmp = _folder("freeze-parts-")
     todo = [subprocess.Popen([sys.executable, __file__, "part", which, str(k), str(tmp / f"{k}.json")]) for k in range(PARTS)]
     if any([p.wait() for p in todo]):
         sys.exit("a part failed, nothing frozen")
@@ -154,11 +165,32 @@ def find_urls(pages: list[str]) -> list[str]:
     return sorted(u for u in seen if not u.startswith(SKIP))
 
 
+def moved(which: str) -> None:
+    """Every difference from the frozen copy, put together by the page and the figure: how many there are and the first few of each."""
+    from test_frozen import differences
+    with gzip.open(FROZEN / f"{which}.json.gz", "rt", encoding="utf-8") as f:
+        was = json.load(f)
+    now = ask_in_parts(which, list(was))
+    kinds: dict = {}
+    for u in was:
+        for d in differences(was[u], now.get(u), limit=10 ** 6):
+            at, what = d.split(": ", 1)
+            k = (u.split("?")[0] + "".join(f" {x}" for x in re.findall(r"[?&]tab=([^&]*)", u)), re.sub(r"\[\d+\]", "[]", at))
+            kinds.setdefault(k, []).append((what, u))
+    for (page, at), got in sorted(kinds.items()):
+        print(f"{page} {at}: {len(got)}")
+        for what, u in got[:3]:
+            print(f"      {what[:170]}")
+    print(f"{sum(map(len, kinds.values()))} differences of {len(kinds)} kinds in {len(was)} answers")
+
+
 def main() -> None:
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     FROZEN.mkdir(parents=True, exist_ok=True)
     if what == "part":
         part(sys.argv[2], int(sys.argv[3]), Path(sys.argv[4]))
+    elif what == "moved":
+        moved(sys.argv[2] if len(sys.argv) > 2 else "fixtures")
     elif what == "urls":
         from test_web import PAGES
         new = sys.argv[2:3] == ["new"] and PAGES_ASKED.is_file()          # (only the pages added since, beside what is noted already)

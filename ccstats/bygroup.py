@@ -10,6 +10,8 @@ import weakref
 import numpy as np
 import pandas as pd
 
+from .few import Few
+
 
 def each(d: pd.DataFrame, by: str, *cols: str):
     """(key, column, column...) for every different value of the column `by`, in the order `groupby` gives them (sorted; rows without a value left out), each
@@ -123,8 +125,8 @@ class _Rows:
         cut = np.searchsorted(codes[order], np.arange(1, len(names)))
         self.at = dict(zip(names, np.split(order, cut))) if len(names) else {}
         self._match, self._has, self.career = None, {}, career
-        self.lately: dict = {}                                      # the last few asked for: {(value, its list of matches, only): (that list, the rows)}
-        self.rows: dict = {}                                        # and the rows themselves, by which they are (asked for in several ways)
+        self.lately = Few(24)                                       # the last few asked for: {(value, its list of matches, only): (that list, the rows)}
+        self.rows = Few(12)                                         # and the rows themselves, by which they are (asked for in several ways)
 
     def match(self, t: pd.DataFrame) -> np.ndarray:
         if self._match is None:
@@ -140,14 +142,23 @@ class _Rows:
 NONE = np.empty(0, dtype=int)
 
 
+def _found(career, t: pd.DataFrame, col: str) -> _Rows:
+    """Where each value of this table's column stands. (Kept by the table's place in memory; another table that has taken it gets one of its own, put there whole:
+    never half of one and half of the other for a page asking in that moment.)"""
+    from .keep import on_career
+    box = on_career(career, ("rows_by", col, id(t)), lambda: [_Rows(career, t, col)])
+    r = box[0]
+    if r.t() is not t:
+        r = box[0] = _Rows(career, t, col)
+    return r
+
+
 def rows_of(career, t: pd.DataFrame, col: str, value, ids=None, only: str = "") -> pd.DataFrame:
     """The rows of a table of the career's (or one kept with it) whose column `col` is `value`, in their order: as `t[t[col] == value]`, but found once for
     every value there is instead of looking through every row each time (a player's page asks dozens of times). `ids`: only in these matches; `only`: those
     where this column isn't nought (did_bat, balls, out)."""
-    from .keep import match_flags, on_career
-    r = on_career(career, ("rows_by", col, id(t)), lambda: _Rows(career, t, col))
-    if r.t() is not t:
-        r.__init__(career, t, col)
+    from .keep import match_flags
+    r = _found(career, t, col)
     # (one page asks for the same rows a dozen times over; a set of matches could change meanwhile, a column of a table or a tuple can't)
     key = (value, id(ids), only) if ids is None or isinstance(ids, (tuple, frozenset, pd.Series, pd.Index)) else None
     got = r.lately.get(key) if key else None
@@ -161,13 +172,9 @@ def rows_of(career, t: pd.DataFrame, col: str, value, ids=None, only: str = "") 
     which = at.tobytes()
     d = r.rows.get(which)
     if d is None:
-        d = r.rows[which] = t.iloc[at]
-        while len(r.rows) > 12:
-            r.rows.pop(next(iter(r.rows), None), None)
+        d = r.rows.put(which, t.iloc[at])
     if key:
-        r.lately[key] = (ids, d)
-        while len(r.lately) > 24:
-            r.lately.pop(next(iter(r.lately), None), None)
+        r.lately.put(key, (ids, d))
     return d.copy(deep=False)
 
 
@@ -179,11 +186,8 @@ def of_player(career, table: str, player: str, ids=None, only: str = "") -> pd.D
 def places(career, table: str, player: str) -> tuple:
     """(the career's `table`, where this player's rows stand in it, each one's match: its row in career.matches, or -1): of_player for a sum that goes through a few
     columns of dozens of players' rows, without making a table of each (that takes half a thousandth of a second)."""
-    from .keep import on_career
     t = getattr(career, table)
-    r = on_career(career, ("rows_by", "player", id(t)), lambda: _Rows(career, t, "player"))
-    if r.t() is not t:
-        r.__init__(career, t, "player")
+    r = _found(career, t, "player")
     at = r.at.get(player, NONE)
     return t, at, r.match(t)[at]
 

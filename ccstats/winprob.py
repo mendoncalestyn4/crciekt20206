@@ -50,9 +50,14 @@ def match_line(career, match_id: str) -> pd.DataFrame:
 
 
 def _stood(x) -> str:
-    """How a match stood at one point: "heading for about 172", "45 needed with 4 wickets in hand", "212 ahead with 7 wickets in hand"."""
+    """How a match stood at one point: "heading for about 172", "45 needed with 4 wickets in hand", "212 ahead with 7 wickets in hand"; with all ten down "all out for 238",
+    "all out, 27 short" (25 December: on half of all matches it said "heading for about nan" there, and "28 needed with 0 wickets in hand")."""
     hand = counted(10 - int(x.wickets), "wicket") + " in hand"
     lead = int(x.lead)
+    if x.wickets >= 10:
+        last = x.innings_no >= (4 if x.kind == "multi" else 2)
+        how = f" for {int(x.score)}" if x.innings_no == 1 else ", level" if lead == 0 else f", {lead} ahead" if lead > 0 else f", {-lead} {'short' if last else 'behind'}"
+        return f"all out{how}" + ("" if last or x.kind != "multi" else f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left")
     if x.kind != "multi":
         return f"heading for about {x.score + x.more:.0f}" if x.innings_no == 1 else f"{max(1 - lead, 0)} needed with {hand}"
     time = f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left"

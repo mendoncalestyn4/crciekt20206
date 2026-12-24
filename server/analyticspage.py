@@ -16,7 +16,7 @@ from ccstats import points as PT
 from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import whatfor as WF
-from ccstats.stats import Scope, counted, kind_of, player_tables
+from ccstats.stats import Scope, counted, kind_of, player_tables, signed_num
 
 from . import insightlook as IK
 from . import round9 as R9
@@ -96,19 +96,19 @@ def _rae(career, ids, where, several=False) -> dict:
     if several:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position with the same number of wickets down "
                         "in the same competition, counted in average innings there.",
-                        f"{t0.player}, worth {t0.worth:+.0f} average innings ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
+                        f"{t0.player}, worth {signed_num(t0.worth)} average innings ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
                         "Fair credit for batting position and for the format: 30 runs more than expected is a whole innings in a T20 and half of one in a Test. " + spots,
                         best_label="Most above expected")
     else:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
                         "with the same number of wickets down.",
-                        f"{t0.player}, {t0.above:+.0f} ({counted(t0.runs, 'run')} against {t0.expected:.0f} expected, {signed_pct(edge)})",
+                        f"{t0.player}, {signed_num(t0.above)} ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
                         "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
                         "opener making 30 at 0 for 0. " + spots, best_label="Most above expected")
-    bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 1), text=f"{r.worth:+.0f}" if several else f"{r.above:+.0f}",
-                           note=f"{counted(r.runs, 'run')} in {r.innings} innings, {r.expected:.0f} expected · usually bats {r.usual_position}")
+    bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 1), text=signed_num(r.worth if several else r.above),
+                           note=f"{counted(r.runs, 'run')} in {r.innings} innings, {num(round(r.expected))} expected · usually bats {r.usual_position}")
                       for r in top.itertuples()], **says)
-    rows = [[r.player, r.team, int(r.innings), int(r.runs), f"{r.expected:.0f}", f"{r.above:+.0f}", f"{r.per_innings:+.1f}", *([f"{r.worth:+.1f}"] if several else [])]
+    rows = [[r.player, r.team, int(r.innings), int(r.runs), num(round(r.expected)), signed_num(r.above), signed_num(r.per_innings, 1), *([signed_num(r.worth, 1)] if several else [])]
             for r in rae.head(30).itertuples()]
     t = table(["Player", "Team", "Inns", "Runs", "Expected", "Above", "Per inns", *(["In average innings"] if several else [])], rows, num=[2, 3, 4, 5, 6, 7] if several else [2, 3, 4, 5, 6])
     if several:
@@ -164,12 +164,12 @@ def _luck(career, ids, where, several=False) -> dict:
     if ew.empty:
         return dict(luck_none="No games yet.")
     hi, lo = ew.iloc[0], ew.iloc[-1]
-    return dict(luck=dict(rows=[dict(label=r.team, value=round(float(r.luck), 2), text=f"{r.luck:+.1f}",
+    return dict(luck=dict(rows=[dict(label=r.team, value=round(float(r.luck), 2), text=signed_num(r.luck, 1),
                                      note=f"won {r.won} of {r.decided}, expected {r.expected:.1f}") for r in ew.itertuples()],
                           **SG.lines(f"Each team's wins in {where} against the wins its runs scored and given away point to "
                                      "(blue more than expected, red fewer).",
                                      f"{hi.team} won {hi.won} of {hi.decided} ({pct(hi.win_pct)}) when their runs pointed to "
-                                     f"{hi.expected:.1f} ({hi.expected_pct:.0f}%): {hi.luck:+.1f} wins. {lo.team}: {lo.luck:+.1f} "
+                                     f"{hi.expected:.1f} ({hi.expected_pct:.0f}%): {signed_num(hi.luck, 1)} wins. {lo.team}: {signed_num(lo.luck, 1)} "
                                      f"({lo.expected_pct:.0f}% expected, {pct(lo.win_pct)} actual)",
                                      "Separates luck from quality. Expected wins come from the share of runs a team scores (per "
                                      f"wicket in multi-day cricket), fitted to {'each competition apart and added up' if several else 'these games'}. Above zero: they win the close ones; "
@@ -194,7 +194,7 @@ def _winners(career, ids, where, here, team, mine, several=False) -> dict:
         out["leans_none"] = "Not enough games yet."
     else:
         out["leans"] = table(["Team", "Player", "Mat", "Fired", "When fires", "When not", "Gap"],
-                             [[r.team, r.player, int(r.games), int(r.fired), pct(r.pct_fired), pct(r.pct_not), f"{r.gap:+.0f}"] for r in dp.itertuples()],
+                             [[r.team, r.player, int(r.games), int(r.fired), pct(r.pct_fired), pct(r.pct_not), signed_num(r.gap)] for r in dp.itertuples()],
                              num=[2, 3, 4, 5, 6], hi=[r.team in set(mine) for r in dp.itertuples()])
         out["leans_head"] = ("Win % when their key player fires (a big score or a haul by each format's own bar) v when not" if several else
                              f"Win % when their key player fires ({dp.attrs.get('big', 50)}+ or {dp.attrs.get('haul', 3)}+ "
@@ -235,7 +235,7 @@ def _styles_together(career, ids, where) -> dict:
                           x_label="Average, % of the usual", y_label="Strike rate, % of the usual", x_ref=100, y_ref=100, x_low=False, y_low=False, corners=STYLES_BAT,
                           **SG.lines(f"Every regular batter in {where}, by average and strike rate against the usual in the same competitions; the four kinds meet at the usual (100%).",
                                      f"{len(best) / len(b) * 100:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): above the usual on both"
-                                     + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else ""),
+                                     + (f", {best.iloc[0].player} the most runs added of them" if len(best) else ""),
                                      "Tells you how each batter scores, whatever formats they play: fast or steady, reliable or not.", best_label="Best corner"))
     w = PL.bowling_styles(bowl, NS(economy=100.0, bowl_strike_rate=100.0)).sort_values("above", ascending=False)
     if len(w) < 3:
@@ -272,7 +272,7 @@ def _styles(career, scope, where) -> dict:
                                      "kinds meet at the average batter here.",
                                      (f"{share:.0f}% of the {counted(len(b), 'batter')} score lots and fast (top right): "
                                       f"above {base.average:.1f} and {base.strike_rate:.1f} at once"
-                                      + (f", {best.iloc[0].player} the most runs above average of them" if len(best) else "")),
+                                      + (f", {best.iloc[0].player} the most runs added of them" if len(best) else "")),
                                      "Tells you how each batter scores: fast or steady, reliable or not. Use it to pick a "
                                      "finisher (high strike rate) or an anchor (high average).", best_label="Best corner"))
     w = PL.bowling_styles(bowl[bowl.balls >= least], base)
@@ -325,7 +325,7 @@ def _boom(career, ids, where, several=False) -> dict:
                  x_label="Points more (or fewer) of their innings under 10 than the usual" if several else "% of innings under 10",
                  y_label="Points more (or fewer) of them big scores" if several else f"% of innings {big}+", x_ref=round(lo, 2), y_ref=round(bg, 2),
                  x_low=True, y_low=False, corners=["Boom or bust", "Reliable and big", "Struggling", "Steady, rarely big"], **says)
-    rows = [[r.player, int(r.innings), f"{r.mean:.1f}", f"{r.low_pct:.0f}%", *([f"{r.low:+.0f}"] if several else []), f"{r.big_pct:.0f}%", *([f"{r.big_:+.0f}"] if several else []), f"{r.spread:.2f}", r.label]
+    rows = [[r.player, int(r.innings), f"{r.mean:.1f}", f"{r.low_pct:.0f}%", *([signed_num(r.low)] if several else []), f"{r.big_pct:.0f}%", *([signed_num(r.big_)] if several else []), f"{r.spread:.2f}", r.label]
             for r in bb.head(25).itertuples()]
     if several:
         t = table(["Player", "Inns", "Runs per inns", "Under 10", "Under 10 v usual", "Big scores", "Big v usual", "Spread", "Type"], rows, num=[1, 2, 3, 4, 5, 6, 7])
@@ -345,7 +345,7 @@ def _form(career, ids, mine, several=False) -> dict:
         return dict(form_none="Players need 12+ innings here for this.")
     x = fr.head(25)
     t = table(["Player", "Team", "Inns", "Last 8 (runs per inns)", "Before", "Strength", "Verdict"],
-              [[r.player, r.team, int(r.innings), f"{r.recent:.1f}", f"{r.before:.1f}", f"{r.z:+.1f}", r.verdict]
+              [[r.player, r.team, int(r.innings), f"{r.recent:.1f}", f"{r.before:.1f}", signed_num(r.z, 1), r.verdict]
                for r in x.itertuples()], num=[2, 3, 4, 5], hi=[r.team in mine for r in x.itertuples()])
     t["note"] = ("Strength: how far the recent run is from normal, allowing for how much this player's scores usually vary and for "
                  "how few the innings before it are. 2 or more = real (it would happen by luck about 1 time in 20); 1 to 2 = maybe; under 1 = probably just luck."
@@ -377,7 +377,7 @@ def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
         diff = (a["win_pct"] or 0) - 50 if not multi else (a["win_pct"] or 0) - (b["win_pct"] or 0)
         sure = edge(diff, a["decided"])
         verdict = "Either: no real edge" if sure.startswith("no") else "Bat first" if diff > 0 else f"Bowl first ({second})"
-        line = (f"The side batting first won {pct(a['win_pct'])} of {a['decided']} decided games in {where}"
+        line = (f"The side batting first won {pct(a['win_pct'])} of {num(a['decided'])} decided games in {where}"
                 + (f" (W–D–L {a['won']}–{a['drawn']}–{a['lost']}); batting second {pct(b['win_pct'])}" if multi else "") + f": {sure}.")
     out = dict(toss=dict(verdict=verdict, line=line))
     if several:

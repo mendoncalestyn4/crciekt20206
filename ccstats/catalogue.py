@@ -56,13 +56,17 @@ _before: dict[tuple[str, str], set[str]] = {}
 
 
 def learn(teams: list[tuple[str, str, str]]) -> None:
-    """Take in (country, the game's name, the name scorecards print) from the game's team file."""
+    """Take in (country, the game's name, the name scorecards print) from the game's team file. (Written on a copy that then takes the old one's place: pages go through
+    these lists at any moment.)"""
+    global _names, _before
+    names, before = dict(_names), dict(_before)
     for country, shipped, real in teams:
         if shipped:
-            old = _names.get((country, shipped))
+            old = names.get((country, shipped))
             if old and old != (real or shipped):
-                _before.setdefault((country, shipped), set()).add(old)
-            _names[(country, shipped)] = real or shipped
+                before[(country, shipped)] = before.get((country, shipped), set()) | {old}
+            names[(country, shipped)] = real or shipped
+    _names, _before = names, before
 
 
 learn(NM.TEAMS)

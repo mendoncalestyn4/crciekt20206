@@ -11,7 +11,7 @@ import pandas as pd
 
 from . import fixtures as FX
 from .playerdeep import match_impact
-from .stats import series_score
+from .stats import counted, series_score
 from .bygroup import of_match
 
 
@@ -124,11 +124,11 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
     def why(r) -> str:
         bits = []
         if does(r) == "bat" or r.balls_bowled < 12 or (does(r) == "both" and (r.balls_faced >= 10 or r.runs >= 10)):
-            bits.append(f"{int(r.runs)} run{'s' if r.runs != 1 else ''}"
+            bits.append(counted(r.runs, "run")
                         + (f" at {r.avg:.1f}" if pd.notna(r.avg) else " (never out)")
                         + (f" (usually {r.u_avg:.1f})" if pd.notna(r.u_avg) else ""))
         if r.balls_bowled >= 12 and does(r) != "bat":
-            bits.append(f"{int(r.wickets)} wkt{'s' if r.wickets != 1 else ''}"
+            bits.append(counted(r.wickets, "wkt")
                         + (f" at {r.bowl_avg:.1f}" if pd.notna(r.bowl_avg) and r.conceded > 0 else f" for {int(r.conceded)}")
                         + (f" (usually {r.u_bowl_avg:.1f})" if pd.notna(r.u_bowl_avg) else ""))
         return ", ".join(bits)

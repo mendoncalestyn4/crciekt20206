@@ -270,7 +270,7 @@ def series_table(career, ids) -> pd.DataFrame:
                          played=len(g), length=length, drawn=int((g.result_type == "draw").sum()),
                          result=("Series drawn" if wa == wb else f"{a if wa > wb else b} won the series") if done else
                          ("Level" if wa == wb else f"{a if wa > wb else b} lead") + f" · {len(g)} of {length} played",
-                         top_runs=f"{bat.idxmax()} ({int(bat.max())})" if len(bat) else "–",
+                         top_runs=f"{bat.idxmax()} ({int(bat.max()):,})" if len(bat) else "–",
                          top_wickets=f"{bowl.idxmax()} ({int(bowl.max())})" if len(bowl) and bowl.max() > 0 else "–",
                          match_ids=list(g.match_id)))
     return pd.DataFrame(rows, columns=["series_id", "start", "teams", "score", "played", "length", "drawn", "result",

@@ -95,7 +95,7 @@ export function Review() {
               {rv.final && <div className="plain" style={{ marginTop: 10 }}>The final: <Link className="lk" to={`/matches/${rv.final.id}${keep}`}>{rv.final.teams}</Link>
                 {" · "}{rv.final.result}{rv.final.pom && <> · Player of the Match <T>{rv.final.pom}</T></>}</div>}
             </Tile>
-            <Tile span={7} title="Leading players" note={rv.leaders ? gridNote("The season's top run-scorers and wicket-takers (each with their average), and the breakout batter and bowler: the most improved on their earlier seasons here, in runs above average (or runs saved) an innings.", rv.leaders) : undefined}>{rv.leaders ? <Grid t={rv.leaders} /> : <Missing />}</Tile>
+            <Tile span={7} title="Leading players" note={rv.leaders ? gridNote("The season's top run-scorers and wicket-takers (each with their average), and the breakout batter and bowler: the most improved on their earlier seasons here, in runs added (or runs saved) an innings.", rv.leaders) : undefined}>{rv.leaders ? <Grid t={rv.leaders} /> : <Missing />}</Tile>
             <Xi xi={rv.xi} />
             <Tile span={6} title="⭐ Best matches · rated out of 10 for excitement" note={<><p>The season's most exciting games, best first, and its biggest upset (the win the team ratings gave the least chance). {EXCITEMENT}</p>{rv.upset ? <p>Biggest upset: {rv.upset.text}, {rv.upset.why}.</p> : null}</>}>
               {rv.best ? <Grid t={rv.best} keep={keep} /> : <div className="plain">No matches rated yet.</div>}

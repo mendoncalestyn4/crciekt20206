@@ -7,10 +7,13 @@ import numpy as np
 
 from ccstats import comparelook as CL
 from ccstats import deep as D
-from ccstats.stats import counted
+from ccstats import leaders as L
+from ccstats.stats import counted, signed_num
 
 from . import styleguide as SG
+from .teamlook import step
 
+COUNTED = 10           # fewer than this of something counted (hundreds, ducks) and the round is never "the clearest" or "the closest"
 ROUNDS = {"start": ("The start", "first {n} innings"), "peak": ("The peak", "best {n} in a row"), "now": ("Now", "last {n} innings")}
 
 
@@ -19,28 +22,40 @@ def text(v, dec: int, unit: str = "") -> str:
 
 
 def fight(career, scope, stats, rows, chosen: list[str], one: bool, disc: str, where: str) -> dict:
-    """A round for each measure. Several competitions: a rate is each one's against its own usual, added up (deep.fair_index)."""
+    """A round for each measure. Several competitions: a rate is each one's against its own usual, added up (deep.fair_index). Runs added (or saved) are counted an innings, so that a
+    long career doesn't win the round by itself, with the whole of them small beside it."""
     out, score = [], {p: 0 for p in chosen}
     for st in stats:
         raw = {p: rows.loc[p, st.column] for p in chosen}
-        fair = None
-        if not one and st.reference is not None:
-            fair, unit = D.fair_index(career, scope, disc, st.id, "section")
-        if fair is not None:
-            vals = {p: float(fair.get(p, np.nan)) for p in chosen}
-            shown = {p: "–" if not np.isfinite(v) else f"{v:+.0f}%".replace("-", "−") for p, v in vals.items()}
-            low, dec = False, 0
+        fair, label, usual, low, dec = None, st.label, "", st.better == "low", st.decimals
+        if st.signed:
+            each = L.an_innings(career, scope, disc)
+            vals = {p: float(each.get(p, np.nan)) for p in chosen}
+            shown, low, dec = {p: signed_num(v, 1) if one else "–" if not np.isfinite(v) else step(v) for p, v in vals.items()}, False, 1 if one else 0
+            small = {p: f"{signed_num(v)} in all" if np.isfinite(v) else "" for p, v in raw.items()}
+            label = f"{label} an innings"
+            usual = (f"against the usual {'batter in their place' if disc == 'Batting' else 'bowler'}" if one else "% of a usual innings in each")
         else:
-            vals = {p: float(v) if v is not None and np.isfinite(float(v)) else np.nan for p, v in raw.items()}
-            shown, low, dec = {p: text(v, st.decimals) for p, v in vals.items()}, st.better == "low", st.decimals
+            if not one and st.reference is not None:
+                fair, _ = D.fair_index(career, scope, disc, st.id, "section")
+            if fair is not None:
+                vals = {p: float(fair.get(p, np.nan)) for p in chosen}
+                shown, low, dec, usual = {p: "–" if not np.isfinite(v) else step(v) for p, v in vals.items()}, False, 0, "against the usual in each"
+            else:
+                vals = {p: float(v) if v is not None and np.isfinite(float(v)) else np.nan for p, v in raw.items()}
+                shown = {p: text(v, dec) for p, v in vals.items()}
+                usual = f"usual {text(st.reference, max(dec, 1))}" if one and st.reference is not None and np.isfinite(st.reference) else ""
+            small = {p: text(raw[p], st.decimals) if fair is not None else "" for p in chosen}
         have = {p: v for p, v in vals.items() if np.isfinite(v)}
         won = CL.owners(have, dec, low) if len(have) > 1 else []
         if len(won) == 1:
             score[won[0]] += 1
-        ref = f"usual {text(st.reference, max(st.decimals, 1))}" if one and st.reference is not None and np.isfinite(st.reference) else ""
-        out.append(dict(id=st.id, label=st.label, values=[shown[p] for p in chosen], small=[text(raw[p], st.decimals) if fair is not None else "" for p in chosen], won=[p in won for p in chosen],
-                        usual="against the usual in each" if fair is not None else ref, what=st.definition, low=low,
-                        gap=abs(have[won[0]] - np.mean([v for p, v in have.items() if p != won[0]])) / max(1e-9, np.mean(np.abs(list(have.values())))) if len(won) == 1 else None))
+        # how far apart the two are, as a share of the figure itself (a % against the usual: of what it is a % of; a figure round nought has no such share, and 2 against 1 of something
+        # counted isn't clear at all)
+        few = st.reference is None and max(have.values(), default=0) < COUNTED
+        size = None if st.signed or few else {p: 1 + v / 100 for p, v in have.items()} if fair is not None else have
+        gap = abs(size[won[0]] - np.mean([v for p, v in size.items() if p != won[0]])) / max(1e-9, np.mean(np.abs(list(size.values())))) if size and len(won) == 1 else None
+        out.append(dict(id=st.id, label=label, values=[shown[p] for p in chosen], small=[small[p] for p in chosen], won=[p in won for p in chosen], usual=usual, what=st.definition, low=low, gap=gap))
     order = sorted(chosen, key=lambda p: -score[p])
     top, two = order[0], order[1] if len(order) > 1 else None
     level = two is not None and score[top] == score[two]
@@ -49,9 +64,9 @@ def fight(career, scope, stats, rows, chosen: list[str], one: bool, disc: str, w
     ranked = [r for r in out if r["gap"] is not None]
     tell = ""
     if ranked and len(chosen) == 2:
-        big, small = max(ranked, key=lambda r: r["gap"]), min(ranked, key=lambda r: r["gap"])
+        big, small_ = max(ranked, key=lambda r: r["gap"]), min(ranked, key=lambda r: r["gap"])
         line = lambda r: f"{_low(r['label'])}, {r['values'][0]} to {r['values'][1]}"   # noqa: E731
-        tell = f"The clearest round: {line(big)}." + (f" The closest: {line(small)}." if small is not big else "")
+        tell = f"The clearest round: {line(big)}." + (f" The closest: {line(small_)}." if small_ is not big else "")
     for r in out:
         del r["gap"]
     return dict(rows=out, score=[score[p] for p in chosen], tell=tell, **SG.lines(

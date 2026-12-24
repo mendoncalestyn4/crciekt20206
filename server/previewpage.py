@@ -27,7 +27,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import counted, kind_of, often, ordinal, poss
+from ccstats.stats import counted, kind_of, often, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order
 
 from . import round9 as R9
@@ -274,7 +274,7 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
             for where in ("Home", "Away", "Neutral"):
                 pr = WP.predict(career, ids, me, opp, where.lower())
                 parts = [f"{me} {pr['win']:.0f}%"] + ([f"draw {pr['draw']:.0f}%"] if pr["multi"] else []) + [f"{opp} {pr['lose']:.0f}%"]
-                rows = [[name, why, (f"{val:.0f}%" if i == 0 else f"{val + 0.0:+.1f}".replace("-0.0", "0.0").replace("+0.0", "0.0"))]
+                rows = [[name, why, (f"{val:.0f}%" if i == 0 else signed_num(val, 1))]
                         for i, (name, why, val) in enumerate(pr["steps"])]
                 res[where] = dict(line=" · ".join(parts), steps=table(["Step", "Why", f"{me} chance (start, then change)"], rows, num={2}),
                                   # (round 9: the players who move it most, both sides, by what it would be without them)
@@ -389,7 +389,7 @@ def _aim(career, ids, me, opp) -> dict:
                            links=[x["id"] for x in meet]) if meet else None)
     home = a["home"]
     v = next(iter(a["venues"].values()))      # their batting and your bowling are the same wherever it is
-    out["rests"] = (f"Rests on {a['games']} finished games in {a['section']}. {opp} batting first make "
+    out["rests"] = (f"Rests on {num(a['games'])} finished games in {a['section']}. {opp} batting first make "
                     f"{_runs(v['their_batting'])} the usual ({_n(v['their_batting_n'], 'game')}); sides batting first "
                     f"against {me} make {_runs(v['my_bowling'])} the usual ({_n(v['my_bowling_n'], 'game')}).")
     out["few"] = "Few games, treat with care: fewer than 10 games behind part of this." if v["few"] else ""
@@ -655,8 +655,8 @@ def _danger_men(career, ids, opp, where_note) -> dict:
         x["innings"] = [dict(i, date=f"{i['date']:%d %b %y}", text=f"{i['runs']}{'' if i['out'] else '*'} ({i['balls']})")
                         for i in x["innings"]]
         x["spells"] = [dict(w, date=f"{w['date']:%d %b %y}", text=f"{w['wickets']}-{w['runs']}") for w in x["spells"]]
-        x["line"] = (f"{x['points']:.0f} impact points in {_n(x['matches'], 'match', 'matches')} "
-                     f"({x['batting']:.0f} batting, {x['bowling']:.0f} bowling)")
+        x["line"] = (f"{num(round(x['points']))} impact points in {_n(x['matches'], 'match', 'matches')} "
+                     f"({num(round(x['batting']))} batting, {num(round(x['bowling']))} bowling)")
     return dict(none="", season=season, note=note, men=men,
                 shows=f"{poss(opp)} three players with the most impact points in {where_note} in {season} (the points "
                       f"of Season review's MVPs: {PT.rule(kind_of(career.matches[career.matches.section == section]))}), each with their "
@@ -684,7 +684,7 @@ def _big_players(career, ids, opp, where_note) -> dict | None:
     for r in bm.itertuples():
         bb, ob, bw, ow = r.big_bat, r.ord_bat, r.big_bowl, r.ord_bowl
         rows.append([r.player, r.big] + WF.halves(job.get(r.player),
-                                                  [f"{x['runs']} at {fmt(x['average'], 1)}" if x["innings"] else "–" for x in (bb, ob)],
+                                                  [f"{num(x['runs'])} at {fmt(x['average'], 1)}" if x["innings"] else "–" for x in (bb, ob)],
                                                   [f"{x['wickets']} at {fmt(x['average'], 1)}" if x["spells"] else "–" for x in (bw, ow)]))
     t = table(["Player", "Big games", "Runs in big games", "Runs otherwise", "Wickets in big games", "Wickets otherwise"],
               rows, num={1})
@@ -795,7 +795,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
             return None
         h = kw.head(5)
         return table(["Batter", "Inns", f"Win % when {kw.attrs['bar']}+", "Win % when not", "Gap"],
-                     [[x.player, int(x.innings), pct(x.win_good), pct(x.win_bad), f"{x.gap:+.0f}"] for x in h.itertuples()],
+                     [[x.player, int(x.innings), pct(x.win_good), pct(x.win_bad), signed_num(x.gap)] for x in h.itertuples()],
                      num={1, 2, 3, 4}, hi=[True] + [False] * (len(h) - 1))
     part("key_wicket", key_wicket)
 
@@ -872,7 +872,7 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         line = f"Win % last 5: {pct(tr['recent']['win_pct'])} (before that {pct(tr['before']['win_pct'])})."
         if np.isfinite(tr["elo_now"]):
             d = tr["elo_now"] - tr["elo_then"]
-            line += f" Elo rating {tr['elo_now']:.0f} ({d:+.0f} over the last 5), {tr['elo_rank']} of {tr['teams']} here."
+            line += f" Elo rating {tr['elo_now']:.0f} ({signed_num(d)} over the last 5), {tr['elo_rank']} of {tr['teams']} here."
         return dict(last=list(tr["last"]), line=line)
     part("trend", trend)
 

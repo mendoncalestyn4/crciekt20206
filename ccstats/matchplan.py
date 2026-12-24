@@ -644,15 +644,13 @@ def _bat_line(r, kind: str) -> str:
     if r is None or not r.innings:
         return ""
     avg = f"at {r.average:.1f}" if np.isfinite(r.average) else "never out"
-    n = int(r.runs)
-    return f"{n} run{'' if n == 1 else 's'} {avg}" + ("" if kind == "multi" or not np.isfinite(r.sr) else f", SR {r.sr:.0f}")
+    return f"{counted(r.runs, 'run')} {avg}" + ("" if kind == "multi" or not np.isfinite(r.sr) else f", SR {r.sr:.0f}")
 
 
 def _bowl_line(r) -> str:
     if r is None:
         return ""
-    w = int(r.wickets)
-    return f"{w} wkt{'' if w == 1 else 's'}, econ {r.economy:.2f}"
+    return f"{counted(r.wickets, 'wkt')}, econ {r.economy:.2f}"
 
 
 # --------------------------------------------------------------------------- how the plan went

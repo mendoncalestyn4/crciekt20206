@@ -11,7 +11,7 @@ from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import worth as WO
-from ccstats.stats import Scope, counted
+from ccstats.stats import Scope, counted, signed_num
 
 from . import round9 as R9
 from . import styleguide as SG
@@ -139,13 +139,13 @@ def _batting(career, ids, team, only_recent) -> dict:
         recent = sorted(PV.recent_xi(career, ids, team, games=5))
         sug = PL.suggested_order(order, recent if only_recent else None)
         top7 = (table(["", "Player", "From innings at", "Runs v average", "Inns"],
-                      [[r.slot, r.player, r.group, f"{r.vs_avg:+.1f}", int(r.innings)] for r in sug.itertuples()], num={3, 4})
+                      [[r.slot, r.player, r.group, signed_num(r.vs_avg, 1), int(r.innings)] for r in sug.itertuples()], num={3, 4})
                 if len(sug) else None)
         show = order.sort_values(["player", "group"])
         if only_recent:
             show = show[show.player.isin(recent)]
         every = table(["Player", "Position", "Inns", "Runs per inns", "SR", "v average"],
-                      [[r.player, r.group, int(r.innings), fmt(r.per_innings, 1), fmt(r.strike_rate, 1), f"{r.vs_avg:+.1f}"]
+                      [[r.player, r.group, int(r.innings), fmt(r.per_innings, 1), fmt(r.strike_rate, 1), signed_num(r.vs_avg, 1)]
                        for r in show.itertuples()], num={2, 3, 4, 5}, hi=[r.group == r.best for r in show.itertuples()],
                       parts=[dict(runs=int(r.runs), bf=int(r.balls), inns=int(r.innings)) for r in show.itertuples()])
         return dict(none="", top7=top7, every=every)

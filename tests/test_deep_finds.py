@@ -1,0 +1,204 @@
+"""What the deep checks found (design/deepcheck/finds.md), each with a test of its own and, where there can be more of its kind, one for the kind."""
+
+from __future__ import annotations
+
+import re
+
+import pandas as pd
+import pytest
+
+import longcareer as LC
+from ccstats import extras as E
+from ccstats import hall as H
+from ccstats import partnerships as PS
+from ccstats import winprob as WP
+from ccstats.loader import Career
+from ccstats.stats import high_text, plain, signed_num, signed_pct
+from fakecareer import Book, side
+from server import comparepage as CPg
+from server import leaderspage as LP
+from server import playerpage as PP
+from server import teampage as TPG
+from serverkit import FIXTURES
+
+
+@pytest.fixture(scope="module")
+def cards():
+    c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
+    c.count_fielding = False
+    return c
+
+
+@pytest.fixture(scope="module")
+def two():
+    """Two made-up seasons of every kind of cricket (1,278 matches)."""
+    c = Career.build("Two seasons", [(n, t.encode()) for n, t in LC.generate(seasons=2)])
+    c.count_fielding = False
+    return c
+
+
+# --------------------------------------------------------------------------- 3 and 4 · sides that play different mixes of formats
+def _three_sides():
+    """Three sides as good as each other in both formats: A plays T20Is and Tests, B T20Is only, C Tests only. Every T20I innings 150/5 off 120 with 5 extras, every Test one 300/10 with 20."""
+    b, n = Book(), 0
+    for x, y, fmt, sec, games in (("A", "B", "T20I", "T20Is", 6), ("B", "D", "T20I", "T20Is", 6), ("A", "C", "Test", "Tests", 4), ("C", "D", "Test", "Tests", 4)):
+        for g in range(games):
+            n += 1
+            mid, win = f"m{n:02d}", (x, y)[g % 2]
+            b.match(mid, f"2026-{1 + n % 12:02d}-{1 + n % 27:02d}", x, y, section=sec, fmt=fmt, winner=win)
+            for no, (t, o) in enumerate(((x, y), (y, x)) * (2 if fmt == "Test" else 1), start=1):
+                extra = 5 if fmt == "T20I" else 20
+                w, runs = (5, 145) if fmt == "T20I" else (10, 280)
+                bats = [(f"{t}{k}", runs // 11 + (runs % 11 if k == 1 else 0), 120 // 11 + 1 if fmt == "T20I" else 40, k <= w) for k in range(1, 12)]
+                b.inns(mid, no, t, o, bats, extras=extra)
+                b.bowl(mid, no, o, t, [(f"{o}{k}", 24 if fmt == "T20I" else 88, (runs + extra) // 5, w // 5) for k in range(7, 12)])
+    c = b.career()
+    c.innings["extras"] = c.innings.match_id.map(lambda i: 5 if c.matches.set_index("match_id").format[i] == "T20I" else 20)
+    c.innings["wides"] = c.innings.extras
+    return c
+
+
+def test_sides_as_good_as_each_other_read_level_whatever_mix_they_play():
+    c = _three_sides()
+    for team in ("A", "B", "C"):
+        d = TPG.page(c, "T20Is|Tests", "", team, "", "Overview")
+        body = d["body"]
+        disc = body["discipline"]
+        assert disc["share"] and {round(r["extras"], 6) for r in disc["rows"]} == {100.0} and {r["place"] for r in disc["rows"]} == {1}, disc
+        t = body["every_team"]
+        at = [t["cols"].index(x) for x in ("Runs/wkt", "Conceded/wkt", "Run rate", "Econ")]
+        assert {r[i] for r in t["rows"] for i in at} == {"0%"} and "same competitions" in t["note"], t["rows"]
+    # one format by itself: the plain figures
+    d = TPG.page(c, "Tests", "", "A", "", "Overview")
+    body = d["body"]
+    assert not body["discipline"]["share"] and {r["extras"] for r in body["discipline"]["rows"]} == {40.0}          # (two innings of 20 a match)
+
+
+def test_your_side_is_always_among_the_twelve(two):
+    m = two.matches[two.matches.section == "T20Is"]
+    worst = E.discipline(two, list(m.match_id)).team.iloc[-1]
+    if m.home.nunique() < 13:
+        pytest.skip("fewer than thirteen sides")
+    d = TPG.page(two, "T20Is", "", worst, "", "Overview")
+    rows = d["body"]["discipline"]["rows"]
+    assert len(rows) == 12 and rows[-1]["team"] == worst and rows[-1]["place"] > 12
+
+
+# --------------------------------------------------------------------------- 6 · no stand of nobody
+def test_every_stand_had_two_batters_in_it(cards, two):
+    """A wicket with the last ball of an innings leaves one batter: the next stand never was. Every stand on the site has two who could have batted in it, in every innings there is."""
+    for c in (cards, two):
+        s = PS.stands(c, c.matches.match_id)
+        last = s.sort_values("wicket").groupby(["match_id", "innings_no"]).tail(1).set_index(["match_id", "innings_no"])
+        b = c.batting[c.batting.did_bat]
+        n = b.groupby(["match_id", "innings_no"]).agg(batted=("player", "size"), out=("out", "sum"))
+        x = last.join(n)
+        none = x[x.unbroken.astype(bool) & (x.runs == 0) & (x.batted - x.out < 2)]
+        assert none.empty, none.head()
+        assert (x.wicket <= x.batted).all()
+
+
+def test_no_stand_after_a_wicket_with_the_last_ball():
+    def book(last_two_in: bool):
+        b = Book()
+        b.match("t", "2026-01-01", "A", "B", section="T20Is", fmt="T20I", winner="A")
+        # 40 for the first wicket, 30 for the second; the third falls with the last ball of the innings, at 90
+        bats = [("A1", 25, 30, True), ("A2", 35, 40, True), ("A3", 20, 30, True), ("A4", 10, 20, False)] + ([("A5", 0, 0, False)] if last_two_in else [])
+        b.inns("t", 1, "A", "B", bats).inns("t", 2, "B", "A", [("B1", 10, 20, False), ("B2", 10, 20, False)])
+        c = b.career()
+        c.fow = pd.DataFrame([dict(match_id="t", innings_no=1, team="A", wicket=w, score=s) for w, s in ((1, 40), (2, 70), (3, 90))])
+        return PS.stands(c, ["t"])
+    a, z = book(False), book(True)
+    a, z = a[a.team == "A"], z[z.team == "A"]
+    assert list(a.wicket) == [1, 2, 3] and list(a.runs) == [40, 30, 20]
+    assert list(z.wicket) == [1, 2, 3, 4] and list(z.runs) == [40, 30, 20, 0] and bool(z.unbroken.iloc[-1])
+
+
+# --------------------------------------------------------------------------- 7 and 8 · whose colour, whose logo
+def test_the_fight_card_knows_which_player_is_yours(two):
+    d = CPg.compare_page(two, dict(section="T20Is"), ["India"])
+    assert len(d["yours"]) == len(d["players"]) and d["yours"] == [t == "India" for t in d["fight"]["teams"]]
+    names = list(dict.fromkeys(two.batting[two.batting.team == "India"].player))[:1] + list(dict.fromkeys(two.batting[two.batting.team == "Australia"].player))[:1]
+    d = CPg.compare_page(two, dict(section="T20Is", players="|".join(names)), ["India"])
+    assert d["yours"] == [True, False]
+
+
+def test_the_holders_of_a_teams_record_have_their_logo(two):
+    ids = list(two.matches.match_id[two.matches.section == "ODIs"])
+    d = LP._timeline(two, ids, "", ["ODIs"], "", ["India"])
+    sides = set(two.matches.home) | set(two.matches.away)
+    seen = set()
+    for name in d["names"]:
+        t = LP._timeline(two, ids, name, ["ODIs"], "", ["India"])["table"]
+        team = all(r[1] in sides for r in t["rows"])
+        assert ("Team" in t["cols"]) == (not team) and (1 in t["badges"]) == team and all(len(r) == len(t["cols"]) for r in t["rows"]), name
+        seen.add(team)
+    assert seen == {True, False}
+
+
+# --------------------------------------------------------------------------- 16 · a highest score with its star
+def test_a_highest_score_made_out_and_not_out_has_its_star(two):
+    assert high_text([34, 12, 34], [True, True, False]) == "34*" and high_text([34, 12], [True, False]) == "34"
+    b = two.batting[two.batting.did_bat]
+    b = b.assign(section=b.match_id.map(two.matches.set_index("match_id").section))
+    top = b[b.runs == b.groupby(["section", "player", "position"]).runs.transform("max")]
+    both = top.groupby(["section", "player", "position"]).out.nunique()
+    both = both[both > 1].reset_index()                  # (a best score at a place made once out and once not out)
+    assert len(both) > 3
+    for sec, p in list(dict.fromkeys(zip(both.section, both.player)))[:12]:
+        mine = b[(b.player == p) & (b.section == sec)]
+        for r in PP.page(two, p, sec, "")["batting"]["positions"]["table"]:
+            g = mine[mine.position == r["position"]]
+            assert r["high"] == f"{int(g.runs.max())}{'' if g[g.runs == g.runs.max()].out.all() else '*'}", (sec, p, r["position"])
+
+
+# --------------------------------------------------------------------------- 17 · all out
+def test_the_win_chance_says_all_out_when_they_are(cards, two):
+    """It said "heading for about nan" when the side batting first was all out (more than half of all matches), and "28 needed with 0 wickets in hand"."""
+    seen = {"for": 0, "short": 0, "ahead": 0, "behind": 0}
+    for c, ids in ((cards, list(cards.matches.match_id)), (two, list(two.matches.match_id[::9]))):
+        for mid in ids:
+            d = WP.match_line(c, mid)
+            for r in d.itertuples():
+                assert "nan" not in r.note and " 0 wickets in hand" not in r.note, (mid, r.note)
+                assert (r.wickets >= 10) == r.note.startswith("all out"), (mid, r.label, r.note)
+                for k in seen:
+                    seen[k] += r.wickets >= 10 and bool(re.search(rf"\b{k}\b", r.note))
+    assert min(seen.values()) > 3, seen
+    inn = cards.innings.set_index(["match_id", "innings_no"]).runs
+    for mid in cards.matches.match_id:
+        for r in WP.match_line(cards, mid).itertuples():
+            if r.innings_no == 1 and r.wickets >= 10:
+                assert r.note.startswith(f"all out for {inn[mid, 1]}")
+
+
+# --------------------------------------------------------------------------- 18 · numbers as they're read
+def test_a_figure_has_one_sign_and_never_minus_nought():
+    assert [plain(x) for x in (-0.04, -1.55, 24, None, float("nan"))] == ["0.0", "−1.6", "24.0", "–", "–"] and plain(-7.4, 0) == "−7"
+    assert [signed_num(x) for x in (0.4, -0.4, 1234.6, -1234.6)] == ["0", "0", "+1,235", "−1,235"] and signed_num(-0.04, 1) == "0"
+    assert [signed_pct(x) for x in (0.4, -0.4, 12, -12)] == ["0%", "0%", "+12%", "−12%"]
+
+
+def test_what_somebody_still_needs_is_said_right_for_one():
+    """ "1 wickets" on the way into the Hall of fame."""
+    b = Book()
+    need = next(v for _, r in H.routes("t20") for k, v in r.items() if k == "wickets")
+    games = need - 1
+    for g in range(games):
+        mid = f"g{g:03d}"
+        b.match(mid, f"20{26 + g // 300}-{1 + g // 28 % 12:02d}-{1 + g % 28:02d}", "A", "B", section="T20Is", fmt="T20I", winner="A")
+        b.inns(mid, 1, "A", "B", side("A", [40, 60])).inns(mid, 2, "B", "A", side("B", [20, 60]))
+        b.bowl(mid, 2, "A", "B", [("A9", 24, 20, 1)]).bowl(mid, 1, "B", "A", [("B9", 24, 40, 1)])
+    d = H.next_in(b.career(), "T20Is")
+    assert d.set_index("player").needs["A9"].startswith("1 wicket") and not d.needs.str.contains(r"\b1 (?:runs|wickets|Player of the Match awards)").any()
+
+
+# --------------------------------------------------------------------------- every count goes through the shared words
+def test_numbers_in_the_middle_of_a_sentence_have_their_comma(two):
+    for tab in ("Overview",):
+        d = TPG.page(two, "Tests|ODIs|T20Is", "", "India", "", tab)
+        text = d["body"]["carry"]["for_"]
+        got = [int(x.replace(",", "")) for x in re.findall(r"\(([\d,]+)", text)]
+        b = two.batting[two.batting.did_bat & (two.batting.team == "India") & two.batting.match_id.isin(two.matches.match_id[two.matches.section.isin(["Tests", "ODIs", "T20Is"])])]
+        assert got[0] == b.runs.sum() and f"{got[0]:,}" in text
+

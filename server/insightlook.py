@@ -10,7 +10,7 @@ import numpy as np
 from ccstats import insightlook as IL
 from ccstats import together as TG
 from ccstats.competitions import section_rank
-from ccstats.stats import counted, poss
+from ccstats.stats import counted, poss, signed_num
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -291,7 +291,7 @@ def above_par(career, ids, ticked: list[str], where: str, mine: list[str]) -> di
     for b in boards:
         for r in b["rows"]:
             r["twice"] = seen[r["player"]] > 1
-    lead = [f"{b['rows'][0]['player']} in {b['section']} ({b['rows'][0]['above']:+,})" for b in boards]
+    lead = [f"{b['rows'][0]['player']} in {b['section']} ({signed_num(b['rows'][0]['above'])})" for b in boards]
     tell = f"{boards[0]['rows'][0]['player']} leads, {counted(boards[0]['rows'][0]['above'], 'run')} more than the average batter would have made in the same spots." if one else (
         f"{SG.listed(lead[:4])} lead." + (f" {SG.listed(twice[:4])}, in gold, {'are' if len(twice) > 1 else 'is'} on more than one board." if twice else ""))
     return dict(boards=boards, tell=tell)

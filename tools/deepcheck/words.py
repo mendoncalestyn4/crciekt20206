@@ -1,0 +1,98 @@
+"""words.py HARVEST [kinds]: every sentence and label the site says (harvest.py's answers), read for what is never right, whatever the numbers are (checks 52 and 53):
+
+  - a number of a thousand or more without its comma in a sentence (years, dates and team ratings aside);
+  - "1 runs", "2 match"; "a 8", "an 5"; a word said twice; two spaces; a space before a comma; an empty bracket; "nan", "None", "undefined", "inf"; -0, +0; a hyphen for a minus; two full stops;
+  - "he", "him", "his", "she", "her" of a player (always "they");
+  - fielding (catches, stumpings) anywhere but in how somebody got out;
+  - a sentence with a hole in it ("beaten by .").
+
+`tests/test_words.py` reads the frozen answers the same way on every run. Each kind is listed once for a page and a place in its answer, with how often."""
+
+from __future__ import annotations
+
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+SKIP = {"id", "ids", "links", "link", "source", "href", "to", "first_id", "last_id", "match_id", "series", "key", "icon", "logo", "csv", "date", "start", "end", "url", "file", "colour", "color", "d", "series_id", "text_", "path"}
+ONE = r"(?:run|wicket|match|game|ball|over|season|hundred|fifty|six|win|defeat|duck|stand|player|side|team|batter|bowler|month|day|year|point|place|time|format|competition|session)"
+MANY = r"(?:runs|wickets|matches|games|balls|overs|seasons|hundreds|fifties|sixes|fours|wins|defeats|ducks|stands|players|sides|teams|batters|bowlers|months|days|years|points|places|times|formats|competitions)"
+RULES = {
+    "no comma": re.compile(r"(?<![\d.,#/:\-–−A-Za-z])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\d]*[/\-–:]\d)(?![\d.]*[A-Za-z_])"),
+    "1 with many": re.compile(rf"(?<![\d.,–\-/·] )(?<![\d.,–\-/])1 {MANY}\b(?! (?:in|to) )"),
+    "many with one": re.compile(rf"(?<![\d.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s)"),
+    "a or an": re.compile(r"\b[aA] (?:8\d*|11|18)\b(?!-)|\b[aA]n (?:[1-79]|1[0-79]|[2-79]\d)\b|\ba (?:average|even|innings|over|hour|ODI|easy|opener|all-rounder|early|old|all)\b|\ban (?:run|wicket|match|Test|T20|batter|bowler|half)\b"),
+    "a word twice": re.compile(r"\b([a-z]{2,}) \1\b"),
+    "spaces": re.compile(r"  | [,.;:](?: |$)|\( | \)|\(\)"),
+    "not a word": re.compile(r"\bnan\b|\bNaN\b|\bNone\b(?! of\b)|\bundefined\b|\bnull\b|\binf\b|\bInfinity\b|\bNaT\b"),
+    "nought with a sign": re.compile(r"(?<![\d.])[-+−]0(?:\.0+)?(?![\d.])"),
+    "a hyphen for a minus": re.compile(r"(?:^|(?<=[ (]))-\d+(?:\.\d+)?%?(?=$|[ ),.;])"),
+    "stops": re.compile(r"(?<!\.)\.\.(?!\.)|,,|;\.|:\.|\.;|,\."),
+    "he or she": re.compile(r"\b(?:he|him|his|she|her|hers|himself|herself|He|His|She|Her)\b"),
+    "fielding": re.compile(r"\b(?:catches|stumpings|ct/st|run-out credits?)\b", re.I),
+    "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),
+}
+# what is right though a rule says it isn't: (the rule, what the sentence has in it)
+FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
+        ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
+        ("many with one", re.compile(r"T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here")),
+        ("1 with many", re.compile(r"(?:Division|Group|no\.|No\.|innings|number|top|rank|Round) 1 (?:matches|games|teams|sides|runs|wickets|seasons)")),
+        ("fielding", re.compile(r"[Nn]o fielding|caught|Catches win"))]
+
+
+def walk(v, at=""):
+    if isinstance(v, dict):
+        for k, x in v.items():
+            if k not in SKIP:
+                yield from walk(x, f"{at}.{k}")
+    elif isinstance(v, list):
+        for x in v:
+            yield from walk(x, at + "[]")
+    elif isinstance(v, str):
+        yield at, v
+
+
+def wrong(s: str):
+    """(the rule, where it is) for everything in this sentence that is never right."""
+    for name, rule in RULES.items():
+        m = rule.search(s)
+        if m and not any(n == name and r.search(s) for n, r in FINE):
+            yield name, m
+
+
+def read_all(answers):
+    """{(rule, page, place in its answer): [(sentence, address), ...]} and how many were read; `answers`: (address, answer) pairs."""
+    found, n = defaultdict(list), 0
+    for url, got in answers:
+        u = urlparse(url)
+        tab = parse_qs(u.query).get("tab", [""])[0]
+        page = re.sub(r"/api/match/.*", "/api/match", u.path) + (f" {tab}" if tab else "")
+        for at, s in walk(got):
+            n += 1
+            for name, _ in wrong(s):
+                found[name, page, at].append((s, url))
+    return found, n
+
+
+def main() -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from harvest import read as answers
+    folder, kinds = sys.argv[1], (sys.argv[2].split(",") if len(sys.argv) > 2 else ["pages"])
+    found, n = read_all((u, g) for u, status, g in answers(folder, *kinds) if status == 200)
+    print(f"{n:,} sentences and labels read")
+    by = Counter()
+    for (name, _, _), got in found.items():
+        by[name] += len(got)
+    for name in RULES:
+        ks = sorted((k for k in found if k[0] == name), key=lambda k: -len(found[k]))
+        print(f"\n== {name}: {by[name]:,} in {len(ks)} places")
+        for k in ks[:40]:
+            s, _ = found[k][0]
+            m = RULES[name].search(s)
+            print(f"  {len(found[k]):5} {k[1]} {k[2]} | …{s[max(0, m.start() - 70):m.end() + 70]}…")
+
+
+if __name__ == "__main__":
+    main()

@@ -536,12 +536,12 @@ def _one_of_few(box: dict, key, make, most: int, one):
                         used.pop(k, None)
                         box["_locks"].pop(k, None)
                 return value
-    value = box.get(key, box)
-    if value is box:                    # (let go in this very moment)
-        return make()
-    _turn[0] += 1
-    used[key] = _turn[0]
-    return value
+    with _oc_lock:                      # (the tidying above goes through the same list)
+        value = box.get(key, box)
+        if value is not box:
+            _turn[0] += 1
+            used[key] = _turn[0]
+    return make() if value is box else value          # (let go in this very moment: worked out again)
 
 
 LATELY = 12

@@ -188,9 +188,10 @@ def _store(career, box, key, value, rests: str | None) -> None:
 
 def _carried(career, box, key) -> bool:
     """Whether the answer from the career's last state still holds (all it rests on is the same): then it's this state's too."""
-    if key not in box["before"]:
+    got = box["before"].pop(key, None)          # (in one go: everything may be let go in this very moment, `settled`)
+    if got is None:
         return False
-    was, value = box["before"].pop(key)
+    was, value = got
     now = _rests(career, key)
     if now is None or now != was:
         return False

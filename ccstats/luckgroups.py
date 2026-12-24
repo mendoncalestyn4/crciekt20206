@@ -22,7 +22,7 @@ from . import teamdeep as TD
 from . import walkin as WK
 from .bygroup import at_matches, rows_of
 from .keep import match_flags
-from .stats import KIND
+from .stats import KIND, bars_for
 
 BAT = ("first", "venue", "outcome", "strength", "opposition", "position", "quarter", "host", "slot", "bounce", "starters", "settling", "halves", "clutch", "hundred")
 BOWL = ("first", "opposition", "host", "slot", "clutch")        # by innings, on economy or average

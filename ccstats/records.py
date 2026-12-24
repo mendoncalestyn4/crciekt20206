@@ -86,7 +86,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
     nobody = lambda x: [""] * len(x)   # noqa: E731
 
     # ---- team
-    total = lambda x: [f"{r}" if a else f"{r}/{w}{'d' if dec else ''}" for r, w, a, dec in zip(x.runs, x.wickets, x.all_out, x.declared)]   # noqa: E731
+    total = lambda x: [f"{r:,}" if a else f"{r:,}/{w}{'d' if dec else ''}" for r, w, a, dec in zip(x.runs, x.wickets, x.all_out, x.declared)]   # noqa: E731
     finish("Highest team totals", inn, "team", total, inn.runs, "team", "opposition")
     lo = inn[inn.all_out]
     finish("Lowest completed totals", lo, "team", total, lo.runs, "team", "opposition", ascending=True)
@@ -107,7 +107,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
     season_runs = bat.groupby(["player", "season"]).agg(runs=("runs", "sum"), inns=("runs", "size"), team=("team", "last"),
                                                         date=("date", "max"), match_id=("match_id", "last"),
                                                         source=("source", "last")).reset_index()
-    finish("Most runs in a season", season_runs, "player", lambda x: [f"{r} ({n} inns, {s})" for r, n, s in zip(x.runs, x.inns, x.season)],
+    finish("Most runs in a season", season_runs, "player", lambda x: [f"{r:,} ({n} inns, {s})" for r, n, s in zip(x.runs, x.inns, x.season)],
            season_runs.runs, "team", nobody)
     # ---- chases seen home (round 8, idea 13): not out at the end of a won white-ball chase with real runs
     from .stats import finished_chase

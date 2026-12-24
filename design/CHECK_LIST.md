@@ -147,9 +147,15 @@ of their own. (Told with it: about 180 hours of machine time one after another, 
 | 75 ⭐ | **One whole evening like the owner's,** with the real program on Windows (a made-up career): opened, matches coming in in bursts, pages opened meanwhile, formats picked, a name joined, the schedule and a goal set, closed, updated, opened again; after each step every page as it should be. | What only goes wrong when things happen one after the other | medium |
 | 76 ⭐ | **Everything the owner ever asked for:** every request and every bug since the start (the plan, the checklists of every round, this conversation), each looked at again on the final version. | A wish or a fix lost on the way | long |
 
+## K. Added on 25 December, just after midnight (the owner, of 721.6 "runs above average" on the fight card: "How is it 721 above average see if this is a bug fix it", "If it's a Bug add it to the checks haha")
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 77 ⭐ | **Would a reader believe it?** Every figure that sums a player or a side up ("added", "saved", "impact", "points", "rating", "luck", "index"): its name can't be taken for something else; a big total says how many innings it's from, or is shown for each; one rule for it on every page; both sides of the job count in it (a batter's speed and staying in, a bowler's runs and wickets); over a whole competition what everybody added comes to nothing. And every bar that calls somebody "clearly" ahead, behind, fading, unlucky or better: by how much luck alone makes over so many innings in this career, so the same share of players is called that in every format. | A right sum nobody can believe, and a bar that calls one in three bowlers "fading" and one in twenty batters | medium |
+
 ## The order (told to the owner on 24 December; their yes the same afternoon)
 
-1. **Everything that is new first:** 1, 3, 11 (as part of 64), 12, 37, 40, 42, 44, 45, 52, 53, 59, 60, 62, 63, 64, and of the added ones 66, 68, 69, 73, 74, 76.
+1. **Everything that is new first:** 1, 3, 11 (as part of 64), 12, 37, 40, 42, 44, 45, 52, 53, 59, 60, 62, 63, 64, and of the added ones 66, 68, 69, 73, 74, 76, 77.
 2. **The rest of the numbers, then the stress:** what's left of A (2, 4 to 10, 13 to 19), all of C (28 to 36), 65, and 67, 70, 71, 72.
 3. **Everything else:** B (20 to 27) and what's left of D (38, 39, 41, 43, 46 to 51), E (54), F (55 to 58), G (61) and 75.
 

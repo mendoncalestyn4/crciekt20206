@@ -70,6 +70,24 @@ def tables(career, scope: Scope, disc: str) -> tuple[pd.DataFrame, Baseline]:
     return table, base
 
 
+def an_innings(career, scope: Scope, disc: str) -> pd.Series:
+    """What an innings of each player's is worth: the runs they added (or saved) an innings. Several competitions: as a share (%) of a usual innings there, each competition's own
+    added up, so that a Test innings and a T20 one count alike."""
+    col, several = AGAINST[disc], len(scope.sections) > 1
+    worth: dict[str, float] = {}
+    usual: dict[str, float] = {}
+    for part in D.parts_of(career, scope, "section") if several else [scope]:
+        bat, bowl, _, base = player_tables(career, part)
+        t, one = (bat, base.runs_per_innings) if disc == "Batting" else (bowl, base.runs_per_spell)
+        if several and not (one and np.isfinite(one)):
+            continue
+        for p, v, n in zip(t.player.tolist(), t[col].tolist(), t.innings.tolist()):
+            if n and v == v:
+                worth[p] = worth.get(p, 0.0) + v
+                usual[p] = usual.get(p, 0.0) + n * (one / 100 if several else 1)
+    return pd.Series({p: worth[p] / usual[p] for p in worth if usual[p]}, dtype=float)
+
+
 def stats_for(base: Baseline, disc: str, table: pd.DataFrame | None = None) -> list[Stat]:
     out = stat_definitions(base)["bat" if disc == "Batting" else "bowl"]
     if disc == "Bowling":

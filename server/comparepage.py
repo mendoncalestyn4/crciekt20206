@@ -1,6 +1,6 @@
 """Compare players (stage 3): the old site's page (views/compare.py), up to four players side by side, every stat
 as its own chart with the average marked, and how each career has built up. New (your answers 12, 15, 16, 22):
-the competition dropdown with tick boxes (several counted together, runs above average and runs saved each worked
+the competition dropdown with tick boxes (several counted together, runs added and runs saved each worked
 out in its own competition and added up), and "plays like": the three players most like the one picked, inside one
 competition, for batters and bowlers; clicking one adds them (with four already picked: "remove one first"). The sums
 are in the engine (ccstats/leaders.py, compare.py, analysis.py); this only turns them into what the page shows."""
@@ -11,7 +11,7 @@ import numpy as np
 
 from ccstats import compare as CP
 from ccstats import leaders as L
-from ccstats.stats import Scope
+from ccstats.stats import Scope, signed_num
 
 from . import comparelook as CLK
 from . import styleguide as SG
@@ -21,9 +21,9 @@ from .teampage import asked_of, choices, fmt
 BAT_FIELDS = [("Inns", "innings", 0), ("Runs", "runs", 0), ("Avg", "average", 2), ("SR", "strike_rate", 1),
               ("HS", "high_score_text", None), ("100", "hundreds", 0), ("50", "fifties", 0), ("0", "ducks", 0),
               ("4s", "fours", 0), ("6s", "sixes", 0), ("Bdry runs %", "boundary_pct", 1), ("Rotation", "rotation", 1),
-              ("Chases finished", "chases_finished", 0), ("Runs above avg", "runs_above_average", 1)]
+              ("Chases finished", "chases_finished", 0), ("Runs added", "runs_above_average", "+")]
 BOWL_FIELDS = [("Inns", "innings", 0), ("Wkts", "wickets", 0), ("Avg", "average", 2), ("Econ", "economy", 2),
-               ("SR", "strike_rate", 1), ("BBI", "best", None), ("4w+", "hauls", 0), ("Runs saved", "runs_saved", 1)]
+               ("SR", "strike_rate", 1), ("BBI", "best", None), ("4w+", "hauls", 0), ("Runs saved", "runs_saved", "+")]
 
 
 def _list(q, key) -> list[str]:
@@ -69,6 +69,8 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
     def shown(v, d):   # whole numbers with a comma for thousands, as everywhere else on the site
         if d is None:
             return str(v)
+        if d == "+":               # (a figure round nought: +774, −151)
+            return signed_num(v)
         t = fmt(v, d)
         return f"{int(round(float(v))):,}" if d == 0 and t != "–" else (f"{float(v):,.{d}f}" if t != "–" else t)
     out["summary"] = dict(cols=[""] + chosen, rows=[[label] + [shown(rows.loc[p, col], d)
@@ -85,7 +87,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
         out["fight"]["teams"] = [str(team.get(p, "")) for p in chosen]
     if not one:
         out["combined"] = ("Several competitions are counted together: averages, strike rates and the like are each set against the usual in "
-                           "their own competition and then added up (+20% is a fifth better than usual), and so are runs above average and "
+                           "their own competition and then added up (+20% is a fifth better than usual), and so are runs added and "
                            "runs saved; runs, wickets and the other counts are the plain totals.")
     ids = list(scope.match_ids(m))
     if len(chosen) > 1:

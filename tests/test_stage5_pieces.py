@@ -180,18 +180,15 @@ def test_preview_in_form_players(tmp_path):
 
 # --------------------------------------------------------------------------- who's fading
 def test_whos_fading_picks_only_clear_drops_of_your_players(c):
-    """Only your teams' players, only a clear drop (by format), the biggest drop first; the measure is the breakouts'
-    own, so the numbers shown are the ones Breakout players works out."""
+    """Only your teams' players, only a clear drop (each player's own bar, `fade`: more than luck over so many innings), the biggest drop
+    first; the measure is the breakouts' own, so the numbers shown are the ones Breakout players works out."""
     import pandas as pd
     from server import insightspage as IP
-    from ccstats.stats import KIND
-    sec = "Tests" if "Tests" in set(c.matches.section) else c.matches.section.iloc[0]
-    kind = KIND.get(c.matches[c.matches.section == sec].format.iloc[0], "one")
-    cut = IP.FADE["bat"][kind]
-    bat = pd.DataFrame([dict(player="A Mine", teams="England", now=10.0, before=10.0 + cut + 2, now_innings=6, before_innings=8, jump=-(cut + 2)),
-                        dict(player="B Mine", teams="England", now=10.0, before=10.0 + cut - 1, now_innings=6, before_innings=8, jump=-(cut - 1)),
-                        dict(player="C Theirs", teams="India", now=1.0, before=30.0, now_innings=6, before_innings=8, jump=-29.0),
-                        dict(player="D Mine", teams="Lions / England", now=0.0, before=40.0, now_innings=6, before_innings=8, jump=-40.0)])
+    sec, cut = "Tests" if "Tests" in set(c.matches.section) else c.matches.section.iloc[0], 20.0
+    bat = pd.DataFrame([dict(player="A Mine", teams="England", now=10.0, before=10.0 + cut + 2, now_innings=6, before_innings=8, jump=-(cut + 2), fade=cut),
+                        dict(player="B Mine", teams="England", now=10.0, before=10.0 + cut - 1, now_innings=6, before_innings=8, jump=-(cut - 1), fade=cut),
+                        dict(player="C Theirs", teams="India", now=1.0, before=30.0, now_innings=6, before_innings=8, jump=-29.0, fade=cut),
+                        dict(player="D Mine", teams="Lions / England", now=0.0, before=40.0, now_innings=6, before_innings=8, jump=-40.0, fade=cut)])
     out = IP._fading(c, [sec], "2027", bat, pd.DataFrame(), ["England"], 5)
     assert [r["player"] for r in out["rows"]] == ["D Mine", "A Mine"]            # biggest drop first; B not clear; C not yours
     assert out["rows"][0]["team"] == "England" and out["rows"][1]["drop"] == f"{-(cut + 2):+.1f}"
@@ -321,13 +318,12 @@ def test_career_arc_curve_worked_by_hand():
 
 def test_career_arc_each_player_recounted_from_season_tables(demo):
     """Every verdict's own change equals the player's measure in their latest and first counted seasons, worked again
-    from each season's own table; the usual change is the curve's over the same seasons; the verdict follows the
-    margin."""
+    from each season's own table; the usual change is the curve's over the same seasons; the verdict follows how much luck alone
+    makes of so many innings."""
     from ccstats import arc as ARC
-    from ccstats.stats import KIND, player_tables
+    from ccstats.stats import player_tables
     c = demo
     sec = c.matches.section.iloc[0]
-    kind = KIND.get(c.matches[c.matches.section == sec].format.iloc[0], "one")
     per = ARC.seasons(c, sec)
     v = ARC.verdicts(c, sec, per)
     assert len(v)
@@ -342,10 +338,11 @@ def test_career_arc_each_player_recounted_from_season_tables(demo):
             if len(t):
                 vals.append(float(t[col].iloc[0] / t.innings.iloc[0]))
         assert len(vals) == r.seasons >= 2
-        assert abs(r.own - (vals[-1] - vals[0])) < 1e-9 or r.last_n < len(seasons)
+        assert abs(r.own - (vals[-1] - vals[0])) < 1e-9 or r.last_n < len(seasons)       # (their latest past the end of the curve: tests/test_worth_in_runs.py)
         cv = ARC.curve(per, r.job, r.from_start).set_index("n").change
         assert abs(r.usual - (cv[r.last_n] - cv[r.first_n])) < 1e-9
-        cut = ARC.MARGIN[r.job][kind]
+        inns = per[(per.player == r.player) & (per.job == r.job)].set_index("n").innings
+        cut = 1.64 * ARC.wobble(c, sec)[r.job] * (1 / inns[r.first_n] + 1 / inns[r.last_n]) ** 0.5
         assert r.verdict == ("ahead" if r.diff >= cut else "behind" if r.diff <= -cut else "on")
 
 
@@ -555,10 +552,10 @@ def test_the_career_arc_reads_like_a_person_says_it():
     assert sentence(N(**r), "T20Is") == ("Bowling in T20Is: 8.7 fewer runs saved an innings in their 9th season here than in their 1st; "
                                          "players usually lose 2.9 over the same seasons, so behind the usual curve.")
     r = dict(job="bat", own=6.2, usual=2.1, first_n=1, last_n=4, from_start=True, verdict="ahead")
-    assert sentence(N(**r), "Tests") == ("Batting in Tests: 6.2 more runs above average an innings in the 4th season of this career here than in the 1st "
+    assert sentence(N(**r), "Tests") == ("Batting in Tests: 6.2 more runs added an innings in the 4th season of this career here than in the 1st "
                                          "(they were already playing when it began); players usually gain 2.1 over the same seasons, so ahead of the usual curve.")
     r = dict(job="bat", own=0.2, usual=0.1, first_n=2, last_n=3, from_start=False, verdict="on")
-    assert sentence(N(**r), "Tests and ODIs", True) == ("Batting in Tests and ODIs: the same share of a usual innings above average in their 3rd season here as in "
+    assert sentence(N(**r), "Tests and ODIs", True) == ("Batting in Tests and ODIs: the same share of a usual innings added in their 3rd season here as in "
                                                         "their 2nd; players usually stay level over the same seasons, so on the usual curve.")
     r = dict(job="bowl", own=12.4, usual=-3.3, first_n=1, last_n=2, from_start=False, verdict="ahead")
     assert sentence(N(**r), "ODIs and T20Is", True).startswith("Bowling in ODIs and T20Is: 12% more of a usual innings saved in their 2nd season here than in their 1st; "

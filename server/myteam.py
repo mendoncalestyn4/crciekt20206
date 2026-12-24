@@ -28,7 +28,7 @@ from ccstats import seasonal as SN
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import counted, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
@@ -180,7 +180,7 @@ def after(career, team: str) -> dict | None:
             lines.append(dict(k="Series", text=f"you {res} it {score} v {s['opponent']}", up=None))
     if "lead" in am:
         ld = am["lead"]
-        lines.append(dict(k="First-innings lead" if ld else "First innings", text=f"{ld:+d}" if ld else "level",
+        lines.append(dict(k="First-innings lead" if ld else "First innings", text=signed_num(ld) if ld else "level",
                           up=ld > 0 if ld else None))
     news = [f"🏆 {x}" for x in am.get("records", [])[:3]] + [f"🎯 {x}" for x in am.get("milestones", [])[:4]]
     form = [dict(player=p, arrow=arrow, text=txt) for p, arrow, txt in am.get("form", [])[:5]]

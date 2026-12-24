@@ -149,6 +149,8 @@ def picked(look, got):
 
 
 def high(rows) -> str:
+    if not rows:
+        return "–"
     x = max(rows, key=lambda i: (i.runs, not i.out))
     return f"{x.runs}{'' if x.out else '*'}"
 

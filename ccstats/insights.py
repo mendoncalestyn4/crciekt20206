@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import arc as ARC
 from .stats import Scope, kind_of, player_tables
 
 BUCKET = {"t20": 10, "one": 20, "multi": 50}
@@ -90,9 +91,10 @@ def by_season(career, section: str) -> pd.DataFrame:
 
 def breakouts(career, section: str, season: str, min_innings: int = 5) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Players whose season was much better than their earlier seasons in the
-    same section, per innings: runs above average (batters) and runs saved
-    (bowlers).  Both measures use each season's own average, so a high-scoring
-    season doesn't flatter everyone."""
+    same section, per innings: runs added (batters) and runs saved
+    (bowlers).  Both measures use each season's own usual, so a high-scoring
+    season doesn't flatter everyone. `fade`: how far a change must go to be more
+    than luck over so many innings (arc.CLEAR)."""
     m = career.matches[career.matches.section == section]
     earlier = sorted(s for s in m.season.unique() if s < season)
     if not earlier:
@@ -106,6 +108,8 @@ def breakouts(career, section: str, season: str, min_innings: int = 5) -> tuple[
     before_b = pd.concat(parts_b).groupby("player").sum()
     before_w = pd.concat(parts_w).groupby("player").sum()
 
+    one = ARC.wobble(career, section)
+
     def compare(now, before, col, label):
         now = now[now.innings >= min_innings].set_index("player")
         before = before[before.innings >= min_innings]
@@ -113,6 +117,7 @@ def breakouts(career, section: str, season: str, min_innings: int = 5) -> tuple[
         out = pd.DataFrame({"now_innings": now.innings[both], "now": now[col][both] / now.innings[both],
                             "before_innings": before.innings[both], "before": before[col][both] / before.innings[both]})
         out["jump"] = out.now - out.before
+        out["fade"] = ARC.CLEAR * one[label] * np.sqrt(1 / out.now_innings + 1 / out.before_innings)
         out["teams"] = now.teams[both]
         return out.sort_values("jump", ascending=False).reset_index().rename(columns={"index": "player"})
 
