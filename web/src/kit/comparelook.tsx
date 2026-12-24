@@ -11,14 +11,14 @@ import { Disc } from "./teamlook";
 
 type Fight = NonNullable<ComparePage["fight"]>;
 /** Each player's colour, deep enough for the words on it, and as words on the page. */
-function useSides(n: number) {
+function useSides(n: number, yours?: boolean[]) {
   const t = useTheme();
-  return pickColours(t).slice(0, n).map((c) => ({ ["--c"]: under(c), ["--c-ink"]: inkOn(under(c)), ["--c-t"]: t.dark ? c : under(c) }) as CSSProperties);
+  return pickColours(t, yours).slice(0, n).map((c) => ({ ["--c"]: under(c), ["--c-ink"]: inkOn(under(c)), ["--c-t"]: t.dark ? c : under(c) }) as CSSProperties);
 }
 
 // ------------------------------------------------------------------ 31A · the fight card
-export function FightCard({ f, order }: { f: Fight; order: string[] }) {
-  const c = useSides(order.length), two = order.length === 2;
+export function FightCard({ f, order, yours }: { f: Fight; order: string[]; yours?: boolean[] }) {
+  const c = useSides(order.length, yours), two = order.length === 2;
   const Val = ({ r, i, end }: { r: Fight["rows"][number]; i: number; end?: boolean }) => (<span className={`fc-v${end ? " end" : ""}`} style={c[i]}><b className={`nm${r.won[i] ? " on" : ""}`}>{r.values[i]}</b>{r.small[i] && <small>{r.small[i]}</small>}</span>);
   return (
     <div data-chart className={two ? "fc fc2" : "fc"} style={{ ["--n" as string]: order.length }}>
@@ -33,8 +33,8 @@ export function FightCard({ f, order }: { f: Fight; order: string[] }) {
 }
 
 // ------------------------------------------------------------------ 32F · the start, the peak and now
-export function ThreeRounds({ r }: { r: NonNullable<ComparePage["rounds"]> }) {
-  const c = useSides(r.players.length), n = r.players.length;
+export function ThreeRounds({ r, yours }: { r: NonNullable<ComparePage["rounds"]>; yours?: boolean[] }) {
+  const c = useSides(r.players.length, yours), n = r.players.length;
   if (n !== 2) return (<div data-chart className="fc" style={{ ["--n" as string]: n }}>
     <div className="fc-m"><span />{r.players.map((p, i) => <span key={p} className="fc-c" style={c[i]}><PName p={p} px={25} /><b className="nm">{r.score[i]}</b></span>)}</div>
     {r.rows.map((x) => <div className="fc-r" key={x.name}><span className="fc-n"><span className="pn">{x.name}</span><small>{x.sub}</small></span>{r.players.map((p, i) => <span key={p} className="fc-v" style={c[i]}><b className={`nm${x.won[i] ? " on" : ""}`}>{x.shown[i]}</b><small>{x.when[i]}</small></span>)}</div>)}</div>);
@@ -50,8 +50,8 @@ export function ThreeRounds({ r }: { r: NonNullable<ComparePage["rounds"]> }) {
 }
 
 // ------------------------------------------------------------------ 32H · whose is it?
-export function WhoseIsIt({ w }: { w: NonNullable<ComparePage["things"]> }) {
-  const c = useSides(w.players.length), t = useTheme(), grey = { ["--c"]: under(t.grey), ["--c-ink"]: inkOn(under(t.grey)), ["--c-t"]: "var(--soft)" } as CSSProperties;
+export function WhoseIsIt({ w, yours }: { w: NonNullable<ComparePage["things"]>; yours?: boolean[] }) {
+  const c = useSides(w.players.length, yours), t = useTheme(), grey = { ["--c"]: under(t.grey), ["--c-ink"]: inkOn(under(t.grey)), ["--c-t"]: "var(--soft)" } as CSSProperties;
   const only = (i: number) => w.cards.filter((x) => x.own[i] && x.own.filter(Boolean).length === 1), level = w.cards.filter((x) => x.own.filter(Boolean).length !== 1);
   const Shelf = ({ name, cards, look, at }: { name: string; cards: typeof w.cards; look: CSSProperties; at?: number }) => (!cards.length ? null
     : <div className="wi" style={look}><div className="wi-n"><span className="pn">{name}</span><small>{plural(cards.length, "thing")}</small></div>

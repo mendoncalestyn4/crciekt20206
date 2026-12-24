@@ -533,11 +533,14 @@ def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
     beaten = len(steps) - 1
     where = " + ".join(ticked) + (f" {season}" if season else "")
     end = career.matches[career.matches.match_id.isin(set(ids))].date.max()
-    rows = [[int(r.step) + 1, r.holder, r.value, r.team if r.team != r.holder else "", r.against or "",
+    sides = bool((steps.holder == steps.team).all())        # (a side's record: the holder is a team, with its logo)
+    rows = [[int(r.step) + 1, r.holder, r.value, *([] if sides else [r.team]), r.against or "",
              f"{r.date:%d %b %Y}", f"{r.until:%d %b %Y}" if pd.notna(r.until) else "still stands"]
             for r in steps.itertuples()]
-    t = table(["#", "Holder", "Record", "Team", "Against", "Set on", "Beaten on"], rows, num=[0],
+    t = table(["#", "Holder", "Record", *([] if sides else ["Team"]), "Against", "Set on", "Beaten on"], rows, num=[0],
               links=list(steps.match_id))
+    if sides:
+        t["badges"] = sorted({1, *t["badges"]})
     return dict(names=names, pick=pick, unit=unit, end=f"{end:%Y-%m-%d}", throne=LLK.throne(steps, end, mine),
                 table=t, **SG.lines(
                     f"The record for {pick.lower()} in {where}, from the first match to the latest: each colour is a reign, who held it, with what, and for how "

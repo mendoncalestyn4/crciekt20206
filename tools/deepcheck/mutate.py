@@ -16,6 +16,7 @@ import json
 import multiprocessing as mp
 import os
 import random
+import re
 import shutil
 import signal
 import sys
@@ -30,6 +31,10 @@ SUMS = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult
 NAMES = {"min": "max", "max": "min", "any": "all", "all": "any", "idxmax": "idxmin", "idxmin": "idxmax", "head": "tail", "tail": "head", "first": "last", "last": "first", "nlargest": "nsmallest",
          "nsmallest": "nlargest", "mean": "median", "sum": "max", "cumsum": "cummax", "floor": "ceil", "ceil": "floor", "nunique": "count", "startswith": "endswith", "median": "mean",
          "cummax": "cummin", "ffill": "bfill", "shift": "abs"}
+
+
+# tests that wait for things to happen, which can fail by themselves on a machine this busy (used only where nothing else runs the line)
+BY_THE_CLOCK = re.compile(r"test_(speed|midway|web\w*|program|progress|number_check|disk_full)\.py")
 
 
 def mistakes(src: str) -> list[dict]:
@@ -108,11 +113,6 @@ def mistakes(src: str) -> list[dict]:
         if k in seen or m["was"] == m["now"]:
             continue
         seen.add(k)
-        text = raw[: m["a"]] + m["now"].encode() + raw[m["b"]:]
-        try:
-            ast.parse(text)
-        except SyntaxError:
-            continue
         good.append(m)
     return good
 
@@ -133,8 +133,9 @@ def picks(cover: dict, each: float, seed: int, files: list[str]) -> list[dict]:
             n = max(1, round(len({m["line"] for m in ms}) * each / 12))
             rnd.shuffle(ms)
             taken, on = [], set()
-            for m in sorted(ms, key=lambda m: m["line"] in on):
-                if m["line"] in on and len(on) < len({x["line"] for x in ms}):
+            whole = len({x["line"] for x in ms})
+            for m in ms:
+                if m["line"] in on and len(on) < whole:
                     continue
                 on.add(m["line"])
                 taken.append(m)
@@ -190,7 +191,7 @@ def attempt(home: str, tests: list[str], limit: float) -> tuple[str, str]:
     except (ProcessLookupError, PermissionError):
         pass
     p.join(5)
-    return ("not found" if code == 0 else "nothing ran" if code == 5 else "found"), name
+    return ("not found" if code == 0 else "nothing ran" if code == 5 else "can't be read" if name.startswith("(won't start)") else "found"), name
 
 
 def worker(no: int, todo, done, cover: dict, most: float) -> None:
@@ -202,7 +203,7 @@ def worker(no: int, todo, done, cover: dict, most: float) -> None:
         a, b = ROOT / x, Path(home) / x
         b.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(a, b, ignore=shutil.ignore_patterns("__pycache__")) if a.is_dir() else shutil.copy(a, b) if a.exists() else None
-    names, took = cover["tests"], cover["took"]
+    names, took = cover["tests"], [t if 0 < t < 1000 else 20 for t in cover["took"]]        # (a test that turns the clock forward says nonsense)
     while True:
         m = todo.get()
         if m is None:
@@ -212,10 +213,11 @@ def worker(no: int, todo, done, cover: dict, most: float) -> None:
         raw = (ROOT / m["file"]).read_bytes()
         f.write_bytes(raw[: m["a"]] + m["now"].encode() + raw[m["b"]:])
         tests = [t for t in m["tests"] if t >= 0]
+        tests = [t for t in tests if not BY_THE_CLOCK.search(names[t])] or tests
         if not tests:
             res, by, ran = "no test runs it", "", 0
         else:
-            slow = lambda t: ("test_web" in names[t], took[t])      # noqa: E731
+            slow = lambda t: took[t]      # noqa: E731
             tests.sort(key=slow)
             # the quickest ones first, together; then more and more of the rest, until one fails or the time is up
             res, by, ran, spent, i, size = "not found", "", 0, 0.0, 0, 12

@@ -1,6 +1,7 @@
 """Who scores when the side is in trouble (round 9, B11; the owner's pick of 23 December: "Clutch" and rescue acts made
-one). In trouble: a batter coming in at no. 4 to 8 with the side under 60% of the score that wicket usually falls at in
-that competition (30 for 3 where 100 is usual).
+one). In trouble: a batter coming in at no. 4 to 8 with the score in the lowest quarter of all the scores at that wicket in
+that competition: ccstats/walkin.py's rule, the same as the four scoreboards on a player's page (the owner, 24 December: "wherever
+it's based on when they come". It was "under 60% of the usual score" here and "3 down for 40 or fewer" on a player's page).
 
 Everybody is set against their own innings when coming in at any other score. How much players really differ in it is
 measured first (realluck.trait), and on the owner's save that's nothing in Tests and ODIs and a little in T20Is: the
@@ -16,15 +17,15 @@ import numpy as np
 import pandas as pd
 
 from . import realluck as RL
+from . import walkin as WK
 
-UNDER = 0.60         # of the usual score at that wicket
 PLACES = (4, 8)
 LEAST = 5            # innings in trouble to be on the list
 
 
 def innings(career, ids) -> pd.DataFrame:
-    """Every innings by a no. 4 to 8 with the state they came in at: `at` (the score), `down`, `usual` (the middle score
-    at that wicket in that competition), `trouble` (True / False), `section`, and `base` (the runs per time out of all of them there)."""
+    """Every innings by a no. 4 to 8 with the state they came in at: `at` (the score), `down`, `trouble` (True / False), `section`, and `base` (the
+    runs per time out of all of them there). An innings where a competition has had too few scores at that wicket to say (walkin.LEAST) is left out."""
     ids = set(ids)
     sec = career.matches.set_index("match_id").section
     f = career.fow[career.fow.match_id.isin(ids)]
@@ -32,14 +33,13 @@ def innings(career, ids) -> pd.DataFrame:
     b = b[b.match_id.isin(ids) & b.did_bat & b.position.between(*PLACES)]
     b = b.assign(section=b.match_id.map(sec))
     if f.empty or b.empty:
-        return b.assign(at=np.nan, down=0, usual=np.nan, trouble=False, base=np.nan)
-    med = f.groupby([f.match_id.map(sec), "wicket"]).score.median()
+        return b.iloc[:0].assign(at=np.nan, down=0, trouble=False, base=np.nan)
     e = f.drop_duplicates(["match_id", "innings_no", "wicket"])[["match_id", "innings_no", "wicket", "score"]]
     b = b.assign(down=b.position - 2).merge(e.rename(columns={"wicket": "down", "score": "at"}), on=["match_id", "innings_no", "down"], how="left")
-    b = b[b["at"].notna()]
-    b = b.assign(usual=med.reindex(pd.MultiIndex.from_arrays([b.section, b.down])).to_numpy())
+    b = b.assign(q=WK.quarter(career, b.assign(came_in_wickets=b.down, came_in_score=b["at"])))
+    b = b[b.q >= 0]
     g = b.groupby("section")
-    return b.assign(trouble=b["at"] < UNDER * b.usual, base=g.runs.transform("sum") / g.out.transform("sum").clip(lower=1))
+    return b.assign(trouble=b.q == 0, base=g.runs.transform("sum") / g.out.transform("sum").clip(lower=1))
 
 
 def table(career, ids) -> pd.DataFrame:

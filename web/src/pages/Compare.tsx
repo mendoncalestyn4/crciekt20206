@@ -46,7 +46,7 @@ export function Compare() {
   const comps = d.choices.map((c) => c.section);
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const order = d.players ?? [];
-  const pal = pickColours(t);
+  const pal = pickColours(t, d.yours);
   const add = (p: string) => set({ players: [...order, p].join("|") });
   return (
     <>
@@ -63,11 +63,11 @@ export function Compare() {
         {d.combined && <div className="note">{d.combined}</div>}</Tile>
         {d.few && <Tile span={12}><div className="plain">{d.few}</div></Tile>}
 
-        {d.fight && <Tile span={12} title="The fight card" right={d.where} note={NC.fight(d.fight, order)}><FightCard f={d.fight} order={order} />
+        {d.fight && <Tile span={12} title="The fight card" right={d.where} note={NC.fight(d.fight, order)}><FightCard f={d.fight} order={order} yours={d.yours} />
           {d.fight.tell && <div className="plain">{d.fight.tell}</div>}<Explain {...three(d.fight)} /></Tile>}
-        {order.length > 1 && <Tile span={12} title="The start, the peak and now" right={d.rounds ? d.rounds.measure : d.where} note={d.rounds ? NC.rounds(d.rounds) : undefined}>{d.rounds ? <><ThreeRounds r={d.rounds} />
+        {order.length > 1 && <Tile span={12} title="The start, the peak and now" right={d.rounds ? d.rounds.measure : d.where} note={d.rounds ? NC.rounds(d.rounds) : undefined}>{d.rounds ? <><ThreeRounds r={d.rounds} yours={d.yours} />
           {d.rounds.tell && <div className="plain">{d.rounds.tell}</div>}<Explain {...three(d.rounds)} /></> : <div className="plain">Once each of them has ten innings here, their first, best and last ones are set against each other.</div>}</Tile>}
-        {d.things && <Tile span={12} title="Whose is it? What each one has" right={d.where} note={NC.things(d.things)}><WhoseIsIt w={d.things} /><Explain {...three(d.things)} /></Tile>}
+        {d.things && <Tile span={12} title="Whose is it? What each one has" right={d.where} note={NC.things(d.things)}><WhoseIsIt w={d.things} yours={d.yours} /><Explain {...three(d.things)} /></Tile>}
         {d.summary && order.length > 0 && <Tile span={12} title="All the figures" right={d.where} note={gridNote("The players picked side by side on every figure here, each in their own column.", d.summary)}><Grid t={{ ...d.summary, dim: [], badges: [] }} /></Tile>}
         {d.like && <Tile span={12} title={`Plays like ${d.like.player}`} right={d.like.section} note={<><p>The players whose figures here are most like {poss(d.like.player)}, the closest first, with how alike they are and their own figures; add any of them to the comparison (four at most).</p>{d.like.own ? <p>{d.like.player}: {d.like.own}</p> : null}{d.like.note ? <p>{d.like.note}</p> : null}{d.like.rows[0] ? <p>Closest: {d.like.rows[0].player} ({d.like.rows[0].alike}), {d.like.rows[0].figures}.</p> : null}</>}>
           {order.length > 1 && <div className="drops" style={{ marginBottom: 10 }}><Pick label="Find who plays like" value={d.like.player} options={order} set={(v) => set({ like: v })} /></div>}

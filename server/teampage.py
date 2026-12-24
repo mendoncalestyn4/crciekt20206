@@ -16,6 +16,7 @@ from ccstats import catalogue as CAT
 from ccstats import extras as E
 from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
+from ccstats import teamlook as TL
 from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
@@ -475,8 +476,8 @@ def overview(career, section, season, team, venue) -> dict:
             bits.append(f"{' and '.join(both.player.head(2))} {'does' if len(both) == 1 else 'do'} both: at least 10% of "
                         "the runs and of the wickets.")
         g.update(shows=" ".join(bits), for_=(f"Shows who {team} lean on. The team's runs are the runs its batters made off "
-                                             f"the bat ({tr} here: extras are no one's) and its wickets are those its bowlers "
-                                             f"took ({tw}), so a player's share is the same as on their own page. Players "
+                                             f"the bat ({tr:,} here: extras are no one's) and its wickets are those its bowlers "
+                                             f"took ({tw:,}), so a player's share is the same as on their own page. Players "
                                              "with 5% of either are listed, the biggest load first."))
         return g
     P("carry", carry)
@@ -544,27 +545,33 @@ def overview(career, section, season, team, venue) -> dict:
     P("how_they_play", how_they_play)
 
     def discipline():
+        """Extras given away a match, the fewest first; several competitions: each side against the average side of each, added up by its matches there (a
+        side that only plays T20s gives fewer away than one with Tests, and is no more careful for it: 24 December)."""
         if team not in set(style.team):
             return None
-        disc = kept(career, ("discipline", tuple(ids)), lambda: E.discipline(career, ids))
+        each_one = lambda i: kept(career, ("discipline", tuple(i)), lambda: E.discipline(career, i))   # noqa: E731
+        several = len(each) > 1
+        disc = TL.against([each_one(i) for _, i in each], "extras_per_match", "matches", more=False).rename_axis("team").reset_index()
+        kinds = pd.concat([each_one(i) for _, i in each]).groupby("team")[["matches", "wides", "no_balls", "byes", "leg_byes"]].sum()
+        rate = lambda t, k: fmt(kinds.at[t, k] / kinds.at[t, "matches"], 1)   # noqa: E731
+        disc = disc[disc.value.notna()].reset_index(drop=True) if several else disc.sort_values(["value", "team"], kind="stable").reset_index(drop=True)
+        if disc.empty:
+            return dict(every=venue != "all", rows=[], shows="Nobody here has given an extra away yet.", share=several, is_="", best="", best_label="", for_="")
         d = disc.head(12)
-        out = dict(every=venue != "all", rows=[dict(player=t, team=t, extras=x, note=f"wides {fmt(w, 1)} · no-balls "
-                                                    f"{fmt(n, 1)} · byes {fmt(b, 1)} · leg byes {fmt(lb, 1)} per match")
-                                               for t, x, w, n, b, lb in zip(d.team, d.extras_per_match, d.wides_per_match,
-                                                                            d.no_balls_per_match, d.byes_per_match,
-                                                                            d.leg_byes_per_match)],
-                   shows="", for_="Free runs given away. A few extras a match can be the difference in a close game.")
-        if team in set(disc.team):
-            r = disc.set_index("team").loc[team]
-            avg_x = disc.extras_per_match.mean()
-            out["shows"] = (f"{team} give away {fmt(r.extras_per_match, 1)} extras a match ({fmt(r.wides_per_match, 1)} "
-                            f"wides, {fmt(r.no_balls_per_match, 1)} no-balls), "
-                            + (f"{signed_pct((r.extras_per_match - avg_x) / avg_x * 100)} against the average of {fmt(avg_x, 1)}: "
-                               f"{int(list(disc.team).index(team)) + 1} of {len(disc)} for discipline." if avg_x else
-                               "and nobody here has given one away yet."))
-        out.update(is_="Extras each team gives away per match here, fewest first.", best_label="Fewest extras",
-                   best=SG.best_line(zip(disc.team, disc.extras_per_match), lower=True, mine=team,
-                                     fmt=lambda v: f"{v:.1f} a match"))
+        if team not in set(d.team):        # (your side is always there: last of the twelve, when it's lower down)
+            d = pd.concat([disc.head(11), disc[disc.team == team]])
+        said = (lambda r: f"{r.value / r.usual * 100:.0f}%") if several else (lambda r: f"{r.value:.1f} a match")   # noqa: E731
+        me = disc.set_index("team").loc[team]
+        first = disc.iloc[0]
+        out = dict(every=venue != "all", share=several,
+                   rows=[dict(player=r.team, team=r.team, extras=r.value / r.usual * 100 if several else r.value, place=int(r.place),
+                              note=f"wides {rate(r.team, 'wides')} · no-balls {rate(r.team, 'no_balls')} · byes {rate(r.team, 'byes')} · leg byes {rate(r.team, 'leg_byes')} per match") for r in d.itertuples()],
+                   shows=f"{team} give away {fmt(me.value, 1)} extras a match ({rate(team, 'wides')} wides, {rate(team, 'no_balls')} no-balls), "
+                         f"{signed_pct((me.value - me.usual) / me.usual * 100)} against the average of {fmt(me.usual, 1)}{' in the same formats' if several else ''}: {ordinal(int(me.place))} of {int(me['of'])} for discipline.",
+                   for_="Free runs given away. A few extras a match can be the difference in a close game.",
+                   is_="Extras each team gives away, as a share of what the average side of the same competitions does, fewest first: 100% is the usual." if several else
+                       "Extras each team gives away per match here, fewest first.", best_label="Fewest extras",
+                   best=f"{first.team}, {said(first)}" + ("" if first.team == team or me.place == 1 else f" · {team} {ordinal(int(me.place))}, {said(me)}"))
         return out
     P("discipline", discipline)
 
@@ -572,16 +579,21 @@ def overview(career, section, season, team, venue) -> dict:
         show = tbl.sort_values(["win_pct", "nrr" if limited else "rpw_for"], ascending=False)
         cols = {"team": "Team", "played": "P", "won": "W", "lost": "L", "drawn": "D", "tied": "T", "win_pct": "Win %",
                 "rpw_for": "Runs/wkt", "rpw_against": "Conceded/wkt", "rr_for": "Run rate", "rr_against": "Econ"}
-        if limited:
+        several = len(tables) > 1
+        if limited and not several:
             cols["nrr"] = "NRR"
         two = {"rpw_for", "rpw_against", "rr_for", "rr_against", "nrr"}
-        rows = [[r[c] if c == "team" else fmt(r[c], 2) if c in two else fmt(r[c], 0) for c in cols]
-                for _, r in show.iterrows()]
-        out = table(list(cols.values()), rows, num=set(range(1, len(cols))), hi=[t == team for t in show.team],
-                    parts=[dict(bruns=int(r.conceded), bballs=int(r.bowled), wkts=int(r.taken), binns=int(r.fielded))
-                           for r in show.itertuples()])
+        # several competitions: a rate is each side's against the average side of each, added up (33F's steps), never runs of a Test beside runs of a T20
+        fair = {k: TL.against([t for _, t in tables], k, o, m_) for k, o, m_ in TL.MEASURES if k in two} if several else {}
+        cell = lambda r, c: (r[c] if c == "team" else (TLK.step(fair[c].pct[r.team]) if r.team in fair[c].index else "–") if c in fair else fmt(r[c], 2) if c in two else fmt(r[c], 0))   # noqa: E731
+        out = table(list(cols.values()), [[cell(r, c) for c in cols] for _, r in show.iterrows()], num=set(range(1, len(cols))), hi=[t == team for t in show.team],
+                    parts=[] if several else [dict(bruns=int(r.conceded), bballs=int(r.bowled), wkts=int(r.taken), binns=int(r.fielded))
+                                              for r in show.itertuples()])
         out["title"] = f"Every team in {section}" + ("" if venue == "all" else f" · {venue.replace('all', 'overall')} "
                                                                                   "games only")
+        if several:
+            out["note"] = ("The last four columns: how much better (+) or worse (−) than the average side of the same competitions, each against its own and then added up; "
+                           "fewer runs conceded is better.")
         return out
     P("every_team", every_team)
     return P.out

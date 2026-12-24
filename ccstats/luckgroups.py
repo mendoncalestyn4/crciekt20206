@@ -22,9 +22,9 @@ from . import teamdeep as TD
 from . import walkin as WK
 from .bygroup import at_matches, rows_of
 from .keep import match_flags
-from .stats import KIND, bars_for
+from .stats import KIND
 
-BAT = ("first", "venue", "outcome", "strength", "opposition", "position", "situation", "quarter", "host", "slot", "bounce", "starters", "settling", "halves", "clutch", "hundred")
+BAT = ("first", "venue", "outcome", "strength", "opposition", "position", "quarter", "host", "slot", "bounce", "starters", "settling", "halves", "clutch", "hundred")
 BOWL = ("first", "opposition", "host", "slot", "clutch")        # by innings, on economy or average
 BOWL_MATCH = ("bounce", "starters", "settling", "halves")       # by match, on average
 # judged beyond what it does to everybody: a weak attack, a place in the order ...
@@ -36,19 +36,6 @@ ALL_REST = "rest"
 # "the innings after a hundred" (or a failure): dealing a player's own innings out at random makes the ones after a hundred
 # look worse than the rest, as the hundred itself is always among the rest (Miller and Sanjurjo, 2018). Taken out first.
 AFTER = {"hundred": "a_hundred", "bounce": "a_failure"}
-
-
-def situation_of(d: pd.DataFrame, kind: str) -> pd.Series:
-    """The score when each batter came in, in words, as the player page groups them (None where it isn't known)."""
-    bar = bars_for(kind)        # (3 down for 40 is trouble in a T20, 250 a platform in a Test)
-    known = d.came_in_score.notna()
-    words = np.select([d.came_in_wickets == 0, (d.came_in_wickets >= 3) & (d.came_in_score <= bar["pressure_score"]), d.came_in_score >= bar["platform"]],
-                      ["Opening the innings", pressure_words(kind), f"Big platform ({bar['platform']}+ on the board)"], "Normal")
-    return pd.Series(words, index=d.index).where(known)
-
-
-def pressure_words(kind: str) -> str:
-    return f"Under pressure (3+ down for {bars_for(kind)['pressure_score']} or fewer)"
 
 
 def _flags(d: pd.DataFrame) -> pd.DataFrame:
@@ -85,7 +72,6 @@ def _rows(career, section: str) -> dict:
                      clutch=np.where(d.match_id.isin(big) | pd.Series([k in fourth for k in which], index=d.index, dtype=bool), "big", ALL_REST),
                      strength=A.opposition_strength(d, strength) if len(d) else None)
         out[side] = d
-    out["bat"]["situation"] = situation_of(out["bat"], kind)
     out["bat"]["quarter"] = WK.named(career, out["bat"].assign(section=section))
     inn, bm = PT.tag(career, ids)
     if len(inn):

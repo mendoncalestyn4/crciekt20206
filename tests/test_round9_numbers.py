@@ -413,13 +413,13 @@ def test_who_is_in_a_slump_now(two, long_):
 def test_innings_in_trouble_counted_again(two, sec):
     here = set(ids(two, sec))
     fall = {(r.match_id, r.innings_no, r.wicket): r.score for r in two.fow.itertuples() if r.match_id in here}
-    usual = {w: float(np.median([v for k, v in fall.items() if k[2] == w])) for w in range(1, 11) if any(k[2] == w for k in fall)}
+    low = {w: float(np.quantile(v, .25)) for w in range(1, 11) if len(v := [v for k, v in fall.items() if k[2] == w]) >= 8}      # (the lowest quarter of the scores at that wicket)
     got = defaultdict(lambda: dict(i=[], o=[]))
     for r in two.batting.itertuples():
         if r.match_id in here and r.did_bat and 4 <= r.position <= 8:
             at = fall.get((r.match_id, r.innings_no, r.position - 2))
-            if at is not None:
-                got[r.player]["i" if at < .6 * usual[r.position - 2] else "o"].append((r.runs, bool(r.out), r.match_id, at))
+            if at is not None and r.position - 2 in low:
+                got[r.player]["i" if at < low[r.position - 2] else "o"].append((r.runs, bool(r.out), r.match_id, at))
     t = trouble.table(two, list(here))
     bats = whatfor.who(two, [sec], "bat")      # (the list judges batting: only those in a side to bat)
     assert set(t.player) == {p for p, v in got.items() if len(v["i"]) >= 5 and p in bats} and len(t) > 0
@@ -439,6 +439,29 @@ def test_innings_in_trouble_counted_again(two, sec):
     for r in res.itertuples():
         w, k = win[r.match_id]
         assert r.result == ("won" if w == r.team else "lost" if w else {"draw": "drawn", "tie": "tied"}.get(k, k))
+
+
+def test_in_trouble_is_the_same_everywhere(two):
+    """24 December (the owner: "wherever it's based on when they come did u fix the format wise numbers"): three pages had three rules for a side in trouble. Now it's the
+    lowest quarter of the scores at that wicket in that competition, everywhere: the first scoreboard on a player's page, their best rescue innings, and Under pressure."""
+    from ccstats import walkin as WK
+    from server import playerpage as PP
+    seen = 0
+    for secs in (["Tests"], ["T20Is"], ["Tests", "ODIs", "T20Is"]):
+        here = [i for s in secs for i in ids(two, s)]
+        b = trouble.innings(two, here)
+        assert (b.trouble == (WK.quarter(two, b.assign(came_in_wickets=b.down, came_in_score=b["at"])) == 0)).all() and b.position.between(4, 8).all()
+        res = trouble.rescues(two, here)
+        for p in list(dict.fromkeys(res.player))[:4]:
+            page = PP.page(two, p, "|".join(secs), "")["batting"]["came_in"]
+            mine = b[(b.player == p) & b.trouble]
+            assert [r["score"].rstrip("*") for r in page["rescue"]] == [str(x) for x in sorted(mine.runs.astype(int), reverse=True)[:5]]
+            on = {(r.match_id, f"{int(r.runs)}{'' if r.out else '*'}") for r in res[res.player == p].itertuples()}
+            assert len(on) > 5 or on <= {(r["id"], r["score"]) for r in page["rescue"]}
+            low = [i for i in mine.itertuples() if i.position > 2]
+            assert (page["boards"][0] or dict(n=0))["n"] >= len(low)
+            seen += 1
+    assert seen >= 9
 
 
 # --------------------------------------------------------------------------- B4 · pairs

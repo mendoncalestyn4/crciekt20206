@@ -191,7 +191,7 @@ function Pressure({ d, none }: { d: StoriesPage; none: None }) {
   }, [at]);
   const c = d.clutch ?? {}, one = d.carried ?? {};
   return <>
-    <Tile span={12} title="When the side is in trouble" right="coming in at no. 4 to 8 with the score well behind the usual" note={N9.trouble(d)}>
+    <Tile span={12} title="When the side is in trouble" right="coming in at no. 4 to 8 with one of the lowest scores for that wicket" note={N9.trouble(d)}>
       {d.trouble ? <><Noted t={d.trouble} />{d.trouble_lines && <Explain {...three(d.trouble_lines)} />}</> : none(d.trouble_none)}</Tile>
     <Tile span={12} title="The best rescue innings" right="the highest scores by somebody who came in then" note={N9.rescues(d)}>{d.rescues ? <Grid t={d.rescues} /> : none("Nobody has had to rescue an innings yet.")}</Tile>
     <Tile span={12} id="up-clutch" title="Batters in big games" right="average then against average otherwise (top-7 batters)"

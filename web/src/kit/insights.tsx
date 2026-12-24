@@ -81,8 +81,11 @@ export function Quadrant({ q }: { q: Quad }) {
   </>);
 }
 
-/** The colours of the players compared, in the order picked (the first is always blue). */
-export const pickColours = (t: ReturnType<typeof useTheme>) => [t.blue, t.led, t.win, t.violet];
+/** The colours of the players compared, in the order picked, the first in blue; but the only one of them who plays for you is always the gold one. */
+export const pickColours = (t: ReturnType<typeof useTheme>, yours: boolean[] = []) => {
+  const only = yours.filter(Boolean).length === 1 ? yours.indexOf(true) : 1, rest = [t.blue, t.win, t.violet];
+  return [0, 1, 2, 3].map((i) => (i === only ? t.led : rest.shift()!));
+};
 
 /** Career arc (stage 5): the usual change since a player's 1st season here, one line for new players and one for those
  *  already playing when the career began; a dashed line at 0 (no change), each point labelled; hover for how many

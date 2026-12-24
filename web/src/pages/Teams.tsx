@@ -180,10 +180,11 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
       {hp.styles && <Tile span={12} title="One side, a style for each format" right={`${team}, format by format`} note={NT.styles(hp, team)}><WaysByFormat d={hp} />{hp.styles.tell && <div className="plain">{hp.styles.tell}</div>}<Explain {...three(hp.styles)} /></Tile>}
       <Tile span={7} title="More or less than the others" right={hp.every ? "every game here" : scope} note={NT.bars(hp, team)}><MoreOrLess d={hp} team={team} /><Explain {...three(hp.bars)} /></Tile></>
       : b.how_they_play !== null && <Tile span={7} title={`How ${team} play`}>{m.how_they_play ? <Missing why={m.how_they_play} /> : <div className="plain">Only one side has played here yet.</div>}</Tile>}
-    {b.discipline !== null && <Tile span={5} title="Discipline" note={chartNote(b.discipline, <>Extras each team gives away per match (wides, no-balls, byes and leg-byes), fewest first.</>)}>
-      <div className="how" style={{ marginTop: -4 }}>Extras given away per match, fewest first{b.discipline?.every ? " · every game here" : ""}</div>
+    {b.discipline !== null && <Tile span={5} title="Discipline" note={chartNote(b.discipline, b.discipline?.share ? <>Extras each team gives away (wides, no-balls, byes and leg-byes) against what the average side of the same competitions does: 100% is the usual, fewest first.</>
+      : <>Extras each team gives away per match (wides, no-balls, byes and leg-byes), fewest first.</>)}>
+      <div className="how" style={{ marginTop: -4 }}>{b.discipline?.share ? "Extras given away, as a share of the usual in the same formats, fewest first" : "Extras given away per match, fewest first"}{b.discipline?.every ? " · every game here" : ""}</div>
       {b.discipline ? <><LeaderBars rows={b.discipline.rows} value="extras" mine={team} height={34 * b.discipline.rows.length + 16} noTeam nameSize={17} valSize={20}
-        fmt={(v) => fx(v, 1)} label="Discipline" />{b.discipline.best && <Explain {...three(b.discipline)} />}</>
+        fmt={(v) => (b.discipline?.share ? `${rnd(v)}%` : fx(v, 1))} label="Discipline" />{b.discipline.best && <Explain {...three(b.discipline)} />}</>
         : <Missing why={m.discipline} />}</Tile>}
     <GridTile g={b.every_team} title="Every team" span={12} keep={keep} missing={m.every_team} />
   </>;

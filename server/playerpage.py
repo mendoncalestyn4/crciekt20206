@@ -29,13 +29,15 @@ from ccstats import playerdeep as PD
 from ccstats import points as PTS
 from ccstats import seasonal as SN
 from ccstats import teamdeep as TD
+from ccstats import trouble as TR
 from ccstats import whatfor as WF
 from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
 from ccstats import dryspells as DS
 from ccstats import stats as ST
-from ccstats.stats import counted, Scope, bars_for, player_tables, poss
+from ccstats.stats import counted, Scope, player_tables, poss
 from ccstats.competitions import ordered as in_order
+from ccstats.walkin import QUARTERS
 
 from . import myteam
 from . import playerlook as LOOK
@@ -1421,15 +1423,14 @@ def _funnel(career, ids, player, fn: pd.DataFrame | None = None) -> dict | None:
 
 def _came_in(career, secs, player: str, ids, inns) -> dict:
     """The four scoreboards (28E: ccstats/walkin.py says what's a good and a bad position in each competition), whether the best
-    of them is more than luck, and the best innings begun in trouble: 3 or more down for few, by each competition's own bar."""
+    of them is more than luck, and the best innings begun in trouble, from no. 4 to 8 (as Player stories → Under pressure has them: ccstats/trouble.py)."""
     out = LOOK.walked_into(career, secs, player, ids)
     d = LOOK.mine_of(career, secs, player, ids)
     if out["best_name"]:
         out["luck"] = _luck(career, secs, player, "bat", "quarter", d, "quarter", out["best_name"])
-    bar = {s: bars_for(PL.kind_of_ids(career, KEEP.ids_in(career, s)))["pressure_score"] for s in secs}
-    r = d[(d.came_in_wickets >= 3) & (d.came_in_score <= d.section.map(bar))].sort_values(["runs", "date"], ascending=[False, True]).head(5)
-    return dict(out, press=max(bar.values()), press_least=min(bar.values()),
-                rescue=[dict(at=f"{int(x.came_in_score)}/{int(x.came_in_wickets)}", score=f"{x.runs}{'' if x.out else '*'}", balls=int(x.balls),
+    r = d[d.position.between(*TR.PLACES) & (d.quarter == QUARTERS[0])]
+    r = r.assign(_r=r.runs * 2 + ~r.out.astype(bool)).sort_values(["_r", "balls", "date"], ascending=[False, True, True], kind="stable").head(5)
+    return dict(out, rescue=[dict(at=f"{int(x.came_in_score)}/{int(x.came_in_wickets)}", score=f"{x.runs}{'' if x.out else '*'}", balls=int(x.balls),
                              against=x.opposition, date=SG.clean(x.date), id=str(x.match_id), section=x.section) for x in r.itertuples()])
 
 

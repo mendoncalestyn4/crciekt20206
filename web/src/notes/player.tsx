@@ -248,9 +248,9 @@ export function cameInNote(x: WalkInT): ReactNode {
   </>;
 }
 
-export function rescueNote(press: number, least = press): ReactNode {
-  return <P>Their best innings after coming in with 3 or more wickets down for {press} or fewer{least === press ? "" : ` (${least} in the shortest competition ticked)`}: the score they came in at, what
-    they made (click it for the match), balls faced, the opponent and the date.</P>;
+export function rescueNote(): ReactNode {
+  return <P>Their best innings after coming in at no. 4 to 8 with the side in trouble (the first scoreboard above: the lowest quarter of all the scores at that wicket in that competition): the score
+    they came in at, what they made (click it for the match), balls faced, the opponent and the date.</P>;
 }
 
 export function consistencyNote(bar: number): ReactNode {

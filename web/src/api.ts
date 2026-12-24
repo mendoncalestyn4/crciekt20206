@@ -339,7 +339,7 @@ export type Batting = {
       fifties: number; hundreds: number; high: string; all_average: number | null; edge: number | null; best: boolean; small: boolean; parts?: Parts }[];
     /** where they batted season by season, and how it went (27B): `few`, fewer innings than this drawn grey */
     years: PlaceYear[]; few: number } | null;
-  came_in: WalkInT & { press: number; press_least: number; rescue: { at: string; score: string; balls: number; against: string; date: string; id: string; section: string }[] };
+  came_in: WalkInT & { rescue: { at: string; score: string; balls: number; against: string; date: string; id: string; section: string }[] };
   consistency: { bar: number; past_bar_pct: number | null; single_figures_pct: number | null; golden_ducks: number; conversion_pct: number | null };
   nemesis: Duels | null; streaks: { streak: string; longest: number; current: number }[];
   chasing: { won_innings: number; won_average: number | null; lost_innings: number; lost_average: number | null; not_out_in_wins: number;
@@ -503,7 +503,8 @@ export type TeamBody = {
   openers?: GridT | null; collapses?: GridT | null; carry?: (GridT & Explained) | null; usual?: (GridT & Explained & { line?: string }) | null; big_stands?: GridT | null;
   contribution?: (ShelvesT & { shares: Contribution[]; team_runs: number; team_wickets: number }) | null;
   how_they_play?: (IdentityT & { every: boolean }) | null;
-  discipline?: ({ rows: { player: string; team: string; extras: number; note: string }[]; every: boolean } & Explained) | null;
+  /** `share`: several competitions, so each side's extras are a % of what the average side of the same ones gives away */
+  discipline?: ({ rows: { player: string; team: string; extras: number; place: number; note: string }[]; every: boolean; share?: boolean } & Explained) | null;
   every_team?: NGrid | null;
   bat_first?: (TossT & { table: NGrid | null }) | null; close?: (NGrid & { games: GridT | null }) | null; start?: NGrid | null; targets?: NGrid | null;
   dominance?: NGrid | null; comebacks?: NGrid | null; chases?: NGrid | null; recipe?: NGrid | null;
@@ -915,7 +916,7 @@ export type PickOptT = { v: string; label: string; note?: string };
 /** Compare players (stage 3, server/comparepage.py). */
 export type ComparePage = {
   choices: { section: string; matches: number }[]; ticked?: string[]; section?: string; seasons?: string[]; season?: string;
-  discs?: string[]; disc?: string; none?: string; names?: string[]; players?: string[]; where?: string; one?: boolean; few?: string;
+  discs?: string[]; disc?: string; none?: string; names?: string[]; players?: string[]; /** which of them play for one of your teams */ yours?: boolean[]; where?: string; one?: boolean; few?: string;
   summary?: GridT; combined?: string;
   /** the fight card (31A): a round for each measure; `small`: the plain figure where `values` are against the usual */
   fight?: { rows: { id: string; label: string; values: string[]; small: string[]; won: boolean[]; usual: string; what: string; low: boolean }[]; score: number[]; innings: number[]; teams: string[]; tell: string } & Three;

@@ -26,6 +26,7 @@ from ccstats import stretches as ST
 from ccstats import timeleft as TL
 from ccstats import together as TG
 from ccstats import trouble as TR
+from ccstats import walkin as WK
 from ccstats import wheremap as WM
 from ccstats import worth as WO
 from ccstats import xray as XR
@@ -703,9 +704,10 @@ def trouble(career, ids, section, mine: list[str]) -> dict:
         t["luck"] = [mark(dict(state=p.state, n=p.inns), f"More than luck: {p.player} does better in trouble than coming in then does for everybody.",
                           f"Could be luck: {counted(p.inns, 'innings')} in trouble can't tell this from chance. What to expect of them is in the first column.") for p in x.itertuples()]
         a = d.attrs
-        t["note"] = (f"In trouble: coming in at no. 4 to 8 with the side under {TR.UNDER * 100:.0f}% of the usual score at that wicket "
+        low = "" if several else WK.words(career, secs[0], 3)[0]
+        t["note"] = ("In trouble: coming in at no. 4 to 8 with the score in the lowest quarter of all the scores at that wicket "
                      + (f"in that competition. Everybody together averages {a['share']:.0f}% then of what they do at any other time. " if several else
-                        f"here. Everybody together averages {a['usual']:.1f} coming in then and {a['otherwise']:.1f} at any other time. ")
+                        f"here{f' ({low}, for one)' if low else ''}. Everybody together averages {a['usual']:.1f} coming in then and {a['otherwise']:.1f} at any other time. ")
                      + ("Players here hardly differ in it beyond luck: the ones to have in at 30 for 3 are the ones who score anyway." if a["real_spread"] < 1 else "Players here do differ in it a little, beyond luck.")
                      + " To expect: their own level, what coming in then does to everybody, and as much of their own gap as can be believed"
                      + (", against what everybody at no. 4 to 8 averages in the same competitions (100% is the usual). Otherwise: their average coming in at any other score, in the same mix of competitions." if several else ".")

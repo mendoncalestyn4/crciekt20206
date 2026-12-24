@@ -11,6 +11,8 @@ as "3rd wicket" without names.
 
 from __future__ import annotations
 
+from collections import Counter
+
 import numpy as np
 import pandas as pd
 
@@ -172,6 +174,8 @@ def _stands_in(career, ids=None) -> pd.DataFrame:
     did = bat[bat.did_bat]
     gone = did.how_out.astype(str).str.contains("retired", case=False)
     retired = set(zip(did.match_id[gone].tolist(), did.innings_no[gone].tolist()))
+    end = did[did.how_out == "not out"]
+    left_in = dict.fromkeys(zip(did.match_id.tolist(), did.innings_no.tolist()), 0) | Counter(zip(end.match_id.tolist(), end.innings_no.tolist()))
     orders: dict = {}
     for mid, no, p, x, o in zip(did.match_id.tolist(), did.innings_no.tolist(), did.player.tolist(),
                                 did.runs.tolist(), did.out.tolist()):
@@ -218,9 +222,10 @@ def _stands_in(career, ids=None) -> pd.DataFrame:
             p = pairs[k]
             rows.append((mid, no, team, opp, k + 1, score - bounds[k], bounds[k], score,
                          False, p[0] if p else "", p[1] if p else "", p is not None))
-        if not all_out and len(fall) < 10:
+        start = bounds[-1]
+        # (no stand after a wicket that fell with the last ball: nobody else came in; 24 December: a tenth-wicket stand of 0 by nobody, in 427 innings of the owner's career)
+        if not all_out and len(fall) < 10 and (total > start or left_in.get(key, 2) >= 2):
             p = pairs[len(fall)] if len(pairs) > len(fall) else None
-            start = bounds[-1]
             rows.append((mid, no, team, opp, len(fall) + 1, total - start, start, total,
                          True, p[0] if p else "", p[1] if p else "", p is not None))
     if len(solved) != known:

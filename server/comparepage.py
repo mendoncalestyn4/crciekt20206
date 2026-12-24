@@ -44,7 +44,8 @@ def compare_page(career, q: dict, mine: list[str]) -> dict:
     key = ("compare", tuple(ticked), season, disc, picked, like)
     body = kept(career, key, lambda: _body(career, ticked, season, disc, list(picked), like))
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], ticked=ticked, section="|".join(ticked),
-                seasons=seasons, season=season, discs=list(L.DISCS), disc=disc)
+                seasons=seasons, season=season, discs=list(L.DISCS), disc=disc,
+                yours=[t in set(mine) for t in (body.get("fight") or {}).get("teams", [])])      # (who's drawn in your side's gold)
     return SG.clean({**head, **body})
 
 

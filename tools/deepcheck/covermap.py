@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PARTS = ("ccstats", "server", "desktop")
+CLOCK = time.perf_counter       # (kept by itself: some tests turn time.time forward)
 
 
 class Watch:
@@ -30,9 +31,9 @@ class Watch:
     def _in(self, item, phase):
         import pytest  # noqa: F401
         self.cov.switch_context(f"{item.nodeid}|{phase}")
-        t = time.time()
+        t = CLOCK()
         yield
-        self.took[item.nodeid] += time.time() - t if phase == "run" else 0
+        self.took[item.nodeid] += CLOCK() - t if phase == "run" else 0
         self.cov.switch_context("")
 
     import pytest as _p

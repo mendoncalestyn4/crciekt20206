@@ -98,12 +98,12 @@ export const check = (c: ScoutCheckT): ReactNode => c.none ? undefined : <>
 
 // trouble.py
 export const trouble = (d: Partial<TroubleT>): ReactNode => d.trouble ? gridNote(
-  <>Batters who came in at no. 4 to 8 with the side under 60% of the score that wicket usually falls at here (30 for 3 where 60 is usual), five times or more; the best to have in first.</>, d.trouble,
+  <>Batters who came in at no. 4 to 8 with the score in the lowest quarter of all the scores at that wicket here (the first of the four scoreboards on a player's page), five times or more; the best to have in first.</>, d.trouble,
   <>{d.trouble.note ? <p>{d.trouble.note}</p> : null}{luck(d.trouble)}</>,
   { "To expect": "the average to expect of them coming in then", "In trouble": "their average so far coming in then", Otherwise: "their average coming in at any other score",
     Best: "their highest score coming in then", "Of their usual": "in trouble ÷ otherwise" }) : undefined;
 export const rescues = (d: Partial<TroubleT>): ReactNode => d.rescues ? gridNote(
-  <>The highest scores by somebody who came in at no. 4 to 8 with the side in trouble (under 60% of the usual score at that wicket). Click a player's row for the match.</>, d.rescues, null,
+  <>The highest scores by somebody who came in at no. 4 to 8 with the side in trouble (the lowest quarter of all the scores at that wicket). Click a player's row for the match.</>, d.rescues, null,
   { "Came in at": "the score and the wickets down when they came in", Score: "runs, with balls faced (* not out)" }) : undefined;
 
 // wheremap.py
