@@ -1,7 +1,7 @@
 # The 76 deep checks: where they stand
 
-What each one does is in `design/CHECK_LIST.md`; the owner's yes for all of them: 24 December, about 15:43 IST. **Not begun: they wait for the owner's yes to the list of page times**
-(24 December, about 20:50 IST: "Stop before going to 73 checks ill need to approve the time of pages"). They then go in the order written there.
+What each one does is in `design/CHECK_LIST.md`; the owner's yes for all of them: 24 December, about 15:43 IST. Then they waited for the owner's yes to the list of page times, which came at about 22:55 the same evening
+("do it as fast as u can but do not skip a test or just fix a bug on top top , fix it to the root"), **to be finished by the morning of 30 December**. In the order written there.
 Every find is put right at its cause, with its own test and a check for its whole kind; then the check runs again until it finds nothing. Each check's own page here (`NN.md`) says what was run,
 on what, what it found and what was done about it.
 

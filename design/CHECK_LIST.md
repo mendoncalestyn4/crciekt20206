@@ -3,6 +3,7 @@
 **24 December, about 15:43 IST, the owner: "Add the ones missing do all the checks".** All 73 are to be done, in the order at the end of this list, starting by
 themselves right after the speed update is out. No other word is needed.
 **About 20:50 IST the same evening: "Stop before going to 73 checks ill need to approve the time of pages".** So they wait: first the list of every page's time, then their yes.
+**About 22:55 IST: the yes** ("Okay I approve the changes , please resume the big fixes ... do not skip a test"), and by when: "30th morning I reach so finish it by then".
 
 The owner, 22 December: "instead of 37 checks I wanna do more 60 ish very deep check super stress checks", then "rest the
 checks, all the deep checks you tell me morning, we choose them and the features". So this is only the list.

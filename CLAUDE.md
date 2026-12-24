@@ -115,6 +115,12 @@ Read these at the start of every session. They come from the owner and hold unti
   after the speed update, give them the list of every page's time before and now, and wait. None of the 73 begins until they've said yes to the times.
   (About 22:15 the same evening three more were added, told to them when they asked for any others: 74 every window shape, 75 a whole evening like theirs on Windows, 76 everything they ever asked for: 76 in all.
   Asked to "talk on the 73" while the update is finished: they were told what the groups are, the order, about 4 days, a short note each evening and one update at the end.)
+- **24 December, about 22:55 IST: the go for all 76 checks** (the owner, having seen the list of page times: "Okay I approve the changes , please resume the big fixes and do it as fast as u can but do not skip a
+  test or just fix a bug on top top , fix it to the root and stuff and ensure its all done well thank you", "30th morning I reach so finish it by then"): right after the speed update is out they begin by
+  themselves, in the order of `design/CHECK_LIST.md`, and go on day and night until they're all done; each find put right at its root with its own test and a check for its whole kind; never a check
+  skipped or shortened. **All finished, with the last update out, by the morning of 30 December** (told them: aiming for the night of the 28th, the 29th kept free). A short note each evening
+  (what was checked, found, fixed; when it should be finished). Where it stands: `design/deepcheck/README.md`. To save time (told to them, about 22:16): the ones on made-up careers on GitHub's machines
+  (free, six or more at once; never the owner's save), one visit of every page for all the checks that look at pages, bugs fixed in groups with every test run once for the group.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
