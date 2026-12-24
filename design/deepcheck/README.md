@@ -5,6 +5,8 @@ What each one does is in `design/CHECK_LIST.md`; the owner's yes for all of them
 Every find is put right at its cause, with its own test and a check for its whole kind; then the check runs again until it finds nothing. Each check's own page here (`NN.md`) says what was run,
 on what, what it found and what was done about it.
 
+**The version they began on:** 2026.12.24.258 (the speed update, out at 23:18 IST on 24 December; the checks began the same minute).
+
 **State:** `done` (ran to the end on the version named, nothing left), `running`, `next`, or empty (not begun).
 
 | No. | Check | State | Found and put right |

@@ -1,0 +1,146 @@
+"""harvest.py HOME OUT [--what pages,players,matches,teams,comps] [--teams "England|Titans"] [--most N]: every answer the site gives for a career, asked once and kept, so that the checks which
+look at what pages say (the same number everywhere, sums and rules, odd numbers, sentences, the owner's rules) all read the same visit.
+
+HOME is a careers' folder; the site is opened on it (use a copy: it gets its pages ready there). OUT gets one file a kind, <kind>.jsonl.gz: a line {"url", "status", "ms", "got"} for each address:
+
+  pages    every page and tab for each of --teams (the owner's own when none are named), in every way of picking formats (tools/walk.py's list)
+  players  every player, for everything together, and each of the competitions they've played in when they have at least 5 matches there
+  matches  every match
+  teams    every side in every competition it has played in, every tab
+  comps    every competition, every season, every tab"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import queue
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(os.environ.get("FIXED_REPO") or Path(__file__).resolve().parents[2])
+sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools")]
+
+
+def _a(path: str, **q) -> str:
+    return path + ("?" + "&".join(f"{k}={urllib.parse.quote(str(v), safe='')}" for k, v in q.items()) if q else "")
+
+
+def addresses(career, teams: list[str], what: list[str]) -> dict[str, list[str]]:
+    from server import comppage, teampage
+    import walk
+    m, out = career.matches, {}
+    if "pages" in what:
+        out["pages"] = walk.addresses(career, teams)
+    b = career.batting[["match_id", "player", "team"]].merge(m[["match_id", "section"]], on="match_id")
+    w = career.bowling[["match_id", "player", "team"]].merge(m[["match_id", "section"]], on="match_id")
+    if "players" in what:
+        import pandas as pd
+        both = pd.concat([b, w])
+        n = both.groupby(["player", "section"]).match_id.nunique()
+        out["players"] = [_a("/api/player", name=p) for p in sorted(both.player.unique())] + [_a("/api/player", name=p, section=s, season="") for (p, s), k in n.items() if k >= 5]
+    if "matches" in what:
+        out["matches"] = [f"/api/match/{urllib.parse.quote(str(i), safe='')}" for i in m.match_id]
+    if "teams" in what:
+        rows = {(s, t) for s, h, a in zip(m.section, m.home, m.away) for t in (h, a)}
+        out["teams"] = [_a("/api/team", team=t, section=s, season="", venue="", tab=tab) for s, t in sorted(rows) for tab in teampage.TABS]
+    if "comps" in what:
+        out["comps"] = [_a("/api/competition", event=c["event"], season=s, tab=tab) for c in comppage.choices(career) for s in c["seasons"] for tab in comppage.TABS]
+    return {k: list(dict.fromkeys(v)) for k, v in out.items()}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("home")
+    ap.add_argument("out")
+    ap.add_argument("--what", default="pages,players,matches,teams,comps")
+    ap.add_argument("--teams", default="")
+    ap.add_argument("--most", type=int, default=0)
+    ap.add_argument("--ways", type=int, default=4, help="how many ask at once")
+    ap.add_argument("--now", action="store_true", help="don't wait until every page is ready")
+    a = ap.parse_args()
+    os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    from ccstats.local import CareerStore
+    from server.app import create_app
+    from serverkit import Live
+    app = create_app(CareerStore(Path(a.home)), web=ROOT / "web" / "dist", watch_every=0)
+    live = Live(app)
+    career = app.state.site.career()
+    teams = [t for t in a.teams.split("|") if t] or app.state.site.my_teams(career)
+    lists = addresses(career, teams, a.what.split(","))
+    print({k: len(v) for k, v in lists.items()}, "teams", len(teams), flush=True)
+
+    def ask(u: str) -> tuple[int, bytes, float]:
+        t0 = time.time()
+        while True:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{live.port}{u}", timeout=900) as r:
+                    raw = r.read()
+                if b'"working"' in raw[:4000] and json.loads(raw).get("working") and time.time() - t0 < 600:
+                    time.sleep(0.25)
+                    continue
+                return 200, raw, time.time() - t0
+            except urllib.error.HTTPError as e:
+                if e.code == 503 and time.time() - t0 < 600:
+                    time.sleep(0.5)
+                    continue
+                return e.code, json.dumps(e.read().decode("utf-8", "replace")[:3000]).encode(), time.time() - t0
+    t0 = time.time()
+    while not a.now:
+        x = json.loads(ask("/api/warmup?detail=1")[1])
+        if x.get("ready") is not None and not x["busy"] and not x["background"]:
+            print(f"ready after {time.time() - t0:.0f} s; failed: {x.get('failed')}", flush=True)
+            break
+        time.sleep(1)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for kind, urls in lists.items():
+        urls = urls[: a.most] if a.most else urls
+        todo, done, t0, bad, slow = queue.Queue(), queue.Queue(maxsize=200), time.time(), 0, []
+        [todo.put(u) for u in urls]
+
+        def work():
+            while True:
+                try:
+                    u = todo.get_nowait()
+                except queue.Empty:
+                    done.put(None)
+                    return
+                done.put((u, *ask(u)))
+        for _ in range(a.ways):
+            threading.Thread(target=work, daemon=True).start()
+        left = a.ways
+        with gzip.open(out / f"{kind}.jsonl.gz", "wb", compresslevel=3) as g:
+            while left:
+                x = done.get()
+                if x is None:
+                    left -= 1
+                    continue
+                u, code, raw, took = x
+                bad += code != 200
+                if code != 200:
+                    print(code, u, raw[:200], flush=True)
+                slow.append((took, u))
+                g.write(b'{"url": ' + json.dumps(u).encode() + b', "status": %d, "ms": %d, "got": ' % (code, took * 1000) + raw + b"}\n")
+        slow.sort(reverse=True)
+        print(f"{kind}: {len(urls)} asked in {time.time() - t0:.0f} s, {bad} not answered; the slowest {[(round(t, 1), u) for t, u in slow[:3]]}", flush=True)
+    live.stop()
+
+
+def read(folder, *kinds):
+    """Every kept answer of these kinds: (address, status, answer)."""
+    for k in kinds:
+        with gzip.open(Path(folder) / f"{k}.jsonl.gz", "rt", encoding="utf-8") as g:
+            for line in g:
+                x = json.loads(line)
+                yield x["url"], x["status"], x["got"]
+
+
+if __name__ == "__main__":
+    main()

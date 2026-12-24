@@ -9,7 +9,9 @@
    "The menu on the left fills the window from top to bottom, whatever the window's shape. On a PC set to 125% or 150% its last entries were cut off, and in a tall window it stopped three quarters of the way down.",
    "Put right in the numbers: Hall of fame → Firsts went by the wrong order, so a first could be a later one (the first ODI total of 300, for one). A past season's match impact on a player's page could be a point off. The logo beside a player's name could be another side's after two names were joined on Data check. A player's impact could be ranked one place too low. Rankings, and Analytics → Is the form real?, went on marking the players of a team you had left until the next match. On a competition with only one season, Record books and Hall of fame could say \"every season\" for that season, or the other way round.",
    "Put right elsewhere: a match that came in during the few seconds a change on Data check takes could be lost; a tournament host you had just picked could go back to the one before; after scorecards were added by hand, or a backup was put back, the pages weren't got ready; the \"Getting ready\" bar could stay away for half a minute after a match; a slow page could now and then come without its last line until you opened it again."
-  ]
+  ],
+  "version": "2026.12.24.258",
+  "date": "24 Dec 2026"
  },
  {
   "notes": [
