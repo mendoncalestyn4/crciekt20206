@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "What to run, from the repository's folder ({part} and {parts} are filled in; what it writes to out/ is kept)"
+        description: "What to run, from the repository's folder ({part} and {parts} are filled in; what it writes to out/ comes back in the log)"
         type: string
         required: true
       parts:
@@ -75,11 +75,16 @@ jobs:
           c="${COMMAND//\{part\}/$PART}"; c="${c//\{parts\}/$PARTS}"
           echo "$c"
           bash -c "$c"
-      - name: Keep what it wrote
+      - name: What it wrote (in the log, packed, to be read from there)
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: part-${{ matrix.part }}
-          path: out
-          if-no-files-found: ignore
-          retention-days: 7
+        shell: python
+        run: |
+          import base64, io, os, tarfile
+          b = io.BytesIO()
+          with tarfile.open(fileobj=b, mode="w:xz") as t:
+              t.add("out", arcname=".")
+          text = base64.b64encode(b.getvalue()).decode()
+          print(len(text), "letters")
+          if len(text) < 40_000_000:
+              for i in range(0, len(text), 8000):
+                  print("OUT:" + text[i: i + 8000])

@@ -4,6 +4,7 @@ from the tables of two made-up seasons."""
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 import pandas as pd
@@ -89,6 +90,14 @@ def test_the_ground_and_the_ways_out(two):
             if d.runs.sum():
                 assert sum(g["whole"].values()) == 100 and sum(g["share"].values()) == pytest.approx(100) and sum(g["usual"].values()) == pytest.approx(100)
                 assert g["share"]["four"] == pytest.approx(d.fours.sum() * 400 / d.runs.sum())
+                # (the shares in its sentences are the ones on the ground: 46.502% was 46% on it and 47% in the line under it; 24 December)
+                part = {"fours": "four", "sixes": "six", "running": "run"}[g["best"].split(":")[0]]
+                assert g["best"].endswith(f"({g['whole'][part]}%)")
+                own = re.match(r"(?:More|Less) (in fours|in sixes|run) than usual: (\d+)% of their runs", g["tell"])
+                if own:
+                    assert int(own[2]) == g["whole"][{"in fours": "four", "in sixes": "six", "run": "run"}[own[1]]]
+                else:
+                    assert re.findall(r"(\d+)%", g["tell"]) == [str(g["whole"][k]) for k in ("four", "six", "run")]
             w = PLK.ways(two, secs, p, None)
             if w is None:
                 assert not d.out.any()

@@ -153,6 +153,16 @@ def test_every_stand_of_the_real_cards_is_named_and_agrees(career):
     assert sum(x.startswith("≈") for x in said) >= 0.1 * len(said)
 
 
+def test_a_pair_is_only_certain_when_every_order_agrees():
+    """As many orders as an innings can have are all looked at, however little everybody made (24 December: the first 400 of them were)."""
+    card = [(f"b{i}", 0, 1, True) for i in range(10)] + [("b10", 0, 1, False)]
+    assert len(W.orders([(0, c[3]) for c in card], [0] * 10, 0)) == 512 <= P.MAX_SOLUTIONS
+    got = P._solve([(c[0], c[1], c[3]) for c in card], [0] * 10, 0)
+    assert got == [("b0", "b1")] + [None] * 10
+    said = W.guess(card, [0] * 10, 0)
+    assert [len(g["sure"]) == 2 for g in said[:10]] == [True] + [False] * 9
+
+
 def test_every_list_that_names_a_stand_works_on_every_competition(career):
     """Each place a stand is named (Records, a team's biggest stands, the first hundred stands, the new-record lines, a
     match's own page) hands over all the naming needs: found on 22 December, the record stands had lost the innings."""

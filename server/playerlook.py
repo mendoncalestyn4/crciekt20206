@@ -67,17 +67,16 @@ def ground(career, secs, player: str, ids) -> dict:
         return dict(out, empty=True, for_="How they score: a boundary hitter, or someone who works the ones and twos.")
     w4, w6, wr = hundred([got["four"], got["six"], got["run"]])
     out.update(share=dict(four=got["four"], six=got["six"], run=got["run"]), whole=dict(four=w4, six=w6, run=wr), usual=got["usual"])
-    part = max((("fours", out["fours"]), ("sixes", out["sixes"]), ("running", out["running"])), key=lambda x: x[1])
-    tot = out["fours"] + out["sixes"] + out["running"]
+    part = max((("fours", out["fours"], w4), ("sixes", out["sixes"], w6), ("running", out["running"], wr)), key=lambda x: x[1])
     u = got["usual"]
     gap = {} if u is None else {"in fours": got["four"] - u["four"], "in sixes": got["six"] - u["six"], "run": got["run"] - u["run"]}
     big = sorted((k for k in gap if abs(gap[k]) >= 3), key=lambda k: -abs(gap[k]))
     tell = "" if u is None else (f"About the usual mix: {w4}% in fours, {w6}% in sixes and {wr}% run." if not big else
-                                 f"{'More' if gap[big[0]] > 0 else 'Less'} {big[0]} than usual: {got[{'in fours': 'four', 'in sixes': 'six', 'run': 'run'}[big[0]]]:.0f}% of their runs, against "
+                                 f"{'More' if gap[big[0]] > 0 else 'Less'} {big[0]} than usual: { {'in fours': w4, 'in sixes': w6, 'run': wr}[big[0]]}% of their runs, against "
                                  f"{u[{'in fours': 'four', 'in sixes': 'six', 'run': 'run'}[big[0]]]:.0f}%.")
     return dict(out, tell=tell, is_="The ground is all of their runs: the middle is what they ran, the outfield fours and beyond the rope sixes, each part as big as "
                 f"its share. Beside it, {USUAL}.",
-                best_label="Most runs from", best=f"{part[0]}: {part[1]:,} ({part[1] / tot * 100:.0f}%)",
+                best_label="Most runs from", best=f"{part[0]}: {part[1]:,} ({part[2]}%)",
                 for_="How they score: a boundary hitter, or someone who works the ones and twos.")
 
 

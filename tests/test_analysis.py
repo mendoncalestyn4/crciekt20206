@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,15 @@ def test_splits_add_up(career):
         assert s.runs.sum() == 254 and s.innings.sum() == 5
     c = A.consistency(inns, "multi")
     assert c["bar"] == 50 and round(c["past_bar_pct"]) == 40  # a decent Test score is 50: 119 and 96 of 3,119,28,96,8
+
+
+def test_a_golden_duck_is_out_first_ball(career):
+    """Run out without facing a ball isn't one (24 December: it was counted as one, 67 times in the owner's career)."""
+    ids = Scope(sections=["Tests"]).match_ids(career.matches)
+    one = A.batting_innings(career, ids, "J Bethell").iloc[:1]
+    row = lambda runs, balls, out: one.assign(runs=runs, balls=balls, out=out)      # noqa: E731
+    inns = pd.concat([row(0, 1, True), row(0, 0, True), row(0, 1, False), row(1, 1, True), row(0, 2, True), row(0, 1, True)], ignore_index=True)
+    assert A.consistency(inns, "multi")["golden_ducks"] == 2
 
 
 def test_player_record_tables(career):

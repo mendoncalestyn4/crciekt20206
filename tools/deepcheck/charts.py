@@ -554,6 +554,7 @@ def crest(look, got):
 
 # ------------------------------------------------------------------ the run
 def main() -> None:
+    import charts_players  # noqa: F401
     home, folder, only = sys.argv[1], sys.argv[2], sys.argv[3:]
     t0 = time.time()
     t = read_truth(home)
@@ -591,4 +592,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    sys.modules["charts"] = sys.modules["__main__"]         # (the other files of checks put theirs in the same list)
     main()

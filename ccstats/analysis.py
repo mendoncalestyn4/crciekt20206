@@ -241,7 +241,7 @@ def consistency(inns: pd.DataFrame, fmt_kind: str) -> dict:
         "bar": bar,
         "past_bar_pct": float((inns.runs >= bar).mean() * 100),
         "single_figures_pct": float(((inns.runs < 10) & inns.out).mean() * 100),
-        "golden_ducks": int(((inns.runs == 0) & (inns.balls <= 1) & inns.out).sum()),
+        "golden_ducks": int(((inns.runs == 0) & (inns.balls == 1) & inns.out).sum()),      # (out first ball: run out without facing one isn't it)
         "conversion_pct": float(hundreds / (fifties + hundreds) * 100) if fifties + hundreds else np.nan,
     }
 
