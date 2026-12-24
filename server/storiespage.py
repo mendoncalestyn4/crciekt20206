@@ -461,7 +461,8 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
             out["one_none"] = f"No {other}s met {one} yet in {where}."
         else:
             top = t_.head(12)
-            k = [R9.duel_mark(career, tuple(ids), batter or r.name, bowler or r.name, whole, [batter] if batter else list(top.name)) for r in top.itertuples()]
+            these, batters = tuple(ids), [batter] if batter else list(top.name)
+            k = [R9.duel_mark(career, these, batter or r.name, bowler or r.name, whole, batters) for r in top.itertuples()]
             out["one"] = table([other.capitalize(), "Innings met", "Got out" if batter else "Got them out", "Usual", "Batter's runs in those innings"],
                                [[r.name, int(r.innings), int(r.dismissals), f"{x['expected']:.1f}", int(r.runs)] for r, x in zip(top.itertuples(), k)], num=[1, 2, 3, 4])
             out["one"]["luck"] = [dict(state=x["state"], tip=x["tip"]) for x in k]        # round 9: more than luck, or not

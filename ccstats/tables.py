@@ -241,7 +241,8 @@ def knockouts(career, ids) -> pd.DataFrame:
     # one that went through (the game sent it on, by its league position); the final has no later round, so stays
     for i in m.index[m.through == ""]:
         later = m[(m["round"] > m.at[i, "round"]) | ((m["round"] == m.at[i, "round"]) & (m.date > m.at[i, "date"]))]
-        on = [t for t in (m.at[i, "home"], m.at[i, "away"]) if t in set(later.home) | set(later.away)]
+        still = set(later.home) | set(later.away)
+        on = [t for t in (m.at[i, "home"], m.at[i, "away"]) if t in still]
         if len(on) == 1 and m.at[i, "stage"] != "Qualifier 1":   # (Qualifier 1's loser plays on too: never told this way)
             m.at[i, "through"] = on[0]
     return m

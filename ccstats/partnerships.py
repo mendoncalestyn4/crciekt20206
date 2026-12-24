@@ -20,86 +20,96 @@ STAND_COLUMNS = ["match_id", "innings_no", "team", "opposition", "wicket", "runs
 MAX_SOLUTIONS = 400  # stop looking after this many orders that fit (the stand then stays unnamed if they disagree)
 
 
-def _fits(runs: list[int], spans: list[tuple[int, int]], stand_runs: list[int]) -> bool:
-    """Can every batter's runs be shared out over the stands they batted in?
-    Each stand holds at most its own runs.  Batters are at the crease for a run of
-    consecutive stands, so filling each stand from the batter who leaves soonest is
-    enough to decide it.  (Only the batters at the crease for a stand are looked at: those whose span has begun and
-    not yet ended, kept as the stands go by.)"""
-    left = list(runs)
-    starts: dict = {}
-    for i, (a, _) in enumerate(spans):
-        starts.setdefault(a, []).append(i)
-    active: list = []
-    for k, cap in enumerate(stand_runs):
-        active = [i for i in active if spans[i][1] >= k] + [i for i in starts.get(k, ()) if spans[i][1] >= k]
-        here = sorted((spans[i][1], i) for i in active if left[i] > 0)
-        for _, i in here:
-            take = min(cap, left[i])
-            left[i] -= take
-            cap -= take
-            if cap == 0:
-                break
-        for i in active:
-            if spans[i][1] == k and left[i] > 0:
-                return False
-    return all(v == 0 for v in left)
+def every_order(runs: list[int], outs: list[bool], fall: list[int], total: int, most: int, tell) -> None:
+    """Every order of dismissals that fits a scorecard, at most `most` of them: `tell(gone, pairs, last)` is called with each: who was out at each
+    wicket (0 = the first opener), the two in for each stand that was broken, and the two together at the end (None when one was left, or nobody). The
+    lists it is given are used again for the next one.
+    An order fits when every batter's runs can be shared out over the stands they were in for, which they can when no run of stands holds fewer runs than those who
+    came and went within it made; so one is given up as soon as the runs of those already out don't fit (24 December: four times as fast as looking once every
+    wicket was placed)."""
+    n, wkts = len(runs), len(fall)
+    if n < 2:
+        return
+    # upto[k]: the runs of the first k stands; stands s to e hold upto[e + 1] - upto[s] between them
+    upto, last = [0], 0
+    for score in [*fall, total]:
+        upto.append(upto[-1] + max(0, score - last))
+        last = score
+    # still[i]: whether anybody from the i-th batter on was out (one who's out has to have come in)
+    still = [False] * (n + 1)
+    for i in range(n - 1, -1, -1):
+        still[i] = still[i + 1] or outs[i]
+    enter = [0] * n
+    # need[s]: the runs of those who came in at stand s or later and have gone: they were all made in the stands from s on
+    need = [0] * (wkts + 2)
+    gone, pairs = [0] * wkts, [(0, 0)] * wkts
+    found = 0
+
+    def leaves(i: int, k: int) -> bool:
+        """The i-th batter gone at the end of stand k: their runs added to `need`; whether everybody's still fit."""
+        r, end, ok = runs[i], upto[k + 1], True
+        for s in range(enter[i] + 1):
+            need[s] += r
+            if need[s] > end - upto[s]:
+                ok = False
+        return ok
+
+    def back(i: int) -> None:
+        r = runs[i]
+        for s in range(enter[i] + 1):
+            need[s] -= r
+
+    def go(k: int, a: int, b: int, nxt: int) -> None:
+        """Stand k with batters a and b in (b is -1 when nobody was left to come in); nxt is the next one in."""
+        nonlocal found
+        if k == wkts:           # every wicket placed: whoever is in must be not out, and nobody who never came in can be out
+            if outs[a] or (b >= 0 and outs[b]) or still[nxt]:
+                return
+            ok = leaves(a, k)
+            if b >= 0:
+                ok = leaves(b, k) and ok
+                back(b)
+            back(a)
+            if ok:
+                found += 1
+                tell(gone, pairs, None if b < 0 else (a, b) if a < b else (b, a))
+            return
+        if b < 0:
+            return
+        pairs[k] = (a, b) if a < b else (b, a)
+        for x, other in ((a, b), (b, a)):
+            if outs[x]:
+                if leaves(x, k):
+                    gone[k] = x
+                    if nxt < n:
+                        enter[nxt] = k + 1
+                        go(k + 1, other, nxt, nxt + 1)
+                    else:
+                        go(k + 1, other, -1, nxt)
+                back(x)
+                if found >= most:
+                    return
+
+    go(0, 0, 1, 2)
 
 
 def _solve(order: list[tuple[str, int, bool]], fall: list[int], total: int) -> list[tuple[str, str] | None]:
     """For each stand (one per wicket that fell, plus the unbroken one at the end if
     two batters were still in), the two batters if every fitting order agrees."""
-    n = len(order)
-    wkts = len(fall)
-    bounds = [0] + fall + [total]
-    stand_runs = [max(0, bounds[k + 1] - bounds[k]) for k in range(wkts + 1)]
-    names = [o[0] for o in order]
-    runs = [o[1] for o in order]
-    outs = [o[2] for o in order]
-    pairs_seen: list[set] = [set() for _ in range(wkts + 1)]
-    found = 0
+    wkts, names = len(fall), [o[0] for o in order]
+    seen: list[set] = [set() for _ in range(wkts + 1)]
 
-    def go(k: int, crease: list[int], nxt: int, enter: list[int], leave: list[int], pairs: list):
-        nonlocal found
-        if found >= MAX_SOLUTIONS:
-            return
-        if k == wkts:  # all wickets placed: whoever is left must be not out
-            if any(outs[i] for i in crease):
-                return
-            if any(outs[i] for i in range(nxt, n)):  # someone out who never came in
-                return
-            spans = [(enter[i], leave[i] if leave[i] >= 0 else wkts) for i in range(nxt)]
-            if not _fits(runs[:nxt], spans, stand_runs):
-                return
-            found += 1
-            for j, p in enumerate(pairs):
-                pairs_seen[j].add(p)
-            if len(crease) == 2:
-                pairs_seen[wkts].add(tuple(sorted(names[i] for i in crease)))
-            return
-        if len(crease) < 2:
-            return
-        here = tuple(sorted(names[i] for i in crease))
-        for x in crease:
-            if not outs[x] or runs[x] > fall[k] - bounds[enter[x]]:
-                continue
-            rest = [i for i in crease if i != x]
-            leave2 = list(leave)
-            leave2[x] = k
-            enter2 = list(enter)
-            nxt2 = nxt
-            if nxt < n:
-                rest.append(nxt)
-                enter2[nxt] = k + 1
-                nxt2 = nxt + 1
-            go(k + 1, rest, nxt2, enter2, leave2, pairs + [here])
-
-    if n < 2:
-        return [None] * (wkts + 1)
-    enter = [0] * n
-    leave = [-1] * n
-    go(0, [0, 1], 2, enter, leave, [])
-    return [next(iter(s)) if len(s) == 1 else None for s in pairs_seen]
+    def tell(_gone, pairs, last) -> None:
+        for k in range(wkts):
+            seen[k].add(pairs[k])
+        if last:
+            seen[wkts].add(last)
+    every_order([o[1] for o in order], [o[2] for o in order], fall, total, MAX_SOLUTIONS, tell)
+    out: list = []
+    for both in seen:
+        said = {tuple(sorted((names[a], names[b]))) for a, b in both}
+        out.append(next(iter(said)) if len(said) == 1 else None)
+    return out
 
 
 def _solve_batch(jobs: list) -> list:

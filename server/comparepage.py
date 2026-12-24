@@ -16,7 +16,7 @@ from ccstats.stats import Scope
 from . import comparelook as CLK
 from . import styleguide as SG
 from .cache import kept
-from .teampage import choices, fmt, secs_of
+from .teampage import asked_of, choices, fmt
 
 BAT_FIELDS = [("Inns", "innings", 0), ("Runs", "runs", 0), ("Avg", "average", 2), ("SR", "strike_rate", 1),
               ("HS", "high_score_text", None), ("100", "hundreds", 0), ("50", "fifties", 0), ("0", "ducks", 0),
@@ -35,7 +35,7 @@ def compare_page(career, q: dict, mine: list[str]) -> dict:
     if not ch:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES))
     every = [c["section"] for c in ch]
-    ticked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
+    ticked = asked_of(q.get("section", ""), every) or [every[0]]
     seasons = sorted({s for c in ch if c["section"] in set(ticked) for s in c["seasons"]}, reverse=True)
     season = str(q.get("season", ""))
     season = season if season in seasons else ""

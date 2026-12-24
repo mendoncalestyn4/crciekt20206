@@ -8,6 +8,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
+
 MIN = 5            # innings (or spells) before a tag is given
 MIN_WKTS = 10      # wickets before a wicket tag is given
 FINISHER = 5       # chases seen home (stats.finished_chase) for the Finisher tag
@@ -18,7 +20,7 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
     (ccstats/whatfor.py): a bowler ("bowl") gets bowling tags only, a batter ("bat") batting ones."""
     ids = set(ids)
     out: list[dict] = []
-    b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == player) & career.batting.did_bat]
+    b = of_player(career, "batting", player, ids, only="did_bat")
     if len(b) >= MIN and job != "bowl":
         n = len(b)
         good = 25 if kind == "multi" else 20

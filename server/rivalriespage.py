@@ -8,7 +8,7 @@ from ccstats.stats import counted, Scope
 
 from . import styleguide as SG
 from .cache import kept
-from .teampage import choices, fmt, named, seasons_said, secs_of, table, ticked_seasons
+from .teampage import asked_of, choices, fmt, named, seasons_said, table, ticked_seasons
 from ccstats.stats import num
 
 
@@ -19,7 +19,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
         return SG.clean(dict(choices=[], section="", pairs=[], pick="",
                              none=SG.NO_MATCHES))
     # the competitions ticked, in the agreed order (several are counted together: your answer of 17 November)
-    ticked = [c["section"] for c in ch if c["section"] in set(secs_of(q.get("section", "")))] or [ch[0]["section"]]
+    ticked = asked_of(q.get("section", ""), [c["section"] for c in ch]) or [ch[0]["section"]]
     section = "|".join(ticked)
     # any seasons (22 December: every leader list): none ticked is all of them
     seasons = sorted(map(str, m[m.section.isin(ticked)].season.unique()), reverse=True)

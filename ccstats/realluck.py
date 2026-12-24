@@ -145,21 +145,21 @@ def duels(career, ids, batters=None, like: dict | None = None) -> dict:
     expected)}, spread (how much pairs really differ, 0 = not at all), pairs}. Expected: in every innings both were in, the
     bowler's balls at how often they take a wicket in that competition, and how easily the batter gets out to bowlers
     counts too. `batters`: only these (quicker); `like`: the duels of a whole competition, to take the spread from."""
-    from .keep import on_career
-    key = ("duels", tuple(sorted(map(str, ids))), tuple(sorted(batters)) if batters is not None else None)
+    from .keep import ids_key, on_career
+    key = ("duels", ids_key(ids), tuple(sorted(batters)) if batters is not None else None)
     d = on_career(career, key, lambda: _duels(career, ids, batters))
     return d if like is None else dict(d, spread=like["spread"])
 
 
-def _duels(career, ids, batters=None) -> dict:
+def _due(career, ids) -> tuple[pd.DataFrame, pd.DataFrame, dict] | None:
+    """(every innings batted in these matches, every spell with how many of them a usual batter's wicket would be, {(match, innings): its number in both}): what
+    doesn't depend on whose duels are asked for."""
     ids = set(ids)
     sec = career.matches.set_index("match_id").section
-    b = every = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat][["match_id", "innings_no", "player", "bowler", "out", "position"]]
-    if batters is not None:
-        b = b[b.player.isin(set(batters))]
+    every = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat][["match_id", "innings_no", "player", "bowler", "out", "position"]]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)][["match_id", "innings_no", "player", "balls", "wickets"]]
-    if b.empty or w.empty:
-        return dict(rows={}, spread=0.0, pairs=0)
+    if every.empty or w.empty:
+        return None
     w = w.assign(sec=w.match_id.map(sec))
     whole = w.groupby("sec")[["wickets", "balls"]].sum()
     lg = whole.wickets / whole.balls
@@ -167,8 +167,6 @@ def _duels(career, ids, batters=None) -> dict:
     tot["rate"] = (tot.k + 600 * tot.sec.map(lg)) / (tot.n + 600)                 # wickets a ball there, settled
     w = w.merge(tot[["sec", "player", "rate"]], on=["sec", "player"])
     w["e"] = w.balls * w.rate
-    j = b.merge(w.rename(columns={"player": "bw"})[["match_id", "innings_no", "bw", "e"]], on=["match_id", "innings_no"])
-    j["hit"] = (j.bowler == j.bw) & j.out.astype(bool)
     # A bowler's wickets that day are shared by everybody who batted: how many of them the usual batter's wicket is (about one
     # in nine), from every batter here, then how easily this one gets out to bowlers, settled by five times out at the usual.
     # (23 December: settled towards the whole of the bowler's day instead, a batter with ten innings was expected to be out
@@ -176,7 +174,25 @@ def _duels(career, ids, batters=None) -> dict:
     at = ["match_id", "innings_no"]
     due = float((w.groupby(at).e.sum() * every.groupby(at).size()).sum())
     share = len(every[every.out.astype(bool)].merge(w[[*at, "player"]].rename(columns={"player": "bowler"}), on=[*at, "bowler"])) / due if due else 0.0
-    j["e"] *= share
+    which: dict = {}
+    number = lambda d: [which.setdefault(k, len(which)) for k in zip(d.match_id.tolist(), d.innings_no.tolist())]   # noqa: E731
+    w = pd.DataFrame(dict(at=number(w), bw=w.player.to_numpy(), e=w.e.to_numpy(float) * share))
+    return every.assign(at=number(every)), w, which
+
+
+def _duels(career, ids, batters=None) -> dict:
+    from .keep import ids_key, on_career
+    base = on_career(career, ("duels_due", ids_key(ids)), lambda: _due(career, ids))
+    if base is None:
+        return dict(rows={}, spread=0.0, pairs=0)
+    b, w, _ = base
+    if batters is not None:
+        b = b[b.player.isin(set(batters))]
+        if b.empty:
+            return dict(rows={}, spread=0.0, pairs=0)
+        w = w[w["at"].isin(set(b["at"].tolist()))]
+    j = b[["at", "player", "bowler", "out"]].merge(w, on="at")
+    j["hit"] = (j.bowler == j.bw) & j.out.astype(bool)
     per = j.groupby("player").agg(h=("hit", "sum"), e=("e", "sum"))
     j["e"] *= j.player.map((per.h + 5) / (per.e + 5))
     g = j.groupby(["player", "bw"]).agg(met=("hit", "size"), h=("hit", "sum"), e=("e", "sum"))

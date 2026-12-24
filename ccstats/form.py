@@ -13,6 +13,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import each
+
 LAST = 5
 EARLIER = 4           # earlier innings in a competition before the recent ones there can be set beside them
 SPREAD = 20           # innings of the usual spread added to a player's own (a short record's own is mostly luck)
@@ -29,26 +31,31 @@ def usual_spread(d: pd.DataFrame, power: float) -> dict[str, float]:
     return {sec: float((g["var"] * (g["size"] - 1)).sum() / ((g["mean"] ** power) * (g["size"] - 1)).sum()) for sec, g in reg.groupby("section")}
 
 
-def against_own(g: pd.DataFrame, last: int, least: int, spread: dict[str, float], power: float) -> dict | None:
+def against_own(sections, y, last: int, least: int, spread, power: float) -> dict | None:
     """One player's last `last` innings against their own earlier ones: {z (how far from their usual, in the size of luck), recent, due, innings}, or None
-    with under `least` innings. `g`: their innings, oldest first: section, y. A competition with too few earlier ones is left out."""
-    while len(g) >= max(least, last + 1):
-        recent, before = g.tail(last), g.iloc[:-last]
-        own = before.groupby("section").y.agg(["size", "mean", "var"])
-        left = set(recent.section) - set(own.index[own["size"] >= EARLIER])
-        if not left:
+    with under `least` innings. `sections` and `y`: the competition and the figure of each innings, oldest first; `spread`: usual_spread's, by the same
+    competitions. A competition with too few earlier ones is left out."""
+    while len(y) >= max(least, last + 1):
+        now, was = sections[-last:], sections[:-last]
+        here = np.unique(now)
+        few = [s for s in here if np.count_nonzero(was == s) < EARLIER]
+        if not few:
             break
-        g = g[~g.section.isin(left)]
+        on = ~np.isin(sections, few)
+        sections, y = sections[on], y[on]
     else:
         return None
     due = about = 0.0
-    for sec, r in recent.groupby("section"):
-        n, mean, var = own.loc[sec]
-        v = ((n - 1) * var + SPREAD * spread.get(sec, 1.0) * g.y[g.section == sec].mean() ** power) / (n - 1 + SPREAD)
-        due, about = due + len(r) * mean, about + len(r) * v + len(r) ** 2 * v / n
+    before = y[:-last]
+    for s in here:
+        own, k = before[was == s], int(np.count_nonzero(now == s))
+        n = len(own)
+        v = ((n - 1) * own.var(ddof=1) + SPREAD * spread.get(s, 1.0) * y[sections == s].mean() ** power) / (n - 1 + SPREAD)
+        due, about = due + k * own.mean(), about + k * v + k ** 2 * v / n
     if not about > 0:
         return None
-    return dict(z=float((recent.y.sum() - due) / np.sqrt(about)), recent=float(recent.y.mean()), due=due / last, innings=len(g))
+    recent = y[-last:]
+    return dict(z=float((recent.sum() - due) / np.sqrt(about)), recent=float(recent.mean()), due=due / last, innings=len(y))
 
 
 def arrow(z: float | None) -> str:
@@ -69,9 +76,9 @@ def table(career, ids, side: str, players=None, last: dict | int = LAST) -> dict
     if players is not None:
         d = d[d.player.isin(set(players))]
     out = {}
-    for p, g in d.groupby("player"):
+    for p, sections, y in each(d, "player", "section", "y"):
         n = last.get(p, LAST) if isinstance(last, dict) else last
-        got = against_own(g, min(n, LAST), min(n, LAST) + EARLIER, spread, power) if n >= 2 else None
+        got = against_own(sections, y, min(n, LAST), min(n, LAST) + EARLIER, spread, power) if n >= 2 else None
         if got is not None:
-            out[p] = got["z"]
+            out[p] = round(got["z"], 9)      # (two players level with each other stay level, whatever the last digit of the sum: then their names decide)
     return out

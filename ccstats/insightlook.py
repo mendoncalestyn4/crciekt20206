@@ -81,7 +81,7 @@ def home_boards(career, sections: list[str]) -> list[dict]:
     home = inn.match_id.map(m.set_index("match_id").home) == inn.team
     sec = inn.match_id.map(m.set_index("match_id").section)
     out = []
-    for s in [x for x in sections if x in set(m.section)]:
+    for s in [x for here in (set(m.section),) for x in sections if x in here]:
         g, mine, theirs = m[m.section == s], inn[home & (sec == s)], inn[~home & (sec == s)]
         w, a = int((g.winner == g.home).sum()), int((g.winner == g.away).sum())
         n = w + a

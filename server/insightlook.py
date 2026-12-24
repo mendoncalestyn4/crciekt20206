@@ -111,7 +111,8 @@ def home_sides(career, ticked: list[str], mine: list[str], where: str) -> dict |
     rows = [dict(team=r.team, home=float(r.home), away=float(r.away), gap=float(r.gap), says=_gap(r), tone="" if _gap(r).startswith("no") else "home" if r.gap > 0 else "away", sure=bool(r.sure), mine=r.team in set(mine),
                  hr=[int(r.hw), int(r.hd), int(r.hl)], ar=[int(r.aw), int(r.ad), int(r.al)]) for r in d.itertuples()]
     a, z, sure = d.iloc[0], d.iloc[-1], int(d.sure.sum())
-    own = next((r for t in mine for r in d.itertuples() if r.team == t), None)
+    sides = {r.team: r for r in d.iloc[::-1].itertuples()}
+    own = next((sides[t] for t in mine if t in sides), None)
     tell = (f"{a.team} are the ones to fear at home: they win {a.home:.0f}% there and {a.away:.0f}% away." if a.gap >= 1 else "Nobody does better at home than away.") + (
         f" {own.team} win {own.home:.0f}% at home and {own.away:.0f}% away." if own is not None and own.team != a.team else "") + (
         f" Only {sure} of the {len(d)} gaps {'is' if sure == 1 else 'are'} more than luck would make." if 0 < sure < len(d) else " None of the gaps is more than luck would make of so few games." if not sure else "")
@@ -369,7 +370,8 @@ def leans_on(career, ids, ticked: list[str], season: str, mine: list[str], where
         f"For each side in {where}, the batter who makes the biggest share of its runs in the innings they bat in, {when}{', of those still playing' if now else ''} ({IL.LEANS_LEAST}+ innings). Under it: what the side makes "
         + (f"{'as a share of its usual total, ' if several else ''}when that player {fires if fires != 'fires' else 'comes off'}, and when they're {fails}."), f"{a['player']}, {a['share']:.0f}% of {poss(a['team'])} runs (an even share between eleven is 9%)",
         "Which wicket is worth the most against each side, and which sides lean on one batter.", best_label="Carries the most"))
-    side = next((t for t in mine if t in set(d.team)), None)
+    sides = set(d.team)
+    side = next((t for t in mine if t in sides), None)
     if side:
         cols = []
         for s, own_ids in parts:

@@ -15,6 +15,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from . import names as NM
 from .competitions import KNOWN
 from .stats import FORMAT_GAME, counted, ordinal, poss
@@ -773,7 +774,8 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
             out_rows.append(played(row, mid, team, r["opponent"]) if mid else to_come(row))
         if (team, series) in extra:
             more, length = extra[(team, series)]
-            base = {k: g.sort_values("no").iloc[-1][k] for k in COLUMNS}
+            latest = g.sort_values("no").iloc[-1]
+            base = {k: latest[k] for k in COLUMNS}
             last_no = int(g.no.max() or len(g))
             for k in range(1, max(len(more), length - len(g)) + 1):
                 row = dict(base, id=f"{base['id']}+{k}", no=last_no + k, date="", kind="match", auto=True)
@@ -1346,7 +1348,7 @@ def _player_goal(career, tracked, goal: dict) -> dict:
 def _side_of(career, player: str, fmt: str) -> str:
     """The side a player last played this format for."""
     m = career.matches
-    d = career.batting[(career.batting.player == player) & career.batting.match_id.isin(m[m.format == fmt].match_id)]
+    d = of_player(career, "batting", player, m[m.format == fmt].match_id)
     if d.empty:
         return ""
     day = m.set_index("match_id").date

@@ -121,7 +121,13 @@ def _halves(career) -> dict:
 
 
 def tag(career, ids):
-    """(innings, bowling matches) in these matches, each row tagged with every situation."""
+    """(innings, bowling matches) in these matches, each row tagged with every situation. Worked out once for the same matches (every player's page asks for
+    their competition's)."""
+    from .keep import ids_key, on_career
+    return on_career(career, ("situations", ids_key(ids)), lambda: _tag(career, ids))
+
+
+def _tag(career, ids):
     inn = _bat_innings(career, ids).copy()
     bm = _bowl_matches(career, ids).copy()
     # (worked out once for the whole career, kept until its matches change)

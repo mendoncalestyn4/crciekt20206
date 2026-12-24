@@ -116,6 +116,12 @@ def secs_of(section: str) -> list[str]:
     return [x for x in str(section).split("|") if x]
 
 
+def asked_of(section: str, every: list[str]) -> list[str]:
+    """Those of `every` competition that were ticked, in the order the page has them."""
+    asked = set(secs_of(section))
+    return [s for s in every if s in asked]
+
+
 def named(section: str) -> str:
     """The competitions ticked, as the page says them: "Tests + ODIs"."""
     return " + ".join(secs_of(section))

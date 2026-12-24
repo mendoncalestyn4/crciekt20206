@@ -267,7 +267,8 @@ def honours(career, q: dict, mine: list[str]) -> dict:
     m = career.matches
     level = {**m.groupby("section")["level"].first().to_dict(), **m.groupby("event")["level"].first().to_dict()}
     h = h.assign(group=h.section.map(level).fillna(""))
-    there = [g for g in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if g in set(h.group)]
+    groups = set(h.group)
+    there = [g for g in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if g in groups]
     groups = ["All"] + there
     group = q.get("group") if q.get("group") in groups else (there[0] if there else "All")
     h = h if group == "All" else h[h.group == group]

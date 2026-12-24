@@ -11,6 +11,38 @@ by the one before. The full list: `design/speed/2026-12-24-before.json`.
 - All 265 answers together: **1,779 s** (30 minutes) of work.
 - 7 pages 30 s or more; 45 pages 10 to 30 s; 54 pages 5 to 10 s; 49 pages 2 to 5 s; 44 pages 1 to 2 s; 80 pages under a second.
 
+## Where the speed work stands (24 December, 08:50 IST: half done, stopped at the owner's word)
+
+**The owner, 24 December: "don't start anything (only push what is mid way".** What is below is on the branch but **not in any update yet**: it goes out only after the whole
+suite, the 20-season career and the Windows checks have passed on it, and the times have been measured again.
+
+What the version before it takes, on the owner's career (4 cores): the program ready from nothing 338 s; **after one new match: in the career after 6 s, My team new after 47 s, everything
+ready after 288 s** (possible newcomers' pages 96 s, the site's own pages 66 s, the inbox 30 s, scouting 12 s, My team 10 s).
+
+Done so far, each compared with the old way on the owner's whole career, not one answer different:
+
+| What | Before | Now |
+|---|---:|---:|
+| Finding every player's part of the career (at every start and after every new match) | 18.5 s | 0.13 s |
+| The form of every player, and whether it is real | 28 to 38 s | about 1.5 s |
+| A side's bowlers, match by match, in wins and defeats | 28.4 s | 0.9 s |
+| Each player's share of the side's runs and wickets | 5.2 s | 1.2 s |
+| The prediction record: a list made again for every match | 26 s of its 55 | made once |
+| Who batted together (13,407 innings) | | about 4 times as fast |
+| Looking names up in a table's column | | about 9 times as fast |
+
+`tests/test_bygroup.py` holds the quick ways to the plain ones, and reads the code for the slow kind (the same list made again for every item of a loop), so it can't come back.
+
+Left, in this order:
+
+- [ ] `together._form_guide` compared with the old way on the whole career (the others are; this one wasn't seen finishing).
+- [ ] The possible newcomers' pages (96 s after a new match) shared out over the processor's cores instead of one after another.
+- [ ] The inbox (30 to 45 s) and My team after a new match (47 s), among them: the career read once, not twice, when new matches come in.
+- [ ] The site's own pages (66 s), and the win model earlier in the order of getting ready.
+- [ ] The small stutter when a player's Batting tab is scrolled.
+- [ ] Every page and every start measured again, before against after, in this file.
+- [ ] The whole suite, the 20-season career and the Windows checks on the finished version; then the update.
+
 ## Every page and tab, the slowest first (its slowest address)
 
 | Seconds | Page | Tab |

@@ -23,6 +23,7 @@ from . import playerdeep as PD
 from . import players as PL
 from . import teamdeep as TD
 from . import whatfor as WF
+from .bygroup import each
 from .competitions import brief, ordered
 from .stats import KIND, Scope, bars_for, player_tables
 
@@ -101,27 +102,27 @@ def _form_guide(career, ids, last: int, least: int) -> tuple[pd.DataFrame, pd.Da
     n = g.runs.transform("size")
     inn = inn.assign(own=g.runs.transform("sum") / n, outs=g.out.transform("sum").clip(lower=1) / n)
     rows = []
-    for p, g in inn[inn.player.isin(_batters(inn))].groupby("player"):
-        if len(g) < least:
+    for p, runs, out, own, outs, sec, team, date in each(inn[inn.player.isin(_batters(inn))], "player", "runs", "out", "own", "outs", "section", "team", "date"):
+        if len(runs) < least:
             continue
-        r = g.tail(last)
-        recent, usual = r.runs.sum() / max(r.out.sum(), 1), r.own.sum() / r.outs.sum()
-        rows.append(dict(player=p, team=g.team.iloc[-1], innings=len(g),
-                         last=", ".join(f"{x}{'' if o else '*'} {brief(s)}" for x, o, s in zip(r.runs, r.out, r.section)),
-                         recent_avg=recent, career_avg=usual, recent_runs=int(r.runs.sum()), trend=recent - usual, last_date=g.date.iloc[-1]))
+        r, o = runs[-last:], out[-last:]
+        recent, usual = r.sum() / max(o.sum(), 1), own[-last:].sum() / outs[-last:].sum()
+        rows.append(dict(player=p, team=team[-1], innings=len(runs),
+                         last=", ".join(f"{x}{'' if q else '*'} {brief(s)}" for x, q, s in zip(r.tolist(), o.tolist(), sec[-last:])),
+                         recent_avg=recent, career_avg=usual, recent_runs=int(r.sum()), trend=recent - usual, last_date=pd.Timestamp(date[-1])))
     bat = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_avg", "career_avg", "recent_runs", "trend", "last_date"])
     sp = _spells(career, ids)
     g = sp.groupby(k)
     n = g.runs.transform("size")
     sp = sp.assign(own=g.wickets.transform("sum") / n, given=g.runs.transform("sum") / n, sent=g.balls.transform("sum") / n)
     rows = []
-    for p, g in sp.groupby("player"):
-        if len(g) < least:
+    for p, wkts, runs, balls, own, given, sent, sec, team, date in each(sp, "player", "wickets", "runs", "balls", "own", "given", "sent", "section", "team", "date"):
+        if len(wkts) < least:
             continue
-        r = g.tail(last)
-        rows.append(dict(player=p, team=g.team.iloc[-1], innings=len(g), last=", ".join(f"{w}/{x} {brief(s)}" for w, x, s in zip(r.wickets, r.runs, r.section)),
-                         recent_wpi=r.wickets.mean(), career_wpi=r.own.mean(), recent_econ=r.runs.sum() / r.balls.sum() * 6,
-                         career_econ=r.given.sum() / r.sent.sum() * 6, trend=r.wickets.mean() - r.own.mean(), last_date=g.date.iloc[-1]))
+        w, x, b, usual = wkts[-last:], runs[-last:], balls[-last:], own[-last:].mean()
+        rows.append(dict(player=p, team=team[-1], innings=len(wkts), last=", ".join(f"{i}/{j} {brief(s)}" for i, j, s in zip(w.tolist(), x.tolist(), sec[-last:])),
+                         recent_wpi=w.mean(), career_wpi=usual, recent_econ=x.sum() / b.sum() * 6,
+                         career_econ=given[-last:].sum() / sent[-last:].sum() * 6, trend=w.mean() - usual, last_date=pd.Timestamp(date[-1])))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ", "career_econ", "trend", "last_date"])
     from .form import table as going
     by = lambda d, side: d.assign(z=d.player.map(going(career, ids, side, d.player, last)).astype(float)).sort_values(["z", "player"], ascending=[False, True], na_position="last").reset_index(drop=True)   # noqa: E731

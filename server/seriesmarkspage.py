@@ -28,7 +28,8 @@ def page(career, q: dict, mine: list[str]) -> dict:
     level = {**m.groupby("section")["level"].first().to_dict(), **m.groupby("event")["level"].first().to_dict()}
     sec_of = m.assign(series=MK.series_key(m)).groupby("series").section.first()
     s = s.assign(section=s.series.map(sec_of).fillna(""), group=lambda x: x.section.map(level).fillna(""))
-    there = [g for g in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if g in set(s.group)]
+    groups = set(s.group)
+    there = [g for g in (CO.INTERNATIONAL, CO.FRANCHISE, CO.DOMESTIC) if g in groups]
     groups = ["All"] + there
     # (opens on the group and competition of your team's latest series, else international)
     latest_mine = s[s.team.isin(mine)].sort_values("end").tail(1)

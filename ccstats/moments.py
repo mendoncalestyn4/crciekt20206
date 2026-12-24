@@ -16,6 +16,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from . import teamplay as TP
 
 BIG_MIN = 3       # big games a player needs before their big-match record shows
@@ -112,14 +113,14 @@ def bounce_back(career, ids, player: str) -> dict:
     that they batted (or bowled) in."""
     m = career.matches.set_index("match_id")
     out = {}
-    b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == player) & career.batting.did_bat]
+    b = of_player(career, "batting", player, ids, only="did_bat")
     b = b.assign(date=b.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
     poor = (b.runs < LOW) & b.out          # out for a duck or under 10 (a not-out 4* is no failure)
     after = b.loc[_next_game(b, poor)]
     out["bat"] = dict(poor=int(poor.sum()), followed=len(after), after=_bat(after), usual=_bat(b),
                       shown=len(after) >= BOUNCE_MIN,
                       games=[dict(id=r.match_id, runs=int(r.runs), out=bool(r.out)) for r in after.itertuples()])
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == player) & (career.bowling.balls > 0)]
+    w = of_player(career, "bowling", player, ids, only="balls")
     w = w.assign(date=w.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
     dear = (w.wickets == 0) & (w.runs >= DEAR)
     after = w.loc[_next_game(w, dear)]

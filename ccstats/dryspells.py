@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from .bygroup import of_player
 from .stats import KIND, counted
 
 DRY_MIN = 5          # innings (or spells) before a player's dry spells are shown
@@ -71,7 +72,7 @@ def bowling(career, ids, player: str) -> list[dict]:
     multi-day; formats ticked together each keep their own). Empty under DRY_MIN spells."""
     w = career.bowling
     w = w[w.match_id.isin(set(ids)) & (w.player == player) & (w.balls > 0)]
-    played = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.player == player)].match_id.nunique()
+    played = of_player(career, "batting", player, set(ids)).match_id.nunique()
     if len(w) < DRY_MIN or w.match_id.nunique() < 0.5 * played:   # (a part-timer's wait isn't a dry spell)
         return []
     w = _ordered(career, w)

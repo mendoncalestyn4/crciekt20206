@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import each, of_player
 from .stats import KIND, bars_for
 
 SHRINK = {"t20": 8, "one": 6, "multi": 5}  # dismissals of "average" added when settling an average
@@ -350,30 +351,30 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
     from .form import table as going
     inn = innings(career, ids)
     rows = []
-    for p, g in inn.groupby("player"):
-        if len(g) < min_innings or g.position.median() > 7:  # batters only: a tail-ender's low scores are no news
+    for p, runs, out, place, team, date in each(inn, "player", "runs", "out", "position", "team", "date"):
+        if len(runs) < min_innings or np.median(place) > 7:  # batters only: a tail-ender's low scores are no news
             continue
-        r = g.tail(last)
-        avg = g.runs.sum() / max(g.out.sum(), 1)
-        recent = r.runs.sum() / max(r.out.sum(), 1)
-        rows.append(dict(player=p, team=g.team.iloc[-1], innings=len(g),
-                         last=" ".join(f"{x}{'' if o else '*'}" for x, o in zip(r.runs, r.out)),
-                         recent_avg=recent, career_avg=avg, recent_runs=int(r.runs.sum()),
-                         trend=recent - avg, last_date=g.date.iloc[-1]))
+        r, o = runs[-last:], out[-last:]
+        avg = runs.sum() / max(out.sum(), 1)
+        recent = r.sum() / max(o.sum(), 1)
+        rows.append(dict(player=p, team=team[-1], innings=len(runs),
+                         last=" ".join(f"{x}{'' if q else '*'}" for x, q in zip(r.tolist(), o.tolist())),
+                         recent_avg=recent, career_avg=avg, recent_runs=int(r.sum()),
+                         trend=recent - avg, last_date=pd.Timestamp(date[-1])))
     bat = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_avg", "career_avg", "recent_runs",
                                       "trend", "last_date"])
     bat["z"] = bat.player.map(going(career, ids, "bat", bat.player, last)).astype(float)
     sp = spells(career, ids)
     rows = []
-    for p, g in sp.groupby("player"):
-        if len(g) < min_innings:
+    for p, wkts, runs, balls, team, date in each(sp, "player", "wickets", "runs", "balls", "team", "date"):
+        if len(wkts) < min_innings:
             continue
-        r = g.tail(last)
-        rows.append(dict(player=p, team=g.team.iloc[-1], innings=len(g),
-                         last=" ".join(f"{w}/{x}" for w, x in zip(r.wickets, r.runs)),
-                         recent_wpi=r.wickets.mean(), career_wpi=g.wickets.mean(),
-                         recent_econ=r.runs.sum() / r.balls.sum() * 6, career_econ=g.runs.sum() / g.balls.sum() * 6,
-                         trend=r.wickets.mean() - g.wickets.mean(), last_date=g.date.iloc[-1]))
+        w, x, b = wkts[-last:], runs[-last:], balls[-last:]
+        rows.append(dict(player=p, team=team[-1], innings=len(wkts),
+                         last=" ".join(f"{i}/{j}" for i, j in zip(w.tolist(), x.tolist())),
+                         recent_wpi=w.mean(), career_wpi=wkts.mean(),
+                         recent_econ=x.sum() / b.sum() * 6, career_econ=runs.sum() / balls.sum() * 6,
+                         trend=w.mean() - wkts.mean(), last_date=pd.Timestamp(date[-1])))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ",
                                        "career_econ", "trend", "last_date"])
     bowl["z"] = bowl.player.map(going(career, ids, "bowl", bowl.player, last)).astype(float)
@@ -394,13 +395,13 @@ def form_is_real(career, ids, last: int = 8, min_innings: int = 12, players=None
     inn = inn.assign(y=inn.runs.astype(float))
     spread = F.usual_spread(inn, 2.0)
     rows = []
-    for p, g in (inn if players is None else inn[inn.player.isin(set(players))]).groupby("player"):
-        got = F.against_own(g, last, min_innings, spread, 2.0)
+    for p, sections, y, team in each(inn if players is None else inn[inn.player.isin(set(players))], "player", "section", "y", "team"):
+        got = F.against_own(sections, y, last, min_innings, spread, 2.0)
         if got is None:
             continue
         z = got["z"]
         verdict = ("Real: hot" if z >= 2 else "Real: cold" if z <= -2 else "Maybe" if abs(z) >= 1 else "Probably luck")
-        rows.append(dict(player=p, team=g.team.iloc[-1], recent=got["recent"], before=got["due"], innings=got["innings"], z=z, verdict=verdict))
+        rows.append(dict(player=p, team=team[-1], recent=got["recent"], before=got["due"], innings=got["innings"], z=z, verdict=verdict))
     d = pd.DataFrame(rows, columns=cols)
     return d.reindex(d.z.abs().sort_values(ascending=False).index).reset_index(drop=True)
 
@@ -417,39 +418,61 @@ def team_share(career, player: str) -> pd.DataFrame:
     team_runs, run_share, wickets, team_wickets, wicket_share (shares in %)."""
     cols = ["section", "season", "team", "matches", "team_matches", "runs", "team_runs", "run_share", "wickets",
             "team_wickets", "wicket_share"]
-    b = career.batting[career.batting.player == player]
+    b = of_player(career, "batting", player)
     if b.empty:
         return pd.DataFrame(columns=cols)
-    m = career.matches.set_index("match_id")
-    played = b[["match_id", "team"]].drop_duplicates()
-    played = played.assign(section=played.match_id.map(m.section), season=played.match_id.map(m.season),
-                           date=played.match_id.map(m.date))
+    from .keep import on_career
+    where, sides = on_career(career, ("side_totals",), lambda: _side_totals(career))
+    k = ["section", "season", "team"]
+    b = b.assign(at=b.match_id.map(where["at"]))
+    b = b[b["at"].notna()].astype({"at": int})
+    b = b.assign(section=where["section"][b["at"]], season=where["season"][b["at"]], date=where["date"][b["at"]])
+    w = of_player(career, "bowling", player)
+    w = w.assign(at=w.match_id.map(where["at"]))
+    w = w[w["at"].notna()].astype({"at": int})
+    wkts = w.wickets.groupby([where["section"][w["at"]], where["season"][w["at"]], w.team.to_numpy()]).sum().to_dict() if len(w) else {}
+    g = b.groupby(k)
+    runs = b[b.did_bat.astype(bool)].groupby(k).runs.sum()
     out = []
-    for (section, season, team), g in played.groupby(["section", "season", "team"]):
-        mm = career.matches[(career.matches.section == section) & (career.matches.season == season)
-                            & ((career.matches.home == team) | (career.matches.away == team))]
-        ids = set(mm.match_id)
-        inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.team == team)]
-        bowl = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team)]
-        mine_b = b[b.match_id.isin(ids) & (b.team == team) & b.did_bat]
-        mine_w = bowl[bowl.player == player]
-        bat_t = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team) & career.batting.did_bat]
-        team_runs, team_wkts = int(bat_t.runs.sum()), int(bowl.wickets.sum())
-        runs, wkts = int(mine_b.runs.sum()), int(mine_w.wickets.sum())
-        out.append(dict(section=section, season=season, team=team, matches=int(g.match_id.nunique()),
-                        team_matches=len(ids), runs=runs, team_runs=team_runs,
-                        run_share=runs / team_runs * 100 if team_runs else np.nan, wickets=wkts, team_wickets=team_wkts,
-                        wicket_share=wkts / team_wkts * 100 if team_wkts else np.nan, _last=g.date.max()))
+    for key, n, last in zip(g.match_id.nunique().index, g.match_id.nunique(), g.date.max()):
+        games, team_runs, team_wkts = sides.get(key, (0, 0, 0))
+        mine, took = int(runs.get(key, 0)), int(wkts.get(key, 0))
+        out.append(dict(section=key[0], season=key[1], team=key[2], matches=int(n), team_matches=games, runs=mine, team_runs=team_runs,
+                        run_share=mine / team_runs * 100 if team_runs else np.nan, wickets=took, team_wickets=team_wkts,
+                        wicket_share=took / team_wkts * 100 if team_wkts else np.nan, _last=last))
     d = pd.DataFrame(out).sort_values("_last", ascending=False)
     return d[cols].reset_index(drop=True)
+
+
+def _side_totals(career) -> tuple[dict, dict]:
+    """(where each match is: its row, and every row's competition, season and date; {(competition, season, side): how many matches the side played there, the
+    runs its batters made off the bat, the wickets its bowlers took}), once per career (24 December: worked out again for every season of every player's page)."""
+    m = career.matches
+    at = dict(zip(m.match_id.tolist(), range(len(m))))
+    where = dict(at=at, section=m.section.to_numpy(dtype=object), season=m.season.to_numpy(dtype=object), date=m.date.to_numpy())
+    home, away = m.home.tolist(), m.away.tolist()
+    games: dict = {}
+    for i, (h, a) in enumerate(zip(home, away)):
+        for team in {h, a}:
+            key = (where["section"][i], where["season"][i], team)
+            games[key] = games.get(key, 0) + 1
+    made: dict = {}
+    for col, t in (("runs", career.batting[career.batting.did_bat]), ("wickets", career.bowling)):
+        sums = t.groupby(["match_id", "team"])[col].sum()
+        for (mid, team), v in zip(sums.index, sums.tolist()):
+            i = at.get(mid)
+            if i is not None and team in (home[i], away[i]):
+                key = (col, where["section"][i], where["season"][i], team)
+                made[key] = made.get(key, 0) + v
+    return where, {k: (n, int(made.get(("runs", *k), 0)), int(made.get(("wickets", *k), 0))) for k, n in games.items()}
 
 
 def firsts(career, player: str) -> pd.DataFrame:
     """A player's firsts across the whole career: first match (and first for each
     team and section), first fifty, hundred, wicket, three- and five-for, Player of the Match."""
     m = career.matches.set_index("match_id")
-    b = career.batting[career.batting.player == player].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "innings_no"])
-    w = career.bowling[career.bowling.player == player].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "innings_no"])
+    b = of_player(career, "batting", player).assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "innings_no"])
+    w = of_player(career, "bowling", player).assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "innings_no"])
     rows = []
 
     def add(what, r, detail=""):

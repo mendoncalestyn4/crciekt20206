@@ -13,6 +13,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from ccstats.bygroup import of_player
 from ccstats import playerfilter as PF
 from ccstats import analysis as A
 from ccstats import attributes as AT
@@ -20,6 +21,7 @@ from ccstats import byinnings as BI
 from ccstats import extras as E
 from ccstats import fixtures as FX
 from ccstats import marks as MK
+from ccstats import keep as KEEP
 from ccstats import luckgroups as LG
 from ccstats import moments as MO
 from ccstats import players as PL
@@ -267,25 +269,45 @@ def _form(values, outs=None, labels=(), ids=()) -> dict:
 
 
 # ------------------------------------------------------------------ the page
+def _where(career) -> dict[str, tuple[dict, dict]]:
+    """{player: ({competition: how many matches there, in the order they first come}, {competition: its seasons they played})}, worked out once: which page a
+    player opens on is asked for every one of them at each start (24 December: from the whole career's tables each time, 21 seconds before the first page)."""
+    def make():
+        m = career.matches
+        at = dict(zip(m.match_id.tolist(), range(len(m))))
+        secs, seasons = m.section.tolist(), m.season.tolist()
+        played: dict[str, set] = {}
+        for t in (career.batting, career.bowling):
+            for p, i in zip(t.player.tolist(), t.match_id.tolist()):
+                if i in at:
+                    played.setdefault(p, set()).add(at[i])
+        out = {}
+        for p, rows in played.items():
+            n: dict = {}
+            when: dict = {}
+            for k in sorted(rows):
+                n[secs[k]] = n.get(secs[k], 0) + 1
+                when.setdefault(secs[k], set()).add(seasons[k])
+            out[p] = (n, when)
+        return out
+    return KEEP.on_career(career, ("who_where",), make)
+
+
 def picks(career, player: str, section: str = "", season: str = "") -> tuple[str, str]:
     """The formats and season the page will show for what was asked: the formats ticked that the player played (else
     the one played most), "|"-joined in the agreed order, and the season if it's one of theirs (else ""). The page is
     kept under these, so a junk or unknown name in the address is the normal page straight away. KeyError for a player
     who hasn't played."""
-    m = career.matches
-    mine = set(career.batting[career.batting.player == player].match_id) | set(
-        career.bowling[career.bowling.player == player].match_id)
-    if not mine:
-        raise KeyError(player)
-    my_matches = m[m.match_id.isin(mine)]
-    order = in_order(m, my_matches.section.unique())
-    asked = set(section.split("|")) if section else set()
-    secs = [s for s in order if s in asked] or [my_matches.section.value_counts().index[0]]
+    n, when = _where(career)[player]
+    asked = set(section.split("|")) & set(n) if section else set()
+    secs = in_order(career.matches, asked) if asked else [max(n, key=n.get)]
     if len(secs) > 1:
+        m = career.matches
+        mine = set(of_player(career, "batting", player).match_id) | set(of_player(career, "bowling", player).match_id)
         season_of = SN.april_seasons(m[m.section.isin(secs)]).map(year_label)
-        seasons = {season_of[i] for i in my_matches[my_matches.section.isin(secs)].match_id}
+        seasons = {season_of[i] for i in m[m.match_id.isin(mine) & m.section.isin(secs)].match_id}
     else:
-        seasons = set(my_matches[my_matches.section == secs[0]].season.unique())
+        seasons = when[secs[0]]
     return "|".join(secs), season if season in seasons else ""
 
 
@@ -325,15 +347,14 @@ def kept_ids(career, key: tuple, ids, make, module: str):
     """A sum shared by every player's page in a competition (or season), worked out from those matches only: kept
     with the career, and under the exact contents of its matches (keep.by_matches), so new matches elsewhere leave it
     as it is."""
-    from ccstats import keep as KEEP
     return kept(career, key, lambda: KEEP.by_matches(career, key[0], ids, make, (module,), extra=key[1:]))
 
 
 def page(career, player: str, section: str = "", season: str = "", into: dict | None = None, shown=None) -> dict:
     """Everything on one player's page; KeyError when they haven't batted or bowled. `into`: filled as the page is
     worked out, and `shown()` called once its frame is in (progress.py)."""
-    bat_all = career.batting[career.batting.player == player]
-    bowl_all = career.bowling[career.bowling.player == player]
+    bat_all = of_player(career, "batting", player)
+    bowl_all = of_player(career, "bowling", player)
     if bat_all.empty and bowl_all.empty:
         raise KeyError(player)
     m = career.matches
@@ -841,8 +862,7 @@ def _big(career, player, section, ids) -> dict | None:
     big = kept(career, ("big_games", section), lambda: MO.big_match_ids(career, ids))
     bm = MO.big_match(career, ids, players=[player], big=big)
     if bm.empty:
-        n = len(big & set(career.batting[career.batting.match_id.isin(ids)
-                                                                   & (career.batting.player == player)].match_id))
+        n = len(big & set(of_player(career, "batting", player, ids).match_id))
         return dict(none=f"{count(n, 'big game')} in {section} so far (knockouts and series deciders): the comparison shows "
                          f"from {MO.BIG_MIN}.")
     rows = []
@@ -861,19 +881,18 @@ def _countries(career, player, section, ids) -> dict | None:
     if bh.empty:
         return None
     nation = bool(len(bh)) and all(t in FX.NATIONS for t in bh.team)
-    rows = []
-    for r in bh.sort_values(["matches", "host"], ascending=[False, True]).itertuples():
+    rows, hosts = [], list(bh.sort_values(["matches", "host"], ascending=[False, True]).itertuples())
+    for r in hosts:
         place = "Neutral grounds" if not r.host else (r.host if nation else f"{poss(r.host)} ground")
         home = bool(r.host) and r.host == r.team
         rows.append([place + (" (home)" if home else ""), int(r.matches), r.bat["runs"], fmt(r.bat["average"]),
                      fmt(r.bat["strike_rate"]), r.bowl["wickets"], fmt(r.bowl["average"]), fmt(r.bowl["economy"], 2)])
-    order = bh.sort_values(["matches", "host"], ascending=[False, True])
     parts = [dict(runs=r.bat["runs"], outs=r.bat["outs"], bf=r.bat["balls"], inns=r.bat["innings"], bruns=r.bowl["runs"],
-                  bballs=r.bowl["balls"], wkts=r.bowl["wickets"], binns=r.bowl["spells"]) for r in order.itertuples()]
+                  bballs=r.bowl["balls"], wkts=r.bowl["wickets"], binns=r.bowl["spells"]) for r in hosts]
     from . import round9 as R9
     m = career.matches
     secs = tuple(m[m.match_id.isin(set(ids))].section.unique())
-    lucks = {side: [R9.split_mark(career, secs, player, side, "host", r.host, None, ids) if n(r) else None for r in order.itertuples()]
+    lucks = {side: [R9.split_mark(career, secs, player, side, "host", r.host, None, ids) if n(r) else None for r in hosts]
              for side, n in (("bat", lambda r: r.bat["innings"]), ("bowl", lambda r: r.bowl["spells"]))}
     return dict(cols=["Where", "Mat", "Runs", "Avg", "SR", "Wkts", "Avg", "Econ"], rows=rows,
                 num=[1, 2, 3, 4, 5, 6, 7], hi=[], links=[], nation=nation, parts=parts, lucks=lucks)
@@ -952,7 +971,7 @@ def all_formats(career, player) -> pd.DataFrame:
     """PD.all_formats (every format against its own average), from the competition tables kept with the career rather
     than working each one out again (tests/test_playerpage.py checks the two agree)."""
     secs = in_order(career.matches, career.matches[career.matches.match_id.isin(
-        set(career.batting[career.batting.player == player].match_id))].section.unique())
+        set(of_player(career, "batting", player).match_id))].section.unique())
     rows = []
     for sec in secs:
         bat, bowl, _, base = tables(career, sec, "")
@@ -1034,7 +1053,7 @@ def _halves(inns: pd.DataFrame, strengths: dict[str, dict]) -> pd.Series:
 
 def _stronger(strengths: dict[str, dict]) -> str:
     """The stronger half of each competition's sides, by name."""
-    top = {s: ", ".join(sorted(t for t, v in d.items() if v > np.median(list(d.values())))) or "–" for s, d in strengths.items() if d}
+    top = {s: ", ".join(sorted(t for mid in (np.median(list(d.values())),) for t, v in d.items() if v > mid)) or "–" for s, d in strengths.items() if d}
     return "–" if not top else next(iter(top.values())) if len(top) == 1 else "; ".join(f"{s}: {v}" for s, v in top.items())
 
 
@@ -1917,8 +1936,8 @@ def part(career, player: str, which: str, sections: list[str]) -> dict:
     or formats that can't be."""
     if which not in PARTS:
         raise ValueError(f"No such part: {which}")
-    mine = set(career.batting[career.batting.player == player].match_id) | set(
-        career.bowling[career.bowling.player == player].match_id)
+    mine = set(of_player(career, "batting", player).match_id) | set(
+        of_player(career, "bowling", player).match_id)
     if not mine:
         raise KeyError(player)
     m = career.matches

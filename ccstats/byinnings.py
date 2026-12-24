@@ -14,6 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .keep import ids_key, on_career
 from .parser import balls_to_overs
 from .players import SHRINK
 
@@ -114,13 +115,14 @@ def batting(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None) -
     """One row a slot the player batted in (in order): innings, not outs, runs, balls, high (text), average, strike
     rate, fifties, hundreds; their average and strike rate in their other innings; the usual average and strike rate
     for a batter at the positions they batted at in that slot; settled edge on the usual (for naming the best)."""
-    sl = slots(career, ids, kind) if sl is None else sl
-    b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
-    b = b.merge(sl[["match_id", "innings_no", "slot"]], on=["match_id", "innings_no"])
+    def everybody():         # (once for these matches: every player's page is set beside the same usual)
+        s = slots(career, ids, kind) if sl is None else sl
+        b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
+        b = b.merge(s[["match_id", "innings_no", "slot"]], on=["match_id", "innings_no"])
+        pool = b.groupby(["slot", "position"]).agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
+        return b, pool.runs / pool.outs.replace(0, np.nan), pool.runs / pool.balls.replace(0, np.nan) * 100
+    b, pool_avg, pool_sr = on_career(career, ("batting_by_slot", ids_key(ids), kind), everybody)
     me = b[b.player == name]
-    pool = b.groupby(["slot", "position"]).agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
-    pool_avg = pool.runs / pool.outs.replace(0, np.nan)
-    pool_sr = pool.runs / pool.balls.replace(0, np.nan) * 100
     k = SHRINK[kind]
     rows = []
     for slot in order(kind):

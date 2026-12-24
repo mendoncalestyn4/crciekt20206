@@ -804,8 +804,8 @@ def build(career, mine: list[str]) -> dict:
     piece("leaders", lambda: leaders(career, ids))
     piece("star", lambda: star(career, team, section, season))
     piece("match", lambda: scorecard(career, results(career, team)[0]["id"]))
-    test = [r for r in results(career, team) if r["section"] in ("Tests", "First-class") or
-            m.set_index("match_id").format.get(r["id"]) in ("Test", "First-class")]
+    long_ones = set(m.match_id[m.format.isin(["Test", "First-class"])])
+    test = [r for r in results(career, team) if r["section"] in ("Tests", "First-class") or r["id"] in long_ones]
     piece("match_test", lambda: scorecard(career, test[0]["id"]) if test else None)
     piece("series", lambda: series(career, team))
     piece("elo", lambda: elo(career, section))

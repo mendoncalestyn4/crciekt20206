@@ -11,13 +11,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
+
 SERIES, EVENT = "s:", "e:"
 
 
 def _mine(career, player: str) -> pd.DataFrame:
     """The player's matches, with his team and the opponent in each."""
-    b = career.batting[career.batting.player == player][["match_id", "team", "opposition"]]
-    w = career.bowling[career.bowling.player == player][["match_id", "team", "opposition"]]
+    b = of_player(career, "batting", player)[["match_id", "team", "opposition"]]
+    w = of_player(career, "bowling", player)[["match_id", "team", "opposition"]]
     me = pd.concat([b, w]).drop_duplicates("match_id")
     return career.matches.merge(me, on="match_id").sort_values(["date", "match_id"])
 
@@ -96,8 +98,8 @@ def _bowl(w: pd.DataFrame) -> dict | None:
 def record(career, player: str, ids) -> dict:
     """His batting and bowling in these matches, each series and each opponent on its own, and every innings."""
     ids = pd.Index(ids)
-    b = career.batting[(career.batting.player == player) & career.batting.match_id.isin(ids)]
-    w = career.bowling[(career.bowling.player == player) & career.bowling.match_id.isin(ids)]
+    b = of_player(career, "batting", player, ids)
+    w = of_player(career, "bowling", player, ids)
     m = career.matches[career.matches.match_id.isin(ids)].set_index("match_id")
     key = {mid: series_key(r) for mid, r in zip(m.index, m.reset_index().itertuples())}
     labels = {x["key"]: x["label"] for x in options(career, player)["series"]}

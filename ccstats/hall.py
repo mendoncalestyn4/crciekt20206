@@ -133,7 +133,7 @@ def _cards(career, section: str) -> tuple:
 
     def make():
         m = career.matches[career.matches.section == section]
-        b, w = (d[d.match_id.isin(set(m.match_id))] for d in (career.batting, career.bowling))
+        b, w = (d[d.match_id.isin(m.match_id)] for d in (career.batting, career.bowling))
         b, w = b[b.did_bat.astype(bool)][["player", "match_id", "runs", "out", "opposition"]], w[w.balls > 0][["player", "match_id", "runs", "wickets", "opposition"]]
         return b, b.groupby("player").indices, w, w.groupby("player").indices, dict(zip(m.match_id, m.date))
     return on_career(career, ("hall_cards", section), make)

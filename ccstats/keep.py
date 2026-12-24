@@ -376,6 +376,11 @@ def copy_with(career, **tables):
     return c2
 
 
+def ids_key(ids) -> str:
+    """These matches as a short key for something kept in memory (the same matches in any order, or named twice, are the same key)."""
+    return hashlib.sha1("|".join(sorted(set(map(str, ids)))).encode()).hexdigest()
+
+
 def on_career(career, key, make):
     """`make()` worked out once per career in memory (kept until its matches change): for a sum several pages ask for
     with the same matches. Two pages asking at once wait for one answer instead of working it out twice."""

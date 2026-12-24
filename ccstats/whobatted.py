@@ -25,7 +25,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from .partnerships import _fits
+from .partnerships import every_order
 
 MOST = 1024      # orders looked at (ten wickets can't give more)
 WEIGHT = 0.5     # how much of the comparison counts (runs and balls say partly the same thing), from the played innings
@@ -37,36 +37,8 @@ ENOUGH = 0.60    # a pair is named as the most likely from this chance on; under
 
 def orders(card: list[tuple[int, bool]], fall: list[int], total: int) -> list[tuple[int, ...]]:
     """Every order of dismissals that fits: for each wicket the number (0 = the first opener) of the batter out."""
-    n, wkts = len(card), len(fall)
-    bounds = [0] + list(fall) + [total]
-    stand_runs = [max(0, bounds[k + 1] - bounds[k]) for k in range(wkts + 1)]
-    runs, outs = [c[0] for c in card], [c[1] for c in card]
     found: list[tuple[int, ...]] = []
-
-    def go(k: int, crease: list[int], nxt: int, enter: list[int], gone: list[int]):
-        if len(found) >= MOST:
-            return
-        if k == wkts:
-            if any(outs[i] for i in crease) or any(outs[i] for i in range(nxt, n)):
-                return
-            leave = [wkts] * n
-            for w, i in enumerate(gone):
-                leave[i] = w
-            if _fits(runs[:nxt], [(enter[i], leave[i]) for i in range(nxt)], stand_runs):
-                found.append(tuple(gone))
-            return
-        if len(crease) < 2:
-            return
-        for x in crease:
-            if not outs[x] or runs[x] > fall[k] - bounds[enter[x]]:
-                continue
-            rest, e2, n2 = [i for i in crease if i != x], enter, nxt
-            if nxt < n:
-                rest, e2, n2 = rest + [nxt], enter[:nxt] + [k + 1] + enter[nxt + 1:], nxt + 1
-            go(k + 1, rest, n2, e2, gone + [x])
-
-    if n >= 2:
-        go(0, [0, 1], 2, [0] * n, [])
+    every_order([c[0] for c in card], [c[1] for c in card], fall, total, MOST, lambda gone, pairs, last: found.append(tuple(gone)))
     return found
 
 

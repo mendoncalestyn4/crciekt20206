@@ -495,7 +495,8 @@ def struggling(career, team: str, target: str, at: int = 0) -> list[dict]:
     if s.empty:
         return []
     order = list(dict.fromkeys(by_played(career, m.assign(series=series_key(m))).series[::-1]))
-    mine = [x for x in order if x in set(s.series)]
+    played = set(s.series)
+    mine = [x for x in order if x in played]
     if at >= len(mine):
         return []
     now, before = mine[at], set(mine[at:])
@@ -506,7 +507,8 @@ def struggling(career, team: str, target: str, at: int = 0) -> list[dict]:
         if not isinstance(role, str) or role not in FITS:
             continue
         his = s[(s.player == r.player) & s.series.isin(before)]
-        his = his.set_index("series").reindex([x for x in mine if x in set(his.series)])
+        played = set(his.series)
+        his = his.set_index("series").reindex([x for x in mine if x in played])
         marks = [round(float(x), 1) for x in his.mark[:3]]
         if len(marks) == 3 and np.mean(marks) <= POOR and max(marks) <= POOR + 1:
             why = f"poor for three series running: {', '.join(f'{MK.said(x)}/10' for x in marks)} (latest first)"

@@ -16,6 +16,7 @@ import functools
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from . import realluck as RL
 from .stats import KIND, counted, often, series_winners
 
@@ -562,7 +563,8 @@ def suggested_xi(career, ids, me: str, day=None) -> dict:
         from . import asof
         from .keep import by_matches
         then = asof.before(career, day)
-        mine = [i for i in ids if i in set(then.matches.match_id)]
+        known = set(then.matches.match_id)
+        mine = [i for i in ids if i in known]
         return by_matches(career, "suggested_then", then.matches.match_id, lambda: suggested_xi(then, mine, me),
                           ("ccstats.matchplan", "ccstats.knocking", "ccstats.worth", "ccstats.scouting", "ccstats.stillplaying"), extra=(str(day), me, tuple(sorted(mine))))
     from . import knocking as KN
@@ -689,7 +691,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     def nemesis(p: str) -> str:
         """Your bowlers who have got `p` out most here before this match (the owner, 18 December: "how can I improve
         it"), as words."""
-        bb = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.player == p) & career.batting.out]
+        bb = of_player(career, "batting", p, set(ids), only="out")
         mine_bowlers = set(career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.team == team)].player)
         n = bb[bb.bowler.isin(mine_bowlers)].bowler.value_counts().head(2)
         if len(n):

@@ -54,7 +54,8 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
     if m.empty:   # a career made before any game was played
         return SG.clean(dict(choices=[], section="", formats=[], format="", mine_opts=[], mine="", opp="", opp_opts=[],
                              none=SG.NO_MATCHES, elsewhere=[], tabs=TABS, tab=TABS[0]))
-    intl = [s for s in ("Tests", "ODIs", "T20Is") if s in set(m.section)]
+    here = set(m.section.unique())
+    intl = [s for s in ("Tests", "ODIs", "T20Is") if s in here]
     counts = m.section.value_counts()
     # (in the agreed order: internationals, then franchise leagues, then domestic, most matches first in each)
     choices = ([INTL] if intl else []) + [s for s in in_order(m, counts.index) if s not in intl]
@@ -528,7 +529,8 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                 sides.append(dict(title=title, none="No dismissals between these players yet."))
                 continue
             # (round 9: how often it would usually have been, and which ones are more than luck)
-            lucks = [R9.duel_mark(career, pool, x.player, x.bowler, tuple(ids), list(d.player)) for x in d.itertuples()]
+            these, batters = tuple(ids), list(d.player)
+            lucks = [R9.duel_mark(career, pool, x.player, x.bowler, these, batters) for x in d.itertuples()]
             t = table(["Bowler", "Batter", "Out", "Usual", "Innings met", "Runs (balls) in those innings"],
                       [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{x.runs_when_out} ({x.balls_when_out})"]
                        for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])

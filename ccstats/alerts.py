@@ -30,7 +30,8 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
     out: list[dict] = []
     m = career.matches
     new = m[m.source.isin(set(added))] if "source" in m else m.iloc[0:0]
-    mine = [t for t in my_teams if t in set(m.home) | set(m.away)]
+    sides = set(m.home) | set(m.away)
+    mine = [t for t in my_teams if t in sides]
     order = list(seen.get("said", []))      # in the order said (oldest first)
     said = set(order)
 

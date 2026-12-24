@@ -10,6 +10,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
+
 MATCH_COLS = ["match_id", "date", "season", "section", "format", "home", "away", "winner", "result_type", "neutral",
               "batted_first", "result"]
 
@@ -59,7 +61,7 @@ def _entry_scores(career) -> pd.DataFrame:
 
 def batting_innings(career, ids, player: str) -> pd.DataFrame:
     """Every innings a player batted in, oldest first, with match context."""
-    bat = career.batting[(career.batting.player == player) & career.batting.did_bat]
+    bat = of_player(career, "batting", player, only="did_bat")
     d = _with_match(bat, career, ids)
     e = entry_scores(career)
     d = d.merge(e, on=["match_id", "innings_no", "position"], how="left")
@@ -68,7 +70,7 @@ def batting_innings(career, ids, player: str) -> pd.DataFrame:
 
 
 def bowling_spells(career, ids, player: str) -> pd.DataFrame:
-    w = career.bowling[(career.bowling.player == player) & (career.bowling.balls > 0)]
+    w = of_player(career, "bowling", player, only="balls")
     d = _with_match(w, career, ids)
     d["batting_first"] = d.team == d.batted_first  # did the bowler's side bat first
     return d.sort_values(["date", "innings_no"]).reset_index(drop=True)
@@ -113,7 +115,7 @@ def _seasons(career, season_of) -> pd.DataFrame:
 def batting_record(career, ids, player: str, by: str = "section", season_of=None) -> pd.DataFrame:
     """A player's standard batting figures, one row per section (or season).
     The columns are the same whatever the format, so every section reads alike."""
-    b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == player)]
+    b = of_player(career, "batting", player, ids)
     b = b.merge(_seasons(career, season_of), on="match_id")
     f = career.fielding[career.fielding.match_id.isin(ids) & career.fielding.resolved & (career.fielding.player == player)]
     f = f.merge(_seasons(career, season_of), on="match_id")
@@ -140,8 +142,8 @@ def bowling_record(career, ids, player: str, by: str = "section", season_of=None
     longer-format cards and dot balls only on T20 cards, so the other one
     shows as blank."""
     mat = _seasons(career, season_of)
-    appeared = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == player)].merge(mat, on="match_id")
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == player)].merge(mat, on="match_id")
+    appeared = of_player(career, "batting", player, ids).merge(mat, on="match_id")
+    w = of_player(career, "bowling", player, ids).merge(mat, on="match_id")
     rows = []
     for key, g in w.groupby(by, sort=False):
         d = g[g.balls > 0]

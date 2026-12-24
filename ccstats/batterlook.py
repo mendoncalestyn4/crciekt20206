@@ -13,6 +13,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from .keep import ids_key, on_career
 from .luckgroups import rows as every_innings
 from .walkin import kind, quarter
 
@@ -25,20 +26,42 @@ BIG = {"multi": 100, "one": 100, "t20": 50}                            # a seaso
 WAYS = ("caught", "bowled", "lbw", "run out", "stumped")
 ORDER_TOP = 7                  # where nobody has batted often enough in a place, the usual of the first seven stands in
 FEW = 10                       # fewer innings than this: shown, but pale
+PLACE = [["section", "position"], ["section"]]                          # the usual batter in the same place in the order, else anywhere in it
+SEASON_PLACE = [["section", "season", "position"], *PLACE]              # that season, else ever
+
+
+def _outs(d: pd.DataFrame) -> dict:
+    return dict(runs=d.runs, o=d.out.astype(int))
+
+
+def _ways(d: pd.DataFrame) -> dict:
+    """How many were out, and how many each way."""
+    out = d.out.astype(bool)
+    return dict(one=out.astype(int), **{w: (out & (d.how_out == w)).astype(int) for w in dict.fromkeys([*WAYS, *d.how_out[out].unique()])})
 
 
 def everybody(career, secs, ids=None) -> pd.DataFrame:
     """Every innings of these competitions (or of those of their matches in `ids`), with how each came in and got out."""
-    d = pd.concat([every_innings(career, s)["bat"] for s in secs], ignore_index=True)
-    return d if ids is None else d[d.match_id.isin(set(ids))]
+    d = on_career(career, ("every_innings", tuple(secs)), lambda: pd.concat([every_innings(career, s)["bat"] for s in secs], ignore_index=True))
+    return d if ids is None else on_career(career, ("every_innings", tuple(secs), ids_key(ids)), lambda: d[d.match_id.isin(set(ids))])
 
 
-def usual(all_: pd.DataFrame, mine: pd.DataFrame, keys: list[list[str]], num: str, den: str, least: int = 10) -> np.ndarray:
-    """For each row of `mine`, what everybody's innings `all_` come to (num ÷ den) with the same values of keys[0]; where
-    there are fewer than `least` (of den) of those, of keys[1], and so on."""
+def everybodys(career, secs, ids, what: str, keys: list[list[str]], counted) -> list[tuple]:
+    """What everybody's innings come to: `counted(innings)` gives the figures of each ({name: one for every innings}), added up here for the same values of each of
+    `keys`; once for these competitions and matches, as every player's page is set beside them. `what`: a name for `counted`, different for every one."""
+    def make():
+        d = everybody(career, secs, ids)
+        got = counted(d)
+        d = pd.DataFrame({**{k: d[k] for k in ("section", "season", "position")}, **got})
+        return [(k, d.groupby(k, observed=True)[[c for c in got if c not in k]].sum()) for k in keys]
+    return on_career(career, ("everybodys", tuple(secs), None if ids is None else ids_key(ids), what, repr(keys)), make)
+
+
+def usual(all_: list[tuple], mine: pd.DataFrame, num: str, den: str, least: int = 10) -> np.ndarray:
+    """For each row of `mine`, what everybody's innings (`all_`: everybodys's sums) come to (num ÷ den) with the same values of the first columns they were added
+    up by; where there are fewer than `least` (of den) of those, of the next, and so on."""
     out = np.full(len(mine), np.nan)
-    for k in keys:
-        g = all_.groupby(k, observed=True)[[num, den]].sum()
+    for k, g in all_:
         r = (g[num] / g[den].where(g[den] > 0)).where(g[den] >= least).astype(float)
         at = pd.MultiIndex.from_frame(mine[k]) if len(k) > 1 else pd.Index(mine[k[0]])
         got = r.reindex(at).to_numpy(dtype=float)
@@ -80,11 +103,9 @@ def runs_from(career, secs, mine: pd.DataFrame, ids=None) -> dict | None:
     tot = int(mine.runs.sum())
     if not tot:
         return None
-    al = everybody(career, secs, ids).assign(r4=lambda d: d.fours * 4, r6=lambda d: d.sixes * 6)
     four, six = int(mine.fours.sum()) * 4, int(mine.sixes.sum()) * 6
-    keys = [["section", "position"], ["section"]]
-    u4 = _mean(usual(al, mine, keys, "r4", "runs", 200), mine.runs)
-    u6 = _mean(usual(al, mine, keys, "r6", "runs", 200), mine.runs)
+    al = everybodys(career, secs, ids, "boundaries", PLACE, lambda d: dict(r4=d.fours * 4, r6=d.sixes * 6, runs=d.runs))
+    u4, u6 = (_mean(usual(al, mine, c, "runs", 200), mine.runs) for c in ("r4", "r6"))
     share = lambda v: 100 * v / tot   # noqa: E731
     return dict(four=share(four), six=share(six), run=share(tot - four - six),
                 usual=None if u4 is None or u6 is None else dict(four=100 * u4, six=100 * u6, run=100 * (1 - u4 - u6)))
@@ -97,12 +118,11 @@ def ways_out(career, secs, mine: pd.DataFrame, ids=None) -> list[dict]:
     out = mine[mine.out.astype(bool)]
     if out.empty:
         return []
-    al = everybody(career, secs, ids)
-    al = al[al.out.astype(bool)].assign(one=1)
+    al = everybodys(career, secs, ids, "ways out", PLACE, _ways)
     n, rows = len(out), []
     for w in [*WAYS, *[x for x in out.how_out.value_counts().index if x not in WAYS]]:
         k = int((out.how_out == w).sum())
-        u = _mean(usual(al.assign(w=(al.how_out == w).astype(int)), out, [["section", "position"], ["section"]], "w", "one", 40))
+        u = _mean(usual(al, out, w, "one", 40)) if all(w in g for _, g in al) else 0.0
         rows.append(dict(way=w, n=k, share=k / n, usual=u, state=beyond_chance(k, n, u)))
     return rows
 
@@ -112,24 +132,30 @@ def stages(career, secs, mine: pd.DataFrame, ids=None) -> list[dict]:
     """The three stages of an innings, each competition by its own marks: how often they got there, how often they were out
     in it, and the way that works on them more than on others there (`surprise`: how many standard errors beyond the usual). `best`: the most surprising
     way, one that gets at least a tenth of their wickets there unless it's beyond luck (a plan isn't built on six stumpings in 243)."""
-    al = everybody(career, secs, ids)
     kinds = {s: kind(career, s) for s in secs}
 
     def stage(d: pd.DataFrame) -> np.ndarray:
         lo = d.section.map({s: STAGES[k][1] for s, k in kinds.items()}).to_numpy()
         hi = d.section.map({s: STAGES[k][2] for s, k in kinds.items()}).to_numpy()
         return np.where(d.runs < lo, 0, np.where(d.runs < hi, 1, 2))
-    al, me = al.assign(st=stage(al), one=1), mine.assign(st=stage(mine))
-    top = al[(al.position <= ORDER_TOP) & al.out.astype(bool)]
+    def gone_at(d: pd.DataFrame) -> dict:
+        st, top = stage(d), (d.position <= ORDER_TOP) & d.out.astype(bool)
+        return {str(i): (top & (st == i)).astype(int) for i in range(3)} | {f"{i} {w}": (top & (st == i) & (d.how_out == w)).astype(int) for i in range(3) for w in WAYS}
+
+    def reached(d: pd.DataFrame) -> dict:
+        st = pd.Series(stage(d), index=d.index)
+        return {f"left{i}": (st > i).astype(int) for i in range(3)} | {f"there{i}": (st >= i).astype(int) for i in range(3)}
+    past = everybodys(career, secs, ids, "past each stage", PLACE, reached)
+    ways = everybodys(career, secs, ids, "ways out at each stage", [["section"]], gone_at)
+    me = mine.assign(st=stage(mine))
     out = []
     for i in range(3):
         got, gone = me[me.st >= i], me[(me.st == i) & me.out.astype(bool)]
-        reach = _mean(usual(al.assign(left=(al.st > i).astype(int), there=(al.st >= i).astype(int)), got, [["section", "position"], ["section"]], "left", "there", 40)) if len(got) else None
+        reach = _mean(usual(past, got, f"left{i}", f"there{i}", 40)) if len(got) else None
         rows = []
         for w in WAYS:
             k = int((gone.how_out == w).sum())
-            t = top[top.st == i]
-            u = _mean(usual(t.assign(w=(t.how_out == w).astype(int)), gone, [["section"]], "w", "one", 20)) if len(gone) else None
+            u = _mean(usual(ways, gone, f"{i} {w}", f"{i}", 20)) if len(gone) else None
             if u is None:
                 continue
             n = len(gone)
@@ -145,9 +171,8 @@ def stages(career, secs, mine: pd.DataFrame, ids=None) -> list[dict]:
 def seasons(career, secs, mine: pd.DataFrame, label) -> list[dict]:
     """Each season's runs, average and big scores (a hundred, a fifty in T20s), beside what the usual batter in the same
     places averaged that season. `label`: the season's name on the page for each of their innings."""
-    al = everybody(career, secs).assign(o=lambda d: d.out.astype(int))
     big = mine.section.map({s: BIG[kind(career, s)] for s in secs})
-    d = mine.assign(label=list(label), o=mine.out.astype(int), u=usual(al, mine, [["section", "season", "position"], ["section", "position"], ["section"]], "runs", "o", 10),
+    d = mine.assign(label=list(label), o=mine.out.astype(int), u=usual(everybodys(career, secs, None, "outs", SEASON_PLACE, _outs), mine, "runs", "o", 10),
                     star=(mine.runs >= big).astype(int))
     rows = []
     for s, g in d.groupby("label", sort=True):
@@ -162,16 +187,16 @@ def seasons(career, secs, mine: pd.DataFrame, label) -> list[dict]:
 def questions(career, secs, mine: pd.DataFrame, ids=None) -> list[dict]:
     """The four questions about every innings: how often each step was taken, out of the times it could be, each competition
     by its own marks, beside the usual batter in the same places."""
-    al = everybody(career, secs, ids)
     marks = {s: MARKS[kind(career, s)] for s in secs}
+
+    def cut(d, j):
+        return np.zeros(len(d)) if j < 0 else d.section.map({s: m[j] for s, m in marks.items()}).to_numpy(dtype=float)
+    al = everybodys(career, secs, ids, "steps", PLACE, lambda d: {f"did{j}": (d.runs >= cut(d, j)).astype(int) for j in range(-1, 4)})
     out = []
     for i in range(4):
-        def cut(d, j):
-            return np.zeros(len(d)) if j < 0 else d.section.map({s: m[j] for s, m in marks.items()}).to_numpy(dtype=float)
-        a = al.assign(could=(al.runs >= cut(al, i - 1)).astype(int), did=(al.runs >= cut(al, i)).astype(int))
         me = mine[mine.runs.to_numpy() >= cut(mine, i - 1)]
         did = int((me.runs.to_numpy() >= cut(me, i)).sum())
-        u = _mean(usual(a[a.could == 1], me, [["section", "position"], ["section"]], "did", "could", 40)) if len(me) else None
+        u = _mean(usual(al, me, f"did{i}", f"did{i - 1}", 40)) if len(me) else None
         out.append(dict(could=len(me), did=did, share=did / len(me) if len(me) else None, usual=u))
     return out
 
@@ -203,8 +228,7 @@ def finish_least(g: pd.DataFrame, most: int = 25) -> int:
 # --------------------------------------------------------------------------- 27B · where they batted, and how it went
 def places(career, secs, mine: pd.DataFrame, label) -> list[dict]:
     """Each season at each place in the order: innings, average, and the usual batter's there that season."""
-    al = everybody(career, secs).assign(o=lambda d: d.out.astype(int))
-    d = mine.assign(label=list(label), o=mine.out.astype(int), u=usual(al, mine, [["section", "season", "position"], ["section", "position"], ["section"]], "runs", "o", 10))
+    d = mine.assign(label=list(label), o=mine.out.astype(int), u=usual(everybodys(career, secs, None, "outs", SEASON_PLACE, _outs), mine, "runs", "o", 10))
     rows = []
     for (s, p), g in d.groupby(["label", "position"], sort=True):
         outs = int(g.o.sum())
@@ -217,17 +241,16 @@ def places(career, secs, mine: pd.DataFrame, label) -> list[dict]:
 def walked_into(career, secs, mine: pd.DataFrame, ids=None) -> dict:
     """The four boards: what they average coming in with the side in trouble, behind, ahead and on top (each competition's own
     quarters), beside everybody in the same place in the order from the same position; and how they do opening."""
-    al = everybody(career, secs, ids)
-    al = al.assign(q=quarter(career, al), o=al.out.astype(int))
     me = mine.assign(q=quarter(career, mine), o=mine.out.astype(int))
     stars = me.section.map({s: BIG[kind(career, s)] for s in secs})
+    al = everybodys(career, secs, ids, "quarters", [["section", "q", "position"], ["section", "q"], ["section"]], lambda d: _outs(d) | dict(q=quarter(career, d)))
     out = []
     for i in range(4):
         g = me[me.q == i]
         if g.empty:
             out.append(None)
             continue
-        u = _mean(usual(al, g, [["section", "q", "position"], ["section", "q"], ["section"]], "runs", "o", 15))
+        u = _mean(usual(al, g, "runs", "o", 15))
         top = g.loc[(g.runs * 2 + (g.o == 0)).idxmax()]
         dn = int(g.came_in_wickets.mode().iloc[0])
         outs = int(g.o.sum())
@@ -240,7 +263,7 @@ def walked_into(career, secs, mine: pd.DataFrame, ids=None) -> dict:
     if len(op):
         outs = int(op.o.sum())
         opening = dict(n=len(op), runs=int(op.runs.sum()), outs=outs, average=op.runs.sum() / outs if outs else None,
-                       usual=_mean(usual(al, op, [["section", "position"], ["section"]], "runs", "o", 15)))
+                       usual=_mean(usual(everybodys(career, secs, ids, "outs", PLACE, _outs), op, "runs", "o", 15)))
     return dict(boards=out, opening=opening, unknown=int(((me.q == -1) & (me.position > 2)).sum()))
 
 

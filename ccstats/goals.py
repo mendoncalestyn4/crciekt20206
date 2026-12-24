@@ -20,6 +20,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from .stats import counted, ordinal, series_score
 
 TEAM_KINDS = {
@@ -497,7 +498,7 @@ def _average(career, goal: dict, tracked=None) -> dict:
     ids = _ids(career, fmt, year)
     over = _april_over(career, year)
     if bat:
-        b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == p) & career.batting.did_bat]
+        b = of_player(career, "batting", p, ids, only="did_bat")
         n, runs, outs = len(b), int(b.runs.sum()), int(b.out.astype(bool).sum())
         avg = runs / outs if outs else np.nan
         shown = f"{avg:.2f}" if np.isfinite(avg) else "no average yet (never out)"
@@ -506,7 +507,7 @@ def _average(career, goal: dict, tracked=None) -> dict:
         good = np.isfinite(avg) and avg >= target
         done = (avg / target if np.isfinite(avg) and target else (1.0 if runs and not outs else 0.0))
     else:
-        b = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == p)]
+        b = of_player(career, "bowling", p, ids)
         n, runs, wk = b.match_id.nunique(), int(b.runs.sum()), int(b.wickets.sum())
         avg = runs / wk if wk else np.nan
         shown = f"{avg:.2f}" if np.isfinite(avg) else "no average yet (no wickets)"
@@ -550,10 +551,10 @@ def _hauls(career, goal: dict, tracked=None) -> dict:
     p, fmt, year, n = goal.get("player", ""), goal.get("format", ""), int(goal.get("season") or 0), int(goal.get("target") or 0)
     ids = _ids(career, fmt, year)
     if goal.get("what") == "hundreds":
-        b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == p)]
+        b = of_player(career, "batting", p, ids)
         got, unit = int((b.runs >= 100).sum()), "hundred"
     else:
-        b = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == p)]
+        b = of_player(career, "bowling", p, ids)
         got, unit = int((b.wickets >= 5).sum()), "five-for"
     text = f"{counted(got, unit)} of {n}"
     if n and got >= n:

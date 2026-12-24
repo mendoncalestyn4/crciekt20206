@@ -66,7 +66,8 @@ def uncredited(career) -> pd.DataFrame:
                              (st_team[(st_team.section == mm.section) & (st_team.season == mm.season)],
                               f"keeps wicket for {r.team} this season (has made stumpings)"),
                              (st_team, f"keeps wicket for {r.team} (has made stumpings for them)")):
-            keepers = [c for c in cands if c in set(scope.player) and c not in in_attack]
+            playing = set(scope.player)
+            keepers = [c for c in cands if c in playing and c not in in_attack]
             if len(keepers) == 1:
                 suggestion = keepers[0]
                 reason = f"{keepers[0]} {label}; " + ("only the keeper makes stumpings" if r.kind == "stumped"

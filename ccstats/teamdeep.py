@@ -361,20 +361,19 @@ def bowler_match_pattern(career, ids, min_matches: int = 2) -> pd.DataFrame:
     their second (does the wearing pitch help them?), how often they took wickets
     in both innings, and their best match figures."""
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)].sort_values(["match_id", "innings_no"])
-    rows = []
-    for p, g in w.groupby("player"):
-        both = g.groupby("match_id").filter(lambda x: len(x) >= 2)
-        if both.match_id.nunique() < min_matches:
-            continue
-        first = both.groupby("match_id").head(1)
-        second = both.groupby("match_id").nth(1)
-        bm = g.groupby("match_id")[["wickets", "runs"]].sum().assign(k=lambda x: x.wickets * 1000 - x.runs)
-        b0 = bm.sort_values("k").iloc[-1]
-        struck = both.groupby("match_id").wickets.apply(lambda x: (x > 0).all())
-        rows.append(dict(player=p, team=g.team.iloc[-1], matches=both.match_id.nunique(),
-                         first_avg=first.runs.sum() / first.wickets.sum() if first.wickets.sum() else np.nan,
-                         second_avg=second.runs.sum() / second.wickets.sum() if second.wickets.sum() else np.nan,
-                         both_pct=struck.mean() * 100, best_match=f"{int(b0.wickets)}/{int(b0.runs)}"))
-    d = pd.DataFrame(rows, columns=["player", "team", "matches", "first_avg", "second_avg", "both_pct", "best_match"])
+    k = ["player", "match_id"]
+    g = w.groupby(k)
+    two = g.runs.transform("size") >= 2
+    both, nth = w[two], g.cumcount()[two]
+    n = both.groupby("player").match_id.nunique()
+    n = n[n >= min_matches]
+    cols = ["player", "team", "matches", "first_avg", "second_avg", "both_pct", "best_match"]
+    avg = lambda x: (x.runs / x.wickets.where(x.wickets > 0)).reindex(n.index)   # noqa: E731
+    first, second = (both[nth == i].groupby("player")[["runs", "wickets"]].sum() for i in (0, 1))
+    struck = (both.wickets > 0).groupby([both.player, both.match_id]).all().groupby("player").mean() * 100
+    best = g[["wickets", "runs"]].sum().assign(k=lambda x: x.wickets * 1000 - x.runs).sort_values("k").groupby("player").tail(1).droplevel("match_id").reindex(n.index)
+    d = pd.DataFrame(dict(player=n.index, team=w.drop_duplicates("player", keep="last").set_index("player").team.reindex(n.index).to_numpy(), matches=n.to_numpy(),
+                          first_avg=avg(first).to_numpy(float), second_avg=avg(second).to_numpy(float), both_pct=struck.reindex(n.index).to_numpy(float),
+                          best_match=[f"{int(a)}/{int(b)}" for a, b in zip(best.wickets, best.runs)]), columns=cols)
     d["change"] = (d.second_avg / d.first_avg - 1) * 100
     return d.sort_values("matches", ascending=False).reset_index(drop=True)

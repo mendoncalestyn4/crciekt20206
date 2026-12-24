@@ -56,7 +56,8 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
     tried = d[d.n >= some]
     order = tried.sort_values(["up", "many" if best else "n", "player"], ascending=[not best, False, True], kind="stable")      # (of those with none at all, the longest without one is the worst)
     short = order.head(LIST)
-    both = [p for p in long.player if p in set(short.player)]
+    on_right = set(short.player)
+    both = [p for p in long.player if p in on_right]
     where_ = {k: i + 1 for i, k in enumerate(short.player)}
     at = {k: i + 1 for i, k in enumerate(long.player)}
     top, first = long.iloc[0], short.iloc[0]

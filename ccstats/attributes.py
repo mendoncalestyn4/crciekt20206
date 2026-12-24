@@ -33,6 +33,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from .analysis import role_labels, team_strength
 from .players import SHRINK
 from .stats import counted, KIND, bars_for
@@ -225,7 +226,7 @@ def player(career, section: str, name: str) -> dict:
     m = career.matches[career.matches.section == section]
     ids = set(m.match_id)
     inns = int((career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.player == name)).sum())
-    balls = int(career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.player == name)].balls.sum())
+    balls = int(of_player(career, "bowling", name, ids).balls.sum())
     if not out["bat"] and 0 < inns < ENOUGH_INNS[t["kind"]]:
         out["short"]["bat"] = f"{inns} of the {ENOUGH_INNS[t['kind']]} innings needed"
     if not out["bowl"] and 0 < balls < ENOUGH_BALLS[t["kind"]]:

@@ -25,7 +25,7 @@ from . import leaderlook as LLK
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
-from .teampage import called, choices, fmt, seasons_said, secs_of, table, ticked_seasons
+from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons
 from ccstats.stats import signed_pct
 from ccstats.stats import signed_whole
 from ccstats.stats import num
@@ -47,7 +47,7 @@ def stat_by_stat(career, q: dict, mine: list[str]) -> dict:
     if not ch:   # a career made before any game was played
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES))
     every = [c["section"] for c in ch]
-    ticked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
+    ticked = asked_of(q.get("section", ""), every) or [every[0]]
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
@@ -346,7 +346,7 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
     if not ch:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES))
     every = [c["section"] for c in ch]
-    ticked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
+    ticked = asked_of(q.get("section", ""), every) or [every[0]]
     m = career.matches
     here = m[m.section.isin(ticked)]
     seasons = sorted(map(str, here.season.unique()), reverse=True)
@@ -510,7 +510,8 @@ def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
     """Record timeline: every time a record was set or beaten, a reign for as long as it stood (47A)."""
     from ccstats import seasonal as SN
     tl = SN.record_timeline(career, ids)
-    names = [n for n in SN.TIMELINE if n in set(tl.record)]
+    held = set(tl.record)
+    names = [n for n in SN.TIMELINE if n in held]
     if not names:
         return dict(names=[], none="No records here yet.")
     pick = pick if pick in names else names[0]
@@ -550,7 +551,7 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES, tabs=RANK_TABS, tab=RANK_TABS[0]))
     every = [c["section"] for c in ch]
     tab = q.get("tab") if q.get("tab") in RANK_TABS else RANK_TABS[0]
-    asked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
+    asked = asked_of(q.get("section", ""), every) or [every[0]]
     # any competitions together (the owner's rule of 23 December); only the team ratings stay one at a time: a side is rated by
     # who it beat in that competition, and being strong in Tests says nothing of T20s
     ticked = asked[:1] if tab == RANK_TABS[2] else asked
@@ -762,7 +763,8 @@ def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
     rates.append({t: round(float(v)) for t, v in zip(elo.team, elo.elo)})
     own = next((t for t in elo.team if t in set(mine)), None)
     # (a rival picked from outside the top ten is drawn too: picking it did nothing, found on 23 December)
-    picked = [t for t in follow if t != own and t in set(elo.team)][:3]
+    rated = set(elo.team)
+    picked = [t for t in follow if t != own and t in rated][:3]
     keep = {*elo.team[:10], *picked, *([own] if own else [])}
     shown = [t for t in elo.team if t in keep]
     rivals = picked if follow else [t for t in shown if t != own][:3]
@@ -792,7 +794,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
     e0, e1 = elo.iloc[0], elo.iloc[-1]
     out = dict(teams=all_teams, picked=picked,
                elo=dict(ladder=[dict(team=r.team, elo=float(r.elo), note=f"{r.team}: {r.elo:.0f}, {signed_whole(round(r.elo) - 1500)} on the 1500 every side starts on; {counted(r.played, 'match')}, best {r.peak:.0f}")
-                                for r in elo.itertuples()], own=next((t for t in mine if t in set(elo.team)), None),
+                                for r in elo.itertuples()], own=next((t for sides in (set(elo.team),) for t in mine if t in sides), None),
                         **SG.lines(f"Every team's rating (Elo) in {sec} now, the best at the top: the bigger the step between two, the further apart they are. Every team "
                                    "starts on 1500.", f"{e0.team}, {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)})",
                                    "The strongest teams right now, allowing for who they beat: beating a top side counts "
@@ -861,7 +863,7 @@ def _rank_totals(career, ticked, date, mine, seasons="") -> dict:
     out["bars"] = dict(rows=[dict(player=r.team, team=r.team, value=int(r.runs), text=f"{int(r.runs):,}", hi=r.team in set(mine))
                              for r in t.head(12).itertuples()],
                        **SG.lines(f"Every team's runs off the bat in {where} up to {upto:%d %b %Y}, most first.",
-                                  SG.best_line(zip(t.team, t.runs), mine=next((x for x in mine if x in set(t.team)), None)),
+                                  SG.best_line(zip(t.team, t.runs), mine=next((x for sides in (set(t.team),) for x in mine if x in sides), None)),
                                   "Who has made the most runs and taken the most wickets so far: a long view of strength.",
                                   best_label="Most runs"))
     return out
@@ -879,7 +881,7 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES, tabs=HALL_TABS, tab=HALL_TABS[0]))
     every = [c["section"] for c in ch]
     tab = q.get("tab") if q.get("tab") in HALL_TABS else HALL_TABS[0]
-    asked = [s for s in every if s in set(secs_of(q.get("section", "")))] or [every[0]]
+    asked = asked_of(q.get("section", ""), every) or [every[0]]
     ticked = asked           # (inductions are each competition's own, answer 23: several ticked show each one's together)
     m = career.matches
     here = m[m.section.isin(ticked)]

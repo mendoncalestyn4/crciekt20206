@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from . import points as PT
 from .players import innings, kind_of_ids, spells
 from .stats import KIND, series_score
@@ -375,8 +376,8 @@ def team_achievements(career, team: str, ids=None) -> pd.DataFrame:
 
 def batter_v_bowler(career, batter: str, bowler: str, ids=None) -> dict:
     """Every innings in which the batter batted while the bowler bowled at their side."""
-    bat = career.batting[career.batting.did_bat & (career.batting.player == batter)]
-    bowl = career.bowling[(career.bowling.player == bowler) & (career.bowling.balls > 0)]
+    bat = of_player(career, "batting", batter, only="did_bat")
+    bowl = of_player(career, "bowling", bowler, only="balls")
     if ids is not None:
         bat = bat[bat.match_id.isin(ids)]
         bowl = bowl[bowl.match_id.isin(ids)]
@@ -470,7 +471,7 @@ def all_formats(career, player: str) -> pd.DataFrame:
     from .competitions import ordered
     from .stats import Scope, player_tables
     secs = ordered(career.matches, career.matches[career.matches.match_id.isin(   # the agreed order (14 November)
-        set(career.batting[career.batting.player == player].match_id))].section.unique())
+        set(of_player(career, "batting", player).match_id))].section.unique())
     rows = []
     for sec in secs:
         bat, bowl, _, base = player_tables(career, Scope(sections=[sec]))

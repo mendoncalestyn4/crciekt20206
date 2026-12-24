@@ -253,7 +253,8 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
             got = take(fin, ["bat_rpi", "runs"], slot, n, lambda r: _bat_why(r, kind))
         elif slot == "Keeper":
             keepers = d[(d.stumpings > 0)]
-            already = [p for p in taken if p in set(keepers.player)]
+            keep = set(keepers.player)
+            already = [p for p in taken if p in keep]
             if already:  # the keeper is already in as a batter: say so, and pick one more batter
                 for p_ in picks:
                     if p_["player"] == already[0]:

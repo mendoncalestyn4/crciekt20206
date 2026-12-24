@@ -48,14 +48,15 @@ def test_the_usual_is_the_same_place_in_the_same_competition(two):
     """For an innings at number four in the Tests, everybody's at number four in the Tests; one competition never leaks into another."""
     al = BL.everybody(two, ["Tests", "T20Is"]).assign(o=lambda d: d.out.astype(int))
     mine = al[(al.position == 4)].drop_duplicates("section")
-    u = BL.usual(al, mine, [["section", "position"], ["section"]], "runs", "o", 10)
+    every = BL.everybodys(two, ["Tests", "T20Is"], None, "outs", BL.PLACE, BL._outs)
+    u = BL.usual(every, mine, "runs", "o", 10)
     for r, got in zip(mine.itertuples(), u):
         x = al[(al.section == r.section) & (al.position == 4)]
         assert got == pytest.approx(x.runs.sum() / x.o.sum())
     # too few in that place: the whole competition's stands in
-    u = BL.usual(al, mine, [["section", "position"], ["section"]], "runs", "o", 10 ** 6)
+    u = BL.usual(every, mine, "runs", "o", 10 ** 6)
     assert np.isnan(u).all()
-    u = BL.usual(al, mine, [["section", "position"], ["section"]], "runs", "o", int(al[(al.section == "Tests") & (al.position == 4)].o.sum()) + 1)
+    u = BL.usual(every, mine, "runs", "o", int(al[(al.section == "Tests") & (al.position == 4)].o.sum()) + 1)
     x = al[al.section == "Tests"]
     assert u[list(mine.section).index("Tests")] == pytest.approx(x.runs.sum() / x.o.sum())
 

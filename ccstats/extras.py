@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .bygroup import of_player
 from . import analysis as A
 from .stats import Scope, as_word, kind_of, player_tables
 
@@ -64,8 +65,8 @@ def bowling_streaks(spells: pd.DataFrame, kind: str = "t20") -> list[dict]:
 
 def journey(career, player: str) -> pd.DataFrame:
     """Every team and competition a player has turned out in, in date order."""
-    b = career.batting[career.batting.player == player]
-    w = career.bowling[career.bowling.player == player]
+    b = of_player(career, "batting", player)
+    w = of_player(career, "bowling", player)
     m = career.matches.set_index("match_id")
     rows = []
     apps = b.groupby(["match_id", "team"]).size().reset_index()[["match_id", "team"]]

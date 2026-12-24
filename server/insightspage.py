@@ -550,9 +550,10 @@ def _fading(career, ticked, season, bat, bowl, mine, least) -> dict:
                                     f"{show(r.before)} before ({int(r.before_innings)} inns)",
                              pick=pick or "no clear replacement in the Scouting list yet"))
     out = dict(title="Who's fading", sub=f"your players clearly below their own earlier seasons, {season}")
+    kinds = set(TG.kinds(career, ids_of(career, ticked)).values())
     big = (f"{FADE['bat'][kind]:.0f}+ runs an innings batting, {FADE['bowl'][kind]:.0f}+ bowling" if not several else
            "each format's own bar: " + "; ".join(f"{FADE['bat'][k]:.0f}+ runs an innings batting and {FADE['bowl'][k]:.0f}+ bowling in {w}"
-                                                 for k, w in (("t20", "T20s"), ("one", "one-day games"), ("multi", "multi-day games")) if k in set(TG.kinds(career, ids_of(career, ticked)).values())))
+                                                 for k, w in (("t20", "T20s"), ("one", "one-day games"), ("multi", "multi-day games")) if k in kinds))
     if not rows:
         out["none"] = f"None of your players is clearly down on their earlier seasons here (a drop of {big}, with {least}+ innings both ways)."
     else:
@@ -738,10 +739,10 @@ def _arc(career, ticked, mine) -> dict:
     out["arc_top"] = dict(title="Furthest ahead of the usual curve", sub="everyone still playing here", rows=top)
     if not top:
         out["arc_top"]["none"] = "Nobody playing now is clearly ahead of the usual curve."
-    k = kind_of(m)
+    k, kinds = kind_of(m), set(TG.kinds(career, m.match_id).values())
     out["arc_note"] = (f"A season counts with {ARC.LEAST}+ innings. Ahead or behind means at least "
                        + ("each format's own margin (in runs an innings batting: "
-                          + ", ".join(f"{ARC.MARGIN['bat'][x]:g} in {w}" for x, w in (("t20", "T20s"), ("one", "one-day games"), ("multi", "multi-day games")) if x in set(TG.kinds(career, m.match_id).values()))
+                          + ", ".join(f"{ARC.MARGIN['bat'][x]:g} in {w}" for x, w in (("t20", "T20s"), ("one", "one-day games"), ("multi", "multi-day games")) if x in kinds)
                           + ") better or " if several else
                           f"{ARC.MARGIN['bat'][k]:g} runs an innings batting ({ARC.MARGIN['bowl'][k]:g} bowling) better or ")
                        + "worse than the usual change over the same seasons. Players already playing when the career began "
@@ -850,7 +851,9 @@ def _predictions(career, ticked, mine, fits=None) -> dict:
                  "'happened' are close, the chances can be trusted here."))
     each = []
     for s in ticked:
-        teams = [t for t in mine if t in set(career.matches[career.matches.section == s][["home", "away"]].stack())]
+        here = career.matches[career.matches.section == s]
+        sides = set(here.home) | set(here.away)
+        teams = [t for t in mine if t in sides]
         each.append(BP.plan_record(career, s, teams, fit_for=fits) if teams else None)
     each = [x for x in each if x]
     if each:
@@ -883,8 +886,8 @@ def _months(career, team, season, formats, mine) -> dict:
     label = {y: f"{y}–{str(y + 1)[2:]}" for y in years}
     y = next((k for k, v in label.items() if v == season), years[0])
     here = SG.in_played_order(career, [r for r in rs if year_of[r["id"]] == y])
-    every = in_order(career.matches, {r["section"] for r in here})
-    ticked = [s for s in every if s in set(formats.split("|"))]
+    every, asked = in_order(career.matches, {r["section"] for r in here}), set(formats.split("|"))
+    ticked = [s for s in every if s in asked]
     if ticked and len(ticked) < len(every):
         here = [r for r in here if r["section"] in set(ticked)]
     else:
@@ -920,7 +923,8 @@ def _landmarks(career, ticked, what, team, order, mine, sched=None) -> dict:
     sec = called(career, ticked)
     d = WF.only(career, ticked, "bat" if what == "runs" else "bowl", LM.next_landmarks(career, ids_of(career, ticked), what))
     step = LM.EVERY[what]
-    teams = [t for t in mine if t in set(d.team)] + [t for t in sorted(set(d.team)) if t not in set(mine)]
+    sides = set(d.team)
+    teams = [t for t in mine if t in sides] + sorted(sides - set(mine))
     team = team if team in set(teams) else ""
     if team:
         d = d[d.team == team]

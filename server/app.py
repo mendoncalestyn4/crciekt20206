@@ -329,7 +329,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         q = request.query_params
         def make(c):
             r, m = site.remembered(c), c.matches
-            remembered = "|".join(x for x in r.get("section", "").split("|") if x in set(m.section))
+            here = set(m.section.unique())
+            remembered = "|".join(x for x in r.get("section", "").split("|") if x in here)
             asked = q.get("team", "")
             if asked and remembered:   # (a team asked for: a remembered competition it never played isn't used)
                 played = set(m.section[(m.home == asked) | (m.away == asked)])
@@ -739,7 +740,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         # a competition the team hasn't played (a junk or old name in the address) is the normal page straight
         # away, kept as one page, not worked out again for every new name (myteam.page opens on the latest then)
         played = myteam.MT.sections_of(c, team)
-        keep = lambda asked: "|".join(x for x in played if x in set(teampage.secs_of(asked)))   # noqa: E731
+        keep = lambda asked: "|".join(teampage.asked_of(asked, played))   # noqa: E731
         section, formats = keep(section), keep(formats)
         s = site.settings(c.name)
         notes, sched = site.notes(c), list(s.fixtures) if s else []

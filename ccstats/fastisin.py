@@ -9,7 +9,11 @@ site's ~580 lookups (and miss the next one), every text lookup in the engine, th
 
 16 December: even with each item once, pandas still made a pyarrow value of each item one at a time (5,000 match ids:
 8 thousandths of a second a lookup, and a fresh start makes thousands of them: half a minute of the first page). The
-items that are text (and any missing value) are now handed to pyarrow as one list: the same answer, 30 times faster."""
+items that are text (and any missing value) are now handed to pyarrow as one list: the same answer, 30 times faster. (24 December: without looking at each of them
+first, or at all when they're a text column already; a player's page makes 160 such lookups.)
+
+24 December: going through a text column (a loop over it, `set(...)`, `zip(...)`, `itertuples()`) turned it into Python's own text one value at a time as well. All
+of it is turned at once: the same values in the same order, about ten times faster (the prediction record went through 31 million)."""
 
 from __future__ import annotations
 
@@ -56,13 +60,43 @@ def _direct(self, values):
     arr = self._pa_array
     if not pa.types.is_string(arr.type) and not pa.types.is_large_string(arr.type):
         raise TypeError("not plain text")
-    items = values.tolist() if hasattr(values, "tolist") else list(values)
-    keep = [v for v in items if isinstance(v, str)]
-    if any(_missing(v) for v in items if not isinstance(v, str)):
-        keep.append(None)
-    if not keep:
+    among = getattr(values, "_pa_array", None)        # (another text column: already pyarrow's)
+    if among is not None and (pa.types.is_string(among.type) or pa.types.is_large_string(among.type)):
+        among = among.combine_chunks() if isinstance(among, pa.ChunkedArray) else among
+        among = among if among.type == arr.type else among.cast(arr.type)
+    else:
+        items = values if isinstance(values, np.ndarray) else list(values)
+        try:                                          # (all of it text, or missing, as nearly always: turned at once)
+            among = pa.array(items, type=arr.type, from_pandas=True)
+        except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError):
+            items = items.tolist() if isinstance(items, np.ndarray) else items
+            keep = [v for v in items if isinstance(v, str)]
+            if any(_missing(v) for v in items if not isinstance(v, str)):
+                keep.append(None)
+            among = pa.array(keep, type=arr.type)
+    if not len(among):
         return np.zeros(len(self), dtype=bool)
-    return np.array(pc.is_in(arr, value_set=pa.array(keep, type=arr.type)), dtype=np.bool_)
+    return pc.is_in(arr, value_set=among).to_numpy(zero_copy_only=False).astype(np.bool_, copy=False)
+
+
+def _all_at_once(f):
+    """`for x in <a text column>` with every value turned into Python's own at once."""
+    if getattr(f, _DONE, False):
+        return f
+
+    @functools.wraps(f)
+    def __iter__(self):
+        import pyarrow as pa
+        arr = self._pa_array
+        if not (pa.types.is_string(arr.type) or pa.types.is_large_string(arr.type)):      # (only text is this simple)
+            return f(self)
+        got = arr.to_numpy(zero_copy_only=False).tolist()
+        if arr.null_count:
+            none = self._dtype.na_value
+            got = [none if v is None else v for v in got]
+        return iter(got)
+    setattr(__iter__, _DONE, True)
+    return __iter__
 
 
 def install() -> None:
@@ -72,6 +106,7 @@ def install() -> None:
         return
     if hasattr(ArrowStringArray, "isin"):
         ArrowStringArray.isin = _once_each(ArrowStringArray.isin)
+    ArrowStringArray.__iter__ = _all_at_once(ArrowStringArray.__iter__)
 
 
 install()
