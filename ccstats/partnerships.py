@@ -18,7 +18,7 @@ from . import keep as KEEP
 
 STAND_COLUMNS = ["match_id", "innings_no", "team", "opposition", "wicket", "runs", "start", "end", "unbroken",
                  "batter1", "batter2", "known"]
-MAX_SOLUTIONS = 400  # stop looking after this many orders that fit (the stand then stays unnamed if they disagree)
+MAX_SOLUTIONS = 1024  # every order there can be (at each of ten wickets, one of two): a stand is named only when all of them agree
 
 
 def every_order(runs: list[int], outs: list[bool], fall: list[int], total: int, most: int, tell) -> None:

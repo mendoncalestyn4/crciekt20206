@@ -69,7 +69,7 @@ def main() -> None:
     from ccstats.local import CareerStore
     from server.app import create_app
     from serverkit import Live
-    app = create_app(CareerStore(Path(a.home)), web=ROOT / "web" / "dist", watch_every=0)
+    app = create_app(CareerStore(Path(a.home)), web=ROOT / "web" / "dist", watch_every=1.0)          # (it gets its pages ready as on a PC)
     live = Live(app)
     career = app.state.site.career()
     teams = [t for t in a.teams.split("|") if t] or app.state.site.my_teams(career)

@@ -1,0 +1,211 @@
+"""truth.py: a career as plain Python lists, read from its scorecards by the second counter's reader (ccstats/secondcount.py), for the deep checks that work a page's figures out again by
+code of their own. No pandas and none of the site's sums: a check that agrees with a page does so because both are right.
+
+Taken from the career, because no scorecard says it: which competition, season, event and stage a match is in, whether the ground was neutral, which printed names are one player, the
+matches the site put right (Data check lists them), and the order the matches were played in. Everything else is read off the cards.
+
+    from truth import read
+    t = read(home)          # t.matches: every match, the first played first"""
+
+from __future__ import annotations
+
+import os
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(os.environ.get("FIXED_REPO") or Path(__file__).resolve().parents[2])
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+KINDS = {"Test": "multi", "First-class": "multi", "ODI": "one", "List A": "one", "T20": "t20", "T20I": "t20", "The Hundred": "t20", "Hundred": "t20", "100-ball": "t20"}
+
+
+class Bat:
+    __slots__ = ("player", "pos", "how", "runs", "balls", "fours", "sixes", "batted", "out", "team", "opp", "inn")
+
+    def __init__(self, **k):
+        for a, b in k.items():
+            setattr(self, a, b)
+
+
+class Bowl:
+    __slots__ = ("player", "balls", "second", "kind", "runs", "wkts", "team", "opp", "inn")
+
+    def __init__(self, **k):
+        for a, b in k.items():
+            setattr(self, a, b)
+
+
+class Inn:
+    __slots__ = ("match", "no", "nth", "team", "opp", "runs", "wkts", "balls", "all_out", "declared", "extras", "parts", "bat", "bowl", "falls", "last")
+
+    @property
+    def outs(self) -> int:
+        """Wickets down: as printed, or everyone who could be out when it's "all out"."""
+        return self.wkts
+
+
+class Match:
+    __slots__ = ("id", "date", "section", "season", "event", "stage", "knockout", "neutral", "format", "kind", "home", "away", "how", "winner", "tiebreak", "margin", "by", "innings_win", "motm", "inns",
+                 "order", "right", "card", "level", "venue", "super", "result", "rain")
+
+    def side(self, team: str) -> str:
+        """W, L, D, T or N for this side."""
+        if self.how == "win":
+            return "W" if self.winner == team else "L"
+        return {"draw": "D", "tie": "T"}.get(self.how, "N")
+
+    def other(self, team: str) -> str:
+        return self.away if team == self.home else self.home
+
+    def where(self, team: str) -> str:
+        return "neutral" if self.neutral else "home" if team == self.home else "away"
+
+    @property
+    def teams(self):
+        return (self.home, self.away)
+
+    def no_ball(self) -> bool:
+        return all(not (x.balls or 0) for x in self.inns) and all(not (w.balls or 0) for x in self.inns for w in x.bowl)
+
+
+class Truth:
+    def __init__(self, matches: list, career):
+        self.matches, self.career = matches, career
+        self.by_id = {m.id: m for m in matches}
+
+    def pick(self, section=None, team=None, season=None, only=None):
+        secs = None if section is None else set(section) if isinstance(section, (list, tuple, set)) else {section}
+        for m in self.matches:
+            if (secs is None or m.section in secs) and (team is None or team in m.teams) and (season is None or m.season == season) and (only is None or only(m)):
+                yield m
+
+
+def fits(last, first_of_last: int, other_total: int, how: str, won_by: str, winner: str, margin: int):
+    """Whether this can be the innings a four-innings match ended with, by the result line: `last` (the innings), what the side batting last made before it, what the other side made in all."""
+    mine = last["total"] + first_of_last
+    from ccstats.secondcount import bowled_out
+    if how == "won" and won_by == "wickets":
+        return winner == last["team"] and mine > other_total
+    if how == "won":
+        return winner != last["team"] and bowled_out(last) and other_total - mine == margin
+    if how == "drawn":
+        return not bowled_out(last) and mine <= other_total
+    if how == "tied":
+        return mine == other_total and bowled_out(last)
+    return None
+
+
+def in_order(card: dict, inns: list, site_third: str) -> list:
+    """The innings in the order they were played. A card prints the third and the fourth as the sides batted first and second, so after a follow-on they stand the wrong way round; the result says
+    which came last (only the side batting last can win by wickets, or be bowled out short). When both fit, or neither, as the career has it."""
+    from ccstats import secondcount as SC
+    if len(inns) != 4 or any(x["total"] is None for x in inns) or {inns[2]["team"], inns[3]["team"]} != {inns[0]["team"], inns[1]["team"]}:
+        return inns
+    how, side = SC.outcome(card)
+    g = SC.RESULT.match(card["result"])
+    if g and g["inns"]:
+        return inns
+    ok = {}
+    for a, b in ((2, 3), (3, 2)):
+        last = inns[b]
+        before = sum(x["total"] for x in inns[:2] if x["team"] == last["team"])
+        others = sum(x["total"] for k, x in enumerate(inns) if x["team"] != last["team"])
+        ok[(a, b)] = fits(last, before, others, how, "runs" if g and g["unit"].startswith("run") else "wickets", card[side] if side else "", int(g["n"]) if g else 0)
+    right = [k for k, v in ok.items() if v]
+    a, b = right[0] if len(right) == 1 else (2, 3) if inns[2]["team"] == site_third else (3, 2)
+    return [inns[0], inns[1], inns[a], inns[b]]
+
+
+def load(home, name: str = ""):
+    from ccstats.local import CareerStore
+    st = CareerStore(Path(home))
+    c, s = st.load(name or max(st.names(), key=lambda n: len(st.load(n)[0].matches)))
+    c.count_fielding = False
+    return c, s
+
+
+def read(home, name: str = "", career=None) -> Truth:
+    from ccstats import secondcount as SC
+    from ccstats.stats import KIND
+    c = career if career is not None else load(home, name)[0]
+    rename, right = SC.renamer(c), SC.put_right(c)
+    out = []
+    inn = c.innings[c.innings.innings_no == 3]
+    third = dict(zip(inn.match_id.astype(str), inn.team))
+    from ccstats.records import played_order
+    rows = played_order(c)
+    put, b = {}, c.batting[c.batting.match_id.astype(str).isin(right)]
+    for i, no, pos, out_ in zip(b.match_id.astype(str), b.innings_no, b.position, b.out):
+        put.setdefault((i, int(no)), {})[int(pos)] = bool(out_)
+    b = c.innings[c.innings.match_id.astype(str).isin(right)]
+    whole = {(i, int(no)): x for i, no, *x in zip(b.match_id.astype(str), b.innings_no, b.runs, b.wickets, b.all_out)}
+    for i, r in enumerate(rows.to_dict("records")):
+        card = SC.parse(c.texts[r["source"]])
+        m = Match()
+        m.id, m.order, m.card, m.right = str(r["match_id"]), i, card, str(r["match_id"]) in right
+        for k in ("date", "section", "event", "stage", "format", "home", "away", "level", "venue"):
+            setattr(m, k, r.get(k))
+        m.rain = bool(r.get("rain"))
+        m.season, m.knockout, m.neutral, m.kind = str(r["season"]), bool(r["knockout"]), bool(r["neutral"]), KIND.get(r["format"], "t20")
+        how, side = SC.outcome(card)
+        m.how = {"won": "win", "drawn": "draw", "tied": "tie"}.get(how, "no result")
+        m.winner = card[side] if side else ""
+        m.tiebreak, m.super, m.result = str(r.get("tiebreak_winner") or ""), any(x["label"] == "Super over" for x in card["innings"]), card["result"]
+        g = SC.RESULT.match(card["result"])
+        m.margin, m.by, m.innings_win = (int(g["n"]), "runs" if g["unit"].startswith("run") else "wickets", bool(g["inns"])) if g else (0, "", False)
+        m.motm = card["motm"]
+        m.inns = []
+        teams = {card["home"], card["away"]}
+        for no, x in enumerate(in_order(card, [x for x in card["innings"] if x["label"] != "Super over"], third.get(m.id, "")), start=1):
+            n = Inn()
+            n.match, n.no, n.nth, n.team = m, no, SC.team_innings(x["label"]), x["team"]
+            n.opp = next(iter(teams - {x["team"]}), "")
+            n.runs, n.balls, n.all_out, n.extras, n.parts = x["total"] or 0, x["balls"] or 0, SC.bowled_out(x), x["extras"], x["parts"]
+            n.wkts = x["wkts"] if x["wkts"] is not None else sum(b["out"] for b in x["bat"])
+            n.falls = [(int(a), int(b)) for a, b in x["fall"]]
+            n.bat = [Bat(player=rename(nm, x["team"]), pos=p, how=b["how"], runs=b["runs"], balls=b["balls"], fours=b["fours"], sixes=b["sixes"], batted=b["batted"], out=b["out"], team=x["team"], opp=n.opp, inn=n)
+                     for p, (b, nm) in enumerate(zip(x["bat"], SC.suffixed_batting(x)), start=1)]
+            n.bowl = [Bowl(player=rename(nm, n.opp), balls=b["balls"] or 0, second=b["second"], kind=x["second"], runs=b["runs"] or 0, wkts=b["wkts"] or 0, team=n.opp, opp=x["team"], inn=n)
+                      for b, nm in zip(x["bowl"], SC.suffixed_bowling(x)) if not b.get("unread")]
+            n.last = False
+            if m.right:            # (a card the site put right, as Data check says: a "retired hurt" the falls count as out)
+                outs = put.get((m.id, no), {})
+                for b in n.bat:
+                    b.out = outs.get(b.pos, b.out)
+                si = whole.get((m.id, no))
+                if si:
+                    n.runs, n.wkts, n.all_out = int(si[0]), int(si[1]), bool(si[2])
+            m.inns.append(n)
+        if m.inns:
+            m.inns[-1].last = True
+        out.append(m)
+    return Truth(out, c)
+
+
+def matches_of(t: Truth, **k) -> list[Match]:
+    return list(t.pick(**k))
+
+
+def played_by(m: Match) -> dict[str, set]:
+    """{side: everybody who counts as having played}: its batting list, and the bowlers of a side that never batted. Nobody in a game abandoned without a ball."""
+    out: dict = defaultdict(set)
+    if m.no_ball():
+        return out
+    batted = {x.team for x in m.inns}
+    for x in m.inns:
+        out[x.team] |= {b.player for b in x.bat}
+        if x.opp not in batted:
+            out[x.opp] |= {w.player for w in x.bowl}
+    return out
+
+
+def mode(xs):
+    return Counter(xs).most_common(1)[0][0] if xs else None
+
+
+if __name__ == "__main__":
+    import time
+    t0 = time.time()
+    t = read(sys.argv[1])
+    print(len(t.matches), "matches read in", round(time.time() - t0, 1), "s;", Counter(m.kind for m in t.matches), Counter(m.how for m in t.matches), sum(m.right for m in t.matches), "put right")
