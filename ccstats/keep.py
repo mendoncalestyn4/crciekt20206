@@ -572,7 +572,7 @@ def lately(career, key, make):
 # wickets and fielding, exactly as read), so a change anywhere in a match, or to how it was read (a season or a stage
 # put right by a later match), makes it a new match for this.
 TABLES = ("matches", "innings", "batting", "bowling", "fow", "fielding")
-PART_MEMORY = 6000      # sums held in memory (the newest); the rest are read back from disk when asked for
+PART_MEMORY = 3000      # sums held in memory (the newest: all of one state of a big career, a quarter of a gigabyte); the rest are read back from disk when asked for
 _parts: dict = {}
 _parts_lock = threading.Lock()
 
