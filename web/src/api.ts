@@ -608,9 +608,11 @@ export type PreviewPage = { choices: { section: string; matches: number }[]; sec
   body?: PreviewBody };
 
 // ------------------------------------------------------------------ Settings → Problems
-export type Problem = { id: string; kind: "part" | "server" | "page" | "scorecard"; where: string; what: string; detail: string;
+export type Problem = { id: string; kind: "part" | "server" | "page" | "scorecard" | "number"; where: string; what: string; detail: string;
   career: string; first: string; last: string; count: number };
-export type ProblemsPage = { problems: Problem[]; count: number; report: string };
+/** how far the check of the site's own numbers has got (server/numbercheck.py) */
+export type NumbersT = { finished: number | null; figures: number; wrong: number; stages: { what: string; at: number; of: number }[] };
+export type ProblemsPage = { problems: Problem[]; count: number; report: string; numbers?: NumbersT | null };
 
 type Noneable<X> = X | { none: string };
 export type PlannerPage = { choices: TeamChoice[]; section: string; season: string; teams: string[]; team: string; tabs: string[]; tab: string;

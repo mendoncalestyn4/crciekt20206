@@ -48,16 +48,17 @@ def usual(career) -> pd.DataFrame:
     return on_career(career, ("points_usual",), make)
 
 
-def batting(runs, balls, kind, pace) -> np.ndarray:
-    """An innings' points. `kind` and `pace` (the usual runs a ball): one for all, or one for each."""
+def batting(runs, balls, kind, pace, counts=None) -> np.ndarray:
+    """An innings' points. `kind` and `pace` (the usual runs a ball): one for all, or one for each; `counts`: how much the pace counts, when it's looked up already."""
     runs, balls = np.asarray(runs, float), np.asarray(balls, float)
-    return runs + FIFTY * (runs >= 50) + HUNDRED * (runs >= 100) + _of(PACE, kind) * (runs - balls * np.asarray(pace, float))
+    return runs + FIFTY * (runs >= 50) + HUNDRED * (runs >= 100) + (_of(PACE, kind) if counts is None else counts) * (runs - balls * np.asarray(pace, float))
 
 
-def bowling(wickets, balls, conceded, kind, pace) -> np.ndarray:
+def bowling(wickets, balls, conceded, kind, pace, counts=None) -> np.ndarray:
     """A spell's points, likewise (one innings' figures: the haul is counted in it)."""
     wk = np.asarray(wickets, float)
-    return WICKET * wk + HAUL * (wk >= HAUL_FROM) + _of(SAVED, kind) * (np.asarray(balls, float) * np.asarray(pace, float) - np.asarray(conceded, float))
+    return (WICKET * wk + HAUL * (wk >= HAUL_FROM)
+            + (_of(SAVED, kind) if counts is None else counts) * (np.asarray(balls, float) * np.asarray(pace, float) - np.asarray(conceded, float)))
 
 
 def _of(table: dict, kind):
@@ -76,13 +77,28 @@ def by_innings(career, ids) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def by_match(career, ids) -> pd.DataFrame:
-    """One row a player a match: match_id, team, player, bat, bowl (their points with each), points, runs, wickets, conceded, hauls (of four or more)."""
-    b, w = by_innings(career, ids)
-    key = ["match_id", "team", "player"]
-    bat = b.groupby(key).agg(bat=("pts", "sum"), runs=("runs", "sum")).reset_index()
-    ball = w.groupby(key).agg(bowl=("pts", "sum"), wickets=("wickets", "sum"), conceded=("runs", "sum")).reset_index()
-    d = bat.merge(ball, on=key, how="outer").fillna(dict(bat=0.0, bowl=0.0, runs=0, wickets=0, conceded=0))
-    d["points"] = d.bat + d.bowl
-    for c in ("runs", "wickets", "conceded"):
-        d[c] = d[c].astype(int)
-    return d.sort_values(key).reset_index(drop=True)
+    """One row a player a match: match_id, team, player, bat, bowl (their points with each), points, runs, wickets, conceded; by match, side and player, A to Z."""
+    from . import coded as CO
+    from .keep import match_flags
+    c, u, here = CO.of(career), usual(career), match_flags(career, ids)
+    kinds, secs = u.kind.to_dict(), c.sections.tolist()
+    kind, bat, ball = (np.array([t.get(s, none) for s in secs]) for t, none in ((kinds, "one"), (u.bat.to_dict(), 0.0), (u.ball.to_dict(), 0.0)))
+    b, w = career.batting, career.bowling
+    i = np.flatnonzero(here[c.bat.m] & b.did_bat.to_numpy(dtype=bool))
+    j = np.flatnonzero(here[c.bowl.m] & (w.balls.to_numpy() > 0))
+    P, T = max(len(c.names), 1), max(len(c.teams), 1)
+    # (a number for each match, side and player: in the order of the matches' names, then the sides', then the players')
+    key = lambda x, rows: (c.by_name[x.m[rows]].astype("int64") * T + x.t[rows]) * P + x.p[rows]   # noqa: E731
+    who, at = np.unique(np.concatenate([key(c.bat, i), key(c.bowl, j)]), return_inverse=True)
+    n, ib, iw = len(who), at[:len(i)], at[len(i):]
+    si, sj = c.sec[c.bat.m[i]], c.sec[c.bowl.m[j]]
+    runs, balls = b.runs.to_numpy()[i], b.balls.to_numpy()[i]
+    took, sent, gave = w.wickets.to_numpy()[j], w.balls.to_numpy()[j], w.runs.to_numpy()[j]
+    out = dict(match_id=c.ids[who // (T * P)], team=c.teams[(who // P) % T], player=c.names[who % P],
+               bat=np.bincount(ib, batting(runs, balls, "", bat[si], _of(PACE, kind)[si]), n), bowl=np.bincount(iw, bowling(took, sent, gave, "", ball[sj], _of(SAVED, kind)[sj]), n))
+    out["points"] = out["bat"] + out["bowl"]
+    for name, at_, v in (("runs", ib, runs), ("wickets", iw, took), ("conceded", iw, gave)):
+        out[name] = np.bincount(at_, v.astype("float64"), n).astype("int64")
+    d = pd.DataFrame(out)
+    return d.astype({"match_id": career.matches.match_id.dtype, "team": b.team.dtype, "player": b.player.dtype})[
+        ["match_id", "team", "player", "bat", "runs", "bowl", "wickets", "conceded", "points"]]

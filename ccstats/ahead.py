@@ -99,6 +99,16 @@ def schedules(career, fixtures: list[dict] | None) -> dict[str, pd.DataFrame]:
     return on_career(career, ("ahead", repr(fixtures)), lambda: of(career, tracked(career, fixtures, teams)))
 
 
+def scheduled(ups: dict[str, pd.DataFrame] | None, section: str) -> str:
+    """Every match of the schedule still to come in this competition, as text: part of the name of what's worked out from them and the competition's own matches."""
+    out = []
+    for team, up in sorted((ups or {}).items()):
+        here = up[up.section == section] if len(up) else up
+        if len(here):
+            out.append((team, here.astype(str).to_dict("list")))
+    return repr(out) if out else ""
+
+
 SOON = pd.Timedelta(days=150)       # a league's match this long after its season's last one is next season's
 
 

@@ -11,8 +11,8 @@ import pandas as pd
 
 
 def of(career) -> SimpleNamespace:
-    """names (every player, A to Z), sections (A to Z), teams (A to Z); for each match its section (`sec`) and place in the order of date (`when`: by date, then
-    match_id); and for `bat` and `bowl`, row by row: m (the match's row in career.matches), p (the player's number), t (the team's), -1 where there's none."""
+    """names (every player, A to Z), sections (A to Z), teams (A to Z), ids (the matches' names, A to Z); for each match its section (`sec`), its place in the order
+    of date (`when`: by date, then match_id) and among the names (`by_name`); and for `bat` and `bowl`, row by row: m (the match's row in career.matches), p (the player's number), t (the team's), -1 where there's none."""
     from .keep import on_career
 
     def make():
@@ -24,7 +24,11 @@ def of(career) -> SimpleNamespace:
         when = np.empty(len(ms), dtype="int64")
         when[ms.reset_index(drop=True).sort_values(["date", "match_id"], kind="stable").index.to_numpy()] = np.arange(len(ms))
         k = len(a)
-        return SimpleNamespace(names=np.asarray(names, dtype=object), sections=np.asarray(sections, dtype=object), teams=np.asarray(teams, dtype=object), sec=sec, when=when,
+        ids = ms.match_id.to_numpy(dtype=object)
+        by_name = np.empty(len(ms), dtype="int64")
+        order = sorted(range(len(ids)), key=ids.__getitem__)
+        by_name[order] = np.arange(len(ms))
+        return SimpleNamespace(ids=ids[order], by_name=by_name, names=np.asarray(names, dtype=object), sections=np.asarray(sections, dtype=object), teams=np.asarray(teams, dtype=object), sec=sec, when=when,
                                bat=SimpleNamespace(m=at.get_indexer(a.match_id), p=codes[:k], t=tc[:k]), bowl=SimpleNamespace(m=at.get_indexer(w.match_id), p=codes[k:], t=tc[k:]))
     return on_career(career, ("coded",), make)
 

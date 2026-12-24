@@ -21,33 +21,40 @@ import pandas as pd
 
 from . import players as PL
 from . import teamplay as TP
+from .bygroup import rows_of
 from .playerfilter import series_key
 
 FAIL_UNDER = 10          # out for fewer than this is a failure (your answer of 1 December)
 SITUATIONS = ("bounce", "starters", "settling", "halves")
 
 
+def _bat(innings: int, runs: int, outs: int, balls: int) -> dict:
+    return dict(innings=innings, runs=runs, outs=outs, balls=balls, average=runs / outs if outs else np.nan,
+                strike_rate=runs / balls * 100 if balls else np.nan)
+
+
+def _bowl(matches: int, wk: int, runs: int, balls: int) -> dict:
+    return dict(matches=matches, wickets=wk, runs=runs, balls=balls, average=runs / wk if wk else np.nan,
+                economy=runs / balls * 6 if balls else np.nan)
+
+
 def bat(g: pd.DataFrame) -> dict:
     """Batting figures of these innings."""
-    runs, outs, balls = int(g.runs.sum()), int(g.out.sum()), int(g.balls.sum())
-    return dict(innings=len(g), runs=runs, outs=outs, balls=balls, average=runs / outs if outs else np.nan,
-                strike_rate=runs / balls * 100 if balls else np.nan)
+    return _bat(len(g), int(g.runs.sum()), int(g.out.sum()), int(g.balls.sum()))
 
 
 def bowl(g: pd.DataFrame) -> dict:
     """Bowling figures of these matches (one row a match: wickets, runs, balls)."""
-    wk, runs, balls = int(g.wickets.sum()), int(g.runs.sum()), int(g.balls.sum())
-    return dict(matches=len(g), wickets=wk, runs=runs, balls=balls, average=runs / wk if wk else np.nan,
-                economy=runs / balls * 6 if balls else np.nan)
+    return _bowl(len(g), int(g.wickets.sum()), int(g.runs.sum()), int(g.balls.sum()))
 
 
-def _bat_innings(career, ids) -> pd.DataFrame:
-    return PL.innings(career, ids)
+def _bat_innings(career, ids, who: str | None = None) -> pd.DataFrame:
+    return PL.innings(career, ids, who)
 
 
-def _bowl_matches(career, ids) -> pd.DataFrame:
+def _bowl_matches(career, ids, who: str | None = None) -> pd.DataFrame:
     """One row per bowler per match they bowled in, in the order played."""
-    s = PL.spells(career, ids)
+    s = PL.spells(career, ids, who)
     if s.empty:
         return pd.DataFrame(columns=["player", "team", "match_id", "date", "season", "wickets", "runs", "balls"])
     g = s.groupby(["player", "team", "match_id"], sort=False).agg(date=("date", "first"), season=("season", "first"),
@@ -77,30 +84,46 @@ def _series_of(career) -> pd.Series:
 def _starter(rows: pd.DataFrame, key: pd.Series) -> tuple[pd.Series, pd.Series]:
     """(first, counted): whether each row is in the player's first match of its series, and whether its series counts
     (the player played at least two matches of it)."""
-    k = rows.match_id.map(key)
-    first_match = rows.assign(_k=k).groupby(["player", "_k"]).match_id.transform("first")
-    n = rows.assign(_k=k).groupby(["player", "_k"]).match_id.transform("nunique")
-    return (rows.match_id == first_match), n >= 2
+    p, _ = pd.factorize(rows.player)
+    k, series = pd.factorize(rows.match_id.map(key))
+    mid, ids = pd.factorize(rows.match_id)
+    _, first, at = np.unique(p * max(len(series), 1) + k, return_index=True, return_inverse=True)       # (a player's series: its first row, in the order played)
+    n = np.bincount(np.unique(at * max(len(ids), 1) + mid) // max(len(ids), 1), minlength=len(first))
+    known = k >= 0
+    return pd.Series((mid == mid[first][at]) & known, index=rows.index), pd.Series((n[at] >= 2) & known, index=rows.index)
+
+
+def _season_places(career) -> tuple[dict, dict]:
+    """({match: its competition's how manieth season it's in, counted in the order they began}, {match: (its competition, the first of those seasons)})."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches.assign(season=career.matches.season.astype(str))
+        starts = m.groupby(["section", "season"]).date.min().sort_values(kind="stable")
+        rank = {k: i for i, k in enumerate(starts.index)}             # the competition's seasons in the order played
+        opening: dict = {}                                            # each competition's first season in the career
+        for (sec_, _), i in rank.items():
+            opening[sec_] = min(opening.get(sec_, i), i)
+        ids, secs, years = m.match_id.tolist(), m.section.tolist(), m.season.tolist()
+        return {i: rank[(a, b)] for i, a, b in zip(ids, secs, years)}, {i: (a, opening[a]) for i, a in zip(ids, secs)}
+    return on_career(career, ("season_places",), make)
 
 
 def _first_season(career, rows: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     """(first, counted): whether each row is in the player's first season in that competition, and whether the player
     counts there: that first season isn't the career's first season of the competition (they may have played it
     before the career began), and a later season follows."""
-    m = career.matches.assign(season=career.matches.season.astype(str))
-    starts = m.groupby(["section", "season"]).date.min().sort_values(kind="stable")
-    rank = {k: i for i, k in enumerate(starts.index)}             # the competition's seasons in the order played
-    opening: dict = {}                                            # each competition's first season in the career
-    for (sec_, _), i in rank.items():
-        opening[sec_] = min(opening.get(sec_, i), i)
-    mi = m.set_index("match_id")
-    sec = rows.match_id.map(mi.section)
-    pos = pd.Series([rank[(a, b)] for a, b in zip(sec, rows.match_id.map(mi.season))], index=rows.index)
-    d = rows.assign(_s=sec, _p=pos)
-    lo = d.groupby(["player", "_s"])._p.transform("min")
-    hi = d.groupby(["player", "_s"])._p.transform("max")
-    counted = (lo != sec.map(opening)) & (hi > lo)
-    return d._p == lo, counted
+    place, comp = _season_places(career)
+    ids = rows.match_id.tolist()
+    pos = np.array([place[i] for i in ids], dtype="int64")
+    start = np.array([comp[i][1] for i in ids], dtype="int64")
+    s, secs = pd.factorize(np.array([comp[i][0] for i in ids], dtype=object))
+    p, _ = pd.factorize(rows.player)
+    who, at = np.unique(p * max(len(secs), 1) + s, return_inverse=True)
+    lo, hi = np.full(len(who), np.iinfo("int64").max), np.full(len(who), -1, dtype="int64")
+    np.minimum.at(lo, at, pos)
+    np.maximum.at(hi, at, pos)
+    return pd.Series(lo[at] == pos, index=rows.index), pd.Series((lo[at] != start) & (hi[at] > lo[at]), index=rows.index)
 
 
 def _halves(career) -> dict:
@@ -127,9 +150,10 @@ def tag(career, ids):
     return on_career(career, ("situations", ids_key(ids)), lambda: _tag(career, ids))
 
 
-def _tag(career, ids):
-    inn = _bat_innings(career, ids).copy()
-    bm = _bowl_matches(career, ids).copy()
+def _tag(career, ids, who: str | None = None):
+    """(what each row is goes by the player's own innings and matches only, so one player's can be tagged alone)"""
+    inn = _bat_innings(career, ids, who).copy()
+    bm = _bowl_matches(career, ids, who).copy()
     # (worked out once for the whole career, kept until its matches change)
     key = PL._whole(career, "series_keys", lambda: _series_of(career))
     halves = PL._whole(career, "season_halves", lambda: _halves(career))
@@ -145,25 +169,29 @@ def _tag(career, ids):
     return inn, bm
 
 
-def player(career, ids, name: str) -> dict:
+def player(career, ids, name: str, alone: bool = False) -> dict:
     """One player's four situations: each a pair of figures {"this": .., "rest": ..} for batting and bowling, or None
-    where there's nothing to compare."""
-    inn, bm = tag(career, ids)
-    inn, bm = inn[inn.player == name], bm[bm.player == name]
+    where there's nothing to compare. `alone`: only their own rows are gone through (a page about many competitions: nobody else's page will ask for all of
+    them together); the same either way."""
+    if alone:
+        inn, bm = _tag(career, ids, name)
+    else:
+        inn, bm = tag(career, ids)
+        inn, bm = rows_of(career, inn, "player", name), rows_of(career, bm, "player", name)
     out: dict = {}
 
-    def pair(d, this, rest, fn):
-        a, b = d[this], d[rest]
-        return dict(this=fn(a), rest=fn(b)) if len(a) and len(b) else None
-    for side, d, fn in (("bat", inn, bat), ("bowl", bm, bowl)):
+    for side, d, fn, cols in (("bat", inn, bat, ("runs", "out", "balls")), ("bowl", bm, bowl, ("wickets", "runs", "balls"))):
         if d.empty:
             out[side] = None
             continue
-        out[side] = dict(
-            bounce=pair(d, d.after_fail, pd.Series(True, index=d.index), fn),
-            starters=pair(d, d.series_counts & d.first_match, d.series_counts & ~d.first_match, fn),
-            settling=pair(d, d.season_counts & d.first_season, d.season_counts & ~d.first_season, fn),
-            halves=pair(d, d.half == "early", d.half == "late", fn))
+        yes = lambda c, d=d: d[c].to_numpy(dtype=bool)   # noqa: E731
+        d_, half = d[list(cols)].reset_index(drop=True), d.half.to_numpy(dtype=object)
+
+        def pair(this, rest, d_=d_, fn=fn):
+            return dict(this=fn(d_[this]), rest=fn(d_[rest])) if this.any() and rest.any() else None
+        series, first, seasons, new = yes("series_counts"), yes("first_match"), yes("season_counts"), yes("first_season")
+        out[side] = dict(bounce=pair(yes("after_fail"), np.ones(len(d), dtype=bool)), starters=pair(series & first, series & ~first),
+                         settling=pair(seasons & new, seasons & ~new), halves=pair(half == "early", half == "late"))
     return out
 
 
@@ -173,25 +201,31 @@ def table(career, ids, situation: str, side: str = "bat", minimum: int = 3) -> p
     players with `minimum` innings (bowling: matches) in it and in the rest."""
     inn, bm = tag(career, ids)
     d = inn if side == "bat" else bm
-    fn = bat if side == "bat" else bowl
-    count = "innings" if side == "bat" else "matches"
-    rows = []
     if d.empty:
         return pd.DataFrame(columns=["player", "team", "times", "this", "rest", "difference"])
-    for p, g in d.groupby("player"):
-        if situation == "bounce":
-            this, rest = g[g.after_fail], g
-        elif situation == "starters":
-            this, rest = g[g.series_counts & g.first_match], g[g.series_counts & ~g.first_match]
-        elif situation == "settling":
-            this, rest = g[g.season_counts & g.first_season], g[g.season_counts & ~g.first_season]
-        else:
-            this, rest = g[g.half == "early"], g[g.half == "late"]
-        a, b = fn(this), fn(rest)
-        if a[count] < minimum or b[count] < minimum:
+    # (every player's sums in one go: player by player it was a second and a half of each of these tabs, in every format)
+    who, names = pd.factorize(d.player, sort=True)
+    yes = lambda c: d[c].to_numpy(dtype=bool)   # noqa: E731
+    if situation == "bounce":
+        this, rest = yes("after_fail"), np.ones(len(d), dtype=bool)
+    elif situation == "starters":
+        this, rest = yes("series_counts") & yes("first_match"), yes("series_counts") & ~yes("first_match")
+    elif situation == "settling":
+        this, rest = yes("season_counts") & yes("first_season"), yes("season_counts") & ~yes("first_season")
+    else:
+        half = d.half.to_numpy(dtype=object)
+        this, rest = half == "early", half == "late"
+    fn, cols = (_bat, ("runs", "out", "balls")) if side == "bat" else (_bowl, ("wickets", "runs", "balls"))
+    v = [d[c].to_numpy(dtype="float64") for c in cols]
+    sums = lambda on: zip(*(np.bincount(who[on], None if x is None else x[on], len(names)).astype("int64").tolist() for x in (None, *v)))   # noqa: E731
+    team = dict(zip(who.tolist(), d.team.tolist()))       # (the side they were last in)
+    rows = []
+    for k, (a, b) in enumerate(zip(sums(this), sums(rest))):
+        if a[0] < minimum or b[0] < minimum:
             continue
-        diff = (a["average"] - b["average"]) if side == "bat" else (b["average"] - a["average"])
-        rows.append(dict(player=p, team=g.team.iloc[-1], times=a[count], this=a, rest=b, difference=diff))
+        x, y = fn(*a), fn(*b)
+        rows.append(dict(player=names[k], team=team[k], times=a[0], this=x, rest=y,
+                         difference=(x["average"] - y["average"]) if side == "bat" else (y["average"] - x["average"])))
     out = pd.DataFrame(rows, columns=["player", "team", "times", "this", "rest", "difference"])
     return out.sort_values(["difference", "times", "player"], ascending=[False, False, True], na_position="last",
                            kind="stable").reset_index(drop=True)

@@ -14,6 +14,7 @@ from . import points as PT
 from . import records as RC
 from .players import innings, kind_of_ids, spells
 from .stats import counted, bars_for, counts_fielding, rest_said, series_score
+from .bygroup import of_match
 
 # --------------------------------------------------------------------------- #
 # 104 · record timeline
@@ -28,30 +29,13 @@ def record_timeline(career, ids) -> pd.DataFrame:
     """Every time a record was set or beaten, in match-date order.
     One row per step: record, holder, value, team, against, date, match_id, source,
     step (0 = the first mark), until (the date it was beaten, NaT if it still stands)."""
-    full = RC.records(career, ids, top=10 ** 9)
-    po = RC.played_order(career)
-    pos = dict(zip(po.match_id, range(len(po))))
-    rows = []
+    full, rows = RC.steps(career, ids), []
     for name in TIMELINE:
         t = full.get(name)
         if t is None or t.empty:
             continue
-        low = name.startswith("Lowest")
-        # by match date, as record books are (files saved out of order don't jumble it); same day: the order played.
-        # A season total counts from the season's last game.
-        key = list(zip(t.date, t.match_id.map(pos)))
-        t = t.assign(_k=key).sort_values("_k", kind="stable")
-        best = None
-        steps = []
-        # what has to be beaten: the score itself (150* only equals 150) and the wickets (fewer runs conceded don't
-        # beat the same number of wickets in a season); best figures do count fewer runs (7/40 beats 7/50)
-        plain = name in ("Highest individual scores", "Most wickets in a season")
-        for r in t.itertuples():
-            v = record_number(name, r.sort) if plain else r.sort
-            if best is None or (v < best if low else v > best):  # equalling a record isn't beating it
-                best = v
-                steps.append(dict(record=name, holder=r.holder, value=r.value, team=r.team, against=r.against,
-                                  date=r.date, match_id=r.match_id, source=r.source, sort=r.sort))
+        # (a season total counts from the season's last game)
+        steps = [dict(record=name, holder=r.holder, value=r.value, team=r.team, against=r.against, date=r.date, match_id=r.match_id, source=r.source, sort=r.sort) for r in t.itertuples()]
         for i, s in enumerate(steps):
             s["step"] = i
             s["until"] = steps[i + 1]["date"] if i + 1 < len(steps) else pd.NaT
@@ -535,7 +519,7 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
         out["series"] = dict(won=w_, lost=l_, rest=rest_said(there), played=len(sg), length=length, opponent=out["opponent"])
     # first-innings lead in a multi-day game
     if kind == "multi":
-        inn = career.innings[career.innings.match_id == mid]
+        inn = of_match(career, "innings", mid)
         f = inn[inn.team_innings == 1].groupby("team").runs.sum()
         if team in f.index and out["opponent"] in f.index:
             out["lead"] = int(f[team] - f[out["opponent"]])

@@ -56,12 +56,15 @@ def curve(per: pd.DataFrame, job: str, from_start: bool, least: int = LEAST) -> 
     """The usual change since the 1st season, season by season: n, change (0 at n=1), players (behind the step to n)."""
     q = per[(per.job == job) & (per.from_start == from_start) & (per.innings >= least)]
     steps = []
-    for _, g in q.groupby("player"):
-        g = g.set_index("n")
-        for n in g.index:
-            if n + 1 in g.index:
-                a, b = g.loc[n], g.loc[n + 1]
-                steps.append((n, b.value - a.value, 2 / (1 / a.innings + 1 / b.innings)))   # weighted by both seasons' innings
+    theirs: dict = {}                    # {a player: {their 1st, 2nd ... season: (what it was worth, innings)}}
+    for p, n, v, inns in zip(q.player.tolist(), q.n.tolist(), q.value.tolist(), q.innings.tolist()):
+        theirs.setdefault(p, {})[n] = (v, inns)
+    for p in sorted(theirs):
+        g = theirs[p]
+        for n, (v, inns) in g.items():
+            if n + 1 in g:
+                w, more = g[n + 1]
+                steps.append((n, w - v, 2 / (1 / inns + 1 / more)))   # weighted by both seasons' innings
     out = [dict(n=1, change=0.0, players=int(q[q.n == 1].player.nunique()))]
     if steps:
         s = pd.DataFrame(steps, columns=["n", "change", "w"])
@@ -86,26 +89,28 @@ def verdicts(career, section: str, per: pd.DataFrame | None = None, least: int =
     if per.empty or (m.empty and not several):
         return pd.DataFrame(columns=cols)
     kind = None if several else KIND.get(m.format.iloc[0], "one")
-    curves = {(job, fs): curve(per, job, fs, least).set_index("n").change for job, _ in JOBS for fs in (True, False)}
+    curves = {(job, fs): dict(zip(c.n.tolist(), c.change.tolist())) for job, _ in JOBS for fs in (True, False) for c in (curve(per, job, fs, least),)}
     rows = []
-    for (p, job), g in per[per.innings >= least].groupby(["player", "job"]):
+    q = per[per.innings >= least].sort_values(["player", "job", "n"], kind="stable")
+    theirs: dict = {}
+    for p, job, *x in zip(*(q[c].tolist() for c in ("player", "job", "n", "value", "from_start", "teams", "season")), q.cut.tolist() if several else [None] * len(q)):
+        theirs.setdefault((p, job), []).append(x)
+    for (p, job), g in theirs.items():                 # (each of their seasons: n, value, from_start, teams, season, cut)
         if len(g) < 2:
             continue
-        g = g.sort_values("n")
-        fs = bool(g.from_start.iloc[0])
+        fs = bool(g[0][2])
         c = curves[(job, fs)]
-        k, last = int(g.n.iloc[0]), int(g.n.iloc[-1])
-        top = int(c.index.max())
+        k, last = int(g[0][0]), int(g[-1][0])
+        top = int(max(c))
         if k >= top:                        # the usual curve doesn't reach past their first counted season
             continue
         upto = min(last, top)               # beyond the curve's end, compared up to where it stops
-        own = float(g[g.n <= upto].value.iloc[-1] - g.value.iloc[0])
+        own = float([x[1] for x in g if x[0] <= upto][-1] - g[0][1])
         usual = float(c[upto] - c[k])
         diff = own - usual
-        cut = float(g.cut.mean()) if several else MARGIN[job][kind]
+        cut = float(np.mean([x[5] for x in g])) if several else MARGIN[job][kind]
         rows.append((p, job, fs, k, upto, len(g), own, usual, diff,
-                     "ahead" if diff >= cut else "behind" if diff <= -cut else "on", g.teams.iloc[-1],
-                     g.season.iloc[-1], float(g.value.iloc[-1])))
+                     "ahead" if diff >= cut else "behind" if diff <= -cut else "on", g[-1][3], g[-1][4], float(g[-1][1])))
     return pd.DataFrame(rows, columns=cols).sort_values("diff", ascending=False).reset_index(drop=True)
 
 

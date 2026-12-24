@@ -22,6 +22,7 @@ from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .teampage import _n, fmt, table
+from ccstats.bygroup import of_match
 
 WHERE = {"home": "Home", "away": "Away", "neutral": "Neutral"}
 
@@ -456,7 +457,7 @@ def selection_messages(career, sched: list, team: str) -> list[dict]:
     xi = MP.suggested_xi(career, ids, team)
     if not xi["xi"]:
         return []
-    last = set(career.batting[(career.batting.match_id == mine.match_id.iloc[-1]) & (career.batting.team == team)].player)
+    last = set(of_match(career, "batting", mine.match_id.iloc[-1], team=team).player)
     names = [x["player"] for x in xi["xi"]]
     ins, outs = [p for p in names if p not in last], sorted(last - set(names))
     series = str(nx["series"]).replace(FX.AUTO, "").strip() or f"{fmt_} v {opp}"

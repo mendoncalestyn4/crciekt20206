@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import at_matches, of_match, of_matches, of_player
 from . import analysis as A
 from .stats import Scope, as_word, kind_of, player_tables
 
@@ -67,18 +67,23 @@ def journey(career, player: str) -> pd.DataFrame:
     """Every team and competition a player has turned out in, in date order."""
     b = of_player(career, "batting", player)
     w = of_player(career, "bowling", player)
-    m = career.matches.set_index("match_id")
+    # (by competition as it's run, so a World Cup shows as its own stop on the journey)
+    date, event, season = (of_matches(career, c) for c in ("date", "event", "season"))
+    made: dict = {}
+    for mid, r, did in zip(b.match_id.tolist(), b.runs.tolist(), b.did_bat.tolist()):
+        made[mid] = made.get(mid, 0) + (r if did else 0)
+    took: dict = {}
+    for mid, k in zip(w.match_id.tolist(), w.wickets.tolist()):
+        took[mid] = took.get(mid, 0) + k
+    stops: dict = {}
+    for mid, team in sorted(set(zip(b.match_id.tolist(), b.team.tolist()))):
+        stops.setdefault((team, event[mid], season[mid]), []).append(mid)
     rows = []
-    apps = b.groupby(["match_id", "team"]).size().reset_index()[["match_id", "team"]]
-    # by competition as it's run, so a World Cup shows as its own stop on the journey
-    apps = apps.assign(date=apps.match_id.map(m.date), section=apps.match_id.map(m.event),
-                       season=apps.match_id.map(m.season))
-    for (team, section, season), g in apps.groupby(["team", "section", "season"]):
-        ids = set(g.match_id)
-        bb = b[b.match_id.isin(ids) & b.did_bat]
-        ww = w[w.match_id.isin(ids)]
-        rows.append(dict(first=g.date.min(), last=g.date.max(), team=team, section=section, season=season,
-                         matches=len(ids), runs=int(bb.runs.sum()), wickets=int(ww.wickets.sum())))
+    for team, comp, year in sorted(stops):
+        ids = stops[(team, comp, year)]
+        days = [date[i] for i in ids]
+        rows.append(dict(first=min(days), last=max(days), team=team, section=comp, season=year,
+                         matches=len(ids), runs=int(sum(made[i] for i in ids)), wickets=int(sum(took.get(i, 0) for i in ids))))
     return pd.DataFrame(rows, columns=["first", "last", "team", "section", "season", "matches", "runs", "wickets"]) \
         .sort_values("first").reset_index(drop=True)
 
@@ -275,16 +280,16 @@ def discipline(career, ids) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
-def chasing(career, ids, min_innings: int = 2) -> pd.DataFrame:
+def chasing(career, ids, min_innings: int = 2, who: str | None = None) -> pd.DataFrame:
     """Batting in chases (limited-overs sections, and 4th innings in multi-day),
-    split into chases that were won and ones that were lost."""
-    m = career.matches[career.matches.match_id.isin(ids)]
-    last_inn = career.innings[career.innings.match_id.isin(ids)].groupby("match_id").innings_no.max()
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat].copy()
+    split into chases that were won and ones that were lost. `who`: only this player's."""
+    from .keep import on_career
+    last_inn = on_career(career, ("last_innings",), lambda: career.innings.groupby("match_id").innings_no.max())
+    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat] if who is None else of_player(career, "batting", who, ids, only="did_bat")
     b = b[b.innings_no == b.match_id.map(last_inn)]  # the chasing innings is the last one
     b = b[b.innings_no > 1]
-    win = m.set_index("match_id").winner
-    b["result"] = np.where(b.match_id.map(win) == b.team, "won", np.where(b.match_id.map(win) == "", "other", "lost"))
+    win = b.match_id.map(of_matches(career, "winner"))
+    b = b.assign(result=np.where(win == b.team, "won", np.where(win == "", "other", "lost")))
     b = b[b.result != "other"]
     cols = ["player", "team", "innings", "runs", "average", "strike_rate", "won_innings", "won_average",
             "not_out_in_wins", "lost_innings", "lost_average"]
@@ -333,26 +338,31 @@ def par_by_wicket(career, ids) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
+def all_round_scores(career, ids) -> pd.DataFrame:
+    """Everyone who both scored runs and took a wicket in the same match, each with the match's points (points.py), the best first; without the figures said
+    (`with_figures`: only the few that are shown need them. Said for everyone, they were nearly a minute of getting every competition together ready)."""
+    from .points import by_match
+    t = by_match(career, ids)
+    t = t[(t.runs.to_numpy() > 0) & (t.wickets.to_numpy() > 0)].rename(columns=dict(points="score"))  # both bat and ball
+    m = career.matches.iloc[at_matches(career, t.match_id)]
+    home, away = m.home.to_numpy(dtype=object), m.away.to_numpy(dtype=object)
+    team = t.team.to_numpy(dtype=object)
+    t = t.assign(date=m.date.to_numpy(), section=m.section.to_numpy(), against=np.where(team == home, away, home), won=m.winner.to_numpy(dtype=object) == team)
+    return t.sort_values(["score", "date", "match_id", "player", "team"], ascending=[False, True, True, True, True]).reset_index(drop=True)
+
+
+def with_figures(career, rows: pd.DataFrame) -> pd.DataFrame:
+    """These all-round matches with their figures said ("0 & 8 runs & 5/40": both innings of a two-innings match)."""
+    said = []
+    for mid, p, team, w, c in zip(rows.match_id, rows.player, rows.team, rows.wickets, rows.conceded):
+        s = " & ".join(map(str, of_match(career, "batting", mid, did_bat=True, team=team, player=p).runs))
+        said.append(f"{s} run{'' if s == '1' else 's'} & {int(w)}/{int(c)}")
+    return rows.assign(figures=said)
+
+
 def all_round_matches(career, ids, top: int = 20) -> pd.DataFrame:
     """Best single-match efforts with bat and ball together, by the site's one points rule (points.py)."""
-    from .points import by_match
-    m = career.matches[career.matches.match_id.isin(ids)]
-    bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    bowl = career.bowling[career.bowling.match_id.isin(ids)]
-    tb = bat.groupby(["match_id", "player", "team"]).agg(runs=("runs", "sum"), scores=("runs", lambda s: " & ".join(map(str, s))),
-                                                         outs=("out", "sum")).reset_index()
-    tw = bowl.groupby(["match_id", "player", "team"]).agg(wickets=("wickets", "sum"), conceded=("runs", "sum")).reset_index()
-    t = tb.merge(tw, on=["match_id", "player", "team"], how="outer")
-    t = t.astype({"scores": object}).fillna({"runs": 0, "wickets": 0, "conceded": 0, "scores": ""})
-    t = t[(t.runs > 0) & (t.wickets > 0)]  # both bat and ball
-    t = t.merge(by_match(career, m.match_id)[["match_id", "player", "team", "points"]].rename(columns=dict(points="score")), on=["match_id", "player", "team"])
-    t = t.merge(m[["match_id", "date", "home", "away", "winner", "section"]], on="match_id")
-    t["against"] = np.where(t.team == t.home, t.away, t.home)
-    t["won"] = t.winner == t.team
-    # ("0 & 8 runs & 5/40": both innings of a two-innings match)
-    t["figures"] = [f"{s} run{'' if s == '1' else 's'} & {int(w)}/{int(c)}" for s, w, c in zip(t.scores, t.wickets, t.conceded)]
-    out = t.sort_values(["score", "date"], ascending=[False, True]).head(top).reset_index(drop=True)
-    return out[["player", "team", "against", "date", "figures", "runs", "wickets", "score", "won", "match_id"]]
+    return with_figures(career, all_round_scores(career, ids).head(top))[["player", "team", "against", "date", "figures", "runs", "wickets", "score", "won", "match_id"]]
 
 
 # --------------------------------------------------------------------------- #
@@ -454,15 +464,15 @@ def _event_tops(career, ids=None) -> dict:
     if ids is not None:      # (only these matches: one competition season's)
         m = m[m.match_id.isin(set(ids))]
     key = ["section", "competition", "season"]
-    bat = career.batting.merge(m, on="match_id")
-    runs = bat[bat.did_bat].groupby(key + ["player"]).runs.sum()
+    bat = career.batting[["match_id", "player", "did_bat", "runs"]].merge(m, on="match_id")
+    runs = bat[bat.did_bat].groupby(key + ["player"]).runs.sum().to_dict()
     best: dict = {}
     for k in bat.groupby(key + ["player"]).size().index:       # everyone who appeared, in name order
         r = int(runs.get(k, 0))
         g = k[:3]
         if g not in best or r > best[g][1]:
             best[g] = (k[3], r)
-    bowl = career.bowling[career.bowling.balls > 0].merge(m, on="match_id")
+    bowl = career.bowling.loc[career.bowling.balls > 0, ["match_id", "player", "wickets", "runs"]].merge(m, on="match_id")
     w = bowl.groupby(key + ["player"])[["wickets", "runs"]].sum()
     top_w: dict = {}
     for k, wk, rn in zip(w.index, w.wickets, w.runs):
@@ -593,8 +603,8 @@ def headlines(career, n_matches: int = 10, limit: int = 8, max_records: int = 3,
             if n_recs < max_records:
                 lines.append(line + tag)
                 n_recs += 1
-        bat = career.batting[(career.batting.match_id == r.match_id) & career.batting.did_bat]
-        bowl = career.bowling[career.bowling.match_id == r.match_id]
+        bat = of_match(career, "batting", r.match_id, did_bat=True)
+        bowl = of_match(career, "bowling", r.match_id)
         season_ids = by_date[(by_date.section == r.section) & (by_date.season == r.season) & (by_date.date <= r.date)].match_id
         for b in bat[bat.runs >= 100].itertuples():
             n = int(((career.batting.match_id.isin(season_ids)) & (career.batting.player == b.player)

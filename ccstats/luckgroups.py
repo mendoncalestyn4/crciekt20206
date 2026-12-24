@@ -20,6 +20,8 @@ from . import patterns as PT
 from . import realluck as RL
 from . import teamdeep as TD
 from . import walkin as WK
+from .bygroup import at_matches, rows_of
+from .keep import match_flags
 from .stats import KIND, bars_for
 
 BAT = ("first", "venue", "outcome", "strength", "opposition", "position", "situation", "quarter", "host", "slot", "bounce", "starters", "settling", "halves", "clutch", "hundred")
@@ -67,17 +69,20 @@ def _rows(career, section: str) -> dict:
     m = career.matches[career.matches.section == section]
     ids = m.match_id
     kind = KIND.get(m.format.iloc[0], "one") if len(m) else "one"
-    b = A._with_match(career.batting[career.batting.did_bat], career, ids).merge(A.entry_scores(career), on=["match_id", "innings_no", "position"], how="left")
+    b = career.batting[career.batting.did_bat & career.batting.match_id.isin(ids)]
+    b = A.came_in(career, A._with_match(b, career, ids), b)
     w = A._with_match(career.bowling[career.bowling.balls > 0], career, ids)
     strength = A.team_strength(career, ids)
     host = MO.host_of(career)
-    sl = BI.slots(career, ids, kind).set_index(["match_id", "innings_no"]).slot
+    sl = BI.slots(career, ids, kind)
+    sl = dict(zip(zip(sl.match_id.tolist(), sl.innings_no.tolist()), sl.slot.tolist()))
     big, fourth = TD.pressure_games(career, ids)
     out = {}
     for side, d in (("bat", b), ("bowl", w)):
+        which = list(zip(d.match_id.tolist(), d.innings_no.tolist()))
         d = d.assign(first=(d.team == d.batted_first).map({True: "Batting first", False: "Chasing"}), host=d.match_id.map(host),
-                     slot=[sl.get(k) for k in zip(d.match_id, d.innings_no)],
-                     clutch=np.where(d.match_id.isin(big) | pd.Series([k in fourth for k in zip(d.match_id, d.innings_no)], index=d.index, dtype=bool), "big", ALL_REST),
+                     slot=[sl.get(k) for k in which],
+                     clutch=np.where(d.match_id.isin(big) | pd.Series([k in fourth for k in which], index=d.index, dtype=bool), "big", ALL_REST),
                      strength=A.opposition_strength(d, strength) if len(d) else None)
         out[side] = d
     out["bat"]["situation"] = situation_of(out["bat"], kind)
@@ -103,15 +108,22 @@ def _rows(career, section: str) -> dict:
 def valued(d: pd.DataFrame, measure: str) -> pd.DataFrame:
     """The rows with `y`, what each was worth against the player's own usual in that competition: batting, runs less their
     average for the time out; "economy", runs saved a ball; "average", runs saved for the wickets taken."""
-    by = [d.player, d.section]
-    t = lambda c: d[c].astype(float).groupby(by).transform("sum")   # noqa: E731
-    if measure == "bat":
-        return d.assign(y=d.runs - d.out.astype(int) * t("runs") / t("out").clip(lower=1))
-    if measure == "economy":
-        return d.assign(y=t("runs") / t("balls") - d.runs / d.balls)
-    usual = d.runs.sum() / max(d.wickets.sum(), 1)
-    own = (t("runs") / t("wickets").where(t("wickets") > 0)).fillna(usual)
-    return d.assign(y=d.wickets * own - d.runs)
+    # (each player's own total in that competition, beside every row of theirs: 24 December, in whole numbers)
+    p, names = pd.factorize(d.player)
+    s, secs = pd.factorize(d.section)
+    who = p * max(len(secs), 1) + s
+    n = max(len(names), 1) * max(len(secs), 1)
+    col = lambda c: d[c].to_numpy(dtype="float64")   # noqa: E731
+    t = lambda c: np.bincount(who, col(c), n)[who]   # noqa: E731
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if measure == "bat":
+            y = col("runs") - col("out") * t("runs") / np.maximum(t("out"), 1)
+        elif measure == "economy":
+            y = t("runs") / t("balls") - col("runs") / col("balls")
+        else:
+            usual, took = d.runs.sum() / max(d.wickets.sum(), 1), t("wickets")
+            y = col("wickets") * np.where(took > 0, t("runs") / took, usual) - col("runs")
+    return d.assign(y=y)
 
 
 def fair(v: pd.DataFrame, by: str) -> pd.DataFrame:
@@ -152,25 +164,43 @@ def traits(career, secs: tuple[str, ...]) -> dict:
                     if v[g].notna().any():
                         got[(side, g, measure)] = RL.trait(fair(v, g)[["player", g, "y", "balls"]], g, "y", "balls" if measure == "economy" else None)
         return got
-    ids = career.matches[career.matches.section.isin(secs)].match_id
-    return on_career(career, ("luck_traits", secs), lambda: by_matches(career, "luck_traits", ids, make, ("ccstats.luckgroups",), extra=secs))
+    return on_career(career, ("luck_traits", secs), lambda: by_matches(career, "luck_traits", career.matches[career.matches.section.isin(secs)].match_id,
+                                                                       make, ("ccstats.luckgroups",), extra=secs))
+
+
+_EACH = tuple((side, table, g, m) for side, table, groups, ms in (("bat", "bat", BAT, ("bat",)), ("bowl", "bowl", BOWL, ("economy", "average")), ("bowl", "match", BOWL_MATCH, ("average",)))
+              for m in ms for g in groups)
+
+
+def trait_for(career, secs: tuple[str, ...], side: str, group: str, measure: str) -> dict | None:
+    """One of `traits`: of several competitions, from each one's own sums (24 December: a player's page of five formats waited a second and a half for all
+    thirty of them, worked out from every innings again)."""
+    from .keep import on_career
+    if len(secs) == 1:
+        return traits(career, secs).get((side, group, measure))
+    table = next((t for s, t, g, m in _EACH if (s, g, m) == (side, group, measure)), None)
+
+    def sums(s: str):
+        def make():
+            d = rows(career, s)[table]
+            if d.empty or not d[group].notna().any():
+                return None
+            v = on_career(career, ("luck_valued", s, table, measure), lambda: valued(d, measure))
+            return RL.trait_sums(fair(v, group)[["player", group, "y", "balls"]], group, "y", "balls" if measure == "economy" else None)
+        return on_career(career, ("luck_sums", s, side, group, measure), make)
+
+    def make():
+        parts = [x for x in map(sums, secs) if x is not None]
+        return RL.trait_of(parts) if parts else None
+    return None if table is None else on_career(career, ("luck_trait", secs, side, group, measure), make)
 
 
 def _of_player(career, secs: tuple, table: str, player: str) -> pd.DataFrame:
-    """One player's rows in these competitions (the whole table is split by player once: a page asks for hundreds of them, and
-    looking through every innings each time took most of a minute with every format together)."""
+    """One player's rows in these competitions, one competition after the other (found once for everybody: a page asks for hundreds of them)."""
     from .keep import on_career
-
-    def make():
-        d = pd.concat([rows(career, s)[table] for s in secs], ignore_index=True)
-        d = d.sort_values("player", kind="stable").reset_index(drop=True)
-        # (each player's rows side by side, so taking them is a slice; two copies over, in one piece)
-        n = d.groupby("player", sort=False).size()
-        end = n.cumsum()
-        return d.copy(), dict(zip(n.index, zip((end - n).tolist(), end.tolist())))
-    d, at = on_career(career, ("luck_by_player", secs, table), make)
-    a, b = at.get(player, (0, 0))
-    return d.iloc[a:b]
+    there = [s for s in secs if player in on_career(career, ("luck_who", s, table), lambda s=s: frozenset(rows(career, s)[table].player))] or list(secs[:1])
+    each = [rows_of(career, rows(career, s)[table], "player", player) for s in there]
+    return each[0].reset_index(drop=True) if len(each) == 1 else pd.concat(each, ignore_index=True)
 
 
 def judge(career, secs, player: str, side: str, by: str, which, better: bool | None = True, ids=None, measure: str = "", own=None) -> dict:
@@ -180,21 +210,31 @@ def judge(career, secs, player: str, side: str, by: str, which, better: bool | N
     secs = tuple(s for s in secs)
     table, usual_measure = measures(side, by)
     measure = measure or usual_measure
-    t = traits(career, secs).get((side, by, measure))
-    d = own[own.player == player] if own is not None else _of_player(career, secs, table, player)
-    if ids is not None:
-        d = d[d.match_id.isin(set(ids))]
+    t = trait_for(career, secs, side, by, measure)
+    d = own if own is not None else _of_player(career, secs, table, player)
     none = dict(state=RL.EARLY, sure=None, gap=None, expect=None, all=None, n=0)
     if t is None or d.empty:
         return none
-    known = d[by].notna()
-    there = int((d[by][known].astype(str) == str(which)).sum())
+    # (their own rows as plain lists: 24 December, a page asks for a dozen of these)
+    keep = np.ones(len(d), dtype=bool) if own is None else d.player.to_numpy() == player
+    if ids is not None:
+        keep &= match_flags(career, ids)[at_matches(career, d.match_id)]
+    if not keep.any():
+        return none
+    said = d[by].to_numpy(dtype=object)[keep]
+    known = np.array([not (x is None or x != x) for x in said.tolist()], dtype=bool)
+    on = np.array([str(x) == str(which) for x in said.tolist()], dtype=bool) & known
+    there = int(on.sum())
     if there < RL.MIN_THERE or int(known.sum()) - there < RL.MIN_THERE:       # (too few to say anything: nothing to work out)
         return dict(none, n=there, unit="runs an over" if measure == "economy" else "runs an innings" if side == "bat" else "runs a spell", beyond=by in BEYOND, own=None)
+    d = d if keep.all() else d[keep]
     v = fair(valued(d, measure), by)
     size = float(d.runs.sum() / len(d)) if measure != "economy" else float(d.runs.sum() / d.balls.sum())
     least = RL.MATTERS["bowl" if measure == "economy" else "bat"] * size
-    j = RL.split(t, v, by, which, better, by in BEYOND, "balls" if measure == "economy" else None, least)
+    w = v.balls.to_numpy(float)[known] if measure == "economy" else np.ones(int(known.sum()))
+    y = v.y.to_numpy(float)[known] * w
+    on = on[known]
+    j = RL.judge(t, player, which, there, float(w[on].sum()), float(y[on].sum()), len(w), float(w.sum()), float(y.sum()), by in BEYOND, better, least)
     k = 6 if measure == "economy" else 1
     if by in KEPT and j["expect"] is not None:
         j["expect"], j["all"] = j["expect"] - j["all"], 0.0

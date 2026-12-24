@@ -5,7 +5,7 @@ import { useProgram, WhatsNew } from "../shell/Program";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { get, post, type Problem, type ProblemsPage } from "../api";
+import { get, post, type NumbersT, type Problem, type ProblemsPage } from "../api";
 import { Pick, Tile } from "../kit/base";
 import { Md } from "../kit/teams";
 import { useReady } from "../ready";
@@ -388,7 +388,7 @@ export function FirstStartPage() {
     <Tile span={12} title="No career open"><div className="plain">Open a career in <Link to="/settings">Settings</Link>.</div></Tile>}</div>;
 }
 
-const KIND: Record<Problem["kind"], string> = { part: "Part of a page", server: "Server", page: "Page broke", scorecard: "Scorecard" };
+const KIND: Record<Problem["kind"], string> = { part: "Part of a page", server: "Server", page: "Page broke", scorecard: "Scorecard", number: "Number check" };
 
 // copied the modern way, or the old way where the browser won't allow that
 async function copyText(text: string): Promise<boolean> {
@@ -408,6 +408,22 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** The check of the site's own numbers, in a line: every scorecard read again by a separate counter, while there's nothing else to do. */
+function NumberCheck({ n }: { n: NumbersT | null | undefined }) {
+  const far = (s: NumbersT["stages"][number]) => `${s.at.toLocaleString("en-GB")} of ${s.of.toLocaleString("en-GB")} ${s.what}`;
+  const [cards] = n?.stages ?? [];
+  const going = n?.stages.filter((s) => s.of > 0 && s.at < s.of)[0];
+  return (
+    <div className={`plain numcheck${n?.finished ? n.wrong ? " bad" : " good" : ""}`} role="status">
+      <b>{n?.finished ? n.wrong ? "✗ Some numbers don't agree with the scorecards." : "✓ Every number agrees with the scorecards." : "Checking the numbers against the scorecards."}</b>{" "}
+      {n?.finished ? <>{n.figures.toLocaleString("en-GB")} numbers looked at on {new Date(n.finished * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}:{" "}
+        {n.stages.map((s) => `${s.of.toLocaleString("en-GB")} ${s.what}`).join(", ")}. {n.wrong ? "Those that don't are listed below." : "They're looked at again after the next match."}</>
+        : <>A separate counter reads every scorecard again and adds everything up, whenever the site has nothing to do.{" "}
+          {cards && cards.at > 0 ? `So far: ${going ? far(going) : far(cards)}${n?.wrong ? `, ${n.wrong} not right` : ", all right"}.` : "It begins once every page is ready and nothing is being opened."}</>}
+    </div>
+  );
+}
+
 function Problems({ data }: { data: ProblemsPage }) {
   const qc = useQueryClient();
   const [note, setNote] = useState("");
@@ -422,13 +438,15 @@ function Problems({ data }: { data: ProblemsPage }) {
   };
   const flip = (id: string) => setShown((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   if (!data.count) return (
-    <Tile span={12} note={<p>Anything that went wrong while the site worked: a part of a page that couldn't be worked out, a scorecard that couldn't be read, a backup that failed. Each is kept with when it first and last happened and how often, and a report you can copy.</p>} title="Problems" right={<span className="tag">None</span>}>
+    <Tile span={12} note={<p>Anything that went wrong while the site worked: a part of a page that couldn't be worked out, a scorecard that couldn't be read, a backup that failed, or a number that doesn't agree with the scorecards. Each is kept with when it first and last happened and how often, and a report you can copy.</p>} title="Problems" right={<span className="tag">None</span>}>
+      <NumberCheck n={data.numbers} />
       <div className="plain">Nothing so far. If a part of a page can't be worked out, a page breaks or a scorecard can't be read, it's
         listed here, with a report you can copy and send to Claude to be fixed. A red count on Settings in the menu says when there's one.</div>
     </Tile>
   );
   return (
-    <Tile span={12} note={<p>Anything that went wrong while the site worked: a part of a page that couldn't be worked out, a scorecard that couldn't be read, a backup that failed. Each is kept with when it first and last happened and how often, and a report you can copy.</p>} title="Problems" right={<span className="tag bad">{data.count} noticed</span>}>
+    <Tile span={12} note={<p>Anything that went wrong while the site worked: a part of a page that couldn't be worked out, a scorecard that couldn't be read, a backup that failed, or a number that doesn't agree with the scorecards. Each is kept with when it first and last happened and how often, and a report you can copy.</p>} title="Problems" right={<span className="tag bad">{data.count} noticed</span>}>
+      <NumberCheck n={data.numbers} />
       <div className="plain">The site noticed {data.count === 1 ? "this" : "these"} while you used it. Copy the report and paste it to
         Claude to have {data.count === 1 ? "it" : "them"} fixed; clear {data.count === 1 ? "it" : "them"} once fixed.</div>
       <div className="probbar">

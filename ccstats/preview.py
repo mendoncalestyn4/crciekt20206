@@ -10,10 +10,11 @@ import pandas as pd
 from . import teamplay as TP
 from .players import kind_of_ids
 from .stats import ordinal, series_score
+from .bygroup import of_match
 
 
 def _score_text(career, mid: str, team: str) -> str:
-    inn = career.innings[(career.innings.match_id == mid) & (career.innings.team == team)].sort_values("innings_no")
+    inn = of_match(career, "innings", mid, team=team).sort_values("innings_no")
     parts = [f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}{'d' if r.declared else ''}" for r in inn.itertuples()]
     return " & ".join(parts) or "–"
 
@@ -89,8 +90,8 @@ def story(career, r) -> str:
         if r.tiebreak_winner:
             return f"Tied, {r.tiebreak_winner} won the super over."
         return f"{word}."
-    bat = career.batting[(career.batting.match_id == r.match_id) & career.batting.did_bat & (career.batting.team == r.winner)]
-    bowl = career.bowling[(career.bowling.match_id == r.match_id) & (career.bowling.team == r.winner)]
+    bat = of_match(career, "batting", r.match_id, did_bat=True, team=r.winner)
+    bowl = of_match(career, "bowling", r.match_id, team=r.winner)
     from .points import by_match
     best_b = bat.sort_values("runs", ascending=False).head(1)
     w = bowl.groupby("player")[["wickets", "runs"]].sum().sort_values(["wickets", "runs"], ascending=[False, True]).head(1)

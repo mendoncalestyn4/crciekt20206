@@ -679,38 +679,3 @@ class Watcher:
         entry["snapshot"], entry["times"] = snap, True
         self._write(data)
         return _result(career, settings)
-
-
-# --------------------------------------------------------------------------- stage 4: the weekly full recheck
-RECHECK_EVERY = 7 * 24 * 3600
-
-
-def recheck(store: CareerStore, name: str) -> list[str]:
-    """Every number worked out again from scratch and compared with what's kept (your pick, 26 November): the career
-    read afresh from its own scorecards (no ready-to-read copy, nothing kept) against the career as the site has it.
-    Returns what differs, in plain words; empty when everything agrees. Anything that differs is put right by
-    removing the kept copies, so the next read is the fresh one."""
-    d = store._dir(name)
-    raw = (d / "career.stats-pack.zip").read_bytes()
-    kept_copy = _ready_copy(d, raw)
-    from .loader import from_scratch
-    with from_scratch():        # (nothing kept between builds used: a true fresh read)
-        fresh = Career.from_pack(raw)
-    out = []
-    for t in ("matches", "innings", "batting", "bowling", "fow"):
-        a, b = getattr(kept_copy, t), getattr(fresh, t)
-        if a.shape != b.shape or list(a.columns) != list(b.columns):
-            out.append(f"{name}: the {t} table differs ({a.shape[0]} rows kept, {b.shape[0]} read afresh)")
-            continue
-        try:
-            same = a.reset_index(drop=True).astype(str).equals(b.reset_index(drop=True).astype(str))
-        except Exception:  # noqa: BLE001
-            same = False
-        if not same:
-            out.append(f"{name}: some figures in the {t} table differ from a fresh read")
-    if out:
-        (d / "career.ready.pickle").unlink(missing_ok=True)
-        kept_dir = store.root / "kept"
-        if kept_dir.is_dir():
-            shutil.rmtree(kept_dir, ignore_errors=True)
-    return out

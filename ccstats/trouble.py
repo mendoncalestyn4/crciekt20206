@@ -65,22 +65,27 @@ def table(career, ids) -> pd.DataFrame:
     q, o_ = b[b.trouble], b[~b.trouble]
     both = TG.beside(b, b.trouble, ~b.trouble, "runs", "out")
     rows = []
-    for p, x in b[b.player.isin(WF.who(career, secs, "bat"))].groupby("player", sort=False):
-        i, o = x[x.trouble], x[~x.trouble]
-        if len(i) < LEAST:
+    # (each batter's own rows by their numbers: 24 December, two tables for everybody who ever batted took two seconds)
+    can, beside = WF.who(career, secs, "bat"), {p: (float(x), float(y)) for p, x, y in zip(both.index.tolist(), both.this.tolist(), both.rest.tolist())}
+    u, y, own, base, out, runs = (b[c].to_numpy(dtype=float) for c in ("u", "y", "own", "base", "out", "runs"))
+    in_it, team = b.trouble.to_numpy(dtype=bool), b.team.tolist()
+    for p, at in ((p, np.asarray(at)) for p, at in b.groupby("player", sort=False).indices.items() if p in can):
+        i = at[in_it[at]]
+        n, k = len(at), len(i)
+        if k < LEAST:
             continue
-        outs = int(i.out.sum())
-        j = RL.split(t, x, "g", "trouble", against_all=True, least=RL.MATTERS["bat"] * float(x.own.mean()))    # (beyond what it does to everybody)
+        outs = int(out[i].sum())
+        j = RL.judge(t, str(p), "trouble", k, float(k), float(y[i].sum()), n, float(n), float(y[at].sum()), True, True, RL.MATTERS["bat"] * float(own[at].mean()))    # (beyond what it does to everybody)
         # the average to expect: their own (settled by ten innings at the usual here), moved by the gap to expect in trouble
-        settled = (x.u.sum() + 10) / (x.out.sum() + 10)
+        settled = (u[at].sum() + 10) / (out[at].sum() + 10)
         gap = j["expect"] if j["expect"] is not None else t["mean"].get("trouble", 0.0)
-        n = len(x)
-        index = float(max(settled + gap * (n - len(i)) / n / max(i.out.mean(), 0.5), 0))
-        this, rest = (float(both.this[p]), float(both.rest[p])) if p in both.index else (np.nan, np.nan)
-        rows.append(dict(player=p, team=x.team.iloc[-1], inns=len(i), runs=int(i.runs.sum()), outs=outs, average=i.runs.sum() / outs if outs else np.nan,
-                         other_inns=len(o), otherwise=rest, share=this / rest * 100 if rest > 0 else np.nan,
-                         expect=index * float(x.base.iloc[0]) if one else np.nan, index=index * 100, state=j["state"], sure=j["sure"],
-                         best=f"{int(i.runs.max())}{'' if i.loc[i.runs.idxmax(), 'out'] else '*'}"))
+        index = float(max(settled + gap * (n - k) / n / max(out[i].mean(), 0.5), 0))
+        this, rest = beside.get(p, (np.nan, np.nan))
+        top = i[int(np.argmax(runs[i]))]
+        rows.append(dict(player=p, team=team[at[-1]], inns=k, runs=int(runs[i].sum()), outs=outs, average=runs[i].sum() / outs if outs else np.nan,
+                         other_inns=n - k, otherwise=rest, share=this / rest * 100 if rest > 0 else np.nan,
+                         expect=index * float(base[at[0]]) if one else np.nan, index=index * 100, state=j["state"], sure=j["sure"],
+                         best=f"{int(runs[top])}{'' if out[top] else '*'}"))
     d = pd.DataFrame(rows, columns=cols).sort_values(["index", "player"], ascending=[False, True]).reset_index(drop=True)
     every = b.assign(player="everybody")
     e = TG.beside(every, every.trouble, ~every.trouble, "runs", "out")

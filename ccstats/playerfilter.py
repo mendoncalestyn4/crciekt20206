@@ -11,17 +11,18 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import at_matches, of_player
 
 SERIES, EVENT = "s:", "e:"
 
 
 def _mine(career, player: str) -> pd.DataFrame:
-    """The player's matches, with his team and the opponent in each."""
+    """The player's matches, with his team and the opponent in each, the earliest first."""
     b = of_player(career, "batting", player)[["match_id", "team", "opposition"]]
     w = of_player(career, "bowling", player)[["match_id", "team", "opposition"]]
     me = pd.concat([b, w]).drop_duplicates("match_id")
-    return career.matches.merge(me, on="match_id").sort_values(["date", "match_id"])
+    d = career.matches.iloc[at_matches(career, me.match_id)]
+    return d.assign(team=me.team.to_numpy(), opposition=me.opposition.to_numpy()).sort_values(["date", "match_id"]).reset_index(drop=True)
 
 
 def series_key(r) -> str:
@@ -34,17 +35,15 @@ def options(career, player: str) -> dict:
     me = _mine(career, player)
     if me.empty:
         return dict(series=[], opponents=[])
-    me = me.assign(key=[series_key(r) for r in me.itertuples()])
-    rows = []
-    for key, g in me.groupby("key", sort=False):
-        first = g.iloc[0]
-        if key.startswith(SERIES):
-            sides = " v ".join(sorted({first.home, first.away}))
-            label = f"{sides} · {first.section} {g.date.min():%Y}"
-        else:
-            label = f"{first.event} {first.season}"
-        rows.append(dict(key=key, label=label, matches=len(g), last=g.date.max()))
-    rows.sort(key=lambda x: (x["last"], x["label"]), reverse=True)
+    rows: dict = {}
+    for sid, event, season, home, away, section, date in zip(*(me[c].tolist() for c in ("series_id", "event", "season", "home", "away", "section", "date"))):
+        key = f"{SERIES}{sid}" if sid else f"{EVENT}{event}~{season}"
+        r = rows.get(key)
+        if r is None:           # (their matches come the earliest first: the first one names it)
+            r = rows[key] = dict(key=key, label=f"{' v '.join(sorted({home, away}))} · {section} {date:%Y}" if sid else f"{event} {season}", matches=0, last=date)
+        r["matches"] += 1
+        r["last"] = max(r["last"], date)
+    rows = sorted(rows.values(), key=lambda x: (x["last"], x["label"]), reverse=True)
     opps = me.opposition.value_counts()
     return dict(series=[dict(key=r["key"], label=r["label"], matches=r["matches"]) for r in rows],
                 opponents=sorted(opps.index, key=lambda t: (-opps[t], t)))

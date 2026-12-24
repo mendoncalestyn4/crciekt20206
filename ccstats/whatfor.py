@@ -71,6 +71,21 @@ def table(career) -> pd.DataFrame:
     return on_career(career, ("what_for",), make)
 
 
+def job_prints(career) -> dict[str, str]:
+    """{competition: a fingerprint of what each of its players is there for} (it goes by the rest of their cricket too, so a match elsewhere can change it):
+    for sums kept under a competition's own matches that say players in their own terms."""
+    from .keep import on_career
+
+    def make():
+        import hashlib
+        t = table(career)
+        rows: dict = {}
+        for (sec, p), j in zip(t.index.tolist(), t.job.tolist()):
+            rows.setdefault(sec, []).append(f"{p}|{j}")
+        return {sec: hashlib.sha1(";".join(sorted(x)).encode()).hexdigest() for sec, x in rows.items()}
+    return on_career(career, ("job_prints",), make)
+
+
 def jobs(career, sections=None) -> dict[str, str]:
     """{player: job} over these competitions together (all of them when left out): the same job in every one of them is their
     job, a batter in one and a bowler in another is both; the ones they've played most count (a tenth of their matches at

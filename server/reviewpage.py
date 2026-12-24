@@ -25,6 +25,7 @@ from .cache import kept
 from .teampage import XI_HOW, called, fmt, table
 
 INTL = "International cricket"
+HONOURS_TABS = ["Honours board", "Trophy cabinets"]
 WRAP_VIEWS = {"": "This season", "whole": "The whole April to March season", "career": "The whole career"}
 IMPACT_NOTE = f"Impact: {PT.rule('several')}. No fielding is counted. International seasons are calendar years."
 
@@ -254,8 +255,8 @@ def _mvp(career, section, season, how) -> dict:
 
 
 def honours(career, q: dict, mine: list[str]) -> dict:
-    tab = "Trophy cabinets" if q.get("tab") == "Trophy cabinets" else "Honours board"
-    out: dict = dict(tabs=["Honours board", "Trophy cabinets"], tab=tab, none="")
+    tab = q.get("tab") if q.get("tab") in HONOURS_TABS else HONOURS_TABS[0]
+    out: dict = dict(tabs=HONOURS_TABS, tab=tab, none="")
     h = kept(career, ("honours",), lambda: E.honours(career))
     if h.empty:
         out["none"] = ("No competition has been decided yet. Champions appear once a final is played (or, for a league with "

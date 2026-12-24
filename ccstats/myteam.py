@@ -316,9 +316,9 @@ def _history_row(career, team: str, g: pd.DataFrame, section, season) -> dict:
 
 def team_records(career, team: str, section: str) -> list[tuple[str, str]]:
     """The team's own bests in a section: highest and lowest totals, biggest wins, best individual efforts."""
-    from .records import records
+    from .records import of_team
     ids = career.matches[career.matches.section == section].match_id
-    rec = records(career, ids, top=10_000)
+    rec = of_team(career, ids, team)
     out = []
     for name, col in (("Highest team totals", "team"), ("Lowest completed totals", "team"),
                       ("Biggest wins by runs", "team"), ("Highest individual scores", "team"),

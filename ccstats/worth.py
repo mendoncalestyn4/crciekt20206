@@ -66,8 +66,8 @@ SPREAD_MIN = 60          # decided matches before a competition's own spread is 
 
 
 def _kind(career, section: str) -> str:
-    f = career.matches[career.matches.section == section].format
-    return KIND.get(f.iloc[0], "one") if len(f) else "one"
+    from .walkin import kind
+    return kind(career, section)
 
 
 SUMS = ["r", "b", "o", "inns", "wr", "wb", "ww", "spells", "games"]
@@ -508,7 +508,8 @@ def xis(career, section: str, team: str, last: int = RECENT) -> list[list[str]]:
     from .records import by_played
     m = career.matches[(career.matches.section == section) & ((career.matches.home == team) | (career.matches.away == team))]
     ids = list(by_played(career, m.sort_values(["date", "match_id"])).match_id.tail(last))
-    b = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.team == team)]
+    from .bygroup import rows_of
+    b = rows_of(career, career.batting, "team", team, tuple(ids))
     b = b.sort_values(["innings_no", "position"], kind="stable")
     by = {k: list(dict.fromkeys(g.player))[:11] for k, g in b.groupby("match_id")}
     return [by[i] for i in ids if i in by]

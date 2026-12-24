@@ -15,6 +15,7 @@ import pandas as pd
 from . import checks
 from .loader import Fixes
 from .stats import counted, poss
+from .bygroup import of_match
 
 
 # --------------------------------------------------------------------------- the lists
@@ -189,7 +190,7 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         return f, f"Done: {r.home} v {r.away} ({pd.Timestamp(r.date):%d %b %Y}) counts again."
     if action == "leave_out":
         mid = str(b.get("match_id", ""))
-        hit = career.matches[career.matches.match_id == mid]
+        hit = of_match(career, "matches", mid)
         if hit.empty:
             raise Refused("That match isn't in this career.")
         f.exclude = sorted(set(f.exclude) | {mid})

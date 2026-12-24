@@ -22,6 +22,7 @@ from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
 from .cache import kept
+from ccstats.bygroup import of_match
 
 BEST = 15
 
@@ -141,7 +142,7 @@ def _lead(career, row, kind: str) -> str:
     if kind != "multi":
         return ""
     from ccstats import bigpicture as BP
-    inn = career.innings[career.innings.match_id == row.match_id]
+    inn = of_match(career, "innings", row.match_id)
     a, b = inn[inn.innings_no == 1], inn[inn.innings_no == 2]
     if a.empty or b.empty or a.team.iloc[0] == b.team.iloc[0] or a.runs.iloc[0] == b.runs.iloc[0]:
         return ""
@@ -295,7 +296,7 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
         b = st.sort_values("runs", ascending=False).iloc[0]
         n = int(b.wicket)
         who = f" by {b.batter1} and {b.batter2}" if b.known else ""
-        tot = career.innings[(career.innings.match_id == mid) & (career.innings.team == b.team)].runs.sum()
+        tot = of_match(career, "innings", mid, team=b.team).runs.sum()
         big = (f"The biggest stand was {b.runs}{'*' if b.unbroken else ''} for the {n}{PT.suffix(n)} wicket{who} for "
                f"{b.team}, {b.runs / max(tot, 1) * 100:.0f}% of their runs in the match.")
         best = f"{b.runs}{'*' if b.unbroken else ''} for the {n}{PT.suffix(n)} wicket{who} ({b.team})"
@@ -323,8 +324,8 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     meta = career.matches.set_index("match_id")
     if match_id not in meta.index:
         raise KeyError(match_id)
-    row = career.matches[career.matches.match_id == match_id].iloc[0]
-    inns = career.innings[career.innings.match_id == match_id].sort_values("innings_no")
+    row = of_match(career, "matches", match_id).iloc[0]
+    inns = of_match(career, "innings", match_id).sort_values("innings_no")
     card = SG.scorecard(career, match_id)
     # each innings as the scorecard prints it: its length, extras, total, and whether it followed on
     first_team = inns.team.iloc[0] if len(inns) else ""
@@ -357,8 +358,8 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
                                SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.{1 if v >= 1 else 2}f} of the {x.rating:.1f}",
                                             minimum=lambda _, v: v > 0) or "nothing stood out",
                                "Finds the games worth reliving, and says what made them.", "Counted most")
-    bat = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]
-    bowl = career.bowling[career.bowling.match_id == match_id]
+    bat = of_match(career, "batting", match_id, did_bat=True)
+    bowl = of_match(career, "bowling", match_id)
     top_bat = bat.sort_values(["runs", "balls"], ascending=[False, True]).head(3)
     top_bowl = bowl.assign(k=bowl.wickets * 1000 - bowl.runs).sort_values("k", ascending=False).head(3)
     sides = []

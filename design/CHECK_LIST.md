@@ -1,4 +1,4 @@
-# The deep checks to choose from (61 kinds)
+# The deep checks to choose from (61 kinds, and 4 added on 24 December)
 
 The owner, 22 December: "instead of 37 checks I wanna do more 60 ish very deep check super stress checks", then "rest the
 checks, all the deep checks you tell me morning, we choose them and the features". So this is only the list.
@@ -108,6 +108,15 @@ check that catches its whole kind on every page, on Windows too.
 | 59 ⭐ | **Small mistakes put in on purpose,** one at a time; every one must be caught by a test. | Blind spots in the tests | long |
 | 60 ⭐ | **The code read through.** Tools that read code for mistakes over all of it, and tests for the parts no test ever runs. Begun on 23 December on the new charts' code only: it found series scores that left out a super-over win in 16 places, so I'd now put it with the first ones. | Bugs waiting in rare paths | long |
 | 61 | **Everything, not samples.** Every player's page, every team in every season, every preview pairing opened and checked, and a robot clicking at random for hours. | The one page in 10,000 that breaks | long |
+
+## H. Added on 24 December (told to the owner; they asked whether anything new was wanted)
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 62 ⭐ | **Pages got ready early are right.** Every page, tab and player's page is now worked out before it's opened, by helpers and from kept sums: each one compared with the same page worked out from scratch, after opening the site, after a new match, and after another format is picked. | A page made ahead of time that says something else than a fresh one | long |
+| 63 ⭐ | **The new ratings, by separate code.** Every match's rating and excitement, every player's marks, rankings and Hall of fame points of the new logic (23 December: `design/ratings/README.md`) worked out again by code written on its own, and looked at against real cricket. | A rating rule built differently from what was agreed | medium |
+| 64 ⭐ | **All 70 new charts,** not only the first fifteen: checks 11, 42, 44 and 45 on every one of them. | A new chart that draws a wrong figure | long |
+| 65 | **Loading on a weaker PC.** Everything ready in time, and the memory it takes, with two cores, with four, and with 8 GB of memory; the busiest pages opened while it loads. | A PC brought to its knees by the loading | medium |
 
 ## What I'd pick
 

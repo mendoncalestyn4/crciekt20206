@@ -41,23 +41,31 @@ def seen(career, among: frozenset | None = None) -> pd.DataFrame:
 
 def day_of(career, section: str, team: str = "") -> pd.Timestamp:
     """The day a competition is looked at: the last match there of the side given, else its own last match."""
-    m = career.matches
-    here = m[m.section == section]
-    d = here[(here.home == team) | (here.away == team)].date.max() if team else pd.NaT
-    d = d if d == d else here.date.max()
-    return d if d == d else m.date.max()
+    from .keep import on_career
+
+    def make():         # {the last day of a side in a competition, of a competition (""), and of all of them ("", "")}
+        m, last = career.matches, {}
+        for sec, home, away, day in zip(m.section.tolist(), m.home.tolist(), m.away.tolist(), m.date.tolist()):
+            for k in ((sec, home), (sec, away), (sec, ""), ("", "")):
+                if day == day and not last.get(k, day) > day:
+                    last[k] = day
+        return last
+    last = on_career(career, ("last_days",), make)
+    return next((last[k] for k in ((section, team), (section, ""), ("", "")) if k in last), pd.NaT)
 
 
-def playing(career, section: str, team: str = "", among: frozenset | None = None) -> set[str]:
+def playing(career, section: str, team: str = "", among: frozenset | None = None) -> frozenset[str]:
     """Everybody still playing on the day this side (or this competition) is looked at, seen in any competition (or in the
     matches of `among` only)."""
     from .keep import on_career
 
+    day = day_of(career, section, team)
+
     def make():
-        s, day = seen(career, among), day_of(career, section, team)
+        s = seen(career, among)
         away = (day - s.date).dt.days
-        return set(s.index[(away <= YEAR) | ((away <= LONG) & ((s.side - s.date).dt.days <= GAP))])
-    return on_career(career, ("still_playing", section, team, among), make)
+        return frozenset(s.index[(away <= YEAR) | ((away <= LONG) & ((s.side - s.date).dt.days <= GAP))])
+    return on_career(career, ("still_playing", day, among), make)       # (every side's that was last seen on the same day)
 
 
 def fresh(career, section: str, other: str, team: str = "") -> bool:

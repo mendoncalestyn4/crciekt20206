@@ -365,15 +365,115 @@ def copy_with(career, **tables):
     return c2
 
 
+_THESE: dict = {}        # what was worked out for the very same lists of matches lately: {(what, the list's own place in memory ...): (what keeps them there, answer)}
+_these_lock = threading.Lock()
+THESE = 64
+
+
+def _for_these(ids, what: tuple, make, *along):
+    """`make()` for this very list of matches, kept while it's one of the last few asked for (a page asks for the same one dozens of times over). Only for
+    lists that never change (a column of a table, a tuple); a set is gone through each time."""
+    if not (isinstance(ids, (tuple, frozenset)) or type(ids).__name__ in ("Series", "Index")):
+        return make()
+    key = (*what, id(ids), *(id(x) for x in along))
+    with _these_lock:
+        got = _THESE.get(key)
+    if got is not None and got[0][0] is ids:
+        return got[1]
+    value = make()
+    with _these_lock:
+        _THESE[key] = ((ids, *along), value)            # (holding the list itself, so no other can take its place in memory meanwhile)
+        while len(_THESE) > THESE:
+            _THESE.pop(next(iter(_THESE)))
+    return value
+
+
+LONG = 24           # a list in a name longer than this is said by its fingerprint
+
+
+def short(key):
+    """The name something is kept under, with the fingerprint of any long list in it (all the matches it's about) in the list's place. (24 December: thousands of
+    answers were each kept under a name of up to five thousand matches; the names took far more memory, and disk, than the answers.)"""
+    if type(key) is not tuple or not any(type(x) in (tuple, frozenset) and len(x) > LONG for x in key):
+        return key
+
+    def said(x):
+        return "#" + hashlib.sha1("\x1f".join(map(str, x) if type(x) is tuple else sorted(map(str, x))).encode()).hexdigest()[:24]
+    return tuple(_for_these(x, ("short",), lambda x=x: said(x)) if type(x) in (tuple, frozenset) and len(x) > LONG else x for x in key)
+
+
 def ids_key(ids) -> str:
     """These matches as a short key for something kept in memory (the same matches in any order, or named twice, are the same key)."""
-    return hashlib.sha1("|".join(sorted(set(map(str, ids)))).encode()).hexdigest()
+    return _for_these(ids, ("key",), lambda: hashlib.sha1("|".join(sorted(set(map(str, ids)))).encode()).hexdigest())
+
+
+def each_section(career, secs, ids=None) -> list[tuple]:
+    """[(competition, those of these matches that are its: None for all of them)] for these competitions in turn: what everybody's sums are made and kept by, so any
+    formats ticked together are the sums of each put together, never worked out again (24 December: a page of five formats took four seconds, one of one a quarter)."""
+    if ids is None:
+        return [(s, None) for s in secs]
+
+    def make():
+        here = set(ids.tolist() if hasattr(ids, "tolist") else ids)
+        out = []
+        for s in secs:
+            whole = matches_of(career, s)
+            some = tuple(i for i in whole if i in here)
+            out.append((s, None if len(some) == len(whole) else some))
+        return out
+    return _for_these(ids, ("each_section", *secs), make, career.matches)
+
+
+def matches_of(career, section: str) -> tuple:
+    """Every match of a competition, in the career's order."""
+    def make():
+        out: dict = {}
+        for i, s in zip(career.matches.match_id.tolist(), career.matches.section.tolist()):
+            out.setdefault(s, []).append(i)
+        return {s: tuple(x) for s, x in out.items()}
+    return on_career(career, ("matches_of_each",), make).get(section, ())
+
+
+def ids_in(career, section: str, season: str = ""):
+    """A competition's matches (or one season's of them), as that part of the column of career.matches: the very same list each time it's asked for, so whatever is
+    kept by a list of matches is found at once."""
+    def make():
+        m = career.matches
+        return m[(m.section == section) & ((m.season == season) if season else True)].match_id
+    return on_career(career, ("ids_in", section, season), make)
+
+
+def set_in(career, section: str) -> frozenset:
+    """A competition's matches, as a set (the same one each time)."""
+    return on_career(career, ("set_in", section), lambda: frozenset(ids_in(career, section)))
+
+
+def sections_of(career, ids) -> tuple:
+    """The competitions these matches are in, in the order they first come in the career."""
+    def make():
+        here = set(ids.tolist() if hasattr(ids, "tolist") else ids)
+        return tuple(dict.fromkeys(s for i, s in zip(career.matches.match_id.tolist(), career.matches.section.tolist()) if i in here))
+    return _for_these(ids, ("sections_of",), make, career.matches)
+
+
+def match_flags(career, ids):
+    """For each row of career.matches whether it's one of these, and one more at the end that never is (for the row -1: no such match)."""
+    import numpy as np
+
+    def make():
+        at = on_career(career, ("match_row",), lambda: {x: i for i, x in enumerate(career.matches.match_id.tolist())})
+        flags = np.zeros(len(career.matches) + 1, dtype=bool)
+        flags[[at.get(x, -1) for x in (ids.tolist() if hasattr(ids, "tolist") else ids)]] = True
+        flags[-1] = False
+        return flags
+    return _for_these(ids, ("flags",), make, career.matches)
 
 
 def on_career(career, key, make):
     """`make()` worked out once per career in memory (kept until its matches change): for a sum several pages ask for
     with the same matches. Two pages asking at once wait for one answer instead of working it out twice."""
-    stamp = (id(career.matches), len(career.matches), _fielding(career))
+    key = short(key)
+    stamp, one = (id(career.matches), len(career.matches), _fielding(career)), None
     with _oc_lock:
         box = getattr(career, "_on_career", None)
         if box is None or box.get("_stamp") != stamp:
@@ -386,12 +486,66 @@ def on_career(career, key, make):
             one = box["_locks"].setdefault(key, threading.RLock())
     if box is None:
         return make()
+    few = FEW.get(key[0]) if isinstance(key, tuple) and key else None
+    if few is not None:
+        return _one_of_few(box, key, make, few, one)
     if key in box:
         return box[key]
     with one:
         if key not in box:
             box[key] = make()
     return box[key]
+
+
+# everybody's sums in one set of matches, megabytes each, worth holding only while pages about those matches are being made: the last few sets of each kind (24 December:
+# getting every page ready held all of them, two gigabytes in each of the four processes)
+FEW = {"some_innings": 4, "story_seasons": 6, "situations": 6, "batting_by_slot": 6, "duels_due": 8, "duels": 24, "spell_book": 8, "story_worth": 8, "every_score": 8,
+       "luck_valued": 6, "luck_sums": 600, "luck_trait": 100, "everybodys": 400, "finishers_of": 60, "rows_by": 400}
+_turn = [0]
+
+
+def _one_of_few(box: dict, key, make, most: int, one):
+    """`on_career` for the kinds held only for the last few sets of matches asked for (FEW)."""
+    used = box.setdefault("_used", {})
+    if one is not None:
+        with one:
+            if key not in box:
+                value = make()
+                with _oc_lock:
+                    box[key] = value
+                    _turn[0] += 1
+                    used[key] = _turn[0]
+                    same = sorted((k for k in used if k[0] == key[0]), key=used.get)
+                    for k in same[:-most]:
+                        box.pop(k, None)
+                        used.pop(k, None)
+                        box["_locks"].pop(k, None)
+                return value
+    value = box.get(key, box)
+    if value is box:                    # (let go in this very moment)
+        return make()
+    _turn[0] += 1
+    used[key] = _turn[0]
+    return value
+
+
+LATELY = 12
+
+
+def lately(career, key, make):
+    """`make()` kept for the last few keys asked for: what the parts of one page ask for several times over and no other page will (one player's own innings
+    here: kept for good, everybody's would fill the memory)."""
+    box = on_career(career, ("lately", key[0]), dict)
+    with _oc_lock:
+        if key in box:
+            box[key] = box.pop(key)          # (the latest asked for last)
+            return box[key]
+    value = make()
+    with _oc_lock:
+        box[key] = value
+        while len(box) > LATELY:
+            box.pop(next(iter(box)))
+    return value
 
 
 # --------------------------------------------------------------------------- sums kept by the matches they're made of
@@ -523,12 +677,13 @@ def match_prints(career) -> dict:
                 continue
             for mid, v in zip(*_table_prints(name, t)):          # (the table's initial and its sum, as text)
                 out[mid] = out.get(mid, "") + v
-        # and when the game saved its card (the order you played matches in goes by it: records.played_order)
-        times = getattr(career, "times", None) or {}
-        m = career.matches
-        if "source" in m:
-            for mid, src in zip(m.match_id, m.source):
-                out[mid] = out.get(mid, "") + f"t{times.get(src)!r}"
+        # and when it was played (the order you played matches in goes by when the game saved each card: records.played_order; one without a time, an upload,
+        # goes by the others', so it's the time it goes by that counts: 24 December)
+        if "source" in career.matches:
+            from .records import played_order
+            order = played_order(career)
+            for mid, at in zip(order.match_id.tolist(), order.saved_at.tolist()):
+                out[mid] = out.get(mid, "") + f"t{at!r}"
         return out
     return on_career(career, ("match_prints",), make)
 
@@ -595,6 +750,46 @@ def by_matches(career, kind: str, ids, make, code: tuple[str, ...], extra=()):
     return on_career(career, ("part", key), lambda: _shared(key, make))
 
 
+FEW_GROUPS = 2
+
+
+def by_groups(career, kind: str, groups: dict, make, code: tuple[str, ...], extra: dict | None = None, want=None):
+    """A sum worked out group by group (each competition's own), every group's kept under the exact contents of its matches: {group: its ids}, and
+    `make([groups])` gives {group: answer} for any of them in one go. After a new match only its own group's is missing and is worked out alone; when more
+    than a few are (a first start, an update), all of them are in one go, by one worker while the others wait for it, because one pass over every match is far
+    quicker than one for each competition (24 December: 2.5 seconds against 13). The answers of all of them, or of the one group `want`."""
+    code = tuple(code)
+    keys = on_career(career, ("group_keys", kind), lambda: {g: part_key(career, kind, ids, code, (extra or {}).get(g, ())) for g, ids in groups.items()})
+    asked = list(groups) if want is None else [want]
+    out: dict = {}
+
+    def look(gs) -> list:
+        """Those of these groups that aren't there yet; the others' answers are taken in."""
+        gone = []
+        for g in gs:
+            found, value = _find(keys[g])
+            if found:
+                out[g] = value
+            else:
+                gone.append(g)
+        return gone
+    missing = look(asked)
+    if missing and sum(not _there(k) for k in keys.values()) > FEW_GROUPS:
+        def every():
+            todo = [g for g in groups if not _there(keys[g])]
+            for g, value in make(todo).items():
+                _put(keys[g], value)
+            return True
+        _shared("many-" + hashlib.sha1("|".join([kind, *sorted(keys.values())]).encode()).hexdigest(), every)
+        missing = look(missing)
+        if len(missing) > FEW_GROUPS:        # (tidied away since)
+            for g, value in make(missing).items():
+                _put(keys[g], value)
+            missing = look(missing)
+    for g in missing:
+        out[g] = _shared(keys[g], lambda g=g: make([g])[g])
+    return out if want is None else out[want]
+
 
 LESSONS_FROM, LESSONS_STEP = 100, 1.1
 
@@ -618,23 +813,51 @@ def lessons_print(career) -> str:
     return on_career(career, ("lessons_print",), lambda: part_key(career, "lessons", lessons(career), ()))
 
 
+def _there(key: str) -> bool:
+    """Whether a part is kept, in memory or on disk (without reading it)."""
+    with _parts_lock:
+        if key in _parts:
+            return True
+    return DIR is not None and (DIR / "parts" / f"{key}.pickle").is_file()
+
+
+def _find(key: str) -> tuple:
+    """(True, the part kept under this key), from memory or from disk; (False, None) when there's none."""
+    with _parts_lock:
+        if key in _parts:
+            return True, _parts[key]
+    f = DIR / "parts" / f"{key}.pickle" if DIR else None
+    if f is not None and f.is_file():
+        try:
+            with open(f, "rb") as fh:
+                value = pickle.load(fh)
+            _remember(key, value)
+            return True, value
+        except Exception:   # noqa: BLE001 - a damaged file: worked out again
+            pass
+    return False, None
+
+
+def _put(key: str, value) -> None:
+    """Keep a part under this key, in memory and in its own file on disk."""
+    _remember(key, value)
+    if DIR:
+        try:
+            d = DIR / "parts"
+            d.mkdir(parents=True, exist_ok=True)
+            tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(tmp, "wb") as fh:
+                pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            os.replace(tmp, d / f"{key}.pickle")
+        except Exception:   # noqa: BLE001 - a full disk: kept in memory, worked out again next start
+            pass
+
+
 def _shared(key: str, make):
     """`make()` kept under `key` in memory and in its own file on disk, shared live with the helpers on the other
     cores: read back if any worker has it; waited for if another worker is on it (a claim); else worked out here."""
     def find():
-        with _parts_lock:
-            if key in _parts:
-                return True, _parts[key]
-        f = DIR / "parts" / f"{key}.pickle" if DIR else None
-        if f is not None and f.is_file():
-            try:
-                with open(f, "rb") as fh:
-                    value = pickle.load(fh)
-                _remember(key, value)
-                return True, value
-            except Exception:   # noqa: BLE001 - a damaged file: worked out again
-                pass
-        return False, None
+        return _find(key)
 
     def work():
         found, value = find()
@@ -661,17 +884,7 @@ def _shared(key: str, make):
                 return value
         try:
             value = make()
-            _remember(key, value)
-            if DIR:
-                try:
-                    d = DIR / "parts"
-                    d.mkdir(parents=True, exist_ok=True)
-                    tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
-                    with open(tmp, "wb") as fh:
-                        pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
-                    os.replace(tmp, d / f"{key}.pickle")
-                except Exception:   # noqa: BLE001 - a full disk: kept in memory, worked out again next start
-                    pass
+            _put(key, value)
         finally:
             if mine:        # (after the answer is on disk, so a worker waiting for it finds it)
                 _unclaim(key)

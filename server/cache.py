@@ -11,15 +11,21 @@ answer is worked out afresh.
 But for the answers that are known to rest on part of the career only (`RESTS`, 24 December: a player's page rests on the
 competitions they've played in): beside each of those the fingerprint of all it rests on is kept, and when new matches come in
 (or the program opens on a career that has grown meanwhile), one whose fingerprint is still the same is carried over as it is.
-A new match in the Sheffield Shield leaves the page of somebody who never played there exactly as it was."""
+A new match in the Sheffield Shield leaves the page of somebody who never played there exactly as it was.
+
+Each is held written small (`Packed`, 24 December): five thousand pages as Python's own lists and names took two gigabytes, written small a thirtieth of
+that; they come from the helpers written small already, go to the disk as they are, and one is opened when it's asked for."""
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import os
 import pickle
 import threading
 import time
+import zlib
+from collections import OrderedDict
 
 import pandas as pd
 
@@ -29,6 +35,50 @@ _lock = threading.Lock()
 KEEP_FILES = 4          # answer files kept on disk (the newest: a career or two, and the one before the latest match)
 RESTS: dict = {}        # {the first word of an answer's name: a function (career, name) giving the fingerprint of all it rests on}
 _LAST: dict = {}        # {career's name: the answers of its newest state in this program}, for the next state to carry over from
+
+
+ASKED: contextvars.ContextVar = contextvars.ContextVar("asked", default=None)     # while a whole page is being got ready: a set that takes the name of every answer it asks for
+OPEN = 80               # answers held opened (the last ones asked for)
+SMALL = 2000            # an answer smaller than this, written small, isn't worth opening again and again: held as it is
+
+
+class Packed:
+    """An answer written small: opened each time it's asked for."""
+    __slots__ = ("data",)
+
+    def __init__(self, data: bytes):
+        self.data = data
+
+    def open(self):
+        return pickle.loads(zlib.decompress(self.data))
+
+
+def written(value) -> bytes:
+    """An answer written small (an error for one that can't be written)."""
+    return zlib.compress(pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL), 1)
+
+
+def _value(box, key):
+    """The answer itself, opened if it's written small (the last few asked for stay opened)."""
+    v = box["values"][key]
+    if type(v) is not Packed:
+        return v
+    with _lock:
+        if key in box["open"]:
+            box["open"].move_to_end(key)
+            return box["open"][key]
+    got = v.open()
+    with _lock:
+        box["open"][key] = got
+        while len(box["open"]) > OPEN:
+            box["open"].popitem(last=False)
+    return got
+
+
+def held(career, key):
+    """The answer kept under this name, and whether there is one: (True, the answer), or (False, None)."""
+    key, box = KEEP.short(key), getattr(career, "_kept", None)
+    return (True, _value(box, key)) if box is not None and key in box["values"] else (False, None)
 
 
 def _stamp(career) -> str:
@@ -53,14 +103,15 @@ def _file(career):
 
 
 def _read(f) -> dict | None:
-    """An answers file, when it was made by this very version of the site: {stamp, version, values, rests}; None otherwise (the
+    """An answers file, when it was made by this very version of the site: {stamp, version, values (each written small), rests}; None otherwise (the
     first, small part says so, without reading the rest)."""
     try:
         with open(f, "rb") as fh:
             head = pickle.load(fh)
             if head.get("version") != KEEP.version() or "values" in head:
                 return None
-            return dict(head, **pickle.load(fh))
+            rest = pickle.load(fh)
+            return dict(head, values={k: Packed(v) for k, v in rest["values"].items()}, rests=rest["rests"], pages=rest.get("pages", {}))
     except Exception:   # noqa: BLE001 - a damaged or half-written file: everything is worked out again
         return None
 
@@ -68,11 +119,11 @@ def _read(f) -> dict | None:
 def _open(career) -> dict:
     """What is kept of this career's answers: `values` and `rests` for the career exactly as it is, and `before`, the answers of
     its last state that may still hold ({name: (what it rested on, the answer)}): from memory, or the newest file on disk."""
-    out = dict(values={}, rests={}, before={})
+    out = dict(values={}, rests={}, before={}, pages={}, was={}, pages_before={})
     f = _file(career)
     got = _read(f) if f and f.is_file() else None
     if got and got.get("stamp") == _stamp(career):
-        out.update(values=got["values"], rests=got["rests"])
+        out.update(values=got["values"], rests=got["rests"], pages=got.get("pages", {}))
     last = _LAST.get(getattr(career, "name", None))
     if last is None and RESTS and f and not out["values"]:
         for old in sorted(KEEP.DIR.glob("answers-*.pickle"), key=lambda p: p.stat().st_mtime, reverse=True)[:KEEP_FILES]:
@@ -81,6 +132,8 @@ def _open(career) -> dict:
                 break
     if last is not None:
         out["before"] = {k: (print_, last["values"][k]) for k, print_ in last["rests"].items() if k in last["values"] and k not in out["values"]}
+        out["pages_before"] = {k: x for k, x in last.get("pages", {}).items() if k not in out["pages"]}
+        out["was"] = last["values"]
     return out
 
 
@@ -101,7 +154,8 @@ def _box(career) -> dict | None:
     stamp = (id(career.matches), len(career.matches), getattr(career, "count_fielding", True))
     box = getattr(career, "_kept", None)
     if box is None or box["stamp"] != stamp:
-        box = {"stamp": stamp, "values": {}, "rests": {}, "before": {}, "carried": [], "locks": {}, "new": False, "saved": time.time()}
+        box = {"stamp": stamp, "values": {}, "rests": {}, "before": {}, "carried": [], "locks": {}, "open": OrderedDict(), "new": False, "saved": time.time(),
+               "pages": {}, "was": {}, "pages_before": {}}
         try:
             career._kept = box
         except AttributeError:
@@ -134,18 +188,23 @@ def _carried(career, box, key) -> bool:
 
 def kept(career, key, make):
     """`make()`, worked out once per career (and again when its matches change)."""
+    key = KEEP.short(key)
+    asked = ASKED.get()
+    if asked is not None:
+        asked.add(key)
     with _lock:
         box = _box(career)
         if box is None:            # a career that can't hold it: work it out every time
             return make()
-        if key in box["values"]:
-            return box["values"][key]
-        one = box["locks"].setdefault(key, threading.Lock())
+        one = None if key in box["values"] else box["locks"].setdefault(key, threading.Lock())
+    if one is None:
+        return _value(box, key)
     with one:
         if key not in box["values"] and not _carried(career, box, key):
             value = make()
             _store(career, box, key, value, _rests(career, key))
-        return box["values"][key]
+            return value
+    return _value(box, key)
 
 
 def save(career, every: float = 0) -> bool:
@@ -156,26 +215,24 @@ def save(career, every: float = 0) -> bool:
     if not f or box is None or not box["new"] or time.time() - box["saved"] < every:
         return False
     with _lock:
-        values, rests = dict(box["values"]), dict(box["rests"])
+        values, rests, pages = dict(box["values"]), dict(box["rests"]), dict(box["pages"])
         box["new"], box["saved"] = False, time.time()
+    small = {}
+    for k, v in values.items():
+        if type(v) is not Packed:
+            try:
+                v = Packed(written(v))
+            except Exception:   # noqa: BLE001 - an answer that can't be written is held as it is, and worked out again next time
+                continue
+            if len(v.data) > SMALL and box["values"].get(k) is values[k]:       # (from now on it's held as it's written)
+                box["values"][k] = v
+        small[k] = v.data
     head = {"stamp": _stamp(career), "version": KEEP.version()}
     KEEP.DIR.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-    try:     # written in one go (half the time of trying each answer first: closing on a big career is quicker)
-        with open(tmp, "wb") as fh:
-            pickle.dump(head, fh, protocol=pickle.HIGHEST_PROTOCOL)
-            pickle.dump({"values": values, "rests": rests}, fh, protocol=pickle.HIGHEST_PROTOCOL)
-    except (pickle.PicklingError, TypeError, AttributeError):   # an answer that can't be written: the rest are
-        keep = {}
-        for k, v in values.items():
-            try:
-                pickle.dumps(v, protocol=pickle.HIGHEST_PROTOCOL)
-                keep[k] = v
-            except Exception:   # noqa: BLE001
-                pass
-        with open(tmp, "wb") as fh:
-            pickle.dump(head, fh, protocol=pickle.HIGHEST_PROTOCOL)
-            pickle.dump({"values": keep, "rests": {k: v for k, v in rests.items() if k in keep}}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    with open(tmp, "wb") as fh:
+        pickle.dump(head, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        pickle.dump({"values": small, "rests": {k: v for k, v in rests.items() if k in small}, "pages": pages}, fh, protocol=pickle.HIGHEST_PROTOCOL)
     os.replace(tmp, f)
     old = sorted(KEEP.DIR.glob("answers-*.pickle"), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP_FILES:]
     for p in old:
@@ -190,6 +247,7 @@ def save(career, every: float = 0) -> bool:
 def put(career, key, value) -> None:
     """An answer worked out elsewhere (a helper on another core, from the same scorecards and code), kept like any
     other; one already kept is left as it is."""
+    key = KEEP.short(key)
     rests = _rests(career, key)
     with _lock:
         box = _box(career)
@@ -198,10 +256,44 @@ def put(career, key, value) -> None:
             _store(career, box, key, value, rests)
 
 
+def page_made(career, page, print_: str | None, names, shown=None) -> None:
+    """A whole page of the site was worked out, and these are the names of every answer it asked for (ASKED): kept beside the fingerprint of all it rests on
+    (pagerests.py), so the next state of the career can carry it over while that's the same. `shown`: the competitions it opened on."""
+    if print_ is None:
+        return
+    with _lock:
+        box = _box(career)
+        if box is not None:
+            box["pages"][page] = (print_, tuple(names), shown)
+            box["new"] = True
+            _LAST[getattr(career, "name", None)] = box
+
+
+def page_carried(career, page, print_) -> bool:
+    """Whether this page is as it was before the new matches (`print_(shown)`: the fingerprint of all it rests on now, the same as then): then every answer it asks for
+    is this state's too."""
+    with _lock:
+        box = _box(career)
+        got = box["pages_before"].get(page) if box is not None else None
+        there = got is not None and all(k in box["values"] or k in box["was"] for k in got[1])
+    if not there or print_(got[2]) != got[0]:
+        return False
+    with _lock:
+        for k in got[1]:
+            if k not in box["values"] and k in box["was"]:
+                box["values"][k] = box["was"][k]
+        box["pages"][page] = got
+        box["pages_before"].pop(page, None)
+        box["new"] = True
+        _LAST[getattr(career, "name", None)] = box
+    return True
+
+
 def ready(career, key) -> bool:
     """Whether an answer is already kept (in memory or read back from disk). The kept answers are read back from disk
     first if they haven't been yet (asked before anything else, it said no to pages kept from the last start: the
     helpers then worked them all out again, found 12 December), and one that still holds from the career's last state counts."""
+    key = KEEP.short(key)
     with _lock:
         box = _box(career)
         if box is None:
@@ -219,12 +311,19 @@ def carried(career, first: str) -> list:
     return [k for k in (getattr(career, "_kept", None) or {}).get("carried", []) if k[0] == first]
 
 
+def forget(name: str) -> None:
+    """Nothing of this career's answers is carried over to its next state (what was saved is being thrown away: found 24 December by the check of the numbers, a wrong
+    page came straight back from here)."""
+    with _lock:
+        _LAST.pop(name, None)
+
+
 def settled(career) -> None:
     """Everything is ready: what's left of the career's last state is let go (its memory with it)."""
     box = getattr(career, "_kept", None)
     if box is not None:
         with _lock:
-            box["before"] = {}
+            box["before"], box["pages_before"], box["was"] = {}, {}, {}
 
 
 def aim_fits(career):

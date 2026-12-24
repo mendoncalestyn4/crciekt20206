@@ -27,6 +27,7 @@ from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
 from ccstats.stats import FORMAT_WORD, as_word, counted, poss, series_winner
+from ccstats.bygroup import of_match
 
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
 NO_MATCHES = ("No matches in this career yet. Play a match in Cricket Captain (with Autosave scorecards on in Options) "
@@ -46,6 +47,9 @@ def sent(f: float) -> float:
 
 def clean(v):
     """A value the browser can read: plain numbers (no NaN), dates as YYYY-MM-DD, lists and dicts all the way down."""
+    kind = type(v)
+    if kind is str or kind is int or kind is bool or v is None:       # (as most of them are already: 24 December)
+        return v
     if isinstance(v, dict):
         return {str(k): clean(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -68,7 +72,8 @@ def clean(v):
 
 def rows(df: pd.DataFrame, cols) -> list[dict]:
     cols = [c for c in cols if c in df.columns]
-    return [clean(dict(zip(cols, r))) for r in df[cols].itertuples(index=False)]
+    names = [str(c) for c in cols]
+    return [{k: clean(x) for k, x in zip(names, r)} for r in zip(*(df[c].tolist() for c in cols))]
 
 
 def overs(balls) -> str:
@@ -89,7 +94,7 @@ def pick_team(career, mine: list[str]) -> str | None:
 
 def score_of(career, match_id: str, team: str) -> str:
     """'245/6' or '180' (all out) or '310/4d & 120', for one side of a match."""
-    inn = career.innings[(career.innings.match_id == match_id) & (career.innings.team == team)].sort_values("innings_no")
+    inn = of_match(career, "innings", match_id, team=team).sort_values("innings_no")
     return " & ".join(f"{int(i.runs)}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
                       for i in inn.itertuples())
 
@@ -178,12 +183,12 @@ _LINES: dict = {}       # (a match's contents, the match, the team) -> its line 
 def scorecard(career, match_id: str) -> dict:
     """The whole scorecard, one card per innings, with the player of the match's figures, story and partnerships."""
     r = career.matches.set_index("match_id").loc[match_id]
-    inn = career.innings[career.innings.match_id == match_id].sort_values("innings_no")
+    inn = of_match(career, "innings", match_id).sort_values("innings_no")
     cards = []
     for i in inn.itertuples():
-        bt = career.batting[(career.batting.match_id == match_id) & (career.batting.innings_no == i.innings_no)]
-        bw = career.bowling[(career.bowling.match_id == match_id) & (career.bowling.innings_no == i.innings_no)]
-        fw = career.fow[(career.fow.match_id == match_id) & (career.fow.innings_no == i.innings_no)]
+        bt = of_match(career, "batting", match_id, innings_no=i.innings_no)
+        bw = of_match(career, "bowling", match_id, innings_no=i.innings_no)
+        fw = of_match(career, "fow", match_id, innings_no=i.innings_no)
         cards.append(dict(innings_no=int(i.innings_no), team=i.team, runs=int(i.runs), wickets=int(i.wickets),
                           balls=int(i.balls), overs=overs(i.balls), all_out=bool(i.all_out), declared=bool(i.declared),
                           extras=int(i.extras),

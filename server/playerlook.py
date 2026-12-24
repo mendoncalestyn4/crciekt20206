@@ -46,8 +46,7 @@ def score(runs: int, out: bool) -> str:
 
 def mine_of(career, secs, player: str, ids) -> pd.DataFrame:
     """The player's own innings in these matches, as every innings of their competitions is kept (ccstats/luckgroups.py)."""
-    d = BL.everybody(career, secs, ids)
-    return d[d.player == player].sort_values(["date", "match_id", "innings_no"], kind="stable")
+    return BL.of_theirs(career, secs, player, ids)
 
 
 def pool(career, secs, ids, least: int = 400):
@@ -55,7 +54,7 @@ def pool(career, secs, ids, least: int = 400):
     season of these competitions (None)."""
     if ids is None:
         return None
-    return ids if len(BL.everybody(career, secs, ids)) >= least * len(secs) else None
+    return ids if BL.how_many(career, secs, ids) >= least * len(secs) else None
 
 
 # --------------------------------------------------------------------------- 22A · the ground

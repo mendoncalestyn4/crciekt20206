@@ -21,6 +21,7 @@ import pandas as pd
 from ccstats import catalogue as CAT
 from ccstats import fixtures as FX
 from ccstats import goals as GL
+from ccstats import keep as KEEP
 from ccstats import planning as PLN
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
@@ -134,14 +135,14 @@ def _next_title(r) -> str:
 def _preview_link(career, team: str, opp: str, fmt_: str, venue: str) -> dict:
     """Where Opponent preview opens for this game: the international section for a Test, ODI or T20I, else the team's
     own section in that format (as the old site's "Full preview" button)."""
-    m = career.matches
-    if fmt_ in FX.INTL:
-        secs = SN.international_sections(career)
-        section = secs.get(fmt_, "")
-    else:
-        mine_f = m[(m.format == fmt_) & ((m.home == team) | (m.away == team))]
-        any_f = mine_f if len(mine_f) else m[m.format == fmt_]
-        section = any_f.sort_values("date").section.iloc[-1] if len(any_f) else ""
+    def own():
+        """The team's own latest section in this format (anybody's, when they've played none)."""
+        m = career.matches
+        here = m[m.format == fmt_]
+        any_f = here[(here.home == team) | (here.away == team)]
+        any_f = any_f if len(any_f) else here
+        return any_f.sort_values("date").section.iloc[-1] if len(any_f) else ""
+    section = SN.international_sections(career).get(fmt_, "") if fmt_ in FX.INTL else KEEP.on_career(career, ("latest_section", team, fmt_), own)
     return dict(section=section, mine=team, opp=opp, where={"home": "Home", "away": "Away"}.get(venue, "Neutral"))
 
 
@@ -344,12 +345,11 @@ def _preview_any(career, team, mine_rows, ctx) -> dict | None:
         return None
     formats = ctx["formats"]
     defaults = {}
+    last_ = m[((m.home == team) | (m.away == team)) & m.format.isin(formats)].sort_values("date")
+    latest = last_.format.iloc[-1] if len(last_) else formats[0]
     for o in opts:
         their = todo[todo.opponent == o] if todo is not None and len(todo) else None
-        f = their.format.iloc[0] if their is not None and len(their) else None
-        if f is None:
-            last_ = m[((m.home == team) | (m.away == team)) & m.format.isin(formats)].sort_values("date")
-            f = last_.format.iloc[-1] if len(last_) else formats[0]
+        f = their.format.iloc[0] if their is not None and len(their) else latest
         v = their.venue.iloc[0] if their is not None and len(their) else ""
         defaults[o] = dict(format=f if f in formats else formats[0], venue=v)
     links = {o: {f: _preview_link(career, team, o, f, defaults[o]["venue"] if defaults[o]["format"] == f else "")

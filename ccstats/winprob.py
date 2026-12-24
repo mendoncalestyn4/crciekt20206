@@ -14,6 +14,7 @@ import pandas as pd
 from . import winmodel as WM
 from .stats import counted, KIND, never_began
 from .stats import a_an, poss, series_winners
+from .bygroup import of_match
 
 def kind_of_ids(career, ids) -> str:
     m = career.matches[career.matches.match_id.isin(ids)]
@@ -33,7 +34,7 @@ def match_line(career, match_id: str) -> pd.DataFrame:
     own = WM.of_match(career, match_id)
     if own.empty:
         return pd.DataFrame(columns=LINE)
-    r = career.matches[career.matches.match_id == match_id].iloc[0]
+    r = of_match(career, "matches", match_id).iloc[0]
     t1 = own.team.iloc[0]
     t2 = r.away if t1 == r.home else r.home
     first = own["first"].to_numpy(bool)
@@ -422,11 +423,11 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     from . import partnerships as P
     from .analysis import collapses
     r = career.matches.set_index("match_id").loc[match_id]
-    inn = career.innings[career.innings.match_id == match_id].sort_values("innings_no")
+    inn = of_match(career, "innings", match_id).sort_values("innings_no")
     if inn.empty:
         return ""
-    bat = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]
-    bowl = career.bowling[career.bowling.match_id == match_id]
+    bat = of_match(career, "batting", match_id, did_bat=True)
+    bowl = of_match(career, "bowling", match_id)
     stands = P.stands(career, [match_id])
     sents = []
     first = inn.iloc[0]

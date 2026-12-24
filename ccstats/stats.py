@@ -191,15 +191,28 @@ FINISH_RUNS = {"t20": 20, "one": 30}
 ROTATION_MIN = 100     # balls that weren't fours or sixes, before a batter's strike rotation is shown
 
 
-def rotation_by_position(career, ids) -> dict[int, float]:
-    """Strike rotation (runs per 100 balls that weren't fours or sixes) of every batter at each position in these
-    matches, for a position with 300 such balls or more: the usual a batter there is set against."""
-    b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
+def _rotation_sums(career, ids) -> dict[int, tuple[int, int]]:
+    """{position: (balls that weren't fours or sixes, runs off them)} of everybody who batted there in these matches."""
+    from . import coded as CO
+    from .keep import match_flags
+    b = career.batting[match_flags(career, ids)[CO.of(career).bat.m] & career.batting.did_bat.to_numpy(dtype=bool)]
     if b.empty:
         return {}
     d = pd.DataFrame(dict(pos=b.position, ob=(b.balls - b.fours - b.sixes).clip(lower=0),
                           orr=(b.runs - 4 * b.fours - 6 * b.sixes).clip(lower=0))).groupby("pos").sum()
-    return {int(p): float(r.orr / r.ob * 100) for p, r in d.iterrows() if r.ob >= 300}
+    return {int(p): (int(x), int(y)) for p, x, y in zip(d.index.tolist(), d.ob.tolist(), d.orr.tolist())}
+
+
+def rotation_by_position(career, ids) -> dict[int, float]:
+    """Strike rotation (runs per 100 balls that weren't fours or sixes) of every batter at each position in these
+    matches, for a position with 300 such balls or more: the usual a batter there is set against. (Each competition's own sums, put together.)"""
+    from .keep import each_section, matches_of, on_career, sections_of
+    tot: dict[int, tuple[int, int]] = {}
+    for sec, own in each_section(career, sections_of(career, ids), ids):
+        for p, (x, y) in (on_career(career, ("rotation_sums", sec), lambda sec=sec: _rotation_sums(career, matches_of(career, sec))) if own is None else _rotation_sums(career, own)).items():
+            a, b = tot.get(p, (0, 0))
+            tot[p] = (a + x, b + y)
+    return {p: float(tot[p][1] / tot[p][0] * 100) for p in sorted(tot) if tot[p][0] >= 300}
 
 
 def finished_chase(career, rows: pd.DataFrame, kind: str = "") -> pd.Series:
@@ -209,16 +222,17 @@ def finished_chase(career, rows: pd.DataFrame, kind: str = "") -> pd.Series:
     kept so older callers still work.)"""
     if rows.empty:
         return pd.Series(False, index=rows.index)
-    m = career.matches.set_index("match_id")
-    need = rows.match_id.map(m.format).map(KIND).map(FINISH_RUNS)
-    if need.isna().all():
-        return pd.Series(False, index=rows.index)
-    inn = career.innings[career.innings.match_id.isin(set(rows.match_id))]
-    last = inn.groupby("match_id").innings_no.max()
-    won = rows.match_id.map(m.winner)
-    decided = rows.match_id.map(m.result_type).eq("win")       # (a tie settled by a super over isn't a chase seen home)
-    return (rows.innings_no.eq(rows.match_id.map(last)) & rows.team.eq(won) & decided & ~rows.out.astype(bool)
-            & (rows.runs >= need.fillna(np.inf)) & rows.innings_no.ge(2))
+    from .bygroup import of_matches
+    from .keep import on_career
+
+    def of_each():      # {match: (the runs it takes there, its last innings, who won it: None unless it was won outright)}
+        last = dict(career.innings.groupby("match_id").innings_no.max())
+        fmt, winner, how = (of_matches(career, c) for c in ("format", "winner", "result_type"))      # (a tie settled by a super over isn't a chase seen home)
+        return {i: (FINISH_RUNS.get(KIND.get(f), np.inf), last.get(i, -1), winner[i] if how[i] == "win" else None) for i, f in fmt.items()}
+    of, never = on_career(career, ("finished_at",), of_each), (np.inf, -1, None)
+    done = [no >= 2 and not out and runs >= (x := of.get(i, never))[0] and no == x[1] and x[2] is not None and team == x[2]
+            for i, no, team, out, runs in zip(*(rows[c].tolist() for c in ("match_id", "innings_no", "team", "out", "runs")))]
+    return pd.Series(done, index=rows.index, dtype=bool)
 
 
 def _teams_of(rows: pd.DataFrame, keys: list[str], index: pd.Index) -> list[str]:
@@ -271,21 +285,22 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     base_sr = _safe(tot_runs, tot_balls) * 100
     base_avg = _safe(tot_runs, tot_outs)
 
-    appearances = bat_scope.groupby(keys).agg(matches=("match_id", "nunique"))
+    # (each figure of everybody in one go, in whole numbers: 24 December; every competition and season has a table of its own)
+    from .bygroup import Grouped
+    g = Grouped(bat_scope, *keys)
+    appearances = pd.DataFrame(dict(matches=g.nunique("match_id")), g.keys)
     appearances["teams"] = _teams_of(bat_scope, keys, appearances.index)
-    g = batted.assign(
-        fifty=(batted.runs >= 50) & (batted.runs < 100), hundred=batted.runs >= 100,
-        duck=(batted.runs == 0) & batted.out, bdry=4 * batted.fours + 6 * batted.sixes,
-        notout=~batted.out,
-    ).groupby(keys)
-    b = g.agg(innings=("runs", "size"), runs=("runs", "sum"), balls=("balls", "sum"), outs=("out", "sum"),
-              not_outs=("notout", "sum"), fours=("fours", "sum"), sixes=("sixes", "sum"), fifties=("fifty", "sum"),
-              hundreds=("hundred", "sum"), ducks=("duck", "sum"), boundary_runs=("bdry", "sum"))
+    did, out = bat_scope.did_bat.to_numpy(dtype=bool), bat_scope.out.to_numpy(dtype=bool)
+    runs, balls, fours, sixes = (bat_scope[c].to_numpy() for c in ("runs", "balls", "fours", "sixes"))
+    only = lambda x: np.where(did, x, 0)   # noqa: E731 - (of those who batted: the others in the side have none)
+    b = appearances.assign(**{k: g.sum(only(x)) for k, x in dict(
+        innings=1, runs=runs, balls=balls, outs=out, not_outs=~out, fours=fours, sixes=sixes, fifties=(runs >= 50) & (runs < 100), hundreds=runs >= 100,
+        ducks=(runs == 0) & out, boundary_runs=4 * fours + 6 * sixes).items()})
     # highest score, not-outs winning ties
-    hs = batted.assign(_rank=batted.runs * 2 + (~batted.out)).sort_values("_rank").groupby(keys).tail(1)
-    hs = hs.set_index(keys)[["runs", "out"]].rename(columns={"runs": "high_score", "out": "high_score_out"})
-    b = appearances.join(b, how="left").join(hs, how="left").fillna(
-        {c: 0 for c in ["innings", "runs", "balls", "outs", "not_outs", "fours", "sixes", "fifties", "hundreds", "ducks", "boundary_runs"]})
+    top = g.best(np.where(did, runs * 2 + ~out, -1))
+    none = ~did[top]
+    b["high_score"] = np.where(none, np.nan, runs[top]) if none.any() else runs[top]
+    b["high_score_out"] = pd.Series(np.where(none, np.nan, out[top].astype(object)), b.index, dtype=object) if none.any() else out[top]
     for c in ["innings", "runs", "balls", "outs", "not_outs", "fours", "sixes", "fifties", "hundreds", "ducks", "boundary_runs"]:
         b[c] = b[c].astype(int)
     b["average"] = np.where(b.outs > 0, b.runs / b.outs.replace(0, np.nan), np.nan)
@@ -327,26 +342,27 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     base_bavg = _safe(tb_runs, tb_wkts)
     dots_known = all_bowl[all_bowl.dots.notna()]
     mdn_known = all_bowl[all_bowl.maidens.notna()]
-    bw = bowl[bowl.balls > 0].copy()
-    bw["dot_balls"] = np.where(bw.dots.notna(), bw.balls, 0)
-    bw["maiden_overs"] = np.where(bw.maidens.notna(), bw.balls / 6, 0)
-    bw["haul"] = bw.wickets >= 4
-    bw["five"] = bw.wickets >= 5
-    bw["_best"] = bw.wickets * 1000 - bw.runs
-    gb = bw.groupby(keys)
-    w = gb.agg(innings=("balls", "size"), balls=("balls", "sum"), runs=("runs", "sum"), wickets=("wickets", "sum"),
-               dots=("dots", "sum"), dot_balls=("dot_balls", "sum"), maidens=("maidens", "sum"),
-               maiden_overs=("maiden_overs", "sum"), hauls=("haul", "sum"), five_fors=("five", "sum"),
-               counted_in_balls=("counted_in_balls", "max"))
+    bw = bowl[bowl.balls > 0]
+    gb = Grouped(bw, *keys)
+    sent, gave, took = (bw[c].to_numpy() for c in ("balls", "runs", "wickets"))
+    dots, mdns = (bw[c].to_numpy(dtype=float, na_value=np.nan) for c in ("dots", "maidens"))
+    w = pd.DataFrame(dict(
+        innings=gb.size(), balls=gb.sum(sent), runs=gb.sum(gave), wickets=gb.sum(took), dots=gb.sum(np.nan_to_num(dots)), dot_balls=gb.sum(np.where(~np.isnan(dots), sent, 0)),
+        maidens=gb.sum(np.nan_to_num(mdns)), maiden_overs=gb.sum(np.where(~np.isnan(mdns), sent / 6, 0)), hauls=gb.sum(took >= 4), five_fors=gb.sum(took >= 5),
+        counted_in_balls=gb.max(bw.counted_in_balls.to_numpy(dtype=bool))), gb.keys)
     w["teams"] = _teams_of(bw, keys, w.index)
-    best = bw.sort_values("_best").groupby(keys).tail(1).set_index(keys).reindex(w.index)
-    w["best"] = [f"{int(x)}/{int(y)}" for x, y in zip(best.wickets, best.runs)]
+    best = gb.best(took * 1000 - gave)
+    w["best"] = [f"{int(x)}/{int(y)}" for x, y in zip(took[best], gave[best])]
     # best match figures (multi-day matters most)
-    bm = bw.groupby(keys + ["match_id"])[["wickets", "runs"]].sum().reset_index()
-    bm["_best"] = bm.wickets * 1000 - bm.runs
-    bm = bm.sort_values("_best").groupby(keys).tail(1).set_index(keys).reindex(w.index)
-    w["best_match"] = [f"{int(x)}/{int(y)}" for x, y in zip(bm.wickets, bm.runs)]
-    w["ten_in_match"] = bw.groupby(keys + ["match_id"]).wickets.sum().ge(10).groupby(level=keys).sum() if len(bw) else 0
+    gm = Grouped(bw, *keys, "match_id")
+    m_took, m_gave = gm.sum(took), gm.sum(gave)
+    who = np.empty(gm.n, dtype="int64")
+    who[gm.at] = gb.at                         # (each of those matches' bowler)
+    order = np.lexsort((np.arange(gm.n), m_took * 1000 - m_gave, who))
+    bm = np.empty(gb.n, dtype="int64")
+    bm[who[order]] = order                     # (the best one, the last of several level)
+    w["best_match"] = [f"{int(x)}/{int(y)}" for x, y in zip(m_took[bm], m_gave[bm])]
+    w["ten_in_match"] = np.bincount(who, m_took >= 10, gb.n).astype("int64") if len(bw) else 0
     w["economy"] = w.runs / w.balls * 6
     w["strike_rate"] = np.where(w.wickets > 0, w.balls / w.wickets.replace(0, np.nan), np.nan)
     w["average"] = np.where(w.wickets > 0, w.runs / w.wickets.replace(0, np.nan), np.nan)
@@ -365,8 +381,8 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
         fld = fld[fld.team == scope.team]
     if scope.teams:
         fld = fld[fld.team.isin(scope.teams)]
-    fk = fld.assign(catch=fld.kind == "caught", stump=fld.kind == "stumped").groupby(keys).agg(
-        catches=("catch", "sum"), stumpings=("stump", "sum"))
+    gf = Grouped(fld, *keys)
+    fk = pd.DataFrame(dict(catches=gf.sum(fld.kind.to_numpy() == "caught"), stumpings=gf.sum(fld.kind.to_numpy() == "stumped")), gf.keys)
     f = appearances[["matches", "teams"]].join(fk, how="left").fillna({"catches": 0, "stumpings": 0})
     f["catches"] = f.catches.astype(int)
     f["stumpings"] = f.stumpings.astype(int)

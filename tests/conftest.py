@@ -30,6 +30,18 @@ def _no_helper_processes():
         os.environ["STATS_PACK_HELPERS"] = before
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _no_number_check():
+    """A test server doesn't check its own numbers while it waits (tests/test_number_check.py turns that on to check it)."""
+    before = os.environ.get("STATS_PACK_NUMBER_CHECK")
+    os.environ["STATS_PACK_NUMBER_CHECK"] = "0"
+    yield
+    if before is None:
+        os.environ.pop("STATS_PACK_NUMBER_CHECK", None)
+    else:
+        os.environ["STATS_PACK_NUMBER_CHECK"] = before
+
+
 @pytest.fixture(autouse=True, scope="module")
 def _no_kept_answers_from_another_file():
     """A test server sets where answers are kept between starts (ccstats/keep.py's DIR, for the whole process); it is

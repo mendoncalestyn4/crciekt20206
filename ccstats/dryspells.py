@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import of_matches, of_player
 from .stats import KIND, counted
 
 DRY_MIN = 5          # innings (or spells) before a player's dry spells are shown
@@ -42,11 +42,10 @@ def _ordered(career, rows: pd.DataFrame) -> pd.DataFrame:
 def _row(label: str, flags: list[bool], rows: pd.DataFrame, career, unit: str) -> dict:
     """One dry spell: `label` is "<Unit> since <a landmark>"."""
     now, longest, last = _run(flags)
-    m = career.matches.set_index("match_id")
     when = ""
     if last >= 0:
         mid = rows.match_id.iloc[last]
-        when = f"{m.date[mid]:%d %b %Y} v {rows.opposition.iloc[last]}"
+        when = f"{of_matches(career, 'date')[mid]:%d %b %Y} v {rows.opposition.iloc[last]}"
     return dict(what=label, noun=label.split(" since ", 1)[1], now=now, longest=longest, unit=unit, last=when,
                 last_id=str(rows.match_id.iloc[last]) if last >= 0 else "",
                 record=bool(last >= 0 and now >= DRY_MIN and now == longest), never=last < 0)
@@ -55,12 +54,12 @@ def _row(label: str, flags: list[bool], rows: pd.DataFrame, career, unit: str) -
 def batting(career, ids, player: str) -> list[dict]:
     """[{what, now, longest, unit, last, last_id, record, never}] for a batter here: since a fifty, and in Tests and
     one-day cricket since a hundred. Empty under DRY_MIN innings."""
-    b = career.batting
-    b = b[b.match_id.isin(set(ids)) & (b.player == player) & b.did_bat]
+    b = of_player(career, "batting", player, ids, only="did_bat")
     if len(b) < DRY_MIN or b.position.median() > 7:   # (a tail-ender's wait for a fifty isn't a dry spell)
         return []
     b = _ordered(career, b)
-    kinds = set(career.matches[career.matches.match_id.isin(set(b.match_id))].format.map(KIND))
+    fmt = of_matches(career, "format")
+    kinds = {KIND.get(fmt[i]) for i in b.match_id.tolist() if i in fmt}
     out = [_row("Innings since a fifty", list(b.runs >= 50), b, career, "innings")]
     if kinds & {"multi", "one"}:
         out.append(_row("Innings since a hundred", list(b.runs >= 100), b, career, "innings"))
@@ -70,9 +69,8 @@ def batting(career, ids, player: str) -> list[dict]:
 def bowling(career, ids, player: str) -> list[dict]:
     """[{...}] for a bowler here: spells since a wicket, and since a haul (4 wickets in white-ball cricket, 5 in
     multi-day; formats ticked together each keep their own). Empty under DRY_MIN spells."""
-    w = career.bowling
-    w = w[w.match_id.isin(set(ids)) & (w.player == player) & (w.balls > 0)]
-    played = of_player(career, "batting", player, set(ids)).match_id.nunique()
+    w = of_player(career, "bowling", player, ids, only="balls")
+    played = of_player(career, "batting", player, ids).match_id.nunique()
     if len(w) < DRY_MIN or w.match_id.nunique() < 0.5 * played:   # (a part-timer's wait isn't a dry spell)
         return []
     w = _ordered(career, w)

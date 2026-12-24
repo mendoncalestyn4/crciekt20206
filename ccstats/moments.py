@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import of_matches, of_player
 from . import teamplay as TP
 
 BIG_MIN = 3       # big games a player needs before their big-match record shows
@@ -48,17 +48,23 @@ def _bowl(w: pd.DataFrame) -> dict:
                 economy=runs / balls * 6 if balls else None)
 
 
+def _who_played(career, ids, players=None) -> pd.DataFrame:
+    """Everybody's rows of the batting in these matches (one for each innings, batted or not), or only these players'."""
+    if players is not None and len(set(players)) == 1:
+        return of_player(career, "batting", next(iter(players)), ids)
+    xi = career.batting[career.batting.match_id.isin(ids)]
+    return xi if players is None else xi[xi.player.isin(set(players))]
+
+
 def big_match(career, ids, players=None, team: str = "", big: set | None = None) -> pd.DataFrame:
     """One row per player with BIG_MIN or more big games here: big games and ordinary games, batting and bowling in
     each (runs, average, strike rate; wickets, average, economy). `players` / `team` narrow it down; `big`, the big
     games if already worked out."""
     cols = ["player", "team", "big", "ordinary", "big_bat", "ord_bat", "big_bowl", "ord_bowl"]
     big = big_match_ids(career, ids) if big is None else big
-    xi = career.batting[career.batting.match_id.isin(ids)]
+    xi = _who_played(career, ids, players)
     if team:
         xi = xi[xi.team == team]
-    if players is not None:
-        xi = xi[xi.player.isin(set(players))]
     rows = []
     for (p, t), g in xi.groupby(["player", "team"]):
         mids = set(g.match_id)
@@ -67,7 +73,8 @@ def big_match(career, ids, players=None, team: str = "", big: set | None = None)
             continue
         o_ids = mids - big
         bat = g[g.did_bat]
-        w = career.bowling[career.bowling.match_id.isin(mids) & (career.bowling.player == p) & (career.bowling.team == t)]
+        w = of_player(career, "bowling", p, mids)
+        w = w[w.team == t]
         rows.append(dict(player=p, team=t, big=len(b_ids), ordinary=len(o_ids),
                          big_bat=_bat(bat[bat.match_id.isin(b_ids)]), ord_bat=_bat(bat[bat.match_id.isin(o_ids)]),
                          big_bowl=_bowl(w[w.match_id.isin(b_ids)]), ord_bowl=_bowl(w[w.match_id.isin(o_ids)])))
@@ -79,30 +86,52 @@ def host_of(career) -> pd.Series:
     """Match id -> where it was played: the home side (a national side is its country); for a neutral game, the
     tournament's hosts when they were picked ("South Africa", or "South Africa & Zimbabwe" for co-hosts: ccstats/hosts.py),
     else "" (a neutral ground)."""
-    m = career.matches
-    neutral_at = m["hosted_in"].fillna("") if "hosted_in" in m else ""
-    return pd.Series(np.where(m.neutral.astype(bool), neutral_at, m.home), index=m.match_id)
+    from .keep import on_career
+
+    def make():
+        m = career.matches
+        neutral_at = m["hosted_in"].fillna("") if "hosted_in" in m else ""
+        return pd.Series(np.where(m.neutral.astype(bool), neutral_at, m.home), index=m.match_id)
+    return on_career(career, ("host_of",), make)
+
+
+def _sum_bat(runs, outs, balls) -> dict:
+    """`_bat` from plain numbers."""
+    r, o, b = int(sum(runs)), int(sum(outs)), int(sum(balls))
+    return dict(innings=len(runs), runs=r, outs=o, balls=b, average=r / o if o else None, strike_rate=r / b * 100 if b else None)
+
+
+def _sum_bowl(wickets, runs, balls) -> dict:
+    """`_bowl` from plain numbers."""
+    k, r, b = int(sum(wickets)), int(sum(runs)), int(sum(balls))
+    return dict(spells=len(runs), wickets=k, runs=r, balls=b, average=r / k if k else None, economy=r / b * 6 if b else None)
 
 
 def by_host(career, ids, players=None, team: str = "") -> pd.DataFrame:
     """One row per player and host: matches, batting and bowling there (host "" is neutral grounds), most matches
     first."""
     cols = ["player", "team", "host", "matches", "bat", "bowl"]
-    xi = career.batting[career.batting.match_id.isin(ids)]
+    xi = _who_played(career, ids, players)
     if team:
         xi = xi[xi.team == team]
-    if players is not None:
-        xi = xi[xi.player.isin(set(players))]
     if xi.empty:
         return pd.DataFrame(columns=cols)
-    host = host_of(career)
-    xi = xi.assign(host=xi.match_id.map(host))
-    w = career.bowling[career.bowling.match_id.isin(set(xi.match_id))]
-    w = w.assign(host=w.match_id.map(host))
-    rows = []
-    for (p, t, h), g in xi.groupby(["player", "team", "host"]):
-        ww = w[(w.player == p) & (w.team == t) & (w.host == h)]
-        rows.append(dict(player=p, team=t, host=h, matches=g.match_id.nunique(), bat=_bat(g[g.did_bat]), bowl=_bowl(ww)))
+    from .keep import on_career
+    host = on_career(career, ("host_at",), lambda: host_of(career).to_dict())
+    # (in plain lists: 24 December; {(player, side, host): [their matches, runs, outs, balls, wickets, runs given, balls bowled]})
+    at: dict = {}
+    for mid, p, t, did, r, o, b in zip(*(xi[c].tolist() for c in ("match_id", "player", "team", "did_bat", "runs", "out", "balls"))):
+        x = at.setdefault((p, t, host[mid]), (set(), [], [], [], [], [], []))
+        x[0].add(mid)
+        if did:
+            x[1].append(r), x[2].append(o), x[3].append(b)   # noqa: E702
+    names, here = {p for p, _, _ in at}, set(xi.match_id)
+    w = of_player(career, "bowling", next(iter(names)), here) if len(names) == 1 else career.bowling[career.bowling.match_id.isin(here) & career.bowling.player.isin(names)]
+    for mid, p, t, k, r, b in zip(*(w[c].tolist() for c in ("match_id", "player", "team", "wickets", "runs", "balls"))):
+        x = at.get((p, t, host[mid]))
+        if x is not None:
+            x[4].append(k), x[5].append(r), x[6].append(b)   # noqa: E702
+    rows = [dict(player=p, team=t, host=h, matches=len(x[0]), bat=_sum_bat(*x[1:4]), bowl=_sum_bowl(*x[4:])) for (p, t, h), x in sorted(at.items(), key=lambda q: q[0])]
     d = pd.DataFrame(rows, columns=cols)
     return d.sort_values(["player", "matches", "host"], ascending=[True, False, True]).reset_index(drop=True)
 
@@ -111,32 +140,34 @@ def bounce_back(career, ids, player: str) -> dict:
     """After a poor game (a duck or under 10 with the bat; no wicket for 30+ with the ball), the next game's figures
     against the player's usual. Each part shows from BOUNCE_MIN poor games, the next game being their next one here
     that they batted (or bowled) in."""
-    m = career.matches.set_index("match_id")
+    date = of_matches(career, "date")
     out = {}
+
+    def after(rows: list, poor) -> tuple[int, list]:
+        """(how many poor ones, the ones of their next game after each): `rows`, the earliest first, each beginning with (date, match, innings)."""
+        bad = [poor(x) for x in rows]
+        return sum(bad), [rows[j] for j in _next_game([x[1] for x in rows], bad)]
     b = of_player(career, "batting", player, ids, only="did_bat")
-    b = b.assign(date=b.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
-    poor = (b.runs < LOW) & b.out          # out for a duck or under 10 (a not-out 4* is no failure)
-    after = b.loc[_next_game(b, poor)]
-    out["bat"] = dict(poor=int(poor.sum()), followed=len(after), after=_bat(after), usual=_bat(b),
-                      shown=len(after) >= BOUNCE_MIN,
-                      games=[dict(id=r.match_id, runs=int(r.runs), out=bool(r.out)) for r in after.itertuples()])
+    b = sorted((date[i], i, n, at, r, o, k) for at, (i, n, r, o, k) in enumerate(zip(*(b[c].tolist() for c in ("match_id", "innings_no", "runs", "out", "balls")))))
+    n, then = after(b, lambda x: x[4] < LOW and x[5])          # out for a duck or under 10 (a not-out 4* is no failure)
+    out["bat"] = dict(poor=n, followed=len(then), after=_sum_bat(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bat(*([x[k] for x in b] for k in (4, 5, 6))),
+                      shown=len(then) >= BOUNCE_MIN, games=[dict(id=x[1], runs=int(x[4]), out=bool(x[5])) for x in then])
     w = of_player(career, "bowling", player, ids, only="balls")
-    w = w.assign(date=w.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
-    dear = (w.wickets == 0) & (w.runs >= DEAR)
-    after = w.loc[_next_game(w, dear)]
-    out["bowl"] = dict(poor=int(dear.sum()), followed=len(after), after=_bowl(after), usual=_bowl(w),
-                       shown=len(after) >= BOUNCE_MIN,
-                       games=[dict(id=r.match_id, wickets=int(r.wickets), runs=int(r.runs)) for r in after.itertuples()])
+    w = sorted((date[i], i, n, at, k, r, b_) for at, (i, n, k, r, b_) in enumerate(zip(*(w[c].tolist() for c in ("match_id", "innings_no", "wickets", "runs", "balls")))))
+    n, then = after(w, lambda x: x[4] == 0 and x[5] >= DEAR)
+    out["bowl"] = dict(poor=n, followed=len(then), after=_sum_bowl(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bowl(*([x[k] for x in w] for k in (4, 5, 6))),
+                       shown=len(then) >= BOUNCE_MIN, games=[dict(id=x[1], wickets=int(x[4]), runs=int(x[5])) for x in then])
     return out
 
 
-def _next_game(rows: pd.DataFrame, poor: pd.Series) -> list:
-    """For each poor row (in played order), the first row of the next match after it (a Test's second innings is the
+def _next_game(mids: list, poor: list) -> list:
+    """For each poor row (`mids`, the rows' matches in played order), the first row of the next match after it (a Test's second innings is the
     same game, not the one after)."""
-    mids = list(rows.match_id)
-    out = []
-    for i in rows.index[poor]:
-        j = next((k for k in range(i + 1, len(rows)) if mids[k] != mids[i]), None)
+    out: list = []
+    for i, bad in enumerate(poor):
+        if not bad:
+            continue
+        j = next((k for k in range(i + 1, len(mids)) if mids[k] != mids[i]), None)
         if j is not None and (not out or out[-1] != j):
             out.append(j)
     return out

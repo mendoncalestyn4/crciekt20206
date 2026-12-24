@@ -5,10 +5,14 @@ so any competitions can be put together: each match against its own usual first,
 
 from __future__ import annotations
 
+import hashlib
+
+import numpy as np
 import pandas as pd
 
 from . import points as PT
 from . import whatfor as WF
+from .bygroup import at_matches, of_matches, rows_of
 
 TOPS = (3, 10, 25)        # the best company a career was ever in: its years at the top are from the first to the last season in it
 ACTS_FROM = 3             # seasons before a career is cut into acts
@@ -40,18 +44,25 @@ def by_job(job: str) -> str:
 def seasons(career, secs: list[str], player: str, ids, label: pd.Series, job: str) -> list[dict]:
     """Season by season (`label`: match -> its season's name on the page), the oldest first: season, matches, won, value (the average
     points of a match; several competitions: % of the usual), usual, place and of (among everyone here that season, by_job)."""
+    from .keep import ids_key, on_career
     several, key = len(secs) > 1, by_job(job)
-    d = worth(career, secs)
-    d = d[d.match_id.isin(set(ids))]
-    d = d.assign(season=d.match_id.map(label))
-    win = career.matches.set_index("match_id").winner
-    tot = d.groupby(["season", "player"])[["runs", "wickets", "points"]].sum()
+
+    def everybody():       # (once for these competitions and matches: every player's page here is set beside it)
+        d = worth(career, secs)
+        d = d[d.match_id.isin(set(ids))]
+        d = d.assign(season=d.match_id.map(label))
+        tot = d.groupby(["season", "player"])[["runs", "wickets", "points"]].sum()
+        whose = tot.index.tolist()
+        return d, {k: dict(zip(whose, tot[k].tolist())) for k in tot}, {
+            k: {s: np.sort(g.to_numpy()) for s, g in tot[k].groupby(level=0)} for k in tot}
+    d, each, tot = on_career(career, ("story_seasons", tuple(secs), ids_key(ids), hashlib.sha1("|".join(map(str, label.tolist())).encode()).hexdigest()), everybody)
+    winner = of_matches(career, "winner")
     out = []
-    for s, g in d[d.player == player].groupby("season"):
-        here = tot.loc[s][key]
-        here, own = here[here > 0], here.get(player, 0)
-        out.append(dict(season=str(s), matches=len(g), won=int((g.match_id.map(win) == g.team).sum()), value=float(g.of.mean() * 100 if several else g.points.mean()),
-                        usual=100.0 if several else float(g.usual.mean()), place=int((here > own).sum()) + 1 if own > 0 else None, of=len(here)))
+    for s, g in rows_of(career, d, "player", player).groupby("season"):
+        here, own = tot[key][s], each[key][(s, player)]
+        out.append(dict(season=str(s), matches=len(g), won=sum(winner[i] == t for i, t in zip(g.match_id.tolist(), g.team.tolist())),
+                        value=float(g.of.mean() * 100 if several else g.points.mean()), usual=100.0 if several else float(g.usual.mean()),
+                        place=len(here) - int(np.searchsorted(here, own, side="right")) + 1 if own > 0 else None, of=len(here) - int(np.searchsorted(here, 0, side="right"))))
     return out
 
 
@@ -70,8 +81,8 @@ def acts(rows: list[dict]) -> dict | None:
 
 def greatest(career, secs: list[str], player: str, ids, n: int = 5) -> pd.DataFrame:
     """The player's `n` best matches here, by the points (several competitions: against the usual match of each), the best first."""
-    d = worth(career, secs)
-    d = d[d.match_id.isin(set(ids)) & (d.player == player) & (d.points > 0)]
-    m = career.matches.set_index("match_id")
-    d = d.assign(date=d.match_id.map(m.date), home=d.match_id.map(m.home), away=d.match_id.map(m.away), winner=d.match_id.map(m.winner), result=d.match_id.map(m.result))
+    d = rows_of(career, worth(career, secs), "player", player, ids)
+    d = d[d.points > 0]
+    m = career.matches.iloc[at_matches(career, d.match_id)]
+    d = d.assign(**{c: m[c].to_numpy() for c in ("date", "home", "away", "winner", "result")})
     return d.sort_values(["of" if len(secs) > 1 else "points", "date", "match_id"], ascending=[False, True, True], kind="stable").head(n)

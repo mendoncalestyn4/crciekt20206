@@ -14,6 +14,7 @@ import pandas as pd
 from . import fixtures as FX
 from . import teamplay as TP
 from .stats import poss, rest_said, series_score
+from .bygroup import of_match
 
 EASY, HARD = 60.0, 40.0  # your share of the decided results: 60% or more easy, 40% or less hard
 
@@ -589,8 +590,8 @@ def last_meeting(career, team: str, opp: str, fmt: str) -> dict | None:
     if g.empty:
         return None
     r = g.sort_values(["date", "match_id"]).iloc[-1]
-    b = career.batting[(career.batting.match_id == r.match_id) & career.batting.did_bat]
-    w = career.bowling[career.bowling.match_id == r.match_id]
+    b = of_match(career, "batting", r.match_id, did_bat=True)
+    w = of_match(career, "bowling", r.match_id)
     top = b.groupby(["player", "team"]).runs.sum().sort_values(ascending=False)
     best = w.groupby(["player", "team"]).agg(wickets=("wickets", "sum"), runs=("runs", "sum"))
     best = best.sort_values(["wickets", "runs"], ascending=[False, True])

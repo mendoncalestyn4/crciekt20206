@@ -16,8 +16,12 @@ LEAST = 8           # a wicket with fewer scores than this in a competition: too
 
 def kind(career, section: str) -> str:
     """How long this competition's matches are: "t20", "one" or "multi"."""
-    f = career.matches.format[career.matches.section == section]
-    return KIND.get(f.iloc[0], "one") if len(f) else "one"
+    from .keep import on_career
+
+    def make():
+        f = career.matches.format[career.matches.section == section]
+        return KIND.get(f.iloc[0], "one") if len(f) else "one"
+    return on_career(career, ("kind_of_section", section), make)
 
 
 def cuts(career, section: str) -> dict[int, tuple[float, float, float]]:

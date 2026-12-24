@@ -12,6 +12,7 @@ from ccstats import batorball as BB
 from ccstats import bowlplan as BP
 from ccstats import handbook as HB
 from ccstats import jobs as J
+from ccstats import keep as KEEP
 from ccstats import knocking as KN
 from ccstats import luckgroups as LG
 from ccstats import newfaces as NF
@@ -28,6 +29,7 @@ from ccstats import trouble as TR
 from ccstats import wheremap as WM
 from ccstats import worth as WO
 from ccstats import xray as XR
+from ccstats.bygroup import rows_of
 from ccstats.competitions import ordered as in_order
 from ccstats.stats import KIND, as_word, counted, ordinal, poss
 
@@ -99,7 +101,7 @@ def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -
     """Who gets whom out: how often it was against how often it would be expected (B3). `ids`: the matches counted;
     `whole`: the competition whose pairs say how much pairs really differ (these matches, when left out); `batters`: all the
     batters asked about on the page (worked out together)."""
-    like = RL.duels(career, whole) if whole is not None else None
+    like = RL.spread(career, whole) if whole is not None else None
     d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like), batter, bowler)
     e = f"{d['expected']:.1f}"
     out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {counted(d['times'], 'time')} in {counted(d['met'], 'meeting')}, and {e} would be usual for the two of them.",
@@ -318,12 +320,14 @@ def stretches(career, ids, ticked: list[str], n: int | None, team: str, top: int
 
 def own_stretch(career, section: str, player: str, side: str, ids=None) -> dict | None:
     """The line on a player's page: their own best stretch here, when, and where it stands among everybody's."""
-    m = career.matches
-    ids = tuple(m[m.section == section].match_id)
-    kind = KIND.get(m[m.section == section].format.iloc[0], "one") if len(ids) else "one"
+    def here():
+        m = career.matches
+        ids = tuple(m[m.section == section].match_id)
+        return ids, tuple(sorted(ids)), KIND.get(m[m.section == section].format.iloc[0], "one") if len(ids) else "one"
+    ids, in_order, kind = KEEP.on_career(career, ("stretch_of", section), here)
     for n in [ST.USUAL[kind]] + [x for x in reversed(ST.LENGTHS) if x < ST.USUAL[kind]]:
-        d = kept(career, ("stretches", tuple(sorted(ids)), n, side, ""), lambda k=n: ST.best(career, ids, k, side, ""))
-        x = d[d.player == player]
+        d = kept(career, ("stretches", in_order, n, side, ""), lambda k=n: ST.best(career, ids, k, side, ""))
+        x = rows_of(career, d, "player", player)
         if len(x):
             r = x.iloc[0]
             what = (f"averaged {r.average:.1f}" + (f" at a strike rate of {r.strike_rate:.0f}" if kind == "t20" else "") if side == "bat" else

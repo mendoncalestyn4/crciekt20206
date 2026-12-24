@@ -5,6 +5,8 @@ you open always come first."""
 
 from __future__ import annotations
 
+import contextlib
+import gc
 import os
 import sys
 from pathlib import Path
@@ -13,6 +15,7 @@ _site = None
 _app = None
 _noted: list = []       # problems found while working a page out: handed to the server, which keeps the list
 _sent: set = set()      # the names of the answers already handed back
+HOLD = 400              # answers a helper holds on to (the newest) once they're handed back
 
 
 def _lower_priority() -> None:
@@ -44,19 +47,28 @@ def start(home: str, name: str) -> None:
     RESTS.clear()               # (what still holds from before the new matches the server has carried over itself)
     probs = _app.state.problems
     probs.add = lambda *a, **k: _noted.append((a, k)) or {}
+    # everything read so far stays for good: Python's tidying up of memory never goes through it again, and comes round less often (a twelfth of a helper's time,
+    # measured on the owner's career)
+    with contextlib.suppress(Exception):
+        _site.career()
+        gc.collect()
+        gc.freeze()
+        gc.set_threshold(20000, 20, 20)
 
 
 def work(steps: list, stamp: str, which: tuple = (0, 1)) -> bytes:
     """These steps of getting ready ([(kind, what)], server/app.py: _plan), done here exactly as the server does them; then every answer kept on the way, for
-    the server to keep: {done: [(step, seconds)], more: steps found on the way, values: [(name, answer)], problems}. A step that can't be done here is
+    the server to keep: {done: [(step, seconds)], more: steps found on the way, values: [(name, answer)], made: {a page's address: (the competitions it opened on, the
+    names of the answers it asked for)}, problems}. A step that can't be done here is
     left out of `done`, and the server does it itself; nothing at all when the career isn't the one it's getting ready (a new match arrived meanwhile).
-    (24 December: only the players' pages were shared out, and every other page waited its turn on the server's one core.)"""
+    (24 December: only the players' pages were shared out, and every other page waited its turn on the server's one core.) The answers go written small
+    (cache.Packed), as the server holds them; here a player's page is let go once it's handed back (nothing else is made of it), and of the rest the last few hundred stay."""
     import pickle
     import time
     from ccstats import keep as KEEP
     from . import progress
-    from .cache import _stamp
-    out: dict = dict(done=[], more=[], values=[], problems=[])
+    from .cache import Packed, _stamp, written
+    out: dict = dict(done=[], more=[], values=[], made={}, problems=[])
     c = _site.career()
     if c is None or _stamp(c) != stamp:
         return pickle.dumps(out)
@@ -73,27 +85,48 @@ def work(steps: list, stamp: str, which: tuple = (0, 1)) -> bytes:
             out["done"].append((step, time.perf_counter() - t))
         except Exception:   # noqa: BLE001 - a page that can't be worked out here is worked out by the server
             pass
-    box = getattr(c, "_kept", None) or {"values": {}}
-    new = [(k, v) for k, v in list(box["values"].items()) if k not in _sent]
-    _sent.update(k for k, _ in new)
+    values = (getattr(c, "_kept", None) or {"values": {}})["values"]
     out["problems"], _noted[:] = list(_noted), []
-    out["values"] = new
+    out["made"] = dict(_app.state.made)
+    _app.state.made.clear()
+    for k in [k for k in list(values) if k not in _sent]:
+        _sent.add(k)
+        with contextlib.suppress(Exception):      # (one answer that can't be sent never holds up the others)
+            out["values"].append((k, values[k].data if type(values[k]) is Packed else written(values[k])))
+        if k[0] == "player":
+            del values[k]
+    for k in list(values)[:-HOLD]:
+        del values[k]
+    return pickle.dumps(out, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+GB = 1 << 30
+EACH = 1.3              # gigabytes a helper needs, and what is left free for the game and everything else on the PC
+FREE = 2.5
+
+
+def _free_memory() -> float | None:
+    """Gigabytes of the PC's memory nobody is using now (None when it can't be told)."""
     try:
-        return pickle.dumps(out, protocol=pickle.HIGHEST_PROTOCOL)
-    except Exception:   # noqa: BLE001 - one answer that can't be sent never holds up the others
-        out["values"] = []
-        for k, v in new:
-            try:
-                pickle.dumps(v, protocol=pickle.HIGHEST_PROTOCOL)
-                out["values"].append((k, v))
-            except Exception:   # noqa: BLE001
-                pass
-        return pickle.dumps(out, protocol=pickle.HIGHEST_PROTOCOL)
+        if sys.platform == "win32":
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                    (k, ctypes.c_ulonglong) for k in ("total", "free", "total_page", "free_page", "total_virtual", "free_virtual", "free_extended")]
+            st = Status(length=ctypes.sizeof(Status))
+            return st.free / GB if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)) else None
+        with open("/proc/meminfo") as f:
+            return next(int(x.split()[1]) * 1024 / GB for x in f if x.startswith("MemAvailable"))
+    except Exception:   # noqa: BLE001 - only a guess at how many helpers there's room for
+        return None
 
 
 def helpers() -> int:
-    """How many helpers: every core but one (kept for the server and your browser), at most three (each holds the
-    career in memory)."""
+    """How many helpers: every core but one (kept for the server and your browser), at most seven, and no more than there's memory for (each holds the career
+    and what it's working on; 24 December: it was three at most, whatever the PC had)."""
     if os.environ.get("STATS_PACK_HELPERS", "").isdigit():   # set by the tests (0: none), never needed otherwise
         return int(os.environ["STATS_PACK_HELPERS"])
-    return max(0, min(3, (os.cpu_count() or 1) - 1))
+    free = _free_memory()
+    room = 3 if free is None else max(1, int((free - FREE) / EACH))
+    return max(0, min(7, room, (os.cpu_count() or 1) - 1))

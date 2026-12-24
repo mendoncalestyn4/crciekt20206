@@ -12,6 +12,7 @@ import pandas as pd
 from . import fixtures as FX
 from .playerdeep import match_impact
 from .stats import series_score
+from .bygroup import of_match
 
 
 def _line(r) -> str:
@@ -54,7 +55,7 @@ def match_card(career, match_id: str, team: str, top: int = 3) -> dict | None:
     d = d.sort_values("impact", ascending=False)
     best = d.head(top)
     # who did least: batted (top seven) or bowled, and not already among the best
-    order = career.batting[(career.batting.match_id == match_id) & (career.batting.team == team)]
+    order = of_match(career, "batting", match_id, team=team)
     top7 = set(order[order.position <= 7].player)
     used = d[(d.player.isin(top7) | (d.balls_bowled > 0)) & ~d.player.isin(best.player)]
     worst = used.sort_values("impact").head(min(top - 1, max(len(used), 0)))

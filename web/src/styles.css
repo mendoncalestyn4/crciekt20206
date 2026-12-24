@@ -726,6 +726,7 @@ table.tv tr.dim td { opacity: .45; }
 /* Settings → Problems */
 .tag.bad { background: var(--loss); color: #fff; }
 .probbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.numcheck { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--edge); } .numcheck.good b { color: var(--win); } .numcheck.bad b { color: var(--loss); }
 .probbar .note { margin-top: 0; }
 .btn.sm { padding: 5px 12px; font-size:  14.5px; }
 .btn + .btn.sm { margin-left: 6px; }

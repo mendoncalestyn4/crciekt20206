@@ -10,6 +10,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .stats import KIND
+from .bygroup import of_match
 
 HAUL = {"multi": 5, "one": 5, "t20": 4}
 
@@ -30,8 +31,8 @@ def on_this_day(career, team: str, when: pd.Timestamp | None = None) -> list[dic
     out = []
     for r in g.sort_values(["date", "match_id"], ascending=[False, True]).itertuples():
         kind = KIND.get(r.format, "one")
-        bat = career.batting[(career.batting.match_id == r.match_id) & (career.batting.team == team)]
-        bowl = career.bowling[(career.bowling.match_id == r.match_id) & (career.bowling.team == team)]
+        bat = of_match(career, "batting", r.match_id, team=team)
+        bowl = of_match(career, "bowling", r.match_id, team=team)
         moments = [f"{b.player} {int(b.runs)}{'*' if not bool(b.out) else ''}" for b in
                    bat[bat.runs >= 100].sort_values("runs", ascending=False).itertuples()]
         moments += [f"{w.player} {int(w.wickets)}/{int(w.runs)}" for w in

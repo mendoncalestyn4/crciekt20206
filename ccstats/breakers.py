@@ -82,12 +82,25 @@ def table(career, ids, team: str = "", min_stand: int = MIN_STAND) -> pd.DataFra
     return t.sort_values(["broken", "biggest", "bowler"], ascending=[False, False, True]).reset_index(drop=True)[cols]
 
 
+def _by_bowler(career, ids, min_stand: int) -> dict[str, list[tuple]]:
+    """{bowler: [(match, innings, wicket, runs, the batter they got)] of the big stands they broke in these matches, in that order}."""
+    out: dict = {}
+    d = broken(career, ids, min_stand)
+    for mid, no, w, runs, batter, who in zip(*(d[c].tolist() for c in ("match_id", "innings_no", "wicket", "runs", "batter", "bowler"))):
+        out.setdefault(who, []).append((mid, no, w, runs, batter))
+    return out
+
+
 def of_player(career, ids, player: str, min_stand: int = MIN_STAND) -> dict:
-    """One bowler's line for the Player page: big stands broken, the biggest, and the most often broken partner."""
-    b = broken(career, ids, min_stand)
-    b = b[b.bowler == player]
-    if b.empty:
+    """One bowler's line for the Player page: big stands broken, the biggest, and the most often broken partner. (Found once for everybody in each competition.)"""
+    from . import keep as KEEP
+    mine = []
+    for s, own in KEEP.each_section(career, KEEP.sections_of(career, ids), ids):
+        here = KEEP.on_career(career, ("breakers_by", s, min_stand), lambda s=s: _by_bowler(career, KEEP.matches_of(career, s), min_stand)).get(player, [])
+        some = None if own is None else set(own)
+        mine += here if some is None else [x for x in here if x[0] in some]
+    if not mine:
         return {"broken": 0}
-    top = b.sort_values("runs", ascending=False).iloc[0]
-    return {"broken": int(len(b)), "biggest": int(top.runs), "biggest_batter": str(top.batter),
-            "average": round(float(b.runs.mean()), 1)}
+    top = min(mine, key=lambda x: (-x[3], *x[:3]))
+    return {"broken": len(mine), "biggest": int(top[3]), "biggest_batter": str(top[4]),
+            "average": round(float(sum(x[3] for x in mine) / len(mine)), 1)}

@@ -1,7 +1,6 @@
-"""Stage 4, the new alerts, the daily summary and the weekly recheck (your picks of 26 November). Each alert counted
+"""Stage 4, the new alerts and the daily summary (your picks of 26 November). Each alert counted
 again by hand from the scorecards, said once only, only for your teams; nothing old pops up the first time; the daily
-summary shows once a day what happened since; the recheck finds a kept copy that differs from a fresh read and puts it
-right."""
+summary shows once a day what happened since. (The weekly recheck became the check of the numbers: test_number_check.py.)"""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ import pytest
 from ccstats import alerts as AL
 from ccstats import fixtures as FX
 from ccstats.loader import Career
-from ccstats.local import recheck
 from server.app import create_app
 from serverkit import FIXTURES, Live, by_date, make_pc
 
@@ -120,21 +118,6 @@ def test_daily_summary_once_a_day(tmp_path):
         assert s.json("/api/daily")["show"] is False            # seen for today
     finally:
         s.stop()
-
-
-def test_weekly_recheck_finds_and_puts_right(tmp_path):
-    import pickle
-    store, _, _ = make_pc(tmp_path, n=6)
-    c, _ = store.load("My career")              # makes the ready-to-read copy
-    assert recheck(store, "My career") == []
-    # a damaged kept copy (a figure changed behind the site's back): found, and the copy removed
-    f = store._dir("My career") / "career.ready.pickle"
-    got = pickle.loads(f.read_bytes())
-    got["career"].batting.loc[got["career"].batting.index[0], "runs"] += 7
-    f.write_bytes(pickle.dumps(got))
-    diff = recheck(store, "My career")
-    assert diff and "batting" in diff[0] and not f.exists()
-    assert recheck(store, "My career") == []
 
 
 def test_a_series_whose_length_isnt_printed_never_stops_the_alerts():

@@ -11,6 +11,7 @@ import numpy as np
 
 from ccstats import upclose as UC
 from ccstats import whatfor as WF
+from ccstats.bygroup import at_matches
 from ccstats.stats import counted, ordinal, poss
 
 from . import playerlook as PLK
@@ -211,9 +212,10 @@ def player(career, ticked: list[str], who: str, mine: list[str]) -> dict:
     if who not in set(names):
         why = f"{asked} isn't here: only batters and all-rounders with five innings or more in {called(career, ticked)}." if asked else ""
         team = WT.lookup(career)
-        day = m.set_index("match_id").date
         fresh = m.date[m.section.isin(set(ticked))].max() - np.timedelta64(400, "D")
-        still = [p for p in names if day[b.match_id[b.player == p]].max() >= fresh] if len(names) < 4000 else names
+        latest = m.date.iloc[at_matches(career, b.match_id)].groupby(b.player.to_numpy()).max()
+        here = set(latest.index[latest >= fresh])
+        still = [p for p in names if p in here]
         who = next((p for t in mine for p in still if WT.team_of(team, p, ticked) == t), None) or (still or names)[0]
     where = called(career, ticked)
     out = dict(names=names, player=who, where=where, why=why, team=WT.team_of(WT.lookup(career), who, ticked))

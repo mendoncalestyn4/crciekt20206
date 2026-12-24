@@ -232,7 +232,7 @@ export const FEATURES: Feature[] = [
     ["Backups", "Backups made by themselves every week and before every update and change; back up now or restore any."],
     ["Logos", "The team and competition logos, and a folder for your own."],
     ["Colours", "The look (light or the night look, your team's colours), how big everything is, and the ⓘ notes on or off."],
-    ["Problems", "Anything the site couldn't show, listed so it can be put right."],
+    ["Problems", "Anything the site couldn't show, listed so it can be put right; and the number check: whenever the site has nothing to do, a separate counter reads every scorecard again and makes sure every player's, team's and record's numbers agree with them."],
     ["What's new", "What changed in each version, and the tour again."],
     ["All features", "This list: every feature, what it's for and where it is, with a search that understands other words and spelling mistakes."]].map(([t, w]) => F("Settings", `Settings · ${t}`, w!, `Settings → ${t}`,
       `/settings${t === "Careers" ? "" : `?tab=${encodeURIComponent(t!)}`}`, "settings " + (SET_WORDS[t!] ?? ""))),

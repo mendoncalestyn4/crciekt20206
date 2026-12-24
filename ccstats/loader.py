@@ -698,7 +698,7 @@ def fresh() -> bool:
 @contextlib.contextmanager
 def from_scratch():
     """Build careers in this thread from scratch: no card, row, name or check kept from an earlier build is used (the
-    weekly recheck and the check after new matches compare the quick way with this)."""
+    check of the numbers and the one after new matches compare the quick way with this)."""
     old = fresh()
     _FRESH.on = True
     try:

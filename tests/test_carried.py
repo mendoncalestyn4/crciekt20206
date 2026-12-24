@@ -199,9 +199,12 @@ def test_who_opens_each_competition_and_season_when_getting_ready(tmp_path, seas
             b = season.batting[season.batting.match_id.isin(ids)]
             if len(b):
                 want.append((b.groupby("player").runs.sum().idxmax(), sec, y))
-    assert [x for k, x in plan if k == "player_in"] == want
-    assert len(set(plan)) == len(plan) and {k for k, _ in plan} >= {"ask", "inbox", "ratings", "records", "player"}
-    assert {x for k, x in plan if k in ("squad", "mine", "player")} == set(season.batting.player)
+    from server import readyplan as RP
+    assert RP._first_players(season) == {(sec, y): p for p, sec, y in want}
+    pages = [x for k, x in plan if k in ("squad", "mine", "home", "player_in", "player")]
+    assert [w for w in want if (w[0], *PP.picks(season, *w)) not in set(pages)] == []
+    assert len(set(plan)) == len(plan) and {k for k, _ in plan} >= {"ask", "inbox", "ratings", "player"}
+    assert {x[0] for x in pages} == set(season.batting.player) | set(season.bowling.player)
 
 
 def test_the_first_of_everything_really_is_the_first(season):

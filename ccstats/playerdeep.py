@@ -29,16 +29,31 @@ def zone_label(lo: int, hi: int | None) -> str:
     return f"{lo}+" if hi is None else f"{lo}–{hi}"
 
 
+def _scores(career, ids) -> tuple[str, dict]:
+    """(the kind of cricket; every score made in these matches, low to high: "all", and those that ended in a dismissal, "out"), once for them."""
+    from .keep import ids_key, on_career
+
+    def make():
+        b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+        r = b.runs.to_numpy()
+        return kind_of_ids(career, ids), dict(all=np.sort(r), out=np.sort(r[b.out.to_numpy(dtype=bool)]))
+    return on_career(career, ("every_score", ids_key(ids)), make)
+
+
+def _from(scores: np.ndarray, least: int) -> int:
+    """How many of these scores (low to high) are this or more."""
+    return len(scores) - int(np.searchsorted(scores, least, side="left"))
+
+
 def danger_zones(career, ids, player: str) -> pd.DataFrame:
     """Share of the player's dismissals in each score band, against every batter in these matches."""
-    kind = kind_of_ids(career, ids)
-    inn = innings(career, ids)
-    out = inn[inn.out]
-    mine = out[out.player == player]
+    kind, every = _scores(career, ids)
+    b = of_player(career, "batting", player, ids, only="did_bat")
+    mine, out = b.runs.to_numpy()[b.out.to_numpy(dtype=bool)], every["out"]
     rows = []
     for lo, hi in ZONES[kind]:
-        sel = (lambda d: d[(d.runs >= lo) & ((d.runs <= hi) if hi is not None else True)])
-        n_me, n_all = len(sel(mine)), len(sel(out))
+        n_me = int(((mine >= lo) & ((mine <= hi) if hi is not None else True)).sum())
+        n_all = _from(out, lo) - (_from(out, hi + 1) if hi is not None else 0)
         rows.append(dict(zone=zone_label(lo, hi), outs=n_me, pct=n_me / len(mine) * 100 if len(mine) else np.nan,
                          all_pct=n_all / len(out) * 100 if len(out) else np.nan))
     d = pd.DataFrame(rows)
@@ -61,16 +76,15 @@ def funnel(career, ids, player: str) -> pd.DataFrame:
     here.  `highlight` marks the format's key marks (20 and 50 in T20; 30, 50, 80,
     100 in one-day; 50, 80, 100 in Tests); `from_key` is the conversion from the
     previous key mark."""
-    kind = kind_of_ids(career, ids)
+    kind, every = _scores(career, ids)
     marks, keys = FUNNEL[kind]
-    inn = innings(career, ids)
-    mine = inn[inn.player == player]
+    inn, mine = every["all"], of_player(career, "batting", player, ids, only="did_bat").runs.to_numpy()
     rows = []
     prev = None
     prev_key = None
     for mk in marks:
-        me = int((mine.runs >= mk).sum())
-        al = int((inn.runs >= mk).sum())
+        me = int((mine >= mk).sum())
+        al = _from(inn, mk)
         row = dict(mark=mk, innings=me, pct=me / len(mine) * 100 if len(mine) else np.nan,
                    all_pct=al / len(inn) * 100 if len(inn) else np.nan,
                    from_prev=(me / prev[0] * 100 if prev and prev[0] else np.nan),
@@ -86,8 +100,8 @@ def funnel(career, ids, player: str) -> pd.DataFrame:
     d = pd.DataFrame(rows)
     d.attrs.update(innings=len(mine), kind=kind, keys=keys)
     if kind == "t20":  # hundreds on their own: how many, and how often a fifty went on to one
-        f_me, f_all = int((mine.runs >= 50).sum()), int((inn.runs >= 50).sum())
-        h_me, h_all = int((mine.runs >= 100).sum()), int((inn.runs >= 100).sum())
+        f_me, f_all = int((mine >= 50).sum()), _from(inn, 50)
+        h_me, h_all = int((mine >= 100).sum()), _from(inn, 100)
         d.attrs.update(hundreds=h_me, fifties=f_me, fifty_to_100=h_me / f_me * 100 if f_me else np.nan,
                        all_fifty_to_100=h_all / f_all * 100 if f_all else np.nan)
     return d

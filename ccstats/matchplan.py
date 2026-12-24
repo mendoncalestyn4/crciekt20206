@@ -16,7 +16,7 @@ import functools
 import numpy as np
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import ANY, of_match, of_player
 from . import realluck as RL
 from .stats import KIND, counted, often, series_winners
 
@@ -724,7 +724,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         point("Toss", f"{call}.", f"{team} {'batted' if bf else 'bowled'} first ({'as the plan said' if followed else 'not as the plan said'}) "
                                   f"and {res}.", "✓" if followed and res == "won" else "✗" if followed and res == "lost" else "·", tip)
     # the score to make / keep them to
-    inn = career.innings[career.innings.match_id == match_id]
+    inn = of_match(career, "innings", match_id)
     first = inn[inn.innings_no == 1]
     total = int(first.runs.iloc[0]) if len(first) else None
     first_bat = career.batting[(career.batting.match_id == match_id) & (career.batting.innings_no == 1)
@@ -777,7 +777,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
                           f"{opp} made {total}.", "✓" if ok else "✗", "" if ok else over_tip(int(sl["keep_even"])))
     # their batters to get early, and their weakest
     bar = EARLY[kind]
-    b = career.batting[(career.batting.match_id == match_id) & career.batting.did_bat]
+    b = of_match(career, "batting", match_id, did_bat=True)
 
     def scores_of(p):
         x = b[b.player == p]
@@ -798,7 +798,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
                   nemesis(p) if failed else "")
     # your players who had to prove themselves
     pr = must_prove(career, ids, team)
-    w = career.bowling[(career.bowling.match_id == match_id) & (career.bowling.balls > 0)]
+    w = of_match(career, "bowling", match_id, balls=ANY)
     for p in pr.player:
         x, said = scores_of(p)
         y = w[w.player == p]
@@ -816,7 +816,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     # the suggested XI against the side picked
     xi = suggested_xi(career, ids, team, day=r.date)
     if xi["xi"]:
-        picked = set(career.batting[(career.batting.match_id == match_id) & (career.batting.team == team)].player)
+        picked = set(of_match(career, "batting", match_id, team=team).player)
         same = [x["player"] for x in xi["xi"] if x["player"] in picked]
         point("Suggested XI", f"{', '.join(x['player'] for x in xi['xi'])}.", f"{len(same)} of the 11 played.", "·")
     judged = [p for p in points if p["mark"] != "·"]

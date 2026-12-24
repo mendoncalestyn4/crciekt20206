@@ -11,6 +11,7 @@ as "3rd wicket" without names.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from . import keep as KEEP
@@ -137,10 +138,34 @@ def stands(career, ids) -> pd.DataFrame:
 
 
 def _all_stands(career) -> pd.DataFrame:
-    """Every stand in the career, worked out once (plain lists, one pass over each table)."""
-    inn = career.innings
-    bat = career.batting.sort_values(["match_id", "innings_no", "position"])
-    fow = career.fow.sort_values(["match_id", "innings_no", "wicket"])
+    """Every stand in the career, in the order of its innings: each competition's kept under the exact contents of its own matches (24 December: after every
+    new match, every innings ever played was gone through again, on each of the cores)."""
+    m = career.matches
+    ids = {sec: x for sec, x in m.groupby("section").match_id}
+
+    def make(secs):
+        st = _stands_in(career, None if len(secs) == len(ids) else set(pd.concat([ids[x] for x in secs])))
+        if len(secs) == 1:
+            return {secs[0]: st}
+        of = st.match_id.map(dict(zip(m.match_id, m.section)))
+        return {x: st[(of == x).to_numpy()].reset_index(drop=True) for x in secs}
+    parts = [x for x in KEEP.by_groups(career, "stands", ids, make, ("ccstats.partnerships",)).values() if len(x)]
+    if not parts:
+        return pd.DataFrame(columns=STAND_COLUMNS)
+    st = pd.concat(parts, ignore_index=True)
+    first: dict = {}
+    for i, k in enumerate(zip(career.innings.match_id.tolist(), career.innings.innings_no.tolist())):
+        first.setdefault(k, i)
+    at = np.fromiter((first[k] for k in zip(st.match_id.tolist(), st.innings_no.tolist())), dtype="int64", count=len(st))
+    return st.take(np.argsort(at, kind="stable")).reset_index(drop=True)
+
+
+def _stands_in(career, ids=None) -> pd.DataFrame:
+    """Every stand in these matches (all of them when left out), worked out afresh (plain lists, one pass over each table)."""
+    cut = (lambda t: t) if ids is None else (lambda t: t[t.match_id.isin(ids)])
+    inn = cut(career.innings)
+    bat = cut(career.batting).sort_values(["match_id", "innings_no", "position"])
+    fow = cut(career.fow).sort_values(["match_id", "innings_no", "wicket"])
     falls: dict = {}
     for mid, no, sc in zip(fow.match_id.tolist(), fow.innings_no.tolist(), fow.score.tolist()):
         falls.setdefault((mid, no), []).append(int(sc))

@@ -47,38 +47,75 @@ def trait(rows: pd.DataFrame, group: str, value: str = "y", weight: str | None =
     a `weight` (the balls of a spell) when a value is per unit of it. Gives {mean: {group: what it does to everybody},
     se: {group: how sure that is}, tau2 (how much players really differ in it, 0 = not at all), players, own: {player:
     the spread of one innings}, pooled: the usual spread}."""
-    d = rows[[c for c in dict.fromkeys(("player", group, value, weight)) if c]].dropna()
-    w = d[weight].to_numpy(float) if weight else np.ones(len(d))
-    d = pd.DataFrame(dict(p=d.player.to_numpy(), g=d[group].astype(str).to_numpy(), w=w, s=d[value].to_numpy(float) * (w if weight else 1.0)))
-    d["q"] = d.s ** 2 / d.w.clip(lower=1e-9)
-    per = d.groupby("p").agg(n=("w", "size"), w=("w", "sum"), s=("s", "sum"), q=("q", "sum"))
-    per["var"] = (per.q - per.s ** 2 / per.w).clip(lower=0) / (per.n - 1).clip(lower=1)      # the spread of one unit
-    reg = per[per.n >= REGULAR]
-    pooled = float((reg["var"] * (reg.n - 1)).sum() / max((reg.n - 1).sum(), 1)) if len(reg) else float(per["var"].mean() or 0)
+    return trait_of([trait_sums(rows, group, value, weight)])
+
+
+def trait_sums(rows: pd.DataFrame, group: str, value: str = "y", weight: str | None = None) -> dict:
+    """All that `trait` takes from the rows, added up: for each player (`names`) how many there are, their weight, their value and its square; and for each of
+    their groups (`words`) how many, their weight and value. Several competitions' can be put together (trait_of)."""
+    # (24 December: in whole numbers, one for each player and one for each group; every competition asks for forty of these)
+    d = rows[[c for c in dict.fromkeys(("player", group, value, weight)) if c]]
+    has = np.logical_and.reduce([d[c].notna().to_numpy() for c in d])
+    w = d[weight].to_numpy(float)[has] if weight else np.ones(int(has.sum()))
+    s = d[value].to_numpy(float)[has] * (w if weight else 1.0)
+    p, names = pd.factorize(d.player.to_numpy()[has], sort=True)
+    g, said = pd.factorize(d[group].to_numpy()[has])
+    said = [str(x) for x in said]                                 # (a place in the order, a side: as text, A to Z)
+    words = sorted(set(said))
+    g = np.array([words.index(x) for x in said], dtype="int64")[g] if len(said) else g
+    size, G = len(names), max(len(words), 1)
+    add = lambda k, v, m: np.bincount(k, v, m)   # noqa: E731
+    pair, at = np.unique(p * G + g, return_inverse=True)
+    return dict(names=np.asarray(names, dtype=object), words=words, each=(np.bincount(p, minlength=size), add(p, w, size), add(p, s, size), add(p, s ** 2 / np.maximum(w, 1e-9), size)),
+                who=pair // G, k=pair % G, pairs=(np.bincount(at, minlength=len(pair)), add(at, w, len(pair)), add(at, s, len(pair))))
+
+
+def _put_together(parts: list[dict]) -> dict:
+    """Several competitions' `trait_sums` as one's."""
+    names, at = np.unique(np.concatenate([x["names"] for x in parts]), return_inverse=True)
+    words = sorted({w for x in parts for w in x["words"]})
+    ends = np.cumsum([0] + [len(x["names"]) for x in parts])
+    p = [at[a:b] for a, b in zip(ends, ends[1:])]
+    n, G = len(names), max(len(words), 1)
+    word = [np.array([words.index(w) for w in x["words"]], dtype="int64") for x in parts]
+    pair, to = np.unique(np.concatenate([p[i][x["who"]] * G + (word[i][x["k"]] if len(x["k"]) else x["k"]) for i, x in enumerate(parts)]), return_inverse=True)
+    both = lambda key, j: np.concatenate([x[key][j] for x in parts])   # noqa: E731
+    whole = lambda v: np.rint(v).astype("int64")   # noqa: E731
+    return dict(names=names, words=words, each=(whole(np.bincount(at, both("each", 0), n)), *(np.bincount(at, both("each", j), n) for j in (1, 2, 3))), who=pair // G, k=pair % G,
+                pairs=(whole(np.bincount(to, both("pairs", 0), len(pair))), *(np.bincount(to, both("pairs", j), len(pair)) for j in (1, 2))))
+
+
+def trait_of(parts: list[dict]) -> dict:
+    """`trait` of all of these `trait_sums` together (one for each competition: every value is against the player's own usual in it)."""
+    x = parts[0] if len(parts) == 1 else _put_together(parts)
+    names, words, (n_p, w_p, s_p, q_p), who, k, (n, wt, st) = (x[c] for c in ("names", "words", "each", "who", "k", "pairs"))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        var = np.maximum(q_p - s_p ** 2 / w_p, 0) / np.maximum(n_p - 1, 1)                    # the spread of one unit
+    reg = n_p >= REGULAR
+    pooled = float(np.nansum(var[reg] * (n_p[reg] - 1)) / max(int((n_p[reg] - 1).sum()), 1)) if reg.any() else float(np.nanmean(var)) if np.isfinite(var).any() else 0.0
     # (a short record's own spread is mostly luck too: 20 innings of the usual spread added)
-    own = ((per["var"] * (per.n - 1) + 20 * pooled) / (per.n - 1 + 20)).to_dict()
-    g = d.groupby(["p", "g"]).agg(n=("w", "size"), w=("w", "sum"), s=("s", "sum")).reset_index()
-    g["N"], g["W"], g["S"] = g.p.map(per.n), g.p.map(per.w), g.p.map(per.s)
-    q = g[(g.n >= 5) & (g.N - g.n >= 5) & (g.N >= REGULAR)].copy()
-    out = dict(mean={}, se={}, tau2=0.0, players=int(q.p.nunique()), own=own, pooled=pooled)
-    if q.p.nunique() < MIN_PLAYERS:
+    own = (var * (n_p - 1) + 20 * pooled) / (n_p - 1 + 20)
+    q = (n >= 5) & (n_p[who] - n >= 5) & (n_p[who] >= REGULAR)
+    k, who, wt, st = k[q], who[q], wt[q], st[q]
+    out = dict(mean={}, se={}, tau2=0.0, players=len(set(who.tolist())), own=dict(zip(list(names), own.tolist())), pooled=pooled)
+    if out["players"] < MIN_PLAYERS:
         return out
-    q["d"] = q.s / q.w - (q.S - q.s) / (q.W - q.w)
-    q["v"] = q.p.map(own) * (1 / q.w + 1 / (q.W - q.w))
-    q = q[q.v > 0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gap = st / wt - (s_p[who] - st) / (w_p[who] - wt)
+        v = own[who] * (1 / wt + 1 / (w_p[who] - wt))
+    ok = v > 0
+    k, gap, v = k[ok], gap[ok], v[ok]
+    groups = [(words[i], gap[k == i], v[k == i]) for i in range(len(words)) if int((k == i).sum()) >= 5]
     # one amount of real difference for the whole trait, a mean of its own for every group
     Q = df = C = 0.0
-    for _, x in q.groupby("g"):
-        if len(x) < 5:
-            continue
-        u = 1 / x.v
-        m = (u * x.d).sum() / u.sum()
-        Q, df, C = Q + float((u * (x.d - m) ** 2).sum()), df + len(x) - 1, C + float(u.sum() - (u ** 2).sum() / u.sum())
+    for _, x, y in groups:
+        u = 1 / y
+        m = (u * x).sum() / u.sum()
+        Q, df, C = Q + float((u * (x - m) ** 2).sum()), df + len(x) - 1, C + float(u.sum() - (u ** 2).sum() / u.sum())
     out["tau2"] = max(0.0, (Q - df) / C) if C > 0 else 0.0
-    for k, x in q.groupby("g"):
-        if len(x) >= 5:
-            u = 1 / (x.v + out["tau2"])
-            out["mean"][k], out["se"][k] = float((u * x.d).sum() / u.sum()), float(np.sqrt(1 / u.sum()))
+    for word, x, y in groups:
+        u = 1 / (y + out["tau2"])
+        out["mean"][word], out["se"][word] = float((u * x).sum() / u.sum()), float(np.sqrt(1 / u.sum()))
     return out
 
 
@@ -151,56 +188,98 @@ def duels(career, ids, batters=None, like: dict | None = None) -> dict:
     return d if like is None else dict(d, spread=like["spread"])
 
 
-def _due(career, ids) -> tuple[pd.DataFrame, pd.DataFrame, dict] | None:
-    """(every innings batted in these matches, every spell with how many of them a usual batter's wicket would be, {(match, innings): its number in both}): what
-    doesn't depend on whose duels are asked for."""
-    ids = set(ids)
-    sec = career.matches.set_index("match_id").section
-    every = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat][["match_id", "innings_no", "player", "bowler", "out", "position"]]
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)][["match_id", "innings_no", "player", "balls", "wickets"]]
-    if every.empty or w.empty:
+def spread(career, ids) -> dict:
+    """{spread}: how much pairs really differ in these matches (as `duels`, without every pair's own)."""
+    from .keep import ids_key, on_career
+    return on_career(career, ("duels_spread", ids_key(ids)), lambda: _duels(career, ids, rows=False))
+
+
+def _due_of(career, ids) -> dict | None:
+    """What doesn't depend on whose duels are asked for, in matches of one competition, in whole numbers (24 December): every innings batted (`at` the innings of
+    the match, `player`, `bowler` who got them out, `out`) and every spell, innings by innings (`bw`, and `e`, its balls at how often that bowler takes a wicket
+    there; those of innings i are from first[i] to first[i + 1]); everybody by their number in the career (coded.of). `hits`, how many of the outs were one of those
+    bowlers', and `due`, how many a usual batter's wicket would make them if everyone who batted had the whole of every bowler's day."""
+    from . import coded as CO
+    from .keep import match_flags
+    c, here, a, w = CO.of(career), match_flags(career, ids), career.batting, career.bowling
+    i = np.flatnonzero(here[c.bat.m] & a.did_bat.to_numpy(dtype=bool))
+    j = np.flatnonzero(here[c.bowl.m] & (w.balls.to_numpy() > 0))
+    if not len(i) or not len(j):
         return None
-    w = w.assign(sec=w.match_id.map(sec))
-    whole = w.groupby("sec")[["wickets", "balls"]].sum()
-    lg = whole.wickets / whole.balls
-    tot = w.groupby(["sec", "player"]).agg(k=("wickets", "sum"), n=("balls", "sum")).reset_index()
-    tot["rate"] = (tot.k + 600 * tot.sec.map(lg)) / (tot.n + 600)                 # wickets a ball there, settled
-    w = w.merge(tot[["sec", "player", "rate"]], on=["sec", "player"])
-    w["e"] = w.balls * w.rate
+    P, balls, took, p = len(c.names), w.balls.to_numpy()[j], w.wickets.to_numpy()[j], c.bowl.p[j]
+    rate = (np.bincount(p, took, P) + 600 * (took.sum() / balls.sum())) / (np.bincount(p, balls, P) + 600)                 # wickets a ball there, settled
+    e = balls * rate[p]
+    # (the innings of the matches, numbered)
+    a_no, w_no = a.innings_no.to_numpy()[i].astype("int64"), w.innings_no.to_numpy()[j].astype("int64")
+    most = int(max(a_no.max(), w_no.max())) + 1
+    _, at = np.unique(np.concatenate([c.bat.m[i] * most + a_no, c.bowl.m[j] * most + w_no]), return_inverse=True)
+    b_at, w_at, n = at[:len(i)], at[len(i):], int(at.max()) + 1
+    by = pd.Index(c.names).get_indexer(a.bowler.iloc[i])                             # (-1: nobody, or a name on no bowling card)
+    out = a.out.to_numpy()[i].astype(bool)
+    got, spell = (b_at * P + by)[out & (by >= 0)], np.sort(w_at * P + p)
+    order = np.argsort(w_at, kind="stable")
+    return dict(at=b_at, player=c.bat.p[i], bowler=by, out=out, bw=p[order], e=e[order], first=np.searchsorted(w_at[order], np.arange(n + 1)),
+                hits=int((np.searchsorted(spell, got, side="right") - np.searchsorted(spell, got)).sum()), due=float((np.bincount(w_at, e, n) * np.bincount(b_at, minlength=n)).sum()))
+
+
+def _due(career, ids) -> dict | None:
+    """`_due_of` for any matches: each competition's own (kept, for all of its matches), put together."""
+    from .keep import each_section, matches_of, on_career, sections_of
+    parts = [on_career(career, ("duels_part", s), lambda s=s: _due_of(career, matches_of(career, s))) if own is None else _due_of(career, own)
+             for s, own in each_section(career, sections_of(career, ids), ids)]
+    parts = [x for x in parts if x is not None]
+    if not parts:
+        return None
     # A bowler's wickets that day are shared by everybody who batted: how many of them the usual batter's wicket is (about one
     # in nine), from every batter here, then how easily this one gets out to bowlers, settled by five times out at the usual.
     # (23 December: settled towards the whole of the bowler's day instead, a batter with ten innings was expected to be out
     # half as often again as they should be.)
-    at = ["match_id", "innings_no"]
-    due = float((w.groupby(at).e.sum() * every.groupby(at).size()).sum())
-    share = len(every[every.out.astype(bool)].merge(w[[*at, "player"]].rename(columns={"player": "bowler"}), on=[*at, "bowler"])) / due if due else 0.0
-    which: dict = {}
-    number = lambda d: [which.setdefault(k, len(which)) for k in zip(d.match_id.tolist(), d.innings_no.tolist())]   # noqa: E731
-    w = pd.DataFrame(dict(at=number(w), bw=w.player.to_numpy(), e=w.e.to_numpy(float) * share))
-    return every.assign(at=number(every)), w, which
+    due = sum(x["due"] for x in parts)
+    share = sum(x["hits"] for x in parts) / due if due else 0.0
+    join = lambda k: np.concatenate([x[k] for x in parts]) if len(parts) > 1 else parts[0][k]   # noqa: E731
+    d = {k: join(k) for k in ("at", "player", "bowler", "out", "bw", "e")}
+    d["e"], first = d["e"] * share, parts[0]["first"]
+    if len(parts) > 1:         # (the innings and the spells numbered on from the competition before)
+        inns, spells = (np.cumsum([0, *(f(x) for x in parts)]) for f in (lambda x: len(x["first"]) - 1, lambda x: len(x["bw"])))
+        d["at"] = np.concatenate([x["at"] + k for x, k in zip(parts, inns)])
+        first = np.concatenate([*(x["first"][:-1] + k for x, k in zip(parts, spells)), spells[-1:]])
+    return dict(d, first=first)
 
 
-def _duels(career, ids, batters=None) -> dict:
+def _duels(career, ids, batters=None, rows: bool = True) -> dict:
+    from . import coded as CO
     from .keep import ids_key, on_career
     base = on_career(career, ("duels_due", ids_key(ids)), lambda: _due(career, ids))
+    none = dict(rows={}, spread=0.0, pairs=0)
     if base is None:
-        return dict(rows={}, spread=0.0, pairs=0)
-    b, w, _ = base
+        return none
+    names, first = CO.of(career).names, base["first"]
+    n, mine = len(names), np.arange(len(base["at"]))
     if batters is not None:
-        b = b[b.player.isin(set(batters))]
-        if b.empty:
-            return dict(rows={}, spread=0.0, pairs=0)
-        w = w[w["at"].isin(set(b["at"].tolist()))]
-    j = b[["at", "player", "bowler", "out"]].merge(w, on="at")
-    j["hit"] = (j.bowler == j.bw) & j.out.astype(bool)
-    per = j.groupby("player").agg(h=("hit", "sum"), e=("e", "sum"))
-    j["e"] *= j.player.map((per.h + 5) / (per.e + 5))
-    g = j.groupby(["player", "bw"]).agg(met=("hit", "size"), h=("hit", "sum"), e=("e", "sum"))
-    q = g[g.met >= MIN_THERE]
+        want = pd.Index(names).get_indexer(list(set(batters)))
+        mine = np.flatnonzero(np.isin(base["player"], want[want >= 0]))
+    # every innings of theirs beside every spell of that innings
+    at = base["at"][mine]
+    many = first[at + 1] - first[at]
+    b = np.repeat(mine, many)
+    if not len(b):
+        return none
+    w = np.arange(len(b)) - np.repeat(np.cumsum(many) - many, many) + np.repeat(first[at], many)
+    who, bw, e = base["player"][b], base["bw"][w], base["e"][w]
+    hit = (base["bowler"][b] == bw) & base["out"][b]
+    # how easily each of them gets out to bowlers
+    e = e * ((np.bincount(who, hit, n) + 5) / (np.bincount(who, e, n) + 5))[who]
+    pair, each = np.unique(who.astype("int64") * n + bw, return_inverse=True)
+    met, h, e = np.bincount(each), np.bincount(each, hit), np.bincount(each, e)
+    q = met >= MIN_THERE
     spread = 0.0
-    if len(q) >= 50:     # how much more pairs differ than luck would make them (method of moments)
-        spread = max(0.0, float(((q.h - q.e) ** 2 - q.e * (1 - (q.e / q.met).clip(upper=1))).sum() / (q.e ** 2).sum()))
-    return dict(rows={k: (int(r.met), int(r.h), float(r.e)) for k, r in zip(g.index, g.itertuples())}, spread=spread, pairs=len(q))
+    if q.sum() >= 50:     # how much more pairs differ than luck would make them (method of moments)
+        qe, qh, qm = e[q], h[q], met[q]
+        spread = max(0.0, float(((qh - qe) ** 2 - qe * (1 - np.minimum(qe / qm, 1))).sum() / (qe ** 2).sum()))
+    if not rows:
+        return dict(spread=spread, pairs=int(q.sum()))
+    return dict(rows={(names[k // n], names[k % n]): (int(m_), int(h_), float(e_)) for k, m_, h_, e_ in zip(pair.tolist(), met.tolist(), h.tolist(), e.tolist())},
+                spread=spread, pairs=int(q.sum()))
 
 
 def _gamma_above_one(a: float, b: float) -> float:

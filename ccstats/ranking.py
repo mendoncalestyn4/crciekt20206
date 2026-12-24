@@ -34,17 +34,53 @@ NEAR = 0.6                # "not ranked yet": at least this share of the innings
 KINDS = ("batting", "bowling", "all-round")
 
 
-def states(career) -> pd.DataFrame:
-    """Every player's series as it stood after each of his matches: one row per player per match, with his batting
-    and bowling marks for the series so far (the Player page's marks once the series is over). Kept with the career."""
-    from .keep import on_disk   # kept on disk too, across updates that don't change how it's worked out
-    return on_disk(career, ("ranking_states",), lambda: _states(career), ("ccstats.ranking",))
+def states(career, section: str | None = None) -> pd.DataFrame:
+    """Every player's series as it stood after each of his matches, in one competition (or in all of them): one row per player
+    per match, in the order the matches were played, with his batting and bowling marks for the series so far (the Player
+    page's marks once the series is over). Each competition's are kept under the exact contents of its own matches (24
+    December: after every new match, every competition's were worked out again)."""
+    from .keep import on_career
+    if section is None:
+        def every():
+            parts = [x for x in (states(career, sec) for sec in career.matches.section.unique()) if len(x)]
+            return by_played(career, pd.concat(parts, ignore_index=True)).reset_index(drop=True) if parts else pd.DataFrame(columns=STATE_COLUMNS)
+        return on_career(career, ("ranking_states",), every)
+
+    def make():
+        st = _group_states(career, _group(career, section))
+        return st[st.section == section].reset_index(drop=True)
+    return on_career(career, ("ranking_states", section), make)
 
 
-def _states(career) -> pd.DataFrame:
-    cols = ["series", "team", "player", "match_id", "date", "section", "season", "kind", "games", "bat_inns",
-            "bowl_inns", "bat_mark", "bowl_mark"]
+def _group(career, section: str) -> tuple[str, ...]:
+    """The competitions this one's marks are worked out with (itself alone, once it has enough series of its own: marks.marked_together)."""
+    from .keep import on_career
+    from .marks import marked_together
+    return on_career(career, ("ranking_groups",), lambda: {x: g for g in marked_together(career) for x in g}).get(section, (section,))
+
+
+def _group_states(career, group: tuple[str, ...]) -> pd.DataFrame:
+    from .keep import by_groups
+    from .marks import marked_together
+    m = career.matches
+    groups = {g: m.match_id[m.section.isin(g)] for g in marked_together(career)}
+
+    def make(gs):
+        st = _states(career, m.match_id[m.section.isin([x for g in gs for x in g])])
+        return {g: st[st.section.isin(g)].reset_index(drop=True) for g in gs}
+    return by_groups(career, "ranking_states", groups, make, ("ccstats.ranking",), want=group)
+
+
+STATE_COLUMNS = ["series", "team", "player", "match_id", "date", "section", "season", "kind", "games", "bat_inns",
+                 "bowl_inns", "bat_mark", "bowl_mark"]
+
+
+def _states(career, ids=None) -> pd.DataFrame:
+    """`states` worked out, for these matches (every one when left out)."""
+    cols = STATE_COLUMNS
     m = career.matches[career.matches.result_type != "no result"]
+    if ids is not None:
+        m = m[m.match_id.isin(set(ids))]
     if m.empty:
         return pd.DataFrame(columns=cols)
     m = m.assign(series=series_key(m))
@@ -209,16 +245,16 @@ def _tables(sec_states: pd.DataFrame, date, whats=KINDS) -> dict[str, pd.DataFra
 def history(career, section: str, what: str) -> pd.DataFrame:
     """The rankings after every match day of a competition: date, matches (played that day), player, rating, rank
     (ranked players only). Kept with the career; the three lists are worked out together."""
-    from .keep import on_disk
-    return on_disk(career, ("ranking_history", section), lambda: _history(career, section), ("ccstats.ranking",))[what]
+    from .keep import by_matches
+    ids = career.matches.match_id[career.matches.section.isin(_group(career, section))]
+    return by_matches(career, "ranking_history", ids, lambda: _history(career, section), ("ccstats.ranking",), extra=(section,))[what]
 
 
 def _history(career, section: str) -> dict[str, pd.DataFrame]:
     """The rankings after every match day, worked through the days in one pass (the same lists _tables gives for each
     day, which is how it's tested: on the owner's save, asking _tables day by day took about three minutes)."""
     hcols = ["date", "matches", "player", "team", "rating", "rank", "inns"]
-    here = states(career)
-    here = here[here.section == section].reset_index(drop=True)
+    here = states(career, section)
     m = career.matches[career.matches.section == section]
     rows: dict[str, list] = {w: [] for w in KINDS}
     if here.empty:
@@ -342,8 +378,7 @@ def _history_by_day(career, section: str) -> dict[str, pd.DataFrame]:
     """The rankings after every match day, asked of _tables one day at a time: slow, kept as the check the one-pass
     _history is measured against (tests/test_rankings.py)."""
     hcols = ["date", "matches", "player", "team", "rating", "rank", "inns"]
-    here = states(career)
-    here = here[here.section == section]
+    here = states(career, section)
     m = career.matches[career.matches.section == section]
     rows: dict[str, list] = {w: [] for w in KINDS}
     per_day = m.groupby("date").size()
@@ -359,8 +394,7 @@ def board(career, section: str, what: str) -> dict:
     """Now: the ranked table with each player's movement since before the competition's last match day, his peak
     (best rating and when) and his time at No. 1 (matches played in the competition while he was top); the players
     not ranked yet; and the No. 1 reigns."""
-    st = states(career)
-    here = st[st.section == section]
+    st = here = states(career, section)
     if here.empty:
         return dict(table=pd.DataFrame(), near=pd.DataFrame(), reigns=[], latest=None)
     latest = here.date.max()
@@ -395,10 +429,9 @@ def board(career, section: str, what: str) -> dict:
 def combined(career, sections: list[str], what: str) -> pd.DataFrame:
     """Several competitions ticked (answer 29): each player's rating where he is ranked, combined by his innings in
     each, so the format he plays most counts most. player, team, rating, inns, parts ("Test 7.4 (12 inns) · ...")."""
-    st = states(career)
     rows = []
     for sec in sections:
-        here = st[st.section == sec]
+        st = here = states(career, sec)
         if here.empty:
             continue
         t = table_at(st, sec, here.date.max(), what)
@@ -486,8 +519,7 @@ def _window(career, section: str, date=None):
     from .keep import on_career
 
     def make():
-        st = states(career)
-        here = st[st.section == section]
+        here = states(career, section)
         if here.empty:
             return None, None
         when = here.date.max() if date is None else date

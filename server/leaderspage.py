@@ -14,6 +14,7 @@ import pandas as pd
 from ccstats import ahead as AH
 from ccstats import analysis as A
 from ccstats import deep as D
+from ccstats import keep as KEEP
 from ccstats import leaders as L
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
@@ -338,6 +339,12 @@ def race_label(section: str) -> str:
     return {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}.get(section) or ("" if " · " in section else section)
 
 
+def record_books(career, section: str) -> dict:
+    """A competition's record books over every season, the very answer the page is sent (for the check of the site's own numbers: numbercheck.py)."""
+    ids = tuple(sorted(Scope(sections=[section], seasons=[]).match_ids(career.matches)))
+    return SG.clean(kept(career, ("records", ids, "10"), lambda: _records(career, ids, 10, [section], "")))
+
+
 def records_page(career, q: dict, mine: list[str], sched: list | None = None) -> dict:
     """The record books for the competitions picked (the old site's Records page, views/records.py), with what
     stage 3 adds (your answers of 13 November): the best stand for each wicket, the best games ever by the excitement
@@ -379,10 +386,11 @@ def _still_to_come(career, ticked, season, ups: dict) -> dict:
     # milestone races (round 8, idea 20): each competition on its own, the whole career (not one season)
     from ccstats import races as RA
     races = []
+    # (each competition's own go by its matches and its part of your schedule only: kept under those, so after a match elsewhere, or with others ticked, they're there)
+    own = lambda what, sec, module, make, *extra: KEEP.by_matches(career, what, KEEP.ids_in(career, sec), make, (module,), extra=(*extra, AH.scheduled(ups, sec)))   # noqa: E731
     if not season:
         for sec in ticked:
-            sec_ids = m[m.section == sec].match_id
-            for r in RA.races(career, sec_ids, race_label(sec), ups).itertuples():
+            for r in own("races", sec, "ccstats.races", lambda sec=sec: RA.races(career, KEEP.ids_in(career, sec), race_label(sec), ups), race_label(sec)).itertuples():
                 races.append(dict(section=sec, text=r.text, close=bool(r.close), leader=r.leader,
                                   runners=r.runners, what=r.what, landmark=int(r.landmark)))
     out["races"] = dict(rows=races, note=(
@@ -396,7 +404,7 @@ def _still_to_come(career, ticked, season, ups: dict) -> dict:
     if not season:
         going, plans = [], set()
         for sec in ticked:
-            pace = E.on_pace(career, sec, ups=ups)
+            pace = own("on_pace", sec, "ccstats.extras", lambda sec=sec: E.on_pace(career, sec, ups=ups))
             if pace.empty:
                 continue
             info = E.season_in_progress(career, sec)
@@ -407,7 +415,7 @@ def _still_to_come(career, ticked, season, ups: dict) -> dict:
             going.append((sec, f"{sec} {cur}" + (f", {now} of about {counted(full, 'match')} played" if full else "")))
         if going:
             rows = {1: 8, 2: 5, 3: 4}.get(len(going), 3)
-            blocks = [dict(section=sec, title=said, parts=LLK.takes(career, sec, ups, rows)) for sec, said in going]
+            blocks = [dict(section=sec, title=said, parts=own("takes", sec, "server.leaderlook", lambda sec=sec: LLK.takes(career, sec, ups, rows), rows)) for sec, said in going]
             out["pace"] = dict(blocks=blocks, lines=LLK.takes_lines(blocks), note=(
                 "What they usually do: their rate this season with their own usual mixed in, and how often they're picked. The chance counts how much "
                 "anybody's matches go up and down. " + (
@@ -1001,7 +1009,7 @@ def _all_round(career, ids, ticked, where) -> dict:
     several = len(ticked) > 1
     parts = []
     for sec, own in TG.apart(career, ids):
-        x = E.all_round_matches(career, own, top=10 ** 6)
+        x = E.all_round_scores(career, own)
         if len(x):
             parts.append(x.assign(section=sec, share=x.score.rank(method="max", ascending=False) / len(x)))
     if not parts:
@@ -1009,6 +1017,7 @@ def _all_round(career, ids, ticked, where) -> dict:
     every = pd.concat(parts, ignore_index=True)
     # (several competitions: the rarest first, so a T20's best isn't ranked under a Test's for being shorter)
     ar = every.sort_values(["share", "score", "date"] if several else ["score", "date"], ascending=[True, False, True] if several else [False, True]).head(12)
+    ar = E.with_figures(career, ar)
     a0 = ar.iloc[0]
     return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({r.date:%d %b %Y})", team=r.team, value=round(-np.log10(r.share), 2) if several else round(float(r.score)),
                                      text=r.figures, sub=(f"{r.section} · {TG.one_in(r.share)}" + (" · won" if r.won else "")) if several else "won" if r.won else "", hi=False, id=r.match_id) for r in ar.itertuples()],

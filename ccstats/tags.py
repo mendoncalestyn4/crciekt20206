@@ -8,7 +8,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import got_out, of_player
+from .keep import on_career
 
 MIN = 5            # innings (or spells) before a tag is given
 MIN_WKTS = 10      # wickets before a wicket tag is given
@@ -18,7 +19,6 @@ FINISHER = 5       # chases seen home (stats.finished_chase) for the Finisher ta
 def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[dict]:
     """[{tag, why}] for this player in these matches (kind: multi / one / t20). `job`: what they're in a side for
     (ccstats/whatfor.py): a bowler ("bowl") gets bowling tags only, a batter ("bat") batting ones."""
-    ids = set(ids)
     out: list[dict] = []
     b = of_player(career, "batting", player, ids, only="did_bat")
     if len(b) >= MIN and job != "bowl":
@@ -34,8 +34,9 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
         if fifties + hundreds >= 5 and hundreds / (fifties + hundreds) >= 0.4:
             out.append(dict(tag="Converts", why=f"{hundreds} of their {fifties + hundreds} fifties went on to a hundred"))
         if kind != "multi":
-            inn = career.innings.set_index(["match_id", "innings_no"]).batting_first
-            first = inn.reindex(pd.MultiIndex.from_frame(b[["match_id", "innings_no"]])).fillna(False).astype(bool).to_numpy()
+            i = career.innings
+            inn = on_career(career, ("batted_first_at",), lambda: {(m, n): f == True for m, n, f in zip(i.match_id.tolist(), i.innings_no.tolist(), i.batting_first.tolist())})   # noqa: E712
+            first = np.array([inn.get(k, False) for k in zip(b.match_id.tolist(), b.innings_no.tolist())], dtype=bool)
             a1, a2 = _avg(b[first]), _avg(b[~first])
             if (first.sum() >= 4 and (~first).sum() >= 4 and a1 and a2 and a2 >= 1.25 * a1):
                 out.append(dict(tag="Chaser", why=f"averages {a2:.1f} chasing against {a1:.1f} batting first"))
@@ -49,16 +50,14 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
         rot = _rotation_tag(career, ids, player)
         if rot:
             out.append(rot)
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
-    w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
-    me = w[w.player == player]
+    me = _in_order(career, player, ids)
     if len(me) >= MIN and job != "bat":
         opened = (me.order <= 2).mean()
         if opened >= 0.6:
             out.append(dict(tag="New-ball bowler", why=f"opened the bowling in {opened:.0%} of their {len(me)} spells"))
         elif opened <= 0.2:
             out.append(dict(tag="Comes on later", why=f"opened the bowling in only {opened:.0%} of their {len(me)} spells"))
-        got = career.batting[career.batting.match_id.isin(ids) & career.batting.out & (career.batting.bowler == player)]
+        got = got_out(career, player, ids)
         if len(got) >= MIN_WKTS:
             top, tail = (got.position <= 3).mean(), (got.position >= 8).mean()
             if top >= 0.45:
@@ -75,14 +74,29 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
     return out
 
 
+def _in_order(career, player: str, ids) -> pd.DataFrame:
+    """A bowler's spells in these matches with `order`: whether they were the 1st, 2nd, 3rd ... to come on in the innings."""
+    from .bygroup import rows_of
+    from .keep import on_career
+
+    def make():
+        w = career.bowling[career.bowling.balls > 0]
+        return w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
+    return rows_of(career, on_career(career, ("spells_in_order",), make), "player", player, ids)
+
+
 def _rotation_tag(career, ids, player: str) -> dict | None:
     """'Busy runner' for the top quarter of the regulars here by strike rotation (runs per 100 balls that weren't
     fours or sixes), 'Stuck between boundaries' for the bottom quarter; regulars have ROTATION_MIN such balls."""
+    from .keep import ids_key, on_career
     from .stats import ROTATION_MIN
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    d = pd.DataFrame(dict(player=b.player, ob=(b.balls - b.fours - b.sixes).clip(lower=0),
-                          orr=(b.runs - 4 * b.fours - 6 * b.sixes).clip(lower=0))).groupby("player").sum()
-    d = d[d.ob >= ROTATION_MIN]
+
+    def everybody():       # (once for these matches: every player's page here is set beside it)
+        b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+        d = pd.DataFrame(dict(player=b.player, ob=(b.balls - b.fours - b.sixes).clip(lower=0),
+                              orr=(b.runs - 4 * b.fours - 6 * b.sixes).clip(lower=0))).groupby("player").sum()
+        return d[d.ob >= ROTATION_MIN]
+    d = on_career(career, ("rotation_of_the_regulars", ids_key(ids)), everybody)
     if player not in d.index or len(d) < 8:
         return None
     rot = d.orr / d.ob * 100

@@ -161,34 +161,28 @@ def clutch(career, ids, min_innings: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     inn = innings(career, ids)
     inn["clutch"] = inn.match_id.isin(big) | pd.Series([(a, b) in fourth for a, b in zip(inn.match_id, inn.innings_no)],
                                                        index=inn.index)
-    rows = []
-    for p, g in inn.groupby("player"):
-        if g.position.median() > 7:  # batters and all-rounders: a tail-ender's runs in a final aren't the story
-            continue
-        a, b = g[g.clutch], g[~g.clutch]
-        if len(a) < min_innings or len(b) < min_innings:
-            continue
-        avg = lambda x: x.runs.sum() / max(x.out.sum(), 1)  # noqa: E731
-        rows.append(dict(player=p, team=g.team.iloc[-1], clutch_innings=len(a), clutch_avg=avg(a),
-                         clutch_sr=a.runs.sum() / max(a.balls.sum(), 1) * 100, other_avg=avg(b),
-                         other_sr=b.runs.sum() / max(b.balls.sum(), 1) * 100))
-    bat = pd.DataFrame(rows, columns=["player", "team", "clutch_innings", "clutch_avg", "clutch_sr", "other_avg", "other_sr"])
+    # (every player's sums in one go, those in the big games and the others: player by player it was a second of this tab in every format)
+    def split(d, cols):
+        who, names = pd.factorize(d.player, sort=True)
+        on = d.clutch.to_numpy(dtype=bool)
+        got = [{c: np.bincount(who[w], None if c == "n" else d[c].to_numpy(dtype="float64")[w], len(names)) for c in ("n", *cols)} for w in (on, ~on)]
+        team = dict(zip(who.tolist(), d.team.tolist()))
+        return names, [team[k] for k in range(len(names))], *got, (got[0]["n"] >= min_innings) & (got[1]["n"] >= min_innings)
+    names, team, a, b, keep = split(inn, ("runs", "out", "balls"))
+    if len(inn):
+        keep &= ~(inn.groupby("player").position.median().reindex(names).to_numpy(dtype=float) > 7)     # batters and all-rounders: a tail-ender's runs in a final aren't the story
+    avg, rate = lambda x: x["runs"] / np.maximum(x["out"], 1), lambda x, per: x["runs"] / np.maximum(x["balls"], 1) * per   # noqa: E731
+    bat = pd.DataFrame(dict(player=pd.Series(names, dtype=inn.player.dtype), team=pd.Series(team, dtype=inn.team.dtype), clutch_innings=a["n"], clutch_avg=avg(a), clutch_sr=rate(a, 100),
+                            other_avg=avg(b), other_sr=rate(b, 100)))[keep].reset_index(drop=True)
     bat["lift"] = (bat.clutch_avg / bat.other_avg.replace(0, np.nan) - 1) * 100
     sp = spells(career, ids)
     sp["clutch"] = sp.match_id.isin(big) | pd.Series([(a, b) in fourth for a, b in zip(sp.match_id, sp.innings_no)],
                                                      index=sp.index)
-    rows = []
-    for p, g in sp.groupby("player"):
-        a, b = g[g.clutch], g[~g.clutch]
-        if len(a) < min_innings or len(b) < min_innings:
-            continue
-        rows.append(dict(player=p, team=g.team.iloc[-1], clutch_innings=len(a), clutch_wpi=a.wickets.mean(),
-                         clutch_econ=a.runs.sum() / max(a.balls.sum(), 1) * 6, other_wpi=b.wickets.mean(),
-                         other_econ=b.runs.sum() / max(b.balls.sum(), 1) * 6,
-                         clutch_avg=a.runs.sum() / a.wickets.sum() if a.wickets.sum() else np.nan,
-                         other_avg=b.runs.sum() / b.wickets.sum() if b.wickets.sum() else np.nan))
-    bowl = pd.DataFrame(rows, columns=["player", "team", "clutch_innings", "clutch_wpi", "clutch_econ", "other_wpi",
-                                       "other_econ", "clutch_avg", "other_avg"])
+    names, team, a, b, keep = split(sp, ("wickets", "runs", "balls"))
+    each = lambda x: x["wickets"] / np.maximum(x["n"], 1)   # noqa: E731
+    per = lambda x: np.divide(x["runs"], x["wickets"], out=np.full(len(names), np.nan), where=x["wickets"] > 0)   # noqa: E731
+    bowl = pd.DataFrame(dict(player=pd.Series(names, dtype=sp.player.dtype), team=pd.Series(team, dtype=sp.team.dtype), clutch_innings=a["n"], clutch_wpi=each(a), clutch_econ=rate(a, 6),
+                             other_wpi=each(b), other_econ=rate(b, 6), clutch_avg=per(a), other_avg=per(b)))[keep].reset_index(drop=True)
     bowl["lift"] = (bowl.clutch_wpi / bowl.other_wpi.replace(0, np.nan) - 1) * 100
     bat.attrs["kind"] = bowl.attrs["kind"] = kind
     return (bat.sort_values("lift", ascending=False).reset_index(drop=True),

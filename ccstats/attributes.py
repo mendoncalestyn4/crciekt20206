@@ -33,7 +33,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bygroup import of_player
+from .bygroup import Grouped, of_player
+from .keep import ids_in
 from .analysis import role_labels, team_strength
 from .players import SHRINK
 from .stats import counted, KIND, bars_for
@@ -223,9 +224,8 @@ def player(career, section: str, name: str) -> dict:
             out[job] = [dict(name=n, score=None if pd.isna(r[n]) else int(r[n]),
                              text=_text(f"{job}:{n}" if n == "Against the best" else n, r, t)) for n in names]
             out[f"{job}_overall"] = round(float(r.overall), 1)
-    m = career.matches[career.matches.section == section]
-    ids = set(m.match_id)
-    inns = int((career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.player == name)).sum())
+    ids = ids_in(career, section)
+    inns = len(of_player(career, "batting", name, ids, only="did_bat"))
     balls = int(of_player(career, "bowling", name, ids).balls.sum())
     if not out["bat"] and 0 < inns < ENOUGH_INNS[t["kind"]]:
         out["short"]["bat"] = f"{inns} of the {ENOUGH_INNS[t['kind']]} innings needed"
@@ -257,8 +257,8 @@ def scout_report(career, section: str, name: str) -> dict:
                     none=f"Not enough cricket in {section} yet for a report.")
     # rated at both: an all-rounder, judged among the all-rounders by the two together; else at the one they're in the side for
     main = max(jobs, key=lambda j: a[f"{j}_overall"])
-    roles = role_labels(career, career.matches[career.matches.section == section].match_id, t["kind"]).set_index("player")
-    role = roles.role.get(name, "") if name in roles.index else ""
+    roles = role_labels(career, ids_in(career, section), t["kind"])
+    role = next(iter(roles.role[roles.player == name]), "")
     who, ov = {"bat": "batter", "bowl": "bowler"}[main], a[f"{main}_overall"]
     place = float(t[main].place[name])
     if len(jobs) == 2:
@@ -284,7 +284,7 @@ def scout_report(career, section: str, name: str) -> dict:
             elif x["score"] <= 6 and (job == main or who == "all-rounder"):
                 weaknesses.append((-x["score"], f"{WEAK[key].capitalize()} ({x['text']}, {x['score']}/20)"))
     notes = []
-    ids = career.matches[career.matches.section == section].match_id
+    ids = ids_in(career, section)
     if "bat" in jobs and (main == "bat" or who == "all-rounder"):
         from .analysis import nemesis
         n = nemesis(career, ids, name)
@@ -313,20 +313,25 @@ def position_table(career, ids, name: str) -> pd.DataFrame:
     the site (a few dismissals at that position's usual level added), so 2 innings of 228 and 12 still count for a
     lot and 12 ordinary innings stay ordinary, without one big score deciding it on its own."""
     cols = ["position", "innings", "runs", "outs", "balls", "average", "all_average", "settled", "edge", "raw_edge"]
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    me = b[b.player == name].groupby("position").agg(innings=("runs", "size"), runs=("runs", "sum"), outs=("out", "sum"),
-                                                     balls=("balls", "sum"))
-    if me.empty:
+    from .keep import ids_key, on_career
+    b = of_player(career, "batting", name, ids, only="did_bat")
+    if b.empty:
         return pd.DataFrame(columns=cols)
-    m = career.matches[career.matches.match_id.isin(ids)]
-    k = SHRINK[KIND.get(m.format.mode().iloc[0], "t20") if len(m) else "t20"]
-    pool = b.groupby("position").agg(runs=("runs", "sum"), outs=("out", "sum"))
-    me["average"] = me.runs / me.outs.replace(0, np.nan)
-    me["all_average"] = (pool.runs / pool.outs.replace(0, np.nan)).reindex(me.index)
-    me["settled"] = (me.runs + k * me.all_average) / (me.outs + k)
-    me["edge"] = (me.settled - me.all_average) / me.all_average * 100
-    me["raw_edge"] = (me.average - me.all_average) / me.all_average * 100
-    return me.reset_index()[cols]
+
+    def everybody():       # (once for these matches: every player's page here is set beside it)
+        b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
+        g, m = Grouped(b, "position"), career.matches[career.matches.match_id.isin(ids)]
+        runs, outs = g.sum("runs"), g.sum("out")
+        return SHRINK[KIND.get(m.format.mode().iloc[0], "t20") if len(m) else "t20"], dict(zip(g.keys.tolist(), np.where(outs > 0, runs / np.maximum(outs, 1), np.nan).tolist()))
+    k, pool = on_career(career, ("place_averages", ids_key(ids)), everybody)
+    g = Grouped(b, "position")
+    runs, outs = g.sum("runs"), g.sum("out")
+    usual = np.array([pool.get(p, np.nan) for p in g.keys.tolist()], dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        average = np.where(outs > 0, runs / np.maximum(outs, 1), np.nan)
+        settled = (runs + k * usual) / (outs + k)
+        return pd.DataFrame(dict(position=g.keys, innings=g.size(), runs=runs, outs=outs, balls=g.sum("balls"), average=average, all_average=usual, settled=settled,
+                                 edge=(settled - usual) / usual * 100, raw_edge=(average - usual) / usual * 100))
 
 
 def best_position(career, ids, name: str) -> dict | None:

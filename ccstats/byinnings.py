@@ -11,9 +11,12 @@ target against the overs left in a match of the competition's usual length (the 
 
 from __future__ import annotations
 
+from collections import Counter, namedtuple
+
 import numpy as np
 import pandas as pd
 
+from .bygroup import got_out, rows_of
 from .keep import ids_key, on_career
 from .parser import balls_to_overs
 from .players import SHRINK
@@ -120,31 +123,34 @@ def batting(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None) -
         b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
         b = b.merge(s[["match_id", "innings_no", "slot"]], on=["match_id", "innings_no"])
         pool = b.groupby(["slot", "position"]).agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
-        return b, pool.runs / pool.outs.replace(0, np.nan), pool.runs / pool.balls.replace(0, np.nan) * 100
+        return b, (pool.runs / pool.outs.replace(0, np.nan)).to_dict(), (pool.runs / pool.balls.replace(0, np.nan) * 100).to_dict()
     b, pool_avg, pool_sr = on_career(career, ("batting_by_slot", ids_key(ids), kind), everybody)
-    me = b[b.player == name]
+    me = rows_of(career, b, "player", name)
+    mine: dict = {}                 # {slot: their innings in it: (place in the order, runs, out, balls)}
+    for slot, *x in zip(*(me[c].tolist() for c in ("slot", "position", "runs", "out", "balls"))):
+        mine.setdefault(slot, []).append(x)
     k = SHRINK[kind]
     rows = []
     for slot in order(kind):
-        g = me[me.slot == slot]
-        if g.empty:
+        g = mine.get(slot)
+        if not g:
             continue
-        o = me[me.slot.isin(others(kind, slot))]
-        n = g.position.value_counts()
-        ua = pool_avg.reindex(pd.MultiIndex.from_product([[slot], n.index])).values
-        us = pool_sr.reindex(pd.MultiIndex.from_product([[slot], n.index])).values
-        w = n.values.astype(float)
+        o = [x for y in others(kind, slot) for x in mine.get(y, ())]
+        n = Counter(x[0] for x in g).most_common()
+        w = np.array([v for _, v in n], dtype=float)
+        ua, us = (np.array([p.get((slot, x), np.nan) for x, _ in n], dtype=float) for p in (pool_avg, pool_sr))
         usual = np.nansum(ua * w) / w[~np.isnan(ua)].sum() if (~np.isnan(ua)).any() else np.nan
         usual_sr = np.nansum(us * w) / w[~np.isnan(us)].sum() if (~np.isnan(us)).any() else np.nan
-        runs, outs, balls = int(g.runs.sum()), int(g.out.sum()), int(g.balls.sum())
-        top = g.loc[g.assign(_k=g.runs * 2 + ~g.out.astype(bool))._k.idxmax()]
+        runs, outs, balls = (int(sum(x[i] for x in g)) for i in (1, 2, 3))
+        o_runs, o_outs, o_balls = (int(sum(x[i] for x in o)) for i in (1, 2, 3))
+        top = max(g, key=lambda x: x[1] * 2 + (not x[2]))
         settled = (runs + k * usual) / (outs + k) if np.isfinite(usual) else np.nan
         rows.append(dict(slot=slot, label=label(kind, slot, False), innings=len(g), not_outs=len(g) - outs, runs=runs,
-                         balls=balls, high=f"{int(top.runs)}{'' if top.out else '*'}", average=_avg(runs, outs),
+                         balls=balls, high=f"{int(top[1])}{'' if top[2] else '*'}", average=_avg(runs, outs),
                          strike_rate=runs / balls * 100 if balls else np.nan,
-                         fifties=int(((g.runs >= 50) & (g.runs < 100)).sum()), hundreds=int((g.runs >= 100).sum()),
-                         other_innings=len(o), other_average=_avg(o.runs.sum(), o.out.sum()),
-                         other_sr=o.runs.sum() / o.balls.sum() * 100 if o.balls.sum() else np.nan,
+                         fifties=sum(50 <= x[1] < 100 for x in g), hundreds=sum(x[1] >= 100 for x in g),
+                         other_innings=len(o), other_average=_avg(o_runs, o_outs),
+                         other_sr=o_runs / o_balls * 100 if o_balls else np.nan,
                          usual_average=usual, usual_sr=usual_sr,
                          edge=(settled - usual) / usual * 100 if np.isfinite(settled) and usual else np.nan))
     return _mark(pd.DataFrame(rows))
@@ -164,8 +170,36 @@ def spells(career, ids, sl: pd.DataFrame) -> pd.DataFrame:
     return w
 
 
-def _figs(g: pd.DataFrame) -> dict:
-    runs, wkts, balls = int(g.runs.sum()), int(g.wickets.sum()), int(g.balls.sum())
+Spell = namedtuple("Spell", "match innings team player slot order main runs wickets balls dots")
+
+
+class _Book:
+    """Everybody's spells (`spells`' table) looked up once: each player's own, those of each match, and what the main bowlers' come to."""
+
+    def __init__(self, w: pd.DataFrame):
+        self.w = w                   # (held, so no other table can take its place in memory)
+        self.of: dict = {}
+        self.match: dict = {}
+        self._usual: dict = {}
+        self.every = [Spell(*x) for x in zip(*(w[c].tolist() for c in ("match_id", "innings_no", "team", "player", "slot", "order", "main", "runs", "wickets", "balls", "dots")))]
+        for x in self.every:
+            self.of.setdefault(x.player, []).append(x)
+            self.match.setdefault(x.match, []).append(x)
+
+    def usual(self, what: str, which) -> dict:
+        """The figures of the main bowlers' spells for which `which(spell)`; `what`: a name for it."""
+        if what not in self._usual:
+            self._usual[what] = _figs([x for x in self.every if x.main and which(x)])
+        return self._usual[what]
+
+
+def _book(career, w: pd.DataFrame) -> _Book:
+    return on_career(career, ("spell_book", id(w)), lambda: _Book(w))
+
+
+def _figs(g: list) -> dict:
+    """The figures of these spells."""
+    runs, wkts, balls = (int(sum(getattr(x, c) for x in g)) for c in ("runs", "wickets", "balls"))
     return dict(innings=len(g), balls=balls, overs=balls_to_overs(balls), runs=runs, wickets=wkts,
                 average=runs / wkts if wkts else np.nan, economy=runs / balls * 6 if balls else np.nan)
 
@@ -177,21 +211,22 @@ def bowling(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w
     bowlers only); settled edge on the usual (economy in T20 cricket, average otherwise; + is better)."""
     sl = slots(career, ids, kind) if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
-    me = w[w.player == name]
-    pool = w[w.main].groupby("slot").agg(runs=("runs", "sum"), wickets=("wickets", "sum"), balls=("balls", "sum"))
+    book = _book(career, w)
+    me = book.of.get(name, [])
     k = SHRINK[kind]
     haul = 5 if kind == "multi" else 4
     rows = []
     for slot in order(kind):
-        g = me[me.slot == slot]
-        if g.empty:
+        g = [x for x in me if x.slot == slot]
+        if not g:
             continue
-        o = me[me.slot.isin(others(kind, slot))]
-        p = pool.loc[slot] if slot in pool.index else pd.Series(dict(runs=0, wickets=0, balls=0))
-        u_avg = p.runs / p.wickets if p.wickets else np.nan
-        u_econ = p.runs / p.balls * 6 if p.balls else np.nan
-        runs, wkts, balls = int(g.runs.sum()), int(g.wickets.sum()), int(g.balls.sum())
-        bb = g.loc[g.assign(_k=g.wickets * 1000 - g.runs)._k.idxmax()]
+        rest = others(kind, slot)
+        o = _figs([x for x in me if x.slot in rest])
+        u = book.usual(f"slot {slot}", lambda x, slot=slot: x.slot == slot)
+        u_avg, u_econ = u["average"], u["economy"]
+        f = _figs(g)
+        runs, wkts, balls = f["runs"], f["wickets"], f["balls"]
+        bb = max(g, key=lambda x: x.wickets * 1000 - x.runs)
         if kind == "t20":
             settled = (runs + ECON_SETTLE_BALLS * u_econ / 6) / (balls + ECON_SETTLE_BALLS) * 6
             edge = (u_econ - settled) / u_econ * 100 if u_econ else np.nan
@@ -201,9 +236,8 @@ def bowling(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w
         rows.append(dict(slot=slot, label=label(kind, slot, True), innings=len(g), balls=balls, overs=balls_to_overs(balls),
                          runs=runs, wickets=wkts, bbi=f"{int(bb.wickets)}/{int(bb.runs)}", average=_avg(runs, wkts),
                          economy=runs / balls * 6, strike_rate=balls / wkts if wkts else np.nan,
-                         hauls=int((g.wickets >= haul).sum()), other_innings=len(o),
-                         other_average=_avg(o.runs.sum(), o.wickets.sum()),
-                         other_economy=o.runs.sum() / o.balls.sum() * 6 if o.balls.sum() else np.nan,
+                         hauls=sum(x.wickets >= haul for x in g), other_innings=o["innings"],
+                         other_average=o["average"], other_economy=o["economy"],
                          usual_average=u_avg, usual_economy=u_econ, edge=edge))
     return _mark(pd.DataFrame(rows))
 
@@ -214,16 +248,16 @@ def pitches(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w
     other side's bowlers' in those matches."""
     sl = slots(career, ids, kind) if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
-    me = w[w.player == name]
+    book = _book(career, w)
+    me = book.of.get(name, [])
     rows = []
     for slot in order(kind) + ["all"]:
-        g = me if slot == "all" else me[me.slot == slot]
-        if g.empty:
+        g = me if slot == "all" else [x for x in me if x.slot == slot]
+        if not g:
             continue
-        mates = w.merge(g[["match_id", "innings_no", "team"]].drop_duplicates(), on=["match_id", "innings_no", "team"])
-        mates = mates[mates.player != name]
-        opp = w.merge(g[["match_id", "team"]].drop_duplicates().rename(columns={"team": "his"}), on="match_id")
-        opp = opp[(opp.team != opp.his) & (opp.player != name)]   # never themselves (a same-named player on both sides)
+        # (never themselves: a same-named player on both sides)
+        mates = [x for m, i, t in dict.fromkeys((x.match, x.innings, x.team) for x in g) for x in book.match[m] if x.innings == i and x.team == t and x.player != name]
+        opp = [x for m, t in dict.fromkeys((x.match, x.team) for x in g) for x in book.match[m] if x.team != t and x.player != name]
         f, fm, fo = _figs(g), _figs(mates), _figs(opp)
         rows.append(dict(slot=slot, label="Every innings" if slot == "all" else label(kind, slot, True), innings=f["innings"],
                          wickets=f["wickets"], average=f["average"], economy=f["economy"], mates_average=fm["average"],
@@ -240,26 +274,24 @@ def over_match(career, ids, name: str, sl: pd.DataFrame | None = None, w: pd.Dat
     2nd innings) against late (3rd and 4th): how much better they are late, against how much better the usual is."""
     sl = slots(career, ids, "multi") if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
-    w = w.assign(n=w.slot.str[0])
-    me, main = w[w.player == name], w[w.main]
-    first, ufirst = _figs(me[me.n == "1"])["average"], _figs(main[main.n == "1"])["average"]
+    book = _book(career, w)
+    me = book.of.get(name, [])
+    first, ufirst = _figs([x for x in me if x.slot[0] == "1"])["average"], book.usual("innings 1", lambda x: x.slot[0] == "1")["average"]
     gain = lambda a, b: (a - b) / a * 100 if np.isfinite(a) and np.isfinite(b) and a else np.nan   # noqa: E731
     rows = []
     for n in "1234":
-        g = me[me.n == n]
-        if g.empty:
+        g = [x for x in me if x.slot[0] == n]
+        if not g:
             continue
-        f, u = _figs(g), _figs(main[main.n == n])["average"]
+        f, u = _figs(g), book.usual(f"innings {n}", lambda x, n=n: x.slot[0] == n)["average"]
         rows.append(dict(slot=n, label=f"{n}{['st', 'nd', 'rd', 'th'][int(n) - 1]} innings", innings=f["innings"],
                          wickets=f["wickets"], average=f["average"], vs_first=gain(first, f["average"]) if n != "1" else np.nan,
                          usual_average=u, usual_vs_first=gain(ufirst, u) if n != "1" else np.nan, small=f["innings"] < SMALL))
-    early, late = me[me.n.isin(["1", "2"])], me[me.n.isin(["3", "4"])]
-    ue, ul = main[main.n.isin(["1", "2"])], main[main.n.isin(["3", "4"])]
-    fe, fl = _figs(early), _figs(late)
+    fe, fl = _figs([x for x in me if x.slot[0] in "12"]), _figs([x for x in me if x.slot[0] in "34"])
+    ue, ul = book.usual("early", lambda x: x.slot[0] in "12"), book.usual("late", lambda x: x.slot[0] in "34")
     out = dict(rows=pd.DataFrame(rows), early=fe["average"], late=fl["average"], early_innings=fe["innings"],
                late_innings=fl["innings"], gain=gain(fe["average"], fl["average"]),
-               usual_early=_figs(ue)["average"], usual_late=_figs(ul)["average"],
-               usual_gain=gain(_figs(ue)["average"], _figs(ul)["average"]))
+               usual_early=ue["average"], usual_late=ul["average"], usual_gain=gain(ue["average"], ul["average"]))
     out["enough"] = bool(fe["innings"] >= SMALL and fl["innings"] >= SMALL and fe["wickets"] and fl["wickets"]
                          and np.isfinite(out["usual_gain"]))
     diff = out["gain"] - out["usual_gain"] if out["enough"] else np.nan
@@ -272,17 +304,18 @@ def new_ball(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, 
     bowlers in that job here."""
     sl = slots(career, ids, kind) if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
-    me, main = w[w.player == name], w[w.main]
+    book = _book(career, w)
+    me = book.of.get(name, [])
     # who they got out in each innings (for the share of top-order wickets: nos. 1 to 3)
-    got = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.out & (career.batting.bowler == name)]
-    top_at = got.assign(top=got.position <= 3).groupby(["match_id", "innings_no"]).top.sum()
+    got = got_out(career, name, ids)
+    top_at = Counter((m, i) for m, i, p in zip(got.match_id.tolist(), got.innings_no.tolist(), got.position.tolist()) if p <= 3)
     rows = []
-    for key, lab, pick in (("new", "Opening the bowling", lambda d: d.order <= 2), ("later", "Later on", lambda d: d.order > 2)):
-        g = me[pick(me)]
-        if g.empty:
+    for key, lab, pick in (("new", "Opening the bowling", lambda x: x.order <= 2), ("later", "Later on", lambda x: x.order > 2)):
+        g = [x for x in me if pick(x)]
+        if not g:
             continue
-        f, u = _figs(g), _figs(main[pick(main)])
-        top = int(top_at.reindex(pd.MultiIndex.from_frame(g[["match_id", "innings_no"]])).fillna(0).sum())
+        f, u = _figs(g), book.usual(key, pick)
+        top = sum(top_at.get((x.match, x.innings), 0) for x in g)
         rows.append(dict(slot=key, label=lab, innings=f["innings"], overs=f["overs"], wickets=f["wickets"],
                          average=f["average"], economy=f["economy"], usual_average=u["average"], usual_economy=u["economy"],
                          strike_rate=f["balls"] / f["wickets"] if f["wickets"] else np.nan,
@@ -319,18 +352,24 @@ def dots(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w: p
     other side, and the usual for main bowlers there."""
     sl = slots(career, ids, kind) if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
-    w = w[w.dots.notna()]
-    me, main = w[w.player == name], w[w.main]
-    pct = lambda g: g.dots.sum() / g.balls.sum() * 100 if g.balls.sum() else np.nan   # noqa: E731
+    book = _book(career, w)
+    has = lambda x: x.dots == x.dots and x.dots is not None   # noqa: E731
+    me = [x for x in book.of.get(name, []) if has(x)]
+
+    def pct(g: list) -> float:
+        balls = sum(x.balls for x in g)
+        return sum(x.dots for x in g) / balls * 100 if balls else np.nan
+    usual = on_career(career, ("usual_dots", id(w)), lambda: {slot: pct([x for x in book.every if x.main and has(x) and x.slot == slot]) for slot in order(kind)})
     rows = []
     for slot in order(kind):
-        g = me[me.slot == slot]
-        if g.empty:
+        g = [x for x in me if x.slot == slot]
+        if not g:
             continue
-        o = me[me.slot.isin(others(kind, slot))]
-        rows.append(dict(slot=slot, label=label(kind, slot, True), innings=len(g), dots=int(g.dots.sum()), pct=pct(g),
+        rest = others(kind, slot)
+        o = [x for x in me if x.slot in rest]
+        rows.append(dict(slot=slot, label=label(kind, slot, True), innings=len(g), dots=int(sum(x.dots for x in g)), pct=pct(g),
                          other_innings=len(o), other_pct=pct(o) if len(o) else np.nan,
-                         usual_pct=pct(main[main.slot == slot]), small=len(g) < SMALL))
+                         usual_pct=usual[slot], small=len(g) < SMALL))
     return pd.DataFrame(rows)
 
 

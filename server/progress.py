@@ -9,7 +9,7 @@ import threading
 
 from ccstats import keep as KEEP
 
-from .cache import kept
+from .cache import held, kept
 
 WAIT = 0.8          # seconds a page is waited for whole before its ready parts are sent
 BEHIND_MOST = 90.0  # seconds work started `behind` waits at most for the pages being worked out
@@ -51,9 +51,9 @@ def progressive(career, key, build, pieces, busy=None, wait: float = WAIT, behin
     Inbox's news, Data check's count: 16 December) starts once no page is being worked out (or after BEHIND_MOST
     seconds), so the page you opened is never slowed by it: on a fresh start My team took 71 seconds with the Inbox
     worked out beside it, 18 alone."""
-    box = getattr(career, "_kept", None)
-    if box is not None and key in box["values"]:
-        return box["values"][key]
+    there, value = held(career, key)
+    if there:
+        return value
     jk = (id(career), key)
     with _lock:
         job = _jobs.get(jk)

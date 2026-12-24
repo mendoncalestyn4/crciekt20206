@@ -17,6 +17,7 @@ import threading
 import time
 from collections import Counter, deque
 from pathlib import Path
+from urllib.parse import quote
 
 import anyio
 import pandas as pd
@@ -32,7 +33,6 @@ from starlette.staticfiles import StaticFiles
 from ccstats import alerts as ALERTS
 from ccstats import depth as DP
 from ccstats import datacheck
-from ccstats.local import RECHECK_EVERY, recheck
 from ccstats import keep as KEEP
 from ccstats import logos as LG
 from ccstats import search as SR
@@ -41,11 +41,12 @@ from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
-from .cache import _stamp as cache_stamp, aim_fits, carried as cache_carried, kept, put as cache_put, ready as cache_ready, save as save_kept, settled
+from .cache import ASKED, Packed, _stamp as cache_stamp, aim_fits, carried as cache_carried, forget as cache_forget, kept, page_carried, page_made, put as cache_put, ready as cache_ready, save as save_kept, settled
 from .progress import progressive
-from . import quickcheck, warmers, whoteams
+from . import numbercheck, pagerests, quickcheck, readyplan, warmers, whoteams
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
+from ccstats.bygroup import of_match
 
 WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
 HOSTS = ["127.0.0.1", "localhost"]
@@ -104,8 +105,8 @@ def _json(data, status: int = 200) -> JSONResponse:
             problems.note_failed_parts(data, where, site.current() or "")
         except Exception:  # noqa: BLE001 - noting a problem must never become one
             pass
-    if req is not None and req[3]:       # (got ready before anyone asks: kept, and nobody reads this)
-        return JSONResponse({}, status_code=status)
+    if req is not None and req[3]:       # (got ready before anyone asks: kept, and nobody reads this but for the competitions it opened on: _ask)
+        return JSONResponse({"ticked": data["ticked"]} if isinstance(data, dict) and isinstance(data.get("ticked"), list) else {}, status_code=status)
     if req is not None and status == 200 and isinstance(data, dict):
         try:   # team logos beside player names in every table (16 December): server/whoteams.py
             data = whoteams.annotate(data, req[2].career(), req[0])
@@ -114,22 +115,6 @@ def _json(data, status: int = 200) -> JSONResponse:
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})
 
 
-# the pages got ready before anyone asks (_plan): your team's own first, each opening on your team, then every other page as it first opens
-READY = (
-    "/api/team", "/api/team?tab=How%20they%20win", "/api/team?tab=Season", "/api/team?tab=Squad", "/api/fixtures", "/api/fixtures?tab=Series",
-    "/api/fixtures?tab=Goals", "/api/preview", "/api/planner", "/api/teamvteam", "/api/matches", "/api/competition", "/api/season",
-    "/api/review", "/api/honours", "/api/rivalries", "/api/names", "/api/statbystat", "/api/statbystat?disc=Bowling", "/api/records",
-    "/api/rankings", "/api/rankings?what=bowling", "/api/rankings?what=all-round", "/api/hall", "/api/hall?tab=Firsts", "/api/insights",
-    "/api/insights?tab=Score%20to%20aim%20for", "/api/insights?tab=Month%20by%20month", "/api/insights?tab=Next%20landmark", "/api/analytics",
-    "/api/stories", "/api/compare", "/api/compare?disc=Bowling", "/api/teamleaders",
-    # (round 9's own pages, 23 December)
-    "/api/planner?tab=Knocking%20on%20the%20door", "/api/planner?tab=XI%20lab", "/api/planner?tab=Bowling%20plan",
-    "/api/planner?tab=Partnerships", "/api/team?tab=Opponents%20and%20stages", "/api/stories?tab=Under%20pressure",
-    "/api/insights?tab=The%20captain%27s%20handbook", "/api/analytics?tab=Is%20the%20form%20real%3F", "/api/rankings?tab=The%20great%20race",
-    "/api/rankings?tab=Team%20ratings",
-    # (the owner's picked charts, 24 December)
-    "/api/insights?tab=A%20side%20up%20close", "/api/insights?tab=A%20player%20up%20close", "/api/insights?tab=Home%20advantage",
-    "/api/insights?tab=Season%20by%20season", "/api/analytics?tab=What%20wins%20games", "/api/preview?tab=About%20them")
 OVERALL = "Overall"   # every competition counted together, as an address and a remembered pick say it (web/src/format.ts)
 
 
@@ -143,6 +128,7 @@ def _overall(career, qs: str) -> str:
 
 
 ASKING = [0]   # pages being answered for you, or new matches being taken in, right now (the warm-up waits meanwhile)
+LASTLY = [0.0]   # when one was last answered (the check of the site's own numbers runs only while nothing is asked for)
 QUIET = {"/api/events", "/api/warmup", "/api/health", "/api/problems"}   # asked all the time: never a reason to wait
 
 
@@ -168,6 +154,7 @@ class Watch:
             REQUEST.reset(token)
             if mine:
                 ASKING[0] -= 1
+                LASTLY[0] = time.time()
 
 
 class Squeeze:
@@ -372,7 +359,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             c = site.career()
             if c is None:
                 return None
-            hit = c.matches[c.matches.match_id == mid]
+            hit = of_match(c, "matches", mid)
             if hit.empty:
                 raise KeyError(mid)
             return site.set_note(hit.source.iloc[0], text)
@@ -661,27 +648,6 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         data = await anyio.to_thread.run_sync(go)
         return _json(data or {"show": False})
 
-    RECHECK = {"busy": False}
-
-    def _weekly_recheck() -> None:
-        """Once a week, while the site is idle: every number worked out again from scratch and compared (your pick)."""
-        st = site.store
-        last = float(st.preferences().get("last_recheck") or 0)
-        if time.time() - last < RECHECK_EVERY or RECHECK["busy"]:
-            return
-        RECHECK["busy"] = True
-        try:
-            for name in site.names():
-                try:
-                    for what in recheck(st, name):
-                        problems.add("server", "weekly recheck", what + ": put right (worked out afresh)", career=name)
-                        site.forget(name)
-                except Exception as e:  # noqa: BLE001 - a career that can't be rechecked is noted, never stops the site
-                    problems.add("server", "weekly recheck", f"Couldn't recheck: {type(e).__name__}: {e}", career=name)
-            st.save_preference("last_recheck", time.time())
-        finally:
-            RECHECK["busy"] = False
-
     # ------------------------------------------------------------------ Fixtures (stage 4)
     def _fixtures(c, q):
         mine = site.my_teams(c, unplayed=True)
@@ -946,7 +912,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             else:
                 return _error("Send clear or report.", 400)
         items = await anyio.to_thread.run_sync(problems.items)
-        return _json(dict(problems=items, count=len(items), report=problems_report(items)))
+        return _json(dict(problems=items, count=len(items), report=problems_report(items), numbers=NUMBERS["check"].progress() if NUMBERS["check"] is not None else None))
 
     async def crashed(request: Request, exc: Exception):
         """A request the server couldn't answer: noted, and a plain answer instead of a broken one."""
@@ -1355,16 +1321,19 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         return _json({"ok": True})
 
     # ------------------------------------------------------------------ getting every page ready (the speed work)
-    WARM = {"done": 0, "total": 0, "busy": False, "background": False, "gen": 0, "career": ""}
+    WARM = {"done": 0, "total": 0, "busy": False, "background": False, "gen": 0, "career": "", "want": ""}
+    HELP_FROM = 12      # steps from which starting the helpers is worth it (each reads the whole career first)
     # how long each kind of step took in the last round (19 December, the owner: "That's too slow, how can we make it
     # faster": where the time goes, so the slowest are worked on, not guessed); asked with /api/warmup?detail=1
-    WARM_TIMES: dict = {"kinds": {}, "slow": [], "started": 0.0, "main": None, "helpers": None, "gen": 0}
+    WARM_TIMES: dict = {"kinds": {}, "steps": [], "failed": [], "started": 0.0, "main": None, "helpers": None, "gen": 0}
     WARM_LOCK = threading.Lock()
     HELPERS: list = [None]   # the helper processes at work right now, if any (stopped at once when the site closes)
     CHECK = dict(due=False, pool=None, busy=False, ran=0)   # the check after new matches (quickcheck.py)
 
-    def _ask(path: str) -> None:
-        """A page answered here in the server, exactly as the browser asks for it (its answer is then kept)."""
+    MADE: dict = {}          # {the address of a page just got ready: (the competitions it opened on, the names of the answers it asked for)}, until whoever keeps it takes it
+
+    def _ask(path: str) -> list | None:
+        """A page answered here in the server, exactly as the browser asks for it (its answer is then kept). Returns the competitions it opened on, when it says them."""
         p, _, qs = path.partition("?")
         scope = {"type": "http", "method": "GET", "path": p, "raw_path": p.encode(), "query_string": qs.encode(),
                  "headers": [(b"host", b"127.0.0.1")], "scheme": "http", "server": ("127.0.0.1", 80),
@@ -1373,76 +1342,55 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         async def receive():
             return {"type": "http.request", "body": b"", "more_body": False}
 
+        body: list = []
+
         async def send(message):
-            pass
+            if message["type"] == "http.response.body":
+                body.append(message.get("body", b""))
         asyncio.run(app(scope, receive, send))
+        try:
+            return json.loads(b"".join(body)).get("ticked")
+        except (ValueError, AttributeError):       # (an answer that isn't one of ours, or no answer)
+            return None
 
-    PLAYERS = ("squad", "mine", "player_in", "player")      # steps that are a player's page
-    BATCH = {"squad": 2, "mine": 4, "player_in": 4, "player": 8}      # how many a helper is handed at a time (one, of everything else)
+    PLAYERS = readyplan.PLAYERS
 
-    def _plan(c) -> list:
-        """Every page to get ready, in order: your team's home and your players first (your pages before anyone
-        else's), then every page of the site as it first opens, then every other player's page, most matches first."""
-        mine = myteam.teams_by_latest(c, site.my_teams(c))
-        steps: list = [("myteam", t) for t in mine] + [("ask", "/api/players"), ("inbox", None)]
-        squad: list = []
-        for team in mine:
-            m = c.matches[(c.matches.home == team) | (c.matches.away == team)]
-            if m.empty:
-                continue
-            last = m.sort_values("date").iloc[-1]
-            ids = m[(m.section == last.section) & (m.season == last.season)].match_id
-            b = c.batting[c.batting.match_id.isin(ids) & (c.batting.team == team)]
-            squad += [p for p in b.groupby("player").match_id.nunique().sort_values(ascending=False).index if p not in squad]
-        steps += [("squad", p) for p in squad]
-        # your team's own pages next (each opens on your team), then every other page
-        steps += [("ask", u) for u in READY]
-        # (your answer of 9 December: at the start, every one of your teams' players and everyone who could come in,
-        # so none of them is ever waited for) the people Scouting and Squad depth suggest, then every player who has
-        # played for your teams, most games for them first
-        steps += [("scouting", t) for t in mine] + [("candidates", t) for t in mine]
-        b = c.batting[c.batting.team.isin(mine)]
-        ever = [p for p in b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index
-                if p not in set(squad)]
-        steps += [("mine", p) for p in ever]
-        # each competition's match ratings (every match page needs its competition's: the first match opened in Tests,
-        # ODIs or T20Is took 8 to 16 seconds without them; found 12 December) and record books, in the agreed order
-        secs = in_order(c.matches, c.matches.section.unique())
-        steps += [("ratings", sec) for sec in secs] + [("records", sec) for sec in secs]
-        # every competition, and each of its seasons: the parts every player's page there shares, worked out through
-        # its top run-scorer's page there, so the first player you open in any competition or season is quick too
-        # (every competition's and season's in one go: 24 December, one after the other they held your team's own page up for ten seconds)
-        m, b = c.matches, c.batting
-        sec, year = m.section.tolist(), m.season.astype(str).tolist()
-        at = dict(zip(m.match_id.tolist(), range(len(m))))
-        rows = [at[i] for i in b.match_id.tolist()]
-        runs = b.runs.groupby([pd.Series([sec[i] for i in rows], index=b.index), pd.Series([year[i] for i in rows], index=b.index), b.player]).sum()
-        best = {k: x[2] for k, x in runs.groupby(level=[0, 1]).idxmax().items()}
-        best.update({(k, ""): x[1] for k, x in runs.groupby(level=[0, 2]).sum().groupby(level=0).idxmax().items()})
-        seasons: dict = {}
-        for s, y in zip(sec, year):
-            seasons.setdefault(s, set()).add(y)
-        steps += [("player_in", (best[(s, y)], s, y)) for s in secs for y in ["", *sorted(seasons[s], reverse=True)] if (s, y) in best]
-        everyone = c.batting.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable").index
-        # then everyone else, most matches first, in the background once the site is ready
-        return steps + [("player", p) for p in everyone if p not in set(squad) | set(ever)]
+    def _stages(c) -> list[list[tuple]]:
+        """Every page to get ready, in order (server/readyplan.py): your team first, your players, then every page there is."""
+        return readyplan.stages(c, myteam.teams_by_latest(c, site.my_teams(c)), site.remembered(c))
+
+    def _plan(c) -> list[tuple]:
+        return [s for x in _stages(c) for s in x]
+
+    def _own(c) -> list[str]:
+        """What the pages rest on besides the matches, as two fingerprints: your teams, your schedule, the hosts you picked, your goals and the season, team and
+        competition you last picked on any page; and those with the formats you last picked."""
+        s, r = site.settings(c.name), site.remembered(c)
+        own = [site.my_teams(c, unplayed=True), s and s.fixtures, s and s.hosts, s and s.goals, [r.get(k) for k in ("season", "team", "event")]]
+        return [hashlib.sha1(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()[:16] for x in (own, [own, r.get("section")])]
+
+    def _rests(c):
+        """The name each step that's done is kept under, with what it rests on as things stand now: done again when that changes."""
+        own, picked = _own(c)
+        return lambda step: ("got ready", *step, picked if step[0] == "ask" and "section=" not in step[1] else own)     # (one without: it opens on the formats picked last)
 
     def _step(c, kind, x) -> list | None:
         """One step of getting ready. Returns the steps found on the way, if any (everyone who could come into your team)."""
         if kind == "myteam":
             _myteam(c, x, "")
         elif kind == "ask":
-            _ask(x)
+            names: set = set()
+            token = ASKED.set(names)
+            try:
+                MADE[x] = (_ask(x), names)
+            finally:
+                ASKED.reset(token)
         elif kind == "inbox":
             _inbox(c)
         elif kind in PLAYERS:
-            p, sec, season = x if kind == "player_in" else (x, "", "")
-            picks = playerpage.picks(c, p, sec, season)
-            kept(c, ("player", p) + picks, lambda: playerpage.page(c, p, *picks))
+            kept(c, ("player",) + x, lambda: playerpage.page(c, *x))
         elif kind == "ratings":
             matchpage.ratings(c, x)
-        elif kind == "records":
-            leaderspage.records_page(c, {"section": x}, site.my_teams(c))
         elif kind == "scouting":
             kept(c, ("scouting", x), lambda: myteam.scouting(c, x))
         elif kind == "candidates":
@@ -1456,12 +1404,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     names += [w["player"] for r in d.get("roles", []) for w in r.get("waiting", [])]
                 except Exception:  # noqa: BLE001 - a competition that can't be worked out never stops the rest
                     pass
-            return [("mine", p) for p in dict.fromkeys(names)]
+            r = site.remembered(c)
+            return [("mine", (p, *playerpage.picks(c, p, r.get("section", ""), r.get("season", "")))) for p in dict.fromkeys(names) if p in playerpage._where(c)]
         return None
 
-    def warm():
+    ROUND: list = [None]     # the round going on: a function that lays its steps out again (another format picked, your schedule changed), or None
+
+    def warm(quiet: bool = False):
         """Get every page ready before anyone asks (your picks, 14 November): your team and players first, then every
-        page, then everyone else. The site is usable meanwhile: whenever you open a page, this waits until it's
+        page, then everyone else (server/readyplan.py). The site is usable meanwhile: whenever you open a page, this waits until it's
         answered. Everything worked out is kept on disk as it goes (cache.py), so it happens once; a new match starts
         it again, and only what the new match changed is worked out (the rest is read back, or carried over as it is).
         The site says ready once your pages, every page and every competition and season are (your pick of 19 December,
@@ -1469,93 +1420,103 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
         Shared out over the processor's cores (24 December: every page, not only the players'): the helpers (warmers.py)
         take the steps one after the other from the front, a few at a time; the server does your team's page, then joins
-        in with the pages of the site you'd open next."""
+        in with the pages of the site you'd open next. When you pick another format, or change your teams or your schedule, the steps are laid out
+        again with what opens now first (`quiet`: a round begun only for that, once the site was ready, never shows the bar)."""
         WARM["gen"] += 1
         gen = WARM["gen"]
         c = site.career()
         if c is None:
-            WARM.update(done=0, total=0, busy=False, background=False, career="")
+            WARM.update(done=0, total=0, busy=False, background=False, career="", want="")
             return
-        steps = _plan(c)
         n_help = warmers.helpers()
         counts = lambda step: step[0] != "player"   # noqa: E731 - (everyone else's pages, the long tail, never hold up ready)
-        WARM.update(done=0, total=sum(map(counts, steps)), busy=True, background=False, career=c.name)
-        WARM_TIMES.update(kinds={}, slow=[], started=time.time(), main=None, helpers=None, mine=None, comp=None,
+        WARM_TIMES.update(kinds={}, steps=[], failed=[], started=time.time(), main=None, helpers=None, mine=None, comp=None,
                           ready=None, gen=gen)
-        # a page kept from an earlier start, or carried over from before the new matches, is ready: never worked out again (found
-        # 12 December: after closing and opening again, the helpers worked out every player's page afresh). What isn't a player's page
-        # but was got ready before is looked at here, one after the other: kept as it was, unless your schedule or your picks changed
-        whole = [s for s in steps if s[0] in PLAYERS and _item_ready(c, s[1])]
-        _count(gen, sum(map(counts, whole)))
-        been = [s for s in steps if s[0] not in PLAYERS and cache_ready(c, ("got ready",) + s)]
-        gone = set(whole) | set(been)
-        todo = deque(s for s in steps if s not in gone)
-        seen, cv = set(steps), threading.Condition()
-        left = Counter(k for k, _ in steps if k != "player")
-        left.subtract(k for k, _ in whole if k != "player")
-        state = dict(out=0, missed=[], helped=False)      # steps in the helpers' hands; ones they couldn't do; whether any helper is there
+        cv = threading.Condition()
+        todo = readyplan.Queue()                          # the steps nobody has begun
+        out: dict = {}                                    # the steps being worked out: {step: the name it's kept under once done}
+        done: set = set()                                 # the steps done in this round
+        seen: set = set()                                 # every step there is so far
+        left: Counter = Counter()                         # of each kind that counts, how many aren't done
+        state = dict(missed=[], helped=False, rests=None, whole=0)       # steps the helpers couldn't do; whether any helper is there; `_rests` as things stand; how many count
 
         def going() -> bool:
             return WARM["gen"] == gen and site.career() is c
 
-        def finish(step, took: float) -> None:
-            _timed(gen, step[0], step[1], took)
-            if step[0] not in PLAYERS:
-                cache_put(c, ("got ready",) + step, True)
-            if not counts(step):
-                return
-            _count(gen, 1)
+        def lay_out() -> None:
+            """Every step that isn't ready, in order: at the start, and again when what the pages rest on has changed. A page kept from an earlier start, or
+            carried over from before the new matches, is ready: never worked out again (found 12 December: after closing and opening again, the helpers worked
+            out every player's page afresh)."""
+            want, rests = _own(c), _rests(c)
+            laid = _stages(c)
+            steps = {s for x in laid for s in x}
+            ready = {s for s in steps if s[0] != "candidates" and _is_ready(c, s, rests)}       # (who could come in is asked again: their pages are steps too)
             with cv:
+                state["rests"] = rests
+                more = [s for s in seen if s[0] == "mine" and s not in ready and s not in done and s not in steps]     # (found on the way: who could come into your team)
+                todo.fill([more, *([s for s in x if s not in ready and s not in out] for x in laid)])
+                seen.update(steps)
+                left.clear()
+                left.update(s[0] for s in [*todo, *out] if counts(s))
+                state["whole"] = sum(map(counts, steps)) + len(more)
+                WARM["want"] = want
+                _bar()
+                cv.notify_all()
+
+        def _bar() -> None:
+            with WARM_LOCK:
+                if WARM["gen"] == gen:
+                    WARM.update(total=state["whole"], done=max(0, state["whole"] - sum(left.values())))
+
+        def finish(step, took: float, name=None, made=None) -> None:
+            _timed(gen, step[0], step[1], took)
+            if name is not None:
+                cache_put(c, name, True)
+                made = made or MADE.pop(step[1], None) if step[0] == "ask" else None
+                if made:           # (what it rests on beside what it's made of: carried over a new match while that's the same)
+                    page_made(c, step[1], pagerests.of(c, step[1], made[0], name[-1]), made[1], made[0])
+            with cv:
+                if step in done:
+                    return
+                done.add(step)
+                if not counts(step):
+                    return
                 left[step[0]] -= 1
                 over = sum(left.values()) <= 0
-                more = state["out"] > 0 or any(not counts(s) for s in todo)
-                for name, kinds in (("mine", ("squad", "mine")), ("comp", ("player_in",))):    # (when your players, and every competition and season, were in)
+                more = bool(out) or any(not counts(s) for s in todo)
+                for name_, kinds in (("mine", ("squad", "mine")), ("home", ("home",)), ("comp", ("player_in",))):    # (when your players, and every competition and season, were in)
                     if step[0] in kinds and not any(left[k] > 0 for k in kinds) and WARM_TIMES["gen"] == gen:
-                        WARM_TIMES[name] = round(time.time() - WARM_TIMES["started"], 1)
+                        WARM_TIMES[name_] = round(time.time() - WARM_TIMES["started"], 1)
+                _bar()
                 cv.notify_all()
             if over:
                 _ready(c, gen, background=more)
 
         def add(more: list) -> None:
             """Steps found on the way (everyone who could come into your team): next, and counted."""
-            with cv:
-                new = [s for s in dict.fromkeys(more) if s not in seen and (("squad", s[1]) not in seen)]
-                seen.update(new)
-            new = [s for s in new if not _item_ready(c, s[1])]
+            pages = {s[1] for s in seen if s[0] in PLAYERS and s[0] != "player"}
+            new = [s for s in dict.fromkeys(more) if s not in seen and s[1] not in pages and not _is_ready(c, s, None)]
             if not new:
                 return
-            with WARM_LOCK:
-                if WARM["gen"] == gen:
-                    WARM["total"] += len(new)
             with cv:
+                seen.update(new)
                 left.update(k for k, _ in new)
-                todo.extendleft(reversed(new))
-                # (one of them may stand further back as everyone else's: once is enough)
-                again = {("player", x) for _, x in new}
-                for s in [s for s in todo if s in again]:
-                    todo.remove(s)
+                state["whole"] += len(new)
+                todo.first(new)              # (one of them may stand further back as everyone else's: once is enough)
+                _bar()
                 cv.notify_all()
 
-        def take(here: bool) -> list:
-            """The next steps: for a helper, a few from the front; for the server itself, a page of the site (one you might open next), and
-            everyone else's players only when there's no helper."""
+        def take(who: int) -> list:
+            """The next steps for a worker (0: the server itself, which takes a page of the site, one you might open next; everyone else's players, and the pages about
+            every competition together, whose sums keep a core busy for a minute, only when there's no helper)."""
             with cv:
-                if here and state["missed"]:
-                    return [state["missed"].pop(0)]
-                if not todo:
-                    return []
-                if here:
-                    at = next((i for i, s in enumerate(todo) if s[0] == "ask"), 0) if state["helped"] else 0
-                    if state["helped"] and not counts(todo[at]):
-                        return []
-                    step = todo[at]
-                    del todo[at]
-                    return [step]
-                batch = [todo.popleft()]
-                while todo and todo[0][0] == batch[0][0] and len(batch) < BATCH.get(batch[0][0], 1):
-                    batch.append(todo.popleft())
-                state["out"] += 1
-                return batch
+                if not who and state["missed"]:
+                    got = [state["missed"].pop(0)]
+                else:
+                    got = todo.take(who, (lambda s: s[0] == "ask" and not readyplan.wide(s)) if not who and state["helped"] else None, 0 if who else 1)
+                for s in got:
+                    out[s] = state["rests"](s) if s[0] not in PLAYERS else None
+                return got
 
         def do(step) -> None:
             """A step on the server itself, once no page is being asked for."""
@@ -1564,42 +1525,45 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             t_step = time.time()
             try:
                 add(_step(c, *step) or [])
-            except Exception:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
-                pass
-            finish(step, time.time() - t_step)
+            except Exception as e:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
+                if going():
+                    WARM_TIMES["failed"].append((step[0], str(step[1]), f"{type(e).__name__}: {e}"[:200]))     # (a step that never works is a bug: the tests look here)
+            with cv:
+                name = out.pop(step, None)
+            finish(step, time.time() - t_step, name)
 
         def feed(k: int, pool, stamp: str) -> None:
             """One helper kept busy: its next steps, its answers kept as they come; stopped at once if new matches arrive or the site closes."""
             while going():
-                batch = take(False)
+                batch = take(k + 1)
                 if not batch:
                     with cv:
-                        if not todo and state["out"] == 0:
+                        if not todo and not out:
                             return
                         cv.wait(0.3)
                     continue
-                got = None
+                got, names = None, {}
                 try:
                     got = pickle.loads(pool.submit(warmers.work, batch, stamp, (k + 1, n_help + 1)).result())
                     if not going():
                         return
                     for key, value in got["values"]:
-                        cache_put(c, key, value)
+                        cache_put(c, key, Packed(value))
                     for a, kw in got["problems"]:
                         problems.add(*a, **kw)
                     add(got["more"])
                 except Exception:  # noqa: BLE001 - no helpers (a locked-down PC), or one that stopped: the rest is done here
                     pass
                 finally:
-                    done = [s for s, _ in (got or {}).get("done", [])]
+                    back = [s for s, _ in (got or {}).get("done", [])]
                     with cv:
-                        state["out"] -= 1
+                        names = {s: out.pop(s, None) for s in batch}
                         # only what came back counts as ready: a page a helper couldn't hand back is worked out here (found by the speed
                         # guard under load, 12 December: the bar said ready while a player's page wasn't)
-                        state["missed"] += [s for s in batch if s not in done]
+                        state["missed"] += [s for s in batch if s not in back]
                         cv.notify_all()
                 for step, took in got["done"] if got else []:
-                    finish(step, took)
+                    finish(step, took, names.get(step), got["made"].get(step[1]) if step[0] == "ask" else None)
                 if got is None:
                     return
                 try:
@@ -1636,26 +1600,30 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     state["helped"] = False
                     cv.notify_all()
 
-        # your team's own page first, here and now; the helpers begin beside it
-        first = next((s for s in todo if s[0] == "myteam"), None)
-        if first is not None:
-            todo.remove(first)
-        helping = threading.Thread(target=share, daemon=True) if n_help and todo else None
+        lay_out()
+        if not going():
+            return
+        with WARM_LOCK:
+            if WARM["gen"] == gen:
+                WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
+        ROUND[0] = lay_out
+        # your team's own page first, here and now; the helpers begin beside it (a few steps are done sooner here than helpers can be started)
+        first = take(0) if any(s[0] == "myteam" for s in todo) else []
+        helping = threading.Thread(target=share, daemon=True) if n_help and len(todo) >= HELP_FROM else None
         if helping:
             state["helped"] = True
             helping.start()
-        for step in ([first] if first else []) + been:
-            if not going():
-                return
+        for step in first:
             do(step)
         with contextlib.suppress(Exception):
             whoteams.lookup(c)          # (the logos beside every table's names: every page sent needs them)
         n = 0
         while going():
-            step = take(True)
-            if step:
-                do(step[0])
-                n += 1
+            steps = take(0)
+            if steps:
+                for step in steps:
+                    do(step)
+                n += len(steps)
                 if n % 25 == 0:
                     try:
                         save_kept(c, every=120)
@@ -1665,11 +1633,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             if WARM_TIMES["gen"] == gen and WARM_TIMES["main"] is None:
                 WARM_TIMES["main"] = round(time.time() - WARM_TIMES["started"], 1)
             with cv:
-                if not state["helped"] and not todo and not state["missed"] and state["out"] == 0:
+                if not state["helped"] and not todo and not state["missed"] and not out:
                     break
                 cv.wait(0.5)
         if not going():                 # new matches or another career: started again
             return
+        ROUND[0] = None
         if WARM_TIMES["gen"] == gen:
             WARM_TIMES["helpers"] = round(time.time() - WARM_TIMES["started"], 1)
         _ready(c, gen, background=False)      # (a career with nothing to get ready at all)
@@ -1707,7 +1676,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             teams = myteam.teams_by_latest(c, mine)[:3]
             s = site.settings(c.name)
             notes, sched = site.notes(c), list(s.fixtures) if s else []
-            players = [x for k, x in _plan(c) if k in ("squad", "player")][:3]
+            players = list(dict.fromkeys(x[0] for k, x in _plan(c) if k in ("squad", "player")))[:3]
             # and three of the pages that were carried over as they were (the first, one halfway and the last)
             same = [k[1] for k in cache_carried(c, "player") if k == ("player", k[1]) + playerpage.picks(c, k[1], "", "")]
             players = list(dict.fromkeys(players + [same[i] for i in (0, len(same) // 2, -1)] if same else players))
@@ -1742,32 +1711,93 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             CHECK["pool"], CHECK["busy"] = None, False
             CHECK["ran"] += 1
 
+    # ------------------------------------------------------------------ the check of the site's own numbers (numbercheck.py)
+    NUMBERS: dict = dict(check=None, busy=False, pool=None, agreed="")       # (agreed: the state of the career they've all been looked at in)
+    REST = 10.0 if watch_every >= 1 else watch_every * 3         # seconds without anything asked for before there's nothing to do
+
+    def _nothing_to_do(gen: int) -> bool:
+        """No page being worked out, got ready or asked for lately, no match being taken in, no other check."""
+        return (WARM["gen"] == gen and not WARM["busy"] and not WARM["background"] and ROUND[0] is None and ASKING[0] == 0 and time.time() - LASTLY[0] > REST
+                and not DCSTATE["busy"] and not CHECK["busy"] and not (CHECK["due"] and quickcheck.due()) and WARM["career"] != "")
+
+    def _check_numbers(c, gen: int) -> None:
+        """The site checks its own numbers while it has nothing to do (asked for on 24 December), a small piece at a time: it stops for anything else, and carries on where
+        it was. What differs from the scorecards is worked out again from nothing; what's still wrong then is listed in Settings → Problems."""
+        if NUMBERS["busy"]:
+            return
+        NUMBERS["busy"] = True
+        try:
+            stamp, mine, r = cache_stamp(c), site.my_teams(c), site.remembered(c)
+            picked = (r.get("section", ""), r.get("season", ""))
+
+            def page(p: str) -> dict:
+                picks = playerpage.picks(c, p, *picked)
+                return kept(c, ("player", p) + picks, lambda: playerpage.page(c, p, *picks))
+            check = NUMBERS["check"] = numbercheck.Check(c, stamp, page, numbercheck.site_books(c, mine, kept), mine, site.store._dir(c.name) / "numbers.json")
+            for _ in check.steps():
+                time.sleep(0.002)                # (anything else on this PC goes first)
+                while not _nothing_to_do(gen):
+                    if WARM["gen"] != gen or site.career() is not c:       # (a new match, another career, another format picked, or closing: carried on when it's quiet again)
+                        return
+                    time.sleep(0.5)
+            if check.told or _put_right(c, check, picked):
+                NUMBERS["agreed"] = stamp
+        except Exception as e:  # noqa: BLE001 - a check that can't run never stops the site; said once, so it can be put right
+            problems.add("server", "number check", f"Couldn't check the numbers: {type(e).__name__}: {e}", career=c.name)
+            NUMBERS["agreed"] = cache_stamp(c)
+        finally:
+            if NUMBERS["check"] is not None:
+                NUMBERS["check"].let_go()
+            NUMBERS["busy"], NUMBERS["pool"] = False, None
+
+    def _put_right(c, check, picked: tuple[str, str]) -> bool:
+        """What the check found, worked out again on a spare core from the scorecards alone, nothing saved used. Right that way: what was saved was wrong, so all of it is
+        thrown away and worked out afresh (once; False: they're all looked at again then). Still wrong: the site's own mistake, listed with the scorecard, to be fixed."""
+        problems.clear([x["id"] for x in problems.items() if x["kind"] == "number"])        # (what an earlier round listed)
+        if check.found:
+            from concurrent.futures import ProcessPoolExecutor
+            import multiprocessing as mp
+            with ProcessPoolExecutor(1, mp_context=mp.get_context("spawn"), initializer=quickcheck.start) as pool:
+                NUMBERS["pool"] = pool
+                again = pool.submit(numbercheck.fresh, str(site.store.root), c.name, check.again(), check.mine, picked).result()
+            still, gone = numbercheck.apart(check.found, again)
+            first = bool(gone) and not check.redone
+            for found, how in ((still, "Worked out from nothing it's the same: the site's own sum is wrong."),
+                               (gone, "Put right: what the site had saved was wrong, so every page is worked out afresh." if first else
+                                "Worked out from nothing it's right, but not as the site saves it: something it saves is wrong again.")):
+                for x in numbercheck.told(found):
+                    problems.add("number", x["where"], f"{x['what']} {how}", x["detail"], career=c.name)
+            if first:
+                check.over_again()
+                _throw_away_saved_work(c.name)
+                WARM["career"] = ""            # (the watch loop gets every page ready again, and the numbers are looked at once more after that)
+                return False
+        check.is_told()
+        return True
+
     def _throw_away_saved_work(name: str) -> None:
         """Every saved sum and answer thrown away, so every page is worked out afresh (the full redo wins)."""
         from ccstats import loader as LD
         KEEP.reset()
         for cache in (LD._ROWS, LD._JOIN_ROWS, LD._SPLIT_NAMES, LD._READ, LD._CHECKED, styleguide._LINES):
             cache.clear()
+        cache_forget(name)
         shutil.rmtree(site.store.root / "kept", ignore_errors=True)
         with contextlib.suppress(OSError):
             (site.store._dir(name) / "career.ready.pickle").unlink()
         site.forget(name)
 
-    def _player_ready(c, p: str) -> bool:
-        try:
-            return cache_ready(c, ("player", p) + playerpage.picks(c, p, "", ""))
-        except Exception:  # noqa: BLE001 - a name that can't be picked is worked out (and said) when asked for
-            return False
-
-    def _item_ready(c, x) -> bool:
-        """A player's page (a name), or a player's page in one competition and season ((name, competition, season)),
-        kept already."""
-        if not isinstance(x, tuple):
-            return _player_ready(c, x)
-        try:
-            return cache_ready(c, ("player", x[0]) + playerpage.picks(c, *x))
-        except Exception:  # noqa: BLE001
-            return False
+    def _is_ready(c, step, rests) -> bool:
+        """Whether a step's pages are kept already (a player's page by what it is, everything else by having been done: `rests`), or as they were before the new matches."""
+        if step[0] in PLAYERS:
+            return cache_ready(c, ("player",) + step[1])
+        name = rests(step)
+        if cache_ready(c, name):
+            return True
+        if step[0] == "ask" and page_carried(c, step[1], lambda shown: pagerests.of(c, step[1], shown, name[-1])):
+            cache_put(c, name, True)
+            return True
+        return False
 
     def _timed(gen: int, kind: str, x, took: float) -> None:
         """One step's time, added to its kind's (and the slowest steps kept, for /api/warmup?detail=1)."""
@@ -1776,19 +1806,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         k = WARM_TIMES["kinds"].setdefault(kind, [0.0, 0])
         k[0] += took
         k[1] += 1
-        slow = WARM_TIMES["slow"]
-        slow.append((round(took, 2), kind, str(x)[:80]))
-        if len(slow) > 60:
-            slow.sort(reverse=True)
-            del slow[40:]
-
-    def _count(gen: int, n: int) -> None:
-        """Steps done for the getting-ready bar, counted only for the round they belong to: a round started again (new
-        matches) never has the old round's last steps added to it (found 12 December: the bar went past its total, so
-        it could say ready too early), and never more than its total."""
-        with WARM_LOCK:
-            if WARM["gen"] == gen:
-                WARM["done"] = min(WARM["total"], WARM["done"] + n)
+        WARM_TIMES["steps"].append((round(took, 3), kind, str(x), round(time.time() - WARM_TIMES["started"], 1)))
 
     def stop_helpers() -> None:
         """Closing (or new matches): the helpers stop now, mid-batch if need be. Their work is only a head start, and
@@ -1809,19 +1827,39 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         out = dict(done=WARM["done"], total=WARM["total"], busy=WARM["busy"], background=bool(WARM.get("background")))
         if request.query_params.get("detail"):
             out["took"] = {k: [round(v[0], 1), v[1]] for k, v in WARM_TIMES["kinds"].items()}
-            out["slow"] = sorted(WARM_TIMES["slow"], reverse=True)[:25]
+            out["slow"] = sorted(WARM_TIMES["steps"], reverse=True)[:25 if request.query_params["detail"] == "1" else None]       # (detail=all: every step)
+            out["failed"] = WARM_TIMES["failed"]
             out["main"], out["helpers"] = WARM_TIMES["main"], WARM_TIMES["helpers"]
             out["mine"], out["comp"], out["ready"] = WARM_TIMES.get("mine"), WARM_TIMES.get("comp"), WARM_TIMES.get("ready")
             out["since"] = round(time.time() - WARM_TIMES["started"], 1) if WARM_TIMES["started"] else None
         return _json(out)
+
+    LOOKED: list = [None]
+
+    def _changed() -> bool:
+        """Whether what the pages rest on besides the matches has changed since they were got ready, and has stayed so since the last look (nobody's picks are
+        followed click by click)."""
+        c = site.career()
+        if c is None or not WARM["want"]:
+            return False
+        now, was = _own(c), LOOKED[0]
+        LOOKED[0] = now
+        return now != WARM["want"] and now == was
 
     async def watch_loop():
         first = True
         while True:
             try:
                 ASKING[0] += 1          # the background preparation steps aside while new matches are taken in
+                begun: list = []        # (new matches: the helpers begin as soon as they're in the career, the server once their news is ready)
+
+                def arrived(name: str, begun=begun):
+                    if name == site.current():
+                        begun.append(name)
+                        WARM["career"] = name
+                        threading.Thread(target=warm, daemon=True, name="getting ready").start()
                 try:
-                    found = await anyio.to_thread.run_sync(site.sync)
+                    found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived))
                 finally:
                     ASKING[0] -= 1
                 for e in found:
@@ -1836,7 +1874,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 # a new start, new matches, or another career opened: get every page ready (again)
                 if any(e.get("type") == "matches" for e in found):
                     CHECK["due"] = True        # (taken in the quick way: checked against a full redo once idle)
-                if first or any(e.get("type") == "matches" for e in found) or (site.current() or "") != WARM["career"]:
+                if first or (any(e.get("type") == "matches" for e in found) and not begun) or (site.current() or "") != WARM["career"]:
                     if first:   # the alerts start from where things stand now (nothing old pops up)
                         def prime():
                             c0 = site.career()
@@ -1850,13 +1888,16 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     first = False
                     WARM["career"] = site.current() or ""
                     asyncio.get_running_loop().run_in_executor(None, warm)
+                elif await anyio.to_thread.run_sync(_changed):       # (another format picked, your schedule or teams changed: what opens now is got ready)
+                    again = ROUND[0]
+                    asyncio.get_running_loop().run_in_executor(None, again if again is not None else (lambda: warm(quiet=True)))
                 elif not WARM["busy"]:
                     # pages worked out as you open them are kept on disk too (at most once a minute)
                     c = site.career()
                     if c is not None:
                         await anyio.to_thread.run_sync(lambda: save_kept(c, every=120))
-                    if ASKING[0] == 0 and not DCSTATE["busy"] and not WARM.get("background"):   # the weekly full recheck, only while idle
-                        asyncio.get_running_loop().run_in_executor(None, _weekly_recheck)
+                    if c is not None and not NUMBERS["busy"] and numbercheck.on() and _nothing_to_do(WARM["gen"]) and NUMBERS["agreed"] != cache_stamp(c):
+                        threading.Thread(target=_check_numbers, args=(c, WARM["gen"]), daemon=True, name="checking the numbers").start()
                 hub.publish({"type": "checked", "at": time.time(), "folders": len(site.folders())})
             except Exception:  # noqa: BLE001 - a check that fails is tried again next time
                 pass
@@ -1882,8 +1923,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     await task
             WARM["gen"] += 1   # the warm-up stops
             stop_helpers()     # (and its helpers, at once)
-            pool = CHECK["pool"]
-            if pool is not None:   # (and the check after new matches)
+            for pool in filter(None, (CHECK["pool"], NUMBERS["pool"])):   # (and the check after new matches, and that of the numbers)
                 for proc in list((getattr(pool, "_processes", None) or {}).values()):
                     with contextlib.suppress(Exception):
                         proc.terminate()
@@ -1979,6 +2019,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=HOSTS), Middleware(Squeeze),
                                 Middleware(Watch, problems=problems, site=site)])
     app.state.site, app.state.hub, app.state.check = site, hub, CHECK
-    app.state.problems, app.state.step, app.state.plan = problems, _step, _plan     # (for the helpers: warmers.py; and the tests)
+    app.state.problems, app.state.step, app.state.plan, app.state.made = problems, _step, _plan, MADE     # (for the helpers: warmers.py; and the tests)
+    app.state.is_ready = lambda c, step: _is_ready(c, step, _rests(c))
     app.state.windows = lambda: len(hub._queues)     # open Stats Pack windows (each keeps one event stream)
     return app

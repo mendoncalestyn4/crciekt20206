@@ -84,6 +84,24 @@ Read these at the start of every session. They come from the owner and hold unti
   (2026.12.24.238). What is left of the speed work: `design/SPEED_TIMES.md`. "Bring it as low as low as u can", "if u can get it more faster please do". When it is
   finished and tested: the update; **the exact time of every page, before and after, as a list** ("After it's done give me a list of the exact time it was before and what you got it to"); the
   pictures; then the 61 deep checks gone through together first.
+  **No deadline** (about 10:00 IST, the owner: "Don't aim , see how long it goes , be time less but make it as fast as u can the pages", "So it's more nice if it loads faster"):
+  no finishing time is promised or aimed for; the work goes on until the pages are as fast as they can be.
+  **Everything instant 4 to 5 minutes after opening** (24 December, the owner: "ensure that asap i open the site all the site all the numbers load so after 4-5 mind waiting ( set
+  up cricket captain and stuff) evrything loads instant"): getting ready covers every page, every tab and every player, and is over within that time, the first opening after an
+  update included.
+  **Your team first** (24 December, the owner: "My team evrything related to the team I'm playing must be loaded first all my players all domestic of the country I'm playing"):
+  the order is My team; your players (the squad now, then everyone who has played for your teams); every page and tab about your team; the domestic competitions of the
+  country you're playing as, with every player in them; then the other pages, the other competitions and everyone else.
+  **Then the rest** (about 11:25 IST, the owner: "first work on the speed and then do the rest"): the numbers counted again from the scorecards on the final version (the
+  owner: "the numbers from the scorecards that they agree and stuff and check what's wrong"), every test, the update; then the deep checks' list together (61, and the 4
+  added on 24 December).
+  **The site checks its own numbers** (about 11:55 IST, the owner: "Does this have a number check which checks the numbers and if incase they don't match it finds the error and
+  fixes it ? Like 2-3 checks And a big one when the machine is ideal" [idle]): it has three (each card's sums when read, your pages redone after a new match, every card's lines
+  weekly); the big one is to be built right after the speed work: while the PC is idle a separate counter counts every player and team from the scorecards themselves and
+  compares that with the pages; a page that's wrong is worked out again, and what's still wrong is listed in Settings → Problems. "Not weekly when the site doesn't have any
+  work like no scorecards and no calculation let it check the site nicely": it runs whenever the site has nothing to do, bit by bit, steps aside at once for any work, carries on
+  where it was, and starts over when a new match comes in. "And make it write what's the error so u can fix it when I paste the ss": each thing found says the page, the player
+  or team, the format and season, which number, what the site says, what the scorecards say and which scorecard, short enough that one screenshot is all that's needed.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.

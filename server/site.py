@@ -287,10 +287,11 @@ class Site:
             return self._logos[1]
 
     # ------------------------------------------------------------------ watching
-    def sync(self) -> list[dict]:
+    def sync(self, arrived=None) -> list[dict]:
         """Check every watched Scorecards folder once (and make the weekly backups), as the old site does every
         20 seconds. Returns what happened, for the browser: new matches (with any records they broke), files that
-        couldn't be read."""
+        couldn't be read. `arrived(name)` is called as soon as a career has its new matches, before the records and the
+        alerts are looked for (24 December: the pages begin to be got ready then, not seconds later)."""
         from ccstats.records import new_records
         self.checked_at = time.time()
         events: list[dict] = []
@@ -311,12 +312,17 @@ class Site:
                 continue
             res.career.report = res.career.report_as_read()      # (what became of the new files is in `res`; the career says what it does when it's opened)
             if res.added:
+                if arrived is not None:
+                    arrived(res.career.name)
+                # (the career as the pages show it, with your schedule's home and away sides: an alert says what the page says, and the pages
+                # find what it needed ready)
+                seen = self.career(res.career.name) or res.career
                 try:
-                    records = new_records(res.career, res.added)[:5]
+                    records = new_records(seen, res.added)[:5]
                 except Exception:  # noqa: BLE001 - the records must never stop the news of new matches
                     records = []
                 try:   # goals reached, series won, milestones, career bests, streaks, ranking moves (stage 4)
-                    alerts = self.alerts(res.career, res.added)[:8]
+                    alerts = self.alerts(seen, res.added)[:8]
                 except Exception:  # noqa: BLE001 - an alert must never stop the news of new matches
                     alerts = []
                 if records:
