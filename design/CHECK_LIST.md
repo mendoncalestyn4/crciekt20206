@@ -1,8 +1,11 @@
-# The deep checks to choose from (61 kinds, and 4 added on 24 December)
+# The deep checks (73: 61 kinds, 4 added on 24 December and 8 more the same day)
+
+**24 December, about 15:43 IST, the owner: "Add the ones missing do all the checks".** All 73 are to be done, in the order at the end of this list, starting by
+themselves right after the speed update is out. No other word is needed.
 
 The owner, 22 December: "instead of 37 checks I wanna do more 60 ish very deep check super stress checks", then "rest the
 checks, all the deep checks you tell me morning, we choose them and the features". So this is only the list.
-**Nothing here runs until the owner picks.** Pick by number ("1 to 12, 20, 33"), by letter ("all of A and D") or "all".
+Nothing here was to run until the owner picked; they picked all of them on 24 December (above).
 
 How to read it:
 - **What it does** is what I would do, **What it catches** is the kind of bug it finds.
@@ -118,8 +121,27 @@ check that catches its whole kind on every page, on Windows too.
 | 64 ⭐ | **All 70 new charts,** not only the first fifteen: checks 11, 42, 44 and 45 on every one of them. | A new chart that draws a wrong figure | long |
 | 65 | **Loading on a weaker PC.** Everything ready in time, and the memory it takes, with two cores, with four, and with 8 GB of memory; the busiest pages opened while it loads. | A PC brought to its knees by the loading | medium |
 
-## What I'd pick
+## I. Added on 24 December (the owner's yes, about 15:43 IST)
 
-If it were my choice: the thirteen with a ⭐ first (1, 3, 11, 12, 37, 40, 42, 44, 45, 52, 53, 59, 60). They cover everything that
-is new: the fifteen charts, the names, the season pickers. Then A as a whole, then C and F before the next update goes to
-the PC. The rest after that.
+The owner: "Does it cover all the things or u need more ? Answer me deeply check what's more needed". Every page and tab of the site was gone through against the list: these had no check
+of their own. (Told with it: about 180 hours of machine time one after another, 16 long, 31 medium and 18 short; two or three side by side, so about four days, day and night.)
+
+| No. | What it does | What it catches | Size |
+|---|---|---|---|
+| 66 ⭐ | **Real batches.** The career grown the way it really arrived: 28 batches, 170 cards in the middle one, always with Tests, ODIs and T20Is among them; after each, every page against the same page worked out from scratch. A season replayed and a card saved again with another ending too. | A page left behind when many competitions change at once | long |
+| 67 | **The number check, checked.** A wrong number of every kind put in, on every kind of page it looks at: each one found, put right or told in one line that says all of it; and thousands of right careers without one false alarm. | A checker that misses, or cries wolf | medium |
+| 68 ⭐ | **Every forecast and countdown.** Goals, milestones, record chases, title and WTC races, "on pace for", counted again by separate code from the matches played and the ones still to come; with a full schedule, half of one and none. | A forecast that forgets the schedule | medium |
+| 69 ⭐ | **Every suggestion makes sense.** Best XI, who to bring in, XI lab, bowling plan, scouting, for every side and format: eleven different players who can play, a keeper, enough bowlers, nobody over the limit, nobody suggested who's in already or gone, never a bowler for their runs. | Advice no captain would take | medium |
+| 70 | **The Inbox and the alerts.** Every one true, said once, none missing: counted again from the cards for the whole career. | An alert for something that didn't happen | medium |
+| 71 | **Sorting, filters and search.** Every table by every column (numbers as numbers, blanks last), every filter and "Show all" against the rows it should leave, every player, team and competition found by name, by part of it and with a slip. | A table sorted as words | medium |
+| 72 | **The right logo and colours beside every name,** on every page, after names are joined, teams changed and careers switched. | Another side's logo (one such fault was put right on 24 December) | short |
+| 73 ⭐ | **The owner's own rules on every page:** bowlers by their bowling, each format against its own usual, no fielding, the competition order, your side gold, "they", straight lines of logos, long lists short, the three lines under every chart. | A rule kept on most pages, not all | medium |
+
+## The order (told to the owner on 24 December; their yes the same afternoon)
+
+1. **Everything that is new first:** 1, 3, 11 (as part of 64), 12, 37, 40, 42, 44, 45, 52, 53, 59, 60, 62, 63, 64, and of the added ones 66, 68, 69, 73.
+2. **The rest of the numbers, then the stress:** what's left of A (2, 4 to 10, 13 to 19), all of C (28 to 36), 65, and 67, 70, 71, 72.
+3. **Everything else:** B (20 to 27) and what's left of D (38, 39, 41, 43, 46 to 51), E (54), F (55 to 58) and G (61).
+
+Two or three run side by side. Each one: run, every find put right at its cause with its own test and a check for its whole kind, then run again until it finds nothing; an evening note says
+what was done and found. What each found is written in `design/deepcheck/` as it ends. 57 (the speed) was begun by the speed work; 1 and 62 have a head start from 24 December.

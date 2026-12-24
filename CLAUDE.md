@@ -102,6 +102,8 @@ Read these at the start of every session. They come from the owner and hold unti
   work like no scorecards and no calculation let it check the site nicely": it runs whenever the site has nothing to do, bit by bit, steps aside at once for any work, carries on
   where it was, and starts over when a new match comes in. "And make it write what's the error so u can fix it when I paste the ss": each thing found says the page, the player
   or team, the format and season, which number, what the site says, what the scorecards say and which scorecard, short enough that one screenshot is all that's needed.
+- **24 December, about 15:43 IST: all the deep checks** (the owner: "Add the ones missing do all the checks"): the 8 that were missing are on the list (`design/CHECK_LIST.md`, 73 now) and
+  all 73 are to be done, in the order written there. This is the go: they start by themselves as soon as the speed update is out, with no other word needed.
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
