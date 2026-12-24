@@ -16,6 +16,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .keep import copy_with
+from .stats import counted, win_pct
 
 HOSTS_MAX = 3
 
@@ -143,3 +144,10 @@ def host_record(career) -> pd.DataFrame:
                              games=len(mine), won=int((mine.winner == h).sum()),
                              lost=int(((mine.winner != h) & (mine.winner != "")).sum()), finish=finish))
     return pd.DataFrame(rows, columns=cols).sort_values("year", ascending=False, kind="stable").reset_index(drop=True)
+
+
+def said(rec: pd.DataFrame) -> str:
+    """The hosts' record at their own tournaments in one line, the same on Preview and Competitions: the win % by the one rule (stats.win_pct: a tie or a washout isn't in it)."""
+    won, lost, titles, done = int(rec.won.sum()), int(rec.lost.sum()), int((rec.finish == "champions").sum()), int((rec.finish != "under way").sum())
+    p = win_pct(won, lost)
+    return (f"Hosts at their own tournaments in this career: won {won} and lost {lost}" + (f" ({p:.0f}%)" if p == p else "") + f", {counted(titles, 'title')} in {counted(done, 'tournament')}.")

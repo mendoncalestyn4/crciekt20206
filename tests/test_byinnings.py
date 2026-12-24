@@ -71,7 +71,8 @@ def test_a_batter_innings_by_innings_by_hand():
     assert t.hundreds["4c"] == 1 and t.fifties["4c"] == 1 and t.fifties["2"] == 1 and t.hundreds["2"] == 1
     assert t.other_average["4c"] == pytest.approx((175 + 60) / 6)        # the other three innings
     assert t.other_average["2"] == pytest.approx((60 + 270 + 10) / 3)
-    assert t.usual_average["2"] == pytest.approx(35.0)                   # he was the only opener batting 2nd
+    # (nobody but him opened batting 2nd: a place with under twenty times out goes with its neighbours, never "the usual" of one player: 175 and 925 in ten times out)
+    assert t.usual_average["2"] == pytest.approx(110.0)
     assert t.small["3"] and not t.small["2"] and not t["best"].any()     # only one slot with 5 innings: no verdict
 
 
@@ -103,21 +104,21 @@ def view(d, key):
 
 
 def test_batting_first_or_chasing_with_the_best_named():
-    """Z: 80 every time batting first, 20 chasing. The usual for an opener: batting first (6 x 80 + 6 x 40) / 12 = 60,
-    chasing (6 x 20 + 6 x 40) / 12 = 30. Settled with 6 dismissals at the usual: 70 (+17%) and 25 (-17%)."""
+    """Z: 80 every time batting first, 20 chasing. The usual for the first two in (twelve times out each, so they're counted together): batting first
+    (6 x 80 + 6 x 40 + 12 x 30) / 24 = 45, chasing (6 x 20 + 6 x 40 + 12 x 30) / 24 = 30. Settled with 6 dismissals at the usual: 62.5 (+39%) and 25 (-17%)."""
     c = one_day_career(80, 20)
     ids = c.matches.match_id
     t = BI.batting(c, ids, "Z", "one").set_index("slot")
     assert list(t.label) == ["Batting first", "Chasing"]
-    assert (t.average["1"], t.other_average["1"], t.usual_average["1"]) == (80.0, 20.0, 60.0)
+    assert (t.average["1"], t.other_average["1"], t.usual_average["1"]) == (80.0, 20.0, 45.0)
     assert (t.average["2"], t.other_average["2"], t.usual_average["2"]) == (20.0, 80.0, 30.0)
-    assert t.edge["1"] == pytest.approx((70 - 60) / 60 * 100) and t.edge["2"] == pytest.approx((25 - 30) / 30 * 100)
+    assert t.edge["1"] == pytest.approx((62.5 - 45) / 45 * 100) and t.edge["2"] == pytest.approx((25 - 30) / 30 * 100)
     assert t["best"]["1"] and t.weakest["2"]
     d = PP._by_innings(c, "Z", "ODIs", "", ids, "one", bowling=False)
     assert (d["title"], d["right"]) == ("Innings by innings", "batting first or chasing")
     assert [v["key"] for v in d["views"]] == ["normal", "other", "usual"]          # batting: their other innings and the usual
     n = normal(d)
-    assert n["shows"] == ("Better batting first: averages 80.0 (6 innings, 0 not out) against 20.0 chasing and the usual 60.0 "
+    assert n["shows"] == ("Better batting first: averages 80.0 (6 innings, 0 not out) against 20.0 chasing and the usual 45.0 "
                           "for their batting positions. Chasing: 20.0 (6 innings) against 80.0 batting first and "
                           "the usual 30.0 for their batting positions.")
     assert n["total"]["runs"] == 600 and n["total"]["innings"] == 12 and n["total"]["average"] == 50
@@ -125,7 +126,7 @@ def test_batting_first_or_chasing_with_the_best_named():
     assert r["1"]["vs_other"] == 60 and r["2"]["vs_usual"] == -10            # + is better
     assert view(d, "other")["shows"] == ("Batting first: average 80.0 against 20.0 chasing (60.0 better). "
                                          "Chasing: average 20.0 against 80.0 batting first (60.0 worse).")
-    assert view(d, "usual")["shows"] == ("Batting first: average 80.0 against the usual 60.0 (20.0 better). "
+    assert view(d, "usual")["shows"] == ("Batting first: average 80.0 against the usual 45.0 (35.0 better). "
                                          "Chasing: average 20.0 against the usual 30.0 (10.0 worse).")
     assert [c_["k"] for c_ in view(d, "usual")["cols"]] == ["average", "usual_average", "vs_usual", "strike_rate", "usual_sr", "sr_vs_usual"]
 

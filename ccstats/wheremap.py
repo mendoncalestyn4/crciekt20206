@@ -7,6 +7,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .places import COUNTRIES, town_of
+from .stats import win_pct
 
 
 def record(career, ids, team: str) -> dict:
@@ -33,7 +34,7 @@ def record(career, ids, team: str) -> dict:
              for r in g.itertuples()]
         won, lost = o.count("W"), o.count("L")
         row = dict(place=str(place), town="", lat=None, lon=None, played=len(g), won=won, lost=lost, drawn=o.count("D"), tied=o.count("T"), no_result=o.count("NR"),
-                   pct=won / (won + lost) * 100 if won + lost else None, own=str(place) == team,
+                   pct=None if (pc := win_pct(won, lost, o.count("D"))) != pc else pc, own=str(place) == team,
                    games=[dict(id=str(r.match_id), date=r.date, opp=r.away if r.home == team else r.home, outcome=x, result=str(r.result), section=r.section)
                           for r, x in zip(g.itertuples(), o)][::-1])
         if not place:

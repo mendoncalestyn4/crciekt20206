@@ -275,7 +275,7 @@ def test_home_advantage_counted_again(career):
     d = page(career, tab="Home advantage")
     order = [x["section"] for x in choices(career)]
     assert d["home"]["rows"][0]["label"].startswith("All together (") and d["home"]["rows"][0]["section"] == ""
-    every = career.matches[~career.matches.neutral.astype(bool) & (career.matches.result_type != "no result")]
+    every = career.matches[~career.matches.neutral.astype(bool) & career.matches.result_type.isin(["win", "draw"])]         # (a tie is neither won nor lost)
     assert d["home"]["rows"][0]["home_text"] == f"{int((every.winner == every.home).sum())} of {len(every)}"
     rows = d["home"]["rows"][1:]
     secs = [r["section"] for r in rows]
@@ -284,7 +284,7 @@ def test_home_advantage_counted_again(career):
     assert [r["section"] for r in one] == [secs[0]] and one[0] == rows[0]       # (one picked: only that one, the same figures)
     for r in rows:
         g = career.matches[(career.matches.section == r["section"]) & ~career.matches.neutral.astype(bool)
-                           & (career.matches.result_type != "no result")]
+                           & career.matches.result_type.isin(["win", "draw"])]
         hw, aw = int((g.winner == g.home).sum()), int((g.winner == g.away).sum())
         assert r["label"] == f"{r['section']} ({len(g)})"
         assert r["home"] == pytest.approx(hw / len(g) * 100, abs=0.05) and r["away"] == pytest.approx(aw / len(g) * 100, abs=0.05)

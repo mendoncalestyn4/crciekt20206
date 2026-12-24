@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -499,3 +500,163 @@ def test_the_usual_batter_of_a_thin_place_is_its_neighbours():
     mine = pd.DataFrame(dict(section="ODIs", position=[1, 11, 10]))
     top, last, ten = BL.usual(e, mine, "runs", "o", 10).tolist()
     assert top == 50.0 and last == pytest.approx((36 + 8) / 10) and ten == pytest.approx((50 + 36 + 8) / 15)
+
+
+# --------------------------------------------------------------------------- 31 to 36 · a tie in a win percentage, and records that don't add up
+def _tables(x, at: str = ""):
+    if isinstance(x, dict):
+        if isinstance(x.get("cols"), list) and isinstance(x.get("rows"), list) and x["rows"] and isinstance(x["rows"][0], list):
+            yield at, x
+        for k, v in x.items():
+            yield from _tables(v, f"{at}/{k}")
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _tables(v, f"{at}[{i}]")
+
+
+def _shares_won(x, at: str = "", out: dict | None = None) -> dict:
+    """Every share of matches won an answer says: a table's column about winning, a figure under a name about it, a sentence with a % and a win in it."""
+    top, out = out is None, {} if out is None else out
+    if top:
+        for where, t in _tables(x):
+            for j, h in enumerate(t["cols"]):
+                if re.search(r"win ?%|won ?%|% won|% then|otherwise", str(h), re.I):
+                    out.update({f"{where} · {r[0]} · {h}": r[j] for r in t["rows"]})
+    said = lambda v: isinstance(v, str) and re.search(r"\d%", v) and re.search(r"\b(won|wins?)\b", v)      # noqa: E731
+    items = x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ()
+    for k, v in items:
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and re.search(r"(^|_)pct$|win_", str(k)) or said(v):
+            out[f"{at}/{k}"] = v
+        else:
+            _shares_won(v, f"{at}/{k}", out)
+    return out
+
+
+def _with(c, ids, how: str):
+    """The career with these matches ended this way instead."""
+    import copy
+    d, m, w = copy.copy(c), c.matches.copy(), c.matches.match_id.isin(ids)
+    d.__dict__ = {k: v for k, v in c.__dict__.items() if not k.startswith("_")}
+    m.loc[w, "result_type"], m.loc[w, "result"] = how, {"tie": "Match tied", "no result": "No result"}[how]
+    m.loc[w, ["winner", "loser", "tiebreak_winner"]] = ""
+    m.loc[w, ["margin_runs", "margin_wickets"]] = float("nan")
+    m.loc[w, "innings_win"] = False
+    d.matches = m
+    return d
+
+
+@pytest.mark.parametrize("sec", ["Indian Premier League", "ODIs"])
+def test_a_tie_is_in_no_win_percentage_on_any_page(two, sec):
+    """Four matches tied, and the same four without a result: a win percentage leaves out both (stats.win_pct), so every share of matches won on the Team page, Insights and Analytics is the same
+    either way. (Found this way on 25 December: home advantage, the chases, the recipe, the map, the toss, what happens next, the eras.)"""
+    from server import analyticspage as AN
+    from server import insightspage as IN
+    m = two.matches
+    g = m[m.section == sec]
+    team = g.home.value_counts().index[0]
+    ids = set(g[((g.home == team) | (g.away == team)) & ~g.knockout & (g.result_type == "win")].match_id.iloc[[1, 3, 4, 7]])
+    tied, none = _with(two, ids, "tie"), _with(two, ids, "no result")
+    asks = {f"team, {t}": lambda c, t=t: TPG.page(c, sec, "", team, "", t) for t in TPG.TABS}
+    asks |= {f"insights, {t}": lambda c, t=t: IN.insights_page(c, dict(tab=t, section=sec, team=team), [team]) for t in IN.TABS}
+    asks |= {f"analytics, {t}": lambda c, t=t: AN.analytics_page(c, dict(tab=t, section=sec, team=team), [team]) for t in AN.TABS}
+    # (what isn't a share of these matches: an average that takes in a tied match's runs, the totals to aim for beside the usual one, and what the ratings, which do go by a tie, said beforehand)
+    other = re.compile(r"first_innings_avg|vs_average/rows/3/|/board/res|/goals|Prediction record|favourites|rated higher|favourite|comebacks|chance")
+    seen, wrong = 0, []
+    plain = lambda v: re.sub(r", \d+ tied| \(ties left out\)", "", v) if isinstance(v, str) else v      # noqa: E731  (the ties are said beside a record, never counted in its share)
+    for name, ask in asks.items():
+        a, b = ({k: plain(v) for k, v in _shares_won(ask(c)).items()} for c in (tied, none))
+        for k in sorted(set(a) | set(b)):
+            if other.search(k) or other.search(f"{a.get(k)} {b.get(k)}"):
+                continue
+            seen += 1
+            if a.get(k) != b.get(k):
+                wrong.append((name, k, a.get(k), b.get(k)))
+    assert not wrong, wrong[:6]
+    assert seen > 100, seen
+
+
+def _cup():
+    """Four sides in a T20 league and in bilateral ODIs, with a tie settled by a super over, one that wasn't, a washout, and draws in a championship."""
+    b, n = Book(), 0
+    sides = ["A", "B", "C", "D"]
+    ends = ["home", "away", "tie", "home", "washout", "super", "away", "home", "home", "away", "away", "home"]
+    for comp, fmt, level in (("Some League", "T20", "Franchise"), ("ODIs", "ODI", "International"), ("Some Shield", "First-class", "Domestic")):
+        for k, (h, a) in enumerate((h, a) for h in sides for a in sides if h != a):
+            n += 1
+            mid, end = f"m{n:03d}", ends[k] if fmt != "First-class" else {"washout": "draw", "super": "tie", "tie": "draw"}.get(ends[k], ends[k])
+            b.match(mid, f"2026-{1 + n // 28:02d}-{1 + n % 28:02d}", h, a, section=comp, fmt=fmt, level=level, competition="ODI" if comp == "ODIs" else comp,
+                    winner=h if end == "home" else a if end == "away" else "", result={"tie": "tie", "super": "tie", "washout": "no result", "draw": "draw"}.get(end, "win"))
+            if end == "super":
+                b.m[-1]["tiebreak_winner"] = a
+            if end == "washout":
+                continue
+            top, two_ = (150, 140) if end == "home" else (140, 150) if end == "away" else (150, 150)
+            for no, (t, o, runs) in enumerate(((h, a, top), (a, h, two_)), start=1):
+                b.inns(mid, no, t, o, [(f"{t}{q}", runs // 10, 12, q < 7) for q in range(1, 11)] + [(f"{t}11", 0, 0, False)])
+                b.bowl(mid, no, o, t, [(f"{o}{q}", 24, runs // 5, 1) for q in range(7, 12)])
+    return b.career()
+
+
+def test_a_league_tables_rows_add_up():
+    """Played = won + lost + drawn + tied + no result; the wins batting first and second add up to the wins, and the games they're out of to those with a result (a super-over win was in neither,
+    and a washout counted as a chase, until 25 December)."""
+    from ccstats import tables as TB
+    from ccstats import tournament as TT
+    c, seen = _cup(), 0
+    for sec, own in c.matches.groupby("section").match_id:
+        for _, t, _rule in TB.league_tables(c, own):
+            for r in t.itertuples():
+                assert r.played == r.won + r.lost + r.drawn + r.tied + r.no_result == 6, r
+                assert (r.first_won + r.second_won, r.first_n + r.second_n) == (r.won, r.played - r.no_result), r
+                seen += 1
+        d = TT.team_ranks(c, own)
+        assert (d.played == d.won + d.lost + d.drawn + d.tied + d.no_result).all()
+        league = pd.concat([t for _, t, _r in TB.league_tables(c, own)]).set_index("team")
+        assert all((r.won, r.lost, r.tied, r.no_result) == tuple(league.loc[r.team, ["won", "lost", "tied", "no_result"]]) for r in d.itertuples()), "the same record on the page's two tabs"
+    assert seen == 12
+    assert TB.league_tables(c, c.matches.match_id[c.matches.section == "Some League"])[0][1].tied.sum() == 2 and (c.matches.tiebreak_winner != "").sum() == 2
+
+
+def test_a_list_of_records_goes_by_the_words_under_it():
+    """"Ordered by wins, then fewest defeats": two sides with a win each, one beaten twice, the other never, whatever their net run rates."""
+    from ccstats import tables as TB
+    b = Book()
+    for k, (h, a, w, x, y) in enumerate((("A", "C", "A", 300, 100), ("A", "B", "B", 200, 201), ("A", "D", "D", 200, 201), ("C", "D", "", 200, 200)), start=1):
+        b.match(f"m{k}", f"2026-01-0{k}", h, a, section="ODIs", fmt="ODI", competition="ODI", winner=w, result="win" if w else "no result")
+        for no, (t, o, r) in enumerate(((h, a, x), (a, h, y)), start=1):
+            b.inns(f"m{k}", no, t, o, [(f"{t}{q}", r // 10, 30, False) for q in range(1, 11)], extras=r % 10)
+            b.bowl(f"m{k}", no, o, t, [(f"{o}{q}", 60, r // 5, 0) for q in range(7, 12)])
+    _, t, rule = TB.league_tables(b.career(), ["m1", "m2", "m3", "m4"])[0]
+    assert "ordered by wins, then fewest defeats, then net run rate" in rule
+    assert list(t.team)[2] == "A" and t.set_index("team").nrr["A"] == max(t.nrr) and set(t.team[:2]) == {"B", "D"}      # (one win each; A has the best rate and two defeats)
+
+
+def test_an_eras_record_adds_up():
+    """Won, drawn, lost, tied and without a result come to the matches (it said won, lost and "the rest", and the rest left out the washouts: 38 of 39)."""
+    from ccstats import eras as ER
+    c = _cup()
+    for sec in ("ODIs", "Some League", "Some Shield"):
+        run = [SimpleNamespace(season="2026", rank=1, teams=4, rating=1500.0)]
+        e = ER._era(c, sec, "A", run)
+        t = c.matches[(c.matches.section == sec) & ((c.matches.home == "A") | (c.matches.away == "A"))]
+        assert e["matches"] == len(t) == e["won"] + e["lost"] + e["drawn"] + e["tied"] + e["no_result"], e
+        assert (e["drawn"], e["tied"], e["no_result"]) == tuple(int((t.result_type == x).sum()) for x in ("draw", "tie", "no result"))
+        assert e["win_pct"] == round(e["won"] / (e["won"] + e["lost"] + e["drawn"]) * 100, 1)
+
+
+# --------------------------------------------------------------------------- 37 · the stands before somebody left hurt
+def test_the_stands_before_somebody_left_hurt_have_their_names():
+    """The seventh in left hurt: a stand from then on can have had three batters in it, but those before are as any innings' (until 25 December none of the innings' stands had names)."""
+    b = Book()
+    b.match("m1", "2026-01-01", "A", "B", section="ODIs", fmt="ODI", winner="A")
+    bats = [("A1", 45, 60, True), ("A2", 10, 20, True), ("A3", 5, 10, True), ("A4", 105, 90, True), ("A5", 60, 50, True), ("A6", 8, 20, False), ("A7", 12, 20, False), ("A8", 0, 0, False)]
+    b.inns("m1", 1, "A", "B", bats)
+    b.inns("m1", 2, "B", "A", [(f"B{k}", 5, 20, True) for k in range(1, 11)] + [("B11", 0, 1, False)])
+    c = b.career()
+    c.batting.loc[c.batting.player == "A7", "how_out"] = "retired hurt"
+    c.fow = pd.DataFrame([dict(match_id="m1", innings_no=1, team="A", wicket=k, score=s) for k, s in enumerate((30, 40, 140, 190, 230), start=1)])
+    s = PS.stands(c, ["m1"])
+    s = s[s.innings_no == 1].set_index("wicket")
+    assert [bool(k) for k in s.known] == [True] * 5 + [False], s[["runs", "batter1", "batter2", "known"]]
+    both = [{s.batter1[k], s.batter2[k]} for k in range(1, 6)]
+    assert both == [{"A1", "A2"}, {"A1", "A3"}, {"A1", "A4"}, {"A4", "A5"}, {"A5", "A6"}], both

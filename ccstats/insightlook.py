@@ -48,10 +48,11 @@ def _level(z: np.ndarray, y: np.ndarray, slope: float, usual: float) -> float:
 
 def goals(career, section: str, ids) -> dict | None:
     """The totals batting first that win half, three quarters and nine tenths of the time in one competition: the curve through every
-    finished game that wasn't cut short by rain (a draw or a tie isn't a win), with one season's own level when `ids` are only some of
+    finished game that wasn't cut short by rain (a draw isn't a win; a tie is left out), with one season's own level when `ids` are only some of
     them. None with fewer than LEAST games, or when more runs don't mean more wins."""
     m = career.matches
     every = I.first_innings(career, m.match_id[m.section == section])
+    every = every[every.outcome != "tied"]
     here = every[every.match_id.isin(set(ids))]
     won = (every.outcome == "won").to_numpy(dtype=float)
     if len(every) < LEAST or not 0 < won.mean() < 1 or here.empty:
@@ -103,11 +104,12 @@ HOME_LEAST = 8
 
 
 def home_sides(career, sections: list[str]) -> tuple[pd.DataFrame, int]:
-    """(every side with HOME_LEAST matches or more both at home and away, how many sides have fewer): columns team, home and away (win %, out of the matches
-    played), gap (points better at home), sure (more than luck), and the matches won, lost and drawn or tied each way (hw, hl, hd, aw, al, ad).
+    """(every side with HOME_LEAST matches or more both at home and away, how many sides have fewer): columns team, home and away (win %, by stats.win_pct: a
+    tie is left out), gap (points better at home), sure (more than luck), and the matches won, lost and drawn each way (hw, hl, hd, aw, al, ad).
     Several competitions: the two percentages are of the same mix of them, so a side that plays its Tests away and its T20s at home isn't
     compared across formats."""
     m = _at_home(career, sections)
+    m = m[m.result_type != "tie"]
     a = pd.concat([pd.DataFrame(dict(team=m.home, section=m.section, at="h", o=np.where(m.winner == m.home, "w", np.where(m.winner == m.away, "l", "d")))),
                    pd.DataFrame(dict(team=m.away, section=m.section, at="a", o=np.where(m.winner == m.away, "w", np.where(m.winner == m.home, "l", "d"))))])
     n = (a["at"] + a.o).groupby([a.team, a.section]).value_counts().unstack(fill_value=0).reindex(columns=["hw", "hl", "hd", "aw", "al", "ad"], fill_value=0)
@@ -127,16 +129,17 @@ def home_sides(career, sections: list[str]) -> tuple[pd.DataFrame, int]:
 
 
 def home_and_away(career, sections: list[str], team: str) -> pd.DataFrame:
-    """One side's matches against each opponent at home and away: opp, and won, lost, drawn or tied each way; the ones met most first."""
+    """One side's matches against each opponent at home and away: opp, and won, lost, drawn, tied each way; the ones met most first."""
     m = _at_home(career, sections)
     m = m[(m.home == team) | (m.away == team)]
+    cols = ["hw", "hl", "hd", "ht", "aw", "al", "ad", "at"]
     if m.empty:
-        return pd.DataFrame(columns=["opp", "hw", "hl", "hd", "aw", "al", "ad"])
+        return pd.DataFrame(columns=["opp", *cols])
     at = m.home == team
     opp = np.where(at, m.away, m.home)
-    o = np.where(m.winner == team, "w", np.where(m.winner == "", "d", "l"))
+    o = np.where(m.winner == team, "w", np.where(m.winner != "", "l", np.where(m.result_type == "tie", "t", "d")))
     g = pd.Series(np.where(at, "h", "a") + o.astype(object), index=m.index).groupby(pd.Series(opp, index=m.index, name="opp")).value_counts().unstack(fill_value=0)
-    g = g.reindex(columns=["hw", "hl", "hd", "aw", "al", "ad"], fill_value=0).astype(int)
+    g = g.reindex(columns=cols, fill_value=0).astype(int)
     return g.assign(n=g.sum(axis=1)).reset_index().sort_values(["n", "opp"], ascending=[False, True]).drop(columns="n").reset_index(drop=True)
 
 
@@ -167,9 +170,9 @@ CHASES = {"multi": [100, 200, 250, 300, 350, 400], "one": [200, 230, 260, 290, 3
 
 
 def chases(career, ids) -> pd.DataFrame:
-    """Every chase by the size of the target: band, played, won, other (drawn or tied), lost, pct. Multi-day cricket: the target of the fourth
+    """Every chase by the size of the target: band, played, won, other (drawn), lost, pct (a tie is left out, as in every win percentage). Multi-day cricket: the target of the fourth
     innings; one-day and T20 cricket: the target after the first (games cut short by rain are left out: theirs was set again)."""
-    m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type != "no result")]
+    m = career.matches[career.matches.match_id.isin(set(ids)) & ~career.matches.result_type.isin(["no result", "tie"])]
     if "rain" in m:
         m = m[~m.rain.astype(bool)]
     if m.empty:

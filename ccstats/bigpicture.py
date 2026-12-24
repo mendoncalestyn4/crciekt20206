@@ -25,8 +25,9 @@ SURE_BANDS = [(50, 60), (60, 70), (70, 80), (80, 101)]
 
 # --------------------------------------------------------------------------- 12 · the first-innings lead
 def _leads(career, ids) -> pd.DataFrame:
-    """Each multi-day match with both first innings: leader, lead, and how it ended for the leader (W / D / L)."""
-    m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type != "no result")]
+    """Each multi-day match with both first innings: leader, lead, and how it ended for the leader (W / D / L; a tie is neither won nor lost, so it's left out, as in every
+    win percentage: until 25 December one was called drawn here)."""
+    m = career.matches[career.matches.match_id.isin(set(ids)) & career.matches.result_type.isin(["win", "draw"])]
     inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
     one = inn[inn.innings_no == 1].set_index("match_id")
     two = inn[inn.innings_no == 2].set_index("match_id")

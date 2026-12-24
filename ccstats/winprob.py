@@ -153,8 +153,8 @@ LEAD_BANDS = [(1, 49), (50, 99), (100, 199), (200, 299), (300, None)]
 
 
 def first_innings_lead(career, ids) -> pd.DataFrame:
-    """For each size of first-innings lead: how often the side with the lead won, drew and lost."""
-    m = career.matches[career.matches.match_id.isin(ids) & (career.matches.result_type != "no result")]
+    """For each size of first-innings lead: how often the side with the lead won, drew and lost (ties left out, so the three make 100)."""
+    m = career.matches[career.matches.match_id.isin(ids) & career.matches.result_type.isin(["win", "draw"])]
     inn = career.innings[career.innings.match_id.isin(m.match_id) & (career.innings.team_innings == 1)]
     first = inn.pivot_table(index="match_id", columns="team", values="runs", aggfunc="sum")
     rows = []
@@ -165,7 +165,7 @@ def first_innings_lead(career, ids) -> pd.DataFrame:
         if not (np.isfinite(a) and np.isfinite(b)) or a == b:
             continue
         leader, lead = (r.home, a - b) if a > b else (r.away, b - a)
-        out = "W" if r.winner == leader else "L" if r.winner else "D" if r.result_type == "draw" else "T"
+        out = "W" if r.winner == leader else "L" if r.winner else "D"
         rows.append((leader, lead, out))
     d = pd.DataFrame(rows, columns=["leader", "lead", "outcome"])
     out = []

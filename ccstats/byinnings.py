@@ -20,6 +20,7 @@ from .bygroup import got_out, rows_of
 from .keep import ids_key, on_career
 from .parser import balls_to_overs
 from .players import SHRINK
+from .stats import places_together
 
 SAVE_RATE = 3.0          # runs an over needed in the time left from which the 4th innings is batting to save
 TEST_OVERS = 450         # five days of 90 overs
@@ -123,7 +124,17 @@ def batting(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None) -
         b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
         b = b.merge(s[["match_id", "innings_no", "slot"]], on=["match_id", "innings_no"])
         pool = b.groupby(["slot", "position"]).agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
-        return b, (pool.runs / pool.outs.replace(0, np.nan)).to_dict(), (pool.runs / pool.balls.replace(0, np.nan) * 100).to_dict()
+        # (a place few have been out at in that innings goes with its neighbours, as everywhere: the usual no. 8 of a new competition's 4th innings was one innings, often the player's own, until 25 December)
+        avg, sr = {}, {}
+        for slot, p in pool.groupby(level="slot"):
+            sums = np.zeros((3, 13))
+            for (_, at), r, o, n in zip(p.index, p.runs, p.outs, p.balls):
+                sums[:, min(int(at), 12)] += (r, o, n)
+            of = places_together(sums[1])
+            for at in range(1, 13):
+                r, o, n = sums[:, of == of[at]].sum(axis=1)
+                avg[slot, at], sr[slot, at] = (r / o if o else np.nan), (r / n * 100 if n else np.nan)
+        return b, avg, sr
     b, pool_avg, pool_sr = on_career(career, ("batting_by_slot", ids_key(ids), kind), everybody)
     me = rows_of(career, b, "player", name)
     mine: dict = {}                 # {slot: their innings in it: (place in the order, runs, out, balls)}

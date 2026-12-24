@@ -543,7 +543,7 @@ def follow_on_and_declarations(career, ids, team: str = "") -> pd.DataFrame:
         c = x.outcome.value_counts()
         n = len(x)
         out.append(dict(situation=label, times=n, won=int(c.get("W", 0)), drawn=int(c.get("D", 0)),
-                        lost=int(c.get("L", 0)), win_pct=c.get("W", 0) / n * 100))
+                        lost=int(c.get("L", 0)), win_pct=win_pct(int(c.get("W", 0)), int(c.get("L", 0)), int(c.get("D", 0)))))
     return pd.DataFrame(out, columns=["situation", "times", "won", "drawn", "lost", "win_pct"])
 
 

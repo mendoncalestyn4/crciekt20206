@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from charts import check, per
 from charts_compare import book
 from charts_players import innings
+from truth import BEFORE
 
 SIZE = {"t20": 10, "one": 20, "multi": 50}
 
@@ -37,7 +38,7 @@ def enough(look, got):
     secs, tab = ticked(look, got)
     if look.path != "/api/insights" or tab != "Is this total enough?" or look.q.get("season") or len(secs) != 1 or not got.get("board"):
         return
-    f = first(look.t, secs)
+    f = [x for x in first(look.t, secs) if BEFORE or x[1] != "tied"]         # (a tie is neither won nor lost: in no share since 25 December)
     s = got["score"]
     a, b = [x for x in f if x[0] >= s], [x for x in f if x[0] < s]
     n = lambda v: f"{sum(x[1] == 'won' for x in v):,}".replace(",", "") + " of " + f"{len(v)}"      # noqa: E731
@@ -107,6 +108,8 @@ def home(look, got):
     g = home_games(look.t, secs)
     at = defaultdict(lambda: defaultdict(Counter))
     for m in g:
+        if m.how == "tie" and not BEFORE:
+            continue
         for side, k in ((m.home, "h"), (m.away, "a")):
             at[side][m.section][k + ("w" if m.winner == side else "d" if not m.winner else "l")] += 1
     s = got.get("sides_")
@@ -143,13 +146,14 @@ def home(look, got):
         opp = defaultdict(Counter)
         for m in g:
             if T in m.teams:
-                k = ("h" if m.home == T else "a") + ("w" if m.winner == T else "d" if not m.winner else "l")
+                k = ("h" if m.home == T else "a") + ("w" if m.winner == T else "l" if m.winner else "d" if m.how == "draw" or BEFORE else "t")
                 c[k] += 1
                 opp[m.other(T)][k] += 1
-        look.eq(f"{T} at home and away", (o["home"], o["away"]), ([c["hw"], c["hd"], c["hl"]], [c["aw"], c["ad"], c["al"]]))
+        four = lambda q: tuple([q[s + k] for k in ("wdl" if BEFORE else "wdlt")] for s in "ha")      # noqa: E731  (won, drawn, lost, tied)
+        look.eq(f"{T} at home and away", (o["home"], o["away"]), four(c))
         for r in o["rows"]:
             q = opp[r["opp"]]
-            look.eq(f"{T} v {r['opp']}", (r["h"], r["a"]), ([q["hw"], q["hd"], q["hl"]], [q["aw"], q["ad"], q["al"]]))
+            look.eq(f"{T} v {r['opp']}", (r["h"], r["a"]), four(q))
         look.eq("every opponent", sorted(r["opp"] for r in o["rows"]), sorted(opp))
         look.text("won at home", o["home_pct"], per(c["hw"], c["hw"] + c["hd"] + c["hl"], 100), 0, "%")
         look.text("won away", o["away_pct"], per(c["aw"], c["aw"] + c["ad"] + c["al"], 100), 0, "%")
@@ -220,7 +224,7 @@ def each_innings(look, got):
         names = [f"Under {edges[0]}"] + [f"{a}–{b - 1}" for a, b in zip(edges, edges[1:])] + [f"{edges[-1]} or more"]
         c = defaultdict(Counter)
         for m in ms:
-            if m.how == "no result" or m.rain or len(m.inns) < (4 if kind == "multi" else 2):
+            if m.how == "no result" or m.how == "tie" and not BEFORE or m.rain or len(m.inns) < (4 if kind == "multi" else 2):
                 continue
             x = m.inns[3 if kind == "multi" else 1]
             before = m.inns[:3 if kind == "multi" else 1]
@@ -236,7 +240,7 @@ def each_innings(look, got):
     if ld and ms[0].kind == "multi":
         c = defaultdict(Counter)
         for m in ms:
-            if m.how == "no result" or len(m.inns) < 2 or m.inns[0].runs == m.inns[1].runs:
+            if m.how == "no result" or m.how == "tie" and not BEFORE or len(m.inns) < 2 or m.inns[0].runs == m.inns[1].runs:
                 continue
             a, b = m.inns[0], m.inns[1]
             top = a if a.runs > b.runs else b
@@ -503,7 +507,7 @@ def rest(look, got):
             s = re.match(r"In (.+?), sides", one["lines"][0])[1]
             n = defaultdict(Counter)
             for m in t.pick(section=s):
-                if m.how == "no result" or len(m.inns) < 2 or m.inns[0].team == m.inns[1].team or m.inns[0].runs == m.inns[1].runs:
+                if m.how == "no result" or m.how == "tie" and not BEFORE or len(m.inns) < 2 or m.inns[0].team == m.inns[1].team or m.inns[0].runs == m.inns[1].runs:
                     continue
                 a, b = m.inns[:2]
                 top = a if a.runs > b.runs else b

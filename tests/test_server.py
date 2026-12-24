@@ -133,7 +133,7 @@ def test_the_style_guide_numbers_for_the_new_charts(live):
     assert d["form"]["pct"] == [100, 100] and d["form"]["trend"] is None and d["form"]["best"] is None
     assert d["scores"] == dict(avg_made=311, avg_conceded=308, played=2, won=2, lost=0, drawn=0, other=0)
     bf = d["bat_first"]
-    assert bf["first"]["played"] == 0 and bf["chase"] == dict(played=2, won=2, lost=0) and not bf["multi"]
+    assert bf["first"]["played"] == 0 and bf["chase"] == dict(played=2, won=2, lost=0, drawn=0) and not bf["multi"]
     assert bf["highest_chased"]["score"] == 319 and bf["highest_chased"]["opp"] == "New Zealand"
     assert bf["lowest_defended"] is None and bf["avg_set"] is None
     # the season, April to March: the World Cup in June 2027 is the whole 2027 season so far

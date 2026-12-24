@@ -95,13 +95,21 @@ def bowling(career, ids) -> pd.DataFrame:
 
 
 def team_ranks(career, ids) -> pd.DataFrame:
-    """Every team: its results, its batting (runs per wicket, run rate) and its bowling (runs per wicket conceded,
-    economy), each ranked; ranked overall by the average of those four ranks (then wins)."""
+    """Every team: its results (as the league table counts them: a one-day or T20 tie settled by a super over is a win for the side that won it),
+    its batting (runs per wicket, run rate) and its bowling (runs per wicket conceded, economy), each ranked; ranked overall by the average of
+    those four ranks (then wins)."""
+    from .tables import LIMITED
     t = A.team_table(career, pd.Index(ids))
-    cols = ["team", "played", "won", "lost", "drawn", "tied", "bat_avg", "run_rate", "bowl_avg", "economy",
+    cols = ["team", "played", "won", "lost", "drawn", "tied", "no_result", "bat_avg", "run_rate", "bowl_avg", "economy",
             "bat_avg_rank", "run_rate_rank", "bowl_avg_rank", "economy_rank", "rank"]
     if t.empty:
         return pd.DataFrame(columns=cols)
+    m = career.matches[career.matches.match_id.isin(set(ids))]
+    t["no_result"] = t.played - t.won - t.lost - t.drawn - t.tied
+    over = m[(m.result_type == "tie") & (m.tiebreak_winner != "") & m.format.isin(LIMITED)]
+    for h, a, w in zip(over.home, over.away, over.tiebreak_winner):
+        for side in (h, a):
+            t.loc[t.team == side, ["tied", "won" if side == w else "lost"]] += [-1, 1]
     d = t.rename(columns={"rpw_for": "bat_avg", "rr_for": "run_rate", "rpw_against": "bowl_avg", "rr_against": "economy"})
     rank = lambda s, asc: s.rank(ascending=asc, method="min", na_option="bottom").astype(int)  # noqa: E731
     d["bat_avg_rank"] = rank(d.bat_avg, False)

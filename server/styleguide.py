@@ -26,7 +26,7 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import FORMAT_WORD, as_word, counted, poss, series_winner
+from ccstats.stats import FORMAT_WORD, as_word, counted, poss, series_winner, win_pct
 from ccstats.bygroup import of_match
 
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
@@ -580,8 +580,8 @@ def calendar(career, team: str, only=None) -> dict:
                             f"{pd.Timestamp(month['year'], month['month'], 1):%B}: won {month['won']}, lost {month['lost']}"
                             if month else "", "Shows when the season went well and when it didn't.", "Best month"),
                 record_lines=lines(f"{poss(team)} results this season in {'every format' if only is None else listed(only)}, April to March.",
-                                   f"won {rec['won']} of {rec['played']}" + (f" ({rec['won'] / (rec['won'] + rec['lost']) * 100:.0f}% "
-                                   "of those with a winner)" if rec["won"] + rec["lost"] else ""),
+                                   f"won {rec['won']} of {rec['played']}" + (f" ({pc:.0f}%{' of those won, lost or drawn' if rec['other'] else ''})"
+                                                                             if (pc := win_pct(rec["won"], rec["lost"], rec["drawn"])) == pc else ""),
                                    "The season at a glance.", "Record"),
                 runs_lines=lines("Every match of the season in order, with the longest winning and losing runs marked.",
                                  (f"{longest['end'] - longest['start'] + 1} in a row, {_day(rs[longest['start']]['date'])} to "
@@ -666,7 +666,7 @@ def bat_first(career, team: str, ids) -> dict:
         raise ValueError("No matches for the team here yet.")
     res = career.matches.set_index("match_id").result
     first, chase = t[t.batted_first], t[~t.batted_first]
-    rec = lambda x: dict(played=len(x), won=int((x.outcome == "W").sum()), lost=int((x.outcome == "L").sum()))  # noqa: E731
+    rec = lambda x: dict(played=len(x), won=int((x.outcome == "W").sum()), lost=int((x.outcome == "L").sum()), drawn=int((x.outcome == "D").sum()))  # noqa: E731
     out = dict(first=rec(first), chase=rec(chase), multi=TP.is_multi(t))
     if not out["multi"]:
         def pick(x, outcome, high):

@@ -299,9 +299,9 @@ function ThenNowTile({ section, none, comps, team }: { section: string; none: st
 function EraTile({ e, section, team }: { e: Era; section: string; team: string }) {
   const list = (xs: { player: string; value: number }[], unit: string) => xs.length ? xs.map((x, i) => <span key={x.player}>{i ? ", " : ""}<T>{x.player}</T> <span className="tn dimn">{plural(x.value, unit)}</span></span>) : <span className="dimn">–</span>;
   return (
-    <Tile span={12} title={`${team}: ${e.name}`} right={`${section} · ${e.seasons.length} seasons near the top`} note={<p>An era: {e.seasons.length} seasons in a row near the top of {poss(section)} team ratings (Elo), named after its best players. The seasons with where they finished, the results, the peak rating and the key run-scorers and wicket-takers.</p>}>
+    <Tile span={12} title={`${team}: ${e.name}`} right={`${section} · ${e.seasons.length} seasons near the top · ${plural(e.matches, "match")}${e.tied ? `, ${e.tied} tied` : ""}${e.no_result ? `, ${e.no_result} with no result` : ""}`} note={<p>An era: {e.seasons.length} seasons in a row near the top of {poss(section)} team ratings (Elo), named after its best players. The seasons with where they finished, the results, the peak rating and the key run-scorers and wicket-takers.</p>}>
       <div className="kpis">
-        <div><span>Won–lost{e.other ? "–other" : ""}</span><Num v={`${e.won}–${e.lost}${e.other ? `–${e.other}` : ""}`} px={40} /></div>
+        <div><span>{e.drawn ? "Won–drawn–lost" : "Won–lost"}</span><Num v={e.drawn ? `${e.won}–${e.drawn}–${e.lost}` : `${e.won}–${e.lost}`} px={40} /></div>
         <div><span>Win %</span><Num v={e.win_pct == null ? "–" : `${Math.round(e.win_pct)}%`} px={40} /></div>
         <div><span>Peak rating ({e.peak_season})</span><Num v={String(e.peak)} px={40} /></div>
       </div>

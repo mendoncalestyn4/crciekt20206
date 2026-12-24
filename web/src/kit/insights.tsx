@@ -14,8 +14,8 @@ const inkOn = (hex: string) => {
   return lum > 0.2 ? "#111111" : "#ffffff";
 };
 
-/** Home side won, away side won, draw or tie: one stacked bar per competition (in the agreed order), each part its
- *  share of the finished matches at home grounds. */
+/** Home side won, away side won, drawn: one stacked bar per competition (in the agreed order), each part its
+ *  share of the matches at home grounds (ties and games without a result left out, as in every win percentage). */
 export function HomeBars({ rows }: { rows: HomeRow[] }) {
   const t = useTheme();
   const option = useMemo<Option>(() => {
@@ -36,7 +36,7 @@ export function HomeBars({ rows }: { rows: HomeRow[] }) {
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesName: string; name: string; value: number; data: { tip: string } }) =>
         `<b>${p.name}</b><br/>${p.seriesName}: ${p.data.tip} (${Math.round(p.value)}%)` },
       series: [part("Home side won", "home", "home_text", t.blue, true), part("Away side won", "away", "away_text", t.loss, true),
-        part("Draw or tie", "other", "other_text", t.grey, false)],
+        ...(rows.some((r) => r.other > 0) ? [part("Drawn", "other", "other_text", t.grey, false)] : [])],
     };
   }, [t, rows]);
   return <EChart option={option} height={Math.max(220, 44 * rows.length + 80)} label="Home wins against away wins" />;

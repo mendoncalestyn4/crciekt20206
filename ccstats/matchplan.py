@@ -85,7 +85,7 @@ def _settled(won: int, n: int) -> float:
 
 
 def _rec(g: pd.DataFrame, team: str, first: bool) -> dict:
-    x = g[(g.batted_first == team) == first]
+    x = g[((g.batted_first == team) == first) & (g.result_type != "tie")]           # (a tie is neither won nor lost, as in every win percentage)
     won = int((x.winner == team).sum())
     return dict(played=len(x), won=won, pct=won / len(x) * 100 if len(x) else None, settled=_settled(won, len(x)))
 
@@ -104,6 +104,7 @@ def toss(career, ids, me: str, opp: str) -> dict:
         theirs = m[((m.home == opp) | (m.away == opp))]
         theirs = theirs[venue_from(theirs, opp) == FLIP[v]]
         ground = hosted(m, me, opp, v)
+        ground = ground[ground.result_type != "tie"]
         a1, a2 = _rec(mine, me, True), _rec(mine, me, False)
         b1, b2 = _rec(theirs, opp, True), _rec(theirs, opp, False)
         bf = int((ground.winner == ground.batted_first).sum())

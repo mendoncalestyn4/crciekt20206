@@ -42,19 +42,20 @@ def margin_class(r, kind: str, left: float | None = None, quota: float | None = 
         if r.margin_wickets <= 2:
             return "scrape"
         return "comfortable"
-    return "scrape"  # won a tie on a super over
+    return "scrape"
 
 
 def dominance(career, ids) -> pd.DataFrame:
     """One row per team: wins and defeats split into thrashings, comfortable and
-    scrapes (by the format's bars), plus draws and ties."""
+    scrapes (by the format's bars), plus draws and ties (a tie settled by a super over is a tie, as in every record on the page: until 25 December it was a win here,
+    so the wins came to one more than in the table above)."""
     from .matchstory import BALLS
     m = career.matches[career.matches.match_id.isin(ids)]
     last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last().to_dict()
     rows = []
     for r in m.itertuples():
         kind = KIND.get(r.format, "t20")
-        winner = r.winner or (r.tiebreak_winner if r.result_type == "tie" else "")  # a drawn knockout is a draw
+        winner = r.winner
         quota = BALLS.get(r.format) if kind != "multi" and not bool(getattr(r, "rain", False)) else None      # (a game cut by rain had balls of its own)
         for team in (r.home, r.away):
             if winner:

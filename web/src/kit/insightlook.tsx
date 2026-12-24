@@ -3,7 +3,7 @@
 // above par (53F), three questions (53G), the four kinds of batter and bowler (54A, 54C) and the one each side leans on (55D, 55F). Every number and
 // every word comes from the server (server/insightlook.py); this only draws it.
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import type { AnswersT, ChasedT, FamiliesT, GoalsT, HomeBoardsT, HomeSidesT, LeansT, OwnHomeT, ParT, ThenT, WallT, WDL, WearT, WinsT } from "../api";
+import type { AnswersT, ChasedT, FamiliesT, GoalsT, HomeBoardsT, HomeSidesT, LeansT, OwnHomeT, ParT, ThenT, WallT, WDL, WDLT, WearT, WinsT } from "../api";
 import { cap, f0, f1, fmtOf, fx, ord, plural, rnd, sgn, wdl } from "../format";
 import { Cut, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
@@ -13,6 +13,8 @@ import { Disc } from "./teamlook";
 
 const short = (s: string) => (s.length > 12 ? fmtOf(s) : s);
 const rec = (r: WDL) => wdl(r[0], r[1], r[2]);
+/** A record with its ties said apart: they're in no percentage. */
+const recT = (r: WDLT) => rec([r[0], r[1], r[2]]) + (r[3] ? ` (${r[3]} tied)` : "");
 
 // ------------------------------------------------------------------ 49F · three totals to aim for
 export function ThreeTotals({ g }: { g: GoalsT }) {
@@ -51,12 +53,12 @@ export function HomeSides({ d }: { d: HomeSidesT }) {
 
 // ------------------------------------------------------------------ 50F · your side, home and away
 export function OwnHome({ o }: { o: OwnHomeT }) {
-  const ink = useInks(), most = Math.max(1, ...o.rows.flatMap((r) => [r.h, r.a]).map((v) => v[0] + v[1] + v[2]));
-  const Side = ({ v, left }: { v: WDL; left?: boolean }) => { const n = v[0] + v[1] + v[2], tone = v[0] > v[2] ? "good_" : v[2] > v[0] ? "bad_" : "";
-    return <span className={`hmo-s${left ? " l_" : ""}`}><span style={{ width: `${(n / most) * 100}%` }}>{([["w", v[0]], ["l", v[2]], ["d", v[1]]] as const).map(([k, x]) => (x ? <i key={k} className={k} style={{ flexGrow: x }} /> : null))}</span><b className={`nm ${tone}`}>{n ? rec(v) : "–"}</b></span>; };
+  const ink = useInks(), most = Math.max(1, ...o.rows.flatMap((r) => [r.h, r.a]).map((v) => v[0] + v[1] + v[2] + v[3]));
+  const Side = ({ v, left }: { v: WDLT; left?: boolean }) => { const n = v[0] + v[1] + v[2] + v[3], tone = v[0] > v[2] ? "good_" : v[2] > v[0] ? "bad_" : "";
+    return <span className={`hmo-s${left ? " l_" : ""}`}><span style={{ width: `${(n / most) * 100}%` }}>{([["w", v[0]], ["l", v[2]], ["d", v[1] + v[3]]] as const).map(([k, x]) => (x ? <i key={k} className={k} style={{ flexGrow: x }} /> : null))}</span><b className={`nm ${tone}`}>{n ? recT(v) : "–"}</b></span>; };
   if (!o.home || !o.away) return <div className="plain">{o.none}</div>;
   return (
-    <div data-chart className="hmo" style={ink}><div className="hmo-h"><span><b className="nm">{rec(o.home)}</b><small>{o.home_pct} won</small></span><span><b className="pn h_">At home</b><Disc team={o.team} px={42} /><b className="pn a_">Away</b></span><span><small>{o.away_pct} won</small><b className="nm">{rec(o.away)}</b></span></div>
+    <div data-chart className="hmo" style={ink}><div className="hmo-h"><span><b className="nm">{recT(o.home)}</b><small>{o.home_pct} won</small></span><span><b className="pn h_">At home</b><Disc team={o.team} px={42} /><b className="pn a_">Away</b></span><span><small>{o.away_pct} won</small><b className="nm">{recT(o.away)}</b></span></div>
       <Cut rows={o.rows} wide={[16, 13]} part={[16, 13]}>{(rows) => <>{rows.map((r) => <div key={r.opp} className="hmo-r"><Side v={r.h} left /><span className="hmo-n"><Disc team={r.opp} px={38} /><span className={`pn${r.opp.length > 14 ? " long" : ""}`}>{r.opp}</span></span><Side v={r.a} /></div>)}</>}</Cut></div>
   );
 }
@@ -117,7 +119,7 @@ export function Chased({ c }: { c: ChasedT }) {
   const ink = useInks();
   return (
     <div data-chart className="chd" style={ink}>{c.rows.map((r) => { const tone = r.pct >= 60 ? "good_" : r.pct >= 40 ? "mid_" : "bad_"; return (
-      <div key={r.band} title={`${r.band}: ${r.won} got there, ${r.other ? `${r.other} drawn or tied, ` : ""}${r.lost} fell short`}><b className={`nm ${tone}`}>{rnd(r.pct)}%</b><span>{r.lost > 0 && <i className="l" style={{ flexGrow: r.lost }} />}{r.other > 0 && <i className="d" style={{ flexGrow: r.other }} />}{r.won > 0 && <i className="w" style={{ flexGrow: r.won }} />}</span>
+      <div key={r.band} title={`${r.band}: ${r.won} got there, ${r.other ? `${r.other} drawn, ` : ""}${r.lost} fell short`}><b className={`nm ${tone}`}>{rnd(r.pct)}%</b><span>{r.lost > 0 && <i className="l" style={{ flexGrow: r.lost }} />}{r.other > 0 && <i className="d" style={{ flexGrow: r.other }} />}{r.won > 0 && <i className="w" style={{ flexGrow: r.won }} />}</span>
         <b className="pn">{r.band}</b><small>{r.won} of {r.played}{r.played < 5 ? ", few" : " won"}</small></div>); })}</div>
   );
 }

@@ -191,14 +191,14 @@ def test_whos_fading_picks_only_clear_drops_of_your_players(c):
                         dict(player="D Mine", teams="Lions / England", now=0.0, before=40.0, now_innings=6, before_innings=8, jump=-40.0, fade=cut)])
     out = IP._fading(c, [sec], "2027", bat, pd.DataFrame(), ["England"], 5)
     assert [r["player"] for r in out["rows"]] == ["D Mine", "A Mine"]            # biggest drop first; B not clear; C not yours
-    assert out["rows"][0]["team"] == "England" and out["rows"][1]["drop"] == f"{-(cut + 2):+.1f}"
+    assert out["rows"][0]["team"] == "England" and out["rows"][1]["drop"] == f"−{cut + 2:.1f}"
     none = IP._fading(c, [sec], "2027", bat, pd.DataFrame(), ["Nobody FC"], 5)
     assert "none" in none and "rows" not in none
     # several formats together: each player's own bar (their formats'), in % of a usual innings
     two = pd.DataFrame([dict(player="A Mine", teams="England", now=5.0, before=40.0, now_innings=6, before_innings=8, jump=-35.0, fade=30.0, section=sec),
                         dict(player="B Mine", teams="England", now=5.0, before=40.0, now_innings=6, before_innings=8, jump=-35.0, fade=36.0, section=sec)])
     out = IP._fading(c, [sec, "ODIs"], "2027–28", two, pd.DataFrame(), ["England"], 5)
-    assert [(r["player"], r["drop"]) for r in out["rows"]] == [("A Mine", "-35%")]
+    assert [(r["player"], r["drop"]) for r in out["rows"]] == [("A Mine", "−35%")]
 
 
 # --------------------------------------------------------------------------- selection review

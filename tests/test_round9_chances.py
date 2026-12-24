@@ -255,7 +255,7 @@ def test_no_weak_spot_is_said_when_every_stand_is_better_than_usual(two, monkeyp
     assert got["tell"] == "No soft spot: every stand is better than other sides', and the least strong is the 3rd wicket, +5%.", got["tell"]
     monkeypatch.setattr(PP.PV, "weak_spot", lambda career, ids, opp: ws.assign(vs=[25.0, 46.3, -12.0], average=[50.0, 60.0, 37.0]))
     got = _part(PP, two, "talk")
-    assert got["worst"] == 3 and got["tell"] == "Their softest stand is the 3rd wicket, -12% on every team's here.", got["tell"]
+    assert got["worst"] == 3 and got["tell"] == "Their softest stand is the 3rd wicket, −12% on every team's here.", got["tell"]
 
 
 def _part(PP, career, name: str) -> dict:

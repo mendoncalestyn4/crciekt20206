@@ -23,13 +23,13 @@ STAND_COLUMNS = ["match_id", "innings_no", "team", "opposition", "wicket", "runs
 MAX_SOLUTIONS = 1024  # every order there can be (at each of ten wickets, one of two): a stand is named only when all of them agree
 
 
-def every_order(runs: list[int], outs: list[bool], fall: list[int], total: int, most: int, tell) -> None:
+def every_order(runs: list[int], outs: list[bool], fall: list[int], total: int, most: int, tell, rest: bool = False) -> None:
     """Every order of dismissals that fits a scorecard, at most `most` of them: `tell(gone, pairs, last)` is called with each: who was out at each
     wicket (0 = the first opener), the two in for each stand that was broken, and the two together at the end (None when one was left, or nobody). The
     lists it is given are used again for the next one.
     An order fits when every batter's runs can be shared out over the stands they were in for, which they can when no run of stands holds fewer runs than those who
     came and went within it made; so one is given up as soon as the runs of those already out don't fit (24 December: four times as fast as looking once every
-    wicket was placed)."""
+    wicket was placed). `rest`: these are only the innings' first wickets, so whoever is in after them can make more and be out later."""
     n, wkts = len(runs), len(fall)
     if n < 2:
         return
@@ -65,6 +65,10 @@ def every_order(runs: list[int], outs: list[bool], fall: list[int], total: int, 
     def go(k: int, a: int, b: int, nxt: int) -> None:
         """Stand k with batters a and b in (b is -1 when nobody was left to come in); nxt is the next one in."""
         nonlocal found
+        if k == wkts and rest:
+            found += 1
+            tell(gone, pairs, None)
+            return
         if k == wkts:           # every wicket placed: whoever is in must be not out, and nobody who never came in can be out
             if outs[a] or (b >= 0 and outs[b]) or still[nxt]:
                 return
@@ -96,9 +100,9 @@ def every_order(runs: list[int], outs: list[bool], fall: list[int], total: int, 
     go(0, 0, 1, 2)
 
 
-def _solve(order: list[tuple[str, int, bool]], fall: list[int], total: int) -> list[tuple[str, str] | None]:
+def _solve(order: list[tuple[str, int, bool]], fall: list[int], total: int, rest: bool = False) -> list[tuple[str, str] | None]:
     """For each stand (one per wicket that fell, plus the unbroken one at the end if
-    two batters were still in), the two batters if every fitting order agrees."""
+    two batters were still in), the two batters if every fitting order agrees. `rest`: the first wickets of an innings that went on."""
     wkts, names = len(fall), [o[0] for o in order]
     seen: list[set] = [set() for _ in range(wkts + 1)]
 
@@ -107,7 +111,7 @@ def _solve(order: list[tuple[str, int, bool]], fall: list[int], total: int) -> l
             seen[k].add(pairs[k])
         if last:
             seen[wkts].add(last)
-    every_order([o[1] for o in order], [o[2] for o in order], fall, total, MAX_SOLUTIONS, tell)
+    every_order([o[1] for o in order], [o[2] for o in order], fall, total, MAX_SOLUTIONS, tell, rest)
     out: list = []
     for both in seen:
         said = {tuple(sorted((names[a], names[b]))) for a, b in both}
@@ -118,9 +122,9 @@ def _solve(order: list[tuple[str, int, bool]], fall: list[int], total: int) -> l
 def _solve_batch(jobs: list) -> list:
     """Innings shapes solved one after another (on a helper: cores.py)."""
     out = []
-    for order, fall, total in jobs:
+    for order, fall, *more in jobs:
         try:
-            out.append(_solve(list(order), list(fall), total))
+            out.append(_solve(list(order), list(fall), *more))
         except RecursionError:
             out.append([None] * (len(fall) + 1))
     return out
@@ -172,14 +176,16 @@ def _stands_in(career, ids=None) -> pd.DataFrame:
     for mid, no, sc in zip(fow.match_id.tolist(), fow.innings_no.tolist(), fow.score.tolist()):
         falls.setdefault((mid, no), []).append(int(sc))
     did = bat[bat.did_bat]
-    gone = did.how_out.astype(str).str.contains("retired", case=False)
-    retired = set(zip(did.match_id[gone].tolist(), did.innings_no[gone].tolist()))
     end = did[did.how_out == "not out"]
     left_in = dict.fromkeys(zip(did.match_id.tolist(), did.innings_no.tolist()), 0) | Counter(zip(end.match_id.tolist(), end.innings_no.tolist()))
     orders: dict = {}
-    for mid, no, p, x, o in zip(did.match_id.tolist(), did.innings_no.tolist(), did.player.tolist(),
-                                did.runs.tolist(), did.out.tolist()):
-        orders.setdefault((mid, no), []).append((p, int(x), bool(o)))
+    hurt: dict = {}         # (where somebody left hurt: which of those who batted was the first to)
+    for mid, no, p, x, o, how in zip(did.match_id.tolist(), did.innings_no.tolist(), did.player.tolist(),
+                                     did.runs.tolist(), did.out.tolist(), did.how_out.astype(str).tolist()):
+        them = orders.setdefault((mid, no), [])
+        if "retired" in how.lower():
+            hurt.setdefault((mid, no), len(them))
+        them.append((p, int(x), bool(o)))
     batted = set(zip(bat.match_id.tolist(), bat.innings_no.tolist()))
     # (an innings the scorecard lists that never began, an abandoned game's "0/0, 0 overs", has no stand: 23 December)
     inn = inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]
@@ -188,11 +194,15 @@ def _stands_in(career, ids=None) -> pd.DataFrame:
     shapes: dict = {}
     for mid, no, runs_ in zip(cols[0], cols[1], cols[4]):
         key = (mid, no)
-        if key in batted and key not in retired:
+        if key in batted:
             fall = falls.get(key, [])
             order = orders.get(key, [])
             if sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
-                shapes[key] = (tuple(order), tuple(fall), int(runs_))
+                at = hurt.get(key)
+                if at is None:
+                    shapes[key] = (tuple(order), tuple(fall), int(runs_))
+                elif 2 <= at <= len(fall) + 1:      # (somebody left hurt, so a later stand can have had three batters in it: the stands before they came in are as any innings', 25 December)
+                    shapes[key] = (tuple(order[:at]), tuple(fall[:at - 1]), fall[at - 2], True)
     # the same innings shape is only solved once, ever: answers are kept on disk under their own inputs (keep.py)
     solved = KEEP.memo("stands")
     known = len(solved)
@@ -213,10 +223,10 @@ def _stands_in(career, ids=None) -> pd.DataFrame:
         if sk is not None:
             if sk not in solved:
                 try:
-                    solved[sk] = _solve(list(sk[0]), list(sk[1]), sk[2])
+                    solved[sk] = _solve(list(sk[0]), list(sk[1]), *sk[2:])
                 except RecursionError:
                     solved[sk] = pairs
-            pairs = solved[sk]
+            pairs = [*solved[sk], *pairs[len(solved[sk]):]]
         bounds = [0] + fall
         for k, score in enumerate(fall):
             p = pairs[k]

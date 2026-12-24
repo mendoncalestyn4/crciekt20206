@@ -32,7 +32,7 @@ export function NextOne({ n }: { n: NextT }) {
   const ink = useInks();
   return (
     <div data-chart className="nxt" style={ink}>{n.sides.map((s) => { const most = Math.max(1, ...s.lasted), all = Math.max(1, s.tally[0] + s.tally[1] + s.tally[2]); return (
-      <div key={s.o} className={`nxt-s ${tone(s.o)}`}><b className="pn">{s.title}</b><div className="nxt-h"><b className="nm">{s.pct == null ? "–" : `${rnd(s.pct)}%`}</b><span><b>{s.says}</b><small>{s.same} of {plural(s.n, "time")}</small></span></div>
+      <div key={s.o} className={`nxt-s ${tone(s.o)}`}><b className="pn">{s.title}</b><div className="nxt-h"><b className="nm">{s.pct == null ? "–" : `${rnd(s.pct)}%`}</b><span><b>{s.says}</b><small>{s.same} of {plural(s.n, "time")}{s.tied ? `, ${s.tied} tied` : ""}</small></span></div>
         {s.matches.length > 0 ? <div className="nxt-m">{s.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`nxt-o ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={38} /></MatchLink>)}</div>
           : s.n > 0 && <div className="nxt-b">{([["w_", s.tally[0], "won"], ["d_", s.tally[1], "drawn or tied"], ["l_", s.tally[2], "lost"]] as const).map(([c, v, w]) => (v ? <i key={w} className={c} style={{ flexGrow: v }} title={`${v} ${w}`}>{v / all > 0.07 ? `${v} ${v / all > 0.2 ? w : ""}` : ""}</i> : null))}</div>}
         <small className="nxt-t">how long the runs lasted</small><div className="nxt-l">{s.lasted.map((v, i) => <span key={i}><b className="nm">{v ? `${v}×` : "–"}</b><i style={{ height: v ? Math.max(5, (v / most) * 62) : 0 }} /><small>{i === s.lasted.length - 1 ? `${i + 1} or more` : plural(i + 1, "match")}</small></span>)}</div></div>); })}</div>

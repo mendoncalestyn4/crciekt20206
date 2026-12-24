@@ -242,11 +242,11 @@ def test_is_this_total_enough_counted_again(two):
         usual = f.runs.sum() / len(f)
         first.update({r.match_id: (r.runs / usual * 100, r.outcome) for r in f.itertuples()})
     assert len(d) == len(first) and all(near(r.share, first[r.match_id][0]) for r in d.itertuples())
-    for r in TW.total_enough(d).itertuples():
-        here = [o for s, o in first.values() if r.low <= math.floor(s / 10) * 10 < r.low + 10]
+    for r in TW.total_enough(d).itertuples():                              # (a tie is neither won nor lost, so it's in no share)
+        here = [o for s, o in first.values() if o != "tied" and r.low <= math.floor(s / 10) * 10 < r.low + 10]
         assert r.matches == len(here) and r.won == here.count("won") and near(r.win_pct, here.count("won") / len(here) * 100)
     c = TW.chance_with(d, 100)
-    assert c["at_least"]["matches"] == sum(s >= 100 for s, _ in first.values()) and c["below"]["won"] == sum(o == "won" for s, o in first.values() if s < 100)
+    assert c["at_least"]["matches"] == sum(s >= 100 and o != "tied" for s, o in first.values()) and c["below"]["won"] == sum(o == "won" for s, o in first.values() if s < 100)
 
 
 def test_breakouts_go_by_the_same_competitions_before(two):

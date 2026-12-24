@@ -10,7 +10,7 @@ import numpy as np
 from ccstats import insightlook as IL
 from ccstats import together as TG
 from ccstats.competitions import section_rank
-from ccstats.stats import counted, poss, signed_num
+from ccstats.stats import counted, poss, signed_num, win_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -117,7 +117,7 @@ def home_sides(career, ticked: list[str], mine: list[str], where: str) -> dict |
         f" {own.team} win {own.home:.0f}% at home and {own.away:.0f}% away." if own is not None and own.team != a.team else "") + (
         f" Only {sure} of the {len(d)} gaps {'is' if sure == 1 else 'are'} more than luck would make." if 0 < sure < len(d) else " None of the gaps is more than luck would make of so few games." if not sure else "")
     return dict(rows=rows, tell=tell, few=few, least=IL.HOME_LEAST, **SG.lines(
-        f"Each side's wins in every 100 matches at home (gold) and away (blue) in {where}, the ones who gain most from home at the top" + ("; both of the same mix of competitions, so no format is set against another" if len(ticked) > 1 else "") + ".",
+        f"Each side's wins in every 100 matches at home (gold) and away (blue) in {where} (ties left out), the ones who gain most from home at the top" + ("; both of the same mix of competitions, so no format is set against another" if len(ticked) > 1 else "") + ".",
         f"{a.team}, {a.home:.0f}% at home against {a.away:.0f}% away; the other way round, {z.team} ({z.home:.0f}% and {z.away:.0f}%)", "Who to fear at home, and who travels well. A solid label is more than luck; a pale one could easily be nothing.", best_label="Gain most from home"))
 
 
@@ -132,22 +132,27 @@ def own_home(career, ticked: list[str], team: str, mine: list[str], where: str) 
     out = dict(teams=teams, team=team)
     if d.empty:
         return dict(out, rows=[], none="No matches at home grounds yet.")
-    tot = d[["hw", "hd", "hl", "aw", "ad", "al"]].sum()
-    pc = lambda w, n: f"{w / n * 100:.0f}%" if n else "–"   # noqa: E731
-    h, a = [int(tot[k]) for k in ("hw", "hd", "hl")], [int(tot[k]) for k in ("aw", "ad", "al")]
-    rows = [dict(opp=r.opp, h=[int(r.hw), int(r.hd), int(r.hl)], a=[int(r.aw), int(r.ad), int(r.al)]) for r in d.itertuples()]
+    of = lambda r: ([int(r[k]) for k in ("hw", "hd", "hl", "ht")], [int(r[k]) for k in ("aw", "ad", "al", "at")])      # noqa: E731  (won, drawn, lost, tied)
+    pc = lambda v: _pc(win_pct(v[0], v[2], v[1]))   # noqa: E731
+    h, a = of(d.drop(columns="opp").sum())
+    rows = [dict(opp=r["opp"], **dict(zip("ha", of(r)))) for r in d.to_dict("records")]
     def bad(at: str, side: str) -> str:
         x = sorted([r for r in rows if r[side][2] > r[side][0]], key=lambda r: (r[side][0] - r[side][2], r["opp"]))[:2]
         named = " and ".join(f"{r['opp']} ({_rec(r[side])})" for r in x)
         return f"{at}, {named or 'nobody'} {'have' if x else 'has'} the better of them"
     tell = bad("At home", "h") + "; " + bad("away", "a") + "."
-    return dict(out, home=h, away=a, home_pct=pc(h[0], sum(h)), away_pct=pc(a[0], sum(a)), rows=rows, tell=tell, **SG.lines(
+    return dict(out, home=h, away=a, home_pct=pc(h), away_pct=pc(a), rows=rows, tell=tell, **SG.lines(
         f"{poss(team)} matches in {where} against every opponent, at home on the left and away on the right: green won, grey drawn or tied, red lost.",
-        f"{pc(h[0], sum(h))} won at home ({_rec(h)}), {pc(a[0], sum(a))} away ({_rec(a)})", "Who has your number at home, and who only at theirs.", best_label="All together"))
+        f"{pc(h)} won at home ({_rec(h)}), {pc(a)} away ({_rec(a)})", "Who has your number at home, and who only at theirs.", best_label="All together"))
 
 
 def _rec(v: list[int]) -> str:
-    return f"{v[0]}–{v[1]}–{v[2]}" if v[1] else f"{v[0]}–{v[2]}"
+    """Won, drawn, lost and tied as one record: "12–5", "12–3–5", "12–5, 1 tied" (a tie is in no percentage, so it's said apart)."""
+    return (f"{v[0]}–{v[1]}–{v[2]}" if v[1] else f"{v[0]}–{v[2]}") + (f", {v[3]} tied" if v[3] else "")
+
+
+def _pc(v: float) -> str:
+    return "–" if v != v else f"{v:.0f}%"
 
 
 # --------------------------------------------------------------------------- 51A, 51C
@@ -228,7 +233,7 @@ def chased(career, ids, where: str, multi: bool) -> dict | None:
     n = sum(r["played"] for r in rows)
     won = sum(r["won"] for r in rows)
     return dict(rows=rows, drawn=any(r["other"] for r in rows), tell=tell[:1].upper() + tell[1:] + ("." if tell else ""), **SG.lines(
-        f"Every {'fourth-innings chase' if multi else 'chase'} in {where}, by the size of the target: green got there, grey {'drawn or tied' if multi else 'tied'}, red fell short" + ("" if multi else " (games cut short by rain left out)") + ".",
+        f"Every {'fourth-innings chase' if multi else 'chase'} in {where}, by the size of the target: green got there, {'grey drawn, ' if multi else ''}red fell short ({'' if multi else 'games cut short by rain and '}ties left out).",
         f"{won} of {counted(n, 'chase')} ({won / n * 100:.0f}%)", "What to set, and what to go for." if not multi else "When to declare, and whether to go for it on the last day.", best_label="Got there"))
 
 

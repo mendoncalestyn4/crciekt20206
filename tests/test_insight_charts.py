@@ -234,7 +234,8 @@ def test_a_sides_own_record_home_and_away(two):
         secs = list(m.section[(m.home == team) | (m.away == team)].unique())
         d = IL.home_and_away(two, secs, team)
         g = m[((m.home == team) | (m.away == team)) & ~m.neutral.astype(bool) & (m.result_type != "no result")]
-        assert d[["hw", "hl", "hd", "aw", "al", "ad"]].to_numpy().sum() == len(g)
+        assert d[["hw", "hl", "hd", "ht", "aw", "al", "ad", "at"]].to_numpy().sum() == len(g)
+        assert d[["ht", "at"]].to_numpy().sum() == (g.result_type == "tie").sum() and d[["hd", "ad"]].to_numpy().sum() == (g.result_type == "draw").sum()
         assert d[["hw", "aw"]].to_numpy().sum() == (g.winner == team).sum()
         for r in d.itertuples():
             x = g[(g.home == r.opp) | (g.away == r.opp)]
@@ -264,7 +265,7 @@ def test_the_chases_counted_from_the_targets(two):
         d = IL.chases(two, ids)
         got = {"won": 0, "other": 0, "lost": 0}
         inn = two.innings[two.innings.match_id.isin(set(ids))]
-        for r in m[(m.section == sec) & (m.result_type != "no result") & ~m.rain.astype(bool)].itertuples():
+        for r in m[(m.section == sec) & m.result_type.isin(["win", "draw"]) & ~m.rain.astype(bool)].itertuples():      # (a tie is neither won nor lost)
             x = inn[inn.match_id == r.match_id].sort_values("innings_no")
             last = 4 if KIND[r.format] == "multi" else 2
             if (x.innings_no == last).any():

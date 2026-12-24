@@ -32,7 +32,7 @@ def total_enough(career, ids) -> tuple[pd.DataFrame, int]:
     cols = ["band", "low", "matches", "won", "lost", "drawn", "tied", "win_pct"]
     if d.empty:
         return pd.DataFrame(columns=cols), size
-    d["low"] = (d.runs // size) * size
+    d = d[d.outcome != "tied"].assign(low=lambda x: (x.runs // size) * size)          # (a tie is neither won nor lost, as everywhere: stats.win_pct)
     g = d.groupby("low").outcome.value_counts().unstack(fill_value=0)
     for c in ("won", "lost", "drawn", "tied"):
         if c not in g:
@@ -47,6 +47,7 @@ def total_enough(career, ids) -> tuple[pd.DataFrame, int]:
 def chance_with(career, ids, score: int) -> dict:
     """How sides batting first did with `score` or more, and with less."""
     d = first_innings(career, ids)
+    d = d[d.outcome != "tied"]
     hi, lo = d[d.runs >= score], d[d.runs < score]
     f = lambda x: dict(matches=len(x), won=int((x.outcome == "won").sum()),  # noqa: E731
                        pct=float((x.outcome == "won").mean() * 100) if len(x) else np.nan)
@@ -54,8 +55,8 @@ def chance_with(career, ids, score: int) -> dict:
 
 
 def home_advantage(career) -> pd.DataFrame:
-    """Home and away wins in every section played at home grounds."""
-    m = career.matches[~career.matches.neutral & (career.matches.result_type != "no result")]
+    """Home and away wins in every section played at home grounds, out of the matches won, lost or drawn (stats.win_pct: a tie is neither)."""
+    m = career.matches[~career.matches.neutral & career.matches.result_type.isin(["win", "draw"])]
     rows = []
     for sec, g in m.groupby("section"):
         home, away = int((g.winner == g.home).sum()), int((g.winner == g.away).sum())
@@ -130,6 +131,7 @@ def par_by_strength(career, ids) -> pd.DataFrame:
     (teams ranked by win % in these matches)."""
     from .analysis import team_strength
     d = first_innings(career, ids)
+    d = d[d.outcome != "tied"].reset_index(drop=True)
     if d.empty:
         return pd.DataFrame(columns=["band", "low", "stronger_n", "stronger_pct", "weaker_n", "weaker_pct"])
     m = career.matches.set_index("match_id")

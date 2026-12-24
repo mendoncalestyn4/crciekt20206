@@ -32,7 +32,7 @@ from ccstats import worth as WO
 from ccstats import xray as XR
 from ccstats.bygroup import rows_of
 from ccstats.competitions import ordered as in_order
-from ccstats.stats import KIND, as_word, counted, ordinal, poss, signed_pct
+from ccstats.stats import KIND, as_word, counted, often, ordinal, poss, signed_pct, win_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -57,7 +57,7 @@ def mark(j: dict, real: str, luck: str = "") -> dict:
     """A mark for the page: {state, tip}: `real` / `luck` say what each means here."""
     if j["state"] == RL.EARLY:
         n = j.get("n", j.get("met", 0))
-        return dict(state=RL.EARLY, tip=(f"Too early to say: {counted(n, 'time')} so far, and at least {RL.MIN_THERE} in it and {RL.MIN_THERE} out of it are needed before luck can be told apart."
+        return dict(state=RL.EARLY, tip=(f"Too early to say: {often(n)} so far, and at least {RL.MIN_THERE} in it and {RL.MIN_THERE} out of it are needed before luck can be told apart."
                                          if n < RL.MIN_THERE else f"Too early to say: at least {RL.MIN_THERE} times out of it are needed too, to compare with."))
     if j["state"] == RL.SMALL:
         return dict(state=RL.SMALL, tip="It's real, but too small to matter" + (f": {_much(j['expect'], j['unit'])}" if j.get("unit") else "") + ".")
@@ -126,8 +126,8 @@ def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -
     like = RL.spread(career, whole) if whole is not None else None
     d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like), batter, bowler)
     e = f"{d['expected']:.1f}"
-    out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {counted(d['times'], 'time')} in {counted(d['met'], 'meeting')}, and {e} would be usual for the two of them.",
-               f"Could be luck: {counted(d['times'], 'time')} in {counted(d['met'], 'meeting')}, and {e} would be usual for a bowler and a batter like these two.")
+    out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for the two of them.",
+               f"Could be luck: {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for a bowler and a batter like these two.")
     return dict(out, met=d["met"], times=d["times"], expected=round(float(d["expected"]), 1))
 
 
@@ -240,7 +240,7 @@ def since_cup(career, team: str, section: str) -> dict | None:
     if not d:
         return None
     r = d["record"]
-    decided = r["won"] + r["lost"]
+    pc = win_pct(r["won"], r["lost"], r["drawn"])
     good = [x for x in d["rows"] if x["won"] + x["lost"] >= 2]
     best = max(good, key=lambda x: (x["won"] / (x["won"] + x["lost"]), x["won"]), default=None)
     worst = min(good, key=lambda x: (x["won"] / (x["won"] + x["lost"]), -x["lost"]), default=None)
@@ -249,7 +249,7 @@ def since_cup(career, team: str, section: str) -> dict | None:
     title = f"Since {d['label']}" if d["label"] else f"{section} so far"
     said = [f"{'Ready to go' if not open_ else 'Still to settle: ' + SG.listed(open_)}." if d["jobs"] and d["jobs"][0]["state"] != "early" else "Too few matches since to say who has which job."]
     note = (f"{d['winner']} won {d['label']}. " if d["winner"] else "") + (f"{team} haven't played since {d['waiting']}, so this counts from {d['label'] or 'the start'}. " if d["waiting"] else "")
-    return dict(title=title, label=d["label"], match=d["match"], winner=d["winner"], played=d["played"], record=r, win_pct=r["won"] / decided * 100 if decided else None,
+    return dict(title=title, label=d["label"], match=d["match"], winner=d["winner"], played=d["played"], record=r, win_pct=None if pc != pc else pc,
                 rows=[dict(x, last=_day(x["last"])) for x in d["rows"]], counted=d["counted"], ready=len(done), of=len(d["jobs"]),
                 jobs=[dict(j, word=STATE[j["state"]]) for j in d["jobs"]], verdict=" ".join(said), note=note,
                 **SG.lines(f"{poss(team)} record in {section} since {d['label'] or 'the career began'}, against each side, and who has had each job in the last {counted(d['counted'], 'match', 'matches')}.",
@@ -324,7 +324,7 @@ def stretches(career, ids, ticked: list[str], n: int | None, team: str, top: int
             continue
         x = d.head(top)
         for r in x.itertuples():
-            line = (f"{counted(r.runs, 'run')}, out {counted(r.outs, 'time')}, strike rate {r.strike_rate:.0f}" if side == "bat" else
+            line = (f"{counted(r.runs, 'run')}, out {often(r.outs)}, strike rate {r.strike_rate:.0f}" if side == "bat" else
                     f"{counted(r.wickets, 'wicket')} for {counted(r.runs, 'run')}, economy {r.economy:.2f}")
             part["rows"].append(dict(place=int(r.rank), player=r.player, team=r.team, average=round(float(r.average), 1), line=line, mine=r.team in set(mine),
                                      start=f"{r.start:%Y-%m-%d}", end=f"{r.end:%Y-%m-%d}", when=f"{_month(r.start)} – {_month(r.end)}", first_id=str(r.first_id), last_id=str(r.last_id)))
@@ -382,7 +382,7 @@ def great_race(career, section, what: str, team: str, mine: list[str]) -> dict:
     out["story"] = [dict(step=x["step"], text=(f"{x['label']}: {x['player']} leads, {counted(x['value'], what[:-1])}" if not x["passed"] else f"{x['label']}: {x['player']} passes {x['passed']}, {counted(x['value'], what[:-1])}"))
                     for x in d["leaders"]]
     out.update(SG.lines(f"The most {what} in {section}{f' for {team}' if team else ''}, added up {'season by season' if d['by'] == 'season' else 'month by month'}: press play and watch who overtakes whom.",
-                        said + (f". The lead has changed hands {counted(len(changes), 'time')}" if changes else ""),
+                        said + (f". The lead has changed hands {often(len(changes))}" if changes else ""),
                         "Shows whose era was whose, and how each one ended.", best_label="In front now"))
     return out
 

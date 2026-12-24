@@ -84,5 +84,5 @@ def greatest(career, secs: list[str], player: str, ids, n: int = 5) -> pd.DataFr
     d = rows_of(career, worth(career, secs), "player", player, ids)
     d = d[d.points > 0]
     m = career.matches.iloc[at_matches(career, d.match_id)]
-    d = d.assign(**{c: m[c].to_numpy() for c in ("date", "home", "away", "winner", "result")})
+    d = d.assign(**{c: m[c].to_numpy() for c in ("date", "home", "away", "winner", "result", "result_type")})
     return d.sort_values(["of" if len(secs) > 1 else "points", "date", "match_id"], ascending=[False, True, True], kind="stable").head(n)

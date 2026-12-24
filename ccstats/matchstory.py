@@ -165,6 +165,9 @@ def did(career, match_id: str, player: str, job: str = "") -> str:
     return runs if by_bat and bat else wkts or runs
 
 
+SMALL = 20         # a score under this is no part of a headline when the batter's other innings was more
+
+
 def pom_headline(career, match_id: str) -> str:
     """A headline about the player of the match: what they did and what it meant. '' when there's no player of the
     match."""
@@ -185,7 +188,10 @@ def pom_headline(career, match_id: str) -> str:
     elif allround:
         who = f"{p} does it all: {bat['text']} and {bowl['wickets']} for {bowl['runs']}"
     elif by_bat and twice:                                 # batted twice (a Test): both innings, never their sum
-        who = f"{poss(p)} {bat['text'].replace(' & ', ' and ')}"
+        # (a small score didn't win it: "J Smith's 129 sets up", never "129 and 5 set up", 25 December)
+        told = [x for x in bat["text"].split(" & ") if int(x.rstrip("*")) >= SMALL] or bat["text"].split(" & ")
+        twice = len(told) > 1
+        who = f"{poss(p)} {' and '.join(told)}"
     elif by_bat:
         who = f"{poss(p)} {'unbeaten ' if bat['notout'] else ''}{bat['runs']}"
     else:

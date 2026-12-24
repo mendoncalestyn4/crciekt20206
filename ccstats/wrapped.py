@@ -98,7 +98,7 @@ def career_wrapped(career, team: str, section="", ratings_for=None) -> dict:
     # the best season: the highest win % from 5 games or more (each competition and season on its own)
     best = None
     for (sec, season), g in mine.groupby(["section", "season"]):
-        decided = g[g.result_type != "no result"]
+        decided = g[g.result_type.isin(["win", "draw"])]
         if len(decided) < 5:
             continue
         w = int((decided.winner == team).sum())

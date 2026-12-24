@@ -27,7 +27,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import counted, kind_of, often, ordinal, poss, signed_num
+from ccstats.stats import counted, kind_of, often, ordinal, poss, signed_num, win_pct
 from ccstats.competitions import ordered as in_order
 
 from . import round9 as R9
@@ -231,10 +231,7 @@ def _hosted(career, me: str, opp: str, fmt_: str, hosts: list[str], name: str) -
             lines.append("Who travels well there: " + "; ".join(good) + ".")
     rec = HO.host_record(career)
     if len(rec):
-        won, games = int(rec.won.sum()), int(rec.games.sum())
-        titles = int((rec.finish == "champions").sum())
-        lines.append(f"Hosts at their own tournaments in this career: won {won} of {counted(games, 'game')}"
-                     f" ({won / games * 100:.0f}%), {titles} title{'s' if titles != 1 else ''}." if games else "")
+        lines.append(HO.said(rec))
     return dict(title=f"🏟️ {name} · hosted in {label}", lines=[x for x in lines if x])
 
 
@@ -444,8 +441,7 @@ def _their_record(career, ids, opp, where_note, part) -> None:
                  for_=f"Whether they would rather set a total or chase one, and the totals that have been enough against "
                       f"them: think about it at the toss.")
         def share(r):
-            # out of the games played (a draw or tie is a game not won), as the chart above it and the Teams page say it
-            return r["won"] / r["played"] * 100 if r["played"] else None
+            return None if (pc := win_pct(r["won"], r["lost"], r["drawn"])) != pc else pc          # (one rule for every win percentage)
         a, c = share(x["first"]), share(x["chase"])
         each = [f"batting first, {a:.0f}% won" if a is not None else "", f"{second}, {c:.0f}% won" if c is not None else ""]
         x.update(is_=f"{poss(opp)} wins and defeats batting first and {second} in {where_note}, with the totals that decided them.",
@@ -535,7 +531,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                       [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{num(x.runs_when_out)} ({num(x.balls_when_out)})"]
                        for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])
             t["luck"] = [dict(state=k["state"], tip=k["tip"]) for k in lucks]
-            t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {_n(d.dismissals.iloc[0], 'time')} v {d.player.iloc[0]}.")
+            t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {often(d.dismissals.iloc[0])} v {d.player.iloc[0]}.")
             sides.append(t)
         return sides
     part("matchups", matchups)

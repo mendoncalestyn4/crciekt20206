@@ -45,7 +45,7 @@ from . import playerlook as LOOK
 from . import styleguide as SG
 from .cache import RESTS, kept
 from ccstats.stats import signed_pct
-from ccstats.stats import num
+from ccstats.stats import num, often
 
 BAT_HELP = {"Mat": "Matches played", "Inns": "Innings batted", "NO": "Not outs", "Runs": "Runs", "HS": "Highest score (* = not out)",
             "Avg": "Runs per dismissal", "BF": "Balls faced", "SR": "Runs per 100 balls", "100": "Hundreds",
@@ -162,6 +162,8 @@ def in_words(label) -> str:
     word = say(str(label))
     if word in _teams(CAT) or any(ch.isupper() for ch in word[1:]):
         return word
+    if word.startswith("Their side "):         # ("Best when their side batted first", never "Best their side batted first")
+        return "when t" + word[1:]
     return word[:1].lower() + word[1:]
 
 
@@ -1237,10 +1239,10 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     out["nemesis"] = None if nm.empty else dict(
         rows=[dict(label=r.bowler, value=int(r.dismissals)) for r in nm.itertuples()],
         shows=(f"{nm.bowler.iloc[0]} has got them out, their one dismissal here." if outs == 1 else
-               f"{nm.bowler.iloc[0]} has got them out {count(nm.dismissals.iloc[0], 'time')}, "
+               f"{nm.bowler.iloc[0]} has got them out {often(nm.dismissals.iloc[0])}, "
                f"{nm.dismissals.iloc[0] / max(outs, 1) * 100:.0f}% of their {outs} dismissals."),
         is_="The bowlers who have got them out most here.", best_label="Their nemesis",
-        best=SG.best_line([(r.bowler, r.dismissals) for r in nm.itertuples()], fmt=lambda v: count(v, "time")),
+        best=SG.best_line([(r.bowler, r.dismissals) for r in nm.itertuples()], fmt=often),
         **_duels(career, secs, ids, [(player, r.bowler) for r in nm.itertuples()]),
         for_="The bowlers who have their number: keep them away from these bowlers, or bring these bowlers on when this batter comes in.")
     # (everybody's, once for a competition; only their own when several are ticked together, which nobody else's page has the same of)
@@ -1554,10 +1556,10 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     out["bunnies"] = None if bn.empty else dict(
         rows=[dict(label=r.player, value=int(r.dismissals)) for r in bn.itertuples()],
         shows=(f"They have got {bn.player.iloc[0]} out, their one wicket here." if tw == 1 else
-               f"They have got {bn.player.iloc[0]} out {count(bn.dismissals.iloc[0], 'time')}, "
+               f"They have got {bn.player.iloc[0]} out {often(bn.dismissals.iloc[0])}, "
                f"{bn.dismissals.iloc[0] / max(tw, 1) * 100:.0f}% of their {counted(tw, 'wicket')}."),
         is_="The batters they have got out most here.", best_label="Their bunny",
-        best=SG.best_line([(r.player, r.dismissals) for r in bn.itertuples()], fmt=lambda v: count(v, "time")),
+        best=SG.best_line([(r.player, r.dismissals) for r in bn.itertuples()], fmt=often),
         **_duels(career, secs, ids, [(r.player, player) for r in bn.itertuples()]),
         for_="The batters they have the wood on: bring them on when these batters come in.")
     out["streaks"] = rules["streaks"]
@@ -1993,7 +1995,7 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     if job == "bowl":           # (the odd ones are all about batting: not a bowler's story)
         nine, pairs, nots, share, ah = (d[:0] for d in (nine, pairs, nots, share, ah))
     if len(nine):
-        lines.append(f"😬 Out in the nineties {count(nine.times.iloc[0], 'time')}: {nine.scores.iloc[0]}.")
+        lines.append(f"😬 Out in the nineties {often(nine.times.iloc[0])}: {nine.scores.iloc[0]}.")
     if len(pairs):
         lines.append(f"🥚🥚 {count(pairs.pairs.iloc[0], 'pair')}: out for 0 in both innings.")
     if len(nots):

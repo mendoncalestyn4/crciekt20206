@@ -75,7 +75,7 @@ def _era(career, section, team, run) -> dict:
     res = ids[ids.result_type != "no result"]
     won = int((res.winner == team).sum())
     lost = int((res.loser == team).sum())
-    others = len(res) - won - lost
+    n = lambda t: int((ids.result_type == t).sum())     # noqa: E731
     bat = career.batting[career.batting.match_id.isin(ids.match_id) & (career.batting.team == team)]
     bowl = career.bowling[career.bowling.match_id.isin(ids.match_id) & (career.bowling.team == team)]
     runs = bat.groupby("player").runs.sum().sort_values(ascending=False, kind="stable")
@@ -84,8 +84,8 @@ def _era(career, section, team, run) -> dict:
     return dict(name=name(seasons[0], seasons[-1]), first=str(seasons[0]), last=str(seasons[-1]), seasons=[str(s) for s in seasons],
                 ranks=[dict(season=str(x.season), rank=int(x.rank), teams=int(x.teams), rating=round(float(x.rating)))
                        for x in run],
-                matches=int(len(ids)), won=won, lost=lost, other=others,
-                win_pct=None if (pc := win_pct(won, lost, int((res.result_type == "draw").sum()))) != pc else round(pc, 1),
+                matches=int(len(ids)), won=won, lost=lost, drawn=n("draw"), tied=n("tie"), no_result=n("no result"),      # (they add up to the matches)
+                win_pct=None if (pc := win_pct(won, lost, n("draw"))) != pc else round(pc, 1),
                 peak=round(float(best.rating)), peak_season=str(best.season),
                 runs=[dict(player=p, value=int(v)) for p, v in runs.head(3).items() if v > 0],
                 wickets=[dict(player=p, value=int(v)) for p, v in wkts.head(3).items() if v > 0])

@@ -38,9 +38,16 @@ def _kinds(c) -> dict[str, str]:
 
 
 def _place(b: pd.DataFrame) -> pd.Series:
-    """Each innings' place, those with fewer than twenty times out put together (0)."""
-    outs = b.groupby("position").out.transform("sum")
-    return b.position.where(outs >= 20, 0)
+    """Each innings' place: one where fewer than twenty have been out goes with the next, until there are twenty between them; what's left over at the end with the last that had enough."""
+    outs, groups = b.groupby("position").out.sum().to_dict(), [[]]
+    for p in range(1, 12):
+        groups[-1].append(p)
+        if sum(outs.get(q, 0) for q in groups[-1]) >= 20:
+            groups.append([])
+    if len(groups) > 1:
+        left = groups.pop()
+        groups[-1] += left
+    return b.position.map({p: g[0] for g in groups for p in g})
 
 
 def test_what_a_batter_adds_counted_innings_by_innings(two):

@@ -733,10 +733,12 @@ export type RankRaceT = { labels: string[]; by: "season" | "day"; of: number;
 export type GoalsT = { boards: { key: string; name: string; says: string; rows: { section: string; kind: string; value: number; beyond: boolean }[]; others: { section: string; value: number }[] }[]; tell: string; note: string } & Three;
 export type HomeBoardsT = { boards: { name: string; kind: string; home: number; away: number; says: string; tone: "" | "home" | "away"; rpw: string; level: number; drawn: boolean }[];
   lines: { name: string; home: number; away: number; says: string; tone: "" | "home" | "away" }[]; tell: string } & Three;
-/** won, drawn or tied, lost */
+/** won, drawn, lost */
 export type WDL = [number, number, number];
+/** won, drawn, lost, tied */
+export type WDLT = [number, number, number, number];
 export type HomeSidesT = { rows: { team: string; home: number; away: number; gap: number; says: string; tone: "" | "home" | "away"; sure: boolean; mine: boolean; hr: WDL; ar: WDL }[]; tell: string; few: number; least: number } & Three;
-export type OwnHomeT = { teams: string[]; team: string; none?: string; home?: WDL; away?: WDL; home_pct?: string; away_pct?: string; rows: { opp: string; h: WDL; a: WDL }[]; tell?: string } & Partial<Three>;
+export type OwnHomeT = { teams: string[]; team: string; none?: string; home?: WDLT; away?: WDLT; home_pct?: string; away_pct?: string; rows: { opp: string; h: WDLT; a: WDLT }[]; tell?: string } & Partial<Three>;
 export type WallT = { cards: { id: string; label: string; dec: number; points: { season: string; v: number; text: string; matches: number }[]; low: number; high: number; way: -1 | 0 | 1; says: string }[]; tell: string; span: string };
 export type ThenT = { cards: { id: string; label: string; a: string; b: string; change: string; way: -1 | 0 | 1; says: string; was: string; now: string }[]; tell: string };
 export type WearT = { rows: { no: number; value: string; change: number; n: number; total: number; out: number }[]; several: boolean; tell: string };
@@ -749,7 +751,7 @@ export type LeansT = { none?: string; cards?: { team: string; player: string; sh
 /** Insights: a side up close and a player up close (server/upclose.py), the charts picked for analysis on 23 December. */
 export type OneMatch = { id: string; opp: string; o: Outcome; section: string; date: string };
 export type ChainsT = { rows: { o: "W" | "L"; n: number; start: string; end: string; matches: OneMatch[]; by: (OneMatch & { headline: string; result: string }) | null }[]; of: number; tell: string } & Three;
-export type NextT = { sides: { o: "W" | "L"; title: string; n: number; same: number; pct: number | null; says: string; matches: OneMatch[]; tally: WDL; lasted: number[] }[]; tell: string } & Three;
+export type NextT = { sides: { o: "W" | "L"; title: string; n: number; tied: number; same: number; pct: number | null; says: string; matches: OneMatch[]; tally: WDL; lasted: number[] }[]; tell: string } & Three;
 export type HeroesT = { players: { player: string; n: number; did: string[] }[]; more: number; rest: number; heroes: number; wins: number; others: number; each: boolean; even: number; top: number; tell: string } & Three;
 export type PlacesT = { cards: { section: string; kind: string; place: number; of: number; rows: { season: string; place: number | null; of: number }[]; above: { team: string; points: number } | null; below: { team: string; points: number } | null }[]; tell: string } & Three;
 export type TwoSeasonsT = { now: string; before: string; parts: { what: string; rows: { player: string; now: number; before: number; innings: number; innings_before: number; change: number; new: boolean }[] }[]; tell: string } & Three;
@@ -943,7 +945,7 @@ export type ThenNow = { ago: number; label: string; then: string; now: string;
   stayed: { player: string; then: number; now: number }[] };
 /** Teams · Eras (stage 5): a stretch of seasons near the top of the ratings. */
 export type Era = { name: string; first: string; last: string; seasons: string[];
-  ranks: { season: string; rank: number; teams: number; rating: number }[]; matches: number; won: number; lost: number; other: number;
+  ranks: { season: string; rank: number; teams: number; rating: number }[]; matches: number; won: number; lost: number; drawn: number; tied: number; no_result: number;
   win_pct: number | null; peak: number; peak_season: string; outside: string;
   runs: { player: string; value: number }[]; wickets: { player: string; value: number }[] };
 

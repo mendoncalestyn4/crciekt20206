@@ -26,7 +26,7 @@ from ccstats import togetherwhole as TW
 from ccstats import whatfor as WF
 from ccstats import winmodel as WM
 from ccstats import winprob as WP
-from ccstats.stats import as_word, counted, kind_of, num, ordinal, poss, signed_num
+from ccstats.stats import as_word, counted, kind_of, num, ordinal, poss, signed_num, win_pct
 from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
@@ -190,8 +190,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
     # win % batting first, band by band (highest at the top)
     rows = []
     for r in bands[::-1].itertuples():
-        rest = (f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + (f", {r.tied} tied" if r.tied else "")
-                + f" · {_n(int(r.matches), 'match', 'matches')}")
+        rest = f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + f" · {_n(int(r.matches), 'match', 'matches')}"
         rows.append(dict(label=r.band, value=round(float(r.win_pct), 1), text=f"{r.win_pct:.0f}% · won {r.won} of {r.matches}",
                          note=rest))
     solid = bands[bands.matches >= 3]
@@ -276,7 +275,7 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
                          + (" A multi-day game can be drawn, which counts as not won." if multi else ""))
     bands = TW.total_enough(d)
     rows = [dict(label=r.band, value=round(float(r.win_pct), 1), text=f"{r.win_pct:.0f}% · won {r.won} of {r.matches}",
-                 note=f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + (f", {r.tied} tied" if r.tied else "") + f" · {_n(int(r.matches), 'match', 'matches')}")
+                 note=f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + f" · {_n(int(r.matches), 'match', 'matches')}")
             for r in bands[::-1].itertuples()]
     solid, par = bands[bands.matches >= 3], None
     for i in range(len(solid) - 1, -1, -1):
@@ -375,8 +374,7 @@ def _aim(career, sec, team, mine) -> dict:
     if x is not None:
         second = "batting second" if x["multi"] else "chasing"
         def share(r):
-            # out of the games played (a draw or tie is a game not won), as the chart above it and the Teams page say it
-            return r["won"] / r["played"] * 100 if r["played"] else None
+            return None if (pc := win_pct(r["won"], r["lost"], r["drawn"])) != pc else pc          # (one rule for every win percentage)
         f_, c_ = share(x["first"]), share(x["chase"])
         each = [f"batting first, {f_:.0f}% won" if f_ is not None else "", f"{second}, {c_:.0f}% won" if c_ is not None else ""]
         x.update(who=team, **SG.lines(
@@ -451,7 +449,7 @@ def _home(career, ticked: list[str], team: str, mine: list[str]) -> dict:
             + (f" (least: {lo.section}, {lo.home_pct:.0f}% against {lo.away_pct:.0f}%). All together: {rows[0]['home']:.0f}% against {rows[0]['away']:.0f}%" if several else ""))
     where = "every competition picked" if several else hi.section
     return dict(boards=IK.home(career, ticked, where), sides_=IK.home_sides(career, ticked, mine, where), own=IK.own_home(career, ticked, team, mine, where), home=dict(rows=rows, **SG.lines(
-        f"Home wins against away wins in {'every competition picked' if several else hi.section}, of the matches played at home grounds (finished matches, how many in brackets).", best,
+        f"Home wins against away wins in {'every competition picked' if several else hi.section}, of the matches played at home grounds (how many in brackets; ties and games without a result left out).", best,
         "Shows how much playing at home is worth in each competition, so you know how much to read into a home or away "
         "result. The first-named team on a scorecard is the home side; World Cups and other ICC events are left out "
         "because they're at neutral grounds.", best_label="Home sides win most")))

@@ -659,7 +659,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
                       f"{signed_num(r['diff'])} pts"] for r in rows], num={1, 2, 3, 4, 5})
         out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",
-                   note=f"Each of {poss(team)} games here with a result (draws count as not won), split by whether it "
+                   note=f"Each of {poss(team)} games here with a result (draws count as not won, ties are left out), split by whether it "
                         f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "
                         "first-innings total here; extras are counted against the usual for a side here.")
         return out
@@ -732,7 +732,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
                         f"Scrape: under {b_['close_runs']} runs, 1–2 wickets, or a chase won in the last {'over' if base_kind == 't20' else '15 balls'}. ")
                        + f"Dominance index {signed_num(r_['index'])} (thrashings won minus heavy defeats, per 100 "
                        + (f"games): {rank_} of {len(dm)} here." if venue == "all" or rank_ is None else f"{label} games).")
-                       + (f" Draws: {int(r_.drawn)}." if r_.drawn else ""))
+                       + (f" Draws: {int(r_.drawn)}." if r_.drawn else "") + (f" Ties: {int(r_.tied)}." if r_.tied else ""))
         return out
     P("dominance", dominance)
 
@@ -885,8 +885,8 @@ def season_tab(career, section, season, team, venue, race: str = "") -> dict:
                                                   played=int(r.played)) for _, r in g.sort_values("round", kind="stable").iterrows()])
                         for t, g in rc.groupby("team", sort=False)]
         mine = rc[rc.team == team].sort_values("round", kind="stable")
-        out["shows"] = (f"{team} are {int(mine.position.iloc[-1])} of {rc.team.nunique()} after {counted(mine.played.iloc[-1], 'game')}; "
-                        f"their best was {int(mine.position.min())} and their lowest {int(mine.position.max())}.")
+        out["shows"] = (f"{team} are {ordinal(int(mine.position.iloc[-1]))} of {rc.team.nunique()} after {counted(mine.played.iloc[-1], 'game')}; "
+                        f"their best was {ordinal(int(mine.position.min()))} and their lowest {ordinal(int(mine.position.max()))}.")
         final = rc.sort_values("round", kind="stable").groupby("team").tail(1)
         leaders = list(final[final.position == final.position.min()].team)
         pos = int(mine.position.iloc[-1])
@@ -1090,7 +1090,7 @@ def squad_tab(career, section, season, team, venue) -> dict:
 def results_tab(career, section, season, team, venue) -> dict:
     ids, here, tids, _, _ = where(career, section, season, team, venue)
     games_all = _games(career, ids)
-    second = "Batting second" if TP.is_multi(games_all) else "Chasing"
+    second = "Batted second" if TP.is_multi(games_all) else "Chased"
     P = _Parts()
 
     def results():
@@ -1169,7 +1169,7 @@ def eras_tab(career, section, season, team, venue) -> dict:
         m = career.matches
         g = m[(m.section == sec) & ((m.home == team) | (m.away == team)) & (m.result_type != "no result")]
         for e in found:
-            outside = g[~g.season.astype(str).isin(e["seasons"])]
+            outside = g[~g.season.astype(str).isin(e["seasons"]) & (g.result_type != "tie")]
             e["outside"] = (f"{(outside.winner == team).mean() * 100:.0f}% in their other seasons here ({counted(len(outside), 'game')})"
                             if len(outside) else "")
         top = ER.top_of(int(ranks.teams.max())) if len(ranks) else ER.TOP

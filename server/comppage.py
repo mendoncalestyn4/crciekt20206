@@ -131,11 +131,7 @@ def hosts_part(career, ids) -> dict | None:
     rows = [[f"{r.competition} {r.year}", r.host, f"{r.won}–{r.lost}", r.finish] for r in rec.itertuples()]
     line = ""
     if len(rec):
-        won, games = int(rec.won.sum()), int(rec.games.sum())
-        titles = int((rec.finish == "champions").sum())
-        done = int((~rec.finish.isin(["under way"])).sum())
-        line = (f"Hosts at their own tournaments in this career: won {won} of {counted(games, 'game')}"
-                f"{f' ({won / games * 100:.0f}%)' if games else ''}, {titles} title{'s' if titles != 1 else ''} in {done}.")
+        line = HO.said(rec)
     return dict(competition=comp, year=int(ed["year"]), hosts=now, teams=teams, others=others, max=HO.HOSTS_MAX,
                 record=table(["Tournament", "Host", "Won–lost", "How far"], rows) if rows else None, line=line)
 
@@ -193,8 +189,6 @@ def _body(career, event, season, ids) -> dict:
     def league():
         if not leagues:
             return None
-        gm = TP.games(career, ids)
-        gm = gm[~gm.knockout]
         groups = []
         for label, t, rule in leagues:
             cols = [("team", "Team"), ("played", "P"), ("won", "W"), ("lost", "L")]
@@ -207,11 +201,9 @@ def _body(career, event, season, ids) -> dict:
             if t.points.notna().any():
                 cols.append(("points", "Pts"))
             cols += [("nrr", "NRR")] if limited else [("rpw_for", "Runs/wkt"), ("rpw_against", "Conceded/wkt")]
-            t = t.assign(bat_first=[f"{int(((gm.team == x) & gm.batted_first & (gm.outcome == 'W')).sum())}/"
-                                    f"{int(((gm.team == x) & gm.batted_first).sum())}" for x in t.team],
-                         chased=[f"{int(((gm.team == x) & ~gm.batted_first & (gm.outcome == 'W')).sum())}/"
-                                 f"{int(((gm.team == x) & ~gm.batted_first).sum())}" for x in t.team])
-            cols += [("bat_first", "Won batting 1st"), ("chased", "Won chasing" if limited else "Won batting 2nd")]
+            t = t.assign(bat_first=[f"{w}/{n}" for w, n in zip(t.first_won, t.first_n)], chased=[f"{w}/{n}" for w, n in zip(t.second_won, t.second_n)])
+            second = "Won chasing" if limited else "Won batting 2nd"
+            cols += [("bat_first", "Won batting 1st"), ("chased", second)]
             if not bilateral:
                 ex = SN.table_extras(career, ids, t, label).set_index("team")
                 t = t.assign(form=t.team.map(ex.form), home_rec=t.team.map(ex.home), away_rec=t.team.map(ex.away),
@@ -241,9 +233,9 @@ def _body(career, event, season, ids) -> dict:
             g["label"] = label if (len(leagues) > 1 or label not in ("League", "Every team")) else ""
             g["teams"] = list(t.team)
             g["badges"] = [0]
-            g["note"] = (rule + (LIMITED_NOTE if limited else "") + " Won batting 1st / chasing: wins out of games played "
-                         "that way." + ("" if bilateral else " Last 5: newest on the right. RR: runs per over scored and "
-                                        "conceded. Move: places gained (▲) or lost (▼) since the match day before the latest one."))
+            g["note"] = (rule + (LIMITED_NOTE if limited else "") + f" Won batting 1st, {second}: wins out of the games with a result played "
+                         "that way." + ("" if bilateral else " Last 5: newest on the right." + (" RR: runs per over scored and conceded." if limited else "") +
+                                        " Move: places gained (▲) or lost (▼) since the match day before the latest one."))
             groups.append(g)
         note = ""
         if not bilateral and (any(len(t) < 3 for _, t, _ in leagues) or len(leagues) > 1):
@@ -279,13 +271,13 @@ def _body(career, event, season, ids) -> dict:
             return None
         pos = PL.player_of_series(career, ids).set_index("series_id")
         job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section))
-        t = table(["Started", "Series", "Score", "Result", "Drawn", "Most runs", "Most wickets", "Player of the Series"],
-                  [[f"{r.start:%d %b %Y}", r.teams, r.score, r.result, int(r.drawn), r.top_runs, r.top_wickets,
+        t = table(["Started", "Series", "Score", "Not won", "Result", "Most runs", "Most wickets", "Player of the Series"],
+                  [[f"{r.start:%d %b %Y}", r.teams, r.score, r.rest or "–", r.result, r.top_runs, r.top_wickets,
                     f"{pos.player[r.series_id]} ({WF.did(job.get(pos.player[r.series_id]), pos.runs[r.series_id], pos.wickets[r.series_id], 'many', wkts='wkt')})"
-                    if r.series_id in pos.index else "–"] for r in ser.itertuples()], num={4})
+                    if r.series_id in pos.index else "–"] for r in ser.itertuples()])
         t["badges"] = [1]
-        t["note"] = ("Player of the Series: the most impact over the series (runs, plus each wicket worth the section's "
-                     "runs per wicket).")
+        t["note"] = (f"Player of the Series: the most points over the series ({PT.rule('white' if limited else 'multi')}). No fielding is counted."
+                     + (" A match won in a super over counts in the score." if ser.super_over.any() else ""))
         each = []
         for r in ser.itertuples():
             g = m[m.match_id.isin(r.match_ids)].sort_values("date", kind="stable")
@@ -484,15 +476,20 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
         d = TN.team_ranks(career, ids)
         if d.empty:
             return None
+        # (draws, ties and washouts each have their column when there were any, so a row adds up to its P: until 25 December a game without a result was in none)
+        m = career.matches[career.matches.match_id.isin(ids)]
+        multi = kind_of(m) == "multi"
+        more = [(c, h) for c, h in (("drawn", "D"), ("tied", "T"), ("no_result", "NR")) if d[c].any() or c == "drawn" and multi]
         # (the names the team pages use: Runs/wkt, Run rate, Conceded/wkt, Econ)
-        t = table(["Rank", "Team", "P", "W", "L", "D", "T", "Runs/wkt", "Run rate", "Conceded/wkt", "Econ"],
-                  [[int(r.rank), r.team, int(r.played), int(r.won), int(r.lost), int(r.drawn), int(r.tied),
-                    f"{_f(r.bat_avg)} ({int(r.bat_avg_rank)})", f"{_f(r.run_rate, 2)} ({int(r.run_rate_rank)})",
-                    f"{_f(r.bowl_avg)} ({int(r.bowl_avg_rank)})", f"{_f(r.economy, 2)} ({int(r.economy_rank)})"]
-                   for r in d.itertuples()], num={0, 2, 3, 4, 5, 6, 7, 8, 9, 10})
+        cols = ["Rank", "Team", "P", "W", "L", *(h for _, h in more), "Runs/wkt", "Run rate", "Conceded/wkt", "Econ"]
+        t = table(cols, [[int(r.rank), r.team, int(r.played), int(r.won), int(r.lost), *(int(getattr(r, c)) for c, _ in more),
+                          f"{_f(r.bat_avg)} ({int(r.bat_avg_rank)})", f"{_f(r.run_rate, 2)} ({int(r.run_rate_rank)})",
+                          f"{_f(r.bowl_avg)} ({int(r.bowl_avg_rank)})", f"{_f(r.economy, 2)} ({int(r.economy_rank)})"]
+                         for r in d.itertuples()], num=set(range(len(cols))) - {1})
+        over = ((m.result_type == "tie") & (m.tiebreak_winner != "") & m.format.isin(T.LIMITED)).any()
         t["note"] = ("Each team's batting (runs per wicket and runs per over) and bowling (runs per wicket and runs per over "
-                     "given away), with its rank in brackets; ranked overall by the average of those four ranks. A team "
-                     "with few games can rank high on little: look at P.")
+                     "given away), with its rank in brackets; ranked overall by the average of those four ranks, then by wins. A team "
+                     "with few games can rank high on little: look at P." + (" A tie settled by a super over is a win for the side that won it, as in the league table." if over else ""))
         return t
     part("teams", teams)
 

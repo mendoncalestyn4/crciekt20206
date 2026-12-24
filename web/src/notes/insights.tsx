@@ -9,18 +9,18 @@ const LEFT_OUT = "No-results and games shortened by rain are left out (a rain-sh
 
 // ---------------------------------------------------------------- the charts picked on 23 December (server/insightlook.py)
 export const goals = (d: InsightsPage): ReactNode => chartNote(d.goals, <>A curve through every finished match: the first-innings total against whether the side batting first won. It gives the total where it wins half the time, three times in four and nine
-  times in ten. A draw or a tie isn't a win, which is why a Test needs so many more than an ODI. {LEFT_OUT}{d.season ? " For one season the curve's shape is the whole competition's, and twenty matches at its usual level are mixed in, as one season is few matches." : ""} These are for two average sides; Score to
+  times in ten. A draw isn't a win, which is why a Test needs so many more than an ODI; a tie is left out, as in every win percentage. {LEFT_OUT}{d.season ? " For one season the curve's shape is the whole competition's, and twenty matches at its usual level are mixed in, as one season is few matches." : ""} These are for two average sides; Score to
   aim for says it against each opponent.</>);
 
 export const homeBoards = (d: InsightsPage): ReactNode => chartNote(d.boards, <>Every match at a home ground: those the home side won against those the visitors won. The label is the home side's share of the matches with a winner; it's coloured only when it's further from 50 than luck
   would take it (two standard errors), so a grey one means home isn't worth anything you can see. Runs a wicket: all the runs of each side's innings over the wickets they lost. With many competitions ticked the leagues and the domestic ones are added up, each match counted once.</>);
 
-export const homeSides = (d: InsightsPage): ReactNode => chartNote(d.sides_, <>Each side's wins out of the matches it played, at home and away (a draw or a tie isn't a win). Sides with fewer than {d.sides_?.least} matches either way are left out.{(d.ticked?.length ?? 1) > 1
+export const homeSides = (d: InsightsPage): ReactNode => chartNote(d.sides_, <>Each side's wins out of the matches it won, drew or lost, at home and away (a tie is neither won nor lost, so it's left out, as in every win percentage). Sides with fewer than {d.sides_?.least} matches either way are left out.{(d.ticked?.length ?? 1) > 1
     ? " Several competitions: both percentages are of the same mix of them, so a side that plays most of its Tests away and most of its T20s at home isn't compared across formats." : ""} The label is how many points in 100 better they do at home or away. A solid label is a gap luck would seldom make
   of that many matches; a pale one luck makes often. The records are won–lost, or won–drawn–lost.</>);
 
 export const ownHome = (d: InsightsPage): ReactNode => chartNote(d.own as never, <>{poss(d.own?.team)} matches against each side, at home to the left of the names and away to the right. The longer the bar the more matches; green won, grey drawn or tied, red lost. The number's colour is
-  who has the better of it there. Every match counts once, whatever its format. Pick another team above.</>);
+  who has the better of it there; a tie is said beside the record, as it's in no percentage. Every match counts once, whatever its format. Pick another team above.</>);
 
 export const wall = (d: InsightsPage): ReactNode => d.wall && <>
   <p>{d.wall.tell}</p>
@@ -33,7 +33,7 @@ export const then = (d: InsightsPage): ReactNode => d.then && <><p>{d.then.tell}
   <p>The first two seasons against the latest two (one against one while there are fewer than four), each season counting by its matches. The change is in % (for a share, in points), and it's called a change from 5% (or 3 points): less is what seasons do by themselves.</p></>;
 
 export const chased = (d: InsightsPage): ReactNode => chartNote(d.chased, <>Every chase put in a band by its target: {d.chased?.is_.startsWith("Every fourth") ? "in multi-day cricket that's the fourth innings, and the target is what the other side's innings left to get" : "one more than the first innings"}.
-  The column is how they ended: green got there, grey drawn or tied, red fell short; the figure on top is how many of every 100 got there, green from 60, amber from 40. {LEFT_OUT}</>);
+  The column is how they ended: green got there, grey drawn, red fell short (a tie is left out, as in every win percentage); the figure on top is how many of every 100 got there, green from 60, amber from 40. {LEFT_OUT}</>);
 
 export const answers = (d: AnalyticsPage): ReactNode => d.answers && <>
   <p>{d.answers.tell}</p>

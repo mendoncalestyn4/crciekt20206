@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import analysis as A
 from . import competitions as C
-from .stats import series_winners
+from .stats import rest_said, series_winners
 
 LIMITED = {"T20", "T20I", "ODI", "List A", "The Hundred"}
 KNOCKOUT_ORDER = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
@@ -51,13 +51,15 @@ def points_rule(competition: str, fmt: str) -> tuple[str, dict]:
         return "2 points for a win, 1 for a tie or no result. Teams level on points are split by more wins, then net run rate.", \
             dict(win=2, tie=1, nr=1, draw=0)
     if competition == "County Championship":
-        return ("16 points for a win, 8 for a draw or a tie. The real table also has batting and bowling bonus points; "
+        return ("16 points for a win, 8 for a draw or a tie. Teams level on points are split by more wins, then fewer defeats. "
+                "The real table also has batting and bowling bonus points; "
                 "those depend on the score after 110 overs, which the scorecards don't show, so they aren't included."), \
             dict(win=16, tie=8, draw=8, nr=8)
     if competition == "Ranji Trophy":
         return ("6 points for a win (7 for a win by an innings or 10 wickets), 3 for a draw with the first-innings lead, "
                 "1 for a draw without it (or when the lead wasn't decided: the side batting second neither passed the "
-                "total nor finished its innings), 3 for a tie, 1 for no result."), \
+                "total nor finished its innings), 3 for a tie, 1 for no result. Teams level on points are split by more wins, "
+                "then fewer defeats."), \
             dict(win=6, bonus_win=7, tie=3, draw_lead=3, draw=1, nr=1)
     return "The scorecards don't tell us this competition's points system, so teams are ordered by wins, then fewest defeats.", {}
 
@@ -198,8 +200,9 @@ def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
     if bilateral:
         kind = "Bilateral series" if comp in ("Test", "ODI", "T20I") else "Tour games and World XI games"
         rule_text, pts = (f"{kind} have no league table, so this is each team's record in them, ordered by "
-                          "wins, then fewest defeats."), {}
+                          "wins, then fewest defeats" + (", then net run rate." if fmt in LIMITED else ".")), {}
     inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    began = dict(zip(inn.match_id[inn.innings_no == 1], inn.team[inn.innings_no == 1]))
     leads = draw_leads(career, m.match_id) if "draw_lead" in pts else {}
     out = []
     groups = [("Every team", m, set(m.home) | set(m.away))] if bilateral else _groups(m)
@@ -213,17 +216,23 @@ def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
             # a tie settled by a super over counts as a win for the side that won it
             # (no super overs in first-class cricket)
             so = (mine.result_type == "tie") & (mine.tiebreak_winner != "") if fmt in LIMITED else pd.Series(False, index=mine.index)
-            won = int((mine.winner == team).sum() + (so & (mine.tiebreak_winner == team)).sum())
+            wins = (mine.winner == team) | (so & (mine.tiebreak_winner == team))
+            won = int(wins.sum())
             lost = int(((mine.winner != team) & (mine.winner != "")).sum() + (so & (mine.tiebreak_winner != team)).sum())
             tied = int(((mine.result_type == "tie") & ~so).sum())
             nr = int((mine.result_type == "no result").sum())
             drawn = int((mine.result_type == "draw").sum())
             points = sum(side_points(r, team, pts, fmt in LIMITED, leads) for r in mine.itertuples()) if pts else np.nan
+            # (the wins by who batted first add up to the wins, and the games to those with a result: until 25 December a super-over win was in neither, and a washout counted as a chase)
+            first, done = mine.match_id.map(began) == team, mine.result_type != "no result"
             rows.append(dict(team=team, played=len(mine), won=won, lost=lost, drawn=drawn, tied=tied, no_result=nr,
-                             points=points, nrr=tt.nrr[team], rpw_for=tt.rpw_for[team], rpw_against=tt.rpw_against[team]))
+                             points=points, nrr=tt.nrr[team], rpw_for=tt.rpw_for[team], rpw_against=tt.rpw_against[team],
+                             first_won=int((first & wins).sum()), first_n=int((first & done).sum()),
+                             second_won=int((~first & wins).sum()), second_n=int((~first & done).sum())))
         t = pd.DataFrame(rows)
-        keys = (["points"] if pts else []) + ["won"] + (["nrr"] if fmt in LIMITED else []) + ["lost"]
-        t = t.sort_values(keys, ascending=[False] * (len(keys) - 1) + [True], kind="stable").reset_index(drop=True)
+        # (the words of the rule above, in its order: a list of records split level wins by the rate before the defeats until 25 December)
+        keys = (["points"] if pts else []) + (["won", "lost", "nrr"] if bilateral and fmt in LIMITED else ["won", "nrr", "lost"] if fmt in LIMITED else ["won", "lost"])
+        t = t.sort_values(keys, ascending=[k == "lost" for k in keys], kind="stable").reset_index(drop=True)
         t.index = t.index + 1
         out.append((label, t, rule_text))
     return out
@@ -249,7 +258,7 @@ def knockouts(career, ids) -> pd.DataFrame:
 
 
 def series_table(career, ids) -> pd.DataFrame:
-    """One row per bilateral series: score line, drawn matches and the leading run-scorer and wicket-taker."""
+    """One row per bilateral series: score line, the matches nobody won (`rest`: "1 drawn", "2 no result") and the leading run-scorer and wicket-taker."""
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.series_id != "")]
     rows = []
     for sid, g in m.groupby("series_id", sort=False):
@@ -267,13 +276,14 @@ def series_table(career, ids) -> pd.DataFrame:
             line = f"{lead} {max(wa, wb)}–{min(wa, wb)} {trail}"
         done = len(g) >= length
         rows.append(dict(series_id=sid, start=g.date.min(), teams=f"{a} v {b}", score=line,
-                         played=len(g), length=length, drawn=int((g.result_type == "draw").sum()),
+                         played=len(g), length=length, drawn=int((g.result_type == "draw").sum()), rest=rest_said(g),
+                         super_over=bool(((g.result_type == "tie") & (g.tiebreak_winner != "")).any()),
                          result=("Series drawn" if wa == wb else f"{a if wa > wb else b} won the series") if done else
                          ("Level" if wa == wb else f"{a if wa > wb else b} lead") + f" · {len(g)} of {length} played",
                          top_runs=f"{bat.idxmax()} ({int(bat.max()):,})" if len(bat) else "–",
                          top_wickets=f"{bowl.idxmax()} ({int(bowl.max())})" if len(bowl) and bowl.max() > 0 else "–",
                          match_ids=list(g.match_id)))
-    return pd.DataFrame(rows, columns=["series_id", "start", "teams", "score", "played", "length", "drawn", "result",
+    return pd.DataFrame(rows, columns=["series_id", "start", "teams", "score", "played", "length", "drawn", "rest", "super_over", "result",
                                        "top_runs", "top_wickets", "match_ids"]).sort_values("start", ascending=False, kind="stable")
 
 

@@ -366,7 +366,7 @@ def story(career, secs, player: str, ids, label, whole: bool) -> dict | None:
     # 30G: the five greatest matches
     if len(five):
         cards = [dict(id=str(r.match_id), value=float(r.points), times=None if pd.isna(r.of) else float(r.of), opp=r.away if r.team == r.home else r.home, section=r.section, date=SG.clean(r.date),
-                      did=MS.did(career, r.match_id, player, job), outcome="W" if r.winner == r.team else "L" if r.winner else "D", result=r.result) for r in five.itertuples()]
+                      did=MS.did(career, r.match_id, player, job), outcome="W" if r.winner == r.team else "L" if r.winner else {"draw": "D", "tie": "T"}.get(r.result_type, "NR"), result=r.result) for r in five.itertuples()]
         won = sum(c["outcome"] == "W" for c in cards)
         t = cards[0]
         n = len(cards)

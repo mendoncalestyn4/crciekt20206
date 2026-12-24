@@ -147,7 +147,7 @@ def follow_ons(career, section: str) -> dict:
     here = multi[multi.section == section]
     out = {}
     for own, g in ((True, here), (False, multi)):
-        info = g[g.result_type != "no result"].set_index("match_id")
+        info = g[g.result_type.isin(["win", "draw"])].set_index("match_id")            # (a tie is neither won nor lost)
         i = career.innings[career.innings.match_id.isin(set(info.index))].sort_values(["match_id", "innings_no"])
         got = {True: [], False: []}
         for mid, x in i.groupby("match_id"):

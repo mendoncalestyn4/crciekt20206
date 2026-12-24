@@ -5,6 +5,7 @@ opponents (29D). The sums are ccstats/upclose.py's and the player page's own (se
 
 from __future__ import annotations
 
+from collections import Counter
 from math import sqrt
 
 import numpy as np
@@ -12,7 +13,7 @@ import numpy as np
 from ccstats import upclose as UC
 from ccstats import whatfor as WF
 from ccstats.bygroup import at_matches
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import counted, ordinal, poss, win_pct
 
 from . import playerlook as PLK
 from . import styleguide as SG
@@ -99,6 +100,7 @@ def _next(rs: list[dict], team: str, where: str) -> dict | None:
         return None
     runs = {k: [b - a + 1 for a, b in UC.chains(o, 1) if o[a] == k] for k in ("W", "L")}
     won = {k: sum(o[i] == "W" for i in f[k]) for k in f}
+    clear = {k: sum(o[i] != "T" for i in f[k]) for k in f}         # (a tie is neither won nor lost, so it's in no percentage: stats.win_pct)
     sides = []
     for k, title in (("W", "After a win"), ("L", "After a defeat")):
         at = f[k]
@@ -106,12 +108,13 @@ def _next(rs: list[dict], team: str, where: str) -> dict | None:
         most = 5
         last = [sum(n == j for n in runs[k]) for j in range(1, most)] + [sum(n >= most for n in runs[k])]
         tally = {c: sum(o[i] == c for i in at) for c in ("W", "D", "T", "L")}
-        sides.append(dict(o=k, title=title, n=len(at), same=same, pct=same / len(at) * 100 if at else None, says="won the next one too" if k == "W" else "lost the next one too",
+        sides.append(dict(o=k, title=title, n=clear[k], tied=len(at) - clear[k], same=same, pct=same / clear[k] * 100 if clear[k] else None, says="won the next one too" if k == "W" else "lost the next one too",
                           matches=[_m(rs[i]) for i in sorted(at, key=lambda i: (o[i] != k, o[i] in ("W", "L"), i))] if len(at) <= BADGES else [], tally=[tally["W"], tally["D"] + tally["T"], tally["L"]], lasted=last))
-    a, b = len(f["W"]), len(f["L"])
+    a, b = clear["W"], clear["L"]
     p = lambda k, n: won[k] / n * 100 if n else np.nan   # noqa: E731
-    whole = sum(x == "W" for x in o) / len(o) * 100
-    tell = f"They've won {whole:.0f}% of all {counted(len(o), 'match')}."
+    k = Counter(o)
+    whole = win_pct(k["W"], k["L"], k["D"])
+    tell = f"They've won {whole:.0f}% of their {counted(len(o) - k['T'], 'match')}{' (ties left out)' if k['T'] else ''}." if whole == whole else ""
     if a and b:
         q = (won["W"] + won["L"]) / (a + b)
         gap, se = p("W", a) - p("L", b), 100 * sqrt(q * (1 - q) * (1 / a + 1 / b))

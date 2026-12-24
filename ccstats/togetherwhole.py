@@ -39,7 +39,7 @@ def totals(career, ids) -> pd.DataFrame:
 
 def total_enough(d: pd.DataFrame) -> pd.DataFrame:
     """Win % batting first by band of the usual total: the columns of insights.total_enough. `d`: `totals`."""
-    d = d.assign(low=(d.share // BAND * BAND).astype(int))
+    d = d[d.outcome != "tied"].assign(low=lambda x: (x.share // BAND * BAND).astype(int))
     g = d.groupby("low").outcome.value_counts().unstack(fill_value=0).reindex(columns=["won", "lost", "drawn", "tied"], fill_value=0)
     g["matches"] = g.sum(axis=1)
     g["win_pct"] = g.won / g.matches * 100
@@ -50,6 +50,7 @@ def total_enough(d: pd.DataFrame) -> pd.DataFrame:
 
 def chance_with(d: pd.DataFrame, share: float) -> dict:
     """How sides batting first did with this share of the usual total or more, and with less (insights.chance_with)."""
+    d = d[d.outcome != "tied"]
     f = lambda x: dict(matches=len(x), won=int((x.outcome == "won").sum()), pct=float((x.outcome == "won").mean() * 100) if len(x) else np.nan)   # noqa: E731
     return {"at_least": f(d[d.share >= share]), "below": f(d[d.share < share])}
 
@@ -72,7 +73,7 @@ def par_by_strength(career, ids, d: pd.DataFrame) -> pd.DataFrame:
     """insights.par_by_strength by share of the usual total (bands twice as wide): the side bowling first in the stronger or the
     weaker half of its own competition."""
     from .analysis import team_strength
-    m = career.matches.set_index("match_id")
+    m, d = career.matches.set_index("match_id"), d[d.outcome != "tied"]
     d = d.assign(opponent=[m.away[a] if m.home[a] == t else m.home[a] for a, t in zip(d.match_id, d.team)])
     each = []
     for sec, own in TG.apart(career, ids):

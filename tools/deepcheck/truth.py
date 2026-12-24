@@ -185,6 +185,8 @@ def read(home, name: str = "", career=None) -> Truth:
             m.inns.append(n)
         if m.inns:
             m.inns[-1].last = True
+        for n in m.inns:            # (no card says it: over several days, an innings that ended with wickets in hand and another after it)
+            n.declared = m.kind == "multi" and not n.all_out and not n.last
         out.append(m)
     return Truth(out, c)
 
@@ -230,6 +232,72 @@ def award(m: Match) -> tuple[str, str] | None:
         return fit[0] if fit else None
     did = worth(m)
     return max(fit, key=lambda k: (round(did.get(k, 0.0), 6), k[0] == m.winner, -len(k[1])))
+
+
+_PAIRS: dict = {}
+
+
+def together(x) -> list:
+    """Who batted in each stand of an innings, (one, the other) by name, or None where the card leaves more than one answer. No card says who was out at each wicket: every order in which they can
+    have gone is written down, and kept when everybody's runs can have been made while they were in (each stand's runs given to the two in it, the one who goes first served first). When somebody
+    left hurt, a stand from their coming in on can have had three in it: only those before are looked at (those in then can make more, and go later)."""
+    bats = [b for b in x.bat if b.batted]
+    falls = [s for _, s in x.falls]
+    n = whole = len(falls)
+    if len(bats) < 2 or sum(b.out for b in bats) != n or falls != sorted(falls):
+        return [None] * (n + 1)
+    hurt = next((k for k, b in enumerate(bats) if b.how.lower().startswith(("retired", "rtrd", "retd", "ret'd")) and not (x.match.right and b.out)), None)      # (one the falls count as out was out)
+    if hurt is not None:
+        if BEFORE or hurt < 2:
+            return [None] * (n + 1)
+        n = min(n, hurt - 1)
+        bats, falls = bats[:hurt], falls[:n]
+    runs, out = tuple(b.runs for b in bats), tuple(bool(b.out) for b in bats)
+    made = tuple(b - a for a, b in zip([0, *falls], [*falls, x.runs]))[:n + (hurt is None)]
+    key = (runs, out, made)
+    if key not in _PAIRS:
+        seen = [set() for _ in range(n + 1)]
+
+        def fits(leave: list) -> bool:
+            """`leave`: who went at each wicket. Everybody's runs handed out stand by stand."""
+            when = {b: k for k, b in enumerate(leave)}
+            need, two, nxt = list(runs), [0, 1], 2
+            for k in range(len(made)):
+                pot = made[k]
+                for b in sorted(two, key=lambda q: when.get(q, 99)):
+                    got = min(pot, need[b])
+                    need[b] -= got
+                    pot -= got
+                if k < n:
+                    if need[leave[k]]:
+                        return False
+                    two.remove(leave[k])
+                    if nxt < len(runs):
+                        two.append(nxt)
+                        nxt += 1
+            return hurt is not None or not any(need[b] for b in two)
+
+        def go(k: int, two: tuple, nxt: int, leave: list, pairs: list) -> None:
+            if k == n:
+                if (hurt is not None or not any(out[b] for b in two)) and nxt >= len(runs) and fits(leave):
+                    for i, p in enumerate([*pairs, tuple(sorted(two)) if len(two) == 2 and hurt is None else None]):
+                        seen[i].add(p)
+                return
+            if len(two) < 2:
+                return
+            for b in two:
+                if out[b] and runs[b] <= sum(made[enter[b]:k + 1]):
+                    rest = tuple(q for q in two if q != b)
+                    if nxt < len(runs):
+                        enter[nxt] = k + 1
+                        go(k + 1, (*rest, nxt), nxt + 1, [*leave, b], [*pairs, tuple(sorted(two))])
+                    else:
+                        go(k + 1, rest, nxt, [*leave, b], [*pairs, tuple(sorted(two))])
+        enter = {0: 0, 1: 0}
+        go(0, (0, 1), 2, [], [])
+        _PAIRS[key] = [next(iter(s)) if len(s) == 1 else None for s in seen]
+    got = [None if p is None else (bats[p[0]].player, bats[p[1]].player) for p in _PAIRS[key]]
+    return got + [None] * (whole + 1 - len(got))
 
 
 def mode(xs):

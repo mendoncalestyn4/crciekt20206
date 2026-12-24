@@ -16,7 +16,7 @@ from ccstats import preview as PV
 from ccstats import realluck as RL
 from ccstats import whatfor as WF
 from ccstats import worth as WO
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import counted, often, ordinal, poss
 
 from . import round9 as R9
 from . import styleguide as SG
@@ -424,7 +424,7 @@ def weak_spots(career, ids, me: str) -> list[str]:
                          + (f"economy {v:.2f} against {v0:.2f}." if key == "economy" else f"average {v:.1f} against {v0:.1f}."))
     ct = MP.collapses_and_tail(career, ids, me)
     if ct["innings"] and ct["collapses"]:
-        lines.append(f"You have collapsed (4 or more wickets for 30 or fewer) {_n(ct['collapses'], 'time')} in "
+        lines.append(f"You have collapsed (4 or more wickets for 30 or fewer) {often(ct['collapses'])} in "
                      f"{_n(ct['innings'], 'innings', 'innings')}.")
     if ct["tail"] is not None and ct["tail_all"] and ct["tail"] < ct["tail_all"]:
         lines.append(f"Your tail adds {ct['tail']:.0f} after the 7th wicket, against {ct['tail_all']:.0f} for every side.")

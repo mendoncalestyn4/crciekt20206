@@ -28,7 +28,7 @@ def ingredients(career, ids, team: str) -> pd.DataFrame:
     from .stats import bars_for, kind_of
     m = career.matches[career.matches.match_id.isin(set(ids))]
     kind = kind_of(m)
-    mine = m[((m.home == team) | (m.away == team)) & m.result_type.isin(["win", "draw", "tie"])]
+    mine = m[((m.home == team) | (m.away == team)) & m.result_type.isin(["win", "draw"])]          # (a tie is neither won nor lost, as in every win percentage)
     if mine.empty:
         return pd.DataFrame()
     inn = career.innings[career.innings.match_id.isin(set(m.match_id))]

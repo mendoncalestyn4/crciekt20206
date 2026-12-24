@@ -50,12 +50,12 @@ def test_chance_with_splits_every_match(career):
 def test_home_advantage(career):
     h = I.home_advantage(career).set_index("section")
     assert "ODI World Cup" not in h.index  # a competition, not a section
-    # (no-results left out, as the table leaves them out: the owner's save has 8 home ODIs rained off; the test
+    # (no-results and ties left out, as the table leaves them out: the owner's save has 8 home ODIs rained off; the test
     # cards none)
-    odis = career.matches[(career.matches.section == "ODIs") & ~career.matches.neutral
-                          & (career.matches.result_type != "no result")]
+    played = career.matches.result_type.isin(["win", "draw"])
+    odis = career.matches[(career.matches.section == "ODIs") & ~career.matches.neutral & played]
     assert h.matches["ODIs"] == len(odis) and not (odis.competition == "ODI World Cup").any()  # World Cup: neutral
-    m = career.matches[~career.matches.neutral & (career.matches.result_type != "no result")]
+    m = career.matches[~career.matches.neutral & played]
     assert h.matches.sum() == len(m)
     assert h.home_wins.sum() + h.away_wins.sum() == (m.winner != "").sum()
     assert np.allclose(h.home_pct + h.away_pct + h.other / h.matches * 100, 100)

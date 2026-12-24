@@ -91,16 +91,17 @@ def next_(look, got):
         k = x["o"]
         after = [i for i in range(1, len(o)) if o[i - 1] == k]
         same = sum(o[i] == k for i in after)
-        look.eq(f"after {k}", (x["n"], x["same"]), (len(after), same))
-        look.eq(f"after {k} %", x["pct"], per(same, len(after), 100), by=0.0051)
+        clear = sum(BEFORE or o[i] != "T" for i in after)           # (a tie is neither won nor lost)
+        look.eq(f"after {k}", (x["n"], x["same"]), (clear, same))
+        look.eq(f"after {k} %", x["pct"], per(same, clear, 100), by=0.0051)
         c = Counter(o[i] for i in after)
         look.eq(f"after {k} by result", x["tally"], [c["W"], c["D"] + c["T"], c["L"]])
         last = Counter(min(b - a, 5) for q, a, b in runs_of(o, 1) if q == k)
         look.eq(f"how long the runs of {k} lasted", x["lasted"], [last[j] for j in range(1, 6)])
         look.eq(f"after {k}, each match", sorted(m["id"] for m in x["matches"]), sorted(ms[i].id for i in after) if len(after) <= 30 else [])
-        won[k], times[k] = c["W"], len(after)
+        won[k], times[k] = c["W"], clear
     a, b = times["W"], times["L"]
-    look.eq("won overall", n["tell"].split(". ")[0].startswith(f"They've won {o.count('W') / len(o) * 100:.0f}% of all") if not (a and b) else True, True)
+    look.eq("won overall", n["tell"].split(". ")[0].startswith(f"They've won {o.count('W') / max(len(o) - (0 if BEFORE else o.count('T')), 1) * 100:.0f}% of {'all' if BEFORE else 'their'}") if not (a and b) else True, True)
     if a and b:
         p, q = won["W"] / a * 100, won["L"] / b * 100
         look.eq("after a win, after a defeat", n["tell"].startswith(f"After a win they win {p:.0f}% of the time, after a defeat {q:.0f}%."), True)
