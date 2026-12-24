@@ -12,7 +12,7 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from .bygroup import Grouped, beside_match, got_out, of_matches, of_player
+from .bygroup import Grouped, beside_match, got_out, of_matches, of_player, rows_of
 
 _UNDECIDED = {"draw": "drawn", "tie": "tied"}
 MATCH_COLS = ["match_id", "date", "season", "section", "format", "home", "away", "winner", "result_type", "neutral",
@@ -395,7 +395,7 @@ def _collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.D
 def batting_depth(career, ids, team: str) -> pd.DataFrame:
     """Share of the team's bat runs from the top order (1-3), middle (4-7) and tail (8-11); no share at all (not 0%)
     for a team without a run here, so it never pulls down an average of teams."""
-    b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team) & career.batting.did_bat]
+    b = rows_of(career, career.batting, "team", team, ids, "did_bat")
     group = pd.cut(b.position, [0, 3, 7, 11], labels=["Top order (1-3)", "Middle order (4-7)", "Tail (8-11)"])
     t = b.groupby(group, observed=False).runs.sum()
     return pd.DataFrame({"group": t.index.astype(str), "runs": t.values,

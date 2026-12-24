@@ -16,7 +16,7 @@ import functools
 import numpy as np
 import pandas as pd
 
-from .bygroup import ANY, of_match, of_player
+from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import realluck as RL
 from .stats import KIND, counted, often, series_winners
 
@@ -222,8 +222,7 @@ def current_side(career, ids, team: str) -> pd.DataFrame:
             take |= set(m[series_key(m) == order[1]].match_id)
     else:
         take = set(m.match_id.tail(5))
-    b = career.batting[career.batting.match_id.isin(take) & (career.batting.team == team)]
-    w = career.bowling[career.bowling.match_id.isin(take) & (career.bowling.team == team) & (career.bowling.balls > 0)]
+    b, w = rows_of(career, career.batting, "team", team, tuple(take)), rows_of(career, career.bowling, "team", team, tuple(take), "balls")
     d = b.groupby("player").agg(games=("match_id", "nunique"), pos=("position", "median"))
     d["bowled"] = w.groupby("player").match_id.nunique().reindex(d.index).fillna(0).astype(int)
     d = d.reset_index().sort_values(["pos", "games", "player"], ascending=[True, False, True]).reset_index(drop=True)
@@ -236,6 +235,20 @@ BAT_COLS = ["player", "innings", "runs", "outs", "balls", "average", "sr", "usua
             "last_avg", "how", "how_pct"]
 BOWL_COLS = ["player", "spells", "wickets", "runs", "balls", "average", "economy", "strike_rate", "rating", "new_ball", "wpi",
              "last", "last_wpi"]
+
+
+@_remembered
+def _usual_bat_in(career, ids) -> pd.DataFrame:
+    """`_usual_bat` of every innings in these matches: once for all the sides and players asked about there."""
+    return _usual_bat(career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat])
+
+
+@_remembered
+def _usual_bowl_in(career, ids) -> tuple[float, float, float]:
+    """Everyone's average, economy and strike rate with the ball in these matches."""
+    w = career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.balls > 0)]
+    R, W, B = w.runs.sum(), max(w.wickets.sum(), 1), max(w.balls.sum(), 1)
+    return R / W, R / B * 6, B / W
 
 
 def _usual_bat(b: pd.DataFrame) -> pd.DataFrame:
@@ -252,12 +265,11 @@ def batters(career, ids, team: str, players: list[str] | None = None) -> pd.Data
     usual added): `rating` 1.0 is the usual; in multi-day cricket it's on average alone, otherwise average × strike
     rate (as the site's best XI). With their last 5 scores, how they usually get out, and their usual position."""
     kind = kind_of(career, ids)
-    b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
-    pool = _usual_bat(b)
-    me = b[b.team == team]
+    pool = _usual_bat_in(career, ids)
+    me = rows_of(career, career.batting, "team", team, tuple(ids), "did_bat")
     if players is not None:
         me = me[me.player.isin(players)]
-    dates = career.matches.set_index("match_id").date
+    dates = of_matches(career, "date")
     rows = []
     for p, g in me.groupby("player"):
         g = g.assign(d=g.match_id.map(dates)).sort_values(["d", "innings_no"])
@@ -292,14 +304,12 @@ def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.Data
     average × economy, multi-day on average × strike rate. With how often they took the new ball (first two on) and
     their last 5 spells."""
     kind = kind_of(career, ids)
-    w = career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.balls > 0)]
-    w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
-    R, W, B = w.runs.sum(), max(w.wickets.sum(), 1), max(w.balls.sum(), 1)
-    u_avg, u_econ, u_sr = R / W, R / B * 6, B / W
-    me = w[w.team == team]
+    u_avg, u_econ, u_sr = _usual_bowl_in(career, ids)
+    me = rows_of(career, career.bowling, "team", team, tuple(ids), "balls")
+    me = me.assign(order=me.groupby(["match_id", "innings_no"]).cumcount() + 1)            # (one side bowls an innings: who came on when is told from its own rows)
     if players is not None:
         me = me[me.player.isin(players)]
-    dates = career.matches.set_index("match_id").date
+    dates = of_matches(career, "date")
     rows = []
     k = SETTLE_INNS * 30    # balls of the usual added
     for p, g in me.groupby("player"):

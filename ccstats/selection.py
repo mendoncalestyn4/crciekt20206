@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from .bygroup import rows_of
 from .stats import KIND
 
 GOOD_RUNS = {"multi": 50, "one": 50, "t20": 40}
@@ -22,11 +23,12 @@ RUN = 5
 
 def _xis(career, ids, team: str) -> list[tuple[str, pd.Timestamp, set]]:
     """The team's XI in each of these matches, in the order played: (match_id, date, players)."""
-    m = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))]
-    m = m.sort_values(["date", "match_id"])
-    bat = career.batting[career.batting.match_id.isin(m.match_id) & (career.batting.team == team)]
-    by = bat.groupby("match_id").player.apply(set)
-    return [(mid, d, by.get(mid, set())) for mid, d in zip(m.match_id, m.date) if mid in by.index]
+    ids = ids if isinstance(ids, (pd.Series, tuple, frozenset)) else tuple(ids)
+    m = pd.concat([rows_of(career, career.matches, side, team, ids) for side in ("home", "away")]).sort_values(["date", "match_id"])
+    bat, by = rows_of(career, career.batting, "team", team, ids), {}
+    for mid, p in zip(bat.match_id.tolist(), bat.player.tolist()):
+        by.setdefault(mid, set()).add(p)
+    return [(mid, d, by[mid]) for mid, d in zip(m.match_id, m.date) if mid in by]
 
 
 def changes(career, ids, team: str) -> float | None:
@@ -45,8 +47,8 @@ def review(career, team: str, section: str) -> dict:
     if len(xis) < 2:
         return out
     order = {mid: i for i, (mid, _, _) in enumerate(xis)}
-    bat = career.batting[career.batting.match_id.isin(order) & (career.batting.team == team)]
-    bowl = career.bowling[career.bowling.match_id.isin(order) & (career.bowling.team == team)]
+    bat, bowl = (rows_of(career, t, "team", team, m.match_id) for t in (career.batting, career.bowling))
+    bat, bowl = bat[bat.match_id.isin(order)], bowl[bowl.match_id.isin(order)]
     runs = bat.groupby(["match_id", "player"]).runs.max()          # their best innings in the match
     wkts = bowl.groupby(["match_id", "player"]).wickets.sum()
     # dropped straight after a good score

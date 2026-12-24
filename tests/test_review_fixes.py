@@ -167,25 +167,17 @@ def test_hundred_on_debut_is_only_in_the_debut_game(career):
         assert first == x.match_id, x.player
 
 
-def test_record_steps_only_when_the_number_is_beaten(career, monkeypatch):
-    real = RC.records
-
-    def fake(c, ids, top=10):
-        out = real(c, ids, top=top)
-        hs = out["Highest individual scores"].head(2).copy()
-        if len(hs) < 2:
-            return out
-        d0 = pd.Timestamp("2020-01-01")
-        hs["sort"] = [300, 301]  # 150 out, then 150 not out
-        hs["date"] = [d0, d0 + pd.Timedelta(days=5)]
-        out = dict(out)
-        out["Highest individual scores"] = hs
-        return out
-
-    monkeypatch.setattr(RC, "records", fake)
-    tl = SN.record_timeline(career, career.matches.match_id)
-    hs = tl[tl.record == "Highest individual scores"]
-    assert len(hs) == 1 and pd.isna(hs.until.iloc[0])  # equalled, not beaten
+def test_record_steps_only_when_the_number_is_beaten(career):
+    m = career.matches.drop_duplicates("date").sort_values("date").head(4)
+    d = m[["date", "match_id"]].reset_index(drop=True)
+    at = lambda name, sort, low=False: RC._beaten(career, name, d, np.array(sort), low).tolist()   # noqa: E731
+    assert at("Highest individual scores", [300, 301, 302, 303]) == [0, 2]                  # 150, 150*, 151, 151*: equalled, not beaten
+    assert at("Most wickets in a season", [2_000_000 - 300, 2_000_000 - 200, 2_100_000 - 900, 2_100_000 - 100]) == [0, 2]      # 20 wickets for fewer runs is still 20
+    assert at("Best bowling in an innings", [7000 - 50, 7000 - 40, 6000 - 1, 7000 - 40]) == [0, 1]                 # 7/40 beats 7/50
+    assert at("Lowest completed totals", [90, 90, 80, 85], True) == [0, 2]
+    # two in the same match: the better one is the record, the other never was
+    d.loc[1, ["date", "match_id"]] = d.loc[0, ["date", "match_id"]]
+    assert at("Most sixes in an innings", [5, 8, 8, 9]) == [1, 3]
 
 
 def test_percentiles_for_small_pools():

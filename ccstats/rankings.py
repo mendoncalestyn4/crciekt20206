@@ -270,6 +270,19 @@ def _section_kinds(career) -> dict:
     return on_career(career, ("section_kinds",), make)
 
 
+def _same_kind(career, kind: str) -> list[str]:
+    """The competitions of this level, in the order they first come in the career (asked for with every chance worked out: found once)."""
+    from .keep import on_career
+
+    def make():
+        out: dict = {}
+        kinds = _section_kinds(career)
+        for s in career.matches.section.unique():
+            out.setdefault(kinds.get(s), []).append(s)
+        return out
+    return on_career(career, ("sections_of_kind",), make)[kind]
+
+
 def kind_of_section(career, section: str) -> str:
     """International, Franchise, Domestic or Tour: the level its matches are played at."""
     return _section_kinds(career).get(section, "")
@@ -299,8 +312,7 @@ def chance_scale(career, section: str, before=None) -> dict:
 
     def make():
         kind = kind_of_section(career, section)
-        kinds = _section_kinds(career)
-        same = [s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section]
+        same = _same_kind(career, kind) if kind else [section]
 
         def games(secs):
             r = _running(career, tuple(secs))
@@ -318,6 +330,32 @@ def chance_scale(career, section: str, before=None) -> dict:
             return dict(scale=fit(pool, n_pool), games=n_pool, fav_won=fav_of(pool, n_pool), basis=kind, kind=kind, section=section)
         return dict(scale=1.0, games=n, fav_won=fav_of(own, n), basis="few", kind=kind, section=section)
     return on_career(career, ("chance_scale", section, cut), make)
+
+
+def learnt_beside(career) -> dict[str, str]:
+    """{competition: a fingerprint of what its chances take from the others of its kind}: how far the ratings are trusted there now (chance_scale), and every rated
+    game of the kind from before its own last match, which "as it stood then" is worked out from. A page about it is the same only while this is too (24
+    December: a page carried over a new match of another competition)."""
+    from .keep import on_career
+
+    def make():
+        import hashlib
+        last = career.matches.groupby("section").date.max()
+        out: dict = {}
+        for section in last.index:
+            kind = kind_of_section(career, section)
+            same = _same_kind(career, kind) if kind else [section]
+            now = chance_scale(career, section)
+            h = hashlib.sha1(repr((now["scale"], now["basis"])).encode())
+            if len(same) > 1:
+                g = _pooled_games(career, tuple(same))
+                day = g.date.to_numpy()
+                n = int(np.searchsorted(day, np.datetime64(last[section]), side="left"))
+                for x in (day, g.gap.to_numpy(dtype=float), g.won.to_numpy(dtype=float)):
+                    h.update(x[:n].tobytes())
+            out[section] = h.hexdigest()[:16]
+        return out
+    return on_career(career, ("learnt_beside",), make)
 
 
 # Form, head to head and home ground used to move every chance by a fixed amount. Tried on 5,135 games of the owner's career,
@@ -425,8 +463,7 @@ def nudge_trust(career, section: str, before=None) -> dict:
     match" is the very number the site gave then, for every match of a career, without learning it a thousand times over."""
     from .keep import on_career
     kind = kind_of_section(career, section)
-    kinds = _section_kinds(career)
-    secs = [s_ for s_ in career.matches.section.unique() if kinds.get(s_) == kind] if kind else [section]
+    secs = _same_kind(career, kind) if kind else [section]
 
     def pooled():
         parts = [x.assign(own=s_ == section) for s_ in secs if len(x := _nudge_games(career, s_))]

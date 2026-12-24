@@ -113,7 +113,7 @@ FINE_WORD = {       # (never one, a figure with decimals, or the word already fi
     ("round9.py", "v"): "a figure with decimals, or two and more", ("round9.py", "SG.with_team(t.player, t.team)"): "a name", ("storiespage.py", "r.next"): "a landmark", ("storiespage.py", "ms"): "a landmark",
     ("storiespage.py", "r.taken"): "50 wickets or 1,000 runs take more than one",
     ("insightcharts.tsx", "n(r.total)"): "unit() fits the number", ("sidelook.tsx", "w.mine"): "a figure", ("storylook.tsx", "said(l, r.value)"): "a figure with decimals", ("wrapped.tsx", "line"): "words", ("wrapped.tsx", "s.big"): "the server's own words",
-    ("insights.tsx", "d.step"): "a landmark", ("Insights.tsx", 'aAn(d.what ?? "")'): "a word", ("Leaders.tsx", 'r.landmark.toLocaleString("en-GB")'): "a landmark"}
+    ("Settings.tsx", 's.of.toLocaleString("en-GB")'): "the server's word fits the number", ("insights.tsx", "d.step"): "a landmark", ("Insights.tsx", 'aAn(d.what ?? "")'): "a word", ("Leaders.tsx", 'r.landmark.toLocaleString("en-GB")'): "a landmark"}
 
 
 def test_one_of_a_thing_is_never_said_as_several_when_the_word_comes_from_a_variable():

@@ -310,7 +310,7 @@ def test_heavy_sums_survive_a_restart_and_an_update_to_other_code_with_the_same_
     import ccstats.hall as H
     import ccstats.marks as M
     import ccstats.ranking as R
-    for mod, name in ((E, "_honours"), (M, "_series_marks"), (R, "_states"), (H, "_inductions"), (H, "_firsts"),
+    for mod, name in ((E, "_honours"), (M, "_marks_part"), (M, "_marked"), (R, "_states"), (H, "_inductions"), (H, "_firsts"),
                       (R, "_history")):
         monkeypatch.setattr(mod, name, lambda *a, _n=name: (_ for _ in ()).throw(AssertionError(f"{_n} worked out again")))
     _same(first, _heavy(build(FIXTURES)))

@@ -338,13 +338,17 @@ def ranking_history(career, section: str, what: str = "batting") -> tuple[pd.Dat
 
 def international_sections(career) -> dict[str, str]:
     """{'Test': section, 'ODI': section, 'T20I': section} for the international sections in this career."""
-    m = career.matches[career.matches.level == "International"]
-    out = {}
-    for fmt in ("Test", "ODI", "T20I"):
-        s = m[m.format == fmt].section
-        if len(s):
-            out[fmt] = s.mode().iloc[0]
-    return out
+    from .keep import on_career
+
+    def make():
+        m = career.matches[career.matches.level == "International"]
+        out = {}
+        for fmt in ("Test", "ODI", "T20I"):
+            s = m[m.format == fmt].section
+            if len(s):
+                out[fmt] = s.mode().iloc[0]
+        return out
+    return dict(on_career(career, ("international_sections",), make))
 
 
 def combined_international(career, what: str = "batting") -> pd.DataFrame:

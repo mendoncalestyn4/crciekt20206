@@ -28,7 +28,8 @@ from ccstats.bygroup import of_match
 from ccstats.stats import counted
 
 STAGES = ("cards", "players", "teams", "records")
-WORDS = {"cards": "scorecards", "players": "players' pages", "teams": "sides' records", "records": "competitions' record books"}
+WORDS = {"cards": ("scorecard", "scorecards"), "players": ("player's page", "players' pages"), "teams": ("side's record", "sides' records"),
+         "records": ("competition's record book", "competitions' record books")}      # (one, several)
 MOST = 400          # differences kept in one round: more than that is one fault many times over
 NAMED = 2           # of each kind, how many are said in full
 EVERY = 250         # pieces between two savings of the place it's at
@@ -127,11 +128,12 @@ class Check:
 
     def _cards(self):
         c, m = self.c, self.c.matches
-        cols = {k: dict(zip(m.match_id.tolist(), m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner")}
+        ids = m.match_id.tolist()
+        cols = {k: dict(zip(ids, m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner")}
         self.about = cols
         rename, right = SC.renamer(c), SC.put_right(c)
         self.count = SC.Count(cols["section"], {k: str(v) for k, v in cols["season"].items()}, cols["date"], rename)
-        order = sorted(m.match_id.tolist(), key=lambda i: (cols["date"][i], i))
+        order = sorted(ids, key=lambda i: (cols["date"][i], i))
         self.of["cards"] = len(order)
         for k, mid in enumerate(order):
             text = c.texts.get(cols["source"][mid])
@@ -186,7 +188,7 @@ class Check:
         try:
             d = self.page(p)
         except KeyError:
-            return self._differ("Player page", p, "", "the page itself", "no such player", f"{len(n.bat[p])} competitions")
+            return self._differ("Player page", p, "", "the page itself", "no such player", counted(len(n.bat[p]), "competition"))
         bat, bowl = n.bat[p], n.bowl.get(p, {})
         played = {s: len({x[0] for x in g}) for s, g in bat.items()}
         self._table(p, d.get("bat_table"), "batting", {s: SC.batting(g) for s, g in bat.items()})
@@ -312,7 +314,7 @@ class Check:
     # ------------------------------------------------------------ said
     def progress(self) -> dict:
         """For Settings → Problems: {finished (when, or None), figures, stages: [{what, at, of}], wrong}."""
-        return dict(finished=self.finished, figures=self.figures, wrong=len(self.found), stages=[dict(what=WORDS[k], at=self.at[k], of=self.of[k]) for k in STAGES])
+        return dict(finished=self.finished, figures=self.figures, wrong=len(self.found), stages=[dict(what=WORDS[k][self.of[k] != 1], at=self.at[k], of=self.of[k]) for k in STAGES])
 
 
 def _by(rows: list[dict], col: str) -> dict:

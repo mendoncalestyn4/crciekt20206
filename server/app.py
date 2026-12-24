@@ -41,7 +41,7 @@ from ccstats.local import CareerStore
 from ccstats.competitions import ordered as in_order
 
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
-from .cache import ASKED, Packed, _stamp as cache_stamp, aim_fits, carried as cache_carried, forget as cache_forget, kept, page_carried, page_made, put as cache_put, ready as cache_ready, save as save_kept, settled
+from .cache import ASKED, Packed, _stamp as cache_stamp, aim_fits, carried as cache_carried, forget as cache_forget, kept, page_carried, page_made, pages_carried, put as cache_put, ready as cache_ready, save as save_kept, settled
 from .progress import progressive
 from . import numbercheck, pagerests, quickcheck, readyplan, warmers, whoteams
 from .site import Site
@@ -1680,11 +1680,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             # and three of the pages that were carried over as they were (the first, one halfway and the last)
             same = [k[1] for k in cache_carried(c, "player") if k == ("player", k[1]) + playerpage.picks(c, k[1], "", "")]
             players = list(dict.fromkeys(players + [same[i] for i in (0, len(same) // 2, -1)] if same else players))
+            asked = quickcheck.some(pages_carried(c), cache_stamp(c))        # (and a few of the site's other pages that were: others each time)
             CHECK["busy"] = True
             with ProcessPoolExecutor(1, mp_context=mp.get_context("spawn"), initializer=quickcheck.start) as pool:
                 CHECK["pool"] = pool
                 got = pool.submit(quickcheck.pages, str(site.store.root), c.name, mine, notes, sched, teams,
-                                  players).result()
+                                  players, asked).result()
             if WARM["gen"] != gen or site.career() is not c:      # (new matches meanwhile: checked after those)
                 return
             CHECK["compared"] = len(got)
@@ -1694,6 +1695,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 if label.startswith("My team: "):
                     t = label[len("My team: "):]
                     quick = kept(c, ("myteam", t, "", sig), lambda: myteam.page(c, t, "", mine, notes, sched))
+                elif label.startswith("Page: "):
+                    quick = json.loads(quickcheck.as_sent(app, label[len("Page: "):]) or "null")
+                    fresh = fresh or "null"
                 else:
                     p = label[len("Player page: "):]
                     picks = playerpage.picks(c, p, "", "")
@@ -1753,7 +1757,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     def _put_right(c, check, picked: tuple[str, str]) -> bool:
         """What the check found, worked out again on a spare core from the scorecards alone, nothing saved used. Right that way: what was saved was wrong, so all of it is
         thrown away and worked out afresh (once; False: they're all looked at again then). Still wrong: the site's own mistake, listed with the scorecard, to be fixed."""
-        problems.clear([x["id"] for x in problems.items() if x["kind"] == "number"])        # (what an earlier round listed)
+        problems.clear([x["id"] for x in problems.items() if x["kind"] == "number" and "Put right:" not in x["what"]])        # (what an earlier round listed: it's told again if it's still so)
         if check.found:
             from concurrent.futures import ProcessPoolExecutor
             import multiprocessing as mp
@@ -1794,7 +1798,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         name = rests(step)
         if cache_ready(c, name):
             return True
-        if step[0] == "ask" and page_carried(c, step[1], lambda shown: pagerests.of(c, step[1], shown, name[-1])):
+        if step[0] == "ask" and page_carried(c, step[1], lambda shown: pagerests.of(c, step[1], shown, name[-1]),
+                                             lambda k, shown: pagerests.own_answer(k, pagerests.about(c, step[1], shown) or [])):
             cache_put(c, name, True)
             return True
         return False

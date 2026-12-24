@@ -15,6 +15,7 @@ import pytest
 from ccstats import keep as KEEP
 from ccstats import secondcount as SC
 from ccstats.loader import Career
+from server import cache as CA
 from server import numbercheck as NC
 from server import playerpage as PP
 from server.app import create_app
@@ -186,8 +187,10 @@ def _wait(live, until, most=240):
 def quick(monkeypatch):
     monkeypatch.setenv("STATS_PACK_NUMBER_CHECK", "1")
     before = KEEP.DIR
+    CA._LAST.clear()            # (a career of the same cards in another test: its pages are never brought over)
     yield
     KEEP.DIR = before
+    CA._LAST.clear()
 
 
 def test_the_program_checks_itself_when_theres_nothing_to_do(tmp_path, quick):
@@ -243,7 +246,6 @@ def test_wrong_saved_work_is_put_right_by_itself(tmp_path, quick):
     good = PP.page(c, who, *picks)
     bad = copy.deepcopy(good)
     bad["bat_table"]["rows"][0]["Runs"] = "99999"
-    from server import cache as CA
     CA.put(c, ("player", who) + picks, bad)
     assert CA.save(c)
     CA._LAST.clear()
@@ -253,7 +255,7 @@ def test_wrong_saved_work_is_put_right_by_itself(tmp_path, quick):
         n = _wait(live, lambda n: n["count"] and n["numbers"]["finished"] and n["numbers"]["wrong"] == 0)
         (x,) = n["problems"]
         assert x["kind"] == "number" and who in x["what"] and "99,999" in x["what"].replace("99999", "99,999") and "Put right" in x["what"]
-        assert live.json(f"/api/player/{who}")["bat_table"]["rows"][0]["Runs"] == good["bat_table"]["rows"][0]["Runs"]
+        assert live.json(f"/api/player?name={who}")["bat_table"]["rows"][0]["Runs"] == good["bat_table"]["rows"][0]["Runs"]
     finally:
         live.stop()
 
@@ -318,3 +320,13 @@ def test_the_second_counter_shares_no_code_with_the_sites_reader():
     """It only means something if the two are separate: nothing of the site's parser, loader or sums is used by it."""
     text = (Path(SC.__file__)).read_text(encoding="utf-8")
     assert "from ." not in text and "import ccstats" not in text and "from ccstats" not in text
+
+
+def test_how_far_the_check_has_come_is_said_with_the_word_that_fits():
+    """"1 scorecards" would be wrong on the first career anybody makes: the word fits how many there are."""
+    for kind, (one, several) in NC.WORDS.items():
+        assert one != several and not one.endswith("cards"), kind
+    c = NC.Check.__new__(NC.Check)
+    c.finished, c.figures, c.found = None, 0, []
+    c.at, c.of = dict.fromkeys(NC.STAGES, 0), dict(cards=1, players=0, teams=2, records=1)
+    assert [x["what"] for x in c.progress()["stages"]] == ["scorecard", "players' pages", "sides' records", "competition's record book"]

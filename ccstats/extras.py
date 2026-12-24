@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bygroup import at_matches, of_match, of_matches, of_player
+from .bygroup import at_matches, of_match, of_matches, of_player, rows_of
 from . import analysis as A
 from .stats import Scope, as_word, kind_of, player_tables
 
@@ -383,15 +383,13 @@ STYLE = [  # (label, column, higher is ...)
 
 def team_style(career, ids) -> pd.DataFrame:
     """How each team plays, one row per team."""
-    bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    ids = ids if isinstance(ids, (pd.Series, tuple, frozenset)) else tuple(ids)
     m = career.matches[career.matches.match_id.isin(ids)]
     rows = []
     for team in sorted(set(m.home) | set(m.away)):
         n = int(((m.home == team) | (m.away == team)).sum())
-        b = bat[bat.team == team]
-        i_for, i_against = inn[inn.team == team], inn[inn.opposition == team]
-        took = career.batting[career.batting.match_id.isin(ids) & (career.batting.opposition == team) & career.batting.out]
+        b, took = rows_of(career, career.batting, "team", team, ids, "did_bat"), rows_of(career, career.batting, "opposition", team, ids, "out")
+        i_for, i_against = (rows_of(career, career.innings, side, team, ids) for side in ("team", "opposition"))
         runs_bat = b.runs.sum()
         rows.append(dict(
             team=team, matches=n,

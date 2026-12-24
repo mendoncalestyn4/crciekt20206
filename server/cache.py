@@ -269,21 +269,24 @@ def page_made(career, page, print_: str | None, names, shown=None) -> None:
             _LAST[getattr(career, "name", None)] = box
 
 
-def page_carried(career, page, print_) -> bool:
-    """Whether this page is as it was before the new matches (`print_(shown)`: the fingerprint of all it rests on now, the same as then): then every answer it asks for
-    is this state's too."""
+def page_carried(career, page, print_, own) -> bool:
+    """Whether this page is as it was before the new matches (`print_(shown)`: the fingerprint of all it rests on now, the same as then): then the answers it asks for are
+    this state's too, but for those every page shares, which are about the whole career (`own(name, shown)`: whether an answer is about this page's competitions; the
+    list of every competition, with how many matches each has, isn't: found 24 December, a page about Tests brought the old one back)."""
     with _lock:
         box = _box(career)
         got = box["pages_before"].get(page) if box is not None else None
-        there = got is not None and all(k in box["values"] or k in box["was"] for k in got[1])
+        names = [k for k in got[1] if own(k, got[2])] if got is not None else []
+        there = bool(names) and all(k in box["values"] or k in box["was"] for k in names)
     if not there or print_(got[2]) != got[0]:
         return False
     with _lock:
-        for k in got[1]:
+        for k in names:
             if k not in box["values"] and k in box["was"]:
                 box["values"][k] = box["was"][k]
         box["pages"][page] = got
         box["pages_before"].pop(page, None)
+        box.setdefault("pages_carried", []).append(page)
         box["new"] = True
         _LAST[getattr(career, "name", None)] = box
     return True
@@ -309,6 +312,11 @@ def carried(career, first: str) -> list:
     """The names of the answers of this kind that were carried over from the career's last state (some of them are worked out again from
     scratch and compared after every new match: quickcheck.py)."""
     return [k for k in (getattr(career, "_kept", None) or {}).get("carried", []) if k[0] == first]
+
+
+def pages_carried(career) -> list[str]:
+    """The addresses of the site's pages that were carried over from the career's last state (a few of them are compared in the same way)."""
+    return list((getattr(career, "_kept", None) or {}).get("pages_carried", []))
 
 
 def forget(name: str) -> None:

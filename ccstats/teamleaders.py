@@ -15,13 +15,15 @@ from __future__ import annotations
 import pandas as pd
 
 from .aim import team_shares
+from .bygroup import rows_of
 
 
 def gone(career, section, team: str) -> set[str]:
     """The team's players in this competition who played none of its last two seasons for it (in several: in none of the last two
     April-to-March years)."""
     secs = [section] if isinstance(section, str) else list(section)
-    m = career.matches[career.matches.section.isin(secs) & ((career.matches.home == team) | (career.matches.away == team))]
+    m = pd.concat([rows_of(career, career.matches, side, team) for side in ("home", "away")])
+    m = m[m.section.isin(secs)]
     if len(secs) > 1:
         from .seasonal import april_seasons
         season = m.match_id.map(april_seasons(m))
@@ -30,11 +32,10 @@ def gone(career, section, team: str) -> set[str]:
     seasons = sorted(season.unique())
     if len(seasons) < 2:
         return set()
-    recent = set(m[season.isin(seasons[-2:])].match_id)
-    b = career.batting[career.batting.match_id.isin(set(m.match_id)) & (career.batting.team == team)]
-    everyone = set(b.player)
-    lately = set(b[b.match_id.isin(recent)].player)
-    return everyone - lately
+    here, recent = set(m.match_id), set(m[season.isin(seasons[-2:])].match_id)
+    b = rows_of(career, career.batting, "team", team)
+    played = list(zip(b.match_id.tolist(), b.player.tolist()))
+    return {p for i, p in played if i in here} - {p for i, p in played if i in recent}
 
 
 def leaders(career, section, seasons, team: str, n: int = 2, ids=None) -> dict:
@@ -44,8 +45,8 @@ def leaders(career, section, seasons, team: str, n: int = 2, ids=None) -> dict:
         m = career.matches[career.matches.section == section]
         if seasons is not None:
             m = m[m.season.isin(seasons)]
-        ids = list(m.match_id)
-    sh = team_shares(career, list(ids), team)
+        ids = m.match_id
+    sh = team_shares(career, ids, team)
     out = gone(career, section, team)
     def top(share, value):
         if sh.empty:

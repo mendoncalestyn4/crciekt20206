@@ -3,6 +3,8 @@ full redo gives; every page is shared out over the cores; and the quick sums giv
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -91,6 +93,167 @@ def test_a_page_nothing_changed_for_is_carried_over_and_is_the_page_itself(kept_
     for p in away + here[:1]:
         x, y = same_text(got[p]), same_text(PP.page(plain, p, *key(plain, p)[2:]))
         assert x == y, (p, first_difference(x, y))
+
+
+def _opener(tmp_path):
+    """The program, on whichever career it's given: `open(career, address)` gives a page as the browser gets it, the competitions it opened on and the names of the answers it
+    asked for."""
+    import asyncio
+    import json
+    from ccstats.local import CareerStore
+    from server.app import create_app
+    app, now = create_app(CareerStore(tmp_path / "home"), watch_every=0), [None]
+    app.state.site.career = lambda name=None: now[0]
+
+    def open_(career, address: str):
+        path, _, query = address.partition("?")
+        now[0], out, names = career, [], set()
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(x):
+            if x["type"] == "http.response.start":
+                assert x["status"] == 200, address
+            elif x["type"] == "http.response.body":
+                out.append(x.get("body", b""))
+        token = C.ASKED.set(names)
+        try:
+            asyncio.run(app({"type": "http", "method": "GET", "path": path, "raw_path": path.encode(), "query_string": query.encode(), "headers": [(b"host", b"127.0.0.1")],
+                             "scheme": "http", "server": ("127.0.0.1", 80), "client": ("127.0.0.1", 0), "root_path": "", "http_version": "1.1"}, receive, send))
+        finally:
+            C.ASKED.reset(token)
+        got = json.loads(b"".join(out))
+        return got, got.get("ticked"), names
+    return open_
+
+
+def _made_and_carried(open_, before, after, pages) -> list[str]:
+    """These pages got ready in the career as it was, and the ones of them carried over to it as it is now."""
+    from server import pagerests as PR
+    for a in pages:
+        _, shown, names = open_(before, a)
+        C.page_made(before, a, PR.of(before, a, shown, "own"), names, shown)
+    return [a for a in pages if C.page_carried(after, a, lambda shown, a=a: PR.of(after, a, shown, "own"), lambda k, shown, a=a: PR.own_answer(k, PR.about(after, a, shown) or []))]
+
+
+def _not_the_same(open_, after, again, pages) -> list:
+    """The pages that differ from what they are in a career with nothing kept, and where."""
+    C._LAST.clear()
+    wrong = []
+    for a in pages:
+        quick, fresh = open_(after, a)[0], open_(again, a)[0]
+        if same_text(quick) != same_text(fresh):
+            wrong.append((a, first_difference(same_text(quick), same_text(fresh))))
+    return wrong
+
+
+@pytest.mark.parametrize("each", [pytest.param(3, id="a third of them"), pytest.param(1, id="all of them", marks=pytest.mark.weekly)])
+def test_every_page_of_the_site_carried_over_a_new_match_is_the_page_itself(tmp_path, kept_dir, cards, each):
+    """Got ready before a match, carried over it because all a page rests on is the same, and opened: to the letter what it is when it's worked out afresh with the match
+    in. (On the owner's career: 800 pages over each of the last matches.) The pages about the match's own competition, or any with it, are never carried over."""
+    from server import pagerests as PR
+    from server import readyplan as RP
+    after = build(cards)
+    files, new = _one_out(after, cards)
+    before, again, open_ = build(files), build(cards), _opener(tmp_path)
+    m = after.matches
+    others = [s for s in m.section.value_counts().index if s != new.section]
+    pages = [a for sec in (others[0], others[1], "|".join(others[:3]), new.section, f"{others[0]}|{new.section}") for a in RP.of_formats(sec)]
+    pages += [f"/api/competition?event={quote(e)}" for e in sorted(set(m.event))] + [a for a in RP.of_formats("") if PR.about(after, a, ["x"])]
+    pages = [a for a in dict.fromkeys(pages) if PR.about(after, a, ["x"])][::each]
+    carried = _made_and_carried(open_, before, after, pages)
+    assert len(carried) > len(pages) * .4
+    assert not [a for a in carried if new.section in (PR.about(after, a, open_(after, a)[1]) or [])]
+    wrong = _not_the_same(open_, after, again, carried)
+    assert not wrong, wrong[:5]
+
+
+@pytest.mark.parametrize("each", [pytest.param(3, id="a third of them"), pytest.param(1, id="all of them", marks=pytest.mark.weekly)])
+def test_every_page_carried_over_many_new_matches_elsewhere_is_the_page_itself(tmp_path, kept_dir, cards, each, monkeypatch):
+    """Found on the owner's career on 24 December: one new match changes so little that seven tabs which look at other competitions too went unseen for a while. So every match
+    that can come in at once does (all but the ones the win chances are learnt from), in every competition but the ones the pages are about; who is a bowler, which names are
+    two players and which ten matches were played last are held still, for they are in what a page rests on. Whatever else a page takes from other competitions shows."""
+    from ccstats import loader as LD
+    from ccstats import records as RC
+    from ccstats import whatfor as WF
+    from server import pagerests as PR
+    from server import readyplan as RP
+    real, split = LD.auto_splits, []
+    monkeypatch.setattr(LD, "auto_splits", lambda *a: [dict(x) for x in split or split.extend(real(*a)) or split])
+    after = build(cards)
+    m = after.matches
+    late = m[~m.match_id.isin(KEEP.lessons(after))]
+    about, gone = [s for s in m.section.value_counts().index if s not in set(late.section)][:3], set(late.source)
+    assert len(gone) >= 20 and len(about) == 3, (len(gone), about)
+    before, again, open_ = build([x for x in cards if x[0] not in gone]), build(cards), _opener(tmp_path)
+    assert KEEP.lessons(before) == KEEP.lessons(after)
+    table, last = WF.table(after), RC.recent_sources(after)
+    monkeypatch.setattr(WF, "table", lambda career: table)
+    monkeypatch.setattr(RC, "recent_sources", lambda career: last)
+    pages = [a for sec in (*about, "|".join(about[:2])) for a in RP.of_formats(sec)]
+    pages = [a for a in dict.fromkeys(pages) if PR.about(after, a, ["x"])][::each]
+    carried = _made_and_carried(open_, before, after, pages)
+    assert len(carried) > len(pages) * .6, (len(carried), len(pages))
+    wrong = _not_the_same(open_, after, again, carried)
+    assert not wrong, wrong[:5]
+
+
+def test_every_tab_is_carried_over_or_says_why_not():
+    """A new tab is worked out again after every match until it's been shown to rest on its own competitions alone (server/pagerests.py says how); nobody forgets one."""
+    from server import analyticspage, insightspage, leaderspage, storiespage
+    from server import pagerests as PR
+    tabs = {"/api/hall": leaderspage.HALL_TABS, "/api/rankings": leaderspage.RANK_TABS, "/api/stories": storiespage.TABS, "/api/insights": insightspage.TABS, "/api/analytics": analyticspage.TABS}
+    for page, there in tabs.items():
+        carried, afresh = PR.CARRIED[page] - {""}, {t for p, t in PR.ALWAYS_AFRESH if p == page}
+        assert not carried & afresh and carried | afresh == set(there), (page, carried ^ (set(there) - afresh))
+    assert {p for p, _ in PR.ALWAYS_AFRESH} <= set(tabs) and all(PR.ALWAYS_AFRESH.values())
+    assert {p for p, t in PR.CARRIED.items() if t == {""}} | set(tabs) == set(PR.CARRIED)
+
+
+@pytest.mark.parametrize("each", [pytest.param(4, id="a quarter of them"), pytest.param(1, id="all of them", marks=pytest.mark.weekly)])
+def test_only_the_pages_that_say_so_go_by_the_ratings_chances_or_the_latest_matches(tmp_path, kept_dir, cards, each, monkeypatch):
+    """Every match of a kind of cricket teaches how far the ratings' chances are trusted there, so a page that goes by them rests on that too (pagerests.BY_CHANCES), and one that
+    marks what's new on which matches were played last (BY_LATEST). Each is opened with nothing kept, as an answer another page had made would hide that it asks."""
+    from ccstats import rankings as RK
+    from ccstats import records as RC
+    from server import pagerests as PR
+    from server import readyplan as RP
+    asked, open_, career = [], _opener(tmp_path), build(cards)
+    KEEP.DIR = None
+    for name in ("chance_scale", "nudge_trust", "_pooled_games"):
+        monkeypatch.setattr(RK, name, lambda *a, _r=getattr(RK, name), **k: asked.append("chances") or _r(*a, **k))
+    monkeypatch.setattr(RC, "recent_sources", lambda *a, _r=RC.recent_sources, **k: asked.append("latest") or _r(*a, **k))
+    pages, wrong, right = [a for sec in ("Ranji Trophy", "T20 Blast", "Tests", "Tests|T20Is") for a in RP.of_formats(sec) if PR.about(career, a, ["x"])], [], set()
+    this = lambda a: (PR._split(a)[0], PR._split(a)[1].get("tab", ""))   # noqa: E731
+    says = lambda x: {w for w, there in (("chances", PR.BY_CHANCES), ("latest", PR.BY_LATEST)) if x in there}   # noqa: E731
+    for a in dict.fromkeys(pages[::each] + [a for a in pages if says(this(a))]):
+        for box in ("_kept", "_on_career"):
+            career.__dict__.pop(box, None)
+        C._LAST.clear()
+        KEEP.reset()
+        asked.clear()
+        open_(career, a)
+        if set(asked) - says(this(a)):
+            wrong.append((a, set(asked)))
+        right |= {(w, this(a)) for w in asked}
+    assert not wrong, wrong
+    assert right == {("chances", x) for x in PR.BY_CHANCES - {("/api/competition", "")}} | {("latest", x) for x in PR.BY_LATEST}, "one that says so and never asks"
+
+
+def test_a_players_page_never_asks_how_far_the_ratings_are_trusted(season, monkeypatch):
+    """What it rests on (playerpage.rests_on) leaves out how far the ratings' chances are trusted, which every match of the same kind of cricket teaches: so no part of the page may ask. (One
+    that ever does: put rankings.learnt_beside into what it rests on.)"""
+    from ccstats import rankings as RK
+
+    def asked(*a, **k):
+        raise AssertionError("a player's page asked for the ratings' chances")
+    for name in ("chance_scale", "nudge_trust", "_pooled_games"):
+        monkeypatch.setattr(RK, name, asked)
+    where = PP._where(season)
+    for p in sorted(where, key=lambda p: (-len(where[p][0]), p))[:2] + sorted(where)[::97][:6]:
+        PP.page(season, p, *PP.picks(season, p, "", ""))
+        PP.page(season, p, *PP.picks(season, p, "|".join(where[p][0]), ""))
 
 
 def test_what_a_page_rests_on_sees_every_change(kept_dir, season, cards):

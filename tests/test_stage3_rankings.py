@@ -153,6 +153,11 @@ def test_the_rankings_history_in_one_pass_is_the_day_by_day_one(which, request):
             pd.testing.assert_frame_equal(fast[what], slow[what], check_exact=True, obj=f"{sec} {what}")
 
 
+def _these(st):
+    """`RK.states` answering from these rows: every competition's, or the one asked for."""
+    return lambda career, section=None: st if section is None else st[st.section == section].reset_index(drop=True)
+
+
 def test_the_rankings_history_with_a_series_across_two_seasons(league, monkeypatch):
     """A series whose games fall in two seasons (a tour over the new year, on the owner's save) keeps its last game in
     the two-season window, as the day-by-day table does, however the window moves."""
@@ -168,7 +173,7 @@ def test_the_rankings_history_with_a_series_across_two_seasons(league, monkeypat
         st.loc[rows, "season"] = s_new
         moved += len(rows)
     assert moved
-    monkeypatch.setattr(RK, "states", lambda career: st)
+    monkeypatch.setattr(RK, "states", _these(st))
     fast, slow = RK._history(league, sec), RK._history_by_day(league, sec)
     for what in RK.KINDS:
         pd.testing.assert_frame_equal(fast[what], slow[what], check_exact=True, obj=what)
@@ -219,7 +224,7 @@ def test_the_history_follows_the_dates_when_play_order_does_not(league, monkeypa
     seasons = sorted(st.season.unique())
     # the last season's rows first, then the rest: play order no longer follows the dates
     moved = pd.concat([st[st.season == seasons[-1]], st[st.season != seasons[-1]]], ignore_index=True)
-    monkeypatch.setattr(RK, "states", lambda c: moved)
+    monkeypatch.setattr(RK, "states", _these(moved))
     one, by_day = RK._history(league, sec), RK._history_by_day(league, sec)
     for what in RK.KINDS:
         x, y = one[what].reset_index(drop=True), by_day[what].reset_index(drop=True)

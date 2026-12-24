@@ -16,6 +16,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from .bygroup import rows_of
 from .insights import first_innings
 from .stats import poss
 
@@ -28,11 +29,10 @@ def team_shares(career, ids, team: str) -> pd.DataFrame:
     share of the team's wickets, most runs first. Columns: player, matches, runs, run_share, wickets, wicket_share
     (shares in %); attrs team_runs, team_wickets, team_matches."""
     cols = ["player", "matches", "runs", "run_share", "wickets", "wicket_share"]
-    mids = set(career.matches[career.matches.match_id.isin(ids)
-                              & ((career.matches.home == team) | (career.matches.away == team))].match_id)
-    inn = career.innings[career.innings.match_id.isin(mids) & (career.innings.team == team)]
-    bat = career.batting[career.batting.match_id.isin(mids) & (career.batting.team == team)]
-    bowl = career.bowling[career.bowling.match_id.isin(mids) & (career.bowling.team == team)]
+    # (the side's own rows, found once for every side there is: searched for among everybody's, every side of the career took six seconds)
+    ids = ids if isinstance(ids, (pd.Series, tuple, frozenset)) else tuple(ids)
+    mids = {i for side in ("home", "away") for i in rows_of(career, career.matches, side, team, ids).match_id.tolist()}
+    bat, bowl = (rows_of(career, t, "team", team, ids) for t in (career.batting, career.bowling))
     team_runs, team_wkts = int(bat[bat.did_bat].runs.sum()), int(bowl.wickets.sum())   # runs off the bat: extras are no one's
     if bat.empty:
         out = pd.DataFrame(columns=cols)
