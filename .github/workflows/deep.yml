@@ -1,0 +1,85 @@
+# The deep checks' machines (design/CHECK_LIST.md, 24 December): one command run on several of GitHub's machines at once, each doing its share, and what
+# each one wrote kept as a download for a few days. Started by hand only. Everything it runs works on made-up careers: the owner's own scorecards never
+# leave the machine they were given to.
+name: Deep checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "What to run, from the repository's folder ({part} and {parts} are filled in; what it writes to out/ is kept)"
+        type: string
+        required: true
+      parts:
+        description: "How many machines"
+        type: string
+        default: "1"
+      os:
+        description: "Which kind of machine"
+        type: choice
+        options: ["ubuntu-latest", "windows-latest"]
+        default: "ubuntu-latest"
+      browser:
+        description: "With the test browser"
+        type: boolean
+        default: false
+      minutes:
+        description: "The longest it may take"
+        type: string
+        default: "300"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - id: p
+        env:
+          N: ${{ inputs.parts }}
+        run: python3 -c "import os; n = int(os.environ['N']); assert 1 <= n <= 40; print('parts=' + str(list(range(1, n + 1))))" >> "$GITHUB_OUTPUT"
+  part:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14.7"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install what the site needs
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest playwright coverage
+      - name: The test browser
+        if: inputs.browser
+        run: python -m playwright install chromium --with-deps
+      - name: Run
+        shell: bash
+        env:
+          COMMAND: ${{ inputs.command }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ inputs.parts }}
+          PYTHONUTF8: "1"
+        run: |
+          mkdir -p out
+          c="${COMMAND//\{part\}/$PART}"; c="${c//\{parts\}/$PARTS}"
+          echo "$c"
+          bash -c "$c"
+      - name: Keep what it wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 7
