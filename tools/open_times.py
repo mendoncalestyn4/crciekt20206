@@ -2,8 +2,9 @@
 
     python tools/open_times.py <home> <pages.json> <out.json> [rounds]
 
-<home>: the site's folder with a career in it (a copy is used). <pages.json>: the pages' addresses, a list or the keys of what tools/page_times.py found. Each page is opened from another one (My team
-in between), and timed from the click until all its numbers are there (`shown`) and until it has also been fitted and every chart drawn (`whole`); the middle one of the rounds counts."""
+<home>: the site's folder with a career in it (a copy is used). <pages.json>: the pages' addresses, a list or the keys of what tools/page_times.py found. Each page is opened from another one (Settings
+in between), and timed from the click until the last piece of it is on the screen (`shown`: every number, every table, every chart begun) and until every chart has finished growing and the page has been fitted
+(`whole`); the middle one of the rounds counts."""
 
 from __future__ import annotations
 
@@ -21,16 +22,15 @@ ROOT = Path(os.environ.get("FIXED_REPO") or Path(__file__).resolve().parents[1])
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 GO = """(p) => new Promise((done) => {
-  const t0 = performance.now(); let shown = 0, began = false;
+  const t0 = performance.now(), now = () => performance.now() - t0; let shown = 0;
+  const seen = new MutationObserver((all) => { for (const m of all) if (!m.target.closest?.(".rail, .toasts") && [...m.addedNodes].some((n) => n.nodeType === 1)) { shown = now(); return; } });
+  seen.observe(document.body, {childList: true, subtree: true});
   delete document.body.dataset.ready;
   history.pushState({}, "", p); dispatchEvent(new PopStateEvent("popstate", {state: {}}));
   const look = () => {
-    const now = performance.now() - t0, busy = (window.fetchingNow?.() ?? 0) > 0;
-    began ||= busy || now > 40;
-    if (!shown && began && !busy && document.querySelector(".t, table, .empty") && !document.querySelector(".skel, .loading")) shown = now;
-    if (document.body.dataset.ready === "1") return done([shown || now, now, document.querySelectorAll("*").length]);
-    if (now > 60000) return done([shown, null, 0]);
-    requestAnimationFrame(look);
+    const over = document.body.dataset.ready === "1" ? now() : null;
+    if (over === null && now() < 60000) return requestAnimationFrame(look);
+    seen.disconnect(); done([shown, over, document.querySelectorAll("*").length]);
   };
   requestAnimationFrame(look);
 })"""
@@ -39,7 +39,7 @@ GO = """(p) => new Promise((done) => {
 def main() -> None:
     home, pages, out = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[3])
     rounds = int(sys.argv[4]) if len(sys.argv) > 4 else 3
-    pages = [p for p in pages if p not in ("/",)] + ["/"]
+    pages = list(pages)
     from playwright.sync_api import sync_playwright
     from serverkit import Live, chrome
 
@@ -65,9 +65,11 @@ def main() -> None:
             pg.goto(f"http://127.0.0.1:{live.port}/", timeout=120000)
             pg.wait_for_function("document.body.dataset.ready === '1'", timeout=120000)
             for k in range(rounds):
-                for p in pages:
-                    pg.evaluate(GO, "/players" if p == "/" else "/")
+                for i, p in enumerate(pages):
+                    pg.evaluate(GO, "/settings" if not p.startswith("/settings") else "/inbox")
                     got[p].append(pg.evaluate(GO, p))
+                    if not (i + 1) % 25:
+                        print(i + 1, "of", len(pages), round(time.time() - t, 1), "s", flush=True)
                 print("round", k + 1, "done", round(time.time() - t, 1), "s", flush=True)
             b.close()
         live.stop()

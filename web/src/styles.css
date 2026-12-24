@@ -714,9 +714,9 @@ table.tv tr.dim td { opacity: .45; }
 .msg:has(.msgx) { grid-template-columns: 34px minmax(0, 1fr) 120px 30px; }
 .msg:has(.msgx) .msgx { position: static; }
 .rail a.nav { position: relative; }
-.rail a.nav .badge { position: absolute; top: clamp(0px, .4cqh, 4px); left: calc(50% + clamp(7px, calc(1.7cqh - 2.8px), 17px) - 6px);   /* (at the picture's shoulder, whatever its size) */
-  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
-  background: var(--led); color: var(--led-ink, #0b1b3d); font: 700 max(var(--fmin), 12.5px)/22px Inter; text-align: center; }
+.rail a.nav .badge { position: absolute; top: clamp(0px, .4cqh, 4px);   /* (at the picture's shoulder, whatever its size; "99+" and "new" still inside the menu) */
+  left: min(calc(50% + clamp(7px, calc(1.7cqh - 2.8px), 17px) - 8px), calc(100% - 2.75 * max(var(--fmin), 12.5px) - 2px)); min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px;
+  background: var(--led); color: var(--led-ink, #0b1b3d); font: 700 max(var(--fmin), 12.5px)/22px Inter; text-align: center; letter-spacing: 0; text-transform: none; }
 .rail a.nav .badge.bad { background: var(--loss); color: #fff; }
 
 /* Settings → Problems */
