@@ -111,6 +111,8 @@ Read these at the start of every session. They come from the owner and hold unti
   **The speed work first, on its own, and checked deeply** (about 16:03 IST: "Check this speed work deeply too don't mess up doing both work at once , if u want stop all 73 and focus
   only on the speed test"; a minute before: "work all the cores ... begin all the work left even the deep checks all 73 don't stop"): the 73 begin when the speed update is out; before it
   only the two that prove the speed work itself (62 and 66). Every core busy, no stopping in between.
+- **24 December, about 20:50 IST: stop before the 73 checks** (the owner: "Stop before going to 73 checks ill need to approve the time of pages"; this replaces "automatically start"):
+  after the speed update, give them the list of every page's time before and now, and wait. None of the 73 begins until they've said yes to the times.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
