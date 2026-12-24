@@ -8,7 +8,7 @@ import pandas as pd
 from ccstats import teamlook as TL
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
-from ccstats.stats import KIND, counted, ordinal, poss, plain
+from ccstats.stats import KIND, counted, ordinal, poss, plain, signed_pct
 
 from . import styleguide as SG
 
@@ -70,8 +70,7 @@ def said(v, dec: int, unit: str = "") -> str:
 
 def step(pct: float) -> str:
     """A step of a ladder of several competitions: "+14%", "−3%", "0%"."""
-    n = round(pct)
-    return "0%" if not n else f"{'+' if n > 0 else '−'}{abs(n)}%"
+    return signed_pct(pct)
 
 
 def over(pct: float) -> str:

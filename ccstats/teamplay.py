@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, a_an, bars_for, series_winners
+from .stats import KIND, a_an, bars_for, series_winners, win_pct
 
 GAME_COLUMNS = ["match_id", "date", "section", "event", "season", "format", "kind", "knockout", "stage", "series_id",
                 "team", "opponent", "venue", "outcome", "batted_first", "first_score", "target", "own_first",
@@ -98,9 +98,7 @@ def record(g: pd.DataFrame) -> dict:
     w, lo, d, t, nr = (int(c.get(k, 0)) for k in ("W", "L", "D", "T", "NR"))
     # (a draw is a game played out and not won; only multi-day cricket has them, so with several formats together each game
     # counts by its own: before 23 December the draws counted or not by which format had the more games)
-    decided = w + lo + d
-    return dict(played=len(g), won=w, lost=lo, drawn=d, tied=t, no_result=nr,
-                win_pct=w / decided * 100 if decided else np.nan, decided=decided)
+    return dict(played=len(g), won=w, lost=lo, drawn=d, tied=t, no_result=nr, win_pct=win_pct(w, lo, d), decided=w + lo + d)
 
 
 def wdl(rec: dict, draws: bool | None = None) -> str:

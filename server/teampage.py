@@ -240,11 +240,13 @@ def head(career, section: str, season: str, team: str, venue: str) -> dict:
         tm = tm[tm.venue == venue]
     sk = A.streaks(list(tm.outcome))
     cur = sk["current"]
-    kpis = [("Played", f"{int(me.played)}"), ("Won–Lost", f"{int(me.won)}–{int(me.lost)}"), ("Win %", f"{me.win_pct:.0f}%")]
+    kpis = [("Played", f"{int(me.played)}"), ("Won–Lost", f"{int(me.won)}–{int(me.lost)}"), ("Win %", pct(me.win_pct))]
     kpis += [("Net run rate", signed_num(me.nrr, 2))] if limited else [("Drawn", f"{int(me.drawn)}")]
     kpis += [("Current run", f"{cur[1]} {WORD.get(cur[0], '')}" if cur[0] else "–")]
     # how it's worked out (your pick of 14 November): point at the win % for its sum
-    how = {"Win %": f"{int(me.won)} won ÷ {int(me.played)} played × 100 = {me.win_pct:.0f}%"
+    out_ = int(me.played) - int(me.decided)          # (ties and matches without a result: neither won nor lost)
+    how = {"Win %": f"{int(me.won)} won ÷ {int(me.decided)} won, lost{' or drawn' if me.drawn else ''} × 100 = {pct(me.win_pct)}"
+           + (f" · {counted(out_, 'tie or no result', 'ties and no results')} left out" if out_ else "")
            + (" · only a few games: treat with care" if me.played < 5 else "")}
     out = dict(none="", kpis=[dict(k=k, v=v, **({"how": how[k]} if k in how else {})) for k, v in kpis], last5=list(sk["last5"]),
                runs=f"Longest winning run: {sk['longest_win']} · longest losing run: {sk['longest_loss']}",

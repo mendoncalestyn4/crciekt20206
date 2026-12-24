@@ -58,7 +58,7 @@ def honours(career, ids, team: str, top: int = 6, last: int = 5) -> dict:
 
 # --------------------------------------------------------------------------- 33 and 37 · against the average side
 # (the column of analysis.team_table or extras.team_style, what it's out of, whether more is better)
-MEASURES = [("win_pct", "played", True), ("rpw_for", "lost_wkts", True), ("rr_for", "faced", True), ("first_innings_avg", "first_n", True), ("rpw_against", "taken", False),
+MEASURES = [("win_pct", "decided", True), ("rpw_for", "lost_wkts", True), ("rr_for", "faced", True), ("first_innings_avg", "first_n", True), ("rpw_against", "taken", False),
             ("rr_against", "bowled", False), ("wkts_per_match", "played", True)]
 STYLE = [("sixes_per_match", "matches"), ("boundary_pct", "off_bat"), ("run_rate", "faced"), ("top3_pct", "off_bat"), ("bowled_lbw_pct", "outs"), ("wkts_per_match", "matches"),
          ("economy", "bowled"), ("caught_pct", "outs")]

@@ -707,6 +707,13 @@ def high_text(runs, out) -> str:
     return f"{best}{'' if out[runs == best].all() else '*'}"
 
 
+def win_pct(won, lost, drawn=0) -> float:
+    """The share of the matches won, %, out of those won, lost or drawn: a tie or a match without a result is neither a win nor a defeat, so it's left out,
+    on every page (25 December: a side's big "Win %" counted them as not won and the tables below it left them out: 40% and 42% for the same season)."""
+    n = won + lost + drawn
+    return float(won / n * 100) if n else np.nan
+
+
 def signed_pct(v) -> str:
     """'+31%', '−42%', and '0%' for a change that rounds to nothing (never '-0%' or '+0%': the read-through of 3
     December). One minus on the whole site, "−" (25 December: "-42%" stood beside "−15%")."""

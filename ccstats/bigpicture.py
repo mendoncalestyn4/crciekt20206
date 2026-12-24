@@ -80,7 +80,8 @@ def lead_line(career, ids, lead: int, team: str) -> str:
 # --------------------------------------------------------------------------- 6 · series momentum
 def _series_states(career, ids) -> pd.DataFrame:
     """Every state a finished bilateral series passed through before its last game: length, the leader's wins and the
-    other side's (2-1), and how the series ended for the side ahead (or for the first-named, when level)."""
+    other side's (2-1), and how the series ended for the side ahead (when level, for the side at home: "the side named first won 55%" said nothing
+    to anybody, 25 December; a level series on neutral grounds, with nobody at home, has no such side)."""
     m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.series_id != "")]
     rows = []
     for sid, g in m.groupby("series_id"):
@@ -88,7 +89,7 @@ def _series_states(career, ids) -> pd.DataFrame:
         length = int(g.series_length.max()) if g.series_length.notna().any() else len(g)
         if length < 2 or len(g) < length:      # only series played to the end
             continue
-        a, b = g.home.iloc[0], g.away.iloc[0]
+        a, b, nobodys = g.home.iloc[0], g.away.iloc[0], bool(g.neutral.astype(bool).all())
         wins = {a: 0, b: 0}
         states = []
         for who in series_winners(g):
@@ -97,6 +98,8 @@ def _series_states(career, ids) -> pd.DataFrame:
             states.append((wins[a], wins[b]))
         final = states[-1]
         for k, (wa, wb) in enumerate(states[:-1], start=1):
+            if wa == wb and nobodys:
+                continue
             lead_a = wa >= wb
             up, down = (wa, wb) if lead_a else (wb, wa)
             fa, fb = final if lead_a else (final[1], final[0])
@@ -107,7 +110,7 @@ def _series_states(career, ids) -> pd.DataFrame:
 
 def momentum_table(career, ids) -> list[dict]:
     """[{state: '1–0 up in a 3-match series', length, up, down, series, won, drawn, lost (%)}] from MOMENTUM_MIN
-    series; level states read from the first-named side ('1–1 level')."""
+    series; level states read from the side at home ('1–1 level')."""
     d = _series_states(career, ids)
     out = []
     for (length, up, down), g in d.groupby(["length", "up", "down"]):

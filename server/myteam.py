@@ -355,7 +355,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
             if sp["then"] is not None:
                 d = sp["now"]["won"] - sp["then"]["won"]
                 line += (f". At the same point of {sp['last_season']}: {TP.wdl(sp['then'], draws)} "
-                         + (f"({'+' if d > 0 else ''}{d} win{'s' if abs(d) != 1 else ''})." if d else "(the same number of wins)."))
+                         + (f"({signed_num(d)} win{'s' if abs(d) != 1 else ''})." if d else "(the same number of wins)."))
         return dict(last5=last5, line=line, card=[dict(subject=s, grade=g, why=w)
                                                   for s, g, w in MT.report_card(career, team, section, season)])
     piece("so_far", so_far)

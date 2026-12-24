@@ -13,7 +13,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .bygroup import rows_of
-from .stats import KIND
+from .stats import KIND, signed_pct
 
 GOOD_RUNS = {"multi": 50, "one": 50, "t20": 40}
 GOOD_WKTS = {"multi": 5, "one": 4, "t20": 4}
@@ -165,4 +165,4 @@ def recall_line(career) -> str:
     diff = (back - usual) / usual * 100
     return (f"Across the career, {len(d):,} batters brought back after missing {RECALL_GAP} or more of their side's "
             f"games averaged {back:.1f} in their first {RECALL_GAMES} games back, against {usual:.1f} usually "
-            f"({'+' if diff >= 0 else '−'}{abs(diff):.0f}%).")
+            f"({signed_pct(diff)}).")

@@ -8,7 +8,7 @@ import numpy as np
 
 from ccstats import versuslook as VL
 from ccstats import whatfor as WF
-from ccstats.stats import counted, poss
+from ccstats.stats import counted, poss, signed_num
 
 from . import styleguide as SG
 from .teamlook import kind_in, star_words, step
@@ -163,5 +163,4 @@ def added(career, a: str, b: str, groups: dict, sections: list[str], where: str)
 
 
 def _gave(v: float) -> str:
-    n = round(v)
-    return f"{'+' if n > 0 else '−' if n < 0 else ''}{abs(n):,} {'run' if abs(n) == 1 else 'runs'}"
+    return f"{signed_num(v)} {'run' if abs(round(v)) == 1 else 'runs'}"

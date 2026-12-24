@@ -36,7 +36,7 @@ from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
 from ccstats import dryspells as DS
 from ccstats import stats as ST
-from ccstats.stats import counted, high_text, Scope, player_tables, poss, plain
+from ccstats.stats import counted, high_text, Scope, player_tables, poss, plain, signed_num
 from ccstats.competitions import ordered as in_order
 from ccstats.walkin import QUARTERS
 
@@ -1274,7 +1274,7 @@ def _rotation(career, section, season, ids, inns, b) -> dict | None:
     elif usual:
         diff = value - usual
         out["shows"] = (f"{value:.1f} runs per 100 balls that weren't fours or sixes, against {usual:.1f} for a no. {pos} "
-                        f"here ({'+' if diff >= 0 else '−'}{abs(diff):.1f}): "
+                        f"here ({signed_num(diff, 1)}): "
                         + ("keeps the score moving between boundaries." if diff >= 5 else
                            "gets stuck between boundaries." if diff <= -5 else "about the usual."))
     else:

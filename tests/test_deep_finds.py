@@ -258,3 +258,121 @@ def test_the_next_game_after_a_poor_one_is_all_of_it():
     x = MO.bounce_back(c, set(c.matches.match_id), "A1")["bat"]
     assert (x["poor"], x["followed"], x["shown"]) == (4, 3, True)
     assert (x["after"]["runs"], x["after"]["innings"]) == (40 + 60 + 10 + 3 + 20 + 30, 6)
+
+
+# --------------------------------------------------------------------------- 24 · "Win %" said two ways: out of every match played, and out of those won, lost or drawn
+def test_a_win_percentage_is_the_same_wherever_it_is_said():
+    """5 won, 3 lost, a tie and a match without a result: 63% (5 of 8), on a side's tile, in the table of every side, in its seasons, then and now."""
+    from ccstats import analysis as A
+    from ccstats import myteam as MT
+    from ccstats import teamplay as TP
+    from ccstats import thenandnow as TN
+    b = Book()
+    for n, how in enumerate("WWLWTLWNLW", start=1):
+        b.match(f"m{n:02d}", f"2026-0{1 + n // 4}-{1 + n:02d}", "A", "B", section="ODIs", fmt="ODI", winner=dict(W="A", L="B").get(how, ""), result=dict(T="tie", N="no result").get(how, "win"))
+        for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+            b.inns(f"m{n:02d}", no, t, o, [(f"{t}{k}", 20, 25, k < 8) for k in range(1, 12)])
+            b.bowl(f"m{n:02d}", no, o, t, [(f"{o}{k}", 60, 40, 1) for k in range(7, 12)])
+    c = b.career()
+    m = c.matches
+    ids = m.match_id
+    want = 5 / 8 * 100
+    t = A.team_table(c, ids).set_index("team").loc["A"]
+    assert (int(t.played), int(t.decided), t.win_pct) == (10, 8, want)
+    assert A.team_record(A.team_matches(c, ids, "A"))["win_pct"] == want
+    assert TP.record(TP.games(c, ids).query("team == 'A'"))["win_pct"] == want
+    assert TN.season(c, "ODIs", "A", m.season.iloc[0])["win_pct"] == want
+    assert set(MT.history(c, "A").win_pct) == {want}
+
+
+def test_a_side_without_a_result_has_no_percentage():
+    from ccstats.stats import win_pct
+    assert win_pct(0, 0, 0) != win_pct(0, 0, 0) and win_pct(3, 1) == 75 and win_pct(1, 0, 3) == 25
+
+
+# --------------------------------------------------------------------------- 25 · a near miss in the wrong unit
+def test_every_near_miss_is_counted_in_what_the_record_counts():
+    """"Most chases finished: 17 · closest: 16 by A Kureshi (1 run short)": it's one chase. Every record list has its own unit, a new one too."""
+    import inspect
+
+    from ccstats import records as RC
+    from ccstats import seasonal as SN
+    names = set(re.findall(r'finish\("([^"]+)"', inspect.getsource(RC)))
+    assert len(names) >= 12
+    own = {"Highest individual scores", "Best bowling in an innings", "Best bowling in a match", "Most wickets in a season", "Lowest completed totals"}         # (said in their own way: wickets and runs)
+    assert names - own == set(SN.NEAR_UNIT)
+    word = {"Most chases finished": "chase", "Most sixes in an innings": "six"}
+    for name in names - own:
+        t = pd.DataFrame(dict(rank=[1, 2], holder=["A", "B"], value=["17", "16"], sort=[17.0, 16.0]))
+        assert SN.near_miss(name, t) == f"closest: 16 by B (1 {word.get(name, 'run')} short)"
+
+
+# --------------------------------------------------------------------------- 26 and 27 · the match plan: which games a record is counted over, and whose innings against them
+@pytest.fixture(scope="module")
+def league():
+    """Four sides, home and away: A1 played for C in the first season and plays for A in the second."""
+    b, n = Book(), 0
+    for season in ("2026", "2027"):
+        for x in "ABCD":
+            for y in "ABCD":
+                if x == y:
+                    continue
+                n += 1
+                b.match(f"m{n:02d}", f"{season}-{1 + n % 24 // 2:02d}-{1 + n:02d}", x, y, section="Indian Premier League", fmt="T20", level="Franchise", winner=(x, y)[n % 3 == 0], season=season)
+                for no, (t, o) in enumerate(((x, y), (y, x)) if (n + (season == "2027")) % 2 else ((y, x), (x, y)), start=1):
+                    who = [f"{t}{k}" for k in range(1, 12)]
+                    if season == "2026" and t in "AC":            # (the same man at C, then at A)
+                        who[0] = "A1" if t == "C" else "Old A"
+                    b.inns(f"m{n:02d}", no, t, o, [(p, 10 * (k + 1) if p == "A1" else 14, 12, k < 7) for k, p in enumerate(who)])
+                    b.bowl(f"m{n:02d}", no, o, t, [(f"{o}{k}", 24, 30, 1) for k in range(7, 12)])
+    return b.career()
+
+
+def test_the_plan_says_which_games_each_record_is_counted_over(league):
+    """"West Indies in England: batting first won 10 of 29" were their away games in every country. Each line's numbers are the games its words say."""
+    from server import matchplanpage as MPP
+    m = league.matches
+    ids = list(m.match_id)
+    p = MPP.match_plan(league, ids, "A", "B", "the league", True, False)
+    seen = 0
+    for v, x in p["toss"]["venues"].items():
+        for line in x["lines"]:
+            q = re.match(r"(A|B|Every side) (at home|away from home|on neutral grounds|at .+? ground): batting first won (\d+) of (\d+) \(\d+%\)(?:, chasing won (\d+) of (\d+))?", line)
+            if q is None:
+                assert "no games yet" in line or line.startswith("No games"), line
+                continue
+            seen += 1
+            g = m[~m.neutral.astype(bool)]
+            g = g[g.home == q[2][3:].split("'")[0]] if q[1] == "Every side" else g[(g.home if q[2] == "at home" else g.away) == q[1]]
+            first = g if q[1] == "Every side" else g[g.batted_first == q[1]]
+            won = (first.winner == first.batted_first).sum()
+            assert (int(q[3]), int(q[4])) == (won, len(first)), line
+            if q[5]:
+                other = g[g.batted_first != q[1]]
+                assert (int(q[5]), int(q[6])) == ((other.winner == q[1]).sum(), len(other)), line
+    assert seen >= 6
+    assert [p["their_totals"]["venues"][v]["where"] for v in ("Home", "Away", "Neutral", "All")] == ["away from home", "at home", "on neutral grounds", "everywhere"]
+
+
+def test_a_players_record_against_them_counts_their_earlier_side(league):
+    from ccstats import seasonal as SN
+    bat, _ = SN.picks_against(league, list(league.matches.match_id), "A", "B")
+    r = bat.set_index("player").loc["A1"]
+    b = league.batting[(league.batting.player == "A1") & (league.batting.opposition == "B")]
+    assert set(b.team) == {"A", "C"} and (r.inns_vs, r.runs_vs) == (len(b), b.runs.sum()) == (4, 40)
+
+
+# --------------------------------------------------------------------------- 28 · "level at 1–1, the side named first won 55%"
+def test_a_level_series_is_said_for_the_side_at_home():
+    """Whose 55%? The home side's; a level series on neutral grounds isn't counted for anybody."""
+    from ccstats import bigpicture as BP
+    from server import insightspage as IP
+    b = Book()
+    for k in range(8):
+        for no, w in enumerate(("A", "B", "A" if k < 5 else "B"), start=1):
+            b.match(f"s{k}g{no}", f"203{k}-01-0{no}", "A", "B", section="ODIs", fmt="ODI", series=f"s{k}", no=no, length=3, winner=w, neutral=k == 7)
+    c = b.career()
+    level = next(r for r in BP.momentum_table(c, c.matches.match_id) if r["up"] == r["down"])
+    assert (level["series"], round(level["won"], 1), round(level["lost"], 1)) == (7, round(500 / 7, 1), round(200 / 7, 1))
+    said = " ".join(IP._momentum(c, ["ODIs"], [])["tiles"][0]["lines"])
+    assert "Level at 1–1 in a 3-match series, the home side won 71% of 7 series and lost 29%." in said and "named first" not in str(IP._momentum(c, ["ODIs"], []))

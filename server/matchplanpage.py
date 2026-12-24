@@ -36,6 +36,12 @@ def _ground(v: str, me: str, opp: str) -> str:
     return f"in {t}" if t in NATIONS else f"at {poss(t)} ground"
 
 
+def _own(v: str) -> str:
+    """A side's own games of a kind, wherever they were: what its record at home, or away, is counted over. ("West Indies in England: won 10 of 29" was their record in
+    every country but their own: 25 December. A place is named only for games played there, `_ground`.)"""
+    return {"home": "at home", "away": "away from home"}.get(v, "on neutral grounds")
+
+
 def _r(x) -> str:
     return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:.0f}"
 
@@ -70,16 +76,16 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         res = {}
         for v, x in t.items():
             call = {"bat": "Bat first", "bowl": "Bowl first", "either": "Either: no clear edge"}[x["call"]]
-            lines = [f"{me} {_ground(v, me, opp)}: batting first {_rec(x['mine']['first'])}, {second} {_rec(x['mine']['second'])}.",
-                     f"{opp} {_ground(v, me, opp)}: batting first {_rec(x['theirs']['first'])}, {second} {_rec(x['theirs']['second'])}.",
+            lines = [f"{me} {_own(v)}: batting first {_rec(x['mine']['first'])}, {second} {_rec(x['mine']['second'])}.",
+                     f"{opp} {_own(MP.FLIP[v])}: batting first {_rec(x['theirs']['first'])}, {second} {_rec(x['theirs']['second'])}.",
                      (f"Every side {_ground(v, me, opp)}: batting first won {x['ground']['first_won']} of {x['ground']['played']} "
                       f"({x['ground']['pct']:.0f}%)." if x["ground"]["played"] else f"No games {_ground(v, me, opp)} yet.")]
             res[WHERE[v]] = dict(call=call, kind=x["call"], lean=x["lean"], lines=lines,
                                  few=x["games"] < 10)
         return dict(venues=res, note=(
             "Each record is settled toward 50% (5 games' worth added) so a few games can't decide it; draws count as games "
-            f"not won. The call leans on three things: your record batting first against {second} at this kind of ground, "
-            f"theirs (batting first means they bat second), and how often batting first wins there. Bat or bowl first once "
+            f"not won. The call leans on three things: your record batting first against {second} at this kind of ground (at home, away or neutral, "
+            f"against everybody), theirs (your home is an away game for them, and batting first means they bat second), and how often batting first wins there. Bat or bowl first once "
             f"the lean is {MP.CALL_EDGE:.0f} points or more; otherwise either."))
     part("toss", toss)
 
@@ -164,7 +170,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         res = {}
         for v in ("home", "away", "neutral", "all"):
             x = t[v]
-            where = "everywhere" if v == "all" else _ground(v, me or opp, opp) if me else ""
+            where = "everywhere" if v == "all" else _own(MP.FLIP[v]) if me else ""
             lines = []
             if multi:
                 if x["bat_first_n"] or x["second_n"]:

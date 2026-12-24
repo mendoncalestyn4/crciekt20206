@@ -259,7 +259,7 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
     pv = _pv(career, ids, opp)
     rec = A.team_record(pv["matches"])
     out.update(kpis=[dict(k="Played", v=f"{rec['played']}"), dict(k="Won–Lost", v=f"{rec['won']}–{rec['lost']}"),
-                     dict(k="Win %", v=fmt(rec["win_pct"], 0) + "%" if rec["played"] else "–"),
+                     dict(k="Win %", v=pct(rec["win_pct"])),
                      dict(k="Collapses", v=f"{pv['collapses']}")],
                last5=list(pv["recent"].outcome),
                caption=f"{opp} in {where_note}. Last 5: W won, L lost, D drawn, T tied, oldest first. Collapses: innings "
@@ -510,7 +510,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                       sides=[dict(team=t, score=s["score"], top_bat=s["top_bat"], top_bowl=s["top_bowl"]) for t, s in cd["sides"].items()],
                       potm=cd["potm"] or "", story=cd["story"]) for cd in mt["cards"]]
         return dict(never="", kpis=[dict(k="Meetings", v=f"{r['played']}"), dict(k=f"{me} record", v=TP.wdl(r)),
-                                    dict(k="Win %", v=fmt(r["win_pct"], 0) + "%")], last5=list(mt["last5"]),
+                                    dict(k="Win %", v=pct(r["win_pct"]))], last5=list(mt["last5"]),
                     how=(f"How the games were won: {me} {h['bat_first_wins'][me]} batting first and {h['chasing_wins'][me]} "
                          f"{second}; {opp} {h['bat_first_wins'][opp]} batting first and {h['chasing_wins'][opp]} {second}."),
                     typical=f"Typical first-innings score: {me} {fmt(ty[me], 0)}, {opp} {fmt(ty[opp], 0)}.",

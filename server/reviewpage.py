@@ -22,7 +22,7 @@ from . import matchpage
 from . import seasonlook as SNL
 from . import styleguide as SG
 from .cache import kept
-from .teampage import XI_HOW, called, fmt, table
+from .teampage import XI_HOW, called, fmt, pct, table
 
 INTL = "International cricket"
 HONOURS_TABS = ["Honours board", "Trophy cabinets"]
@@ -382,7 +382,7 @@ def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
                 + ([f"tied {r['tied']}"] if r["tied"] else []) + ([f"no result {r['no_result']}"] if r["no_result"] else [])
             add("record", "The career" if view == "career" else "The season", f"{team} · {label}", str(r["played"]),
                 "matches" if r["played"] != 1 else "match",
-                [_cap(", ".join(bits)), f"Win rate {r['win_pct']:.0f}%"])
+                [_cap(", ".join(bits)), f"Win rate {pct(r['win_pct'])}" if r["won"] + r["lost"] + r["drawn"] else ""])
         x = w.get("runs")
         if x:
             add("runs", "Top run-scorer", x["player"], str(x["runs"]), "runs",

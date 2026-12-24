@@ -868,6 +868,7 @@ def fair_fix(match: Match) -> list[str]:
     3. **Bowlers' balls not making the innings' balls:** the difference shared the same way.
     4. **Bowlers' wickets not matching the wickets that fell:** when the batting card's dismissals (with the run-outs)
        make the wickets that fell, each bowler is given the wickets the batting card credits him with."""
+    from .stats import signed_num         # (not at the top: stats reads competitions, which reads this file)
     notes: list[str] = []
     for inn in match.innings:
         where = f"{inn.team} innings {inn.team_innings}"
@@ -887,7 +888,7 @@ def fair_fix(match: Match) -> list[str]:
             add = _share(gap, balls, [w.runs for w in inn.bowling])
             for w, a in zip(inn.bowling, add):
                 w.runs += a
-            what = ", ".join(f"{w.player} {a:+d}".replace(" -", " −") for w, a in zip(inn.bowling, add) if a)
+            what = ", ".join(f"{w.player} {signed_num(a)}" for w, a in zip(inn.bowling, add) if a)
             notes.append(f"{where}: {abs(gap)} run{'s' if abs(gap) != 1 else ''} "
                          f"{'no bowler was charged with' if gap > 0 else 'too many charged to the bowlers'}, shared "
                          f"between the bowlers by balls bowled ({what})")
@@ -896,7 +897,7 @@ def fair_fix(match: Match) -> list[str]:
             add = _share(bgap, balls, balls)
             for w, a in zip(inn.bowling, add):
                 w.balls += a
-            what = ", ".join(f"{w.player} {a:+d}".replace(" -", " −") for w, a in zip(inn.bowling, add) if a)
+            what = ", ".join(f"{w.player} {signed_num(a)}" for w, a in zip(inn.bowling, add) if a)
             notes.append(f"{where}: the bowlers' balls made {sum(balls)}, not the innings' {inn.balls}; the "
                          f"difference shared by balls bowled ({what} ball{'s' if abs(bgap) != 1 else ''})")
         run_outs = sum(b.how_out in RUN_OUTS for b in batted)

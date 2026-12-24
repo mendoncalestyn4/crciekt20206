@@ -14,6 +14,7 @@ import math
 import pandas as pd
 
 from .rankings import team_elo
+from .stats import win_pct
 
 TOP = 3
 MIN_SEASONS = 2
@@ -84,7 +85,7 @@ def _era(career, section, team, run) -> dict:
                 ranks=[dict(season=str(x.season), rank=int(x.rank), teams=int(x.teams), rating=round(float(x.rating)))
                        for x in run],
                 matches=int(len(ids)), won=won, lost=lost, other=others,
-                win_pct=round(won / len(res) * 100, 1) if len(res) else None,
+                win_pct=None if (pc := win_pct(won, lost, int((res.result_type == "draw").sum()))) != pc else round(pc, 1),
                 peak=round(float(best.rating)), peak_season=str(best.season),
                 runs=[dict(player=p, value=int(v)) for p, v in runs.head(3).items() if v > 0],
                 wickets=[dict(player=p, value=int(v)) for p, v in wkts.head(3).items() if v > 0])

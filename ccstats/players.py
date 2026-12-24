@@ -17,7 +17,7 @@ import pandas as pd
 
 from .bygroup import each, most_often, of_match, of_matches, of_player, places, rows_of
 from .keep import _for_these
-from .stats import KIND, bars_for
+from .stats import KIND, bars_for, win_pct
 
 SHRINK = {"t20": 8, "one": 6, "multi": 5}  # dismissals of "average" added when settling an average
 RELIABLE = {"t20": 15, "one": 12, "multi": 10}  # dismissals before an average is called reliable
@@ -95,10 +95,8 @@ def spells(career, ids, who: str | None = None) -> pd.DataFrame:
     return lately(career, ("spells", ids_key(ids)), lambda: allw[allw.match_id.isin(set(ids))].reset_index(drop=True)).copy(deep=False)
 
 
-def _win_pct(results: pd.Series, multi: bool) -> float:
-    w, lo, d = (results == "W").sum(), (results == "L").sum(), (results == "D").sum()
-    n = w + lo + (d if multi else 0)
-    return w / n * 100 if n else np.nan
+def _win_pct(results: pd.Series) -> float:
+    return win_pct(*(int((results == k).sum()) for k in "WLD"))
 
 
 def _matches_of(career, ids) -> pd.DataFrame:
@@ -119,7 +117,6 @@ def win_when(career, ids, min_times: int = 3) -> tuple[pd.DataFrame, pd.DataFram
     The bars used are in each frame's attrs."""
     kind = kind_of_ids(career, ids)
     bar = bars_for(kind)
-    multi = kind == "multi"
     out = _outcomes(career, ids)
     played = _matches_of(career, ids)
     inn = innings(career, ids)
@@ -133,9 +130,6 @@ def win_when(career, ids, min_times: int = 3) -> tuple[pd.DataFrame, pd.DataFram
         theirs.setdefault(p, []).append((mid, out.get((mid, team), "NR")))
         sides.setdefault(p, set()).add(team)
 
-    def pct(won: int, lost: int, drawn: int) -> float:
-        n = won + lost + (drawn if multi else 0)
-        return won / n * 100 if n else np.nan
     res = []
     for flagset in (big, hauls):
         rows = []
@@ -146,8 +140,8 @@ def win_when(career, ids, min_times: int = 3) -> tuple[pd.DataFrame, pd.DataFram
                 continue
             no = [r for mid, r in games if (mid, p) not in flagset]
             count = lambda x: (x.count("W"), x.count("L"), x.count("D"))   # noqa: E731
-            rows.append(dict(player=p, team=" / ".join(sorted(sides[p])), times=len(yes), won_when=yes.count("W"), pct_when=pct(*count(yes)),
-                             other_games=len(no), pct_other=pct(*count(no))))
+            rows.append(dict(player=p, team=" / ".join(sorted(sides[p])), times=len(yes), won_when=yes.count("W"), pct_when=win_pct(*count(yes)),
+                             other_games=len(no), pct_other=win_pct(*count(no))))
         d = pd.DataFrame(rows, columns=["player", "team", "times", "won_when", "pct_when", "other_games", "pct_other"])
         d["lift"] = d.pct_when - d.pct_other
         d = d.sort_values(["pct_when", "times"], ascending=False).reset_index(drop=True)
@@ -767,7 +761,6 @@ def dependence(career, ids, min_games: int = 5) -> pd.DataFrame:
     so three good days can't decide it."""
     kind = kind_of_ids(career, ids)
     bar = bars_for(kind)
-    multi = kind == "multi"
     out = _outcomes(career, ids)
     played = _matches_of(career, ids)
     played = played.assign(result=[out.get((a, t), "NR") for a, t in zip(played.match_id, played.team)])
@@ -781,8 +774,8 @@ def dependence(career, ids, min_games: int = 5) -> pd.DataFrame:
         yes, no = g[g.fired], g[~g.fired]
         if len(g) < min_games or len(yes) < 2 or len(no) < 2:
             continue
-        rows.append(dict(team=team, player=player, games=len(g), fired=len(yes), pct_fired=_win_pct(yes.result, multi),
-                         pct_not=_win_pct(no.result, multi), usual=_win_pct(g.result, multi)))
+        rows.append(dict(team=team, player=player, games=len(g), fired=len(yes), pct_fired=_win_pct(yes.result),
+                         pct_not=_win_pct(no.result), usual=_win_pct(g.result)))
     d = pd.DataFrame(rows, columns=["team", "player", "games", "fired", "pct_fired", "pct_not", "usual"])
     d["gap"] = d.pct_fired - d.pct_not
     d = leans_most(d)

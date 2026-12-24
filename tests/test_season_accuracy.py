@@ -181,7 +181,7 @@ def test_picks_against_recount(season):
     team = m.home.value_counts().index[0]
     opp = m[(m.home == team)].away.value_counts().index[0]
     bat, bowl = SN.picks_against(season, ids, team, opp)
-    b = season.batting[season.batting.match_id.isin(ids) & season.batting.did_bat & (season.batting.team == team)]
+    b = season.batting[season.batting.match_id.isin(ids) & season.batting.did_bat]          # (every game of theirs here, for an earlier side too: 25 December)
     assert all(b[b.player == p].position.median() <= 7 for p in bat.player)  # batters and all-rounders only
     for r in bat.itertuples():
         v = b[(b.player == r.player) & (b.opposition == opp)]
@@ -197,7 +197,7 @@ def test_picks_against_recount(season):
         if r.inns_vs >= 2:
             assert r.verdict.startswith("Pick") == (r.change >= 25)
             assert r.verdict.startswith("Think") == (r.change <= -25)
-    w = season.bowling[season.bowling.match_id.isin(ids) & (season.bowling.balls > 0) & (season.bowling.team == team)]
+    w = season.bowling[season.bowling.match_id.isin(ids) & (season.bowling.balls > 0)]
     for r in bowl.itertuples():
         v = w[(w.player == r.player) & (w.opposition == opp)]
         assert r.spells_vs == len(v) and r.wkts_vs == v.wickets.sum()

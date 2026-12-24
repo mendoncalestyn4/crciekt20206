@@ -333,3 +333,208 @@ def leans(look, got):
     d = got.get("side") or got.get("lean")
     if not d or tab != "A side up close":
         return
+
+
+def one_of(look, got, tab, path="/api/analytics"):
+    secs, t_ = ticked(look, got)
+    if look.path != path or t_ != tab or look.q.get("season") or len(secs) != 1:
+        return None
+    return secs[0]
+
+
+@check("fair averages, boom or bust, form", "pages", "/api/analytics")
+def singles(look, got):
+    from charts_stories import NUM, rows
+    from charts_story import job_table
+    t = look.t
+    if sec := one_of(look, got, "Fair averages"):
+        bat, bowl = book(t, sec, "Batting"), book(t, sec, "Bowling")
+        for r in rows(got["bat"]):
+            q = bat[r["Player"]]
+            look.eq(f"{r['Player']} innings", r["Inns"], q.n)
+            look.text(f"{r['Player']} average", r["Avg"], per(q.runs, q.outs), 2)
+        for r in rows(got["bowl"]):
+            q = bowl[r["Player"]]
+            look.eq(f"{r['Player']} spells", r["Inns"], q.n)
+            look.text(f"{r['Player']} bowling average", r["Avg"], per(q.runs, q.wkts), 2)
+    if sec := one_of(look, got, "Boom or bust"):
+        kind, by = None, defaultdict(list)
+        for i in innings(t)[0][sec]:
+            by[i.p].append(i)
+            kind = i.kind
+        b = got["boom"]
+        big = int(b["y_label"].split("+")[0].split()[-1])
+        look.eq("the marks", big in {"t20": (30,), "one": (50,), "multi": (50, 100)}[kind] and "under 10" in b["x_label"], True)
+        job, xs, ys = job_table(t, sec), [], []
+        for p in b["points"]:
+            v = by[p["player"]]
+            x, y = per(sum(i.runs < 10 and i.out for i in v), len(v), 100), per(sum(i.runs >= big for i in v), len(v), 100)
+            x2 = per(sum(i.runs < 10 for i in v), len(v), 100)
+            look.eq(f"{p['player']} under 10", abs(p["x"] - x) <= 0.051 or abs(p["x"] - x2) <= 0.051, True)
+            look.eq(f"{p['player']} big", p["y"], y, by=0.051)
+            xs.append(p["x"])
+            ys.append(p["y"])
+        mid = lambda v: (sorted(v)[(len(v) - 1) // 2] + sorted(v)[len(v) // 2]) / 2      # noqa: E731
+        look.eq("the middle batter", (round(b["x_ref"], 1), round(b["y_ref"], 1)), (round(mid(xs), 1), round(mid(ys), 1)))
+        want = {p for p, v in by.items() if len(v) >= 8 and job.get(p) in ("bat", "both")}
+        look.eq("everybody with 8 innings", len(b["points"]), len(want))
+    if sec := one_of(look, got, "Is the form real?"):
+        for r in rows(got["form"]):
+            v = [i.runs for i in innings(t)[1][r["Player"]] if i.section == sec]
+            look.eq(f"{r['Player']} innings", r["Inns"], len(v))
+            look.text(f"{r['Player']} last 8", r["Last 8 (runs per inns)"], sum(v[-8:]) / 8, 1)
+            look.text(f"{r['Player']} before", r["Before"], per(sum(v[:-8]), len(v[:-8])), 1)
+    if sec := one_of(look, got, "Bat or bowl first?"):
+        ms = [m for m in t.pick(section=sec) if m.how in ("win", "draw") and m.inns]
+        for r in rows(got.get("teams_table")):
+            for k, first in (("Batting first", True), ("Chasing", False), ("Batting second", False)):
+                if k in r:
+                    g = [m for m in ms if r["Team"] in m.teams and (m.inns[0].team == r["Team"]) == first]
+                    q = r[k].replace("%", "").replace(")", "").split(" (")
+                    if len(q) == 2:
+                        look.eq(f"{r['Team']} {k}", (int(q[1]), abs(int(q[0]) - per(sum(m.winner == r["Team"] for m in g), len(g), 100)) <= 0.5 + 1e-9 if g else None), (len(g), True))
+        assert NUM
+
+
+@check("luck and the match-winners", "pages", "/api/analytics")
+def lucky(look, got):
+    from charts_stories import rows
+    from charts_story import FIFTY, HAUL, points, sides, team_in
+    from truth import award
+    t = look.t
+    if sec := one_of(look, got, "Luck"):
+        c = defaultdict(Counter)
+        for m in t.pick(section=sec):
+            for s in m.teams:
+                c[s][m.side(s)] += 1
+        for r in got["luck"]["rows"]:
+            x = c[r["label"]]
+            q = r["note"].replace(",", "").split()
+            look.eq(f"{r['label']}", (int(q[1]), int(q[3])), (x["W"], x["W"] + x["L"] + x["D"]))
+            look.eq(f"{r['label']} the difference", r["value"], x["W"] - float(q[5]), by=0.051)
+    if sec := one_of(look, got, "Match-winners"):
+        wins, pts = Counter(), points(t, sec)
+        best = Counter()
+        kind = None
+        for m in t.pick(section=sec):
+            kind = m.kind
+            if m.how == "win":
+                wins[m.winner] += 1
+                d = {p: v for (s, p), v in pts.get(m.id, {}).items() if s == m.winner}
+                if d:
+                    best[max(d, key=lambda p: (round(d[p], 6), p))] += 1
+        w = got.get("winners")
+        if w and w.get("team"):
+            team = w["team"]
+            by = Counter(a[1] for a in (award(m) for m in t.pick(section=sec, team=team) if m.winner == team and m.how == "win") if a and a[0] == team)
+            look.eq("wins", w["wins"], wins[team])
+            look.eq("who won them", [(p["player"], len(p["matches"])) for p in w["players"]], sorted(by.items(), key=lambda x: (-x[1], x[0])))
+        for r in rows(got.get("leans")):
+            g = [m for m in t.pick(section=sec, team=r["Team"]) if r["Player"] in sides(m).get(r["Team"], ()) and team_in(m, r["Player"]) == r["Team"]]
+            fired = {m.id for m in g for x in m.inns for b in x.bat if b.player == r["Player"] and b.batted and b.runs >= FIFTY[kind]} | {m.id for m in g for x in m.inns for z in x.bowl
+                                                                                                                                           if z.player == r["Player"] and z.wkts >= HAUL[kind]}
+            look.eq(f"{r['Player']} fired", (r["Mat"], r["Fired"]), (len(g), len(fired)))
+            pc = lambda v: (lambda c: per(c["W"], c["W"] + c["L"] + c["D"], 100))(Counter(m.side(r["Team"]) for m in v))      # noqa: E731, B023
+            look.text(f"{r['Player']} when", r["When fires"], pc([m for m in g if m.id in fired]), 0, "%")
+            look.text(f"{r['Player']} when not", r["When not"], pc([m for m in g if m.id not in fired]), 0, "%")
+
+
+@check("the rest of Insights: leads, momentum, rain, predictions, months, landmarks, chases", "pages", "/api/insights")
+def rest(look, got):
+    import re
+
+    from charts_close import rated
+    from charts_myteam import this_year
+    from charts_stories import NUM, rows
+    from charts_players import innings as every_innings
+    from charts_players import spells
+    from truth import BEFORE
+    t = look.t
+    ins = "/api/insights"
+    if (sec := one_of(look, got, "Series momentum", ins)) and got["tiles"][0].get("table"):
+        c = t.career.matches
+        sid, length = dict(zip(c.match_id.astype(str), c.series_id.fillna(""))), dict(zip(c.match_id.astype(str), c.series_length))
+        by = defaultdict(list)
+        for m in t.pick(section=sec):
+            if sid[m.id]:
+                by[sid[m.id]].append(m)
+        n = defaultdict(Counter)
+        for g in by.values():
+            size = max((int(length[m.id]) for m in g if length[m.id] == length[m.id] and length[m.id] is not None), default=len(g))
+            if size < 2 or len(g) < size:
+                continue
+            a, b, w = g[0].home, g[0].away, Counter()
+            seen = []
+            for m in g:
+                w[m.winner or m.tiebreak] += 1
+                seen.append((w[a], w[b]))
+            fa, fb = seen[-1]
+            for x, y in seen[:-1]:
+                if x == y and all(m.neutral for m in g) and not BEFORE:
+                    continue
+                lead, end = (x, y), (fa, fb)
+                if x < y:
+                    lead, end = (y, x), (fb, fa)
+                n[size, lead]["won" if end[0] > end[1] else "lost" if end[0] < end[1] else "drawn"] += 1
+        for r in rows(got["tiles"][0]["table"]):
+            q = re.match(r"(\d+)–(\d+) (?:up|level) in an? (\d+)-match", r["Where the series stood"])
+            k = n[int(q[3]), (int(q[1]), int(q[2]))]
+            tot = sum(k.values())
+            look.eq(r["Where the series stood"], r["Series"], tot)
+            for col, key in (("Went on to win", "won"), ("Drawn", "drawn"), ("Lost", "lost")):
+                look.text(f"{r['Where the series stood']} {key}", r[col], per(k[key], tot, 100), 0, "%")
+    if sec := one_of(look, got, "Rain games", ins):
+        g = [m for m in t.pick(section=sec) if m.rain]
+        q = re.match(r"([\d,]+) of the games in .+? \((\d+)%\) were hit by rain: (\d+) still had a winner .*? (\d+) had no result", got["tiles"][0]["lines"][0]) if got["tiles"][0].get("lines") else None
+        if q:
+            look.eq("rain games", (int(q[1].replace(",", "")), int(q[3]), int(q[4])), (len(g), sum(bool(m.winner) for m in g), sum(m.how == "no result" for m in g)))
+        q = re.search(r"batting first won (\d+) and the side chasing (\d+)", " ".join(got["tiles"][0].get("lines") or []))
+        if q:
+            first = sum(m.winner == m.inns[0].team for m in g if m.winner and m.inns)
+            look.eq("who won them", (int(q[1]), int(q[2])), (first, sum(bool(m.winner) for m in g) - first))
+    if sec := one_of(look, got, "Prediction record", ins):
+        if got["tiles"][0].get("table"):
+            look.eq("every game with a winner", sum(int(NUM(r["Mat"])) for r in rows(got["tiles"][0]["table"])), len([1 for m, *_ in rated(t, sec) if m.how == "win"]))
+    if sec := one_of(look, got, "First-innings lead", ins):
+        one = got["tiles"][0]
+        if one.get("table") and "In every multi-day" not in " ".join(one["lines"]):
+            s = re.match(r"In (.+?), sides", one["lines"][0])[1]
+            n = defaultdict(Counter)
+            for m in t.pick(section=s):
+                if m.how == "no result" or len(m.inns) < 2 or m.inns[0].team == m.inns[1].team or m.inns[0].runs == m.inns[1].runs:
+                    continue
+                a, b = m.inns[:2]
+                top = a if a.runs > b.runs else b
+                n[abs(a.runs - b.runs)][m.side(top.team)] += 1
+            for r in rows(one["table"]):
+                q = re.findall(r"\d+", r["First-innings lead"])
+                lo, hi = int(q[0]), int(q[1]) if len(q) > 1 else 10 ** 6
+                c = Counter()
+                for d, v in n.items():
+                    if lo <= d <= hi:
+                        c.update(v)
+                look.eq(f"lead {lo} games", int(NUM(r["Mat"])), sum(c.values()))
+                look.text(f"lead {lo} won", r["Won"], per(c["W"], sum(c.values()), 100), 0, "%")
+                look.text(f"lead {lo} lost", r["Lost"], per(c["L"], sum(c.values()), 100), 0, "%")
+    if look.path == ins and look.q.get("tab") == "Month by month" and got.get("months"):
+        team = got["team"]
+        ms = [m for m in this_year(t, team) if m.section in got["formats"]]
+        look.eq("every match of the year", [x["id"] for mo in got["months"] for x in mo["matches"]], [m.id for m in sorted(ms, key=lambda m: (m.date.year, m.date.month, m.order))]) if len(got["formats"]) > 1 else None
+        c = Counter(m.side(team) for m in ms)
+        look.eq("the record", got["record"].split(",")[0], f"{c['W']} won") if len(got["formats"]) > 1 else None
+    if sec := one_of(look, got, "Next landmark", ins):
+        for r in got["landmarks"]:
+            p = r["player"]
+            if got["what_"] == "runs":
+                g = [i for i in every_innings(t)[1].get(p, []) if i.section == sec]
+                tot = sum(i.runs for i in g)
+            else:
+                g = [w for w, m, _ in spells(t)[1].get(p, []) if m.section == sec]
+                tot = sum(w.wkts for w in g)
+            look.eq(f"{p}", (r["total"], r["innings"], r["need"]), (tot, len(g), r["landmark"] - tot))
+            look.eq(f"{p} the next one", r["landmark"], (tot // got["step"] + 1) * got["step"])
+    if (sec := one_of(look, got, "Score to aim for", ins)) and got.get("bat_first"):
+        f, who = got["bat_first"], got["bat_first"]["who"]
+        for k, first in (("first", True), ("chase", False)):
+            c = Counter(m.side(who) for m in t.pick(section=sec, team=who) if m.inns and (m.inns[0].team == who) == first)
+            look.eq(f"{k}", (f[k]["played"], f[k]["won"], f[k]["lost"]), (sum(c.values()), c["W"], c["L"]))

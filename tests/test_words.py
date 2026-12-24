@@ -38,3 +38,12 @@ def test_the_rules_see_what_they_are_for(s, rule):
                                "None of your bowlers has got them out", "an 8", "a 7", "T20 hundred"])
 def test_and_let_through_what_is_right(s):
     assert list(words.wrong(s)) == []
+
+
+def test_no_sign_is_made_by_hand():
+    """"+3%", "−2 wins", "0": every signed figure by the one rule (stats.signed_num, signed_pct): made by hand, a change that rounds to nothing was "+0%" and a fall had a hyphen."""
+    import re
+    by_hand = re.compile(r"""['"]\+['"] if|:\+[.,0-9]*[dfg]?\}""")
+    bad = [f"{f.name}:{n}: {line.strip()[:120]}" for d in ("ccstats", "server") for f in sorted((ROOT / d).glob("*.py")) if f.name != "stats.py"
+           for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), start=1) if by_hand.search(line)]
+    assert not bad, "\n".join(bad)

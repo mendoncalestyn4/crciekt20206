@@ -163,7 +163,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
     def tile(team, r, other):
         figs = [dict(k="Played", v=f"{int(r.played)}", up=False),
                 dict(k="Won–Lost", v=f"{int(r.won)}–{int(r.lost)}", up=bool(r.won > other.won)),
-                dict(k="Win %", v=f"{r.win_pct:.0f}", up=bool(r.win_pct > other.win_pct))]
+                dict(k="Win %", v=fmt(r.win_pct, 0), up=bool(r.win_pct > other.win_pct))]
         figs.append(dict(k="Net run rate", v=signed_num(r.nrr, 2), up=bool(r.nrr > other.nrr)) if limited else
                     dict(k="Drawn", v=f"{int(r.drawn)}", up=False))
         figs.append(dict(k="Highest", v=f"{high_total(team, ids_a if team == a else ids_b)}", up=False))

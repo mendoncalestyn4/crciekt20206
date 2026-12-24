@@ -167,8 +167,7 @@ def trends(charts: list[dict]) -> dict:
         gap = z - a if share else (z - a) / a * 100 if a else 0.0
         big = abs(gap) >= (3 if share else 5)
         name = lambda x: x[0]["season"] if len(x) == 1 else f"{x[0]['season']} and {x[-1]['season']}"   # noqa: E731
-        n = round(gap)
-        then.append(dict(id=c["id"], label=c["label"], a=_fig(a, c), b=_fig(z, c), change=("+" if n > 0 else "−" if n < 0 else "") + f"{abs(n)}" + ("" if share else "%"), way=0 if not big else 1 if gap > 0 else -1,
+        then.append(dict(id=c["id"], label=c["label"], a=_fig(a, c), b=_fig(z, c), change=signed_num(gap) + ("" if share else "%"), way=0 if not big else 1 if gap > 0 else -1,
                          says="hardly changed" if not big else ("points more" if gap > 0 else "points fewer") if share else ("more than then" if gap > 0 else "less than then"), was=name(pts[:k]), now=name(pts[-k:])))
     if not cards:
         return {}

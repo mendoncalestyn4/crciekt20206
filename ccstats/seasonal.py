@@ -70,6 +70,11 @@ def _split(k: float, unit: int) -> tuple[int, int]:
     return w, w * unit - int(k)
 
 
+# what each record counts (every list whose sort key is that number: a new one must say its own, or its near miss has none; "Most chases finished" said "1 run short" until 25 December)
+NEAR_UNIT = {"Highest team totals": "run", "Biggest wins by runs": "run", "Innings wins": "run", "Most runs in a season": "run", "Highest partnerships": "run", "Most sixes in an innings": "six",
+             "Most chases finished": "chase"}
+
+
 def near_miss(name: str, t: pd.DataFrame) -> str:
     """'closest: 131 by Rahul (9 short)' for a record list (from records()), or ''
     when nobody else is on the list.  A shared record says so."""
@@ -92,9 +97,7 @@ def near_miss(name: str, t: pd.DataFrame) -> str:
         g = int(s1 - s0)
         gap = f"{counted(g, 'run')} more"
     else:
-        unit = "six" if "sixes" in name else "run"
-        g = int(s0 - s1)
-        gap = f"{counted(g, unit)} short"
+        gap = f"{counted(int(s0 - s1), NEAR_UNIT[name])} short"
     who = r1.holder
     return f"closest: {r1.value} by {who} ({gap})"
 
@@ -397,7 +400,9 @@ def combined_international(career, what: str = "batting") -> pd.DataFrame:
 
 def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Your squad (everyone who played for you in your latest season here) ranked
-    by their record against this opponent, against their own record here.
+    by their record against this opponent, against their own record here: every game of theirs in this
+    competition, for an earlier side too (only those for you were counted until 25 December, and the mark beside
+    it, more than luck or not, counted them all).
     Batting lists those who usually bat in the top 7.
     Batting: average (multi-day) or average x strike rate / 100 (white ball).
     Bowling: average (multi-day) or average x economy / 6 (white ball, lower is better)."""
@@ -411,12 +416,12 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = 2) -
     latest = mine.sort_values("date", kind="stable").season.iloc[-1]
     xi = career.batting[career.batting.match_id.isin(mine[mine.season == latest].match_id) & (career.batting.team == team)]
     squad = set(xi.player)
-    b = innings(career, mine.match_id)
+    b = innings(career, m.match_id)
     from .whatfor import who          # (each by what they're in the side for: a batter's one over against them says nothing: 23 December)
     here = set(m.section)
-    b = b[(b.team == team) & b.player.isin(squad & who(career, here, "bat"))]
-    w = spells(career, mine.match_id)
-    w = w[(w.team == team) & w.player.isin(squad & who(career, here, "bowl"))]
+    b = b[b.player.isin(squad & who(career, here, "bat"))]
+    w = spells(career, m.match_id)
+    w = w[w.player.isin(squad & who(career, here, "bowl"))]
 
     def bat_measure(x):
         avg = x.runs.sum() / max(x.out.sum(), 1)

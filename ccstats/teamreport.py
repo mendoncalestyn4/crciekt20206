@@ -11,7 +11,7 @@ import pandas as pd
 
 from . import fixtures as FX
 from .playerdeep import match_impact
-from .stats import counted, series_score
+from .stats import counted, series_score, win_pct
 from .bygroup import of_match
 
 
@@ -139,10 +139,9 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
         g = m[m.match_id.isin(mids)]
         inn = career.innings[career.innings.match_id.isin(mids)]
         mine, theirs = inn[inn.team == team], inn[inn.team != team]
-        decided = int(((g.winner != "") & g.winner.notna()).sum())
         won, lost, _ = series_score(g, team)       # (the series' score: a super-over win counts)
         return dict(games=len(g), won=won, lost=lost,
-                    win_pct=float((g.winner == team).sum() / decided * 100) if decided else np.nan,
+                    win_pct=win_pct(int((g.winner == team).sum()), int((g.loser == team).sum()), int((g.result_type == "draw").sum())),
                     rpw_for=float(mine.runs.sum() / max(mine.wickets.sum(), 1)) if len(mine) else np.nan,
                     rpw_against=float(theirs.runs.sum() / max(theirs.wickets.sum(), 1)) if len(theirs) else np.nan)
     prev = m[(m.format == fmt) & (m.date < start) & (m.series_id != "") & ((m.home == team) | (m.away == team))]

@@ -35,7 +35,7 @@ RULES = {
     "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),
 }
 # what is right though a rule says it isn't: (the rule, what the sentence has in it)
-FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
+FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of|over the \d+:")),
         ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
         ("many with one", re.compile(r"T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here")),
         ("1 with many", re.compile(r"(?:Division|Group|no\.|No\.|innings|number|top|rank|Round) 1 (?:matches|games|teams|sides|runs|wickets|seasons)")),

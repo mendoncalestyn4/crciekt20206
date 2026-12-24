@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .bygroup import Grouped, beside_match, got_out, of_matches, of_player, rows_of
+from .stats import win_pct
 
 _UNDECIDED = {"draw": "drawn", "tie": "tied"}
 MATCH_COLS = ["match_id", "date", "season", "section", "format", "home", "away", "winner", "result_type", "neutral",
@@ -310,7 +311,7 @@ def team_record(tm: pd.DataFrame) -> dict:
     wf, wa = tm.wkts_for.sum(), tm.wkts_against.sum()
     return {"played": n, "won": int(c.get("W", 0)), "lost": int(c.get("L", 0)), "drawn": int(c.get("D", 0)),
             "tied": int(c.get("T", 0)), "no_result": int(c.get("NR", 0)),
-            "win_pct": float(c.get("W", 0) / n * 100) if n else np.nan,
+            "win_pct": win_pct(*(int(c.get(k, 0)) for k in "WLD")),
             "runs_per_wicket_for": rf / wf if wf else np.nan, "runs_per_wicket_against": ra / wa if wa else np.nan}
 
 
@@ -604,7 +605,7 @@ def nrr_innings(career, ids) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=NRR_COLUMNS)
 
 
-TEAM_TABLE_COLUMNS = ["team", "played", "won", "lost", "drawn", "tied", "win_pct", "rpw_for", "rpw_against", "rr_for",
+TEAM_TABLE_COLUMNS = ["team", "played", "won", "lost", "drawn", "tied", "decided", "win_pct", "rpw_for", "rpw_against", "rr_for",
                       "rr_against", "nrr", "first_innings_avg", "wkts_per_match", "conceded", "bowled", "taken",
                       "fielded", "lost_wkts", "faced", "first_n"]      # (what each figure is out of, so several competitions add up fairly: teamlook.against)
 
@@ -662,7 +663,7 @@ def team_table(career, ids, venue: str = "all") -> pd.DataFrame:
         rows.append(dict(
             team=team, played=n, won=won, lost=int(g.at[team, "lost"]),
             drawn=int(g.at[team, "drawn"]), tied=int(g.at[team, "tied"]),
-            win_pct=float(np.float64(won) / n * 100),
+            decided=won + int(g.at[team, "lost"]) + int(g.at[team, "drawn"]), win_pct=win_pct(won, int(g.at[team, "lost"]), int(g.at[team, "drawn"])),
             # no wickets or no balls: nothing to divide by, so no figure ("–"), never the runs themselves
             rpw_for=_per(np.int64(br), np.int64(bw_)), rpw_against=_per(np.int64(wr), np.int64(ww)),
             rr_for=_per(np.int64(br), np.int64(bb), 6), rr_against=_per(np.int64(wr), np.int64(wb), 6),

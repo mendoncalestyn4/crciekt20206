@@ -677,7 +677,7 @@ export type HowSureT = { options: string[]; ticked: string[]; team: string; game
   groups: { lo: number; hi: number; name: string; games: number; right: number; said: number; did: number; wobble: number; tone: "fair" | "off" | "wrong" }[];
   wrong: { id: string; date: string; section: string; opp: string; mine: number; won: boolean }[] };
 /** The poster of a season (server/seasonlook.py). */
-type PosterRecord = { played: number; won: number; drawn: number; lost: number; tied: number; no_result: number; win_pct: number };
+type PosterRecord = { played: number; won: number; drawn: number; lost: number; tied: number; no_result: number; win_pct: number | null };
 export type PosterT = { title: string; team: string; record: PosterRecord; star: { player: string; line: string; more: string; points: string } | null; star_name: string; game_name: string;
   cards: { key: string; name: string; big: string; who: string; sub: string; id: string | null; player: boolean; /** in the row of its own at the foot */ foot: boolean }[]; matches: { id: string; opp: string; o: Outcome; date: string }[]; sides: { opp: string; played: number; won: number }[];
   game: { title: string; why: string; rank: string; rating: string; id: string } | null;

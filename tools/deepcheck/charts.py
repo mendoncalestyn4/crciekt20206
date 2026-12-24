@@ -118,7 +118,8 @@ class Side:
 
     def measures(self) -> dict:
         c = self.c
-        return {"win_pct": (per(c["won"], c["played"], 100), c["played"]), "rpw_for": (per(c["runs"], c["lost_wkts"]), c["lost_wkts"]), "rr_for": (per(c["runs"], c["faced"], 6), c["faced"]),
+        with_result = c["played"] if STAND_OF_NOBODY else c["won"] + c["lost"] + c["drawn"]         # (a tie or no result is neither won nor lost; until 25 December they counted as not won here)
+        return {"win_pct": (per(c["won"], with_result, 100), with_result), "rpw_for": (per(c["runs"], c["lost_wkts"]), c["lost_wkts"]), "rr_for": (per(c["runs"], c["faced"], 6), c["faced"]),
                 "first_innings_avg": (per(c["first"], c["first_n"]), c["first_n"]), "rpw_against": (per(c["given"], c["taken"]), c["taken"]), "rr_against": (per(c["given"], c["bowled"], 6), c["bowled"]),
                 "wkts_per_match": (per(c["taken"], c["played"]), c["played"])}
 
@@ -563,8 +564,13 @@ def main() -> None:
     import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
     import charts_insights  # noqa: F401
+    import charts_leaders  # noqa: F401
     import charts_matches  # noqa: F401
+    import charts_myteam  # noqa: F401
     import charts_players  # noqa: F401
+    import charts_preview  # noqa: F401
+    import charts_season  # noqa: F401
+    import charts_stories  # noqa: F401
     import charts_story  # noqa: F401
     import charts_teams  # noqa: F401
     home, folder, only = sys.argv[1], sys.argv[2], [x for x in sys.argv[3:] if not x.startswith("--")]

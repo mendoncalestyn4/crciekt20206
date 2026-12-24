@@ -11,8 +11,7 @@ type Body = NonNullable<P["body"]>;
 const first = (g?: GridT | null) => (g?.rows?.[0] ? g.cols.map((c, i) => (c ? `${c} ${g.rows[0]![i] ?? "–"}` : String(g.rows[0]![i] ?? "–"))).join(" · ") : "");
 
 export const top = (d: P): ReactNode => d.head && <>
-  <p>{poss(d.opp)} own record in {d.where_note}, against every side: played, won–lost, win % (out of every game played; a draw or tie is a game not
-    won) and their last 5 results. Collapses: innings where they lost 4 or more wickets for 30 runs or fewer.</p>
+  <p>{poss(d.opp)} own record in {d.where_note}, against every side: played, won–lost, win % (out of the games won, lost or drawn: a tie or a match without a result is left out) and their last 5 results. Collapses: innings where they lost 4 or more wickets for 30 runs or fewer.</p>
   <p>Here: {d.head.kpis.map((k) => `${k.k} ${k.v}`).join(" · ")}; last 5 {d.head.last5.join(" ") || "–"}.</p>
 </>;
 

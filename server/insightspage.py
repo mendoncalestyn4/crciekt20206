@@ -784,13 +784,13 @@ def _momentum(career, ticked, mine, fits=None) -> dict:
                      f"series; from 0–1 down, {one['lost']:.0f}% came back to win it.")
     level = next((r for r in rows if r["up"] == r["down"] and r["up"] > 0), None)
     if level:
-        lines.append(f"Level at {level['up']}–{level['down']} in {a_an(level['length'])} {level['length']}-match series, the side named first "
-                     f"won {level['won']:.0f}%.")
+        lines.append(f"Level at {level['up']}–{level['down']} in {a_an(level['length'])} {level['length']}-match series, the home side "
+                     f"won {level['won']:.0f}% of {counted(level['series'], 'series')} and lost {level['lost']:.0f}%.")
     return dict(tiles=[_tile("Series momentum", lines, table(
         ["Where the series stood", "Series", "Went on to win", "Drawn", "Lost"],
         [[r["state"], r["series"], _pc(r["won"]), _pc(r["drawn"]), _pc(r["lost"])] for r in rows], num={1, 2, 3, 4}),
         note=f"Every bilateral series here played to the end: after each game but the last, where it stood, and how it "
-             f"ended for the side ahead (for a level series, the side named first). A spot needs {BP.MOMENTUM_MIN} series. "
+             f"ended for the side ahead (for a level series, the home side). A spot needs {BP.MOMENTUM_MIN} series. "
              "The series tracker (Seasons → Season), the Opponent preview's series and Fixtures → Series say the same "
              "for a series in play.")])
 
