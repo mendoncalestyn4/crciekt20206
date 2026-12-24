@@ -13,6 +13,7 @@ import shutil
 import hashlib
 import json
 import pickle
+import sys
 import threading
 import time
 from collections import Counter, deque
@@ -42,7 +43,7 @@ from ccstats.competitions import ordered as in_order
 
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
 from .cache import ASKED, Packed, _stamp as cache_stamp, aim_fits, carried as cache_carried, forget as cache_forget, kept, page_carried, page_made, pages_carried, put as cache_put, ready as cache_ready, save as save_kept, settled
-from .progress import progressive
+from .progress import HOLD, progressive
 from . import numbercheck, pagerests, quickcheck, readyplan, warmers, whoteams
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
@@ -180,6 +181,17 @@ async def _body(request: Request) -> dict:
     if not isinstance(data, dict):
         raise ValueError("send a JSON object")
     return data
+
+
+def _short_turns() -> None:
+    """The program's threads take turns of a thousandth of a second, not five (and on Windows its clock ticks that often: a turn there lasted until the next tick, a sixty-fourth of a
+    second). Whoever waits for the disk or the browser gives its turn away each time, and beside a page being worked out it waited a whole turn for every small file and every answer
+    (24 December: five thousand files looked at in 25 seconds instead of a fiftieth of one)."""
+    sys.setswitchinterval(0.001)
+    if sys.platform == "win32":
+        with contextlib.suppress(Exception):        # (a Windows that doesn't allow it: the longer turns it had)
+            import ctypes
+            ctypes.windll.winmm.timeBeginPeriod(1)
 
 
 def create_app(store: CareerStore | None = None, web: Path | None = None, watch_every: float = 2.0,
@@ -572,7 +584,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             DCSTATE.update(busy=False, done="", error=f"Not changed: {type(e).__name__}: {e}", at=time.time())
 
     async def _rewarm():
-        WARM["career"] = ""
+        WARM["career"] = site.current() or ""        # (so the watch loop doesn't begin the same round a second time)
         asyncio.get_running_loop().run_in_executor(None, warm)
 
     async def datacheck_(request: Request):
@@ -1420,7 +1432,17 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return [("mine", (p, *playerpage.picks(c, p, r.get("section", ""), r.get("season", "")))) for p in dict.fromkeys(names) if p in playerpage._where(c)]
         return None
 
-    ROUND: list = [None]     # the round going on: a function that lays its steps out again (another format picked, your schedule changed), or None
+    TAKING: list = [False]   # new matches are being read, and the news of them put together
+
+    def _hold(most: float = 30.0) -> None:
+        """Waits while new matches are being taken in. (24 December: a program does one thing at a time; with My team, the steps being laid out and the new matches all at it
+        together, eight cards took sixteen seconds to be in, and four on their own.)"""
+        end = time.monotonic() + most
+        while TAKING[0] and time.monotonic() < end:
+            time.sleep(0.02)
+    HOLD[0] = _hold
+    ROUND: list = [None]     # the round going on: a function that lays its steps out again (another format picked, your teams changed), or None
+    OF: list = [None]        # the career the last round was for
 
     def warm(quiet: bool = False, new: bool = False):
         """Get every page ready before anyone asks (your picks, 14 November): your team and players first, then every
@@ -1434,12 +1456,37 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         take the steps one after the other from the front, a few at a time; the server does your team's page, then joins
         in with the pages of the site you'd open next. When you pick another format, or change your teams or your schedule, the steps are laid out
         again with what opens now first (`quiet`: a round begun only for that, once the site was ready, never shows the bar)."""
-        WARM["gen"] += 1
-        gen = WARM["gen"]
-        c = site.career()
+        with WARM_LOCK:             # (two begun in the same moment are never the same round)
+            WARM["gen"] += 1
+            gen = WARM["gen"]
+
+        def wanted() -> bool:
+            _hold()
+            return WARM["gen"] == gen
+        token = KEEP.GOING.set(wanted)        # (another round begun meanwhile, for new matches: this one ends at its next sum, whatever it's on)
+        try:
+            c = _round(gen, quiet, new)
+        except KEEP.Over:
+            return
+        finally:
+            KEEP.GOING.reset(token)
+        if c is not None and CHECK["due"] and quickcheck.due():
+            CHECK["due"] = False
+            CHECK["busy"] = True
+            _quick_check(c)
+
+    def _round(gen: int, quiet: bool, new: bool):
+        """One round of it (`warm`). The career it was for once everything is ready, None when it ended before that."""
+        c = OF[0] = site.career()
+        WARM["want"] = _own(c) if c is not None else ""        # (said before anything else, so the watch loop doesn't begin another round while this one is being laid out)
+        # (the last round's helpers go at once: what they're on is about the matches as they were, and there's room for as many new ones only when they've gone. 24 December:
+        # a batch comes in ten to twenty bursts, and it was the last round's own end, half a second later, that stopped this one's helpers: everything was then done on one core)
+        stop_helpers()
+        if new:
+            _stop(CHECK["pool"])        # (the check after the matches before: these are checked with them)
         if c is None:
             WARM.update(done=0, total=0, busy=False, background=False, career="", want="")
-            return
+            return None
         n_help = warmers.helpers()
         counts = lambda step: step[0] not in readyplan.QUIETLY   # noqa: E731 - (the other opponents and everyone else's pages, the long tail, never hold up ready)
         WARM_TIMES.update(kinds={}, steps=[], failed=[], started=time.time(), main=None, helpers=None, mine=None, comp=None,
@@ -1460,6 +1507,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             carried over from before the new matches, is ready: never worked out again (found 12 December: after closing and opening again, the helpers worked
             out every player's page afresh)."""
             want, rests = _own(c), _rests(c)
+            if going():
+                WARM["want"] = want
             laid = _stages(c)
             steps = {s for x in laid for s in x}
             ready = {s for s in steps if s[0] != "candidates" and _is_ready(c, s, rests)}       # (who could come in is asked again: their pages are steps too)
@@ -1471,7 +1520,6 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 left.clear()
                 left.update(s[0] for s in [*todo, *out] if counts(s))
                 state["whole"] = sum(map(counts, steps)) + len(more)
-                WARM["want"] = want
                 _bar()
                 cv.notify_all()
 
@@ -1590,9 +1638,12 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             first (24 December: laid out, then started, the first of them began eleven seconds after a match)."""
             from concurrent.futures import ProcessPoolExecutor
             import multiprocessing as mp
+            pool = None
             try:
                 with ProcessPoolExecutor(n_help, mp_context=mp.get_context("spawn"), initializer=warmers.start,
                                          initargs=(str(site.store.root), c.name)) as pool:
+                    if not going():
+                        return
                     HELPERS[0] = pool
                     for _ in range(n_help):
                         pool.submit(warmers.awake)
@@ -1600,7 +1651,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                         if not going():
                             break
                     if not going() or not state["helped"]:       # (the site closed while they were being started, or a few steps that are sooner done here)
-                        stop_helpers()
+                        _stop(pool)
                         return
                     stamp = cache_stamp(c)
                     feeds = [threading.Thread(target=feed, args=(k, pool, stamp), daemon=True) for k in range(n_help)]
@@ -1610,12 +1661,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                         while f.is_alive():
                             f.join(0.5)
                             if not going():       # (new matches, or closing: never wait for the rest)
-                                stop_helpers()
+                                _stop(pool)       # (this round's own: the next one's may be at work already)
                                 return
             except Exception:  # noqa: BLE001 - no helpers (a locked-down PC): the rest is done here, one at a time
                 pass
             finally:
-                HELPERS[0] = None
+                if HELPERS[0] is pool:
+                    HELPERS[0] = None
                 with cv:
                     state["helped"], state["gone"] = False, True
                     cv.notify_all()
@@ -1627,7 +1679,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             lay_out()
             if not going():
-                return
+                return None
             with WARM_LOCK:
                 if WARM["gen"] == gen:
                     WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
@@ -1640,32 +1692,35 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             laid_out.set()
         if state["helped"] and not early:
             helping.start()
-        for step in first:
-            do(step)
-        with contextlib.suppress(Exception):
-            whoteams.lookup(c)          # (the logos beside every table's names: every page sent needs them)
-        n = 0
-        while going():
-            steps = take(0)
-            if steps:
-                for step in steps:
-                    do(step)
-                n += len(steps)
-                if n % 25 == 0:
-                    try:
-                        save_kept(c, every=120)
-                    except Exception:  # noqa: BLE001 - a full disk: kept in memory, worked out again next start
-                        pass
-                continue
-            if WARM_TIMES["gen"] == gen and WARM_TIMES["main"] is None:
-                WARM_TIMES["main"] = round(time.time() - WARM_TIMES["started"], 1)
-            with cv:
-                if not state["helped"] and not todo and not state["missed"] and not out:
-                    break
-                cv.wait(0.5)
+        try:
+            for step in first:
+                do(step)
+            with contextlib.suppress(Exception):
+                whoteams.lookup(c)          # (the logos beside every table's names: every page sent needs them)
+            n = 0
+            while going():
+                steps = take(0)
+                if steps:
+                    for step in steps:
+                        do(step)
+                    n += len(steps)
+                    if n % 25 == 0:
+                        try:
+                            save_kept(c, every=120)
+                        except Exception:  # noqa: BLE001 - a full disk: kept in memory, worked out again next start
+                            pass
+                    continue
+                if WARM_TIMES["gen"] == gen and WARM_TIMES["main"] is None:
+                    WARM_TIMES["main"] = round(time.time() - WARM_TIMES["started"], 1)
+                with cv:
+                    if not state["helped"] and not todo and not state["missed"] and not out:
+                        break
+                    cv.wait(0.5)
+        finally:
+            if ROUND[0] is lay_out:
+                ROUND[0] = None
         if not going():                 # new matches or another career: started again
-            return
-        ROUND[0] = None
+            return None
         if WARM_TIMES["gen"] == gen:
             WARM_TIMES["helpers"] = round(time.time() - WARM_TIMES["started"], 1)
         _ready(c, gen, background=False)      # (a career with nothing to get ready at all)
@@ -1673,13 +1728,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             save_kept(c)
         except Exception:  # noqa: BLE001
             pass
-        if WARM["gen"] == gen:
-            settled(c)         # (every page that could be carried over from before the new matches has been)
-            WARM["done"], WARM["busy"], WARM["background"] = WARM["total"], False, False
-            if CHECK["due"] and quickcheck.due():
-                CHECK["due"] = False
-                CHECK["busy"] = True
-                _quick_check(c, gen)
+        if WARM["gen"] != gen:
+            return None
+        settled(c)         # (every page that could be carried over from before the new matches has been)
+        with contextlib.suppress(Exception):
+            KEEP.tidy(WARM_TIMES["started"])
+        WARM["done"], WARM["busy"], WARM["background"] = WARM["total"], False, False
+        return c
 
     def _ready(c, gen: int, background: bool) -> None:
         """The site says ready (the bar full); everyone else's player pages carry on in the background meanwhile."""
@@ -1693,7 +1748,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         except Exception:  # noqa: BLE001
             pass
 
-    def _quick_check(c, gen: int) -> None:
+    def _quick_check(c) -> None:
         """New matches were taken in the quick way: your pages worked out again from scratch on a spare core and
         compared (quickcheck.py). A difference throws the saved work away and is noted in Settings → Problems."""
         from concurrent.futures import ProcessPoolExecutor
@@ -1713,7 +1768,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 CHECK["pool"] = pool
                 got = pool.submit(quickcheck.pages, str(site.store.root), c.name, mine, notes, sched, teams,
                                   players, asked).result()
-            if WARM["gen"] != gen or site.career() is not c:      # (new matches meanwhile: checked after those)
+            if site.career() is not c:      # (new matches meanwhile: checked after those. Another format picked: still these)
                 return
             CHECK["compared"] = len(got)
             differ = []
@@ -1840,11 +1895,10 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         k[1] += 1
         WARM_TIMES["steps"].append((round(took, 3), kind, str(x), round(time.time() - WARM_TIMES["started"], 1)))
 
-    def stop_helpers() -> None:
-        """Closing (or new matches): the helpers stop now, mid-batch if need be. Their work is only a head start, and
-        what they already handed back is kept; waiting for the batch they're on made the program take minutes to close
-        on a slow PC (found by the window check on Windows, 27 November)."""
-        pool = HELPERS[0]
+    def _stop(pool) -> None:
+        """These helpers stop now, mid-batch if need be. Their work is only a head start, and what they already handed back is kept; waiting for the batch they're on made
+        the program take minutes to close on a slow PC (found by the window check on Windows, 27 November). They've gone when this comes back (a moment), and nobody waits
+        for the parts they were on."""
         if pool is None:
             return
         procs = list((getattr(pool, "_processes", None) or {}).values())   # (taken first: shutting down forgets them)
@@ -1853,6 +1907,15 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         for proc in procs:
             with contextlib.suppress(Exception):
                 proc.terminate()
+        end = time.time() + 2
+        with contextlib.suppress(Exception):
+            while time.time() < end and any(proc.is_alive() for proc in procs):
+                time.sleep(0.01)
+        KEEP.let_go(proc.pid for proc in procs)
+
+    def stop_helpers() -> None:
+        """Closing (or new matches): the helpers at work stop."""
+        _stop(HELPERS[0])
 
     async def warmup_(request: Request):
         """How far getting every page ready has got (the progress bar)."""
@@ -1868,15 +1931,28 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     LOOKED: list = [None]
 
-    def _changed() -> bool:
-        """Whether what the pages rest on besides the matches has changed since they were got ready, and has stayed so since the last look (nobody's picks are
-        followed click by click)."""
+    def _changed() -> str:
+        """What the pages were got ready for that isn't so any more, once it has stayed the same since the last look (nobody's picks are followed click by click): "picks" (another
+        format picked, your teams or goals changed), "career" (the career itself is another one: your schedule or a host changed, a backup put back, scorecards added by an upload),
+        or "" for neither. (24 December: it went by the picks alone. A schedule changed while the pages were being got ready ended that there and then, and the bar stood still;
+        after an upload or a backup put back nothing was got ready until the next match.)"""
         c = site.career()
         if c is None or not WARM["want"]:
-            return False
-        now, was = _own(c), LOOKED[0]
+            return ""
+        now, was = (_own(c), c), LOOKED[0]
         LOOKED[0] = now
-        return now != WARM["want"] and now == was
+        if was is None or was[0] != now[0] or was[1] is not c:
+            return ""
+        return "career" if c is not OF[0] else "picks" if now[0] != WARM["want"] else ""
+
+    def _ready_again(why: str) -> None:
+        """After such a change: what opens now is got ready. A round for the same matches begun once the site was ready never shows the bar."""
+        c, again, of = site.career(), ROUND[0], OF[0]
+        if why == "picks" and again is not None:
+            return again()
+        more = c is not None and of is not None and list(c.matches.match_id) != list(of.matches.match_id)
+        del of
+        warm(quiet=not WARM["busy"] and not more, new=more)
 
     async def watch_loop():
         first = True
@@ -1897,8 +1973,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                         threading.Thread(target=warm, kwargs=dict(new=True), daemon=True, name="getting ready").start()
                         LOOP[0].call_soon_threadsafe(back)
                 try:
-                    found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived))
+                    found = await anyio.to_thread.run_sync(lambda: site.sync(None if first else arrived, lambda: TAKING.__setitem__(0, True), 0 if first else watch_every * 5))
                 finally:
+                    TAKING[0] = False
                     back()
                 for e in found:
                     hub.publish(e)
@@ -1926,9 +2003,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     first = False
                     WARM["career"] = site.current() or ""
                     asyncio.get_running_loop().run_in_executor(None, warm)
-                elif await anyio.to_thread.run_sync(_changed):       # (another format picked, your schedule or teams changed: what opens now is got ready)
-                    again = ROUND[0]
-                    asyncio.get_running_loop().run_in_executor(None, again if again is not None else (lambda: warm(quiet=True)))
+                elif why := await anyio.to_thread.run_sync(_changed):
+                    asyncio.get_running_loop().run_in_executor(None, _ready_again, why)
                 elif not WARM["busy"]:
                     # pages worked out as you open them are kept on disk too (at most once a minute)
                     c = site.career()
@@ -1947,6 +2023,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     async def lifespan(app):
         LOOP[0] = asyncio.get_running_loop()
         if watch_every:
+            _short_turns()
             try:
                 await anyio.to_thread.run_sync(_before_update)
             except Exception:  # noqa: BLE001
@@ -1960,11 +2037,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
             WARM["gen"] += 1   # the warm-up stops
-            stop_helpers()     # (and its helpers, at once)
-            for pool in filter(None, (CHECK["pool"], NUMBERS["pool"])):   # (and the check after new matches, and that of the numbers)
-                for proc in list((getattr(pool, "_processes", None) or {}).values()):
-                    with contextlib.suppress(Exception):
-                        proc.terminate()
+            for pool in (HELPERS[0], CHECK["pool"], NUMBERS["pool"]):   # (and its helpers, at once; the check after new matches, and that of the numbers)
+                _stop(pool)
             with contextlib.suppress(Exception):   # what's been worked out is kept for the next start
                 c = site.career()
                 if c is not None:

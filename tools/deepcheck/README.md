@@ -8,3 +8,8 @@ Each reads a career or a folder of scorecards given on the command line; none ho
 - `soak.py`: the week-long run (check 13): matches arriving every few minutes while a robot browses; picks up where it
   was after a restart; `summary.json` and `problems.jsonl` in its work folder.
 - `shots.py`: a picture of every page (`take`), and two sets compared pixel by pixel (`compare`) (checks 21 and 26).
+- `batches.py`: the career grown the way it really arrived, one batch of cards after the other; after each, every answer
+  beside the same answer of a program that starts from nothing (checks 62 and 66).
+- `hurried.py`: one of those batches with the pauses its cards really had (ten to twenty bursts over several minutes), so
+  most of them arrive while the site is still busy with the ones before; a robot opening pages meanwhile, the program
+  killed on the way when asked; how long everything took, the memory, and the same comparison at the end.

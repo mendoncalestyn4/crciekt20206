@@ -57,6 +57,7 @@ class Site:
             if hit is None or hit[0] != sig:
                 c, _ = self.store.load(name)
                 c.count_fielding = False   # no fielding anywhere on the new site (14 November; ccstats.stats)
+                self._over(name, c)
                 self._careers[name] = (sig, c)
                 self._venues.pop(name, None)
             c = self._careers[name][1]
@@ -79,8 +80,24 @@ class Site:
                     except Exception:  # noqa: BLE001 - a schedule that can't be read must never stop the site
                         pass
                 adj.count_fielding = False
+                if v is not None and v[1] is not c and v[1] is not adj:      # (with your schedule as it was)
+                    self._let_go(v[1])
                 self._venues[name] = (key, adj, c)
             return self._venues[name][1]
+
+    def _over(self, name: str, new: Career | None = None) -> None:
+        """The career as it was isn't the one shown any more (called with the lock held; `new`: the one that is): what's still being worked out for it, and nobody is
+        waiting for, stops (progress.py), and nothing is carried over from its last work (cache.py). Its sums go with it, at once: they point back at it, and Python's own
+        tidying up came round for them after minutes (24 December: seven gigabytes while one batch of matches came in)."""
+        for held in (self._careers.get(name), self._venues.get(name)):
+            if held is not None and held[1] is not new:
+                self._let_go(held[1])
+
+    @staticmethod
+    def _let_go(career: Career) -> None:
+        career._gone = True
+        for k in ("_on_career", "_venue_base"):
+            career.__dict__.pop(k, None)
 
     def current(self) -> str | None:
         """The career on screen: the one chosen here, or (none yet, or it was deleted) the one opened last on this PC."""
@@ -117,12 +134,14 @@ class Site:
         career.count_fielding = False
         career.name = name
         with self.lock:
+            self._over(name, career)
             self._careers[name] = (self._sig(name), career)
             self._venues.pop(name, None)
 
     def forget(self, name: str) -> None:
         """Drop a career from memory (its file changed under us, e.g. after a sync)."""
         with self.lock:
+            self._over(name)
             self._careers.pop(name, None)
             self._venues.pop(name, None)
 
@@ -287,11 +306,11 @@ class Site:
             return self._logos[1]
 
     # ------------------------------------------------------------------ watching
-    def sync(self, arrived=None) -> list[dict]:
+    def sync(self, arrived=None, begun=None, every: float = 0) -> list[dict]:
         """Check every watched Scorecards folder once (and make the weekly backups), as the old site does every
         20 seconds. Returns what happened, for the browser: new matches (with any records they broke), files that
         couldn't be read. `arrived(name)` is called as soon as a career has its new matches, before the records and the
-        alerts are looked for (24 December: the pages begin to be got ready then, not seconds later)."""
+        alerts are looked for (24 December: the pages begin to be got ready then, not seconds later). `begun()`, `every`: ccstats/local.py's Watcher."""
         from ccstats.records import new_records
         self.checked_at = time.time()
         events: list[dict] = []
@@ -305,7 +324,7 @@ class Site:
             try:
                 # (the career with the new matches takes its place the moment it's saved: 24 December, it was read back from its file, every card's
                 # rows worked out a second time)
-                res = self.watcher.sync(folder, together=self.lock, then=self.keep)
+                res = self.watcher.sync(folder, together=self.lock, then=self.keep, begun=begun, held=self.raw, every=every)
             except Exception:  # noqa: BLE001 - a half-written file or a busy disk: the next check tries again
                 continue
             if res is None:

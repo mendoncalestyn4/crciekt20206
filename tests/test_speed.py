@@ -530,17 +530,18 @@ def test_a_part_another_worker_is_on_is_waited_for_not_worked_out_twice(tmp_path
     import threading
     monkeypatch.setattr(KEEP, "DIR", tmp_path)
     KEEP.reset()
-    parts = tmp_path / "parts"
+    parts, claims = tmp_path / "parts", tmp_path / "claims"
     parts.mkdir()
-    (parts / "k1.claim").write_text("999999")        # another worker's claim, kept fresh
+    claims.mkdir()
+    (claims / "k1").write_text("999999")        # another worker's claim, kept fresh
     stop = threading.Event()
 
     def other_worker():
         while not stop.wait(0.2):
-            os.utime(parts / "k1.claim")
+            os.utime(claims / "k1")
         with open(parts / "k1.pickle", "wb") as fh:
             pickle.dump("theirs", fh)
-        (parts / "k1.claim").unlink()
+        (claims / "k1").unlink()
     t = threading.Thread(target=other_worker)
     t.start()
     threading.Timer(1.0, stop.set).start()
@@ -549,14 +550,14 @@ def test_a_part_another_worker_is_on_is_waited_for_not_worked_out_twice(tmp_path
     t.join()
     assert not made
     # a claim nobody keeps fresh (a worker that stopped) is never waited for
-    (parts / "k2.claim").write_text("999999")
+    (claims / "k2").write_text("999999")
     old = time.time() - KEEP.CLAIM_STALE - 5
-    os.utime(parts / "k2.claim", (old, old))
+    os.utime(claims / "k2", (old, old))
     t0 = time.time()
     assert KEEP._shared("k2", lambda: "mine") == "mine"
     assert time.time() - t0 < 5
     # and an answer made here is on disk for the others, its claim let go
-    assert (parts / "k2.pickle").is_file() and not (parts / "k2.claim").exists()
+    assert (parts / "k2.pickle").is_file() and not (claims / "k2").exists()
     KEEP.reset()
 
 

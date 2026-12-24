@@ -15,10 +15,12 @@ file that can't be read, everything is simply worked out again.
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import os
 import pickle
 import threading
+import time
 from pathlib import Path
 
 DIR: Path | None = None          # set by the server: <home>/kept
@@ -236,7 +238,7 @@ def stamp(career, *extra) -> str:
 
 # --------------------------------------------------------------------------- heavy sums kept on disk, across updates
 DISK_FILES = 4      # per-career files kept (the newest: a career or two, and the one before the latest match)
-_disk_dirty: dict[str, object] = {}
+_disk_dirty: dict[str, dict] = {}       # {a career's print: its sums, to be written at the next save} (never the career itself: 24 December, every state of it since the last save was held, half a gigabyte each)
 
 
 def career_print(career) -> str:
@@ -302,7 +304,7 @@ def on_disk(career, key, make, code: tuple[str, ...]):
         if store is not None:
             with _lock:
                 store[full] = value
-                _disk_dirty[career_print(career)] = career
+                _disk_dirty[career_print(career)] = store
         return value
     return on_career(career, ("disk",) + full, make_kept)
 
@@ -311,12 +313,9 @@ def _save_disk() -> None:
     with _lock:
         todo = list(_disk_dirty.items())
         _disk_dirty.clear()
-    for fp, career in todo:
-        got = getattr(career, "_disk_values", None)
-        if not got or got[0] != fp:
-            continue
+    for fp, store in todo:
         with _lock:
-            values = dict(got[1])
+            values = dict(store)
         # sums worked out with code that has since changed are never read again: left out
         values = {k: x for k, x in values.items() if version_of(*k[0]) == k[1]}
         f = DIR / f"sums-{fp}.pickle"
@@ -349,6 +348,21 @@ def give_way() -> None:
     f = GIVE_WAY[0]
     if f is not None:
         f()
+
+
+class Over(BaseException):
+    """Work nobody wants any more ends with this. Not an ordinary error (`Exception`): nothing on the way that puts up with errors may take it for one, and keep half a page."""
+
+
+GOING: contextvars.ContextVar = contextvars.ContextVar("going", default=None)     # says whether what's being worked out here is still wanted; None: always
+
+
+def wanted() -> None:
+    """Called between the steps of long work (every kept sum asked for is one): ends it, once it isn't wanted any more. (24 December: a batch of matches is saved in ten to
+    twenty bursts, seconds apart; the pages of the career as it was before the last of them went on being worked out beside the new ones, each slowing the others.)"""
+    f = GOING.get()
+    if f is not None and not f():
+        raise Over()
 
 
 def copy_with(career, **tables):
@@ -472,6 +486,7 @@ def match_flags(career, ids):
 def on_career(career, key, make):
     """`make()` worked out once per career in memory (kept until its matches change): for a sum several pages ask for
     with the same matches. Two pages asking at once wait for one answer instead of working it out twice."""
+    wanted()
     key = short(key)
     stamp, one = (id(career.matches), len(career.matches), _fielding(career)), None
     with _oc_lock:
@@ -574,14 +589,13 @@ _beat: list = []
 def _heartbeat() -> None:
     """Refresh this worker's claims every few seconds while it works them out (so a stopped worker's claim goes
     stale at once and nobody waits for it)."""
-    import time
     while True:
         time.sleep(CLAIM_BEAT)
         with _parts_lock:
             keys = list(_held)
         for k in keys:
             try:
-                os.utime(DIR / "parts" / f"{k}.claim")
+                os.utime(DIR / "claims" / k)
             except OSError:
                 pass
 
@@ -600,8 +614,8 @@ def _claim(key: str) -> bool:
     """Claim part `key` for this worker; False when another worker holds a fresh claim on it."""
     if DIR is None:
         return True
-    d = DIR / "parts"
-    f = d / f"{key}.claim"
+    d = DIR / "claims"          # (a folder of their own, which is nearly always empty: beside the parts, thousands of files, finding a stopped helper's took seconds)
+    f = d / key
     try:
         d.mkdir(parents=True, exist_ok=True)
         fd = os.open(f, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -615,7 +629,6 @@ def _claim(key: str) -> bool:
         return True
     except FileExistsError:
         try:
-            import time
             if time.time() - f.stat().st_mtime > CLAIM_STALE or f.read_text().strip() == str(os.getpid()):
                 f.unlink(missing_ok=True)
                 return _claim(key)
@@ -631,7 +644,21 @@ def _unclaim(key: str) -> None:
         _held.discard(key)
     if DIR is not None:
         try:
-            (DIR / "parts" / f"{key}.claim").unlink(missing_ok=True)
+            (DIR / "claims" / key).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def let_go(pids) -> None:
+    """The claims of these processes, helpers that have just been stopped, are nobody's any more: whoever needs one of their parts works it out at once, and doesn't
+    wait for the claim to go stale."""
+    pids = {str(x) for x in pids}
+    if DIR is None or not pids or not (DIR / "claims").is_dir():
+        return
+    for f in list((DIR / "claims").iterdir()):
+        try:
+            if f.read_text().strip() in pids:
+                f.unlink(missing_ok=True)
         except OSError:
             pass
 
@@ -857,12 +884,53 @@ def _find(key: str) -> tuple:
     if f is not None and f.is_file():
         try:
             with open(f, "rb") as fh:
+                old = time.time() - os.fstat(fh.fileno()).st_mtime > USED_EVERY
                 value = pickle.load(fh)
+            if old:             # (its date says when it was last of use: `tidy` goes by it)
+                os.utime(f)
             _remember(key, value)
             return True, value
         except Exception:   # noqa: BLE001 - a damaged file: worked out again
             pass
     return False, None
+
+
+USED_EVERY = 3600.0         # seconds: how exactly a part's date says when it was last read
+PARTS_MOST, PARTS_LEFT = 600 * 2**20, 400 * 2**20       # the room the parts may take on the disk, and what's left when they've been tidied up
+
+
+def tidy(since: float) -> int:
+    """Once everything is ready: the parts that haven't been of use for longest are thrown away when all of them take more room than they may (never one made or read since
+    `since`, the start of this round), and so is what a program stopped in the middle of writing left behind. How many went. (24 December: every burst of new matches adds
+    the sums of the competitions they're in, and nothing was ever thrown away: one batch of the owner's added 150 MB. A part needed after all is worked out again.)"""
+    if DIR is None:
+        return 0
+    n, parts, stale = 0, [], time.time() - 3600
+    for name in ("", "claims", "parts"):
+        try:
+            with os.scandir(DIR / name) as here:
+                for e in here:
+                    if not e.is_file():
+                        continue
+                    st = e.stat()
+                    if name == "parts" and e.name.endswith(".pickle"):
+                        parts.append((st.st_mtime, st.st_size, e.path))
+                    elif (name == "claims" or e.name.endswith((".tmp", ".claim"))) and st.st_mtime < stale:
+                        parts.append((0.0, 0, e.path))
+        except OSError:
+            continue
+    parts.sort()
+    room = sum(size for _, size, _ in parts)
+    much = room > PARTS_MOST
+    for at, size, path in parts:
+        if at and (not much or room <= PARTS_LEFT or at >= since):
+            break
+        try:
+            os.unlink(path)
+            n, room = n + 1, room - size
+        except OSError:         # (open somewhere: next time)
+            pass
+    return n
 
 
 def _put(key: str, value) -> None:
@@ -894,9 +962,9 @@ def _shared(key: str, make):
         if not mine:
             # another worker is on this very part: wait for its answer (read from disk) while its claim is kept
             # fresh, then work it out here (a worker that stopped mid-part is never waited for)
-            import time
-            c = DIR / "parts" / f"{key}.claim"
+            c = DIR / "claims" / key
             while True:
+                wanted()
                 time.sleep(0.05)
                 found, value = find()
                 if found:

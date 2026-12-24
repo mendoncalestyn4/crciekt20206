@@ -118,7 +118,9 @@ def _read(f) -> dict | None:
 
 def _open(career) -> dict:
     """What is kept of this career's answers: `values` and `rests` for the career exactly as it is, and `before`, the answers of
-    its last state that may still hold ({name: (what it rested on, the answer)}): from memory, or the newest file on disk."""
+    its last state that may still hold ({name: (what it rested on, the answer)}): from memory, or the newest file on disk. What that state
+    had from the one before it and hadn't come to yet is there too (24 December: matches arrive one burst after another, and what two
+    of them passed over in the first seconds was worked out again). `pages_before`: the same of whole pages, each with the answers it's made of (`was`)."""
     out = dict(values={}, rests={}, before={}, pages={}, was={}, pages_before={})
     f = _file(career)
     got = _read(f) if f and f.is_file() else None
@@ -131,9 +133,14 @@ def _open(career) -> dict:
                 last = got
                 break
     if last is not None:
-        out["before"] = {k: (print_, last["values"][k]) for k, print_ in last["rests"].items() if k in last["values"] and k not in out["values"]}
-        out["pages_before"] = {k: x for k, x in last.get("pages", {}).items() if k not in out["pages"]}
-        out["was"] = last["values"]
+        # (copied first: the last state's own work may still be putting answers in)
+        values, rests, pages = dict(last["values"]), dict(last["rests"]), dict(last.get("pages", {}))
+        out["before"] = {k: x for k, x in dict(last.get("before") or {}).items() if k not in values}
+        out["before"].update({k: (print_, values[k]) for k, print_ in rests.items() if k in values})
+        out["before"] = {k: x for k, x in out["before"].items() if k not in out["values"]}
+        was = dict(last.get("was") or {})
+        out["pages_before"] = {k: x for k, x in {**dict(last.get("pages_before") or {}), **pages}.items() if k not in out["pages"]}
+        out["was"] = {k: values if k in pages else was.get(k, {}) for k in out["pages_before"]}
     return out
 
 
@@ -164,11 +171,17 @@ def _box(career) -> dict | None:
     return box
 
 
+def _latest(career, box) -> None:
+    """This state of the career is the one the next carries over from (never one that new matches have taken the place of, whose last work is still coming in)."""
+    if not getattr(career, "_gone", False):
+        _LAST[getattr(career, "name", None)] = box
+
+
 def _store(career, box, key, value, rests: str | None) -> None:
     """One answer in its place (and, when it says what it rests on, this state is the one the next carries over from)."""
     if rests is not None:
         box["rests"][key] = rests
-        _LAST[getattr(career, "name", None)] = box
+        _latest(career, box)
     box["values"][key] = value
     box["new"] = True
 
@@ -188,6 +201,7 @@ def _carried(career, box, key) -> bool:
 
 def kept(career, key, make):
     """`make()`, worked out once per career (and again when its matches change)."""
+    KEEP.wanted()
     key = KEEP.short(key)
     asked = ASKED.get()
     if asked is not None:
@@ -266,7 +280,7 @@ def page_made(career, page, print_: str | None, names, shown=None) -> None:
         if box is not None:
             box["pages"][page] = (print_, tuple(names), shown)
             box["new"] = True
-            _LAST[getattr(career, "name", None)] = box
+            _latest(career, box)
 
 
 def page_carried(career, page, print_, own) -> bool:
@@ -277,18 +291,20 @@ def page_carried(career, page, print_, own) -> bool:
         box = _box(career)
         got = box["pages_before"].get(page) if box is not None else None
         names = [k for k in got[1] if own(k, got[2])] if got is not None else []
-        there = bool(names) and all(k in box["values"] or k in box["was"] for k in names)
+        was = box["was"].get(page, {}) if got is not None else {}          # (the answers of the state it was made in, never a later one's)
+        there = bool(names) and all(k in box["values"] or k in was for k in names)
     if not there or print_(got[2]) != got[0]:
         return False
     with _lock:
         for k in names:
-            if k not in box["values"] and k in box["was"]:
-                box["values"][k] = box["was"][k]
+            if k not in box["values"] and k in was:
+                box["values"][k] = was[k]
         box["pages"][page] = got
         box["pages_before"].pop(page, None)
+        box["was"].pop(page, None)
         box.setdefault("pages_carried", []).append(page)
         box["new"] = True
-        _LAST[getattr(career, "name", None)] = box
+        _latest(career, box)
     return True
 
 

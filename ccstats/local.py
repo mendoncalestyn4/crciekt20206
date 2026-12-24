@@ -86,15 +86,30 @@ def default_scorecards_folder() -> Path | None:
 
 
 def snapshot(folder: Path) -> dict[str, list]:
-    """{relative path: [modified time, size]} for every .txt under the folder."""
-    snap = {}
-    for p in sorted(Path(folder).rglob("*.txt")):
+    """{relative path: [modified time, size]} for every .txt under the folder. (The folder's own list says both on Windows, so no file is looked at one by one: 24 December,
+    five thousand of them every two seconds.)"""
+    snap, todo, any_case = {}, [(str(folder), "")], os.name == "nt"
+    while todo:
+        at, under = todo.pop()
         try:
-            st = p.stat()
+            with os.scandir(at) as here:
+                for e in here:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            todo.append((e.path, f"{under}{e.name}/"))
+                        elif (e.name.lower() if any_case else e.name).endswith(".txt"):
+                            st = e.stat()
+                            snap[under + e.name] = [round(st.st_mtime, 3), st.st_size]
+                    except OSError:
+                        continue
         except OSError:
             continue
-        snap[p.relative_to(folder).as_posix()] = [round(st.st_mtime, 3), st.st_size]
     return snap
+
+
+def _in_order(names) -> list[str]:
+    """The files' names in the order they're read: by folder, then by name."""
+    return sorted(names, key=Path)
 
 
 def read_files(folder: Path, names: list[str]) -> list[tuple[str, bytes]]:
@@ -588,6 +603,7 @@ class Watcher:
     def __init__(self, store: CareerStore):
         self.store = store
         self.path = store.root / "folders.json"
+        self._seen: dict = {}      # {folder: (its own date, when) as every file in it was last looked at}
 
     def _all(self) -> dict:
         try:
@@ -638,27 +654,45 @@ class Watcher:
         data = self._all()
         snap = snapshot(folder)
         use_game_names(folder)
-        career = Career.build(name, read_files(folder, list(snap)), times=_times(snap))
+        career = Career.build(name, read_files(folder, _in_order(snap)), times=_times(snap))
         settings = CareerSettings(name=name, folder=folder_key)
         self.store.save(career, settings)
         data[folder_key] = {"snapshot": snap, "career": name, "times": True}
         self._write(data)
         return _result(career, settings)
 
-    def sync(self, folder: str, together=contextlib.nullcontext(), then=None) -> SyncResult | None:
+    SETTLED = 3.0       # seconds after the last change to a folder in which another could still have the same date
+
+    def _untouched(self, folder: str, every: float) -> bool:
+        """Whether nothing can have come to this folder since every file in it was last looked at, less than `every` seconds ago: a new file changes the folder's own date (one
+        written over doesn't, so they're all looked at every so often too). Found on 24 December: beside a page being worked out, looking at five thousand files took twenty-five
+        seconds, not a fiftieth of one (each file waits its turn), and a new match was that late."""
+        was = self._seen.get(folder)
+        try:
+            return was is not None and was[0] == os.stat(folder).st_mtime_ns and 0 <= time.time() - was[1] < every
+        except OSError:
+            return False
+
+    def sync(self, folder: str, together=contextlib.nullcontext(), then=None, begun=None, held=None, every: float = 0) -> SyncResult | None:
         """Add new or changed scorecards to the folder's career.
         Returns None when nothing changed. `then(name, career)`: handed the career the moment its file changes, under the lock `together`
-        (CareerStore.save), so the site shows it as it is and never reads it from its file again."""
+        (CareerStore.save), so the site shows it as it is and never reads it from its file again. `begun()`: called before the files are looked at (whatever else
+        is going on can wait a moment, so that takes a fiftieth of a second). `held(name)`: the career as it is, when it's open already (it isn't read from its file a
+        second time then). `every`: a folder nothing has come to is looked through again only after this many seconds (0: always)."""
         path = Path(folder)
-        if not path.is_dir():
+        if not path.is_dir() or every and self._untouched(folder, every):
             return None
         data = self._all()
         entry = data.setdefault(folder, {"snapshot": {}})
         name = entry.get("career")
         if not name or name not in self.store.names():
             return None
+        if begun is not None:
+            begun()
+        now, dated = time.time(), path.stat().st_mtime_ns         # (taken before the files are looked at)
         snap = snapshot(path)
-        changed = [n for n, sig in snap.items() if entry["snapshot"].get(n) != sig]
+        self._seen[folder] = (dated if now - dated / 1e9 > self.SETTLED else None, now)
+        changed = _in_order(n for n, sig in snap.items() if entry["snapshot"].get(n) != sig)
         if not changed and not entry.get("times"):
             # a career made before file times were kept: attach them once, so games left
             # over from an earlier playthrough of a season can be told apart
@@ -673,9 +707,16 @@ class Watcher:
                 entry["snapshot"] = snap
                 self._write(data)
             return None
-        career, settings = self.store.load(name)
+        settings = self.store.load_settings(name)[1]
+        # (the game's name files first, as for one read from its file: when something new is in them, every card is read again with it)
+        career = held(name) if held is not None and not use_game_names(settings.folder) else None
+        if career is None:
+            career, settings = self.store.load(name)
         career = career.add_files(read_files(path, changed), times=_times(snap))
         self.store.save(career, settings, together, then and (lambda: then(name, career)))
         entry["snapshot"], entry["times"] = snap, True
         self._write(data)
-        return _result(career, settings)
+        res = _result(career, settings)
+        if res.failed:
+            self._seen.pop(folder, None)        # (one that's still being saved: looked at again at the next check)
+        return res
