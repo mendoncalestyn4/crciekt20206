@@ -153,3 +153,47 @@ def test_nothing_is_worked_out_again_for_every_item_of_a_loop():
     """24 December: `[i for i in ids if i in set(then.matches.match_id)]` made the same set five thousand times over: 26 of the 55 seconds the prediction record took."""
     bad = [w for p in [*(ROOT / "ccstats").glob("*.py"), *(ROOT / "server").glob("*.py")] for w in _again(p)]
     assert not bad, "\n".join(bad)
+
+
+def test_which_team_played_last_and_where_is_what_going_through_every_match_says(career):
+    """Every ask of every page wants to know it (an open page twice a second while it's worked out): all the teams' in one go, against each one's looked for on its own."""
+    import copy
+
+    from ccstats import myteam as MT
+    from ccstats.records import played_order
+    from server import myteam as SM
+    other = copy.copy(career)          # (saved by the game in another order than they were played in)
+    for k in [k for k in vars(other) if k.startswith("_")]:
+        del other.__dict__[k]
+    r = random.Random(5)
+    other.times = {x: 1_800_000_000 + r.randrange(10 ** 6) for x in career.matches.source}
+    for c in (career, other):
+        o = played_order(c)
+        teams = sorted(set(o.home) | set(o.away))
+        last = {}
+        for t in [*teams, "Nobody XI"]:
+            own = o[(o.home == t) | (o.away == t)]
+            assert MT.sections_of(c, t) == list(dict.fromkeys(own.section[::-1]))
+            got = MT.last_game(c, t)
+            if own.empty:
+                assert got is None
+                continue
+            pd.testing.assert_series_equal(got, own.iloc[-1])
+            last[t] = own.index[-1]
+        assert SM.teams_by_latest(c, [*teams, "Nobody XI"]) == sorted(last, key=last.get, reverse=True)
+    assert [MT.last_game(career, t).match_id for t in teams] != [MT.last_game(other, t).match_id for t in teams]
+    other.times = dict(career.times)              # (the same matches with other times: never what was found for the ones before)
+    assert [MT.last_game(career, t).match_id for t in teams] == [MT.last_game(other, t).match_id for t in teams]
+
+
+def test_one_value_of_a_saved_file_is_that_value(tmp_path):
+    from ccstats.local import read_json
+    f = tmp_path / "x.json"
+    f.write_text('{"name": "Mine", "notes": {"a": [1, 2]}}')
+    for _ in range(2):          # (read, then from memory)
+        assert read_json(f, only="name") == "Mine" and read_json(f, only="notes") == {"a": [1, 2]}
+        read_json(f, only="notes")["a"].append(3)          # (the caller's own copy)
+        read_json(f)["name"] = "Yours"
+    assert read_json(f) == {"name": "Mine", "notes": {"a": [1, 2]}}
+    with pytest.raises(KeyError):
+        read_json(f, only="nothing")

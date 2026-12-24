@@ -44,7 +44,7 @@ from ccstats.competitions import ordered as in_order
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
 from .cache import ASKED, Packed, _stamp as cache_stamp, aim_fits, carried as cache_carried, forget as cache_forget, kept, page_carried, page_made, pages_carried, put as cache_put, ready as cache_ready, save as save_kept, settled
 from .progress import HOLD, progressive
-from . import numbercheck, pagerests, quickcheck, readyplan, warmers, whoteams
+from . import numbercheck, pagerests, progress, quickcheck, readyplan, warmers, whoteams
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
 from ccstats.bygroup import of_match
@@ -1368,6 +1368,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     # ------------------------------------------------------------------ getting every page ready (the speed work)
     WARM = {"done": 0, "total": 0, "busy": False, "background": False, "gen": 0, "career": "", "want": ""}
     HELP_FROM = 12      # steps from which starting the helpers is worth it (each reads the whole career first)
+    YOURS_MOST = 30.0   # seconds the rest of getting ready waits at most for the page you have open
     # how long each kind of step took in the last round (19 December, the owner: "That's too slow, how can we make it
     # faster": where the time goes, so the slowest are worked on, not guessed); asked with /api/warmup?detail=1
     WARM_TIMES: dict = {"kinds": {}, "steps": [], "failed": [], "started": 0.0, "main": None, "helpers": None, "gen": 0}
@@ -1433,7 +1434,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     def _tell(c, added: tuple) -> None:
         """The news is in: said once, and kept in the log the daily summary reads."""
         news = _news(c, added)
-        site.told(c.name, added, news)
+        if not site.told(c.name, added, news, once=True):
+            return
         if LOOP[0] is not None and (news["records"] or news["alerts"]):
             LOOP[0].call_soon_threadsafe(hub.publish, dict(type="news", career=c.name, records=news["records"], alerts=news["alerts"][:8]))
 
@@ -1535,18 +1537,47 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         cv = threading.Condition()
         todo = readyplan.Queue()                          # the steps nobody has begun
         out: dict = {}                                    # the steps being worked out: {step: the name it's kept under once done}
-        done: set = set()                                 # the steps done in this round
+        done: dict = {}                                   # the steps done in this round: {step: the name it's kept under}
         seen: set = set()                                 # every step there is so far
         left: Counter = Counter()                         # of each kind that counts, how many aren't done
-        state = dict(missed=[], helped=False, gone=False, rests=None, whole=0)       # steps the helpers couldn't do; whether any helper is there, or they've come and gone; `_rests` as things stand; how many count
+        # steps the helpers couldn't do; whether any helper is there, or they've come and gone; `_rests` as things stand; how many count; whether the steps are still being laid out
+        state = dict(missed=[], helped=False, gone=False, rests=None, whole=0, laying=True)
 
         def going() -> bool:
             return WARM["gen"] == gen and site.career() is c
 
-        def lay_out() -> None:
+        def first_off() -> None:
+            """After new matches: what they change whatever they are (`readyplan.always`) is the helpers' at once, before all the rest is laid out."""
+            fresh = site.untold(c)
+            steps = [*([("news", tuple(fresh))] if fresh else []), *readyplan.always(c, myteam.teams_by_latest(c, site.my_teams(c)))]
+            rests = _rests(c)
+            with cv:
+                state["rests"], state["helped"] = rests, True
+                seen.update(steps)
+                todo.fill([steps])
+                cv.notify_all()
+            with WARM_LOCK:
+                if WARM["gen"] == gen:
+                    WARM.update(busy=True, background=False, done=0, total=0, career=c.name)        # (how many there are is said once that's known)
+            laid_out.set()
+
+        def yours_first() -> None:
+            """The page you have open is asked for again the moment new matches are in, and it's worked out on its own: the rest is laid out once it's there. (24 December: with all
+            the steps being laid out beside it, My team took 28 seconds after a match; on its own it's a third of that. The helpers have enough to do meanwhile.)"""
+            if not hub._queues:           # (no window is open)
+                return
+            began, still, seen_one = time.monotonic(), time.monotonic(), False
+            while (now := time.monotonic()) - began < YOURS_MOST and going():
+                if ASKING[0] > progress.behind_now():
+                    still, seen_one = now, True
+                elif now - still > (0.3 if seen_one else 1.5):        # (a page asks for a few things, one just after the other)
+                    return
+                time.sleep(0.03)
+
+        def lay_out(first: bool = False) -> list:
             """Every step that isn't ready, in order: at the start, and again when what the pages rest on has changed. A page kept from an earlier start, or
             carried over from before the new matches, is ready: never worked out again (found 12 December: after closing and opening again, the helpers worked
-            out every player's page afresh)."""
+            out every player's page afresh). `first`: your team's own page is the server's, taken in the same moment (the helpers are at the steps already)."""
             want, rests = _own(c), _rests(c)
             if going():
                 WARM["want"] = want
@@ -1558,14 +1589,20 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             ready = {s for s in steps if s[0] != "candidates" and _is_ready(c, s, rests)}       # (who could come in is asked again: their pages are steps too)
             with cv:
                 state["rests"] = rests
+                # (done this very moment, or for what the pages rested on before: only the latter is done again)
+                ready |= {s for s, name in done.items() if s[0] in PLAYERS or name == rests(s)}
                 more = [s for s in seen if s[0] == "mine" and s not in ready and s not in done and s not in steps]     # (found on the way: who could come into your team)
                 todo.fill([more, *([s for s in x if s not in ready and s not in out] for x in laid)])
+                for s in todo:          # (it counts again. 24 December: with another format picked meanwhile, "ready" wasn't said until everyone's page was)
+                    done.pop(s, None)
                 seen.update(steps)
                 left.clear()
                 left.update(s[0] for s in [*todo, *out] if counts(s))
-                state["whole"] = sum(map(counts, steps)) + len(more)
+                state["whole"], state["laying"] = sum(map(counts, steps)) + len(more), False
                 _bar()
+                got = take(0, lambda s: s[0] == "myteam") if first else []
                 cv.notify_all()
+            return got
 
         def _bar() -> None:
             with WARM_LOCK:
@@ -1573,29 +1610,35 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     WARM.update(total=state["whole"], done=max(0, state["whole"] - sum(left.values())))
 
         def finish(step, took: float, name=None, made=None) -> None:
-            _timed(gen, step[0], step[1], took)
-            if step[0] == "news" and going():
-                with contextlib.suppress(Exception):        # (a full disk: told after the next match)
-                    _tell(c, step[1])
-            if name is not None:
-                cache_put(c, name, True)
-                made = made or MADE.pop(step[1], None) if step[0] in readyplan.PAGES else None
-                if made:           # (what it rests on beside what it's made of: carried over a new match while that's the same)
-                    page_made(c, step[1], pagerests.of(c, step[1], made[0], name[-1]), made[1], made[0])
-            with cv:
-                if step in done:
-                    return
-                done.add(step)
-                if not counts(step):
-                    return
-                left[step[0]] -= 1
-                over = sum(left.values()) <= 0
-                more = bool(out) or any(not counts(s) for s in todo)
-                for name_, kinds in (("mine", ("squad", "mine")), ("home", ("home",)), ("comp", ("player_in",))):    # (when your players, and every competition and season, were in)
-                    if step[0] in kinds and not any(left[k] > 0 for k in kinds) and WARM_TIMES["gen"] == gen:
-                        WARM_TIMES[name_] = round(time.time() - WARM_TIMES["started"], 1)
-                _bar()
-                cv.notify_all()
+            """A step is done. (Until it's written down as done it stays among those being worked out, whatever happens here: laid out again in that very moment, it was neither, and the
+            news of the matches could have been told twice.)"""
+            try:
+                _timed(gen, step[0], step[1], took)
+                if step[0] == "news" and going():
+                    with contextlib.suppress(Exception):        # (a full disk: told after the next match)
+                        _tell(c, step[1])
+                if name is not None:
+                    cache_put(c, name, True)
+                    made = made or MADE.pop(step[1], None) if step[0] in readyplan.PAGES else None
+                    if made:           # (what it rests on beside what it's made of: carried over a new match while that's the same)
+                        page_made(c, step[1], pagerests.of(c, step[1], made[0], name[-1]), made[1], made[0])
+                with cv:
+                    if step in done:
+                        return
+                    done[step] = name
+                    if not counts(step) or state["laying"]:        # (not laid out yet: whatever's done by then isn't counted at all)
+                        return
+                    left[step[0]] -= 1
+                    over = sum(left.values()) <= 0
+                    more = any(s != step for s in out) or any(not counts(s) for s in todo)
+                    for name_, kinds in (("mine", ("squad", "mine")), ("home", ("home",)), ("comp", ("player_in",))):    # (when your players, and every competition and season, were in)
+                        if step[0] in kinds and not any(left[k] > 0 for k in kinds) and WARM_TIMES["gen"] == gen:
+                            WARM_TIMES[name_] = round(time.time() - WARM_TIMES["started"], 1)
+                    _bar()
+            finally:
+                with cv:
+                    out.pop(step, None)
+                    cv.notify_all()
             if over:
                 _ready(c, gen, background=more)
 
@@ -1613,13 +1656,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 _bar()
                 cv.notify_all()
 
-        def take(who: int) -> list:
-            """The next steps for a worker (0: the server itself, which has its own order while there are helpers: `readyplan.BESIDE`)."""
+        def take(who: int, *rules) -> list:
+            """The next steps for a worker (0: the server itself, which has its own order while there are helpers: `readyplan.BESIDE`); by these rules when some are given."""
             with cv:
-                if not who and state["missed"]:
+                if not who and state["missed"] and not rules:
                     got = [state["missed"].pop(0)]
                 else:
-                    got = todo.take(who, *(readyplan.BESIDE if not who and state["helped"] else ()), most=0 if who else 1)
+                    got = todo.take(who, *(rules or (readyplan.BESIDE if not who and state["helped"] else ())), most=0 if who else 1)
                 for s in got:
                     out[s] = state["rests"](s) if s[0] not in PLAYERS else None
                 return got
@@ -1634,9 +1677,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             except Exception as e:  # noqa: BLE001 - getting ready is only a head start: the page works it out when asked
                 if going():
                     WARM_TIMES["failed"].append((step[0], str(step[1]), f"{type(e).__name__}: {e}"[:200]))     # (a step that never works is a bug: the tests look here)
-            with cv:
-                name = out.pop(step, None)
-            finish(step, time.time() - t_step, name)
+            finish(step, time.time() - t_step, out.get(step))
 
         def feed(k: int, pool, stamp: str) -> None:
             """One helper kept busy: its next steps, its answers kept as they come; stopped at once if new matches arrive or the site closes."""
@@ -1644,7 +1685,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 batch = take(k + 1)
                 if not batch:
                     with cv:
-                        if not todo and not out:
+                        if not todo and not out and not state["laying"]:
                             return
                         cv.wait(0.3)
                     continue
@@ -1663,10 +1704,13 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 finally:
                     back = [s for s, _ in (got or {}).get("done", [])]
                     with cv:
-                        names = {s: out.pop(s, None) for s in batch}
+                        names = {s: out.get(s) for s in batch}
                         # only what came back counts as ready: a page a helper couldn't hand back is worked out here (found by the speed
                         # guard under load, 12 December: the bar said ready while a player's page wasn't)
-                        state["missed"] += [s for s in batch if s not in back]
+                        gone = [s for s in batch if s not in back]
+                        state["missed"] += gone
+                        for s in gone:
+                            out.pop(s, None)
                         cv.notify_all()
                 for step, took in got["done"] if got else []:
                     finish(step, took, names.get(step), got["made"].get(step[1]) if step[0] in readyplan.PAGES else None)
@@ -1723,18 +1767,21 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         if early:
             helping.start()
         try:
-            lay_out()
+            if early:
+                first_off()
+                yours_first()
+            # your team's own page first, here and now; the helpers begin beside it (a few steps are done sooner here than helpers can be started)
+            first = lay_out(first=True)
             if not going():
                 return None
             with WARM_LOCK:
                 if WARM["gen"] == gen:
                     WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
             ROUND[0] = lay_out
-            # your team's own page first, here and now; the helpers begin beside it (a few steps are done sooner here than helpers can be started)
-            first = take(0) if any(s[0] == "myteam" for s in todo) else []
             with cv:         # (started early and stopped already, on a PC that lets no other program be started: the server does it all, or it would wait for them for ever: 24 December)
-                state["helped"] = helping is not None and not state["gone"] and len(todo) >= HELP_FROM
+                state["helped"] = helping is not None and not state["gone"] and (early or len(todo) >= HELP_FROM)
         finally:
+            state["laying"] = False
             laid_out.set()
         if state["helped"] and not early:
             helping.start()
@@ -2020,6 +2067,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                         ASKING[0] -= aside.pop()
 
                 def arrived(name: str, added: int, begun=begun, back=back):
+                    if name == site.current():          # (before any page hears of them: each asks at once how far it is, and when that says ready, not again for half a minute)
+                        with WARM_LOCK:
+                            WARM.update(busy=True, background=False, done=0, total=0)
                     LOOP[0].call_soon_threadsafe(hub.publish, dict(type="matches", career=name, added=added, records=[], alerts=[]))        # (every open page asks again now, not once the news is in)
                     told.append(name)
                     if name == site.current():

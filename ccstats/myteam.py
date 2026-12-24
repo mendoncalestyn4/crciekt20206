@@ -12,11 +12,28 @@ from .records import played_order
 from .stats import counted, Scope, counts_fielding
 
 
+def _order_of_play(career) -> tuple[dict, dict]:
+    """({team: where its last match stands in the order of play}, {team: the sections it plays in, the one played most recently first}): every team's in one go, once
+    (24 December: every ask of every page wants to know which of your teams played last, an open page twice a second while it's worked out; each time every match was gone
+    through again for each team)."""
+    from .keep import on_career
+    from .records import _times_print
+
+    def make():
+        o = played_order(career)
+        last: dict = {}
+        secs: dict = {}
+        for at, home, away, sec in zip(range(len(o) - 1, -1, -1), o.home.tolist()[::-1], o.away.tolist()[::-1], o.section.tolist()[::-1]):
+            for t in (home, away):
+                last.setdefault(t, at)
+                secs.setdefault(t, {}).setdefault(sec)
+        return last, {t: tuple(x) for t, x in secs.items()}
+    return on_career(career, ("order_of_play", _times_print(career, getattr(career, "times", None) or {})), make)
+
+
 def sections_of(career, team: str) -> list[str]:
     """The sections the team plays in, the one they played most recently first."""
-    o = played_order(career)
-    o = o[(o.home == team) | (o.away == team)]
-    return list(dict.fromkeys(o.section[::-1]))
+    return list(_order_of_play(career)[1].get(team, ()))
 
 
 def latest_season(career, team: str, section: str) -> str:
@@ -35,9 +52,9 @@ def latest_year(career, team: str, sections) -> str:
 
 
 def last_game(career, team: str):
-    o = played_order(career)
-    o = o[(o.home == team) | (o.away == team)]
-    return o.iloc[-1] if len(o) else None
+    """The team's last match in the order of play (its row there), or None."""
+    at = _order_of_play(career)[0].get(team)
+    return None if at is None else played_order(career).iloc[at]
 
 
 def banner(career, team: str, ups: dict | None = None) -> list[dict]:

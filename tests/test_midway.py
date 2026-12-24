@@ -594,3 +594,79 @@ def test_a_page_asked_for_when_new_matches_come_in_is_the_one_with_them_and_the_
         assert live.json("/api/rivalries") == got[0] and len(sums) < 80
     finally:
         live.stop()
+
+
+def test_the_page_you_have_open_is_new_before_the_rest_is_laid_out(tmp_path, monkeypatch, short_plan):
+    """My team took 28 seconds after a match with a window open on it, and 8 on its own: every step of getting ready was laid out beside it. Now the rest waits until the page you have open
+    is whole (the helpers begin on what every match changes meanwhile); with no window open nothing waits."""
+    from server import app as A
+    monkeypatch.setenv("STATS_PACK_HELPERS", "1")
+    monkeypatch.setenv("STATS_PACK_QUICK_CHECK", "0")
+    said: list = []
+    laid, page = A.readyplan.stages, A.myteam.page
+
+    def stages(*a, **k):
+        said.append("laid out")
+        return laid(*a, **k)
+
+    def slowly(c, *a, **k):
+        said.append("page begun")
+        time.sleep(2)
+        got = page(c, *a, **k)
+        said.append("page there")
+        return got
+    store, folder, _ = make_pc(tmp_path, team="India", files=FIXTURES[:8])
+    live, seen, stream = Live(A.create_app(store, watch_every=0.3)), [], None
+    ready = lambda n: live.json("/api/career")["matches"] == n and _all_ready(live)   # noqa: E731
+    try:
+        _until(lambda: ready(8))
+        monkeypatch.setattr(A.readyplan, "stages", stages)
+        monkeypatch.setattr(A.myteam, "page", slowly)
+        shutil.copy2(FIXTURES[8], folder / FIXTURES[8].name)
+        _until(lambda: ready(9))
+        assert said[:2] == ["laid out", "page begun"]
+        said.clear()
+        stream = _listen(live, seen)
+        shutil.copy2(FIXTURES[9], folder / FIXTURES[9].name)
+        _until(lambda: any(e["type"] == "matches" for _, e in seen))          # (as the browser does: it hears of them, and asks for the page it's on again)
+        assert live.json("/api/warmup")["busy"], "said it was ready with new matches just in"
+        while (got := live.json("/api/myteam")).get("working"):
+            time.sleep(0.1)
+        w = _until(lambda: ready(10))
+        assert said[:3] == ["page begun", "page there", "laid out"], said
+        assert not w["failed"] and {"news", "inbox", "ask", "myteam"} <= set(w["took"]) and live.json("/api/myteam") == got
+    finally:
+        live.stop()
+        if stream is not None:
+            stream.close()
+
+
+def test_another_format_picked_while_it_gets_ready_never_holds_ready_up(tmp_path, monkeypatch):
+    """The pages that open on the format you last picked are got ready again when you pick another: those done before the pick were never counted the second time, so the site said it was ready
+    only once everyone's page was there as well."""
+    from server import app as A
+    monkeypatch.setenv("STATS_PACK_HELPERS", "0")
+    laid, page, plans = A.readyplan.stages, A.playerpage.page, []
+
+    def stages(*a, **k):
+        plans.append(1)
+        return laid(*a, **k)
+
+    def slowly(*a, **k):
+        time.sleep(0.02)
+        return page(*a, **k)
+    monkeypatch.setattr(A.readyplan, "stages", stages)
+    monkeypatch.setattr(A.playerpage, "page", slowly)
+    store, _, _ = make_pc(tmp_path, team="India", files=FIXTURES[:9])
+    live = Live(A.create_app(store, watch_every=0.2))
+    now = lambda: live.json("/api/warmup?detail=1")   # noqa: E731
+    try:
+        _until(lambda: now()["took"].get("ask", [0, 0])[1] > 60, every=0.02)          # (pages that open on the format picked last are among them)
+        c = live.app.state.site.career()
+        live.app.state.site.remember("section", sorted(set(c.matches.section))[0])
+        _until(lambda: len(plans) > 1, 30)
+        w = _until(lambda: (x := now())["ready"] is not None and x, every=0.05)
+        assert w["background"] and w["done"] == w["total"], w
+        assert not _until(lambda: _all_ready(live))["failed"]
+    finally:
+        live.stop()

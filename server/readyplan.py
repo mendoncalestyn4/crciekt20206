@@ -266,6 +266,14 @@ def stages(career, mine: list[str], last: dict | None = None, coming=()) -> list
     return [x for x in out if x]
 
 
+def always(career, mine: list[str]) -> list[tuple]:
+    """The steps every new match has done again, whatever it is: what the helpers begin on while the rest is being laid out. (My team as it opens is left out: the server's own; and
+    Scouting's possible newcomers, whose pages are laid out with everyone's.)"""
+    from ccstats.myteam import sections_of
+    now = mine[:1]
+    return [("ask", address("players")), ("inbox", None), *(("myteam", (t, s)) for t in now for s in sections_of(career, t)), *(("scouting", t) for t in now)]
+
+
 def plan(career, mine: list[str], last: dict | None = None, coming=()) -> list[tuple]:
     """Every step in its order (`stages`)."""
     return [s for x in stages(career, mine, last, coming) for s in x]

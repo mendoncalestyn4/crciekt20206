@@ -77,12 +77,8 @@ def waiting(career, teams: list[str]) -> dict:
 
 def teams_by_latest(career, mine: list[str]) -> list[str]:
     """Your teams with a match, the one that played last first (My team opens on it)."""
-    last = {}
-    for t in mine:
-        g = MT.last_game(career, t)
-        if g is not None:
-            last[t] = g.name          # (its place in the order of play: by the file's time alone, the matches of an upload, which have none, were all level: 24 December)
-    return sorted(last, key=lambda t: last[t], reverse=True)
+    last = MT._order_of_play(career)[0]        # (its place in the order of play: by the file's time alone, the matches of an upload, which have none, were all level: 24 December)
+    return sorted((t for t in mine if t in last), key=last.get, reverse=True)
 
 
 def _odds_text(ch) -> str:

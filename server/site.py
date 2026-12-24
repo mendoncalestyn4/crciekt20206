@@ -245,18 +245,22 @@ class Site:
         by = [s.my_teams, s.goals, s.alerts_seen] if s is not None else []
         return hashlib.sha1(json.dumps([list(added), by], sort_keys=True, default=str).encode()).hexdigest()
 
-    def told(self, name: str, added, news: dict) -> None:
-        """This news is told: kept in the log the daily summary reads, each alert said once, and its matches aren't waiting for theirs any more."""
+    def told(self, name: str, added, news: dict, once: bool = False) -> bool:
+        """This news is told: kept in the log the daily summary reads, each alert said once, and its matches aren't waiting for theirs any more. `once`: only while they are (False, and
+        nothing is written, when it has been told already)."""
         now, gone = time.time(), set(added)
         log = [dict(at=now, kind="matches", title="New matches", text=f"{len(added)} new match{'es' if len(added) != 1 else ''}")] if added else []
         log += [dict(at=now, **a) for a in news["alerts"]] + [dict(at=now, kind="record", title="New record!", text=r) for r in news["records"]]
 
-        def put(x):
+        def put(x) -> bool:
+            if once and not gone.intersection(x.untold):
+                return False
             if news["seen"] is not None:
                 x.alerts_seen = news["seen"]
             x.alert_log = (list(x.alert_log) + log)[-400:]
             x.untold = [i for i in x.untold if i not in gone]
-        self.update_named(name, put)
+            return True
+        return self.update_named(name, put)
 
     def untold(self, career: Career) -> list[str]:
         """The new matches whose news is still to be told, in the order they came."""

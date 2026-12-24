@@ -175,11 +175,12 @@ def write_atomic(path: Path, data: str | bytes) -> None:
 _JSON_CACHE: dict[str, tuple[tuple, object, float]] = {}
 
 
-def read_json(path: Path, fresh: bool = False):
+def read_json(path: Path, fresh: bool = False, only: str | None = None):
     """A saved JSON file; a read that races a save (on a disk without atomic swaps) is tried again.  Pages read
     the settings many times per click, so a file is only read again once it has changed (its size or time).
-    Returns a fresh copy each time: callers may change it."""
+    Returns a fresh copy each time: callers may change it. `only`: just this one of its values (a KeyError when it has none), without a copy of all the rest."""
     path = Path(path)
+    copied = lambda x: copy.deepcopy(x if only is None else x[only])   # noqa: E731
     for attempt in range(5):
         try:
             st = path.stat()
@@ -188,12 +189,12 @@ def read_json(path: Path, fresh: bool = False):
             # a cached copy is trusted for 2 seconds at most (a disk with coarse file times, or another copy of the
             # site, could change the file without its size or time showing it), and never when `fresh` is asked
             if not fresh and hit is not None and hit[0] == sig and time.monotonic() - hit[2] < 2.0:
-                return copy.deepcopy(hit[1])
+                return copied(hit[1])
             data = json.loads(path.read_text(encoding="utf-8"))
             if len(_JSON_CACHE) > 200:
                 _JSON_CACHE.clear()
             _JSON_CACHE[str(path)] = (sig, data, time.monotonic())
-            return copy.deepcopy(data)
+            return copied(data)
         except ValueError:
             if attempt == 4:
                 raise
@@ -230,7 +231,7 @@ class CareerStore:
             f = d / "settings.json"
             if f.is_file():
                 try:
-                    out.append(read_json(f)["name"])
+                    out.append(read_json(f, only="name"))
                 except (OSError, ValueError, KeyError):
                     pass
         return out
@@ -486,7 +487,7 @@ class CareerStore:
     def last_used(self) -> str | None:
         f = self.root / "last.json"
         try:
-            name = read_json(f)["career"]
+            name = read_json(f, only="career")
         except (OSError, ValueError, KeyError):
             return None
         return name if name in self.names() else None

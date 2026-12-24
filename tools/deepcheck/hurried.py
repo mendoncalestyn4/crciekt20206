@@ -108,7 +108,7 @@ def family(root: int) -> list[int]:
 
 
 class Watch:
-    """My team left open, other pages opened by a robot, and the memory and helpers counted, all the while."""
+    """My team left open in a window (with the news stream a browser keeps, by which the program knows there's one), other pages opened by a robot, and the memory and helpers counted, all the while."""
 
     def __init__(self, p: Program, pages: list[str], robots: int, seed: int):
         self.p, self.pages, self.over, self.off = p, pages, False, False
@@ -116,7 +116,8 @@ class Watch:
         self.mine_at: list = []          # (when, how many matches the career had when My team was asked for, and it was whole)
         self.asked, self.wrong, self.slow = Counter(), [], []
         self.most, self.count = 0.0, []
-        self.threads = [threading.Thread(target=self.mine, daemon=True), threading.Thread(target=self.memory, daemon=True)]
+        self.told = threading.Event()        # the window has heard of new matches
+        self.threads = [threading.Thread(target=x, daemon=True) for x in (self.window, self.mine, self.memory)]
         self.threads += [threading.Thread(target=self.robot, args=(random.Random(seed * 100 + i),), daemon=True) for i in range(robots)]
         for t in self.threads:
             t.start()
@@ -134,13 +135,35 @@ class Watch:
                     self.wrong.append((path, type(e).__name__, str(e)[:200]))
         return None
 
+    def window(self) -> None:
+        while not self.over:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.p.port}/api/events", timeout=60) as r:
+                    self.told.set()
+                    for line in r:
+                        if b'"matches"' in line:
+                            self.told.set()
+                        if self.over:
+                            return
+            except Exception:  # noqa: BLE001 - the program is being started again
+                time.sleep(0.3)
+
+    def whole(self, path: str) -> None:
+        """One of the smaller things every page asks for beside its own, until it's all there."""
+        while not self.over and (got := self.ask(path)) is not None and isinstance(got, dict) and got.get("working"):
+            time.sleep(0.5)
+
     def mine(self) -> None:
         n = 0
         while not self.over:
+            self.told.wait(0.5)
+            self.told.clear()
             got = self.ask("/api/career")
             if got and got["matches"] != n:
                 n = got["matches"]
                 self.in_at.append((time.time(), n))
+                for x in ("/api/theme", "/api/inbox", "/api/names"):        # (all at once, as a browser does)
+                    threading.Thread(target=self.whole, args=(x,), daemon=True).start()
                 while not self.over:
                     page = self.ask("/api/myteam")
                     if page is not None and not page.get("working"):
@@ -151,7 +174,6 @@ class Watch:
                     if page is not None and (now := self.ask("/api/career")) and now["matches"] != n:
                         break
                     time.sleep(0.5)
-            time.sleep(0.5)
 
     def robot(self, r: random.Random) -> None:
         while not self.over:

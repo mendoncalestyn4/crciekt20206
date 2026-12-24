@@ -293,3 +293,14 @@ def test_once_ready_nothing_is_worked_out_when_a_page_is_opened(tmp_path, monkey
     finally:
         live.stop()
     assert json.dumps(w)
+
+
+def test_what_the_helpers_begin_on_after_a_match_is_in_the_plan_and_is_always_done_again(season):
+    """The first steps after new matches are handed out before the rest is laid out: each is a step of the plan, word for word (or it would be done twice), and none of a kind that is ever
+    carried over from before the matches (or it would be done for nothing)."""
+    from server import pagerests
+    first, plan = RP.always(season, MINE), RP.plan(season, MINE)
+    assert len(first) >= 5 and len(first) == len(set(first)) and set(first) <= set(plan)
+    assert {k for k, _ in first} == {"ask", "inbox", "myteam", "scouting"} and ("myteam", MINE[0]) not in first
+    assert not [x for k, x in first if k in RP.PAGES and x.split("?")[0] in pagerests.CARRIED]
+    assert RP.always(season, []) == [("ask", RP.address("players")), ("inbox", None)]

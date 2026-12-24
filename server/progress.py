@@ -18,6 +18,7 @@ _lock = threading.Lock()
 _jobs: dict = {}
 _front = threading.Condition()
 _pages = [0]        # pages being worked out for you now (not `behind`)
+_behind = [0]       # and what's worked out behind them (the Inbox's news)
 HOLD: list = [None]  # set by the server (app.py): waits while new matches are being taken in
 _mine = threading.local()
 
@@ -30,6 +31,11 @@ def _give_way() -> None:
 
 
 KEEP.GIVE_WAY[0] = _give_way
+
+
+def behind_now() -> int:
+    """How much is being worked out `behind` the page you're on right now."""
+    return _behind[0]
 
 
 def settle(most: float = 900.0) -> None:
@@ -78,6 +84,8 @@ def progressive(career, key, build, pieces, busy=None, wait: float = WAIT, behin
 
             def run(job=job):
                 if busy:
+                    with _front:
+                        _behind[0] += behind
                     busy(+1)
                 _mine.behind = behind
 
@@ -102,6 +110,8 @@ def progressive(career, key, build, pieces, busy=None, wait: float = WAIT, behin
                             _front.notify_all()
                     if busy:
                         busy(-1)
+                        with _front:
+                            _behind[0] -= behind
                     with _lock:
                         if _jobs.get(jk) is job:
                             del _jobs[jk]

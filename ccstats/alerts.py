@@ -11,6 +11,7 @@ second look never says it again. Only your teams and their players are alerted o
 from __future__ import annotations
 
 import pandas as pd
+from .keep import on_career
 from .stats import KIND, games_of, num, series_score
 
 STREAK_WINS = (3, 5, 10)
@@ -308,12 +309,15 @@ def this_season(career, msgs: list[dict]) -> tuple[list[dict], str]:
     m = career.matches
     if m.empty:
         return [dict(x, earlier=False) for x in msgs], ""
-    cut = m.date.max() - pd.Timedelta(days=365)
-    last = pd.concat([m[["home", "date"]].rename(columns={"home": "team"}),
-                      m[["away", "date"]].rename(columns={"away": "team"})]).groupby("team").date.max()
+
+    def make():          # (once for these matches: an open page asks for the Inbox twice a second until its news is in: 24 December)
+        d = career.matches[["home", "away", "date"]]
+        return d.date.max() - pd.Timedelta(days=365), pd.concat([d[[x, "date"]].rename(columns={x: "team"}) for x in ("home", "away")]).groupby("team").date.max().to_dict()
+
+    cut, last = on_career(career, ("last_played",), make)
     out = []
     for x in msgs:
         when = pd.to_datetime(x.get("date"), errors="coerce")
-        gone = x.get("team") in last.index and last[x.get("team")] < cut
+        gone = x.get("team") in last and last[x.get("team")] < cut
         out.append(dict(x, earlier=bool((pd.notna(when) and when < cut) or gone)))
     return out, f"{cut + pd.Timedelta(days=1):%d %b %Y}"

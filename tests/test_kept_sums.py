@@ -59,8 +59,10 @@ def test_a_kept_sum_used_again_after_new_matches_is_what_it_is_worked_out_again(
     def open_(career, a):
         one(career, a)
         progress.settle()                     # (a page sent in parts goes on being worked out)
+    had = set(before.matches.match_id)
     for a in pages:
-        open_(before, a)
+        if not a.startswith("/api/match/") or a.rsplit("/", 1)[1] in had:          # (a new match has no page before it's there)
+            open_(before, a)
     were = set(KEEP._parts) | {f.stem for f in (KEEP.DIR / "parts").glob("*.pickle")}
     C._LAST.clear()                           # (no page is carried over: each is made again, of the kept sums)
     told, seen = [], Counter()
