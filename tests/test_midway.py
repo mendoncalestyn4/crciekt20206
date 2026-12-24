@@ -564,3 +564,33 @@ def test_a_folder_that_never_answers_holds_nothing_up_for_long(tmp_path, monkeyp
     finally:
         awake.set()
         live.stop()
+
+
+def test_a_page_asked_for_when_new_matches_come_in_is_the_one_with_them_and_the_old_one_stops(tmp_path, monkeypatch):
+    """A heavy page left open was worked out to its end for the career as it was after every burst of matches, each beside the others."""
+    from server import app as A
+    monkeypatch.setenv("STATS_PACK_HELPERS", "0")
+    store, folder, _ = make_pc(tmp_path, files=FIXTURES[:5], team="England")
+    live = Live(A.create_app(store, watch_every=0))
+    site, sums, ended = live.app.state.site, [], []
+
+    def heavy(c, q, mine):
+        out = 0
+        for i in range(40):
+            out += C.kept(c, ("a heavy sum", i), lambda i=i: (time.sleep(0.05), sums.append((len(c.matches), i)))[0] or 1)
+        ended.append(len(c.matches))
+        return dict(matches=len(c.matches), sums=out)
+    monkeypatch.setattr(A.rivalriespage, "page", heavy)
+    got: list = []
+    try:
+        t = threading.Thread(target=lambda: got.append(live.json("/api/rivalries")))
+        t.start()
+        _until(lambda: len(sums) > 5, 20)
+        shutil.copy2(FIXTURES[5], folder / FIXTURES[5].name)
+        assert site.sync()[0]["added"] == 1
+        t.join(60)
+        assert got == [dict(matches=6, sums=40)] and ended == [6]
+        assert len([1 for n, _ in sums if n == 5]) < 40 and len([1 for n, _ in sums if n == 6]) == 40
+        assert live.json("/api/rivalries") == got[0] and len(sums) < 80
+    finally:
+        live.stop()

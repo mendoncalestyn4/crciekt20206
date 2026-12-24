@@ -239,8 +239,8 @@ class CareerStore:
     # (24 December: a tournament's host picked, the schedule's own history and the alerts already said could be lost that way)
     YOURS = ("my_teams", "notes", "remembered", "fixtures", "goals", "teams_asked", "forecasts", "inbox", "fixture_changes", "hosts", "daily", "alerts_seen", "alert_log", "untold")
 
-    def save(self, career: Career, settings: CareerSettings, together=contextlib.nullcontext(), then=None) -> None:
-        """`together` (a lock) is held from the moment the career's file changes until `then()` is done: whoever shows the career open puts the new one in its place
+    def save(self, career: Career, settings: CareerSettings, together=contextlib.nullcontext(), then=None, untold=()) -> None:
+        """`untold`: the new matches in it whose news is told later, written down with it (closed in the next moment, they're told when it's opened again). `together` (a lock) is held from the moment the career's file changes until `then()` is done: whoever shows the career open puts the new one in its place
         there, so nobody asking in between finds the file changed and reads all of it again (24 December: a page asked for in that moment did)."""
         d = self._dir(career.name)
         d.mkdir(parents=True, exist_ok=True)
@@ -257,6 +257,8 @@ class CareerStore:
                         setattr(settings, k, getattr(fresh, k))
                 except (OSError, ValueError, TypeError):
                     pass
+            if untold:
+                settings.untold = list(dict.fromkeys([*settings.untold, *untold]))[-5000:]
             settings.updated = time.time()
             write_atomic(d / "settings.json", json.dumps(asdict(settings), indent=1))
             write_atomic(self.root / "last.json", json.dumps({"career": career.name}))
@@ -675,12 +677,13 @@ class Watcher:
         except OSError:
             return False
 
-    def sync(self, folder: str, together=contextlib.nullcontext(), then=None, begun=None, held=None, every: float = 0) -> SyncResult | None:
+    def sync(self, folder: str, together=contextlib.nullcontext(), then=None, begun=None, held=None, every: float = 0, later=None) -> SyncResult | None:
         """Add new or changed scorecards to the folder's career.
         Returns None when nothing changed. `then(name, career)`: handed the career the moment its file changes, under the lock `together`
         (CareerStore.save), so the site shows it as it is and never reads it from its file again. `begun()`: called before the files are looked at (whatever else
         is going on can wait a moment, so that takes a fiftieth of a second). `held(name)`: the career as it is, when it's open already (it isn't read from its file a
-        second time then). `every`: a folder nothing has come to is looked through again only after this many seconds (0: always)."""
+        second time then). `every`: a folder nothing has come to is looked through again only after this many seconds (0: always). `later(name)`: whether the news of
+        this career's new matches is told later (CareerSettings.untold)."""
         path = Path(folder)
         if not path.is_dir() or every and self._untouched(folder, every):
             return None
@@ -715,10 +718,10 @@ class Watcher:
         if career is None:
             career, settings = self.store.load(name)
         career = career.add_files(read_files(path, changed), times=_times(snap))
-        self.store.save(career, settings, together, then and (lambda: then(name, career)))
+        res = _result(career, settings)
+        self.store.save(career, settings, together, then and (lambda: then(name, career)), res.added if later is not None and later(name) else ())
         entry["snapshot"], entry["times"] = snap, True
         self._write(data)
-        res = _result(career, settings)
         if res.failed:
             self._seen.pop(folder, None)        # (one that's still being saved: looked at again at the next check)
         return res

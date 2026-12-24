@@ -199,8 +199,10 @@ def test_career_changes_wait_while_a_data_check_change_is_made(tmp_path, monkeyp
     try:
         c, _ = store.load("My career")
         s.post("/api/datacheck", dict(action="leave_out", match_id=c.matches.match_id.iloc[0]))
-        st, _, body = s.post("/api/settings", dict(action="rename", name="My career", new="Other"))
-        assert st == 400 and "Data check" in json.loads(body)["error"]
+        for wait in (0, 1):                 # (at once, and once the career itself is being changed: said both times, never waited for)
+            time.sleep(wait)
+            st, _, body = s.post("/api/settings", dict(action="rename", name="My career", new="Other"))
+            assert st == 400 and "Data check" in json.loads(body)["error"]
         st, _, body = s.post("/api/datacheck", dict(action="count_it", match_id=c.matches.match_id.iloc[0]))
         assert st == 400 and "still being made" in json.loads(body)["error"]
         assert s.json("/api/fixtures")["teams"] == ["England"]     # pages keep answering meanwhile

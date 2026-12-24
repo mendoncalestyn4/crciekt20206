@@ -353,7 +353,8 @@ class Site:
                 # (the career with the new matches takes its place the moment it's saved: 24 December, it was read back from its file, every card's
                 # rows worked out a second time)
                 with self.changing:
-                    res = self.watcher.sync(folder, together=self.lock, then=self.keep, begun=begun, held=self.raw, every=every)
+                    res = self.watcher.sync(folder, together=self.lock, then=self.keep, begun=begun, held=self.raw, every=every,
+                                            later=(lambda x: x == self.current()) if later else None)
             except Exception:  # noqa: BLE001 - a half-written file or a busy disk: the next check tries again
                 continue
             if res is None:
@@ -361,9 +362,7 @@ class Site:
             res.career.report = res.career.report_as_read()      # (what became of the new files is in `res`; the career says what it does when it's opened)
             if res.added:
                 name, news = res.career.name, dict(records=[], alerts=[])
-                after = later and name == self.current()
-                if after:          # (written down first, so it's told even if the program is closed in the next seconds)
-                    self.update_named(name, lambda x, new=res.added: setattr(x, "untold", list(dict.fromkeys([*x.untold, *new]))[-5000:]))
+                after = later and set(res.added) <= set(self.untold(res.career))          # (written down with the career)
                 if arrived is not None:
                     arrived(name, len(res.added))
                 if not after:

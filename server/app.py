@@ -322,11 +322,29 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     # ------------------------------------------------------------------ Matches
     def _with_career(fn):
-        """Run fn(career) in a worker thread; None (404) when no career is open."""
+        """Run fn(career) in a worker thread; None (404) when no career is open. When new matches come in while a page is still being worked out, it stops there and is worked
+        out for the career as it is now. (24 December: a heavy page left open was asked for again after each of the ten to twenty bursts a batch comes in, and each was worked
+        out to its end, one beside the other: a page of every competition's rankings took a hundred seconds, and My team waited for its turn.)"""
         async def run():
             def go():
-                c = site.career()
-                return None if c is None else fn(c)
+                for again in range(3):
+                    c, began = site.career(), time.monotonic()
+                    if c is None:
+                        return None
+                    if again == 2 or KEEP.GOING.get() is not None:        # (never more than twice; and a page got ready ahead goes by what the round says)
+                        return fn(c)
+
+                    def wanted(c=c, began=began) -> bool:
+                        if time.monotonic() - began > 1.0:                # (a page that's there already never waits for new matches to be read)
+                            _hold()
+                        return not getattr(c, "_gone", False)
+                    token = KEEP.GOING.set(wanted)
+                    try:
+                        return fn(c)
+                    except KEEP.Over:
+                        continue
+                    finally:
+                        KEEP.GOING.reset(token)
             return await anyio.to_thread.run_sync(go)
         return run
 
@@ -492,8 +510,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             raise settingspage.Refused(f"Unknown change {action!r}.")
 
         def alone():
-            if action not in ("add_folder", "demo", "rename", "remove", "reset", "restore"):       # (never "browse": Windows' own window, open for as long as you like)
-                return go()
+            if DCSTATE["busy"] or action not in ("add_folder", "demo", "rename", "remove", "reset", "restore"):
+                return go()               # (a Data check change going on: said so, not waited for; and never "browse", Windows' own window, open for as long as you like)
             with site.changing:
                 return go()
         try:
