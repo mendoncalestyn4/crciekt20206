@@ -24,7 +24,7 @@ Done so far, each compared with the old way on the owner's whole career, not one
 | What | Before | Now |
 |---|---:|---:|
 | Finding every player's part of the career (at every start and after every new match) | 18.5 s | 0.13 s |
-| The form of every player, and whether it is real | 28 to 38 s | about 1.5 s |
+| The form of every player, and whether it is real, one format or several ticked | 28 to 38 s | about 1.5 s |
 | A side's bowlers, match by match, in wins and defeats | 28.4 s | 0.9 s |
 | Each player's share of the side's runs and wickets | 5.2 s | 1.2 s |
 | The prediction record: a list made again for every match | 26 s of its 55 | made once |
@@ -35,7 +35,6 @@ Done so far, each compared with the old way on the owner's whole career, not one
 
 Left, in this order:
 
-- [ ] `together._form_guide` compared with the old way on the whole career (the others are; this one wasn't seen finishing).
 - [ ] The possible newcomers' pages (96 s after a new match) shared out over the processor's cores instead of one after another.
 - [ ] The inbox (30 to 45 s) and My team after a new match (47 s), among them: the career read once, not twice, when new matches come in.
 - [ ] The site's own pages (66 s), and the win model earlier in the order of getting ready.

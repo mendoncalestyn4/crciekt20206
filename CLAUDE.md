@@ -80,6 +80,9 @@ Read these at the start of every session. They come from the owner and hold unti
   tonight's update (the 19 features, any formats together, bowlers by bowling, straight logos, projections with the schedule), then the new rating logic
   (`design/ratings/README.md`), then the 61 charts left, then the speed work (every page's time saved first), then stop, show the pictures and go through the 61
   deep checks together.
+- **24 December, about 08:40 IST: stopped, waiting for the owner's word** (the owner: "give me a exact exact brief what's left don't start anything ( only push what is mid way"): the charts and the
+  new ratings are finished; the speed work is half done (what is left: `design/SPEED_TIMES.md`); then the pictures and the 61 deep checks together. Nothing of it starts, not even from the hourly
+  check, until the owner says go. (Take this line out when they do.)
 - Explain in plain words, not code words.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
   "finished: <part>" line, nothing more. A brief summary only after a whole stage is finished.
