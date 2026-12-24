@@ -1,25 +1,162 @@
 # How long every page takes to open (the speed work)
 
-The owner, 23 December: "And the speed checks, do u want to do speed checks?", "To make the site faster", "Yeah check this. Save the time", "Make it as fast as fast as u can the lesser the better",
-"add the speed works last after everything is done of the charts".
+The owner, 23 December: "To make the site faster", "Make it as fast as fast as u can the lesser the better"; 24 December: "Finish speed test nicely get it as fast as losst" [possible], "After it's done give me a list of the
+exact time it was before and what you got it to", "Once speed tests are done and pushed give me details how long it took and how long it takes rn".
 
-**Before, 24 December, 00:05 IST** (commit e3274ec, the owner's save of 5,365 matches, this machine: 4 cores). Every page of the site (279 addresses: every tab, for England,
-Gujarat Titans and Kent, on one format and on three together) opened **for the very first time, with nothing worked out before**: the worst case, right after new matches, before the site has
-got its pages ready. (Once a page has been worked out it opens at once, until the next matches.) Measured with `python tools/page_times.py`: every address in its own copy of the program, so no page is helped
-by the one before. The full list: `design/speed/2026-12-24-before.json`.
+Everything here was measured on the owner's save of 5,365 matches, on this machine (4 cores), set up as on the PC. **Before**: the version of 23 December (commit e3274ec). **Now**: the version of the evening of 24 December (commit d5472a0 and the menu's fix after it).
 
-- All 265 answers together: **1,779 s** (30 minutes) of work.
-- 7 pages 30 s or more; 45 pages 10 to 30 s; 54 pages 5 to 10 s; 49 pages 2 to 5 s; 44 pages 1 to 2 s; 80 pages under a second.
+## Waiting
 
-## Where the speed work stands (24 December)
+| | Before | Now |
+|---|---:|---:|
+| A new match: My team (from the moment the game has saved the scorecard; now with the site open on it, before with nobody looking) | 47 s | 19 s |
+| A new match: everything (every page, tab and player ready again) | 4 min 48 s | 1 min 27 s |
+| A whole batch: everything (233 matches in 19 bursts, as you step through the game; counted from the last one) | not measured | 3 min 53 s |
+| From nothing (a new career, or the first opening after a big update; My team is there after about 30 s) | 5 min 38 s | 4 min 43 s |
+| Opening it again (with nothing new since you closed it) | not measured | 3 s |
 
-**The owner, 24 December, 08:55 IST: "Finish speed test nicely get it as fast as losst" [possible].** What is below is on the branch but **not in any update yet**: it goes out only after
-the whole suite, the 20-season career and the Windows checks have passed on it, and the times have been measured again.
+## Every page and tab, the slowest first
 
-What the version before it takes, on the owner's career (4 cores): the program ready from nothing 338 s; **after one new match: in the career after 6 s, My team new after 47 s, everything
-ready after 288 s** (possible newcomers' pages 96 s, the site's own pages 66 s, the inbox 30 s, scouting 12 s, My team 10 s).
+Three times for each, in seconds (its slowest address: England, Gujarat Titans and Kent, one format and three together): **before**, opened for the very first time with nothing worked out; **now**, the same;
+and **as you open it**: once the site has got itself ready, which it does by itself after opening and after every match. The first two were measured with `python tools/page_times.py` (every address in its own copy of the
+program, so none is helped by the one before; My team and the players' pages are sent in parts, and it's their first parts that are timed): `design/speed/2026-12-24-before.json` and `2026-12-24-after.json`.
+The third with `python tools/open_times.py`, in the browser, from the click until the last piece of the page is on the screen (`2026-12-24-opened.json`; charts then grow into place for up to a second). A side that
+isn't yours isn't made ready ahead, and is left out there: the first time, most of its pages take one or two seconds and its Match plan five to nine.
 
-Done so far, each compared with the old way on the owner's whole career, not one answer different:
+| Page | Tab | Before | Now, from nothing | As you open it |
+|---|---|---:|---:|---:|
+| Insights | Prediction record | 146.3 | 27.4 | 0.03 |
+| Opponent preview | Match plan | 68.0 | 20.2 | 0.12 |
+| Record books |  | 62.0 | 14.3 | 0.32 |
+| Season review |  | 29.6 | 8.6 | 0.15 |
+| My team | Scouting | 28.6 | 16.3 | 0.07 |
+| Fixtures | Series | 28.0 | 11.8 | 0.10 |
+| A match |  | 23.4 | 9.2 | 0.10 |
+| Opponent preview | Your best XI v them | 22.3 | 7.8 | 0.07 |
+| Player stories | Pairs | 20.2 | 5.4 | 0.10 |
+| Opponent preview | Head to head | 19.7 | 7.7 | 0.08 |
+| Hall of fame | Firsts | 19.6 | 17.1 | 0.05 |
+| Opponent preview | About them | 18.9 | 8.5 | 0.14 |
+| A team | How they win | 18.7 | 7.5 | 0.06 |
+| Matches |  | 18.4 | 4.3 | 0.23 |
+| Opponent preview | Side by side | 15.7 | 7.0 | 0.05 |
+| Series marks |  | 13.9 | 8.8 | 0.15 |
+| Player stories | Debut classes | 12.7 | 7.4 | 0.06 |
+| Rankings | Players | 12.3 | 10.5 | 0.08 |
+| Rankings | Rankings history | 11.8 | 11.1 | 0.12 |
+| Player stories | Under pressure | 11.1 | 3.9 | 0.23 |
+| Rankings |  | 10.6 | 10.6 | 0.05 |
+| Player stories | Early and late | 10.6 | 3.1 | 0.08 |
+| Fixtures | Schedule | 10.1 | 4.6 | 0.12 |
+| Player stories | After a hundred | 10.1 | 4.1 | 0.06 |
+| A player | Bowling | 9.9 | 3.7 | 0.14 |
+| A player | Overview | 9.9 | 3.7 | 0.23 |
+| A player | Story | 9.9 | 3.7 | 0.07 |
+| A team | Overview | 9.6 | 6.6 | 0.33 |
+| Player stories | Partnership breakers | 9.6 | 4.6 | 0.07 |
+| Fixtures | Goals | 9.3 | 5.2 | 0.06 |
+| Player stories | Series starters | 9.2 | 2.8 | 0.09 |
+| Seasons |  | 8.9 | 6.6 | 0.75 |
+| Hall of fame | Batting duos | 8.9 | 5.0 | 0.10 |
+| Compare |  | 8.8 | 4.2 | 0.07 |
+| Leaders |  | 8.4 | 4.8 | 0.09 |
+| Player stories | Settling in | 8.2 | 2.8 | 0.08 |
+| Insights | Breakout players | 8.0 | 2.6 | 0.07 |
+| Seasons | Tournament | 7.9 | 4.3 | 0.25 |
+| Insights | Career arc | 7.4 | 2.4 | 0.08 |
+| Planner | XI lab | 7.3 | 3.5 | 0.09 |
+| Analytics | What wins games | 7.0 | 4.8 | 0.05 |
+| Player stories | Badges | 6.4 | 3.8 | 0.05 |
+| Data check | Shared names | 6.2 | 1.2 | 0.08 |
+| Planner | Partnerships | 6.0 | 3.8 | 0.07 |
+| Hall of fame | Inductions | 5.6 | 3.2 | 0.06 |
+| Settings | All features | 5.5 | 2.2 | 0.03 |
+| Honours |  | 5.3 | 3.9 | 0.06 |
+| Insights | Score to aim for | 5.1 | 2.2 | 0.18 |
+| Players |  | 4.8 | 1.7 | 0.18 |
+| Planner | Bowling plan | 4.6 | 2.8 | 0.09 |
+| Data check | Games left out | 4.4 | 1.4 | 0.09 |
+| Player stories | Upsets | 4.4 | 0.64 | 0.06 |
+| Data check | Copies | 4.2 | 1.2 | 0.03 |
+| Planner | Knocking on the door | 4.1 | 2.9 | 0.11 |
+| Analytics | Is the form real? | 4.0 | 1.2 | 0.06 |
+| Honours | Trophy cabinets | 4.0 | 3.1 | 0.15 |
+| Data check | Player with two names | 3.6 | 1.3 | 0.04 |
+| Player stories | Win when they fire | 3.6 | 1.3 | 0.06 |
+| A team | Squad | 3.4 | 2.0 | 0.13 |
+| Data check | Your changes | 3.3 | 0.83 | 0.02 |
+| My team | Selection | 3.2 | 2.0 | 0.07 |
+| Analytics | Match-winners | 3.0 | 3.5 | 0.07 |
+| Data check | Scorecards | 3.0 | 0.84 | 0.02 |
+| Analytics | Fair averages | 2.8 | 1.4 | 0.05 |
+| Insights | The captain's handbook | 2.8 | 1.6 | 0.04 |
+| Player stories | Quirks | 2.6 | 1.1 | 0.04 |
+| Player stories | Form guide | 2.3 | 0.89 | 0.09 |
+| Planner | Batting order | 2.3 | 0.73 | 0.09 |
+| My team |  | 2.2 | 0.93 | 0.34 |
+| Insights | Next landmark | 2.2 | 1.1 | 0.03 |
+| Team leaders |  | 2.1 | 0.78 | 0.11 |
+| Your season | Series tracker | 2.1 | 2.3 | 0.06 |
+| A team | Opponents and stages | 2.1 | 1.7 | 0.19 |
+| Fixtures | Milestones | 2.1 | 1.1 | 0.06 |
+| Rankings | Team ratings | 2.0 | 0.94 | 0.20 |
+| Insights | Chase calculator | 1.9 | 3.4 | 0.03 |
+| Analytics | Style maps | 1.9 | 1.1 | 0.12 |
+| Insights | Series momentum | 1.9 | 0.62 | 0.03 |
+| Insights | Innings by innings | 1.8 | 0.67 | 0.05 |
+| Player stories | Player of the Series | 1.8 | 1.1 | 0.08 |
+| Insights | Month by month | 1.7 | 0.80 | 0.04 |
+| Analytics | Boom or bust | 1.6 | 0.88 | 0.14 |
+| Analytics | Runs above expected | 1.5 | 1.4 | 0.08 |
+| Player stories | Milestones and records | 1.5 | 0.75 | 0.07 |
+| Team v team |  | 1.5 | 1.1 | 0.11 |
+| Fixtures | WTC race | 1.3 | 0.59 | 0.07 |
+| Insights | Season by season | 1.3 | 0.94 | 0.05 |
+| Fixtures | Change or delete | 1.1 | 0.48 | 0.06 |
+| Your season | Season progress | 1.1 | 0.87 | 0.03 |
+| Player stories | Match impact | 1.0 | 0.81 | 0.07 |
+| Fixtures | Calendar | 1.0 | 0.62 | 0.08 |
+| Your season | Calendar | 0.94 | 0.70 | 0.06 |
+| Player stories | Fastest to | 0.88 | 0.64 | 0.13 |
+| Hall of fame | All-round matches | 0.85 | 0.55 | 0.06 |
+| Player stories | Heroes in defeat | 0.80 | 0.59 | 0.06 |
+| Analytics | Bat or bowl first? | 0.79 | 0.51 | 0.05 |
+| A team | Series and Tests | 0.78 | 0.65 | 0.04 |
+| Analytics | Luck | 0.76 | 4.8 | 0.09 |
+| Fixtures | Add matches | 0.75 | 0.34 | 0.22 |
+| A team | Season | 0.74 | 0.45 | 0.11 |
+| Insights | Is this total enough? | 0.73 | 0.54 | 0.07 |
+| Rivalries |  | 0.73 | 0.78 | 0.10 |
+| A team | Results | 0.70 | 0.65 | 0.05 |
+| Insights | Rain games | 0.64 | 0.25 | 0.04 |
+| Insights | First-innings lead | 0.60 | 0.49 | 0.03 |
+| Hall of fame | Player of the Match | 0.58 | 0.39 | 0.06 |
+| A team | Eras | 0.56 | 0.39 | 0.04 |
+| A team | Then and now | 0.50 | 0.48 | 0.04 |
+| Planner | Qualification | 0.43 | 0.21 | 0.07 |
+| Rankings | The great race | 0.38 | 0.38 | 0.04 |
+| Player stories | Batter v bowler | 0.30 | 0.30 | 0.16 |
+| Insights | Home advantage | 0.30 | 0.40 | 0.04 |
+| Settings | Backups | 0.30 | 0.19 | 0.01 |
+| Settings | Problems | 0.30 | 0.19 | 0.01 |
+| Settings | Careers | 0.30 | 0.19 | 0.01 |
+| Settings | Logos | 0.30 | 0.19 | 0.01 |
+| Settings | Your teams | 0.30 | 0.19 | 0.01 |
+| Settings | Colours | 0.30 | 0.19 | 0.01 |
+| Rankings | Teams by runs and wickets | 0.20 | 0.25 | 0.05 |
+| Inbox |  | 0.00 | 0.00 | 0.02 |
+
+All 120 together: 956 s before, 402 s now from nothing, 11 s as they are opened.
+
+## How
+
+- **Every sum once.** Each is worked out for one competition by itself and kept, in memory and on the disk, under exactly the matches it's made of. After a new match only its own competition's are made again; an update keeps every sum whose own code it didn't change.
+- **Every core.** The PC's other cores work beside the site, each staying with the competition whose sums it has just made, so nothing is made twice; you and your open page always come first.
+- **In your order.** My team, your squad and everyone who has played for your teams, every page about your team, the cricket of your country, then everything else; and what you'd pick next.
+- **The page you have open comes before everything.** After a match it's worked out on its own; the list of all there is to do is put together once it's there, and the helpers begin meanwhile on what every match changes.
+- **Nothing again that didn't change.** A page the new matches changed nothing for is carried over as it is. Only pages shown to rest on nothing else are, and after each match some of them are worked out from nothing on a spare core and compared.
+- **Matches as they really come.** A batch is saved in ten to twenty bursts over several minutes. Each is seen within two seconds and read on its own; what was going on for the career as it was stops at once.
+- **The slowest sums written anew**, each compared with the old way on the owner's whole career, not one answer different:
 
 | What | Before | Now |
 |---|---:|---:|
@@ -27,209 +164,10 @@ Done so far, each compared with the old way on the owner's whole career, not one
 | The form of every player, and whether it is real, one format or several ticked | 28 to 38 s | about 1.5 s |
 | A side's bowlers, match by match, in wins and defeats | 28.4 s | 0.9 s |
 | Each player's share of the side's runs and wickets | 5.2 s | 1.2 s |
+| The news of a batch of 233 matches (goals, milestones, streaks, ranking moves) | 22 s | 3 s, by a helper |
 | The prediction record: a list made again for every match | 26 s of its 55 | made once |
+| Noticing a new scorecard while the site is busy | up to 25 s | under 2 s |
 | Who batted together (13,407 innings) | | about 4 times as fast |
 | Looking names up in a table's column | | about 9 times as fast |
 
-`tests/test_bygroup.py` holds the quick ways to the plain ones, and reads the code for the slow kind (the same list made again for every item of a loop), so it can't come back.
-
-Left, in this order:
-
-- [ ] The possible newcomers' pages (96 s after a new match) shared out over the processor's cores instead of one after another.
-- [ ] The inbox (30 to 45 s) and My team after a new match (47 s), among them: the career read once, not twice, when new matches come in.
-- [ ] The site's own pages (66 s), and the win model earlier in the order of getting ready.
-- [ ] The small stutter when a player's Batting tab is scrolled.
-- [ ] Every page and every start measured again, before against after, in this file.
-- [ ] The whole suite, the 20-season career and the Windows checks on the finished version; then the update.
-
-## Every page and tab, the slowest first (its slowest address)
-
-| Seconds | Page | Tab |
-|---:|---|---|
-| 146.3 | /insights | Prediction record |
-| 68.0 | /teams/preview | Match plan |
-| 62.0 | /leaders/records |  |
-| 29.6 | /seasons/review |  |
-| 28.6 | / | scouting |
-| 28.0 | /fixtures | Series |
-| 23.4 | /matches/(a match) |  |
-| 22.3 | /teams/preview | Your best XI v them |
-| 20.2 | /players/stories | Pairs |
-| 19.7 | /teams/preview | Head to head |
-| 19.6 | /leaders/hall | Firsts |
-| 18.9 | /teams/preview | About them |
-| 18.7 | /teams/(a team) | How they win |
-| 18.4 | /matches |  |
-| 15.7 | /teams/preview | Side by side |
-| 13.9 | /seasons/marks |  |
-| 12.7 | /players/stories | Debut classes |
-| 12.3 | /leaders/rankings | Players |
-| 11.8 | /leaders/rankings | Rankings history |
-| 11.5 | /style-guide |  |
-| 11.1 | /players/stories | Under pressure |
-| 10.6 | /leaders/rankings |  |
-| 10.6 | /players/stories | Early and late |
-| 10.1 | /fixtures | Schedule |
-| 10.1 | /players/stories | After a hundred |
-| 9.9 | /players/(a player) | story |
-| 9.9 | /players/(a player) | overview |
-| 9.9 | /players/(a player) | bowling |
-| 9.9 | /players/(a player) |  |
-| 9.6 | /teams/(a team) | Overview |
-| 9.6 | /players/stories | Partnership breakers |
-| 9.3 | /fixtures | Goals |
-| 9.2 | /players/stories | Series starters |
-| 8.9 | /seasons |  |
-| 8.9 | /leaders/hall | Batting duos |
-| 8.8 | /players/compare |  |
-| 8.4 | /leaders |  |
-| 8.2 | /players/stories | Settling in |
-| 8.0 | /insights | Breakout players |
-| 7.9 | /seasons | Tournament |
-| 7.4 | /insights | Career arc |
-| 7.3 | /teams/planner | XI lab |
-| 7.0 | /insights/analytics | What wins games |
-| 6.4 | /players/stories | Badges |
-| 6.2 | /settings/data-check | Shared names |
-| 6.0 | /teams/planner | Partnerships |
-| 5.6 | /leaders/hall | Inductions |
-| 5.5 | /settings | All features |
-| 5.3 | /seasons/honours |  |
-| 5.1 | /insights | Score to aim for |
-| 4.8 | /players |  |
-| 4.6 | /teams/planner | Bowling plan |
-| 4.4 | /settings/data-check | Games left out |
-| 4.4 | /players/stories | Upsets |
-| 4.2 | /settings/data-check | Copies |
-| 4.1 | /teams/planner | Knocking on the door |
-| 4.0 | /insights/analytics | Is the form real? |
-| 4.0 | /seasons/honours | Trophy cabinets |
-| 3.6 | /settings/data-check | Player with two names |
-| 3.6 | /players/stories | Win when they fire |
-| 3.4 | /teams/(a team) | Squad |
-| 3.3 | /settings/data-check | Your changes |
-| 3.2 | / | selection |
-| 3.0 | /insights/analytics | Match-winners |
-| 3.0 | /settings/data-check | Scorecards |
-| 2.8 | /insights/analytics | Fair averages |
-| 2.8 | /insights | The captain's handbook |
-| 2.6 | /players/stories | Quirks |
-| 2.3 | /teams/planner | Batting order |
-| 2.3 | /players/stories | Form guide |
-| 2.2 | / |  |
-| 2.2 | /insights | Next landmark |
-| 2.1 | /teams/leaders |  |
-| 2.1 | /seasons/season | Series tracker |
-| 2.1 | /teams/(a team) | Opponents and stages |
-| 2.1 | /fixtures | Milestones |
-| 2.0 | /leaders/rankings | Team ratings |
-| 1.9 | /insights | Chase calculator |
-| 1.9 | /insights/analytics | Style maps |
-| 1.9 | /insights | Series momentum |
-| 1.8 | /insights | Innings by innings |
-| 1.8 | /players/stories | Player of the Series |
-| 1.7 | /insights | Month by month |
-| 1.6 | /insights/analytics | Boom or bust |
-| 1.5 | /insights/analytics | Runs above expected |
-| 1.5 | /players/stories | Milestones and records |
-| 1.5 | /teams/(a team) |  |
-| 1.3 | /insights | Season by season |
-| 1.3 | /fixtures | WTC race |
-| 1.1 | /fixtures | Change or delete |
-| 1.1 | /seasons/season | Season progress |
-| 1.0 | /players/stories | Match impact |
-| 1.0 | /fixtures | Calendar |
-| 0.9 | /seasons/season | Calendar |
-| 0.9 | /players/stories | Fastest to |
-| 0.8 | /leaders/hall | All-round matches |
-| 0.8 | /players/stories | Heroes in defeat |
-| 0.8 | /insights/analytics | Bat or bowl first? |
-| 0.8 | /teams/(a team) | Series and Tests |
-| 0.8 | /insights/analytics | Luck |
-| 0.8 | /fixtures | Add matches |
-| 0.7 | /teams/(a team) | Season |
-| 0.7 | /teams/rivalries |  |
-| 0.7 | /insights | Is this total enough? |
-| 0.7 | /teams/(a team) | Results |
-| 0.6 | /insights | Rain games |
-| 0.6 | /insights | First-innings lead |
-| 0.6 | /leaders/hall | Player of the Match |
-| 0.6 | /teams/(a team) | Eras |
-| 0.5 | /teams/(a team) | Then and now |
-| 0.4 | /teams/planner | Qualification |
-| 0.4 | /leaders/rankings | The great race |
-| 0.3 | /settings | Your teams |
-| 0.3 | /settings | Problems |
-| 0.3 | /settings | Logos |
-| 0.3 | /settings | Colours |
-| 0.3 | /settings | Careers |
-| 0.3 | /settings | Backups |
-| 0.3 | /players/stories | Batter v bowler |
-| 0.3 | /insights | Home advantage |
-| 0.2 | /leaders/rankings | Teams by runs and wickets |
-| 0.0 | /inbox |  |
-
-## The slowest answers
-
-| Seconds | Address |
-|---:|---|
-| 146.3 | `/api/insights?tab=Prediction record&section=Tests|ODIs|T20Is` |
-| 68.0 | `/api/preview?section=&format=&mine=England&opp=&tab=Match plan&mu=&cur=&htp=` |
-| 62.0 | `/api/records?section=Tests|ODIs|T20Is` |
-| 55.5 | `/api/insights?tab=Prediction record&section=ODIs` |
-| 35.8 | `/api/preview?section=&format=&mine=Kent&opp=&tab=Match plan&mu=&cur=&htp=` |
-| 35.3 | `/api/records?section=ODIs` |
-| 32.8 | `/api/preview?section=&format=&mine=Gujarat Titans&opp=&tab=Match plan&mu=&cur=&htp=` |
-| 29.6 | `/api/review?pick=&points=&wteam=&wcomp=&wview=` |
-| 28.0 | `/api/fixtures?team=Kent&tab=Series&season=&section=` |
-| 27.5 | `/api/scouting?team=England` |
-| 23.4 | `/api/match/98e27fd954ed` |
-| 22.3 | `/api/preview?section=&format=&mine=England&opp=&tab=Your best XI v them&mu=&cur=&htp=` |
-| 22.1 | `/api/match/7e73f1b244d1` |
-| 21.5 | `/api/match/b9d337d783f5` |
-| 21.1 | `/api/match/dc96ab347332` |
-| 21.1 | `/api/fixtures?team=England&tab=Series&season=&section=` |
-| 20.5 | `/api/match/eae032af3596` |
-| 20.2 | `/api/stories?tab=Pairs&section=Tests|ODIs|T20Is` |
-| 20.2 | `/api/match/953a1fea131c` |
-| 19.7 | `/api/preview?section=&format=&mine=England&opp=&tab=Head to head&mu=&cur=&htp=` |
-| 19.6 | `/api/hall?tab=Firsts&section=Tests|ODIs|T20Is` |
-| 19.0 | `/api/preview?section=&format=&mine=England&opp=&tab=About them&mu=&cur=&htp=` |
-| 18.9 | `/api/hall?tab=Firsts&section=ODIs` |
-| 18.7 | `/api/team?team=England&section=&season=&venue=&tab=How they win&race=` |
-| 18.2 | `/api/matches/best?section=T20Is&team=` |
-| 17.5 | `/api/preview?section=&format=&mine=Kent&opp=&tab=Head to head&mu=&cur=&htp=` |
-| 17.3 | `/api/preview?section=&format=&mine=Kent&opp=&tab=Your best XI v them&mu=&cur=&htp=` |
-| 17.1 | `/api/scouting?team=Gujarat Titans` |
-| 16.4 | `/api/preview?section=&format=&mine=Gujarat Titans&opp=&tab=Head to head&mu=&cur=&htp=` |
-| 15.7 | `/api/preview?section=&format=&mine=England&opp=&tab=Side by side&mu=&cur=&htp=` |
-| 15.1 | `/api/preview?section=&format=&mine=Gujarat Titans&opp=&tab=About them&mu=&cur=&htp=` |
-| 14.4 | `/api/preview?section=&format=&mine=Gujarat Titans&opp=&tab=Your best XI v them&mu=&cur=&htp=` |
-| 13.9 | `/api/seriesmarks?group=&comp=&series=` |
-| 13.3 | `/api/preview?section=&format=&mine=Kent&opp=&tab=Side by side&mu=&cur=&htp=` |
-| 13.1 | `/api/scouting?team=Kent` |
-| 12.7 | `/api/stories?tab=Debut classes&section=ODIs` |
-| 12.3 | `/api/rankings?tab=Players&section=ODIs` |
-| 12.3 | `/api/preview?section=&format=&mine=Kent&opp=&tab=About them&mu=&cur=&htp=` |
-| 12.3 | `/api/match/2a4645748aae` |
-| 12.1 | `/api/stories?tab=Pairs&section=ODIs` |
-| 11.8 | `/api/rankings?tab=Rankings history&section=Tests|ODIs|T20Is` |
-| 11.6 | `/api/match/d0f17150bf42` |
-| 11.5 | `/api/styleguide` |
-| 11.4 | `/api/stories?tab=Debut classes&section=Tests|ODIs|T20Is` |
-| 11.1 | `/api/stories?tab=Under pressure&section=Tests|ODIs|T20Is` |
-| 11.0 | `/api/preview?section=&format=&mine=Gujarat Titans&opp=&tab=Side by side&mu=&cur=&htp=` |
-| 10.6 | `/api/rankings?what=all-round` |
-| 10.5 | `/api/stories?tab=Early and late&section=ODIs` |
-| 10.5 | `/api/rankings?what=bowling` |
-| 10.4 | `/api/match/a0e9c005e67f` |
-| 10.1 | `/api/fixtures?team=Kent&tab=Schedule&season=&section=` |
-| 10.1 | `/api/stories?tab=After a hundred&section=Tests|ODIs|T20Is` |
-| 10.0 | `/api/stories?tab=Under pressure&section=ODIs` |
-| 9.9 | `/api/player?name=G Beauchamp&section=&season=` |
-| 9.7 | `/api/rankings?tab=Rankings history&section=ODIs` |
-| 9.6 | `/api/team?team=England&section=&season=&venue=&tab=Overview&race=` |
-| 9.6 | `/api/stories?tab=Partnership breakers&section=ODIs` |
-| 9.4 | `/api/player?name=D Hall&section=&season=` |
-| 9.3 | `/api/fixtures?team=England&tab=Goals&season=&section=` |
-| 9.3 | `/api/stories?tab=Series starters&section=ODIs` |
+`tests/test_bygroup.py` holds the quick ways to the plain ones and reads the code for the slow kind (the same list made again for every item of a loop), so it can't come back; `tests/test_kept_sums.py` works out every kept sum that's used again and compares it.
