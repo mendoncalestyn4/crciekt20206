@@ -554,6 +554,7 @@ def crest(look, got):
 
 # ------------------------------------------------------------------ the run
 def main() -> None:
+    import charts_matches  # noqa: F401
     import charts_players  # noqa: F401
     home, folder, only = sys.argv[1], sys.argv[2], sys.argv[3:]
     t0 = time.time()

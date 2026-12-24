@@ -121,6 +121,8 @@ Read these at the start of every session. They come from the owner and hold unti
   skipped or shortened. **All finished, with the last update out, by the morning of 30 December** (told them: aiming for the night of the 28th, the 29th kept free). A short note each evening
   (what was checked, found, fixed; when it should be finished). Where it stands: `design/deepcheck/README.md`. To save time (told to them, about 22:16): the ones on made-up careers on GitHub's machines
   (free, six or more at once; never the owner's save), one visit of every page for all the checks that look at pages, bugs fixed in groups with every test run once for the group.
+- **About 23:42 IST the same evening: no rushing** (the owner: "Any bg works check it every 5 mins", "If u finish before 30th it's nice , don't push fix evrything don't rush it"): being done before the
+  30th is nice to have, never a target; everything found is fixed properly, and the update goes out only once it all is.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
