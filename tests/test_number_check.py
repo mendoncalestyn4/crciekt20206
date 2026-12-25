@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import time
 from pathlib import Path
@@ -113,6 +114,51 @@ def test_wrong_records_and_team_records_are_found(career):
     _run(k)
     assert {(x["page"], x["who"], x["what"]) for x in k.found} == {("Team page", "England", "won"), ("Records", "Highest individual scores", "Highest individual scores")}
     assert any("400 (500)" in x["site"] for x in k.found)
+
+
+def test_every_kind_of_number_it_shows_is_looked_at(career):
+    """25 December (deep check 67): one wrong number of every kind put in, one at a time. A side's win %, its runs a wicket, its net run rate, and five of the ten record lists
+    (the highest and lowest totals, the biggest wins, the partnerships, the best bowling in a match) were never looked at."""
+    real = NC.site_books(career, ["England"], kept)
+    secs = sorted(career.matches.section.unique())
+    slipped, kinds = [], set()
+    for sec in secs:
+        sides, records = copy.deepcopy(real("teams", sec)), copy.deepcopy(real("records", sec))
+
+        def wrong(career=career, sec=sec, sides=sides, records=records):
+            k = _check(career, books=lambda what, s: sides if what == "teams" else records, only=dict(cards=set(), players=set(), teams={sec}, records={sec}))
+            _run(k)
+            return k.found
+        assert wrong() == []
+        team = max(sides, key=lambda x: sides[x]["played"])
+        for what, v in list(sides[team].items()):
+            if what == "team" or v is None or v != v:
+                continue
+            sides[team][what] = v + 1
+            if not any(x["who"] == team and x["page"] == "Team page" for x in wrong()):
+                slipped.append((sec, team, what))
+            kinds.add(what)
+            sides[team][what] = v
+        for t_ in (t_ for g in records["groups"] for t_ in g["tables"] if t_["rows"]):
+            r = t_["rows"][len(t_["rows"]) // 2]
+            was = r[2]
+            r[2] = re.sub(r"\d+", lambda m: str(int(m[0]) + 1), was, count=1)
+            if not any(x["page"] == "Records" and x["what"] == t_["title"] for x in wrong()):
+                slipped.append((sec, t_["title"], was))
+            kinds.add(t_["title"])
+            r[2] = was
+    # (a side with a match the weather had a hand in: its net run rate and its average first innings go by rules no card shows)
+    slipped = [x for x in slipped if x[2] not in ("nrr", "first_innings_avg", "first_n")]
+    assert not slipped, slipped[:10]
+    assert {"win_pct", "rr_for", "nrr", "rpw_against", "Highest team totals", "Lowest completed totals", "Biggest wins by runs", "Highest partnerships", "Best bowling in a match", "Most chases finished"} <= kinds
+
+
+def test_a_match_washed_out_after_the_toss_is_among_no_records():
+    """"Southern Brave 0/0" stood fifth among The Hundred's highest totals: the card has an innings nobody bowled a ball of."""
+    c = _career(sorted((HERE / "fixtures_rain").glob("*.txt")))
+    assert ((c.innings.balls == 0) & (c.innings.runs == 0)).any()
+    t = next(t for g in NC.site_books(c, [], kept)("records", "The Hundred")["groups"] for t in g["tables"] if t["title"] == "Highest team totals")
+    assert t["rows"] and not any(str(r[2]).startswith("0") for r in t["rows"])
 
 
 def test_one_fault_many_times_over_is_one_line(career):

@@ -13,7 +13,7 @@ import re
 from collections import Counter
 
 INN = re.compile(r"^(?P<team>.+?) - (?P<label>\d+(?:st|nd|rd|th) Innings|Super over)\s*R\s+B\s+4s\s+6s\s*$")
-TOTAL = re.compile(r"^TOTAL:\s*\((?P<w>all out|\d+ wkts?)(?:\s+dec)?(?:,\s*(?P<amt>[\d.]+) (?P<unit>overs?|balls))?\)\s+(?P<tot>\d+)")
+TOTAL = re.compile(r"^TOTAL:\s*\((?P<w>all out|\d+ wkts?)(?P<dec>\s+dec)?(?:,\s*(?P<amt>[\d.]+) (?P<unit>overs?|balls))?\)\s+(?P<tot>\d+)")
 EXTRAS = re.compile(r"^Extras:\s*(?:\((?P<parts>[^)]*)\))?\s*(?P<tot>\d+)\s*$")
 FALL = re.compile(r"(\d+)-(\d+)")
 RESULT = re.compile(r"^(?P<who>.+?) won by (?P<inns>an innings and )?(?P<n>\d+) (?P<unit>runs?|wickets?)\s*$")
@@ -102,7 +102,7 @@ def parse(text: str) -> dict:
                 mt = TOTAL.match(l.strip())
                 if mt:
                     cur["total"] = int(mt["tot"])
-                    cur["all_out"] = mt["w"] == "all out"
+                    cur["all_out"], cur["declared"] = mt["w"] == "all out", bool(mt["dec"])
                     cur["wkts"] = None if cur["all_out"] else int(mt["w"].split()[0])
                     if mt["amt"]:
                         cur["balls"] = balls_of(mt["amt"], mt["unit"])
@@ -346,6 +346,8 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
     kinds = {"won": "win", "drawn": "draw", "tied": "tie"}
     if how != "?" and (kinds.get(how, "no result") != match["result_type"] or (how == "won" and winner != match["winner"])):
         out.append((0, "", "the result", card["result"], f"{match['result_type']} {match['winner']}".strip()))
+    elif how in ("drawn", "no result") and match["winner"] and " won on " not in card["result"].lower():
+        out.append((0, "", "the winner", "nobody", match["winner"]))
     if no_ball_bowled(inns):
         n = sum(map(len, batting.values())) + sum(map(len, bowling.values()))
         return out + ([(0, "", "players counted in a game abandoned without a ball", 0, n)] if n else [])
@@ -362,7 +364,8 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
         k, other = int(si["innings_no"]), next(iter(teams - {ci["team"]}), "")
         for what, theirs, ours in (("total", ci["total"], si["runs"]), ("extras", ci["extras"], si["extras"]), ("wides", ci["parts"].get("w", 0), si["wides"]),
                                    ("no-balls", ci["parts"].get("nb", 0), si["no_balls"]), ("byes", ci["parts"].get("b", 0), si["byes"]),
-                                   ("leg-byes", ci["parts"].get("lb", 0), si["leg_byes"]), ("balls", ci["balls"], si["balls"]), ("wickets", ci["wkts"], si["wickets"]),
+                                   ("leg-byes", ci["parts"].get("lb", 0), si["leg_byes"]), ("balls", ci["balls"], si["balls"]),
+                                   ("wickets", ci["wkts"] if ci["wkts"] is not None else sum(b["out"] for b in ci["bat"]) if ci["bat"] else None, si["wickets"]),
                                    ("all out", bowled_out(ci), bool(si["all_out"]))):
             if theirs is not None and theirs != ours:
                 out.append((k, ci["team"], what, theirs, ours))
@@ -397,10 +400,17 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
 # --------------------------------------------------------------------------- everybody's figures, added up
 class Count:
     """Everybody's figures, from the cards given to it one by one (`add`). `bat` and `bowl`: {player: {competition: [their lines]}}; `team`: {(competition, side):
-    how their matches ended}; `totals`: {competition: [every innings total]}."""
+    how their matches ended}; `side`: {(competition, side): runs, wickets and balls for and against}; `totals`: {competition: [every innings total]}; `stands`: {competition: [every
+    partnership]}; `wins`: {competition: [every win by runs, but by an innings]}. `quotas`: {a match: the balls of an innings there}, for net run rates."""
 
-    def __init__(self, sections: dict, seasons: dict, days: dict, rename):
-        self.sections, self.seasons, self.days, self.rename = sections, seasons, days, rename
+    def __init__(self, sections: dict, seasons: dict, days: dict, rename, quotas: dict | None = None):
+        self.sections, self.seasons, self.days, self.rename, self.quotas = sections, seasons, days, rename, quotas or {}
+        self.side: dict = {}
+        self.stands: dict = {}
+        self.wins: dict = {}
+        self.by_innings: dict = {}
+        self.chases: dict = {}                # {competition: {batter: how many chases they were there at the end of}}
+        self.cut_short: set = set()           # the sides with a match the weather had a hand in: their net run rate goes by rules a card doesn't show
         self.bat: dict = {}
         self.bowl: dict = {}
         self.team: dict = {}
@@ -412,13 +422,47 @@ class Count:
         for one in ("home", "away"):
             self.team.setdefault((sec, card[one]), Counter())["played"] += 1
             self.team[(sec, card[one])][how if how != "won" else "won" if side == one else "lost"] += 1
+        won = RESULT.match(card["result"])
+        if won and side and won["unit"].startswith("run"):
+            (self.by_innings if won["inns"] else self.wins).setdefault(sec, []).append((int(won["n"]), card[side], mid))
+        quota, two = self.quotas.get(mid), [self.side.setdefault((sec, x), Counter()) for x in (card["home"], card["away"])]
+        for a in two:
+            a["limited"] += bool(quota)
+        if quota and (how == "no result" or self._weather(card, inns, how, card[side] if side else "", quota)):
+            self.cut_short |= {(sec, card["home"]), (sec, card["away"])}
         if no_ball_bowled(inns):
             return              # (a game abandoned without a ball counts for nobody)
+        for k, x in enumerate(inns):
+            if not (x["balls"] or x["total"] or x["wkts"]):
+                continue            # (an innings nobody bowled a ball of: no total, and none bowled at)
+            wkts, out = sum(b["out"] for b in x["bat"]) if x["wkts"] is None else x["wkts"], bowled_out(x)
+            for team, what in ((x["team"], "for"), (next(iter(teams - {x["team"]}), ""), "against")):
+                a = self.side.setdefault((sec, team), Counter())
+                a[f"runs {what}"] += x["total"]
+                a[f"wickets {what}"] += wkts
+                a[f"balls {what}"] += x["balls"] or 0
+                a[f"innings {what}"] += 1
+                a[f"charged {what}"] += quota if quota and out else x["balls"] or 0
+                if what == "for" and not k:
+                    a["first"] += x["total"]
+                    a["firsts"] += 1
+            at = 0
+            for _, score in x["fall"]:
+                self.stands.setdefault(sec, []).append((score - at, False, x["team"], mid))
+                at = score
+            if not out and x["total"] > at:
+                self.stands.setdefault(sec, []).append((x["total"] - at, True, x["team"], mid))
+        # (the innings the match ended in: the last on the card, or, after a follow-on, printed third, the one that won it)
+        last = next((x for x in reversed(inns) if won and won["unit"].startswith("wicket") and x["team"] == card[side]), inns[-1])
         batted, xi = {x["team"] for x in inns}, elevens(card)
         for x in inns:
             other = next(iter(teams - {x["team"]}), "")
-            self.totals.setdefault(sec, []).append((x["total"], bowled_out(x), x["team"], other, mid))
+            if x["balls"] or x["total"] or x["wkts"]:         # (closed by the captain: said so on the card, or, over several days, not out and not the last)
+                self.totals.setdefault(sec, []).append((x["total"], bowled_out(x), x["team"], other, mid, x["wkts"], x.get("declared", False) or not quota and not bowled_out(x) and x is not last))
+            home = x is inns[-1] and len(inns) > 1 and quota and side and card[side] == x["team"]           # (a chase won: whoever is still in with real runs saw it home)
             for b, name in zip(x["bat"], suffixed_batting(x)):
+                if home and b["batted"] and not b["out"] and b["runs"] >= (20 if quota <= 120 else 30):
+                    self.chases.setdefault(sec, Counter())[self.rename(name, x["team"])] += 1
                 self.bat.setdefault(self.rename(name, x["team"]), {}).setdefault(sec, []).append((mid, b["batted"], b["runs"], b["balls"], b["out"], b["fours"], b["sixes"], x["team"]))
             for w, name in zip(x["bowl"], suffixed_bowling(x, xi.get(other))):
                 who = self.rename(name, other)
@@ -426,6 +470,42 @@ class Count:
                     self.bat.setdefault(who, {}).setdefault(sec, []).append((mid, False, 0, 0, False, 0, 0, other))
                 if w["balls"]:
                     self.bowl.setdefault(who, {}).setdefault(sec, []).append((mid, w["balls"], x["second"], w["second"], w["runs"], w["wkts"], other))
+
+
+    @staticmethod
+    def _weather(card: dict, inns: list[dict], how: str, winner: str, quota: int) -> bool:
+        """A limited-overs match cut short, or won by a rule about the weather: an innings that stopped before its overs, a margin the totals don't give, a chase won short of the other side's total."""
+        for x in inns:
+            chased = x is inns[-1] and how == "won" and winner == x["team"]
+            if (x["balls"] or not x["total"]) and not bowled_out(x) and (x["balls"] or 0) < quota and not chased:
+                return True
+        won = RESULT.match(card["result"])
+        if won and len(inns) == 2:
+            a, b = inns[0]["total"], inns[1]["total"]
+            return a - b != int(won["n"]) if won["unit"].startswith("run") else b <= a
+        return False
+
+
+def side(n: Count, sec: str, team: str) -> dict:
+    """What the Teams page says of a side in a competition, from the cards: {figure: value}, None where there is nothing to divide by, and only what the cards alone can tell."""
+    x, a = n.team[(sec, team)], n.side.get((sec, team), Counter())
+    decided = x["won"] + x["lost"] + x["drawn"]
+    out = {**{k: x[k] for k in ("played", "won", "lost", "drawn", "tied")}, "decided": decided, "win_pct": _per(x["won"], decided, 100),
+           "faced": a["balls for"], "lost_wkts": a["wickets for"], "conceded": a["runs against"], "bowled": a["balls against"], "taken": a["wickets against"], "fielded": a["innings against"],
+           "rpw_for": _per(a["runs for"], a["wickets for"]), "rpw_against": _per(a["runs against"], a["wickets against"]), "rr_for": _per(a["runs for"], a["balls for"], 6),
+           "rr_against": _per(a["runs against"], a["balls against"], 6), "wkts_per_match": a["wickets against"] / x["played"]}
+    if (sec, team) not in n.cut_short:
+        out |= {"first_n": a["firsts"], "first_innings_avg": _per(a["first"], a["firsts"])}
+        if a["limited"] == x["played"]:
+            out["nrr"] = (a["runs for"] / max(a["charged for"], 1) - a["runs against"] / max(a["charged against"], 1)) * 6
+        elif not a["limited"]:
+            out["nrr"] = None
+    return out
+
+
+SAID = {"win_pct": "win %", "faced": "balls faced", "lost_wkts": "wickets lost", "conceded": "runs conceded", "bowled": "balls bowled", "taken": "wickets taken", "fielded": "innings bowled at",
+        "rpw_for": "runs a wicket", "rpw_against": "runs a wicket conceded", "rr_for": "runs an over", "rr_against": "runs an over conceded", "wkts_per_match": "wickets taken a match",
+        "first_n": "times batted first", "first_innings_avg": "average first innings", "nrr": "net run rate"}
 
 
 def _per(a: float, b: float, of: float = 1) -> float | None:

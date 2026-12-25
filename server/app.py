@@ -69,15 +69,19 @@ LOGO_SIZES = range(12, 481)   # pixels across (the biggest: a team page heading 
 
 class Hub:
     """What happened (new matches, files that couldn't be read, each check of the folders), for every open page. The
-    last few are kept, so a page that lost its connection for a moment catches up when it's back."""
+    last few are kept, so a page that lost its connection for a moment catches up when it's back; and each page is told, first of all, which run of the program this is and how much
+    news it has had, so one that comes back later knows whether anything passed it by."""
 
     def __init__(self, keep: int = 50):
         self.last_id = 0
+        self.run, self.news = f"{time.time_ns():x}", 0
         self.recent: deque[tuple[int, dict]] = deque(maxlen=keep)
         self._queues: set[asyncio.Queue] = set()
 
     def publish(self, event: dict) -> int:
         self.last_id += 1
+        self.news += event.get("type") not in ("checked", "focus")
+        event = dict(event, news=self.news)
         self.recent.append((self.last_id, event))
         for q in list(self._queues):
             q.put_nowait((self.last_id, event))
@@ -1279,7 +1283,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
         async def stream():
             try:
-                yield "retry: 5000\n\n"
+                yield "retry: 3000\n\n"
+                yield f"data: {json.dumps(dict(type='hello', run=hub.run, news=hub.news))}\n\n"
                 while True:
                     try:
                         i, e = await asyncio.wait_for(q.get(), timeout=15)

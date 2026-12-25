@@ -48,14 +48,15 @@ def played_in_order(folder):
 class Live:
     """A running server: get / post like the browser, from its own address."""
 
-    def __init__(self, app):
+    def __init__(self, app, port: int | None = None):
+        """`port`: the one an earlier server had (the program opened again under pages that stay open)."""
         self.app = app
         # a port the computer hands out (never a fixed range: test runs going side by side picked the same one), and a
         # fresh one if another run took it in the moment between
         for _ in range(5):
             with socket.socket() as s:
                 s.bind(("127.0.0.1", 0))
-                self.port = s.getsockname()[1]
+                self.port = port or s.getsockname()[1]
             self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error",
                                                         timeout_graceful_shutdown=1))
             self.thread = threading.Thread(target=self.server.run, daemon=True)

@@ -1645,3 +1645,86 @@ def test_no_page_has_boxes_sharing_a_name(browser, dev_site):
     finally:
         pg.close()
     assert warned == {}, {k: sorted(v)[:4] for k, v in warned.items()}
+
+
+def test_ten_pages_open_at_once_and_all_of_them_hear_the_news(browser, tmp_path):
+    """25 December (deep check 34): every open page kept a connection of its own for the news, and a browser gives one site six: with six pages open the seventh never opened, and none of
+    the six could ask for anything any more. At most three keep one now, and tell the others."""
+    store, folder, _ = make_pc(tmp_path, team="India", files=[f for f in FIXTURES if f not in LATEST][:20])
+    app = create_app(store, web=WEB, watch_every=0.5)
+    live = Live(app)
+    ctx, whole = browser.new_context(viewport={"width": 1440, "height": 900}), "document.body.dataset.ready === '1'"
+    words = "document.querySelector('main').innerText"
+    try:
+        tabs = []
+        for u in ("/", "/matches", "/players", "/teams", "/seasons", "/fixtures", "/leaders", "/insights", "/settings", "/inbox"):
+            pg = ctx.new_page()
+            pg.goto(live.url(u), timeout=30000)
+            pg.wait_for_function(whole, timeout=60000)
+            tabs.append((u, pg))
+        assert 1 <= app.state.windows() <= 3
+        for f in LATEST:
+            shutil.copy(f, folder / f.name)
+        for u, pg in tabs:                                   # every one is told, and says what a page just opened says
+            pg.wait_for_selector(".toast:has-text('New matches')", timeout=30000)
+        fresh = ctx.new_page()
+        for u, pg in tabs:
+            if u in ("/settings", "/inbox"):                 # (how long ago it was, and what has been read)
+                continue
+            for _ in range(40):
+                fresh.goto(live.url(u))
+                fresh.wait_for_function(whole, timeout=60000)
+                pg.wait_for_function(whole, timeout=60000)
+                if pg.evaluate(words) == fresh.evaluate(words):
+                    break
+                pg.wait_for_timeout(500)
+            assert pg.evaluate(words) == fresh.evaluate(words), u
+        # the first page closed (it had a place of its own): the others still hear
+        tabs.pop(0)[1].close()
+        fresh.close()
+        tabs[0][1].wait_for_timeout(500)
+        assert 1 <= app.state.windows() <= 3
+    finally:
+        ctx.close()
+        live.stop()
+
+
+def test_the_program_closed_and_opened_again_under_open_pages(browser, tmp_path):
+    """25 December (deep check 36): a page left open while the program was closed went on with the numbers it had, though new matches had come in meanwhile; one opened while it was away said
+    "TypeError: Failed to fetch" and stayed that way. Now it says so in words, and every page carries on by itself."""
+    store, folder, _ = make_pc(tmp_path, team="India", files=[f for f in FIXTURES if f not in LATEST][:25])
+    live = Live(create_app(store, web=WEB, watch_every=0.5))
+    ctx, whole = browser.new_context(viewport={"width": 1440, "height": 900}), "document.body.dataset.ready === '1'"
+    words = lambda pg: pg.evaluate("document.querySelector('main').innerText")        # noqa: E731
+    try:
+        stays, goes = ctx.new_page(), ctx.new_page()
+        for pg, u in ((stays, "/matches"), (goes, "/")):
+            pg.goto(live.url(u))
+            pg.wait_for_function(whole, timeout=60000)
+        was = words(stays)
+        live.stop()
+        for pg in (stays, goes):
+            pg.wait_for_selector("text=The Stats Pack isn't running", timeout=30000)
+        goes.evaluate("[...document.querySelectorAll('nav a')].find((x) => x.getAttribute('href') === '/players').click()")
+        goes.wait_for_timeout(1500)
+        assert "carries on by itself" in words(goes) and "Failed to fetch" not in words(goes) and "Error" not in words(goes)
+        for f in LATEST:
+            shutil.copy(f, folder / f.name)
+        live = Live(create_app(store, web=WEB, watch_every=0.5), port=live.port)
+        fresh = ctx.new_page()
+        for pg, u in ((stays, "/matches"), (goes, "/players")):
+            pg.wait_for_function("!document.body.innerText.includes(\"isn't running\")", timeout=30000)
+            said = ("", "x")
+            for _ in range(60):                                        # (the new matches come in a moment after it's back)
+                fresh.goto(live.url(u))
+                fresh.wait_for_function(whole, timeout=60000)
+                pg.wait_for_function(whole, timeout=60000)
+                said = (words(pg), words(fresh))
+                if said[0] == said[1] and len(live.json("/api/career")["sections"]) and live.json("/api/career")["matches"] == 27:
+                    break
+                pg.wait_for_timeout(500)
+            assert said[0] == said[1], u
+        assert words(stays) != was
+    finally:
+        ctx.close()
+        live.stop()

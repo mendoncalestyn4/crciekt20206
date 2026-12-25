@@ -274,12 +274,15 @@ def test_a_page_that_lost_its_connection_catches_up():
     for i in range(5):
         hub.publish({"n": i})
     q = hub.subscribe(after=3)
-    assert q.get_nowait() == (4, {"n": 3}) and q.get_nowait() == (5, {"n": 4}) and q.empty()
+    assert q.get_nowait() == (4, {"n": 3, "news": 4}) and q.get_nowait() == (5, {"n": 4, "news": 5}) and q.empty()
     old = hub.subscribe(after=0)   # only the last few are kept
     assert [old.get_nowait()[0] for _ in range(3)] == [3, 4, 5]
     hub.unsubscribe(q)
     hub.publish({"n": 5})
-    assert q.empty() and old.get_nowait() == (6, {"n": 5})
+    assert q.empty() and old.get_nowait() == (6, {"n": 5, "news": 6})
+    # (a look at the folders isn't news: a page that missed only those has missed nothing)
+    hub.publish({"type": "checked"})
+    assert hub.news == 6 and hub.last_id == 7 and Hub().run != hub.run
 
 
 def test_a_busy_port_is_skipped():

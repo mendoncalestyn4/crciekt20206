@@ -81,7 +81,7 @@ def honours(look, got):
                     look.eq(f"{at} how", r["How"], how)
                 ms = [m for m in t.matches if m.event == ev and m.season == r["Season"]]
                 runs, w = totals(ms)
-                q = re.match(r"(.+) \((\d+)\)$", r["Most runs"].replace(",", ""))
+                q = re.match(r"(.+) \((\d+)\)$", re.sub(r"(?<=\d),(?=\d)", "", r["Most runs"]))
                 top = max(runs.values(), default=0)
                 look.eq(f"{at} most runs", int(q[2]) if q else r["Most runs"], top if q else "")
                 look.eq(f"{at} most runs, everybody level", q[1] if q else "", on_top(p for p, v in runs.items() if v == top) if q else "")

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .bygroup import Grouped, beside_match, got_out, of_matches, of_player, rows_of
-from .stats import win_pct
+from .stats import begun, win_pct
 
 _UNDECIDED = {"draw": "drawn", "tie": "tied"}
 MATCH_COLS = ["match_id", "date", "season", "section", "format", "home", "away", "winner", "result_type", "neutral",
@@ -636,8 +636,7 @@ def team_table(career, ids, venue: str = "all") -> pd.DataFrame:
                                 drawn=("drawn", "sum"), tied=("tied", "sum"), limited=("limited", "all"))
     whole = sides[(sides.result_type != "no result") & ~sides._rain.astype(bool)][["match_id", "_team"]]
     keys = sides[["match_id", "_team"]]
-    inn = career.innings[career.innings.match_id.isin(ids)][["match_id", "team", "opposition", "innings_no", "runs",
-                                                             "wickets", "balls"]]
+    inn = begun(career.innings[career.innings.match_id.isin(ids)])[["match_id", "team", "opposition", "innings_no", "runs", "wickets", "balls"]]
     bat = inn.merge(keys, left_on=["match_id", "team"], right_on=["match_id", "_team"])
     bowl = inn.merge(keys, left_on=["match_id", "opposition"], right_on=["match_id", "_team"])
     first = bat[bat.innings_no == 1].merge(whole, on=["match_id", "_team"])

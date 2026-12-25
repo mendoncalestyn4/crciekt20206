@@ -173,7 +173,9 @@ type News = { career: string; records: string[]; alerts?: { kind: string; title:
 export type Live = ({ type: "matches"; added: number } & News) | ({ type: "news" } & News)
   | { type: "datacheck"; career: string; message: string } | { type: "problem"; what: string }
   | { type: "failed"; career: string; files: { file: string; reason: string }[] }
-  | { type: "checked"; at: number; folders: number };
+  | { type: "checked"; at: number; folders: number }
+  /** the first word on every connection: which run of the program it is, and how much news it has had (every other one says how much with it) */
+  | { type: "hello"; run: string; news: number };
 
 // ------------------------------------------------------------------ Matches (server/matchpage.py)
 export type FinderItem = { id: string; label: string; date: string; home: string; away: string; section: string; event: string; name: string; result: string;

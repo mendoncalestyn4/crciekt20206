@@ -9,7 +9,7 @@ import pandas as pd
 from . import partnerships as P
 from . import whobatted as WB
 from .analysis import _overs
-from .stats import counted
+from .stats import begun, counted
 
 
 def _label(m: pd.DataFrame) -> pd.DataFrame:
@@ -53,7 +53,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
     against, date, match_id, source. Ranks share a place on equal values. (`timeline`: `steps`; `of`: only this side's.)"""
     m = career.matches[career.matches.match_id.isin(ids)]
     lab = _label(m)
-    inn = career.innings[career.innings.match_id.isin(ids)].merge(lab, on="match_id")
+    inn = begun(career.innings[career.innings.match_id.isin(ids)]).merge(lab, on="match_id")
     bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat].merge(lab, on="match_id")
     bowl = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)].merge(lab, on="match_id")
     out: dict[str, pd.DataFrame] = {}

@@ -866,6 +866,11 @@ def counted(k, one: str, many: str | None = None) -> str:
     return f"{k:,} {one if k == 1 else many}"
 
 
+def begun(inn: pd.DataFrame) -> pd.DataFrame:
+    """The innings in which a ball was bowled. A match washed out after the toss has one of 0/0 on its card, and it stood among a competition's highest totals (25 December)."""
+    return inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]
+
+
 def a_day(text):
     """A date given from outside the site (an address, a file) as a plain day, or None when it's no day a career can have:
     "NaN" is read as a date by pandas, and one with a time zone can't be set beside any of the matches' (25 December)."""

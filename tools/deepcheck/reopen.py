@@ -165,11 +165,11 @@ def main() -> None:
             pg = tabs[1]
             if away >= 12:
                 pg.bring_to_front()
-                pg.evaluate("[...document.querySelectorAll('nav a')].find((x) => x.getAttribute('href') === '/records')?.click()")
+                pg.evaluate("[...document.querySelectorAll('nav a')].find((x) => x.getAttribute('href') === '/players')?.click()")
                 time.sleep(3)
                 t = pg.evaluate("document.body.innerText")
                 if not any(x in t for x in ("isn't running", "not running", "open it again", "Open it again", "Reconnecting", "can't be reached", "closed")):
-                    note("nothing said while the program is away", t[:400], "/records")
+                    note("nothing said while the program is away", t[:400], "/players")
                     if "shots" in a:
                         pg.screenshot(path=str(out / f"away-{round_}.png"))
             time.sleep(max(0, away - 12))

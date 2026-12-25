@@ -26,7 +26,7 @@ from ccstats import keep as KEEP
 from ccstats.absent import Absent
 from ccstats import secondcount as SC
 from ccstats.bygroup import of_match
-from ccstats.stats import KIND, counted
+from ccstats.stats import BALL_QUOTA as BALLS, KIND, counted
 
 STAGES = ("cards", "players", "teams", "records")
 WORDS = {"cards": ("scorecard", "scorecards"), "players": ("player's page", "players' pages"), "teams": ("side's record", "sides' records"),
@@ -123,10 +123,10 @@ class Check:
     def _cards(self):
         c, m = self.c, self.c.matches
         ids = m.match_id.tolist()
-        cols = {k: dict(zip(ids, m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner", "format")}
+        cols = {k: dict(zip(ids, m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner", "format", "margin_runs", "margin_wickets", "innings_win")}
         self.about = cols
         rename, right = SC.renamer(c), SC.put_right(c)
-        self.count = SC.Count(cols["section"], {k: str(v) for k, v in cols["season"].items()}, cols["date"], rename)
+        self.count = SC.Count(cols["section"], {k: str(v) for k, v in cols["season"].items()}, cols["date"], rename, {i: BALLS[f] for i, f in cols["format"].items() if f in BALLS})
         order = sorted(ids, key=lambda i: (cols["date"][i], i))
         self.of["cards"] = len(order)
         for k, mid in enumerate(order):
@@ -152,18 +152,26 @@ class Check:
     def _as_a_card(self, mid: str) -> dict:
         """A match as the site has it, in the shape the second reader gives a card: for the few the site put right."""
         a, c = self.about, self.c
-        bat, bowl = _by(_rows(c, "batting", mid), "innings_no"), _by(_rows(c, "bowling", mid), "innings_no")
+        bat, bowl, fall = (_by(_rows(c, t, mid), "innings_no") for t in ("batting", "bowling", "fow"))
         kind, winner = a["result_type"][mid], a["winner"][mid]
         inns = []
         for x in _rows(c, "innings", mid):
             second = [y for y in bowl.get(x["innings_no"], [])]
             has = lambda v: v is not None and v == v and str(v) != "<NA>"   # noqa: E731
-            inns.append(dict(team=x["team"], label=f"{x['team_innings']}th Innings", total=x["runs"], wkts=x["wickets"], balls=x["balls"], all_out=bool(x["all_out"]), parts={}, extras=x["extras"], fall=[],
+            inns.append(dict(team=x["team"], label=f"{x['team_innings']}th Innings", total=x["runs"], wkts=x["wickets"], balls=x["balls"], all_out=bool(x["all_out"]), declared=bool(x["declared"]),
+                             parts={}, extras=x["extras"], fall=sorted((y["wicket"], y["score"]) for y in fall.get(x["innings_no"], [])),
                              second="M" if any(has(y["maidens"]) for y in second) else "D",
                              bat=[dict(name=y["player"], batted=bool(y["did_bat"]), runs=y["runs"], balls=y["balls"], out=bool(y["out"]), fours=y["fours"], sixes=y["sixes"], how="") for y in bat.get(x["innings_no"], [])],
                              bowl=[dict(name=y["player"], balls=y["balls"], second=y["maidens"] if has(y["maidens"]) else y["dots"], runs=y["runs"], wkts=y["wickets"]) for y in second]))
         return dict(home=a["home"][mid], away=a["away"][mid], innings=inns,
-                    result={"win": f"{winner} won by 1 run", "draw": "Match drawn", "tie": "Match tied"}.get(kind, "No result"))
+                    result={"win": f"{winner} won by {self._margin(mid)}", "draw": "Match drawn", "tie": "Match tied"}.get(kind, "No result"))
+
+    def _margin(self, mid: str) -> str:
+        a = self.about
+        runs, wkts = a["margin_runs"][mid], a["margin_wickets"][mid]
+        if a["innings_win"][mid]:
+            return f"an innings and {int(runs) if runs == runs else 0} runs"
+        return f"{int(runs)} runs" if runs == runs else f"{int(wkts) if wkts == wkts else 1} wickets"
 
     def _players(self):
         n, first = self.count, set()
@@ -227,10 +235,12 @@ class Check:
                 if r is None:
                     self._differ("Team page", team, sec, "their record", "missing", f"{x['played']} played", team=team)
                     continue
-                for what in ("played", "won", "lost", "drawn", "tied"):
+                for what, v in SC.side(self.count, sec, team).items():
                     self.figures += 1
-                    if int(r[what]) != x[what]:
-                        self._differ("Team page", team, sec, what, int(r[what]), x[what], team=team)
+                    now = r[what]
+                    none = now is None or now != now
+                    if none != (v is None) or not none and abs(float(now) - v) > 1e-6 * max(1.0, abs(v)):
+                        self._differ("Team page", team, sec, SC.SAID.get(what, what), "–" if none else int(now) if isinstance(v, int) else float(now), "–" if v is None else v, team=team)
             for team in sorted(set(shown) - set(by[sec])):
                 self._differ("Team page", team, sec, "their record", f"{shown[team]['played']} played", "none", team=team)
             self.at["teams"] = k + 1
@@ -246,31 +256,40 @@ class Check:
             for s, g in secs.items():
                 spells.setdefault(s, []).extend((x, who) for x in g)
         order = sorted(n.totals)
+        several = {sec for mid, sec in n.sections.items() if KIND.get(self.about["format"][mid]) == "multi"}
         self.of["records"] = len(order)
         for k, sec in enumerate(order):
             if k < self.at["records"] or not self._wanted("records", sec):
                 continue
             tables = {t["title"]: t for g in self.books("records", sec)["groups"] for t in g["tables"]}
-            for title, mine in _records_of(n, sec, innings.get(sec, []), spells.get(sec, [])).items():
+            for title, mine in _records_of(n, sec, innings.get(sec, []), spells.get(sec, []), sec in several).items():
                 self._record(sec, title, tables.get(title), mine)
             self.at["records"] = k + 1
             yield
 
     def _record(self, sec: str, title: str, t: dict | None, mine: list[tuple]) -> None:
-        """One record list: the numbers in order, and each holder's own (`mine`: [(the number it goes by, holder, match, the text's start)], the best first)."""
+        """One record list: the numbers in order, and each holder's own (`mine`: [(the number it goes by, holder, match, the text's start)], the best first; a holder with no match is a
+        season's; one without a name is a pair, who they were being the site's own finding)."""
         rows = t["rows"] if t else []
         top = mine[:len(rows)] if rows else mine[:1]
         self.figures += len(rows)
-        if [str(r[2]).split(" (")[0] for r in rows] != [x[3] for x in top]:
-            at = next((i for i, (r, x) in enumerate(zip(rows, top)) if str(r[2]).split(" (")[0] != x[3]), min(len(rows), len(top)))
-            site = f"no. {at + 1}: {rows[at][1]} {rows[at][2]}" if at < len(rows) else "none"
-            cards = f"no. {at + 1}: {top[at][1]} {top[at][3]}" if at < len(top) else "none"
-            return self._differ("Records", title, sec, title, site, cards, where=self._said_match(top[at][2]) if at < len(top) and top[at][2] else "")
-        theirs = {(x[1], x[2], x[3]) for x in mine}
-        for r, mid in zip(rows, t.get("links") or [None] * len(rows)) if rows else ():
-            holder, value = str(r[1]).replace(" 🆕", ""), str(r[2]).split(" (")[0]
-            if mid is not None and (holder, mid, value) not in theirs:
-                self._differ("Records", holder, sec, title, f"{holder} {value}", "not on that scorecard", where=self._said_match(mid))
+        numbers: dict = {}
+        for x in mine:
+            numbers.setdefault((x[1], x[2], x[3]), set()).add(x[0])
+        for at in range(max(len(rows), len(top))):
+            if at >= len(rows) or at >= len(top):
+                site = f"no. {at + 1}: {rows[at][1]} {rows[at][2]}" if at < len(rows) else "none"
+                cards = " ".join(filter(None, (f"no. {at + 1}:", top[at][1], top[at][3]))) if at < len(top) else "none"
+                return self._differ("Records", title, sec, title, site, cards, where=self._said_match(top[at][2]) if at < len(top) and top[at][2] else "")
+            r, x = rows[at], top[at]
+            holder, value, mid = str(r[1]).replace(" 🆕", ""), str(r[2]).split(" (")[0].replace(",", ""), (t.get("links") or [None] * len(rows))[at]
+            is_ = numbers.get((None if x[1] is None else holder, mid if x[2] is not None else None, value), set())
+            if x[0] in is_:                   # (theirs, and as good as the one that belongs here: level ones may stand either way round)
+                continue
+            # the number itself is wrong, or it isn't in its place, or it's somebody else's
+            if is_ or value != x[3]:
+                return self._differ("Records", title, sec, title, f"no. {at + 1}: {holder} {r[2]}", " ".join(filter(None, (f"no. {at + 1}:", x[1], x[3]))), where=self._said_match(x[2]) if x[2] else "")
+            self._differ("Records", holder, sec, title, f"{holder} {value}", "not on that scorecard" if mid is not None else "not theirs", where=self._said_match(mid) if mid is not None else "")
 
     # ------------------------------------------------------------ which scorecard it is
     def again(self) -> dict:
@@ -331,7 +350,7 @@ def _said(v) -> str:
     return f"{v:.2f}" if isinstance(v, float) else f"{v:,}" if isinstance(v, int) and not isinstance(v, bool) else str(v)
 
 
-def _records_of(n: SC.Count, sec: str, innings: list, spells: list) -> dict[str, list[tuple]]:
+def _records_of(n: SC.Count, sec: str, innings: list, spells: list, several: bool = False) -> dict[str, list[tuple]]:
     """The record lists that can be told from the cards alone: {title: [(number, holder, match, the text's start)], the best first}. Level ones: the earlier first."""
     day = n.days
     best = lambda rows, low=False: sorted(rows, key=lambda x: ((x[0] if low else -x[0]), day[x[2]] if x[2] else 0))   # noqa: E731
@@ -346,6 +365,26 @@ def _records_of(n: SC.Count, sec: str, innings: list, spells: list) -> dict[str,
         a = season.setdefault(("wickets", who, n.seasons[x[0]]), [0, 0])
         a[0] += x[5]
         a[1] += x[4]
+    total = lambda x: str(x[0]) if x[1] else f"{x[0]}/{x[5]}{'d' if x[6] else ''}"      # noqa: E731
+    made = n.totals.get(sec, [])
+    out["Highest team totals"] = best([(x[0], x[2], x[4], total(x)) for x in made])
+    if low := [(x[0], x[2], x[4], total(x)) for x in made if x[1]]:
+        out["Lowest completed totals"] = best(low, True)
+    if n.wins.get(sec):
+        out["Biggest wins by runs"] = best([(x[0], x[1], x[2], counted(x[0], "run").replace(",", "")) for x in n.wins[sec]])
+    if n.by_innings.get(sec):
+        out["Innings wins"] = best([(x[0], x[1], x[2], f"inns & {counted(x[0], 'run')}".replace(",", "")) for x in n.by_innings[sec]])
+    if n.stands.get(sec):
+        out["Highest partnerships"] = best([(x[0], None, x[3], f"{x[0]}{'*' if x[1] else ''}") for x in n.stands[sec]])
+    if n.chases.get(sec):
+        out["Most chases finished"] = sorted(((k, who, None, str(k)) for who, k in n.chases[sec].items()), key=lambda x: -x[0])
+    if several:
+        each: dict = {}
+        for x, who in spells:
+            a = each.setdefault((x[0], who), [0, 0])
+            a[0] += x[5]
+            a[1] += x[4]
+        out["Best bowling in a match"] = best([(w * 1000 - r, who, mid, f"{w}/{r}") for (mid, who), (w, r) in each.items()])
     out["Most runs in a season"] = sorted(((v[0], who, None, str(v[0])) for (k, who, _), v in season.items() if k == "runs"), key=lambda x: -x[0])
     out["Most wickets in a season"] = [(k, who, None, str(w)) for k, who, w in sorted(((v[0] * 100000 - v[1], who, v[0]) for (k, who, _), v in season.items() if k == "wickets"), key=lambda x: -x[0])]
     return out

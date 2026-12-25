@@ -412,7 +412,10 @@ def _nobody(whole, c, a: str, b: str, by: str) -> str:
     kinds = set()
     for t in ("innings", "batting", "bowling"):
         x, y = (getattr(k, t) for k in (whole, c))
-        x, y = (d[d.match_id == m].drop(columns="match_id").astype(object).where(lambda d: d.notna(), None).sort_values([q for q in ("innings_no", by) if q in d], kind="stable").reset_index(drop=True) for d, m in ((x, a), (y, b)))
+        x, y = (d[d.match_id == m].drop(columns="match_id").astype(object).where(lambda d: d.notna(), None) for d, m in ((x, a), (y, b)))
+        if "player" in x:          # (two of one name in a side are told apart by who's printed first, so their lines changing places can't be seen)
+            x, y = (d.assign(player=d.player.astype(str).str.replace(r" \(\d+\)$", "", regex=True)) for d in (x, y))
+        x, y = (d.sort_values([q for q in ("innings_no", by, "runs", "balls") if q in d], kind="stable").reset_index(drop=True) for d in (x, y))
         if len(x) != len(y):
             return ""
         for col in x.columns:

@@ -4,7 +4,7 @@ import { Daily, TeamsAsk } from "../pages/Settings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useSearchParams } from "react-router";
-import { ApiError, AWAY, get, post, type CareerInfo, type InboxPage, type Live, type ProblemsPage, type Theme } from "../api";
+import { ApiError, AWAY, get, post, type CareerInfo, type InboxPage, type ProblemsPage, type Theme } from "../api";
 import { ab, dayY, STAT_WORDS } from "../format";
 import { refit, settle } from "../fit";
 import { explainTables } from "../howto";
@@ -13,6 +13,7 @@ import { Broken } from "./Broken";
 import { Finder } from "./Finder";
 import { NamesProvider } from "./names";
 import { PlayerMenu } from "./PlayerMenu";
+import { listen } from "./news";
 import { Tour, UpdateBar, useProgram, useSiteSize, type ProgramInfo } from "./Program";
 
 const I = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -148,41 +149,35 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", key);
   }, []);
 
-  // the news of new matches: the folder is checked every 20 seconds by the server
+  // the news of new matches: the folder is looked at every two seconds by the server
   useEffect(() => {
-    const es = new EventSource("/api/events");
-    let n = 0, lost = false, late = 0;
-    // the program closed (or updated) and opened again under this window: every page asks again, as after new matches, for what came in meanwhile was told to nobody; a new version of the
-    // site is loaded afresh (25 December: an open page went on with the numbers it had, and one opened while the program was away stayed empty)
-    es.onerror = () => { lost = true; window.clearTimeout(late); late = window.setTimeout(() => setAway(true), 2500); };
-    es.onopen = () => {
-      window.clearTimeout(late);
-      if (!lost) return;
-      lost = false;
-      setAway(false);
-      const was = qc.getQueryData<ProgramInfo>(["program"])?.version;
-      void get<ProgramInfo>("/api/program").then((p) => { if (was && p.version && p.version !== was) window.location.reload(); }).catch(() => undefined);
-      void qc.invalidateQueries();
-    };
+    let n = 0;
     const toast = (kind: Toast["kind"], title: string, text: string) => {
       const id = ++n + Date.now();
       setToasts((ts) => [...ts.slice(-4), { id, kind, title, text }]);
       window.setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 10000);
     };
-    es.onmessage = (m) => {
-      const e = JSON.parse(m.data) as Live;
-      if ((e as { type: string }).type === "focus") { window.focus(); return; }   // the program opened again: this window comes forward
-      if (e.type === "checked") setWatch({ at: e.at, folders: e.folders });
-      else if (e.type === "matches" || e.type === "news") {     // (the records and alerts come a few seconds after the matches: the pages never wait for them, 24 December)
-        if (e.type === "matches") toast("new", "New matches", `${e.added} new match${e.added > 1 ? "es" : ""} added to ${e.career}`);
-        e.records.forEach((r) => toast("rec", "New record!", r));
-        (e.alerts ?? []).forEach((a) => toast((a.kind === "streak" && a.title.startsWith("A losing")) || a.kind === "slump" ? "bad" : "good", a.title, a.text));
-        if (e.type === "matches") void qc.invalidateQueries();
-      } else if (e.type === "failed") {
-        toast("bad", "Couldn't read", `${e.files.length} file${e.files.length > 1 ? "s" : ""} couldn't be read: ${e.files.map((f) => f.file).join(", ")}`);
-      }
-    };
-    return () => { window.clearTimeout(late); es.close(); };
+    return listen({
+      event: (e) => {
+        if ((e as { type: string }).type === "focus") { window.focus(); return; }   // the program opened again: this window comes forward
+        if (e.type === "checked") setWatch({ at: e.at, folders: e.folders });
+        else if (e.type === "matches" || e.type === "news") {     // (the records and alerts come a few seconds after the matches: the pages never wait for them, 24 December)
+          if (e.type === "matches") toast("new", "New matches", `${e.added} new match${e.added > 1 ? "es" : ""} added to ${e.career}`);
+          e.records.forEach((r) => toast("rec", "New record!", r));
+          (e.alerts ?? []).forEach((a) => toast((a.kind === "streak" && a.title.startsWith("A losing")) || a.kind === "slump" ? "bad" : "good", a.title, a.text));
+        } else if (e.type === "failed") {
+          toast("bad", "Couldn't read", `${e.files.length} file${e.files.length > 1 ? "s" : ""} couldn't be read: ${e.files.map((f) => f.file).join(", ")}`);
+        }
+      },
+      // the program closed (or updated) and opened again under this window: every page asks again, for what came in meanwhile was told to nobody; a new version of the site is loaded
+      // afresh (25 December: an open page went on with the numbers it had, and one opened while the program was away stayed empty)
+      again: (other) => {
+        const was = other ? qc.getQueryData<ProgramInfo>(["program"])?.version : undefined;
+        if (was) void get<ProgramInfo>("/api/program").then((p) => { if (p.version && p.version !== was) window.location.reload(); }).catch(() => undefined);
+        void qc.invalidateQueries();
+      },
+      away: setAway,
+    });
   }, [qc]);
 
   // nothing may spill out of its tile: fitted again when the window changes size

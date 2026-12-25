@@ -159,6 +159,8 @@ class Press(Visit):
             try:
                 if tag == "SELECT":
                     e.select_option(index=min(1, n - 1) if n < 3 else self.rnd.randrange(1, n), timeout=4000)
+                elif tag == "INPUT" and e.get_attribute("type") == "range":          # (a click in the middle of a slider that's in the middle changes nothing)
+                    e.press("End" if e.evaluate("(x) => +x.value - +x.min < +x.max - +x.value") else "Home", timeout=4000)
                 else:
                     e.click(timeout=4000)
             except Exception as x:      # noqa: BLE001
