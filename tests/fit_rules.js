@@ -62,6 +62,7 @@
   for (const p of pieces) { const t = tileOf(p.el); if (!byTile.has(t)) byTile.set(t, []); byTile.get(t).push(p); }
   for (const [t, ps] of byTile) for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
     if (ps[i].el.contains(ps[j].el) || ps[j].el.contains(ps[i].el)) continue;
+    if (ps[i].el.closest("[role=menu]") !== ps[j].el.closest("[role=menu]")) continue;      // (a menu lies over the page on purpose)
     const hit = ps[i].lines.some(a => ps[j].lines.some(b => {
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       return w > 3 && h > 3 && w * h > 0.12 * Math.min(a.width * a.height, b.width * b.height);

@@ -18,6 +18,9 @@ from truth import read as read_truth  # noqa: E402
 DULL = re.compile(r"(^|/)(id|ids|link|links|date|dates|season|seasons|event|section|key|player|team|opp|url|colour|color|print|version|num|hi|badges|span|order|missing|choices|options|menu|tabs|catalogue|features)(/|$)")
 
 
+GENERAL = {"every match's line, wherever it stands", "a table's averages and rates against its own runs, outs and balls", "every record adds up", "every sentence"}      # (they walk through every answer: read, but not counted again)
+
+
 class Seen:
     """What has been read of one answer: the places (as paths) of its figures."""
 
@@ -134,16 +137,16 @@ def main() -> None:
         if not (Path(folder) / f"{kind}.jsonl.gz").is_file():
             continue
         for n, (url, status, got) in enumerate(answers(folder, kind)):
-            if n % every or status != 200 or not isinstance(got, dict):
+            if n % every != int(said.get('from', 0)) or status != 200 or not isinstance(got, dict):
                 continue
             look = Look(t, url, Counter(), [], "")
             page = f"{look.path if not look.path.startswith('/api/match/') else '/api/match'} {look.q.get('tab', '')}".strip()
             seen = Seen()
             w = wrap(got, "", seen)
-            for name, (of, _, fn) in CHECKS.items():
-                if kind in of.split():
+            for name, (_, where, fn) in CHECKS.items():
+                if name not in GENERAL and look.path.startswith(where or ""):
                     try:
-                        fn(look, w)
+                        fn(charts.looking(t, url, got, Counter(), [], name), w)
                     except Exception:      # noqa: BLE001  (charts.py says which couldn't look)
                         pass
             pages[page] += 1

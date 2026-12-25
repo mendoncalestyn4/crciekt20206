@@ -274,7 +274,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
         ...(usual.size ? [{ type: "line", name: "usual", silent: true, symbol: "none", z: 3, data: [[0, 0], ...[...usual].map(([x, y]) => [x, rnd(y)])], lineStyle: { color: t.dim, type: "dashed", width: 2 }, itemStyle: { color: t.dim } }] : []),
         ...inns.map((i, k) => { const col = colour(i.team); return { type: "line", name: i.label, smooth: 0.18, smoothMonotone: "x", symbol: "circle", symbolSize: 13, z: 5,
           data: pts[k]!.map((p) => {
-            const other = near(k, p.x, p.y), under = other != null && other > 0, low = (p.y / top) * H < 27, tight = other != null && (Math.abs(other) / top) * H < 40;
+            const other = near(k, p.x, p.y), under = other != null && (other > 0 || (other === 0 && k === 1)), low = (p.y / top) * H < 27, tight = other != null && (Math.abs(other) / top) * H < 40;
             const s = p.s, u = s && !s.unbroken ? usual.get(s.wicket) : undefined;
             return { value: [p.x, p.y], end: s?.unbroken, label: { show: Boolean(s), position: under && low && tight ? (p.x > 9 ? "left" : "right") : under && !low ? "bottom" : "top", ...(under && low && tight ? { offset: [0, 9] } : show && beside && p.x === show.x && p.y === show.lo ? { offset: [p.x > 9.4 ? 0 : toLeft ? 26 : -26, 0] } : {}) },
               tip: s ? `${i.label}: <b>${s.score}${s.unbroken ? "*" : `/${s.wicket}`}</b><br/>${s.who || "the stand"} added ${s.stand}${s.unbroken ? ", unbroken" : ""}${u != null ? `<br/><span style="opacity:.7">usual at ${s.wicket} down: ${rnd(u)}</span>` : ""}` : "" };

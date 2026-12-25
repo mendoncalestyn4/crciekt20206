@@ -2,7 +2,7 @@
 // rank in one (30F) and the five greatest matches (30G). Every number comes from the server (server/playerlook.py story()).
 import type { CSSProperties } from "react";
 import type { StoryLookT } from "../api";
-import { dayY, f1, fmtOf, ord, plural, rnd } from "../format";
+import { dayY, f0, f1, fmtOf, ord, plural } from "../format";
 import { useTheme } from "../theme";
 import { MatchLink } from "./base";
 import { useInks } from "./boards";
@@ -13,7 +13,7 @@ import { Disc } from "./teamlook";
 const Crown = ({ px }: { px: number }) => <svg className="crown" width={px} height={px * 0.66} viewBox="0 0 32 21" aria-hidden><path d="M2 20 L0 4 L9 11 L16 0 L23 11 L32 4 L30 20 Z" /></svg>;
 const short = (s: string, n: number) => (n > 7 && /^\d{4}$/.test(s) ? `’${s.slice(2)}` : n > 5 ? s.replace(/^20(\d\d)–(\d\d)$/, "$1–$2") : s);
 /** 392, or 118% of a usual match when several formats are put together. */
-const said = (l: StoryLookT, v: number) => (l.several ? `${rnd(v)}%` : String(rnd(v)));
+const said = (l: StoryLookT, v: number) => (l.several ? `${f0(v)}%` : f0(v));
 
 // ------------------------------------------------------------------ 30E · the career in three acts
 export function ThreeActs({ l }: { l: StoryLookT }) {
@@ -49,7 +49,7 @@ export function ImpactRank({ l }: { l: StoryLookT }) {
             {r.place === 1 && <Crown px={30} />}<span className={`ir-d ${tone(r.place)}`}>{r.place ? ord(r.place) : "–"}</span>
             <i className={r.value >= r.usual ? "hi" : ""} style={{ height: Math.max(8, y(r.value)), width: Math.min(66, cw - (wide ? 24 : 8)) }}>{y(r.value) > 34 && cw > 38 ? said(l, r.value) : ""}</i></div>
           <span className="pn ir-s">{short(r.season, cw < 60 ? 9 : cw < 92 ? 6 : 1)}</span><small>{wide ? `${r.won} of ${r.matches} won` : `${r.won}/${r.matches}`}</small></div>))}</div>
-      <div className="legend"><span><u className="ir-u" />{l.usual_said}{l.several ? " (100%)" : `, ${rnd(l.usual)}`}</span><span><i className="ir-d p1" />first</span><span><i className="ir-d p3" />2nd or 3rd</span><span><i className="ir-d p10" />in the top ten of all {l.who}</span></div>
+      <div className="legend"><span><u className="ir-u" />{l.usual_said}{l.several ? " (100%)" : `, ${f0(l.usual)}`}</span><span><i className="ir-d p1" />first</span><span><i className="ir-d p3" />2nd or 3rd</span><span><i className="ir-d p10" />in the top ten of all {l.who}</span></div>
     </div>
   );
 }
@@ -58,11 +58,11 @@ export function ImpactRank({ l }: { l: StoryLookT }) {
 export function FiveGreatest({ l }: { l: StoryLookT }) {
   const ink = useInks();
   return (
-    <div data-chart style={ink} className="fg">{l.five!.cards.map((c, i) => (
+    <div data-chart style={{ ...ink, ["--more" as string]: Math.max(2, l.five!.cards.length - 1) }} className="fg">{l.five!.cards.map((c, i) => (
       <MatchLink key={c.id} id={c.id} className={`fg-c${i ? "" : " first"}`} title={`${c.result} (open the match)`}>
         <span className="fg-h"><b className="pn">{i + 1}</b><Disc team={c.opp} px={i ? 52 : 60} /></span>
-        {l.several && c.times != null ? <><b className="nm fg-v">{f1(c.times)}×</b><small>a usual match</small><span className="fg-x">{rnd(c.value)} impact</span></>
-          : <><b className="nm fg-v">{rnd(c.value)}</b><small>impact</small>{c.times != null && <span className="fg-x">{f1(c.times)} usual matches</span>}</>}
+        {l.several && c.times != null ? <><b className="nm fg-v">{f1(c.times)}×</b><small>a usual match</small><span className="fg-x">{f0(c.value)} impact</span></>
+          : <><b className="nm fg-v">{f0(c.value)}</b><small>impact</small>{c.times != null && <span className="fg-x">{f1(c.times)} usual matches</span>}</>}
         <span className="fg-w"><b className="pn">v {c.opp}</b><b className="nm">{c.did || "–"}</b><small>{l.several ? `${fmtOf(c.section)}, ` : ""}{dayY(c.date)}</small><em className={c.outcome}>{c.outcome === "W" ? "won" : c.outcome === "L" ? "lost" : "nobody won"}</em></span>
       </MatchLink>))}</div>
   );

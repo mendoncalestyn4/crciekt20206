@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { BannerTile, HonoursT, Record_, Venues, Winners, XRayT } from "../api";
-import { ab, day, dayY, f1, f2, fmtOf, ord, plural, rnd, wdl } from "../format";
+import { ab, day, dayY, f0, f1, f2, fmtOf, ord, plural, rnd, wdl } from "../format";
 import { Cut, Logo, MatchLink, Name, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
@@ -43,7 +43,7 @@ export function JobLadder({ x, team, door }: { x: XRayT; team: string; door: str
   const tw = Math.min(116, cw * 0.88), groups = [[0, bats], [bats, rows.length]].filter(([a, b]) => b! > a!) as [number, number][];
   const line = groups.map(([a, b]) => Array.from({ length: b - a }, (_, k) => k + a).filter((j) => own[j]! >= 0).map((j, k, all) => {
     const X = at(j), Y = mid(own[j]!); if (!k) return `M ${X} ${Y}`; const p = all[k - 1]!, X0 = at(p), Y0 = mid(own[p]!), m = (X0 + X) / 2; return `C ${m} ${Y0} ${m} ${Y} ${X} ${Y}`; }).join(" ")).filter(Boolean);
-  const per = x.several, fig = (v: number | null) => (v == null ? "–" : per ? `${rnd(v)}%` : f1(v)), rate = (r: XRayT["rows"][number], v: number | null) => (v == null ? "–" : per ? `${rnd(v)}%` : r.side === "bat" ? String(rnd(v)) : f2(v));
+  const per = x.several, fig = (v: number | null) => (v == null ? "–" : per ? `${rnd(v)}%` : f1(v)), rate = (r: XRayT["rows"][number], v: number | null) => (v == null ? "–" : per ? `${rnd(v)}%` : r.side === "bat" ? f0(v) : f2(v));
   const cols = { gridTemplateColumns: `${x0}px repeat(${bats}, ${cw}px)${split ? ` ${split}px` : ""}${bats < rows.length ? ` repeat(${rows.length - bats}, ${cw}px)` : ""}` };
   const jobPx = Math.max(17, Math.min(28, (cw - 6) / (Math.max(...rows.map((r) => wide(r.job.toUpperCase(), 100, 400, "Bebas Neue"))) / 100)));
   return (

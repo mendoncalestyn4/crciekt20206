@@ -133,5 +133,10 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 127 | 35 | Two of the site's own small files read without saying the letters used (Windows takes others) | right; a standing test for every file the site, the program and the tools open |
 | 128 | 52 | Seasons: a season with games in one month only said "Best month: No results yet." | right: that month and its record; test |
 | 129 | 2 | "Better than the average side: 4 sides" counted one that was level but for a hair of the computer's | right |
+| 130 | 37, 45 | A side without a logo: its letters in the white disc couldn't be read on a dark page (1.2 to 1) in some twenty charts | right |
+| 131 | 52 | "-10" with a hyphen for a minus wherever the page itself writes the figure | right: one writer for them all |
+| 132 | 37 | The race, wicket by wicket: two sides level at a wicket had their scores on top of each other | right: one above, one below |
+| 133 | 40 | The greatest matches of somebody with three or four: a third of the box empty | right |
+| 134 | 52 | "1 of the 3 were won" | right |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).
