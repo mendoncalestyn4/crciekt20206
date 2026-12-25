@@ -9,15 +9,18 @@ automatically, and a career can be saved as one small "career pack" zip.
 from __future__ import annotations
 
 import contextlib
+import copy
 import dataclasses
 import hashlib
 import io
+import itertools
 import json
 import pickle
 import re
 import threading
 import time
 import zipfile
+from collections import Counter
 from dataclasses import MISSING, dataclass, field, fields
 import datetime
 from datetime import timedelta
@@ -30,7 +33,7 @@ from .competitions import (EXHIBITION, FIRST_CLASS, INTERNATIONAL, INTERNATIONAL
 from . import keep as KEEP
 from . import points as PT
 from .readback import read_back
-from .parser import Innings, Match, ScorecardError, bowled_out, parse_scorecard, validate_match
+from .parser import Innings, Match, ScorecardError, bowled_out, parse_scorecard, plain_text, respell, validate_match
 
 
 def _a_an(word) -> str:
@@ -72,6 +75,10 @@ class Fixes:
     keep_apart: list[list[str]] = field(default_factory=list)
     # names that played for teams of two countries which the user said are one player (no longer listed as maybe two)
     one_player: list[str] = field(default_factory=list)
+    # {a name shared by several players: the team whose player has the plain name}, noted by the site itself when it first tells them apart
+    # (auto_splits), so that the name never passes from one player to another: "most games" changes hands as matches come in (on the owner's
+    # save the 62 shared names would have done so 312 times), and a goal, an alert or a milestone for S Singh was suddenly another S Singh's
+    holders: dict[str, str] = field(default_factory=dict)
 
     def __setstate__(self, state: dict) -> None:
         """A copy saved before a choice was added comes back with that choice empty (never missing)."""
@@ -80,18 +87,22 @@ class Fixes:
             if f.name not in self.__dict__:
                 self.__dict__[f.name] = f.default_factory() if f.default_factory is not MISSING else f.default
 
+    def choices(self) -> str:
+        """What the user chose, without what the site noted by itself (`holders`: what comes of it is in the tables)."""
+        return dataclasses.replace(self, holders={}).to_json()
+
     def to_json(self) -> str:
         return json.dumps({"merges": self.merges, "splits": self.splits, "credits": self.credits,
                            "suggested": self.suggested, "include": self.include, "exclude": self.exclude,
                            "keep_together": self.keep_together, "keep_apart": self.keep_apart,
-                           "one_player": getattr(self, "one_player", [])}, indent=1)
+                           "one_player": getattr(self, "one_player", []), "holders": getattr(self, "holders", {})}, indent=1)
 
     @classmethod
     def from_json(cls, text: str) -> "Fixes":
         d = json.loads(text or "{}")
         return cls(d.get("merges", {}), d.get("splits", []), d.get("credits", {}), d.get("suggested", []),
                    d.get("include", []), d.get("exclude", []), d.get("keep_together", []), d.get("keep_apart", []),
-                   d.get("one_player", []))
+                   d.get("one_player", []), d.get("holders", {}))
 
     def rename(self, name: str, team: str) -> str:
         # the splits looked up by (name, team), the first one for each as before (the list is only ever replaced,
@@ -132,8 +143,8 @@ def decode(data: bytes) -> str:
             continue
         if enc == "utf-16" and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
             continue
-        return text
-    return data.decode("latin-1")
+        return plain_text(text)
+    return plain_text(data.decode("latin-1"))
 
 
 def _zip_time(info: zipfile.ZipInfo) -> float | None:
@@ -351,8 +362,12 @@ class Career:
         by_leaf = {_leaf(s): t for s, t in saved.items()}
         saved = {s: saved.get(s, by_leaf.get(_leaf(s))) for s in parsed}
         saved = {s: t for s, t in saved.items() if t is not None}
+        parsed = settled(parsed)
         left = find_leftovers(parsed, saved, fixes)
         tables = build_tables([m for s, m in parsed.items() if s not in left], fixes)
+        named = {str(r.player): str(r.keep) for r in tables["auto_splits"].itertuples()}
+        if any(fixes.holders.get(n) != t for n, t in named.items()):
+            fixes = dataclasses.replace(fixes, holders={**fixes.holders, **named})
         rows = []
         for s, (reason, auto) in left.items():
             m = parsed[s]
@@ -472,6 +487,26 @@ def times_in_play_order(runs: list, files: int) -> bool:
     in no match order carry times that prove nothing (about one run for every two files): then no game is set aside
     by them. Trusted when there are at most max(3, files / 40) runs."""
     return bool(runs) and len(runs) <= max(3, files // 40)
+
+
+def settled(parsed: dict[str, Match]) -> dict[str, Match]:
+    """A side printed two ways on one card, each as often (the top of it says "Wel#h Wolves", its innings "Welsh Wolves"), named as the career's
+    other cards name it. The cards themselves are never changed (they're kept between builds): the one put right is a copy with a key of its own."""
+    doubt = {s: m for s, m in parsed.items() if m.either}
+    if not doubt:
+        return parsed
+    seen = Counter(t for s, m in parsed.items() if s not in doubt for t in (m.team1, m.team2))
+    out = dict(parsed)
+    for s, m in doubt.items():
+        used, other = m.either
+        if seen[other] > seen[used]:
+            new = copy.deepcopy(m)
+            respell(new, used, other)
+            new.corrections = [x.replace(f"counted as {used}", f"counted as {other}, as on every other card") for x in new.corrections]
+            new.either = ()
+            new.card_key = f"{m.card_key}|{other}"
+            out[s] = new
+    return out
 
 
 def find_leftovers(parsed: dict[str, Match], saved: dict[str, float], fixes: Fixes) -> dict[str, tuple[str, bool]]:
@@ -669,7 +704,7 @@ def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes) -> list[di
     no other candidate for either, and not a pair you kept apart. Your own joins and splits come first."""
     from . import lookalike as LA
     rows = []
-    fp = hashlib.sha1(fixes.to_json().encode()).hexdigest()
+    fp = hashlib.sha1(fixes.choices().encode()).hexdigest()
     used: dict = {}
     for m, fmt in zip(parsed, formats):
         card = getattr(m, "card_key", None)          # (each match's appearances kept between builds, like _ROWS)
@@ -696,18 +731,26 @@ def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes) -> list[di
     return found.to_dict("records")
 
 
-def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes) -> list[dict]:
+ONE_SIDE = 6           # two "sides" with this many names in common in one season of one competition are one side printed two ways: in the
+#                        owner's 5,365 matches two real sides never had more than 3 (25 December)
+
+
+def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes, twins: list | None = None) -> list[dict]:
     """Names shared by different players, split automatically (your answer of 14 November: "yeah, split them"). A
     printed name that played for two or more teams in the same competition and season is different men: the name
-    stays with the team it played most games for (over the whole career), and the player at each other team of those
-    gets the team added ("A Benkenstein (Pretoria Capitals)"). A team that never shared a competition and season with
+    stays with the team it played most games for when it was first split (fixes.holders: never passed on after that), and the
+    player at each other team of those gets the team added ("A Benkenstein (Pretoria Capitals)"). A team that never shared a competition and season with
     another team of the name keeps the name (a transfer between seasons is one player). Names the user chose to keep
     together (fixes.keep_together) aren't split. Different printed names are never joined. `where`: each match's
-    (section, season)."""
+    (section, season).
+
+    Eleven namesakes at once don't happen: a "side" sharing ONE_SIDE names or more with another there is that side with its name misprinted on a
+    damaged card. Its players aren't split from themselves (one such card used to split all eleven on every other card); it goes into `twins`:
+    (that name, the other, section, season, how many they share)."""
     seen: dict[tuple, set] = {}            # (name, section, season) -> teams
     games: dict[tuple, set] = {}           # (name, team) -> match ids
     places: dict[tuple, list] = {}         # (name, team) -> "section season" it clashed in
-    fp = hashlib.sha1(fixes.to_json().encode()).hexdigest()
+    fp = hashlib.sha1(fixes.choices().encode()).hexdigest()
     used: dict = {}
     for m, (section, season) in zip(parsed, where):
         card = getattr(m, "card_key", None)          # (each match's names kept between builds, like _ROWS)
@@ -727,15 +770,30 @@ def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes)
                 games.setdefault((name, team), set()).add(m.match_id)
     _SPLIT_NAMES.clear()
     _SPLIT_NAMES.update(used)
+    shared: Counter = Counter()
+    for (name, section, season), teams in seen.items():
+        if len(teams) > 1:
+            shared.update((section, season, a, b) for a, b in itertools.combinations(sorted(teams), 2))
+    misprint: dict[tuple, str] = {}
+    if any(n >= ONE_SIDE for n in shared.values()):
+        cards: Counter = Counter(t for m in parsed for t in {m.team1, m.team2} | {i.team for i in m.innings})
+        for (section, season, a, b), n in sorted(shared.items()):
+            if n >= ONE_SIDE:
+                less, more = sorted((a, b), key=lambda t: (cards[t], t))
+                misprint[section, season, less] = more
+                if twins is not None:
+                    twins.append((less, more, section, season, n))
     clash: dict[str, set] = {}
     for (name, section, season), teams in seen.items():
+        if misprint and len(teams) > 1:
+            teams = {t for t in teams if misprint.get((section, season, t)) not in teams}
         if len(teams) > 1 and name not in fixes.keep_together:
             clash.setdefault(name, set()).update(teams)
             for t in teams:
                 places.setdefault((name, t), []).append(f"{section} {season}")
     out = []
     for name in sorted(clash):
-        order = sorted(clash[name], key=lambda t: (-len(games[(name, t)]), t))
+        order = sorted(clash[name], key=lambda t: (t != fixes.holders.get(name), -len(games[(name, t)]), t))
         for t in order[1:]:
             out.append(dict(player=name, team=t, new_name=f"{name} ({t})", keep=order[0],
                             games=len(games[(name, t)]), where=", ".join(dict.fromkeys(places[(name, t)]))))
@@ -922,7 +980,8 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     joins = auto_joins(parsed, [c.format for c in cls], fixes)
     if joins:   # the user's own joins first (never changed), then the sure ones found by themselves
         fixes = dataclasses.replace(fixes, merges={**{x["other"]: x["keep"] for x in joins}, **fixes.merges})
-    split = auto_splits(parsed, where, fixes)
+    twins: list = []
+    split = auto_splits(parsed, where, fixes, twins)
     if split:   # the user's own splits first, then the automatic ones (the user's choices are never changed)
         fixes = dataclasses.replace(fixes, splits=list(fixes.splits) + [
             dict(player=x["player"], team=x["team"], new_name=x["new_name"]) for x in split])
@@ -930,7 +989,7 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     M, I, B, W, F, FOW, P, C, G = [], [], [], [], [], [], [], [], []
     # each match's rows kept between builds (stage 6, "the quick way"): a new match makes only its own rows, and any
     # match whose card, labels or the name choices changed is made again (_ROWS, keyed by all of them)
-    fix_print = hashlib.sha1(fixes.to_json().encode()).hexdigest()
+    fix_print = hashlib.sha1(fixes.choices().encode()).hexdigest()     # (the splits that came of `holders` are in it)
     used: dict = {}
     for i, (m, c) in enumerate(zip(parsed, cls)):
         card = getattr(m, "card_key", None)     # (the card's own name and text: set when it's read, Career.build)
@@ -945,6 +1004,10 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     _ROWS.clear()
     _ROWS.update(used)
 
+    for less, more, section, season, n in twins:
+        P.extend(dict(match_id=m.match_id, source=m.source,
+                      problem=f"{less} and {more} have {n} players in common in the {section} {season}: one side with its name misprinted on a damaged card, most likely ({less} is the rarer name)")
+                 for m, w in zip(parsed, where) if w == (section, season) and less in {m.team1, m.team2, *(i.team for i in m.innings)})
     frames = dict(
         auto_splits=pd.DataFrame(split, columns=AUTO_SPLIT_COLUMNS),
         auto_joins=_typed_joins(pd.DataFrame(joins, columns=NM_JOIN_COLUMNS)),

@@ -4,8 +4,8 @@ by line, with the card as the game printed it. Any difference is a misreading, e
 
 What's compared, innings by innings: every batting line (the name, how out, runs, balls, 4s, 6s), the extras, the total
 line (runs, wickets or all out, overs or balls), every bowling line (overs or balls, maidens or dot balls, runs,
-wickets) and the fall of wickets; then the result and the player of the match. The economy and the strike rate the card
-prints are worked out by the game from those, so they're compared too, to their last printed figure."""
+wickets) and the fall of wickets; then the result and the player of the match. The economy the card prints is worked out by the
+game from those, so it's compared too, to its last printed figure (promised here from the start, done from 25 December)."""
 
 from __future__ import annotations
 
@@ -97,13 +97,18 @@ def read_back(text: str, m: Match) -> list[str]:
                 got = _words(f"{w.player} {length} {middle} {w.runs} {w.wickets}")
                 if want[:len(got)] != got and not _same_overs(want, got):
                     diffs.append(f"{where}: \"{line}\" read back as \"{' '.join(got)}\"")
+                # the economy the game worked out from the same figures (runs an over; The Hundred: every five balls), to its last decimal
+                elif w.balls and re.fullmatch(r"\d+\.\d\d", want[-1]) and abs(float(want[-1]) - w.runs * (5 if inn.counted_in_balls else 6) / w.balls) > 0.011:
+                    diffs.append(f"{where}: \"{line}\": the economy of {w.runs} runs off {w.balls} balls is "
+                                 f"{w.runs * (5 if inn.counted_in_balls else 6) / w.balls:.2f}")
             fow = " ".join(rest[fow_at + 1:]) if fow_at < len(rest) else ""
             pairs = [(int(a), int(b)) for a, b in re.findall(r"(\d+)-(\d+)", fow)]
             if pairs and pairs != list(inn.fow):
                 diffs.append(f"{where}: fall of wickets printed {fow.strip()} but read {inn.fow}")
-    res = next((l.strip() for l in text.splitlines() if l.strip() == m.result), None) if m.result else ""
-    if m.result and res is None:
-        diffs.append(f"the result \"{m.result}\" isn't a line of the card")
+    said = m.result_line or m.result             # (as printed: a side's name in it may have been put right, parser._one_spelling)
+    res = next((l.strip() for l in text.splitlines() if l.strip() == said), None) if said else ""
+    if said and res is None:
+        diffs.append(f"the result \"{said}\" isn't a line of the card")
     if m.player_of_match and not re.search(rf"Man of the match:\s*{re.escape(m.player_of_match)}\s*$", text, re.M | re.I):
         diffs.append(f"the player of the match \"{m.player_of_match}\" isn't the card's")
     return diffs
@@ -118,7 +123,12 @@ def _num(t: str) -> int:
 
 def _same_row(want: list[str], got: list[str], b) -> bool:
     """A batter who didn't bat prints only a name; a not out batter's runs may carry a "*" in some cards."""
-    return [w.rstrip("*") for w in want] == [g.rstrip("*") for g in got]
+    want, got = [w.rstrip("*") for w in want], [g.rstrip("*") for g in got]
+    if len(want) == len(got) - 1:          # (a long dismissal fills its column, and the runs follow with no gap: "b Viyaskanth38   53   6   -", as the reader knows)
+        k = next((i for i, (w, g) in enumerate(zip(want, got)) if w != g), len(want) - 1)
+        if want[k] == got[k] + got[k + 1]:
+            got = got[:k] + [want[k]] + got[k + 2:]
+    return want == got
 
 
 def _same_overs(want: list[str], got: list[str]) -> bool:

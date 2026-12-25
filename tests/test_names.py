@@ -198,3 +198,58 @@ def test_different_printed_names_are_never_joined():
     for name in printed:
         assert name in players or any(s.startswith(name + " (") for s in split), name
     assert not c.fixes.merges
+
+
+def test_the_plain_name_never_passes_from_one_player_to_another():
+    """25 December (deep check 20): two players share a name in one competition; the plain name was with whoever had played more games so far, so it
+    changed hands as matches came in (the 62 shared names of the owner's save: 312 times), and a goal, an alert or "2,000 runs for S Singh" was suddenly
+    the other S Singh's. It stays with the one who had it when they were first told apart."""
+    from pathlib import Path
+    from ccstats.loader import Career, Fixes
+    text = (Path(__file__).parent / "fixtures" / "10_jul_2026-wrc_v_glc_blast_-_s.txt").read_text(encoding="utf-8")
+    m = Career.build("One", [("a.txt", text.encode())])
+    ours = m.batting[m.batting.team == "Worcestershire"].player.iloc[0]
+
+    def card(day, sides):
+        t = text.replace("10 Jul 2026", f"{day} Jul 2026")
+        for a, b in zip(("Worcestershire", "Gloucestershire"), sides):
+            t = t.replace(a, b)
+        for p in m.batting[m.batting.team == "Worcestershire"].player.iloc[1:] if sides[0] == "Essex" else ():
+            t = t.replace(p, "Q" + p[1:])          # (another eleven, but for the opener)
+        return f"{day}.txt", t.encode()
+
+    first = [card(11, ("Worcestershire", "Kent")), card(12, ("Essex", "Gloucestershire"))]
+    # the same opener's name at two counties: Worcestershire's in the 1st card, Essex's in the 2nd (level: the first by name)
+    c = Career.build("Two", first)
+    assert c.auto_splits.to_dict("records") and set(c.auto_splits.player) >= {ours}
+    keep = c.auto_splits.set_index("player").loc[ours, "keep"]
+    assert keep == "Essex" and c.fixes.holders[ours] == "Essex"
+    assert len(c.auto_splits) == 1
+    more = c.add_files([card(13, ("Worcestershire", "Kent")), card(14, ("Worcestershire", "Kent"))])     # (now 3 games to 1)
+    assert more.auto_splits.set_index("player").loc[ours, "keep"] == "Essex"
+    assert len(more.batting[(more.batting.player == ours) & (more.batting.team == "Essex")]) == 1
+    back = Career.from_pack(more.to_pack())                                       # (closed and opened again)
+    assert back.fixes.holders == more.fixes.holders and back.auto_splits.set_index("player").loc[ours, "keep"] == "Essex"
+    fresh = Career.build("New", first + [card(13, ("Worcestershire", "Kent")), card(14, ("Worcestershire", "Kent"))])
+    assert fresh.auto_splits.set_index("player").loc[ours, "keep"] == "Worcestershire"        # (told apart for the first time with all of them there: most games)
+    assert Fixes(holders={"A": "B"}).choices() == Fixes().choices() and Fixes.from_json(Fixes(holders={"A": "B"}).to_json()).holders == {"A": "B"}
+
+
+def test_a_misprinted_side_never_splits_a_whole_eleven():
+    """25 December (deep check 20): one damaged card whose side read "Worcesterghire" split all eleven of the real one's players in two on every other
+    card. Eleven namesakes at once don't happen (two real sides of the owner's never share more than 3 names in a season): nobody is split, and the
+    odd card is listed on Data check."""
+    from pathlib import Path
+    from ccstats.loader import Career
+    text = (Path(__file__).parent / "fixtures" / "10_jul_2026-wrc_v_glc_blast_-_s.txt").read_text(encoding="utf-8")
+    day = lambda d, t=text: (f"{d}.txt", t.replace("10 Jul 2026", f"{d} Jul 2026").encode())      # noqa: E731
+    c = Career.build("Odd", [day(10), day(11), day(12), day(13, text.replace("Worcestershire", "Worcesterghire"))])
+    assert c.auto_splits.empty and not c.fixes.holders
+    assert c.problems.problem.str.contains("Worcesterghire and Worcestershire have 11 players in common").sum() == 1
+    # the top of the card alone says it wrongly, and the side lost: one against one, so the other cards decide
+    loser = c.matches.iloc[0]
+    other = loser.home if loser.winner == loser.away else loser.away
+    wrong = other[:4] + "x" + other[5:]
+    k = Career.build("Top", [day(10), day(11), day(12, text.replace(other, wrong, 1))])
+    assert set(k.matches.home) | set(k.matches.away) == {loser.home, loser.away} and k.auto_splits.empty
+    assert k.corrections.correction.str.contains("as on every other card").sum() == 1 and set(k.batting.team) == {loser.home, loser.away}

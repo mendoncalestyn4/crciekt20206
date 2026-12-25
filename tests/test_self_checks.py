@@ -271,3 +271,87 @@ def test_who_played_is_checked(cards):
     m = copy.deepcopy(whole)
     m.innings[0].bowling[0].player = "Z Nobody"
     assert any("Z Nobody bowled but isn't in" in p for p in validate_match(m))
+
+
+def test_what_no_card_of_the_game_ever_shows_is_caught(cards):
+    """25 December (deep check 32, the owner's cards with one thing wrong each): these were counted without a word. None of the owner's 13,591
+    innings breaks any of the rules they break."""
+    def bad(change, want, which=lambda m: len(m.innings) == 2 and m.result_type == "win" and m.innings[1].wickets < 9 and all(w.dots is not None for i in m.innings for w in i.bowling)):
+        m = copy.deepcopy(_find(cards, which))
+        assert validate_match(m) == []
+        change(m)
+        assert any(want in p for p in validate_match(m)), (want, validate_match(m))
+    at = lambda m: next(b for b in m.innings[1].batting if b.did_bat and b.balls > 8)      # noqa: E731
+    bad(lambda m: setattr(at(m), "balls", at(m).balls + 60), "balls, more than the")
+    bad(lambda m: [setattr(b, "balls", max(b.runs // 6 + 1, b.fours + b.sixes, b.balls - 12)) for b in m.innings[1].batting if b.did_bat], "faced only")
+    bad(lambda m: m.innings[1].bowling.clear(), "no bowler is named")
+    bad(lambda m: m.innings[1].batting.sort(key=lambda b: b.did_bat), "listed above one who did")
+    bad(lambda m: [setattr(b, "not_out", True) for b in m.innings[1].batting if b.did_bat], "are not out at the end")
+    bad(lambda m: setattr(max(m.innings[1].bowling, key=lambda w: w.balls - w.runs - w.wickets), "dots", 0), "balls weren't dots",
+        lambda m: any(w.dots is not None and w.balls > w.runs + i.byes + i.leg_byes + w.wickets for i in m.innings[1:2] for w in i.bowling))
+    bad(lambda m: setattr(m.innings[1], "team", "Atlantis"), "an innings is headed Atlantis")
+    caught = lambda m: next(b for i in m.innings for b in i.batting if b.how_out == "caught" and b.fielder != b.bowler)      # noqa: E731
+    bad(lambda m: [setattr(caught(m), "fielder_resolved", False), setattr(next(b for i in m.innings for b in i.batting if b.how_out == "caught" and not b.fielder_resolved), "fielder", "McDoneld")], "is nobody in")
+    bad(lambda m: setattr(caught(m), "bowler", ""), "names no bowler")
+
+    def boundaries_gone(m):
+        b = max((b for i in m.innings for b in i.batting if b.did_bat), key=lambda b: (b.runs - 3 * b.balls + b.fours * 3 + b.sixes * 3, b.fours))
+        b.fours, b.sixes, b.balls = 0, 0, b.runs // 6 + 1
+    bad(boundaries_gone, "runs without boundaries off")
+
+
+def _t20_text():
+    for f in FILES:
+        t = f.read_text(encoding="utf-8", errors="replace")
+        try:
+            m = parse_scorecard(t, f.name)
+        except Exception:      # noqa: BLE001
+            continue
+        if len(m.innings) == 2 and m.result_type == "win" and len(m.innings[0].batting) == 11 and validate_match(m) == [] and len(m.team1) > 5 and len(m.team2) > 5:
+            return t, m
+    raise AssertionError("no such card")
+
+
+def test_letters_nobody_can_see_change_nothing():
+    """A nought byte or a zero-width space inside "England" made a side of its own of it, with eleven new players."""
+    text, whole = _t20_text()
+    lines = text.split("\n")
+    hurt = "\n".join(x[:3] + c + x[3:] if x.strip() else x for x, c in zip(lines, ["\x00", "\u200b", "\u202e", "\ufeff", "\xad", "\x1f"] * len(lines)))
+    assert hurt != text
+    m = parse_scorecard(hurt, whole.source)
+    assert (m.match_id, m.team1, m.team2, m.innings, m.result, validate_match(m)) == (whole.match_id, whole.team1, whole.team2, whole.innings, whole.result, [])
+
+
+def test_a_side_spelt_two_ways_on_one_card_is_one_side():
+    """25 December: "Welsh aolves" over one innings was a side of its own; its eleven players then split every real Welsh Wolves player in two, on
+    every other card. The spelling most of the card has is the one used, everywhere on it, and the card says so."""
+    text, whole = _t20_text()
+    loser = whole.team2 if whole.winner == whole.team1 else whole.team1
+    for side in (whole.winner, loser):
+        wrong = side[:3] + "#" + side[4:]
+        for nth in range(text.count(side)):                 # (each place it's printed, one at a time)
+            at = -1
+            for _ in range(nth + 1):
+                at = text.index(side, at + 1)
+            m = parse_scorecard(text[:at] + wrong + text[at + len(side):], whole.source)
+            named = {m.team1, m.team2} | {i.team for i in m.innings} | {i.bowling_team for i in m.innings}
+            assert named in ({whole.team1, whole.team2}, {wrong, whole.team1, whole.team2} - {side}), (side, nth, named)
+            assert m.winner in named and any("printed" in x and wrong in x for x in m.corrections), (side, nth)
+            if wrong in named:                              # (only when it's one against one: the career's other cards settle it)
+                assert m.either and set(m.either) == {side, wrong}
+            assert not [p for p in validate_match(m) if "headed" in p or "neither side" in p]
+
+
+def test_a_missing_line_at_the_top_is_said():
+    text, whole = _t20_text()
+    lines = text.split("\n")
+    head = [i for i, x in enumerate(lines) if x.strip() and not x.startswith("*")]
+    gone = lambda k: parse_scorecard("\n".join(x for i, x in enumerate(lines) if i != head[k]), whole.source)      # noqa: E731
+    assert any("two sides is missing" in p for p in validate_match(gone(0)))
+    assert any("competition and the date is missing" in p for p in validate_match(gone(1)))
+    rule = next(i for i, x in enumerate(lines) if x.startswith("Extras")) - 1
+    assert lines[rule].startswith("---")
+    moved = lines[: rule - 1] + [lines[rule], lines[rule - 1]] + lines[rule + 1:]          # (a batter's line below the one that closes the batting)
+    assert any("below the line that closes the batting" in p for p in validate_match(parse_scorecard("\n".join(moved), whole.source)))
+    first = next(k for k, i in enumerate(head) if "nnings" in lines[i])
+    assert any("a line not understood" in p for p in validate_match(gone(first)))

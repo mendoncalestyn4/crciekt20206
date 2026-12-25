@@ -252,7 +252,7 @@ def career_print(career) -> str:
     from . import local     # the game's name files read (a renamed competition or team)
     # (every row of every table is in its match's own fingerprint: match_prints. 24 December: they were all written out as text and gone through a second time,
     # a second for each start, each new match and each helper)
-    h = hashlib.sha1(repr((career.fixes.to_json(), sorted(local._names_read.items()), _schema(career), set_print(career, career.matches.match_id))).encode())
+    h = hashlib.sha1(repr((career.fixes.choices(), sorted(local._names_read.items()), _schema(career), set_print(career, career.matches.match_id))).encode())
     fp = h.hexdigest()[:20]
     try:
         object.__setattr__(career, "_disk_print", (sig, fp))

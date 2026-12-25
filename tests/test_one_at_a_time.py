@@ -29,17 +29,15 @@ def same(a: pd.DataFrame, b: pd.DataFrame, name: str) -> None:
     pd.testing.assert_frame_equal(sa, sb, check_dtype=False, obj=name)
 
 
-@pytest.fixture(scope="module")
-def whole():
-    return Career.build("all", [(f.name, f.read_bytes()) for f in FILES])
-
-
 @pytest.mark.parametrize("order", ["as played", pytest.param("reversed", marks=pytest.mark.weekly)])
-def test_one_at_a_time_equals_all_at_once(whole, order):
+def test_one_at_a_time_equals_all_at_once(order):
     files = FILES if order == "as played" else FILES[::-1]
     c = Career.build("all", [])
     for f in files:
         c = c.add_files([(f.name, f.read_bytes())])
+    # (a name shared by two players stays with the one who had it when they were first told apart, whoever plays more later: Fixes.holders, 25 December)
+    whole = Career.build("all", [(f.name, f.read_bytes()) for f in FILES], c.fixes)
+    assert whole.fixes == c.fixes
     for name in TABLES:
         same(getattr(c, name), getattr(whole, name), name)
     for sec in sorted(set(whole.matches.section)):

@@ -105,3 +105,20 @@ def test_figures_put_right_by_the_fair_guess_are_not_reported_again_as_a_misread
     c = Career.build("guessed", [(ODI.name, t.encode())])
     assert len(c.guesses) == 1 and "1 run no bowler was charged with" in c.guesses.guess.iloc[0]
     assert c.problems.empty, c.problems.problem.tolist()
+
+
+def test_a_misprinted_economy_and_runs_hard_against_a_dismissal():
+    """25 December: the economy is worked out by the game from the bowler's own figures, so one that isn't theirs is a damaged line. And a dismissal that
+    fills its column ("st Rathnayake b Viyaskanth38   53   6   -") reads back as the card prints it (two of the owner's 5,366 cards were flagged for it)."""
+    t, m = _card(T20)
+    w = next(x for i in m.innings for x in i.bowling if x.balls == 24)
+    line = next(x for x in t.splitlines() if x.startswith(w.player) and x.split()[-1].count(".") == 1)
+    wrong = line[: line.rindex(".") + 1] + f"{(int(line[-2:].strip()) + 40) % 100:02d}"
+    assert any("economy of" in d for d in read_back(t.replace(line, wrong), parse_scorecard(t.replace(line, wrong), T20.name)))
+    b = next(x for i in m.innings for x in i.batting if x.did_bat and x.runs > 9 and x.dismissal.startswith("c "))
+    line = next(x for x in t.splitlines() if x.startswith(b.player) and b.dismissal in x)
+    head, tail = line.split(b.dismissal)
+    tight = head + b.dismissal + tail.lstrip()
+    x = t.replace(line, tight)
+    got = parse_scorecard(x, T20.name)
+    assert read_back(x, got) == [] and got.innings == m.innings

@@ -188,6 +188,8 @@ def everybody(look, got):
     t = look.t
     games, secs, teams = Counter(), defaultdict(set), defaultdict(set)
     for m in t.matches:
+        if m.no_ball():                          # (abandoned without a ball: by the official rule nobody played it)
+            continue
         for x in {(b.player, i.team) for i in m.inns for b in i.bat} | {(w.player, w.team) for i in m.inns for w in i.bowl}:
             teams[x[0]].add(x[1])
         for p in {b.player for i in m.inns for b in i.bat} | {w.player for i in m.inns for w in i.bowl}:
@@ -198,7 +200,7 @@ def everybody(look, got):
         p = r["player"]
         look.eq(f"{p}", (r["matches"], set(r["sections"]), set(r["teams"])), (games[p], secs[p], teams[p]))
     for s in got.get("squads") or []:
-        ms = [m for m in t.pick(section=s["section"], team=s["team"], season=s["season"])]
+        ms = [m for m in t.pick(section=s["section"], team=s["team"], season=s["season"]) if not m.no_ball()]
         last = list(t.pick(team=s["team"]))[-1]
         look.eq(f"{s['team']}: the latest", (s["section"], s["season"]), (last.section, last.season))
         bats, balls = defaultdict(list), defaultdict(list)
@@ -559,15 +561,15 @@ def handbook(look, got):
     x = r.get("series")
     if x:
         t2 = t.career.matches
-        if not hasattr(t, "_sid"):
-            t._sid = {i: (s, o if o == o else 0) for i, s, o in zip(t2.match_id, t2.series_id, t2.series_length) if s}
+        if not hasattr(t, "_sid_len"):
+            t._sid_len = {i: (s, o if o == o else 0) for i, s, o in zip(t2.match_id, t2.series_id, t2.series_length) if s}
         by = defaultdict(list)
         for m in ms:
-            if m.id in t._sid:
-                by[t._sid[m.id][0]].append(m)
+            if m.id in t._sid_len:
+                by[t._sid_len[m.id][0]].append(m)
         end = []
         for s, g in by.items():
-            of = int(max(t._sid[m.id][1] or 0 for m in g)) or len(g)
+            of = int(max(t._sid_len[m.id][1] or 0 for m in g)) or len(g)
             if of < 3 or len(g) < of:
                 continue
             to = [m.winner if m.how == "win" else m.tiebreak if m.how == "tie" else "" for m in g]

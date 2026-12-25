@@ -271,7 +271,7 @@ def test_no_balls_left_off_every_bowler_are_recorded_as_not_charged():
     They're recorded as no-balls not charged to any bowler, so the card adds up; every bowler stays as printed."""
     text = _card(("Extras: (nb1,w1)                          2\nTOTAL: (all out, 17.3 overs)              73",
                   "Extras: (nb2,w1)                          3\nTOTAL: (all out, 17.3 overs)              74"),
-                 ("K Rabada        4      14    16", "K Rabada        4      14    15"),
+                 ("K Rabada        4      14    16     4     4.00", "K Rabada        4      14    15     4     3.75"),
                  ("10-73", "10-74"), ("won by 132 runs", "won by 131 runs"))
     m = parse_scorecard(text, "x.txt")
     inn = m.innings[1]
@@ -282,7 +282,7 @@ def test_no_balls_left_off_every_bowler_are_recorded_as_not_charged():
     assert c.bowling.set_index("player").runs["K Rabada"] == 15
     # short by an amount that is neither the no-balls nor the wides: the card can't settle it, so (your answer of 26
     # November) the 3 runs are shared between the innings' bowlers by balls bowled, noted, and the card adds up
-    off = parse_scorecard(_card(("K Rabada        4      14    16", "K Rabada        4      14    13")), "x.txt")
+    off = parse_scorecard(_card(("K Rabada        4      14    16     4     4.00", "K Rabada        4      14    13     4     3.25")), "x.txt")
     assert off.innings[1].uncharged == 0 and validate_match(off) == []
     assert len(off.guesses) == 1 and "3 runs no bowler was charged with" in off.guesses[0]
 

@@ -188,7 +188,7 @@ def over(look, got):
         for who, n, runs, avg, best in p["rows"]:
             g = pairs[frozenset(who.split(" & "))]
             look.eq(f"openers {who}", (int(num(n)), int(num(runs))), (len(g), sum(a for a, _ in g)))
-            look.text(f"openers {who} average", str(avg), per(sum(a for a, _ in g), sum(not o_ for _, o_ in g)), 1)
+            look.text(f"openers {who} average", "–" if avg is None else str(avg), per(sum(a for a, _ in g), sum(not o_ for _, o_ in g)), 1)
             top = max(g)[0] if g else None
             look.eq(f"openers {who} best", int(num(best)), top)
     e = b.get("every_team")

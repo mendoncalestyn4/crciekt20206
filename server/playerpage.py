@@ -342,7 +342,7 @@ def rest_print(career) -> str:
 
     def make():
         import hashlib
-        return hashlib.sha1(repr((KEEP.learnt(career), career.fixes.to_json(), sorted(L._names_read.items()), KEEP._schema(career))).encode()).hexdigest()
+        return hashlib.sha1(repr((KEEP.learnt(career), career.fixes.choices(), sorted(L._names_read.items()), KEEP._schema(career))).encode()).hexdigest()
     return KEEP.on_career(career, ("rests_on",), make)
 
 

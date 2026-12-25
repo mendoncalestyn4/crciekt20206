@@ -366,3 +366,121 @@ def one_event(look, got):
 
 
 __all__ = ["by_day", "rated", "mine_in"]
+
+
+@check("Stories: early and late in a season, the first season and after", "pages", "/api/stories")
+def halves(look, got):
+    tab = got.get("tab")
+    if look.path != "/api/stories" or tab not in ("Early and late", "Settling in") or len(got.get("ticked") or []) != 1 or got.get("season") not in (None, "", "All seasons"):
+        return
+    t, sec = look.t, got["ticked"][0]
+    ms = sorted(t.pick(section=sec), key=lambda m: (m.date, m.id))
+    half = {}
+    by = defaultdict(list)
+    for m in ms:
+        if not m.knockout:
+            for s in m.teams:
+                by[m.season, s].append(m)
+    for (_, s), g in by.items():
+        for k, m in enumerate(g):
+            half[m.id, s] = k < len(g) - len(g) // 2
+    first: dict = {}                     # (a player's first season here: only of those who came in after the career's first one)
+    for m in ms:
+        for i in m.inns:
+            for b in i.bat:
+                first.setdefault(b.player, m.season)
+    one, a0, a1 = {}, defaultdict(lambda: [0, 0, 0]), defaultdict(lambda: [0, 0, 0])
+    w0, w1 = defaultdict(lambda: [0, 0, set()]), defaultdict(lambda: [0, 0, set()])
+    for m in ms:
+        for i in m.inns:
+            for b in i.bat:
+                if b.batted:
+                    k = half.get((m.id, i.team)) if tab == "Early and late" else first[b.player] == m.season
+                    if k is not None:
+                        v = (a0 if k else a1)[b.player]
+                        v[0], v[1], v[2] = v[0] + b.runs, v[1] + bool(b.out), v[2] + 1
+            for w in i.bowl:
+                if w.balls:
+                    k = half.get((m.id, w.team)) if tab == "Early and late" else first.get(w.player) == m.season
+                    if k is not None:
+                        v = (w0 if k else w1)[w.player]
+                        v[0], v[1] = v[0] + w.runs, v[1] + w.wkts
+                        v[2].add(m.id)
+    _ = one
+    for key, x, y in (("bat", a0, a1), ("bowl", w0, w1)):
+        tb = got.get(key)
+        if not tb or not tb.get("rows"):
+            continue
+        for r in tb["rows"]:
+            p, n, u, v = r[0], r[2], r[3], r[4]
+            k = x[p][2] if key == "bat" else len(x[p][2])
+            look.eq(f"{tab} {key} {p} times", int(num(n)) in (k, k + (y[p][2] if key == "bat" else len(y[p][2]))), True)
+            look.text(f"{tab} {key} {p} first", str(u), per(x[p][0], x[p][1]), 1)
+            look.text(f"{tab} {key} {p} after", str(v), per(y[p][0], y[p][1]), 1)
+
+
+@check("Review: the international year", "pages", "/api/review")
+def the_year(look, got):
+    y = (got.get("year") or {}).get("year") or {}
+    if look.path != "/api/review" or not y.get("formats") or not (g := re.search(r"\b(\d{4})\b", y.get("title", ""))):
+        return
+    secs = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
+    ms = [m for m in look.t.matches if m.section in secs.values() and m.date.year == int(g[1]) or m.section in secs.values() and m.season == g[1]]
+    by_year = [m for m in ms if m.season == g[1]]
+    for c in y["counts"]:
+        look.eq(f"year {c['label']}", c["value"], sum(m.section == c["label"] for m in by_year))
+
+    def sums(games):
+        runs, wk, n = Counter(), Counter(), defaultdict(set)
+        for m in games:
+            for i in m.inns:
+                for b in i.bat:
+                    n[b.player, i.team].add(m.id)
+                    if b.batted:
+                        runs[b.player, i.team] += b.runs
+                for w in i.bowl:
+                    wk[w.player, w.team] += w.wkts
+                    n[w.player, w.team].add(m.id)
+        return runs, wk, n
+    runs, wk, n = sums(by_year)
+    for r in (y.get("cricketer") or {}).get("rows") or []:
+        _, p, s, _, a, b, k, _ = r
+        look.eq(f"year {p}", (a in ("–", runs[p, s]), b in ("–", wk[p, s]), k), (True, True, len(n[p, s])))
+    for f in y["formats"]:
+        g = [m for m in by_year if m.section == secs[f["format"]]]
+        runs, wk, n = sums(g)
+        look.eq(f"year {f['format']} matches", f["matches"], len(g))
+        for _, p, s, _, a, b in (f.get("player") or {}).get("rows") or []:
+            look.eq(f"year {f['format']} {p}", (a in ("–", runs[p, s]), b in ("–", wk[p, s])), (True, True))
+        if q := re.match(r"Most runs: (.+?) ([\d,]+) · Most wickets: (.+?) ([\d,]+)$", f.get("most") or ""):
+            look.eq(f"year {f['format']} most", (int(num(q[2])), int(num(q[4]))), (max(runs.values()), max(wk.values())))
+        for r in (f.get("xi") or {}).get("rows") or []:
+            p, s, why = r[2], r[3], r[4]
+            if q := re.match(r"([\d,]+) runs? at ([\d.]+) in (\d+) inns", why):
+                ins = [b for m in g for i in m.inns if i.team == s for b in i.bat if b.player == p and b.batted]
+                look.eq(f"eleven of the year {f['format']} {p}", (int(num(q[1])), int(q[3])), (sum(b.runs for b in ins), len(ins)))
+                look.text(f"eleven of the year {f['format']} {p} average", q[2], per(sum(b.runs for b in ins), max(sum(bool(b.out) for b in ins), 1)), 1)
+
+
+@check("Milestones within reach", "pages", "/api/stories")
+def miles(look, got):
+    if look.path != "/api/stories" or got.get("tab") != "Milestones and records" or not (got.get("miles") or {}).get("rows"):
+        return
+    secs = set(got["ticked"])
+    runs, wk, tons, n = Counter(), Counter(), Counter(), defaultdict(set)
+    for m in (look.t.of or look.t).matches:
+        if m.section in secs and not m.no_ball():           # (abandoned without a ball: nobody played it)
+            for i in m.inns:
+                for b in i.bat:
+                    n[b.player].add(m.id)
+                    if b.batted:
+                        runs[b.player] += b.runs
+                        tons[b.player] += b.runs >= 100
+                for w in i.bowl:
+                    wk[w.player] += w.wkts
+    for p, _, what, now, needs in got["miles"]["rows"]:
+        to, unit = what.split(" ", 1)
+        have = {"runs": runs, "wickets": wk, "hundreds": tons}.get(unit)
+        have = have[p] if have is not None else len(n[p]) if unit.startswith("match") else None
+        if have is not None:
+            look.eq(f"{p} {what}", (int(num(now)), int(num(needs))), (have, int(num(to)) - have))

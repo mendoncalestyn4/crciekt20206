@@ -132,6 +132,9 @@ class Match:
     # what was put right in a scorecard that didn't add up, each proven by the card itself (see _correct)
     corrections: list[str] = field(default_factory=list)
     guesses: list[str] = field(default_factory=list)      # put right by the fair guess (fair_fix)
+    missing: list[str] = field(default_factory=list)      # lines every card has that this one hasn't (the two sides, the competition and the date)
+    result_line: str = ""          # the result as printed, when the side's name in it was put right (see _one_spelling)
+    either: tuple = ()             # (the spelling used, the other one) when the card alone can't say which is right: its other cards do (loader.settled)
     # the card as read, before the fair guess put it right: what the read-back compares with the printed card (the
     # guess itself is listed on its own; dropped once read back)
     before_guess: "Match | None" = field(default=None, repr=False, compare=False)
@@ -393,6 +396,12 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
     an innings (`quota`), a bowler past the limit of a fifth of them (4 overs in a T20, 10 in a one-day game, 20 balls in
     The Hundred).
 
+    And what every card of the game holds to (measured on the owner's 13,591 innings, 25 December, none of them ever otherwise): a side's
+    batters face no more balls than were bowled with the no-balls, and at most 13 fewer (over 20 is a mistake); what a batter made without
+    boundaries is at most 3 a ball; one or two are left not out (one when they're all out); whoever didn't bat is listed below everyone who
+    did; a maiden is six dot balls, and every other ball costs a run or more (the bowler's, a bye or a leg-bye); an innings of more than an over has bowlers. A changed
+    digit or a lost block used to be counted without a word.
+
     And who played: eleven names in every innings (those who didn't bat are named too), the same eleven when the side
     bats again, and every bowler one of the other side's eleven. A line lost while the card was copied or saved used to
     leave a player without the match, without a word."""
@@ -431,6 +440,12 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
             problems.append(f"{where}: fall of wickets goes down (a later wicket at a lower score)")
         if inn.fow and inn.fow[-1][1] > inn.total:
             problems.append(f"{where}: a wicket fell at a score above the innings total")
+        problems += _never_so(inn, where, batted)
+    sides = (match.team1, match.team2)
+    problems += match.missing
+    problems += [f"an innings is headed {x}, but the match is {match.team1} v {match.team2}" for x in dict.fromkeys(i.team for i in match.innings) if x not in sides]
+    if (won := WINNER_RE.match(match.result)) and match.innings and not match.winner and won["who"].strip() not in sides:
+        problems.append(f"the result \"{match.result[:80]}\" names neither side")
     problems += _result_problems(match)
     problems += _who_played(match)
     # shortened names (your pick of 14 November): the bowler a dismissal names ("b Khan") must be a bowler on that
@@ -442,6 +457,15 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
             if b.how_out in CREDITED and b.bowler and inn.bowling and b.bowler not in names and " or " not in b.bowler:
                 problems.append(f"{inn.team} innings {inn.team_innings}: the bowler in \"{b.dismissal}\" matches no "
                                 "bowler on the card")
+            if b.did_bat and b.how_out in CREDITED and not b.bowler:
+                problems.append(f"{inn.team} innings {inn.team_innings}: {poss(b.player)} dismissal \"{b.dismissal}\" names no bowler")
+    # whoever took a catch or a stumping is one of the other eleven, or a substitute ("c Sub b Khan"), on all of the owner's 59,500
+    elevens = {i.team: [b.player for b in i.batting] for i in match.innings if len(i.batting) == 11}
+    for inn in match.innings:
+        them = elevens.get(inn.bowling_team)
+        for b in inn.batting if them else ():
+            if b.fielder and not b.fielder_resolved and b.fielder.lower() != "sub" and not resolve_candidates(b.fielder, them):
+                problems.append(f"{inn.team} innings {inn.team_innings}: \"{b.fielder}\" in \"{b.dismissal}\" is nobody in {inn.bowling_team}'s eleven")
     # every card read back (your pick of 14 November): any line that doesn't read back as printed
     problems += [f"read back: {d}" for d in match.read_back]
     # an alarm for anything unfamiliar (your pick of 14 November): a line not understood, a dismissal not known
@@ -453,6 +477,37 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
                 problems.append(f"{inn.team} innings {inn.team_innings}: {poss(b.player)} dismissal "
                                 f"\"{b.dismissal}\" is not one the site knows")
     return problems
+
+
+def _never_so(inn: "Innings", where: str, batted: list) -> list[str]:
+    """What no card of the game shows (see validate_match, "what every card holds to")."""
+    out = []
+    if inn.balls:
+        faced, bowled = sum(b.balls for b in batted), inn.balls + inn.no_balls
+        if faced > bowled:
+            out.append(f"{where}: the batters faced {faced} balls, more than the {bowled} bowled")
+        elif bowled - faced > 20:
+            out.append(f"{where}: the batters faced only {faced} of the {bowled} balls bowled")
+        left = sum(b.not_out and b.how_out != "retired hurt" for b in batted)
+        if not 1 <= left <= (1 if inn.wickets >= 10 else 2):
+            out.append(f"{where}: {left} batters are not out at the end")
+        if not inn.bowling and inn.balls > 6:
+            out.append(f"{where}: no bowler is named, though {inn.balls} balls were bowled")
+    for b in batted:
+        rest, balls = b.runs - 4 * b.fours - 6 * b.sixes, b.balls - b.fours - b.sixes
+        if rest > 3 * balls >= 0:
+            out.append(f"{where}: {b.player} made {rest} runs without boundaries off {balls} ball{'s' if balls != 1 else ''} (more than 3 a ball)")
+    played = [b.did_bat for b in inn.batting]
+    if played != sorted(played, reverse=True):
+        out.append(f"{where}: a batter who didn't bat is listed above one who did")
+    for w in inn.bowling:
+        if w.dots is not None:
+            if w.maidens and w.dots < 6 * w.maidens:
+                out.append(f"{where}: {w.player} has {w.maidens} maiden{'s' if w.maidens != 1 else ''} but only {w.dots} dot balls")
+            # (a ball run for a bye isn't a dot, and costs the bowler nothing; nor, once in the owner's 21,392 bowling lines, was a ball that took a wicket)
+            if w.runs + inn.byes + inn.leg_byes + w.wickets < w.balls - w.dots:
+                out.append(f"{where}: {w.player} went for {w.runs} run{'s' if w.runs != 1 else ''}, though {w.balls - w.dots} balls weren't dots")
+    return out
 
 
 def _impossible(inn: "Innings", where: str, quota: int | None) -> list[str]:
@@ -674,8 +729,77 @@ def _total(line: str, inn: Innings) -> None:
 # --------------------------------------------------------------------------- #
 
 
+# letters nobody can see: control characters, a zero-width space, a soft hyphen, the marks that turn the writing round
+UNSEEN_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\xad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]")
+
+
+def plain_text(text: str) -> str:
+    """A card's text without what nobody can see in it: "Ben\x00gal" would otherwise be a side of its own beside "Bengal", with eleven new
+    players. The game never writes any; a copy through a mail, a chat or a failing disk may."""
+    if "\r" in text:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if "\t" in text:
+        text = text.expandtabs(8)
+    return UNSEEN_RE.sub("", text.replace("\xa0", " "))
+
+
+def alike(a: str, b: str) -> bool:
+    """The same name but for one letter (changed, lost or added), or for anything that isn't a letter."""
+    a, b = (re.sub(r"[^a-z]", "", x.lower()) for x in (a, b))
+    if a == b:
+        return bool(a)
+    if min(len(a), len(b)) < 3 or abs(len(a) - len(b)) > 1:
+        return False
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return a[i + 1:] == b[i + 1:] or a[i + 1:] == b[i:] or a[i:] == b[i + 1:]
+
+
+WINNER_RE = re.compile(r"^(?P<who>.+?)(?P<rest>\s+(?:won|win|beat)\b.*)$", re.I)
+
+
+def respell(match: Match, was: str, now: str) -> None:
+    """The side printed `was` called `now` everywhere on the card."""
+    match.team1, match.team2 = (now if t == was else t for t in (match.team1, match.team2))
+    for inn in match.innings + match.super_overs:
+        inn.team, inn.bowling_team = (now if t == was else t for t in (inn.team, inn.bowling_team))
+    match.winner = now if match.winner == was else match.winner
+    if (m := WINNER_RE.match(match.result)) and m["who"].strip() == was:
+        match.result_line = match.result_line or match.result
+        match.result = now + m["rest"]
+
+
+def _one_spelling(match: Match) -> None:
+    """A side is named at the top of the card, over each of its innings and, if it won, in the result. Where one of them is a letter out (a
+    damaged file), the side gets the spelling most of them have: "Welsh aolves" over an innings was a side of its own, with eleven players who then
+    split every real Welsh Wolves player in two on every other card. Level (one each): the top's, and `either` keeps the other, for the career's
+    other cards to settle (loader.settled)."""
+    if not match.team1 or not match.team2 or alike(match.team1, match.team2):
+        return
+    won = WINNER_RE.match(match.result)
+    for name, other in ((match.team1, match.team2), (match.team2, match.team1)):
+        said = [name] + [i.team for i in match.innings + match.super_overs] + ([won["who"].strip()] if won else [])
+        votes: dict[str, int] = {}
+        for x in said:
+            if x == name or (x != other and alike(x, name) and not alike(x, other)):
+                votes[x] = votes.get(x, 0) + 1
+        if len(votes) < 2:
+            continue
+        best = max(votes, key=lambda x: votes[x])         # (level: the first said, the top of the card)
+        for x in votes:
+            if x != best:
+                respell(match, x, best)
+                match.corrections.append(f"{best} is printed \"{x}\" in one place on this card and \"{best}\" in {'another' if votes[best] == 1 else f'{votes[best]} others'}: "
+                                         f"one side, counted as {best}")
+        level = [x for x in votes if x != best and votes[x] == votes[best]]
+        if level:
+            match.either = (best, level[0])
+        count: dict[str, int] = {}
+        for inn in match.innings:                          # (its 1st and 2nd innings counted again, now that they're one side's)
+            count[inn.team] = inn.team_innings = count.get(inn.team, 0) + 1
+
+
 def parse_scorecard(text: str, source: str = "") -> Match:
-    text = text.replace("﻿", "").replace("\r\n", "\n").replace("\r", "\n")
+    text = plain_text(text)
     norm = re.sub(r"\s+", " ", text).strip().lower()
     if not norm:
         raise ScorecardError("empty file")
@@ -687,7 +811,7 @@ def parse_scorecard(text: str, source: str = "") -> Match:
     section = "header"  # header | batting | bowling | fow | footer
     bat_cols: list[str] = []
     bowl_cols: list[str] = []
-    pos = 0
+    pos = rules = 0
 
     for raw in lines:
         line = raw.strip()
@@ -698,6 +822,7 @@ def parse_scorecard(text: str, source: str = "") -> Match:
             # rules are ignored.
             if line.startswith("*") and section in ("bowling", "fow"):
                 section = "footer"
+            rules += section == "batting"          # (one under the column names, one after the last batter)
             continue
 
         so = SUPER_OVER_RE.match(line)
@@ -705,7 +830,7 @@ def parse_scorecard(text: str, source: str = "") -> Match:
             cur = Innings(team=so.group("team").strip(), number=0, team_innings=0)
             match.super_overs.append(cur)
             bat_cols = _header_cols(so.group("rest"), BAT_COLS)
-            section, pos = "batting", 0
+            section, pos, rules = "batting", 0, 0
             continue
 
         im = INNINGS_RE.match(line)
@@ -717,7 +842,7 @@ def parse_scorecard(text: str, source: str = "") -> Match:
             cur.follow_on = "follow" in im.group("rest").lower()
             match.innings.append(cur)
             bat_cols = _header_cols(im.group("rest"), BAT_COLS)
-            section, pos = "batting", 0
+            section, pos, rules = "batting", 0, 0
             continue
 
         if section == "header":
@@ -746,6 +871,8 @@ def parse_scorecard(text: str, source: str = "") -> Match:
             pos += 1
             if (e := _batting_row(line, bat_cols, pos)) is not None:
                 cur.batting.append(e)
+                if rules > 1:
+                    match.unread.append(f"{line} (below the line that closes the batting)")
             else:
                 pos -= 1
                 match.unread.append(line)
@@ -777,9 +904,14 @@ def parse_scorecard(text: str, source: str = "") -> Match:
                 match.title, match.date = title.strip(), parse_date(when)
             else:
                 match.title, match.date = h, parse_date(h)
+        else:              # (more than the two lines a card opens with: most likely an innings whose heading was lost, all its batters with it)
+            match.unread.append(h)
     if not match.team1:
+        match.missing.append("the line naming the two sides is missing: they're taken from the innings, and nothing says who was at home")
         seen = list(dict.fromkeys(i.team for i in match.innings))
         match.team1, match.team2 = seen[0], (seen[1] if len(seen) > 1 else "")
+    if not match.title or match.date is None:
+        match.missing.append("the line with the competition and the date is missing or can't be read")
     if match.date is None:
         match.date = parse_date(source)
     if sm := SERIES_RE.match(match.title):
@@ -787,6 +919,7 @@ def parse_scorecard(text: str, source: str = "") -> Match:
     elif sm := INTL_NO_RE.match(match.title):
         match.series_match_no = 1 if sm.group("only") else int(sm.group("no"))
 
+    _one_spelling(match)
     teams = [match.team1, match.team2]
     for inn in match.innings + match.super_overs:
         inn.bowling_team = next((t for t in teams if t and t != inn.team), "")

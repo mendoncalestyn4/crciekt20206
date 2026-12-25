@@ -715,7 +715,7 @@ def trouble(career, ids, section, mine: list[str]) -> dict:
         # (several formats: what to expect in each differs, so it's said against the usual there: 100% = usual)
         due = (lambda p: f"{p['index']:.0f}%") if several else (lambda p: fmt(p.expect, 1))
         t = table(["Player", "Team", "To expect", "In trouble", "Otherwise", "Inns", "Best", "Of their usual"],
-                  [[p.player, p.team, due(p), fmt(p.average, 1), fmt(p.otherwise, 1), int(p.inns), p.best, "–" if p.share != p.share else f"{p.share:.0f}%"] for _, p in x.iterrows()],
+                  [[p.player, p.team, due(p), fmt(p.average, 1), fmt(p.otherwise, 1), int(p.inns), p.best, "–" if p.share != p.share else f"{plain(p.share, 0)}%"] for _, p in x.iterrows()],
                   num=[2, 3, 4, 5, 6, 7], hi=[p in mine_s for p in x.team])
         on = set().union(*(SP.playing(career, s) for s in secs))
         t["dim"] = [p not in on for p in x.player]

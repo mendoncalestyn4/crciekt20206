@@ -465,10 +465,12 @@ def selection(look, got):
             nxt = xis[k + 1] if k + 1 < len(xis) else None
             for p, v in each.items():
                 for b in v:
+                    if b.runs < poor and not b.out:                  # (a small score unbeaten is no failure, and ends no poor run either)
+                        continue
                     scores[p].append(b.runs)
                     low[p] = low[p] + 1 if b.runs < poor else 0
                     if low[p] == 5 and nxt and p in nxt[1]:
-                        kept.append((m.date, p, f"5 innings under {poor} ({', '.join(map(str, scores[p][-5:]))})", m.id, nxt[0].id))
+                        kept.append((m.date, p, f"out for under {poor} 5 times in a row ({', '.join(map(str, scores[p][-5:]))})", m.id, nxt[0].id))
             for p, v in w.items():
                 dry[p] = 0 if v else dry[p] + 1
                 if dry[p] == 5 and nxt and p in nxt[1]:
@@ -615,7 +617,21 @@ def jobs_done(ms) -> tuple[dict, Counter]:
 def xray(look, got):
     if look.path != "/api/xray" or not got.get("rows"):
         return
-    t, team = look.t, look.q["team"]
+    xray_of(look, got, look.q["team"])
+
+
+@check("The x-ray where it stands on other pages", "pages teams", "")
+def xray_elsewhere(look, got):
+    b = (got.get("block") or {}).get("xray") if look.path == "/api/myteam" else ((got.get("page") or {}).get("body") or {}).get("xray") if look.path == "/api/team" else None
+    team = got.get("team") if look.path == "/api/myteam" else (got.get("page") or {}).get("team")
+    for x in b if isinstance(b, list) else [b] if b else []:
+        if x.get("rows") and x.get("section") and x.get("shown") and team:
+            xray_of(look, x, team)
+
+
+def xray_of(look, got, team: str) -> None:
+    """The jobs of a side in the seasons shown (`got`: rows, section, shown), whichever page has them."""
+    t = look.t.of or look.t
     secs = [s for s in got["section"].split("|")]
     from charts import april
     of = april(t, frozenset(secs)) if len(secs) > 1 else None

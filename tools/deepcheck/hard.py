@@ -387,6 +387,45 @@ def damage(text: str, r: random.Random) -> tuple[str, str]:
     return what, "\n".join(lines)
 
 
+def plain(figures: tuple) -> tuple:
+    """A card's figures with the names as printed (without the team added to a name two players share)."""
+    return tuple(tuple(sorted(tuple(re.sub(r" \([^)]*\)$", "", str(v)) for v in row) for row in t)) for t in figures)
+
+
+def told_apart(c, hurt: dict) -> bool:
+    """A name shared by two players, one of them only on a damaged card (a letter of it changed made it another player's name): told apart, as asked."""
+    odd = set(c.matches[c.matches.source.isin(hurt)].match_id)
+    b = c.batting[~c.batting.match_id.isin(odd)]
+    return any(r.team not in set(b[b.player.isin([r.player, r.new_name])].team) or r.keep not in set(b[b.player.isin([r.player, r.new_name])].team) for r in c.auto_splits.itertuples())
+
+
+def nobody_can_know(whole, c, a: str, b: str) -> str:
+    """Why a damaged card can be counted without a word, or "": the one figure changed is tied to nothing else on the card and still possible, or the one
+    name changed is listed on Data check among the names that may be one player."""
+    from ccstats import checks
+    kinds = set()
+    for t in ("innings", "batting", "bowling"):
+        x, y = (getattr(k, t) for k in (whole, c))
+        x, y = (d[d.match_id == m].drop(columns="match_id").astype(object).where(lambda d: d.notna(), None).sort_values([q for q in ("innings_no", "player") if q in d]).reset_index(drop=True) for d, m in ((x, a), (y, b)))
+        if len(x) != len(y):
+            return ""
+        for col in x.columns:
+            if list(x[col]) != list(y[col]):
+                kinds.add((t, col))
+    names = kinds & {("batting", "player"), ("bowling", "player")}
+    if names:
+        new = [set(d[d.match_id == m].player) for d, m in ((whole.batting, a), (c.batting, b))]
+        may = checks.merge_suggestions(c)
+        listed = set(map(frozenset, zip(may.other, may.keep))) if len(may) else set()
+        gone, came = ({re.sub(r" \([^)]*\)$", "", p) for p in s} for s in (new[0] - new[1], new[1] - new[0]))
+        if gone == came or any(frozenset((p, q)) in listed for p in gone for q in came):
+            kinds -= names | {("batting", "bowler"), ("batting", "fielder"), ("batting", "dismissal")}
+        else:
+            return ""
+    loose = {("batting", "balls"), ("batting", "fours"), ("batting", "sixes"), ("batting", "position"), ("bowling", "dots"), ("bowling", "maidens")}
+    return ", ".join(sorted(col for _, col in kinds)) or "a name" if kinds <= loose else ""
+
+
 def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
     """Whole cards must all be there and just as they are without the broken ones; a damaged one is left out and listed, or counted as the whole one was, or counted and said to not add up."""
     import makecareer as MC
@@ -407,7 +446,7 @@ def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
         files += [(f"junk{k}.txt", r.choice(["", "\x00" * 500, "hello", "Scorecard\n", "%PDF-1.4", texts[names[0]][:200]])) for k in range(3)]
         count["damaged cards"] += len(hurt)
         try:
-            c = Career.build("Hurt", [(x, t.encode()) for x, t in files], times={x: 1e9 + i for i, (x, _) in enumerate(files)})
+            c = Career.build("Hurt", [(x, t.encode()) for x, t in files], whole.fixes, times={x: 1e9 + i for i, (x, _) in enumerate(files)})
         except Exception as e:      # noqa: BLE001
             note("the career didn't open", f"{type(e).__name__}: {str(e)[:200]}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])[:500])
             for x, (what, t) in hurt.items():             # (which one did it)
@@ -426,9 +465,15 @@ def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
                 if x not in now and of[x] not in left:
                     twin = [h for h in hurt if now.get(h) == of[x] or h in now and set(hurt[h][1].split("\n")[:3]) == set(texts[x].split("\n")[:3])]
                     note("a whole card left out", f"because of {[hurt[h][0] for h in twin]}", f"seed {seed} round {round_} {x}")
-                elif x in now and figures(c, now[x]) != was[x]:
+                elif x in now and plain(figures(c, now[x])) != plain(was[x]):
                     note("a whole card changed", "by a damaged one beside it", f"seed {seed} round {round_} {x}")
+                elif x in now and figures(c, now[x]) != was[x] and not told_apart(c, hurt):
+                    note("a name on a whole card changed", f"{sorted(set(c.auto_splits.new_name) ^ set(whole.auto_splits.new_name))}", f"seed {seed} round {round_} {x}")
             elif x in now and now[x] not in said and figures(c, now[x]) != was[x]:
+                why = nobody_can_know(whole, c, of[x], now[x])
+                if why:
+                    count[f"nobody can know: {why}"] += 1
+                    continue
                 import difflib
                 lines = [q for q in difflib.unified_diff(texts[x].split("\n"), hurt[x][1].split("\n"), lineterm="", n=0) if q[:1] in "+-" and q[:3] not in ("+++", "---")]
                 rows = [str(set(p) ^ set(q))[:260] for p, q in zip(was[x], figures(c, now[x])) if p != q]
