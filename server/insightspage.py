@@ -895,7 +895,7 @@ def _months(career, team, season, formats, mine) -> dict:
     best = max(months, key=lambda x: (margin(x), len(x["matches"])))
     worst = min(months, key=lambda x: (margin(x), -len(x["matches"])))
     clean = [name(x) for x in months if not any(r["outcome"] == "L" for r in x["matches"])]
-    tell = [f"{name(best)}: {best['said']}"]
+    tell = [f"{name(best)}: {best['said']}" if margin(best) > 0 or len(months) == 1 else "none with more wins than defeats yet"]
     if margin(worst) < margin(best):
         tell.append(f"the worst, {name(worst)}: {worst['said']}")
     return dict(teams=teams, team=team, seasons=[label[k] for k in years], season=label[y], formats=every, ticked=ticked, months=months,

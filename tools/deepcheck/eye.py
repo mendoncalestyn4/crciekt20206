@@ -1,9 +1,10 @@
 """One visit of every page in the browser, for all the checks that look at pages (37, 42, 45, 52, 53, 74): each page of pages.py in a window of some shape (Windows' own 100% to 175%, a tall one, a
 short one, a big one), at one of the site's four sizes, in the colours of one country or another (dark pages and light), then a few of its own picks clicked at random; after each: the rules of tests/fit_rules.js, align_rules.js and
 layout_rules.js, the menu from top to bottom, the page's end within reach, what the browser complained of, every sentence read (words.py), and every number on the screen looked for in what the
-server sent.
+server sent. `--browser` (check 50): the same in Edge (on Windows, where it is) or Firefox. `--letters`: each letter rounded to whole pixels, as some computers' browsers draw them (on Linux).
 
     python tools/deepcheck/eye.py OUT (--made=A-B [--few=N] [--work=DIR] | --home=HOME) [--part=K/N] [--procs=3] [--pages=N] [--picks=4] [--only=text] [--seed=1] [--shots]
+                                      [--browser=chromium|firefox|msedge] [--letters]
 
 OUT/eye*.jsonl: a line for each thing found (what, the page, the window, what had been clicked). Kinds once each: `python tools/deepcheck/eye.py read OUT...`."""
 
@@ -21,7 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
 # (window width, height, how many screen dots to one of the page's): 1920x1080 at Windows' 100, 125, 150 and 175%, a small laptop, a big screen, a tall window, a short one
-WINDOWS = [(1920, 950, 1), (1536, 730, 1.25), (1280, 600, 1.5), (1097, 520, 1.75), (1366, 640, 1), (2560, 1300, 1), (1080, 1750, 1), (1600, 480, 1), (1440, 800, 1)]
+WINDOWS = [(1920, 950, 1), (1536, 730, 1.25), (1280, 600, 1.5), (1097, 520, 1.75), (1366, 640, 1), (2560, 1300, 1), (1080, 1750, 1), (1600, 480, 1), (1440, 800, 1),
+           (2400, 1187, 0.8), (2133, 1055, 0.9), (1745, 863, 1.1), (1280, 633, 1.5)]          # (and the browser's own zoom, Ctrl and + or -, at 80, 90, 110 and 150%: check 49)
 SHAPE = """() => { if (document.querySelector('.dropmenu')) return []; const out = [], H = innerHeight, W = innerWidth, d = document.scrollingElement;
   const r = document.querySelector('.rail'), i = document.querySelector('.rail-in'), l = document.querySelector('.rail-list'), f = document.querySelector('.rail-foot');
   if (r) { scrollTo(0, 0); const a = (i || r).getBoundingClientRect(); if (a.top > 1 || a.bottom < H - 1.5) out.push(`menu: from ${Math.round(a.top)} to ${Math.round(a.bottom)} of ${H}`);
@@ -240,12 +242,32 @@ class Visit:
             self.look()
 
 
+def letters(work: Path) -> dict:
+    """What a browser on Linux has to be started with to round its letters to whole pixels (up to 5% wider than it measures them)."""
+    conf = work / "letters.conf"
+    conf.write_text('<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include>'
+                    + "".join(f'<match target="{t}"><edit name="hinting" mode="assign"><bool>true</bool></edit><edit name="hintstyle" mode="assign"><const>hintmedium</const></edit></match>' for t in ("pattern", "font"))
+                    + "</fontconfig>", encoding="utf-8")
+    return dict(env={**os.environ, "FONTCONFIG_FILE": str(conf)})
+
+
+def begin(p, a: dict, home):
+    """The browser asked for."""
+    from serverkit import chrome
+    which = a.get("browser", "chromium")
+    more = letters(Path(home)) if "letters" in a else {}
+    if which == "firefox":
+        return p.firefox.launch(**more)
+    if which == "msedge":
+        return p.chromium.launch(channel="msedge", **more)
+    return p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}), **more)
+
+
 def visit(home, a: dict, note, log=print) -> Counter:
     from playwright.sync_api import sync_playwright
 
     import clicks
     import pages as PG
-    from serverkit import chrome
     rnd = random.Random(int(a.get("seed", 1)))
     app, live = clicks.site_of(home)
     total: Counter = Counter()
@@ -261,7 +283,7 @@ def visit(home, a: dict, note, log=print) -> Counter:
         per = 12                                                     # (pages to one window, size and colour)
         t0 = time.time()
         with sync_playwright() as p:
-            b = p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))
+            b = begin(p, a, home)
             for i in range(0, len(urls), per):
                 win, size, colours = rnd.choice(WINDOWS), rnd.choice((100, 90, 80, 70)), rnd.choice(["", *COLOURS])
                 live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")

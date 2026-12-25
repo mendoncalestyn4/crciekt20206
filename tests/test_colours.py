@@ -22,3 +22,18 @@ def test_the_colours_come_from_your_first_national_side():
     assert C.nation_of(["Kent", "India", "England"]) == "India"
     assert C.nation_of(["Kent", "Mumbai Indians"]) is None
     assert C.nation_of([]) is None
+
+
+def test_a_colour_blind_eye_tells_every_two_colours_of_a_chart_apart():
+    """25 December (deep check 46): to an eye without red or green cones the charts' violet was their blue, and on a light page the teal was the green. Every two colours that stand side by side
+    in a chart, in all 32 looks, as the three kinds of colour blindness see them."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools" / "deepcheck"))
+    import colourblind as CB
+    assert len(CB.looks()) == 32
+    assert CB.nearest(8) == []
+    # (and the measure itself: a red and a green of the same lightness, two shades of one blue)
+    assert CB.apart(CB.lab(CB.linear("#d62728")), CB.lab(CB.linear("#2ca02c"))) > 60
+    assert min(CB.apart(CB.lab(CB.seen("#c58bff", e)), CB.lab(CB.seen("#7aa2ff", e))) for e in CB.EYES) < 3
+    assert abs(CB.apart((50.0, 2.6772, -79.7751), (50.0, 0.0, -82.7485)) - 2.0425) < 1e-3 and abs(CB.apart((60.2574, -34.0099, 36.2677), (60.4626, -34.1751, 39.4387)) - 1.2644) < 1e-3

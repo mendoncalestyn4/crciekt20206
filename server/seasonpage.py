@@ -171,8 +171,9 @@ def _calendar(career, team, q, sched, only=None) -> dict:
                 mo["played"] += len(played) if team != ALL else len(extra)
         if team != ALL:   # the best month lit up: the most wins over defeats (more games first among equals)
             busy = [i for i, mo in enumerate(out["grid"]) if mo["played"]]
-            if len(busy) > 1:            # (one month played isn't the best of anything)
-                best = max(busy, key=lambda i: (out["grid"][i]["won"] - out["grid"][i]["lost"], out["grid"][i]["played"], -i))
+            good = [i for i in busy if out["grid"][i]["won"] > out["grid"][i]["lost"]]        # ("Best month: October, 0 won and 0 lost": a month they didn't win isn't one, 25 December)
+            if len(busy) > 1 and good:            # (one month played isn't the best of anything)
+                best = max(good, key=lambda i: (out["grid"][i]["won"] - out["grid"][i]["lost"], out["grid"][i]["played"], -i))
                 out["grid"][best]["best"] = True
     span = games[games.match_id.map(year_of) == y] if out["view"] == "season" else \
         games[(games.date.dt.year == int(out["month"][:4])) & (games.date.dt.month == int(out["month"][5:]))]
@@ -201,7 +202,8 @@ def _calendar(career, team, q, sched, only=None) -> dict:
         one = next((mo for mo in out.get("grid", []) if mo["played"]), None)         # (a season with games in one month only: that month, best of nothing)
         out.update(is_=f"Every {team} match in {when} on its day" + (", month by month." if out["view"] == "season" else "."),
                    best_label="Best month" if out["view"] == "season" else "Record",
-                   best=(f"{best['name']} {best['year']}, {best['won']} won and {best['lost']} lost" if best else f"all of it in {one['name']} {one['year']}, {one['won']} won and {one['lost']} lost" if one else "No results yet.")
+                   best=(f"{best['name']} {best['year']}, {best['won']} won and {best['lost']} lost" if best else "none with more wins than defeats yet" if sum(bool(mo["played"]) for mo in out["grid"]) > 1
+                         else f"all of it in {one['name']} {one['year']}, {one['won']} won and {one['lost']} lost" if one else "No results yet.")
                    if out["view"] == "season" else f"played {len(span)}, won {w}, lost {lost}")
         out["for_"] = "When the season's cricket falls: the busy months and the quiet ones, and which went well."
     else:

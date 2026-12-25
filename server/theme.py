@@ -21,8 +21,11 @@ MOCK = {"tile": "#162f68", "tile2": "#1b3878", "edge": "#24427f", "deep": "#0a1b
         "ink": "#f3f6fc", "dim": "#9fb0d6", "soft": "#c9d5f2", "blue": "#7aa2ff"}
 WORDS = ("ink", "dim", "soft", "blue")   # words keep their lightness (they must read), only their hue moves
 # the colours that mean something in charts (never team colours): won, lost, the gold numbers, the second colour
-FIXED = {"win": "#45c08a", "loss": "#ee6a6a", "orange": "#ee7660", "led": "#ffc65a", "led_ink": "#1b1300",
-         "warm": "#ff8a3d", "cream": "#f1efe6", "grey": "#8a97b5", "violet": "#c58bff", "teal": "#5ee0d0"}
+# (each told from the others by an eye without red, green or blue cones too: tools/deepcheck/colourblind.py. The violet was the blue to most colour-blind eyes, on a light page the teal
+# the green, and won and lost were closer than they should be, until 25 December)
+FIXED = {"win": "#47c09b", "loss": "#f4636a", "orange": "#ee7660", "led": "#ffc65a", "led_ink": "#1b1300",
+         "warm": "#ff8a3d", "cream": "#f1efe6", "grey": "#8a97b5", "violet": "#e2c8f5", "teal": "#b8f7ec"}
+ON_LIGHT = {"win": "#2e9a80", "loss": "#e2605a", "violet": "#6c1d90", "teal": "#0b5a70"}          # (on a light page: deep ones, no shade of the blue or the green)
 
 
 def _hsl(h: str) -> tuple[float, float, float]:
@@ -96,13 +99,13 @@ def tokens(nation: str | None) -> dict:
         # red must never be the same colour, as they were for a side in red, nor called blue when drawn green)
         t["led"] = _readable(FIXED["led"], tile, 4.5)        # the gold numbers, deep enough to read on a light tile
         t["led_ink"] = "#ffffff" if contrast("#ffffff", t["led"]) >= 4.5 else "#1b1300"
-        t["win"] = _readable(FIXED["win"], tile, 3.0)       # marks (lamps, bars) need 3:1 against the tile
-        t["loss"] = _readable(FIXED["loss"], tile, 3.0)
+        t["win"] = _readable(ON_LIGHT["win"], tile, 3.0)       # marks (lamps, bars) need 3:1 against the tile
+        t["loss"] = _readable(ON_LIGHT["loss"], tile, 3.0)
         t["orange"] = _readable(FIXED["orange"], tile, 3.0)
         # the other chart colours (pie slices, the season's extra lines, drawn games, everyone else): deep enough to
         # see on a light tile; the pale cream of the dark look would vanish there, so its slice is violet instead
         for k in ("warm", "grey", "violet", "teal"):
-            t[k] = _readable(FIXED[k], tile, 3.0)
+            t[k] = _readable(ON_LIGHT.get(k, FIXED[k]), tile, 3.0)
         t["cream"] = t["violet"]
     # the panels that look like a TV graphic or the ground's scoreboard (22 December: 9C, 10E): always dark, in the side's
     # own main colour, deep enough for white and gold words on any part of them

@@ -254,5 +254,7 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 248 | 20 | "Z ThXkur" and Z Thakur of the same side, whose name is another side's player too: neither joined by itself nor listed on Data check (it looked sure only after the names were told apart) | listed for your click; test |
 | 249 | 67 | The number check let a wrong winner of a tie by, and extras in a game abandoned without a ball | it looks at both; test, and `wrongly.py` with 0 slipped of 2,086 |
 | 250 | 74 | Where the computer asks for no movement, the charts moved all the same | they stand still |
+| 251 | 46 | To an eye without red or green cones the charts' violet was their blue (pies, the season's lines, the rivals of a race), on a light page the teal was the green, and won and lost were nearer each other than they should be | every two colours of a chart are told apart by every eye, in all 32 looks (`colourblind.py`, now a test) |
+| 252 | 77 | "Best month: October 2028, 0 won and 0 lost" on the season's calendar, on My team and in Insights | a month has to have more wins than defeats to be the best one; test |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

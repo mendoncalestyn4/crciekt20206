@@ -563,7 +563,8 @@ def calendar(career, team: str, only=None) -> dict:
         names = list(dict.fromkeys(f"v {r['opp']}" if r["series"] else r["event"] for r in x))
         months.append(dict(year=yy, month=mm, **_record(x), names=names, extra=extra))
     busy = [i for i, mo in enumerate(months) if mo["played"]]
-    best = max(busy, key=lambda i: (months[i]["won"] - months[i]["lost"] + months[i]["played"] / 100, -i)) if busy else None
+    good = [i for i in busy if months[i]["won"] > months[i]["lost"]]          # (a month they didn't win isn't their best one)
+    best = max(good, key=lambda i: (months[i]["won"] - months[i]["lost"] + months[i]["played"] / 100, -i)) if good else None
     fm = career.matches.set_index("match_id").format
     count: dict[str, int] = {}
     kind: dict[str, str] = {}
@@ -579,7 +580,7 @@ def calendar(career, team: str, only=None) -> dict:
     return dict(year=y, start=start, end=end, results=rs, months=months, best=best, formats=formats, streaks=runs,
                 lines=lines(f"Every match of {poss(team)} season, April to March, month by month.",
                             f"{pd.Timestamp(month['year'], month['month'], 1):%B}: won {month['won']}, lost {month['lost']}"
-                            if month else "", "Shows when the season went well and when it didn't.", "Best month"),
+                            if month else "none with more wins than defeats yet", "Shows when the season went well and when it didn't.", "Best month"),
                 record_lines=lines(f"{poss(team)} results this season in {'every format' if only is None else listed(only)}, April to March.",
                                    f"won {rec['won']} of {rec['played']}" + (f" ({pc:.0f}%{' of those won, lost or drawn' if rec['other'] else ''})"
                                                                              if (pc := win_pct(rec["won"], rec["lost"], rec["drawn"])) == pc else ""),

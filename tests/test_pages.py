@@ -1251,10 +1251,12 @@ def test_season_calendar_keeps_each_tournament_whole_and_lights_the_best_month(e
             assert sum(mo["lost"] for mo in cal["grid"]) == int(((g.winner != team) & (g.winner != "")).sum())
             busy = [mo for mo in cal["grid"] if mo["played"]]
             best = [mo for mo in cal["grid"] if mo.get("best")]
-            assert len(best) == (1 if len(busy) > 1 else 0)            # (one month played isn't the best of anything)
+            good = [mo for mo in busy if mo["won"] > mo["lost"]]
+            assert len(best) == (1 if len(busy) > 1 and good else 0)            # (one month played isn't the best of anything, nor is one they didn't win)
+            assert (cal["best"] == "none with more wins than defeats yet") == (len(busy) > 1 and not good)
             assert ("No results yet" in cal["best"]) == (not busy)       # (nor is it "No results yet": 25 December)
             if best:
-                top = max((mo["won"] - mo["lost"], mo["played"]) for mo in busy)
+                top = max((mo["won"] - mo["lost"], mo["played"]) for mo in good)
                 assert (best[0]["won"] - best[0]["lost"], best[0]["played"]) == top
             done += 1
     assert done >= 12
