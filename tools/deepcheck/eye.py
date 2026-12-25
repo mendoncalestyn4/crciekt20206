@@ -1,0 +1,273 @@
+"""One visit of every page in the browser, for all the checks that look at pages (37, 42, 45, 52, 53, 74): each page of pages.py in a window of some shape (Windows' own 100% to 175%, a tall one, a
+short one, a big one), at one of the site's four sizes, light or dark, then a few of its own picks clicked at random; after each: the rules of tests/fit_rules.js, align_rules.js and
+layout_rules.js, the menu from top to bottom, the page's end within reach, what the browser complained of, every sentence read (words.py), and every number on the screen looked for in what the
+server sent.
+
+    python tools/deepcheck/eye.py OUT (--made=A-B [--few=N] [--work=DIR] | --home=HOME) [--part=K/N] [--procs=3] [--pages=N] [--picks=4] [--only=text] [--seed=1] [--shots]
+
+OUT/eye*.jsonl: a line for each thing found (what, the page, the window, what had been clicked). Kinds once each: `python tools/deepcheck/eye.py read OUT...`."""
+
+from __future__ import annotations
+
+import json
+import os
+import random
+import re
+import sys
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
+# (window width, height, how many screen dots to one of the page's): 1920x1080 at Windows' 100, 125, 150 and 175%, a small laptop, a big screen, a tall window, a short one
+WINDOWS = [(1920, 950, 1), (1536, 730, 1.25), (1280, 600, 1.5), (1097, 520, 1.75), (1366, 640, 1), (2560, 1300, 1), (1080, 1750, 1), (1600, 480, 1), (1440, 800, 1)]
+SHAPE = """() => { const out = [], H = innerHeight, W = innerWidth, d = document.scrollingElement;
+  const r = document.querySelector('.rail'), i = document.querySelector('.rail-in'), l = document.querySelector('.rail-list'), f = document.querySelector('.rail-foot');
+  if (r) { scrollTo(0, 0); const a = (i || r).getBoundingClientRect(); if (a.top > 1 || a.bottom < H - 1.5) out.push(`menu: from ${Math.round(a.top)} to ${Math.round(a.bottom)} of ${H}`);
+    if (l) { const last = l.lastElementChild; l.scrollTop = 1e6; const b = last && last.getBoundingClientRect(), g = l.getBoundingClientRect(); if (b && (b.bottom > g.bottom + 2 || g.bottom > H + 1.5)) out.push('menu: its last item is out of reach'); l.scrollTop = 0; }
+    if (f && f.getBoundingClientRect().bottom > H + 1.5) out.push('menu: its foot is out of the window');
+    scrollTo(0, 1e6); const c = (i || r).getBoundingClientRect(); if (c.top > 1 || c.bottom < H - 1.5) out.push(`menu at the page's end: from ${Math.round(c.top)} to ${Math.round(c.bottom)} of ${H}`); }
+  if (d.scrollWidth > W + 1.5) out.push(`wide: the page is ${d.scrollWidth} across in a window of ${W}`);
+  let low = 0, who = ''; for (const t of document.querySelectorAll('.t, .hero, table')) { const b = t.getBoundingClientRect(); if (b.width && b.bottom + scrollY > low) { low = b.bottom + scrollY; who = t.className; } }
+  if (low > d.scrollHeight + 1.5) out.push(`end: ${who} ends ${Math.round(low - d.scrollHeight)} under the page's end`);
+  scrollTo(0, 0); return out; }"""
+SAID = """() => { const out = []; const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const root = document.querySelector('main') || document.querySelector('.page') || document.body;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const by = new Map();
+  while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e || !w.currentNode.data.trim() || e.closest('script, style, .rail, option')) continue;
+    let b = e; while (b.parentElement && b !== root && getComputedStyle(b).display.startsWith('inline')) b = b.parentElement;
+    if (!seen(e)) continue; by.set(b, (by.get(b) || '') + w.currentNode.data); }
+  for (const [b, s] of by) { const t = b.closest('.t'); out.push([((t && t.querySelector('.tl')) || {}).textContent || '', b.tagName + '.' + (b.getAttribute('class') || '').split(' ')[0], s.replace(/\\s+/g, ' ').trim()]); }
+  return out; }"""
+PICKS = """() => { const root = document.querySelector('main') || document.body; const out = []; let k = 0;
+  for (const e of root.querySelectorAll('button, [role=tab], [role=button], select, input[type=checkbox], input[type=range], label.chip, summary')) { const r = e.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4 || e.disabled || e.closest('.rail, .savepic, dialog') || e.matches('.savepic, .csv')) continue;
+    e.setAttribute('data-eye', String(k)); out.push([k++, e.tagName, (e.innerText || e.getAttribute('aria-label') || e.title || e.name || '').replace(/\\s+/g, ' ').trim().slice(0, 50), e.tagName === 'SELECT' ? e.options.length : 0]); }
+  return out; }"""
+NEVER = re.compile(r"\b(quit|close the program|update now|check for|install|delete|remove|forget|start over|reset|undo|export|download|save|copy|print|csv|excel|join|split|pick a folder|choose|browse|open the folder|restart|refresh|add)\b", re.I)
+NUM = re.compile(r"(?<![\w.,])\d[\d,]*(?:\.\d+)?")
+
+
+def numbers_sent(got, out: set | None = None) -> set:
+    """Every number the server sent, as it could be written: in its texts, and the bare ones to 0, 1, 2 and 3 decimals."""
+    out = set() if out is None else out
+    if isinstance(got, dict):
+        for k, v in got.items():
+            numbers_sent(k, out)
+            numbers_sent(v, out)
+    elif isinstance(got, (list, tuple)):
+        out.add(str(len(got)))
+        for v in got:
+            numbers_sent(v, out)
+    elif isinstance(got, bool) or got is None:
+        pass
+    elif isinstance(got, (int, float)):
+        v = abs(float(got))
+        if v < 1e12:
+            for d in (0, 1, 2, 3):
+                for x in (v, v + 1e-9, v - 1e-9):
+                    out.add(f"{x:.{d}f}")
+                if v <= 1:
+                    out.add(f"{100 * v:.{d}f}")
+    elif isinstance(got, str):
+        out.update(x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", got))
+    return out
+
+
+class Visit:
+    def __init__(self, live, page, note, rnd):
+        import words
+        self.live, self.page, self.note, self.rnd, self.words = live, page, note, rnd, words
+        self.sent: list = []
+        self.heard: list = []
+        self.at = ("", "", [])
+        self.count: Counter = Counter()
+        self.rules = {n: (ROOT / "tests" / f"{n}_rules.js").read_text(encoding="utf-8") for n in ("fit", "align", "layout")}
+        page.on("console", lambda m: self.heard.append(m.text[:300]) if m.type == "error" else None)
+        page.on("pageerror", lambda e: self.heard.append(str(e)[:300]))
+        page.on("response", self.keep)
+
+    def keep(self, r):
+        if "/api/" in r.url and r.status == 200 and "json" in (r.headers.get("content-type") or ""):
+            try:
+                self.sent.append(r.json())
+            except Exception:      # noqa: BLE001 - (the page went on before it was read)
+                pass
+        elif r.status >= 400 and "/api/" in r.url:
+            self.heard.append(f"{r.status} {r.url[:200]}")
+
+    def quiet(self) -> bool:
+        pg = self.page
+        try:
+            pg.wait_for_function("document.body.dataset.ready === '1'", timeout=90000)
+            pg.wait_for_load_state("networkidle", timeout=30000)
+            pg.wait_for_timeout(500)
+            return True
+        except Exception as e:      # noqa: BLE001
+            self.found("never quiet", str(e).splitlines()[0][:200])
+            return False
+
+    def found(self, kind: str, what: str, **more):
+        url, how, did = self.at
+        self.count[kind] += 1
+        self.note(dict(kind=kind, what=what, url=url, window=how, clicked=list(did), **more))
+
+    def look(self):
+        pg = self.page
+        for n, rule in self.rules.items():
+            for x in pg.evaluate(rule):
+                self.found(n, x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)[:300])
+        for x in pg.evaluate(SHAPE):
+            self.found("shape", x)
+        said = pg.evaluate(SAID)
+        sent: set = set()
+        for g in self.sent:
+            numbers_sent(g, sent)
+        for tile, where, s in said:
+            for name, _ in self.words.wrong(s):
+                self.found("words: " + name, s[:220], tile=tile[:60], where=where)
+            for x in NUM.findall(s):
+                v = x.replace(",", "")
+                self.count["numbers"] += 1
+                if v not in sent and v.lstrip("0") not in sent:
+                    self.found("not sent", x, tile=tile[:60], where=where, text=s[:120])
+        self.count["looks"] += 1
+        for x in self.heard:
+            self.found("browser", x)
+        self.heard.clear()
+
+    def click(self) -> bool:
+        pg = self.page
+        some = [x for x in pg.evaluate(PICKS) if not NEVER.search(x[2])]
+        if not some:
+            return False
+        k, tag, text, n = self.rnd.choice(some)
+        e = pg.locator(f'[data-eye="{k}"]').first
+        try:
+            if tag == "SELECT":
+                e.select_option(index=self.rnd.randrange(n), timeout=4000)
+            else:
+                e.click(timeout=4000)
+        except Exception as x:      # noqa: BLE001 - (something over it: looked at, since a reader couldn't click it either)
+            if "intercepts pointer events" in str(x):
+                self.found("can't be clicked", f"{tag} {text}", why=re.sub(r"\s+", " ", str(x))[-400:-150])
+            return False
+        self.at[2].append(f"{tag}: {text}")
+        return True
+
+    def go(self, url: str, picks: int):
+        rnd, pg = self.rnd, self.page
+        w, h, _ = self.window
+        self.at = (url, self.how, [])
+        self.sent.clear()
+        self.heard.clear()
+        try:
+            pg.goto(self.live.url(url), timeout=120000)
+        except Exception as e:      # noqa: BLE001
+            self.found("never opened", str(e).splitlines()[0][:200])
+            return
+        if not self.quiet():
+            return
+        self.look()
+        for _ in range(picks):
+            was = pg.url
+            if not self.click():
+                continue
+            if not self.quiet():
+                return
+            if pg.url.split("?")[0] != was.split("?")[0]:
+                self.at[2].append(f"→ {pg.url[-120:]}")
+            self.look()
+
+
+def visit(home, a: dict, note, log=print) -> Counter:
+    from playwright.sync_api import sync_playwright
+
+    import clicks
+    import pages as PG
+    from serverkit import chrome
+    rnd = random.Random(int(a.get("seed", 1)))
+    app, live = clicks.site_of(home)
+    total: Counter = Counter()
+    try:
+        c = app.state.site.career()
+        urls = PG.all_urls(c, app.state.site.my_teams(c))
+        urls = [u for u in urls if a.get("only", "") in u]
+        rnd.shuffle(urls)
+        urls = urls[: int(a.get("pages", 10 ** 6))]
+        per = 12                                                     # (pages to one window, size and colour)
+        t0 = time.time()
+        with sync_playwright() as p:
+            b = p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))
+            for i in range(0, len(urls), per):
+                win, size, dark = rnd.choice(WINDOWS), rnd.choice((100, 90, 80, 70)), rnd.random() < 0.4
+                live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
+                ctx = b.new_context(viewport={"width": win[0], "height": win[1]}, device_scale_factor=win[2], reduced_motion="reduce", color_scheme="dark" if dark else "light")
+                v = Visit(live, ctx.new_page(), note, rnd)
+                v.window, v.how = win, f"{win[0]}x{win[1]} at {win[2]:g}, size {size}, {'dark' if dark else 'light'}"
+                for u in urls[i:i + per]:
+                    v.go(u, int(a.get("picks", 4)))
+                total += v.count
+                ctx.close()
+            b.close()
+        log(f"{len(urls)} pages, {total['looks']} looks, {total['numbers']:,} numbers, found {({k: n for k, n in total.items() if k not in ('looks', 'numbers')})}, {time.time() - t0:.0f} s", flush=True)
+    finally:
+        live.stop()
+    return total
+
+
+def one(job):
+    seed, a, out = job
+    os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    import counted
+    home = a.get("home")
+    if not home:
+        home = counted.made(Path(a.get("work", "work")), seed, int(a.get("years", 2)), float(a.get("scale", 0.4)), int(a.get("few", 0)))
+    with open(Path(out) / f"eye-{seed}.jsonl", "w", encoding="utf-8") as fh:
+        def note(x):
+            fh.write(json.dumps(dict(seed=seed, few=int(a.get("few", 0)), **x), ensure_ascii=False) + "\n")
+            fh.flush()
+        got = visit(home, dict(a, seed=int(a.get("seed", 1)) * 1000 + seed), note, log=lambda *z, **k: print(f"seed {seed}:", *z, **k))
+    return got
+
+
+def read(folders: list[str]) -> None:
+    """Each kind of thing found, once: how often, on how many careers, and one example."""
+    kinds = defaultdict(list)
+    for f in folders:
+        for x in Path(f).rglob("eye-*.jsonl"):
+            for line in open(x, encoding="utf-8"):
+                r = json.loads(line)
+                page = re.sub(r"[?].*", "", r["url"])
+                q = re.search(r"tab=([^&]+)", r["url"])
+                what = re.sub(r"\d+(?:\.\d+)?", "#", r["what"]) if r["kind"] != "not sent" else r.get("tile", "") + " " + r.get("where", "")
+                kinds[r["kind"], page.split("/")[1] if "/" in page else page, what[:70] if r["kind"] in ("fit", "align", "layout", "browser", "shape") else what[:50]].append((r, q and q[1]))
+    for (k, page, _), v in sorted(kinds.items(), key=lambda z: (z[0][0], -len(z[1]))):
+        r = v[0][0]
+        print(f"{len(v)}x {k} /{page} | {r['what'][:170]}" + (f" [{r.get('tile', '')[:40]}: {r.get('text', '')[:80]}]" if r["kind"] == "not sent" or r.get("tile") else "")
+              + f" | {r['url'][:110]} · {r['window']}" + (f" · after {' > '.join(r['clicked'])[:120]}" if r["clicked"] else "") + f" · seed {r['seed']}")
+
+
+def main() -> None:
+    if sys.argv[1] == "read":
+        return read(sys.argv[2:])
+    a = {k: v for k, v in (x[2:].split("=", 1) if "=" in x else (x[2:], "1") for x in sys.argv[1:] if x.startswith("--"))}
+    out = Path(next(x for x in sys.argv[1:] if not x.startswith("--")))
+    out.mkdir(parents=True, exist_ok=True)
+    if a.get("home"):
+        seeds = list(range(int(a.get("procs", 1))))
+        jobs = [(s, dict(a, seed=int(a.get("seed", 1)) + s), str(out)) for s in seeds]
+    else:
+        lo, hi = map(int, a["made"].split("-"))
+        k, n = map(int, a.get("part", "1/1").split("/"))
+        jobs = [(s, a, str(out)) for s in range(lo, hi + 1)[k - 1::n]]
+    import multiprocessing as mp
+    with mp.get_context("spawn").Pool(int(a.get("procs", 3)), maxtasksperchild=1) as pool:
+        total = sum(pool.imap_unordered(one, jobs, chunksize=1), Counter())
+    print("in all", dict(total))
+    sys.exit(1 if any(v for k, v in total.items() if k not in ("looks", "numbers")) else 0)
+
+
+if __name__ == "__main__":
+    main()
