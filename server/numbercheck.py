@@ -44,13 +44,6 @@ def _rows(career, table: str, mid: str) -> list[dict]:
     return of_match(career, table, mid).to_dict("records")
 
 
-def _eq(a, b) -> bool:
-    try:
-        return bool(a == b)
-    except (TypeError, ValueError):       # (nothing there: a blank)
-        return False
-
-
 class Check:
     """One round over one state of a career. `page(player)`: their page as the site shows it; `books(what, competition)`: {side: its record there} for "teams", the record
     books as the site shows them for "records"; `mine`: the sides you play as; `place`: where its place is kept; `only`: {stage: the names to look at} (what a

@@ -22,10 +22,6 @@ def _surname(name: str) -> str:
     return parts[-1].lower() if parts else ""
 
 
-def _initial(name: str) -> str:
-    return _base(name)[:1].upper()
-
-
 def uncredited(career) -> pd.DataFrame:
     """Catches and stumpings the scorecard didn't make clear (e.g. 'c Khan' with
     two Khans in the side), with the players who could have taken them and, where

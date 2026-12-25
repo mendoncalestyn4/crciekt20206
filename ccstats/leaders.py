@@ -170,16 +170,6 @@ def board(career, scope: Scope, disc: str, stat_id: str, best: bool = True, mini
     return Board(table, pool, ranked, stat, raw, base, options, int(minimum), int(default_min), measures, measure)
 
 
-def better_side(board_: Board) -> tuple[float, pd.Series]:
-    """(the share of qualifying players on the better side of the average line, each player's line value)."""
-    d = board_.stat.dot
-    pool = board_.pool
-    xs, ys = pool[d.x].astype(float), pool[d.y].astype(float)
-    line = xs * d.value if d.line == "slope" else pd.Series(d.value, index=pool.index)
-    on = (ys < line) if d.better_below else (ys > line)
-    return (float(on.mean() * 100) if len(pool) else np.nan), line
-
-
 def positions_of(groups: list[str], single: list[int]) -> list[int]:
     """Batting positions from the groups picked (or the single positions, when picked one by one)."""
     if single:

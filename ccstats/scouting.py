@@ -203,12 +203,6 @@ def feeders(career, team: str, section: str) -> list[str]:
     return [section] + [x for x in pool.index if x != section]
 
 
-def target_of(career, team: str) -> list[str]:
-    """The competitions your side plays in that can be scouted for: every section it has played in."""
-    m = career.matches
-    return list(dict.fromkeys(m[(m.home == team) | (m.away == team)].section))
-
-
 # --------------------------------------------------------------------------- the conversion
 def _window(career, section: str) -> pd.Index:
     """The section's matches in its last two seasons (as played)."""

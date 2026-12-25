@@ -291,7 +291,7 @@ def squad_changes(career, ids, team: str) -> pd.DataFrame:
     wickets in the period before (leavers) or after (arrivals)."""
     m = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))]
     if m.empty:
-        return pd.DataFrame(columns=["from", "to", "player", "change", "runs", "wickets", "games"])
+        return pd.DataFrame(columns=["step", "from", "to", "player", "change", "runs", "wickets", "games"])
     intl = (m.level == "International").all()  # bilateral series and World Cups alike
     if intl:
         m = m.assign(period=np.where(m.series_id != "", m.series_id, m.event + " " + m.season))
@@ -312,13 +312,13 @@ def squad_changes(career, ids, team: str) -> pd.DataFrame:
     squads = {p: set(b[b.period == p].player) for p in order.index}
     rows = []
     periods = list(order.index)
-    for a, c in zip(periods, periods[1:]):
+    for step, (a, c) in enumerate(zip(periods, periods[1:])):
         left, came = squads[a] - squads[c], squads[c] - squads[a]
         for p, kind_, src in [(x, "out", a) for x in sorted(left)] + [(x, "in", c) for x in sorted(came)]:
             bb, ww = b[(b.period == src) & (b.player == p)], w[(w.period == src) & (w.player == p)]
-            rows.append({"from": label[a], "to": label[c], "player": p, "change": kind_, "runs": int(bb.runs.sum()),
+            rows.append({"step": step, "from": label[a], "to": label[c], "player": p, "change": kind_, "runs": int(bb.runs.sum()),
                          "wickets": int(ww.wickets.sum()), "games": int(bb.match_id.nunique())})
-    d = pd.DataFrame(rows, columns=["from", "to", "player", "change", "runs", "wickets", "games"])
+    d = pd.DataFrame(rows, columns=["step", "from", "to", "player", "change", "runs", "wickets", "games"])
     d.attrs["international"] = bool(intl)
     return d
 

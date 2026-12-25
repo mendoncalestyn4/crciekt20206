@@ -162,22 +162,6 @@ def fastest(career, ids) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
-def rank_by_season(career, section: str, player: str) -> pd.DataFrame:
-    """The player's rank in the section each season, by runs and by wickets (of everyone who batted or bowled)."""
-    m = career.matches[career.matches.section == section]
-    rows = []
-    for season, g in m.groupby("season"):
-        inn = innings(career, g.match_id)
-        sp = spells(career, g.match_id)
-        runs = inn.groupby("player").runs.sum().rank(ascending=False, method="min")
-        wk = sp.groupby("player").wickets.sum()
-        wk = wk[wk > 0].rank(ascending=False, method="min")
-        rows.append(dict(season=season, runs_rank=runs.get(player, np.nan), runs_of=len(runs),
-                         wickets_rank=wk.get(player, np.nan), wickets_of=len(wk),
-                         runs=int(inn[inn.player == player].runs.sum()), wickets=int(sp[sp.player == player].wickets.sum())))
-    return pd.DataFrame(rows, columns=["season", "runs_rank", "runs_of", "wickets_rank", "wickets_of", "runs", "wickets"])
-
-
 # --------------------------------------------------------------------------- #
 # 94 · match impact
 # --------------------------------------------------------------------------- #

@@ -18,7 +18,7 @@ from truth import read as read_truth  # noqa: E402
 DULL = re.compile(r"(^|/)(id|ids|link|links|date|dates|season|seasons|event|section|key|player|team|opp|url|colour|color|print|version|num|hi|badges|span|order|missing|choices|options|menu|tabs|catalogue|features)(/|$)")
 
 
-GENERAL = {"every match's line, wherever it stands", "a table's averages and rates against its own runs, outs and balls", "every record adds up", "every sentence"}      # (they walk through every answer: read, but not counted again)
+GENERAL = {"a table's averages and rates against its own runs, outs and balls", "every record adds up", "every sentence"}      # (they walk through every answer: read, but not counted again)
 
 
 class Seen:

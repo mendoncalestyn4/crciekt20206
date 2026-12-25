@@ -646,6 +646,7 @@ def every_check() -> dict:
     import charts_player2  # noqa: F401
     import charts_players  # noqa: F401
     import charts_preview  # noqa: F401
+    import charts_rest  # noqa: F401
     import charts_season  # noqa: F401
     import charts_shapes  # noqa: F401
     import charts_statby  # noqa: F401

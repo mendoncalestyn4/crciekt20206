@@ -330,6 +330,9 @@ class Few:
             print(self.before + s, flush=True)
 
 
+TOLD = None
+
+
 def run(home, n: int, seed: int, only, check: bool, log=print) -> tuple[Counter, list, int]:
     import walk
     app, live = site_of(home)
@@ -342,6 +345,9 @@ def run(home, n: int, seed: int, only, check: bool, log=print) -> tuple[Counter,
             left = idle(ask, K, pages(K), only, log=print)
             return Counter(), [("picks", x) for x in left], 0
         look = checker(career, tally) if check else None
+        if TOLD is not None:                         # (--told: what the sentences say, noted for told.py)
+            one, look = look, lambda u, got: (TOLD(u, got), one(u, got) if one else [])[1]
+            look.reach, look.tally = (one.reach, one.tally) if one else ({}, tally)
         asked, wrong = click(ask, K, pages(K), n, look, only, log)
         for k, (a, b) in (look.reach.items() if look else ()):
             REACH.setdefault(k, [0, 0])
@@ -365,6 +371,10 @@ def main() -> int:
         plain = [a for a in sys.argv[1:] if not a.startswith(("--part=", "--procs="))]
         ps = [subprocess.Popen([sys.executable, "-u", __file__, *plain, f"--part={(int(k) - 1) * procs + i + 1}/{int(of or 1) * procs}"]) for i in range(procs)]
         return max(p.wait() for p in ps)
+    if "told" in opts:
+        import told
+        global TOLD
+        TOLD = told.Told()
     if "made" in opts:
         import counted
         a, _, b = opts["made"].partition("-")
@@ -389,6 +399,8 @@ def main() -> int:
                 shutil.rmtree(home.parent, ignore_errors=True)
     else:
         asked, wrong, figures = run(rest[0], n, seed, only, check, Few())
+    if TOLD is not None:
+        TOLD.save(out / f"told{opts.get('part', '').replace('/', '_')}.json")
     (out / f"clicks{opts.get('part', '').replace('/', '_')}.jsonl").write_text("".join(json.dumps(dict(url=u, what=w), ensure_ascii=False, default=str) + "\n" for u, w in wrong), encoding="utf-8")
     if REACH:
         (out / f"reach{opts.get('part', '').replace('/', '_')}.txt").write_text("".join(f"{b / a:8.1f} figures an answer, {a:4} answers  {p} [{tab}] {k or 'nothing picked'}\n" for (p, tab, k), (a, b) in sorted(REACH.items())), encoding="utf-8")

@@ -237,12 +237,6 @@ def _best_step(lls: np.ndarray) -> float:
     return best_s
 
 
-def _fit_scale(gap: np.ndarray, won: np.ndarray) -> float:
-    """The weighing that makes the chances match what happened most closely (the most likely, tried in steps of
-    0.05 from 0 to 1.5). Every step is tried at once (19 December: one step at a time was most of a slow page)."""
-    return _best_step(np.sum(_likely(gap, won), axis=1))
-
-
 def _likely(gap, won) -> np.ndarray:
     """How likely each game's result was (its logarithm) with the ratings weighed by each step of CAL_GRID: a row a step."""
     gap, won = np.asarray(gap, dtype=float), np.asarray(won, dtype=float)
@@ -508,21 +502,6 @@ def trust_said(trust: float, basis: str = "own") -> str:
     if trust < 0.95:
         return f"; counted at {trust * 100:.0f}% of its full weight, what it has been worth here"
     return ""
-
-
-def trust_line(career, section: str) -> str:
-    """The plain line about the three nudges: which count here, and why."""
-    t = nudge_trust(career, section)
-    if t["basis"] == "few":
-        return f"Form, head to head and home ground aren't counted until there are {CAL_MIN} games to show whether they add anything to the ratings."
-    names = dict(form="form", met="head to head", ground="home ground")
-    on = [f"{names[k]} ({t[k] * 100:.0f}% of its full weight)" for k in NUDGES if t[k] >= TRUST_LEAST]
-    off = [names[k] for k in NUDGES if t[k] < TRUST_LEAST]
-    say = lambda x: x[0] if len(x) == 1 else ", ".join(x[:-1]) + " and " + x[-1]   # noqa: E731
-    head = "Form, head to head and home ground count only as far as they have added something to the ratings in your career's own results"
-    if not on:
-        return f"{head}: here, tried on {t['games']:,} games, none of them has."
-    return f"{head}: here {say(on)}" + (f"; {say(off)} {'has' if len(off) == 1 else 'have'} added nothing." if off else ".")
 
 
 def chance_line(career, section: str) -> str:

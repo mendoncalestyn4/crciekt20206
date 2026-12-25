@@ -1,0 +1,475 @@
+"""What no counter had looked at yet (tools/deepcheck/unread.py, 25 December), counted again (see charts.py): a league table match day by match day, the halves of a season, every team's rating after every
+match, its place at the end of every season, how strong each opponent was, the batting and bowling ratings of the teams, the list of matches, the players' own list and your squads, who came in and went
+out from one series to the next, and how exciting a match was."""
+
+from __future__ import annotations
+
+import math
+from collections import Counter, defaultdict
+
+from charts import check, mine_in, per, picked
+from charts_close import rated
+from charts_comps import got_, points_by, standing
+from charts_leaders import mine as on_page
+from charts_teamtabs import tab, told, won
+
+
+def league_note(t, ms) -> str:
+    """The points rule of a competition as the site's league table says it (points_by reads it)."""
+    from ccstats.tables import points_rule
+    if not hasattr(t, "_comp"):
+        m = t.career.matches
+        t._comp = dict(zip(m.match_id, zip(m.competition, m.format)))
+    return points_rule(*t._comp[ms[0].id])[0] or ""
+
+
+@check("Season: the table match day by match day, and the halves", "pages teams", "/api/team")
+def season(look, got):
+    pg = got.get("page") or {}
+    if pg.get("tab") != "Season" or not pg.get("body"):
+        return
+    body, team = pg["body"], pg["team"]
+    r = body.get("race")
+    if r and r.get("lines") and len(pg.get("ticked") or []) == 1:
+        t = look.t
+        ms = [m for m in t.matches if f"{m.event} {m.season}" == r["picked"] and not m.knockout]
+        sides = {x["team"] for x in r["lines"]}
+        look.eq("only sides of this league", all(any(s in m.teams for m in ms) for s in sides), True)
+        ms = sorted((m for m in ms if set(m.teams) & sides), key=lambda m: (m.date, m.id))
+        if all(set(m.teams) <= sides for m in ms):                          # (a table whose sides met nobody of another group)
+            days = sorted({m.date for m in ms})
+            pts = points_by(league_note(t, ms))
+            white = ms[0].kind != "multi"
+            at = {x["team"]: {p["round"]: p for p in x["points"]} for x in r["lines"]}
+            look.eq("as many match days", max(k for v in at.values() for k in v), len(days))
+            for i, d in enumerate(days, start=1):
+                so = [m for m in ms if m.date <= d]
+                had = {x for m in so for x in m.teams}
+                look.eq(f"day {i}: who has played", {x for x in at if i in at[x]}, had)
+                order = standing(so, sorted(had), pts, white, False)
+                for pos, x in enumerate(order, start=1):
+                    p = at.get(x, {}).get(i)
+                    if p is None:
+                        continue
+                    mine = [m for m in so if x in m.teams]
+                    look.eq(f"day {i} {x}", (p["position"], p["played"]), (pos, len(mine)))
+                    look.eq(f"day {i} {x} points", p["points"], sum(pts(m, x) for m in mine) if pts else sum(got_(m, x) == "W" for m in mine), by=0.001)
+    h = body.get("halves")
+    if h and len(pg.get("ticked") or []) == 1:
+        mine = mine_in(picked(look.t, pg), pg["ticked"], team)
+        by = defaultdict(list)
+        for m in sorted((m for m in mine if not m.knockout), key=lambda m: m.date):
+            by[m.season].append(m)
+        cut = {s: (g[:len(g) - len(g) // 2], g[len(g) - len(g) // 2:]) for s, g in sorted(by.items())}
+        cut["All seasons"] = tuple([m for s in list(by) for m in cut[s][k]] for k in (0, 1))
+        draws = any(m.how == "draw" for g in by.values() for m in g)
+        look.eq("halves: the seasons", [x[0] for x in h["rows"]], list(cut))
+        for s, a, x, b, y in h["rows"]:
+            for what, said, pc, g in (("first", a, x, cut[s][0]), ("second", b, y, cut[s][1])):
+                look.eq(f"halves {s} {what}", said, told(g, team, draws))
+                look.text(f"halves {s} {what} win %", pc, won(g, team), 0, "%")
+
+
+@check("Team ratings: after every match, every season, against whom", "pages", "/api/rankings")
+def ratings(look, got):
+    if not on_page(look, got, "/api/rankings", "Team ratings") or not got.get("lines"):
+        return
+    sec = got["section"]
+    all_ = rated(look.t, sec)
+    line, before, now = defaultdict(list), {}, defaultdict(lambda: 1500.0)
+    for m, a, x, b, y in all_:
+        before[m.id] = {a: now[a], b: now[b]}
+        now[a], now[b] = x, y
+        for q in (a, b):
+            line[q].append((str(m.date)[:10], now[q], m.id))
+    for q in got["lines"]["teams"]:
+        mine = line[q["team"]]
+        look.eq(f"{q['team']}'s line: every match", [(p["date"][:10], p["id"]) for p in q["points"]], [(d, i) for d, _, i in mine])
+        for p, (_, v, _) in zip(q["points"], mine):
+            look.eq(f"{q['team']}'s rating after {p['id']}", p["elo"], v, by=0.051)
+    st = got.get("strength")
+    if st and st.get("rows"):
+        who = got["team"]
+        want = [m for m in sorted(look.t.pick(section=sec, team=who), key=lambda m: (m.date, m.id)) if m.how != "no result"]
+        look.eq("strength: every match", sorted(r["id"] for r in st["rows"]), sorted(m.id for m in want))
+        for r in st["rows"]:
+            m, w = look.t.by_id[r["id"]], before[r["id"]]
+            me, them = w[who], w[m.other(who)]
+            look.eq(f"strength {r['id']}", (r["opp"], r["outcome"]), (m.other(who), m.side(who)))
+            look.eq(f"strength {r['id']} mine", r["me"], me, by=0.5 + 1e-6)
+            look.eq(f"strength {r['id']} theirs", r["them"], them, by=0.5 + 1e-6)
+            look.eq(f"strength {r['id']} the gap", r["gap"], r["them"] - r["me"])
+    ra = got.get("race")
+    if ra and ra.get("teams") and ra.get("by") == "season":
+        end = {}
+        for m in look.t.pick(section=sec):
+            end[m.season] = max(end.get(m.season, m.date), m.date)
+        for k, s in enumerate(ra["labels"]):
+            if s not in end:
+                continue
+            at = {}
+            for m, a, x, b, y in all_:
+                if m.date <= end[s]:
+                    at[a], at[b] = x, y
+            order = sorted(at, key=lambda q: (-round(at[q], 6), q))
+            for q in ra["teams"]:
+                look.eq(f"{q['team']} at the end of {s}", q["ranks"][k], order.index(q["team"]) + 1 if q["team"] in at else None)
+                if q["team"] in at:
+                    look.eq(f"{q['team']}'s rating at the end of {s}", q["ratings"][k], at[q["team"]], by=0.5 + 1e-6)
+    un = got.get("units")
+    if un and un.get("rows"):
+        units(look, un, sec)
+
+
+def units(look, un, sec: str) -> None:
+    ms = sorted(look.t.pick(section=sec), key=lambda m: (m.date, m.id))
+    kind = Counter(m.kind for m in ms).most_common(1)[0][0]
+    each = []                 # (side, opponent, runs, wickets, balls) of every match it batted in
+    for m in ms:
+        for q in sorted(m.teams):
+            x = [i for i in m.inns if i.team == q]
+            r, w, b = (sum(getattr(i, k) or 0 for i in x) for k in ("runs", "wkts", "balls"))
+            if x and (r or b):
+                each.append((q, m.other(q), r, w, b))
+    made, gave = defaultdict(lambda: [0, 0, 0]), defaultdict(lambda: [0, 0, 0])
+    for q, o, *v in each:
+        for k in range(3):
+            made[q][k] += v[k]
+            gave[o][k] += v[k]
+    wkt = lambda v: v[0] / max(v[1], 1)               # noqa: E731
+    rate = lambda v: v[0] / max(v[2], 1) * 6          # noqa: E731
+    bat, bowl = defaultdict(list), defaultdict(list)
+    for q, o, *v in each:
+        x = wkt(v)
+        a = x / wkt(gave[o]) if wkt(gave[o]) else math.nan
+        c = wkt(made[q]) / x if x else math.nan
+        if kind != "multi" and v[2]:
+            y = v[0] / v[2] * 6
+            a = (a + y / rate(gave[o])) / 2
+            c = (c + rate(made[q]) / y) / 2 if y else c
+        bat[q].append(a)
+        bowl[o].append(c)
+    from ccstats.teamdeep import DECAY
+
+    def lately(v):
+        v = [x for x in v if math.isfinite(x)]
+        w = [DECAY ** k for k in range(len(v))][::-1]
+        return 1000 * sum(a * b for a, b in zip(v, w)) / sum(w) if v else None
+    mine = {q: (lately(bat[q]), lately(bowl[q]), len(bat[q])) for q in bat}
+    mine = {q: v for q, v in mine.items() if v[0] is not None and v[1] is not None}
+    look.eq("units: the teams", sorted(r[0] for r in un["rows"]), sorted(mine))
+    for q, a, ra, b, rb, n in un["rows"]:
+        if q in mine:
+            look.text(f"units {q} batting", a, mine[q][0], 0)
+            look.text(f"units {q} bowling", b, mine[q][1], 0)
+            look.eq(f"units {q} matches and places", (int(n), int(ra), int(rb)), (mine[q][2], *(1 + sum(v[k] > mine[q][k] + 1e-9 for v in mine.values()) for k in (0, 1))))
+
+
+@check("Matches: the whole list", "pages", "/api/matches")
+def listed(look, got):
+    if look.path != "/api/matches":
+        return
+    secs, team, t = set(got.get("ticked") or []), got.get("team"), look.t
+    seasons = set(got.get("picked_seasons") or [])
+    every = [m for m in t.matches if (not secs or m.section in secs) and (not team or team == "All teams" or team in m.teams) and (not seasons or m.season in seasons)]
+    rows = got.get("matches") or (got.get("scores") or {}).get("results") or []
+    if any("–" in s for s in seasons) or not rows:
+        return
+    look.eq("every match, once, no other", sorted(r["id"] for r in rows), sorted(m.id for m in every))
+    ids = [r["id"] for r in rows]
+    dates = [str(t.by_id[i].date)[:10] for i in ids if i in t.by_id]
+    look.eq("in the order played, the latest first or last", dates in (sorted(dates), sorted(dates, reverse=True)), True)
+
+
+@check("Players: everybody, and your squads", "pages", "/api/players")
+def everybody(look, got):
+    if look.path != "/api/players" or not got.get("players"):
+        return
+    t = look.t
+    games, secs, teams = Counter(), defaultdict(set), defaultdict(set)
+    for m in t.matches:
+        for x in {(b.player, i.team) for i in m.inns for b in i.bat} | {(w.player, w.team) for i in m.inns for w in i.bowl}:
+            teams[x[0]].add(x[1])
+        for p in {b.player for i in m.inns for b in i.bat} | {w.player for i in m.inns for w in i.bowl}:
+            games[p] += 1
+            secs[p].add(m.section)
+    look.eq("everybody, once", sorted(r["player"] for r in got["players"]), sorted(games))
+    for r in got["players"]:
+        p = r["player"]
+        look.eq(f"{p}", (r["matches"], set(r["sections"]), set(r["teams"])), (games[p], secs[p], teams[p]))
+    for s in got.get("squads") or []:
+        ms = [m for m in t.pick(section=s["section"], team=s["team"], season=s["season"])]
+        last = list(t.pick(team=s["team"]))[-1]
+        look.eq(f"{s['team']}: the latest", (s["section"], s["season"]), (last.section, last.season))
+        bats, balls = defaultdict(list), defaultdict(list)
+        for m in ms:
+            for i in m.inns:
+                for b in i.bat:
+                    if i.team == s["team"]:
+                        bats[b.player].append((m.id, b))
+                for w in i.bowl:
+                    if w.team == s["team"] and w.balls:
+                        balls[w.player].append(w)
+        look.eq(f"{s['team']}: who", sorted(r["player"] for r in s["players"]), sorted(set(bats) | set(balls)))
+        for r in s["players"]:
+            p = r["player"]
+            b, w = [x for _, x in bats[p] if x.batted], balls[p]
+            q = dict(runs=sum(x.runs for x in b), outs=sum(bool(x.out) for x in b), inns=len(b), bruns=sum(x.runs for x in w), bballs=sum(x.balls for x in w), wkts=sum(x.wkts for x in w), binns=len(w))
+            look.eq(f"{p} in {s['team']}", r["parts"], q)
+            look.eq(f"{p} games", r["games"], len({i for i, _ in bats[p]}))
+            look.eq(f"{p} average", r["average"], per(q["runs"], q["outs"]), by=0.0051)
+            look.eq(f"{p} economy", r["economy"], per(q["bruns"], q["bballs"], 6), by=0.0051)
+            look.eq(f"{p} bowled", (r["bowled"], r["wickets"], r["runs"]), (q["bballs"] > 0, q["wkts"], q["runs"]))
+
+
+@check("Squad: who came in and who went out", "pages teams", "/api/team")
+def squad(look, got):
+    b = tab(look, got, "Squad")
+    if not b or not b[0].get("changes") or not b[0]["changes"].get("steps"):
+        return
+    body, team, _, mine = b
+    # (a series, or a side's run in one season of a tournament, after another)
+    runs, order = defaultdict(list), []
+    intl = all(m.level == "International" for m in mine)
+    for m in sorted(mine, key=lambda m: m.date):
+        k = series_key(look.t, m) if intl else m.season                # (a league side's: one season after another)
+        if k not in runs:
+            order.append(k)
+        runs[k].append(m)
+    def figures(ms) -> dict:
+        out = defaultdict(lambda: [set(), 0, 0])
+        for m in ms:
+            for i in m.inns:
+                for x in i.bat:
+                    if i.team == team:
+                        out[x.player][0].add(m.id)
+                        out[x.player][1] += x.runs or 0
+                for w in i.bowl:
+                    if w.team == team:
+                        out[w.player][2] += w.wkts
+        return {p: (len(v[0]), v[1], v[2]) for p, v in out.items()}
+    # each step is two runs of matches one after the other: found by who changed and their figures
+    each = {k: figures(runs[k]) for k in order}
+    pairs = [(each[a], each[b_]) for a, b_ in zip(order, order[1:])]
+    changed = [({p: b_[p] for p in b_ if p not in a}, {p: a[p] for p in a if p not in b_}) for a, b_ in pairs]
+    look.eq("squad changes: as many steps", len(body["changes"]["steps"]), sum(bool(a or b_) for a, b_ in changed))
+    # (a bowler is said in wickets, a batter in runs: what isn't said is a dash)
+    like = lambda said, true: set(said) == set(true) and all(a in (b, None) for p in said for a, b in zip(said[p], true[p]))      # noqa: E731
+    for s in body["changes"]["steps"]:
+        said = []
+        for k in ("ins", "outs"):
+            tb = s.get(k) or {}
+            cols = tb.get("cols") or []
+            said.append({r[0]: tuple(None if (v := str(dict(zip(cols, r))[c]).replace(",", "")) in ("–", "") else int(v) for c in ("Mat", "Runs", "Wkts")) for r in tb.get("rows") or []})
+        look.eq(f"squad change {s['title'][:60]}", any(like(said[0], a) and like(said[1], b_) for a, b_ in changed), True)
+
+
+def series_key(t, m) -> tuple:
+    """What a side's matches are in one after another: a series (by the site's own label of it), else a competition's season."""
+    if not hasattr(t, "_series"):
+        x = t.career.matches
+        t._series = dict(zip(x.match_id, x.series_id))
+    return ("s", t._series[m.id]) if t._series.get(m.id) else ("c", m.event, m.season)
+
+
+# ------------------------------------------------------------------ how exciting a match was
+HALF_RUNS = {"t20": 12, "one": 22, "multi": 45}
+BY_WICKETS = {"multi": [0, 1.0, 0.85, 0.6, 0.4, 0.22, 0.1], "one": [0, 1.0, 0.8, 0.5, 0.28, 0.12], "t20": [0, 1.0, 0.8, 0.5, 0.28, 0.12]}
+LEFT_WITH = [None, 1, 1, 0.97, 0.92, 0.8, 0.65, 0.5, 0.38, 0.28, 0.2]
+FULL_OVERS = {"T20": 120, "T20I": 120, "The Hundred": 100, "ODI": 300, "List A": 300}
+HAUL = {"t20": 4, "one": 5, "multi": 5}
+
+
+def to_win(m) -> int:
+    last = m.inns[-1].team
+    return sum(x.runs if x.team != last else -x.runs for x in m.inns[:-1]) + 1
+
+
+def chased(m) -> bool:
+    return not m.rain and (len(m.inns) == 2 if m.kind != "multi" else len(m.inns) == 4 and not m.innings_win)
+
+
+def finish_of(m, overs) -> float:
+    """How tight the end was (0 to 1.15), as the rating's note tells it."""
+    k = m.kind
+    if m.super:
+        return 1.15
+    if m.how == "tie":
+        return 1.05
+    if m.innings_win:
+        return 0.0
+    if m.how == "win" and m.by == "runs":
+        return 1 / (1 + ((max(m.margin, 1) - 1) / HALF_RUNS[k]) ** 2)
+    if m.how == "win" and m.by == "wickets":
+        n = m.margin
+        tight = BY_WICKETS[k][n] if n < len(BY_WICKETS[k]) else 0.0
+        late = 0.0
+        if chased(m):
+            if k != "multi" and m.format in FULL_OVERS:
+                left = max(FULL_OVERS[m.format] - m.inns[-1].balls, 0)
+                late = LEFT_WITH[n] / (1 + (left / (7 if k == "t20" else 15)) ** 1.7)
+            elif k == "multi" and overs is not None:
+                late = 0.8 / (1 + (max(overs, 0) / 6) ** 2)
+            fell = {w: s for w, s in enumerate((f if isinstance(f, int) else f[1] for f in m.inns[-1].falls), start=1)}
+            if tight and 10 - n in fell:
+                full = {"t20": 12, "one": 20, "multi": 30}[k]
+                tight *= 0.5 + 0.5 * min(1.0, max(to_win(m) - fell[10 - n], 0) / full)
+        return 1 - (1 - tight) * (1 - late)
+    if m.how == "draw" and len(m.inns) >= 3:
+        x = m.inns[-1]
+        four, short, f = len(m.inns) == 4, to_win(m) - x.runs, {9: 1.0, 8: 0.8, 7: 0.55, 6: 0.35, 5: 0.2}.get(x.wkts, 0.0)
+        if not four and 1 - short >= 80:
+            return 0.0
+        if four and x.wkts >= 4 and x.balls / 6 >= 90:
+            f = 1 - (1 - f) * (1 - min(0.45, (x.balls / 6 - 60) / 160))
+        if four and 0 < short <= 60:
+            f = max(f, 1 / (1 + ((short - 1) / 25) ** 2))
+        return f
+    return 0.0
+
+
+def races_in(t, section: str) -> set:
+    """The league games near the end between two sides both within one win of the last place that goes through (or of the top, with no knockouts)."""
+    from ccstats.tables import BILATERAL, _groups
+    from ccstats.teamplay import qualification_defaults
+    x = t.career.matches
+    comp = dict(zip(x.match_id, x.competition))
+    by, out = defaultdict(list), set()
+    for m in t.pick(section=section):
+        if not m.knockout and comp[m.id] not in BILATERAL:
+            by[m.event, m.season].append(m)
+    for (event, year), _ in by.items():
+        ms = sorted((m for m in t.matches if m.event == event and m.season == year and not m.knockout), key=lambda m: (m.date, m.id))
+        pts, d = points_by(league_note(t, ms)), qualification_defaults(t.career, event, year)
+        win = max(pts(m, m.winner) for m in ms if m.how == "win" and not m.innings_win and m.margin != 10) if pts and any(m.how == "win" and not m.innings_win and m.margin != 10 for m in ms) else 1.0
+        cup = any(m.knockout for m in t.matches if m.event == event)
+        group = {s: set(g) for _, _, g in _groups(x[x.match_id.isin([m.id for m in ms])]) for s in g}           # (who is in which group: the site's own reading of the cards)
+        games = Counter(s for m in ms for s in m.teams)
+        whole = {s: max(int(d["games"]), games[s]) for s in group}
+        late = min(3, max(1, math.ceil(max(whole.values(), default=0) / 4)))
+        for m in ms:
+            a, b = m.home, m.away
+            if m.section != section or a not in group or b not in group or group[a] != group[b]:
+                continue
+            so = [q for q in ms if q.date < m.date]
+            if max(whole[s] - sum(s in q.teams for q in so) for s in (a, b)) > late:
+                continue
+            has = {s: sum((pts(q, s) if pts else float(q.winner == s and q.how == "win")) for q in so if s in q.teams) for s in group[a]}
+            order = sorted(has.values(), reverse=True)
+            if cup:
+                n = min(int(d["places"]), len(order))
+                if n >= len(order):
+                    continue
+                line = (order[n - 1] + order[n]) / 2
+            else:
+                line = order[0]
+            if all(abs(has[s] - line) <= win for s in (a, b)):
+                out.add(m.id)
+    return out
+
+
+def riding(t, m, races: set, series: dict) -> float:
+    if m.knockout:
+        return 1.0 if m.stage == "Final" else 0.7 if m.stage in ("Semi-final", "Qualifier 1", "Qualifier 2", "Eliminator") else 0.5
+    s = 0.0
+    no, of, g = series.get(m.id, (None, None, ()))
+    if of and of > 1:
+        to = lambda q: q.winner if q.how == "win" else q.tiebreak if q.how == "tie" else ""        # noqa: E731
+        c = Counter(to(q) for q in g if series[q.id][0] < no)
+        a, b = c[m.home], c[m.away]
+        if no == of and a == b:
+            s = 1.0
+        elif (to(m) == m.home and a + 1 == b) or (to(m) == m.away and b + 1 == a):
+            s = 0.5
+    return max(s, 0.7 if m.id in races else 0.0)
+
+
+def excitement(t, section: str) -> dict:
+    """{match: (rating, the six parts)} of a competition. The win chances themselves (winmodel) and how well its ratings predict (chance_scale) are the site's; everything made of them is worked out here."""
+    if not hasattr(t, "_excite"):
+        t._excite = {}
+    if section in t._excite:
+        return t._excite[section]
+    from ccstats import timeleft
+    from ccstats import winmodel
+    from ccstats.excitement import weighing
+    ms = [m for m in t.pick(section=section) if m.inns]
+    kind = Counter(m.kind for m in t.pick(section=section)).most_common(1)[0][0]
+    line, won = defaultdict(list), {}
+    for r in winmodel.model(t.career)["points"].itertuples():
+        if not r.rain:
+            line[r.match_id].append((r.win if r.first else r.lose) + r.draw / 2)
+            won.setdefault(r.match_id, r.result)                      # (of the side batting first)
+    x = t.career.matches
+    sid = {i: (s, n, o) for i, s, n, o in zip(x.match_id, x.series_id, x.series_match_no, x.series_length) if s}
+    groups = defaultdict(list)
+    for m in t.pick(section=section):
+        if m.id in sid:
+            groups[sid[m.id][0]].append(m)
+    series = {m.id: (sid[m.id][1], sid[m.id][2] if sid[m.id][2] == sid[m.id][2] else None, g) for g in groups.values() for m in g}
+    races, scale, over = races_in(t, section), weighing(t.career, section), timeleft.length(t.career, section)["overs"] if kind == "multi" else None
+    before, now = {}, defaultdict(lambda: 1500.0)
+    for m, a, p, b, q in rated(t, section):
+        before[m.id] = {a: now[a], b: now[b]}
+        now[a], now[b] = p, q
+    out = {}
+    for m in ms:
+        f = finish_of(m, None if over is None else over - sum(i.balls for i in m.inns) / 6)
+        v = line.get(m.id)
+        turn = back = 0.0
+        if v:
+            res = won[m.id]
+            y = [*v, {"W": 100.0, "L": 0.0}.get(res, 50.0)]
+            side = [1 if q > 55 else -1 for q in y if q > 55 or q < 45]
+            flips = sum(a != b for a, b in zip(side, side[1:]))
+            turn = min(1.0, 0.7 * sum(abs(a - b) for a, b in zip(y, y[1:])) / 330 + 0.3 * min(1, flips / 5))
+            if res in ("W", "L"):
+                low = min(v if res == "W" else [100 - q for q in v])
+                xs, ys = [3, 10, 20, 30, 40], [1.0, 0.78, 0.42, 0.15, 0.0]
+                k = next((j for j, a in enumerate(xs) if low <= a), None)
+                back = 0.0 if k is None else ys[0] if k == 0 else ys[k - 1] + (ys[k] - ys[k - 1]) * (low - xs[k - 1]) / (xs[k] - xs[k - 1])
+        if v and m.kind == "multi" and len(m.inns) == 4 and m.how == "win" and m.inns[1].team == m.inns[2].team == m.winner and won[m.id] in ("W", "L"):
+            back = 1.0                                               # (won after following on)
+        big = [any((b.runs or 0) >= 100 for i in m.inns for b in i.bat if b.batted), any(w.wkts >= HAUL[kind] for i in m.inns for w in i.bowl),
+               kind != "multi" and len(m.inns) == 2 and min(i.runs for i in m.inns) >= {"t20": 180, "one": 320}[kind] if kind != "multi" else False,
+               m.how == "win" and chased(m) and m.inns[-1].team == m.winner and to_win(m) - 1 >= {"t20": 200, "one": 320, "multi": 300}[kind]]
+        show = min(1.0, sum(big) / 2)
+        shock = 0.0
+        if m.how == "win" and m.id in before:
+            p = 1 / (1 + 10 ** (scale * (before[m.id][m.other(m.winner)] - before[m.id][m.winner]) / 400))
+            shock = 0.0 if round(p * 100) >= 35 else min(1.0, (0.35 - p) / 0.20)
+        keep = [1 - 0.74 * f, 1 - 0.5 * turn, 1 - 0.62 * back]
+        drama = 9.2 * (1 - keep[0] * keep[1] * keep[2])
+        logs = [-math.log(max(q, 1e-9)) for q in keep]
+        parts = [drama * q / sum(logs) if sum(logs) else 0.0 for q in logs] + [riding(t, m, races, series), 0.5 * show, 0.5 * shock]
+        total = 1 + sum(parts)
+        if total > 9:
+            top = min(10.0, 9 + (total - 9) * 0.6)
+            parts = [q * (top - 1) / (total - 1) for q in parts]
+            total = top
+        out[m.id] = (total, parts)
+    t._excite[section] = out
+    return out
+
+
+@check("How exciting it was", "pages matches", "/api/match")
+def exciting(look, got):
+    if look.path == "/api/matches/best":
+        rows = got.get("rows") or []
+    else:
+        e = got.get("excitement") or {}
+        rows = [dict(e, id=got.get("id") or look.path.rsplit("/", 1)[-1])] if e.get("rating") is not None else []
+    for r in rows:
+        m = look.t.by_id.get(r["id"])
+        if m is None:
+            continue
+        ex = excitement(look.t, m.section)
+        total, parts = ex[m.id]
+        look.eq(f"{m.id} rating", r["rating"], total, by=0.0501)
+        for k, v in zip(("finish", "twists", "comeback", "stakes", "show", "shock"), parts):
+            if k in r:
+                look.eq(f"{m.id} {k}", r[k], v, by=0.0101)
+        if "rank" in r:
+            tens = Counter(math.floor(v * 10 + 0.5 + 1e-9) for v, _ in ex.values())
+            mine = math.floor(total * 10 + 0.5 + 1e-9)
+            look.eq(f"{m.id} place", (r["rank"], r["of"]), (1 + sum(n for v, n in tens.items() if v > mine), len(ex)))

@@ -146,11 +146,6 @@ def bat_first_table(career, ids, venue: str = "all") -> tuple[pd.DataFrame, dict
     return t, dict(first=record(first), second=record(g[~g.batted_first]), multi=is_multi(g))
 
 
-def first_or_chase(row: pd.Series, multi: bool) -> str:
-    """'Batted first' / 'Chased' (or 'Batted second' in a multi-day game) for one row of `games`."""
-    return "Batted first" if row.batted_first else ("Batted second" if multi else "Chased")
-
-
 # --------------------------------------------------------------------------- #
 # 2 · close games · 3 · targets · 5 · league v knockout · 6 · opponents
 # --------------------------------------------------------------------------- #

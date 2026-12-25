@@ -998,7 +998,8 @@ def squad_tab(career, section, season, team, venue) -> dict:
                    none=f"Only one {unit} so far: nothing to compare yet." if sc.empty else "",
                    note=f"In: their figures in the new {unit}. Out: their figures in the last one they played.")
         # (the latest first: that's the one to look at; the page shows the first three, the rest one click away)
-        for (a_, b_), g_ in (reversed(list(sc.groupby(["from", "to"], sort=False))) if len(sc) else []):
+        # (one by one: two series against the same side in one month have the same name)
+        for (_, a_, b_), g_ in (reversed(list(sc.groupby(["step", "from", "to"], sort=False))) if len(sc) else []):
             def rows(g):
                 return [[r.player, int(r.games)] + WF.halves(job.get(r.player), [int(r.runs)], [int(r.wickets)]) for r in g.itertuples()]
             ins, outs = g_[g_.change == "in"], g_[g_.change == "out"]

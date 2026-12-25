@@ -115,12 +115,6 @@ def ratings(career, section: str) -> pd.DataFrame:
                                         extra=(section, KEEP.learnt(career), KEEP.learnt_there(career, section), X.weighing(career, section) if len(ids) else 1.0)))
 
 
-def all_ratings(career) -> pd.DataFrame:
-    parts = [ratings(career, s) for s in sorted(career.matches.section.unique())]
-    parts = [p for p in parts if len(p)]
-    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=X.RATING_COLUMNS)
-
-
 def best_games(career, section: str, team: str = "", top: int = BEST) -> dict:
     """The most exciting matches: in a section (ranked within it), or in every section; one team's if one is picked
     (its best `top`, not the section's best that it happened to play in)."""
