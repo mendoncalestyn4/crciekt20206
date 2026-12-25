@@ -44,7 +44,7 @@ def test_every_stat_on_offer_has_its_two_questions(two):
     for disc, table in (("Batting", LL.BAT), ("Bowling", LL.BOWL)):
         for sec in SECS:
             b = L.board(two, Scope(sections=[sec]), disc, "")
-            for s in L.stats_for(b.base, disc, b.table):
+            for s in L.stats_for(b.base, disc):
                 assert s.id in table, (disc, s.id)
                 q = table[s.id]
                 assert {q.many, q.top, q.bottom} <= set(b.table.columns), (disc, s.id)
@@ -57,7 +57,7 @@ def test_how_many_and_how_good_counted_again(two, disc):
     table, none = LL.BAT if disc == "Batting" else LL.BOWL, 0
     for sec in ("Tests", "T20Is"):
         base = L.board(two, Scope(sections=[sec]), disc, "")
-        for sid in [s.id for s in L.stats_for(base.base, disc, base.table)]:
+        for sid in [s.id for s in L.stats_for(base.base, disc)]:
             b = L.board(two, Scope(sections=[sec]), disc, sid)
             q, d, avg = LL.two_ways(two, Scope(sections=[sec]), disc, sid, b.pool, False)
             pool = b.pool.set_index("player")
@@ -67,7 +67,7 @@ def test_how_many_and_how_good_counted_again(two, disc):
             out = [p for p in pool.index if p not in set(d.player)]
             assert all(bottom[p] == 0 and (not q.low or top[p] == 0) for p in out), (sid, out)      # (never out has no average: nothing else is left out)
             for r in d.itertuples():
-                assert r.many == pool[q.many][r.player] and r.n == pool.innings[r.player]
+                assert r.many == pytest.approx(pool[q.many][r.player]) and r.n == pool.innings[r.player]
                 if bottom[r.player]:
                     assert r.good == pytest.approx(top[r.player] / bottom[r.player] * q.times)
                 else:
@@ -109,7 +109,8 @@ def test_a_stat_over_several_formats_is_against_each_formats_own_usual(two):
     fair, _ = __import__("ccstats.deep", fromlist=["deep"]).fair_index(two, Scope(sections=secs), "Bowling", "stands_broken", "section")
     num: dict = {}
     for s in secs:
-        t = L.with_stands(two, Scope(sections=[s]), player_tables(two, Scope(sections=[s]))[1])
+        _, bowl, _, base = player_tables(two, Scope(sections=[s]))
+        t = L.with_stands(two, Scope(sections=[s]), bowl, base)
         usual = t.stands_broken.sum() / t.innings.sum()
         for p, n, k in zip(t.player, t.innings, t.stands_broken):
             if n:
@@ -177,6 +178,33 @@ def test_the_three_totals_find_the_curve_the_games_were_made_from():
     assert IL.goals(_logit_games(19), "ODIs", _logit_games(19).matches.match_id) is None          # too few games to say
     # more runs that don't mean more wins: nothing to aim for is said
     assert IL.goals(_logit_games(400, slope=-0.03), "ODIs", c.matches.match_id) is None
+
+
+def test_a_few_games_do_not_make_the_three_totals_too_sure_of_themselves():
+    """24 games in which every total from 240 on won and none below it (a made-up career of 25 December said 328, 328 and 329): how much more a bigger total wins leans on its kind of cricket
+    (`steep`), so the steps between them are what they usually are; and one with hardly any sign of it doesn't ask for 1,292."""
+    from server import insightlook as SL
+    runs = [150 + 8 * k for k in range(24)]
+
+    def games(won):
+        b = Book()
+        for k, r in enumerate(runs):
+            b.match(f"g{k:02d}", f"2026-01-{k + 1:02d}", "A", "B", section="ODIs", fmt="ODI", winner="A" if won(k, r) else "B", season="2026")
+            b.inns(f"g{k:02d}", 1, "A", "B", [("A1", r, 300, False)]).inns(f"g{k:02d}", 2, "B", "A", [("B1", 100, 290, False)])
+        return b.career()
+    for won, even in ((lambda k, r: r >= 240, 240), (lambda k, r: k % 2 == 0, 242)):
+        c = games(won)
+        g = IL.goals(c, "ODIs", c.matches.match_id)
+        sd = float(np.std(runs))
+        assert g["even"] == pytest.approx(even, abs=12) and 0.5 < (g["nine"] - g["even"]) / sd < 3.2, g
+    assert IL.goals(games(lambda k, r: r >= 240), "ODIs", c.matches.match_id)["nine"] >= 275
+    # a total nobody has made is said as the highest one and more
+    d = SL.three_totals(c, ["ODIs"], c.matches.match_id, "ODIs")
+    top = max(runs)
+    for b in d["boards"]:
+        for r in b["rows"]:
+            assert r["value"] <= top and r["text"] == (f"{top}+" if r["beyond"] else str(r["value"]))
+    assert any(b["rows"][0]["beyond"] for b in d["boards"]) and f"more than the highest total here, {top}" in d["tell"] and d["note"].startswith("+ is more than the highest total")
 
 
 def test_the_three_totals_really_win_that_often(two):
@@ -405,8 +433,9 @@ def test_the_words_of_the_insight_charts_say_the_numbers(two):
     for ticked in (["Tests"], ["ODIs"], ["Tests", "ODIs", "T20Is"], ["Indian Premier League"]):
         ids = list(m.match_id[m.section.isin(ticked)])
         t = ILK.three_totals(two, ticked, ids, "here")
-        rows = {r["section"]: r["value"] for r in t["boards"][1]["rows"]}
-        assert (t["best"].startswith(str(rows[ticked[0]]))) if len(ticked) == 1 else all(f"{s} {v}" in t["best"] for s, v in rows.items())
+        rows = {r["section"]: r for r in t["boards"][1]["rows"]}
+        one = rows[ticked[0]]
+        assert (t["best"].startswith(f"more than {one['value']}" if one["beyond"] else one["text"])) if len(ticked) == 1 else all(f"{s} {r['text']}" in t["best"] for s, r in rows.items())
         h = ILK.home(two, ticked, "here")
         if h:
             b = {x["name"]: x for x in h["boards"]}

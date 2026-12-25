@@ -366,7 +366,6 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         bat=SG.rows(sq.sort_values("runs", ascending=False, kind="stable").head(3), ["player", "runs", "average", "form"]),
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False, kind="stable").head(3), ["player", "wickets", "economy"])))
     piece("alerts", lambda: MT.alerts(career, team, section, season, sq, several))
-    where = f"{poss(team)} players in {where_} {season}"
     piece("honours", lambda: TLK.honours(career, now_ids if several else ids_of(career, secs, season), team, f"in {where_} {season}"))      # 21E
     piece("headlines", lambda: E.headlines(career, n_matches=8, limit=6, team=team))
     tag = lambda s: f" ({s})" if several else ""   # noqa: E731 - a record belongs to one competition: which one is said

@@ -47,7 +47,7 @@ class Bat:
 
 class Bowl:
     def __init__(self):
-        self.n = self.runs = self.balls = self.wkts = self.four = self.dots = self.dot_balls = self.maidens = 0
+        self.n = self.runs = self.balls = self.wkts = self.four = self.dots = self.dot_balls = self.maidens = self.maiden_balls = 0
 
     def add(self, s):
         self.n += 1
@@ -60,6 +60,7 @@ class Bowl:
             self.dot_balls += s.balls
         elif s.kind == "M":
             self.maidens += s.second or 0
+            self.maiden_balls += s.balls
 
 
 # (the figure, what it is out of, decimals, whether less is better)
@@ -112,6 +113,8 @@ def fair(t, secs, disc, k, p):
 
 
 def number(text):
+    if str(text).endswith("×"):                          # ("6.4×": so many times the usual)
+        return float(text[:-1].replace(",", "")) * 100 - 100
     return None if text in ("–", "") else float(text.strip("%").replace(",", "").replace("−", "-").replace(" in all", ""))
 
 
@@ -145,7 +148,7 @@ def fight(look, got):
                 if one:
                     look.text(f"{p} {k}", txt, v, dec)
                 else:
-                    look.eq(f"{p} {k}", number(txt), None if v is None else v, by=0.5001)
+                    look.fair(f"{p} {k}", txt, v)
                     a = n = 0
                     for s in secs:
                         x, y = RATES[disc][k][0](book(look.t, s, disc)[p])

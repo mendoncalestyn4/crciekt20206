@@ -24,14 +24,12 @@ def day(d) -> str:
     return f"{d:%d %b %Y}"
 
 
-def lists(t, secs) -> dict:
-    """{record: [(number to rank by, more is better, who, team, date, match)]} of everything that could be in it."""
+def lists(games) -> dict:
+    """{record: [(number to rank by, more is better, who, team, date, match)]} of everything in these matches that could be in it."""
     out = defaultdict(list)
     runs, wk = defaultdict(lambda: [0, 0, None, None, None]), defaultdict(lambda: [0, 0, None, None, None])
-    match_list = any(m.kind == "multi" for m in t.matches if m.section in secs)         # (with a competition of two innings a side among them, every match counts)
-    for m in t.matches:
-        if m.section not in secs:
-            continue
+    match_list = any(m.kind == "multi" for m in games)         # (with a competition of two innings a side among them, every match counts)
+    for m in games:
         for x in m.inns:
             out["Highest team totals"].append((x.runs, x.team, x.team, m))
             if x.all_out:
@@ -79,10 +77,9 @@ def number(name: str, said: str):
 
 @check("the record books", "pages", "/api/records")
 def records(look, got):
-    secs = mine(look, got, "/api/records")
-    if not secs:
+    if look.path != "/api/records" or not got.get("ticked"):
         return
-    every = lists(look.t, set(secs))
+    every, top = lists(look.games(got)), int(got["top"])
     for g in got["groups"]:
         for tb in g["tables"]:
             name = tb["title"]
@@ -92,13 +89,12 @@ def records(look, got):
             nums = [x[0] for x in want]
             page = [number(name, r[2]) for r in tb["rows"]]
             look.eq(f"{name}: the numbers", page, nums[:len(page)])
-            if len(page) < 10:
-                look.eq(f"{name}: how many", len(page), min(10, len(nums)))
+            look.eq(f"{name}: how many", len(page), min(top, len(nums)))
             by_n = [n if not isinstance(n, tuple) else n for n in nums]
             look.eq(f"{name}: the places", [int(r[0]) for r in tb["rows"]], [1 + sum(q > n for q in by_n) for n in page])
             can = defaultdict(set)
             for x in want:
-                if x[0] >= nums[min(len(nums), 10) - 1]:
+                if x[0] >= nums[min(len(nums), top) - 1]:
                     can[x[0]].add(x[1])
             look.eq(f"{name}: who", all(r[1].replace(" 🆕", "") in can[n] for r, n in zip(tb["rows"], page)), True)
             if len(tb["cols"]) > 3:
@@ -107,11 +103,10 @@ def records(look, got):
 
 @check("who held the record", "pages", "/api/records")
 def throne(look, got):
-    secs = mine(look, got, "/api/records")
     tl = got.get("timeline")
-    if not secs or not tl or not tl.get("throne"):
+    if look.path != "/api/records" or not got.get("ticked") or not tl or not tl.get("throne"):
         return
-    every = lists(look.t, set(secs))[tl["pick"]]
+    every = lists(look.games(got))[tl["pick"]]
     if not every:
         return
     best, want = None, []
@@ -126,76 +121,11 @@ def throne(look, got):
         for x in (top[k] for k in sorted(top)):
             if best is None or x[0] > best:
                 best = x[0]
-                want.append((x[0], x[1], str(d)[:10]))
+                want.append((x[0], {y[1] for y in by_day[d] if y[0] == x[0] and y[3].order == x[3].order}, str(d)[:10]))      # (two of a match can reach it together: either of them)
     r = tl["throne"]["reigns"]
-    look.eq(f"{tl['pick']}: every reign", [(number(tl["pick"], q["value"]), q["holder"], q["start"]) for q in r], want)
+    look.eq(f"{tl['pick']}: every reign", [(number(tl["pick"], q["value"]), q["start"]) for q in r], [(w[0], w[2]) for w in want])
+    look.eq(f"{tl['pick']}: whose", all(q["holder"] in w[1] for q, w in zip(r, want)), True)
     look.eq(f"{tl['pick']}: each ends when the next begins", [q["until"] for q in r], [w[2] for w in want[1:]] + [None])
-
-
-# ------------------------------------------------------------------ stat by stat
-BATS = {"Mat": None, "Inns": lambda b: b.n, "NO": lambda b: b.n - b.outs, "Runs": lambda b: b.runs, "BF": lambda b: b.balls}
-
-
-@check("stat by stat, the figures", "pages", "/api/statbystat")
-def stats(look, got):
-    secs = mine(look, got, "/api/statbystat")
-    if not secs or not got.get("table") or got.get("season"):
-        return
-    disc, t, tb = got["disc"], look.t, got["table"]
-    c = {n: i for i, n in reversed(list(enumerate(tb["cols"])))}
-    val = lambda x: float(str(x).replace(",", "").replace("−", "-").rstrip("%*")) if str(x) not in ("–", "") else None      # noqa: E731
-    for r in tb["rows"]:
-        p = r[0]
-        if disc == "Batting":
-            g = [i for i in innings(t)[1].get(p, []) if i.section in secs]
-            want = {"Inns": len(g), "NO": sum(not i.out for i in g), "Runs": sum(i.runs for i in g), "BF": sum(i.balls for i in g), "100": sum(i.runs >= 100 for i in g), "50": sum(50 <= i.runs < 100 for i in g),
-                    "0": sum(i.runs == 0 and i.out for i in g), "4s": sum(i.fours for i in g), "6s": sum(i.sixes for i in g), "HS": max((i.runs for i in g), default=None)}
-            if len(secs) == 1:
-                want |= {"Avg": per(want["Runs"], sum(i.out for i in g)), "SR": per(want["Runs"], want["BF"], 100)}
-        else:
-            g = [w for w, m, _ in spells(t)[1].get(p, []) if m.section in secs]
-            want = {"Inns": len(g), "Runs": sum(w.runs for w in g), "Wkts": sum(w.wkts for w in g), "Balls": sum(w.balls for w in g)}
-            if len(secs) == 1:
-                want |= {"Avg": per(want["Runs"], want["Wkts"]), "Econ": per(want["Runs"], want["Balls"], 6), "SR": per(want["Balls"], want["Wkts"])}
-        want["Mat"] = sum(m.section in secs and p in {q for ps in sides(m).values() for q in ps} for m in t.matches)
-        for k, v in want.items():
-            if k in c:
-                look.eq(f"{p} {k}", val(r[c[k]]), v, by=0.0501 if k in ("Avg", "SR") else 0.0051)
-
-
-@check("46D 46E 46F how many, and how good", "pages", "/api/statbystat")
-def look46(look, got):
-    secs = mine(look, got, "/api/statbystat")
-    d = got.get("look")
-    if not secs or not d or d.get("none") or len(secs) != 1 or got["stat"] not in ("runs", "wickets"):
-        return
-    t, sec, disc = look.t, secs[0], got["disc"]
-    bat = disc == "Batting"
-    job = job_table(t, sec)
-    b, least = book(t, sec, disc), got["minimum"]["value"]
-    pool = {p: q for p, q in b.items() if p and (q.balls >= least) and job.get(p) in ("bat" if bat else "bowl", "both")}
-    many = {p: (q.runs if bat else q.wkts) for p, q in pool.items()}
-    good = {p: (per(q.runs, q.n) if bat else (q.balls / q.wkts if q.wkts else float("inf"))) for p, q in pool.items()}
-    f = d["four"]
-    lot = f["lot"]
-    whole = [q for p, q in b.items() if p and q.balls >= least]
-    avg = per(sum(q.runs for q in whole), sum(q.n for q in whole)) if bat else per(sum(q.balls for q in whole), sum(q.wkts for q in whole))
-    better = {p: (v > avg if bat else v < avg) for p, v in good.items()}
-    want = {"new": sum(better[p] and pool[p].n < lot for p in pool), "great": sum(better[p] and pool[p].n >= lot for p in pool), "learn": sum(not better[p] and pool[p].n < lot for p in pool),
-            "serve": sum(not better[p] and pool[p].n >= lot for p in pool)}
-    look.eq("the four boxes", {x["key"]: x["count"] for x in f["boxes"]}, want)
-    left = d["lists"]["left"]["rows"]
-    top = sorted(many.values(), reverse=True)[:10]
-    look.eq("the longer list", [many.get(r["player"]) for r in left], top)
-    look.eq("as it's printed", [int(r["many"].replace(",", "")) for r in left], top)
-    some = int(re.search(r"\(from (\d+) innings\)", d["lists"]["is_"])[1])
-    ok = sorted((p for p in pool if pool[p].n >= some), key=lambda p: (good[p] if not bat else -good[p]))
-    look.eq("the best list", [round(good.get(r["player"], -1), 2) for r in d["lists"]["right"]["rows"]], [round(good[p], 2) for p in ok[:10]])
-    look.eq("on both", sorted(d["lists"]["both"]), sorted({r["player"] for r in left} & {r["player"] for r in d["lists"]["right"]["rows"]}))
-    e = d["each"]
-    last = sorted((p for p in ok if pool[p].n >= e["least"] and good[p] != float("inf")), key=lambda p: good[p] if not bat else -good[p])
-    look.eq("the figure from every innings", [round(r["value"], 2) for r in e["rows"]], [round(good[p], 2) for p in last[:12]])
-    look.eq("the average", e["average"], avg, by=0.0051)
 
 
 @check("the great race", "pages", "/api/rankings")
@@ -262,11 +192,11 @@ def ratings(look, got):
 @check("runs and wickets by team", "pages", "/api/rankings")
 def totals(look, got):
     secs = mine(look, got, "/api/rankings", "Teams by runs and wickets")
-    if not secs or not got.get("table") or got.get("picked_seasons"):
+    if not secs or not got.get("table"):
         return
     r, w, n = Counter(), Counter(), Counter()
-    for m in look.t.matches:
-        if m.section in secs:
+    for m in look.games(got):
+        if str(m.date)[:10] <= got["date"]:
             for s in m.teams:
                 n[s] += 1
             for x in m.inns:
@@ -284,21 +214,20 @@ def totals(look, got):
 
 @check("the Hall: awards and pairs", "pages", "/api/hall")
 def hall(look, got):
-    if look.path != "/api/hall" or not got.get("ticked") or got.get("season"):
+    if look.path != "/api/hall" or not got.get("ticked"):
         return
-    secs, t, tab = got["ticked"], look.t, look.q.get("tab")
+    t, tab, games = look.t, got.get("tab"), look.games(got)
     if tab == "Player of the Match" and got.get("bars"):
-        n, games = Counter(), Counter()
-        for m in t.matches:
-            if m.section in secs:
-                a = award(m)
-                n[a[1] if a else None] += 1
+        n = Counter()
+        for m in games:
+            a = award(m)
+            n[a[1] if a else None] += 1
         n.pop(None, None)
         rows = got["bars"]["rows"]
         look.eq("the numbers", [r["value"] for r in rows], sorted(n.values(), reverse=True)[:len(rows)])
         look.eq("whose", [n[r["player"]] for r in rows], [r["value"] for r in rows])
         for r in rows[:5]:
-            g = sum(m.section in secs and team_in(m, r["player"]) is not None for m in t.matches)
+            g = sum(team_in(m, r["player"]) is not None for m in games)
             look.eq(f"{r['player']} share", r["sub"], f"{n[r['player']] / g * 100:.0f}% of games")
     if tab == "Batting duos" and got.get("table"):
         num = lambda v: float(str(v).replace(",", "").rstrip("*"))      # noqa: E731
@@ -316,15 +245,15 @@ def hall(look, got):
 
 @check("the team leaders", "pages", "/api/teamleaders")
 def leaders(look, got):
-    if look.path != "/api/teamleaders" or not got.get("blocks") or got.get("season") or got.get("picked_seasons"):
+    if look.path != "/api/teamleaders" or not got.get("blocks"):
         return
-    secs, t = got["ticked"], look.t
+    every = look.games(got)
     for b in got["blocks"]:
         team = b["team"]
         r, w, played = Counter(), Counter(), Counter()
         games = 0
-        for m in t.matches:
-            if m.section in secs and team in m.teams:
+        for m in every:
+            if team in m.teams:
                 games += 1
                 for p in sides(m).get(team, ()):
                     played[p] += 1

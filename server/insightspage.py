@@ -610,8 +610,11 @@ def _innings(career, ticked) -> dict:
     ids = ids_of(career, ticked)
     out: dict = {}
     ib = TW.innings_by_number(career, ids) if several else TP.innings_by_number(career, ids)
-    if ib.empty:
-        out["innings_none"] = "No innings yet."
+    # (nobody out yet in a fourth innings, the only one a Test won by ten wickets: there's no "runs a wicket" to compare; found on 25 December, the page broke on it)
+    dry = [ordinal(int(n)) for n in ib.innings[ib.runs_per_wicket.isna()]] if len(ib) else []
+    ib = ib[ib.runs_per_wicket.notna()] if len(ib) else ib
+    if ib.empty or int(ib.innings.iloc[0]) != 1:
+        out["innings_none"] = "No wicket has fallen in a first innings yet, so there's nothing to set the others against." if dry else "No innings yet."
     else:
         first = float(ib.runs_per_wicket.iloc[0])
         say_ = (lambda v: f"{v:.0f}%") if several else (lambda v: f"{v:.1f}")      # (several: against each competition's own usual)
@@ -630,6 +633,9 @@ def _innings(career, ticked) -> dict:
              + (f" ({signed_pct((lv - first) / first * 100)})." if first else ".")),
             "Shows how much harder batting gets as the pitch wears, which tells you how big a fourth-innings target "
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
+        if dry:
+            w = out["innings"]["wear"]
+            w["tell"] = (w["tell"] + " " if w["tell"] else "") + f"Nobody has been out in a {SG.listed(dry)} innings yet."
     out["chased"] = kept(career, ("insights_chased", tuple(ticked), where, True), lambda: IK.chased(career, ids, where, True))
     fl = WP.first_innings_lead(career, ids)
     if fl.matches.sum() == 0:

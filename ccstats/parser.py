@@ -287,12 +287,20 @@ def _surname_matches(short: str, full: str) -> bool:
     return False
 
 
+def _whole_surname(short: str, full: str) -> bool:
+    """'Hasan' is all of A Hasan's surname, and only the end of H Al Hasan's ('Al Hasan')."""
+    parts = full.lower().split()
+    return short.lower().strip() in (" ".join(parts[1:]), full.lower())
+
+
 def resolve_candidates(short: str, candidates: list[str]) -> list[str]:
+    """Who a printed name can be: the game prints a surname whole ("b Al Hasan" for H Al Hasan every one of the 1,003 times nobody else fitted), so with A Hasan in the
+    side as well "b Hasan" is A Hasan (25 December: 41 wickets had been left as "H Al Hasan or A Hasan"); a part of a surname only when nobody's whole one fits."""
     s = short.strip()
     if not s:
         return []
     exact = [c for c in candidates if c.lower() == s.lower()]
-    return exact or [c for c in candidates if _surname_matches(s, c)]
+    return exact or [c for c in candidates if _whole_surname(s, c)] or [c for c in candidates if _surname_matches(s, c)]
 
 
 def resolve_name(short: str, candidates: list[str]) -> str:
@@ -318,6 +326,8 @@ def _assign_bowlers(inn: "Innings") -> None:
         if not e.bowler:
             continue
         hits = resolve_candidates(e.bowler, list(remaining))
+        if len(hits) == 1 and remaining[hits[0]] <= 0:          # (his own line has no wicket left for it: anybody the name can stand for)
+            hits = [c for c in remaining if _surname_matches(e.bowler, c)]
         if len(hits) == 1:
             e.bowler = hits[0]
             remaining[hits[0]] -= 1
@@ -975,11 +985,12 @@ def _fix_follow_on(match: Match) -> None:
         last = match.winner
     elif match.result_type == "win" and match.margin_runs is not None:
         last = b1.team if match.winner == a1.team else a1.team
-    elif match.result_type in ("draw", "tie", ""):
+    else:       # a draw, a tie, or a drawn final somebody "won on higher run-rate" (no margin: read as a win, it had kept the printed order until 25 December)
         a_runs, b_runs = a1.total + a2.total, b1.total + b2.total
+        tied = match.result_type == "tie" or match.result_type == "win" and a_runs == b_runs and (bowled_out(a2) or bowled_out(b2))
 
         def could_bat_last(runs: int, other: int, inn: Innings) -> bool:
-            if match.result_type == "tie":
+            if tied:
                 return runs == other and bowled_out(inn)
             return runs <= other and not bowled_out(inn)
         if could_bat_last(a_runs, b_runs, a2) and not could_bat_last(b_runs, a_runs, b2):

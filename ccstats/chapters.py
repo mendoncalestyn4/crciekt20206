@@ -119,7 +119,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
         i = inn.get(k)
         if i is None:
             continue
-        X, Y = i.team, (team2 if i.team == team1 else team1)
+        X = i.team
         last = decided and b == len(points) - 1
         ends = b >= n_line or no[b] != k                 # this innings ends in this chapter
         sa, wa = int(sc[a]), int(wk[a])

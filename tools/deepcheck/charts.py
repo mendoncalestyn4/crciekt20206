@@ -39,6 +39,15 @@ class Look:
         u = urlparse(url)
         self.path, self.q = u.path, {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
 
+    def games(self, got) -> list:
+        """The matches an answer says it's about: the competitions ticked and the seasons picked, in the order played."""
+        secs, seasons = set(got.get("ticked") or [got.get("section")]), set(got.get("picked_seasons") or [])
+        here = [m for m in self.t.matches if m.section in secs]
+        if any("–" in s for s in seasons):              # ("2027–28": April to March, for competitions together)
+            of = april(self.t, frozenset(secs))
+            return [m for m in here if of[m.id] in seasons]
+        return [m for m in here if not seasons or m.season in seasons]
+
     def eq(self, what: str, page, mine, by: float = 0) -> bool:
         self.tally[self.name] += 1
         ok = page == mine
@@ -48,6 +57,12 @@ class Look:
             self.wrong.append((self.name, self.url, what, page, mine))
         return ok
 
+    def fair(self, what: str, page: str, mine: float | None) -> bool:
+        """A figure against the usual as the page prints it: "+14%", and from two and a half times the usual on "6.4×" (a half may be rounded either way)."""
+        if mine is None or not math.isfinite(mine) or abs(mine) < 149 or not str(page).endswith("×"):
+            return self.text(what, str(page).rstrip("%"), mine, 0)
+        return self.text(what, str(page)[:-1], 1 + mine / 100, 1) if mine >= 149.99 else self.eq(what, page, f"{mine:.0f}%")
+
     def text(self, what: str, page: str, mine: float | None, dec: int, unit: str = "") -> bool:
         """A figure as the page prints it ("24.0", "52%", "–"): mine to the same decimals (a half may be rounded either way)."""
         self.tally[self.name] += 1
@@ -55,10 +70,30 @@ class Look:
             ok = page in ("–", "", None)
         else:
             m = re.fullmatch(r"([+\-−]?[\d,]+(?:\.\d+)?)" + re.escape(unit), str(page))
-            ok = bool(m) and abs(float(m[1].replace(",", "").replace("−", "-")) - mine) <= 0.5 * 10 ** -dec + 1e-9 and (len(m[1].split(".")[1]) if "." in m[1] else 0) == dec
+            ok = str(page) == "0" and round(mine, dec) == 0 or bool(m) and abs(float(m[1].replace(",", "").replace("−", "-")) - mine) <= 0.5 * 10 ** -dec + 1e-9 and (len(m[1].split(".")[1]) if "." in m[1] else 0) == dec
         if not ok:
             self.wrong.append((self.name, self.url, what, page, None if mine is None else round(mine, dec + 3)))
         return ok
+
+
+def april(t, secs) -> dict:
+    """{match: "2027–28"}: the April-to-March year of these competitions' matches, a series or a tournament whole in the year its middle match is in."""
+    if not hasattr(t, "_april"):
+        t._april = {}
+    if secs not in t._april:
+        c = t.career.matches
+        sid = dict(zip(c.match_id.astype(str), c.series_id))
+        whole = {}
+        for m in t.matches:
+            if m.section in secs:
+                whole.setdefault(sid.get(m.id) or (m.event, m.season), []).append(m)
+        out = {}
+        for ms in whole.values():
+            d = sorted(m.date for m in ms)[len(ms) // 2]
+            y = d.year if d.month >= 4 else d.year - 1
+            out.update({m.id: f"{y}–{(y + 1) % 100:02d}" for m in ms})
+        t._april[secs] = out
+    return t._april[secs]
 
 
 def per(a, b, of=1.0):
@@ -133,18 +168,17 @@ class Side:
 MORE = {"win_pct": 1, "rpw_for": 1, "rr_for": 1, "first_innings_avg": 1, "rpw_against": -1, "rr_against": -1, "wkts_per_match": 1}
 DEC = {"win_pct": (0, "%"), "rpw_for": (1, ""), "rr_for": (2, ""), "first_innings_avg": (0, ""), "rpw_against": (1, ""), "rr_against": (2, ""), "wkts_per_match": (1, ""), "sixes_per_match": (1, ""),
        "boundary_pct": (0, "%"), "run_rate": (2, ""), "top3_pct": (0, "%"), "bowled_lbw_pct": (0, "%"), "economy": (2, ""), "caught_pct": (0, "%")}
-_SIDES: dict = {}
-
 
 def sides_in(t, section: str) -> dict:
-    """{side: its totals} in a whole competition."""
-    if section not in _SIDES:
+    """{side: its totals} in a whole competition (kept with the career itself: a program that looks at several, one after another, once gave the next the last one's)."""
+    kept = t.__dict__.setdefault("_sides", {})
+    if section not in kept:
         out: dict = {}
         for m in t.pick(section=section):
             for s in m.teams:
                 out.setdefault(s, Side(s)).add(m)
-        _SIDES[section] = out
-    return _SIDES[section]
+        kept[section] = out
+    return kept[section]
 
 
 def against(t, secs: list[str], key: str, which: str) -> dict:
@@ -374,19 +408,17 @@ def c35(look, got):
     look.eq("total", (d["total"], d["usual"]), (round(tot), round(us)))
 
 
-_ST: dict = {}
-
-
 def _stands(t, section: str) -> dict:
     """{wicket: [(side, runs, unbroken)]} in a whole competition."""
-    if section not in _ST:
+    kept = t.__dict__.setdefault("_stands", {})
+    if section not in kept:
         out = defaultdict(list)
         for m in t.pick(section=section):
             for x in m.inns:
                 for w, r, n in stands_of(x):
                     out[w].append((x.team, r, n))
-        _ST[section] = out
-    return _ST[section]
+        kept[section] = out
+    return kept[section]
 
 
 @check("36F who did the work", "pages teams", "")
@@ -567,17 +599,35 @@ def every_check() -> dict:
     import charts_comps  # noqa: F401
     import charts_insights  # noqa: F401
     import charts_leaders  # noqa: F401
+    import charts_marks  # noqa: F401
     import charts_matches  # noqa: F401
     import charts_myteam  # noqa: F401
+    import charts_player2  # noqa: F401
     import charts_players  # noqa: F401
     import charts_preview  # noqa: F401
     import charts_season  # noqa: F401
     import charts_shapes  # noqa: F401
+    import charts_statby  # noqa: F401
     import charts_stories  # noqa: F401
     import charts_story  # noqa: F401
     import charts_teams  # noqa: F401
     import charts_teamtabs  # noqa: F401
     return CHECKS
+
+
+def one(t, url: str, got, tally: Counter, wrong: list) -> None:
+    """Every check that knows this page, on one answer of it, whatever was picked (clicks.py). A check that falls over is a finding too."""
+    if not isinstance(got, dict):
+        return
+    path = urlparse(url).path
+    for n, (_, at, fn) in CHECKS.items():
+        if at and not path.startswith(at):
+            continue
+        try:
+            fn(Look(t, url, tally, wrong, n), got)
+        except Exception as e:      # noqa: BLE001
+            import traceback
+            wrong.append((n, url, "couldn't look", f"{type(e).__name__}: {e}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])))
 
 
 def main() -> None:

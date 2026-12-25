@@ -358,7 +358,7 @@ def _achievements(career, ids) -> pd.DataFrame:
                           "team": [team_of.get((a, p), "") for a, p in zip(potm.match_id, potm.player_of_match)]})
         add(x, "Player of the Match in a final", [""] * len(x))
     # ---- streaks: three big scores in a row (the format's bar), counted once per run
-    s_ = b.sort_values(["date", "innings_no"], kind="stable")
+    s_ = b.sort_values(["date", "match_id", "innings_no"], kind="stable")
     s_ = s_.assign(_o=np.arange(len(s_))).sort_values(["player", "section", "_o"], kind="stable")
     bar_of = {k: bars_for(k)["big"] for k in ("t20", "one", "multi")}
     first_kind = s_.groupby(["player", "section"], sort=False).kind.transform("first")

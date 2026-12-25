@@ -8,7 +8,6 @@ by ccstats.matchplan from the matches picked (one format)."""
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 
 from ccstats import knocking as KN
 from ccstats import matchplan as MP
@@ -312,7 +311,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                 duels = iter(R9.duel_marks(career, ids, [(x["batter"], x["bowler"]) for x in ba if x.get("got")]))
                 groups.append(dict(title="Who to bowl at whom", lines=[f"{x['bowler']} at {x['batter']}: {x['why']}." for x in ba],
                                    lucks=[next(duels) if x.get("got") else None for x in ba]))
-            groups.append(dict(title=f"Your own weak spots", lines=weak_spots(career, ids, me)))
+            groups.append(dict(title="Your own weak spots", lines=weak_spots(career, ids, me)))
             bp = MP.best_pairs(career, ids, me, mine_side)
             lines = [f"Opening: {x['pair']}, {x['average']:.0f} a stand ({_n(x['stands'], 'stand')}, best {x['best']})." for x in bp["opening"]]
             lines += [f"New ball: {x['pair']}, {x['wpi']:.1f} wickets an innings, economy {x['economy']:.2f} ({_n(x['innings'], 'innings', 'innings')})."

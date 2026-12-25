@@ -14,7 +14,7 @@ from __future__ import annotations
 import pandas as pd
 
 from . import jobs as J
-from .stats import series_winners
+from .stats import series_winners, went_to
 
 LAST = 10            # matches that say who has a job now
 SETTLED, NEARLY = 0.70, 0.50
@@ -32,7 +32,7 @@ def big_days(career, section: str) -> list[dict]:
         f = m[m.stage == "Final"]
     out = []
     for r in f.sort_values(["date", "match_id"]).itertuples():
-        who = series_winners(f[f.match_id == r.match_id])[0]
+        who = went_to(r.winner, r.tiebreak_winner)
         name = str(r.event)
         if "World Cup" in name:
             label = f"the {r.date.year} {'T20 ' if 'T20' in name else ''}World Cup"

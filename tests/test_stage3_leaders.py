@@ -20,6 +20,7 @@ from serverkit import FIXTURES
 
 MINS = {"Batting": {"t20": [0, 20, 30, 60, 100], "one": [0, 40, 60, 120, 200], "multi": [0, 60, 100, 200, 400]},
         "Bowling": {"t20": [0, 20, 36, 60, 120], "one": [0, 30, 60, 120, 240], "multi": [0, 60, 120, 240, 480]}}
+ROUND = (2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500)
 
 
 @pytest.fixture(scope="module")
@@ -30,14 +31,18 @@ def career():
 
 
 def _old(career, section: str, disc: str, stat_id: str, best: bool = True):
-    """The current site's page, as written there: the table, the default minimum, the pool and the ranking."""
+    """The current site's page, as written there: the table, the pool and the ranking. The minimum it opens with is the rule of 25 December (it goes by how much has been played: the balls
+    in a third of the innings one player in six has had), and somebody who never had an innings isn't in it."""
     bat, bowl, fld, base = player_tables(career, Scope(sections=[section]))
     defs = stat_definitions(base)[{"Batting": "bat", "Bowling": "bowl"}[disc]]
     table = {"Batting": bat, "Bowling": bowl}[disc]
     options = MINS[disc][base.kind]
-    default_min = next((v for v in reversed(options[:3]) if (table["balls"] >= v).sum() >= 12), options[0])
+    n = np.sort(table.innings[table.innings > 0].to_numpy())
+    some = max([r for r in ROUND if r <= max([r for r in ROUND if r <= np.percentile(n, 83)] or [1]) * 0.34] or [1]) if len(n) else 1
+    enough = max(some * table.balls.sum() / n.sum(), options[1]) if len(n) else 0
+    default_min = max([v for v in options + [250, 500, 1000, 2000] if v <= enough and (table["balls"] >= v).sum() >= 12] or [0])
     stat = next(s for s in defs if s.id == stat_id)
-    pool = table[table[stat.column].notna() & (table["balls"] >= default_min)]
+    pool = table[table[stat.column].notna() & (table["balls"] >= default_min) & (table.innings > 0)]
     return rank(pool, stat, best=best), stat, default_min, pool
 
 

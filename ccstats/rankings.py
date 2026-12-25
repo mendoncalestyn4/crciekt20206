@@ -66,7 +66,7 @@ def innings_points(career, section: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     bowl["points"] = bowl.wickets * wicket + (bowl.balls * econ / 6 - bowl.runs)
     for d in (bat, bowl):
         d["date"] = d.match_id.map(dates)
-    return bat.sort_values(["date", "innings_no"]), bowl.sort_values(["date", "innings_no"])
+    return bat.sort_values(["date", "match_id", "innings_no"]), bowl.sort_values(["date", "match_id", "innings_no"])
 
 
 def player_ratings(career, section: str, min_innings: int = MIN_INNINGS) -> pd.DataFrame:

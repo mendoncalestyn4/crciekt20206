@@ -9,7 +9,7 @@ const LEFT_OUT = "No-results and games shortened by rain are left out (a rain-sh
 
 // ---------------------------------------------------------------- the charts picked on 23 December (server/insightlook.py)
 export const goals = (d: InsightsPage): ReactNode => chartNote(d.goals, <>A curve through every finished match: the first-innings total against whether the side batting first won. It gives the total where it wins half the time, three times in four and nine
-  times in ten. A draw isn't a win, which is why a Test needs so many more than an ODI; a tie is left out, as in every win percentage. {LEFT_OUT}{d.season ? " For one season the curve's shape is the whole competition's, and twenty matches at its usual level are mixed in, as one season is few matches." : ""} These are for two average sides; Score to
+  times in ten. A draw isn't a win, which is why a Test needs so many more than an ODI; a tie is left out, as in every win percentage. {LEFT_OUT} How much more often a bigger total wins leans on every competition of the same length in the career, the more the fewer matches this one has: twenty can't say it on their own.{d.season ? " For one season the curve's shape is the whole competition's, and twenty matches at its usual level are mixed in, as one season is few matches." : ""} These are for two average sides; Score to
   aim for says it against each opponent.</>);
 
 export const homeBoards = (d: InsightsPage): ReactNode => chartNote(d.boards, <>Every match at a home ground: those the home side won against those the visitors won. The label is the home side's share of the matches with a winner; it's coloured only when it's further from 50 than luck

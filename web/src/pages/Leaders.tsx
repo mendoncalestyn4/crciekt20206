@@ -118,7 +118,8 @@ export function StatByStat() {
             {d.names && <Drop label="Find a player" all={d.names} on={d.find ? [d.find] : []} multi={false} none="Nobody" set={(v) => set({ find: v[0] ?? "" })} />}
             {d.names && <Drop label="Only these players" all={d.names} on={d.only ?? []} none="Everyone" set={(v) => set({ only: join(v) })} />}
           </div>}
-          <div className="note">Several competitions picked are counted together, each against its own average. Teams: only the players' games for these
+          <div className="note">Several competitions picked: what is counted (runs, wickets, hundreds) is added up; an average, a strike rate and the like is each competition's
+            against its own usual. Teams: only the players' games for these
             teams count. Venue: from the player's own team. Batting positions: only those innings, against the average batter there.</div>
         </Tile>
         {d.statdef && <Tile span={12}>

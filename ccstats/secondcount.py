@@ -303,7 +303,8 @@ def put_right(career) -> set[str]:
 
 def outcome(card: dict) -> tuple[str, str]:
     """(how it ended, which side won: "home", "away" or "") by the card's result line: "won", "drawn", "tied", "no result", or "?" when the line says none of these. A
-    knockout nobody won says who goes through ("won on more wickets left", "won on higher run-rate", a super over): the match itself was drawn (four innings) or tied."""
+    knockout nobody won says who goes through ("won on more wickets left", "won on higher run-rate", a super over): the match itself was drawn when it's played over several days
+    (`several`, from the career; no card says it: by its innings when that isn't given), else tied, or without a result when the totals aren't level."""
     res = card["result"]
     m = RESULT.match(res)
     if m:
@@ -315,7 +316,11 @@ def outcome(card: dict) -> tuple[str, str]:
     if low.startswith("match drawn"):
         return "drawn", ""
     if " won on " in low:
-        return "drawn" if len(card["innings"]) > 2 else "tied", ""
+        several = card.get("several")
+        if several is None:
+            several = len(card["innings"]) > 2 or any((x["balls"] or 0) > 300 for x in card["innings"])
+        made = [x["total"] for x in card["innings"] if x["label"] != "Super over"]
+        return "drawn" if several else "tied" if len(made) == 2 and made[0] == made[1] else "no result", ""
     if low.startswith("match tied") or "super over" in low:
         return "tied", ""
     if low.startswith(("match abandoned", "no result")):
@@ -346,6 +351,7 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
         return out + ([(0, "", "players counted in a game abandoned without a ball", 0, n)] if n else [])
     if len(inns) != len(innings):
         return out + [(0, "", "innings", len(inns), len(innings))]
+    xi = elevens(card)
     for ci in inns:
         no = team_innings(ci["label"])
         hit = [x for x in innings if same_team(ci["team"], x["team"]) and int(x["team_innings"]) == no]
@@ -370,7 +376,7 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
             if len(rows) != len(mine):
                 out.append((k, team, what_, len(rows), len(mine)))
                 continue
-            printed = Counter(x["name"] for x in rows)
+            printed = Counter(x["name"] for x in rows) | xi.get(team, Counter())          # (the only one of two printed alike who bowled is still one of the two)
             for x, y in zip(rows, mine):
                 if x.get("unread"):
                     out.append((k, y["player"], "a bowling line that can't be read", x["name"], ""))

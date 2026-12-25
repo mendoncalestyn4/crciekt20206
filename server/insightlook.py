@@ -10,7 +10,7 @@ import numpy as np
 from ccstats import insightlook as IL
 from ccstats import together as TG
 from ccstats.competitions import section_rank
-from ccstats.stats import counted, poss, signed_num, win_pct
+from ccstats.stats import counted, ordinal, poss, signed_num, win_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -31,6 +31,12 @@ def _of(career, sections, ids=None) -> list[tuple[str, list]]:
 GOAL_WORDS = {"even": ("An even game", "wins 5 in 10"), "three": ("Well placed", "wins 3 in 4"), "nine": ("Nearly home", "wins 9 in 10")}
 
 
+def _said(r: dict, k: str) -> dict:
+    """A total to aim for as it's shown: beyond the highest anybody has made batting first there it's "612+" (the curve's own point, 1,292 in a league with many draws, is nothing a side could aim for)."""
+    beyond = r[k] > r["highest"]
+    return dict(section=r["section"], value=r["highest"] if beyond else r[k], beyond=beyond, text=f"{r['highest']}+" if beyond else str(r[k]))
+
+
 def three_totals(career, ticked: list[str], ids, where: str) -> dict | None:
     """Three scoreboards: the total batting first that wins half the time, three times in four, nine times in ten. Each competition in its own runs (they're
     never added up), and with only one ticked the other formats' underneath."""
@@ -40,18 +46,23 @@ def three_totals(career, ticked: list[str], ids, where: str) -> dict | None:
     here = set(career.matches.section)
     beside = [s for s in INTL if s in here and s not in ticked][:3] if len(ticked) == 1 else []
     others = [r for r in (IL.goals(career, s, own) for s, own in _of(career, beside)) if r]
-    boards = [dict(key=k, name=GOAL_WORDS[k][0], says=GOAL_WORDS[k][1], rows=[dict(section=r["section"], kind=kind_in(career, r["section"]), value=r[k], beyond=r[k] > r["highest"]) for r in rows],
-                   others=[dict(section=r["section"], value=r[k]) for r in others]) for k, _ in IL.GOALS]
+    boards = [dict(key=k, name=GOAL_WORDS[k][0], says=GOAL_WORDS[k][1], rows=[dict(_said(r, k), kind=kind_in(career, r["section"])) for r in rows], others=[_said(r, k) for r in others]) for k, _ in IL.GOALS]
     n = sum(r["games"] for r in rows)
+    text = lambda r, k: f"more than {r['highest']}" if r[k] > r["highest"] else str(r[k])      # noqa: E731
     if len(rows) == 1:
         r = rows[0]
-        tell = f"{r['even']} is even. Another {counted(r['three'] - r['even'], 'run')} win three in four, another {r['nine'] - r['even']} nine in ten."
-        best = f"{r['three']}, against {r['even']} for an even game"
+        out = [k for k, _ in IL.GOALS if r[k] > r["highest"]]
+        more = f"takes more than the highest total here, {r['highest']}"
+        tell = (f"Even an even game {more}." if "even" in out else f"{r['even']} is even; three in four {more}." if "three" in out else
+                f"{r['even']} is even and {r['three']} wins three in four; nine in ten {more}." if "nine" in out else
+                f"{r['even']} is even; {r['three']} wins three in four and {r['nine']} nine in ten: about {counted(round((r['nine'] - r['even']) / 2), 'run')} a step.")
+        best = f"{text(r, 'three')}, against {text(r, 'even')} for an even game"
     else:
-        tell = "To win three times in four: " + SG.listed([f"{r['three']} in {r['section']}" for r in rows]) + "."
-        best = "; ".join(f"{r['section']} {r['three']}" for r in rows)
-    beyond = [f"{r['nine']} in {r['section']}" if len(rows) > 1 else str(r["nine"]) for r in rows if r["nine"] > r["highest"]]
-    return dict(boards=boards, tell=tell, note=(f"{SG.listed(beyond)} {'are' if len(beyond) > 1 else 'is'} more than anybody has made batting first here: where the curve points, not a score that's been seen." if beyond else ""), **SG.lines(
+        tell = "To win three times in four: " + SG.listed([f"{text(r, 'three')} in {r['section']}" for r in rows]) + "."
+        best = "; ".join(f"{r['section']} {_said(r, 'three')['text']}" for r in rows)
+    beyond = any(x["beyond"] for b_ in boards for x in b_["rows"] + b_["others"])
+    drawn = beyond and any(kind_in(career, r["section"]) == "multi" for r in rows + others)
+    return dict(boards=boards, tell=tell, note=("+ is more than the highest total anybody has made batting first there" + (" (over several days many games are drawn, and a draw isn't a win)" if drawn else "") + ".") if beyond else "", **SG.lines(
         f"The first-innings total that wins half the time, three times in four and nine times in ten in {where}, from the {counted(n, 'finished game')} (a draw isn't a win; games cut short by rain are left out)."
         + (" The other formats' are underneath." if others else " Each in its own runs." if len(rows) > 1 else ""), best, "What to have on the board before you can feel safe, and what is only ever an even game.", best_label="Wins 3 in 4"))
 
@@ -212,7 +223,9 @@ def wear(ib, several: bool) -> dict:
         rows.append(dict(no=int(r.innings), value=f"{v:.0f}%" if several else f"{v:.1f}", change=round(ch), n=int(r.innings_played), total=round(float(r.average_total)), out=round(float(r.all_out_pct))))
     how = lambda r: "no harder" if not r["change"] else f"{abs(r['change'])}% {'harder' if r['change'] < 0 else 'easier'}"   # noqa: E731
     said = [f"the {w} is {how(r)}" for w, r in zip(("second innings", "third", "fourth"), rows[1:])]
-    return dict(rows=rows, several=several, tell=_up("Against the first innings, " + SG.listed(said) + ".") if said else "")
+    least = min(rows, key=lambda r: r["n"])
+    few = f" Only {counted(least['n'], 'innings')} to go by in the {ordinal(least['no'])} so far." if least["n"] < 5 else ""
+    return dict(rows=rows, several=several, tell=_up("Against the first innings, " + SG.listed(said) + ".") + few if said else "")
 
 
 def chased(career, ids, where: str, multi: bool) -> dict | None:

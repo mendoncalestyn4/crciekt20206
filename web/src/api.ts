@@ -730,7 +730,7 @@ export type SbsBar = { player: string; team: string; value: number; text: string
 export type RankRaceT = { labels: string[]; by: "season" | "day"; of: number;
   teams: { team: string; ranks: (number | null)[]; ratings: (number | null)[]; mine: boolean; follow: boolean }[] } & Explained;
 /** The Insights, Analytics and Stories pages' picked charts (server/insightlook.py, 23 December). */
-export type GoalsT = { boards: { key: string; name: string; says: string; rows: { section: string; kind: string; value: number; beyond: boolean }[]; others: { section: string; value: number }[] }[]; tell: string; note: string } & Three;
+export type GoalsT = { boards: { key: string; name: string; says: string; rows: { section: string; kind: string; value: number; beyond: boolean; text: string }[]; others: { section: string; value: number; beyond: boolean; text: string }[] }[]; tell: string; note: string } & Three;
 export type HomeBoardsT = { boards: { name: string; kind: string; home: number; away: number; says: string; tone: "" | "home" | "away"; rpw: string; level: number; drawn: boolean }[];
   lines: { name: string; home: number; away: number; says: string; tone: "" | "home" | "away" }[]; tell: string } & Three;
 /** won, drawn, lost */

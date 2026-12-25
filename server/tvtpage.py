@@ -10,7 +10,6 @@ import numpy as np
 import pandas as pd
 
 from ccstats import analysis as A
-from ccstats import catalogue as CAT
 from ccstats import teamlook as TL
 from ccstats import teamplay as TP
 from ccstats.stats import as_word, counted, player_tables, poss, signed_num

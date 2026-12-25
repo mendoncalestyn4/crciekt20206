@@ -6,7 +6,6 @@ when the user confirms it, and it is then stored in the career's Fixes."""
 from __future__ import annotations
 
 import re
-from itertools import combinations
 
 import pandas as pd
 
@@ -94,7 +93,7 @@ def uncredited(career) -> pd.DataFrame:
                          printed=r.printed, kind=r.kind, batter=r.batter, bowler=r.bowler,
                          candidates=cands + [p for p in side if p not in cands], likely=cands,
                          suggestion=suggestion, reason=reason))
-    return pd.DataFrame(rows, columns=cols).sort_values(["date", "innings_no"]).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=cols).sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
 
 
 def merge_suggestions(career) -> pd.DataFrame:

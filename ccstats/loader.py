@@ -790,8 +790,9 @@ def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
     result_type, tiebreak = m.result_type or "unknown", ""
     if result_type == "win" and re.search(r"\bwon on\b", m.result, re.I):
         # "Karnataka won on more wickets left": a drawn knockout settled by a
-        # tiebreak. It counts as a draw in records; the bracket still uses it.
-        result_type, tiebreak = "draw", m.winner
+        # tiebreak. It counts as a draw in records; the bracket still uses it. (In one-day and T20 cricket there are no draws: a tie, or no result when the totals aren't level.)
+        made = [x.total for x in m.innings]
+        result_type, tiebreak = "draw" if multi else "tie" if len(made) == 2 and made[0] == made[1] else "no result", m.winner
     elif result_type == "tie" and m.winner:
         tiebreak = m.winner  # super over
     winner = m.winner if result_type == "win" else ""

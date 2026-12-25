@@ -4,13 +4,16 @@ rank them (your answers of 19 and 24 November).
 - **The marks are the Player page's** (ccstats/marks.py): each player's batting and his bowling in every series or
   tournament marked out of 10 against every player's series in the career. A series still going counts with the
   matches played so far, marked on the same yardstick, so the rankings move after every match.
-- **A player's rating** is his marks over the competition's last two seasons, each series counting for its games and
-  **recent series counting more**: a series that ended a year before counts half (answer 28).
+- **A player's rating** is his marks over the last two seasons, each series counting for its games and
+  **recent series counting more**: a series that ended a year before counts half (answer 28). Two seasons are two years: a season only just begun isn't one yet, so
+  the one before the last still counts until two years after it (`_inside`). (Until 25 December the window was the competition's last two season names, so on every 2 January two seasons were one
+  year and a day: the owner's career went from about 170 ranked in ODIs to 57 overnight, with somebody No. 1 because the others were gone; and on a league's opening day only the two sides
+  playing had anybody ranked.)
 - **All-rounders**: ranked on batting rating × bowling rating, so only players good at both rise (answer 24); shown
   as its square root, on the same 1 to 10 scale as the marks (the order is the product's).
 - **Who is ranked** (answer 25): at least 10 innings in the last two seasons in T20 cricket, 8 in one-day, Test and
   first-class cricket (bowlers: the same in innings bowled), from at least 3 different series or tournaments; in a
-  competition played as one tournament a season (a domestic league, the IPL), from both seasons. Those close to it
+  competition played as one tournament a season (a domestic league, the IPL), from at least 2 seasons. Those close to it
   are listed as "not ranked yet", with what they still need.
 - Several competitions ticked (answer 29): each player's rating in each, where he is ranked, combined by his innings
   in each, so the format he plays most counts most.
@@ -29,6 +32,7 @@ from .records import by_played
 from .stats import KIND
 
 HALF_LIFE_DAYS = 365      # a series that ended a year ago counts half (answer 28)
+LASTS_DAYS = 700          # how long after a player's last match in a series it still counts, however many seasons have begun since: two years, less the few weeks by which a league's dates move
 MIN_INNS = {"t20": 10, "one": 8, "multi": 8}
 NEAR = 0.6                # "not ranked yet": at least this share of the innings needed
 KINDS = ("batting", "bowling", "all-round")
@@ -168,6 +172,13 @@ def _last_two(seasons: pd.Series) -> list:
     return sorted(seasons.unique())[-2:]
 
 
+def _inside(here: pd.DataFrame, date) -> pd.Series:
+    """Which of these rows (one competition's, up to `date`) count in a rating on that day: the matches of its last two seasons, and all of a player's series he last played in within LASTS_DAYS
+    of it (early in a new season the one before the last still counts)."""
+    end = here.groupby(["series", "team", "player"]).date.transform("max")
+    return here.season.isin(_last_two(here.season)) | ((pd.Timestamp(date) - end).dt.days <= LASTS_DAYS)
+
+
 COLS = ["player", "team", "rating", "bat", "bowl", "inns", "series", "seasons", "qualified", "needs", "rank"]
 
 
@@ -182,16 +193,15 @@ def _tables(sec_states: pd.DataFrame, date, whats=KINDS) -> dict[str, pd.DataFra
     here = sec_states[sec_states.date <= date]
     if here.empty:
         return {w: pd.DataFrame(columns=COLS) for w in whats}
-    window = _last_two(here.season)
-    here = here[here.season.isin(window)]
+    per_season = here.groupby("season").series.nunique()
+    here = here[_inside(here, date)]
     key = ["series", "team", "player"]
     last = here.groupby(key).tail(1)
     kind = last.kind.iloc[0]
     end = here.groupby(key).date.transform("max")
     age = (pd.Timestamp(date) - end.loc[last.index]).dt.days.clip(lower=0)
     last = last.assign(w=last.games * 0.5 ** (age / HALF_LIFE_DAYS))
-    per_season = here.groupby("season").series.nunique()
-    one_a_season = bool((per_season <= 1).all())
+    one_a_season = bool((per_season[here.season.unique()] <= 1).all())       # (one tournament a season, in the seasons that count)
     need_series = 2 if one_a_season else 3
     need_inns = MIN_INNS.get(kind, 8)
 
@@ -264,8 +274,6 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
     need_inns = MIN_INNS.get(kind, 8)
     dates = here.date.to_numpy()
     days_i = (dates.astype("datetime64[D]")).astype(np.int64)
-    season = here.season.to_numpy(dtype=object)
-    series = here.series.to_numpy(dtype=object)
     team = here.team.to_numpy(dtype=object)
     pcode, pnames = pd.factorize(here.player, sort=True)
     kcode = here.groupby(["series", "team", "player"], sort=False).ngroup().to_numpy()
@@ -273,15 +281,15 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
     bat_inns, bowl_inns = here.bat_inns.to_numpy(), here.bowl_inns.to_numpy()
     bat_mark, bowl_mark = here.bat_mark.to_numpy(dtype=float), here.bowl_mark.to_numpy(dtype=float)
     scode = pd.factorize(here.series)[0]
-    seacode = pd.factorize(here.season)[0]
-    n_ser, n_sea = int(scode.max()) + 1, int(seacode.max()) + 1
-    latest: dict[tuple, int] = {}          # (key, season) -> its last row so far
-    series_in: dict[str, set] = {}         # season -> the series played in it so far
-    seen_seasons: set = set()
-    window: set = set()
-    best: dict[int, int] = {}              # key -> its last row (in the order played) in the window
-    last_day: dict[tuple, int] = {}        # (key, season) -> its latest day so far
-    best_day: dict[int, int] = {}          # key -> its latest day in the window
+    seacode, sea_names = pd.factorize(here.season, sort=True)          # (in the seasons' own order)
+    n_ser, n_sea, n_key = int(scode.max()) + 1, len(sea_names), int(kcode.max()) + 1
+    # a player's series in one season (a tour over the new year is in two): its last row and its latest day so far
+    pair, pairs = pd.factorize(kcode * n_sea + seacode, sort=True)
+    pairs = np.asarray(pairs)
+    pair_key, pair_sea = pairs // n_sea, pairs % n_sea
+    never = np.int64(-1 << 40)
+    row_of, day_of = np.full(len(pairs), -1, dtype=np.int64), np.full(len(pairs), never)
+    series_in: list[set] = [set() for _ in range(n_sea)]               # the series played in each season so far
     # the rows are in the order the matches were played (by_played), which isn't always the order of their dates (a
     # season played again, files saved out of order: found on the owner's two saves together, 9 December, where the
     # days came out empty and the page broke): the days are walked in date order, each row kept by its place in play
@@ -295,31 +303,25 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
     big = len(here) + 1
     for d, a, b in zip(uniq_days, starts, ends):
         today = by_date[a:b]
+        np.maximum.at(row_of, pair[today], today)
+        np.maximum.at(day_of, pair[today], days_i[today])
         for i in today:
-            ks = (kcode[i], season[i])
-            latest[ks] = max(latest.get(ks, -1), i)
-            last_day[ks] = max(last_day.get(ks, days_i[i]), days_i[i])
-            series_in.setdefault(season[i], set()).add(series[i])
-            seen_seasons.add(season[i])
-        now = set(sorted(seen_seasons)[-2:])
-        if now != window:                  # a new season: the window moves, every key looked at again
-            window, best, best_day = now, {}, {}
-            for (k, s_), i in latest.items():
-                if s_ in window:
-                    best[k] = max(best.get(k, -1), i)
-                    best_day[k] = max(best_day.get(k, last_day[(k, s_)]), last_day[(k, s_)])
-        else:                              # the same window: only the day's rows change
-            for i in today:
-                if season[i] in window:
-                    k = kcode[i]
-                    best[k] = max(best.get(k, -1), i)
-                    best_day[k] = max(best_day.get(k, days_i[i]), days_i[i])
-        keys = sorted(best, key=best.get)
-        idx = np.array([best[k] for k in keys], dtype=np.int64)
-        one_a_season = all(len(series_in[s_]) <= 1 for s_ in window)
-        need_series = 2 if one_a_season else 3
+            series_in[seacode[i]].add(scode[i])
+        # what counts today (_inside): the last two seasons so far, and every series somebody last played in not long ago
         d_i = np.datetime64(d, "D").astype(np.int64)
-        age = np.clip(d_i - np.array([best_day[k] for k in keys], dtype=np.int64), 0, None)
+        last_two = [s_ for s_ in range(n_sea) if series_in[s_]][-2:]
+        key_day = np.full(n_key, never)
+        np.maximum.at(key_day, pair_key, day_of)
+        inside = (row_of >= 0) & (np.isin(pair_sea, last_two) | (d_i - key_day[pair_key] <= LASTS_DAYS))
+        best, best_day = np.full(n_key, -1, dtype=np.int64), np.full(n_key, never)
+        np.maximum.at(best, pair_key[inside], row_of[inside])
+        np.maximum.at(best_day, pair_key[inside], day_of[inside])
+        keys = np.flatnonzero(best >= 0)
+        keys = keys[np.argsort(best[keys])]
+        idx = best[keys]
+        one_a_season = all(len(series_in[s_]) <= 1 for s_ in np.unique(pair_sea[inside]))
+        need_series = 2 if one_a_season else 3
+        age = np.clip(d_i - best_day[keys], 0, None)
         w = games[idx] * 0.5 ** (age / HALF_LIFE_DAYS)
         p = pcode[idx]
 
@@ -514,7 +516,7 @@ def run_together(career, sections: list[str], what: str, follow=()) -> dict:
 
 
 def _window(career, section: str, date=None):
-    """The competition's states up to `date` (its latest day if none) in its last two seasons, and that date: worked out
+    """The competition's states up to `date` (its latest day if none) that count on that day (_inside), and that date: worked out
     once per career and date (every ranked player's "how it's worked out" reads it)."""
     from .keep import on_career
 
@@ -524,7 +526,7 @@ def _window(career, section: str, date=None):
             return None, None
         when = here.date.max() if date is None else date
         here = here[here.date <= when]
-        return here[here.season.isin(_last_two(here.season))], when
+        return here[_inside(here, when)], when
     return on_career(career, ("rank_window", section, None if date is None else str(date)), make)
 
 

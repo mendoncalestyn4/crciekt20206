@@ -69,9 +69,10 @@ def match_lines(look, got):
             look.eq(f"{at} the day", day in (f"{m.date:%Y-%m-%d}", f"{m.date:%d %b %Y}", f"{m.date:%d %b %y}", f"{m.date:%d %b}"), True)
         for k in ("section", "event", "home", "away"):
             if isinstance(d.get(k), str) and d[k]:
-                look.eq(f"{at} {k}", getattr(m, k) if k == "event" and d[k].startswith(f"{m.event} · ") else d[k], getattr(m, k))
+                own = str(getattr(m, k)).replace(" (bilateral series)", "") if k == "event" and not d[k].endswith(" (bilateral series)") else getattr(m, k)          # (as it's shown)
+                look.eq(f"{at} {k}", own if k == "event" and d[k].startswith(f"{own} · ") else d[k], own)
         if isinstance(d.get("result"), str) and " " in d["result"]:            # ("won" by itself is said from a side: `outcome` below)
-            look.eq(f"{at} the result", re.sub(r"^[WLDT] · ", "", d["result"]), told(m))
+            look.eq(f"{at} the result", re.sub(r"^(?:[WLDT]|NR) · ", "", d["result"]), told(m))
         opp = next((d[k] for k in ("opp", "against") if isinstance(d.get(k), str) and d[k] in m.teams), None)
         team = m.other(opp) if opp else None
         if team:

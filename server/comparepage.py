@@ -7,7 +7,6 @@ are in the engine (ccstats/leaders.py, compare.py, analysis.py); this only turns
 
 from __future__ import annotations
 
-import numpy as np
 
 from ccstats import compare as CP
 from ccstats import leaders as L

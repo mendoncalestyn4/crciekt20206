@@ -8,10 +8,10 @@ import numpy as np
 
 from ccstats import versuslook as VL
 from ccstats import whatfor as WF
-from ccstats.stats import counted, poss, signed_num
+from ccstats.stats import counted, on_usual, poss, signed_num
 
 from . import styleguide as SG
-from .teamlook import kind_in, star_words, step
+from .teamlook import kind_in, star_words
 
 BAT, BALL = 7, 5       # duels with the bat, and with the ball
 FACTS = (("avg_set", "Average score batting first"), ("lowest_defended", "Lowest total defended"), ("highest_lost", "Highest total lost with"),
@@ -53,16 +53,16 @@ def toss(career, team: str, groups: list, where: str) -> dict:
 
 # --------------------------------------------------------------------------- 39 · bat against bat, ball against ball
 def _bat(p, one: bool, star) -> dict:
-    avg = "–" if not np.isfinite(p.average) else f"{p.average:.1f}" if one else step(p.avg_fair)
-    rate = "–" if not np.isfinite(p.rate) else f"{p.rate:.0f}" if one else step(p.rate_fair)
+    avg = "–" if not np.isfinite(p.average) else f"{p.average:.1f}" if one else on_usual(p.avg_fair)
+    rate = "–" if not np.isfinite(p.rate) else f"{p.rate:.0f}" if one else on_usual(p.rate_fair)
     return dict(player=p.player, value=int(p.runs), avg=avg, rate=rate, _avg=float(p.average if one else p.avg_fair), _rate=float(p.rate if one else p.rate_fair),
                 sub=f"{counted(int(p.big), *star) if p.big else 'no ' + star[1]}, strike rate {p.rate:.0f}" if np.isfinite(p.rate) else f"{counted(int(p.innings), 'innings', 'innings')}")
 
 
 def _ball(p, one: bool, fast: bool) -> dict:
     how = p.economy if fast else p.every
-    avg = "–" if not np.isfinite(p.average) else f"{p.average:.1f}" if one else step(p.avg_fair)
-    rate = "–" if not np.isfinite(how) else (f"{how:.2f}" if fast else f"{how:.0f}") if one else step(p.every_fair)
+    avg = "–" if not np.isfinite(p.average) else f"{p.average:.1f}" if one else on_usual(p.avg_fair)
+    rate = "–" if not np.isfinite(how) else (f"{how:.2f}" if fast else f"{how:.0f}") if one else on_usual(p.every_fair)
     every = f"a wicket every {counted(p.every, 'ball')}" if np.isfinite(p.every) else "no wicket yet"
     return dict(player=p.player, value=int(p.wickets), avg=avg, rate=rate, _avg=-float(p.average) if one else float(p.avg_fair), _rate=-float(how) if one else float(p.every_fair),
                 sub=every + (f", economy {p.economy:.2f}" if fast and np.isfinite(p.economy) else ""))

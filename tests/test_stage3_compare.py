@@ -60,13 +60,13 @@ def test_figures_equal_stat_by_stat(career):
         for p, v in zip(d["players"], row[1:]):
             assert v == signed_num(t.loc[p, col])
         # the fight card, several formats: a rate is each one's against its own usual, added up; the plain figure small beside it
-        rows, i = d["fight"]["rows"], L.stats_for(L.board(career, Scope(sections=["ODIs", "T20Is"]), disc, "").base, disc, table)
+        rows, i = d["fight"]["rows"], L.stats_for(L.board(career, Scope(sections=["ODIs", "T20Is"]), disc, "").base, disc)
         assert d["combined"] and {r["usual"] for r in rows} == {"", "against the usual in each", "% of a usual innings in each"}
         for r in rows:
             st = next(s for s in i if s.id == r["id"])
             if r["usual"] == "against the usual in each":
                 fair, _ = D.fair_index(career, Scope(sections=["ODIs", "T20Is"]), disc, st.id, "section")
-                assert r["values"] == [f"{fair[p]:+.0f}%".replace("-", "−").replace("+0%", "0%").replace("−0%", "0%") if p in fair else "–" for p in d["players"]], r
+                assert r["values"] == [f"{1 + fair[p] / 100:.1f}×" if p in fair and fair[p] >= 150 else f"{fair[p]:+.0f}%".replace("-", "−").replace("+0%", "0%").replace("−0%", "0%") if p in fair else "–" for p in d["players"]], r
         assert d["fight"]["score"] == [sum(r["won"][k] and sum(r["won"]) == 1 for r in rows) for k in range(len(d["players"]))]
     d = page(career, section="ODIs")
     assert any(r["usual"].startswith("usual ") for r in d["fight"]["rows"]) and not any("in each" in r["usual"] for r in d["fight"]["rows"])

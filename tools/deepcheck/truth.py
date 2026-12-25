@@ -145,6 +145,7 @@ def read(home, name: str = "", career=None) -> Truth:
     whole = {(i, int(no)): x for i, no, *x in zip(b.match_id.astype(str), b.innings_no, b.runs, b.wickets, b.all_out)}
     for i, r in enumerate(rows.to_dict("records")):
         card = SC.parse(c.texts[r["source"]])
+        card["several"] = KIND.get(r["format"], "t20") == "multi"
         m = Match()
         m.id, m.order, m.card, m.right = str(r["match_id"]), i, card, str(r["match_id"]) in right
         for k in ("date", "section", "event", "stage", "format", "home", "away", "level", "venue"):

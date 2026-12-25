@@ -160,11 +160,12 @@ def convert(career, secs, player: str, ids) -> dict | None:
     g = BL.finishers(career, secs, ids)
     least = BL.finish_least(g)
     listed = g[g.chances >= least].reset_index(drop=True)
+    place = listed.gap.rank(method="min", ascending=False).astype(int) if len(listed) else listed.gap      # (level ones share the place)
     me = listed.index[listed.player == player]
     own = g[g.player == player]
     a, b = _each(k[0] for k in fin), _each(k[1] for k in fin)
     single = len(secs) == 1
-    row = lambda i, r: dict(place=int(i) + 1, player=r.player, team=str(r.team), chances=int(r.chances), done=int(r.done), share=100 * float(r.share), usual=100 * float(r.usual), me=r.player == player)   # noqa: E731
+    row = lambda i, r: dict(place=int(place[i]), player=r.player, team=str(r.team), chances=int(r.chances), done=int(r.done), share=100 * float(r.share), usual=100 * float(r.usual), me=r.player == player)   # noqa: E731
     keep = [] if listed.empty else sorted({*range(min(8, len(listed))), *(int(i) for i in me), *range(max(0, len(listed) - 2), len(listed))})
     out["finish"] = None if listed.empty else dict(
         rows=[row(i, listed.loc[i]) for i in keep], of=len(listed), least=least, start=a, end=b, mine=None if len(me) or own.empty else dict(chances=int(own.chances.iloc[0]), done=int(own.done.iloc[0])),
@@ -173,7 +174,7 @@ def convert(career, secs, player: str, ids) -> dict | None:
             + ("" if single else ", each competition against its own usual") + ". The gold part of a bar is the ones they finished.",
         best_label="Who finishes most",
         best=(lambda r: f"{r.player}, {pct(r.share)} ({int(r.done)} of {int(r.chances)})")(listed.loc[0]) + (
-            "" if not len(me) or me[0] == 0 else f" · {player} {SG._ordinal(int(me[0]) + 1)} of {len(listed)}, {pct(listed.share[me[0]])}"),
+            "" if not len(me) or me[0] == 0 else f" · {player} {SG._ordinal(int(place[me[0]]))} of {len(listed)}, {pct(listed.share[me[0]])}"),
         for_="Who to trust to make a start count.")
     return out
 

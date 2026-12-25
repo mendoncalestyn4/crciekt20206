@@ -21,7 +21,7 @@ DISC_KEY = {"Batting": "bat", "Bowling": "bowl", "Fielding": "field"}
 
 def percentiles(pool: pd.DataFrame, column: str, better: str) -> pd.Series:
     """'Top X%' for each player in the pool on one figure: 1 = the very best."""
-    v = pool[column].astype(float)
+    v = pool[column].astype(float).round(7)       # (level is level: a hair of the adding up doesn't put one of two above the other)
     asc = better == "low"
     best = v.rank(ascending=asc, method="min")  # a tie shares its best place…
     worst = v.rank(ascending=asc, method="max")  # …and its worst
@@ -29,7 +29,7 @@ def percentiles(pool: pd.DataFrame, column: str, better: str) -> pd.Series:
     if n < 2:  # top or bottom of a pool of one says nothing
         return pd.Series(np.nan, index=pool.index)
     # which half: by the middle of the player's place (a tie sits in the middle of the places it shares), so the
-    # best of 10 is top 10%, the last of 10 bottom 10%, four tied last of 5 are bottom 80%, and the middle of a
+    # best of 10 is top 10%, the last of 10 bottom 10%, four tied last of 5 are bottom 20%, and the middle of a
     # small pool (3rd of 5) reads top 50%; top_text reads p <= 50 as "top p%" and p > 50 as "bottom (101 - p)%"
     mid = (best + worst) / 2
     top = best / n * 100
@@ -41,8 +41,9 @@ def percentiles(pool: pd.DataFrame, column: str, better: str) -> pd.Series:
 def top_text(p: float) -> str:
     if p is None or not np.isfinite(p):
         return "–"
-    p = max(1, int(np.ceil(p)))
-    return f"top {p}%" if p <= 50 else f"bottom {101 - p}%"
+    # (rounded up on both sides, and never by a hair: until 25 December the last of 300 was "bottom 0%", and 12th of 25 "top 49%")
+    up = lambda x: max(1, int(np.ceil(round(x, 7))))      # noqa: E731
+    return f"top {up(p)}%" if p <= 50 + 1e-7 else f"bottom {up(101 - p)}%"
 
 
 # --------------------------------------------------------------------------- #
@@ -63,14 +64,16 @@ def change_since(career, scope: Scope, disc: str, column: str) -> tuple[pd.Serie
     prev = previous_season(career.matches, scope.sections, scope.seasons[0])
     if prev is None:
         return pd.Series(dtype=float), None
-    now = _table(career, scope, disc).set_index("player")[column]
-    before = _table(career, replace(scope, seasons=[prev]), disc).set_index("player")[column]
+    now, before = (_figure(career, s, disc, column) for s in (scope, replace(scope, seasons=[prev])))
     return (now - before.reindex(now.index)).dropna(), prev
 
 
-def _table(career, scope: Scope, disc: str) -> pd.DataFrame:
-    bat, bowl, fld, _ = player_tables(career, scope)
-    return {"Batting": bat, "Bowling": bowl, "Fielding": fld}[disc]
+def _figure(career, scope: Scope, disc: str, column: str) -> pd.Series:
+    """{player: the figure} from the same table the page ranks (leaders.tables): runs added in several competitions are each one's own, added up, and a bowler's broken stands are in it
+    (until 25 December they weren't: Stands broken with one season picked was an error in place of the page)."""
+    from .leaders import tables
+    t, _ = tables(career, scope, disc)
+    return t.set_index("player")[column].astype(float) if column in t else pd.Series(dtype=float)
 
 
 # --------------------------------------------------------------------------- #
@@ -109,8 +112,8 @@ def fair_index(career, scope: Scope, disc: str, stat_id: str, split: str) -> tup
         defs = stat_definitions(base)[DISC_KEY[disc]]
         if stat_id == "stands_broken" and len(table):          # (a count of its own, beside the table's)
             from . import leaders as L
-            table = L.with_stands(career, part, table)
-            defs = L.stats_for(base, disc, table)
+            table = L.with_stands(career, part, table, base)
+            defs = L.stats_for(base, disc)
         stat = next((s for s in defs if s.id == stat_id), None)
         if stat is None or table.empty:
             continue
@@ -143,11 +146,11 @@ def fair_index(career, scope: Scope, disc: str, stat_id: str, split: str) -> tup
 def fair_stat(stat, unit: str, split: str):
     """A Stat for ranking by the fair index (higher is always better)."""
     what = "own section" if split == "section" else "own season"
-    label = f"{stat.label}: % v {what} average" if unit == "%" else f"{stat.label} v {what} average"
+    label = f"{stat.label} v {what} average"
     if unit == "%":
         definition = (f"{stat.label} measured against the average player in each {what.split()[1]} they played in, "
-                      f"then combined: +20% = 20% better than average where they played.")
+                      f"then combined: +20% = 20% better than average where they played, 3.0× = three times the average.")
     else:
         definition = f"{stat.label}, each {what.split()[1]} against its own average, added up."
     return replace(stat, id=f"{stat.id}_fair_{split}", label=label, column="fair", better="high",
-                   decimals=0, definition=definition, reference=0.0)
+                   decimals=0, definition=definition, reference=0.0, signed=True, against=unit == "%")

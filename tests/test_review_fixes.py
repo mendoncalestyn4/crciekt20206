@@ -199,6 +199,10 @@ def test_percentiles_for_small_pools():
     assert mid[1:6] == ["top 50%"] * 5  # a tie across the middle is the middle
     five = [D.top_text(v) for v in D.percentiles(pd.DataFrame({"x": range(5)}), "x", "high")]
     assert five == ["bottom 20%", "bottom 40%", "top 50%", "top 40%", "top 20%"]  # the middle one is in neither half
+    for n in (25, 300, 430):          # rounded up at both ends, so nobody is "bottom 0%", and what comes out even stays as it is
+        many = [D.top_text(v) for v in D.percentiles(pd.DataFrame({"x": range(n)}), "x", "high")]
+        half = n // 2
+        assert many[:half] == [f"bottom {-(-(k + 1) * 100 // n)}%" for k in range(half)] and many[-half:] == [f"top {-(-(half - k) * 100 // n)}%" for k in range(half)], n
 
 
 def test_last_five_follow_the_order_played():

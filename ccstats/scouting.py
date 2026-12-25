@@ -53,7 +53,6 @@ from .marks import series_key, series_marks
 from .players import SHRINK
 from .records import by_played
 from .stats import counted, KIND, poss
-from .stats import num
 
 MIN_GAP_INTERNATIONAL = {"multi": 0.25, "one": 0.15, "t20": 0.15}
 MIN_GAP_UP = 0.10        # any other step up a level

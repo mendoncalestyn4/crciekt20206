@@ -211,6 +211,17 @@ def test_a_drawn_follow_on_where_the_side_following_on_declared_is_put_in_battin
     assert fo.loc["Declared in the 3rd innings", "times"] == 1 and "Declared in the 4th innings" not in fo.index
 
 
+def test_a_follow_on_in_a_drawn_final_settled_on_run_rate_is_put_in_batting_order():
+    """The same draw as a final the game gives to somebody ("England won on higher run-rate", found in the made-up careers of 25 December, and one final of the owner's is settled that way): read as
+    a win without a margin, it had kept the printed order, so the third innings, the chase and the declaration were the wrong side's."""
+    card = _drawn_follow_on().replace("Match drawn", "England won on higher run-rate")
+    m = parse_scorecard(card, "9_sep_2026-eng_v_pak_3rd_tst.txt")
+    assert m.result_type == "win" and m.margin_runs is None and m.margin_wickets is None
+    assert [(i.team, i.total) for i in m.innings] == [("England", 347), ("Pakistan", 123), ("Pakistan", 282), ("England", 55)] and m.innings[2].follow_on
+    m = parse_scorecard(_drawn_follow_on("59").replace("Match drawn", "England won on higher run-rate"), "9_sep_2026-eng_v_pak_3rd_tst.txt")
+    assert [(i.team, i.total) for i in m.innings] == [("England", 347), ("Pakistan", 123), ("England", 59), ("Pakistan", 282)]
+
+
 def test_a_drawn_game_the_printed_order_explains_stays_as_printed():
     """The same draw with England 59/6: printed in team order Pakistan batted last and fell 2 short, which fits; with
     England last they'd have passed Pakistan, which doesn't. So nothing is moved."""
@@ -237,7 +248,7 @@ def _fits(innings, m) -> bool | None:
         return m.winner == last.team and mine > theirs
     if m.result_type == "win" and m.margin_runs is not None and not m.margin_note:
         return m.winner != last.team and out and theirs - mine == m.margin_runs
-    if m.result_type == "draw":
+    if m.result_type == "draw" or m.result_type == "win" and " won on " in f" {m.result} ":          # (a drawn final given to one of them)
         return not out and mine <= theirs
     if m.result_type == "tie":
         return out and mine == theirs

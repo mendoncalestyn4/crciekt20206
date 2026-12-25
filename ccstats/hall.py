@@ -219,8 +219,8 @@ def _firsts(career, team: str) -> pd.DataFrame:
                 add(("big_wkts",), r.date, "team", "First win by 10 wickets", f"v {r.opp}", r.match_id, r.section)
         if r.result_type == "tie":
             add(("tie",), r.date, "team", "First tie" + (" and super-over win" if r.tiebreak_winner == team else ""), f"v {r.opp}", r.match_id, r.section)
-        elif r.tiebreak_winner == team:
-            add(("super",), r.date, "team", "First super-over win", f"v {r.opp}", r.match_id, r.section)
+        elif r.tiebreak_winner == team and not r.won:           # (over several days: a drawn final won on the higher run rate)
+            add(("drawn_final",), r.date, "team", "First drawn final won on run rate", f"v {r.opp}, {r.section}", r.match_id, r.section)
         if r.stage == "Final":
             add(("final", r.event), r.date, "team", f"First final reached: {r.event}", f"v {r.opp}", r.match_id, r.section)
     # totals, chases and bowling a side out

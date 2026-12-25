@@ -11,6 +11,9 @@ Each match is measured against the match itself, so the same score can be worth 
 A rain-shortened white-ball game counts for the share of its overs that were bowled; a game with no result doesn't
 count, and neither does a game in which a player neither batted, bowled nor took a catch.
 
+A batter is marked on the batting and a bowler on the bowling (what they're in the side for: whatfor.py), and the other half counts when it was good; an
+all-rounder on the better of the two, the other lifting it.
+
 A player's series is their average match, as if they had also played one more match at the usual level, so one great
 game counts for less than the same over a whole series (on a 1,544-match save a single game made a 9 or 10 in 5% of
 cases, a full series in 7%; it still can: 9 wickets in your only Test is a 10). The mark is where that series ranks among every player's series in the same format in the
@@ -204,7 +207,7 @@ def _figures(r, job: str = "both") -> str:
     """'312 runs at 52.0 (1 hundred) · 9 wkts at 24.1 · 3 ct/st' for one player's series. `job`: a bowler ("bowl") is said by
     their bowling alone and a batter ("bat") by their batting alone (ccstats/whatfor.py)."""
     bits = []
-    if (r.balls > 0 or r.runs > 0) and job != "bowl":
+    if (r.balls > 0 or r.runs > 0 or r.outs > 0) and job != "bowl":          # (run out without facing a ball is an innings too)
         avg = f"at {r.runs / r.outs:.1f}" if r.outs else "never out"
         tons = f", {int(r.hundreds)} hundred{'s' if r.hundreds != 1 else ''}" if r.hundreds else (
             f", {int(r.fifties)} fift{'ies' if r.fifties != 1 else 'y'}" if r.fifties else "")
@@ -220,14 +223,18 @@ def _figures(r, job: str = "both") -> str:
 GOOD = 0.5           # how far above the middle the other half of a player's cricket has to be to be worth saying (about the top third)
 
 
-def _said_in(r, job: str, bat: float, bowl: float) -> str:
-    """What a series is said in: a bowler's by their bowling, a batter's by their batting, and the other half too when it was
-    good and it's what the mark comes from (a no. 8's hundred). One who did only the other half is said by that."""
-    if job == "bowl":
-        return "both" if bat > max(bowl, GOOD) else "bowl" if r.balls_bowled > 0 else "both"
-    if job == "bat":
-        return "both" if bowl > max(bat, GOOD) else "bat" if r.balls > 0 or r.runs > 0 or r.outs > 0 else "both"
-    return "both"
+def _marked_on(job: np.ndarray, bat: np.ndarray, bowl: np.ndarray) -> np.ndarray:
+    """Whether each series is marked on the batting (or else on the bowling): what the player is in the side for, unless they did only the other half, or the other half was good and better (a no. 8's
+    hundred). Until 25 December it was the better of the two for everybody, so a bowler whose one wicket cost 220 was marked on his 57 runs, and the page gave "1 wkt at 220.0" as the reason
+    for it (1,333 of the 33,821 marks of the owner's career)."""
+    better = bat >= bowl
+    return np.where(job == "bowl", (bowl < -8) | (bat > np.maximum(bowl, GOOD)), np.where(job == "bat", ~((bat < -8) | (bowl > np.maximum(bat, GOOD))), better))
+
+
+def _said_in(job: str, on_bat: bool) -> str:
+    """What a series is said in: a bowler's by their bowling, a batter's by their batting, and both halves when the mark comes from the other one (a no. 8's hundred, or a bowler who bowled two overs
+    all series), so what is said is always what was marked."""
+    return job if job in ("bat", "bowl") and on_bat == (job == "bat") else "both"
 
 
 def series_marks(career, ids=None) -> pd.DataFrame:
@@ -406,8 +413,12 @@ def _marked(career, s: pd.DataFrame) -> pd.DataFrame:
     # each player's figures in their own terms: a bowler's bowling, a batter's batting (the owner, 23 December)
     from .whatfor import table as what_for
     job = what_for(career).job.reindex(pd.MultiIndex.from_arrays([s.section, s.player])).fillna("both").to_numpy()
-    s["line"] = [_figures(r, _said_in(r, j, b, w)) for r, j, b, w in zip(s.itertuples(), job, zb, zw)]
-    best, other = np.maximum(zb, zw), np.minimum(zb, zw)
+    on = _marked_on(job, zb.to_numpy(), zw.to_numpy())
+    s["line"] = [_figures(r, _said_in(j, o)) for r, j, o in zip(s.itertuples(), job, on)]
+    best, other = np.where(on, zb, zw), np.where(on, zw, zb)
+    # (and their best match is one of what they're marked on: a bowler whose series had 0 wickets for 48 was given "17 of South Africa's 207" as their best)
+    for x in ("best_match", "best"):
+        s[x] = np.where(job == "both", s[x], np.where(on, s[f"{x}_bat"], s[f"{x}_bowl"]))
     s["z"] = best + ALL_ROUND * np.clip(other, 0, None)
     s["settled"] = s.z
     # one match can't make a 10 (the owner, 15 December: "maybe 8 or 9"): at most 8.5 from one match, 9.3 from two
@@ -455,10 +466,14 @@ def _marks_part(career, ids, every: pd.DataFrame | None = None) -> pd.DataFrame:
     hb = {k: f"{int(w)}/{int(c)}" for k, w, c in zip(zip(hb.series, hb.team, hb.player), hb.wickets, hb.conceded)}
     idx = list(zip(s.series, s.team, s.player))
     s["best_bowling"] = [hb.get(i, "") for i in idx]
-    top = v.sort_values("value", ascending=False, kind="stable").groupby(["series", "team", "player"]).head(1)
-    top = {(r.series, r.team, r.player): r for r in top.itertuples()}
-    s["best_match"] = [top[i].match_id for i in idx]
-    s["best"] = [_moment(top[i]) for i in idx]
+    # the match they did most in: all of it, with the bat and with the ball (which one is said goes by what the series is marked on: _marked)
+    slim = v[["series", "team", "player", "match_id", "home", "away", "level", "series_match_no", "event", "format", "stage", "runs", "outs", "balls", "runs_own", "wickets", "conceded",
+              "took", "balls_bowled", "dismissals", "value", "bat", "bowl"]]
+    for half, by, did in (("", "value", slim.balls >= 0), ("_bat", "bat", (slim.balls > 0) | (slim.runs > 0) | (slim.outs > 0)), ("_bowl", "bowl", slim.balls_bowled > 0)):
+        top = slim[did].sort_values(by, ascending=False, kind="stable").groupby(["series", "team", "player"]).head(1)
+        top = {(r.series, r.team, r.player): r for r in top.itertuples()}
+        s[f"best_match{half}"] = [top[i].match_id if i in top else "" for i in idx]
+        s[f"best{half}"] = [_moment(top[i], half) if i in top else "" for i in idx]
     labels = _labels(m)
     s["label"] = [labels.get((x, t), x) for x, t in zip(s.series, s.team)]
     return s
@@ -472,10 +487,10 @@ def _match_name(r) -> str:
     return f"v {opp}" + (f" ({r.stage})" if r.stage else "")
 
 
-def _moment(r) -> str:
-    """The match he did most in, in a few words: '150 of India's 290 in the 2nd Test v England'."""
+def _moment(r, half: str = "") -> str:
+    """The match they did most in, in a few words: '150 of India's 290 in the 2nd Test v England'; `half`: of their batting ("_bat") or their bowling ("_bowl") alone."""
     where = _match_name(r)
-    if r.balls_bowled == 0 or (r.bat >= r.bowl and r.runs > 0):
+    if half == "_bat" or half != "_bowl" and (r.balls_bowled == 0 or (r.bat >= r.bowl and r.runs > 0)):
         if r.runs == 0:
             return f"{int(r.dismissals)} ct/st {where}" if r.dismissals else f"0 {where}"
         return f"{int(r.runs)} of {poss(r.team)} {int(r.runs_own):,} {where}"

@@ -134,7 +134,6 @@ def career_wrapped(career, team: str, section="", ratings_for=None) -> dict:
 
 def _wrap(career, ids: set, team: str, rt: pd.DataFrame, mvp: pd.DataFrame, base: dict) -> dict:
     """The slides for these matches (one competition's season, or several competitions' together)."""
-    m = career.matches
     tm = A.team_matches(career, ids, team)
     out: dict = dict(team=team, matches=len(tm), **base)
     if tm.empty:

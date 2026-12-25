@@ -21,9 +21,9 @@ export function ThreeTotals({ g }: { g: GoalsT }) {
   const ink = useInks(), one = g.boards[0]!.rows.length === 1;
   return (
     <div data-chart className="bds three gl3" style={ink}>{g.boards.map((b) => (
-      <Board key={b.key} title={b.name}>{one ? <Flip v={b.rows[0]!.value + (b.rows[0]!.beyond ? "†" : "")} px={66} /> : <div className="gl3-r">{b.rows.map((r) => <span key={r.section} className={`kf-${r.kind}`}><b className="pn">{short(r.section)}</b><Flip v={r.value + (r.beyond ? "†" : "")} px={b.rows.length > 4 ? 25 : 34} /></span>)}</div>}
+      <Board key={b.key} title={b.name}>{one ? <Flip v={b.rows[0]!.text} px={66} /> : <div className="gl3-r">{b.rows.map((r) => <span key={r.section} className={`kf-${r.kind}`}><b className="pn">{short(r.section)}</b><Flip v={r.text} px={b.rows.length > 4 ? 25 : 34} /></span>)}</div>}
         <span className={`gl3-p k-${b.key}`}>{b.says}</span>
-        {b.others.length > 0 && <><hr /><div className="gl3-o">{b.others.map((o) => <span key={o.section}>{o.section} <b className="nm">{o.value}</b></span>)}</div></>}</Board>))}</div>
+        {b.others.length > 0 && <><hr /><div className="gl3-o">{b.others.map((o) => <span key={o.section}>{o.section} <b className="nm">{o.text}</b></span>)}</div></>}</Board>))}</div>
   );
 }
 

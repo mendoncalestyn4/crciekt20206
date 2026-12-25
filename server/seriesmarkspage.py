@@ -107,5 +107,6 @@ def _improved(s: pd.DataFrame, x: pd.DataFrame) -> dict | None:
 MARKS_NOTE = ("Every player's mark out of 10 for the series: each match is measured against the match itself (a share "
               "of the runs and wickets in it, the speed in white-ball cricket), a wicket is worth more for a top-order or "
               "set batter and for ending a big stand, runs count for more when the rest of the side failed, and a win "
-              "(a close one more) lifts what helped. Ranked against every player's series in the same format: 5.5 is a "
+              "(a close one more) lifts what helped. A batter is marked on the batting and a bowler on the bowling, with the other half counting when it was "
+              "good; an all-rounder on the better of the two, the other lifting it. Ranked against every player's series in the same format: 5.5 is a "
               "usual series, 8 about the best in seven, 10 the very best; one match can give at most 8.5 and two 9.3.")

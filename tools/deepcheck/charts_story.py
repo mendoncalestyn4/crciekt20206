@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 
 from charts import check, per
 from charts_players import ave, high, innings, said_ave, spells
-from truth import award, played_by, worth
+from truth import BEFORE, award, played_by, worth
 
 GOALS = {"t20": dict(runs=(500, 1000, 2000), wickets=(25, 50, 100)), "one": dict(runs=(1000, 2000, 5000), wickets=(50, 100, 150)),
          "multi": dict(runs=(1000, 2000, 5000, 10000), wickets=(50, 100, 200, 300))}
@@ -171,7 +171,7 @@ def story(look, got):
     good = sorted((x for x in ms if x[2] > 1e-9), key=lambda x: (-round(x[2], 6), x[0].date, x[0].id))[:5]
     look.eq("the five greatest", [c["id"] for c in f], [m.id for m, _, _ in good])
     for c, (m, team, v) in zip(f, good):
-        look.eq(f"{c['id']}", (c["opp"], c["outcome"]), (m.other(team), "W" if m.winner == team and m.how == "win" else "L" if m.how == "win" else "D"))
+        look.eq(f"{c['id']}", (c["opp"], c["outcome"]), (m.other(team), {"N": "NR", **({"T": "D"} if BEFORE else {})}.get(m.side(team), m.side(team))))
         look.eq(f"{c['id']} worth", c["value"], v, by=0.0051)
         look.eq(f"{c['id']} times", c["times"], v / us, by=0.0051)
 

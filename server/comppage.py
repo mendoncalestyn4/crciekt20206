@@ -23,7 +23,7 @@ from ccstats.competitions import event_rank
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import counted, kind_of, num, poss, series_score, signed_num
+from ccstats.stats import counted, kind_of, num, series_score, signed_num
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "

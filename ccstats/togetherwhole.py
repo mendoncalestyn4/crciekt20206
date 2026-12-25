@@ -212,6 +212,6 @@ def innings_by_number(career, ids) -> pd.DataFrame:
     rows = []
     for no, g in d.groupby("innings"):
         n, w, b = g.innings_played.sum(), g.w.sum(), g.balls.sum()
-        rows.append(dict(innings=no, innings_played=int(n), runs_per_wicket=(g.rel * g.w).sum() / max(w, 1), average_total=(g.average_total * g.innings_played).sum() / n,
+        rows.append(dict(innings=no, innings_played=int(n), runs_per_wicket=(g.rel * g.w).sum() / w if w else np.nan, average_total=(g.average_total * g.innings_played).sum() / n,
                          run_rate=(g.run_rate * g.balls).sum() / max(b, 1), all_out_pct=(g.all_out_pct * g.innings_played).sum() / n))
     return pd.DataFrame(rows, columns=["innings", "innings_played", "runs_per_wicket", "average_total", "run_rate", "all_out_pct"])

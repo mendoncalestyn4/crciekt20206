@@ -4,14 +4,12 @@ too little for it yet."""
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from ccstats import allrace as AR
 from ccstats import batorball as BB
 from ccstats import bowlplan as BP
 from ccstats import handbook as HB
-from ccstats import jobs as J
 from ccstats import keep as KEEP
 from ccstats import knocking as KN
 from ccstats import luckgroups as LG
@@ -35,7 +33,6 @@ from ccstats.competitions import ordered as in_order
 from ccstats.stats import KIND, as_word, counted, often, ordinal, poss, signed_pct, win_pct
 
 from . import styleguide as SG
-from . import whoteams as WT
 from .cache import kept
 from .teampage import called, fmt, table
 

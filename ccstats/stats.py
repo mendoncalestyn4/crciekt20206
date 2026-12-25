@@ -179,6 +179,9 @@ class Baseline:
     rotation: float = float("nan")             # runs per 100 balls that weren't fours or sixes (round 8, idea 4)
     runs_per_spell: float = float("nan")       # runs conceded per innings bowled
     kinds: tuple = ()                          # every kind of cricket in play (`kind` is the most common one)
+    spells: int = 0                            # innings bowled by everybody
+    stand_rate: float = float("nan")           # stands of 50+ ended per innings bowled (put in by leaders.with_stands: they come from the fall of wickets)
+    finish_rate: float = float("nan")          # chases seen home per innings (25 December: it had no usual, so against "each one's own average" nobody at all qualified)
 
 
 def kinds_of(matches: pd.DataFrame) -> tuple:
@@ -203,6 +206,16 @@ def beside_usual(v: float, usual: float, whose: str = "") -> str:
     if r >= MANY_TIMES:
         return f"{r:,.0f} times {whose}" if whose and r >= 100 else f"{r:.1f} times {whose}" if whose else f"{r:.1f} times as many"
     return signed_pct((r - 1) * 100) + (f" on {whose}" if whose else "")
+
+
+def on_usual(pct: float) -> str:
+    """A figure against the usual, short: "+14%", "−3%", "0%", and from two and a half times the usual on, "6.4×" (so many times it)."""
+    return f"{1 + pct / 100:,.1f}×" if pct >= 100 * (MANY_TIMES - 1) else signed_pct(pct)
+
+
+def as_read(pct: float) -> float:
+    """The same as a number, as somebody reads it: two that are said alike are level."""
+    return round(round(1 + pct / 100, 1) * 100 - 100, 1) if pct >= 100 * (MANY_TIMES - 1) else float(round(pct))
 
 
 def _safe(a, b):
@@ -406,7 +419,8 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
     b["other_runs"] = (b.runs - b.boundary_runs).clip(lower=0)
     b["rotation"] = np.where(b.other_balls > 0, b.other_runs / b.other_balls.replace(0, np.nan) * 100, np.nan)
     # chases seen home (round 8, idea 13)
-    fin = finished_chase(career, batted)
+    every_fin = finished_chase(career, all_batted)
+    fin = every_fin if len(batted) == len(all_batted) else every_fin.loc[batted.index]
     b["chases_finished"] = (batted[fin].groupby(keys).size().reindex(b.index).fillna(0).astype(int)
                             if fin.any() else 0)
     usual = UsualBatter(kind, *(all_batted[c] for c in ("position", "runs", "balls", "out")))
@@ -490,7 +504,7 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
         balls_per_out=_safe(tot_balls, all_batted.out.sum()),
         rotation=_safe((all_batted.runs - 4 * all_batted.fours - 6 * all_batted.sixes).clip(lower=0).sum(),
                        (all_batted.balls - all_batted.fours - all_batted.sixes).clip(lower=0).sum()) * 100,
-        runs_per_spell=_safe(tb_runs, (all_bowl.balls > 0).sum()), kinds=kinds_of(matches),
+        runs_per_spell=_safe(tb_runs, (all_bowl.balls > 0).sum()), kinds=kinds_of(matches), finish_rate=_safe(every_fin.sum(), tot_inns), spells=int((all_bowl.balls > 0).sum()),
     )
     return b, w, f, base
 
@@ -527,6 +541,7 @@ class Stat:
     reference: float | None = None  # average line on the ranking chart
     keepers_only: bool = False
     signed: bool = False  # a figure round nought (runs added, runs saved): always with its + or −
+    against: bool = False  # so much better than the usual, in % (deep.fair_stat): said as on_usual says it
 
 
 def _f1(v):
@@ -598,7 +613,7 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
                 "Won chases seen home: not out at the end with "
                 + " and ".join(f"{FINISH_RUNS[x]} or more{'' if len(seen) == 1 else ' in a T20' if x == 't20' else ' in a one-day game'}" for x in seen)
                 + " of their own (so a bowler on 2* at the end never counts).",
-                DotChart("innings", "chases_finished", "Innings batted", "Chases finished", "slope", 0.0, "",
+                DotChart("innings", "chases_finished", "Innings batted", "Chases finished", "slope", base.finish_rate, "the usual rate",
                          "Sees chases home more often.", "Sees chases home less often.", "Has batted more often."))]
           if seen else []),
         Stat("ducks", "Ducks", "ducks", "low", 0, "Dismissed without scoring. Lower is better, so 'Best' shows the fewest.",
@@ -680,7 +695,8 @@ def rank(table: pd.DataFrame, stat: Stat, best: bool = True, minimum: tuple[str,
     # innings beats none in 2).  Fielding stats use matches the same way.
     tiebreak = "balls" if "balls" in t else "matches"
     tb_ascending = (stat.better == "high") == best
-    return t.sort_values([stat.column, tiebreak, "player"], ascending=[ascending, tb_ascending, True])
+    # (to seven places: two who are level can differ by a hair of the adding up, and it was that hair that said who came first)
+    return t.assign(_level=t[stat.column].astype(float).round(7)).sort_values(["_level", tiebreak, "player"], ascending=[ascending, tb_ascending, True]).drop(columns="_level")
 
 
 def series_winner(winner, result_type, tiebreak_winner) -> str:
@@ -693,6 +709,13 @@ def series_winner(winner, result_type, tiebreak_winner) -> str:
         return w
     tb = tiebreak_winner if isinstance(tiebreak_winner, str) else ""
     return tb if result_type == "tie" else ""
+
+
+def went_to(winner, tiebreak_winner) -> str:
+    """Who a knockout match went to, whatever kind of result it was: its winner, or whoever a tie-break gave it to (a super over, or in a drawn final over several days the higher run rate). In the
+    records such a final stays a draw or a tie; the title is theirs (25 December: My team named nobody as the winner of one, no "Title won!" was said, and its win was called a super over's)."""
+    w = winner if isinstance(winner, str) else ""
+    return w or (tiebreak_winner if isinstance(tiebreak_winner, str) else "")
 
 
 def series_winners(matches) -> list:

@@ -84,13 +84,13 @@ def batting_innings(career, ids, player: str) -> pd.DataFrame:
     bat = of_player(career, "batting", player, ids, only="did_bat")
     d = came_in(career, _with_match(bat, career, None), bat)
     d["batting_first"] = d.team == d.batted_first
-    return d.sort_values(["date", "innings_no"]).reset_index(drop=True)
+    return d.sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
 
 
 def bowling_spells(career, ids, player: str) -> pd.DataFrame:
     d = _with_match(of_player(career, "bowling", player, ids, only="balls"), career, None)
     d["batting_first"] = d.team == d.batted_first  # did the bowler's side bat first
-    return d.sort_values(["date", "innings_no"]).reset_index(drop=True)
+    return d.sort_values(["date", "match_id", "innings_no"]).reset_index(drop=True)
 
 
 def _summed(d: pd.DataFrame, by: str, sums: dict, high: dict | None = None, **more) -> pd.DataFrame:

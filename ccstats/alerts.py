@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pandas as pd
 from .keep import on_career
-from .stats import KIND, games_of, num, series_score
+from .stats import KIND, games_of, num, series_score, went_to
 
 STREAK_WINS = (3, 5, 10)
 STREAK_LOSSES = (3,)
@@ -83,7 +83,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
                     opp = r.away if r.home == team else r.home
                     say(f"series|{team}|{r.series_id}", "series", "Series won",
                         f"{team} win the {r.format} series against {opp} {won}–{lost}.")
-            if r.knockout and r.stage == "Final" and _outcome(r, team) == "W":
+            if r.knockout and r.stage == "Final" and went_to(r.winner, r.tiebreak_winner) == team:
                 say(f"title|{team}|{r.event}|{r.season}", "series", "Title won!", f"{team} win the {r.event} {r.season}.")
         # ------------------------------------------------------------ streaks, format by format
         for fmt in here.format.unique():

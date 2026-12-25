@@ -322,7 +322,7 @@ def impact(look, got):
         for d in pts.values():
             for (_, p), v in d.items():
                 g[p].append(v)
-        for r in got["per"]["rows"]:
+        for r in (got.get("per") or {}).get("rows") or []:
             v = g[r["label"]]
             look.eq(f"{r['label']} a match", r["value"], sum(v) / len(v), by=0.051)
             look.eq(f"{r['label']} matches", int(re.match(r"(\d+)", r["note"])[1]), len(v))

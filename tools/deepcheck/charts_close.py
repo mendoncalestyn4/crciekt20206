@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 
 from charts import check, ordinal, per
 from charts_players import PLACE, WALKED, Usual, ave, innings, mean, quarter, said_ave, spells, usual
+from truth import BEFORE
 
 WORDS = {"W": ("win", "wins"), "L": ("defeat", "defeats")}
 

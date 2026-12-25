@@ -21,14 +21,13 @@ from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
-from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, player_tables, poss, signed_num, plain
+from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, poss, signed_num, plain
 from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
 from . import teamlook as TLK
 from .cache import kept
 from ccstats.stats import signed_pct
-from ccstats.stats import num
 
 TABS = ["Overview", "How they win", "Opponents and stages", "Season", "Series and Tests", "Squad", "Results", "Then and now",
         "Eras"]

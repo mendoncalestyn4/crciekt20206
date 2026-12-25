@@ -239,7 +239,7 @@ def star(career, team: str, section: str, season: str) -> dict:
         raise ValueError("Nobody has batted for the team this season yet.")
     p = b.groupby("player").runs.sum().sort_values(ascending=False, kind="stable").index[0]
     m = career.matches.set_index("match_id")
-    mine = b[b.player == p].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "innings_no"])
+    mine = b[b.player == p].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"])
     opp = [m.away[x] if m.home[x] == team else m.home[x] for x in mine.match_id]
     innings = [dict(date=clean(d), opp=o, runs=int(r), balls=int(bl), out=bool(ou))
                for d, o, r, bl, ou in zip(mine.date, opp, mine.runs, mine.balls, mine.out)]

@@ -280,8 +280,6 @@ def report_card_together(career, team: str, sections, ids) -> list[tuple[str, st
 
 def history(career, team: str) -> pd.DataFrame:
     """Every season in every section: record and where they finished."""
-    from .extras import honours
-    from .tables import BILATERAL, league_tables
     from .keep import by_matches
     m = career.matches
     mine = m[(m.home == team) | (m.away == team)]

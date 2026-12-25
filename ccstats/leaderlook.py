@@ -93,6 +93,8 @@ def two_ways(career, scope, disc: str, stat_id: str, pool: pd.DataFrame, several
         avg = 0.0 if flat else float(top.sum()) / whole * two.times if whole else np.nan
         d["up"] = -d.good if two.low else d.good
     d = d[d.good.notna()]
+    d = d.assign(many=d.many.round(7), up=d.up.round(7))          # (level is level: not whoever is a hair of the adding up ahead)
+    avg = round(avg, 7)
     d["beat"] = d.up > (-avg if two.low and not several else avg)
     return two, d, avg
 

@@ -8,7 +8,7 @@ import numpy as np
 from ccstats import comparelook as CL
 from ccstats import deep as D
 from ccstats import leaders as L
-from ccstats.stats import counted, signed_num
+from ccstats.stats import counted, on_usual, signed_num
 
 from . import styleguide as SG
 from .teamlook import step
@@ -40,7 +40,7 @@ def fight(career, scope, stats, rows, chosen: list[str], one: bool, disc: str, w
                 fair, _ = D.fair_index(career, scope, disc, st.id, "section")
             if fair is not None:
                 vals = {p: float(fair.get(p, np.nan)) for p in chosen}
-                shown, low, dec, usual = {p: "–" if not np.isfinite(v) else step(v) for p, v in vals.items()}, False, 0, "against the usual in each"
+                shown, low, dec, usual = {p: "–" if not np.isfinite(v) else on_usual(v) for p, v in vals.items()}, False, 0, "against the usual in each"
             else:
                 vals = {p: float(v) if v is not None and np.isfinite(float(v)) else np.nan for p, v in raw.items()}
                 shown = {p: text(v, dec) for p, v in vals.items()}

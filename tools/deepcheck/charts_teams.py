@@ -105,14 +105,12 @@ def c38(look, got):
             toss(look, d, p["team"], [m for m in look.t.matches if m.section in p["ticked"] and p["team"] in m.teams])
 
 
-_EVERY: dict = {}
-
-
 def toss(look, s, team, ms):
     for r in s["rows"]:
         here = [m for m in ms if m.section == r["section"]]
         w = first_second(here, team)
-        if r["section"] not in _EVERY:
+        every = look.t.__dict__.setdefault("_first_second", {})
+        if r["section"] not in every:
             e = {"first": [0, 0], "second": [0, 0]}
             for m in look.t.pick(section=r["section"]):
                 if not m.inns or m.how in ("no result", "tie") or m.no_ball():
@@ -121,12 +119,12 @@ def toss(look, s, team, ms):
                     k = "first" if m.inns[0].team == t else "second"
                     e[k][0] += m.side(t) == "W"
                     e[k][1] += 1
-            _EVERY[r["section"]] = e
+            every[r["section"]] = e
         for k in ("first", "second"):
             won, n, lost, drawn = w[k]
             look.eq(f"{team} {r['section']} {k}", (r[k]["won"], r[k]["decided"], r[k]["lost"], r[k]["drawn"]), (won, n, lost, drawn))
             look.eq(f"{team} {r['section']} {k} %", r[k]["pct"], per(won, n, 100))
-            look.eq(f"{r['section']} everybody {k} %", r[k]["every"], per(*_EVERY[r["section"]][k], 100))
+            look.eq(f"{r['section']} everybody {k} %", r[k]["every"], per(*every[r["section"]][k], 100))
 
 
 @check("39 bat against bat", "pages", "")

@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from charts import check, ordinal, per
 from charts_close import table_at
 from charts_players import ave, innings, spells
-from truth import award, played_by
+from truth import BEFORE, award, played_by
 
 COST = {"t20": 5.6, "one": 8.8}
 
@@ -79,7 +79,9 @@ def season(look, got):
         look.eq(f"month {x['month']}", (x["played"], x["won"], x["lost"], x["drawn"], x["other"]), (len(by[k]), c["W"], c["L"], c["D"], c["T"] + c["NR"]))
     c = Counter(out(m, team) for m in ms)
     if c["W"] + c["L"]:
-        look.eq("the record in words", s["record_lines"]["best"], f"won {c['W']} of {len(ms)} ({c['W'] / (c['W'] + c['L']) * 100:.0f}% of those with a winner)")
+        n = c["W"] + c["L"] + c["D"]
+        look.eq("the record in words", s["record_lines"]["best"], f"won {c['W']} of {len(ms)} ({c['W'] / (c['W'] + c['L']) * 100:.0f}% of those with a winner)" if BEFORE else
+                f"won {c['W']} of {len(ms)} ({c['W'] / n * 100:.0f}%{' of those won, lost or drawn' if n != len(ms) else ''})")
     run, runs = [], []
     for i, m in enumerate(ms):
         q = out(m, team)

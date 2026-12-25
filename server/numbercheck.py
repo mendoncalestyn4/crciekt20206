@@ -25,7 +25,7 @@ from pathlib import Path
 from ccstats import keep as KEEP
 from ccstats import secondcount as SC
 from ccstats.bygroup import of_match
-from ccstats.stats import counted
+from ccstats.stats import KIND, counted
 
 STAGES = ("cards", "players", "teams", "records")
 WORDS = {"cards": ("scorecard", "scorecards"), "players": ("player's page", "players' pages"), "teams": ("side's record", "sides' records"),
@@ -129,7 +129,7 @@ class Check:
     def _cards(self):
         c, m = self.c, self.c.matches
         ids = m.match_id.tolist()
-        cols = {k: dict(zip(ids, m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner")}
+        cols = {k: dict(zip(ids, m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner", "format")}
         self.about = cols
         rename, right = SC.renamer(c), SC.put_right(c)
         self.count = SC.Count(cols["section"], {k: str(v) for k, v in cols["season"].items()}, cols["date"], rename)
@@ -138,6 +138,8 @@ class Check:
         for k, mid in enumerate(order):
             text = c.texts.get(cols["source"][mid])
             card = SC.parse(text) if text is not None else None
+            if card is not None:
+                card["several"] = KIND.get(cols["format"][mid]) == "multi"
             if card is None or str(mid) in right:           # (put right by the site, and listed in Data check: counted as it stands there)
                 self.count.add(mid, self._as_a_card(mid))
             else:

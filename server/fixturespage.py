@@ -11,7 +11,6 @@ them into what the page shows, and changes the schedule, goals and notes in the 
 
 from __future__ import annotations
 
-import calendar as CAL
 import datetime as dt
 import time
 
@@ -35,7 +34,7 @@ from .cache import kept
 from .teampage import fmt, table
 from ccstats.stats import a_an, counted, games_of, poss
 from ccstats.stats import elo_move
-from ccstats.stats import num
+from ccstats.stats import num, went_to
 
 TABS = ["Schedule", "Add matches", "Change or delete", "Series", "Calendar", "WTC race", "Milestones", "Goals"]
 VENUE_WORD = {"home": "at home", "away": "away", "neutral": "neutral venue"}
@@ -256,6 +255,8 @@ def _schedule(career, team, tracked, mine_rows, sched, notes, scheduled_any, ctx
     chance_of = {(r.series, int(r.no)): r for r in ch.itertuples()}
     form_of: dict = {}
     last_shown: set = set()
+    f = career.matches[(career.matches.stage == "Final") & ((career.matches.home == team) | (career.matches.away == team))]
+    finals_won = {i for i, w, t in zip(f.match_id, f.winner, f.tiebreak_winner) if went_to(w, t) == team}
     rows = []
     for _, r in mine_rows.iterrows():
         stage = _stage(r)
@@ -268,7 +269,7 @@ def _schedule(career, team, tracked, mine_rows, sched, notes, scheduled_any, ctx
             gl_ = int(r["games_left"]) if pd.notna(r.get("games_left")) and r.get("games_left") else 0
             res = f"{gl_} more game{'s' if gl_ != 1 else ''} planned" if gl_ else "games to come"
         no = (f"{int(r['no'])}" if r["no"] else "") + (f" · {stage}" if stage else "")
-        if stage == "Final" and r["status"] == "played" and r["outcome"] == "W":
+        if stage == "Final" and r["status"] == "played" and r["match_id"] in finals_won:
             no += " 🏆"
         venue_note = ""
         if str(r.get("venue_fixed")) == "True":

@@ -23,11 +23,14 @@ DISCS = ("Batting", "Bowling")
 # the minimum to qualify, in balls faced or bowled, for each kind of cricket (the old site's lists)
 MINS = {"Batting": {"t20": [0, 20, 30, 60, 100], "one": [0, 40, 60, 120, 200], "multi": [0, 60, 100, 200, 400]},
         "Bowling": {"t20": [0, 20, 36, 60, 120], "one": [0, 30, 60, 120, 240], "multi": [0, 60, 120, 240, 480]}}
+MORE = [250, 500, 1000, 2000, 3000, 5000, 10000]       # and on from there, while twelve players have as many
+QUALIFY = 12           # players a minimum leaves in the list, at the least
 UNIT = {"Batting": "balls faced", "Bowling": "balls bowled"}
 VENUES = {"Home": "home", "Away": "away", "Neutral": "neutral"}
 HOW = ["caught", "bowled", "lbw", "run out", "stumped", "not out", "retired hurt"]   # how the batter was out
 GROUPS = list(POSITION_GROUPS)
 AGAINST = {"Batting": "runs_above_average", "Bowling": "runs_saved"}   # figures that are already "against the average"
+RATES = {"average", "strike_rate", "boundary_pct", "bdry_balls_pct", "balls_per_out", "rotation", "economy", "dot_pct"}      # (what isn't simply counted)
 MEASURES = {"all": "Everyone ticked together", "section": "Each competition's own average",
             "season": "Each season's own average"}
 
@@ -47,12 +50,23 @@ class Board:
     measure: str
 
 
-def with_stands(career, scope: Scope, table: pd.DataFrame) -> pd.DataFrame:
-    """A bowling table with the stands of 50+ each has broken (stage 5: partnership breakers), in the same matches."""
+def with_stands(career, scope: Scope, table: pd.DataFrame, base: Baseline) -> pd.DataFrame:
+    """A bowling table with the stands of 50+ each has broken (stage 5: partnership breakers), under every pick the table itself is made with (until 25 December the innings, home or away,
+    the opponents and wins or defeats were left out of it: a bowler's stands broken "in wins" were those of every match). The usual rate, everybody's here whichever team is picked, goes
+    into `base` (stand_rate)."""
     from . import breakers as BR
-    b = BR.broken(career, scope.match_ids(career.matches))
+    from .stats import _own_rows, _rows
+    ids = scope.match_ids(career.matches)
+    b, m = BR.broken(career, ids), career.matches[career.matches.match_id.isin(ids)]
+    if scope.innings:
+        b = b[b.innings_no.isin(scope.innings)]
+    b = _rows(b, scope, m)
+    base.stand_rate = len(b) / base.spells if base.spells else float("nan")
     if scope.teams:
         b = b[b.team.isin(scope.teams)]
+    if len(b) and (scope.opponents or scope.result):
+        sides = {i: (h, a) for i, h, a in zip(m.match_id, m.home, m.away)}
+        b = _own_rows(b.assign(opposition=[next(x for x in sides[i] if x != t) for i, t in zip(b.match_id, b.team)]), scope, m)
     return table.assign(stands_broken=table.player.map(b.bowler.value_counts()).fillna(0).astype(int))
 
 
@@ -62,7 +76,7 @@ def tables(career, scope: Scope, disc: str) -> tuple[pd.DataFrame, Baseline]:
     bat, bowl, _, base = player_tables(career, scope)
     table = bat if disc == "Batting" else bowl
     if disc == "Bowling" and len(table):
-        table = with_stands(career, scope, table)
+        table = with_stands(career, scope, table, base)
     if len(scope.sections) > 1 and len(table):
         col = AGAINST[disc]
         fair, _ = D.fair_index(career, scope, disc, col, "section")
@@ -88,16 +102,14 @@ def an_innings(career, scope: Scope, disc: str) -> pd.Series:
     return pd.Series({p: worth[p] / usual[p] for p in worth if usual[p]}, dtype=float)
 
 
-def stats_for(base: Baseline, disc: str, table: pd.DataFrame | None = None) -> list[Stat]:
+def stats_for(base: Baseline, disc: str) -> list[Stat]:
     out = stat_definitions(base)["bat" if disc == "Batting" else "bowl"]
     if disc == "Bowling":
         from .stats import DotChart
-        rate = float(table.stands_broken.sum() / table.innings.sum()) if table is not None and len(table) and \
-            "stands_broken" in table and table.innings.sum() else 0.0
         out = out + [Stat("stands_broken", "Stands broken (50+)", "stands_broken", "high", 0,
                           "Partnerships of 50 or more ended by the bowler: the wicket that broke the stand (a run out "
                           "counts for no one). Only innings where the scorecard shows who batted together.",
-                          DotChart("innings", "stands_broken", "Innings bowled", "Stands of 50+ broken", "slope", rate,
+                          DotChart("innings", "stands_broken", "Innings bowled", "Stands of 50+ broken", "slope", base.stand_rate,
                                    "the average rate", "Breaks big stands more often than the average bowler.",
                                    "Breaks big stands less often than average.", "Has bowled more."))]
     return out
@@ -116,19 +128,33 @@ def measures_for(scope: Scope, career) -> list[str]:
     return out
 
 
+def minimums(table: pd.DataFrame, kind: str, disc: str) -> tuple[list[int], int]:
+    """(the minimums that can be asked for, the one the page opens with), in balls: as many as the innings that make a figure worth reading take here (leaderlook.enough: about a third of what one
+    player in six has played), so it goes by this career: 60 balls were enough in one of 5,365 matches too, and the best ODI average of all was 255.0, made in two innings (25 December)."""
+    from .leaderlook import enough
+    n = lambda v: int((table["balls"] >= v).sum()) if len(table) else 0      # noqa: E731
+    base = MINS[disc][kind]
+    options = base + [v for v in MORE if v > base[-1] and n(v) >= QUALIFY]
+    played = table[table.innings > 0] if len(table) else table
+    if not len(played):
+        return options, options[0]
+    want = max(enough(played.innings)[1] * float(played["balls"].sum()) / float(played.innings.sum()), base[1])
+    return options, max([v for v in options if v <= want and n(v) >= QUALIFY] or [options[0]])
+
+
 def board(career, scope: Scope, disc: str, stat_id: str, best: bool = True, minimum: int | None = None,
-          only: tuple = (), measure: str = "all") -> Board:
+          only: tuple = (), measure: str = "") -> Board:
+    """`measure`: what a figure is set against (MEASURES). Left out, several competitions together rank an average, a strike rate and the like by each one's own usual, added up (the owner's rule of
+    23 December: until the 25th everything was thrown together, so somebody who only plays Tests led on average and somebody who only plays T20s on strike rate), and what's counted as it is."""
     table, base = tables(career, scope, disc)
-    defs = stats_for(base, disc, table)
+    defs = stats_for(base, disc)
     raw = next((s for s in defs if s.id == stat_id), defs[0])
-    options = MINS[disc][base.kind]
-    # the old site's default: the stricter end of the list, as long as at least 12 players still qualify
-    default_min = next((v for v in reversed(options[:3]) if (table["balls"] >= v).sum() >= 12), options[0])
+    options, default_min = minimums(table, base.kind, disc)
     if minimum not in options:
         minimum = default_min
     measures = measures_for(scope, career)
     if measure not in measures:
-        measure = "all"
+        measure = "section" if "section" in measures and raw.id in RATES else "all"
     stat = raw
     if measure != "all" and len(table):
         fair, unit = D.fair_index(career, scope, disc, raw.id, measure)
@@ -136,7 +162,8 @@ def board(career, scope: Scope, disc: str, stat_id: str, best: bool = True, mini
         stat = D.fair_stat(raw, unit, measure)
         stat = replace(stat, label=stat.label.replace("own section", "own competition"),
                        definition=stat.definition.replace("section", "competition"))
-    pool = table[table[stat.column].notna() & (table["balls"] >= minimum)] if len(table) else table
+    # (somebody in the side who never had an innings here isn't ranked, whatever the minimum: they'd be among the "worst" with 0 runs)
+    pool = table[table[stat.column].notna() & (table["balls"] >= minimum) & (table.innings > 0)] if len(table) else table
     if only:
         pool = pool[pool.player.isin(set(only))]
     ranked = rank(pool, stat, best=best) if len(pool) else pool

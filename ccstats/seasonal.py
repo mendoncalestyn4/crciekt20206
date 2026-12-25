@@ -428,7 +428,7 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = FEW_
 
     def bat_measure(x):
         low = x.runs.sum() / max(x.out.sum(), 1)          # (never out: this at the least, for the order of the list; no average is said)
-        sr = x.runs.sum() / max(x.balls.sum(), 1) * 100
+        sr = x.runs.sum() / x.balls.sum() * 100 if x.balls.sum() else np.nan          # (run out without facing a ball: no strike rate)
         return average(x.runs.sum(), x.out.sum()), sr, (low if kind == "multi" else low * sr / 100)
 
     def bowl_measure(x):

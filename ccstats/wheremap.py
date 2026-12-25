@@ -4,7 +4,6 @@ domestic sides by the home side's town, in their own country."""
 
 from __future__ import annotations
 
-import pandas as pd
 
 from .places import COUNTRIES, town_of
 from .stats import win_pct

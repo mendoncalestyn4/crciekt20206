@@ -8,7 +8,6 @@ the games against those sides."""
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from .bygroup import at_matches, of_player

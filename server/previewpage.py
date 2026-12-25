@@ -17,7 +17,6 @@ from ccstats import moments as MO
 from ccstats import analysis as A
 from ccstats import catalogue as CAT
 from ccstats import extras as E
-from ccstats import players as PL
 from ccstats import points as PT
 from ccstats import fixtures as FX
 from ccstats import preview as PV
@@ -438,8 +437,8 @@ def _their_record(career, ids, opp, where_note, part) -> None:
         second = "batting second" if x["multi"] else "chasing"
         x.update(who=opp, shows=f"{poss(opp)} own record batting first and {second} in {where_note}, against every side "
                                 f"(not only you), with the totals they defended, lost with, chased down and failed to chase.",
-                 for_=f"Whether they would rather set a total or chase one, and the totals that have been enough against "
-                      f"them: think about it at the toss.")
+                 for_="Whether they would rather set a total or chase one, and the totals that have been enough against "
+                      "them: think about it at the toss.")
         def share(r):
             return None if (pc := win_pct(r["won"], r["lost"], r["drawn"])) != pc else pc          # (one rule for every win percentage)
         a, c = share(x["first"]), share(x["chase"])
@@ -560,7 +559,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
         out["none"] = f"{opp} haven't played in {where_note} in {season} yet."
         return out
     h = HP.how_they_play(career, sids, opp)
-    bw, bt, kind = h["bowling"], h["batting"], h["kind"]
+    bw, bt = h["bowling"], h["batting"]
     one = lambda x: f"{x:.0f}"  # noqa: E731
     # ---- bowling, in words
     at = bw["at"]

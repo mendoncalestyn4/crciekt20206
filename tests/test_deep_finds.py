@@ -660,3 +660,246 @@ def test_the_stands_before_somebody_left_hurt_have_their_names():
     assert [bool(k) for k in s.known] == [True] * 5 + [False], s[["runs", "batter1", "batter2", "known"]]
     both = [{s.batter1[k], s.batter2[k]} for k in range(1, 6)]
     assert both == [{"A1", "A2"}, {"A1", "A3"}, {"A1", "A4"}, {"A4", "A5"}, {"A5", "A6"}], both
+
+
+# --------------------------------------------------------------------------- 39 to 41 · a surname printed whole, a not-out among the last ten, small scores in a headline
+def test_a_surname_is_matched_whole_before_in_part():
+    """The game prints "b Al Hasan" for H Al Hasan, so "b Hasan" beside him is A Hasan; only when A Hasan's own line has no wicket left can it be the other one."""
+    from ccstats.parser import BattingEntry, BowlingEntry, Innings, _assign_bowlers, resolve_candidates
+    assert resolve_candidates("Hasan", ["H Al Hasan", "A Hasan"]) == ["A Hasan"] and resolve_candidates("Al Hasan", ["H Al Hasan", "A Hasan"]) == ["H Al Hasan"]
+    assert resolve_candidates("Hasan", ["H Al Hasan", "T Shahid"]) == ["H Al Hasan"] and resolve_candidates("Khan", ["A Afzal Khan", "S Khan", "U Khan"]) == ["S Khan", "U Khan"]
+
+    def out(names, wickets):
+        inn = Innings("A", 1, 1)
+        inn.batting = [BattingEntry(f"A{k}", k, dismissal=f"b {n}", how_out="bowled", bowler=n, did_bat=True) for k, n in enumerate(names, start=1)]
+        inn.bowling = [BowlingEntry(p, 60, 30, w) for p, w in wickets.items()]
+        _assign_bowlers(inn)
+        return [e.bowler for e in inn.batting]
+    assert out(["Hasan", "Al Hasan", "Hasan"], {"H Al Hasan": 1, "A Hasan": 2}) == ["A Hasan", "H Al Hasan", "A Hasan"]
+    assert out(["Hasan"], {"H Al Hasan": 1, "A Hasan": 0}) == ["H Al Hasan"]
+
+
+def test_the_best_of_the_last_ten_has_its_star(two):
+    """Every player's card: the best of the last ten innings, the not-out one of two as big, with its *."""
+    from ccstats.records import played_order
+    at = {i: k for k, i in enumerate(played_order(two).match_id)}
+    b = two.batting[two.batting.did_bat].assign(at=lambda d: d.match_id.map(at)).sort_values(["at", "innings_no"], kind="stable")
+    tops = {p: max(list(zip(g.runs.tolist(), g.out.tolist()))[-10:], key=lambda x: (x[0], not x[1])) for p, g in b.groupby("player")}
+    star, plain_ = [p for p, t in tops.items() if not t[1]], [p for p, t in tops.items() if t[1]]
+    assert len(star) > 20
+    for p in star[::max(1, len(star) // 6)] + plain_[::max(1, len(plain_) // 3)]:
+        assert PP.page(two, p)["card"]["last10_best"] == f"{tops[p][0]}{'' if tops[p][1] else '*'}", (p, tops[p])
+
+
+def test_a_headline_leaves_a_small_second_score_out():
+    """"J Smith's 129 sets up England's 15-run win", never "129 and 5 set up"."""
+    from ccstats import matchstory as MS
+    for scores, words in (((129, 5), "P's 129 sets up A's"), ((5, 129), "P's 129 sets up A's"), ((60, 45), "P's 60 and 45 set up A's"), ((12, 15), "P's 12 and 15 set up A's")):
+        b = Book()
+        b.match("m1", "2026-01-01", "A", "B", winner="A")
+        b.m[-1].update(player_of_match="P", margin_runs=15.0)
+        for no, (t, o) in enumerate((("A", "B"), ("B", "A")) * 2, start=1):
+            first = [("P", scores[no // 2], 100, True)] if t == "A" else [("Q", 30, 50, True)]
+            b.inns("m1", no, t, o, first + [(f"{t}{k}", 20, 40, True) for k in range(2, 11)])
+        assert MS.pom_headline(b.career(), "m1").startswith(words), MS.pom_headline(b.career(), "m1")
+
+
+# --------------------------------------------------------------------------- 42 to 45 · a mark said in what it was made on, and a tie among the days to remember
+def test_a_player_is_marked_on_what_they_are_in_the_side_for():
+    """A bowler on the bowling and a batter on the batting; the other half only when they did nothing else, or when it was good (well above the middle) and better. An all-rounder on the better."""
+    import numpy as np
+    from ccstats import marks as MK
+    none = -9.0
+    rows = [("bowl", 0.4, -1.5, False), ("bowl", 1.2, -0.3, True), ("bowl", 0.9, 1.1, False), ("bowl", -0.2, none, True), ("bowl", none, 0.3, False),
+            ("bat", -1.0, 0.4, True), ("bat", -1.0, 1.3, False), ("bat", none, -0.6, False), ("bat", 0.1, none, True), ("both", 0.2, 0.1, True), ("both", -0.2, 0.1, False)]
+    job, bat, bowl, want = (np.array(x) for x in zip(*rows))
+    assert MK._marked_on(job, bat, bowl).tolist() == want.tolist()
+    assert [MK._said_in(j, o) for j, o in (("bowl", False), ("bowl", True), ("bat", True), ("bat", False), ("both", True), ("both", False))] == ["bowl", "both", "bat", "both", "both", "both"]
+
+
+def test_a_mark_is_said_in_what_it_was_made_on(two):
+    """Every series of two seasons: a bowler's best match is a bowling one and a batter's a batting one, unless the line says the other half too (then that is what was marked); never an empty line."""
+    from ccstats import marks as MK
+    from ccstats.whatfor import table as what_for
+    s = MK.series_marks(two)
+    sec = s.best_match.map(two.matches.set_index("match_id").section)
+    job = what_for(two).job.reindex(pd.MultiIndex.from_arrays([sec, s.player])).fillna("both").to_numpy()
+    ball = s.best.str.match(r"\d+/\d+, \d+ of the ")
+    runs, wkts = s.line.str.contains(r"\d runs? "), s.line.str.contains(r"\d wkts? ")
+    assert (runs | wkts).all(), s[~(runs | wkts)].line.unique()[:5]
+    a, b = s[(job == "bowl") & ~ball & ~runs], s[(job == "bat") & ball & ~wkts]
+    assert a.empty and b.empty, (a[["player", "line", "best"]].head(4).values.tolist(), b[["player", "line", "best"]].head(4).values.tolist())
+    assert ((job == "bowl") & ball).sum() > 300 and ((job == "bat") & ~ball).sum() > 300
+    # and what is said of that match is what they did there
+    bw = two.bowling.groupby(["match_id", "team", "player"])[["wickets", "runs"]].sum()
+    bt = two.batting[two.batting.did_bat].groupby(["match_id", "team", "player"]).runs.sum()
+    for r in s.iloc[::97].itertuples():
+        g = re.match(r"(\d+)/(\d+), ", r.best)
+        if g:
+            assert (int(g[1]), int(g[2])) == tuple(bw.loc[(r.best_match, r.team, r.player)]), r
+        else:
+            assert int(re.match(r"(\d+) ", r.best)[1]) == bt[(r.best_match, r.team, r.player)], r
+
+
+def test_a_day_to_remember_that_was_tied_is_a_tie(two):
+    """The five greatest matches of a player's story (30G): a tied one says T, never D."""
+    m = two.matches[two.matches.section == "ODIs"]
+    b = two.batting[two.batting.match_id.isin(m.match_id) & two.batting.did_bat]
+    p = b.groupby("player").runs.sum().idxmax()
+    ask = lambda c: PP.page(c, p, "ODIs")["story"]["look"]["five"]["cards"]      # noqa: E731
+    cards = ask(two)
+    tied = ask(_with(two, {cards[0]["id"]}, "tie"))
+    got = {c["id"]: c["outcome"] for c in tied}
+    assert got.get(cards[0]["id"]) == "T", (cards[0], got)
+
+
+# --------------------------------------------------------------------------- 46 · the rankings when a new season begins
+def test_a_new_season_does_not_empty_the_rankings():
+    """Two seasons are two years: on the opening day of a league's third season everybody ranked the day before still is (only the two sides who had played were), and on 2 January nobody
+    goes from an international list just for the date (the owner's career went from about 170 ranked in ODIs to 57)."""
+    from ccstats import demo_league as DL
+    from ccstats import ranking as RK
+    c = Career.build("Demo", [(n, t.encode() if isinstance(t, str) else t) for n, t in DL.generate((2026, 2027, 2028))])
+    c.count_fielding = False
+    sec = c.matches.section.iloc[0]
+    first = sorted(c.matches[c.matches.season == c.matches.season.max()].date)[0]
+    for what in RK.KINDS:
+        h = RK.history(c, sec, what)
+        before = set(h[h.date == h[h.date < first].date.max()].player)
+        assert len(before) > 5 and before <= set(h[h.date == first].player), what
+    # two sides playing two ODI series of three a year, the same elevens all along: ranked from their eighth match on, every day after it (each 2 January they had seven in "two seasons")
+    b, n = Book(), 0
+    for year in (2026, 2027, 2028, 2029):
+        for s_, month in enumerate((1, 7), start=1):
+            for g in range(3):
+                n += 1
+                mid = f"m{n:03d}"
+                b.match(mid, f"{year}-{month:02d}-{2 + 3 * g:02d}", "A", "B", section="ODIs", fmt="ODI", winner="A" if n % 2 else "B")
+                b.m[-1].update(season=str(year), series_id=f"S{year}{s_}", series_match_no=g + 1, series_length=3, competition="ODI")
+                for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+                    b.inns(mid, no, t, o, [(f"{t}{k}", 10 * k + n % 7, 30, k < 9) for k in range(1, 12)])
+                    b.bowl(mid, no, o, t, [(f"{o}{k}", 60, 50, 1) for k in range(7, 12)])
+    d = b.career()
+    h = RK.history(d, "ODIs", "batting")
+    per_day = h.groupby("date").size()
+    assert per_day.index[0] == pd.Timestamp("2027-01-05") and (per_day == 22).all() and len(per_day) == 5 + 6 + 6, per_day.to_dict()
+
+
+def test_every_place_that_rates_a_player_goes_by_the_same_window(two):
+    """The table, how a rating is worked out and the history: the same series in all three, whatever the day (ranking._inside)."""
+    from ccstats import ranking as RK
+    for sec in ("Indian Premier League", "ODIs", "Tests"):
+        st = RK.states(two, sec)
+        days = sorted(st.date.unique())
+        h = RK.history(two, sec, "batting")
+        for d in days[len(days) // 2::max(1, len(days) // 5)]:
+            t = RK.table_at(st, sec, d, "batting")
+            t = t[t.qualified]
+            assert t[["player", "rating", "rank"]].values.tolist() == h[h.date == d][["player", "rating", "rank"]].values.tolist(), (sec, d)
+            for r in t.head(4).itertuples():
+                parts, val = RK.breakdown(two, sec, r.player, "batting", d)
+                assert val == pytest.approx(r.rating, abs=1e-8) and len(parts) == r.series, (sec, d, r.player)
+
+
+# --------------------------------------------------------------------------- 47, 48 · a fourth innings nobody was out in, and a drawn final that has a champion
+def test_an_innings_nobody_was_out_in_breaks_nothing(two):
+    """A career's only Test, won by ten wickets: no "runs a wicket" in the fourth innings, so it's left out and said (the page couldn't be worked out). And several together never call it 0%."""
+    from ccstats import togetherwhole as TW
+    from server import insightspage as IN
+    b = Book()
+    b.match("m1", "2026-01-01", "A", "B", section="Tests", fmt="Test", winner="B")
+    for no, (t, o, runs, out) in enumerate((("A", "B", 200, 10), ("B", "A", 300, 10), ("A", "B", 180, 10), ("B", "A", 81, 0)), start=1):
+        b.inns("m1", no, t, o, [(f"{t}{k}", runs // 10, 30, k <= out) for k in range(1, 12 if out else 3)])
+        b.bowl("m1", no, o, t, [(f"{o}{k}", 120, runs // 5, out // 5) for k in range(7, 12)])
+    d = IN._innings(b.career(), ["Tests"])
+    assert [r["label"] for r in d["innings"]["rows"]] == ["1st innings", "2nd innings", "3rd innings"] and "Nobody has been out in a 4th innings yet." in d["innings"]["wear"]["tell"]
+    assert "Only 1 innings to go by" in d["innings"]["wear"]["tell"]
+    b.match("m2", "2026-02-01", "A", "B", section="Ranji Trophy", fmt="First-class", level="Domestic", competition="Ranji Trophy", result="draw", winner="")
+    b.inns("m2", 1, "A", "B", [("A1", 60, 90, False), ("A2", 40, 80, False)]).bowl("m2", 1, "B", "A", [("B7", 90, 100, 0)])
+    t = TW.innings_by_number(b.career(), ["m1", "m2"]).set_index("innings")
+    assert pd.isna(t.runs_per_wicket[4]) and t.runs_per_wicket[1] > 0
+    assert IN._innings(b.career(), ["Ranji Trophy"])["innings_none"].startswith("No wicket has fallen")
+
+
+def test_a_drawn_final_has_its_champion_everywhere():
+    """A drawn final over several days goes to the side with the higher run rate ("Knights won on higher run-rate": one in the owner's career): a draw in the records, and a title everywhere a title is
+    said (stats.went_to)."""
+    from ccstats import alerts as AL
+    from ccstats import sincecup as SC
+    from ccstats.stats import went_to
+    b = Book()
+    for n, (mid, day, result, winner) in enumerate((("m1", "2026-01-01", "win", "A"), ("m2", "2026-01-11", "win", "B"), ("f1", "2026-02-01", "draw", ""), ("m3", "2027-01-01", "win", "A"))):
+        b.match(mid, day, "A", "B", section="Some Shield", fmt="First-class", level="Domestic", competition="Some Shield", winner=winner, result=result)
+        b.m[-1].update(event="Some Shield", season="2026" if n < 3 else "2027")
+        if mid == "f1":
+            b.m[-1].update(stage="Final", knockout=True, tiebreak_winner="B", result="B won on higher run-rate")
+        for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+            b.inns(mid, no, t, o, [(f"{t}{k}", 20 + k, 40, k < 9) for k in range(1, 12)])
+            b.bowl(mid, no, o, t, [(f"{o}{k}", 60, 50, 1) for k in range(7, 12)])
+    c = b.career()
+    assert went_to("", "B") == "B" and went_to("A", "") == "A" and went_to("", "") == ""
+    assert [(d["match"], d["winner"]) for d in SC.big_days(c, "Some Shield")] == [("f1", "B")]
+    from ccstats.extras import honours
+    h = honours(c)
+    assert h[h.season == "2026"].champions.tolist() == ["B"]
+    first = H.firsts(c, "B").what
+    assert "First drawn final won on run rate" in set(first) and not first.str.contains("super-over").any()
+    src = str(c.matches.set_index("match_id").source["f1"])
+    for team, won in (("B", True), ("A", False)):
+        said, _ = AL.check(c, [src], [team], [], {"started": True})
+        assert any(x["title"] == "Title won!" for x in said) == won, (team, [x["title"] for x in said])
+
+
+# --------------------------------------------------------------------------- 11, 12, 15 · the finds of the first night that had no test of their own yet
+def test_about_the_same_share_is_beyond_luck_in_every_format(two):
+    """How far somebody has to fall to be "fading" comes from how much one innings goes up and down in that competition (arc.wobble), so it's no harder or easier in Tests than in T20Is: with fixed
+    bars 34% of the Test bowlers were fading and 4.5% of the one-day batters. (Here: the size of a usual season's move in luck's own measure.)"""
+    import numpy as np
+    from ccstats import arc as ARC
+    seen = {}
+    for sec in ("Tests", "ODIs", "T20Is", "Indian Premier League"):
+        w = ARC.wobble(two, sec)
+        ids = two.matches.match_id[two.matches.section == sec]
+        assert w["bat"] > 3 and w["bowl"] > 3, (sec, w)
+        per = ARC.seasons(two, sec)
+        for job in ("bat", "bowl"):
+            x = per[(per.job == job) & (per.innings >= 5)].sort_values(["player", "n"])
+            step = x.groupby("player").value.diff() / np.sqrt(x.luck + x.groupby("player").luck.shift())
+            step = step.dropna()
+            if len(step) >= 25:
+                seen[sec, job] = float((step.abs() > 1.65).mean())
+        assert len(ids)
+    assert len(seen) >= 5 and max(seen.values()) < 0.35, seen
+
+
+def test_somebody_past_the_end_of_the_curve_is_measured_where_it_ends():
+    """Sixty players rising by 2 a season for five seasons, and two of them playing three more, far better: the usual curve ends at the 5th season (three players are needed for a step), so the two
+    are set beside it there (level with it), never their 8th season against the curve's 5th (30 runs an innings "ahead")."""
+    from ccstats import arc as ARC
+    rows = [dict(player=f"P{k:02d}", job="bat", season=str(2020 + n), n=n, innings=12, value=20.0 + 2 * n if n <= 5 else 60.0, luck=1.0, from_start=True, teams="A")
+            for k in range(60) for n in range(1, 6 if k < 58 else 9)]
+    per = pd.DataFrame(rows)
+    assert int(ARC.curve(per, "bat", True).n.max()) == 5
+    v = ARC.verdicts(None, "ODIs", per).set_index("player")
+    for p in ("P58", "P59", "P00"):
+        assert (v.last_n[p], v.verdict[p]) == (5, "on") and v["diff"][p] == pytest.approx(0) and v.own[p] == pytest.approx(8), v.loc[p]
+    assert v.last_season["P58"] == "2028"
+
+
+def test_the_clearest_round_is_a_gap_and_not_a_figure_near_nought(two):
+    """Compare's fight card: "the clearest round" is the one with the biggest gap for its size, never a signed figure round nought ("+2% to +0%" was always the clearest)."""
+    from server import comparelook as CLK
+    m = two.matches[two.matches.section == "ODIs"]
+    b = two.batting[two.batting.match_id.isin(m.match_id) & two.batting.did_bat]
+    top = b.groupby("player").runs.sum().sort_values(ascending=False).index[:6]
+    n = 0
+    for x, y in ((top[0], top[1]), (top[2], top[3]), (top[4], top[5])):
+        d = CPg.compare_page(two, dict(section="ODIs", a=x, b=y, disc="Batting"), [])
+        f = d.get("fight") or d.get("look", {}).get("fight")
+        if not f or "The clearest round" not in f.get("tell", ""):
+            continue
+        n += 1
+        name = re.search(r"The clearest round: (.+?), ", f["tell"])[1]
+        r = next(r for r in f["rows"] if CLK._low(r["label"]) == name)
+        assert not re.match(r"[+−]", str(r["values"][0])), r
+    assert n

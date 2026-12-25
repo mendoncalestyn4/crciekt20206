@@ -17,21 +17,69 @@ from .stats import KIND
 
 LEAST = 20                                                                  # finished games before a total to aim for is worked out
 PULL = 20                                                                   # games at the competition's usual mixed into one season's
+# How steeply winning goes with runs: 23 T20 games once said 159 was even and 176 won nine in ten, 24 others that 328, 328 and 329 were the three totals, and a first-class league that nine in ten
+# took 1,292 (25 December). Measured on the owner's 33 competitions, nearly all of what sets two of a kind apart is luck: the real spread between them is about 0.2, so each is pulled to its kind's with
+# the weight 1 / 0.2 squared (about 130 games).
+STEEP = {"one": 1.3, "t20": 1.65, "multi": 0.6}
+LEAN = 25.0
 GOALS = (("even", 0.5), ("three", 0.75), ("nine", 0.9))
 
 
 # --------------------------------------------------------------------------- 49F · three totals to aim for
-def _curve(z: np.ndarray, y: np.ndarray) -> tuple[float, float]:
-    """(slope, level) of the chance of winning = 1 / (1 + e^-(slope z + level)): Newton's method."""
-    w = np.zeros(2)
+def _curve(z: np.ndarray, y: np.ndarray, usual: float = 0.0, lean: float = 1e-6) -> tuple[float, float]:
+    """(slope, level) of the chance of winning = 1 / (1 + e^-(slope z + level)): Newton's method, the slope pulled towards `usual` with the weight `lean`."""
+    w = np.array([usual, 0.0])
     x = np.column_stack([z, np.ones(len(z))])
+    pull = np.array([lean, 1e-6])
     for _ in range(60):
         p = 1 / (1 + np.exp(-np.clip(x @ w, -30, 30)))
-        step = np.linalg.solve((x * (p * (1 - p))[:, None]).T @ x + np.eye(2) * 1e-6, x.T @ (y - p))
+        step = np.linalg.solve((x * (p * (1 - p))[:, None]).T @ x + np.diag(pull), x.T @ (y - p) - pull * (w - np.array([usual, 0.0])))
         w = w + step
         if np.abs(step).max() < 1e-10:
             break
     return float(w[0]), float(w[1])
+
+
+def _games(career, section: str) -> pd.DataFrame:
+    """Every finished first innings of a competition that wasn't cut short by rain (a tie is neither won nor lost: left out)."""
+    m = career.matches
+    d = I.first_innings(career, m.match_id[m.section == section])
+    return d[d.outcome != "tied"]
+
+
+def steep(career, kind: str) -> float:
+    """How steeply winning goes with runs in this kind of cricket, over every competition of the career together: the slope of the curve for a spread of runs (one standard deviation of the
+    first innings there), each competition with its own level. A young career leans on STEEP."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches
+        zs, ys, at = [], [], []
+        for s in sorted(m.section[m.format.map(KIND) == kind].unique()):
+            d = _games(career, s)
+            runs, won = d.runs.to_numpy(dtype=float), (d.outcome == "won").to_numpy(dtype=float)
+            if len(d) < 8 or not 0 < won.mean() < 1 or not runs.std():
+                continue
+            zs.append((runs - runs.mean()) / runs.std())
+            ys.append(won)
+            at.append(np.full(len(d), len(at)))
+        k = STEEP[kind]
+        if not zs:
+            return k
+        z, y, at = np.concatenate(zs), np.concatenate(ys), np.concatenate(at)
+        level = np.zeros(at.max() + 1)
+        add = lambda v: np.bincount(at, weights=v, minlength=len(level))      # noqa: E731
+        for _ in range(60):                                                      # (one slope and a level for each: Newton's method, the levels worked out of the way)
+            p = 1 / (1 + np.exp(-np.clip(k * z + level[at], -30, 30)))
+            w = p * (1 - p)
+            b, c, g = add(w * z), add(w) + 1e-3, add(y - p) - 1e-3 * level
+            step = ((z * (y - p)).sum() - LEAN * (k - STEEP[kind]) - (b * g / c).sum()) / ((w * z * z).sum() + LEAN - (b * b / c).sum())
+            level = level + (g - b * step) / c
+            k += step
+            if abs(step) < 1e-10:
+                break
+        return float(k)
+    return on_career(career, ("steep", kind), make)
 
 
 def _level(z: np.ndarray, y: np.ndarray, slope: float, usual: float) -> float:
@@ -49,17 +97,15 @@ def _level(z: np.ndarray, y: np.ndarray, slope: float, usual: float) -> float:
 def goals(career, section: str, ids) -> dict | None:
     """The totals batting first that win half, three quarters and nine tenths of the time in one competition: the curve through every
     finished game that wasn't cut short by rain (a draw isn't a win; a tie is left out), with one season's own level when `ids` are only some of
-    them. None with fewer than LEAST games, or when more runs don't mean more wins."""
-    m = career.matches
-    every = I.first_innings(career, m.match_id[m.section == section])
-    every = every[every.outcome != "tied"]
+    them. How steep it is leans on every competition of its kind (`steep`), the more the fewer games it has itself. None with fewer than LEAST games, or when more runs don't mean more wins."""
+    every = _games(career, section)
     here = every[every.match_id.isin(set(ids))]
     won = (every.outcome == "won").to_numpy(dtype=float)
     if len(every) < LEAST or not 0 < won.mean() < 1 or here.empty:
         return None
     runs = every.runs.to_numpy(dtype=float)
     mean, sd = runs.mean(), runs.std() or 1.0
-    slope, level = _curve((runs - mean) / sd, won)
+    slope, level = _curve((runs - mean) / sd, won, steep(career, KIND[career.matches.format[career.matches.section == section].iloc[0]]), LEAN)
     if slope <= 0:
         return None
     if len(here) < len(every):

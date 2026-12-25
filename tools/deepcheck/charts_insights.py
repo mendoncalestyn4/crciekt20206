@@ -4,6 +4,7 @@ the leads), what wins games (53D), the table the runs deserve (53E), above par (
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 
 from charts import check, per
@@ -56,26 +57,68 @@ def enough(look, got):
         look.eq(f"{r['label']} says", f"won {w['won']} of {len(g)}" in r["text"] and f"{len(g)} match" in r["note"] and f"{w['won']} won" in r["note"], True)
         seen += len(g)
     look.eq("every match is in a band", seen, len(f))
-    # the three totals: a curve of my own through the same games (climbed step by step, not by Newton's method)
+    # the three totals: a curve of my own through the same games (halving, not Newton's method)
     g = got.get("goals")
     if g and g.get("boards"):
-        runs = [x[0] for x in f]
-        mu = sum(runs) / len(runs)
-        sd = math.sqrt(sum((r - mu) ** 2 for r in runs) / len(runs))
-        z, y = [(r - mu) / sd for r in runs], [x[1] == "won" for x in f]
-        k, c = 0.0, 0.0
-        for _ in range(4000):
-            gk = gc = 0.0
-            for q, w in zip(z, y):
-                p = 1 / (1 + math.exp(-(k * q + c)))
-                gk, gc = gk + (w - p) * q, gc + (w - p)
-            dk, dc = gk / len(z) * 4, gc / len(z) * 4
-            k, c = k + dk, c + dc
-            if abs(dk) + abs(dc) < 1e-7:
-                break
+        kind, own = f[0][2].kind, by_level(f)
+        if BEFORE:
+            k, c = fitted([own], 0.0, 1e-6)
+        else:           # (its steepness pulled to its kind's over the whole career, since 25 December)
+            k, c = fitted([own], usual_steep(look.t, kind), 25)
+        mu, sd, top = own[2], own[3], max(x[0] for x in f)
         for x, p in zip(g["boards"], (0.5, 0.75, 0.9)):
-            want = mu + (math.log(p / (1 - p)) - c) / k * sd
-            look.eq(f"{x['name']} total", x["rows"][0]["value"], want, by=0.51)
+            want = mu + (math.log(p / (1 - p)) - c[0]) / k * sd
+            r = x["rows"][0]
+            if BEFORE or abs(want - top) > 0.51 and want <= top:
+                look.eq(f"{x['name']} total", r["value"], want, by=0.51)
+            elif want > top + 0.51:
+                look.eq(f"{x['name']} total, more than anybody has made", (r["text"], r["beyond"]), (f"{top}+", True))
+
+
+def by_level(f):
+    """(the runs in spreads from their middle, won or not, the middle, the spread) of these first innings."""
+    runs = [x[0] for x in f]
+    mu = sum(runs) / len(runs)
+    sd = math.sqrt(sum((r - mu) ** 2 for r in runs) / len(runs))
+    return [(r - mu) / sd for r in runs] if sd else [], [x[1] == "won" for x in f], mu, sd
+
+
+def chance(v: float) -> float:
+    return 1 / (1 + math.exp(-max(-30.0, min(30.0, v))))
+
+
+def halved(fn, lo: float, hi: float) -> float:
+    """Where a falling line crosses nought."""
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if fn(mid) > 0 else (lo, mid)
+    return (lo + hi) / 2
+
+
+def fitted(groups: list, usual: float, lean: float, soft: float = 1e-6) -> tuple[float, list]:
+    """(one steepness for all the groups, a level for each) of the likeliest curves, the steepness pulled to `usual`."""
+    def levels(k):
+        return [halved(lambda v, z=z, y=y: sum(w - chance(k * q + v) for q, w in zip(z, y)) - soft * v, -25, 25) for z, y, *_ in groups]
+
+    def slope(k):
+        return sum((w - chance(k * q + v)) * q for v, (z, y, *_) in zip(levels(k), groups) for q, w in zip(z, y)) - lean * (k - usual)
+    k = halved(slope, -30, 30)
+    return k, levels(k)
+
+
+def usual_steep(t, kind: str) -> float:
+    """The steepness of every competition of this length together."""
+    kept = t.__dict__.setdefault("_steep", {})
+    if kind not in kept:
+        base = {"one": 1.3, "t20": 1.65, "multi": 0.6}[kind]
+        groups = []
+        for s in sorted({m.section for m in t.matches if m.kind == kind}):
+            f = [x for x in first(t, [s]) if x[1] != "tied"]
+            w = sum(x[1] == "won" for x in f)
+            if len(f) >= 8 and 0 < w < len(f) and by_level(f)[3]:
+                groups.append(by_level(f))
+        kept[kind] = fitted(groups, base, 25, 1e-3)[0] if groups else base
+    return kept[kind]
 
 
 def home_games(t, secs):
@@ -210,13 +253,19 @@ def each_innings(look, got):
         for x in m.inns:
             by[x.no].append(x)
     rows = (got.get("innings") or {}).get("rows") or []
-    look.eq("how many innings", len(rows), len(by))
-    rpw = {k: per(sum(x.runs for x in v), sum(x.wkts for x in v)) for k, v in by.items()}
-    for k, r in enumerate(rows, start=1):
+    live = {k: v for k, v in by.items() if sum(x.wkts for x in v)}          # (an innings nobody has been out in has no runs a wicket)
+    if 1 not in live and not BEFORE:
+        live = {}
+    look.eq("which innings", [r["label"] for r in rows], [f"{ {1: '1st', 2: '2nd', 3: '3rd', 4: '4th'}[k]} innings" for k in sorted(live)])
+    for r, k in zip(rows, sorted(live)):
         v = by[k]
-        look.eq(f"innings {k}", r["value"], rpw[k], by=0.0051)
-        look.eq(f"innings {k} says", r["note"], f"{len(v)} innings · average total {sum(x.runs for x in v) / len(v):.0f} · run rate {sum(x.runs for x in v) * 6 / sum(x.balls for x in v):.2f} · all out "
-                                                f"{sum(x.all_out for x in v) / len(v) * 100:.0f}%")
+        look.eq(f"innings {k}", r["value"], per(sum(x.runs for x in v), sum(x.wkts for x in v)), by=0.0051)
+        g = re.fullmatch(r"([\d,]+) innings · average total (\d+) · run rate (\d+\.\d\d) · all out (\d+)%", r["note"])
+        if look.eq(f"innings {k} is told", bool(g), True):
+            look.eq(f"innings {k} how many", int(g[1].replace(",", "")), len(v))
+            look.text(f"innings {k} total", g[2], sum(x.runs for x in v) / len(v), 0)
+            look.text(f"innings {k} run rate", g[3], sum(x.runs for x in v) * 6 / max(sum(x.balls for x in v), 1), 2)
+            look.text(f"innings {k} all out", g[4], sum(x.all_out for x in v) / len(v) * 100, 0)
     ch = got.get("chased")
     if ch and ch.get("rows"):
         kind, f = ms[0].kind, ms[0].format

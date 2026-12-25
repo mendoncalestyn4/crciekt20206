@@ -17,12 +17,11 @@ DECENT = {"t20": 20, "one": 30, "multi": 50}
 
 
 def pv(look, got):
-    """(body, me, them, competition, its matches) of a preview on one competition."""
+    """(body, me, them, competition, its matches) of a preview on one competition: the one the page says it's about, whatever was asked for."""
     if look.path != "/api/preview" or not got.get("body"):
         return None
-    sec, me, opp = look.q.get("section", ""), look.q.get("mine"), look.q.get("opp")
-    if "|" in sec or not sec:
-        return None
+    sec, me, opp = got["section"], None if got["mine"] == "—" else got["mine"], got["opp"]
+    sec = got["format"] if sec == "Internationals" else sec
     ms = [m for m in look.t.matches if m.section == sec]
     return (got["body"], me, opp, sec, ms) if ms else None
 
@@ -104,14 +103,16 @@ def h2h(look, got):
         for q in r:
             v = by[q[0]]
             look.text(f"{side} {q[0]} economy", q[2].replace("economy ", ""), per(sum(w.runs for w in v), sum(w.balls for w in v), 6), 2)
+    every = bool(got.get("mu"))                   # (every game these players faced each other in, whoever for, is asked for)
+    pool = look.t.matches if every else met
     for x, (bowls, bats) in zip(b.get("matchups") or [], ((opp, me), (me, opp))):
         for r in (x.get("rows") or [])[:4]:
             bowler, batter = r[0], r[1]
             last = lambda n: re.sub(r" \(.*\)$", "", n).split(" ", 1)[-1]      # noqa: E731
-            n = sum(1 for m in met for y in m.inns if y.team == bats for q in y.bat if q.player == batter and q.out and any(w.player == bowler and w.balls for w in y.bowl)
+            n = sum(1 for m in pool for y in m.inns if every or y.team == bats for q in y.bat if q.player == batter and q.out and any(w.player == bowler and w.balls for w in y.bowl)
                     and re.search(rf"\bb {re.escape(last(bowler)[:1])}", q.how))
             look.eq(f"{bowler} got {batter} out no more often than the cards allow", r[2] <= n, True)
-            meet = sum(1 for m in met for y in m.inns if y.team == bats and any(q.player == batter and q.batted for q in y.bat) and any(w.player == bowler and w.balls for w in y.bowl))
+            meet = sum(1 for m in pool for y in m.inns if (every or y.team == bats) and any(q.player == batter and q.batted for q in y.bat) and any(w.player == bowler and w.balls for w in y.bowl))
             look.eq(f"{bowler} and {batter} met", r[4], meet)
 
 
@@ -264,7 +265,9 @@ def plan(look, got):
     kind = {"Home": ("home", "away"), "Away": ("away", "home"), "Neutral": ("neutral", "neutral")}           # (your home is an away game for them)
     words = {"home": "at home", "away": "away from home", "neutral": "on neutral grounds"}
     multi = ms[0].kind == "multi"
-    done = [m for m in ms if m.how in ("win", "draw", "tie") and not m.rain and m.inns]
+    done = [m for m in ms if m.how in (("win", "draw", "tie") if BEFORE else ("win", "draw")) and not m.rain and m.inns]          # (a tie is neither won nor lost)
+    if "venues" not in b["toss"]:
+        return look.eq("no toss to call", bool(b["toss"].get("none")), True)
     for v, x in b["toss"]["venues"].items():
         for line in x["lines"]:
             q = re.match(r"(.+?) ((?:in|on|at|away from) .+?): batting first (?:won (\d+) of (\d+) \((\d+)%\)|no games yet)(?:, (?:chasing|batting second) (?:won (\d+) of (\d+) \((\d+)%\)|no games yet))?", line)

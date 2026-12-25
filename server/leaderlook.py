@@ -9,7 +9,7 @@ import pandas as pd
 
 from ccstats import leaderlook as LL
 from ccstats import whatfor as WF
-from ccstats.stats import counted, often, ordinal, poss, signed_num
+from ccstats.stats import MANY_TIMES, counted, often, on_usual, ordinal, poss, signed_num
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -19,7 +19,7 @@ LIST, ROWS, BEST = 10, 12, 4
 
 
 def _figure(two: LL.Two, v: float, fair: bool) -> str:
-    return "none" if np.isposinf(v) else "–" if not np.isfinite(v) else step(v) if fair else signed_num(v, two.dec) if two.top in LL.FLAT else f"{v:,.{two.dec}f}{'%' if two.pct else ''}"
+    return "none" if np.isposinf(v) else "–" if not np.isfinite(v) else (step(v) if two.top in LL.FLAT else on_usual(v)) if fair else signed_num(v, two.dec) if two.top in LL.FLAT else f"{v:,.{two.dec}f}{'%' if two.pct else ''}"
 
 
 def _low(words: str) -> str:
@@ -49,7 +49,7 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
         return f"{signed_num(v)} {two.unit[abs(round(v)) != 1]}" if flat else counted(int(v), *two.unit)
 
     def words(v) -> str:            # the figure in a sentence: "48.0 an innings", "+87% on the usual", "+12% of a usual innings"
-        return "as good as usual" if flat and np.isfinite(v) and _figure(two, v, fair) in ("0", "0%") else f"{_figure(two, v, True)} of a usual innings" if fair and flat else "level with the usual" if fair and np.isfinite(v) and _figure(two, v, True) == "0%" else f"{_figure(two, v, True)} on the usual" if fair else f"no {two.unit[0]} yet" if np.isposinf(v) else two.said.format(_figure(two, v, False))
+        return "as good as usual" if flat and np.isfinite(v) and _figure(two, v, fair) in ("0", "0%") else f"{_figure(two, v, True)} of a usual innings" if fair and flat else "level with the usual" if fair and np.isfinite(v) and _figure(two, v, True) == "0%" else f"{1 + v / 100:,.1f} times the usual" if fair and np.isfinite(v) and v >= 100 * (MANY_TIMES - 1) else f"{_figure(two, v, True)} on the usual" if fair else f"no {two.unit[0]} yet" if np.isposinf(v) else two.said.format(_figure(two, v, False))
 
     def row(r, **kw) -> dict:
         side = WT.team_of(team, r.player, ticked)

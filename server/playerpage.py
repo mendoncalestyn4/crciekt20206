@@ -23,7 +23,6 @@ from ccstats import extras as E
 from ccstats import fixtures as FX
 from ccstats import marks as MK
 from ccstats import keep as KEEP
-from ccstats import luckgroups as LG
 from ccstats import moments as MO
 from ccstats import players as PL
 from ccstats import playerdeep as PD
@@ -45,7 +44,7 @@ from . import playerlook as LOOK
 from . import styleguide as SG
 from .cache import RESTS, kept
 from ccstats.stats import signed_pct
-from ccstats.stats import num, often
+from ccstats.stats import often
 
 BAT_HELP = {"Mat": "Matches played", "Inns": "Innings batted", "NO": "Not outs", "Runs": "Runs", "HS": "Highest score (* = not out)",
             "Avg": "Runs per dismissal", "BF": "Balls faced", "SR": "Runs per 100 balls", "100": "Hundreds",
@@ -576,7 +575,6 @@ def _patterns(career, player: str, secs: list[str], season: str, season_of, my_m
     its own: after a failure, the first match of a series, their first season in the competition, and the first half of
     a season, each against the rest. The season picked counts for all but the first season, which needs them all."""
     from ccstats import patterns as PT
-    m = career.matches
     out = []
     for sec in secs:
         if not my_matches.section.eq(sec).any():
@@ -820,7 +818,7 @@ def _several_frame(career, player, out, secs, season, season_of, bat_all, bowl_a
 def _several(career, player, out, piece, secs, season, season_of, my_matches, ctx: dict) -> None:
     """The rest of the page for several formats ticked together, after its frame (_several_frame)."""
     label, ids, per, inns, spells = ctx["label"], ctx["ids"], ctx["per"], ctx["inns"], ctx["spells"]
-    one_length, main, kind = ctx["one_length"], ctx["main"], ctx["kind"]
+    one_length, kind = ctx["one_length"], ctx["kind"]
     m = career.matches
 
     def each(fn, which: list[str]) -> list[dict]:
@@ -997,7 +995,7 @@ def _card(career, player, my_matches, bat_all, bowl_all) -> dict:
                 best_bowling=(lambda x: f"{int(x[0])}/{int(x[1])}")(last_best(spells, lambda x: x[0] * 1000 - x[1])) if spells else "–",
                 badges=len(mine), last10=[int(r) for r, _ in bats[-10:]],
                 last10_is="Their last innings in any competition, oldest first (green: 50 or more).",
-                last10_best=said(max(bats[-10:], key=lambda x: x[0])) if bats else "",
+                last10_best=said(max(bats[-10:], key=lambda x: x[0] * 2 + (not x[1]))) if bats else "",
                 last10_for="Shows their form right now, wherever they played.",
                 badge_list=[dict(badge=b, times=len(d), detail=" · ".join(d)) for b, d in list(badges.items())[:6]])
 
@@ -1912,7 +1910,7 @@ def _everybodys_impact(mi: pd.DataFrame) -> tuple:
     got = _IMPACTS.get(id(mi))
     if got is None or got[0] is not mi:
         g = mi.groupby("player").impact
-        got = _IMPACTS.put(id(mi), (mi, (dict(g.indices), g.mean().round(9), g.size())))
+        got = _IMPACTS.put(id(mi), (mi, (dict(g.indices), g.mean().round(7), g.size())))
     return got[1]
 
 

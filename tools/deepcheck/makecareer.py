@@ -214,8 +214,8 @@ def play(rnd: random.Random, f: Fmt, team: str, label: str, xi: list[Player], fi
             if time_left is not None and legal_total >= time_left:
                 break
             b = bat[on]
-            # extras that aren't balls
-            r = rnd.random()
+            # extras that aren't balls (never the winning run off somebody who hasn't bowled a ball yet: the game prints nobody with 0 balls, 0 of the owner's 69,159 lines)
+            r = rnd.random() if bw.balls or target is None or inn.total + 1 < target else 1.0
             if r < (.02 if not f.multi else .007):
                 inn.w += 1
                 inn.total += 1
@@ -755,6 +755,7 @@ GROUP_CODE = {"Group Match": "group", "D1": "d1", "North": "n"}
 def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool = False) -> dict:
     rnd = random.Random(seed)
     WINNERS.clear()
+    BUSY.clear()
     countries, comps, _ = build_world(rnd)
     taken: set = set()
     squads: dict = {}
@@ -852,6 +853,7 @@ def knockouts(rnd: random.Random, g: dict) -> list[dict]:
 
 
 WINNERS: dict = {}
+BUSY: set = set()          # (side, day) somebody has started a match on
 
 
 def play_and_write(rnd, g, squads, codes, out: Path, beyond: bool, made: list) -> dict:
@@ -862,6 +864,10 @@ def play_and_write(rnd, g, squads, codes, out: Path, beyond: bool, made: list) -
         away = WINNERS.get(away[1:], away[1:])
     if home == away or home not in squads or away not in squads:
         return dict(skipped=True, title=g["title"])
+    # (a side never starts two matches on one day in the game: nought times in the owner's 5,365)
+    while (home, g["date"]) in BUSY or (away, g["date"]) in BUSY:
+        g["date"] += timedelta(days=1)
+    BUSY.update({(home, g["date"]), (away, g["date"])})
     f = FORMATS[g["fmt"]]
     xis = {home: pick_xi(rnd, squads[home]), away: pick_xi(rnd, squads[away])}
     if f.multi:

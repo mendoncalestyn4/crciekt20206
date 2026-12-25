@@ -27,9 +27,8 @@ from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
 from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons, yours
-from ccstats.stats import signed_num, signed_pct
+from ccstats.stats import as_read, on_usual, signed_num, signed_pct
 from ccstats.stats import signed_whole
-from ccstats.stats import num
 
 TOPS = {"10": 10, "20": 20, "50": 50, "all": 10_000}
 RESULTS = {"": "Every match", "won": "In wins", "lost": "In defeats", "chasing": "Chasing (batting second)"}
@@ -161,18 +160,19 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
            groups, single, innings=()) -> dict:
     best = view == "Best"
     b = L.board(career, scope, disc, q.get("stat", ""), best=best, minimum=minimum, only=only,
-                measure=q.get("measure", "all"))
+                measure=q.get("measure", ""))
     stat, raw, unit = b.stat, b.raw, L.UNIT[disc]
     n_top = TOPS[top]
     names = sorted(b.table.player.unique()) if len(b.table) else []
     find = q.get("find", "") if q.get("find", "") in set(names) else ""
-    out: dict = dict(stats=[dict(id=s.id, label=s.label) for s in L.stats_for(b.base, disc, b.table)], stat=raw.id,
+    out: dict = dict(stats=[dict(id=s.id, label=s.label) for s in L.stats_for(b.base, disc)], stat=raw.id,
                      measures=[dict(id=k, label=L.MEASURES[k]) for k in b.measures], measure=b.measure,
-                     minimum=dict(options=[dict(v=v, label="Anyone" if v == 0 else f"{v}+ {unit}") for v in b.options],
+                     minimum=dict(options=[dict(v=v, label="Anyone" if v == 0 else f"{v:,}+ {unit}") for v in b.options],
                                   value=b.minimum),
                      names=names, find=find, only=[p for p in only if p in set(names)])
     where = _where(groups, single, venues) + _innings_said(list(innings)) + _against(scope)
-    title = " + ".join(ticked) + (" (each against its own average)" if len(ticked) > 1 else "")
+    title = " + ".join(ticked) + (" (each season against its own average)" if b.measure == "season" else "" if len(ticked) == 1 else
+                                  " (each against its own average)" if b.measure == "section" or raw.id in L.AGAINST.values() else " (everybody together)" if raw.id in L.RATES else "")
     if events:
         title += " · " + ", ".join(events)
     if seasons:
@@ -182,7 +182,7 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     pool, ranked = b.pool, b.ranked
     out["statdef"] = dict(label=stat.label, definition=stat.definition,
                           note=f"{title}{where}: {counted(len(pool), 'player')} qualif{'ies' if len(pool) == 1 else 'y'} "
-                               f"({'anyone' if not b.minimum else f'{b.minimum}+ {unit}'}). "
+                               f"({'anyone' if not b.minimum else f'{b.minimum:,}+ {unit}'}). "
                                f"{'Higher is better.' if stat.better == 'high' else 'Lower is better.'}")
     if pool.empty:
         out["none"] = "Nobody qualifies with these settings. Lower the minimum or pick another season."
@@ -191,21 +191,25 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     # Find a player: where they rank, or why they aren't on the charts
     if find:
         rk = ranked.reset_index(drop=True)
+        fair = stat.against
+        spots = _places([as_read(float(x)) if fair else float(x) for x in rk[stat.column]], stat.decimals)
         hit = rk.index[rk.player == find]
         row = b.table[b.table.player == find]
         if len(hit):
-            pos = int(hit[0]) + 1
+            pos = spots[int(hit[0])][0]          # (their place as it's drawn: level ones share it)
             out["found"] = (f"🔎 {find}: {ordinal(pos)} of {len(rk)} on {stat.label.lower()} "
-                            f"({_value(rk.at[hit[0], stat.column], stat.decimals, stat.signed)}), highlighted on both charts"
+                            f"({on_usual(rk.at[hit[0], stat.column]) if fair else _value(rk.at[hit[0], stat.column], stat.decimals, stat.signed)}), highlighted on both charts"
                             + (f" (outside the top {n_top} in the bar chart: pick a bigger Show to see their bar)."
-                               if pos > n_top else "."))
+                               if int(hit[0]) >= n_top else "."))
         else:
             if only and find not in only:
                 why = "they're not in Only these players"
+            elif len(row) and not int(row.innings.max()):
+                why = "they haven't batted with these settings"
             elif len(row) and row[stat.column].isna().all():
                 why = f"they have no {stat.label.lower()} figure yet"
             elif len(row) and int(row["balls"].max()) < b.minimum:
-                why = (f"{counted(int(row['balls'].max()), unit.replace('balls', 'ball'), unit)} so far, under the minimum of {b.minimum}: set Minimum to "
+                why = (f"{counted(int(row['balls'].max()), unit.replace('balls', 'ball'), unit)} so far, under the minimum of {b.minimum:,}: set Minimum to "
                        "qualify lower to see them")
             else:
                 why = "they don't qualify with these settings"
@@ -218,25 +222,25 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
           if ref is not None and np.isfinite(ref) and ref else "")
     lower = stat.better == "low"
     word = "best" if best else "worst"
-    # a figure that is itself a % against the average ("runs: % v own season average") says so: "-66%", never "-66"
-    pct_unit = "%" if ": % v " in stat.label else ""
-    placed = _places([float(x) for x in shown[stat.column]], stat.decimals)
+    fair = stat.against      # (a figure that is itself a % against the average says so: "−66%", never "−66")
+    say = on_usual if fair else lambda v: _value(v, stat.decimals, stat.signed)
+    placed = _places([as_read(float(x)) if fair else float(x) for x in shown[stat.column]], stat.decimals)
     look = WT.lookup(career)      # (a player of several teams stands under the badge of the latest)
     out["bars"] = dict(
         title=f"{view} {min(n_top, len(pool))} · {stat.label}",
         rows=[dict(player=r.player, team=r.teams, value=float(getattr(r, stat.column)),
-                   text=_value(float(getattr(r, stat.column)), stat.decimals, stat.signed), hi=r.player == find, place=k,
+                   text=say(float(getattr(r, stat.column))), hi=r.player == find, place=k,
                    badge=WT.team_of(look, r.player, ticked), behind=_value(back, stat.decimals), **({"line": _podium_line(r, disc, stat.column)} if k <= 3 else {}))
               for r, (k, back) in zip(shown.itertuples(), placed)],
         reference=ref if ref is not None and np.isfinite(ref) else None,
         decimals=stat.decimals, lower=lower,
         **SG.lines(f"Every qualifying player in {title}{where} ranked on {stat.label.lower()}, the {word} "
                    f"{min(n_top, len(pool))} shown.",
-                   SG.best_line(zip(pool.player, pool[stat.column]), fmt=lambda v: _value(v, stat.decimals, stat.signed) + pct_unit,
+                   SG.best_line(zip(pool.player, pool[stat.column]), fmt=say,
                                 lower=lower == best) + (vs if len(pool) else ""),
                    f"{stat.definition} Ranks who is {word} at this one thing.",
                    best_label="Who's best" if best else "Who's worst"),
-        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {_value(v0, stat.decimals, stat.signed)}{pct_unit}{vs}. {counted(len(pool), 'player')} "
+        shows=f"{'Top' if best else 'Bottom'}: {r0.player} with {say(v0)}{vs}. {counted(len(pool), 'player')} "
               f"qualif{'ies' if len(pool) == 1 else 'y'}.")
     # 46D, 46E, 46F: how many and how good, four boxes, and the figure from every innings
     try:
@@ -267,7 +271,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
             cols = [c for c in cols if c[0] != "best_match"]   # one innings each: the best match is the best innings
     keys = [k for k, _ in cols]
     if stat.column not in keys:   # the ranked figure is always in the table (50+ scores, a fair index)
-        label = stat.label if stat.column != "fair" else ("% v average" if "%" in stat.label else "v average")
+        label = stat.label if stat.column != "fair" else "v average"
         cols = cols[:3] + [(stat.column, label)] + cols[3:]
     spot = next(i for i, (k, _) in enumerate(cols) if k == stat.column)
     pctl = D.percentiles(pool, stat.column, stat.better)
@@ -290,7 +294,7 @@ def _figures(career, scope, b, shown, pool, disc, mine, seasons) -> dict:
             if k == "overs":
                 row.append(SG.overs(int(r.balls)))
             elif k == "fair":
-                row.append(f"{signed_pct(v)}" if "%" in stat.label and v is not None and np.isfinite(v) else fmt(v, 1))
+                row.append(on_usual(v) if stat.against and v is not None and np.isfinite(v) else fmt(v, 1))
             elif k in L.AGAINST.values():
                 row.append(signed_num(v))
             elif k in dec:
@@ -386,9 +390,7 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
 def _still_to_come(career, ticked, season, ups: dict) -> dict:
     """What goes by the matches still to come (`ups`: your schedule, ahead.schedules): the milestone races and the season's on pace for."""
     from ccstats import extras as E
-    m = career.matches
-    here = m[m.section.isin(ticked)]
-    out: dict = {}
+    m, out = career.matches, {}
     # milestone races (round 8, idea 20): each competition on its own, the whole career (not one season)
     from ccstats import races as RA
     races = []
@@ -562,7 +564,6 @@ def rankings_page(career, q: dict, mine: list[str]) -> dict:
     """Rankings (your answers 1, 4-6, 14, 21, 24, 25, 28, 29): batters, bowlers and all-rounders ranked on the marks out
     of 10, their peaks, time at No. 1 and movement; the rankings history; team ratings (Elo) and every team ranked by
     runs and wickets up to any date."""
-    from ccstats import ranking as RK
     ch = choices(career)
     if not ch:
         return SG.clean(dict(choices=[], none=SG.NO_MATCHES, tabs=RANK_TABS, tab=RANK_TABS[0]))
@@ -610,13 +611,12 @@ def _move(v, new: bool) -> str:
 def _rank_players(career, ticked, what, mine) -> dict:
     from ccstats import ranking as RK
     word = RANK_KINDS[what].lower()
-    how_rule = ("A rating is the player's marks out of 10 (the Player page's) for every series or tournament in the "
-                "competition's last two seasons, each counting for its games, a series that ended a year ago counting "
-                "half. " + ("All-rounders are ranked on batting × bowling, as the official rankings are, shown on the "
-                            "same 1 to 10 scale. " if what == "all-round" else "")
-                + "Ranked: at least 10 innings in the last two seasons in T20 cricket, 8 in one-day, Test and first-class "
-                  "cricket (bowlers: innings bowled), from at least 3 different series or tournaments (a competition "
-                  "played as one tournament a season: from both seasons).")
+    half = {"batting": "for their batting", "bowling": "for their bowling"}.get(what, "for their batting and for their bowling")
+    how_rule = (f"A rating is the player's marks out of 10 {half} in every series or tournament of the last two seasons, each counting for its games, a series that ended a year ago counting "
+                "half. (A season only just begun isn't one yet: until it is well under way the one before the last still counts.) "
+                + ("All-rounders are ranked on batting × bowling, as the official rankings are, shown on the same 1 to 10 scale. " if what == "all-round" else "")
+                + "Ranked: at least 10 innings in that time in T20 cricket, 8 in one-day, Test and first-class cricket (bowlers: innings bowled), from at least 3 different series or "
+                  "tournaments (in a competition played as one tournament a season: from at least 2 seasons).")
     if len(ticked) > 1:
         c = RK.combined(career, ticked, what)
         if c.empty:

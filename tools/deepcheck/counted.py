@@ -92,7 +92,33 @@ def count(store, answers) -> dict:
     return dict(figures=sum(tally.values()), pages=pages, wrong=wrong, stumbled=stumbled, refused=refused, by=dict(tally))
 
 
-def one(seed: int, work: Path, out: Path, years: int, scale: float, what: list[str], home: str = "") -> dict:
+def only_a_few(cards: Path, seed: int, most: int) -> None:
+    """One to `most` of these scorecards, picked at random (in half the careers all of one side's), the rest thrown away."""
+    import random
+    rnd, every = random.Random(seed * 7 + most), sorted(cards.glob("*.txt"))
+    n = rnd.randint(1, most)
+    if rnd.random() < 0.5:
+        side = rnd.choice(every).name.split("-", 1)[1].split(" (")[0].split(" v ")[0]
+        every = [f for f in every if side in f.name.split("-", 1)[1].split(" (")[0].split(" v ")] or every
+    keep = set(rnd.sample(every, min(n, len(every))))
+    for f in cards.glob("*.txt"):
+        if f not in keep:
+            f.unlink()
+
+
+def made(work: Path, seed: int, years: int, scale: float, few: int = 0) -> Path:
+    """The home folder of a made-up career, its site's folder ready to open."""
+    import makecareer as MC
+    here = work / f"seed-{seed}"
+    here.mkdir(parents=True, exist_ok=True)
+    facts = MC.make(seed, here / "cards", years=years, scale=scale)
+    if few:
+        only_a_few(here / "cards", seed, few)
+    career_of(here / "cards", here / "home", facts["my_teams"])
+    return here / "home"
+
+
+def one(seed: int, work: Path, out: Path, years: int, scale: float, what: list[str], home: str = "", few: int = 0) -> dict:
     import makecareer as MC
     from ccstats.local import CareerStore
     t0 = time.time()
@@ -101,6 +127,8 @@ def one(seed: int, work: Path, out: Path, years: int, scale: float, what: list[s
         store = CareerStore(Path(home))
     else:
         facts = MC.make(seed, work / "cards", years=years, scale=scale)
+        if few:
+            only_a_few(work / "cards", seed, few)
         store = career_of(work / "cards", work / "home", facts["my_teams"])
     got = count(store, everything(store, what))
     out.mkdir(parents=True, exist_ok=True)
@@ -123,6 +151,7 @@ def main() -> None:
     ap.add_argument("--part", default="1/1", help="K/N: only this share of the seeds")
     ap.add_argument("--out", default="")
     ap.add_argument("--procs", type=int, default=1, help="so many careers at once, each in a program of its own")
+    ap.add_argument("--few", type=int, default=0, help="N: only one to N matches of each made-up career, picked at random (a career's first evening, whatever its first matches were)")
     a = ap.parse_args()
     lo, _, hi = a.seeds.partition("-")
     k, n = map(int, a.part.split("/"))
@@ -135,7 +164,7 @@ def main() -> None:
     kinds, bad = Counter(), 0
     for seed in list(range(int(lo), int(hi or lo) + 1))[k - 1:: n]:
         try:
-            got = one(seed, Path(a.work) / f"seed-{seed}", Path(a.out or a.work), a.years, a.scale, a.what.split(","), a.home)
+            got = one(seed, Path(a.work) / f"seed-{seed}", Path(a.out or a.work), a.years, a.scale, a.what.split(","), a.home, a.few)
         except Exception as e:      # noqa: BLE001
             import traceback
             print(f"seed {seed}: {type(e).__name__}: {e}", traceback.format_exc()[-1500:], flush=True)

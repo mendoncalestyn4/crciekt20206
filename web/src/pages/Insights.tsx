@@ -103,7 +103,7 @@ export function Insights() {
           </div></Tile>
           {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
             {d.goals && <Tile span={12} title="Three totals to aim for" right="batting first" note={NI.goals(d)}>
-              <ThreeTotals g={d.goals} /><div className="plain">{d.goals.tell}</div><Explain {...three(d.goals)} />{d.goals.note && <div className="note">† {d.goals.note}</div>}
+              <ThreeTotals g={d.goals} /><div className="plain">{d.goals.tell}</div><Explain {...three(d.goals)} />{d.goals.note && <div className="note">{d.goals.note}</div>}
               {d.bands && <details className="more"><summary>Score by score: how often each {d.several ? "share of the usual total" : `band of ${d.bands.size} runs`} has won</summary>
                 <SignedBars rows={d.bands.rows} colour={t.blue} /><Explain {...three(d.bands)} /></details>}</Tile>}
             {d.board && <Tile span={12} title={d.board.label} note={NI.board(d)}>
