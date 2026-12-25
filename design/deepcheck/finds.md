@@ -138,5 +138,9 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 132 | 37 | The race, wicket by wicket: two sides level at a wicket had their scores on top of each other | right: one above, one below |
 | 133 | 40 | The greatest matches of somebody with three or four: a third of the box empty | right |
 | 134 | 52 | "1 of the 3 were won" | right |
+| 135 | 21 | **A crash:** Teams by runs and wickets with a nonsense date in the address ("?date=NaN") | right: one reader for every date from outside; test |
+| 136 | 77 | An unbeaten 6 in a won chase counted as a failure in Boom or bust, the "Boom or bust" tag, the lean spells, the poor runs and "out of form after a match" | right: a failure is being out for it, as elsewhere on the site; test |
+| 137 | 12 | Opening pairs of a team: an innings in which no ball was bowled counted as one of theirs | right; test |
+| 138 | 4 | Who came in and who went out: two series against the same side in one month were put together as one | right; test |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

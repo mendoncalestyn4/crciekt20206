@@ -13,7 +13,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .bygroup import rows_of
-from .stats import KIND, signed_pct
+from .stats import KIND, often, signed_pct
 
 GOOD_RUNS = {"multi": 50, "one": 50, "t20": 40}
 GOOD_WKTS = {"multi": 5, "one": 4, "t20": 4}
@@ -67,11 +67,13 @@ def review(career, team: str, section: str) -> dict:
         low = 0
         runs_so_far: list[int] = []
         for r in g.itertuples():
+            if not r.out and r.runs < POOR_RUNS[kind]:                # (a small score unbeaten is no failure, and ends no poor run either)
+                continue
             runs_so_far.append(int(r.runs))
             low = low + 1 if r.runs < POOR_RUNS[kind] else 0
             if low == RUN and r.o + 1 < len(xis) and p in xis[r.o + 1][2]:
                 scores = runs_so_far[-RUN:]                           # the run itself, innings by innings
-                out["kept"].append(dict(player=p, did=f"{RUN} innings under {POOR_RUNS[kind]} ({', '.join(map(str, scores))})",
+                out["kept"].append(dict(player=p, did=f"out for under {POOR_RUNS[kind]} {often(RUN)} in a row ({', '.join(map(str, scores))})",
                                         date=xis[r.o][1], match_id=r.match_id, kept_for=xis[r.o + 1][1], next_id=xis[r.o + 1][0]))
     bw = bowl.assign(o=lambda x: x.match_id.map(order)).groupby(["player", "o"]).wickets.sum().reset_index().sort_values("o", kind="stable")
     for p, g in bw.groupby("player"):

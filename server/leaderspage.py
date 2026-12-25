@@ -19,7 +19,7 @@ from ccstats import leaders as L
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import points as PT
-from ccstats.stats import counted, kind_of, KIND, Scope, ordinal, poss
+from ccstats.stats import a_day, counted, kind_of, KIND, Scope, ordinal, poss
 
 from . import round9 as R9
 from . import leaderlook as LLK
@@ -859,10 +859,8 @@ def _rank_totals(career, ticked, date, mine, seasons="") -> dict:
     if picked:
         m = m[m.season.astype(str).isin(picked)]
     latest = m.date.max()
-    try:
-        upto = pd.Timestamp(date) if date else latest
-    except ValueError:
-        upto = latest
+    upto = a_day(date) if date else None
+    upto = latest if upto is None else upto
     upto = min(max(upto, m.date.min()), latest)
     ends = m.groupby("season").date.max().sort_values(kind="stable")
     out = dict(date=f"{upto:%Y-%m-%d}", first=f"{m.date.min():%Y-%m-%d}", last=f"{latest:%Y-%m-%d}",

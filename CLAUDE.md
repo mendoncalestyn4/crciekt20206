@@ -128,7 +128,7 @@ Read these at the start of every session. They come from the owner and hold unti
   have finished. **This replaces "every 5 minutes"** (the owner, a few minutes later: "Don't watch the bf checks every 5 mins check it after it's done to see the errors and fix"): a background run
   is looked at once, when it's over; its errors come as a short list (each kind once, with one example), are fixed together, and the tests run once for the group. Never a check
   skipped or shortened for it, never a smaller model, and every bug still at its root with its own test.
-- **Background runs looked at every 10 minutes** (25 December, about 12:55 IST, the owner: "Check the bg runs every 10 mins"; this replaces "once, when it's over" just above): every
+- **Background runs looked at every 10 minutes** (25 December, about 11:45 IST, the owner: "Check the bg runs every 10 mins"; this replaces "once, when it's over" just above): every
   10 minutes each run is looked at: is it still moving, has anything failed, is it stuck, has a part finished. What failed or finished is read then, not at the end.
 - **No target date** (25 December, about 11:25 IST, the owner: "Don't keep a target take time"): no finishing time is aimed for or promised for the 77 checks; they're done when everything found is put right.
 - **One short note in the evening, nothing in between** (25 December, about 11:35 IST, the owner: "No need to update me with ss or texts or anything only in the evening once"; an hour

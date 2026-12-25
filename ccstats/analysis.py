@@ -333,6 +333,7 @@ def streaks(outcomes: list[str]) -> dict:
 def opening_partnerships(career, ids, team: str) -> pd.DataFrame:
     """Opening stands with the two openers' names (positions 1 and 2)."""
     inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.team == team)]
+    inn = inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]           # (an innings that never began has no opening stand, as in partnerships.py)
     bat = career.batting.set_index(["match_id", "innings_no", "position"]).player
     fow1 = career.fow[career.fow.wicket == 1].set_index(["match_id", "innings_no"]).score
     rows = []

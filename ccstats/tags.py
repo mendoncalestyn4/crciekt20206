@@ -27,9 +27,9 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
         steady = (b.runs >= good).mean()
         if steady >= 0.6:
             out.append(dict(tag="Consistent", why=f"{steady:.0%} of their {n} innings reached {good}"))
-        low, big = (b.runs < 10).mean(), (b.runs >= 50).mean()
+        low, big = ((b.runs < 10) & b.out.astype(bool)).mean(), (b.runs >= 50).mean()
         if low >= 0.3 and big >= 0.15:
-            out.append(dict(tag="Boom or bust", why=f"single figures in {low:.0%} of innings, 50 or more in {big:.0%}"))
+            out.append(dict(tag="Boom or bust", why=f"out for single figures in {low:.0%} of innings, 50 or more in {big:.0%}"))
         fifties, hundreds = int(((b.runs >= 50) & (b.runs < 100)).sum()), int((b.runs >= 100).sum())
         if fifties + hundreds >= 5 and hundreds / (fifties + hundreds) >= 0.4:
             out.append(dict(tag="Converts", why=f"{hundreds} of their {fifties + hundreds} fifties went on to a hundred"))

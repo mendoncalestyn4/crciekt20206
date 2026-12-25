@@ -18,7 +18,7 @@ from truth import read as read_truth  # noqa: E402
 DULL = re.compile(r"(^|/)(id|ids|link|links|date|dates|season|seasons|event|section|key|player|team|opp|url|colour|color|print|version|num|hi|badges|span|order|missing|choices|options|menu|tabs|catalogue|features)(/|$)")
 
 
-GENERAL = {"a table's averages and rates against its own runs, outs and balls", "every record adds up", "every sentence"}      # (they walk through every answer: read, but not counted again)
+GENERAL = {"every match's line, wherever it stands", "a table's averages and rates against its own runs, outs and balls", "every record adds up", "every sentence"}      # (they walk through every answer: read, but not counted again)
 
 
 class Seen:
@@ -105,6 +105,8 @@ class L(list):
 
 def leaves(x, path=""):
     """(the place, the place by name, the value) of every figure: a table's cells by their column."""
+    if isinstance(x, dict) and {"us", "them", "ours", "theirs"} <= set(x):
+        return                                    # (a match's own line: counted wherever it stands, charts_shapes.py)
     if isinstance(x, dict):
         table = isinstance(x.get("cols"), list) and isinstance(x.get("rows"), list) and x["rows"] and isinstance(x["rows"][0], list)
         for k, v in x.items():

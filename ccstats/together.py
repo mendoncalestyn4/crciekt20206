@@ -541,7 +541,7 @@ def boom_or_bust(career, ids, min_innings: int = 8) -> pd.DataFrame:
     if inn.empty:
         return pd.DataFrame(columns=cols)
     bar = {s: bars_for(k)["boom"] for s, k in kinds(career, ids).items()}
-    inn = inn.assign(lo=(inn.runs < 10).astype(float), hi=(inn.runs >= inn.section.map(bar)).astype(float))
+    inn = inn.assign(lo=((inn.runs < 10) & inn.out.astype(bool)).astype(float), hi=(inn.runs >= inn.section.map(bar)).astype(float))
     k = ["player", "section"]
     own = inn.groupby(k).runs.transform("mean")
     inn["shape"] = inn.runs / own.where(own > 0)

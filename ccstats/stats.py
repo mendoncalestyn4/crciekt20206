@@ -859,6 +859,18 @@ def counted(k, one: str, many: str | None = None) -> str:
     return f"{k:,} {one if k == 1 else many}"
 
 
+def a_day(text):
+    """A date given from outside the site (an address, a file) as a plain day, or None when it's no day a career can have:
+    "NaN" is read as a date by pandas, and one with a time zone can't be set beside any of the matches' (25 December)."""
+    try:
+        d = pd.Timestamp(str(text).strip())
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if pd.isna(d) or not 1900 <= d.year <= 2200:
+        return None
+    return (d.tz_localize(None) if d.tzinfo else d).normalize()
+
+
 def often(k) -> str:
     """How many times, as it's said: "never", "once", "twice", "3 times"."""
     k = int(k)

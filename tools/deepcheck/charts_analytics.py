@@ -221,7 +221,7 @@ def boom(look, got):
     for s in secs:
         bar = BOOM[kind_of(t, s)]
         ps = [v[s] for v in by.values() if v.get(s)]
-        lo, hi = (lambda v: sum(i.runs < 10 for i in v) / len(v)), (lambda v, bar=bar: sum(i.runs >= bar for i in v) / len(v))
+        lo, hi = (lambda v: sum(i.runs < 10 and bool(i.out) for i in v) / len(v)), (lambda v, bar=bar: sum(i.runs >= bar for i in v) / len(v))
         enough = [v for v in ps if len(v) >= 8]
         every = [i for v in ps for i in v]
         if every:
@@ -229,7 +229,7 @@ def boom(look, got):
     for r in rows(got["boom_table"]):
         v = by[r["Player"]]
         n = sum(len(x) for x in v.values())
-        low = sum(i.runs < 10 for x in v.values() for i in x) / n * 100
+        low = sum(i.runs < 10 and bool(i.out) for x in v.values() for i in x) / n * 100
         big = sum(i.runs >= BOOM[kind_of(t, s)] for s, x in v.items() for i in x) / n * 100
         look.eq(f"{r['Player']} innings", r["Inns"], n)
         look.text(f"{r['Player']} runs an innings", r["Runs per inns"], sum(i.runs for x in v.values() for i in x) / n, 1)

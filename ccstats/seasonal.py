@@ -558,7 +558,7 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
             made, outs = int(before.runs.sum()), int(before.out.sum())
             if runs >= max(bars["decent"], 1.5 * made / max(outs, 1)):
                 form.append((p, "▲", f"{runs} (season average before this: {made / outs:.1f})" if outs else f"{runs} ({counted(made, 'run')} without being out in {len(before)} innings before this)"))
-            elif before.runs.tail(3).mean() >= bars["decent"] and runs < bars["low"] and g.position.min() <= 7:
+            elif before.runs.tail(3).mean() >= bars["decent"] and runs < bars["low"] and g.out.astype(bool).any() and g.position.min() <= 7:
                 form.append((p, "▼", f"{runs} after averaging {before.runs.tail(3).mean():.0f} in their last 3"))
     w = spells(career, [mid])
     for rr in w[(w.team == team) & (w.wickets >= bars["haul"])].itertuples():

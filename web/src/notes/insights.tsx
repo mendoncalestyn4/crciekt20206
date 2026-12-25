@@ -222,7 +222,7 @@ export const styles = (d: AnalyticsPage, which: "bat" | "bowl"): ReactNode => ch
         the average bowler {d.least ? "here" : "of the same formats, so 80 is a fifth better than usual"}. Named: the six with the most wickets, and your team's three with the most; your team's dots are gold. Point at one for its figures.</>);
 
 export const boom = (d: AnalyticsPage): ReactNode => chartNote(d.boom,
-  <>Each dot a batter with 8+ innings: across is the share of innings under 10, up the share of big scores; the dashed lines are the middle batter
+  <>Each dot a batter with 8+ innings: across is the share of innings out for under 10, up the share of big scores; the dashed lines are the middle batter
     on each, cutting the chart into four types. Hover a dot for the name.</>);
 
 export const boomTable = (d: AnalyticsPage): ReactNode => gridNote("The same batters as the chart, the first 25, with their type.", d.boom_table, extraOf(d.boom_table));

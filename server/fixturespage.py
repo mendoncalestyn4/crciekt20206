@@ -32,7 +32,7 @@ from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import a_an, counted, games_of, poss
+from ccstats.stats import a_an, a_day, counted, games_of, poss
 from ccstats.stats import elo_move
 from ccstats.stats import num, went_to
 
@@ -837,11 +837,9 @@ def _series_rows(team: str, b: dict) -> list[dict]:
         venue = "home"
     dates = [str(d or "") for d in (b.get("dates") or [])][:n]
     for d in dates:
-        if d:
-            try:
-                pd.Timestamp(d)
-            except ValueError:
-                raise Refused(f"Can't read the date '{d}'.") from None
+        if d and a_day(d) is None:
+            raise Refused(f"Can't read the date '{d}'.")
+    dates = [f"{a_day(d):%Y-%m-%d}" if d else "" for d in dates]
     wrong = FX.dates_in_order(dates)
     if wrong:
         raise Refused(wrong + " Put the dates in match order.")
@@ -1004,11 +1002,10 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
                 continue
             date = str(r.get("date") or "")
             if date:
-                try:
-                    date = pd.Timestamp(date).strftime("%Y-%m-%d")
-                except ValueError:
+                if a_day(date) is None:
                     bad.append(f"row {i + 1}: can't read the date '{date}'")
                     continue
+                date = f"{a_day(date):%Y-%m-%d}"
             f_ = str(r.get("format") or "")
             if f_ not in FX.FORMATS:
                 f_ = _context(career, team)["formats"][0]

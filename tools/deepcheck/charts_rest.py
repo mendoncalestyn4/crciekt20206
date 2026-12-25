@@ -473,3 +473,135 @@ def exciting(look, got):
             tens = Counter(math.floor(v * 10 + 0.5 + 1e-9) for v, _ in ex.values())
             mine = math.floor(total * 10 + 0.5 + 1e-9)
             look.eq(f"{m.id} place", (r["rank"], r["of"]), (1 + sum(n for v, n in tens.items() if v > mine), len(ex)))
+
+
+# ------------------------------------------------------------------ the captain's handbook, its other rules
+def quant(v: list, q: float) -> float:
+    v = sorted(v)
+    k = (len(v) - 1) * q
+    a = math.floor(k)
+    return v[a] + (v[min(a + 1, len(v) - 1)] - v[a]) * (k - a)
+
+
+def shares(look, key, say: str, want: list) -> None:
+    """The percentages a sentence says, in its order (a half may be rounded either way)."""
+    import re
+    said = [int(x) for x in re.findall(r"(\d+)%", say)]
+    look.eq(f"{key}: how many shares", len(said), len(want))
+    for k, (a, b) in enumerate(zip(said, want)):
+        look.eq(f"{key}: share {k + 1}", a, b, by=0.5 + 1e-6)
+
+
+@check("Insights: the captain's handbook, the rest", "pages", "/api/insights")
+def handbook(look, got):
+    if look.path != "/api/insights" or got.get("tab") != "The captain's handbook" or not got.get("handbook"):
+        return
+    import re
+    from charts_insights import first
+    t, sec = look.t.of or look.t, got["ticked"][0]
+    ms = sorted(t.pick(section=sec), key=lambda m: (m.date, m.id))
+    r = {x["key"]: x for x in got["handbook"]["rules"]}
+    nums = lambda s: [int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", s)]        # noqa: E731
+    look.eq("proved and waiting", (got["handbook"]["proved"], got["handbook"]["waiting"]), (sum(not x["need"] for x in r.values()), sum(bool(x["need"]) for x in r.values())))
+    # the total that is enough
+    x = r.get("total")
+    if x:
+        f = [(a, b) for a, b, _ in first(t, [sec]) if b != "tied"]
+        look.eq("total: out of", x["n"], len(f))
+        for low, w, n in re.findall(r"[Ff]rom (\d+)[^(]*\(([\d,]+) of ([\d,]+)\)", x["say"]):
+            g = [b for a, b in f if a >= int(low)]
+            look.eq(f"total from {low}", (nums(w)[0], nums(n)[0]), (g.count("won"), len(g)))
+    # what a first-innings lead is worth
+    x = r.get("lead")
+    if x and not x["need"]:
+        def leads(games):
+            out = []
+            for m in games:
+                if m.how in ("win", "draw") and len(m.inns) > 1 and m.inns[0].team != m.inns[1].team and m.inns[0].runs != m.inns[1].runs:
+                    a, b = m.inns[0], m.inns[1]
+                    up = a.team if a.runs > b.runs else b.team
+                    out.append((abs(a.runs - b.runs), m.side(up)))
+            return out
+        d = leads(ms)
+        if len(d) != x["n"]:
+            d = leads([m for m in t.matches if m.kind == "multi"])            # (too few here: every multi-day match)
+        look.eq("lead: out of", x["n"], len(d))
+        for band, n, w, dr, lo in x["rows"]:
+            a = nums(band)
+            g = [o for q, o in d if a[0] <= q <= (a[1] if len(a) > 1 else 10 ** 6)]
+            look.eq(f"lead {band}", n, len(g))
+            for k, v in (("W", w), ("D", dr), ("L", lo)):
+                look.text(f"lead {band} {k}", v, per(g.count(k), len(g), 100), 0, "%")
+    # how long a side takes to bowl out
+    x = r.get("bowl out")
+    if x and not x["need"]:
+        def last(games):
+            return [m.inns[3].balls / 6 for m in games if m.kind == "multi" and len(m.inns) == 4 and not m.rain and m.inns[3].all_out and m.inns[3].balls and m.how in ("win", "draw")]        # (a last innings is won, lost or drawn: a tie is none of them)
+        q = last(ms)
+        if len(q) != x["n"]:
+            q = last(t.matches)
+        if look.eq("bowled out: out of", x["n"], len(q)):
+            for a, p in zip(nums(x["say"].split("innings were gone")[1])[:3], (0.5, 0.75, 0.9)):
+                look.eq(f"bowled out: {p}", a, quant(q, p), by=0.5 + 1e-6)
+    # how often the better side wins
+    x = r.get("favourites")
+    if x:
+        now, g = defaultdict(lambda: 1500.0), []
+        for m, a, p, b, q in rated(t, sec):
+            if m.how == "win" and abs(now[a] - now[b]) > 1e-9:
+                g.append((now[a] - now[b], m.winner == a))
+            now[a], now[b] = p, q
+        look.eq("favourites: out of", x["n"], len(g))
+        if not x["need"] and g:
+            big = [(d, w) for d, w in g if abs(d) >= 100]
+            shares(look, "favourites", x["say"], [100 * sum((d > 0) == w for d, w in v) / len(v) for v in (g, *([big] if len(big) >= 10 else []))])
+    # the first match of a series
+    x = r.get("series")
+    if x:
+        t2 = t.career.matches
+        if not hasattr(t, "_sid"):
+            t._sid = {i: (s, o if o == o else 0) for i, s, o in zip(t2.match_id, t2.series_id, t2.series_length) if s}
+        by = defaultdict(list)
+        for m in ms:
+            if m.id in t._sid:
+                by[t._sid[m.id][0]].append(m)
+        end = []
+        for s, g in by.items():
+            of = int(max(t._sid[m.id][1] or 0 for m in g)) or len(g)
+            if of < 3 or len(g) < of:
+                continue
+            to = [m.winner if m.how == "win" else m.tiebreak if m.how == "tie" else "" for m in g]
+            if to[0]:
+                a, b = to.count(to[0]), sum(w not in ("", to[0]) for w in to)
+                end.append("W" if a > b else "L" if b > a else "D")
+        look.eq("series: out of", x["n"], len(end))
+        if not x["need"]:
+            shares(look, "series", x["say"], [100 * end.count("W") / len(end), 100 * end.count("L") / len(end)])
+    # how new batters start
+    x = r.get("newcomers")
+    if x:
+        began, start = {}, min(m.date for m in ms)
+        ins, usual = [], defaultdict(lambda: [0, 0])
+        for m in ms:
+            for i in m.inns:
+                for b in i.bat:
+                    began.setdefault(b.player, m.date)
+        for m in ms:
+            for i in m.inns:
+                for b in i.bat:
+                    if b.batted:
+                        ins.append((m, i, b))
+                        usual[b.pos][0] += b.runs
+                        usual[b.pos][1] += bool(b.out)
+        new = {p for p, d in began.items() if (d - start).days > 600}
+        k, q = Counter(), []
+        for m, i, b in sorted(ins, key=lambda z: (z[0].date, z[0].id, z[1].no)):
+            if b.player in new and b.pos <= 7:
+                k[b.player] += 1
+                if k[b.player] <= 10:
+                    q.append((b.runs, bool(b.out), usual[b.pos][0] / max(usual[b.pos][1], 1)))
+        if not x["need"]:
+            look.eq("newcomers: out of", x["n"], len(q))
+            share = 100 * sum(a for a, _, _ in q) / sum(u for _, o, u in q if o)
+            if "%" in x["say"]:
+                shares(look, "newcomers", x["say"], [abs(100 - share)])

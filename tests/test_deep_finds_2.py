@@ -456,3 +456,66 @@ def test_one_over_and_figures_as_they_are_read():
     assert [plain(v, d) for v, d in ((-0.3, 0), (1078.4, 0), (-12.4, 0), (-0.04, 1), (1234.56, 1))] == ["0", "1,078", "−12", "0.0", "1,234.6"]
     t = pd.DataFrame(dict(who=["Kent", "Essex"], econ=[6.0, 9.0], overs=[1.0, 2.0]))
     assert split_shows(t, "who", "econ", 8.0, "overs", low_better=True, dec=2).startswith("Best Kent: 6.00 in 1 over (")
+
+
+def _scores(runs: list, player: str = "A One", section: str = "ODIs", fmt: str = "ODI"):
+    """A career of one batter's innings: (runs, out), a match each."""
+    b = Book()
+    for k, (r, out) in enumerate(runs):
+        b.match(f"m{k}", str(pd.Timestamp("2028-01-01") + pd.Timedelta(days=7 * k))[:10], "Kent", "Essex", section=section, fmt=fmt, winner="Kent")
+        b.inns(f"m{k}", 1, "Kent", "Essex", [(player, r, max(r, 1), out), ("B Two", 30, 40, True)])
+        b.bowl(f"m{k}", 1, "Essex", "Kent", [("D Four", 60, 40, 2)])
+    return b.career()
+
+
+def test_a_small_score_unbeaten_is_no_failure():
+    """25 December (deep check 77): "% of innings under 10" counted an unbeaten 6 in a won chase as a failure: in Boom or bust, the "Boom or bust" tag, the lean spells and the poor runs. A failure
+    is being out for it, as everywhere else on the site; and it ends no lean spell either."""
+    from ccstats import players as PL
+    from ccstats import selection as SL
+    from ccstats import tags as TG
+    from ccstats import together as TT
+    c = _scores([(5, True), (6, False), (60, True), (3, True), (8, False), (70, True), (2, True), (9, False)])
+    ids = c.matches.match_id
+    row = PL.boom_or_bust(c, ids).set_index("player").loc["A One"]
+    assert (row.innings, round(row.low_pct, 1)) == (8, 37.5)
+    assert round(TT.boom_or_bust(c, ids).set_index("player").loc["A One"].low_pct, 1) == 37.5
+    why = [x["why"] for x in TG.player_tags(c, ids, "A One", "one") if x["tag"] == "Boom or bust"]
+    assert not why or "out for single figures in 38%" in why[0]
+    c = _scores([(5, True), (6, False), (3, True), (8, False), (2, True), (4, True), (1, True), (9, True), (7, True), (0, True)])
+    kept = [x["did"] for x in SL.review(c, "Kent", "ODIs")["kept"] if x["player"] == "A One"]
+    assert kept and all("out for under" in x and "6" not in x and "8" not in x for x in kept), kept
+
+
+def test_a_date_from_outside_is_a_day_or_nothing():
+    """25 December (deep check 21): "?date=NaN" on Teams by runs and wickets was an error in place of the page: pandas reads "NaN" as a date."""
+    from ccstats.stats import a_day
+    assert [str(a_day(x)) for x in ("2030-05-06", "2030-01-01T09:30Z")] == ["2030-05-06 00:00:00", "2030-01-01 00:00:00"]
+    assert [a_day(x) for x in ("NaN", "NaT", "", None, "0001-01-01", "99999-01-01", "=1+1")] == [None] * 7
+    from server import leaderspage as LD
+    c = _scores([(5, True), (60, True)])
+    want = LD._rank_totals(c, ["ODIs"], "", [])
+    assert all(LD._rank_totals(c, ["ODIs"], x, []) == want for x in ("NaN", "0001-01-01", "rubbish", "2030-01-01T00:00Z"))
+
+
+def test_an_innings_that_never_began_has_no_openers():
+    """25 December (deep check 12): "D Knowles & K Thaw, 35 innings": one of them was an innings without a ball."""
+    from ccstats import analysis as A
+    b = Book()
+    for k, bats in enumerate(([("A One", 10, 12, True), ("B Two", 5, 6, False)], [("A One", 0, 0, False), ("B Two", 0, 0, False)])):
+        b.match(f"m{k}", f"2028-01-0{k + 1}", "Kent", "Essex", section="ODIs", fmt="ODI", result="win" if not k else "no result", winner="Kent" if not k else "")
+        b.inns(f"m{k}", 1, "Kent", "Essex", bats)
+    c = b.career()
+    assert len(A.opening_partnerships(c, c.matches.match_id, "Kent")) == 1
+
+
+def test_two_series_with_one_name_are_two_steps():
+    """25 December: who came in and who went out, series by series: two series against the same side in one month have the same name, and were put together as one."""
+    from ccstats import teamdeep as TD
+    b = Book()
+    for k, (s, who) in enumerate([("s1", "A One"), ("s2", "C Three"), ("s3", "E Five")]):
+        b.match(f"m{k}", f"2028-01-{10 + k}", "Kent", "Essex", section="ODIs", fmt="ODI", series=s, winner="Kent")
+        b.inns(f"m{k}", 1, "Kent", "Essex", [(who, 10, 12, True), ("B Two", 5, 6, False)])
+    c = b.career()
+    d = TD.squad_changes(c, c.matches.match_id, "Kent")
+    assert [(int(s), g[g.change == "in"].player.tolist(), g[g.change == "out"].player.tolist()) for s, g in d.groupby("step")] == [(0, ["C Three"], ["A One"]), (1, ["E Five"], ["C Three"])]

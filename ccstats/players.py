@@ -808,7 +808,7 @@ def bowling_styles(bowl: pd.DataFrame, base) -> pd.DataFrame:
 
 
 def boom_or_bust(career, ids, min_innings: int = 8) -> pd.DataFrame:
-    """How a batter's scores are spread: % of low scores (under 10) and % of big
+    """How a batter's scores are spread: % of failures (out for under 10: an unbeaten 6 is none) and % of big
     ones (30+ in T20, 50+ in one-day, 100+ in Tests), and how much the scores bounce
     around (spread compared with their average).  Labels: boom or bust, steady, ..."""
     kind = kind_of_ids(career, ids)
@@ -821,7 +821,7 @@ def boom_or_bust(career, ids, min_innings: int = 8) -> pd.DataFrame:
         mean = g.runs.mean()
         cv = g.runs.std(ddof=0) / mean if mean else np.nan
         rows.append(dict(player=p, team=g.team.iloc[-1], innings=len(g), mean=mean,
-                         low_pct=(g.runs < 10).mean() * 100, big_pct=(g.runs >= big).mean() * 100, spread=cv))
+                         low_pct=((g.runs < 10) & g.out.astype(bool)).mean() * 100, big_pct=(g.runs >= big).mean() * 100, spread=cv))
     d = pd.DataFrame(rows, columns=["player", "team", "innings", "mean", "low_pct", "big_pct", "spread"])
     if d.empty:
         return d.assign(label=[])

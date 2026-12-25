@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pandas as pd
 from .keep import on_career
-from .stats import KIND, games_of, num, series_score, went_to
+from .stats import KIND, games_of, num, often, series_score, went_to
 
 STREAK_WINS = (3, 5, 10)
 STREAK_LOSSES = (3,)
@@ -278,11 +278,13 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
                     out.append((f"formbat|{p}|{sec}|{first}", "streak", "Hot streak",
                                 f"{p} has {hot} scores of {HOT_BAT[kind]}+ in a row in {sec} "
                                 f"({', '.join(str(r) for r in runs[-hot:])})."))
+                b = b[b.out.astype(bool) | (b.runs >= SLUMP_BAT[kind])]          # (a small score unbeaten is no failure, and ends no lean spell either)
+                runs = b.runs.astype(int).tolist()
                 low = _run_end([r < SLUMP_BAT[kind] for r in runs])
                 if low >= SLUMP_RUN:
                     first = f"{b.match_id.iloc[-low]}:{int(b.innings_no.iloc[-low])}"
                     out.append((f"slumpbat|{p}|{sec}|{first}", "slump", "A lean spell",
-                                f"{p} has {low} innings in a row under {SLUMP_BAT[kind]} in {sec} "
+                                f"{p} has been out for under {SLUMP_BAT[kind]} {often(low)} in a row in {sec} "
                                 f"({', '.join(str(r) for r in runs[-low:])})."))
             w = of_player(career, "bowling", p, ids)
             if len(w) and job.get(p) != "bat":

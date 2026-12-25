@@ -216,9 +216,9 @@ def _enough(career, ids, kind: str, section: str) -> dict:
         return _rule("total", title, "No total has been safe yet: sides batting first haven't won half their games at any score.", n, "a hint", tab="Is this total enough?", why=why)
     parts = []
     if half:
-        parts.append(f"From {half[0]} upwards the side batting first wins more often than not ({half[2]} of {half[1]})")
+        parts.append(f"From {half[0]} upwards the side batting first wins more often than not ({half[2]:,} of {half[1]:,})")
     if most:
-        parts.append(f"from {most[0]} it wins seven in ten or more ({most[2]} of {most[1]})")
+        parts.append(f"from {most[0]} it wins seven in ten or more ({most[2]:,} of {most[1]:,})")
     k, q = (most or half)[2], (most or half)[1]
     return _rule("total", title, "; ".join(parts) + ".", n, how_sure(k, q), tab="Is this total enough?", why=why)
 
@@ -355,7 +355,7 @@ def _favourites(career, section: str) -> dict:
     k = int(((g.gap > 0) == (g.won > 0.5)).sum())
     big = g[g.gap.abs() >= 100]
     kb = int(((big.gap > 0) == (big.won > 0.5)).sum())
-    more = f"; rated 100 or more higher, {kb / len(big) * 100:.0f}% of {len(big)}" if len(big) >= 10 else ""
+    more = f"; rated 100 or more higher, {kb / len(big) * 100:.0f}% of {len(big):,}" if len(big) >= 10 else ""
     return _rule("favourites", title, f"The side rated higher has won {k / len(g) * 100:.0f}% of {counted(len(g), 'match', 'matches')} with a winner{more}.", len(g), how_sure(k, len(g)), tab="Prediction record", why=why)
 
 

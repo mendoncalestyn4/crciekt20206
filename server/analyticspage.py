@@ -311,11 +311,11 @@ def _boom(career, ids, where, several=False) -> dict:
     for_ = ("Shows how dependable each batter is, not just how good: a boom-or-bust player can win you a game "
             "but needs a steady one alongside.")
     if several:
-        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go big, each against the middle batter of the same competitions "
+        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (out for under 10) and how often they go big, each against the middle batter of the same competitions "
                         "(the dashed lines: the same as that batter).",
                         f"{share_r:.0f}% of {counted(len(bb), 'batter')} are reliable and make big scores (top left), {share_b:.0f}% boom or bust (top right)", for_, best_label="Who's where")
     else:
-        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (under 10) and how often they go "
+        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (out for under 10) and how often they go "
                         f"big ({big}+); the dashed lines are the middle batter on each.",
                         f"{share_r:.0f}% of {counted(len(bb), 'batter')} are reliable and make big scores (top left), {share_b:.0f}% "
                         f"boom or bust (top right); the middle batter is out for under 10 in {lo:.0f}% of innings and "
@@ -323,7 +323,7 @@ def _boom(career, ids, where, several=False) -> dict:
     x, y = ("low", "big_") if several else ("low_pct", "big_pct")
     chart = dict(points=[dict(player=r.player, team=r.team, x=round(float(getattr(r, x)), 2), y=round(float(getattr(r, y)), 2), style=r.label)
                          for r in bb.itertuples()],
-                 x_label="Points more (or fewer) of their innings under 10 than the usual" if several else "% of innings under 10",
+                 x_label="Points more (or fewer) of their innings out for under 10 than the usual" if several else "% of innings out for under 10",
                  y_label="Points more (or fewer) of them big scores" if several else f"% of innings {big}+", x_ref=round(lo, 2), y_ref=round(bg, 2),
                  x_low=True, y_low=False, corners=["Boom or bust", "Reliable and big", "Struggling", "Steady, rarely big"], **says)
     rows = [[r.player, int(r.innings), f"{r.mean:.1f}", f"{r.low_pct:.0f}%", *([signed_num(r.low)] if several else []), f"{r.big_pct:.0f}%", *([signed_num(r.big_)] if several else []), f"{r.spread:.2f}", r.label]
