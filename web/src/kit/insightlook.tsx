@@ -167,8 +167,15 @@ export function Families({ q }: { q: FamiliesT }) {
   const under_ = (b: FamiliesT["boxes"][number]) => `${plural(b.count, q.noun.slice(0, -1))}: ${b.says}`;          // (the words under a corner's name, as drawn: their whole width keeps the players' names off them)
   const v = useMemo(() => {
     const cutOff = (list: number[], ref: number) => { const s = [...list].sort((a, b) => a - b), at = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]!; const lo = Math.min(at(0.015), ref), hi = Math.max(at(0.985), ref), pad = (hi - lo || 1) * 0.05; return [lo - pad, hi + pad] as const; };
-    const [x0, x1] = cutOff(q.points.map((p) => p.x), q.x_ref), [y0, y1] = cutOff(q.points.map((p) => p.y), q.y_ref), k = (a: number, lo: number, hi: number) => Math.max(0, Math.min(1, (a - lo) / (hi - lo)));
-    const X = (a: number) => L + (q.x_low ? 1 - k(a, x0, x1) : k(a, x0, x1)) * (W - L), Y = (a: number) => (q.y_low ? k(a, y0, y1) : 1 - k(a, y0, y1)) * (H - B), cx = X(q.x_ref), cy = Y(q.y_ref);
+    const [x0, x1] = cutOff(q.points.map((p) => p.x), q.x_ref), [y0, y1] = cutOff(q.points.map((p) => p.y), q.y_ref), within = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+    // the four kinds meet where the average is, but never so near an edge that a kind has no room for its own name (one batter far ahead of everybody, and the two kinds on the left
+    // were a strip with their names written over the players beside them, 25 December): then each side of the average has its own scale, its numbers on the axis at their own places
+    const need = (left: boolean) => (Math.max(...q.boxes.map((b, i) => (Boolean((q.x_low ? [0, 1, 0, 1] : [1, 0, 1, 0])[i]) !== left ? wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12 : 0))) + 36) / (W - L), high = 96 / (H - B);
+    const meet = (ref: number, lo: number, hi: number, low: number, up: number) => within((ref - lo) / (hi - lo), low, 1 - up);
+    const mx = meet(q.x_ref, x0, x1, need(!q.x_low), need(Boolean(q.x_low))), my = meet(q.y_ref, y0, y1, high, high);
+    const k = (a: number, lo: number, hi: number, ref: number, m: number) => within(a <= ref ? (ref > lo ? (m * (a - lo)) / (ref - lo) : m) : m + ((1 - m) * (a - ref)) / (hi - ref), 0, 1);
+    const kx = (a: number) => k(a, x0, x1, q.x_ref, mx), ky = (a: number) => k(a, y0, y1, q.y_ref, my);
+    const X = (a: number) => L + (q.x_low ? 1 - kx(a) : kx(a)) * (W - L), Y = (a: number) => (q.y_low ? ky(a) : 1 - ky(a)) * (H - B), cx = X(q.x_ref), cy = Y(q.y_ref);
     const places = [[1, 0], [0, 0], [1, 1], [0, 1]] as const, at = (fam: number) => (q.x_low ? [places[3], places[2], places[1], places[0]] : places)[fam]!;          // (right?, bottom?) of each family
     const boxes = q.boxes.map((b, i) => { const [r, d] = at(i); return { ...b, r, d, x: r ? cx + gap : L, y: d ? cy + gap : 0, w: r ? W - cx - gap : cx - L - gap, h: d ? H - B - cy - gap : cy - gap }; });
     // the titles' own places, then each name where nothing else is: right, left, above, below its dot, a little further each time

@@ -95,11 +95,12 @@ def uncredited(career) -> pd.DataFrame:
 def merge_suggestions(career) -> pd.DataFrame:
     """Pairs of names that might be one player and wait for your click (lookalike.py: the same initial and surname,
     a missing or extra initial, near-spellings on the same team, a move between teams with the very same surname;
-    never two names in the same match). The pairs sure to be one player are joined already (career.auto_joins).
+    never two names in the same match). The pairs sure to be one player are joined already (career.auto_joins), so they're one name by now; a pair that looks sure
+    only here (a name of two players told apart since: "Z ThXkur" and "Z Thakur", whose other games were another Z Thakur's) waits for your click as well.
     Columns: keep, other, keep_matches, other_matches, teams, why, and the numbers of each."""
     from . import lookalike as LA
     p = LA.pairs(LA.from_tables(career.batting, career.bowling, career.matches), career.fixes.keep_apart)
-    p = p[~p.sure.astype(bool)].rename(columns={"team": "teams"})
+    p = p.rename(columns={"team": "teams"})
     return p.reset_index(drop=True)
 
 

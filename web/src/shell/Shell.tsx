@@ -73,6 +73,9 @@ export function Head({ title, crumb, chips, on = 0, onChip }: {
   );
 }
 
+/** What only the menu and the header ask for, again and again while the site gets ready. */
+const MENU = new Set(["program", "warmup", "problems", "logos", "names", "search"]);
+
 export function Shell({ children }: { children: ReactNode }) {
   const [params] = useSearchParams();
   const nation = params.get("nation") ?? "";
@@ -189,8 +192,17 @@ export function Shell({ children }: { children: ReactNode }) {
     const clicked = () => { window.setTimeout(() => settle(), 60); };            // (what a click brought into the page keeps inside its box too)
     document.addEventListener("click", clicked);
     window.addEventListener("resize", again);
-    return () => { window.removeEventListener("resize", again); document.removeEventListener("toggle", opened, true); document.removeEventListener("click", clicked); };
-  }, []);
+    // (and when what a page shows changes while it's open, a match just in, the last of its numbers arriving: the strip of results kept its hidden ones and showed a new one cut in half at
+    // the edge, 25 December. What only the menu shows doesn't count, and a page still opening is fitted by itself: ready.ts)
+    const has = new WeakMap<object, unknown>();
+    const off = qc.getQueryCache().subscribe((e) => {
+      if (e.type !== "updated" || e.action.type !== "success" || MENU.has(String(e.query.queryKey[0]))) return;
+      const was = has.get(e.query), now = e.query.state.data as unknown;
+      has.set(e.query, now);
+      if (was !== now && document.body.dataset.ready === "1") again();
+    });
+    return () => { off(); window.removeEventListener("resize", again); document.removeEventListener("toggle", opened, true); document.removeEventListener("click", clicked); };
+  }, [qc]);
 
   // what every page reads from here, made again only when it changes (15 December: made afresh at every redraw of the
   // menu, each progress-bar step every 2 seconds redrew every page in full, mid-scroll)

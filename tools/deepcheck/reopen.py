@@ -135,7 +135,9 @@ def main() -> None:
         more = [u for u in PG.all_urls(c, mine) if u not in addresses]
         addresses += rnd.sample(more, min(len(more), int(a["tabs"]) - len(addresses)))
     stay = "stay" in a
-    words = "document.querySelector('main')?.innerText ?? ''"
+    # (a drawing's words in one order: which of them is written first in it is nothing a reader sees)
+    words = """(() => { const m = document.querySelector('main'); if (!m) return ''; const t = [...m.querySelectorAll('svg')].map((s) => [...s.querySelectorAll('text')].map((x) => x.textContent).sort().join('|'));
+      const was = [...m.querySelectorAll('svg')].map((s) => [s, s.style.display]); was.forEach(([s]) => { s.style.display = 'none'; }); const out = m.innerText; was.forEach(([s, d]) => { s.style.display = d; }); return out + '\\n' + t.join('\\n'); })()"""
     whole = "document.body.dataset.ready === '1' && !/isn't running|not running|Reconnecting/i.test(document.body.innerText)"
     p = begin()
     with sync_playwright() as pw:

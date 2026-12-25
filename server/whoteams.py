@@ -11,10 +11,12 @@ draws beside the name (web/src/kit/teams.tsx Grid). Which team, in order:
 
 from __future__ import annotations
 
+import re
 from urllib.parse import parse_qs, urlsplit
 
 PLAYER_COLUMNS = {"Player", "Batter", "Bowler", "Name", "Keeper", "Captain", "Who", "Holder"}
 TEAM_COLUMNS = {"Team", "Side", "For"}
+BRACKET = re.compile(r"\(([^()]+(?:\([^()]*\))?[^()]*)\)")
 
 
 def lookup(career) -> dict:
@@ -37,6 +39,7 @@ def lookup(career) -> dict:
             out[(p, sec[i])] = out[(p, None)] = team
             if world[i]:
                 out[(p, "intl")] = team
+        out[("", "teams")] = set(teams) | set(m.home) | set(m.away)
         return out
     return on_career(career, ("who_teams",), make)
 
@@ -59,7 +62,13 @@ def _sections(data: dict, where: str) -> list[str]:
 
 def team_of(look: dict, name: str, secs: list[str]) -> str | None:
     """The team a player last played for in the first of these competitions they played in, else their national side,
-    else their latest team."""
+    else their latest team. A holder that is a team is that team, and a pair said with its side ("A & B (Saurashtra), 2nd wkt") is that side's: their
+    places stood empty beside the others' logos on Records broken this season (25 December)."""
+    if (name, None) not in look:
+        named = [name, *reversed(BRACKET.findall(name))]
+        side = next((x for x in named if x in look.get(("", "teams"), ())), None)
+        if side:
+            return side
     for s in secs:
         t = look.get((name, s))
         if t:

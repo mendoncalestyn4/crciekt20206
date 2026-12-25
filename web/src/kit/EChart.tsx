@@ -109,6 +109,20 @@ export function adapt(input: Option, width = 0, height = 0): Option {
   return { animationDuration: 600, ...opt };
 }
 
+/** How far the chart's words reach past its left and right edge, in its own pixels. A browser may draw a word a little wider than it measured it (letters rounded to whole pixels, on some
+ *  screens and at some sizes): the first letter of the longest name on the axis was cut off (25 December). */
+function past(host: HTMLElement): [number, number] {
+  const box = host.getBoundingClientRect(), k = box.width ? host.offsetWidth / box.width : 1;
+  let l = 0, r = 0;
+  host.querySelectorAll("svg text").forEach((x) => {
+    const b = x.getBoundingClientRect();
+    if (!b.width) return;
+    l = Math.max(l, (box.left - b.left) * k);
+    r = Math.max(r, (b.right - box.right) * k);
+  });
+  return [l, r];
+}
+
 export function EChart({ option, height, width, label }: { option: Option; height: number; width?: number; label?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
@@ -160,13 +174,26 @@ export function EChart({ option, height, width, label }: { option: Option; heigh
     const c = chart.current;
     if (!c || !w) return;
     drawing(+1);
-    let done = false;
+    let done = false, moved = 0, gone = false;
+    const opt = adapt(option, w, height), g = opt.grid && !Array.isArray(opt.grid) && !option.asDrawn ? opt.grid = { ...opt.grid } : null;
     const finish = () => { if (!done) { done = true; drawing(-1); } };
-    c.on("finished", finish);
-    c.setOption({ ...adapt(option, w, height), ...(drawn.current ? { animation: false } : {}) }, true);
+    const finished = () => {
+      const [l, r] = el.current && g ? past(el.current) : [0, 0];
+      if (g && (l > 0.5 || r > 0.5) && moved < 2 && [g.left ?? 0, g.right ?? 0].every((x) => typeof x === "number")) {
+        moved += 1;
+        g.left = (g.left ?? 0) + (l > 0.5 ? Math.ceil(l) + 1 : 0);
+        g.right = (g.right ?? 0) + (r > 0.5 ? Math.ceil(r) + 1 : 0);
+        // (it finishes once more, and is looked at again; not from in here: a chart drawn without movement finishes while it's still being given its option, and takes no other then)
+        queueMicrotask(() => { if (!gone) c.setOption({ animation: false, grid: { left: g.left, right: g.right } }); });
+        return;
+      }
+      finish();
+    };
+    c.on("finished", finished);
+    c.setOption({ ...opt, ...(drawn.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { animation: false } : {}) }, true);   // (nor at all where the computer asks for no movement)
     drawn.current = true;
     const t = window.setTimeout(finish, 3000);   // never wait for ever
-    return () => { c.off("finished", finish); window.clearTimeout(t); finish(); };
+    return () => { gone = true; c.off("finished", finished); window.clearTimeout(t); finish(); };
   }, [option, w, height]);
   // (`data-legend`: its names on top switch a line on and off, they don't open the player menu)
   return <div ref={el} data-chart data-legend={option.legend ? "" : undefined} role="img" aria-label={label} style={{ height, width: width ?? "100%" }} />;

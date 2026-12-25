@@ -418,6 +418,9 @@ def _nobody(whole, c, a: str, b: str, by: str) -> str:
         x, y = (d.sort_values([q for q in ("innings_no", by, "runs", "balls") if q in d], kind="stable").reset_index(drop=True) for d in (x, y))
         if len(x) != len(y):
             return ""
+        for d in (x, y):                 # ("Y Gayle or G Gayle", which of two it was: said in the order their lines stand in, so two lines changing places turn it round)
+            for col in d.columns:
+                d[col] = [" or ".join(sorted(v.split(" or "))) if isinstance(v, str) and " or " in v else v for v in d[col]]
         for col in x.columns:
             if list(x[col]) != list(y[col]):
                 kinds.add((t, col))

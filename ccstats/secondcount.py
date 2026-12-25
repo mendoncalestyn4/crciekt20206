@@ -346,10 +346,12 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
     kinds = {"won": "win", "drawn": "draw", "tied": "tie"}
     if how != "?" and (kinds.get(how, "no result") != match["result_type"] or (how == "won" and winner != match["winner"])):
         out.append((0, "", "the result", card["result"], f"{match['result_type']} {match['winner']}".strip()))
-    elif how in ("drawn", "no result") and match["winner"] and " won on " not in card["result"].lower():
+    elif how in ("drawn", "tied", "no result") and match["winner"]:           # (nor has a knockout nobody won, whoever goes through, nor a tie a super over settled)
         out.append((0, "", "the winner", "nobody", match["winner"]))
     if no_ball_bowled(inns):
         n = sum(map(len, batting.values())) + sum(map(len, bowling.values()))
+        out += [(int(si["innings_no"]), si["team"], what, 0, si[col]) for si in innings for what, col in (("total", "runs"), ("extras", "extras"), ("wides", "wides"), ("no-balls", "no_balls"), ("byes", "byes"),
+                ("leg-byes", "leg_byes"), ("balls", "balls"), ("wickets", "wickets")) if si.get(col)]
         return out + ([(0, "", "players counted in a game abandoned without a ball", 0, n)] if n else [])
     if len(inns) != len(innings):
         return out + [(0, "", "innings", len(inns), len(innings))]

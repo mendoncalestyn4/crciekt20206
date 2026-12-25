@@ -500,3 +500,13 @@ def test_the_latest_team_of_everybody(season):
         assert look[(p, s)] == t
     world = rows[rows.level == "International"].groupby("player").team.last()
     assert {p for p, s in look if s == "intl"} == set(world.index) and all(look[(p, "intl")] == t for p, t in world.items())
+
+
+def test_a_holder_that_is_a_side_or_a_pair_has_its_own_badge(season):
+    """Records broken this season: "Saurashtra" and "L Rizwan & S Holder (Saurashtra), 2nd wkt" had an empty place where the others had their side's logo (25 December)."""
+    from server import whoteams as WT
+    look, side = WT.lookup(season), season.matches.home.iloc[0]
+    who = season.batting[season.batting.team == side].player.iloc[0]
+    for name in (side, f"A Nobody & B Nobody ({side}), 2nd wkt", f"≈ A Nobody & {who} ({side}), 10th wkt"):
+        assert WT.team_of(look, name, []) == side, name
+    assert WT.team_of(look, "A Nobody", []) is None and WT.team_of(look, "A Nobody & B Nobody (Atlantis), 2nd wkt", []) is None

@@ -42,9 +42,13 @@ export function Name({ p, px, style, mark }: { p: string; px: number; style?: CS
 
 /** A player's name: tapping it opens the player menu (their page, batting, bowling, story; shell/PlayerMenu.tsx).
  *  `label`: what to show when it isn't just the name ("★ S Gill"). */
+// (two players of one name are told apart by their team; a long team's name, "H Conway (Trinidad and Tobago Red Force Cricket Club)", took three lines over the row below: its short
+// name, the whole of it under the mouse: 25 December)
+const APART = /^(.+) \((.{17,})\)$/;
+const nameOf = (p: string) => { const m = APART.exec(p); return m ? `${m[1]} (${ab(m[2]!)})` : p; };
 export function PName({ p, px, style, label }: { p: string; px: number; style?: CSSProperties; label?: string }) {
   return <span className="pn pmenu" {...opens(p)} title={`${p}: player page, batting, bowling, story`}
-    style={{ fontSize: ts(px), ...style }}>{label ?? p}</span>;
+    style={{ fontSize: ts(px), ...style }}>{label ?? nameOf(p)}</span>;
 }
 
 /** A won / lost / drawn lamp. */

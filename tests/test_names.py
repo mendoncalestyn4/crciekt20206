@@ -253,3 +253,35 @@ def test_a_misprinted_side_never_splits_a_whole_eleven():
     k = Career.build("Top", [day(10), day(11), day(12, text.replace(other, wrong, 1))])
     assert set(k.matches.home) | set(k.matches.away) == {loser.home, loser.away} and k.auto_splits.empty
     assert k.corrections.correction.str.contains("as on every other card").sum() == 1 and set(k.batting.team) == {loser.home, loser.away}
+
+
+def test_a_side_misprinted_on_a_washed_out_card_is_the_side_it_is():
+    """"Pakist#n v Bangladesh", rained off: Pakistan had no innings to say it right, so a side called Pakist#n had played one match (deep check 20)."""
+    from pathlib import Path
+    from ccstats.loader import Career
+    text = (Path(__file__).parent / "fixtures" / "10_jul_2026-wrc_v_glc_blast_-_s.txt").read_text(encoding="utf-8")
+    day = lambda d, t=text: (f"{d}.txt", t.replace("10 Jul 2026", f"{d} Jul 2026").encode())      # noqa: E731
+    head, body = text.split("\n\n", 1)
+    away = "Gloucestershire"
+    off = lambda name: day(14, head.replace("Worcestershire", name) + "\n".join(("", "", f"{away} - 1st Innings              R    B    4s  6s", "-" * 60, "J Bracey        ", "C Dent          ", "-" * 60,      # noqa: E731
+        "Extras:                                   0", "TOTAL: (0 wkts, 0 overs)                  0", "", "*" * 60, "", "                O      M     R      W     Econ", "-" * 60, "-" * 60, "Fall of Wickets:", "", "*" * 60,
+        "Match abandoned", "*" * 60, "")))
+    for name, said in (("Worcest#rshire", True), ("Worcesterxhire", True), ("Worcestershire", False), ("Leicestershire", False)):
+        c = Career.build("Off", [day(10), day(11), day(12), off(name)])
+        assert set(c.matches.home) | set(c.matches.away) == {"Worcestershire", away} | ({name} - {"Worcest#rshire", "Worcesterxhire"}), name
+        assert len(c.matches) == 4 and len(c.corrections) == said, (name, c.corrections.to_dict("records"))
+        if said:
+            assert "counted as Worcestershire, as on every other card" in c.corrections.correction.iloc[0]
+
+
+def test_a_pair_that_only_looks_sure_once_a_name_is_told_apart_still_waits_for_your_click(monkeypatch):
+    """"Z ThXkur" on one card and Z Thakur on the next, whose name is also another side's player: neither joined by itself nor listed on Data check (deep check 20)."""
+    import pandas as pd
+    from types import SimpleNamespace
+    from ccstats import checks, lookalike
+    row = dict(other="Z ThXkur", keep="Z Thakur", team="Pelicans", why="surnames spelt nearly the same", other_matches=1, keep_matches=1, other_runs=47, keep_runs=0, other_wickets=0, keep_wickets=0,
+               other_innings=1, keep_innings=0, sure=True)
+    monkeypatch.setattr(lookalike, "from_tables", lambda *a: None)
+    monkeypatch.setattr(lookalike, "pairs", lambda *a: pd.DataFrame([row]))
+    s = checks.merge_suggestions(SimpleNamespace(batting=None, bowling=None, matches=None, fixes=SimpleNamespace(keep_apart=[])))
+    assert s[["other", "keep", "teams"]].values.tolist() == [["Z ThXkur", "Z Thakur", "Pelicans"]]

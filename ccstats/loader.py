@@ -33,7 +33,7 @@ from .competitions import (EXHIBITION, FIRST_CLASS, INTERNATIONAL, INTERNATIONAL
 from . import keep as KEEP
 from . import points as PT
 from .readback import read_back
-from .parser import Innings, Match, ScorecardError, bowled_out, parse_scorecard, plain_text, respell, validate_match
+from .parser import Innings, Match, ScorecardError, alike, bowled_out, parse_scorecard, plain_text, respell, validate_match
 
 
 def _a_an(word) -> str:
@@ -497,12 +497,26 @@ def times_in_play_order(runs: list, files: int) -> bool:
 
 def settled(parsed: dict[str, Match]) -> dict[str, Match]:
     """A side printed two ways on one card, each as often (the top of it says "Wel#h Wolves", its innings "Welsh Wolves"), named as the career's
-    other cards name it. The cards themselves are never changed (they're kept between builds): the one put right is a copy with a key of its own."""
+    other cards name it. The cards themselves are never changed (they're kept between builds): the one put right is a copy with a key of its own.
+    So is a side that's named only at the top of this one card, a letter away from one that's on many."""
+    from .fixtures import NATIONS
     doubt = {s: m for s, m in parsed.items() if m.either}
-    if not doubt:
-        return parsed
     seen = Counter(t for s, m in parsed.items() if s not in doubt for t in (m.team1, m.team2))
+    once = {t for t, n in seen.items() if n == 1 and t and t not in NATIONS}
+    # (a match with no play names a side nowhere but at the top: a letter wrong there, "Pakist#n", made a side of its own of one washed-out match, 25 December. One that
+    # batted has its players' names too: Data check says whose they are)
+    lone = {t: near[0] for t in once if len(near := [x for x, n in seen.items() if n >= 3 and alike(x, t) and len(x.split()) == len(t.split())]) == 1}
+    lone = {s: [(t, lone[t]) for t in (m.team1, m.team2) if t in lone and lone[t] not in (m.team1, m.team2) and not any(i.team == t for i in m.innings)] for s, m in parsed.items() if lone and s not in doubt and lone.keys() & {m.team1, m.team2}}
+    if not doubt and not any(lone.values()):
+        return parsed
     out = dict(parsed)
+    for s, names in lone.items():
+        for was, now in names:
+            m = out[s]
+            out[s] = new = copy.deepcopy(m)
+            respell(new, was, now)
+            new.corrections.append(f"{now} is printed \"{was}\" on this card, a side on no other card: counted as {now}, as on every other card")
+            new.card_key = f"{m.card_key}|{now}"
     for s, m in doubt.items():
         used, other = m.either
         if seen[other] > seen[used]:

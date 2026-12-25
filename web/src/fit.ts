@@ -105,7 +105,9 @@ export function keepInside(root: ParentNode = document): void {
         tb.dataset.fitZoom = tb.style.zoom;
         shrunk.add(tb);
       }
-      tb.style.zoom = String(Math.floor(parseFloat(tb.style.zoom || "1") * (has / w) * 1000) / 1000);
+      // (looked at again each time: a browser that rounds its letters to whole pixels can draw the smaller words as wide as before, and a table was left 2 to 4 pixels over its box, 25 December)
+      for (let i = 0, now = w; i < 6 && now > has + 0.5; i++, now = cssRect(tb).width)
+        tb.style.zoom = String(Math.floor(parseFloat(tb.style.zoom || "1") * Math.min(has / now, i ? 0.995 : 1) * 1000) / 1000);
     }
   });
   root.querySelectorAll<HTMLElement>(".t .nm, .t .pn, .hero h2, .hero .side b").forEach((el) => {

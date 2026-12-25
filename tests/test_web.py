@@ -9,13 +9,14 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from server.app import create_app
-from serverkit import FIXTURES, LATEST, Live, chrome, make_pc
+from serverkit import FIXTURES, LATEST, Live, by_date, chrome, make_pc
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -1647,6 +1648,60 @@ def test_no_page_has_boxes_sharing_a_name(browser, dev_site):
     finally:
         pg.close()
     assert warned == {}, {k: sorted(v)[:4] for k, v in warned.items()}
+
+
+def test_the_strip_of_results_is_fitted_again_when_a_match_comes_in(browser, tmp_path):
+    """25 December (deep checks 34, 36): on a page left open the new result was put in front, the ones hidden for want of room stayed hidden, and the last was shown cut in half at the edge.
+    Whatever a page shows is fitted again when it changes."""
+    theirs = sorted((f for f in FIXTURES if "India" in f.read_text(encoding="utf-8", errors="replace").splitlines()[1].split(" v ")), key=by_date)[-2:]
+    store, folder, _ = make_pc(tmp_path, team="India", files=[f for f in FIXTURES if f not in theirs])
+    live = Live(create_app(store, web=WEB, watch_every=0.5))
+    pg = browser.new_page(viewport={"width": 1100, "height": 900})
+    look = """() => { const t = document.querySelector('.ticker'), edge = t.getBoundingClientRect().right; return [...t.querySelectorAll('.tk')].map((k) => { const r = k.getBoundingClientRect(); return r.width ? r.right <= edge : null; }); }"""
+    try:
+        pg.goto(live.url("/"))
+        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        was, first = pg.evaluate(look), pg.inner_text(".ticker .tk")
+        n = was.index(None)
+        assert n and was == [True] * n + [None] * (len(was) - n)
+        for f in theirs:
+            shutil.copy(f, folder / f.name)
+        pg.wait_for_function("(first) => document.querySelector('.ticker .tk').innerText !== first", arg=first, timeout=60000)
+        pg.wait_for_timeout(800)
+        now = pg.evaluate(look)
+        n = now.index(None)
+        assert n and now == [True] * n + [None] * (len(now) - n), now
+    finally:
+        pg.close()
+        live.stop()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="how letters are rounded is set here for Linux")
+def test_letters_drawn_wider_than_they_were_measured_stay_in_their_place(browser, site, tmp_path):
+    """25 December (deep check 74): another computer's browser rounds each letter to whole pixels, so words come out up to 5% wider than they were measured: the longest name on a chart's
+    axis lost its first letter at the edge, and tables were left a few pixels over their box. The same is set here (hinted letters) and the pages looked at."""
+    conf = tmp_path / "fonts.conf"
+    conf.write_text("""<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include>"""
+                    + "".join(f"""<match target="{t}"><edit name="hinting" mode="assign"><bool>true</bool></edit><edit name="hintstyle" mode="assign"><const>hintmedium</const></edit></match>""" for t in ("pattern", "font"))
+                    + "</fontconfig>", encoding="utf-8")
+    live, _ = site
+    c = live.app.state.site.career()
+    who = c.bowling.groupby("player").match_id.nunique().idxmax()
+    bad = []
+    b = browser.browser_type.launch(**({"executable_path": CHROME} if CHROME else {}), env={**os.environ, "FONTCONFIG_FILE": str(conf)})
+    pg = b.new_page()
+    pg.set_content("<span style='font: 14.5px sans-serif; zoom: .94'>Their side bowled first and more</span>")
+    wide = pg.evaluate("[document.querySelector('span').getBoundingClientRect().width / .94, (() => { const c = document.createElement('canvas').getContext('2d'); c.font = '14.5px sans-serif'; return c.measureText('Their side bowled first and more').width; })()]")
+    for w in (1080, 1280, 1500):
+        pg.set_viewport_size({"width": w, "height": 900})
+        for u in (f"/players/{who}?view=bowling", f"/players/{who}?view=batting", "/leaders", "/leaders/hall?tab=Batting duos", "/teams?team=India", "/seasons", "/insights"):
+            pg.goto(live.url(u))
+            pg.wait_for_selector("body[data-ready='1']", timeout=60000)
+            bad += [f"{w} {u}: {x}" for x in pg.evaluate(FIT) if x["type"] == "edge" and "chart label" in x["what"]] + [f"{w} {u}: {x}" for x in pg.evaluate(LAYOUT) if x.startswith("over")]
+    b.close()
+    if wide[0] < wide[1] * 1.02:
+        pytest.skip("this browser draws its letters as it measures them, whatever it's told")
+    assert not bad, "\n".join(bad[:12])
 
 
 def test_ten_pages_open_at_once_and_all_of_them_hear_the_news(browser, tmp_path):

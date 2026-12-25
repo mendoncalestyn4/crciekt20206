@@ -77,7 +77,7 @@ export function Insights() {
   if (noCareer) return <>{head}<div className="grid"><Tile span={12} title="No career yet"><div className="plain">Add a career in Settings first.</div></Tile></div></>;
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!q.data) return <>{head}<div className="empty">Working it out…</div></>;
-  const d = q.data, fades = { teams: d.fading?.rows?.map((r) => r.team) ?? [], whats: d.fading?.rows?.map((r) => r.what) ?? [] };
+  const d = q.data, fades = { teams: d.fading?.rows?.map((r) => r.team) ?? [], whats: d.fading?.rows?.map((r) => r.what) ?? [], picks: d.fading?.rows?.map((r) => r.pick) ?? [] };
   if (!d.choices.length) return <>{head}<div className="grid"><Tile span={12}><Missing why={d.none} /></Tile></div></>;
   const tab = d.tab;
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
@@ -200,7 +200,7 @@ export function Insights() {
               {d.fading.none ? <div className="plain">{d.fading.none}</div> : <><table className="c"><thead><tr><th>Player</th><th>Team</th><th>Fading in</th>
                 <th className="r">Drop</th><th>Suggested replacement</th></tr></thead><tbody>{d.fading.rows?.map((r) => (
                 <tr key={r.player + r.what}><td><PName p={r.player} px={21} /><div className="how">{r.line}</div></td><td><TeamIn team={r.team} all={fades.teams} /></td>
-                  <td><WordIn v={r.what} all={fades.whats} /></td><td className="r"><span className="tn">{r.drop}</span></td><td><span className="why">{r.pick}</span></td></tr>))}</tbody></table>
+                  <td><WordIn v={r.what} all={fades.whats} /></td><td className="r"><span className="tn">{r.drop}</span></td><td><WordIn v={r.pick} all={fades.picks} /></td></tr>))}</tbody></table>
                 {d.fading.note && <div className="note">{d.fading.note}</div>}</>}</Tile>}
             {d.note && <div className="note" style={{ gridColumn: "span 12" }}>{d.note}</div>}
           </>}

@@ -99,6 +99,24 @@ def test_a_wrong_line_in_the_sites_tables_is_traced_to_its_scorecard():
     assert k.again()["cards"] == [card] and r.player in k.again()["players"]
 
 
+def test_a_winner_nobody_was_and_runs_nobody_made_are_found():
+    """A tie (a super over settles who goes through, not the match), a draw and a washout have no winner, and a game abandoned without a ball has no byes either: a wrong
+    one slipped past the check (deep check 67, 25 December)."""
+    c = _career(sorted(f for d in ("fixtures", "fixtures_rain", "fixtures_super") for f in (HERE / d).glob("*.txt")))
+    m, begun = c.matches, c.innings.groupby("match_id")[["runs", "balls", "extras"]].sum().sum(axis=1)
+    ties, off = m[m.result_type == "tie"], [x for x in begun.index[begun == 0]]
+    assert len(ties) and off
+    for mid, table, col, value in ((ties.match_id.iloc[0], "matches", "winner", ties.home.iloc[0]), *((off[0], "innings", x, 1) for x in ("byes", "leg_byes", "wides", "no_balls", "extras", "runs"))):
+        f = getattr(c, table)
+        at = f.index[f.match_id == mid][0]
+        was = f.at[at, col]
+        f.at[at, col] = value
+        k = _check(c, only=dict(cards={m.set_index("match_id").source[mid]}, teams=set(), records=set(), players=set()))
+        _run(k)
+        f.at[at, col] = was
+        assert [x["page"] for x in k.found] == ["Scorecard"], (table, col, k.found)
+
+
 def test_wrong_records_and_team_records_are_found(career):
     real = NC.site_books(career, ["England"], kept)
 

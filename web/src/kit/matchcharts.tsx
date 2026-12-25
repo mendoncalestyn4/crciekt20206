@@ -60,7 +60,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
     const words = fitting(at, edges, 52 * (px / 14)), marks = fitting(at, edges, 42 * (px / 14));
     // (a start near even is written beside its point, clear of the scale: nothing else in its room)
     const beside = Math.abs((v[0] ?? 0) - 50) < 13;
-    if (beside) at.forEach((x, i) => { if (i > 0 && i < n - 1 && x < numWide("58%", px) * 1.5 + 14) marks.delete(i); });
+    at.forEach((x, i) => { if (i > 0 && i < n - 1 && x < numWide("58%", px) * 1.5 + (beside ? 14 : 8)) marks.delete(i); });
     // the area between the line and the middle: gold above it, blue below, split exactly where the line crosses
     const half = (keep: (x: number) => number) => {
       const out: [number, number][] = [];
@@ -82,6 +82,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
     });
     const base = 66 + sc(24), axis = { type: "value", min: 0, max: Math.max(1, n - 1), interval: 1, ...L.AX, splitLine: { show: false } };
     const main = { left, right, top: base, bottom: strip ? 126 : 34 };
+    const plotH = height - base - main.bottom;
     const tip = (i: number) => {
       const p = pts[i];
       if (!p) return "";
@@ -112,8 +113,10 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
         { type: "line", name: "chance", z: 5, symbol: "circle", symbolSize: at.length > 24 ? 9 : 12, lineStyle: { color: t.ink, width: 2.5 },
           data: v.map((y, i) => {
             const low = i > 0 && i < n - 1 && y <= v[i - 1]! && y <= v[i + 1]!;   // (a dip, or right under the chapters' numbers: the number goes below)
+            const under = (low && y >= 9) || ((100 - y) / 100) * plotH < px * 1.2 + 9, first = i === 0 && !beside;
+            // (the first one starts at its point, never over the scale to its left, and on the side the line doesn't go: "19%" lay on the scale's "25%", 25 December)
             return { value: [i, y], itemStyle: { color: y >= 49.5 ? c1 : c2, borderColor: t.tile, borderWidth: 2.5 },
-              label: { show: marks.has(i), position: i === n - 1 || (i === 0 && beside) ? "right" : (low && y >= 9) || y > 96.5 ? "bottom" : "top" } };
+              label: { show: marks.has(i), position: i === n - 1 || (i === 0 && beside) ? "right" : first ? ((v[1] ?? y) >= y ? y >= 9 : under) ? "bottom" : "top" : under ? "bottom" : "top", ...(first ? { align: "left", offset: [-5, 0] } : {}) } };
           }),
           label: { show: true, distance: 7, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: t.ink, textBorderColor: t.tile, textBorderWidth: 4, formatter: (p: { value: number[] }) => `${rnd(p.value[1]!)}%` },
           markLine: { silent: true, symbol: "none", label: { show: false }, data: [{ yAxis: 50, lineStyle: { color: t.dim, type: "dashed", width: 1.5 } },
@@ -238,7 +241,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
       if (a != null && b != null && a !== b && (!gap || Math.abs(a - b) > gap.hi - gap.lo)) gap = { x, hi: Math.max(a, b), lo: Math.min(a, b) };
     }
     const show = gap && ((gap.hi - gap.lo) / top) * H >= 44 ? gap : null;
-    const words = show ? `${plural(show.hi - show.lo, "run")} apart at ${show.x} down` : "", pill = wide(words, sc(13.5), 700) + 30;
+    const words = show ? `${plural(show.hi - show.lo, "run")} apart at ${show.x} down` : "", pill = wide(words, sc(13.5), 700) * 1.03 + 32;
     const plot = Math.max(1, w - 100), X = (x: number) => (plot * x) / 10, Y = (y: number) => (y / top) * H;
     const near = (k: number, x: number, y: number) => {   // the other side's line at this place (between its own points)
       const o = pts[1 - k];
@@ -275,7 +278,10 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
     const spots: Spot[] = show ? [...[0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].flatMap((f) => (["left", "right"] as const).map((side) => ({ side, y: Y(show.lo + (show.hi - show.lo) * f) }))),
       // (or past either end of it, further out where a gap at the first wicket has no room to its left and the lines on its right: a note once lay on the scores there, 25 December)
       ...[18, 34, 50, 66, 84, 104, 126, 150].flatMap((d) => (["left", "right"] as const).flatMap((side) => [{ side, y: Y(show.lo) - d }, { side, y: Y(show.hi) + d }])),
-      ...[50, 66, 84, 104, 126, 150].flatMap((d) => [{ side: "top" as const, y: Y(show.hi) + d }, { side: "bottom" as const, y: Y(show.lo) - d }]), { side: "top" as const, y: H - 14 }] : [];
+      ...[50, 66, 84, 104, 126, 150].flatMap((d) => [{ side: "top" as const, y: Y(show.hi) + d }, { side: "bottom" as const, y: Y(show.lo) - d }]), { side: "top" as const, y: H - 14 },
+      // (and where every one of those covers something: any height there is, the nearest to the gap first)
+      ...Array.from({ length: 28 }, (_, i) => 14 + ((H - 28) * i) / 27).sort((a, b) => Math.abs(a - Y((show.lo + show.hi) / 2)) - Math.abs(b - Y((show.lo + show.hi) / 2)))
+        .flatMap((y) => (["left", "right", ...(y > Y(show.hi) + 40 || y < Y(show.lo) - 40 ? ["top" as const] : [])] as const).map((side) => ({ side, y })))] : [];
     const spot = spots.map((s) => ({ ...s, n: covered(s) })).sort((a, b) => a.n - b.n)[0];
     const beside = spot?.side === "left" || spot?.side === "right", toLeft = spot?.side !== "right", noteY = spot ? (spot.y / H) * top : 0;
     return {
