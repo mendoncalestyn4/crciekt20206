@@ -567,8 +567,8 @@ function SeriesTab({ d, b, keep, set, run, busy }: { d: Page; b: SeriesBody; kee
           <div className="note">Likeliest scores: {s.scorelines}</div>
           <div className="plain">Form in {gamesOf(s.format)} · {team} <Lamps seq={s.form[team] ?? []} /> · {s.opponent} <Lamps seq={s.form[s.opponent] ?? []} /> · {s.h2h}</div>
           <div className="two">{s.watch.map((w) => (
-            <div key={w.team} className="plain"><b>{w.team} to watch</b> (last {w.matches} {gamesOf(s.format)}): <T>{[...w.bat.map(([p, v]) => `${p} ${v} runs`),
-              ...w.bowl.map(([p, v]) => `${p} ${v} wkts`)].join(", ") || "–"}</T></div>))}</div>
+            <div key={w.team} className="plain"><b>{w.team} to watch</b> (last {w.matches} {gamesOf(s.format)}): <T>{[...w.bat.map(([p, v]) => `${p} ${plural(v, "run")}`),
+              ...w.bowl.map(([p, v]) => `${p} ${v} wkt${v === 1 ? "" : "s"}`)].join(", ") || "–"}</T></div>))}</div>
           {s.battles.length > 0 && <div className="plain">⚔️ <T>{s.battles.join("; ") + "."}</T></div>}
           {(s.pick.length > 0 || s.think.length > 0) && <div className="plain">{s.pick.length > 0 && <><b>Pick:</b> <T>{s.pick.join(", ") + "."}</T> </>}
             {s.think.length > 0 && <><b>Think again:</b> <T>{s.think.join(", ") + "."}</T></>}</div>}

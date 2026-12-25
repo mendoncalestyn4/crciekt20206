@@ -41,7 +41,7 @@ const meaningIn = (own?: Record<string, string>) => (c: string) => {
 /** "India's", "West Indies'", "B Goodis'" (as the server writes it). */
 export const poss = (t: string | undefined) => (t ? (t.endsWith("s") ? `${t}'` : `${t}'s`) : "");
 
-const cellText = (v: string | number | null | undefined) => (v == null || v === "" ? "–" : String(v));
+const cellText = (v: string | number | null | undefined) => (v == null || v === "" ? "–" : typeof v === "number" ? v.toLocaleString("en-GB") : String(v));
 
 /** A table's note: `what` it shows, the columns whose meaning isn't plain (`own`: this box's meaning of a heading), and
  *  its first row in words. */

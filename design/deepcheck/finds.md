@@ -220,5 +220,10 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 214 | 52 | "County Championship · Division 1 1–1–3", "0% of the 0 scored", "-0.0×", "across the site,, with" | "Division 1: 1–1–3", left out, "0.0×", put right |
 | 215 | 5 | Bat or ball, in a competition with four games and a washed-out one: its usual comes from all cricket of its kind, but the answer was kept as if from its own matches alone, so it stayed as it was when others came in | kept under everything it's made from; test, and check 5's own tool (`stale.py`) for the whole kind |
 | 216 | 1 | The cricketer of the year: a format in which they did nothing all year was left out of their matches | counted; test |
+| 217 | 71 | Search: "ali" listed forty names from A Khalid on, by the alphabet, and stopped before M Ali; "kent" began with S Kentridge | the very name first, then those with the word as a name of their own, then as the start of one, then anywhere; and it says how many more there are; test |
+| 218 | 71 | Search: "dsouza" found nobody, nor did a slip in a short name ("aleis", "fieding"), its ending taken off as if it were a word | found; test, and every one of 3,502 players, 274 teams and competitions looked for in seven ways (`found.mjs`) |
+| 219 | 70 | The Inbox dated a series by its last match with any cricket in it, when a washed-out one came after | by its last match |
+| 220 | 44 | The note on the race chart ("47 runs apart at 1 down") lay on two of the scores when the gap was at the first wicket | it goes further out, with a dotted line to its place |
+| 221 | 52 | "1 balls", "a ODI World Cup", and totals of a thousand and more without their comma in and beside the ring charts, in the notes and in "to watch" | put right, the rings in the one place they're all drawn |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

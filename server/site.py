@@ -163,7 +163,7 @@ class Site:
         s = self.settings(career.name)
         picked = s.my_teams if s is not None else []
         teams = set(career.matches.home) | set(career.matches.away)
-        return [t for t in picked if unplayed or t in teams]
+        return [t for t in dict.fromkeys(picked) if unplayed or t in teams]
 
     def schedule(self, career: Career | None = None) -> list[dict]:
         """Your schedule (Fixtures): every match and tournament you've added for this career."""

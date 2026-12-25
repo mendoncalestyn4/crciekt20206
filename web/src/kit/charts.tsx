@@ -2,7 +2,7 @@
 // engine's numbers. Heights are the mock-up's with the approved 20% extra room for the bigger words.
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Banner, Bar, Elo, Form, Result, Strength } from "../api";
-import { ab, day, dayer, fmtOf, ord, rnd, seriesWord } from "../format";
+import { ab, day, dayer, f0, fmtOf, ord, rnd, seriesWord } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
@@ -70,6 +70,9 @@ export function InningsBars({ innings, height = 360 }: { innings: { date: string
   return <EChart option={option} height={height} label="Every innings" />;
 }
 
+// what a slice says under the mouse: "Top order: 2,729 (52%)"
+const SLICE = (p: { name: string; value: number; percent: number }) => `${p.name}: ${f0(p.value)} (${f0(p.percent)}%)`;
+
 /** A donut: a share of a whole, with the total and a word in the hole. */
 export function Donut({ items, centre, sub, height, radius = ["48%", "68%"], centrePx = 44, labels = true, pad = 3 }: {
   items: [string, number, string][]; centre: string; sub: string; height: number; radius?: [string, string]; centrePx?: number;
@@ -80,7 +83,7 @@ export function Donut({ items, centre, sub, height, radius = ["48%", "68%"], cen
     title: { text: centre, subtext: sub, left: "center", top: "center", itemGap: 2,
       textStyle: { color: t.led, fontFamily: NUMF, fontWeight: 700, fontSize: sc(centrePx) },
       subtextStyle: { color: t.dim, fontFamily: "Bebas Neue", fontWeight: 400, fontSize: ts(16) } },
-    tooltip: { ...look(t).TT, formatter: "{b}: {c} ({d}%)" },
+    tooltip: { ...look(t).TT, formatter: SLICE },
     series: [{ type: "pie", radius, center: ["50%", "50%"], avoidLabelOverlap: true, padAngle: pad, labelLayout: { hideOverlap: false },
       itemStyle: { borderRadius: 0, borderColor: "transparent", borderWidth: 0 },
       label: { show: labels, overflow: "none", formatter: "{b}\n{c}", color: t.ink, fontFamily: "Inter", fontSize: ts(13), lineHeight: 17 },
@@ -178,7 +181,7 @@ export function RingList({ items, centre, sub }: { items: [string, number, strin
   const option = useMemo<Option>(() => ({
     title: { text: centre, subtext: sub, left: "center", top: "center", itemGap: 0,
       textStyle: { color: t.led, fontFamily: NUMF, fontWeight: 700, fontSize: 32 }, subtextStyle: { color: t.dim, fontFamily: "Bebas Neue", fontSize: 16 } },
-    tooltip: { ...look(t).TT, formatter: "{b}: {c} ({d}%)" },
+    tooltip: { ...look(t).TT, formatter: SLICE },
     series: [{ type: "pie", radius: ["62%", "92%"], padAngle: 3, label: { show: false }, labelLine: { show: false },
       itemStyle: { borderRadius: 0, borderColor: "transparent", borderWidth: 0 },
       data: items.filter(([, v]) => v > 0).map(([n, v, c]) => ({ name: n, value: v, itemStyle: { color: c } })) }],
@@ -187,7 +190,7 @@ export function RingList({ items, centre, sub }: { items: [string, number, strin
     <div className="dlw" data-chart><div className="dl"><div className="dl-ring"><EChart option={option} height={180} label={`${centre} ${sub}`} /></div>
       <div className="dl-list">{shown.map(([n, v, c]) => (
         <div className="dl-row" key={n}><i style={{ background: c }} /><span className="pn" style={{ fontSize: ts(15) }}>{n}</span>
-          <span className="v"><b>{v}</b><small>{rnd((v / tot) * 100)}%</small></span>
+          <span className="v"><b>{f0(v)}</b><small>{rnd((v / tot) * 100)}%</small></span>
           <div className="dl-bar"><span style={{ width: `${(v / tot) * 100}%`, background: c }} /></div></div>))}</div></div></div>
   );
 }

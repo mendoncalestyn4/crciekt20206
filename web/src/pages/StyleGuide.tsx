@@ -134,10 +134,10 @@ export function StyleGuide() {
             <div className="note">Percentiles among {st.among} (3+ innings): 100 = the best, 50 = the middle of the pack.</div>
           </Tile>
           <Tile span={4} title="Where the runs come from">
-            <RingList items={[["Fours", st.from4, pal[0]!], ["Sixes", st.from6, pal[1]!], ["Running", st.running, pal[2]!]]} centre={String(st.runs)} sub={`${fmtOf(st.section)} runs`} />
+            <RingList items={[["Fours", st.from4, pal[0]!], ["Sixes", st.from6, pal[1]!], ["Running", st.running, pal[2]!]]} centre={f0(st.runs)} sub={`${fmtOf(st.section)} runs`} />
           </Tile>
           <Tile span={4} title="How they get out">
-            {st.outs ? <RingList items={Object.entries(st.how_out).sort((a, b) => b[1] - a[1]).map(([k, v], i) => [cap(k), v, pal[i % 4]!])} centre={String(st.outs)} sub="dismissals" />
+            {st.outs ? <RingList items={Object.entries(st.how_out).sort((a, b) => b[1] - a[1]).map(([k, v], i) => [cap(k), v, pal[i % 4]!])} centre={f0(st.outs)} sub="dismissals" />
               : <Missing why="Not out yet this season." />}
           </Tile>
           <Tile span={4} title="Every format">

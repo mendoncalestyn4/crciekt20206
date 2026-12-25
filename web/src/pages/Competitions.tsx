@@ -9,7 +9,7 @@ import { Bracket, OddsRace } from "../kit/comp";
 import { TvTable } from "../kit/blocks";
 import { Ladder } from "../kit/season";
 import { Grid } from "../kit/teams";
-import { f1, f2, overs, plural } from "../format";
+import { aAn, f1, f2, overs, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -160,7 +160,7 @@ function HostsTile({ h }: { h: Hosts }) {
   };
   return (
     <Tile span={12} title={`🏟️ Hosted in · ${h.competition} ${h.year}`} right={h.hosts.length ? h.hosts.join(" & ") : "neutral grounds"}
-      note={<><p>The scorecards can't say where a {h.competition} was played, so every game counts as on a neutral ground until you pick its hosts (up to {h.max}, for co-hosts). Then a host's games count as home for them and away for their opponents everywhere on the site (home and away records, home advantage, the toss, the score to aim for), and every game of it counts as played in the hosts' country in the records by country (the player page's country by country, who travels well).</p>{h.line ? <p>{h.line}</p> : null}</>}>
+      note={<><p>The scorecards can't say where {aAn(h.competition)} {h.competition} was played, so every game counts as on a neutral ground until you pick its hosts (up to {h.max}, for co-hosts). Then a host's games count as home for them and away for their opponents everywhere on the site (home and away records, home advantage, the toss, the score to aim for), and every game of it counts as played in the hosts' country in the records by country (the player page's country by country, who travels well).</p>{h.line ? <p>{h.line}</p> : null}</>}>
       <div className="plain">{h.hosts.length
         ? <>Hosted in {h.hosts.map((x, i) => <span key={x}>{i ? " & " : ""}<Logo team={x} size={34} /> <T>{x}</T></span>)}.</>
         : "Not picked yet: every game counts as on a neutral ground."}</div>

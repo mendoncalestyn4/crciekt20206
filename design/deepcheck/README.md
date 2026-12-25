@@ -61,8 +61,8 @@ on what, what it found and what was done about it.
 | 36 | Restarted under an open page | | |
 | 65 | Loading on a weaker PC | | known already: up to 6.9 GB for the program and three helpers together in the hardest runs |
 | 67 | The number check, checked | | |
-| 70 | The Inbox and the alerts | running | `news.py`: a career taken in bunch by bunch, every alert that should pop up worked out again by separate code; the Inbox the same way: 205 alerts of six careers right, finds 203 and 204 |
-| 71 | Sorting, filters and search | | |
+| 70 | The Inbox and the alerts | running | `news.py`: careers taken in bunch by bunch, every alert that should pop up worked out again by separate code, and the Inbox: 2,494 alerts of 90 careers right, finds 203, 204 and 219; to run once more on the final version |
+| 71 | Sorting, filters and search | running | the search: every player, team and competition of the owner's career looked for in seven ways (`found.mjs`), finds 217 and 218; the orders and filters of the pages with 1 and 7 (every pick a click can make) |
 | 72 | The right logo and colours beside every name | | |
 | | **3. Everything else** | | |
 | 20 | Broken scorecards | running | damaged names, cut result lines (finds 163, 164) |

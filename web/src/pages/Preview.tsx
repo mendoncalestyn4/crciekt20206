@@ -11,7 +11,7 @@ import { BatFirstSides } from "../kit/season";
 import { TeamTalk } from "../kit/previewlook";
 import { HomeAway, Hosts } from "../kit/teamlook";
 import { Grid } from "../kit/teams";
-import { ab, dayY, plural } from "../format";
+import { ab, dayY, f0, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -186,10 +186,10 @@ export function Preview() {
               <Tile span={6} title="📈 Trend" note={b.trend ? NP.trend(b) : undefined}>{b.trend ? <><div className="field" style={{ marginTop: 0 }}><span className="k3" style={{ margin: 0 }}>Last 5</span>
                 <Lamps seq={b.trend.last as Outcome[]} /></div><div className="plain">{b.trend.line}</div></> : <Missing why={m.trend} />}</Tile>
               <Tile span={6} title="How their batters get out" right="share of dismissals" note={b.how_out ? NP.howOut(b) : undefined}>
-                {b.how_out ? <><ShareRing rows={b.how_out.rows} count={(r) => r.n ?? 0} centre={String(b.how_out.outs ?? "")} sub="dismissals" /><Explain {...three(b.how_out)} /></>
+                {b.how_out ? <><ShareRing rows={b.how_out.rows} count={(r) => r.n ?? 0} centre={b.how_out.outs == null ? "" : f0(b.how_out.outs)} sub="dismissals" /><Explain {...three(b.how_out)} /></>
                   : m.how_out ? <Missing why={m.how_out} /> : <div className="plain">Not dismissed yet.</div>}</Tile>
               <Tile span={6} title="Where their runs come from" note={b.depth?.best ? NP.depth(b) : undefined}>
-                {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={String(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />{b.depth.best && <Explain {...three(b.depth)} />}</> : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
+                {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={f0(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />{b.depth.best && <Explain {...three(b.depth)} />}</> : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
             </>}
             {d.tab === "Side by side" && <Tile span={12} title={b.sbs?.title ?? "Side by side"} note={NP.sbs(b)}>
               {b.sbs ? <><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.sbs.right}</div><Grid t={b.sbs} /><div className="note">{b.sbs.note}</div></> : <Missing why={m.sbs} />}</Tile>}

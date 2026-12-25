@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { get, type SearchItem } from "../api";
 import type { Feature } from "../features";
-import { index, search } from "../kit/smart";
+import { direct, index, saidAs, search } from "../kit/smart";
 import { useFeatures, useOpens } from "../pages/Features";
 
 const KIND = { player: "Player", team: "Team", section: "Competition", match: "Match" };
@@ -21,17 +21,16 @@ export function Finder({ close, keep }: { close: () => void; keep: string }) {
   const { open } = useOpens();
   // names spelt a little differently (players, teams, competitions; matches are found by their teams' names)
   const names = useMemo(() => index((items.data?.items ?? []).filter((i) => i.kind !== "match"), (i) => i.label, (i) => i.sub), [items.data]);
+  const said = useMemo(() => saidAs(items.data?.items ?? [], (i) => i.label, (i) => i.sub), [items.data]);
   const featIndex = useFeatures().index;
   const feats = useMemo(() => (q.trim() ? search(featIndex, q, 5) : { hits: [], closest: false }), [q, featIndex]);
   const found = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const all = items.data?.items ?? [];
-    const plain = (words.length ? all.filter((i) => words.every((w) => `${i.label} ${i.sub}`.toLowerCase().includes(w))) : all).slice(0, 40);
+    const plain = direct(said, q, 40);
     // names spelt differently only when nothing else is found (a feature that matches well is the answer)
-    if (!words.length || plain.length || (feats.hits.length && !feats.closest)) return { list: plain, near: false };
+    if (!q.trim() || plain.hits.length || (feats.hits.length && !feats.closest)) return { list: plain.hits, more: plain.more, near: false };
     const near = search(names, q, 12);
-    return { list: near.hits.map((h) => h.item), near: near.hits.length > 0 };
-  }, [q, items.data, names, feats]);
+    return { list: near.hits.map((h) => h.item), more: 0, near: near.hits.length > 0 };
+  }, [q, said, names, feats]);
   // features that match go first, then players, teams, competitions and matches; a feature that's only a near
   // guess is offered only when nothing else is found
   const fs = feats.closest && found.list.length ? [] : feats.hits.map((h) => ({ f: h.item }));
@@ -65,6 +64,7 @@ export function Finder({ close, keep }: { close: () => void; keep: string }) {
           <li key={r.i.kind + r.i.value} className={k === on ? "on" : ""} onMouseEnter={() => setOn(k)} onClick={() => pick(r)}>
             <span className="kind">{KIND[r.i.kind]}</span><span className="what">{r.i.label}</span>
             <span className="where">{r.i.kind === "match" ? r.i.sub : ""}</span></li>))}</ul>
+        {found.more > 0 && q.trim() !== "" && <div className="none">and {found.more.toLocaleString("en-GB")} more: type a bit more of the name.</div>}
       </div>
     </div>
   );

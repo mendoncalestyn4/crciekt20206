@@ -84,13 +84,13 @@ function apart(a: string, b: string, most: number): number {
 }
 
 /** the words of a text, and its meaning groups (a phrase such as "start again" counts as one group) */
-function read(text: string): { words: string[]; groups: Set<number> } {
+function read(text: string): { words: string[]; raw: string[]; groups: Set<number> } {
   const low = ` ${text.toLowerCase().replace(/[^a-z0-9 -]/g, " ").replace(/\s+/g, " ")} `;
   const groups = new Set<number>();
   for (const [p, g] of PHRASES) if (low.includes(` ${p} `)) groups.add(g);
-  const words = low.trim().split(" ").filter((w) => w && !STOP.has(w)).map(stem).filter(Boolean);
+  const raw = low.trim().split(" ").filter((w) => w && !STOP.has(w)), words = raw.map(stem).filter(Boolean);
   for (const w of words) { const g = GROUP.get(w); if (g != null) groups.add(g); }
-  return { words, groups };
+  return { words, raw, groups };
 }
 
 export type Indexed<T> = { item: T; name: ReturnType<typeof read>; rest: ReturnType<typeof read> };
@@ -122,6 +122,9 @@ export function search<T>(list: Indexed<T>[], query: string, most = 12): { hits:
   const q = read(query);
   const words = q.words;
   if (!words.length && !q.groups.size) return { hits: [], closest: false };
+  // (a name isn't a word with an ending: "aleis" for Alexis, "fieding" for Fielding, too short to compare once the "s" or the "ing" is off: 25 December)
+  const whole = new Map(q.raw.map((r) => [stem(r), r] as const));
+  const near = (w: string, t: ReturnType<typeof read>) => { const r = whole.get(w) ?? w, most = r.length >= 7 ? 2 : 1; return r.length >= 5 && t.raw.some((x) => apart(r, x, most) <= most) ? 1.6 : 0; };
   // a phrase of the search ("start again") counts once for its meaning
   // each different word worked out once, however often it's typed, and at most 16 of them (16 December: a long
   // pasted text made the search slow): the score is the same as working out every word one by one
@@ -132,7 +135,7 @@ export function search<T>(list: Indexed<T>[], query: string, most = 12): { hits:
     let total = 0, named = 0, missed = 0;
     for (const [w, k] of times) {
       const g = GROUP.get(w);
-      const inName = wordScore(w, g, e.name), inRest = wordScore(w, g, e.rest);
+      const inName = wordScore(w, g, e.name) || near(w, e.name), inRest = wordScore(w, g, e.rest);
       const s = Math.max(inName * 1.4, inRest);
       if (s === 0) missed += k;
       total += s * k;
@@ -148,4 +151,29 @@ export function search<T>(list: Indexed<T>[], query: string, most = 12): { hits:
   }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   const good = scored.filter((x) => x.score >= 1.8);
   return good.length ? { hits: good.slice(0, most), closest: false } : { hits: scored.slice(0, 5), closest: scored.length > 0 };
+}
+
+/** A name as it's typed: small letters, no accents, a plain apostrophe. */
+const typed = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'").toLowerCase();
+export type Said<T> = { item: T; all: string; words: string[]; name: string };
+
+/** made once for a list: each item as it's typed (and without its apostrophes too: "dsouza") */
+export function saidAs<T>(items: T[], name: (x: T) => string, rest: (x: T) => string): Said<T>[] {
+  return items.map((item) => {
+    const n = typed(name(item)), bare = n.replace(/'/g, "");
+    return { item, name: n, all: `${n} ${bare === n ? "" : bare} ${typed(rest(item))}`, words: [...new Set([...n.split(/[^\p{L}\p{N}']+/u), ...bare.split(/[^\p{L}\p{N}]+/u)])].filter(Boolean) };
+  });
+}
+
+/** Everything that has every word of the search in it, the ones it names first: the very name, then those with each word as a word of their own, then as the start of one,
+ *  then anywhere ("ali": M Ali before A Khalid, who once came first by the alphabet and filled the list; "kent": the county before S Kentridge: 25 December). */
+export function direct<T>(list: Said<T>[], query: string, most: number): { hits: T[]; more: number } {
+  const q = typed(query).trim(), words = q.split(/\s+/).filter(Boolean);
+  const by: T[][] = [[], [], [], []];
+  for (const e of list) {
+    if (!words.every((w) => e.all.includes(w))) continue;
+    by[!words.length || e.name === q ? 0 : words.every((w) => e.words.includes(w)) ? 1 : words.every((w) => e.words.some((x) => x.startsWith(w))) ? 2 : 3]!.push(e.item);
+  }
+  const all = by.flat();
+  return { hits: all.slice(0, most), more: Math.max(0, all.length - most) };
 }

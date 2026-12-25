@@ -23,7 +23,7 @@ GAMES = (50, 75, 100, 150, 200, 250, 300)
 HUNDREDS = (5, 10, 15, 20, 25, 30, 40, 50)
 HOT = {"t20": (30, 2), "one": (50, 3), "multi": (50, 3)}             # runs three times running, wickets in three matches running
 LOW = {"t20": 10, "one": 15, "multi": 15}                            # out for under this five times running
-A_SCORE = {"t20": 50, "one": 50, "multi": 100}                       # what a bowler's best with the bat has to be before it's news
+A_SCORE = {"t20": 30, "one": 50, "multi": 50}                       # what a bowler's best with the bat has to be before it's news
 SAID = {"The Hundred": "Hundred games", "List A": "one-day games", "First-class": "first-class games"}
 
 
@@ -181,7 +181,7 @@ def grown(work: Path, note, seed: int, batches: int, count: Counter, years: floa
     w.create("Random", here)
     c, st = w.store.load("Random")
     played = set(c.matches.home) | set(c.matches.away)
-    mine = [x for x in facts["my_teams"] if x in played]
+    mine = [x for x in dict.fromkeys(facts["my_teams"]) if x in played]
     st.my_teams, st.teams_asked = mine, True
     w.store.save_settings(st)
     seen, said, won = None, {}, set()
@@ -265,8 +265,8 @@ def inbox(home, mine, note, count: Counter, seed) -> None:
             if x["kind"] == "result":
                 m = t.by_id.get(str(x["match"]))
                 g = [z for z in t.matches if team in z.teams and (sid[z.id] == sid[m.id] and sid[m.id] or not sid[m.id] and (z.event, z.season, z.section) == (m.event, m.season, m.section) and not sid[z.id])]
-                a = sum((z.winner or z.tiebreak) == team for z in g)
-                b = sum((z.winner or z.tiebreak) not in ("", None, team) for z in g)
+                won = [z.winner or (z.tiebreak if z.how == "tie" else "") for z in g]                 # (a drawn final is a draw, whoever got the cup)
+                a, b = sum(z == team for z in won), sum(z not in ("", None, team) for z in won)
                 q = re.search(r"(\d+)–(\d+)", x["title"]) or re.search(r"(\d+) won, (\d+) lost", x["title"])
                 if not q or (int(q[1]), int(q[2])) != (a, b):
                     note("a score that isn't", f"{x['title']} | counted {a}, {b} of {len(g)}", f"seed {seed} {team}")

@@ -14,7 +14,7 @@ import { honoursNote } from "../notes/myteam";
 import { Grid, PositionRace } from "../kit/teams";
 import { TossRows } from "../kit/versuslook";
 import { WhereMap } from "../kit/wheremap";
-import { NO_MATCHES, plural, rnd, fx } from "../format";
+import { f0, NO_MATCHES, plural, rnd, fx } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -157,7 +157,7 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
       {b.stands?.rows.length ? <><StandByStand s={b.stands} team={team} />{b.stands.tell && <div className="plain">{b.stands.tell}</div>}<Explain {...three(b.stands)} /></>
         : m.stands ? <Missing why={m.stands} /> : <div className="plain">No partnerships yet.</div>}</Tile>
     <Tile span={6} title="Batting depth" right="share of the runs" note={chartNote(b.depth, <>The team's runs split by where in the order they came from (the top order, the middle order and the tail, 8–11), as shares of all their runs, against the average team here (the line under the ring).</>)}>
-      {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={String(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />
+      {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={f0(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />
         <div className="note">The average team here: {b.depth.rows.map((r) => `${r.label.toLowerCase()} ${rnd(r.ref ?? 0)}%`).join(", ")}.</div>
         {b.depth.best && <Explain {...three(b.depth)} />}</>
         : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>

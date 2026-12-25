@@ -67,7 +67,7 @@ export function PlayersHome() {
         </Tile>
         {d.squads.map((s) => (
           <Tile key={s.team + s.section} span={6} title={`${s.team} · ${s.section} ${s.season}`} right={`${s.players.length} played`}
-            note={<p>Everyone who played for {s.team} in {s.section} {s.season}, their latest competition and season, most games first. Mat:
+            note={<p>Everyone who played for {s.team} in {s.section} ({s.season}), their latest competition and season, most games first. Mat:
               matches; Runs; Avg: runs per time out; Wkts: wickets; Econ: runs per over. A bowler's row says their bowling, a batter's their batting, an all-rounder's both.</p>}>
             <table className="c"><thead><tr><th>Player</th><th className="r">Mat</th><th className="r">Runs</th><th className="r">Avg</th><th className="r">Wkts</th><th className="r">Econ</th></tr></thead>
               <tbody>{s.players.slice(0, 14).map((p) => (

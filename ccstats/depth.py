@@ -128,6 +128,7 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
         section = g.section.iloc[0]
         when = str(s["end"])[:10]
         r = _result(career, team, ids)
+        ended = str(career.matches.date[career.matches.match_id == r["last"]].max())[:10] if r["last"] else when       # (its last match may have been washed out: 25 December)
         if r["opp"] and r["bilateral"]:
             ahead = (r["won"] > r["lost"]) - (r["lost"] > r["won"])
             other = f" ({r['other']})" if r["other"] else ""
@@ -138,7 +139,7 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
         else:
             title = f"{s['label']}: {r['won']} won, {r['lost']} lost" + (f", {r['other']}" if r["other"] else "")
         top = s["players"][0]
-        msgs.append(dict(date=when, kind="result", title=title, section=section, series=s["label"], player="",
+        msgs.append(dict(date=ended, kind="result", title=title, section=section, series=s["label"], player="",
                          match=r["last"],
                          body=f"{s['label']}. Best by marks: {top['player']} {MK.said(top['mark'])}/10 ({top['line']})."))
         # advice only for the latest series in each competition: it uses today's domestic numbers

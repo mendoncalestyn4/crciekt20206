@@ -34,7 +34,7 @@ GOAL_WORDS = {"even": ("An even game", "wins 5 in 10"), "three": ("Well placed",
 def _said(r: dict, k: str) -> dict:
     """A total to aim for as it's shown: beyond the highest anybody has made batting first there it's "612+" (the curve's own point, 1,292 in a league with many draws, is nothing a side could aim for)."""
     beyond = r[k] > r["highest"]
-    return dict(section=r["section"], value=r["highest"] if beyond else r[k], beyond=beyond, text=f"{r['highest']}+" if beyond else str(r[k]))
+    return dict(section=r["section"], value=r["highest"] if beyond else r[k], beyond=beyond, text=f"{r['highest']:,}+" if beyond else f"{r[k]:,}")
 
 
 def three_totals(career, ticked: list[str], ids, where: str) -> dict | None:
@@ -48,14 +48,14 @@ def three_totals(career, ticked: list[str], ids, where: str) -> dict | None:
     others = [r for r in (IL.goals(career, s, own) for s, own in _of(career, beside)) if r]
     boards = [dict(key=k, name=GOAL_WORDS[k][0], says=GOAL_WORDS[k][1], rows=[dict(_said(r, k), kind=kind_in(career, r["section"])) for r in rows], others=[_said(r, k) for r in others]) for k, _ in IL.GOALS]
     n = sum(r["games"] for r in rows)
-    text = lambda r, k: f"more than {r['highest']}" if r[k] > r["highest"] else str(r[k])      # noqa: E731
+    text = lambda r, k: f"more than {r['highest']:,}" if r[k] > r["highest"] else f"{r[k]:,}"      # noqa: E731
     if len(rows) == 1:
         r = rows[0]
         out = [k for k, _ in IL.GOALS if r[k] > r["highest"]]
-        more = f"takes more than the highest total here, {r['highest']}"
-        tell = (f"Even an even game {more}." if "even" in out else f"{r['even']} is even; three in four {more}." if "three" in out else
-                f"{r['even']} is even and {r['three']} wins three in four; nine in ten {more}." if "nine" in out else
-                f"{r['even']} is even; {r['three']} wins three in four and {r['nine']} nine in ten: about {counted(round((r['nine'] - r['even']) / 2), 'run')} a step.")
+        more = f"takes more than the highest total here, {r['highest']:,}"
+        tell = (f"Even an even game {more}." if "even" in out else f"{r['even']:,} is even; three in four {more}." if "three" in out else
+                f"{r['even']:,} is even and {r['three']:,} wins three in four; nine in ten {more}." if "nine" in out else
+                f"{r['even']:,} is even; {r['three']:,} wins three in four and {r['nine']:,} nine in ten: about {counted(round((r['nine'] - r['even']) / 2), 'run')} a step.")
         best = f"{text(r, 'three')}, against {text(r, 'even')} for an even game"
     else:
         tell = "To win three times in four: " + SG.listed([f"{text(r, 'three')} in {r['section']}" for r in rows]) + "."
