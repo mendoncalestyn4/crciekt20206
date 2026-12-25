@@ -40,7 +40,8 @@ def label(r) -> str:
 CHECKS = ("the batting runs and extras add up to the total", "the extras to their parts", "the bowlers' runs, overs and "
           "wickets to the innings", "every dismissal to the wickets", "the fall of wickets (in order, never above the "
           "total)", "the result and margin to the scores", "no impossible figure (more than 6 a ball, a bowler past "
-          "the limit, more than 10 wickets)")
+          "the limit, more than 10 wickets)", "who played (eleven names a side, the same eleven in both innings, every bowler "
+          "one of them)")
 
 
 def checked(career, match_id: str) -> dict:

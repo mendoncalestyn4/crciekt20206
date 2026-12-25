@@ -99,7 +99,7 @@ def _json(data, status: int = 200) -> JSONResponse:
     # a page sent in parts (progress.py) is noted once, when it's whole: the browser asks again every half second
     # meanwhile, and the same part would otherwise be counted once per ask
     if req is not None and status == 200 and not (isinstance(data, dict) and data.get("working")):
-        where, problems, site, _ = req
+        where, problems, site, *_ = req
         try:
             problems.note_failed_parts(data, where, site.current() or "")
         except Exception:  # noqa: BLE001 - noting a problem must never become one
@@ -108,7 +108,7 @@ def _json(data, status: int = 200) -> JSONResponse:
         return JSONResponse({"ticked": data["ticked"]} if isinstance(data, dict) and isinstance(data.get("ticked"), list) else {}, status_code=status)
     if req is not None and status == 200 and isinstance(data, dict):
         try:   # team logos beside player names in every table (16 December): server/whoteams.py
-            data = whoteams.annotate(data, req[2].career(), req[0])
+            data = whoteams.annotate(data, req[4].get("career") or req[2].career(), req[0])       # (the career it was worked out on: another may have been opened since)
         except Exception:  # noqa: BLE001 - a logo never stops a page
             pass
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})
@@ -141,7 +141,7 @@ class Watch:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         qs = scope.get("query_string", b"").decode("latin-1")
-        token = REQUEST.set((scope.get("path", "") + (f"?{qs}" if qs else ""), self.problems, self.site, bool(scope.get("warm"))))
+        token = REQUEST.set((scope.get("path", "") + (f"?{qs}" if qs else ""), self.problems, self.site, bool(scope.get("warm")), {}))
         mine = scope.get("path", "").startswith("/api/") and not scope.get("warm") and scope["path"] not in QUIET
         if mine:
             ASKING[0] += 1
@@ -329,6 +329,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     c, began = site.career(), time.monotonic()
                     if c is None:
                         return None
+                    if (req := REQUEST.get()) is not None:
+                        req[4]["career"] = c
                     if again == 2 or KEEP.GOING.get() is not None:        # (never more than twice; and a page got ready ahead goes by what the round says)
                         return fn(c)
 

@@ -15,7 +15,7 @@ from ccstats import points as PT
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import wrapped as WR
-from ccstats.stats import counted, games_of, kind_of, num, on_top, ordinal, poss, signed_num
+from ccstats.stats import counted, games_of, kind_of, num, on_top, ordinal, plain, poss, signed_num
 from ccstats.competitions import section_rank
 
 from . import matchpage
@@ -141,14 +141,14 @@ def _year(career, season) -> dict:
         jobs_in = lambda f: WF.jobs(career, intl.get(f, f))   # noqa: E731
         if len(yr["cricketer"]):
             res["cricketer"] = table(["", "Player", "Team", "Impact", "Runs", "Wkts", "Mat", "Formats"],
-                                     [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(job.get(r.player), r.runs, r.wickets, "year"), int(r.matches), r.formats]
+                                     [[i + 1, r.player, r.team, f"{plain(r.impact, 0)}", *WF.two(job.get(r.player), r.runs, r.wickets, "year"), int(r.matches), r.formats]
                                       for i, r in enumerate(yr["cricketer"].itertuples())], num={0, 3, 4, 5, 6})
         for f, d in yr["formats"].items():
             p0, tb, tw = d["player"], d["top_bat"], d["top_bowl"]
             res["formats"].append(dict(
                 format=f, matches=int(d["matches"]),
                 player=table(["", "Player", "Team", "Impact", "Runs", "Wkts"],
-                             [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets, "year")]
+                             [[i + 1, r.player, r.team, f"{plain(r.impact, 0)}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets, "year")]
                               for i, r in enumerate(p0.itertuples())], num={0, 3, 4, 5}) if len(p0) else None,
                 most=" · ".join(([f"Most runs: {on_top(tb.player)} {int(tb.runs.iloc[0])}"] if len(tb) else [])
                                 + ([f"Most wickets: {on_top(tw.player)} {int(tw.wickets.iloc[0])}"] if len(tw) else [])),
@@ -232,7 +232,7 @@ def _mvp(career, section, season, how) -> dict:
                                fmt(r.points, 0), fmt(r.per_match, 1)] for i, r in enumerate(top.itertuples(), start=1)],
                              num={0, 3, 4, 5, 6, 7})
         res["bars"] = [dict(player=r.player, team=r.team, value=round(float(r.points)),
-                            note=f"{counted(r.matches, 'match')} · batting {r.batting:.0f}, bowling {r.bowling:.0f}")
+                            note=f"{counted(r.matches, 'match')} · batting {plain(r.batting, 0)}, bowling {plain(r.bowling, 0)}")
                        for r in mvp.head(10).itertuples()]
         a, b = mvp.iloc[0], mvp.iloc[1] if len(mvp) > 1 else None
         best_pm = mvp[mvp.matches >= max(3, int(mvp.matches.max() * 0.5))].sort_values("per_match", ascending=False, kind="stable")
@@ -423,7 +423,7 @@ def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
         x = w.get("player")
         if x:
             add("player", "Player of the career" if view == "career" else "Player of the season", x["player"],
-                f"{x['points']:.0f}", "impact points",
+                f"{plain(x['points'], 0)}", "impact points",
                 [f"{counted(x['matches'], 'match')} · batting {num(round(x['batting']))}, bowling {num(round(x['bowling']))}"])
         if view == "career":   # the career's own slides: titles, the best season, the best series
             x = w.get("titles")

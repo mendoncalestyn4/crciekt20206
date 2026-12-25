@@ -1930,10 +1930,10 @@ def _impact(mi: pd.DataFrame, player: str, kind: str, job: str = "both") -> dict
     return dict(
         rows=[dict(label=f"v {r.opponent} · {r.date:%d %b %Y}", value=round(float(r.impact)), won=bool(r.won), id=r.match_id,
                    note=did(r)) for r in mine.itertuples()],
-        shows=f"Average {own:.0f} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
-              f"Best: {best.impact:.0f} v {best.opponent} ({did(best)}).",
+        shows=f"Average {plain(own, 0)} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
+              f"Best: {plain(best.impact, 0)} v {best.opponent} ({did(best)}).",
         is_="Their match impact in every match here, oldest first (green: a win).", best_label="Best match",
-        best=f"{best.impact:.0f} v {best.opponent}, {best.date:%d %b %Y} ({did(best)})",
+        best=f"{plain(best.impact, 0)} v {best.opponent}, {best.date:%d %b %Y} ({did(best)})",
         best_id=str(best.match_id),
         for_=f"Puts batting and bowling on one scale: {PTS.rule(kind)}.")
 

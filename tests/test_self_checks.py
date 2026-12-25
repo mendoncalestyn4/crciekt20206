@@ -252,3 +252,22 @@ def test_the_check_after_new_matches_says_where_a_page_differs():
     c = same_text({"bat": {"form": {"best": "176 off 224", "rows": [1, 2, 3]}}, "name": "X"})
     assert first_difference(a, c) == "/bat/form/rows (length): 2 (quick) v 3 (full redo)"
     assert first_difference(a, same_text({"name": "X"})).startswith('/bat: {"form"')
+
+
+def test_who_played_is_checked(cards):
+    """25 December (deep check 20): a card that had lost one name in an innings was counted without a word: the player
+    simply hadn't played. Eleven names in every innings, the same eleven when a side bats again, and nobody bowls who
+    isn't one of them."""
+    whole = _find(cards, lambda m: len(m.innings) == 4 and all(len(i.batting) == 11 for i in m.innings))
+    assert validate_match(whole) == []
+    m = copy.deepcopy(whole)
+    lost = next(i for i in m.innings if not all(b.did_bat for b in i.batting))
+    lost.batting.remove(next(b for b in lost.batting if not b.did_bat))
+    assert any("10 players are named, not 11" in p for p in validate_match(m))
+    m = copy.deepcopy(whole)
+    again = next(i for i in m.innings if i.team_innings == 2)
+    again.batting[0].player = "Z Nobody"
+    assert any("not the same eleven" in p and "Z Nobody" in p for p in validate_match(m))
+    m = copy.deepcopy(whole)
+    m.innings[0].bowling[0].player = "Z Nobody"
+    assert any("Z Nobody bowled but isn't in" in p for p in validate_match(m))

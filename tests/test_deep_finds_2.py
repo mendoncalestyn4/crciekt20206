@@ -361,3 +361,40 @@ def test_the_toughest_run_says_its_month_once():
     from server import fixturespage as FP
     src = inspect.getsource(FP)
     assert "{rr.when.iloc[0]} to {rr.when.iloc[-1]}" not in src
+
+
+def test_an_answer_keeps_the_career_it_was_worked_out_on(tmp_path, monkeypatch):
+    """25 December (deep check 24): while you switched careers, an answer still on its way got the other career's teams
+    beside its players' names: they were looked up on whichever career was open by the time it was sent."""
+    from pathlib import Path
+
+    import server.app as A
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "tools" / "deepcheck"))
+    import makecareer as MC
+    from ccstats.local import CareerStore, Watcher
+    from serverkit import Live
+    store = CareerStore(tmp_path / "home")
+    for k, name in enumerate(("One", "Two")):
+        MC.make(910 + k, tmp_path / name, years=1, scale=0.2)
+        Watcher(store).create(name, tmp_path / name)
+    live = Live(A.create_app(store))
+    try:
+        live.post("/api/careers/current", dict(name="One"))
+        seen, real, sent = [], A.whoteams.annotate, A._json
+
+        def looked_up(data, career, where):
+            seen.append((where, career.name))
+            return real(data, career, where)
+
+        def sent_late(data, status=200):          # (the other career is opened between the answer and its sending)
+            req = A.REQUEST.get()
+            if req and req[0].startswith("/api/players") and req[2].current() == "One":
+                req[2].select("Two")
+            return sent(data, status)
+        monkeypatch.setattr(A.whoteams, "annotate", looked_up)
+        monkeypatch.setattr(A, "_json", sent_late)
+        live.json("/api/players")
+        assert live.json("/api/careers")["current"] == "Two"
+        assert [c for w, c in seen if w.startswith("/api/players")] == ["One"]
+    finally:
+        live.stop()

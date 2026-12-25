@@ -31,7 +31,7 @@ from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, signed, table, yours
 from ccstats.stats import beside_usual, on_usual
-from ccstats.stats import num
+from ccstats.stats import num, plain
 
 PRESSURE = "Under pressure"
 TABS = ["Form guide", "Milestones and records", "Win when they fire", "Heroes in defeat", PRESSURE, "Quirks",
@@ -329,7 +329,7 @@ def _series(career, ids, ticked) -> dict:
     first = m[m.series_id != ""].groupby("series_id").agg(start=("date", "min"), home=("home", "first"), away=("away", "first"))
     ps = ps.join(first, on="series_id").sort_values("start", ascending=False, kind="stable")
     t = table(["Started", *(["Competition"] if several else []), "Series", "Player", "For", "Runs", "Wkts", "Impact"],
-              [[f"{r.start:%b %Y}", *([r.section] if several else []), f"{r.home} v {r.away}", r.player, r.team, *WF.two(job.get(r.player), r.runs, r.wickets), f"{r.points:.0f}"]
+              [[f"{r.start:%b %Y}", *([r.section] if several else []), f"{r.home} v {r.away}", r.player, r.team, *WF.two(job.get(r.player), r.runs, r.wickets), f"{plain(r.points, 0)}"]
                for r in ps.itertuples()], num=[k + int(several) for k in (4, 5, 6)])
     t["note"] = f"Impact: {PT.rule('several')}."
     return dict(series=t)
@@ -390,7 +390,7 @@ def _impact(career, ids, ticked, season, hi) -> dict:
     top = mi.sort_values(["share", "impact"] if several else ["impact"], ascending=[True, False] if several else False, kind="stable").head(15)
     job = WF.jobs(career, ticked)
     out: dict = dict(top=table(["Match", *(["Competition"] if several else []), "Player", "Team", "Impact", *(["How rare"] if several else []), "Did"],
-                               [[f"v {r.opponent}, {r.date:%d %b %Y}", *([r.section] if several else []), r.player, r.team, f"{r.impact:.0f}", *([TG.one_in(r.share)] if several else []),
+                               [[f"v {r.opponent}, {r.date:%d %b %Y}", *([r.section] if several else []), r.player, r.team, f"{plain(r.impact, 0)}", *([TG.one_in(r.share)] if several else []),
                                  WF.did(job.get(r.player), r.runs, r.wickets, r.of, wkts="wkt")] for r in top.itertuples()], num=[3 + int(several)], hi=hi(top.team),
                                links=list(top.match_id)))
     if several:

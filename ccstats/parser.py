@@ -391,7 +391,11 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
     Also the impossible values (your pick of 14 November): a figure below 0, more than 6 runs a ball off the bat,
     more than 10 wickets in an innings, more maidens or dot balls than the balls bowled, and, given the format's balls
     an innings (`quota`), a bowler past the limit of a fifth of them (4 overs in a T20, 10 in a one-day game, 20 balls in
-    The Hundred)."""
+    The Hundred).
+
+    And who played: eleven names in every innings (those who didn't bat are named too), the same eleven when the side
+    bats again, and every bowler one of the other side's eleven. A line lost while the card was copied or saved used to
+    leave a player without the match, without a word."""
     from .stats import poss      # (here, not at the top: the statistics read the competitions, which read this)
     problems = []
     for inn in match.innings:
@@ -428,6 +432,7 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
         if inn.fow and inn.fow[-1][1] > inn.total:
             problems.append(f"{where}: a wicket fell at a score above the innings total")
     problems += _result_problems(match)
+    problems += _who_played(match)
     # shortened names (your pick of 14 November): the bowler a dismissal names ("b Khan") must be a bowler on that
     # innings' card. Two bowlers who share the name ("b Jansen", both Jansens taking wickets) can't be told apart from
     # the card: that's named on the match (see bowler_unclear), not a problem with its numbers
@@ -474,6 +479,27 @@ def _impossible(inn: "Innings", where: str, quota: int | None) -> list[str]:
             out.append(f"{where}: {w.player} has more dot balls than balls bowled")
         if limit and w.balls > limit:
             out.append(f"{where}: {w.player} bowled {w.balls} balls, past the limit of {limit}")
+    return out
+
+
+def _who_played(match: "Match") -> list[str]:
+    """The elevens (see validate_match). A side that never batted has no eleven on the card, so its bowlers can't be
+    checked this way."""
+    out, elevens = [], {}
+    for inn in match.innings:
+        where, names = f"{inn.team} innings {inn.team_innings}", [b.player for b in inn.batting]
+        if len(names) != 11:
+            out.append(f"{where}: {len(names)} players are named, not 11")
+        first = elevens.setdefault(inn.team, names)
+        changed = sorted(set(names) ^ set(first))
+        if changed and len(names) == len(first):
+            out.append(f"{where}: not the same eleven as in the first innings ({' and '.join(changed[:2])})")
+    for inn in match.innings:
+        them = elevens.get(inn.bowling_team)
+        for w in inn.bowling if them and len(them) == 11 else ():
+            if w.player not in them:
+                out.append(f"{inn.team} innings {inn.team_innings}: {w.player} bowled but isn't in {inn.bowling_team}'s "
+                           "eleven")
     return out
 
 

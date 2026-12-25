@@ -22,7 +22,7 @@ ONE = r"(?:run|wicket|match|game|ball|over|season|hundred|fifty|six|win|defeat|d
 MANY = r"(?:runs|wickets|matches|games|balls|overs|seasons|hundreds|fifties|sixes|fours|wins|defeats|ducks|stands|players|sides|teams|batters|bowlers|months|days|years|points|places|times|formats|competitions)"
 RULES = {
     "no comma": re.compile(r"(?<![\d.,#/:\-–−A-Za-z])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\d]*[/\-–:]\d)(?![\d.]*[A-Za-z_])"),
-    "1 with many": re.compile(rf"(?<![\d.,–\-/·] )(?<![\d.,–\-/])1 {MANY}\b(?! (?:in|to) )"),
+    "1 with many": re.compile(rf"(?<![\d.,–\-/·&] )(?<![\d.,–\-/])1 {MANY}\b(?! (?:in|to) )"),
     "many with one": re.compile(rf"(?<![\d.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s)"),
     "a or an": re.compile(r"\b[aA] (?:8\d*|11|18)\b(?!-)|\b[aA]n (?:[1-79]|1[0-79]|[2-79]\d)\b|\ba (?:average|even|innings|over|hour|ODI|easy|opener|all-rounder|early|old|all)\b|\ban (?:run|wicket|match|Test|T20|batter|bowler|half)\b"),
     "a word twice": re.compile(r"\b([a-z]{2,}) \1\b"),

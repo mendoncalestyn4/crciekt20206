@@ -120,5 +120,8 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 114 | 2 | What home is worth: two sides level in another order from one computer to the next | right: by name |
 | 115 | 21 | An address with a country the site doesn't know (?nation=...): every page blank for ever | right: your own colours; test |
 | 116 | 52 | "1 matches", "1 runs", "1 wins" in ten more notes and charts put together on the page | right: `plural` |
+| 117 | 24 | While you switch careers, an answer still on its way got the other career's teams beside its players' names | right: an answer is dressed with the career it was worked out on; test |
+| 118 | 52 | "batting -4", "Average -3 a match": a hyphen for a minus in the review and the match's impact | right |
+| 119 | 20 | A card that had lost one name in an innings was counted without a word (the player simply hadn't played) | right: every card is checked for eleven names a side, the same eleven in both innings, and bowlers who are among them; test. Your career: none |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).
