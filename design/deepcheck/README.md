@@ -37,7 +37,7 @@ on what, what it found and what was done about it.
 | | **2. The rest of the numbers, then the stress** | | |
 | 2 | Matches worked by hand | running | 150 drawn scorecards read back: 38,194 figures, a batter who retired hurt was "not out" (find 168) |
 | 4 | Sums and rules | running |  |
-| 5 | Saved answers never out of date | running | `stale.py`: a career grown a few cards at a time, every kept answer beside the same one worked out from nothing on the same cards: find 215 |
+| 5 | Saved answers never out of date | **done** | 62 careers grown a few cards at a time, every kept answer beside the same one worked out from nothing: find 215, then 0 different (`5.md`); to run once more on the final version |
 | 6 | The order never matters | **done** | to run once more on the final version |
 | 7 | Formats ticked together | running | with 1: `charts_several.py`, `charts_analytics.py`, `charts_whole.py` |
 | 8 | Rare situations on purpose | **done** | careers with a third of the innings gone wild (all out for 0, 1,383 in an innings, ten wickets to one bowler): 216 million figures of 226 of them counted again, 0 different; finds 192 to 199 and 202 to 208 (`8.md`); to run once more on the final version |
@@ -51,8 +51,8 @@ on what, what it found and what was done about it.
 | 18 | The rules of each competition | **done** | World Cups by their own stages, the plate group, no phantom games (`18.md`); to run once more on the final version |
 | 19 | Awards and team of the year | **done** | every best eleven and award picked again by separate code: several formats together mixed raw averages (`19.md`, find 177); to run once more on the final version |
 | 28 | The long run | | |
-| 29 | Pulling the plug | running | `plug.py`: every change the site can make, stopped at every one of its steps, the program closed or the computer switched off: 792 stops, finds 225 to 230, now nothing half done |
-| 30 | Trouble with the disk | running | a full disk, a file held by another program (`plug.py --trouble`), files no disk can read back: find 228 |
+| 29 | Pulling the plug | **done** | `plug.py`: every change the site can make, stopped at every one of its steps, the program closed or the computer switched off: 792 stops, finds 225 to 229, now nothing is ever left half done (`29.md`) |
+| 30 | Trouble with the disk | **done** | a full disk, a file held by another program: 828 stops, find 230, nothing lost (`29.md`) |
 | 31 | Huge careers | | |
 | 32 | Floods | running |  |
 | 33 | A weak computer | | |
@@ -60,7 +60,7 @@ on what, what it found and what was done about it.
 | 35 | Room on the disk over years | | begun: what's kept no longer grows for ever (24 December) |
 | 36 | Restarted under an open page | running | `reopen.py`: find 232 |
 | 65 | Loading on a weaker PC | | known already: up to 6.9 GB for the program and three helpers together in the hardest runs |
-| 67 | The number check, checked | | |
+| 67 | The number check, checked | **done** | 0 false alarms on 40 careers; about 31,000 wrong numbers put in one at a time, finds 236, 237 and 249, now each is found (`67.md`); to run once more on the final version |
 | 70 | The Inbox and the alerts | running | `news.py`: careers taken in bunch by bunch, every alert that should pop up worked out again by separate code, and the Inbox: 2,494 alerts of 90 careers right, finds 203, 204 and 219; to run once more on the final version |
 | 71 | Sorting, filters and search | running | the search: every player, team and competition of the owner's career looked for in seven ways (`found.mjs`), finds 217 and 218; the orders and filters of the pages with 1 and 7 (every pick a click can make) |
 | 72 | The right logo and colours beside every name | running | with every page looked at (`eye.py`): the logo beside every name is a side they've played for |
