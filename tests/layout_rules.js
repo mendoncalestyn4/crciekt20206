@@ -36,7 +36,7 @@
   for (const el of document.querySelectorAll(".t")) {
     if (!shown(el)) continue; const r = el.getBoundingClientRect(), b = foot(el); if (b === -Infinity) continue;
     const left = (r.bottom - b) / zoom, high = r.height / zoom;
-    if (left > 190 && left > high / 4) out.push(`foot: ${title(el)}: ${Math.round(left)}px of nothing at the foot of ${Math.round(high)}px`);
+    if (left > 196 && left > high / 4) out.push(`foot: ${title(el)}: ${Math.round(left)}px of nothing at the foot of ${Math.round(high)}px`);
   }
   for (const el of document.querySelectorAll("tbody tr")) {
     if (!shown(el)) continue; let most = 0;

@@ -153,3 +153,23 @@ def test_failed_parts_are_found_anywhere_in_an_answer():
             "rows": [{"none": "Couldn't be worked out (ValueError: y)"}, {"ok": 1}]}
     assert PR.failed_parts(data) == [("a", "Couldn't be worked out (KeyError: 'x')"),
                                      ("rows[0].none", "Couldn't be worked out (ValueError: y)")]
+
+
+def test_an_error_caught_on_the_way_is_still_said(tmp_path, monkeypatch):
+    """25 December (deep check 60): an error in the alerts, a goal's chance or the next match's battle was caught and thrown away: all it showed as was
+    news that never came. Each is now noted in Settings → Problems, and a check run with STATS_PACK_LOUD=1 stops at it."""
+    from ccstats import goals, hidden, odds
+    from tests.test_deep_finds import Book
+    said = []
+    monkeypatch.delenv("STATS_PACK_LOUD", raising=False)
+    monkeypatch.setattr(hidden, "tell", lambda where, what, detail: said.append((where, what, "season_odds" in detail)))
+    b = Book()
+    b.match("m1", "2026-01-01", "A", "B", section="Tests", fmt="Test", winner="A")
+    c = b.career()
+    monkeypatch.setattr(odds, "season_odds", lambda *a, **k: 1 / 0)
+    assert goals._odds(c, dict(team="A"), None, c.matches) is None
+    assert len(said) == 1 and said[0][0].startswith("a goal's chance (A") and "ZeroDivisionError" in said[0][1]
+    monkeypatch.setenv("STATS_PACK_LOUD", "1")
+    import pytest
+    with pytest.raises(ZeroDivisionError):
+        goals._odds(c, dict(team="A"), None, c.matches)

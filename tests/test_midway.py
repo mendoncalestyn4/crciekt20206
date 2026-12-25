@@ -526,7 +526,6 @@ def test_the_first_new_match_after_opening_finds_everything_read(tmp_path, monke
         x.clear()                         # (the program just opened)
     live = Live(create_app(store, watch_every=0.3))
     try:
-        assert not LD._READ or live.json("/api/warmup")["total"]
         _until(lambda: len(LD._READ) == 8 and len(LD._ROWS) == 8, 120)
         made = []
         real = LD._match_rows

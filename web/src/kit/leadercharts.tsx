@@ -43,6 +43,9 @@ const curve = (pts: [number, number][]) => pts.reduce((d, [x, y], i) => { if (!i
 
 /** Chart 15: every team's place by rating, season by season, as a race: yours in bold gold with its place on it, three
  *  rivals in colours, the others grey; point at any team to follow it. */
+/** A name beside a line's end, smaller when its place is narrower, on two lines when that isn't enough. */
+const fitName = (name: string, has: number) => { const k = has / (wide(name.toUpperCase(), 24, 400, "Bebas Neue") * 1.04); return k >= 1 ? undefined : k > 0.72 ? { fontSize: 24 * k } : { fontSize: 18, whiteSpace: "normal" as const, lineHeight: 1 }; };
+
 export function RankRaceChart({ race }: { race: RankRaceT }) {
   const t = useTheme();
   const [box, w] = useWidth();
@@ -84,7 +87,7 @@ export function RankRaceChart({ race }: { race: RankRaceT }) {
       {w > 0 && race.teams.map((q) => { const r = q.ranks[n - 1] ?? rows; return (
         <span key={q.team} className={`rr-t${q.mine ? " mine" : ""}${q.team === over ? " lit" : ""}`} style={{ top: (q.ranks[n - 1] == null ? y(rows) : at(q, n - 1)) - 23, left: left + plot + 22, width: right - 24 }} tabIndex={0} title={`${q.team}: ${ord(r)} now, rated ${q.ratings[n - 1]}`}
           onMouseEnter={() => setOver(q.team)} onMouseLeave={() => setOver("")} onFocus={() => setOver(q.team)} onBlur={() => setOver("")}>
-          <Logo team={q.team} size={34} on={q.mine && !t.dark ? "dark" : undefined} fallback /><b>{q.team}</b><small>{r > rows ? `${ord(r)} · ` : ""}{q.ratings[n - 1]}</small></span>); })}
+          <Logo team={q.team} size={34} on={q.mine && !t.dark ? "dark" : undefined} fallback /><b style={fitName(q.team, right - 24 - 28 - 52 - (r > rows ? 90 : 46))}>{q.team}</b><small>{r > rows ? `${ord(r)} · ` : ""}{q.ratings[n - 1]}</small></span>); })}
     </div>
   );
 }

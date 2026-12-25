@@ -76,7 +76,7 @@ export function HomeAway({ v }: { v: Venues }) {
   const ink = useInks(), rows = v.rows, most = Math.max(1, ...rows.flatMap((r) => [r.home.played, r.away.played])), blocks = rows.some((r) => r.home.matches.length || r.away.matches.length);
   const Side = ({ c, end }: { c: Cell; end?: boolean }) => (<div className={`ha-r ${tone(c)}${end ? " end" : ""}`}>{c.played ? <><b className="nm">{wdl(c.won, c.drawn, c.lost)}</b><small>{pctOf(c) == null ? "no result" : `won ${rnd(pctOf(c)!)}%`}</small></> : <small>none</small>}</div>);
   const Row = ({ c, home }: { c: Cell; home?: boolean }) => (blocks
-    ? <div className={`ha-m${home ? " home" : ""}`}>{c.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`ha-b ${m.outcome}`} title={`v ${m.opp}, ${dayY(m.date)}: ${m.result} (open the match)`}><Disc team={m.opp} px={39} /></MatchLink>)}</div>
+    ? <div className={`ha-m${home ? " home" : ""}`} data-each="">{c.matches.map((m) => <MatchLink key={m.id} id={m.id} className={`ha-b ${m.outcome}`} title={`v ${m.opp}, ${dayY(m.date)}: ${m.result} (open the match)`}><Disc team={m.opp} px={39} /></MatchLink>)}</div>
     : <div className={`ha-m long${home ? " home" : ""}`}><span style={{ width: `${(c.played / most) * 100}%` }}>{([["W", c.won, "won"], ["D", c.drawn + c.other, c.other ? "drawn, tied or no result" : "drawn"], ["L", c.lost, "lost"]] as const).map(([k, n, w]) => (n ? <i key={k} className={k} style={{ flexGrow: n }} title={`${n} ${w}`}>{n >= most * 0.07 ? n : ""}</i> : null))}</span></div>);
   const h = pctOf(v.home), a = pctOf(v.away), away = rows.filter((r) => r.neutral.played);
   return (

@@ -15,6 +15,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
+from . import hidden
 from .bygroup import of_player
 from . import names as NM
 from .competitions import KNOWN
@@ -1116,7 +1117,8 @@ def key_battle(career, team: str, opp: str, fmt: str) -> list[str]:
         mu = PV.matchups(career, ids, team, opp, everywhere=False)
         if all(mu[k].empty for k in mu):
             mu, pool = PV.matchups(career, ids, team, opp, everywhere=True), m.match_id
-    except Exception:  # noqa: BLE001 - no meetings yet
+    except Exception as e:  # noqa: BLE001 - no meetings yet
+        hidden.note(e, f"the next match: who has got whom out ({team} v {opp}, {fmt})")
         return []
     out = []
     for label, side in (("their_bowlers", opp), ("our_bowlers", team)):

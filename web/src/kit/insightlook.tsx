@@ -164,6 +164,7 @@ const over = (a: Spot, b: Spot) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b
 /** The style map with its four families named, counted and in their own colours; the best is always at the top right. A few players are named. */
 export function Families({ q }: { q: FamiliesT }) {
   const [box, W0] = useWidth(), ink = useInks(), ready = useFonts(), W = Math.max(560, W0 || 1200), H = Math.round(Math.max(420, Math.min(560, W * 0.42))), L = 62, B = 46, gap = 5;
+  const under_ = (b: FamiliesT["boxes"][number]) => `${plural(b.count, q.noun.slice(0, -1))}: ${b.says}`;          // (the words under a corner's name, as drawn: their whole width keeps the players' names off them)
   const v = useMemo(() => {
     const cutOff = (list: number[], ref: number) => { const s = [...list].sort((a, b) => a - b), at = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]!; const lo = Math.min(at(0.015), ref), hi = Math.max(at(0.985), ref), pad = (hi - lo || 1) * 0.05; return [lo - pad, hi + pad] as const; };
     const [x0, x1] = cutOff(q.points.map((p) => p.x), q.x_ref), [y0, y1] = cutOff(q.points.map((p) => p.y), q.y_ref), k = (a: number, lo: number, hi: number) => Math.max(0, Math.min(1, (a - lo) / (hi - lo)));
@@ -171,7 +172,8 @@ export function Families({ q }: { q: FamiliesT }) {
     const places = [[1, 0], [0, 0], [1, 1], [0, 1]] as const, at = (fam: number) => (q.x_low ? [places[3], places[2], places[1], places[0]] : places)[fam]!;          // (right?, bottom?) of each family
     const boxes = q.boxes.map((b, i) => { const [r, d] = at(i); return { ...b, r, d, x: r ? cx + gap : L, y: d ? cy + gap : 0, w: r ? W - cx - gap : cx - L - gap, h: d ? H - B - cy - gap : cy - gap }; });
     // the titles' own places, then each name where nothing else is: right, left, above, below its dot, a little further each time
-    const busy: Spot[] = boxes.map((b) => { const w = Math.max(wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12, wide(b.says, 15, 500)) + 18; return { x: b.r ? b.x + b.w - w - 12 : b.x + 8, y: b.d ? b.y + b.h - 62 : b.y + 6, w: w + 8, h: 56 }; });
+    const busy: Spot[] = boxes.map((b) => { const w = Math.max(wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12, wide(under_(b), Math.max(floor(), 14.5), 600)) + 18, has = Math.max(120, b.w - 20), h = w > has ? 78 : 56; const kept = Math.min(w, has + 18);
+      return { x: b.r ? b.x + b.w - kept - 12 : b.x + 8, y: b.d ? b.y + b.h - h - 6 : b.y + 6, w: kept + 8, h }; });
     const named = q.points.filter((p) => p.named).map((p) => ({ ...p, px: X(p.x), py: Y(p.y) })).sort((a, b) => a.py - b.py);
     named.forEach((p) => busy.push({ x: p.px - 9, y: p.py - 9, w: 18, h: 18 }));
     const names = named.map((p) => { const w = wide(p.player.toUpperCase(), 23, 400, "Bebas Neue") * 1.12 + 6, h = 22;
@@ -190,7 +192,7 @@ export function Families({ q }: { q: FamiliesT }) {
       {v.names.map((p) => <circle key={p.player} className={`fam-d top_ c-${q.boxes[p.fam]!.tone}${p.mine ? " own_" : ""}`} cx={p.px} cy={p.py} r={8}><title>{said(p)}</title></circle>)}
       {v.xs.filter((t) => v.X(t) < W - 14).map((t) => <text key={`x${t}`} x={v.X(t)} y={H - B + 19} textAnchor="middle">{t}</text>)}{v.ys.filter((t) => v.Y(t) > 13 && v.Y(t) < H - B - 3).map((t) => <text key={`y${t}`} x={L - 9} y={v.Y(t) + 5} textAnchor="end">{t}</text>)}
       <text className="fam-a" x={W - 2} y={H - 5} textAnchor="end">{q.x_low ? `${q.x_label}: cheaper →` : `${q.x_label} →`}</text><text className="fam-a" transform={`rotate(-90) translate(${-(H - B)}, ${Math.ceil(Math.max(14, floor()) * 0.95)})`}>{q.y_low ? `${q.y_label}: fewer →` : `${q.y_label} →`}</text></svg>
-      {v.boxes.map((b) => <span key={b.name} className={`fam-t c-${b.tone}${b.r ? " r_" : ""}`} style={{ [b.r ? "right" : "left"]: b.r ? 14 : L + 14, [b.d ? "bottom" : "top"]: b.d ? B + 10 : 10 } as CSSProperties}><b className="pn">{b.name}</b><small>{plural(b.count, q.noun.slice(0, -1))}: {b.says}</small></span>)}
+      {v.boxes.map((b) => <span key={b.name} className={`fam-t c-${b.tone}${b.r ? " r_" : ""}`} style={{ [b.r ? "right" : "left"]: b.r ? 14 : L + 14, [b.d ? "bottom" : "top"]: b.d ? B + 10 : 10, maxWidth: Math.max(120, b.w - 20) } as CSSProperties}><b className="pn">{b.name}</b><small>{under_(b)}</small></span>)}
       {v.names.map((p) => <span key={p.player} className={`fam-n${p.mine ? " own_" : ""}`} style={{ left: p.spot.x, top: p.spot.y }}><PName p={p.player} px={15.8} /></span>)}</div></div>
   );
 }

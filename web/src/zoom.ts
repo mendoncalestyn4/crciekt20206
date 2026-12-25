@@ -21,6 +21,15 @@ export function viewport(): { width: number; height: number } {
   return { width: innerWidth / z, height: innerHeight / z };
 }
 
+/** A list that opens under its button stays inside the window: moved left when it would reach past the right edge (the whole page then got wider, with a
+ *  scroll bar along the bottom, for as long as it was open). Its place is `left: 0` of what it hangs from. */
+export function keepIn(m: HTMLElement | null): void {
+  if (!m) return;
+  m.style.left = "0px";
+  const over = cssRect(m).right - (viewport().width - 26);          // (26: the page's own scroll bar and a little air)
+  if (over > 0) m.style.left = `${-Math.ceil(over)}px`;
+}
+
 const NARROWEST = 1280;        // the page's own pixels across that every page needs (styles.css: body's min-width; index.html says it too)
 let bar = -1;                  // how wide this window's scroll bar is (nothing where it lies over the page)
 

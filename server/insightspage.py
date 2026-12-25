@@ -19,6 +19,7 @@ import numpy as np
 
 from ccstats import aim as AIM
 from ccstats import arc as ARC
+from ccstats import hidden
 from ccstats import insights as I
 from ccstats import teamplay as TP
 from ccstats import together as TG
@@ -535,7 +536,8 @@ def _fading(career, ticked, season, bat, bowl, mine, least) -> dict:
                     p = SC.picks_for(career, team, sec, r.player, own.loc[r.player].role, top=1)
                     if p:
                         pick = f"{p[0]['player']} ({p[0]['role'].lower()}{', ' + signed_pct(p[0]['gain'] * 100) + ' better' if p[0]['clears'] else ''}{', ' + sec if several else ''})"
-            except Exception:  # noqa: BLE001 - no scouting pick for this competition: the player is still listed
+            except Exception as e:  # noqa: BLE001 - no scouting pick for this competition: the player is still listed
+                hidden.note(e, "Insights: whether a breakout player is a scouting pick")
                 pick = ""
             unit = "runs added" if job == "bat" else "runs saved"
             rows.append(dict(player=r.player, team=team, what="batting" if job == "bat" else "bowling",
@@ -635,7 +637,7 @@ def _innings(career, ticked) -> dict:
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
         if dry:
             w = out["innings"]["wear"]
-            w["tell"] = (w["tell"] + " " if w["tell"] else "") + f"Nobody has been out in {a_an(SG.listed(dry))} innings yet."
+            w["tell"] = (w["tell"] + " " if w["tell"] else "") + f"Nobody has been out in {a_an(SG.listed(dry))} {SG.listed(dry)} innings yet."
     out["chased"] = kept(career, ("insights_chased", tuple(ticked), where, True), lambda: IK.chased(career, ids, where, True))
     fl = WP.first_innings_lead(career, ids)
     if fl.matches.sum() == 0:

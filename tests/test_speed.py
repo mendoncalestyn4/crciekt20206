@@ -612,7 +612,8 @@ def test_sums_kept_by_their_matches_are_what_a_full_redo_gives_after_new_matches
     quick = [player_tables(after, sc) for sc in _all_scopes(after)]
     KEEP.DIR = None
     KEEP.reset()
-    fresh = build(FIXTURES)
+    fresh = build(FIXTURES).with_fixes(after.fixes)          # (a shared name stays with whoever had it: Fixes.holders)
+    fresh.count_fielding = False
     for got, sc in zip(quick, _all_scopes(fresh)):
         want = player_tables(fresh, sc)
         for a, b in zip(got[:3], want[:3]):
@@ -657,7 +658,7 @@ def test_a_career_built_again_with_new_matches_is_the_one_built_from_scratch():
     half = build(FIXTURES[:-3])
     step = half.add_files([(f.name, f.read_bytes()) for f in FIXTURES[-3:]])
     L._ROWS.clear()
-    whole = build(FIXTURES)
+    whole = build(FIXTURES).with_fixes(step.fixes)          # (a shared name stays with whoever had it: Fixes.holders)
     for name in ("matches", "innings", "batting", "bowling", "fielding", "fow", "problems", "corrections", "guesses",
                  "auto_joins", "auto_splits"):
         pd.testing.assert_frame_equal(getattr(step, name), getattr(whole, name), obj=name)

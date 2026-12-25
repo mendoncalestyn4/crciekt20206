@@ -13,6 +13,7 @@ import pandas as pd
 
 from ccstats import ahead as AH
 from ccstats import fixtures as FX
+from ccstats import hidden
 from ccstats import rankings as R
 from ccstats import seasonal as SN
 from ccstats import tables as T
@@ -107,7 +108,8 @@ def _tracked(career, team, sched, only=None):
         return None
     try:
         t = FX.tracked(career, sched, (team,))
-    except Exception:  # noqa: BLE001 - a schedule that can't be read never stops the calendar
+    except Exception as e:  # noqa: BLE001 - a schedule that can't be read never stops the calendar
+        hidden.note(e, "the season's calendar: the schedule")
         return None
     if not len(t):
         return None

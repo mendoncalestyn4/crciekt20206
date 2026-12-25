@@ -105,7 +105,7 @@ export function WhatItTakes({ p }: { p: TakesT }) {
     <div data-chart className="tak" style={ink}><div className="tak-r tak-h"><span /><span /><span><b className="u_">usually {runs ? "makes" : "takes"}</b><b className="n_">needs in every match left</b></span><span>the chance</span></div>
       {p.rows.map((r) => (<div key={r.player} className="tak-r" title={`${r.player}: ${f0(r.now)} so far in ${plural(r.matches, "match")}, ${r.left} left; on course for ${f0(r.projected)}. The record is ${f0(p.record)}.`}><Disc team={r.team} px={38} title={r.team} />
         <span className="tak-w"><PName p={r.player} px={16} /><small>{f0(r.now)} now, {r.left} left</small></span>
-        <span className="tak-b"><i style={{ width: `${(100 * Math.max(r.need, 0)) / top}%` }} /><u style={{ width: `${(100 * r.usual) / top}%` }}><b className="nm">{say(r.usual)}</b></u><b className="nm" style={{ left: `${(100 * Math.max(r.need, r.usual)) / top}%` }}>{r.need > 0 ? say(r.need) : "done"}</b></span>
+        <span className="tak-b"><i style={{ width: `${(100 * Math.max(r.need, 0)) / top}%` }} /><u style={{ width: `${(100 * r.usual) / top}%` }}><b className="nm">{say(r.usual)}</b></u><b className="nm" style={{ left: `max(${(100 * Math.max(r.need, r.usual)) / top}%, 44px)` }}>{r.need > 0 ? say(r.need) : "done"}</b></span>
         <em className={`t-${r.tone}`}>{r.word}<small>{r.says}</small></em></div>))}</div>
   );
 }

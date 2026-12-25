@@ -1,6 +1,7 @@
 // The page's building blocks: tiles, the hero panel, numbers and names in their fonts, won / lost lamps, logos.
 import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { bricks } from "../bricks";
+import { keepIn } from "../zoom";
 import { Link } from "react-router";
 import type { Outcome } from "../api";
 import { useShell } from "../shell/Shell";
@@ -281,7 +282,7 @@ export function Drop({ label, all, on, set, none, multi = true, keepOne = false,
     <div className="drop" ref={box}>
       <span className="droplab">{label}</span>
       <button className="dropbtn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><span>{shown}</span><i>▾</i></button>
-      {open && <div className="dropmenu" role="listbox" aria-label={label}>
+      {open && <div className="dropmenu" ref={keepIn} role="listbox" aria-label={label}>
         {none && !keepOne && <div className={`droprow ${on.length ? "" : "on"}`}><span className="dropbox" />
           <button onClick={() => { set([]); setOpen(false); }}>{none}</button></div>}
         {canAll && <div className={`droprow ${every ? "on" : ""}`}>

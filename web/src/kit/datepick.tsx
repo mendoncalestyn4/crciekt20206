@@ -3,6 +3,7 @@
 // further than those months. Our own little calendar, so it opens on the game's year (the browser's own date box opens
 // on today's real date, years before the game's).
 import { useEffect, useRef, useState } from "react";
+import { keepIn } from "../zoom";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -54,7 +55,7 @@ export function DatePick({ value, min, max, open, label, onChange }: {
     <div className="dp" ref={box}>
       <button type="button" className={`dp-btn${value ? "" : " unset"}`} aria-label={label} aria-expanded={shown}
         onClick={() => setShown(!shown)}>{value ? said(value) : "Pick a date"} <span aria-hidden>📅</span></button>
-      {shown && <div className="dp-pop" role="dialog" aria-label={label}>
+      {shown && <div className="dp-pop" ref={keepIn} role="dialog" aria-label={label}>
         <div className="dp-h">
           <button type="button" className="btn quiet sm" aria-label="Month before" disabled={at <= lo} onClick={() => setAt(at - 1)}>‹</button>
           <b>{MONTHS[at % 12]} {Math.floor(at / 12)}</b>

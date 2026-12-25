@@ -55,6 +55,7 @@ def ask(port: int, u: str, most: float = 600):
 def everything(store, what: list[str], each: int = 1):
     """(kind, address, status, answer) of every page there is for this career, asked one after another."""
     os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    os.environ["STATS_PACK_LOUD"] = "1"          # (an error the site would step over stops the check: ccstats/hidden.py)
     from harvest import addresses
     from server.app import create_app
     from serverkit import Live

@@ -44,6 +44,7 @@ export function MatchesHome() {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = useMemo(() => (f.data?.matches ?? []).filter((m) => words.every((w) => m.label.toLowerCase().includes(w))),
     [f.data, typed]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const sides = useMemo(() => hits.slice(0, shown).flatMap((m) => [m.home, m.away]), [hits, shown]);          // (a side without a logo keeps its room when another here has one)
   if (f.error) return <><Head title="Matches" crumb="Find a match" /><div className="grid"><Tile span={12}><Missing why={String(f.error)} /></Tile></div></>;
   if (!f.data) return <><Head title="Matches" crumb="Find a match" /><div className="empty">Finding your matches…</div></>;
   if (career && career.matches === 0) return <><Head title="Matches" crumb="Find a match" /><div className="grid"><Tile span={12}><Missing why={NO_MATCHES} /></Tile></div></>;
@@ -66,7 +67,7 @@ export function MatchesHome() {
           <div className="mlist">{hits.slice(0, shown).map((m) => (
             <Link key={m.id} to={`/matches/${m.id}${keep}`} className="mli">
               <span className="when">{m.label.split(" · ")[0]}</span>
-              <span className="cell"><Logo team={m.home} size={CARD} /><Name p={`${m.home} v ${m.away}`} px={21} /><Logo team={m.away} size={CARD} /></span>
+              <span className="cell"><Logo team={m.home} size={CARD} room={sides} /><Name p={`${m.home} v ${m.away}`} px={21} /><Logo team={m.away} size={CARD} room={sides} /></span>
               <span className="how row2" style={{ gap: 8 }}><span className="cslot"><Logo comp={m.event} size={CARD} /></span>{m.name}</span><span className="res">{m.result}{m.checked === false ? <span className="chk bad" title="A sum on this scorecard didn't add up: open it to see which"> ⚠</span>
                 : <span className="chk" title="Every sum on this scorecard checked against the others"> ✓</span>}</span></Link>))}
             {!hits.length && <div className="empty">No match fits "{typed}".</div>}</div>

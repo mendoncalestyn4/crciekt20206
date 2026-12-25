@@ -20,6 +20,7 @@ from ccstats import catalogue as CAT
 from ccstats import depth as DP
 from ccstats import extras as E
 from ccstats import fixtures as FX
+from ccstats import hidden
 from ccstats import marks as MK
 from ccstats import myteam as MT
 from ccstats import players as PL
@@ -250,7 +251,8 @@ def report_card(career, team: str) -> dict | None:
         for r in SC.replacements(career, team, section):
             advice.append(SG.clean(dict(player=r["player"], role=r["role"], why=r["why"], verdict=r["verdict"],
                                         elsewhere=r["elsewhere"], own=r["own"], picks=r["picks"])))
-    except Exception:  # noqa: BLE001 - no advice is better than no report card
+    except Exception as e:  # noqa: BLE001 - no advice is better than no report card
+        hidden.note(e, "My team: the report card's advice")
         advice = []
     return SG.clean(dict(series=s["series"], label=s["label"], format=s["format"], among=MK.among(s["reference"]),
                          section=section, start=s["start"],

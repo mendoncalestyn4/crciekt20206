@@ -118,7 +118,7 @@ export function Ladder({ s, team }: { s: Series; team: string }) {
         return (
           <div className={`lad-card ${dec ? "decider" : ""}`} key={`c${r.id}`}>{dec && <span className="dec">Decider</span>}
             <div className="when"><span>{fmtOf(r.section)} {r.no ?? i + 1} · {day(r.date)}</span><Lamp o={r.outcome} /></div>
-            <div className="sc">{r.us}<i>v</i><span>{r.them}</span></div>
+            <div className={`sc${n > 2 && s.matches.some((x) => `${x.us}${x.them}`.length > 13) ? " two" : ""}`}><b>{r.us}</b><i>v</i><span>{r.them}</span></div>
             <div className="res" style={{ color: colourOf(t, r.outcome) }}>{marginText(r)}</div>
           </div>); })}
     </div>

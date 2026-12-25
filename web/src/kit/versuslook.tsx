@@ -6,6 +6,7 @@ import type { AddedT, DuelsT, TossT } from "../api";
 import { dayY, fmtOf, rnd, sgn } from "../format";
 import { PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
+import { useWidth } from "./charts";
 import { floor, ts } from "./look";
 import { useFonts, wide } from "./measure";
 import { Disc } from "./teamlook";
@@ -21,10 +22,13 @@ export function TossRows({ t }: { t: TossT }) {
   const Way = ({ w, left, best }: { w: TossT["rows"][number]["first"]; left?: boolean; best: boolean }) => { const v = w.pct ?? 0, inside = v > 68, at = w.every != null && w.every > v - 1 && w.every < v + 26 ? w.every : v; return (      // (past the mark, when the mark would run through the number)
     <div className={`to-w${left ? " left" : ""}${best ? " best" : ""}`}><div className="to-t"><i style={{ width: `${v}%` }} />{w.every != null && <u style={{ [left ? "right" : "left"]: `${w.every}%` }} title={`Every side there: ${pc(w.every)}`} />}
       <b className={`nm${inside ? " in" : ""}`} style={{ [left ? "right" : "left"]: inside ? `calc(${v}% - 70px)` : `calc(${at}% + 9px)` }}>{pc(w.pct)}</b></div><small>{w.decided ? `won ${w.won} of ${w.decided}` : "none yet"}</small></div>); };
+  // the middle is as wide as its longest name ("Mushtaq Ali" ran under the bars), in smaller letters where the box is narrow
+  const [box, w] = useWidth(), px = w && w < 560 ? 24 : 32, name = (x: string) => (x.length > 12 ? fmtOf(x) : x);
+  const mid = Math.min(Math.round((w || 700) * 0.42), Math.max(128, ...t.rows.map((r) => Math.ceil(wide(name(r.section).toUpperCase(), px, 400, "Bebas Neue") * 1.02) + 16)));
   return (
-    <div data-chart className="to" style={ink}><div className="to-h"><b>Batting first</b><b>Batting second</b></div>
+    <div ref={box} data-chart className="to" style={{ ...ink, "--mid": `${mid}px`, "--mpx": `${px}px` } as CSSProperties}><div className="to-h"><b>Batting first</b><b>Batting second</b></div>
       {t.rows.map((r) => (<div className="to-r" key={r.section}><Way w={r.first} left best={r.call === "first"} />
-        <div className="to-m"><span className="pn">{r.section.length > 12 ? fmtOf(r.section) : r.section}</span><span className={`to-c ${r.call || "same"}`}>{r.call === "first" ? "◀ bat first" : r.call === "second" ? "bowl first ▶" : r.call === "few" ? "too few games" : "no difference"}</span></div>
+        <div className="to-m"><span className="pn">{name(r.section)}</span><span className={`to-c ${r.call || "same"}`}>{r.call === "first" ? "◀ bat first" : r.call === "second" ? "bowl first ▶" : r.call === "few" ? "too few games" : "no difference"}</span></div>
         <Way w={r.second} best={r.call === "second"} /></div>))}
       {t.rows.some((r) => r.facts.length > 0) && <details className="more"><summary>The totals that decided them</summary><div className="to-f">{t.rows.filter((r) => r.facts.length).map((r) => (
         <div key={r.section}><b>{r.section}</b>{r.facts.map((f) => <span key={f.label}>{f.label} <b className="nm">{f.score}</b>{f.opp && <small> v {f.opp}, {dayY(f.date!)}</small>}</span>)}</div>))}</div></details>}

@@ -11,6 +11,7 @@ second look never says it again. Only your teams and their players are alerted o
 from __future__ import annotations
 
 import pandas as pd
+from . import hidden
 from .keep import on_career
 from .stats import KIND, games_of, num, often, series_score, went_to
 
@@ -57,14 +58,16 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
     from .fixtures import goal_label, goal_progress, track
     try:
         tracked = track(career, [], auto=tuple(mine))
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        hidden.note(e, "alerts: the schedule")
         tracked = None
     for g in goals:
         if g.get("team") not in mine and g.get("kind") not in ("player", "topscorer", "average", "hauls"):
             continue
         try:
             pg = goal_progress(career, tracked, g)
-        except Exception:  # noqa: BLE001 - a goal that can't be worked out is shown on its page, never alerted wrongly
+        except Exception as e:  # noqa: BLE001 - a goal that can't be worked out is shown on its page, never alerted wrongly
+            hidden.note(e, f"alerts: a goal ({goal_label(g)})")
             continue
         if pg["status"] == "achieved":
             say(f"goal|{g.get('id', goal_label(g))}", "goal", "Goal reached!", f"{goal_label(g)}: {pg['text']}")
@@ -184,7 +187,8 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
     for sec in new.section.unique():
         try:
             pr = player_ratings(career, sec)
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            hidden.note(e, f"alerts: the rankings of {sec}")
             continue
         for kind in ("batting", "bowling"):
             if pr.empty or kind not in pr:

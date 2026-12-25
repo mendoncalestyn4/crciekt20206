@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from ccstats import fixtures as FX
+from ccstats import hidden
 from ccstats import hosts as HO
 from ccstats import local as L
 from ccstats import logos as LG
@@ -77,13 +78,14 @@ class Site:
                 adj = c
                 try:     # the tournaments' hosts (ccstats/hosts.py), then the schedule's neutral series
                     adj = HO.with_hosts(adj, hosts)
-                except Exception:  # noqa: BLE001 - hosts that can't be applied must never stop the site
+                except Exception as e:  # noqa: BLE001 - hosts that can't be applied must never stop the site
+                    hidden.note(e, "the tournaments' hosts")
                     adj = c
                 if fx:
                     try:
                         adj = FX.with_venues(adj, FX.track(adj, fx))
-                    except Exception:  # noqa: BLE001 - a schedule that can't be read must never stop the site
-                        pass
+                    except Exception as e:  # noqa: BLE001 - a schedule that can't be read must never stop the site
+                        hidden.note(e, "home and away from the schedule")
                 adj.count_fielding = False
                 if v is not None and v[1] is not c and v[1] is not adj:      # (with your schedule as it was)
                     self._let_go(v[1])

@@ -51,7 +51,7 @@ export function Inbox() {
           {now.length ? <div className="inbox" style={{ marginTop: 10 }}>{now.map((m) => (
             <Msg key={m.id} m={m} keep={keep} read={m.read} onOpen={() => !m.read && read([m.id])} onRemove={() => remove([m.id])} />))}</div>
             : <div className="note">Nothing this season{kind !== "all" ? " of this kind" : ""}. News arrives after every series.</div>}
-          {before.length > 0 && <details className="earlier" style={{ marginTop: 14 }}>
+          {before.length > 0 && <details className="olderones" style={{ marginTop: 14 }}>
             <summary className="plain"><b>Earlier</b> · {before.length} message{before.length === 1 ? "" : "s"} from before this season, or about a team you haven't played for since</summary>
             <div className="inbox" style={{ marginTop: 10 }}>{before.map((m) => (
               <Msg key={m.id} m={m} keep={keep} read={true} onOpen={() => !m.read && read([m.id])} onRemove={() => remove([m.id])} />))}</div>

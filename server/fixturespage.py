@@ -675,7 +675,7 @@ def _review(career, team, match_ids) -> dict | None:
     return out
 
 
-PREDICTED_MIN = 20      # games before a format can be named the one the predictions are best in
+PREDICTED_MIN = 20      # games before a format can be named the one the predictions are best in, or the chances called honest
 
 
 def _predictions(career, team, asked: str = "") -> dict | None:
@@ -700,6 +700,8 @@ def _predictions(career, team, asked: str = "") -> dict | None:
     out_of = [g for g in h["groups"] if g["tone"] != "fair"]
     if not h["groups"]:
         tell = "No game here has had a winner yet."
+    elif not out_of and h["games"] < PREDICTED_MIN:
+        tell = f"Only {counted(h['games'], 'game')} with a winner so far: too few to tell whether its chances come true as often as they should."
     elif not out_of:
         tell = "Honest all the way: in every group the favourite has won about as often as it said."
     else:

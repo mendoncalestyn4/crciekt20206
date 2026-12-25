@@ -14,6 +14,7 @@ function undo(): void {
     el.style.zoom = el.dataset.fitZoom ?? "";
     delete el.dataset.fitFs;
     delete el.dataset.fitZoom;
+    if (el.classList.contains("wraps")) { el.classList.remove("wraps"); el.querySelectorAll(".wr").forEach((c) => c.classList.remove("wr")); }
     if (el.dataset.fitWs) { el.style.whiteSpace = ""; delete el.dataset.fitWs; }
   }
   shrunk.clear();
@@ -91,6 +92,15 @@ export function keepInside(root: ParentNode = document): void {
     while (box && box !== tile && !cssRect(box).width) box = box.parentElement;
     const [l, r] = room(tile), [pl, pr] = box ? room(box) : [l, r], w = cssRect(tb).width, has = Math.min(r - l, pr - pl);
     if (has > 0 && w > has + 0.5) {
+      // (more than a tenth too wide: its long words, a club's whole name most often, go on two lines first; drawn smaller straight away, the logos and the
+      // figures of a whole table were hard to see for one long name)
+      if (has < w * 0.9 && !tb.classList.contains("wraps")) {
+        tb.classList.add("wraps");
+        shrunk.add(tb);
+        tb.dataset.fitZoom = tb.style.zoom;
+        tb.querySelectorAll("td, th").forEach((c) => { if ((c.textContent ?? "").trim().length > 16) c.classList.add("wr"); });
+        return;          // (measured again on the next frame: settle)
+      }
       if (!shrunk.has(tb)) {
         tb.dataset.fitZoom = tb.style.zoom;
         shrunk.add(tb);

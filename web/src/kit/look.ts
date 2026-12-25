@@ -12,7 +12,7 @@ export const NUMF = "Space Grotesk";
 
 export function look(t: Theme) {
   return {
-    AX: { axisLabel: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, axisLine: { lineStyle: { color: t.edge } },
+    AX: { axisLabel: { color: t.dim, fontFamily: "Inter", fontSize: ts(11), hideOverlap: true }, axisLine: { lineStyle: { color: t.edge } },
       axisTick: { show: false }, splitLine: { lineStyle: { color: t.split } } },
     VAL: (px: number) => ({ fontFamily: NUMF, fontWeight: 700, fontSize: sc(px), color: t.led }),
     TT: { backgroundColor: t.page, borderColor: t.edge, textStyle: { color: t.ink, fontFamily: "Inter" } },

@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from . import attributes as AT
+from . import hidden
 from . import scouting as SC
 from . import marks as MK
 from .marks import series_key, series_marks, team_report
@@ -176,7 +177,8 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
         give_way()
         try:
             pv = MPL.plan_review(career, r.match_id, team, fit_for)
-        except Exception:  # noqa: BLE001 - one match that can't be judged never stops the news
+        except Exception as e:  # noqa: BLE001 - one match that can't be judged never stops the news
+            hidden.note(e, f"the news: how the plan went ({r.match_id})")
             pv = None
         if not pv or not pv["judged"]:
             continue

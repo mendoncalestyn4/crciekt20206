@@ -20,9 +20,6 @@ from .cache import kept
 from .teampage import _teams, called, choices, fmt, named, seasons_of, secs_of, where
 from .teamlook import step
 
-GROUNDS = ("all", "a_home", "b_home", "neutral")
-
-
 def _edge(label: str, a: str, b: str) -> dict:
     """How much better one side is on a measure, from the two figures as they're printed: points for a win %, a share of
     the lower figure for the rest ("63%"). `edge` is the same number, for the bar's length."""

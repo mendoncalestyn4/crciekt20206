@@ -519,3 +519,21 @@ def test_two_series_with_one_name_are_two_steps():
     c = b.career()
     d = TD.squad_changes(c, c.matches.match_id, "Kent")
     assert [(int(s), g[g.change == "in"].player.tolist(), g[g.change == "out"].player.tolist()) for s, g in d.groupby("step")] == [(0, ["C Three"], ["A One"]), (1, ["E Five"], ["C Three"])]
+
+
+def test_no_page_asks_for_a_hook_after_it_may_have_returned():
+    """25 December: a `useMemo` put under "if (!f.data) return …" broke the whole Matches page the moment its answer came (React counts them: error 310). In
+    every component of the site, nothing named use… is called below its first return."""
+    import re
+    from pathlib import Path
+    bad = []
+    for f in sorted((Path(__file__).parent.parent / "web" / "src").rglob("*.tsx")) + sorted((Path(__file__).parent.parent / "web" / "src").rglob("*.ts")):
+        left = False
+        for n, line in enumerate(f.read_text(encoding="utf-8").split("\n"), start=1):
+            if re.match(r"(export )?(default )?(function|const) ", line) or line.startswith("}"):
+                left = False                      # (the next component, or the end of this one)
+            elif left and re.match(r"  (const|let) .*\buse[A-Z]\w*(<[^>]*>)?\(|  use[A-Z]\w*\(", line):
+                bad.append(f"{f.name}:{n}: {line.strip()[:90]}")
+            elif re.match(r"  (if \(.*\) )?return\b", line):
+                left = True
+    assert bad == []

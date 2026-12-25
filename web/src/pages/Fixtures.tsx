@@ -154,7 +154,7 @@ function ChanceText({ team, opp, c }: { team: string; opp: string; c: Chance }) 
 
 function LastLine({ l }: { l: Last }) {
   if (!l) return null;
-  return <span className="note" style={{ display: "block", marginTop: 2 }}>Last time: <MatchLink id={l.id}>{l.date}</MatchLink> · <T>{l.text.slice(l.date.length + 2)}</T></span>;
+  return <span className="note" style={{ display: "block", margin: "2px auto 0", maxWidth: 380 }}>Last time: <MatchLink id={l.id}>{l.date}</MatchLink> · <T>{l.text.slice(l.date.length + 2)}</T></span>;
 }
 
 function History({ d, run, busy, all }: { d: Page; run: Run; busy: boolean; all?: boolean }) {
@@ -214,8 +214,8 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
             <td>{r.icon}{r.auto && <span title="auto-added: not in your schedule, so added from the scorecards"> 🆕</span>}</td>
             {/* (a series with no picture keeps the picture's room, so every series name lines up: found with your logos) */}
             {/* (the logo beside the name, so a name that wraps keeps its second line under the first) */}
-            <td className="lead"><span className="row2" style={{ gap: 6 }}><Logo team={r.badge || ""} size={ROW} room={badges} /><span><T>{r.series}</T></span></span>
-              {r.venue_note && <span title={r.venue_note}> 📍 {r.venue_real}</span>}</td>
+            <td className="lead"><span className="row2" style={{ gap: 6 }}><Logo team={r.badge || ""} size={ROW} room={badges} /><span><T>{r.series}</T>
+              {r.venue_note && <span title={r.venue_note} style={{ whiteSpace: "nowrap" }}> 📍 {r.venue_real}</span>}</span></span></td>
             <td>{r.no}</td>{away && <td><WordIn v={r.opponent} all={opps} /></td>}<td className="nw">{r.when}</td>
             <td className="nw">{r.chance && <span className={`lv ${r.chance.level}`} title={`win ${r.chance.win}%${r.chance.draw ? `, draw ${r.chance.draw}%` : ""}, lose ${r.chance.lose}%`}>
               {r.chance.icon} {r.chance.win}% · {r.chance.level}</span>}</td>

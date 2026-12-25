@@ -32,6 +32,7 @@ from starlette.staticfiles import StaticFiles
 from ccstats import alerts as ALERTS
 from ccstats import depth as DP
 from ccstats import datacheck
+from ccstats import hidden
 from ccstats import keep as KEEP
 from ccstats import logos as LG
 from ccstats import search as SR
@@ -204,6 +205,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     hub = Hub()
     web = Path(web) if web else WEB
     problems = Problems(site.store.root / "problems.json")
+    hidden.tell = lambda where, what, detail: problems.add("server", where, what, detail)      # (an error caught so the rest can go on: still said)
 
     # ------------------------------------------------------------------ careers and colours
     async def health(request: Request):
@@ -780,7 +782,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             sm = kept(c, ("dc-summary",), lambda: DCK.summary(c))
             nudge = sm["todo"] if sm["needs_you"] else []
-        except Exception:  # noqa: BLE001 - the line is a pointer, never a reason for My team to break
+        except Exception as e:  # noqa: BLE001 - the line is a pointer, never a reason for My team to break
+            hidden.note(e, "My team: the line about Data check")
             nudge = []
         return {**data, "mine": team in mine, "asked": asked, "datacheck": nudge}
 
@@ -1215,7 +1218,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             def make():
                 try:
                     return matchplanpage.selection_messages(c, sched, t)
-                except Exception:  # noqa: BLE001 - an alert that can't be worked out never stops the inbox
+                except Exception as e:  # noqa: BLE001 - an alert that can't be worked out never stops the inbox
+                    hidden.note(e, f"the inbox: who to bring in ({t})")
                     return []
             return kept(c, ("selection_alert", t, repr(sched)), make)
         for t in teams:
@@ -1408,7 +1412,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             up = upcoming(c, site.schedule(c), tuple(mine))
             coming = list(zip(up.team, up.format, up.opponent)) if len(up) else []
-        except Exception:  # noqa: BLE001 - a schedule that can't be read: the opponents met last are the ones got ready
+        except Exception as e:  # noqa: BLE001 - a schedule that can't be read: the opponents met last are the ones got ready
+            hidden.note(e, "getting ready: the opponents to come")
             coming = []
         return readyplan.stages(c, mine, site.remembered(c), coming)
 
@@ -1469,8 +1474,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 try:
                     d = kept(c, ("depth", x, sec), lambda: DP.squad_depth(c, x, sec))
                     names += [w["player"] for r in d.get("roles", []) for w in r.get("waiting", [])]
-                except Exception:  # noqa: BLE001 - a competition that can't be worked out never stops the rest
-                    pass
+                except Exception as e:  # noqa: BLE001 - a competition that can't be worked out never stops the rest
+                    hidden.note(e, "getting ready: a competition")
             r = site.remembered(c)
             return [("mine", (p, *playerpage.picks(c, p, r.get("section", ""), r.get("season", "")))) for p in dict.fromkeys(names) if p in playerpage._where(c)]
         return None

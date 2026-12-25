@@ -65,17 +65,6 @@ def _of(table: dict, kind):
     return table.get(kind, table["one"]) if isinstance(kind, str) else np.array([table.get(k, table["one"]) for k in kind], float)
 
 
-def by_innings(career, ids) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(every innings batted, every spell bowled) in these matches, each with its points, `pts`."""
-    ids = set(ids)
-    sec, u = career.matches.set_index("match_id").section, usual(career)
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
-    sb, sw = b.match_id.map(sec), w.match_id.map(sec)
-    return (b.assign(pts=batting(b.runs, b.balls, sb.map(u.kind).to_numpy(), sb.map(u.bat).to_numpy(float))),
-            w.assign(pts=bowling(w.wickets, w.balls, w.runs, sw.map(u.kind).to_numpy(), sw.map(u.ball).to_numpy(float))))
-
-
 def by_match(career, ids) -> pd.DataFrame:
     """One row a player a match: match_id, team, player, bat, bowl (their points with each), points, runs, wickets, conceded; by match, side and player, A to Z."""
     from . import coded as CO

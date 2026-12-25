@@ -109,7 +109,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
           data: v.map((y, i) => {
             const low = i > 0 && i < n - 1 && y <= v[i - 1]! && y <= v[i + 1]!;   // (a dip, or right under the chapters' numbers: the number goes below)
             return { value: [i, y], itemStyle: { color: y >= 49.5 ? c1 : c2, borderColor: t.tile, borderWidth: 2.5 },
-              label: { show: marks.has(i), position: i === n - 1 ? "right" : (low && y >= 9) || y > 96.5 ? "bottom" : "top" } };
+              label: { show: marks.has(i), position: i === n - 1 || (i === 0 && Math.abs(y - 50) < 13) ? "right" : (low && y >= 9) || y > 96.5 ? "bottom" : "top" } };
           }),
           label: { show: true, distance: 7, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: t.ink, textBorderColor: t.tile, textBorderWidth: 4, formatter: (p: { value: number[] }) => `${rnd(p.value[1]!)}%` },
           markLine: { silent: true, symbol: "none", label: { show: false }, data: [{ yAxis: 50, lineStyle: { color: t.dim, type: "dashed", width: 1.5 } },

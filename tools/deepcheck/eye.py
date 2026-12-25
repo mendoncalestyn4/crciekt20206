@@ -43,7 +43,7 @@ SAID = """() => { const out = []; const seen = (e) => { const r = e.getBoundingC
 FAINT = """() => { const out = [], rgb = (c) => { const m = c.match(/[\\d.]+/g); if (!m) return null; let v = m.slice(0, 4).map(Number); if (c.startsWith('color(srgb')) v = [v[0] * 255, v[1] * 255, v[2] * 255, v[3] ?? 1]; return [v[0], v[1], v[2], v[3] ?? 1]; };
   const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
-  for (const e of document.querySelectorAll('.t *, .hero *')) { if (e.closest('svg') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue; const r = e.getBoundingClientRect(), st = getComputedStyle(e);
+  for (const e of document.querySelectorAll('.t *, .hero *')) { if (e.closest('svg, details:not([open]) > :not(summary)') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue; const r = e.getBoundingClientRect(), st = getComputedStyle(e);
     if (r.width < 2 || r.height < 2 || st.visibility === 'hidden') continue; const layers = []; let b = e, art = false;
     while (b) { const q = getComputedStyle(b); if (['::before', '::after'].some((x) => { const w = getComputedStyle(b, x); return w.content !== 'none' && w.position === 'absolute' && w.backgroundColor !== 'rgba(0, 0, 0, 0)'; }) || b === e && [...(e.parentElement?.children || [])].some((k) => k !== e && getComputedStyle(k).backgroundColor !== 'rgba(0, 0, 0, 0)' && (() => { const a = k.getBoundingClientRect(); return a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top; })())) { art = true; break; } if (q.backgroundImage !== 'none' || Number(q.opacity) < 0.35 && b !== e) { art = true; break; } const z = b.getBoundingClientRect(), mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, c = mx < z.left || mx > z.right || my < z.top || my > z.bottom ? null : rgb(q.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } b = b.parentElement; }
     if (art) continue; let back = [255, 255, 255, 1]; for (const c of layers.reverse()) back = over(c, back); const ink = rgb(st.color); if (!ink) continue; const f = over(ink, back), x = lum(f), y = lum(back), k = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
@@ -257,6 +257,7 @@ def visit(home, a: dict, note, log=print) -> Counter:
 def one(job):
     seed, a, out = job
     os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    os.environ["STATS_PACK_LOUD"] = "1"          # (an error the site would step over stops the check: ccstats/hidden.py)
     import counted
     home = a.get("home")
     if not home:

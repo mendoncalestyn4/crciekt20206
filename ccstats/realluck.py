@@ -144,28 +144,11 @@ def judge(t: dict, player: str, group, n_in: int, w_in: float, s_in: float, n_al
 
 
 # --------------------------------------------------------------------------- batting and bowling values
-def batting_values(career, ids) -> pd.DataFrame:
-    """Every innings in these matches with `y`: runs less the player's own average for the time out, so a player's
-    innings add up to nothing and a gap is a gap in their average."""
-    b = career.batting
-    b = b[b.match_id.isin(set(ids)) & b.did_bat]
-    tot = b.groupby("player").agg(r=("runs", "sum"), o=("out", "sum"))
-    a = tot.r / tot.o.clip(lower=1)
-    return b.assign(y=b.runs - b.out.astype(int) * b.player.map(a))
-
-
-def bowling_values(career, ids) -> pd.DataFrame:
-    """Every spell with `y`: runs saved a ball against the player's own economy, weighed by its balls."""
-    w = career.bowling
-    w = w[w.match_id.isin(set(ids)) & (w.balls > 0)]
-    tot = w.groupby("player").agg(r=("runs", "sum"), b=("balls", "sum"))
-    e = tot.r / tot.b
-    return w.assign(y=w.player.map(e) - w.runs / w.balls)
 
 
 def split(t: dict, mine: pd.DataFrame, group: str, which, better: bool | None = True, against_all: bool = False, weight: str | None = None,
           least: float = 0.0) -> dict:
-    """`judge` for one group of a player's own rows (as batting_values or bowling_values give them)."""
+    """`judge` for one group of a player's own rows (their innings, or their spells)."""
     x = mine[mine[group].notna()]
     if x.empty:
         return dict(state=EARLY, sure=None, gap=None, expect=None, all=None, n=0)

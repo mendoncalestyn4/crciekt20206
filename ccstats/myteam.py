@@ -196,9 +196,6 @@ def alerts(career, team: str, section: str, season: str, sq: pd.DataFrame | None
     return out
 
 
-GRADES = ["A", "B", "C", "D", "E"]
-
-
 def _grade(diff_pct: float) -> str:
     if not np.isfinite(diff_pct):
         return "–"

@@ -4,6 +4,8 @@ import os
 
 import pytest
 
+os.environ.setdefault("STATS_PACK_LOUD", "1")      # an error the site steps over (and notes) stops a test: ccstats/hidden.py
+
 
 @pytest.fixture(autouse=True, scope="session")
 def _private_stats_pack_home(tmp_path_factory):

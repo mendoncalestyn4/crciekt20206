@@ -78,6 +78,7 @@ def main() -> None:
     ap.add_argument("--quiet", action="store_true", help="nothing got ready beforehand: each page worked out when it's asked for (one program, little memory)")
     a = ap.parse_args()
     os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    os.environ["STATS_PACK_LOUD"] = "1"          # (an error the site would step over stops the check: ccstats/hidden.py)
     from ccstats.local import CareerStore
     from server.app import create_app
     from serverkit import Live

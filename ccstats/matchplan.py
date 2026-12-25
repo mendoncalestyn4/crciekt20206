@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .bygroup import ANY, of_match, of_matches, of_player, rows_of
+from . import hidden
 from . import realluck as RL
 from .stats import KIND, average, counted, often, series_winners
 
@@ -420,8 +421,8 @@ def collapses_and_tail(career, ids, team: str) -> dict:
     out = dict(collapses=0, innings=int((inn.team == team).sum()), tail=None, tail_all=None, tail_n=0)
     try:
         out["collapses"] = int(opponent_preview(career, list(ids), team)["collapses"])
-    except Exception:  # noqa: BLE001 - a side with no games here
-        pass
+    except Exception as e:  # noqa: BLE001 - a side with no games here
+        hidden.note(e, f"the match plan: {team}'s collapses")
     if fow is None or fow.empty:
         return out
     seven = fow[fow.wicket == 7].set_index(["match_id", "innings_no"]).score

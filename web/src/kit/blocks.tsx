@@ -80,9 +80,9 @@ export function PomCard({ pom }: { pom: Pom }) {
     <>
       <div className="row2" style={{ gap: 16 }}><Logo team={pom.team} size={90} />
         <div><PName p={pom.player} px={46} /><div className="s" style={{ marginTop: 2 }}>{pom.team}</div></div></div>
-      {b && <><div className="rule" /><div className="fig"><Num v={b.text} px={64} />
+      {b && <><div className="rule" /><div className="fig"><Num v={b.text} px={b.text.length > 7 ? 46 : 64} />
         <span className="s">runs off <b>{b.balls}</b> balls<br /><b>{b.fours}</b> {b.fours === 1 ? "four" : "fours"} · <b>{b.sixes}</b> {b.sixes === 1 ? "six" : "sixes"} · SR <b>{f0((b.runs / Math.max(b.balls, 1)) * 100)}</b></span></div></>}
-      {w && <><div className="rule" /><div className="fig"><Num v={w.text} px={64} />
+      {w && <><div className="rule" /><div className="fig"><Num v={w.text} px={w.text.length > 7 ? 46 : 64} />
         <span className="s">in <b>{overs(w.balls)}</b> {w.balls === 6 ? "over" : "overs"}<br />economy <b>{f2((w.runs / Math.max(w.balls, 1)) * 6)}</b></span></div></>}
     </>
   );

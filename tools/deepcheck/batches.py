@@ -40,6 +40,7 @@ class Program:
         from server.app import create_app
         from ccstats.local import CareerStore
         os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+        os.environ["STATS_PACK_LOUD"] = "1"          # (an error the site would step over stops the check: ccstats/hidden.py)
         self.live = Live(create_app(CareerStore(home), web=ROOT / "web" / "dist", watch_every=1.0))
 
     def career(self):

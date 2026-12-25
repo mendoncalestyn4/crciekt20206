@@ -147,5 +147,13 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 141 | 32 | Letters nobody can see (a nought byte, a zero-width space) made new sides and new players | right: taken out when a card is read; test |
 | 142 | 32 | Damaged cards counted without a word: more balls faced than bowled, more than two not out, no bowlers at all, too few dots for the maidens, a missing title or innings heading, a catcher or a bowler nobody has, a line below the end of the batting | right: each is a self-check now (none of the owner's 13,591 innings breaks one); tests |
 | 143 | 32 | The economy on the card was never compared with the bowler's figures, though the page about it said so; and a dismissal that fills its column ("b Viyaskanth38") was flagged as misread on two of the owner's cards | right; test |
+| 144 | 41/44 | Long team names ("Trinidad and Tobago Red Force Cricket Club") ran off the edge or over the bars and logos: Find a match, Most runs, Discipline, the rank race, two-innings scores in a series, bat or bowl? with a long competition name | right: names take two lines or get smaller, figures never leave their place |
+| 145 | 41/44 | A table with one very long name was drawn so small that its logos and figures were hard to see | right: the long name goes on two lines first |
+| 146 | 44 | A list opened at the right edge (Leaders, Teams) made the whole page wider, with a scroll bar along the bottom | right: it opens inside the window |
+| 147 | 40 | The Inbox's "Earlier" line was squeezed into a narrow column (it shared a style with My team's earlier reports) | right |
+| 148 | 40 | Small ones on top of each other: players' names over a corner's words (Style maps), "even" under the first figure (Win chance), "29" on "May" (Rating over time), the usual over what's needed (What it would take), "with the ball" over the ✕ (XI lab), "📍 at home" under the logo (Every fixture), the count over the Inbox's picture in a short window, a two-innings score on two lines | right |
+| 149 | 77 | "Honest all the way" said after 7 games | right: under 20 games it says it's too few to tell |
+| 150 | 60 | An error in the alerts, a goal's chance, the next match's battle or the news was caught and thrown away: all it showed as was news that never came | right: noted in Settings → Problems, and every check now stops at one; test |
+| 151 | 12 | "Nobody has been out in a innings yet" (the number was lost on 25 December, my own slip, caught by its test) | right |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

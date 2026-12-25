@@ -110,7 +110,7 @@
         }
       }
       const said = at.map((x) => x[1]);
-      if (at.length < 2 || said.some((x) => x.length > 60) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
+      if (at.length < 2 || said.some((x) => x.length > 60) || said.every((x) => /^(\d+ )?\p{L}{3} \d{4}$/u.test(x)) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
       const from = Math.min(...at.map((x) => x[0])), off = at.filter((x) => x[0] - from > SLACK);
       if (off.length) out.push(`${name(table)}: ${heads[j].textContent.trim() || `column ${j + 1}`}: "${off[0][1].slice(0, 30)}" starts ${Math.round(off[0][0] - from)}px further along than others in its column (${off.length} of ${at.length})`);
     }
@@ -147,7 +147,7 @@
   const BADGE = "img.lg, .slot, .cslot, .lgslot, .lgx";
   const badges = (el) => [...el.querySelectorAll(BADGE)].filter((b) => visible(b) && !b.parentElement.closest(BADGE)).map((b) => b.getBoundingClientRect());
   const straight = (rows, where) => {
-    if (rows.length < 2) return;
+    if (rows.length < 2 || rows.some((r) => r.el.querySelector("[data-each]"))) return;            // (one badge for each match, out from the middle: as many as there were)
     const each = rows.map((r) => ({ r, b: badges(r.el), at: r.at })).filter((x) => x.b.length);
     if (each.length < 2) return;
     const shelf = rows.some((r) => r.el.querySelector("[data-shelf]"));            // (cards one after the other on a shelf: only the first of each stand under one another)

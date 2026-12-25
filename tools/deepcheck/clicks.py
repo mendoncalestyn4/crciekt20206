@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("FIXED_REPO") or HERE.parents[1])
 sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "tools"), str(ROOT / "tests")]
 os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+os.environ["STATS_PACK_LOUD"] = "1"          # (an error the site would step over stops the check: ccstats/hidden.py)
 import tripwire      # noqa: E402
 
 tripwire.set_up()

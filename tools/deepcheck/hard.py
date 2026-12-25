@@ -208,6 +208,7 @@ def undo(s: Site, n: int) -> None:
     if mid:
         changes.append(("a match left out", "/api/datacheck", dict(action="leave_out", match_id=mid), dict(action="undo", kind="exclude", key=mid)))
         changes.append(("a note", "/api/notes", dict(match=mid, text="A note with <b>marks</b> & 'signs' 🏏"), dict(match=mid, text="")))
+    mine = s.site.my_teams(c, unplayed=True)          # (all of them, one that hasn't played yet too: that's what goes back)
     if mine:
         changes.append(("your teams", "/api/settings", dict(action="teams", teams=mine[:1]), dict(action="teams", teams=mine)))
     for what, path, do, back in changes:
@@ -483,6 +484,7 @@ def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
 def one(job):
     part, seed, a, out = job
     os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+    os.environ["STATS_PACK_LOUD"] = "1"          # (an error the site would step over stops the check: ccstats/hidden.py)
     import counted
     t0, count, n = time.time(), Counter(), int(a.get("n", 0))
     work = Path(a.get("work", "work")) / f"{part}-{seed}"
