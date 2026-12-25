@@ -75,3 +75,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 25 December 2026: Data check says names shared by several players stay with whoever had them first; the prediction record doesn't call itself honest on five games (finds 129-155)
 - 25 December 2026 (the 20-season career): look-back plans know only what was known on the day; the wording of Data check and of a prediction record on few games (finds 129-155)
 - 25 December 2026: 25 December: World Cups and Asia Trophies by their own stages, season chances played out through them and honest, tournaments as goals; hints say how many meetings there have been
+- 25 December 2026 (the 20-season career): 25 December: World Cups and Asia Trophies by their own stages, season chances played out through them and honest, tournaments as goals; hints say how many meetings there have been

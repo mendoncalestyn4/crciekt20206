@@ -635,6 +635,7 @@ def every_check() -> dict:
     import charts_scout  # noqa: F401
     import charts_before  # noqa: F401
     import charts_stands  # noqa: F401
+    import charts_left  # noqa: F401
     import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
     import charts_each  # noqa: F401

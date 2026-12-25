@@ -226,13 +226,10 @@ def split(career, league: pd.DataFrame, finalists: set = frozenset()) -> list[Gr
     return [own_table(career, league, name if len(parts) == 1 else f"{name} · Group {i}", p, first) for i, p in enumerate(parts, 1)] + first
 
 
-def _balanced(first: list[Group]) -> bool:
-    """Has every side of every group played about as many games (the season's cards are whole, not only one side's)?"""
-    for g in first:
-        n = pd.concat([g.games.home, g.games.away]).value_counts().reindex(sorted(g.members))
-        if g.label != PLATE and (len(g.members) < 3 or n.min() < 0.8 * n.max()):
-            return False
-    return bool(first)
+def _one_sided(league: pd.DataFrame) -> bool:
+    """Are these only one side's own games (a career that holds nobody else's)? Then they don't show how the competition is played."""
+    per = pd.concat([league.home, league.away]).value_counts()
+    return len(per) > 3 and len(league) > 3 and per.iloc[0] >= 0.9 * len(league)
 
 
 def read(career, season: pd.DataFrame, partly: bool = False) -> Shape | None:
@@ -248,7 +245,7 @@ def read(career, season: pd.DataFrame, partly: bool = False) -> Shape | None:
         return None
     plate = next((g for g in first if g.label == PLATE), None)
     elite = [g for g in first if g is not plate]
-    if not partly and (not (ko.stage == "Final").any() or not _balanced(first)):
+    if not partly and (not (ko.stage == "Final").any() or _one_sided(league)):
         return None
     per = pd.concat([pd.concat([g.games.home, g.games.away]) for g in elite]).value_counts().reindex(sorted(set().union(*[g.members for g in elite])))
     main = ko[ko.stage != "Plate Final"]
@@ -265,8 +262,8 @@ def known(event: str, competition: str = "") -> Shape | None:
 
 
 def shape(career, event: str, season: str) -> Shape:
-    """How a competition is played in this season: as its own cards show once it's whole, else as the last whole season before it did, else the game's own
-    way, else what an earlier part of a season shows, else a guess from this season's games so far."""
+    """How a competition is played in this season: as its own cards show once its final is among them, else as the last season with one did, else the game's own
+    way, else what an earlier part of a season shows, else a guess from this season's games so far. (What the cards show always comes before the game's usual way.)"""
     from .keep import on_career
     return on_career(career, ("shape", event, str(season)), lambda: _shape(career, event, season))
 

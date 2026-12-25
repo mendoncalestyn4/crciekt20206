@@ -1,6 +1,7 @@
 """Checks 17 and 18: are the season chances (the title race, "through", the Super Eight, the title) right, and honest?
 
     python3 tools/deepcheck/season_odds.py again HOME [K/N]    the same season, on some of its days, played out again by separate plain code: every chance within luck of the site's
+    python3 tools/deepcheck/season_odds.py made A-B [K/N]      the same on made-up careers, a seed each
     python3 tools/deepcheck/season_odds.py honest HOME [K/N]   every chance the site gave after every match day of every finished season against what happened: of the sides at 80% did
                                                                80 in 100 make it (as the title race's line has it, and as it stood for somebody in the middle of that season)
 
@@ -269,7 +270,7 @@ def again(home: str, part: str) -> int:
     for e, s in seasons_of(t.career)[k - 1::n]:
         S = Season(t, e, s)
         days = sorted({m.date for m in S.league})
-        if len(S.groups) == 0 or len(days) < 4:
+        if len(S.groups) == 0 or len(days) < 4 or not S.ko and s == max(m.season for m in t.matches if m.event == e):       # (a league without a final, its latest season: it may still be going on)
             continue
         O = OD._Season(t.career, e, s, None, None)
         for part_ in (0.3, 0.65, 0.93):
@@ -367,6 +368,23 @@ def honest(home: str, part: str) -> int:
     return int(far > 4)
 
 
+def made(seeds: str, part: str) -> int:
+    """`again` on made-up careers, each with the game's own tournaments."""
+    import tempfile
+
+    import counted
+    a, b = map(int, seeds.split("-"))
+    k, n = map(int, part.split("/"))
+    bad = 0
+    for seed in range(a, b + 1)[k - 1::n]:
+        with tempfile.TemporaryDirectory() as d:
+            print("seed", seed, flush=True)
+            bad += again(str(counted.made(Path(d), seed, 4, 0.4)), "1/1")
+    return bad
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "made":
+        sys.exit(1 if made(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "1/1") else 0)
     what, home, part = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else "1/1")
     sys.exit(1 if (again if what == "again" else honest)(home, part) else 0)

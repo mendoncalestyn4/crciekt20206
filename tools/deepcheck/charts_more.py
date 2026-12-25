@@ -6,7 +6,7 @@ import re
 from collections import Counter, defaultdict
 
 from charts import check, on_top, per
-from charts_comps import points_by, standing
+from charts_comps import games_in, points_by, standing, super_
 from charts_leaders import day
 from charts_stories import rows
 from charts_story import team_in
@@ -511,10 +511,15 @@ def through(look, got):
     win = int(re.search(r"(\d+) points? for a win", rule)[1])
     r = rows(q["table"])
     teams = [x["Team"] for x in r]
+    # (a tournament's second stage has a table of its own: the Super Eight's games alone, a Super Six's with those brought along)
+    own, along = games_in(ms, next((m.stage for m in ms if super_(m.stage)), ""), teams)
+    brought, ms = {m.id for m in along}, sorted(own + along, key=lambda m: (m.date, m.id))
+    if len(teams) == 6 and g == 7 and all(sum(x in m.teams for m in ms) <= 5 for x in teams):       # (the smaller plate group plays fewer)
+        g = 5
     mine = {x: [m for m in ms if x in m.teams] for x in teams}
     have = {x: sum(pts(m, x) for m in mine[x]) for x in teams}
     num = lambda v: float(str(v).replace(",", ""))      # noqa: E731
-    look.eq("the order", teams, standing(ms, set(teams), pts, ms[0].kind != "multi", False))
+    look.eq("the order", teams, standing(ms, set(teams), pts, ms[0].kind != "multi", False, brought))
     over = all(len(mine[x]) >= g for x in teams)
     cut = have[teams[places - 1]] / max(len(mine[teams[places - 1]]), 1) * g if len(teams) > places else None
     for k, x in enumerate(r):
@@ -529,7 +534,7 @@ def through(look, got):
         if want == "Alive":
             need = max(cut - have[a], 0) / win
             need = int(need) + (need > int(need) + 1e-9)
-            look.eq(f"{a} needs", x["Needs"], (f"about {need} win{'s' if need != 1 else ''} from {left}" if need <= left else ("a win" if left == 1 else f"all {left} wins") + " and help from others") if left else "needs others to slip up")
+            look.eq(f"{a} needs", x["Needs"], ("already on course" if left and not need else f"about {need} win{'s' if need != 1 else ''} from {left}" if need <= left else ("a win" if left == 1 else f"all {left} wins") + " and help from others") if left else "needs others to slip up")
 
 
 @check("Scouting: who is struggling, and the ones suggested", "pages", "/api/scouting")
