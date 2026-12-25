@@ -3,7 +3,7 @@
 // sides, home and away, and the match-winners. Every number comes from the server (server/styleguide.py).
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BatFirst, Brief, Calendar, Form, Innings, Outcome, Result, Run, Scores, Series, Strength, Venues, Winners } from "../api";
-import { ab, day, dayer, fmtOf, ord, plural, rnd } from "../format";
+import { ab, day, dayer, fmtOf, ord, plural, rnd, sgn } from "../format";
 import { useTheme } from "../theme";
 import { useShell } from "../shell/Shell";
 import { Cut, Lamp, Logo, MatchLink, Name, Num, PName } from "./base";
@@ -331,8 +331,8 @@ export function StrengthPanel({ rows, lanes, who }: { rows: Strength[]; lanes: s
         <Side title="Level" rec={rec(level)} sub="First meetings, both still at the starting rating" />
         <Side title="V weaker sides" rec={rec(below)} sub={`Rated below ${who ?? "you"} before the match`} /></div>
       <div style={{ marginTop: 14 }}><StrengthDots rows={rows} lanes={lanes} who={who} /></div>
-      {best && <div className="fact"><span>Best win · beat the side rated furthest above {who ?? "you"}</span><b>+{best.gap}<small>{best.opp} · {day(best.date)}</small></b></div>}
-      {worst && <div className="fact"><span>Worst defeat · lost to the side rated furthest below {who ?? "you"}</span><b>{worst.gap}<small>{worst.opp} · {day(worst.date)}</small></b></div>}
+      {best && <div className="fact"><span>Best win · beat the side rated furthest above {who ?? "you"}</span><b>{sgn(best.gap)}<small>{best.opp} · {day(best.date)}</small></b></div>}
+      {worst && <div className="fact"><span>Worst defeat · lost to the side rated furthest below {who ?? "you"}</span><b>{sgn(worst.gap)}<small>{worst.opp} · {day(worst.date)}</small></b></div>}
     </>
   );
 }

@@ -2,7 +2,7 @@
 // strip, top-player lists, the player of the match's card and story, the TV-style match summary, the scorecard.
 import { Fragment, useState, type ReactNode } from "react";
 import type { Card, Match, MatchPage, Parts, Pom, Result, SquadRow } from "../api";
-import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score } from "../format";
+import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score, sgn } from "../format";
 import { useTheme } from "../theme";
 import { Explain, Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from "./base";
 import { FaceToFace, round, TwoRings } from "./matchcharts";
@@ -142,13 +142,13 @@ export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) 
             <div className="ppl">{Array.from({ length: top }, (_, k) => (
               <Fragment key={k}>
                 <div className="p">{bt[k] && <><span className="nmx" data-player={bt[k].player}>{bt[k].player}</span><span className="v">{bt[k].runs}{bt[k].out ? "" : "*"}</span><span className="b">{bt[k].balls}</span></>}</div>
-                <div className="p">{bw[k] && <><span className="nmx" data-player={bw[k].player}>{bw[k].player}</span><span className="v">{bw[k].wickets}-{bw[k].runs}</span><span className="b">{overs(bw[k].balls)}</span></>}</div>
+                <div className="p">{bw[k] && <><span className="nmx" data-player={bw[k].player}>{bw[k].player}</span><span className="v">{bw[k].wickets}/{bw[k].runs}</span><span className="b">{overs(bw[k].balls)}</span></>}</div>
               </Fragment>))}</div>
           </div>); })}
         <div className="resline">{m.result}</div>
         <div className="note" style={{ textAlign: "center", marginTop: 2 }}>{top === 1
-          ? "The top batter (runs, balls) and bowler (wickets-runs, overs) in each innings"
-          : "The top three batters (runs, balls) and bowlers (wickets-runs, overs) in each innings"}</div>
+          ? "The top batter (runs, balls) and bowler (wickets/runs, overs) in each innings"
+          : "The top three batters (runs, balls) and bowlers (wickets/runs, overs) in each innings"}</div>
       </div>
       {m.pom ? (
         <div className="pomx"><div className="kick">Player of the match</div><div style={{ marginTop: 12 }}><PomCard pom={m.pom} /></div>
@@ -206,7 +206,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
   const balls = Boolean(c.counted_in_balls);   // The Hundred counts balls, not overs
   const dnb = c.bat.filter((x) => !x.did_bat).map((x) => x.player);
   let prev = 0;
-  const falls = c.fow.map((w) => { const s = `${w.wicket}-${w.score} (+${w.score - prev})`; prev = w.score; return s; });
+  const falls = c.fow.map((w) => { const s = `${w.wicket}–${w.score} (${sgn(w.score - prev)})`; prev = w.score; return s; });
   return (
     <>
       <div className="itabs"><span className="tl2 row2" style={{ gap: 10 }}><Logo comp={m.event} size={CARD} />Scorecard</span>{m.cards.map((x, k) => (

@@ -3,7 +3,7 @@
 import { useContext } from "react";
 import { Link } from "react-router";
 import type { Advice, MyTeam, ReportCard } from "../api";
-import { dayY, pct, rnd } from "../format";
+import { dayY, pct, sgn } from "../format";
 import { useTheme } from "../theme";
 import { Name, PName, SpanCtx } from "./base";
 import { T } from "../shell/names";
@@ -51,7 +51,7 @@ export function AdviceList({ items }: { items: Advice[]; keep?: string }) {
             <span className="tagx">{p.role}{p.capped ? " · capped" : ""}{p.spinner ? " · spin" : ""}{p.shared ? " · shared name" : ""}</span>
             <div className="how">At this level: {[p.bat, p.bowl].filter(Boolean).join(" · ")}</div>
             <div className="how">Domestic, last two seasons, as it is{p.side ? ` (now at ${p.side})` : ""}: {[p.raw_bat, p.raw_bowl].filter(Boolean).join(" · ")}</div></div>
-          <span className="gain">{p.gain >= 0 ? "+" : ""}{rnd(p.gain * 100)}%</span></div>))}
+          <span className="gain">{sgn(p.gain * 100)}%</span></div>))}
     </div>))}</>;
 }
 

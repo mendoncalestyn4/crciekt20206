@@ -18,7 +18,7 @@ import { DangerMeter, Skyline } from "../kit/playercharts";
 import { EveryMark, Finishers, FourQuestions, Ground, HeadToHeads, PlaceMap, SeasonStack, Shelves, WalkIn, WaysOut } from "../kit/playerlook";
 import { FormBars, ImpactBars, RecordTable, SplitBars } from "../kit/player";
 import { DuelBars, OwnStretch } from "../kit/round9";
-import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, rnd, fx } from "../format";
+import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, fx, sgn } from "../format";
 import { useReady } from "../ready";
 import { FiveGreatest, ImpactRank, ThreeActs } from "../kit/storylook";
 import * as NP from "../notes/player";
@@ -281,7 +281,7 @@ export function PlayerView() {
                   <td className="r"><span className="tn">{f1(r.average)}</span></td><td className="r"><span className="tn dimn">{f1(r.strike_rate)}</span></td>
                   <td className="r"><span className="tn dimn">{r.fifties}</span></td><td className="r"><span className="tn dimn">{r.hundreds}</span></td>
                   <td className="r"><span className="tn dimn">{f1(r.all_average)}</span></td>
-                  <td className="r"><span className="tn">{r.edge == null ? "–" : `${r.edge >= 0 ? "+" : ""}${rnd(r.edge)}%`}</span></td></tr>))}</tbody></table>
+                  <td className="r"><span className="tn">{r.edge == null ? "–" : `${sgn(r.edge)}%`}</span></td></tr>))}</tbody></table>
             <Explain {...lines(x)} /></Box>)}
           {[b.came_in].map((ci) => <Fragment key="came_in">
           <Box span={12} title="The situation they walked into" right={ci.boards.some(Boolean) ? "four scoreboards" : "opening the innings"} note={NP.cameInNote(ci)}><WalkIn w={ci} team={d.teams[d.teams.length - 1] ?? ""} /><Explain {...lines(ci)} /></Box>
@@ -408,7 +408,7 @@ const TAB_PARTS: Record<string, string[]> = {
   Story: ["story", "arc", "patterns", "won", "filters"],
 };
 
-const pc = (v: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${rnd(v)}%`);
+const pc = (v: number | null) => (v == null ? "–" : `${sgn(v)}%`);
 
 function ShareBar({ v, of }: { v: number | null; of: number }) {
   return v == null ? <span className="tn dimn">–</span> : (

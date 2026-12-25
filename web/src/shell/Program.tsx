@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { get, post } from "../api";
 import { Tile } from "../kit/base";
-import { cssRect, viewport } from "../zoom";
+import { cssRect, fitting, viewport } from "../zoom";
 
 export type ProgramInfo = {
   program: boolean; version?: string; date?: string;
@@ -25,9 +25,12 @@ export function useSiteSize() {
   const p = useProgram().data;
   const size = p?.size ?? 90;
   useLayoutEffect(() => {
-    document.documentElement.style.setProperty("zoom", String(size / 100));
-    document.documentElement.style.setProperty("--z", String(size / 100));   // the words' floor follows the size (styles.css)
+    const put = () => { const z = String(fitting(size / 100)); if (document.documentElement.style.zoom !== z) { document.documentElement.style.setProperty("zoom", z);
+      document.documentElement.style.setProperty("--z", z); } };   // the words' floor follows the size (styles.css)
+    put();
+    addEventListener("resize", put);
     try { localStorage.setItem("site-size", String(size)); } catch { /* only a head start for the next open */ }
+    return () => removeEventListener("resize", put);
   }, [size]);
   return size;
 }

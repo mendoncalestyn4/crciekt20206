@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
-import { ab, fx, plural } from "../format";
+import { ab, plural, sgn } from "../format";
 import { T } from "../shell/names";
 import { Logo, Luck, useCut, type Short } from "./base";
 import { useShell } from "../shell/Shell";
@@ -287,7 +287,7 @@ export function TeamBars({ rows: every, a }: { rows: TeamBarRow[]; a: string }) 
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `<b>${r.player}</b> · ${r.team}<br/>${r.note.join("<br/>")}` : ""; } },
       series: [{ type: "bar", barWidth: "62%",
         data: rows.map((r) => ({ value: r.value, itemStyle: { borderRadius: 0, color: r.team === a ? t.led : t.blue }, label: { position: r.value >= 0 ? "right" : "left" } })),
-        label: { show: true, ...L.VAL(12), color: t.ink, formatter: (p: { value: number }) => `${p.value > 0 ? "+" : ""}${fx(+p.value, 1)}` },
+        label: { show: true, ...L.VAL(12), color: t.ink, formatter: (p: { value: number }) => sgn(+p.value, 1) },
         markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.dim, width: 1.5 }, data: [{ xAxis: 0 }] } }],
     };
   }, [t, rows, a]);

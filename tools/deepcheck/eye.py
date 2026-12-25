@@ -40,6 +40,15 @@ SAID = """() => { const out = []; const seen = (e) => { const r = e.getBoundingC
     if (!seen(e)) continue; const was = by.get(b); by.set(b, was ? [was[0] + (was[1] === e ? '' : ' ') + w.currentNode.data, e] : [w.currentNode.data, e]); }
   for (const [b, [s]] of by) { const t = b.closest('.t'), row = b.closest('tr'); out.push([((t && t.querySelector('.tl')) || {}).textContent || '', b.tagName + '.' + (b.getAttribute('class') || '').split(' ')[0], s.replace(/\\s+/g, ' ').trim(), row ? row.innerText.replace(/\\s+/g, ' ') : '']); }
   return out; }"""
+FAINT = """() => { const out = [], rgb = (c) => { const m = c.match(/[\\d.]+/g); if (!m) return null; let v = m.slice(0, 4).map(Number); if (c.startsWith('color(srgb')) v = [v[0] * 255, v[1] * 255, v[2] * 255, v[3] ?? 1]; return [v[0], v[1], v[2], v[3] ?? 1]; };
+  const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  for (const e of document.querySelectorAll('.t *, .hero *')) { if (e.closest('svg') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue; const r = e.getBoundingClientRect(), st = getComputedStyle(e);
+    if (r.width < 2 || r.height < 2 || st.visibility === 'hidden') continue; const layers = []; let b = e, art = false;
+    while (b) { const q = getComputedStyle(b); if (q.backgroundImage !== 'none' || Number(q.opacity) < 0.35 && b !== e) { art = true; break; } const c = rgb(q.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } b = b.parentElement; }
+    if (art) continue; let back = [255, 255, 255, 1]; for (const c of layers.reverse()) back = over(c, back); const ink = rgb(st.color); if (!ink) continue; const f = over(ink, back), x = lum(f), y = lum(back), k = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    if (k < 2) out.push(`${((e.closest('.t') || document).querySelector('.tl') || {}).textContent || ''}: "${e.textContent.trim().slice(0, 40)}" can hardly be read (${k.toFixed(1)} to 1)`); }
+  return out; }"""
 PICKS = """() => { const root = document.querySelector('main') || document.body; const out = []; let k = 0;
   for (const e of root.querySelectorAll('button, [role=tab], [role=button], select, input[type=checkbox], input[type=range], label.chip, summary')) { const r = e.getBoundingClientRect();
     if (r.width < 4 || r.height < 4 || e.disabled || e.closest('.rail, .savepic, dialog') || e.matches('.savepic, .csv')) continue;
@@ -134,12 +143,16 @@ class Visit:
                 self.found(n, x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)[:300])
         for x in pg.evaluate(SHAPE):
             self.found("shape", x)
+        for x in pg.evaluate(FAINT):
+            self.found("faint", x)
         said = pg.evaluate(SAID)
         sent: set = set()
         for g in self.sent:
             numbers_sent(g, sent)
         for tile, where, s, row in said:
             for name, _ in self.words.wrong(s):
+                if name == "spaces":                # (names that open their page are pieces of their own: how a sentence is spaced is read in what the server sends)
+                    continue
                 if self.at[0].startswith("/settings") and (s == "None" or "team emblems" in s or "/" in s):
                     continue
                 self.found("words: " + name, s[:220], tile=tile[:60], where=where)

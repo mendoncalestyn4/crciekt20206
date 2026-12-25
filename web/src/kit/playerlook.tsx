@@ -29,7 +29,7 @@ export function Ground({ r }: { r: Batting["runs_from"] }) {
   const rows: [string, number, number, number, string, string, number, number][] = [
     ["Sixes", r.sixes, s.six, w8.six, `${th(r.sixes)} runs, ${plural(r.n6, "six", "sixes")}`, "var(--g6)", cx + (r2 + R0) / 2 * Math.cos(-0.78), cy + (r2 + R0) / 2 * Math.sin(-0.78)],
     ["Fours", r.fours, s.four, w8.four, `${th(r.fours)} runs, ${plural(r.n4, "four")}`, "var(--g4)", cx + (r1 + r2) / 2, cy],
-    ["Ran", r.running, s.run, w8.run, `${th(r.running)} runs between the wickets`, "var(--g1)", cx + r1 * 0.62, cy + r1 * 0.5]];
+    ["Ran", r.running, s.run, w8.run, `${th(r.running)} ${r.running === 1 ? "run" : "runs"} between the wickets`, "var(--g1)", cx + r1 * 0.62, cy + r1 * 0.5]];
   const us = [u?.six, u?.four, u?.run], rh = H / 3, small = (v: number) => (v > 0 && v < 10 ? `${f1(v)}%` : `${rnd(v)}%`), usualSaid = (v: number) => (wideOne ? small(v) : `usual ${small(v)}`);
   const bw = Math.max(80, W - bx - 14 - Math.max(numWide(small(most), sc(16)), ...us.map((v) => (v == null ? 0 : numWide(usualSaid(v), sc(16))))));
   return (
@@ -93,13 +93,13 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
   return (
     <div ref={box} data-chart><svg className="ss" width="100%" height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Runs, average and big scores, season by season">
       <rect x="0" y="0" width={W} height={topH} rx="14" className="ss-bg" /><text x="12" y="26" className="ss-t">Average</text><text x="12" y={y0 - 6} className="ss-t">Runs</text>
-      {Array.from({ length: Math.floor(aMax / step) }, (_, i) => (i + 1) * step).filter((v) => ay(v) > 30).map((v) => <g key={v}><line x1={x0} x2={W - 6} y1={ay(v)} y2={ay(v)} className="ss-g" /><text x={x0 - 8} y={ay(v) + 5} textAnchor="end" className="ss-a">{v}</text></g>)}
+      {Array.from({ length: Math.floor(aMax / step) }, (_, i) => (i + 1) * step).filter((v) => ay(v) > 44).map((v) => <g key={v}><line x1={x0} x2={W - 6} y1={ay(v)} y2={ay(v)} className="ss-gl" /><text x={x0 - 8} y={ay(v) + 5} textAnchor="end" className="ss-a">{v}</text></g>)}
       {line.includes("L") && <path d={`M ${line}`} className="ss-l" />}
       {rows.map((r, i) => { const up = r.average != null && (r.usual == null || r.average >= r.usual), c = up ? good : bad, h = Math.max(3, (r.runs / most) * barH), y = y0 + barH - h, inside = h > 30 && numWide(th(r.runs), num) < bar - 4;
         const tip = `${r.season}: ${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")}, average ${f1(r.average)}${r.usual == null ? "" : ` (the usual batter ${f1(r.usual)})`}, ${plural(r.hundreds, "hundred")} and ${plural(r.fifties, "fifty", "fifties")}`;
         const above = r.average == null || r.usual == null || r.average >= r.usual;
         return (<g key={r.season}><title>{tip}</title>
-          {r.average != null && <>{r.usual != null && <><line x1={at(i)} x2={at(i)} y1={ay(r.average)} y2={ay(r.usual)} stroke={c} strokeWidth="6" opacity=".45" /><line x1={at(i) - Math.min(18, cw * 0.32)} x2={at(i) + Math.min(18, cw * 0.32)} y1={ay(r.usual)} y2={ay(r.usual)} className="ss-u" /></>}
+          {r.average != null && <>{r.usual != null && <><line x1={at(i)} x2={at(i)} y1={ay(r.average)} y2={ay(r.usual)} stroke={c} strokeWidth="6" opacity=".45" /><line x1={at(i) - Math.min(18, cw * 0.32)} x2={at(i) + Math.min(18, cw * 0.32)} y1={ay(r.usual)} y2={ay(r.usual)} className="ss-us" /></>}
             <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : Math.min(topH - 6, ay(r.average) + 26)} textAnchor="middle" className="ss-n" fill={c} style={{ fontSize: num }}>{f1(r.average)}</text></>}
           <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 52%, var(--tile))"} />
           <text x={at(i)} y={inside ? y0 + barH - 10 : y - 8 - (r.stars ? 20 : 0)} textAnchor="middle" className="ss-n" style={{ fontSize: num }} fill={inside ? (r === best && n > 1 ? "var(--led-ink)" : "var(--ink)") : "var(--ink)"}>{th(r.runs)}</text>{starsOf(r, i)}
@@ -126,7 +126,7 @@ export function Finishers({ f, player }: { f: NonNullable<ConvertT["finish"]>; p
   const cut = rows.findIndex((r, i) => i > 0 && r.place > rows[i - 1]!.place + 1);     // where the list jumps to its foot
   const usualAt = rows.findIndex((r) => r.share < r.usual), over = (r: (typeof rows)[number]) => sgn(rnd(r.share) - rnd(r.usual));
   const Row = (r: (typeof rows)[number]) => (
-    <div className={`fj${r.me ? " me" : ""}`} key={r.place}><span className="fj-p">{r.place}</span><Logo team={r.team} size={28} room={teams} /><PName p={r.player} px={18} />
+    <div className={`fj${r.me ? " me" : ""}`} key={r.place}><span className="fj-p">{r.place}</span><span className="fj-l"><Logo team={r.team} size={28} room={teams} /></span><PName p={r.player} px={18} />
       <span className="fj-b" title={`${r.player}: ${r.done} of ${plural(r.chances, `score of ${f.start}`, `scores of ${f.start}`)} went on to ${f.end}`}><i style={{ width: `${(r.chances / most) * 100}%` }}><u style={{ width: `${(r.done / r.chances) * 100}%` }}>{r.done > most * 0.03 ? r.done : ""}</u></i><small>of {r.chances}</small></span>
       {f.single ? <b className="nm">{rnd(r.share)}%</b> : <span className="fj-o"><b className="nm">{over(r)}</b><small>{rnd(r.share)}%, usual {rnd(r.usual)}%</small></span>}</div>);
   return (
@@ -213,12 +213,12 @@ export function WalkIn({ w, team }: { w: WalkInT; team: string }) {
 export function Shelves({ a }: { a: AgainstT }) {
   const ink = useInks(), on = (i: number) => a.rows.filter((r) => r.shelf === i).sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0)), out = a.rows.filter((r) => r.shelf == null);
   return (
-    <div className="shs" data-chart style={ink}>{a.shelves.map((s, i) => (
-      <div className={`sh s${i}`} key={s.name}><div className="sh-n"><span className="pn">{s.name}</span><small>{s.says}</small></div>
-        <div className="sh-r">{on(i).length ? on(i).map((r) => (
+    <div className="ags" data-chart style={ink}>{a.shelves.map((s, i) => (
+      <div className={`ag s${i}`} key={s.name}><div className="ag-n"><span className="pn">{s.name}</span><small>{s.says}</small></div>
+        <div className="ag-r">{on(i).length ? on(i).map((r) => (
           <div className={`shc${r.innings < a.few ? " pale" : ""}`} key={r.team} title={`${r.team}: ${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")}, best ${r.high}, ${plural(r.hundreds, "hundred")} and ${plural(r.fifties, "fifty", "fifties")}; their usual here ${f1(r.own)}`}>
             <span className="disc"><Logo team={r.team} size={34} on="light" fallback /></span><span className="shc-t"><span className="pn">{wide(r.team.toUpperCase(), 24, 400, "Bebas Neue") > 150 ? ab(r.team) : r.team}</span><b className="nm">{f1(r.average)}</b></span>
-            <small>{plural(r.runs, "run")}, {plural(r.innings, "inns", "inns")}<br />{r.hundreds || !r.fifties ? plural(r.hundreds, "hundred") : plural(r.fifties, "fifty", "fifties")}</small></div>)) : <span className="sh-0">nobody</span>}</div></div>))}
+            <small>{plural(r.runs, "run")}, {plural(r.innings, "inns", "inns")}<br />{r.hundreds || !r.fifties ? plural(r.hundreds, "hundred") : plural(r.fifties, "fifty", "fifties")}</small></div>)) : <span className="ag-0">nobody</span>}</div></div>))}
       {out.length > 0 && <div className="note">Never out against: {out.map((r) => `${r.team} (${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")})`).join(", ")}.</div>}
       {a.tell && <div className="plain">{a.tell}</div>}</div>
   );

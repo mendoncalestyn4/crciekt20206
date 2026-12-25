@@ -7,10 +7,11 @@
     <title>Stats Pack</title>
     <!-- the size picked in Settings, at once (the site confirms it from your settings a moment later; 90% to start) -->
     <script>(function () { var z = 0.9; try { z = (Number(localStorage.getItem("site-size")) || 90) / 100; } catch (e) {}
+      z = Math.min(z, Math.floor((innerWidth - 17) / 1.28) / 1000);       /* (a narrow window: src/zoom.ts, fitting) */
       document.documentElement.style.zoom = String(z); document.documentElement.style.setProperty("--z", String(z)); })();</script>
-    <script type="module" crossorigin src="/assets/index-MOXU3v4T.js"></script>
+    <script type="module" crossorigin src="/assets/index-DaJk8wte.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/charts-DpTfVZ1R.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-DQ6TLut-.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-CHeMtwhu.css">
   </head>
   <body>
     <div id="root"></div>

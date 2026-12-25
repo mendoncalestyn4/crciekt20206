@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { Blame, BowlPlan, ChaseTime, DoorT, GreatRaceT, HandbookT, MatchBlame, PairsT, ScoutCheckT, SinceCupT, SlumpsT, StretchesT, TroubleT, WhereMapT, XRayT } from "../api";
 import { chartNote, gridNote, poss } from "./common";
-import { plural } from "../format";
+import { plural, sgn } from "../format";
 
 /** What the "Real or luck?" mark means, wherever it stands (ccstats/realluck.py). */
 export const LUCK = <><b>Real or luck?</b> A record is set against what luck alone would give: the player's own innings, dealt out at random. First the whole
@@ -23,7 +23,7 @@ export const matchBlame = (b: MatchBlame | null | undefined): ReactNode => b && 
   <p>What {poss(b.team)} batting and bowling were each worth in this match, in runs against the usual for this competition and season: to the right better than usual, to the
     left worse. In a multi-day match an innings is worth its runs less what the wickets it lost usually cost; in one-day and T20 cricket its runs less what the balls it used
     usually bring, wickets counted too. The bowling is the other side's batting turned round.</p>
-  <p>Here: the batting {b.bat > 0 ? "+" : ""}{b.bat}, the bowling {b.bowl > 0 ? "+" : ""}{b.bowl}.{b.near ? " The two were close, so neither stands out much." : ""}</p></> : undefined;
+  <p>Here: the batting {sgn(b.bat)}, the bowling {sgn(b.bowl)}.{b.near ? " The two were close, so neither stands out much." : ""}</p></> : undefined;
 
 // sincecup.py
 export const since = (s: SinceCupT, team: string): ReactNode => chartNote(s,

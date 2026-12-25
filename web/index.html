@@ -7,6 +7,7 @@
     <title>Stats Pack</title>
     <!-- the size picked in Settings, at once (the site confirms it from your settings a moment later; 90% to start) -->
     <script>(function () { var z = 0.9; try { z = (Number(localStorage.getItem("site-size")) || 90) / 100; } catch (e) {}
+      z = Math.min(z, Math.floor((innerWidth - 17) / 1.28) / 1000);       /* (a narrow window: src/zoom.ts, fitting) */
       document.documentElement.style.zoom = String(z); document.documentElement.style.setProperty("--z", String(z)); })();</script>
   </head>
   <body>

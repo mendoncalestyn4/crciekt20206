@@ -39,6 +39,28 @@ function shrink(el: HTMLElement, avail: number): void {
   }
 }
 
+/** A name broken in the middle of a word ("HANGARGEK / AR") is drawn smaller instead, till the word fits its place; never under the smallest size for words. */
+function unsplit(el: HTMLElement): void {
+  const text = [...el.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? "").trim());
+  if (!text) return;
+  const least = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1"), floor = 12.2 / (least || 1);
+  for (let i = 0; i < 4; i++) {
+    let need = 1, at = 0;
+    for (const w of (text.textContent ?? "").split(/(\s+)/)) {
+      if (w.trim()) {
+        const r = document.createRange(); r.setStart(text, at); r.setEnd(text, at + w.length);
+        const bits = [...r.getClientRects()].filter((b) => b.width > 0);
+        if (new Set(bits.map((b) => Math.round(b.top))).size > 1 && !/[-–/]/.test(w)) need = Math.min(need, Math.max(...bits.map((b) => b.width)) / bits.reduce((a, b) => a + b.width, 0));
+      }
+      at += w.length;
+    }
+    const now = parseFloat(getComputedStyle(el).fontSize);
+    if (need >= 1 || now <= floor) return;
+    if (!shrunk.has(el)) { el.dataset.fitFs = el.style.fontSize; shrunk.add(el); }
+    el.style.fontSize = `${Math.max(floor, now * need * 0.97)}px`;
+  }
+}
+
 export function keepInside(root: ParentNode = document): void {
   root.querySelectorAll(".ticker").forEach((t) => {
     const edge = cssRect(t).right - 18;
@@ -69,6 +91,7 @@ export function keepInside(root: ParentNode = document): void {
     if (!box || el.closest("table")) return;
     shrink(el, room(box)[1] - cssRect(el).left);
   });
+  root.querySelectorAll<HTMLElement>(".t .pn, .hero .pn").forEach((el) => { if (!el.closest("svg")) unsplit(el); });
   root.querySelectorAll<HTMLElement>(".t *, .hero *").forEach((el) => {
     if (el.closest("svg") || el.closest("table")) return;
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? "").trim());

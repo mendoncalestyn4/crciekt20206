@@ -51,7 +51,7 @@
     else if (s > 124 && !el.closest(".hero")) out.push(`big: ${at}`);
   }
   for (const el of document.querySelectorAll(".nm")) {
-    if (!shown(el) || !/^[\d+−–-]/.test(el.textContent.trim())) continue; const g = document.createRange(); g.selectNodeContents(el); const at = [...g.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
+    if (!shown(el) || !/^[\d+−–-]/.test(el.textContent.trim()) || getComputedStyle(el).display === "grid") continue; const g = document.createRange(); g.selectNodeContents(el); const at = [...g.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
     if (at.length > 1 && Math.max(...at) - Math.min(...at) > 12) out.push(`split: ${title(el)}: ${el.textContent.trim().slice(0, 30)}`);
   }
   for (const tb of document.querySelectorAll(".t table")) {

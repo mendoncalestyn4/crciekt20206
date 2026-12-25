@@ -108,8 +108,9 @@ export function ArcLines({ c }: { c: ArcChart }) {
         return x && ln ? `<b>${ln.name}</b><br/>${x.label}: ${x.text}<br/>${x.n === 1 ? plural(x.players, "player") : `${x.players} players' change from the season before`}` : ""; } },
       series: c.lines.map((ln, i) => ({
         name: ln.name, type: "line", symbol: "circle", symbolSize: 8, labelLayout: { hideOverlap: true }, lineStyle: { width: 2.5, color: colours[i % 2] }, itemStyle: { color: colours[i % 2] },
-        data: ln.points.map((p) => p.v),
-        label: { show: true, position: i ? "bottom" : "top", ...L.VAL(11), color: t.ink, formatter: (p: { dataIndex: number }) => ln.points[p.dataIndex]?.text ?? "" },
+        // (each figure on the outer side of its line: above the higher one, under the lower)
+        data: ln.points.map((p) => { const o = c.lines[1 - i]?.points.find((x) => x.n === p.n); return { value: p.v, label: { position: o == null ? "top" : p.v > o.v || (p.v === o.v && !i) ? "top" : "bottom" } }; }),
+        label: { show: true, ...L.VAL(11), color: t.ink, formatter: (p: { dataIndex: number }) => ln.points[p.dataIndex]?.text ?? "" },
         ...(i === 0 ? { markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { type: "dashed", color: t.dim, width: 1 }, data: [{ yAxis: 0 }] } } : {}),
       })),
     };

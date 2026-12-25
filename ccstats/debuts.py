@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from .stats import counted, on_top
+
 MARKS_FROM = 2       # series (or tournaments) before a player's average mark counts for "best by marks"
 
 
@@ -60,11 +62,11 @@ def classes(career, section) -> list[dict]:
             x = x[x > 0]
             if x.empty:
                 return ""
-            p = x.idxmax()
-            return f"{p} ({x[p]:,.{dec}f}{unit})"
+            top, who = x.max(), on_top(x.index[x == x.max()])                 # (everybody level: stats.on_top)
+            return f"{who} ({counted(top, unit)})" if not dec else f"{who} ({top:,.{dec}f} {unit})"
         out.append(dict(season=s, first=bool(was), debuts=len(names),
                         still=sorted(n for n in names if n in playing),
-                        best_runs=best(runs, " runs"), best_wickets=best(wkts, " wickets"),
-                        best_marks=best(mk, " a series", 1),
+                        best_runs=best(runs, "run"), best_wickets=best(wkts, "wicket"),
+                        best_marks=best(mk, "a series", 1),
                         teams={n: str(g.team[n]) for n in names}))
     return sorted(out, key=lambda r: (r["season"], not r["first"]), reverse=True)

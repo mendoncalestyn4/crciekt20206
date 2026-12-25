@@ -172,3 +172,17 @@ def adds_up(look, got):
                 n = lambda x: int(str(q.get(x, 0)).replace(",", "") or 0)      # noqa: E731
                 tot = sum(n(x) for x in ("W", "L", "D", "T", "NR"))
                 look.eq(f"{path} {r[0]} adds up", tot, n("P")) if "NR" in c or not BEFORE and tot > n("P") else look.eq(f"{path} {r[0]} isn't more than was played", tot <= n("P"), True)
+
+
+@check("every sentence", "pages players matches teams comps close", "")
+def sentences(look, got):
+    """What is never right in a sentence, whatever the numbers are (words.py), on every answer there is."""
+    import words
+    seen = look.t.__dict__.setdefault("_read", set())
+    for at, s in words.walk(got):
+        if s in seen:
+            continue
+        seen.add(s)
+        for name, _ in words.wrong(s):
+            look.eq(f"{name} at {at}", s[:200], "")
+        look.tally[look.name] += 1

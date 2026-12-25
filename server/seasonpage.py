@@ -168,7 +168,7 @@ def _calendar(career, team, q, sched, only=None) -> dict:
                 mo["played"] += len(played) if team != ALL else len(extra)
         if team != ALL:   # the best month lit up: the most wins over defeats (more games first among equals)
             busy = [i for i, mo in enumerate(out["grid"]) if mo["played"]]
-            if busy:
+            if len(busy) > 1:            # (one month played isn't the best of anything)
                 best = max(busy, key=lambda i: (out["grid"][i]["won"] - out["grid"][i]["lost"], out["grid"][i]["played"], -i))
                 out["grid"][best]["best"] = True
     span = games[games.match_id.map(year_of) == y] if out["view"] == "season" else \

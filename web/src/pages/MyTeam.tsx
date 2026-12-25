@@ -15,7 +15,7 @@ import { ScoreSum, Streaks } from "../kit/season";
 import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl } from "../format";
+import { dayY, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl, sgn } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -244,7 +244,7 @@ export function MyTeam() {
                 {r.waiting.length > 0 && <div className="dsub">Waiting to come in</div>}
                 {r.waiting.map((w) => (
                   <div className={`dwait ${w.clears ? "ok" : ""}`} key={w.player}><PName p={w.player} px={19} />
-                    <span className="gain">{w.gain == null ? "" : `${w.gain >= 0 ? "+" : ""}${rnd(w.gain * 100)}%`}</span>
+                    <span className="gain">{w.gain == null ? "" : `${sgn(w.gain * 100)}%`}</span>
                     <div className="how">{w.side} · {w.raw_bat || w.raw_bowl}</div></div>))}
               </div>))}</div>
             <div className="note">Starters: who played in the latest series here. The number is their rating out of 20 here (the average of their attributes; – means

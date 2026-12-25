@@ -20,3 +20,13 @@ export function viewport(): { width: number; height: number } {
   const z = pageZoom();
   return { width: innerWidth / z, height: innerHeight / z };
 }
+
+const NARROWEST = 1280;        // the page's own pixels across that every page needs (styles.css: body's min-width; index.html says it too)
+let bar = -1;                  // how wide this window's scroll bar is (nothing where it lies over the page)
+
+/** The size picked, or a little smaller in a window too narrow for it (Windows at 150% or 175%, a small laptop): the whole page is always there from side to side,
+ *  never a scroll bar along the bottom (25 December, every page looked at in every shape of window). */
+export function fitting(z: number): number {
+  if (bar < 0) { const d = document.createElement("div"); d.style.cssText = "position:absolute;top:-99px;width:50px;height:50px;overflow:scroll"; document.body.appendChild(d); bar = Math.max(0, d.offsetWidth - d.clientWidth); d.remove(); }
+  return Math.min(z, Math.floor(((innerWidth - Math.ceil(bar * 1.01)) / NARROWEST) * 1000) / 1000);
+}

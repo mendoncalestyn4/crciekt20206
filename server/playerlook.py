@@ -266,7 +266,7 @@ def against(career, secs, player: str, ids) -> dict:
     return dict(rows=rows, shelves=[dict(name=n, says=s) for n, s in zip(names, says)], own=own, few=BL.FEW, single=single,
                 is_="Every side on a shelf by their average against it, " + ("once they've been out" if own is None else f"beside their usual {f1(own)}") + (" (each competition against its own usual)" if not single else "")
                     + f". A pale one is fewer than {BL.FEW} innings.",
-                best_label="Best against", best="nobody has got them out yet" if hi is None else line(hi), best_team=None if hi is None else hi["team"],
+                best_label="Best against", best=("nobody has got them out yet" if not known else "nobody yet: only once against each") if hi is None else line(hi), best_team=None if hi is None else hi["team"],
                 tell="" if lo is None or hi is None or lo is hi else f"The hardest{'' if lo['innings'] >= BL.FEW else ' so far'}: {line(lo)}{'' if lo['innings'] >= BL.FEW else ', too few to be sure'}.",
                 for_="Shows which opponents they like and which ones keep them quiet.")
 
