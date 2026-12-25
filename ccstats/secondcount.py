@@ -366,7 +366,7 @@ def against(card: dict, match: dict, innings: list[dict], batting: dict, bowling
     if no_ball_bowled(inns):
         n = sum(map(len, batting.values())) + sum(map(len, bowling.values()))
         out += [(int(si["innings_no"]), si["team"], what, 0, si[col]) for si in innings for what, col in (("total", "runs"), ("extras", "extras"), ("wides", "wides"), ("no-balls", "no_balls"), ("byes", "byes"),
-                ("leg-byes", "leg_byes"), ("balls", "balls"), ("wickets", "wickets")) if si.get(col)]
+                ("leg-byes", "leg_byes"), ("balls", "balls"), ("wickets", "wickets"), ("all out", "all_out")) if si.get(col)]
         return out + ([(0, "", "players counted in a game abandoned without a ball", 0, n)] if n else [])
     if len(inns) != len(innings):
         return out + [(0, "", "innings", len(inns), len(innings))]

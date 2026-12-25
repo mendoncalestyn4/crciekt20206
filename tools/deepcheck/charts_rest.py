@@ -344,7 +344,7 @@ def races_in(t, section: str) -> set:
         ms = sorted((m for m in t.matches if m.event == event and m.season == year and not m.knockout), key=lambda m: (m.date, m.id))
         pts, d = points_by(league_note(t, ms)), shape(t.career, event, year)
         win = max(pts(m, m.winner) for m in ms if m.how == "win" and not m.innings_win and m.margin != 10) if pts and any(m.how == "win" and not m.innings_win and m.margin != 10 for m in ms) else 1.0
-        cup = any(m.knockout for m in t.matches if m.event == event)
+        cup = any(m.knockout for m in t.matches if m.event == event) or bool(d.knockouts)         # (a World Cup still in its groups ends in knockouts too, though no card shows one yet)
         tables, all_ = split(t.career, x[x.match_id.isin([m.id for m in ms])]), ms           # (who is in which group: the site's own reading of the cards)
         for two in (False, True):
             here = [g for g in tables if bool(g.stage) == two]

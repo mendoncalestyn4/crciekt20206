@@ -106,11 +106,11 @@ def test_a_winner_nobody_was_and_runs_nobody_made_are_found():
     m, begun = c.matches, c.innings.groupby("match_id")[["runs", "balls", "extras"]].sum().sum(axis=1)
     ties, off = m[m.result_type == "tie"], [x for x in begun.index[begun == 0]]
     assert len(ties) and off
-    for mid, table, col, value in ((ties.match_id.iloc[0], "matches", "winner", ties.home.iloc[0]), *((off[0], "innings", x, 1) for x in ("byes", "leg_byes", "wides", "no_balls", "extras", "runs"))):
+    for mid, table, col, value in ((ties.match_id.iloc[0], "matches", "winner", ties.home.iloc[0]), *((off[0], "innings", x, 1) for x in ("byes", "leg_byes", "wides", "no_balls", "extras", "runs", "all_out"))):
         f = getattr(c, table)
         at = f.index[f.match_id == mid][0]
         was = f.at[at, col]
-        f.at[at, col] = value
+        f.at[at, col] = bool(value) if col == "all_out" else value
         k = _check(c, only=dict(cards={m.set_index("match_id").source[mid]}, teams=set(), records=set(), players=set()))
         _run(k)
         f.at[at, col] = was

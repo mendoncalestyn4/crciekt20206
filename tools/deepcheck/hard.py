@@ -123,7 +123,7 @@ def odd(s: Site, n: int) -> None:
         except Exception as e:      # noqa: BLE001
             s.note("odd pick", f"no answer: {type(e).__name__} {str(e)[:120]}", url[:600])
             continue
-        if status >= 500 or time.time() - t0 > 20:
+        if status >= 500 or time.time() - t0 > 45:            # (four careers at once on a machine with four cores: a page nobody has opened yet took 20 to 22 seconds there, 5 here)
             s.note("odd pick", f"status {status} in {time.time() - t0:.0f} s: {str(got)[:200]}", url[:600])
         elif status == 200:
             for x in s.clicks.odd(got):

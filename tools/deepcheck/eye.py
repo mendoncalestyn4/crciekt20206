@@ -37,7 +37,7 @@ SHAPE = """() => { if (document.querySelector('.dropmenu')) return []; const out
 SAID = """() => { const out = []; const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const root = document.querySelector('main') || document.querySelector('.page') || document.body;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const by = new Map();
-  while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e || !w.currentNode.data.trim() || e.closest('script, style, .rail, option')) continue;
+  while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e || e.closest('script, style, .rail, option')) continue; if (!w.currentNode.data.trim()) { for (const x of by.values()) if (x[1] === e) x[0] += ' '; continue; }
     let b = e; while (b.parentElement && b !== root && getComputedStyle(b).display.startsWith('inline')) b = b.parentElement;
     if (!seen(e)) continue; const was = by.get(b); by.set(b, was ? [was[0] + (was[1] === e ? '' : ' ') + w.currentNode.data, e] : [w.currentNode.data, e]); }
   for (const [b, [s]] of by) { const t = b.closest('.t'), row = b.closest('tr'); out.push([((t && t.querySelector('.tl')) || {}).textContent || '', b.tagName + '.' + (b.getAttribute('class') || '').split(' ')[0], s.replace(/\\s+/g, ' ').trim(), row ? row.innerText.replace(/\\s+/g, ' ') : '']); }
