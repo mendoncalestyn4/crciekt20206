@@ -33,6 +33,16 @@ DASH = "-" * 60
 
 #: seeds with a third of the innings gone wild (deep checks 8 and 45): what happens once in thousands of games, on every page of a small career
 WILD_SEEDS = range(68000, 69000)
+EDGE_SEEDS = range(67000, 68000)         # (careers whose series and seasons lie across the year's edges: 31 December and 1 January, 31 March and 1 April, 28 and 29 February)
+EDGE = False
+
+
+def edge(rnd: random.Random, y: int, d: date, back: int) -> date:
+    """For one of those careers: a start a few days before one of the edges instead of `d`."""
+    if not EDGE:
+        return d
+    at = rnd.choice([date(y, 4, 1), date(y, 4, 1), date(y, 12, 31) + timedelta(days=1), date(y, 12, 31) + timedelta(days=1), date(y, 3, 1), date(y, 1, 1)])
+    return max(date(y, 1, 1), at - timedelta(days=rnd.randint(0, back)))
 WILD = False
 #: mood -> (wickets, boundaries, dot balls) against the usual; "nothing": not a run is made; "star": one bowler takes them all; "ro": every one of them run out; "tail": nine down for next to nothing, then a last stand
 MOODS = {"nothing": (14, 0, 1), "collapse": (9, .4, 1.4), "carnage": (.3, 3.4, .4), "stuck": (.45, .1, 6), "star": (2.2, 1, 1), "ro": (1.6, 1, 1), "tail": (12, .6, 1.2)}
@@ -774,7 +784,7 @@ def schedule(rnd: random.Random, years: int, scale: float, countries: list, comp
             h, a = rnd.sample(countries, 2)
             kind = rnd.choice(["Test", "Test", "ODI", "T20"])
             k = {"Test": rnd.choice([1, 2, 3, 3, 5]), "ODI": rnd.choice([1, 3, 3, 5]), "T20": rnd.choice([1, 3, 3, 5])}[kind]
-            d = date(y, rnd.randrange(1, 13), rnd.randrange(1, 25))
+            d = edge(rnd, y, date(y, rnd.randrange(1, 13), rnd.randrange(1, 25)), 9)
             word = {"Test": "Test Match", "ODI": "One Day International", "T20": "20 Over International"}[kind]
             fcode = {"Test": "tst", "ODI": "odi", "T20": "20 over int"}[kind]
             for i in range(1, k + 1):
@@ -811,7 +821,7 @@ def schedule(rnd: random.Random, years: int, scale: float, countries: list, comp
         # leagues and domestic competitions
         for c in comps:
             teams = list(c.teams)
-            d = date(y, c.month, 1)
+            d = edge(rnd, y, date(y, c.month, 1), 20)
             pairs = [(t1, t2) for i, t1 in enumerate(teams) for t2 in teams[i + 1:]]
             fixtures = []
             for r in range(c.rounds):
@@ -837,8 +847,8 @@ GROUP_CODE = {"Group Match": "group", "D1": "d1", "North": "n"}
 
 
 def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool = False) -> dict:
-    global WILD
-    WILD = seed in WILD_SEEDS
+    global WILD, EDGE
+    WILD, EDGE = seed in WILD_SEEDS, seed in EDGE_SEEDS
     rnd = random.Random(seed)
     WINNERS.clear()
     BUSY.clear()
