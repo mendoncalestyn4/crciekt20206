@@ -40,6 +40,7 @@ from server import cache, settingspage  # noqa: E402
 from server.app import create_app  # noqa: E402
 
 NAME = "My career"
+FORK = hasattr(os, "fork") and "--inside" not in sys.argv       # (`--inside`: as on Windows, where a program can't be copied)
 
 
 # --------------------------------------------------------------------------- the plug
@@ -50,9 +51,11 @@ class Off(BaseException):
 class Plug:
     """Counts every step on the disk under `root`, and stops this process at the `at`-th: before it, or, when it's a file being written, after half of it. `inside`: the process goes on
     (Windows can't copy one), but nothing on the disk changes any more, whatever is tried."""
+    last: Plug | None = None
 
     def __init__(self, root: Path, at: int, half: bool, power: bool, inside: bool = False, trouble: str = ""):
         self.inside, self.dead, self.trouble = inside, False, trouble
+        Plug.last = self
         self.root, self.at, self.half, self.power, self.n, self.safe, self.unsafe = str(root), at, half, power, 0, set(), {}
         self.real = dict(replace=os.replace, rename=os.rename, unlink=os.unlink, rmdir=os.rmdir, mkdir=os.mkdir, fsync=os.fsync, open=builtins.open, ioopen=io.open)
 
@@ -249,6 +252,7 @@ def seen(home: Path, sync: bool = True) -> dict:
 
 def inside(fn) -> tuple[int, str]:
     """`fn` in this very process (Windows)."""
+    Plug.last = None
     try:
         return 0, json.dumps(fn(), default=str)
     except Off:
@@ -256,12 +260,14 @@ def inside(fn) -> tuple[int, str]:
     except SystemExit:
         return 3, ""
     except Exception:  # noqa: BLE001
+        if Plug.last is not None and Plug.last.dead and not Plug.last.trouble:       # (the plug came out in another thread, the site's own server as it started: found on Windows)
+            return 9, ""
         return 1, traceback.format_exc()
 
 
 def child(fn) -> tuple[int, str]:
     """`fn` in a process of its own (a copy of this one): how it ended, and what it said."""
-    if not hasattr(os, "fork"):
+    if not FORK:
         return inside(fn)
     fd, path = tempfile.mkstemp()
     os.close(fd)
@@ -338,7 +344,7 @@ def main() -> None:
 
         def whole(at=0, half=False, home=home):
             L._JSON_CACHE.clear()
-            plug = Plug(home, at, half, "power" in args, not hasattr(os, "fork"), trouble)
+            plug = Plug(home, at, half, "power" in args, not FORK, trouble)
             site = site_of(home)
             plug.on()
             try:

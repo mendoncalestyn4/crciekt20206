@@ -118,6 +118,12 @@ def main() -> None:
             if x != y and "/settings" not in u:
                 d = next((i for i, (p_, q_) in enumerate(zip(x, y)) if p_ != q_), min(len(x), len(y)))
                 note("an open page says something else than a fresh one", f"{x[max(0, d - 60): d + 120]!r} v {y[max(0, d - 60): d + 120]!r}", f"{u}, round {round_}")
+                if u == "/":
+                    how = "[innerWidth, document.body.dataset.ready, document.visibilityState, ...[...document.querySelectorAll('.ticker, .ticker .tk')].map((k) => `${k.style.display}/${k.dataset.fitHidden ?? ''}/${Math.round(k.getBoundingClientRect().right)}`)].join(' ')"
+                    note("the strip", f"open {pg.evaluate(how)} v fresh {fresh.evaluate(how)}", f"round {round_}")
+                if "shots" in a:
+                    pg.screenshot(path=str(out / f"open-{seed}-{round_}-{tabs.index(pg)}.png"))
+                    fresh.screenshot(path=str(out / f"fresh-{seed}-{round_}-{tabs.index(pg)}.png"))
         fresh.close()
     me = (mine or [c.matches.home.iloc[0]])[0]
     m = c.matches[(c.matches.home == me) | (c.matches.away == me)]
