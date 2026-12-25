@@ -1054,13 +1054,13 @@ def record_watch(career, section: str) -> pd.DataFrame:
         ws = w.merge(m[["match_id", "season"]], on="match_id")
         for what, col, d in (("Runs in a season", "runs", bs), ("Wickets in a season", "wickets", ws)):
             per = d.groupby(["season", "player"])[col].sum()
-            past = per[per.index.get_level_values(0) != cur]
-            if past.empty or cur not in per.index.get_level_values(0):
+            if cur not in per.index.get_level_values(0) or (per.index.get_level_values(0) == cur).all():
                 continue
-            (s_, holder), best = past.idxmax(), past.max()
+            # (a player who has gone past the best season there was holds the record now: they used to be "chasing" it, and to need −83 more)
+            (s_, holder), best = per.idxmax(), per.max()
             now = per.xs(cur, level=0).sort_values(ascending=False, kind="stable")
             for p, v in now.head(5).items():
-                if best and v >= best * 0.75:
+                if best and v >= best * 0.75 and (s_, holder) != (cur, p):
                     rows.append(dict(record=what, holder=f"{holder} ({s_})", record_value=int(best), chaser=p,
                                      now=int(v), needed=int(best - v + 1)))
     return pd.DataFrame(rows, columns=["record", "holder", "record_value", "chaser", "now", "needed"])

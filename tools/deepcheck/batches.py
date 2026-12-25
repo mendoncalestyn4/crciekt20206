@@ -90,7 +90,7 @@ def fresh(home: Path, folder: Path, out: Path, source: Path) -> None:
     x = p.whole()
     from server import cache as CA
     CA.save(p.career())
-    out.write_text(json.dumps(dict(ready=x["ready"], file=str(CA._file(p.career())))))
+    out.write_text(json.dumps(dict(ready=x["ready"], file=str(CA._file(p.career())))), encoding="utf-8")
     p.close()
 
 
@@ -175,7 +175,7 @@ def main() -> None:
     a, b = map(int, (sys.argv[3] if len(sys.argv) > 3 else f"0-{last}").split("-"))
     work.mkdir(parents=True, exist_ok=True)
     note = work / "done.json"
-    done = json.loads(note.read_text()) if note.is_file() else []
+    done = json.loads(note.read_text(encoding="utf-8")) if note.is_file() else []
     folder, home = work / "cards" / "Scorecards", work / "grown"
     put = lambda x: ((folder / leaf(x)).write_text(c.texts[x], encoding="utf-8"), os.utime(folder / leaf(x), (c.times[x], c.times[x])) if x in c.times else None)     # noqa: E731
     first = done[-1]["batch"] + 1 if done else a
@@ -204,10 +204,10 @@ def main() -> None:
         out = work / "fresh.json"
         out.unlink(missing_ok=True)
         subprocess.run([sys.executable, __file__, "fresh", str(work / "fresh"), str(folder), str(out), str(source)], check=True)
-        got = json.loads(out.read_text())
+        got = json.loads(out.read_text(encoding="utf-8"))
         n = compare(grown, Path(got["file"]), label, differs)
         done.append(dict(batch=number, label=label, new=new, matches=len(grown.matches), grown_ready=x["ready"], grown_all=round(took), fresh_ready=got["ready"], **n))
-        note.write_text(json.dumps(done, indent=0))
+        note.write_text(json.dumps(done, indent=0), encoding="utf-8")
         print(json.dumps(done[-1]), flush=True)
     for k in range(first, b + 1):
         new = list(m.source[batch == k])

@@ -244,7 +244,7 @@ def full_disk(exe: Path, base: Path) -> None:
     vhd = base / "small.vhdx"
     script = base / "dp.txt"
     script.write_text(f'create vdisk file="{vhd}" maximum=64 type=expandable\nattach vdisk\ncreate partition primary\n'
-                      f'format fs=ntfs quick label=SMALL\nassign letter=R\n')
+                      f'format fs=ntfs quick label=SMALL\nassign letter=R\n', encoding="utf-8")
     subprocess.run(["diskpart", "/s", str(script)], check=True, capture_output=True)
     try:
         drive = Path("R:/")
@@ -294,7 +294,7 @@ def full_disk(exe: Path, base: Path) -> None:
         finally:
             stop(proc)
     finally:
-        script.write_text(f'select vdisk file="{vhd}"\ndetach vdisk\n')
+        script.write_text(f'select vdisk file="{vhd}"\ndetach vdisk\n', encoding="utf-8")
         subprocess.run(["diskpart", "/s", str(script)], capture_output=True)
 
 

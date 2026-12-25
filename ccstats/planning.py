@@ -345,24 +345,28 @@ def series_records(career, team: str, opp: str, fmt: str, games: int = 3) -> lis
     wkts = bowl.groupby(["series_id", "player", "team"]).wickets.sum().sort_values(ascending=False, kind="stable")
     pair = x[((x.home == team) & (x.away == opp)) | ((x.home == opp) & (x.away == team))]
     pw = FX.players_to_watch(career, team, fmt)
+
+    def to_beat(who, d, col, v, one) -> str:
+        """What the side's in-form player would need in this series; nothing when it's more than anybody has ever managed (1,008 runs in a single match:
+        the record of a long series isn't there to be broken in a short one)."""
+        if not len(who) or not games:
+            return ""
+        need, most = (v + 1) / games, d.groupby(["match_id", "player"])[col].sum().max()
+        if need > most:
+            return ""
+        n = f"{need:.0f}" if one == "run" or games == 1 else f"{need:.1f}"
+        return f". {who.index[0]} would need " + (f"{n} {one}{'s' if n != '1' else ''} in the one game" if games == 1 else f"about {n} a game over the {games} games") + " to beat it"
     if len(runs):
         (_, p, t), v = runs.index[0], int(runs.iloc[0])
-        line = f"🏏 Most runs in {a_or_an(fmt)} series: {v} by {p} ({t})"
-        if len(pw["bat"]) and games:
-            need = v / games
-            line += f". {pw['bat'].index[0]} would need about {need:.0f} a game over {games} to beat it"
-        out.append(line)
+        out.append(f"🏏 Most runs in {a_or_an(fmt)} series: {v:,} by {p} ({t})" + to_beat(pw["bat"], bat, "runs", v, "run"))
     if len(wkts):
         (_, p, t), v = wkts.index[0], int(wkts.iloc[0])
-        line = f"🎯 Most wickets in {a_or_an(fmt)} series: {v} by {p} ({t})"
-        if len(pw["bowl"]) and games:
-            line += f". {pw['bowl'].index[0]} would need about {v / games:.1f} a game"
-        out.append(line)
+        out.append(f"🎯 Most wickets in {a_or_an(fmt)} series: {v} by {p} ({t})" + to_beat(pw["bowl"], bowl, "wickets", v, "wicket"))
     if len(pair):
         rp = runs[runs.index.get_level_values(0).isin(pair.series_id)]
         if len(rp):
             (_, p, t), v = rp.index[0], int(rp.iloc[0])
-            out.append(f"🤝 Most runs in {a_or_an(fmt)} series between {team} and {opp}: {v} by {p} ({t})")
+            out.append(f"🤝 Most runs in {a_or_an(fmt)} series between {team} and {opp}: {v:,} by {p} ({t})")
         inn = career.innings[career.innings.match_id.isin(m[(m.format == fmt) & (
             ((m.home == team) & (m.away == opp)) | ((m.home == opp) & (m.away == team)))].match_id)]
         for side, other in ((team, opp), (opp, team)):

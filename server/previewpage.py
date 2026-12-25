@@ -482,7 +482,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
             other = m[((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me))]
             return dict(never=f"{me} and {opp} have never met in {where_note}. Here is what to expect from them instead: see "
                               "the other tabs for their form, key players and weak spots.",
-                        other=(f"They have met {len(other)} time(s) in other competitions: " + ", ".join(in_order(m, other.section.unique()))
+                        other=(f"They have met {often(len(other))} in other competitions: " + ", ".join(in_order(m, other.section.unique()))
                                + ".") if len(other) else "")
         h, ty = mt["how"], mt["typical"]
         multi = TP.is_multi(TP.games(career, mt["games"].match_id))
@@ -938,7 +938,7 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
     def xi():
         pb, pw = R9.picks(career, ids, me, opp)
         multi_x = pb.attrs.get("kind") == "multi"
-        res = dict(title=f"Your {pb.attrs.get('season', '')} squad against {opp}",
+        res = dict(title=" ".join(f"Your {pb.attrs.get('season', '')} squad against {opp}".split()),
                    right="each player's record v them against their own record here", none="", bat=None, bowl=None, lines=[])
         if pb.empty and pw.empty:
             res["none"] = f"None of your current squad has played {opp} here yet."

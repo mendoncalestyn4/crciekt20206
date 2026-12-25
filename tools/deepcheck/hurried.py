@@ -51,7 +51,7 @@ class Program:
         env = dict(os.environ, STATS_PACK_HOME=str(self.home), STATS_PACK_NUMBER_CHECK="0",
                    PYTHONPATH=os.pathsep.join(filter(None, [os.environ.get("PYTHONPATH", ""), str(self.repo)])))
         self.p = subprocess.Popen([sys.executable, "-m", "server", "--port", str(self.port), "--no-browser"], cwd=self.repo, env=env,
-                                  stdout=open(self.log, "a"), stderr=subprocess.STDOUT)
+                                  stdout=open(self.log, "a", encoding="utf-8"), stderr=subprocess.STDOUT)
         end = time.time() + 120
         while time.time() < end:
             try:
@@ -87,7 +87,7 @@ class Program:
 def _stat(pid: int) -> tuple | None:
     """(its parent, its memory in MB) of a process, None once it's gone."""
     try:
-        after = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        after = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()
         return (int(after[1]), int(after[21]) * os.sysconf("SC_PAGE_SIZE") / 2**20) if after[0] != "Z" else None
     except (OSError, ValueError, IndexError):
         return None
@@ -355,7 +355,7 @@ def main() -> None:
     out.unlink(missing_ok=True)
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [os.environ.get("PYTHONPATH", ""), str(repo)])))
     subprocess.run([sys.executable, str(repo / "tools" / "deepcheck" / "batches.py"), "fresh", str(work / "fresh"), str(folder), str(out), str(source)], check=True, env=env)
-    got = json.loads(out.read_text())
+    got = json.loads(out.read_text(encoding="utf-8"))
     KEEP.DIR = home / "kept"
     theirs = Path(got["file"])
     say(f"from nothing ready after {got['ready']} s; compared:", dict(compare(home / "kept" / theirs.name, theirs, open(work / "differs.txt", "a", encoding="utf-8"))))

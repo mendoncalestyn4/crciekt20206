@@ -79,7 +79,7 @@ def main() -> int:
     wait(f"GitHub to list v{expect} as the newest release", listed, 900)
     subprocess.Popen([str(exe), "--no-window"], env=env, cwd=exe.parent)
     lock = home / "running.json"
-    first = wait("the old version started", lambda: json.loads(lock.read_text()) if lock.is_file() else None, 120)
+    first = wait("the old version started", lambda: json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else None, 120)
     port = int(first["port"])
     info = wait("the old version answered", lambda: get(port, "/api/program"), 120)
     old = info["version"]
@@ -97,7 +97,7 @@ def main() -> int:
     def reopened():
         if not lock.is_file():
             return None
-        d = json.loads(lock.read_text())
+        d = json.loads(lock.read_text(encoding="utf-8"))
         if int(d["pid"]) == int(first["pid"]):
             return None
         return get(int(d["port"]), "/api/program")
@@ -105,9 +105,9 @@ def main() -> int:
         now = wait("the new version opened again", reopened, 300)
     except SystemExit:
         from desktop import updates as UP
-        print("the swap's own log:\n" + (UP.LOG.read_text(errors="replace") if UP.LOG.is_file() else "(none)"))
+        print("the swap's own log:\n" + (UP.LOG.read_text(errors="replace", encoding="utf-8") if UP.LOG.is_file() else "(none)"))
         plog = home / "program.log"
-        print("program.log:\n" + (plog.read_text(errors="replace")[-3000:] if plog.is_file() else "(none)"))
+        print("program.log:\n" + (plog.read_text(errors="replace", encoding="utf-8")[-3000:] if plog.is_file() else "(none)"))
         print("the old version's process:", subprocess.run(["tasklist", "/V", "/FI", f"PID eq {first['pid']}"],
                                                            capture_output=True, text=True).stdout)
         print("every copy of the program still running:", subprocess.run(
@@ -117,7 +117,7 @@ def main() -> int:
         raise SystemExit(f"FAILED: reopened as {now['version']}, expected {expect}")
     print(f"reopened as {now['version']}")
     plog = home / "program.log"      # (how the old version closed: how long it took, and anything it said)
-    print("program.log:\n" + (plog.read_text(errors="replace")[-4000:] if plog.is_file() else "(none)"))
+    print("program.log:\n" + (plog.read_text(errors="replace", encoding="utf-8")[-4000:] if plog.is_file() else "(none)"))
     after = sorted(CareerStore(home).names())
     if after != before:
         raise SystemExit(f"FAILED: careers before {before}, after {after}")

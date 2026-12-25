@@ -908,7 +908,7 @@ def main() -> None:
     out = Path(a.out)
     t = time.time()
     info = make(a.seed, out, a.years, a.scale, a.beyond)
-    (out.parent / f"{out.name}.json").write_text(json.dumps(info, indent=1, default=str))
+    (out.parent / f"{out.name}.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     notes: dict = {}
     for f in info["facts"]:
         for n in f.get("notes", []):

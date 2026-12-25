@@ -66,11 +66,11 @@ def take(a) -> None:
             except Exception as e:  # noqa: BLE001
                 manifest[u] = dict(error=str(e).splitlines()[0][:200])
             if i % 25 == 0:
-                (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
+                (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         b.close()
     live.stop()
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    (out / "errors.json").write_text(json.dumps(errs, indent=1))
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    (out / "errors.json").write_text(json.dumps(errs, indent=1), encoding="utf-8")
     print(len(manifest), "pages,", sum("error" in v for v in manifest.values()), "not taken,", len(errs), "browser errors")
 
 
@@ -79,8 +79,8 @@ def compare(a) -> None:
     from PIL import Image
     base, new, out = Path(a.base), Path(a.new), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    mb = json.loads((base / "manifest.json").read_text())
-    mn = json.loads((new / "manifest.json").read_text())
+    mb = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+    mn = json.loads((new / "manifest.json").read_text(encoding="utf-8"))
     rows = []
     for u, x in mb.items():
         y = mn.get(u)
@@ -103,7 +103,7 @@ def compare(a) -> None:
             Image.fromarray(pic).save(out / f"diff_{x['file']}")
             rows.append(dict(url=u, what="pixels changed", detail=f"{n} px in rows {ys.min()}-{ys.max()}, columns {xs.min()}-{xs.max()}",
                              picture=f"diff_{x['file']}"))
-    (out / "report.json").write_text(json.dumps(rows, indent=1))
+    (out / "report.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     print(len(mb), "pages compared,", len(rows), "changed")
     for r in rows[:40]:
         print(" ", r["what"], "|", r["url"], "|", r["detail"])

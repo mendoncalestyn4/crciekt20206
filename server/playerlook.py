@@ -313,7 +313,7 @@ def story(career, secs, player: str, ids, label, whole: bool) -> dict | None:
     who, usual_said = KEEPS[job]
     here = "in the world" if world else "here"
     unit = "of a usual match" if several else "impact a match"
-    val = lambda v: f"{v:.0f}%" if several else f"{v:.0f}"   # noqa: E731
+    val = lambda v: plain(v, 0) + ("%" if several else "")   # noqa: E731
     all_n = sum(r["matches"] for r in rows)
     average = sum(r["value"] * r["matches"] for r in rows) / all_n
     usual = sum(r["usual"] * r["matches"] for r in rows) / all_n
@@ -373,7 +373,7 @@ def story(career, secs, player: str, ids, label, whole: bool) -> dict | None:
         n = len(cards)
         out["five"] = dict(cards=cards, tell=("" if n < 2 else f"{'All' if n > 2 else 'Both'} {WORDS.get(n, n) if n > 2 else ''}{' ' if n > 2 else ''}were wins." if won == n else "None of them was a win." if not won else f"{won} of the {n} were won."), **SG.lines(
             f"Their {WORDS.get(n, n) if n > 1 else ''}{' ' if n > 1 else ''}best {'matches' if n > 1 else 'match'} by {'what it was worth against ' + usual_said + ' in the same format' if several else 'impact'}, the biggest first: against whom, what they did, and how many usual matches it was worth.",
-            (f"{t['times']:.1f} times a usual match, " if several and t["times"] else f"{t['value']:.0f} ") + f"v {t['opp']}, {pd.Timestamp(t['date']):%d %b %Y} ({t['did']})".replace(", 0", ", "), "The days to remember, whatever the format.", best_label="The greatest"))
+            (f"{t['times']:.1f} times a usual match, " if several and t["times"] else f"{t['value']:.0f} ") + f"v {t['opp']}, {pd.Timestamp(t['date']):%d %b %Y}".replace(", 0", ", ") + f" ({t['did']})", "The days to remember, whatever the format.", best_label="The greatest"))
     return out
 
 

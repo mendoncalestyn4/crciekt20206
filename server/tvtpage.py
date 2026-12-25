@@ -34,7 +34,7 @@ def _edge(label: str, a: str, b: str) -> dict:
         return dict(edge=gap, gap=f"{gap:.0f} point{'' if round(gap) == 1 else 's'}")
     low = min(abs(x), abs(y))
     share = 100 * gap / low if low else 100.0
-    return dict(edge=share, gap=f"{share:.0f}%" if share >= 1 else "under 1%")
+    return dict(edge=share, gap=f"{share:,.0f}%" if share >= 1 else "under 1%")
 
 
 def page(career, section: str, season: str, a: str, b: str, which: str, ground: str, mine: list[str]) -> dict:

@@ -134,7 +134,7 @@ def main() -> None:
     pages = {k: norm(v) for k, v in crawl().items()}
     where = {x["key"]: found(x, pages) for x in lines}
     if check:
-        before = json.loads(BASELINE.read_text())
+        before = json.loads(BASELINE.read_text(encoding="utf-8"))
         lost = [k for k in before if not where.get(k)]
         print(f"{len(before) - len(lost)} of {len(before)} lines found before are still found")
         if lost:
@@ -142,7 +142,7 @@ def main() -> None:
             sys.exit(1)
         return
     ok = sorted(k for k, v in where.items() if v)
-    BASELINE.write_text(json.dumps(ok, indent=0) + "\n")
+    BASELINE.write_text(json.dumps(ok, indent=0) + "\n", encoding="utf-8")
     missing = [x for x in lines if not where[x["key"]]]
     by: dict[str, list[dict]] = {}
     for x in missing:

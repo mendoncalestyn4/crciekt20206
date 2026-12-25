@@ -88,10 +88,10 @@ def main() -> None:
                     problems.append(dict(kind="tooltip gap", where=u, what=t[:300]))
         b.close()
     live.stop()
-    (out / "tips.json").write_text(json.dumps(tips, indent=1))
+    (out / "tips.json").write_text(json.dumps(tips, indent=1), encoding="utf-8")
     seen = set()
     problems = [x for x in problems if (x["kind"], x["what"]) not in seen and not seen.add((x["kind"], x["what"]))]
-    (out / "problems.json").write_text(json.dumps(problems, indent=1))
+    (out / "problems.json").write_text(json.dumps(problems, indent=1), encoding="utf-8")
     print(f"{len(tips)} pages, {sum(len(v) for v in tips.values())} tooltips, {len(problems)} problems, "
           f"{time.time() - t0:.0f} s")
 

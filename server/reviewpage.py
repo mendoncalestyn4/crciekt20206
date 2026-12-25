@@ -174,8 +174,8 @@ def _season(career, section, season, mine) -> dict:
         f = rv["final"]
         if f is not None:
             res["final"] = dict(id=f.match_id, teams=f"{f.home} v {f.away}", result=f.result, pom=f.player_of_match or "")
-        rows = [["Runs", r.player, f"{int(r.runs)} at {fmt(r.average, 1)}"] for r in rv["top_bat"].itertuples()]
-        rows += [["Wickets", r.player, f"{int(r.wickets)} at {fmt(r.average, 1)}"] for r in rv["top_bowl"].itertuples()]
+        rows = [["Runs", r.player, f"{num(r.runs)} at {fmt(r.average, 1)}"] for r in rv["top_bat"].itertuples()]
+        rows += [["Wickets", r.player, f"{num(r.wickets)} at {fmt(r.average, 1)}"] for r in rv["top_bowl"].itertuples()]
         bb, bw = rv["breakout_bat"], rv["breakout_bowl"]
         if len(bb):
             r = bb.iloc[0]

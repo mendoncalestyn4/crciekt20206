@@ -802,11 +802,11 @@ def signed_whole(v) -> str:
 
 
 def plain(v, dec: int = 1) -> str:
-    """A figure as it's read: "24.0", "−1.5", "0.0" (never "−0.0"), and "–" when there's none."""
+    """A figure as it's read: "24.0", "−1.5", "0.0" (never "−0.0"), "1,078", and "–" when there's none."""
     if v is None or v != v or v in (float("inf"), float("-inf")):
         return "–"
     v = round(float(v), dec) + 0.0
-    return (f"{v:.{dec}f}" if dec else f"{int(v)}").replace("-", "−")
+    return f"{v:,.{dec}f}".replace("-", "−")
 
 
 def signed_num(v, dec: int = 0) -> str:

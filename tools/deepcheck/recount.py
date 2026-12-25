@@ -421,7 +421,7 @@ def main() -> None:
                   dismissal_words=hows.most_common(), innings_order_differs=len(orders), orders=orders[:200],
                   order_doesnt_fit=order_bad, order_ambiguous=order_ambiguous, left_out_listed=listed,
                   rows_read=dict(READ_AT))
-    Path(a.out).write_text(json.dumps(report, indent=1, default=str))
+    Path(a.out).write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     print(dict(counts), "differences", len(diffs), "(not corrected", sum(not d["corrected"] for d in diffs), ")",
           "cards not adding up", len(sums_bad), "innings order differs", len(orders), "of which ambiguous",
           len(order_ambiguous), "left out and listed", len(listed))

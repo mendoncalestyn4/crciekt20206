@@ -30,7 +30,7 @@ from ccstats import worth as WO
 from ccstats import xray as XR
 from ccstats.bygroup import rows_of
 from ccstats.competitions import ordered as in_order
-from ccstats.stats import KIND, as_word, counted, often, ordinal, poss, signed_pct, win_pct
+from ccstats.stats import KIND, as_word, counted, often, ordinal, plain, poss, signed_pct, win_pct
 
 from . import styleguide as SG
 from .cache import kept
@@ -645,7 +645,7 @@ def knocking(career, section: str, team: str) -> dict:
             tape.append(dict(label=head, out=v, into=w, better="" if v == w else "in" if (float(w) > float(v)) == more else "out"))
 
         def row(x, where, a=a, job=job, cols=cols, gains=gains):
-            ups = ["–" if x is a else f"{x[k]:.1f}" if abs(x[k]) >= 0.05 else "0.0" for _, k in gains]
+            ups = ["–" if x is a else plain(x[k], 1) for _, k in gains]
             return [x["player"], where] + [f"{x['now'][key]:.{dp}f}" for _, key, dp, *_ in cols] + ups + [_rests_on(job, x)]
         rows = [row(a, "OUT: in the last eleven")] + [row(r, r["where"] or lately(r)) for r in a["rows"]]
         t = table(["Player", "From"] + [c[0] for c in cols] + [g[0] for g in gains] + ["Rests on"], rows, num=range(2, 2 + len(cols) + len(gains)), hi=[True] + [False] * len(a["rows"]))

@@ -494,7 +494,7 @@ def _event_tops(career, ids=None) -> dict:
     out = {}
     for g in set(best) | set(top_w):
         tb, tw = best.get(g), top_w.get(g)
-        out[g] = (f"{on_top(tb[0])} ({tb[1]})" if tb else "", f"{on_top(tw[0])} ({tw[1]})" if tw and tw[1] > 0 else "")
+        out[g] = (f"{on_top(tb[0])} ({tb[1]:,})" if tb else "", f"{on_top(tw[0])} ({tw[1]})" if tw and tw[1] > 0 else "")
     return out
 
 

@@ -629,7 +629,7 @@ def _claim(key: str) -> bool:
         return True
     except FileExistsError:
         try:
-            if time.time() - f.stat().st_mtime > CLAIM_STALE or f.read_text().strip() == str(os.getpid()):
+            if time.time() - f.stat().st_mtime > CLAIM_STALE or f.read_text(encoding="utf-8").strip() == str(os.getpid()):
                 f.unlink(missing_ok=True)
                 return _claim(key)
         except OSError:
@@ -657,7 +657,7 @@ def let_go(pids) -> None:
         return
     for f in list((DIR / "claims").iterdir()):
         try:
-            if f.read_text().strip() in pids:
+            if f.read_text(encoding="utf-8").strip() in pids:
                 f.unlink(missing_ok=True)
         except OSError:
             pass

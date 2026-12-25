@@ -123,5 +123,13 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 117 | 24 | While you switch careers, an answer still on its way got the other career's teams beside its players' names | right: an answer is dressed with the career it was worked out on; test |
 | 118 | 52 | "batting -4", "Average -3 a match": a hyphen for a minus in the review and the match's impact | right |
 | 119 | 20 | A card that had lost one name in an innings was counted without a word (the player simply hadn't played) | right: every card is checked for eleven names a side, the same eleven in both innings, and bowlers who are among them; test. Your career: none |
+| 120 | 52 | "−0 impact a match", "-11 impact a match", "batting -0" on the player's story, the review and the poster | right: one way to write a figure (`plain`), everywhere |
+| 121 | 52, 5 | Records within reach: a player who had gone past the best season there was still "chased" it and "needs -83" | right: they hold it now, the others chase them; test |
+| 122 | 52 | "Most runs in a Test series: 1008. E Dutta would need about 1008 a game over 1 to beat it" | right: only when somebody has ever made as many in a match, and one more than the record; test |
+| 123 | 52 | No comma in 1,060 runs of a series' story, 1,218 in the season review, 1,022 in Honours, 1,591% in fair averages, 1,056% in team v team | right |
+| 124 | 52 | "9.00 in 1 overs"; "They have met 3 time(s)"; "Your  squad against ..." with a hole for the season | right |
+| 125 | 52 | The best of the five greatest matches lost its nought: "(51 & 0,  for 115)" | right |
+| 126 | 2 | Rankings' level innings sorted another way from one computer to the next | right |
+| 127 | 35 | Two of the site's own small files read without saying the letters used (Windows takes others) | right; a standing test for every file the site, the program and the tools open |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

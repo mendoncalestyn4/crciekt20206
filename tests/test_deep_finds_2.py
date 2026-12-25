@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from types import SimpleNamespace
 
@@ -398,3 +399,60 @@ def test_an_answer_keeps_the_career_it_was_worked_out_on(tmp_path, monkeypatch):
         assert [c for w, c in seen if w.startswith("/api/players")] == ["One"]
     finally:
         live.stop()
+
+
+def test_every_text_file_is_read_and_written_as_utf8():
+    """25 December: the clicks' finds were written on Windows in Windows' own letters and couldn't be read back. The site, the program and the tools say utf-8
+    wherever a text file is opened (Windows takes another one when nothing is said)."""
+    import ast
+    from pathlib import Path
+    root, wrong = Path(__file__).parents[1], []
+    files = [f for d in ("ccstats", "server", "desktop", "tools") for f in sorted((root / d).rglob("*.py")) if "deeptest" not in f.parts]          # (tools/deeptest: the scripts of October, never run again)
+    for f in files:
+        for x in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if not isinstance(x, ast.Call) or any(k.arg in ("encoding", None) for k in x.keywords):
+                continue
+            called = x.func.attr if isinstance(x.func, ast.Attribute) else x.func.id if isinstance(x.func, ast.Name) else ""
+            modes = [a.value for a in [*x.args, *(k.value for k in x.keywords if k.arg == "mode")] if isinstance(a, ast.Constant) and isinstance(a.value, str) and re.fullmatch(r"[rwax][bt+]*", a.value)]
+            mine = isinstance(x.func, ast.Name) and called == "open" and not any("b" in m for m in modes) or called == "write_text" and len(x.args) < 2 or called == "read_text" and not x.args
+            if mine and not ("/proc/" in ast.unparse(x)):
+                wrong.append(f"{f.relative_to(root)}:{x.lineno} {ast.unparse(x)[:90]}")
+    assert len(files) > 100 and not wrong, "\n".join(wrong)
+
+
+def test_who_goes_past_the_record_holds_it():
+    """25 December (deep check 52): a player who had gone past the best season there was still "chased" it, and needed −83 more."""
+    from ccstats import players as PL
+    b = Book()
+    for k, (date, runs) in enumerate([("2027-05-01", (100, 60, 10)), ("2027-05-10", (100, 50, 10)), ("2027-05-20", (0, 0, 0)), ("2027-05-30", (0, 0, 0)),
+                                      ("2028-05-01", (5, 150, 120)), ("2028-05-10", (5, 133, 120))]):
+        b.match(f"m{k}", date, "Kent", "Essex", section="T20 Blast", fmt="T20", level="Domestic", winner="Kent")
+        b.inns(f"m{k}", 1, "Kent", "Essex", [(p, r, 60, True) for p, r in zip(("A One", "B Two", "C Three"), runs)])
+        b.bowl(f"m{k}", 1, "Essex", "Kent", [("D Four", 24, 30, 1)])
+    got = PL.record_watch(b.career(), "T20 Blast")
+    got = got[got.record == "Runs in a season"]
+    assert (got.needed > 0).all() and list(zip(got.holder, got.record_value, got.chaser, got.needed)) == [("B Two (2028)", 283, "C Three", 44)]
+
+
+def test_a_series_record_only_when_it_is_there_to_be_broken(monkeypatch):
+    """25 December: "Most runs in a Test series: 1008. E Dutta would need about 1008 a game over 1 to beat it": the record of a long series isn't there to be
+    broken in one match; and it takes one more than the record."""
+    from ccstats import planning as PLN
+    b = Book()
+    for k in range(4):
+        b.match(f"m{k}", f"2028-01-{10 + k}", "Kent", "Essex", section="ODIs", fmt="ODI", series="s", no=k + 1, length=4, winner="Kent")
+        b.inns(f"m{k}", 1, "Kent", "Essex", [("A One", 150, 90, True), ("B Two", 20, 30, True)])
+        b.bowl(f"m{k}", 1, "Essex", "Kent", [("D Four", 60, 50, 2)])
+    monkeypatch.setattr(PLN.FX, "players_to_watch", lambda *a, **k: dict(bat=pd.DataFrame({"x": [1]}, index=["B Two"]), bowl=pd.DataFrame({"x": [1]}, index=["D Four"])))
+    said = lambda n: " ".join(PLN.series_records(b.career(), "Kent", "Essex", "ODI", n))       # noqa: E731
+    assert "600 by A One" in said(1) and "would need" not in said(1) and "would need" not in said(4)      # (601 in one; 150.25 a game: nobody has made more than 150)
+    assert "B Two would need about 120 a game over the 5 games to beat it" in said(5) and "D Four would need about 1.8 a game over the 5 games to beat it" in said(5)
+
+
+def test_one_over_and_figures_as_they_are_read():
+    """25 December: "9.00 in 1 overs", "−0 impact a match", "B Gaikwad (1022)"."""
+    from ccstats.stats import plain
+    from server.playerpage import split_shows
+    assert [plain(v, d) for v, d in ((-0.3, 0), (1078.4, 0), (-12.4, 0), (-0.04, 1), (1234.56, 1))] == ["0", "1,078", "−12", "0.0", "1,234.6"]
+    t = pd.DataFrame(dict(who=["Kent", "Essex"], econ=[6.0, 9.0], overs=[1.0, 2.0]))
+    assert split_shows(t, "who", "econ", 8.0, "overs", low_better=True, dec=2).startswith("Best Kent: 6.00 in 1 over (")

@@ -68,11 +68,11 @@ class Log:
             self.seen.add(key)
             row = dict(at=time.strftime("%Y-%m-%d %H:%M:%S"), kind=kind, where=where[:200], what=what[:600])
             self.problems.append(row)
-            with open(self.work / "problems.jsonl", "a") as fh:
+            with open(self.work / "problems.jsonl", "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row) + "\n")
 
     def minute(self, row: dict) -> None:
-        with open(self.work / "log.jsonl", "a") as fh:
+        with open(self.work / "log.jsonl", "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row) + "\n")
 
 
@@ -125,11 +125,11 @@ def main() -> None:
     work = Path(a.work)
     work.mkdir(parents=True, exist_ok=True)
     sf = work / "state.json"
-    state = json.loads(sf.read_text()) if sf.is_file() else {}
+    state = json.loads(sf.read_text(encoding="utf-8")) if sf.is_file() else {}
 
     def save_state():
         tmp = sf.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state, indent=1))
+        tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
         os.replace(tmp, sf)
     if not state.get("made"):
         make_career(Path(a.cards), work, a.hold, state)
@@ -138,7 +138,7 @@ def main() -> None:
     save_state()
     log = Log(work, state)
     if (work / "problems.jsonl").is_file():
-        for line in open(work / "problems.jsonl"):
+        for line in open(work / "problems.jsonl", encoding="utf-8"):
             try:
                 r = json.loads(line)
                 log.problems.append(r)
@@ -296,7 +296,7 @@ def main() -> None:
                            ready_after_bursts=log.ready[-20:],
                            slowest_ready=sorted(log.ready, key=lambda x: -x["seconds"])[:5],
                            problems_listed=log.problems[-30:], problem_kinds=sorted({p["kind"] for p in log.problems}))
-            (work / "summary.json").write_text(json.dumps(summary, indent=1))
+            (work / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
             if state["elapsed"] >= a.hours * 3600:
                 stop.set()
 
@@ -399,5 +399,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:  # noqa: BLE001 - written down for the check-in, then out
-        Path(sys.argv[sys.argv.index("--work") + 1], "crash.txt").write_text(traceback.format_exc())
+        Path(sys.argv[sys.argv.index("--work") + 1], "crash.txt").write_text(traceback.format_exc(), encoding="utf-8")
         raise

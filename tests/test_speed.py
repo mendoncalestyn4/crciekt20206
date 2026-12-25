@@ -564,17 +564,17 @@ def test_a_part_another_worker_is_on_is_waited_for_not_worked_out_twice(tmp_path
 # ---------------------------------------------------------------- the slow sums made quicker (stage 6, step 3)
 def test_each_competitions_leaders_in_one_pass_are_the_full_tables_leaders():
     from ccstats import extras as E
-    from ccstats.stats import Scope, player_tables
+    from ccstats.stats import Scope, on_top, player_tables
     c = build(FIXTURES)
     tops = E._event_tops(c)
     keys = set(map(tuple, c.matches[["section", "competition", "season"]].drop_duplicates().itertuples(index=False)))
     assert keys and set(tops) <= keys
     for sec, comp, season in keys:
         bat, bowl, _, _ = player_tables(c, Scope(sections=[sec], competitions=[comp], seasons=[season]))
-        tb = bat.sort_values("runs", ascending=False).iloc[0] if len(bat) else None
-        tw = bowl.sort_values(["wickets", "average"], ascending=[False, True]).iloc[0] if len(bowl) else None
-        want = (f"{tb.player} ({int(tb.runs)})" if tb is not None else "",
-                f"{tw.player} ({int(tw.wickets)})" if tw is not None and tw.wickets > 0 else "")
+        tb = bat[bat.runs == bat.runs.max()].sort_values("player")
+        tw = bowl[bowl.wickets == bowl.wickets.max()]
+        tw = tw[tw.average == tw.average.min()].sort_values("player") if len(tw) and tw.wickets.max() > 0 else tw[:0]
+        want = (f"{on_top(list(tb.player))} ({int(tb.runs.iloc[0]):,})" if len(tb) else "", f"{on_top(list(tw.player))} ({int(tw.wickets.iloc[0])})" if len(tw) else "")
         assert tops.get((sec, comp, season), ("", "")) == want, (sec, comp, season)
 
 

@@ -97,7 +97,7 @@ def main() -> None:
     if "--out" in a:
         d = Path(val("--out", "out"))
         d.mkdir(parents=True, exist_ok=True)
-        (d / f"pairs_{part}.json").write_text(json.dumps(got))
+        (d / f"pairs_{part}.json").write_text(json.dumps(got), encoding="utf-8")
     for kind, c in got.items():
         print(kind, {k: v for k, v in c.items() if k != "bands"})
         for b, (n, was, said) in c["bands"].items():

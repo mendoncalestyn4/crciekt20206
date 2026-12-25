@@ -65,7 +65,9 @@ def test_engine_matches_the_raw_text(career, fmt):
     back = dict(zip(career.auto_splits.new_name, career.auto_splits.player))
     printed = lambda p: back.get(p, p)  # noqa: E731
     b = bat.assign(printed=bat.player.map(printed)).groupby("printed")[["runs", "balls", "fours", "sixes"]].sum()
-    w = bowl.assign(printed=bowl.player.map(printed)).groupby("printed")[["balls", "wickets"]].sum()
+    # (two of a side printed alike: the bowling card gives both the same name, the engine tells which of them it was)
+    alike = lambda p: re.sub(r" \(\d\)$", "", printed(p))  # noqa: E731
+    w = bowl.assign(printed=bowl.player.map(alike)).groupby("printed")[["balls", "wickets"]].sum()
     for name, e in expected.items():
         if e["balls"] or e["runs"]:
             assert (b.loc[name, "runs"], b.loc[name, "balls"], b.loc[name, "fours"], b.loc[name, "sixes"]) == \

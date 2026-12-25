@@ -389,9 +389,9 @@ def main() -> int:
                 shutil.rmtree(home.parent, ignore_errors=True)
     else:
         asked, wrong, figures = run(rest[0], n, seed, only, check, Few())
-    (out / f"clicks{opts.get('part', '').replace('/', '_')}.jsonl").write_text("".join(json.dumps(dict(url=u, what=w), ensure_ascii=False, default=str) + "\n" for u, w in wrong))
+    (out / f"clicks{opts.get('part', '').replace('/', '_')}.jsonl").write_text("".join(json.dumps(dict(url=u, what=w), ensure_ascii=False, default=str) + "\n" for u, w in wrong), encoding="utf-8")
     if REACH:
-        (out / f"reach{opts.get('part', '').replace('/', '_')}.txt").write_text("".join(f"{b / a:8.1f} figures an answer, {a:4} answers  {p} [{tab}] {k or 'nothing picked'}\n" for (p, tab, k), (a, b) in sorted(REACH.items())))
+        (out / f"reach{opts.get('part', '').replace('/', '_')}.txt").write_text("".join(f"{b / a:8.1f} figures an answer, {a:4} answers  {p} [{tab}] {k or 'nothing picked'}\n" for (p, tab, k), (a, b) in sorted(REACH.items())), encoding="utf-8")
     print(f"{sum(asked.values())} clicks on {len(asked)} pages in {time.time() - t0:.0f} s, {figures:,} figures counted again, {len(wrong)} wrong", flush=True)
     return 1 if wrong else 0
 

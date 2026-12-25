@@ -7,7 +7,7 @@ import pandas as pd
 
 from ccstats import fixtures as FX
 from ccstats import whatfor as WF
-from ccstats.stats import counted, ordinal
+from ccstats.stats import counted, ordinal, plain
 
 from . import styleguide as SG
 from .teamlook import kind_in, star_words
@@ -100,7 +100,7 @@ def poster(career, w: dict, team: str, ticked: list[str], view: str, title: str,
     star = None
     if p:
         line, more = _did(career, team, ids, p["player"], ticked)
-        star = dict(player=p["player"], line=line, more=more, points=f"{p['points']:,.0f} impact points: batting {p['batting']:,.0f}, bowling {p['bowling']:,.0f}".replace("-", "−"))
+        star = dict(player=p["player"], line=line, more=more, points=f"{plain(p['points'], 0)} impact points: batting {plain(p['batting'], 0)}, bowling {plain(p['bowling'], 0)}")
     g = w.get("game")
     game = dict(title=_told(g["result"], g["teams"]), why=f"{when(g['date'])}, {g['why']}", rank=_rank(g), rating=f"{g['rating']:.1f}", id=g["id"]) if g else None
     m = career.matches[career.matches.match_id.isin(set(ids))].sort_values(["date", "match_id"])

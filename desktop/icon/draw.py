@@ -73,5 +73,5 @@ def small():
             '<clipPath id="inner"><rect x="30" y="30" width="452" height="452" rx="80"/></clipPath>'
             '<g clip-path="url(#inner)">' + ball(256, 250, 150) + bat(262, 244, 1.72) + '</g></svg>')
 
-(OUT / "full.svg").write_text(full())
-(OUT / "small.svg").write_text(small())
+(OUT / "full.svg").write_text(full(), encoding="utf-8")
+(OUT / "small.svg").write_text(small(), encoding="utf-8")

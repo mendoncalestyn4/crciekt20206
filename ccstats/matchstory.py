@@ -292,7 +292,7 @@ def series_story(career, ids, team: str) -> dict:
             deck.append(f"{poss(last.player_of_match)} {did} won the decider.")
     bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat].groupby("player").runs.sum()
     wk = career.bowling[career.bowling.match_id.isin(ids)].groupby("player").wickets.sum()
-    most = [f"{_names(t)} {verb} ({int(t.max())})" for t, verb in ((bat, "made the most runs"), (wk, "took the most wickets"))
+    most = [f"{_names(t)} {verb} ({int(t.max()):,})" for t, verb in ((bat, "made the most runs"), (wk, "took the most wickets"))
             if len(t) and t.max() > 0]
     if most:
         deck.append(", ".join(most) + ".")

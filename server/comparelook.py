@@ -8,7 +8,7 @@ import numpy as np
 from ccstats import comparelook as CL
 from ccstats import deep as D
 from ccstats import leaders as L
-from ccstats.stats import as_read, counted, on_usual, signed_num
+from ccstats.stats import as_read, counted, on_usual, plain, signed_num
 
 from . import styleguide as SG
 from .teamlook import step
@@ -18,7 +18,7 @@ ROUNDS = {"start": ("The start", "first {n} innings"), "peak": ("The peak", "bes
 
 
 def text(v, dec: int, unit: str = "") -> str:
-    return "–" if v is None or not np.isfinite(float(v)) else f"{float(v):,.{0 if dec == 1 and abs(v) >= 1000 else dec}f}{unit}".replace("-", "−")      # (5,549, not 5,549.4)
+    return plain(v, 0 if dec == 1 and v is not None and abs(v) >= 1000 else dec) + ("" if v is None or not np.isfinite(float(v)) else unit)      # (5,549, not 5,549.4)
 
 
 def fight(career, scope, stats, rows, chosen: list[str], one: bool, disc: str, where: str) -> dict:

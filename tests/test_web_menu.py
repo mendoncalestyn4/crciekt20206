@@ -39,7 +39,8 @@ def test_the_menu_fills_the_window_and_none_of_it_is_cut(browser, tmp_path, size
         pg.wait_for_selector(".rail .watch", timeout=60000)
         pg.wait_for_selector(".rail .badge:has-text('99+')", timeout=60000)
         pg.wait_for_selector(".rail .ready", state="attached" if ready else "detached", timeout=60000)
-        pg.wait_for_function(f"getComputedStyle(document.documentElement).zoom === '{size / 100:g}'")
+        # (the size picked, or as much as the page is made smaller to fit a window under 1,280 across: web/src/zoom.ts)
+        pg.wait_for_function(f"((z) => z === {size / 100:g} || (z < {size / 100:g} && Math.abs(z * 1280 - innerWidth) < 20))(parseFloat(getComputedStyle(document.documentElement).zoom))")
         return pg.evaluate(LOOK)
     try:
         wrong = []

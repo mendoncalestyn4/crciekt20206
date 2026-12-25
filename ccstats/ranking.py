@@ -317,7 +317,7 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
         np.maximum.at(best, pair_key[inside], row_of[inside])
         np.maximum.at(best_day, pair_key[inside], day_of[inside])
         keys = np.flatnonzero(best >= 0)
-        keys = keys[np.argsort(best[keys])]
+        keys = keys[np.argsort(best[keys], kind="stable")]
         idx = best[keys]
         one_a_season = all(len(series_in[s_]) <= 1 for s_ in np.unique(pair_sea[inside]))
         need_series = 2 if one_a_season else 3

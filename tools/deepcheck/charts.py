@@ -285,7 +285,9 @@ def c33(look, got):
             if len(secs) == 1:
                 look.text(f"{k} {q}", txt, v[q][0], dec, unit)
             else:
-                look.eq(f"{k} {q}", txt, "0%" if round(v[q][2]) == 0 else f"{'+' if v[q][2] > 0 else '−'}{abs(round(v[q][2]))}%")
+                # (one exactly half way between two whole ones is right as either)
+                n_ = float(txt.rstrip("%").replace("−", "-").replace(",", "")) if re.match(r"[+−]?[\d,]+%$", txt) else None
+                look.eq(f"{k} {q}", txt if n_ is None or abs(n_ - v[q][2]) > 0.5 + 1e-6 else "as counted", "as counted" if n_ is not None else round(v[q][2]))
     look.eq("score", d["score"], [mine_won, a, lvl])
     for f in d["formats"]:
         s = f["section"]
@@ -712,7 +714,7 @@ def main() -> None:
         seen[k] += 1
         if seen[k] <= 4:
             print("  ", *map(lambda q: str(q)[:260], w), sep=" | ")
-    Path(folder, "wrong.json" if of == 1 else f"wrong{part}.json").write_text(json.dumps([list(map(str, w)) for w in wrong], ensure_ascii=False, indent=0))
+    Path(folder, "wrong.json" if of == 1 else f"wrong{part}.json").write_text(json.dumps([list(map(str, w)) for w in wrong], ensure_ascii=False, indent=0), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ def feature_urls(c, team: str = "", player: str = "") -> list[str]:
         player = b.groupby("player").runs.sum().idxmax() if len(b) else c.batting.player.iloc[0]
     fill = {"{player}": player, "{match}": (mine if len(mine) else m).match_id.iloc[-1], "{team}": team}
     out = []
-    for f in json.loads((HERE / "fpaths.json").read_text()):
+    for f in json.loads((HERE / "fpaths.json").read_text(encoding="utf-8")):
         for k, v in fill.items():
             f = f.replace(k, v)
         out.append(urllib.parse.unquote(f))

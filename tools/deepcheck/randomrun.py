@@ -144,13 +144,13 @@ def main() -> None:
         subprocess.run([sys.executable, "-I", str(HERE / "makecareer.py"), "--seed", str(seed), "--out", str(cards),
                         "--scale", str(a.scale), "--years", str(a.years)] + (["--beyond"] if a.beyond else []),
                        check=True, capture_output=True)
-        info = json.loads((d / "cards.json").read_text())
+        info = json.loads((d / "cards.json").read_text(encoding="utf-8"))
         made = time.time() - t
         took = build(cards, d / "home", info["my_teams"])
         rc = subprocess.run([sys.executable, "-I", str(HERE / "recount.py"), "--repo", str(REPO), "--cards",
                              str(cards), "--home", str(d / "home"), "--out", str(d / "recount.json")],
                             capture_output=True, text=True)
-        rec = json.loads((d / "recount.json").read_text()) if (d / "recount.json").is_file() else {}
+        rec = json.loads((d / "recount.json").read_text(encoding="utf-8")) if (d / "recount.json").is_file() else {}
         res = results(d / "home", info["facts"])
         pages, n_pages = ([], 0) if a.no_pages else crawl(d / "home", web, info["my_teams"], a.limit)
         seen = set()
@@ -162,7 +162,7 @@ def main() -> None:
                                    corrected=(rec.get("corrected") or [])[:50], own_sums=rec.get("own_sums"),
                                    order=rec.get("order_doesnt_fit"), error=rc.stderr[-2000:] if rc.returncode else ""),
                       results=res, pages_opened=n_pages, page_problems=pages)
-        (d / "report.json").write_text(json.dumps(report, indent=1, default=str))
+        (d / "report.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
         print(f"seed {seed}: {info['games']} games, built in {took:.0f} s; second count differences "
               f"{rec.get('differences')}; results wrong {len(res)}; pages {n_pages}, problems {len(pages)}", flush=True)
 

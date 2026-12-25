@@ -118,7 +118,7 @@ def main() -> None:
             if i % parts != part:
                 continue
             code, got, took = ask(live.port, u)
-            (out / f"{hashlib.md5(u.encode()).hexdigest()[:12]}.json").write_text(json.dumps(dict(url=u, status=code, took=round(took, 2), got=got), default=str))
+            (out / f"{hashlib.md5(u.encode()).hexdigest()[:12]}.json").write_text(json.dumps(dict(url=u, status=code, took=round(took, 2), got=got), default=str), encoding="utf-8")
             if code != 200:
                 print(f"{code} {u}", flush=True)
     finally:

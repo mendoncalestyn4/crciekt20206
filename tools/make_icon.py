@@ -24,7 +24,7 @@ def main() -> None:
             b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
         pg = b.new_page()
         for name, sizes in (("small", SMALL), ("full", BIG)):
-            svg = (ICON / f"{name}.svg").read_text()
+            svg = (ICON / f"{name}.svg").read_text(encoding="utf-8")
             for n in sizes:
                 pg.set_viewport_size({"width": n, "height": n})
                 src = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()

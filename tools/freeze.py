@@ -65,7 +65,7 @@ def long_site(folder_files: list[Path]):
 
 def long_urls() -> list[str]:
     """The answers that mean something on the made-up career (no test-career player, team or match named)."""
-    return [u for u in json.loads(URLS.read_text()) if "name=" not in u and "team=" not in u and "/api/match/" not in u]
+    return [u for u in json.loads(URLS.read_text(encoding="utf-8")) if "name=" not in u and "team=" not in u and "/api/match/" not in u]
 
 
 def long_files() -> list[Path]:
@@ -132,7 +132,7 @@ def ask_in_parts(which: str, urls: list[str]) -> dict:
 
 
 def part(which: str, k: int, out: Path) -> None:
-    urls = json.loads(URLS.read_text()) if which == "fixtures" else long_urls()
+    urls = json.loads(URLS.read_text(encoding="utf-8")) if which == "fixtures" else long_urls()
     live = site() if which == "fixtures" else long_site(long_files())
     try:
         out.write_text(json.dumps(ask(live, urls[k::PARTS])), encoding="utf-8")
@@ -194,16 +194,16 @@ def main() -> None:
     elif what == "urls":
         from test_web import PAGES
         new = sys.argv[2:3] == ["new"] and PAGES_ASKED.is_file()          # (only the pages added since, beside what is noted already)
-        asked = set(json.loads(PAGES_ASKED.read_text())) if new else set()
-        urls = sorted(set(find_urls([p for p in PAGES if p not in asked])) | (set(json.loads(URLS.read_text())) if new else set()))
-        URLS.write_text(json.dumps(urls, indent=0) + "\n")
-        PAGES_ASKED.write_text(json.dumps(sorted(PAGES), indent=0) + "\n")       # (tests/test_frozen.py: a new page means this is run again)
+        asked = set(json.loads(PAGES_ASKED.read_text(encoding="utf-8"))) if new else set()
+        urls = sorted(set(find_urls([p for p in PAGES if p not in asked])) | (set(json.loads(URLS.read_text(encoding="utf-8"))) if new else set()))
+        URLS.write_text(json.dumps(urls, indent=0) + "\n", encoding="utf-8")
+        PAGES_ASKED.write_text(json.dumps(sorted(PAGES), indent=0) + "\n", encoding="utf-8")       # (tests/test_frozen.py: a new page means this is run again)
         print(f"{len(urls)} answers noted")
     elif what == "save":
         why = " ".join(sys.argv[2:]).strip()
         if not why:
             sys.exit("say why the numbers changed: python tools/freeze.py save \"...\"")
-        got = ask_in_parts("fixtures", json.loads(URLS.read_text()))
+        got = ask_in_parts("fixtures", json.loads(URLS.read_text(encoding="utf-8")))
         bad = [u for u, v in got.items() if isinstance(v, dict) and "error" in v]
         if bad:
             sys.exit(f"{len(bad)} answers failed, nothing frozen: {bad[:5]}")

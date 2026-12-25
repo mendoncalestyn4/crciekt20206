@@ -72,7 +72,7 @@ def main() -> int:
     Watcher(CareerStore(home)).create("Program check", folder)
     lock = home / "running.json"
     first = subprocess.Popen([str(exe)], env=env, cwd=exe.parent)
-    info = wait("the program started", lambda: json.loads(lock.read_text()) if lock.is_file() else None, 120)
+    info = wait("the program started", lambda: json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else None, 120)
     port, pid = int(info["port"]), int(info["pid"])
     print(f"1. started (pid {pid}, port {port})")
     # 1. its own app window, whose page connects
@@ -91,7 +91,7 @@ def main() -> int:
     second = subprocess.run([str(exe), "--no-window"], env=env, cwd=exe.parent, timeout=120)
     if second.returncode != 0:
         raise SystemExit(f"FAILED: the second start ended with code {second.returncode}")
-    now = json.loads(lock.read_text())
+    now = json.loads(lock.read_text(encoding="utf-8"))
     if int(now["pid"]) != pid or not alive(pid):
         raise SystemExit("FAILED: a second copy took over (or the first one stopped)")
     print(f"2. only one copy: the second start handed over and stopped in {time.time() - t:.1f}s")
@@ -105,7 +105,7 @@ def main() -> int:
     print(f"3. the window closed: the program stopped by itself {time.time() - t:.0f}s later")
     # 4. a clear message when it can't start (its folder for your careers is a file, so nothing can be kept there)
     bad = Path(tempfile.mkdtemp(prefix="program-check-bad-")) / "not-a-folder"
-    bad.write_text("x")
+    bad.write_text("x", encoding="utf-8")
     said = bad.parent / "message.txt"
     r = subprocess.run([str(exe), "--no-window"], env=dict(os.environ, STATS_PACK_HOME=str(bad), STATS_PACK_MESSAGE_TO=str(said)),
                        cwd=exe.parent, timeout=120)

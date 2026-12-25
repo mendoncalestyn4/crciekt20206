@@ -81,7 +81,7 @@ def main() -> None:
     from ccstats import keep
     from ccstats.local import CareerStore
     from server.app import create_app
-    home, pages, out = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[3])
+    home, pages, out = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")), Path(sys.argv[3])
     app = create_app(CareerStore(home), web=ROOT / "web" / "dist", watch_every=0)
     career = app.state.site.career()
     keep.DIR = None                                          # (nothing read back from an earlier run, nothing written)
@@ -90,7 +90,7 @@ def main() -> None:
     done = timed(app, urls, int(sys.argv[4]) if len(sys.argv) > 4 else 3,
                  lambda u, v, k, n: print(f"{k}/{n} {v[0]}s {v[2]} {u}", flush=True))
     own = {p: round(sum(done[u][0] or LONGEST for u in set(a) if u in done), 2) for p, a in pages.items()}
-    out.write_text(json.dumps(dict(matches=len(career.matches), api=done, pages=own), indent=0))
+    out.write_text(json.dumps(dict(matches=len(career.matches), api=done, pages=own), indent=0), encoding="utf-8")
     print(f"{len(urls)} addresses, {sum(v[0] or 0 for v in done.values()):.0f} s in all; pages over 2 s: {sum(v > 2 for v in own.values())} of {len(own)}")
 
 

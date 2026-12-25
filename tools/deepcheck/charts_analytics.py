@@ -21,6 +21,10 @@ def on(look, got, tab: str):
     """(competitions ticked, their matches) on this tab of Analytics; None on another."""
     if look.path != "/api/analytics" or got.get("tab") != tab or not got.get("ticked"):
         return None
+    s = got.get("season")
+    if s and s != "All seasons" and len(got["ticked"]) > 1:        # (a season only one of them was played in is that one's own page)
+        there = {m.section for m in look.t.matches}
+        return [x for x in got["ticked"] if x in there] if len(there & set(got["ticked"])) == 1 else got["ticked"]
     return got["ticked"]
 
 

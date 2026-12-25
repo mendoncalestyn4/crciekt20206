@@ -37,7 +37,7 @@ GO = """(p) => new Promise((done) => {
 
 
 def main() -> None:
-    home, pages, out = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[3])
+    home, pages, out = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")), Path(sys.argv[3])
     rounds = int(sys.argv[4]) if len(sys.argv) > 4 else 3
     pages = list(pages)
     from playwright.sync_api import sync_playwright
@@ -75,7 +75,7 @@ def main() -> None:
         live.stop()
         mid = lambda p, i: None if any(x[i] is None for x in got[p]) else round(statistics.median(x[i] for x in got[p]) / 1000, 3)   # noqa: E731
         res = {p: dict(shown=mid(p, 0), whole=mid(p, 1), parts=got[p][-1][2]) for p in pages}
-        out.write_text(json.dumps(dict(pages=res, errors=errors), indent=0))
+        out.write_text(json.dumps(dict(pages=res, errors=errors), indent=0), encoding="utf-8")
         slow = sorted(((v["whole"] if v["whole"] is not None else 999, v["shown"], p) for p, v in res.items()), reverse=True)
         print(len(res), "pages; errors:", errors[:5])
         for w_, s_, p in slow[:60]:

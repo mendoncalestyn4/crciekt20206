@@ -149,7 +149,8 @@ def split_shows(t: pd.DataFrame, col: str, value: str, overall: float, what: str
     if len(t) == 1:     # one group only: nothing to be best or worst against (the read-through of 3 December)
         return f"Only {in_words(hi[col])} so far ({fmt(hi[value], dec)}): nothing to compare it with yet."
     many = lambda r: f"{fmt(r[value], dec)} in {r[what]:.0f}"  # noqa: E731
-    out = f"Best {in_words(hi[col])}: {many(hi)} {what} ({beside_usual(hi[value], overall, f'their {fmt(overall, dec)}')} overall)"
+    said = "over" if what == "overs" and f"{hi[what]:.0f}" == "1" else what
+    out = f"Best {in_words(hi[col])}: {many(hi)} {said} ({beside_usual(hi[value], overall, f'their {fmt(overall, dec)}')} overall)"
     out += f"; worst {in_words(lo[col])}: {many(lo)} ({beside_usual(lo[value], overall)})" if lo[value] / overall < MANY_TIMES else f"; worst {in_words(lo[col])}: {many(lo)}"
     return out + "."
 
