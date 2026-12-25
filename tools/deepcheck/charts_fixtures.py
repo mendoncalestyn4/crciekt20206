@@ -192,7 +192,7 @@ def goals(look, got):
 
 @check("Fixtures: the schedule and the season ahead", "pages", "/api/fixtures")
 def season_ahead(look, got):
-    if look.path != "/api/fixtures" or got.get("tab") != "Schedule" or not got["body"].get("rows"):
+    if look.path != "/api/fixtures" or got.get("tab") != "Schedule" or not (got.get("body") or {}).get("rows"):
         return
     b, team, t = got["body"], got["team"], look.t
     n = Counter(r["status"] for r in b["rows"])
@@ -246,7 +246,7 @@ def season_ahead(look, got):
 
 @check("Fixtures: milestones in reach", "pages", "/api/fixtures")
 def milestones(look, got):
-    if look.path != "/api/fixtures" or got.get("tab") != "Milestones" or not got["body"].get("table"):
+    if look.path != "/api/fixtures" or got.get("tab") != "Milestones" or not (got.get("body") or {}).get("table"):
         return
     t, team = look.t, got["team"]
     from ccstats.players import STEPS as steps

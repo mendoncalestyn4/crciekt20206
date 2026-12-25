@@ -194,6 +194,8 @@ def test_every_page_opens_cleanly_and_fits(browser, site, names, path):
     try:
         assert said == [], said
         assert fit_problems(pg) == []
+        # (a chart whose axis goes below nought writes a minus, not a hyphen: 25 December, "-20" beside "−20" on the player's story)
+        assert pg.evaluate("[...document.querySelectorAll('main text')].map((e) => e.textContent.trim()).filter((x) => /^-\\d/.test(x))") == []
         # every folded part opened fits too (16 December: the score to aim for, folded under the match plan's scores)
         if pg.evaluate("document.querySelectorAll('details:not([open])').length"):
             pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")

@@ -138,7 +138,7 @@ def main() -> None:
             g, k = held(p.pid)
             said["memory"].append((round(time.time() - began), round(g, 2), k, round(free_gb(), 2)))
             if p.poll() is not None:
-                found("the program stopped by itself", (work / "server.txt").read_text(errors="replace")[-500:])
+                found("the program stopped by itself", (work / "server.txt").read_text(encoding="utf-8", errors="replace")[-500:])
                 return
     threading.Thread(target=watch, daemon=True).start()
 
@@ -158,7 +158,7 @@ def main() -> None:
             time.sleep(1)
         return None
     if not reopen.up(port, 300):
-        found("the program didn't start", (work / "server.txt").read_text(errors="replace")[-500:])
+        found("the program didn't start", (work / "server.txt").read_text(encoding="utf-8", errors="replace")[-500:])
     said["answers_after"] = round(time.time() - began, 1)
     with sync_playwright() as pw:
         b = pw.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))

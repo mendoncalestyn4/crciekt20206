@@ -55,8 +55,8 @@ export function adapt(input: Option, width = 0, height = 0): Option {
       const ax = { ...a };
       // every axis's words at least the floor (12 pixels on screen), however many labels it has
       if (ax.axisLabel?.show !== false) ax.axisLabel = { ...(ax.axisLabel ?? {}), fontSize: Math.max(ax.axisLabel?.fontSize ?? 12, ts(0)) };
-      // (below nought: a minus, not a hyphen, on every axis of numbers that doesn't write its own)
-      if (ax.type === "value" && ax.axisLabel && !ax.axisLabel.formatter) ax.axisLabel = { ...ax.axisLabel, formatter: (v: number) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-GB") };
+      // (below nought: a minus, not a hyphen, on every axis of numbers that doesn't write its own; an axis that doesn't say what it is, and has no names, is one of numbers)
+      if ((ax.type ?? (ax.data ? "category" : "value")) === "value" && ax.axisLabel && !ax.axisLabel.formatter) ax.axisLabel = { ...ax.axisLabel, formatter: (v: number) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-GB") };
       // a date axis prints each new month or year in bold through its own style ("primary"), which ignored the size: the same
       // size and typeface as the other labels
       if (ax.type === "time" && ax.axisLabel) ax.axisLabel = { ...ax.axisLabel, rich: { ...(ax.axisLabel.rich ?? {}),

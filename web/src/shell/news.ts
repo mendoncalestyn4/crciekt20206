@@ -65,7 +65,7 @@ export function listen(to: Ears): () => void {
       if ("hi" in d) { if (es && run) others.postMessage({ id: last, run, e: { type: "hello", run, news } } satisfies Passed); }
       else if (es) return;
       else if ("away" in d) to.away(d.away);
-      else hear(d.id, d.run, d.e);
+      else if ("e" in d) hear(d.id, d.run, d.e);         // (anything else: a page of another version of the site, open since before an update)
     };
     others.postMessage({ hi: true } satisfies Passed);         // (so it knows from the start what it has heard: the next hello may be from another run of the program)
   }

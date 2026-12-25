@@ -508,7 +508,7 @@ def test_nothing_you_change_while_new_matches_are_read_is_lost(tmp_path):
     now = store.load_settings("My career", fresh=True)[1]
     changed = {f.name: getattr(now, f.name) for f in dataclasses.fields(CareerSettings) if f.name not in ("name", "folder", "updated")}
     for k, v in changed.items():
-        changed[k] = {"changed": k} if isinstance(v, dict) else [f"changed {k}"] if isinstance(v, list) else (not v) if isinstance(v, bool) else v
+        changed[k] = {"changed": k} if isinstance(v, dict) else [{"changed": k}] if isinstance(v, list) else (not v) if isinstance(v, bool) else v
         setattr(now, k, changed[k])
     store.save_settings(now)
     store.save(c, stale)

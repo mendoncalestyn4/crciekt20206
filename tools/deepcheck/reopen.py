@@ -85,7 +85,7 @@ def main() -> None:
         p = subprocess.Popen([sys.executable, str(work / "serve.py"), str(home), str(ROOT / "web" / "dist"), str(port)], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT), "STATS_PACK_NUMBER_CHECK": "0"},
                              stdout=open(work / "server.txt", "ab"), stderr=subprocess.STDOUT)
         if not up(port):
-            note("the program didn't start", (work / "server.txt").read_text(errors="replace")[-600:], f"seed {seed}")
+            note("the program didn't start", (work / "server.txt").read_text(encoding="utf-8", errors="replace")[-600:], f"seed {seed}")
             raise SystemExit(1)
         return p
 
