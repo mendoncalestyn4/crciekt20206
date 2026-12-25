@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from ccstats.absent import BadAsk
 from ccstats import ahead as AH
 from ccstats import odds as OD
 from ccstats import whatfor as WF
@@ -144,9 +145,9 @@ def set_hosts(settings, b: dict) -> str:
     try:
         year = int(year)
     except (TypeError, ValueError):
-        raise ValueError("Pick the tournament's year.") from None
+        raise BadAsk("Pick the tournament's year.") from None
     if not comp:
-        raise ValueError("Pick the tournament.")
+        raise BadAsk("Pick the tournament.")
     hosts = HO.clean(b.get("hosts"))
     box = dict(settings.hosts or {})
     k = HO.key(comp, year)

@@ -133,7 +133,7 @@ def _how(k: dict, match_id: str, bat: dict | None, bowl: dict | None) -> tuple[b
     """(more by the bat than the ball, both, batted twice): what a player's match is told by."""
     inn = k["inn"].get(match_id, ())                                      # (innings_no, team, runs, wickets, balls)
     per_wicket = sum(x[2] for x in inn) / max(sum(x[3] for x in inn), 1)  # a wicket is worth this many runs here
-    by_bat = (bat["runs"] if bat else 0) >= (bowl["wickets"] * per_wicket if bowl else 0)
+    by_bat = bat is not None and bat["runs"] >= (bowl["wickets"] * per_wicket if bowl else 0)
     return by_bat, bool(bat and bowl and bat["runs"] >= 30 and bowl["wickets"] >= 2), bool(bat and bat["innings"] > 1)
 
 
@@ -179,7 +179,8 @@ def pom_headline(career, match_id: str) -> str:
     t = team_of(career, match_id, p)
     f = figures(career, match_id, p)
     bat, bowl = f["bat"], f["bowl"]
-    if not t or (bat is None and bowl is None):            # the scorecards can't place them: say just that much
+    # the scorecards can't place them, or only as somebody who didn't bat and took no wicket: say just that much
+    if not t or (bat is None and (bowl is None or not bowl["wickets"])):
         return f"{p} is player of the match" + (f" as {r.winner} win" if r.winner else "")
     inn = sorted(k["inn"].get(match_id, ()), key=lambda x: x[0])      # (innings_no, team, runs, wickets, balls)
     by_bat, allround, twice = _how(k, match_id, bat, bowl)

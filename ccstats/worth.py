@@ -504,15 +504,22 @@ def with_each(bk: dict, others: list[str], names) -> dict:
 
 
 def xis(career, section: str, team: str, last: int = RECENT) -> list[list[str]]:
-    """The side's elevens in its last matches here, the latest last, each in the order it batted."""
+    """The side's elevens in its last matches here, the latest last, each in the order it batted. A match abandoned without a ball had no eleven: the one before it counts
+    (25 December: after a washed-out match a side's last eleven was nobody at all, and its chance in the next one fell by a third)."""
+    from .bygroup import rows_of
     from .records import by_played
     m = career.matches[(career.matches.section == section) & ((career.matches.home == team) | (career.matches.away == team))]
-    ids = list(by_played(career, m.sort_values(["date", "match_id"])).match_id.tail(last))
-    from .bygroup import rows_of
-    b = rows_of(career, career.batting, "team", team, tuple(ids))
-    b = b.sort_values(["innings_no", "position"], kind="stable")
-    by = {k: list(dict.fromkeys(g.player))[:11] for k, g in b.groupby("match_id")}
-    return [by[i] for i in ids if i in by]
+    ids = list(by_played(career, m.sort_values(["date", "match_id"])).match_id)
+    n = last
+    while True:
+        few = ids[-n:]
+        b = rows_of(career, career.batting, "team", team, tuple(few))
+        b = b.sort_values(["innings_no", "position"], kind="stable")
+        by = {k: list(dict.fromkeys(g.player))[:11] for k, g in b.groupby("match_id")}
+        got = [by[i] for i in few if i in by]
+        if len(got) >= last or n >= len(ids):
+            return got[-last:]
+        n += last
 
 
 def usual_strength(career, section: str, team: str) -> float | None:

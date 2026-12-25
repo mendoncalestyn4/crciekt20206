@@ -174,7 +174,7 @@ def over(look, got):
             n, given = map(int, q["Lost"].split(" for "))
             look.eq(f"collapse {q['Slide']}: sums", (z[1] - a[1], z[0] - a[0]), (n, given))
             hit = [i for m in mine for i in m.inns if i.team == team and m.other(team) == q["Against"] and f"{m.date:%d %b %y}" == q["Date"]
-                   and str(q["Total"]).split("/")[0].replace(",", "").rstrip("d ") == str(i.runs) and all((k == 0 or i.falls[k - 1][1] == s) if k == z[1] else (k == 0 or s >= i.falls[k - 1][1]) for s, k in (a, z))]
+                   and str(q["Total"]).split("/")[0].replace(",", "").rstrip("d ") == str(i.runs) and z[1] <= len(i.falls) and all((k == 0 or i.falls[k - 1][1] == s) if k == z[1] else (k == 0 or s >= i.falls[k - 1][1]) for s, k in (a, z))]
             look.eq(f"collapse {q['Slide']} v {q['Against']}", bool(hit), True)
     p = b.get("openers")
     if p and p.get("rows"):

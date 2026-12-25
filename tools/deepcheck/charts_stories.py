@@ -267,7 +267,7 @@ def series_of(t) -> dict:
     if not hasattr(t, "_series_of"):
         c = t.career.matches
         sid = dict(zip(c.match_id.astype(str), c.series_id.fillna("")))
-        t._series_of = {m.id: ("s", sid[m.id]) if sid[m.id] else ("e", m.event, m.season) for m in t.matches}
+        t._series_of = {m.id: ("s", sid[m.id]) if sid[m.id] else ("e", m.event, m.season) for m in (t.of or t).matches}
     return t._series_of
 
 

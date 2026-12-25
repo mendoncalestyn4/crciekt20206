@@ -25,6 +25,7 @@ from . import catalogue as CAT
 from . import competitions as C
 from . import fixtures as FX
 from . import names as NM
+from .absent import Absent
 from .loader import Career, decode
 
 
@@ -411,7 +412,7 @@ class CareerStore:
         if new in self.names():
             raise ValueError("A career with that name already exists. Pick another name.")
         if old not in self.names():
-            raise KeyError(old)
+            raise Absent(old)
         src, dst, b_old = self._dir(old), self._dir(new), self._backup_dir(old)
         _, settings = self.load_settings(old, fresh=True)
         if src != dst:
@@ -436,7 +437,7 @@ class CareerStore:
         """Take a career off this PC, with a backup made first (kept in its backups folder). The game's Scorecards
         folder is never touched. Returns the backup."""
         if name not in self.names():
-            raise KeyError(name)
+            raise Absent(name)
         made = None
         if (self._dir(name) / "career.stats-pack.zip").is_file():
             made = self.backup(name, note="before-remove")

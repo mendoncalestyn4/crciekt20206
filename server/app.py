@@ -30,6 +30,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from ccstats import alerts as ALERTS
+from ccstats.absent import Absent, BadAsk
 from ccstats import depth as DP
 from ccstats import datacheck
 from ccstats import hidden
@@ -223,7 +224,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return _error(str(e), 415)
         try:
             await anyio.to_thread.run_sync(site.select, name)
-        except KeyError:
+        except Absent:
             return _error(f"There's no career called {name!r}.", 404)
         return _json({"current": name})
 
@@ -381,7 +382,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return {**got, "note": site.notes(c).get(got["source"], "")}
         try:
             data = await _with_career(make)()
-        except KeyError:
+        except Absent:
             return _error("There's no such match in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -400,11 +401,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 return None
             hit = of_match(c, "matches", mid)
             if hit.empty:
-                raise KeyError(mid)
+                raise Absent(mid)
             return site.set_note(hit.source.iloc[0], text)
         try:
             saved = await anyio.to_thread.run_sync(go)
-        except KeyError:
+        except Absent:
             return _error("There's no such match in this career.", 404)
         if saved is None:
             return _error("No career is open yet.", 404)
@@ -447,7 +448,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     st.rename(old, new)
                 except ValueError as e:
                     raise settingspage.Refused(str(e)) from None
-                except KeyError:
+                except Absent:
                     raise settingspage.Refused("There's no career by that name any more.") from None
                 site.forget(old)
                 if site.current_name == old:
@@ -459,7 +460,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     raise settingspage.Refused("Tick 'Yes, remove it' first.")
                 try:
                     made = st.remove(name)
-                except KeyError:
+                except Absent:
                     raise settingspage.Refused("There's no career by that name any more.") from None
                 site.forget(name)
                 if site.current_name == name:
@@ -800,11 +801,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             order = myteam.teams_by_latest(c, site.my_teams(c))
             team = q.get("team", "") or (order[0] if order else styleguide.pick_team(c, []) or "")
             if team not in set(c.matches.home) | set(c.matches.away):
-                raise KeyError(team)
+                raise Absent(team)
             return kept(c, ("scouting", team), lambda: myteam.scouting(c, team))
         try:
             data = await _with_career(make)()
-        except KeyError:
+        except Absent:
             return _error("That team hasn't played in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -816,11 +817,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             order = myteam.teams_by_latest(c, site.my_teams(c))
             team = q.get("team", "") or (order[0] if order else styleguide.pick_team(c, []) or "")
             if team not in set(c.matches.home) | set(c.matches.away):
-                raise KeyError(team)
+                raise Absent(team)
             return kept(c, ("selection", team), lambda: myteam.selection(c, team))
         try:
             data = await _with_career(make)()
-        except KeyError:
+        except Absent:
             return _error("That team hasn't played in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -858,7 +859,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return _error("Send the kind (section, season, team or event) and the value picked.", 400)
         try:
             await anyio.to_thread.run_sync(site.remember, kind, value)
-        except KeyError:
+        except Absent:
             return _error("No career is open yet.", 404)
         return _json({"ok": True})
 
@@ -874,7 +875,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         r = site.remembered(c)
         team = q.get("team", "") or (r["team"] if r.get("team") in every else "") or (order[0] if order else ch[0]["teams"][0])
         if team not in every:
-            raise KeyError(team)
+            raise Absent(team)
         m = c.matches
         played = m[(m.home == team) | (m.away == team)].section.value_counts()
         order = [s["section"] for s in ch]   # the agreed order
@@ -899,7 +900,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         q = request.query_params
         try:
             data = await _with_career(lambda c: _team(c, q))()
-        except KeyError:
+        except Absent:
             return _error("That team hasn't played in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -986,11 +987,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         def make(c):
             sec = q.get("section", "")
             if sec not in set(c.matches.section):
-                raise KeyError(sec)
+                raise Absent(sec)
             return dict(players=xilab.find(c, sec, q.get("team", ""), q.get("text", "")))
         try:
             data = await _with_career(make)()
-        except KeyError:
+        except Absent:
             return _error("That competition isn't in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -1002,11 +1003,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             here = set(c.matches.section)
             secs, team = [s for s in teampage.secs_of(q.get("section", "")) if s in here], q.get("team", "")
             if not secs:
-                raise KeyError(q.get("section", ""))
+                raise Absent(q.get("section", ""))
             return round9.xray(c, team, secs, [s for s in q.get("seasons", "").split("|") if s])
         try:
             data = await _with_career(make)()
-        except KeyError:
+        except Absent:
             return _error("That competition isn't in this career.", 404)
         return _json(styleguide.clean(data)) if data is not None else _error("No career is open yet.", 404)
 
@@ -1024,7 +1025,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             return site.update_settings(lambda st: comppage.set_hosts(st, body))
         try:
             msg = await anyio.to_thread.run_sync(go)
-        except ValueError as e:
+        except BadAsk as e:
             return _error(str(e), 400)
         if msg is None:
             return _error("No career is open yet.", 404)
@@ -1169,7 +1170,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             data = await _with_career(lambda c: progressive(
                 c, ("player", name) + picks(c), lambda into, shown: playerpage.page(c, name, *picks(c), into, shown),
                 playerpage.pending, busy=_busy))()
-        except KeyError:
+        except Absent:
             # (an old link, or another career's player: said on the page as a normal answer, like a team not in this
             # career, never a failed request; found 12 December)
             return _json({"absent": f"{name or 'That player'} hasn't batted or bowled in this career (an old link, "
@@ -1186,7 +1187,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                                                          tuple(many("series")), tuple(many("opps"))),
                                                      lambda: playerpage.filtered(c, name, q.get("section", ""), q.get("season", ""),
                                                                                  many("series"), many("opps"))))()
-        except KeyError:
+        except Absent:
             return _error(f"{name or 'That player'} hasn't batted or bowled in this career.", 404)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -1197,9 +1198,9 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         sections = [s for s in q.get("sections", "").split("|") if s]
         try:
             data = await _with_career(lambda c: playerpage.part(c, name, which, sections))()
-        except KeyError:
+        except Absent:
             return _error(f"{name or 'That player'} hasn't batted or bowled in this career.", 404)
-        except ValueError as e:
+        except BadAsk as e:
             return _error(str(e), 400)
         return _json(data) if data is not None else _error("No career is open yet.", 404)
 
@@ -1252,7 +1253,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 return _error("Send the message ids to mark read or remove, as lists.", 400)
             try:
                 await anyio.to_thread.run_sync(lambda: site.set_inbox([str(x) for x in read], [str(x) for x in remove]))
-            except KeyError:
+            except Absent:
                 return _error("No career is open yet.", 404)
         data = await _with_career(lambda c: _inbox(c, at_once=True))()
         return _json(data) if data is not None else _error("No career is open yet.", 404)

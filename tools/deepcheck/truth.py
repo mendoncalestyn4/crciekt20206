@@ -218,6 +218,9 @@ def read(home, name: str = "", career=None) -> Truth:
             m.inns[-1].last = True
         for n in m.inns:            # (no card says it: over several days, an innings that ended with wickets in hand and another after it)
             n.declared = m.kind == "multi" and not n.all_out and not n.last
+        if m.no_ball():             # (abandoned without a ball: by the official rule nobody played it, whoever the card names)
+            for n in m.inns:
+                n.bat = []
         out.append(m)
     return Truth(out, c)
 

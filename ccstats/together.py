@@ -76,7 +76,7 @@ def beside(d: pd.DataFrame, on, off, num: str, den: str) -> pd.DataFrame:
 def rarity(values: pd.Series, by: pd.Series) -> pd.Series:
     """For every innings (or spell), the share of all of them in its own competition that were as good or better: 0.01 is one in
     a hundred. `values`: bigger is better."""
-    return values.groupby(by).rank(method="max", ascending=False) / by.groupby(by).transform("size")
+    return values.round(9).groupby(by).rank(method="max", ascending=False) / by.groupby(by).transform("size")
 
 
 def one_in(share: float) -> str:
@@ -361,7 +361,7 @@ def match_impact(career, ids) -> pd.DataFrame:
         d = PD.match_impact(career, own)
         mean = float(d.impact.mean()) if len(d) else 0.0
         each.append(d.assign(section=sec, of=d.attrs.get("kind", "one"), usual=mean, times=d.impact / mean if mean else np.nan,
-                             share=d.impact.rank(method="max", ascending=False) / max(len(d), 1)))
+                             share=d.impact.round(9).rank(method="max", ascending=False) / max(len(d), 1)))
     if not each:
         return PD.match_impact(career, ids).assign(section="", of="one", usual=0.0, times=0.0, share=1.0)
     d = pd.concat(each, ignore_index=True)

@@ -81,7 +81,8 @@ def pairs(career, ids, team: str, players: dict[str, float] | None = None) -> pd
     d = pd.DataFrame(rows, columns=["pair", "a", "b", "wicket", "expect", "usual", "own", "known", "stands", "runs", "broken", "best"]).astype({"known": bool})
     d["over"] = d.expect - d.usual
     d.attrs.update(differ=float(np.sqrt(tg["tau2"])), judged=tg["pairs"])
-    return d.sort_values(["over", "expect", "pair"], ascending=[False, False, True]).reset_index(drop=True)
+    # (level is level: a hair of the adding up says nothing about which pair is better)
+    return d.assign(o=d.over.astype(float).round(9), e=d.expect.round(9)).sort_values(["o", "e", "pair"], ascending=[False, False, True]).drop(columns=["o", "e"]).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- does a pair really add anything? (N1)

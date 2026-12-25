@@ -241,7 +241,7 @@ def squad(look, got):
     def figures(ms) -> dict:
         out = defaultdict(lambda: [set(), 0, 0])
         for m in ms:
-            for i in m.inns:
+            for i in m.inns if not m.no_ball() else ():          # (nobody plays in a game abandoned without a ball)
                 for x in i.bat:
                     if i.team == team:
                         out[x.player][0].add(m.id)

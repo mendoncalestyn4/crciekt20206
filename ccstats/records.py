@@ -80,7 +80,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
         else:
             f = f.sort_values(["sort", "date"], ascending=[ascending, True]).head(top)  # equal: the earlier one first
             # the rank is on the number the record is (150* and 150 share it; 60 wickets whatever they cost)
-            f.insert(0, "rank", f["_r"].rank(method="min", ascending=ascending).astype(int))
+            f.insert(0, "rank", f["_r"].round(9).rank(method="min", ascending=ascending).astype(int))
         f = f.drop(columns="_r")
         out[name] = f.reset_index(drop=True)
     nobody = lambda x: [""] * len(x)   # noqa: E731

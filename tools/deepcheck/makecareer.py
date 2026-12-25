@@ -31,6 +31,12 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 STARS = "*" * 60
 DASH = "-" * 60
 
+#: seeds with a third of the innings gone wild (deep checks 8 and 45): what happens once in thousands of games, on every page of a small career
+WILD_SEEDS = range(68000, 69000)
+WILD = False
+#: mood -> (wickets, boundaries, dot balls) against the usual; "nothing": not a run is made; "star": one bowler takes them all; "ro": every one of them run out; "tail": nine down for next to nothing, then a last stand
+MOODS = {"nothing": (14, 0, 1), "collapse": (9, .4, 1.4), "carnage": (.3, 3.4, .4), "stuck": (.45, .1, 6), "star": (2.2, 1, 1), "ro": (1.6, 1, 1), "tail": (12, .6, 1.2)}
+
 # ------------------------------------------------------------------ formats
 
 
@@ -196,6 +202,8 @@ def play(rnd: random.Random, f: Fmt, team: str, label: str, xi: list[Player], fi
     set_size = 5 if f.name == "Hundred" else 6
     last = None
     legal_total = 0
+    mood = rnd.choice(sorted(MOODS)) if WILD and not super_over and rnd.random() < .35 else ""
+    star = max(bowlers, key=lambda b: b.p.bowl)
     while True:
         # a new over (or a set of five or ten in the Hundred)
         options = [b for b in bowlers if b is not last and (not per or b.balls + set_size <= per or super_over)]
@@ -203,6 +211,8 @@ def play(rnd: random.Random, f: Fmt, team: str, label: str, xi: list[Player], fi
             options = [b for b in bowlers if not per or b.balls < per] or bowlers
         weights = [b.p.bowl ** 3 + .05 for b in options]
         bw = rnd.choices(options, weights)[0]
+        if mood == "star" and star in options:
+            bw = star
         spell = set_size * (2 if f.name == "Hundred" and rnd.random() < .5 and (not per or bw.balls + 10 <= per)
                             else 1)
         last = bw
@@ -261,6 +271,13 @@ def play(rnd: random.Random, f: Fmt, team: str, label: str, xi: list[Player], fi
             p0, p1, p2, p3, p4, p6 = f.runs
             p4, p6 = p4 * m * death, p6 * m ** 1.5 * death
             p0 = p0 / m ** .5
+            if mood in ("carnage", "stuck", "tail") and inn.total > (900 if f.multi else 420 if f.balls == 300 else 320):
+                mood = ""                      # (as far as anybody ever went)
+            if mood:
+                w_, b_, d_ = MOODS[mood] if mood != "tail" or gone < 9 else (.12, 1.6, 1)
+                p_out, p4, p6, p0 = min(.6, p_out * (w_ if mood != "star" or bw is star else 0)), p4 * b_, p6 * b_, p0 * d_
+                if mood == "nothing":
+                    p1 = p2 = p3 = 0
             need = None if target is None else target - inn.total
             last_ball = limit is not None and inn.balls == limit
             if tie_on and last_ball and need is not None and need - 1 in (0, 1, 2, 3, 4, 6):
@@ -271,7 +288,7 @@ def play(rnd: random.Random, f: Fmt, team: str, label: str, xi: list[Player], fi
                 runs = rnd.choices([0, 1, 2, 3, 4, 6], [p0, p1, p2, p3, p4, p6])[0]
             if out_:
                 bw.dots += 1
-                kind = rnd.choices(["c", "b", "lbw", "ro", "st", "cb"], [.58, .16, .15, .05, .03, .03])[0]
+                kind = rnd.choices(["c", "b", "lbw", "ro", "st", "cb"], [.58, .16, .15, .05, .03, .03])[0] if mood != "ro" else "ro"
                 bs = surname(bw.p.name)
                 if kind == "ro":
                     b.how = "run out"
@@ -820,6 +837,8 @@ GROUP_CODE = {"Group Match": "group", "D1": "d1", "North": "n"}
 
 
 def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool = False) -> dict:
+    global WILD
+    WILD = seed in WILD_SEEDS
     rnd = random.Random(seed)
     WINNERS.clear()
     BUSY.clear()

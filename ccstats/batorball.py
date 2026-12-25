@@ -112,7 +112,7 @@ def of_match(career, match_id: str) -> pd.DataFrame:
 def runs_said(v: float) -> str:
     """"48 runs above the usual", "1 run below the usual", "level with the usual"."""
     k = int(round(v))
-    return "level with the usual" if k == 0 else f"{abs(k)} run{'' if abs(k) == 1 else 's'} {'above' if k > 0 else 'below'} the usual"
+    return "level with the usual" if k == 0 else f"{abs(k):,} run{'' if abs(k) == 1 else 's'} {'above' if k > 0 else 'below'} the usual"
 
 
 def line(r) -> str:

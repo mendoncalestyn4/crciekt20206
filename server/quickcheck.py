@@ -93,6 +93,7 @@ def pages(home: str, name: str, mine: list[str], notes: dict, sched: list, teams
     from pathlib import Path
     from ccstats import keep as KEEP
     from ccstats import local
+    from ccstats.absent import Absent
     from ccstats.loader import Career, from_scratch
     from . import myteam, playerpage
     from .app import create_app
@@ -111,7 +112,7 @@ def pages(home: str, name: str, mine: list[str], notes: dict, sched: list, teams
         for p in players:
             try:
                 out[f"Player page: {p}"] = same_text(playerpage.page(c, p, *playerpage.picks(c, p, "", "")))
-            except KeyError:
+            except Absent:
                 pass
         for a in carried:
             out[f"Page: {a}"] = as_sent(app, a)

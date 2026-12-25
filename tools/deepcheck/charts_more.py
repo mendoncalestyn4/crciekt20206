@@ -81,7 +81,7 @@ def honours(look, got):
                     look.eq(f"{at} how", r["How"], how)
                 ms = [m for m in t.matches if m.event == ev and m.season == r["Season"]]
                 runs, w = totals(ms)
-                q = re.match(r"(.+) \((\d+)\)$", r["Most runs"])
+                q = re.match(r"(.+) \((\d+)\)$", r["Most runs"].replace(",", ""))
                 top = max(runs.values(), default=0)
                 look.eq(f"{at} most runs", int(q[2]) if q else r["Most runs"], top if q else "")
                 look.eq(f"{at} most runs, everybody level", q[1] if q else "", on_top(p for p, v in runs.items() if v == top) if q else "")
@@ -342,6 +342,11 @@ def badges(look, got):
         badge = r["Badge"].split(" ", 1)[1]
         look.eq(f"{badge} {r['Player']} {r['Match']}", (badge, mid, r["Player"]) in of and r["Match"] == day(t.by_id[mid].date), True)
         what = r.get("", "")
+        if badge == "Player of the Match in a final":            # (what they did in it, as every match's line says it)
+            from charts_shapes import did_fits, side_did
+            m = t.by_id[mid]
+            look.eq(f"{badge} {r['Player']} what they did", any(k[:3] == (badge, mid, r["Player"]) for k in words) and any(did_fits(str(what), side_did(m, x, r["Player"])) for x in m.teams), True)
+            continue
         look.eq(f"{badge} {r['Player']} what it was", any(k[:3] == (badge, mid, r["Player"]) and sorted(k[3].split(" & ")) == sorted(str(what).split(" & ")) for k in words), True)
     look.eq("the newest first", [r["Match"] for r in rows(b)], [day(d) for d in sorted((t.by_id[k[1]].date for k, v in want.items() for _ in range(v)), reverse=True)[:len(rows(b))]])
 

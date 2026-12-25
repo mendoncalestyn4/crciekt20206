@@ -360,6 +360,10 @@ def player_of_series(career, ids) -> pd.DataFrame:
     imp["series_id"] = imp.match_id.map(sid)
     g = imp.groupby(["series_id", "player", "team"]).agg(runs=("runs", "sum"), wickets=("wickets", "sum"),
                                                          points=("points", "sum"), matches=("match_id", "nunique")).reset_index()
+    # matches: every one they were in the side for, batting or not (25 December: only those with a run or a ball to their name were counted)
+    side = career.batting[career.batting.match_id.isin(set(m.match_id))]
+    n = side.groupby([side.match_id.map(sid).rename("series_id"), "player", "team"]).match_id.nunique()
+    g["matches"] = pd.Series(n.reindex(pd.MultiIndex.from_frame(g[["series_id", "player", "team"]])).to_numpy(), index=g.index).fillna(g.matches).astype(int)
     best = g.sort_values(["points", "runs"], ascending=False).groupby("series_id").head(1)
     best = best.assign(runs=best.runs.astype(int), wickets=best.wickets.astype(int))
     return best.reset_index(drop=True)

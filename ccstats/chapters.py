@@ -125,7 +125,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
         sa, wa = int(sc[a]), int(wk[a])
         sb, wb = (int(i.runs), int(i.wickets)) if ends else (int(sc[b]), int(wk[b]))
         runs, lost = sb - sa, wb - wa
-        done = f"{sb} all out" if ends and i.all_out else f"{sb}/{wb}" + (" declared" if ends and i.declared else "")
+        done = f"{sb:,} all out" if ends and i.all_out else f"{sb:,}/{wb}" + (" declared" if ends and i.declared else "")
         g = by_no.get(k)
         here = [] if g is None else [s for s in g.itertuples() if s.wicket > wa and (s.wicket <= wb or (ends and s.unbroken))]
         big = max(here, key=lambda s: s.runs) if here else None

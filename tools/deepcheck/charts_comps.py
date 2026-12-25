@@ -494,7 +494,7 @@ def glance(look, d: dict, ms: list, word: str) -> None:
                 look.eq(name, top <= 0, True)
                 continue
             look.eq(f"{name}: nobody has more", round(of.get((r[1], r[2]), -1), 3), round(top, 3), 0.01)
-            look.eq(f"{name}: the points", int(r[4].replace(",", "")), round(tot[r[1], r[2]]), 0.51)
+            look.eq(f"{name}: the points", int(r[4].replace(",", "")), round(tot[r[1], r[2]], 3), 0.501)
             runs, wk = sum(p.runs for p in bat.get((r[1], r[2]), [])), sum(p.wkts for p in bowl.get((r[1], r[2]), []))
             f = re.fullmatch(r"(?:([\d,]+) runs?)?(?:, )?(?:([\d,]+) wkts?)?(?: and ([\d,]+) runs?)? in ([\d,]+) match(?:es)?", r[3])
             look.eq(f"{name}: what they did is said", bool(f), True)

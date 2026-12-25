@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from ccstats import fixtures as FX
+from ccstats.absent import Absent
 from ccstats import hidden
 from ccstats import hosts as HO
 from ccstats import local as L
@@ -124,7 +125,7 @@ class Site:
     def select(self, name: str) -> None:
         """Put a career on screen, and remember it for next time (the old site opens on it too)."""
         if name not in self.names():
-            raise KeyError(name)
+            raise Absent(name)
         self.current_name = name
         L.write_atomic(self.store.root / "last.json", json.dumps({"career": name}))
 
@@ -180,7 +181,7 @@ class Site:
         """Save (or, empty, remove) your note on a match; the old site reads the same file."""
         name = self.current()
         if not name:
-            raise KeyError("no career")
+            raise Absent("no career")
         with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             text = text.strip()
@@ -211,7 +212,7 @@ class Site:
             raise ValueError(kind)
         name = self.current()
         if not name:
-            raise KeyError("no career")
+            raise Absent("no career")
         with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             r = dict(s.remembered or {})
@@ -280,7 +281,7 @@ class Site:
         once never lose one another. Returns what `change` returns. The old site reads the same file."""
         name = self.current()
         if not name:
-            raise KeyError("no career")
+            raise Absent("no career")
         with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             out = change(s)
@@ -298,7 +299,7 @@ class Site:
         """Mark messages read and remove messages (added to what's there); saved with the career on this PC."""
         name = self.current()
         if not name:
-            raise KeyError("no career")
+            raise Absent("no career")
         with self.lock:
             _, s = self.store.load_settings(name, fresh=True)
             box = dict(s.inbox or {})

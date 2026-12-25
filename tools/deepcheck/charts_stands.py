@@ -17,6 +17,8 @@ def side_now(t, ms: list, team: str) -> dict:
     x = t.career.matches
     series = t.__dict__.setdefault("_series_of", {i: s for i, s in zip(x.match_id, x.series_id) if isinstance(s, str) and s})
     mine = sorted((m for m in ms if team in m.teams), key=lambda m: (m.date, m.id))
+    mine = [m for m in mine if (mine[-1].date - m.date).days <= 730]                                     # (never from years ago)
+    mine = [m for m in mine if any(i.team == team and i.bat for i in m.inns)] or mine                    # (nor from a match nobody played in)
     if not mine:
         return {}
     if mine[-1].id in series:
@@ -98,7 +100,7 @@ def expected(look, got):
             usual = k["usual"].get(w)
             say = max((usual if usual is not None else mean(k["usual"].values())) + k["adds"].get(a, 0) + k["adds"].get(b, 0) + own, 0)
             rows.append((a, b, w, say, usual))
-    rows.sort(key=lambda r: (-(r[3] - r[4]) if r[4] is not None else float("inf"), -r[3], f"{r[0]} & {r[1]}"))
+    rows.sort(key=lambda r: (round(-(r[3] - r[4]), 9) if r[4] is not None else float("inf"), round(-r[3], 9), f"{r[0]} & {r[1]}"))
     top = rows[:20]
     look.eq("the pairs, best for the job first", [(r["a"], r["b"]) for r in d["rows"]], [(a, b) for a, b, *_ in top])
     most = max(max(r[3] for r in top), 1)

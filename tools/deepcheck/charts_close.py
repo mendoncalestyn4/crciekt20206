@@ -249,7 +249,7 @@ def steps(look, got):
     d, secs, season, team, _ = s
     st = d["steps"]
     own, usual_, w, avg, due, outs = Counter(), defaultdict(float), 0.0, Counter(), defaultdict(float), Counter()
-    n = Counter()
+    n, played = Counter(), set()            # (played: the ticked competitions they have batted in)
     for sec in secs:
         by = defaultdict(Counter)
         every, gone = Counter(), Counter()
@@ -260,6 +260,7 @@ def steps(look, got):
             every[i.pos] += i.runs
             gone[i.pos] += i.out
             if i.team == team:
+                played.add(sec)
                 own[i.pos] += i.runs
                 outs[i.pos] += i.out
                 n[i.pos] += 1
@@ -280,7 +281,7 @@ def steps(look, got):
         look.eq(f"no. {p} share", r["share"], 100 * own[p] / total, by=0.0051)
         look.eq(f"no. {p} usual", r["usual"], usual_[p] / w, by=0.0051)
         look.eq(f"no. {p} innings", r["innings"], n[p])
-        if len(secs) == 1:
+        if len(played) == 1:
             look.text(f"no. {p} average", r["says"].replace("avg ", ""), per(own[p], outs[p]), 0)
         else:
             look.text(f"no. {p} of the usual", r["says"].replace(" of usual", ""), per(own[p], due[p], 100) if due[p] else None, 0, "%")

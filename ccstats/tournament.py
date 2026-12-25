@@ -111,14 +111,14 @@ def team_ranks(career, ids) -> pd.DataFrame:
         for side in (h, a):
             t.loc[t.team == side, ["tied", "won" if side == w else "lost"]] += [-1, 1]
     d = t.rename(columns={"rpw_for": "bat_avg", "rr_for": "run_rate", "rpw_against": "bowl_avg", "rr_against": "economy"})
-    rank = lambda s, asc: s.rank(ascending=asc, method="min", na_option="bottom").astype(int)  # noqa: E731
+    rank = lambda s, asc: s.round(9).rank(ascending=asc, method="min", na_option="bottom").astype(int)  # noqa: E731
     d["bat_avg_rank"] = rank(d.bat_avg, False)
     d["run_rate_rank"] = rank(d.run_rate, False)
     d["bowl_avg_rank"] = rank(d.bowl_avg, True)
     d["economy_rank"] = rank(d.economy, True)
     d["score"] = d[["bat_avg_rank", "run_rate_rank", "bowl_avg_rank", "economy_rank"]].mean(axis=1)
     d = d.sort_values(["score", "won", "team"], ascending=[True, False, True]).reset_index(drop=True)
-    d["rank"] = d.score.rank(method="min").astype(int)
+    d["rank"] = d.score.round(9).rank(method="min").astype(int)
     return d[cols]
 
 

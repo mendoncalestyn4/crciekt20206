@@ -435,7 +435,7 @@ def test_the_words_of_the_insight_charts_say_the_numbers(two):
         t = ILK.three_totals(two, ticked, ids, "here")
         rows = {r["section"]: r for r in t["boards"][1]["rows"]}
         one = rows[ticked[0]]
-        assert (t["best"].startswith(f"more than {one['value']}" if one["beyond"] else one["text"])) if len(ticked) == 1 else all(f"{s} {r['text']}" in t["best"] for s, r in rows.items())
+        assert (t["best"].startswith(f"more than {one['value']}" if one["beyond"] else one["text"])) if len(ticked) == 1 else all(f"{s}: {r['text']}" in t["best"] for s, r in rows.items())
         h = ILK.home(two, ticked, "here")
         if h:
             b = {x["name"]: x for x in h["boards"]}

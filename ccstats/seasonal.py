@@ -13,7 +13,7 @@ import pandas as pd
 from . import points as PT
 from . import records as RC
 from .players import innings, kind_of_ids, spells
-from .stats import average, counted, bars_for, counts_fielding, rest_said, series_score
+from .stats import average, counted, bars_for, counts_fielding, kind_of, rest_said, series_score
 from .bygroup import of_match
 
 # --------------------------------------------------------------------------- #
@@ -171,7 +171,7 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
     # multi-day = wickets, worth more the lower the average and strike rate, + 2 a five-for
     if kind == "multi":
         ratio = (base["bowl_avg"] / d.bowl_avg + base["bowl_sr"] / d.bowl_sr) / 2
-        d["bowl_score"] = (d.wkts * ratio.fillna(0) + 2 * d.fivefor).where(d.wkts > 0, 0.0)
+        d["bowl_score"] = (d.wkts * ratio.fillna(0).clip(upper=WORTH_MOST) + 2 * d.fivefor).where(d.wkts > 0, 0.0)
     else:
         d["bowl_score"] = PT.WICKET * d.wkts + PT.HAUL * d.haul + (d.bowled * base["econ"] / 6 - d.conceded)
     # per innings (for all-rounders and finishers: an average flattered by not-outs at no. 10 doesn't count)
@@ -187,13 +187,66 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
     return d.reset_index(), base
 
 
+#: over several days a wicket counts for this many at most, however cheap (a wicket without a run given away was worth endlessly many: 25 December)
+WORTH_MOST = 3.0
+
+
+def _fair_pool(career, ids, team: str, d: pd.DataFrame, base: dict) -> tuple[pd.DataFrame, dict]:
+    """The same players' measures when the matches are of several competitions ticked together: each one's figures beside the usual of the competition they were made in, then added up
+    (the owner's rule of 23 December; until 25 December the best eleven of ODIs and T20Is together went by raw averages, as if a T20 innings were as long as an ODI one).
+    bat_score: runs for every out against what the usual batter there would have made for them, times the same for the balls faced where overs are limited; bat_rpi: the same for each
+    innings; bowl_score: each competition's own measure in spells of a usual bowler's. All 1 for the usual player."""
+    of = career.matches.set_index("match_id").section
+    b, w = innings(career, ids), spells(career, ids)
+    b, w = b.assign(sec=b.match_id.map(of)), w.assign(sec=w.match_id.map(of))
+    fast = {s: kind_of_ids(career, g.match_id) != "multi" for s, g in b.groupby("sec")}
+    u = b.groupby("sec").agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"), n=("runs", "size"))
+    v = w.groupby("sec").agg(runs=("runs", "sum"), wk=("wickets", "sum"), balls=("balls", "sum"), n=("runs", "size"))
+    if team:
+        b, w = b[b.team == team], w[w.team == team]
+    quick = b.sec.map(fast).astype(bool)
+    b = b.assign(for_outs=b.out.astype(int) * b.sec.map(u.runs / u.outs.clip(lower=1)), for_inns=b.sec.map(u.runs / u.n),
+                 fast_runs=b.runs.where(quick, 0), for_balls=(b.balls * b.sec.map(u.runs / u.balls.clip(lower=1))).where(quick, 0.0), quick=quick)
+    g = b.groupby("player").agg(runs=("runs", "sum"), for_outs=("for_outs", "sum"), for_inns=("for_inns", "sum"), fast_runs=("fast_runs", "sum"),
+                                for_balls=("for_balls", "sum"), quick=("quick", "mean"), n=("runs", "size"))
+    pace = (g.fast_runs / g.for_balls.where(g.for_balls > 0)).fillna(1.0) ** g.quick
+    got = pd.DataFrame({"bat_score": g.runs / g.for_outs.where(g.for_outs > 0, g.for_inns / g.n) * pace, "bat_rpi": g.runs / g.for_inns.where(g.for_inns > 0) * pace})
+    parts, everybody = [], spells(career, ids)
+    everybody = everybody.assign(sec=everybody.match_id.map(of))
+    for s, x in w.groupby("sec"):
+        p = x.groupby("player").agg(wk=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum"), five=("wickets", lambda q: int((q >= 5).sum())),
+                                    haul=("wickets", lambda q: int((q >= PT.HAUL_FROM).sum())))
+        every = everybody[everybody.sec == s]
+        if fast.get(s, True):
+            each = PT.WICKET * p.wk + PT.HAUL * p.haul + p.balls * v.runs[s] / max(v.balls[s], 1) - p.runs
+            usual = (PT.WICKET * every.wickets.sum() + PT.HAUL * (every.wickets >= PT.HAUL_FROM).sum()) / max(len(every), 1)
+        else:
+            ratio = (v.runs[s] / max(v.wk[s], 1) / (p.runs / p.wk.where(p.wk > 0)) + v.balls[s] / max(v.wk[s], 1) / (p.balls / p.wk.where(p.wk > 0))) / 2
+            each = (p.wk * ratio.fillna(0).clip(upper=WORTH_MOST) + 2 * p.five).where(p.wk > 0, 0.0)
+            usual = (every.wickets.sum() + 2 * (every.wickets >= 5).sum()) / max(len(every), 1)
+        parts.append(each / usual if usual else each * 0.0)
+    got = got.join(pd.concat(parts).groupby(level=0).sum().rename("bowl_score") if parts else pd.Series(dtype=float, name="bowl_score"), how="outer")
+    d = d.drop(columns=["bat_score", "bat_rpi", "bowl_score"]).join(got, on="player").fillna(dict(bat_score=0.0, bat_rpi=0.0, bowl_score=0.0))
+    return d, dict(base, bat_score=1.0, bat_rpi=1.0, bowl_per_spell=1.0, several=True)
+
+
+def _beside(x: float) -> str:
+    """"31% better than usual", "as usual"."""
+    k = round((x - 1) * 100)
+    return "as usual" if not k else f"{abs(k)}% {'better' if k > 0 else 'worse'} than usual"
+
+
 def _bat_why(r, kind) -> str:
+    if kind == "several":
+        return f"{counted(r.runs, 'run')} in {r.inns} inns, {_beside(r.bat_score)}" + (f" (usually #{int(r.pos)})" if pd.notna(r.pos) else "")
     sr = f", SR {r.sr:.0f}" if kind != "multi" and np.isfinite(r.sr) else ""
     where = f" (usually #{int(r.pos)})" if pd.notna(r.pos) else ""
     return f"{counted(r.runs, 'run')} {f'at {r.avg:.1f}' if r.outs else 'without being out'}{sr} in {r.inns} inns{where}"       # (never out is no average, here as everywhere: stats.average)
 
 
 def _bowl_why(r, kind) -> str:
+    if kind == "several":
+        return f"{r.wkts} wkt{'' if r.wkts == 1 else 's'} in {counted(r.spells, 'spell')}, {_beside(r.bowl_score / max(r.spells, 1))}"
     if kind == "multi":
         if not r.wkts:                       # (until 25 December: "0 wkts at nan, SR nan", for the best of those left in a side without a wicket yet)
             return f"no wicket yet, {counted(r.conceded, 'run')} given away"
@@ -214,7 +267,12 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
     cols = ["slot", "player", "team", "why", "games"]
     if d.empty:
         return pd.DataFrame(columns=cols)
-    kind = base["kind"]
+    kind = say = base["kind"]
+    if career.matches.section[career.matches.match_id.isin(set(ids))].nunique() > 1:
+        (d, base), say = _fair_pool(career, ids, team, d, base), "several"
+        if team:                # the shape of the eleven: the format this side has played most of, whatever the other sides have
+            m = career.matches[career.matches.match_id.isin(set(ids))]
+            kind = kind_of(m[(m.home == team) | (m.away == team)])
     most = int(d.games.max())
     need = max(2, math.ceil(most / 3))
     bat_ok = d[d.inns >= need]
@@ -234,12 +292,12 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
     lo, hi = MIDDLE[kind]
     for slot, n in SHAPE[kind]:
         if slot == "Opener":
-            got = take(bat_ok[bat_ok.top >= 0.5], ["bat_score", "runs"], slot, n, lambda r: _bat_why(r, kind))
+            got = take(bat_ok[bat_ok.top >= 0.5], ["bat_score", "runs"], slot, n, lambda r: _bat_why(r, say))
         elif slot == "Middle order":
-            got = take(bat_ok[bat_ok.pos.between(lo, hi)], ["bat_score", "runs"], slot, n, lambda r: _bat_why(r, kind))
+            got = take(bat_ok[bat_ok.pos.between(lo, hi)], ["bat_score", "runs"], slot, n, lambda r: _bat_why(r, say))
         elif slot == "Finisher":  # runs per innings x strike rate, batting 5-7, with real volume
             fin = bat_ok[bat_ok.pos.between(*FINISH) & (bat_ok.balls >= 6 * need)]
-            got = take(fin, ["bat_rpi", "runs"], slot, n, lambda r: _bat_why(r, kind))
+            got = take(fin, ["bat_rpi", "runs"], slot, n, lambda r: _bat_why(r, say))
         elif slot == "Keeper":
             keepers = d[(d.stumpings > 0)]
             keep = set(keepers.player)
@@ -249,7 +307,7 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
                     if p_["player"] == already[0]:
                         p_["slot"] += " · keeper"
                 got = take(bat_ok[bat_ok.pos <= hi], ["bat_score", "runs"], "Extra batter", n,
-                           lambda r: _bat_why(r, kind))
+                           lambda r: _bat_why(r, say))
             else:
                 k_ok = keepers[keepers.games >= need]
                 # the keeper is found from stumpings quietly; with no fielding counted (the new site) his catches and
@@ -257,29 +315,29 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
                 field = counts_fielding(career)
                 got = take(k_ok if len(k_ok) else keepers, ["bat_score", "stumpings"], slot, n,
                            lambda r: (f"{r.stumpings + r.catches} dismissals ({r.stumpings} st), " if field else "")
-                           + _bat_why(r, kind))
+                           + _bat_why(r, say))
         elif slot == "All-rounder":  # bats in the top 8 and bowls: both halves against the section's average
             both = d[(d.inns >= need) & (d.spells >= need) & (d.wkts > 0) & (d.pos <= 8)]
             both = both.assign(ar=(both.bat_rpi / base["bat_rpi"]).clip(lower=0)
                                * (both.bowl_score / both.spells.clip(lower=1) / base["bowl_per_spell"]).clip(lower=0))
             got = take(both, ["ar", "wkts"], slot, n,
-                       lambda r: f"{counted(r.runs, 'run')} ({r.rpi:.1f} an inns) · " + _bowl_why(r, kind))
+                       lambda r: (f"{counted(r.runs, 'run')}, {_beside(r.bat_rpi)}" if say == "several" else f"{counted(r.runs, 'run')} ({r.rpi:.1f} an inns)") + " · " + _bowl_why(r, say))
         else:
-            got = take(bowl_ok[bowl_ok.wkts > 0], ["bowl_score", "wkts"], slot, n, lambda r: _bowl_why(r, kind))
+            got = take(bowl_ok[bowl_ok.wkts > 0], ["bowl_score", "wkts"], slot, n, lambda r: _bowl_why(r, say))
         if got < n:  # not enough of that role: the best of the rest at what the slot needs
             rest = d[~d.player.isin(taken)]
             if slot == "Bowler":
                 take(rest[rest.spells > 0], ["bowl_score", "wkts"], slot + " (best available)", n - got,
-                     lambda r: _bowl_why(r, kind))
+                     lambda r: _bowl_why(r, say))
             elif slot == "All-rounder":
                 rest = rest[(rest.inns > 0) & (rest.spells > 0)]
-                take(rest.assign(any_=rest.bat_rpi.rank(pct=True) + rest.bowl_score.rank(pct=True)), ["any_", "games"],
-                     slot + " (best available)", n - got, lambda r: f"{counted(r.runs, 'run')} · " + _bowl_why(r, kind))
+                take(rest.assign(any_=rest.bat_rpi.round(9).rank(pct=True) + rest.bowl_score.round(9).rank(pct=True)), ["any_", "games"],
+                     slot + " (best available)", n - got, lambda r: f"{counted(r.runs, 'run')} · " + _bowl_why(r, say))
             else:
                 take(rest[rest.inns > 0], ["bat_rpi", "runs"], slot + " (best available)", n - got,
-                     lambda r: _bat_why(r, kind))
+                     lambda r: _bat_why(r, say))
     out = pd.DataFrame(picks, columns=cols)
-    out.attrs.update(need=need, kind=kind, base=base)
+    out.attrs.update(need=need, kind=say, base=base)
     return out
 
 
@@ -801,6 +859,9 @@ def year_review(career, year: str) -> dict:
         imp = PDp.match_impact(career, ids)
         per = imp.groupby("player").agg(impact=("impact", "sum"), runs=("runs", "sum"), wickets=("wickets", "sum"),
                                         matches=("match_id", "nunique"), team=("team", "last")).reset_index()
+        # (matches: every one they were in the side for, batting or not)
+        side = career.batting[career.batting.match_id.isin(set(ids))].groupby("player").match_id.nunique()
+        per["matches"] = per.player.map(side).fillna(per.matches).astype(int)
         per = per.sort_values(["impact", "player"], ascending=[False, True]).reset_index(drop=True)
         per[["runs", "wickets"]] = per[["runs", "wickets"]].astype(int)
         bat, bowl, _, _ = player_tables(career, Scope(sections=[sec], seasons=[year]))

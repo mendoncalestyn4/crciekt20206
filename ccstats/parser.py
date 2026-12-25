@@ -606,12 +606,17 @@ def _result_problems(match: "Match") -> list[str]:
         if times[match.winner] != 1:
             out.append(f"{match.winner} won by an innings but batted {times[match.winner]} times")
         elif agg[match.winner] - agg[loser] != match.margin_runs:
-            out.append(f"{match.winner} won by an innings and {match.margin_runs} runs but the totals differ by "
-                       f"{agg[match.winner] - agg[loser]}")
+            out.append(f"{match.winner} won by an innings and {match.margin_runs} runs but {_apart(agg, match.winner, loser)}")
     elif match.margin_runs is not None and len(match.innings) > 2 and agg[match.winner] - agg[loser] != match.margin_runs:
         # a two-innings match has no rain rule: its margin by runs is the totals' difference, or the card is wrong
-        out.append(f"{match.winner} won by {match.margin_runs} runs but the totals differ by {agg[match.winner] - agg[loser]}")
+        out.append(f"{match.winner} won by {match.margin_runs} runs but {_apart(agg, match.winner, loser)}")
     return out
+
+
+def _apart(agg: dict, winner: str, loser: str) -> str:
+    """How far apart the totals are, in words that are never "differ by -22" (25 December)."""
+    d = agg[winner] - agg[loser]
+    return f"the totals differ by {d}" if d > 0 else "the totals are level" if not d else f"{loser} made {-d} more in all"
 
 
 def parse_result(result: str, teams: list[str]) -> dict:
@@ -1131,7 +1136,7 @@ def _check_margin(match: Match) -> None:
         diff = agg[match.winner] - agg[loser]
         if diff != match.margin_runs:
             match.margin_note = (f"Rain-affected: won by {match.margin_runs} run{'s' * (match.margin_runs != 1)} by the "
-                                 f"rain rule (DLS); the totals differ by {diff}.")
+                                 f"rain rule (DLS); {_apart(agg, match.winner, loser)}.")
 
 
 def bowled_out(inn: Innings) -> bool:

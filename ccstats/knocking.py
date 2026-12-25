@@ -112,7 +112,7 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
     short of bowlers may have one in for a batter, and one with no keeper somebody who keeps."""
     bk = W.book(career, section)
     u, rows = bk["u"], bk["rows"]
-    keepers, spinners = SC._keepers(career), SC._spinners(career)
+    keepers, spinners = SC.keepers_for(career, team), SC._spinners(career)
     role = {p: role_of(u, rows[p]) for p in dict.fromkeys(list(xi) + list(names)) if p in rows}
     behind = [p for p in xi if p in keepers]
     was = W.eleven(bk, xi)

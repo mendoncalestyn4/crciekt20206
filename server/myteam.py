@@ -14,6 +14,7 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
+from ccstats.absent import NotYet
 from ccstats import ahead as AH
 from ccstats import aim as AIM
 from ccstats import catalogue as CAT
@@ -529,7 +530,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     def piece(name, fn):
         try:
             out[name] = SG.clean(fn())
-        except ValueError as e:   # not enough in the career for it yet: said in plain words
+        except NotYet as e:       # not enough in the career for it yet: said in plain words
             out[name] = None
             out["missing"][name] = str(e)
         except Exception as e:  # noqa: BLE001 - one part that can't be worked out never stops the others

@@ -59,13 +59,13 @@ def _stood(x) -> str:
         how = f" for {int(x.score)}" if x.innings_no == 1 else ", level" if lead == 0 else f", {lead} ahead" if lead > 0 else f", {-lead} {'short' if last else 'behind'}"
         return f"all out{how}" + ("" if last or x.kind != "multi" else f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left")
     if x.kind != "multi":
-        return f"heading for about {x.score + x.more:.0f}" if x.innings_no == 1 else f"{max(1 - lead, 0)} needed with {hand}"
+        return f"heading for about {x.score + x.more:,.0f}" if x.innings_no == 1 else f"{max(1 - lead, 0)} needed with {hand}"
     time = f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left"
     if x.innings_no >= 4:
         return f"{max(1 - lead, 0)} needed with {hand}{time}"
     if x.innings_no == 1:
-        return f"heading for about {x.score + x.more:.0f}{time}"
-    return (f"{lead} ahead" if lead > 0 else f"{-lead} behind" if lead < 0 else "level") + f" with {hand}{time}"
+        return f"heading for about {x.score + x.more:,.0f}{time}"
+    return (f"{lead:,} ahead" if lead > 0 else f"{-lead:,} behind" if lead < 0 else "level") + f" with {hand}{time}"
 
 
 def _as_drawn(ch: pd.Series) -> pd.Series:
@@ -446,7 +446,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
     first = inn.iloc[0]
 
     def tot(i):
-        return f"{i.runs}" if i.all_out else f"{i.runs}/{i.wickets}{' declared' if i.declared else ''}"
+        return f"{i.runs:,}" if i.all_out else f"{i.runs:,}/{i.wickets}{' declared' if i.declared else ''}"
 
     # the first innings: a collapse and recovery, or a big score
     col = collapses(career, [match_id], first.team)

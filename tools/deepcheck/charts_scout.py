@@ -24,6 +24,7 @@ NAMES = {"bat": ["Run-scoring", "Tempo", "Boundary hitting", "Consistency", "Big
 
 def out_of_20(values: dict, low: bool) -> dict:
     """{player: 1 to 20} by place among them (level ones in the middle of their places), 20 the best."""
+    values = {p: round(x, 9) for p, x in values.items()}
     v, n = sorted(values.values()), len(values)
     lo, hi = {}, {}
     for i, x in enumerate(v):

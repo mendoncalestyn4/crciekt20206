@@ -39,7 +39,7 @@ def then_now(look, got):
                 v[1] += i.wkts
                 if i.team == team:
                     best.append(i.runs)
-                    for b in i.bat:
+                    for b in i.bat if not m.no_ball() else ():           # (nobody plays in a game abandoned without a ball)
                         games[b.player].add(m.id)
                         if b.batted:
                             bats[b.player] += b.runs
@@ -139,10 +139,10 @@ def the_rest(look, got):
             for e in b["eras"]:
                 ms = [m for m in look.t.pick(section=sec, team=team) if m.season in e["seasons"]]
                 for r in e["ranks"]:
-                    there = {q for m in look.t.pick(section=sec, season=r["season"]) for q in m.teams}                 # (among the sides that played that season)
+                    there = {q for m in look.t.pick(section=sec, season=r["season"]) if m.how != "no result" for q in m.teams}                 # (among the sides that played that season)
                     tab = [x for x in table_at(look.t, sec, end[r["season"]]) if x[0] in there]
                     names = [n for n, _ in tab]
-                    look.eq(f"{e['name']} {r['season']}", (r["rank"], r["teams"]), (names.index(team) + 1, len(names)))
+                    look.eq(f"{e['name']} {r['season']}", (r["rank"], r["teams"]), (1 + sum(v > dict(tab)[team] + 1e-6 for _, v in tab), len(names)))          # (level ones share the place)
                     look.eq(f"{e['name']} {r['season']} rating", r["rating"], dict(tab)[team], by=0.5 + 1e-6)
                 runs, wk = Counter(), Counter()
                 for m in ms:
@@ -389,6 +389,8 @@ def halves(look, got):
         for i in m.inns:
             for b in i.bat:
                 first.setdefault(b.player, m.season)
+            for w in i.bowl:                 # (a side washed out before it batted is only known by its bowlers)
+                first.setdefault(w.player, m.season)
     one, a0, a1 = {}, defaultdict(lambda: [0, 0, 0]), defaultdict(lambda: [0, 0, 0])
     w0, w1 = defaultdict(lambda: [0, 0, set()]), defaultdict(lambda: [0, 0, set()])
     for m in ms:

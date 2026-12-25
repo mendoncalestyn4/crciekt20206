@@ -133,8 +133,8 @@ def unit_ratings(career, ids) -> pd.DataFrame:
                          matches=len(perf_bat[team])))
     d = pd.DataFrame(rows, columns=["team", "batting", "bowling", "matches"])
     d = d.dropna(subset=["batting", "bowling"])  # a side with nothing to rate yet (e.g. only abandoned games) isn't listed
-    d["batting_rank"] = d.batting.rank(ascending=False, method="min").astype(int)
-    d["bowling_rank"] = d.bowling.rank(ascending=False, method="min").astype(int)
+    d["batting_rank"] = d.batting.round(9).rank(ascending=False, method="min").astype(int)
+    d["bowling_rank"] = d.bowling.round(9).rank(ascending=False, method="min").astype(int)
     return d.sort_values("batting", ascending=False, kind="stable").reset_index(drop=True)
 
 

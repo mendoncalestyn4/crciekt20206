@@ -72,7 +72,11 @@ def match_lines(look, got):
                 own = str(getattr(m, k)).replace(" (bilateral series)", "") if k == "event" and not d[k].endswith(" (bilateral series)") else getattr(m, k)          # (as it's shown)
                 look.eq(f"{at} {k}", own if k == "event" and d[k].startswith(f"{own} · ") else d[k], own)
         if isinstance(d.get("result"), str) and " " in d["result"]:            # ("won" by itself is said from a side: `outcome` below)
-            look.eq(f"{at} the result", re.sub(r"^(?:[WLDT]|NR) · ", "", d["result"]), told(m))
+            over = re.search(r" \(super over: (.+)\)$", d["result"])            # (the match's own page says the super over's scores too: the winner's is the higher of the last two)
+            if over:
+                last = re.findall(r"([^·/]+) (\d+)/\d", over[1])[-2:]
+                look.eq(f"{at} the super over", (max(last, key=lambda x: int(x[1]))[0].strip(), {x[0].strip() for x in last}), (m.tiebreak, set(m.teams)))
+            look.eq(f"{at} the result", re.sub(r"^(?:[WLDT]|NR) · | \(super over: .+\)$", "", d["result"]), told(m))
         opp = next((d[k] for k in ("opp", "against") if isinstance(d.get(k), str) and d[k] in m.teams), None)
         team = m.other(opp) if opp else None
         if team:

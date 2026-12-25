@@ -138,7 +138,7 @@ def four(look, got):
         look.eq(f"{b['name']}: no more than there are", len(b["rows"]) <= b["count"], True)
         for r in b["rows"]:
             look.eq(f"{r['player']} in {b['name']}", r["innings"] < int(g[2]) if g[1] else r["innings"] >= int(g[2]), True)
-            look.eq(f"{r['player']}'s line says both figures", str(r["good"]) in r["line"] or r["good"] in ("0%", "–") and "level with" in r["line"], True)
+            look.eq(f"{r['player']}'s line says both figures", str(r["good"]).replace("×", " times") in r["line"] or r["good"] == "none" and "yet" in r["line"] or r["good"] in ("0%", "–") and "level with" in r["line"], True)
 
 
 @check("Team v team: name against name", "pages", "/api/teamvteam")

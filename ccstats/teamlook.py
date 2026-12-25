@@ -33,8 +33,9 @@ def honours(career, ids, team: str, top: int = 6, last: int = 5) -> dict:
         g = b.groupby("player").agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"), innings=("runs", "size"))
         g["average"] = g.runs / g.outs.replace(0, np.nan)
         g = g[g.runs > 0].reset_index().sort_values(["runs", "average", "player"], ascending=[False, False, True], kind="stable").head(top)
-        d = order(b[b.player.isin(g.player)])
-        d["mark"] = (d.runs >= d.kind.map(BIG)).astype(int) + (d.runs >= d.kind.map(GOOD)).astype(int)
+        d = order(b[b.player.isin(g.player)]) if len(g) else b.assign(kind="", mark=0).head(0)            # (a side that hasn't made a run, or taken a wicket, yet)
+        if len(d):
+            d["mark"] = (d.runs >= d.kind.map(BIG)).astype(int) + (d.runs >= d.kind.map(GOOD)).astype(int)
         by = {p: x for p, x in d.groupby("player")}
         for r in g.itertuples():
             x = by[r.player]
@@ -45,9 +46,10 @@ def honours(career, ids, team: str, top: int = 6, last: int = 5) -> dict:
         g = w.groupby("player").agg(wickets=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum"), innings=("runs", "size"))
         g["average"] = g.runs / g.wickets.replace(0, np.nan)
         g = g[g.wickets > 0].reset_index().sort_values(["wickets", "average", "player"], ascending=[False, True, True], kind="stable").head(top)
-        d = order(w[w.player.isin(g.player)])
-        haul = d.kind.map(lambda k: bars_for(k)["headline_haul"])
-        d["mark"] = np.where(d.wickets >= haul, 2, (d.wickets >= GOOD_HAUL).astype(int))
+        d = order(w[w.player.isin(g.player)]) if len(g) else w.assign(kind="", mark=0).head(0)
+        if len(d):
+            haul = d.kind.map(lambda k: bars_for(k)["headline_haul"])
+            d["mark"] = np.where(d.wickets >= haul, 2, (d.wickets >= GOOD_HAUL).astype(int))
         by = {p: x for p, x in d.groupby("player")}
         for r in g.itertuples():
             x = by[r.player]

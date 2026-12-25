@@ -37,7 +37,7 @@ def season_ranks(career, section: str) -> pd.DataFrame:
     hist = hist.assign(season=hist.match_id.map(m.set_index("match_id").season))
     end = hist.groupby(["season", "team"]).after.last().reset_index().rename(columns={"after": "rating"})
     # a rating carried into a season the team sat out isn't ranked: only the teams that played it
-    end["rank"] = end.groupby("season").rating.rank(ascending=False, method="min").astype(int)
+    end["rank"] = end.rating.round(9).groupby(end.season).rank(ascending=False, method="min").astype(int)
     end["teams"] = end.season.map(end.groupby("season").size())
     end["top"] = end["rank"] <= end.teams.map(top_of)
     return end[cols].sort_values(["team", "season"]).reset_index(drop=True)

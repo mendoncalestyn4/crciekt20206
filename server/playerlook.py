@@ -160,7 +160,7 @@ def convert(career, secs, player: str, ids) -> dict | None:
     g = BL.finishers(career, secs, ids)
     least = BL.finish_least(g)
     listed = g[g.chances >= least].reset_index(drop=True)
-    place = listed.gap.rank(method="min", ascending=False).astype(int) if len(listed) else listed.gap      # (level ones share the place)
+    place = listed.gap.round(9).rank(method="min", ascending=False).astype(int) if len(listed) else listed.gap      # (level ones share the place)
     me = listed.index[listed.player == player]
     own = g[g.player == player]
     a, b = _each(k[0] for k in fin), _each(k[1] for k in fin)

@@ -109,10 +109,23 @@ def _season_places(career) -> tuple[dict, dict]:
     return on_career(career, ("season_places",), make)
 
 
+def _first_there(career) -> dict:
+    """{(player, competition): the first of its seasons they were in a side}, batting or not."""
+    from .keep import on_career
+
+    def make():
+        place, comp = _season_places(career)
+        x = pd.concat([career.batting[["player", "match_id"]], career.bowling[["player", "match_id"]]])
+        d = pd.DataFrame(dict(player=x.player.to_numpy(), sec=x.match_id.map({i: c[0] for i, c in comp.items()}).to_numpy(), at=x.match_id.map(place).to_numpy()))
+        return d.groupby(["player", "sec"])["at"].min().to_dict()
+    return on_career(career, ("first_there",), make)
+
+
 def _first_season(career, rows: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     """(first, counted): whether each row is in the player's first season in that competition, and whether the player
     counts there: that first season isn't the career's first season of the competition (they may have played it
-    before the career began), and a later season follows."""
+    before the career began), and a later season follows. The first season is the first one they were in the side, though they never got to bat or bowl in it (25 December: somebody who
+    sat out the career's first season without an innings was given a "first season" a year later)."""
     place, comp = _season_places(career)
     ids = rows.match_id.tolist()
     pos = np.array([place[i] for i in ids], dtype="int64")
@@ -120,8 +133,10 @@ def _first_season(career, rows: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     s, secs = pd.factorize(np.array([comp[i][0] for i in ids], dtype=object))
     p, _ = pd.factorize(rows.player)
     who, at = np.unique(p * max(len(secs), 1) + s, return_inverse=True)
-    lo, hi = np.full(len(who), np.iinfo("int64").max), np.full(len(who), -1, dtype="int64")
-    np.minimum.at(lo, at, pos)
+    there, of = _first_there(career), np.empty(len(who), dtype="int64")
+    of[at] = np.arange(len(rows))                             # (one row of each player and competition)
+    names = rows.player.to_numpy(dtype=object)
+    lo, hi = np.array([there[names[k], comp[ids[k]][0]] for k in of], dtype="int64"), np.full(len(who), -1, dtype="int64")
     np.maximum.at(hi, at, pos)
     return pd.Series(lo[at] == pos, index=rows.index), pd.Series((lo[at] != start) & (hi[at] > lo[at]), index=rows.index)
 

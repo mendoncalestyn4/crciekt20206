@@ -218,7 +218,7 @@ def achievements(career, ids=None) -> pd.DataFrame:
     for sec, some in each_section(career, sections_of(career, career.matches.match_id if ids is None else ids), ids):
         if some is None:
             here = matches_of(career, sec)
-            parts.append(by_matches(career, "badges", here, lambda here=here: _achievements(career, here), ("ccstats.playerdeep",), extra=(sec,)))
+            parts.append(by_matches(career, "badges", here, lambda here=here: _achievements(career, here), ("ccstats.playerdeep", "ccstats.matchstory"), extra=(sec,)))
         elif some:
             parts.append(_achievements(career, some))
     parts = [d for d in parts if len(d)]
@@ -340,7 +340,9 @@ def _achievements(career, ids) -> pd.DataFrame:
         x = pd.DataFrame({"player": potm.player_of_match.to_numpy(), "match_id": potm.match_id.to_numpy(),
                           "date": potm.date.to_numpy(),
                           "team": [team_of.get((a, p), "") for a, p in zip(potm.match_id, potm.player_of_match)]})
-        add(x, "Player of the Match in a final", [""] * len(x))
+        # (what they did in it: a list of empty ones read " ·  · ", 25 December)
+        from .matchstory import pom_did
+        add(x, "Player of the Match in a final", [pom_did(career, i) for i in x.match_id])
     # ---- streaks: three big scores in a row (the format's bar), counted once per run
     s_ = b.sort_values(["date", "match_id", "innings_no"], kind="stable")
     s_ = s_.assign(_o=np.arange(len(s_))).sort_values(["player", "section", "_o"], kind="stable")

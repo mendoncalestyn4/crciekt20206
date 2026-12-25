@@ -134,7 +134,7 @@ def goals(look, got):
                 chance(look, f"{lab}: the chance", pc(text), 100 * sum(p for s, p in w.items() if s[1]))
         elif q := re.match(r"(.+): (\d+) (.+) wins? in (\d{4})$", lab):
             team, need, fmt, y = q[1], int(q[2]), q[3], int(q[4])
-            won = sum((m.winner or m.tiebreak) == team for m in of_side(t, team, fmt) if m.date.year == y)
+            won = sum((m.winner or (m.tiebreak if m.how == "tie" else "")) == team for m in of_side(t, team, fmt) if m.date.year == y)          # (a drawn final is no win, whoever got the cup)
             look.eq(lab, re.match(r"([\d,]+) of", text)[1], f"{won}")
             look.eq(f"{lab}: got there", status == "achieved", won >= need)
             a = ahead(look, team) if "on course for" in text else None

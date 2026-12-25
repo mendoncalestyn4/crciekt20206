@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from ccstats import analysis as A
+from ccstats.absent import Absent
 from ccstats import attributes as AT
 from ccstats import catalogue as CAT
 from ccstats import depth as DP
@@ -116,7 +117,7 @@ def test_every_player_has_a_whole_page(career):
             assert d["bat_table"]["cols"] == cols
         for sec in d["sections"][1:2]:
             assert PP.page(career, p, sec)["missing"] == {}
-    with pytest.raises(KeyError):
+    with pytest.raises(Absent):
         PP.page(career, "Nobody At All")
 
 

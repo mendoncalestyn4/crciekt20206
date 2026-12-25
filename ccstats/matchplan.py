@@ -209,13 +209,16 @@ def _mid(x: pd.Series) -> float | None:
 def current_side(career, ids, team: str) -> pd.DataFrame:
     """The players they pick now: those in their last series here (or, in a league, their last 5 games), with the
     games they played in it and their usual batting position there; a series of one game so far takes in the one
-    before too. Ordered by batting position."""
+    before too. Only games of the last two years: five tournament games can go back further, to players long gone (25 December). Ordered by batting position."""
     from .marks import series_key
     m = career.matches[career.matches.match_id.isin(set(ids)) & ((career.matches.home == team) | (career.matches.away == team))]
     cols = ["player", "games", "pos", "bowled"]
     if m.empty:
         return pd.DataFrame(columns=cols)
-    m = m.sort_values(["date", "match_id"])
+    m = m[m.date >= m.date.max() - pd.Timedelta(days=730)].sort_values(["date", "match_id"])
+    # (a match abandoned without a ball had no side: nobody is left out for it)
+    there = set(rows_of(career, career.batting, "team", team, tuple(m.match_id)).match_id)
+    m = m[m.match_id.isin(there)] if there else m
     sid = m.series_id.astype(object).fillna("").astype(str)
     if sid.iloc[-1]:
         order = list(dict.fromkeys(series_key(m)[::-1]))
@@ -588,7 +591,7 @@ def suggested_xi(career, ids, me: str, day=None) -> dict:
                           ("ccstats.matchplan", "ccstats.knocking", "ccstats.worth", "ccstats.scouting", "ccstats.stillplaying"), extra=(str(day), me, tuple(sorted(mine))))
     from . import knocking as KN
     from . import worth as W
-    from .scouting import _keepers_in
+    from .scouting import _keepers_in, keepers_for
     ids = set(ids)
     m = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == me) | (career.matches.away == me))]
     out = dict(xi=[], openers=[], new_ball=[], changes=[], last=None, shape={}, none="")
@@ -616,7 +619,8 @@ def suggested_xi(career, ids, me: str, day=None) -> dict:
     job = {p: KN.job_of(bk["u"], bk["rows"][p]) if p in bk["rows"] else "bat" for p in names}
     pos = lambda p: float(bt.loc[p, "pos"]) if p in bt.index else 11.0   # noqa: E731
     bowl_r = lambda p: float(bw.loc[p, "rating"]) if p in bw.index and bw.loc[p, "spells"] >= 2 else 0.0   # noqa: E731
-    keepers = _keepers_in(career, recent) | _keepers_in(career, ids)
+    can = keepers_for(career, me)
+    keepers = (_keepers_in(career, recent) | _keepers_in(career, ids)) & can & set(names) or can
     keeper = next(iter(sorted((p for p in names if p in keepers), key=lambda p: (-games.get(p, 0), job[p] == "bowl", p))), None)
     opened = b[b.position <= 2].groupby("player").size()
     # batting order: the two who open most (the one who opens most on strike), then by usual position

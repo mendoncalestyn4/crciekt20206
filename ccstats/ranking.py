@@ -247,7 +247,7 @@ def _tables(sec_states: pd.DataFrame, date, whats=KINDS) -> dict[str, pd.DataFra
         t = t.sort_values(["qualified", "rating", "inns", "player"], ascending=[False, False, False, True])
         ranked = t[t.qualified]
         t["rank"] = np.nan
-        t.loc[ranked.index, "rank"] = ranked.rating.rank(method="min", ascending=False)
+        t.loc[ranked.index, "rank"] = ranked.rating.round(9).rank(method="min", ascending=False)
         out[what] = t[COLS].reset_index(drop=True)
     return out
 
@@ -450,7 +450,7 @@ def combined(career, sections: list[str], what: str) -> pd.DataFrame:
         parts.setdefault(p_, []).append(f"{s_}: {r_:.1f} ({int(i_)} inns)")
     out["parts"] = [" · ".join(parts[p_]) for p_ in out.index]
     out = out.reset_index().sort_values(["rating", "inns", "player"], ascending=[False, False, True]).reset_index(drop=True)
-    out["rank"] = out.rating.rank(method="min", ascending=False).astype(int)
+    out["rank"] = out.rating.round(9).rank(method="min", ascending=False).astype(int)
     return out
 
 

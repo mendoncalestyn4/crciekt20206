@@ -146,24 +146,23 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
             continue
         advised.add(section)
         give_way()
-        try:
-            for r in SC.replacements(career, team, section):
-                pick = r["picks"][0] if r["picks"] else None
-                msgs.append(dict(date=when, kind="struggling", title=r["verdict"], section=section, series=s["label"],
-                                 player=r["player"], match="",
-                                 body=f"{r['player']} ({r['role'].lower()}): {r['why']}." + (f" {r['elsewhere']}" if r["elsewhere"] else "") + (
-                                     f" {pick['player']} ({pick['side']}): {pick['raw_bat'] or pick['raw_bowl']} in the last two "
-                                     f"seasons, {signed_pct(pick['gain'] * 100)} at this level." if pick else "")))
-            for grp, v in SC.shortlist(career, team, section).items():
-                for x in v["picks"][:1]:
-                    if x["gain"] is not None and x["gain"] >= KNOCKING:
-                        msgs.append(dict(date=when, kind="knocking", title=f"{x['player']} is knocking on the door",
-                                         section=section, series=s["label"], player=x["player"], match="",
-                                         body=f"{x['raw_bat'] or x['raw_bowl']} for {x['side']} in the last two seasons: "
-                                              f"{x['gain'] * 100:.0f}% better than {v['weakest']}, your weakest of the "
-                                              f"{grp.lower()} in {section}, even after the conversion."))
-        except (KeyError, ValueError, IndexError):
-            pass
+        if section not in SC.sections(career).index:         # (nothing to compare it with)
+            continue
+        for r in SC.replacements(career, team, section):
+            pick = r["picks"][0] if r["picks"] else None
+            msgs.append(dict(date=when, kind="struggling", title=r["verdict"], section=section, series=s["label"],
+                             player=r["player"], match="",
+                             body=f"{r['player']} ({r['role'].lower()}): {r['why']}." + (f" {r['elsewhere']}" if r["elsewhere"] else "") + (
+                                 f" {pick['player']} ({pick['side']}): {pick['raw_bat'] or pick['raw_bowl']} in the last two "
+                                 f"seasons, {signed_pct(pick['gain'] * 100)} at this level." if pick else "")))
+        for grp, v in SC.shortlist(career, team, section).items():
+            for x in v["picks"][:1]:
+                if x["gain"] is not None and x["gain"] >= KNOCKING:
+                    msgs.append(dict(date=when, kind="knocking", title=f"{x['player']} is knocking on the door",
+                                     section=section, series=s["label"], player=x["player"], match="",
+                                     body=f"{x['raw_bat'] or x['raw_bowl']} for {x['side']} in the last two seasons: "
+                                          f"{x['gain'] * 100:.0f}% better than {v['weakest']}, your weakest of the "
+                                          f"{grp.lower()} in {section}, even after the conversion."))
         names = {p["player"] for p in s["players"]}
         mw = milestone_watch(career, m[m.section == section].match_id)
         for r in mw[mw.player.isin(names)].head(3).itertuples():

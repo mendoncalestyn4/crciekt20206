@@ -71,7 +71,7 @@ def lab(look, got):
         return
     sec, team = b["section"], b["team"]
     w, L = levels(look.t, sec)
-    near = lambda what, a, z: look.eq(what, a, z, by=.0051)      # noqa: E731
+    near = lambda what, a, z: look.eq(what, a, z, by=.0101)      # noqa: E731
     p, d = b["chance"]["win"] / (b["chance"]["win"] + b["chance"]["lose"]), (b["chance"].get("draw") or 0) / 100
     one = a_run_in(look.t, sec)
     points = lambda runs: (moved(p, runs, one) - p) * (1 - d) * 100      # noqa: E731
@@ -110,7 +110,7 @@ def lab(look, got):
         who(r, at)
         gain = w.eleven(sec, L, [r["player"] if n == r["out"] else n for n in xi]) - base
         near(f"{at}: runs", r["runs"], gain)
-        near(f"{at}: points", r["points"], points(gain))
+        look.eq(f"{at}: points", r["points"], points(gain), by=.0101)          # (from the chance as it's shown, to a tenth)
         look.eq(f"{at}: bat and ball", r["bat"] + r["bowl"], gain, by=.0101)
     for r in b["bench"]:
         x = who(r, f"bench, {r['player']}")

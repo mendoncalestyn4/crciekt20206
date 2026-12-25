@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 from ccstats import keep as KEEP
+from ccstats.absent import Absent
 from ccstats import secondcount as SC
 from ccstats.bygroup import of_match
 from ccstats.stats import KIND, counted
@@ -182,7 +183,7 @@ class Check:
         n = self.count
         try:
             d = self.page(p)
-        except KeyError:
+        except Absent:
             return self._differ("Player page", p, "", "the page itself", "no such player", counted(len(n.bat[p]), "competition"))
         bat, bowl = n.bat[p], n.bowl.get(p, {})
         played = {s: len({x[0] for x in g}) for s, g in bat.items()}

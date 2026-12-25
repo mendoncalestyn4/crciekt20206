@@ -299,6 +299,52 @@ def _keepers(career) -> set:
                                                                & (career.fielding.kind == "stumped")].player))
 
 
+def _keepers_games(career) -> pd.DataFrame:
+    """Every match of every name that has made a stumping: player, match_id, team, section, level, country, stumped (in that match), bowled."""
+    def make():
+        b = career.batting[career.batting.player.isin(_keepers(career))][["player", "match_id", "team"]].drop_duplicates()
+        m = career.matches.set_index("match_id")
+        f = career.fielding[career.fielding.resolved & (career.fielding.kind == "stumped")]
+        w = career.bowling[career.bowling.balls > 0]
+        key = pd.MultiIndex.from_frame(b[["player", "match_id"]])
+        return b.assign(level=b.match_id.map(m.level).to_numpy(), country=b.match_id.map(m.country).to_numpy(),
+                        stumped=key.isin(pd.MultiIndex.from_frame(f[["player", "match_id"]].drop_duplicates())),
+                        bowled=key.isin(pd.MultiIndex.from_frame(w[["player", "match_id"]].drop_duplicates())))
+    return _memo(career, "keepers_games", make)
+
+
+KEEPERS_BOWL = 0.3       # somebody who bowls in as many of their matches isn't the keeper: another man has that name
+ENOUGH_HERE = 3          # matches for the side before those alone say who they are
+
+
+def keepers_for(career, team: str) -> set:
+    """Who can keep wicket for `team`: everybody who has made a stumping (the only sign a scorecard gives), but for a name
+    printed for two men only where it's the man meant. A bowler here may have a keeper's name somewhere else (25 December: a
+    county's suggested eleven had nobody to keep wicket, because one of its bowlers has the name of another country's
+    keeper). Whoever has made one for `team` is its keeper. Of the others nobody who bowls in three matches of ten is one
+    (nobody has ever bowled in a match they made a stumping in), judged by the matches for `team` once there are three of
+    them; and a name that is surely two men needs its stumping in its country's cricket."""
+    def make():
+        g = _keepers_games(career)
+        if g.empty:
+            return set()
+        mine = (g.team == team).to_numpy()
+        n = pd.Series(mine).groupby(g.player.to_numpy()).transform("sum").to_numpy()
+        use = np.where(n >= ENOUGH_HERE, mine, True)
+        m = career.matches
+        its = m[(m.home == team) | (m.away == team)]
+        national = bool((its.level == "International").any())
+        homes = {team} if national else set(its.country[its.level == "Domestic"].dropna())
+        two = countries(career)
+        two = set(two.player[two.shared])
+        ours = mine | (((g.level == "Domestic") & g.country.isin(homes)) | ((g.level == "International") & g.team.isin(homes))).to_numpy()
+        proof = g.stumped.to_numpy() & (ours | ~g.player.isin(two).to_numpy() | (not homes and n < ENOUGH_HERE))
+        d = pd.DataFrame(dict(player=g.player.to_numpy(), use=use, bowled=g.bowled.to_numpy() & use, proof=proof,
+                               here=mine & g.stumped.to_numpy())).groupby("player").sum()
+        return set(d.index[(d.here > 0) | (d.proof > 0) & (d.bowled < KEEPERS_BOWL * d.use.clip(lower=1))])
+    return _memo(career, ("keepers_for", team), make)
+
+
 def _spinners(career) -> set:
     """Bowlers who have had a batter stumped: the only sign of spin a scorecard gives (no stumping says nothing)."""
     return _memo(career, "spinners", lambda: set(career.batting[career.batting.how_out == "stumped"].bowler.dropna()))
@@ -382,7 +428,7 @@ def _converted(career, team: str, target: str) -> pd.DataFrame:
     d = d[(d.bat_inns > 0) | (d.bowl_balls > 0)]
     roles = role_labels(career, pd.Index(ids_all), kind).set_index("player")
     side = _last_side(career, pd.Index(ids_all))
-    keepers, spinners = _keepers(career), _spinners(career)
+    keepers, spinners = keepers_for(career, team), _spinners(career)
     if shared:
         # a shared name's role, keeping, spin and latest side come from its sure games only
         sure = pd.Index(ids_sure)
@@ -440,7 +486,7 @@ def _own_numbers(career, team: str, target: str) -> pd.DataFrame:
     d = _settled(d, _base(career, ids), kind, "bat_runs", "bat_balls", "bowl_runs", "bowl_balls")
     roles = role_labels(career, mine, kind, min_matches=1).set_index("player")
     d = d.join(roles[["role", "usual_position"]], how="left")
-    d["keeper"] = d.index.isin(_keepers(career))
+    d["keeper"] = d.index.isin(keepers_for(career, team))
     d["spinner"] = d.index.isin(_spinners(career))
     return d
 
@@ -713,7 +759,7 @@ def lines(r, kind: str, job: str = "both") -> dict:
             f", strike rate {r.raw_sr:.0f}" if kind != "multi" and np.isfinite(r.raw_sr) else "")
     if r.bowl_balls > 0 and job != "bat":
         out["bowl"] = f"bowling average {r.bowl_avg:.1f}" + (f", economy {r.econ:.2f}" if kind != "multi" else "")
-        raw = f" at {r.raw_bowl_avg:.1f}" if np.isfinite(r.raw_bowl_avg) else f" for {int(r.bowl_runs)}"
+        raw = f" at {r.raw_bowl_avg:.1f}" if np.isfinite(r.raw_bowl_avg) else f" for {int(r.bowl_runs):,}"
         out["raw_bowl"] = f"{counted(r.bowl_wickets, 'wkt')}{raw}" + (
             f", economy {r.raw_econ:.2f}" if kind != "multi" and np.isfinite(r.raw_econ) else "")
     return out

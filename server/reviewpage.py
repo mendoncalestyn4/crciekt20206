@@ -150,7 +150,7 @@ def _year(career, season) -> dict:
                 player=table(["", "Player", "Team", "Impact", "Runs", "Wkts"],
                              [[i + 1, r.player, r.team, f"{plain(r.impact, 0)}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets, "year")]
                               for i, r in enumerate(p0.itertuples())], num={0, 3, 4, 5}) if len(p0) else None,
-                most=" · ".join(([f"Most runs: {on_top(tb.player)} {int(tb.runs.iloc[0])}"] if len(tb) else [])
+                most=" · ".join(([f"Most runs: {on_top(tb.player)} {int(tb.runs.iloc[0]):,}"] if len(tb) else [])
                                 + ([f"Most wickets: {on_top(tw.player)} {int(tw.wickets.iloc[0])}"] if len(tw) else [])),
                 xi=_xi(d["xi"], f"{f} Team of the Year {season}")))
         return res

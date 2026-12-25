@@ -1025,7 +1025,7 @@ def _all_round(career, ids, ticked, where) -> dict:
     for sec, own in TG.apart(career, ids):
         x = E.all_round_scores(career, own)
         if len(x):
-            parts.append(x.assign(section=sec, share=x.score.rank(method="max", ascending=False) / len(x)))
+            parts.append(x.assign(section=sec, share=x.score.round(9).rank(method="max", ascending=False) / len(x)))
     if not parts:
         return dict(none="Nobody has both scored runs and taken wickets in the same match here yet.")
     every = pd.concat(parts, ignore_index=True)

@@ -38,6 +38,8 @@ class Before:
         self.t = t
         self.level = {s: Counter(m.level for m in t.pick(section=s)) for s in dict.fromkeys(m.section for m in t.matches)}
         self.level = {s: min(c, key=lambda k: (-c[k], k)) for s, c in self.level.items()}           # (level ones: by name)
+        from ccstats.records import by_played
+        self.at = {i: k for k, i in enumerate(by_played(t.career, t.career.matches).match_id)}         # (the order they were played in, as the site reads it from the cards' times: two on one day)
         self.games = {s: self.of(s) for s in self.level}
         self.kept: dict = {}
 
@@ -46,7 +48,7 @@ class Before:
         r, last, pair, home = defaultdict(lambda: 1500.0), defaultdict(list), defaultdict(lambda: [0, 0]), [0, 0]
         after = {m.id: (x, y) for m, _, x, _, y in rated(self.t, sec)}
         out = []
-        for m in sorted(self.t.pick(section=sec), key=lambda m: (m.date, m.id)):
+        for m in sorted(self.t.pick(section=sec), key=lambda m: self.at[m.id]):
             a, b = m.home, m.away
             g = dict(m=m, a=a, b=b, gap=r[a] - r[b], won=1.0 if m.winner == a else 0.0, win=m.how == "win",
                      form=form(sum(x == "W" for x in last[a][-5:]), sum(x == "W" for x in last[b][-5:])), met=met(*pair[a, b]), ground=0.0 if m.neutral else ground(*home, "home"))

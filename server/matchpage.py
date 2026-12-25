@@ -7,9 +7,12 @@ site's Matches page (views/match.py)."""
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
 from ccstats import excitement as X
+from ccstats.absent import Absent
 from ccstats import extras as E
 from ccstats import chapters as CH
 from ccstats import partnerships as PT
@@ -147,6 +150,13 @@ def _lead(career, row, kind: str) -> str:
     return kept(career, ("lead_line", row.section, team, lead), lambda: BP.lead_line(career, ids, lead, team))
 
 
+def _apart(r) -> str:
+    """The totals' difference from a rain game's note, never "differ by -22" (a card read before 25 December has it so): the side that lost made more."""
+    said = r.margin_note.split(";", 1)[-1].strip().rstrip(".")
+    less = re.search(r"the totals differ by (-\d+|0)$", said)
+    return said if not less else "the totals are level" if less[1] == "0" else f"{r.loser} made {less[1][1:]} more"
+
+
 def _rain(r) -> str:
     """Why a rain game looks odd, as the old site says it."""
     if not bool(r.rain):
@@ -155,7 +165,7 @@ def _rain(r) -> str:
         why = "Abandoned because of rain: it counts as no result, and it's left out of net run rate."
     elif str(r.margin_note).startswith("Rain-affected"):
         why = (f"Shortened by rain and decided by the rain rule (DLS), so the margin isn't the difference in the "
-               f"totals: {r.margin_note.split(';', 1)[-1].strip().rstrip('.')}.")
+               f"totals: {_apart(r)}.")
     else:
         why = "Shortened by rain: the sides didn't get their full overs."
     return (f"{why} Games like this aren't used for par scores, \"Is this total enough?\", lowest total defended or the "
@@ -276,7 +286,7 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
         steps = [dict(wicket=int(x.wicket), score=int(x.end), start=int(x.start), stand=int(x.runs),
                       unbroken=bool(x.unbroken), batters=[x.batter1, x.batter2] if x.known else [], **w)
                  for x, w in zip(s.itertuples(), WB.name_stands(career, s))]
-        total = f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}"
+        total = f"{r.runs:,}" if r.all_out else f"{r.runs:,}/{r.wickets}"
         out.append(dict(innings_no=int(r.innings_no), team=r.team, total=total, all_out=bool(r.all_out),
                         label=f"{r.team} {total}" + (" (2nd inns)" if r.team_innings == 2 else ""), steps=steps))
     sec_ids = career.matches[career.matches.section == row.section].match_id
@@ -318,14 +328,14 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
     """One match in full."""
     meta = career.matches.set_index("match_id")
     if match_id not in meta.index:
-        raise KeyError(match_id)
+        raise Absent(match_id)
     row = of_match(career, "matches", match_id).iloc[0]
     inns = of_match(career, "innings", match_id).sort_values("innings_no", kind="stable")
     card = SG.scorecard(career, match_id)
     # each innings as the scorecard prints it: its length, extras, total, and whether it followed on
     first_team = inns.team.iloc[0] if len(inns) else ""
     for c, r in zip(card["cards"], inns.itertuples()):
-        tot = f"{r.runs} all out" if r.all_out else f"{r.runs}/{r.wickets}{' declared' if r.declared else ''}"
+        tot = f"{r.runs:,} all out" if r.all_out else f"{r.runs:,}/{r.wickets}{' declared' if r.declared else ''}"
         length = counted(r.balls, "ball") if r.counted_in_balls else f"{c['overs']} over{'' if str(c['overs']) == '1' else 's'}"
         c.update(team_innings=int(r.team_innings), length=length, total_text=tot, extras_text=_extras_text(r),
                  counted_in_balls=bool(r.counted_in_balls),

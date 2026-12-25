@@ -424,7 +424,7 @@ def _marked(career, s: pd.DataFrame) -> pd.DataFrame:
     # one match can't make a 10 (the owner, 15 December: "maybe 8 or 9"): at most 8.5 from one match, 9.3 from two
     cap = s.games.map(CAP).fillna(10.0).to_numpy()
     s["mark"] = np.minimum(_mark(s.z.to_numpy()), cap)
-    s["rank"] = s.groupby(["series", "team"]).z.rank(method="first", ascending=False, na_option="bottom").astype(int)
+    s["rank"] = s.assign(z=s.z.round(9)).groupby(["series", "team"]).z.rank(method="first", ascending=False, na_option="bottom").astype(int)
     s["of"] = s.groupby(["series", "team"]).player.transform("size")
     return s[[*COLUMNS, "section"]].reset_index(drop=True)
 

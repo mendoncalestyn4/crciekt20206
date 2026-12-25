@@ -71,7 +71,8 @@ def _memo(career, key, make):
 
 def _score(values: pd.Series, lower_better: bool) -> pd.Series:
     """1-20 from the rank among everyone (the middle of a tie), 20 the best."""
-    p = values.rank(pct=True, method="average", ascending=not lower_better)
+    # (level is level: 1 of 5 and 3 of 15, settled, can differ by a hair of the adding up, and that hair was a whole mark; 25 December)
+    p = values.round(9).rank(pct=True, method="average", ascending=not lower_better)
     return np.clip(np.ceil(p * 20), 1, 20).astype(int)
 
 
@@ -90,7 +91,7 @@ def _overall(d: pd.DataFrame, names: list[str], weights: tuple) -> pd.Series:
 
 def _place(overall: pd.Series) -> pd.Series:
     """Where each stands among them: the share of them at least as good (the best of twenty: 0.05)."""
-    return overall.rank(ascending=False, method="min") / max(len(overall), 1)
+    return overall.round(9).rank(ascending=False, method="min") / max(len(overall), 1)
 
 
 def table(career, section: str) -> dict:

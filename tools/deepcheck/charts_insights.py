@@ -190,7 +190,9 @@ def home(look, got):
                 c.update(q)
             look.eq(f"{r['team']} record", (r["hr"], r["ar"]), ([c["hw"], c["hd"], c["hl"]], [c["aw"], c["ad"], c["al"]]))
     o = got.get("own")
-    if o:
+    if o and o.get("none") and not o.get("rows"):
+        look.eq(f"{o['team']}: no game at a home ground", sum(o["team"] in m.teams and not m.neutral for m in g), 0)
+    elif o:
         T = o["team"]
         c = Counter()
         opp = defaultdict(Counter)

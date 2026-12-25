@@ -108,7 +108,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
     p, d = now["win"] / (now["win"] + now["lose"]), now["draw"] / 100
     points = lambda runs: (WO.shifted(p, runs, st["points"]) - p) * (1 - d) * 100   # noqa: E731
     full = len(asked) == 11
-    keep = SC._keepers(career)
+    keep = SC.keepers_for(career, team)
     rows = []
     for r in st["mine"]["rows"]:
         w = _who(career, bk, r["player"], team)

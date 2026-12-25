@@ -14,6 +14,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from ccstats.absent import NotYet
 from ccstats import seasonal as SN
 from ccstats import tables as TB
 from ccstats import matchstory as MS
@@ -95,7 +96,7 @@ def pick_team(career, mine: list[str]) -> str | None:
 def score_of(career, match_id: str, team: str) -> str:
     """'245/6' or '180' (all out) or '310/4d & 120', for one side of a match."""
     inn = of_match(career, "innings", match_id, team=team).sort_values("innings_no", kind="stable")
-    return " & ".join(f"{int(i.runs)}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
+    return " & ".join(f"{int(i.runs):,}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
                       for i in inn.itertuples())
 
 
@@ -107,7 +108,7 @@ def _innings(g: list | None, team: str) -> list[dict]:
 
 def _score(g: list | None, team: str) -> str:
     """score_of from a match's innings rows already in hand."""
-    return " & ".join(f"{int(i.runs)}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
+    return " & ".join(f"{int(i.runs):,}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
                       for i in g or [] if i.team == team)
 
 
@@ -236,7 +237,7 @@ def star(career, team: str, section: str, season: str) -> dict:
     ids = career.matches[(career.matches.section == section) & (career.matches.season == season)].match_id
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & (career.batting.team == team)]
     if b.empty:
-        raise ValueError("Nobody has batted for the team this season yet.")
+        raise NotYet("Nobody has batted for the team this season yet.")
     p = b.groupby("player").runs.sum().sort_values(ascending=False, kind="stable").index[0]
     m = career.matches.set_index("match_id")
     mine = b[b.player == p].assign(date=lambda x: x.match_id.map(m.date)).sort_values(["date", "match_id", "innings_no"])
@@ -280,7 +281,7 @@ def elo(career, section: str) -> dict:
     """Every team's rating (Elo) now, and after each match day: for the rating lines and the rank race."""
     table, hist = team_elo(career, section)
     if table.empty:
-        raise ValueError("No matches with a result in this section yet.")
+        raise NotYet("No matches with a result in this section yet.")
     teams = list(table.team)
     rating = {t: 1500.0 for t in teams}
     snaps = []
@@ -300,7 +301,7 @@ def series(career, team: str) -> dict:
     m = career.matches
     g = m[((m.home == team) | (m.away == team)) & (m.series_id != "")].sort_values(["date", "match_id"])
     if g.empty:
-        raise ValueError("The team hasn't played a series yet.")
+        raise NotYet("The team hasn't played a series yet.")
     return series_of(career, g.series_id.iloc[-1], team)
 
 
@@ -546,7 +547,7 @@ def calendar(career, team: str, only=None) -> dict:
     played after the end of March, in March's)."""
     rs = results(career, team)
     if not rs:
-        raise ValueError("The team hasn't played yet.")
+        raise NotYet("The team hasn't played yet.")
     m = career.matches
     year_of = SN.april_seasons(m[m.match_id.isin([r["id"] for r in rs])])   # a tournament goes whole to its season
     latest = in_played_order(career, rs)[-1]
@@ -663,7 +664,7 @@ def bat_first(career, team: str, ids) -> dict:
     g = TP.games(career, ids)
     t = g[g.team == team]
     if t.empty:
-        raise ValueError("No matches for the team here yet.")
+        raise NotYet("No matches for the team here yet.")
     res = career.matches.set_index("match_id").result
     first, chase = t[t.batted_first], t[~t.batted_first]
     rec = lambda x: dict(played=len(x), won=int((x.outcome == "W").sum()), lost=int((x.outcome == "L").sum()), drawn=int((x.outcome == "D").sum()))  # noqa: E731
@@ -705,7 +706,7 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
                           f"{out['avg_conceded']}.")
             best = max(((x["runs"], r) for r in rs for x in r["ours"]), key=lambda t: t[0], default=None)
             if best:
-                shows += f" Their highest total: {best[0]} v {best[1]['opp']}."
+                shows += f" Their highest total: {best[0]:,} v {best[1]['opp']}."
         else:
             each = []
             for sec in secs:
@@ -721,7 +722,7 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
         for sec in secs:
             b = max(((x["runs"], r) for r in rs if r["section"] == sec for x in r["ours"]), key=lambda t: t[0], default=None)
             if b:
-                tops.append(f"{b[0]} v {b[1]['opp']}" if single else f"{sec}: {b[0]} v {b[1]['opp']}")
+                tops.append(f"{b[0]:,} v {b[1]['opp']}" if single else f"{sec}: {b[0]:,} v {b[1]['opp']}")
         n = min(boards, len(rs))
         out["lines"] = lines((f"The latest {f'{n} matches' if n > 1 else 'match'} on the ground's scoreboard: both sides' scores, "
                               "the winner's line lit up.") if boards else
@@ -787,7 +788,7 @@ def build(career, mine: list[str]) -> dict:
     def piece(name, fn):
         try:
             out[name] = clean(fn())
-        except ValueError as e:   # not enough in the career for it yet: said in plain words
+        except NotYet as e:       # not enough in the career for it yet: said in plain words
             out[name] = None
             out["missing"][name] = str(e)
         except Exception as e:  # noqa: BLE001 - one piece that can't be worked out never stops the others

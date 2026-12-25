@@ -87,8 +87,9 @@ def predicted(look, got):
                 rec, n = c["met"]
                 z = re.match(r"(\d+)–(\d+)(?:–(\d+))?(?: \((.+?)\))? in ([\d,]+) meeting", why)
                 nr = int((re.search(r"(\d+) NR", z[4] or "") or [0, 0])[1])
-                look.eq(f"{where}: the meetings", (int(z[1]), int(z[2]), nr, int(z[5])), (rec["W"], rec["L"], rec["N"], n))
-                look.eq(f"{where}: the meetings drawn or tied", int(z[3] or 0) + int((re.search(r"(\d+) tied", z[4] or "") or [0, 0])[1]), rec["D"] + rec["T"])
+                w_, d_, l_ = (int(z[1]), int(z[2]), int(z[3])) if z[3] else (int(z[1]), 0, int(z[2]))          # (won–drawn–lost where any was drawn)
+                look.eq(f"{where}: the meetings", (w_, l_, nr, int(z[5])), (rec["W"], rec["L"], rec["N"], n))
+                look.eq(f"{where}: the meetings drawn or tied", d_ + int((re.search(r"(\d+) tied", z[4] or "") or [0, 0])[1]), rec["D"] + rec["T"])
             elif name == "Venue":
                 q = re.search(r"home sides win (\d+)%", why)
                 if q:

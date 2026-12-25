@@ -13,6 +13,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from ccstats.absent import Absent, BadAsk
 from ccstats.bygroup import of_matches, of_player, rows_of
 from ccstats.few import Few
 from ccstats import playerfilter as PF
@@ -322,9 +323,12 @@ def _where(career) -> dict[str, tuple[dict, dict]]:
 def picks(career, player: str, section: str = "", season: str = "") -> tuple[str, str]:
     """The formats and season the page will show for what was asked: the formats ticked that the player played (else
     the one played most), "|"-joined in the agreed order, and the season if it's one of theirs (else ""). The page is
-    kept under these, so a junk or unknown name in the address is the normal page straight away. KeyError for a player
+    kept under these, so a junk or unknown name in the address is the normal page straight away. Absent for a player
     who hasn't played."""
-    n, when = _where(career)[player]
+    here = _where(career)
+    if player not in here:
+        raise Absent(player)
+    n, when = here[player]
     asked = set(section.split("|")) & set(n) if section else set()
     secs = [max(n, key=n.get)] if not asked else list(asked) if len(asked) == 1 else [s for s in _agreed(career) if s in asked]
     if season:
@@ -402,12 +406,12 @@ def kept_ids(career, key: tuple, ids, make, module: str):
 
 
 def page(career, player: str, section: str = "", season: str = "", into: dict | None = None, shown=None) -> dict:
-    """Everything on one player's page; KeyError when they haven't batted or bowled. `into`: filled as the page is
+    """Everything on one player's page; Absent when they haven't batted or bowled. `into`: filled as the page is
     worked out, and `shown()` called once its frame is in (progress.py)."""
     bat_all = of_player(career, "batting", player)
     bowl_all = of_player(career, "bowling", player)
     if bat_all.empty and bowl_all.empty:
-        raise KeyError(player)
+        raise Absent(player)
     m = career.matches
     my_matches = m.iloc[_played(career)[player]]
     played = by_played(career, my_matches)
@@ -508,7 +512,7 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
 def filtered(career, player: str, section: str = "", season: str = "", series: list[str] | None = None,
              opponents: list[str] | None = None) -> dict:
     """Their record in the matches you pick (your request of 1 December): the series ticked (else the page's competitions
-    and season), against the opponents ticked (else anyone). KeyError for a player who hasn't played."""
+    and season), against the opponents ticked (else anyone). Absent for a player who hasn't played."""
     section, season = picks(career, player, section, season)
     secs = section.split("|")
     m = career.matches
@@ -998,7 +1002,7 @@ def _card(career, player, my_matches, bat_all, bowl_all) -> dict:
                 last10_is="Their last innings in any competition, oldest first (green: 50 or more).",
                 last10_best=said(max(bats[-10:], key=lambda x: x[0] * 2 + (not x[1]))) if bats else "",
                 last10_for="Shows their form right now, wherever they played.",
-                badge_list=[dict(badge=b, times=len(d), detail=" · ".join(d)) for b, d in list(badges.items())[:6]])
+                badge_list=[dict(badge=b, times=len(d), detail=" · ".join(x for x in d if x)) for b, d in list(badges.items())[:6]])
 
 
 def _formats(career, player) -> dict | None:
@@ -1729,9 +1733,11 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
                         f"{fmt(a.economy, 2)} against {fmt(a.mates_economy, 2)} and {fmt(a.opp_economy, 2)}."
                         if a.wickets and pd.notna(a.mates_average) and pd.notna(a.opp_average) else
                         f"In the {count(a.innings, 'innings', 'innings')} they bowled in: "
-                        + ("no wickets yet; " if not a.wickets else "") + f"economy {fmt(a.economy, 2)} against "
-                        f"{fmt(a.mates_economy, 2)} for their team-mates in those innings ({words(a.mates_econ_vs, 2)}) and "
-                        f"{fmt(a.opp_economy, 2)} for the other side's bowlers in those matches ({words(a.opp_econ_vs, 2)}).")
+                        + ("no wickets yet; " if not a.wickets else "") + f"economy {fmt(a.economy, 2)}"
+                        # (whoever didn't bowl isn't in it: one bowler sent down a whole innings, or the other side never bowled)
+                        + "".join(f"{j}{fmt(e, 2)} for {who} ({words(v, 2)})" for j, (e, v, who) in zip((" against ", " and "), [
+                            x for x in ((a.mates_economy, a.mates_econ_vs, "their team-mates in those innings"),
+                                        (a.opp_economy, a.opp_econ_vs, "the other side's bowlers in those matches")) if pd.notna(x[0])])) + ".")
                        + (" Only a few innings so far." if a.small else "")),
                 for_="The fairest test there is: the same pitch, the same day and the same batters. Team-mates are their side's "
                      "other bowlers in the very innings they bowled in; the other side is the opposition's bowlers in those "
@@ -2041,14 +2047,14 @@ PARTS = ("countries", "big", "bounce")
 def part(career, player: str, which: str, sections: list[str]) -> dict:
     """Country by country, Big-match player or Bounce-back for the formats ticked on that tile (your request of 14
     November: buttons on the tile itself, any formats ticked together; it opens on the page's competition). Several
-    formats are counted together, each game as it was. KeyError for a player who hasn't played, ValueError for a part
+    formats are counted together, each game as it was. Absent for a player who hasn't played, BadAsk for a part
     or formats that can't be."""
     if which not in PARTS:
-        raise ValueError(f"No such part: {which}")
+        raise BadAsk(f"No such part: {which}")
     mine = set(of_player(career, "batting", player).match_id) | set(
         of_player(career, "bowling", player).match_id)
     if not mine:
-        raise KeyError(player)
+        raise Absent(player)
     m = career.matches
     played = in_order(m, m[m.match_id.isin(mine)].section.unique())
     sections = [s for s in played if s in set(sections)] or played[:1]

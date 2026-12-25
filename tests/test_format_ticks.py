@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from ccstats import playerdeep as PD
+from ccstats.absent import Absent
 from ccstats import seasonal as SN
 from ccstats.loader import Career
 from server import playerpage as PP
@@ -252,7 +253,7 @@ def test_a_junk_name_in_the_address_is_the_normal_player_page(career):
     secs = PP.page(career, p)["sections"]
     assert PP.picks(career, p, f"{secs[0]}|zzz") == (secs[0], "")
     assert PP.picks(career, p, f"{secs[1]}|{secs[0]}") == (f"{secs[0]}|{secs[1]}", "")   # the agreed order
-    with pytest.raises(KeyError):
+    with pytest.raises(Absent):
         PP.picks(career, "Nobody At All")
 
 

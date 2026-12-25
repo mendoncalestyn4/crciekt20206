@@ -95,18 +95,18 @@ class Worth:
 
     def usual(self, sec) -> dict:
         ms, kind = list(self.t.pick(section=sec)), self.kind[sec]
-        sides, by = 2 * len(ms), [[0, 0, 0] for _ in range(12)]
+        sides, by = 2 * len(ms), [[0, 0, 0, 0] for _ in range(12)]
         for m in ms:
             for x in m.inns:
                 for b in x.bat:
                     if b.batted and 1 <= b.pos <= 11:
                         q = by[b.pos]
-                        q[0], q[1], q[2] = q[0] + b.runs, q[1] + b.balls, q[2] + b.out
+                        q[0], q[1], q[2], q[3] = q[0] + b.runs, q[1] + b.balls, q[2] + b.out, q[3] + 1
         ps = self.all[sec]
         r, n, o = (sum(getattr(p, k) for p in ps.values()) for k in ("r", "b", "o"))
         plain = (r / max(o, 1), r / max(n, 1), o / max(n, 1))
         slot = list(zip(*[[plain[k] if v is None else v for v in filled([f(q) for q in by[1:]])] for k, f in enumerate((lambda q: over(q[0], q[2]), lambda q: over(q[0], q[1]), lambda q: over(q[2], q[1])))],
-                        *[[0 if v is None else v for v in filled([q[k] / sides if sum(q) or True else None for q in by[1:]])] for k in (1, 2)]))
+                        *[[0 if v is None else v for v in filled([q[k] / sides if q[3] else None for q in by[1:]])] for k in (1, 2)]))
         pl = [[0, 0, 0] for _ in range(12)]
         for p in ps.values():
             if p.at:

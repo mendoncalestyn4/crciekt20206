@@ -956,12 +956,14 @@ def series_tab(career, section, season, team, venue) -> dict:
     return P.out
 
 
-XI_HOW = {"t20": "Batters on average × strike rate, a finisher (batting 5–7) on runs per innings × strike rate, bowlers on "
+XI_HOW = {"several": "Several competitions together: each player's runs and wickets beside what's usual in the competition they were made in, then added up; the same "
+                     "measures as for each on its own.",
+          "t20": "Batters on average × strike rate, a finisher (batting 5–7) on runs per innings × strike rate, bowlers on "
                  "wickets (16 points each, 20 more for four or more in an innings) plus runs kept below the section's economy.",
           "one": "Batters on average × strike rate; bowlers on wickets (16 points each, 20 more for four or more in an "
                  "innings) plus runs kept below the section's economy.",
           "multi": "Batters on average; bowlers on wickets, worth more the lower their average and strike rate against the "
-                   "section's, plus 2 for each five-for."}
+                   "section's (three times as much at most), plus 2 for each five-for."}
 
 
 def squad_tab(career, section, season, team, venue) -> dict:

@@ -366,6 +366,6 @@ def rate(career, ids) -> pd.DataFrame:
         rows.append(dict(match_id=r.match_id, date=r.date, section=r.section, home=r.home, away=r.away, result=r.result, stage=r.stage,
                          rating=round_half(START + sum(got.values())), **got, why=", ".join(w for w in whys if w), whys=whys))
     d = pd.DataFrame(rows, columns=RATING_COLUMNS[:-2])
-    d["rank"] = d.rating.rank(ascending=False, method="min").astype(int)
+    d["rank"] = d.rating.round(9).rank(ascending=False, method="min").astype(int)
     d["of"] = len(d)
     return d.sort_values(["rating", "date"], ascending=[False, False]).reset_index(drop=True)
