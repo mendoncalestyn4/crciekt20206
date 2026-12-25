@@ -6,7 +6,7 @@ import type { Bar, FormT, RecordTableT } from "../api";
 import { f1, fx } from "../format";
 import { useTheme } from "../theme";
 import { FEW, Name } from "./base";
-import { alpha, useWidth } from "./charts";
+import { alpha, nameRoom, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
 import { inkOn, throughLine } from "./measure";
@@ -17,7 +17,9 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
   rows: Bar[]; reference?: number | null; dec?: number; height?: number; unit?: string; lowBetter?: boolean;
 }) {
   const t = useTheme();
+  const [box, w] = useWidth();
   const shown = useMemo(() => rows.filter((r) => r.value != null), [rows]);
+  const names = nameRoom(shown.map((r) => r.label), 15, w);
   const option = useMemo<Option>(() => {
     const L = look(t), vals = shown.map((r) => r.value ?? 0);
     const best = lowBetter ? Math.min(...vals) : Math.max(...vals), max = Math.max(...vals, reference ?? 0, 1) * 1.05;
@@ -27,7 +29,7 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
       grid: { left: 6, right: 70, top: 8, bottom: 8, containLabel: true },
       xAxis: { show: false, max },
       yAxis: { type: "category", inverse: true, data: shown.map((r) => r.label), axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15), margin: 10 } },
+        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15), margin: 10, ...names.axis } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = shown[p.dataIndex]; return r ? `${r.label}: ${r.value == null ? "–" : fx(+r.value, dec)}${unit}${r.note ? `<br/><span style="opacity:.75">${r.note}</span>` : ""}` : ""; } },
       series: [{ type: "bar", barWidth: "58%",
         data: shown.map((r) => ({ value: r.value, itemStyle: { color: r.value === best && shown.length > 1 ? t.led : alpha(t.led, 0.55), borderRadius: 0 },
@@ -36,9 +38,10 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
         ...(reference != null ? { markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.ink, type: "dashed", width: 1.5, opacity: 0.6 },
           data: [{ xAxis: reference }] } } : {}) }],
     };
-  }, [t, shown, reference, dec, unit, lowBetter]);
+  }, [t, shown, reference, dec, unit, lowBetter, names.key]);
   if (!shown.length) return <div className="empty">Nothing to show yet.</div>;
-  return <EChart option={option} height={height ?? Math.max(110, 34 + shown.length * 40)} label="Split" />;
+  const tall = names.lines > 1 ? 34 + shown.length * Math.max(40, ts(15) * names.lines + 10) : 0;
+  return <div ref={box}><EChart option={option} height={Math.max(tall, height ?? Math.max(110, 34 + shown.length * 40))} label="Split" /></div>;
 }
 
 /** Every innings (or innings bowled) as a bar, oldest first; the average over the last few as a line; the average

@@ -57,6 +57,9 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
     const at = pts.map((_, i) => (plot * i) / Math.max(1, n - 1));
     const starts = [0, ...win.starts], edges = new Set(chs.flatMap((c) => [c.a, c.b]));
     const words = fitting(at, edges, 52 * (px / 14)), marks = fitting(at, edges, 42 * (px / 14));
+    // (a start near even is written beside its point, clear of the scale: nothing else in its room)
+    const beside = Math.abs((v[0] ?? 0) - 50) < 13;
+    if (beside) at.forEach((x, i) => { if (i > 0 && i < n - 1 && x < numWide("58%", px) * 1.5 + 14) marks.delete(i); });
     // the area between the line and the middle: gold above it, blue below, split exactly where the line crosses
     const half = (keep: (x: number) => number) => {
       const out: [number, number][] = [];
@@ -109,7 +112,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
           data: v.map((y, i) => {
             const low = i > 0 && i < n - 1 && y <= v[i - 1]! && y <= v[i + 1]!;   // (a dip, or right under the chapters' numbers: the number goes below)
             return { value: [i, y], itemStyle: { color: y >= 49.5 ? c1 : c2, borderColor: t.tile, borderWidth: 2.5 },
-              label: { show: marks.has(i), position: i === n - 1 || (i === 0 && Math.abs(y - 50) < 13) ? "right" : (low && y >= 9) || y > 96.5 ? "bottom" : "top" } };
+              label: { show: marks.has(i), position: i === n - 1 || (i === 0 && beside) ? "right" : (low && y >= 9) || y > 96.5 ? "bottom" : "top" } };
           }),
           label: { show: true, distance: 7, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: t.ink, textBorderColor: t.tile, textBorderWidth: 4, formatter: (p: { value: number[] }) => `${rnd(p.value[1]!)}%` },
           markLine: { silent: true, symbol: "none", label: { show: false }, data: [{ yAxis: 50, lineStyle: { color: t.dim, type: "dashed", width: 1.5 } },
@@ -236,6 +239,19 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
     const show = gap && ((gap.hi - gap.lo) / top) * H >= 44 ? gap : null;
     const words = show ? `${plural(show.hi - show.lo, "run")} apart at ${show.x} down` : "", pill = wide(words, sc(13.5), 700) + 30;
     const plot = Math.max(1, w - 100), X = (x: number) => (plot * x) / 10, Y = (y: number) => (y / top) * H;
+    const near = (k: number, x: number, y: number) => {   // the other side's line at this place (between its own points)
+      const o = pts[1 - k];
+      if (!o || !o.length) return null;
+      const i = o.findIndex((p) => p.x >= x);
+      if (i < 0) return null;
+      const q = o[i]!, p = o[Math.max(0, i - 1)]!;
+      return q.x === p.x ? q.y : p.y + ((x - p.x) / (q.x - p.x)) * (q.y - p.y) - y;
+    };
+    // where a point's score is written: above it, or under when the other side's line is above, or beside when there's no room under
+    const sits = (k: number, p: { x: number; y: number }) => {
+      const other = near(k, p.x, p.y), under = other != null && (other > 0 || (other === 0 && k === 1)), low = Y(p.y) < 27, tight = other != null && (Math.abs(other) / top) * H < 40;
+      return under && low && tight ? (p.x > 9 ? "left" : "right") : under && !low ? "bottom" : "top";
+    };
     // where the note goes: beside the gap's line, on the side and at the height where it covers none of the lines
     const lines = [...pts.map((p) => p.map((q) => [q.x, q.y] as const)), [[0, 0] as const, ...[...usual].map(([x, y]) => [x, y] as const)]];
     type Spot = { side: "left" | "right" | "top" | "bottom"; y: number };
@@ -248,21 +264,19 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
         for (let k = 0; k <= 12; k++) { const x = X(p[0] + ((q[0] - p[0]) * k) / 12), v = Y(p[1] + ((q[1] - p[1]) * k) / 12); if (x > a - 6 && x < b + 6 && Math.abs(v - y) < 24) hits++; }
       }));
       // (nor any of the scores written over and under the points)
-      pts.forEach((o, k) => o.forEach((p) => { if (!p.s) return; const other = pts[1 - k]?.find((q) => q.x === p.x)?.y, up = other == null || other <= p.y || Y(p.y) < 27; if (X(p.x) > a - 14 && X(p.x) < b + 14 && Math.abs(Y(p.y) + (up ? 18 : -18) - y) < 27) hits += 3; }));
+      pts.forEach((o, k) => o.forEach((p) => {
+        if (!p.s) return;
+        const at = sits(k, p), half = numWide(`${p.y}*`, px) / 2, cx = X(p.x) + (at === "left" ? -half - 14 : at === "right" ? half + 14 : 0), cy = Y(p.y) + (at === "top" ? 18 : at === "bottom" ? -18 : -9);
+        if (cx + half > a - 4 && cx - half < b + 4 && Math.abs(cy - y) < 27) hits += 12;       // (words over words are worse than words over a line)
+      }));
       return hits;
     };
     const spots: Spot[] = show ? [...[0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].flatMap((f) => (["left", "right"] as const).map((side) => ({ side, y: Y(show.lo + (show.hi - show.lo) * f) }))),
+      // (or just past either end of it)
+      ...[18, 34, 50].flatMap((d) => (["left", "right"] as const).flatMap((side) => [{ side, y: Y(show.lo) - d }, { side, y: Y(show.hi) + d }])),
       ...[50, 66, 84, 104, 126, 150].flatMap((d) => [{ side: "top" as const, y: Y(show.hi) + d }, { side: "bottom" as const, y: Y(show.lo) - d }]), { side: "top" as const, y: H - 14 }] : [];
     const spot = spots.map((s) => ({ ...s, n: covered(s) })).sort((a, b) => a.n - b.n)[0];
     const beside = spot?.side === "left" || spot?.side === "right", toLeft = spot?.side !== "right", noteY = spot ? (spot.y / H) * top : 0;
-    const near = (k: number, x: number, y: number) => {   // the other side's line at this place (between its own points)
-      const o = pts[1 - k];
-      if (!o || !o.length) return null;
-      const i = o.findIndex((p) => p.x >= x);
-      if (i < 0) return null;
-      const q = o[i]!, p = o[Math.max(0, i - 1)]!;
-      return q.x === p.x ? q.y : p.y + ((x - p.x) / (q.x - p.x)) * (q.y - p.y) - y;
-    };
     return {
       grid: { left: 10, right: 24, top: 52, bottom: 30 },
       legend: { top: 0, right: 6, textStyle: { color: t.ink, fontFamily: "Bebas Neue", fontSize: sc(22) }, itemWidth: 28, itemGap: 22, data: [...inns.map((i) => i.label),   // (the usual line's key: dashes, as it's drawn)
@@ -274,9 +288,8 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
         ...(usual.size ? [{ type: "line", name: "usual", silent: true, symbol: "none", z: 3, data: [[0, 0], ...[...usual].map(([x, y]) => [x, rnd(y)])], lineStyle: { color: t.dim, type: "dashed", width: 2 }, itemStyle: { color: t.dim } }] : []),
         ...inns.map((i, k) => { const col = colour(i.team); return { type: "line", name: i.label, smooth: 0.18, smoothMonotone: "x", symbol: "circle", symbolSize: 13, z: 5,
           data: pts[k]!.map((p) => {
-            const other = near(k, p.x, p.y), under = other != null && (other > 0 || (other === 0 && k === 1)), low = (p.y / top) * H < 27, tight = other != null && (Math.abs(other) / top) * H < 40;
-            const s = p.s, u = s && !s.unbroken ? usual.get(s.wicket) : undefined;
-            return { value: [p.x, p.y], end: s?.unbroken, label: { show: Boolean(s), position: under && low && tight ? (p.x > 9 ? "left" : "right") : under && !low ? "bottom" : "top", ...(under && low && tight ? { offset: [0, 9] } : show && beside && p.x === show.x && p.y === show.lo ? { offset: [p.x > 9.4 ? 0 : toLeft ? 26 : -26, 0] } : {}) },
+            const at = sits(k, p), side = at === "left" || at === "right", s = p.s, u = s && !s.unbroken ? usual.get(s.wicket) : undefined;
+            return { value: [p.x, p.y], end: s?.unbroken, label: { show: Boolean(s), position: at, ...(side ? { offset: [0, 9] } : show && beside && p.x === show.x && p.y === show.lo ? { offset: [p.x > 9.4 ? 0 : toLeft ? 26 : -26, 0] } : {}) },
               tip: s ? `${i.label}: <b>${s.score}${s.unbroken ? "*" : `/${s.wicket}`}</b><br/>${s.who || "the stand"} added ${s.stand}${s.unbroken ? ", unbroken" : ""}${u != null ? `<br/><span style="opacity:.7">usual at ${s.wicket} down: ${rnd(u)}</span>` : ""}` : "" };
           }),
           lineStyle: { width: 4.5, color: col, ...L.glow(alpha(col, 0.35)) }, itemStyle: { color: col, borderColor: t.tile, borderWidth: 2.5 }, areaStyle: { color: fade(col, 0.2, 0) },
@@ -302,8 +315,10 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
   const t = useTheme();
   const [box, w] = useWidth();
   const cols = [t.led, t.blue, t.win, t.warm, t.violet, t.teal];
+  // (its name isn't said twice: "A shock result / a shock result (the winners had a 32% chance before it)")
+  const said = (name: string, why: string) => (why.toLowerCase().startsWith(`${name.toLowerCase()} (`) && why.endsWith(")") ? why.slice(name.length + 2, -1) : why);
   const parts = [{ name: "Every match starts at", most: "", v: Number(ex.start ?? 0), col: t.grey, why: "" },
-    ...PARTS.map(([name, key, most], i) => ({ name, most, v: Number(ex[key] ?? 0), col: cols[i]!, why: ex.whys?.[i] ?? "" }))];
+    ...PARTS.map(([name, key, most], i) => ({ name, most, v: Number(ex[key] ?? 0), col: cols[i]!, why: said(name, ex.whys?.[i] ?? "") }))];
   const size = Math.min(w, 430), r = Math.max(80, size / 2 - 58), th = Math.max(26, r * 0.2), cx = size / 2, cy = r + 46, big = Math.round(r * 0.4), H = cy + 26 + Math.ceil(big * 1.22);
   const ang = (v: number) => Math.PI - (Math.min(v, 10) / 10) * Math.PI, pt = (v: number, rr: number): [number, number] => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
   const arc = (a: number, b: number, r1: number, r2: number) => { const [x1, y1] = pt(a, r1), [x2, y2] = pt(b, r1), [x3, y3] = pt(b, r2), [x4, y4] = pt(a, r2); return `M${x1} ${y1} A${r1} ${r1} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r2} ${r2} 0 0 0 ${x4} ${y4} Z`; };
@@ -327,7 +342,7 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
       <div className="earned"><div className="k3">What earned it</div>
         {parts.map((p, i) => (
           <div className={`er${p.v > 0 ? "" : " none"}`} key={p.name}><i style={{ background: p.v > 0 ? p.col : t.track }} />
-            <span className="nm">{p.name}{p.v > 0 && p.why ? <small><T>{p.why}</T></small> : null}</span>
+            <span className="what">{p.name}{p.v > 0 && p.why ? <small><T>{p.why}</T></small> : null}</span>
             <span className="v" style={{ color: p.v > 0 ? p.col : t.dim }}>{p.v > 0 ? `${i ? "+" : ""}${p.v >= 1 ? f1(p.v) : f2(p.v)}` : "–"}{p.most ? <small> of {p.most}</small> : null}</span></div>))}
         {usual != null && <div className="note">The notch on the dial: a usual {what}, {f1(usual)}.</div>}
       </div>

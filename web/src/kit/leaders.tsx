@@ -16,7 +16,7 @@ export function RankBars({ rows, reference, decimals, best }: { rows: SbsBar[]; 
   const t = useTheme();
   const [box, w] = useWidth();
   const tag = (r: SbsBar) => r.sub ?? (r.team === r.player ? "" : ab(r.team));      // (a team's own bar doesn't say the team again)
-  const [names, two] = nameRoom(rows.map((r) => r.player), 17, w);
+  const names = nameRoom(rows.map((r) => r.player), 17, w);
   const option = useMemo<Option>(() => {
     const L = look(t), col = best ? t.blue : t.loss;
     // room on the right for the longest figure and what follows it, so nothing is cut off
@@ -25,7 +25,7 @@ export function RankBars({ rows, reference, decimals, best }: { rows: SbsBar[]; 
       grid: { left: 6, right: room, top: 6, bottom: 6, containLabel: true },
       xAxis: { type: "value", show: false, scale: false },
       yAxis: { type: "category", inverse: true, data: rows.map((r) => r.player), triggerEvent: true, axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(17), margin: 10, ...names } },
+        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(17), margin: 10, ...names.axis } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.player}${r.team === r.player ? "" : ` (${r.team})`}: ${r.text}` : ""; } },
       series: [{ type: "bar", barWidth: "60%",
         data: rows.map((r) => ({ value: r.value, name: r.player, ...(r.id ? { match: r.id } : {}),
@@ -36,8 +36,8 @@ export function RankBars({ rows, reference, decimals, best }: { rows: SbsBar[]; 
           label: { formatter: `average ${show(reference, Math.max(decimals, 1))}`, color: t.dim, fontFamily: "Inter", fontSize: ts(10), position: "end" },
           data: [{ xAxis: reference }] } } : {}) }],
     };
-  }, [t, rows, reference, decimals, best, names.width, two]);
-  return <div ref={box}><EChart option={option} height={Math.max(160, rows.length * (two ? Math.max(34, ts(17) * 2 + 10) : 34) + 30)} label="Each one's figure, ranked" /></div>;
+  }, [t, rows, reference, decimals, best, names.key]);
+  return <div ref={box}><EChart option={option} height={Math.max(160, rows.length * (names.lines > 1 ? Math.max(34, ts(17) * names.lines + 10) : 34) + 30)} label="Each one's figure, ranked" /></div>;
 }
 
 /** Lines over time: one per player (a rating) or team (Elo), each point a match day; `base` draws a dashed line

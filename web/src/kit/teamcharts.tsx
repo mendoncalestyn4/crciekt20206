@@ -6,6 +6,7 @@ import { ab, day, dayY, fmtOf, FORMAT, ord, plural } from "../format";
 import { useTheme } from "../theme";
 import { Logo, MatchLink, Num, PName } from "./base";
 import { useWidth } from "./charts";
+import { fl } from "./look";
 import { inkOn, under, wide } from "./measure";
 
 /** "by 87 runs", "by 3 wkts", "by inns & 23", "drawn"... from the team's side, for a small space */
@@ -138,7 +139,7 @@ export function SeriesTV({ s, team }: { s: Series; team: string }) {
     if (!r || !st) return <div className="tv-c none" key={`to${place}`}><span className="h"><b>{ord(place + 1)} {kind}</b></span>
       <span className="next">{place + 1 < last ? "no scorecard" : "still to come"}</span></div>;
     const mine = (name: string, score: string) => (
-      <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} room={[team, s.opp]} /><span>{wide(name, 17, 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
+      <span className={`l ${st.who === name ? "on" : ""}`}><Logo team={name} size={29} room={[team, s.opp]} /><span>{wide(name, fl(17), 700) + wide(score, 22, 700, "Space Grotesk") + 64 > cw ? ab(name) : name}</span><i>{score || "–"}</i></span>);
     const how = by(r);
     return (
       <div className={`tv-c ${st.who === team ? "us" : st.who ? "them" : ""}`} key={r.id}>

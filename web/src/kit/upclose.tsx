@@ -21,7 +21,7 @@ export function RunChains({ c }: { c: ChainsT }) {
   return (
     <div data-chart className="rch" style={ink}>{c.rows.map((r) => { const show = r.matches.length > 9 ? r.matches.slice(-8) : r.matches, cut = r.matches.length - show.length; return (
       <div key={r.start + r.o} className={`rch-r ${tone(r.o)}`}><b className="nm">{r.n}</b><span className="rch-w"><b>{r.o === "W" ? "wins" : "defeats"} in a row</b><small>{r.start.slice(0, 4) === r.end.slice(0, 4) ? day(r.start) : dayY(r.start)} – {dayY(r.end)}</small></span>
-        <span className="rch-c">{cut > 0 && <em>+{cut}</em>}{show.map((m) => <MatchLink key={m.id} id={m.id} className={`rch-l ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={38} /></MatchLink>)}
+        <span className="rch-c" data-shelf>{cut > 0 && <em>+{cut}</em>}{show.map((m) => <MatchLink key={m.id} id={m.id} className={`rch-l ${tone(m.o)}`} title={said(m)}><Disc team={m.opp} px={38} /></MatchLink>)}
           {r.by && <><svg className="rch-x" width="14" height="40" viewBox="0 0 14 40" aria-hidden><path d="M9 3 L3 14 L11 20 L4 28 L8 37" /></svg><MatchLink id={r.by.id} className={`rch-l broken ${tone(r.by.o)}`} title={said(r.by)}><Disc team={r.by.opp} px={38} /></MatchLink></>}</span>
         <span className="rch-e">{r.by ? <><b>{r.by.headline || r.by.result}</b><small>{fmtOf(r.by.section)} v {r.by.opp}, {dayY(r.by.date)}</small></> : <><b>Still going</b><small>the latest match is part of it</small></>}</span></div>); })}</div>
   );

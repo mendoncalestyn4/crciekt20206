@@ -6,6 +6,7 @@ import { dayY, f0, f1, plural } from "../format";
 import { MatchLink, PName } from "./base";
 import { useInks } from "./boards";
 import { useWidth } from "./charts";
+import { fl } from "./look";
 import { numWide, useFonts, wide } from "./measure";
 import { Disc } from "./teamlook";
 
@@ -43,11 +44,11 @@ export function FourBoxes({ d }: { d: FourT }) {
 /** The best who have played a lot, each a bar to the figure from every innings, the average as a dashed line. Figures round nought (runs added, % better
  *  than the usual) go right of the line when better and left when worse. */
 export function EachBars({ d }: { d: EachT }) {
-  const [box, W0] = useWidth(), ink = useInks(), said = Math.max(60, ...d.rows.map((r) => wide(r.said ?? "", 15, 500))) + 16, W = Math.max(200, (W0 || 800) - said);
-  const v = d.rows.map((r) => r.value ?? 0), lo = Math.min(0, ...v), hi = Math.max(0, ...v, d.average ?? 0), X = (x: number) => ((x - lo) / (hi - lo || 1)) * W, mid = d.average != null ? X(d.average) : null, zero = X(0), word = wide(d.average_text, 15, 600);
+  const [box, W0] = useWidth(), ink = useInks(), said = Math.max(60, ...d.rows.map((r) => wide(r.said ?? "", fl(15), 500))) + 16, W = Math.max(200, (W0 || 800) - said);
+  const v = d.rows.map((r) => r.value ?? 0), lo = Math.min(0, ...v), hi = Math.max(0, ...v, d.average ?? 0), X = (x: number) => ((x - lo) / (hi - lo || 1)) * W, mid = d.average != null ? X(d.average) : null, zero = X(0), word = wide(d.average_text, fl(15), 600);
   return (
     <div data-chart className="eab" style={ink}><div className="eab-r eab-h"><i /><span /><span /><div ref={box}>{mid != null && <b style={{ left: Math.max(0, Math.min(mid - word / 2, W + said - word)) }}>{d.average_text}</b>}</div></div>
-      {d.rows.map((r, i) => { const val = r.value ?? 0, a = Math.min(zero, X(val)), w = Math.max(3, Math.abs(X(val) - zero)), px = 19, fits = numWide(r.good, px) + 18 < w, left = val < 0, end = Math.max(zero, a + w), tail = (fits ? 0 : numWide(r.good, px) + 8) + wide(r.said ?? "", 15, 500), from = mid != null && mid > end && mid < end + 16 + tail ? mid : end; return (
+      {d.rows.map((r, i) => { const val = r.value ?? 0, a = Math.min(zero, X(val)), w = Math.max(3, Math.abs(X(val) - zero)), px = 19, fits = numWide(r.good, px) + 18 < w, left = val < 0, end = Math.max(zero, a + w), tail = (fits ? 0 : numWide(r.good, px) + 8) + wide(r.said ?? "", fl(15), 500), from = mid != null && mid > end && mid < end + 16 + tail ? mid : end; return (
         <div key={r.player} className={`eab-r${side(r)}`}><i>{i + 1}</i><Disc team={r.team} px={38} title={r.team} /><PName p={r.player} px={17} />
           <div className="eab-t"><span className={`eab-b${left ? " less_" : ""}`} style={{ left: a, width: w }}>{fits && <b className="nm" style={{ fontSize: px }}>{r.good}</b>}</span>{mid != null && <i className="eab-m" style={{ left: mid }} />}
             <small style={{ left: from + 12 }}>{!fits && <b className="nm" style={{ fontSize: px }}>{r.good}</b>}{r.said}</small></div></div>); })}</div>
@@ -64,10 +65,10 @@ export function Throne({ t }: { t: ThroneT }) {
   const [box, W0] = useWidth(), ink = useInks();
   useFonts();
   const W = Math.max(520, W0 || 1200), from = Date.parse(t.start), to = Math.max(Date.parse(t.end), from + 30 * DAY), X = (d: string | number) => ((typeof d === "number" ? d : Date.parse(d)) - from) / (to - from) * W, last = t.reigns.length - 1;
-  const bars = t.reigns.map((r, i) => { const x = X(r.start), w = Math.max(3, X(r.until ?? t.end) - x), who = `${r.holder}, ${r.long}`, num = numWide(r.value, 30), need = Math.max(num, wide(who, 15, 600)), shortly = Math.max(num, wide(r.long, 15, 600));
+  const bars = t.reigns.map((r, i) => { const x = X(r.start), w = Math.max(3, X(r.until ?? t.end) - x), who = `${r.holder}, ${r.long}`, num = numWide(r.value, 30), need = Math.max(num, wide(who, fl(15), 600)), shortly = Math.max(num, wide(r.long, fl(15), 600));
     return { ...r, i, x, w, who, say: w > need + 96 ? 3 : w > shortly + 88 ? 2 : w > shortly + 28 ? 1 : 0, tone: r.mine ? "own_" : i % 2 ? "b_" : "a_",
       tip: `${r.value}${r.more ? ` ${r.more}` : ""}: ${r.holder}${r.player ? ` (${r.team})` : ""}, set on ${dayY(r.start)}, ${r.until ? `beaten after ${r.long}` : `${r.long} so far`}` }; });
-  const roomOf = (p: Pin) => 26 + Math.max(16, wide(p.n, 15, 700)) + Math.max(numWide(p.big, 21), wide(p.more, 14, 600)) + (p.now ? 46 : 0) + 12, at = (p: Pin) => Math.max(0, Math.min((p.x0 + p.x1) / 2 - 15, W - roomOf(p)));
+  const roomOf = (p: Pin) => 26 + Math.max(16, wide(p.n, fl(15), 700)) + Math.max(numWide(p.big, 21), wide(p.more, fl(14), 600)) + (p.now ? 46 : 0) + 12, at = (p: Pin) => Math.max(0, Math.min((p.x0 + p.x1) / 2 - 15, W - roomOf(p)));
   // the pins stand over their reigns; from the right, each goes above the ones its words would cover, so no line down ever crosses any words
   const stack = (list: Pin[]) => { const rows: number[] = []; for (let i = list.length - 1; i >= 0; i--) rows[i] = Math.max(0, ...list.slice(i + 1).map((q, k) => (at(q) < at(list[i]!) + roomOf(list[i]!) ? rows[i + 1 + k]! + 1 : 0))); return rows; };
   let pins: Pin[] = bars.filter((b) => !b.say).map((b) => ({ n: String(b.n), key: b.n, id: b.id, title: b.tip, x0: b.x, x1: b.x + b.w, big: b.value, more: b.i === last ? `${b.holder}, ${b.long} so far` : `${b.holder}, ${b.long}`, now: b.i === last }));

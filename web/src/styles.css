@@ -470,11 +470,11 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .earned { flex: 1 1 300px; min-width: 0; }
 .er { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--edge); }
 .er i { width: 18px; height: 18px; border-radius: 5px; }
-.er .nm { font: 700 17px/1.25 Inter; color: var(--ink); }
-.er .nm small { display: block; font: 500 14px/1.35 Inter; color: var(--dim); }
+.er .what { font: 700 17px/1.25 Inter; color: var(--ink); }
+.er .what small { display: block; font: 500 14px/1.35 Inter; color: var(--dim); }
 .er .v { font: 700 21px 'Space Grotesk'; white-space: nowrap; text-align: right; }
 .er .v small { font: 500 14px Inter; color: var(--dim); }
-.er.none .nm { font-weight: 500; color: var(--dim); }
+.er.none .what { font-weight: 500; color: var(--dim); }
 .rings2 { display: grid; gap: 14px 0; }
 .ring1 .rh { font: 400 27px 'Bebas Neue'; letter-spacing: .04em; }
 .rkey { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 600 14px Inter; color: var(--dim); }

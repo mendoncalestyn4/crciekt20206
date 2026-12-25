@@ -110,7 +110,9 @@
         }
       }
       const said = at.map((x) => x[1]);
-      if (at.length < 2 || said.some((x) => x.length > 60) || said.every((x) => /^(\d+ )?\p{L}{3} \d{4}$/u.test(x)) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
+      // (a table in two halves side by side is one list: a column of sentences is one in both)
+      const both = table.closest(".side2") ? [...table.closest(".side2").querySelectorAll("table")].flatMap((x) => [...x.tBodies].flatMap((b) => [...b.rows]).map((r) => r.cells[j]?.textContent.trim() ?? "")) : said;
+      if (at.length < 2 || both.some((x) => x.length > 60) || said.every((x) => /^(\d+ )?\p{L}{3} \d{4}$/u.test(x)) || said.filter((x) => /^[^\d]*\p{L}{3}/u.test(x)).length < said.length * 0.8) continue;
       const from = Math.min(...at.map((x) => x[0])), off = at.filter((x) => x[0] - from > SLACK);
       if (off.length) out.push(`${name(table)}: ${heads[j].textContent.trim() || `column ${j + 1}`}: "${off[0][1].slice(0, 30)}" starts ${Math.round(off[0][0] - from)}px further along than others in its column (${off.length} of ${at.length})`);
     }

@@ -7,7 +7,7 @@ import { aAn, ab, dayY, f1, fmtOf, fx, ord, plural, rnd } from "../format";
 import { Cut, Logo, MatchLink, PName } from "./base";
 import { useInks } from "./boards";
 import { useWidth } from "./charts";
-import { ts } from "./look";
+import { fl, ts } from "./look";
 import { numWide, useFonts, wide } from "./measure";
 import { Disc, Plate } from "./teamlook";
 
@@ -110,7 +110,7 @@ export function StandByStand({ s, team }: { s: InningsT; team: string }) {
   const room = (W - (W > 1120 ? 63 : 28)) / (W > 1120 ? 10 : 5) - 14;      // (the foot's cards: ten in a line, or five where the tile is narrow)
   // (the score at each wicket where there's room for it, from the first on)
   let free = -99;
-  const marks = cells.slice(0, -1).filter((c) => { const at = c.x + c.w, w = numWide(`${rnd(c.at)}/${c.r.wicket}`, 15) / 2 + 5; if (at - w < free || at + w > W - end + 40) return false; free = at + w; return true; });
+  const marks = cells.slice(0, -1).filter((c) => { const at = c.x + c.w, w = numWide(`${rnd(c.at)}/${c.r.wicket}`, fl(15)) / 2 + 5; if (at - w < free || at + w > W - end + 40) return false; free = at + w; return true; });
   return (
     <div ref={box} data-chart style={ink} className="ss">
       <div className="ss-m">{marks.map((c) => <span key={c.r.wicket} style={{ left: c.x + c.w }}>{rnd(c.at)}/{c.r.wicket}</span>)}</div>

@@ -8,6 +8,8 @@ export const SC = 1.05;   // numbers: about 5% bigger
 export const floor = () => Math.ceil(12.2 / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1));
 export const ts = (px: number) => Math.max(Math.round(px * TS), floor());
 export const sc = (px: number) => Math.max(Math.round(px * SC), floor());
+/** A size the page's own words have (css: max(var(--fmin), 15px)): what's measured to be placed must be as big as what's drawn. */
+export const fl = (px: number) => Math.max(px, floor());
 export const NUMF = "Space Grotesk";
 
 export function look(t: Theme) {

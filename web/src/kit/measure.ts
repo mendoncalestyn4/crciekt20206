@@ -22,6 +22,17 @@ export function wide(words: string, px: number, weight = 600, face = "Inter"): n
 }
 export const numWide = (words: string, px: number) => wide(words, px, 700, NUMF);
 
+/** A name on as many lines as it takes to stand in `most` pixels, broken between its words, never inside one ("Durban's Super Gia / nts" until 25 December). */
+export function onLines(name: string, px: number, most: number, face = "Bebas Neue", weight = 400): string[] {
+  const out: string[] = [];
+  for (const word of name.split(" ")) {
+    const last = out[out.length - 1];
+    if (last != null && wide(`${last} ${word}`.toUpperCase(), px, weight, face) <= most) out[out.length - 1] = `${last} ${word}`;
+    else out.push(word);
+  }
+  return out;
+}
+
 /** Whether a dashed line (at `ref`) would run through the figure standing right of a bar `value` long, on an axis up to
  *  `max`, and the figure fits inside the bar instead. (The plot is taken as 420 pixels: the narrowest these tiles get.) */
 export const throughLine = (value: number, ref: number | null | undefined, max: number, words: string, px: number): boolean => {

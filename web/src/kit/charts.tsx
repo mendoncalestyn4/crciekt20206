@@ -6,7 +6,7 @@ import { ab, day, dayer, fmtOf, ord, rnd, seriesWord } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
-import { wide } from "./measure";
+import { onLines } from "./measure";
 import { cssRect } from "../zoom";
 import { poss } from "../notes/common";
 
@@ -24,14 +24,14 @@ export function LeaderBars({ rows, value, mine, colour, height, right = 96, name
 }) {
   const t = useTheme();
   const [box, w] = useWidth();
-  const [names, two] = nameRoom(rows.map((r) => r.player), nameSize, w);
+  const names = nameRoom(rows.map((r) => r.player), nameSize, w);
   const option = useMemo<Option>(() => {
     const L = look(t), col = colour ?? L.MINE, vals = rows.map((r) => Number(r[value] ?? 0));
     return {
       grid: { left: 6, right: ts(right) + 24, top: 4, bottom: 4, containLabel: true },
       xAxis: { show: false, max: Math.max(...vals, 1) },
       yAxis: { type: "category", inverse: true, data: rows.map((r) => r.player), axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(nameSize), margin: 12, ...names } },
+        axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(nameSize), margin: 12, ...names.axis } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number; value: number }) => `${rows[p.dataIndex]?.player} (${rows[p.dataIndex]?.team}): ${fmt ? fmt(p.value) : p.value}` },
       series: [{ type: "bar", barWidth: "62%",
         data: rows.map((r, i) => ({ value: vals[i], itemStyle: { color: r.team === mine ? col : L.OTHER, borderRadius: 0,
@@ -40,15 +40,15 @@ export function LeaderBars({ rows, value, mine, colour, height, right = 96, name
           formatter: (p: { value: number; dataIndex: number }) => `{v|${fmt ? fmt(p.value) : p.value}}` + (noTeam ? "" : `{t|${ab(rows[p.dataIndex]?.team ?? "")}}`),
           rich: { v: { ...L.VAL(valSize) }, t: { fontFamily: "Bebas Neue", fontSize: ts(19), color: t.dim, padding: [0, 0, 0, 10] } } } }],
     };
-  }, [t, rows, value, mine, colour, right, nameSize, valSize, fmt, noTeam, names.width, two]);
-  return <div ref={box}><EChart option={option} height={two ? Math.max(height, rows.length * (ts(nameSize) * 2 + 8) + 8) : height} label={label} /></div>;
+  }, [t, rows, value, mine, colour, right, nameSize, valSize, fmt, noTeam, names.key]);
+  return <div ref={box}><EChart option={option} height={names.lines > 1 ? Math.max(height, rows.length * (ts(nameSize) * names.lines + 8) + 8) : height} label={label} /></div>;
 }
 
-/** The names down the side of a bar chart: at most 42% of its width, on two lines when one is longer ("Trinidad and Tobago Red Force Cricket Club"
- *  pushed the bars over the names and the figures off the edge). [what the axis is told, whether any name takes two lines] */
-export function nameRoom(names: string[], px: number, w: number): [{ width?: number; overflow?: "break"; lineHeight?: number }, boolean] {
-  const most = Math.max(120, Math.round((w || 600) * 0.42)), two = names.some((n) => wide(n.toUpperCase(), ts(px), 400, "Bebas Neue") > most);
-  return [two ? { width: most, overflow: "break", lineHeight: ts(px) } : {}, two];
+/** The names down the side of a bar chart: at most 42% of its width, on more lines when one is longer ("Trinidad and Tobago Red Force Cricket Club"
+ *  pushed the bars over the names and the figures off the edge). axis: what the axis is told; lines: the most any name takes; key: changes when any of it does. */
+export function nameRoom(names: string[], px: number, w: number): { axis: { formatter?: (v: string) => string; lineHeight?: number }; lines: number; key: string } {
+  const most = Math.max(120, Math.round((w || 600) * 0.42)), said = new Map(names.map((n) => [n, onLines(n, ts(px), most)])), lines = Math.max(1, ...[...said.values()].map((x) => x.length));
+  return { axis: lines > 1 ? { formatter: (v) => (said.get(v) ?? [v]).join("\n"), lineHeight: ts(px) } : {}, lines, key: [...said.values()].map((x) => x.join("/")).join("|") };
 }
 
 /** Every innings as a solid bar, oldest first: green for 50 or more, * not out. */
