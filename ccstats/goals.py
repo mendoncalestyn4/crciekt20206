@@ -186,6 +186,33 @@ def _section_games(career, section: str, season: str) -> pd.DataFrame:
     return m[(m.section == section) & (m.season.astype(str) == str(season))]
 
 
+def _cup_games(career, goal: dict) -> tuple[str, pd.DataFrame]:
+    """(the competition as it's run, its season's games) a title or a knockout goal is about: a league by its name, a tournament by its own (the T20 World Cup, not every T20I of the
+    year). A goal set for "T20Is 2030" before 25 December goes for the side's latest tournament of that year."""
+    from .tables import BILATERAL
+    sec, sea, team = goal.get("section", ""), str(goal.get("season", "")), goal.get("team", "")
+    m = career.matches[career.matches.season.astype(str) == sea]
+    own = m[m.event == sec]
+    if own.empty:
+        own = m[(m.section == sec) & ~m.competition.isin(BILATERAL)]
+        mine = own[(own.home == team) | (own.away == team)]
+        if own.event.nunique() > 1 and len(mine):
+            own = own[own.event == mine.sort_values("date", kind="stable").event.iloc[-1]]
+    return (own.event.iloc[0] if len(own) and own.event.nunique() == 1 else sec), own
+
+
+def _cup_status(career, event: str, section: str, season: str) -> str:
+    """"complete" once a tournament has its champion or a later one has begun; a league as everywhere (_status)."""
+    if (career.matches.section == event).any() or event == section and not (career.matches.event == event).any():
+        return _status(career, event, season)
+    from .extras import honours
+    h = honours(career)
+    m = career.matches[career.matches.event == event]
+    if m.empty or not (m.season.astype(str) == season).any():
+        return "to come" if m.empty or season > m.season.astype(str).max() else "complete"
+    return "complete" if ((h.section == event) & (h.season.astype(str) == season)).any() or season != m.season.astype(str).max() else "in progress"
+
+
 def _status(career, section: str, season: str) -> str:
     from .seasonal import season_status
     here = _section_games(career, section, season)
@@ -208,13 +235,31 @@ def _odds(career, goal: dict, tracked, here: pd.DataFrame) -> dict | None:
     return od if od["state"] == "open" and team in set(od["table"].team) else None
 
 
+def _gone(here: pd.DataFrame, career, team: str) -> str:
+    """Why the side can't go any further in this competition's season, in words ("" while it can): not in a full Super Eight or full knockouts, or beaten in one."""
+    from .shapes import seconds, shape, way
+    league, ko = here[~here.knockout.astype(bool)], here[here.knockout.astype(bool) & (here.stage != "Plate Final")].sort_values("date", kind="stable")
+    s = shape(career, here.event.mode().iloc[0], here.season.iloc[0])
+    two = league[seconds(league)]
+    w = way(two.stage.iloc[0]) if len(two) else way(s.second) if s.second else None
+    for games, name, size in ((two, two.stage.iloc[0] if len(two) else "", w[0] if w else 0),
+                              (ko, "knockouts", w[1] * w[3] if w else s.places * len(s.sizes) + s.extra)):
+        seen = set(games.home) | set(games.away)
+        if size and len(seen) >= size and team not in seen:
+            return f"didn't reach the {name}"
+    beaten = ko[ko.loser == team]
+    if len(beaten) and beaten.stage.iloc[-1] != "Qualifier 1":
+        return f"beaten in the {beaten.stage.iloc[-1].lower()}"
+    return ""
+
+
 def _title(career, goal: dict, tracked=None) -> dict:
     from .extras import honours
-    team, sec, sea = goal.get("team", ""), goal.get("section", ""), str(goal.get("season", ""))
-    here = _section_games(career, sec, sea)
+    team, sea = goal.get("team", ""), str(goal.get("season", ""))
+    sec, here = _cup_games(career, goal)
     if here.empty:
         return _r(0, "Not started yet.", "to come")
-    st = _status(career, sec, sea)
+    st = _cup_status(career, sec, goal.get("section", ""), sea)
     h = honours(career)
     h = h[(h.season.astype(str) == sea) & h.section.isin(set(here.event) | {sec})]
     champs = set().union(*[set(x) for x in h.champion_teams]) if len(h) else set()
@@ -226,6 +271,9 @@ def _title(career, goal: dict, tracked=None) -> dict:
     mine = here[(here.home == team) | (here.away == team)]
     if mine.empty:
         return _r(0, f"{team} haven't played in it yet.", "to come")
+    gone = _gone(here, career, team)
+    if gone:
+        return _r(0, f"Not won: {gone}.", "missed")
     od = _odds(career, goal, tracked, here)
     ch = float(od["table"].set_index("team").title[team]) if od is not None else np.nan
     w = sum(1 for r in mine.itertuples() if (r.winner or "") == team)
@@ -237,11 +285,11 @@ def _title(career, goal: dict, tracked=None) -> dict:
 
 def _top(career, goal: dict, tracked=None) -> dict:
     from . import tables as T
-    team, sec, sea, n = goal.get("team", ""), goal.get("section", ""), str(goal.get("season", "")), int(goal.get("n") or 0)
-    here = _section_games(career, sec, sea)
+    team, sea, n = goal.get("team", ""), str(goal.get("season", "")), int(goal.get("n") or 0)
+    sec, here = _cup_games(career, goal)
     if here.empty:
         return _r(0, "Not started yet.", "to come")
-    st = _status(career, sec, sea)
+    st = _cup_status(career, sec, goal.get("section", ""), sea)
     ko = here[here.knockout.astype(bool) & ((here.home == team) | (here.away == team))]
     league = here[~here.knockout.astype(bool)]
     pos, size, lead = None, 0, ""
@@ -260,6 +308,9 @@ def _top(career, goal: dict, tracked=None) -> dict:
             return _r(0, f"Didn't reach the knockouts{' (' + where + ')' if where else ''}.", "missed")
         if not pos:
             return _r(0, f"{team} haven't played in it yet.", "to come")
+        gone = _gone(here, career, team)
+        if gone:
+            return _r(0, f"{gone[0].upper()}{gone[1:]}{' (' + where + ')' if where else ''}.", "missed")
         od = _odds(career, goal, tracked, here)
         ch = float(od["table"].set_index("team").playoffs[team]) if od is not None else np.nan
         if np.isfinite(ch):
@@ -591,10 +642,18 @@ def choices(career, team: str) -> dict:
     m = career.matches
     mine = m[(m.home == team) | (m.away == team)]
     from .competitions import ordered
+    from .tables import BILATERAL
     secs = [s for s in ordered(m, list(mine.section.unique()))]
-    leagues = [s for s in secs if mine[mine.section == s].level.iloc[0] not in ("International", "Exhibition", "Tour")
-               or mine[mine.section == s].knockout.astype(bool).any()]
     by_sec = {s: [str(x) for x in sorted(mine[mine.section == s].season.unique(), key=str, reverse=True)] for s in secs}
+    leagues = []       # (what can be won: a league, or each tournament of a kind of cricket under its own name: the T20 World Cup, not "T20Is")
+    for s in secs:
+        of = mine[mine.section == s]
+        if of.level.iloc[0] not in ("International", "Exhibition", "Tour"):
+            leagues.append(s)
+            continue
+        for ev in of[~of.competition.isin(BILATERAL)].event.value_counts().index:
+            leagues.append(ev)
+            by_sec[ev] = [str(x) for x in sorted(of[of.event == ev].season.unique(), key=str, reverse=True)]
     sea = april_seasons_of(career)
     years = sorted({int(sea.get(i)) for i in mine.match_id if i in sea.index}, reverse=True)
     last = m.date.max()
@@ -649,6 +708,15 @@ def suggested(career, team: str, goals: list[dict], tracked: pd.DataFrame | None
         if len(w) and w.wickets.sum() > 0:
             add(dict(kind="topscorer", player=w.groupby("player").wickets.sum().idxmax(), team=team, section=sec,
                      season=season, what="wickets"))
+    from .tables import BILATERAL
+    cups = now[(now.level == "International") & ~now.competition.isin(BILATERAL)]
+    for ev, s in cups.groupby("event", sort=False):         # (a World Cup under way is a competition to win too)
+        season = str(s.season.iloc[-1])
+        if _cup_status(career, ev, ev, season) == "complete" or _gone(m[(m.event == ev) & (m.season.astype(str) == season)], career, team):
+            continue
+        add(dict(kind="title", team=team, section=ev, season=season))
+        if not s.knockout.astype(bool).any() and not s.stage.eq("Final").any():
+            add(dict(kind="top", team=team, section=ev, season=season, n=0))
     for fmt in now.format.unique():
         g = _team_games(career, team, fmt, year)
         if (g.venue == "home").any() and not (g[g.venue == "home"].outcome == "L").any():

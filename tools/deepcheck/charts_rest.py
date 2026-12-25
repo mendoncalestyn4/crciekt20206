@@ -332,8 +332,8 @@ def finish_of(m, overs) -> float:
 
 def races_in(t, section: str) -> set:
     """The league games near the end between two sides both within one win of the last place that goes through (or of the top, with no knockouts)."""
-    from ccstats.tables import BILATERAL, _groups
-    from ccstats.teamplay import qualification_defaults
+    from ccstats.shapes import shape, split, way
+    from ccstats.tables import BILATERAL
     x = t.career.matches
     comp = dict(zip(x.match_id, x.competition))
     by, out = defaultdict(list), set()
@@ -342,31 +342,43 @@ def races_in(t, section: str) -> set:
             by[m.event, m.season].append(m)
     for (event, year), _ in by.items():
         ms = sorted((m for m in t.matches if m.event == event and m.season == year and not m.knockout), key=lambda m: (m.date, m.id))
-        pts, d = points_by(league_note(t, ms)), qualification_defaults(t.career, event, year)
+        pts, d = points_by(league_note(t, ms)), shape(t.career, event, year)
         win = max(pts(m, m.winner) for m in ms if m.how == "win" and not m.innings_win and m.margin != 10) if pts and any(m.how == "win" and not m.innings_win and m.margin != 10 for m in ms) else 1.0
         cup = any(m.knockout for m in t.matches if m.event == event)
-        group = {s: set(g) for _, _, g in _groups(x[x.match_id.isin([m.id for m in ms])]) for s in g}           # (who is in which group: the site's own reading of the cards)
-        games = Counter(s for m in ms for s in m.teams)
-        whole = {s: max(int(d["games"]), games[s]) for s in group}
-        late = min(3, max(1, math.ceil(max(whole.values(), default=0) / 4)))
-        for m in ms:
-            a, b = m.home, m.away
-            if m.section != section or a not in group or b not in group or group[a] != group[b]:
+        tables, all_ = split(t.career, x[x.match_id.isin([m.id for m in ms])]), ms           # (who is in which group: the site's own reading of the cards)
+        for two in (False, True):
+            here = [g for g in tables if bool(g.stage) == two]
+            if not here:
                 continue
-            so = [q for q in ms if q.date < m.date]
-            if max(whole[s] - sum(s in q.teams for q in so) for s in (a, b)) > late:
-                continue
-            has = {s: sum((pts(q, s) if pts else float(q.winner == s and q.how == "win")) for q in so if s in q.teams) for s in group[a]}
-            order = sorted(has.values(), reverse=True)
-            if cup:
-                n = min(int(d["places"]), len(order))
-                if n >= len(order):
-                    continue
-                line = (order[n - 1] + order[n]) / 2
-            else:
-                line = order[0]
-            if all(abs(has[s] - line) <= win for s in (a, b)):
-                out.add(m.id)
+            group = {s: set(g.members) for g in here for s in g.members}
+            brought = {i for g in here for i in g.brought}
+            ms = [m for m in all_ if m.stage.lower().startswith("super") == two or m.id in brought]
+            size = {s: len(g.members) - 1 for g in here if g.label == "Plate Group" for s in g.members}
+            each, n = (way(here[0].stage)[2:] if two else (d.games, d.places))
+            out |= _late_games(ms, section, group, brought, size, each, n, cup, pts, win)
+    return out
+
+
+def _late_games(ms, section, group, brought, size, each, places, cup, pts, win) -> set:
+    """The race games among one stage's (`ms`, first to last): group: {side: its table's sides}; brought: the games only brought along; size: a plate group's games each."""
+    out, games = set(), Counter(s for m in ms for s in m.teams)
+    whole = {s: max(size.get(s, int(each)), games[s]) for s in group}
+    late = min(3, max(1, math.ceil(max(whole.values(), default=0) / 4)))
+    for m in ms:
+        a, b = m.home, m.away
+        if m.id in brought or m.section != section or a not in group or b not in group or group[a] != group[b]:
+            continue
+        so = [q for q in ms if q.date < m.date]
+        if max(whole[s] - sum(s in q.teams for q in so) for s in (a, b)) > late:
+            continue
+        has = {s: sum((pts(q, s) if pts else float(q.winner == s and q.how == "win")) for q in so if s in q.teams) for s in group[a]}
+        order = sorted(has.values(), reverse=True)
+        n = min(int(places), len(order)) if cup else 0
+        if cup and n >= len(order):
+            continue
+        line = (order[n - 1] + order[n]) / 2 if cup else order[0]
+        if all(abs(has[s] - line) <= win for s in (a, b)):
+            out.add(m.id)
     return out
 
 

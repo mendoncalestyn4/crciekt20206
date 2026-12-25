@@ -104,13 +104,16 @@ def _qualification(career, team, options, ev, games_q, places_q) -> dict:
         q = kept(career, ("qualification", ev, games, places), lambda: TP.qualification(career, ev[0], ev[1], games, places))
         res = dict(events=[f"{e} {s}" for e, s in options], event=f"{ev[0]} {ev[1]}", games=games, places=places,
                    default_games=d["games"], default_places=d["places"], line="", table=None,
-                   note=f"Guesses you can change above: {d['games']} league games each and {d['places']} going through, from "
-                        "an earlier season of this competition where there is one. 'Through' and 'out' only when points alone "
+                   note=(f"The {d['stage']}: {d['games']} games each, {counted(d['places'], 'side')} going through{' from each table' if d['groups'] > 1 else ''} (you can change both above). " if d["stage"] else
+                         f"{d['games']} league games each and {d['places']} going through{' to the ' + d['onto'] if d['onto'] else ''}, as this competition is played (you can change both above). ")
+                        + "'Through' and 'out' only when points alone "
                         "settle it (net run rate can split teams level on points). 'Needs' aims at the points the team in the "
                         "last qualifying place is on course for.")
         if q.empty:
             res["none"] = "No league table here yet."
             return res
+        if d["stage"] and not (q.team == team).any():
+            res["line"] = f"❌ {team} didn't reach the {d['stage']}."
         grp = q[q.team == team].group.iloc[0] if (q.team == team).any() else q.group.iloc[0]
         g = q[q.group == grp]
         me = g[g.team == team]
@@ -118,7 +121,7 @@ def _qualification(career, team, options, ev, games_q, places_q) -> dict:
             r = me.iloc[0]
             res["line"] = {"Through": f"✅ {team} are through on points alone.",
                            "Out": f"❌ {team} can't reach the top {places} any more.",
-                           "Alive": f"🔶 {team} are still in it: {r.need} to reach the usual cut."}[r.status]
+                           "Alive": f"🔶 {team} are still in it: {r.need}{' for a place' if r.need == 'already on course' else ' to reach the usual cut' if 'slip' not in r.need else ''}."}[r.status]
         res["table"] = table(["#", "Team", "Played", "Points", "Left", "Most possible", "Status", "Needs"],
                              [[int(r.position), r.team, int(r.played), fmt(r.points, 0), int(r.left), fmt(r.max_points, 0),
                                {"Through": "✅ Through", "Out": "❌ Out", "Alive": "🔶 Alive"}[r.status], r.need]

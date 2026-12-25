@@ -119,6 +119,8 @@ def known_games(career, ups: dict[str, pd.DataFrame], event: str, season) -> lis
     m = career.matches[career.matches.event == event]
     here = m[m.season.astype(str) == str(season)]
     out: dict[tuple, int] = {}
+    if len(here) and here.level.iloc[0] == "International":     # (a country's match against a named side is a series: no part of a World Cup)
+        return []
     for t, up in ups.items() if len(here) and here.date.max() == m.date.max() else ():
         up = up[(up.section == here.section.iloc[0]) & (up.opponent != "") & (up.prep == "around") & (up.when.isna() | (up.when <= here.date.max() + SOON))]
         for o, n in up.opponent.value_counts().items():

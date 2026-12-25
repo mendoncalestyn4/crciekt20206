@@ -104,15 +104,27 @@ def runs_wkts(ms, team) -> tuple:
     return f, a
 
 
-def standing(ms, teams, pts, white: bool, bilateral: bool) -> list:
+def standing(ms, teams, pts, white: bool, bilateral: bool, brought=()) -> list:
     """The teams in the table's order: points, wins, net run rate (white ball), fewest defeats, then by name."""
     def key(t):
         mine = [m for m in ms if t in m.teams]
         c = Counter(got_(m, t) for m in mine)
-        rate = -net_rate(mine, t) if white else 0
+        rate = -net_rate([m for m in mine if m.id not in brought], t) if white else 0
         after = (rate, c["L"]) if BEFORE or not bilateral else (c["L"], rate)      # (until 25 December a list of records went by the rate before the defeats)
         return (-(sum(pts(m, t) for m in mine) if pts else 0), -c["W"], *after, t)
     return sorted(teams, key=key)
+
+
+def super_(stage) -> bool:
+    return str(stage).lower().startswith("super")
+
+
+def games_in(games: list, label: str, teams) -> tuple[list, list]:
+    """What one table of a tournament with a second group stage counts: (its own stage's games, the games its sides brought along). A Super Six's sides bring those against the
+    others of their group who came through."""
+    own = [m for m in games if super_(m.stage) == super_(label)]
+    along = [m for m in games if not super_(m.stage) and all(t in teams for t in m.teams)] if label.startswith("Super Six") else []
+    return own, along
 
 
 @check("Competitions: the league tables", "comps", "")
@@ -123,27 +135,33 @@ def league(look, got):
         return
     games = [m for m in ms if not m.knockout]
     white, bilateral = ms[0].kind != "multi", bool(got["bilateral"])
-    seen = [t for g in lg["groups"] for t in g["teams"]]
-    look.eq("every side is in a table, once", sorted(seen), sorted({t for m in games for t in m.teams}))
+    for two in dict.fromkeys(super_(m.stage) for m in games):
+        now = [t for g in lg["groups"] if super_(g["label"]) == two for t in g["teams"]]
+        look.eq(f"every side is in a table{' of the second stage' if two else ''}, once", sorted(now), sorted({t for m in games if super_(m.stage) == two for t in m.teams}))
+    look.eq("the stage being played comes first", [super_(g["label"]) for g in lg["groups"]], sorted((super_(g["label"]) for g in lg["groups"]), reverse=True))
+    every, seen = games, [t for g in lg["groups"] if not super_(g["label"]) for t in g["teams"]]
     # the groups the cards name: each side in the one it played most of its named games in
     named = defaultdict(Counter)
     for m in games:
-        if m.stage not in NAMED and not str(m.stage).startswith("Division"):
+        if m.stage not in NAMED and not str(m.stage).startswith("Division") and not super_(m.stage):
             for t in m.teams:
                 named[t][m.stage] += 1
     if set(named) == set(seen) and len(lg["groups"]) > 1:
-        for g in lg["groups"]:
+        for g in (g for g in lg["groups"] if not super_(g["label"])):
             look.eq(f"the group {g['label']}", all(named[t][g["label"]] == max(named[t].values()) for t in g["teams"]), True)
-    last_day = max((m.date for m in games), default=None)
-    earlier = [m for m in games if m.date < last_day]
     for g in lg["groups"]:
-        pts = points_by(g["note"])
-        order = standing(games, g["teams"], pts, white, bilateral)
+        own, along = games_in(every, g["label"], g["teams"])
+        brought = {m.id for m in along}
+        games = sorted((m for m in own + along if any(t in g["teams"] for t in m.teams)), key=lambda m: (m.date, m.id))
+        last_day = max((m.date for m in games if m.id not in brought), default=None)
+        earlier = [m for m in games if m.date < last_day]
+        pts = points_by(lg["groups"][-1]["note"])       # (the rule stands once, under the last table)
+        order = standing(games, g["teams"], pts, white, bilateral, brought)
         look.eq(f"{g['label']} the order", g["teams"], order)
         look.eq(f"{g['label']} points in the table", "Pts" in g["cols"], pts is not None)
         # (where each stood the match day before: only the sides that had played, in this very table)
         had = {t for m in earlier for t in m.teams}
-        before = {t: k for k, t in enumerate(standing(earlier, [t for t in g["teams"] if t in had], pts, white, bilateral))}
+        before = {t: k for k, t in enumerate(standing(earlier, [t for t in g["teams"] if t in had], pts, white, bilateral, brought))}
         for pos, r in enumerate(g["rows"]):
             q, t = dict(zip(g["cols"], r)), r[0]
             mine = [m for m in games if t in m.teams]
@@ -155,9 +173,10 @@ def league(look, got):
                 total = sum(pts(m, t) for m in mine)
                 look.eq(f"{t} points", int(q["Pts"].replace(",", "")), total)
                 look.text(f"{t} points a game", q["Pts/game"], per(total, len(mine)), 2)
-            f, a = runs_wkts(mine, t)
+            rated = [m for m in mine if m.id not in brought]
+            f, a = runs_wkts(rated, t)
             if white:
-                look.text(f"{t} net run rate", q["NRR"], net_rate(mine, t), 3)
+                look.text(f"{t} net run rate", q["NRR"], net_rate(rated, t), 3)
                 look.eq(f"{t} net run rate has its sign", q["NRR"][0] in "+-−" or float(q["NRR"]) == 0, True)
             else:
                 look.text(f"{t} runs a wicket", q["Runs/wkt"], per(f[0], f[1]), 2)
@@ -185,7 +204,7 @@ def league(look, got):
             look.eq(f"{t} moved", q["Move"], "new" if was is None else f"▲{was - pos}" if was > pos else f"▼{pos - was}" if was < pos else "▬")
 
 
-ROUNDS = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
+ROUNDS = ["Plate Final", "Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
 
 
 def said(m, team) -> str:

@@ -578,11 +578,12 @@ def tournament_path(career, team: str, event: str, season, known=()) -> dict | N
     left = int(r.left)
     need = next((k for k in sorted(path) if path[k] >= 90 and runs.get(k, 0) >= 20), None)
     by_wins = [dict(wins=k, chance=float(path[k]), runs=int(runs.get(k, 0))) for k in sorted(path) if runs.get(k, 0) >= 20]
-    likely = t[(t.team != team)].sort_values("playoffs", ascending=False, kind="stable").head(3)
+    col = "next" if od["onto"] else "playoffs"       # (who is there with you in what comes next: a World Cup's Super Eight before its semi-finals)
+    likely = t[(t.team != team)].sort_values(col, ascending=False, kind="stable").head(3)
     return dict(event=event, season=str(season), position=pos, of=len(grp), group=str(r.group) if od["groups"] > 1 else "",
-                points=float(r.points), left=left, places=int(od["places"]), playoffs=float(r.playoffs),
+                points=float(r.points), left=left, places=int(od["places"]), playoffs=float(r.playoffs), next=float(r.next), onto=od["onto"], stage=od["stage"],
                 title=float(r.title) if np.isfinite(r.title) else np.nan, need=need, by_wins=by_wins,
-                likely=[dict(team=x.team, chance=float(x.playoffs)) for x in likely.itertuples()])
+                likely=[dict(team=x.team, chance=float(getattr(x, col))) for x in likely.itertuples()])
 
 
 # --------------------------------------------------------------------------- stage 4 · the last time v an opponent

@@ -91,19 +91,13 @@
    "sval"
   ],
   "odds": [
+   "ask",
    "event",
-   "extra",
-   "games",
-   "mine_left",
-   "places",
    "season"
   ],
   "odds-history": [
+   "ask",
    "event",
-   "extra",
-   "games",
-   "mine_left",
-   "places",
    "season"
   ],
   "tournament": [

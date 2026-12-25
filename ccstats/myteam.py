@@ -81,9 +81,10 @@ def banner(career, team: str, ups: dict | None = None) -> list[dict]:
             if e.competition.iloc[0] in BILATERAL:
                 continue
             for label, t, _ in league_tables(career, e.match_id):
-                if team in set(t.team):
+                if team in set(t.team):      # (the first table with them: the stage they're in now, when there are two)
                     pos = int(t.index[t.team == team][0])
                     position = (event, label, pos, len(t))
+                    break
         chances = None
         if position is not None:  # a league still being played: the chance of the playoffs and the title
             from .ahead import known_games
@@ -92,7 +93,7 @@ def banner(career, team: str, ups: dict | None = None) -> list[dict]:
             if od["state"] == "open":
                 r = od["table"].set_index("team").loc[team] if team in set(od["table"].team) else None
                 if r is not None:
-                    chances = dict(playoffs=r.playoffs, title=r.title, top=r.top, knockouts=od["knockouts"])
+                    chances = dict(playoffs=r.playoffs, title=r.title, top=r.top, knockouts=od["knockouts"], next=r.next, onto=od["onto"])
         out.append(dict(section=section, season=season, record=rec, elo=elo, moved=moved, rank=rank, teams=len(table),
                         position=position, chances=chances, ladder=[(str(t), float(e)) for t, e in zip(table.team, table.elo)]))
     return out
@@ -322,6 +323,7 @@ def _history_row(career, team: str, g: pd.DataFrame, section, season) -> dict:
             if team in set(t.team):
                 finish.append(f"{event}: {int(t.index[t.team == team][0])} of {len(t)}"
                               + (f" ({label})" if label not in ("League", "Every team") else ""))
+                break
     return dict(section=section, season=season, **rec, finish=" · ".join(finish))
 
 

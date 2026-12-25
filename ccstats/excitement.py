@@ -265,9 +265,10 @@ def league_race(career, m: pd.DataFrame) -> dict:
     """What each league game meant, from the points table before it: in the last rounds (the last LATE_GAMES league
     games, or the last quarter of a short league), both sides within one win of the last place that goes through
     (or, with no knockouts, of the top) is a race game: {match_id: (0.7, words)}. Bilateral series, tour games and
-    knockouts aren't league games, and a league where every side goes through has no race."""
-    from .tables import BILATERAL, LIMITED, _groups, draw_leads, points_rule, side_points
-    from .teamplay import has_knockouts, qualification_defaults
+    knockouts aren't league games, and a league where every side goes through has no race. A second group stage (a World Cup's Super Eight) is a race of
+    its own, from its own table."""
+    from .shapes import PLATE, shape, split, way
+    from .tables import BILATERAL, LIMITED, draw_leads, points_rule, side_points
     out = {}
     every = career.matches[~career.matches.knockout.astype(bool)]
     mine = m[~m.knockout.astype(bool) & ~m.competition.isin(BILATERAL)]
@@ -278,41 +279,47 @@ def league_race(career, m: pd.DataFrame) -> dict:
         limited = fmt in LIMITED
         leads = draw_leads(career, lg.match_id) if pts and "draw_lead" in pts else {}
         one_win = float(pts["win"]) if pts else 1.0
-        d = qualification_defaults(career, event, season)
-        knockouts = has_knockouts(career, event)
-        split = _groups(lg)
-        groups = {t: (label, members) for label, _, members in split for t in members}
-        where = "group" if len(split) > 1 else "league"
-        per = pd.concat([lg.home, lg.away]).value_counts()
-        total = {t: max(int(d["games"]), int(per.get(t, 0))) for t in groups}   # each side's league games
-        late = min(LATE_GAMES, max(1, math.ceil(max(total.values(), default=0) / 4)))
-        score = dict.fromkeys(groups, 0.0)
-        played = dict.fromkeys(groups, 0)
+        how, tables = shape(career, event, season), split(career, lg)
         wanted = set(g.match_id)
-        for _, day in groupby(lg.itertuples(), key=lambda r: r.date):
-            day = list(day)
-            for r in day:
-                a, b = r.home, r.away
-                if r.match_id not in wanted or a not in groups or b not in groups or groups[a][0] != groups[b][0]:
-                    continue
-                if max(total[a] - played[a], total[b] - played[b]) > late:
-                    continue
-                order = sorted((score[t] for t in groups[a][1]), reverse=True)
-                if knockouts:
-                    places = min(int(d["places"]), len(order))
-                    if places >= len(order):
-                        continue
-                    line, what = (order[places - 1] + order[places]) / 2, "in the race to go through"
-                else:
-                    line, what = order[0], "in the title race"
-                if abs(score[a] - line) <= one_win and abs(score[b] - line) <= one_win:
-                    out[r.match_id] = (0.7, f"a late {where} game {what}")
-            for r in day:
-                for team in (r.home, r.away):
-                    if team in score:
-                        score[team] += (side_points(r, team, pts, limited, leads) if pts else
-                                        float(r.winner == team))
+        for stage in dict.fromkeys(t.stage for t in tables):
+            these = [t for t in tables if t.stage == stage]
+            _, _, each, on = (way(stage) or (0, 0, max(len(t.members) for t in these) - 1, 2 if len(these) > 1 else 4)) if stage else (0, 0, how.games, how.places)
+            groups = {t: x for x in these for t in x.members}
+            where = f"{stage} game" if stage else f"{'group' if len(these) > 1 else 'league'} game"
+            games = pd.concat([x.games[~x.games.match_id.isin(x.brought)] for x in these]).drop_duplicates("match_id").sort_values(["date", "match_id"])
+            score, played = dict.fromkeys(groups, 0.0), dict.fromkeys(groups, 0)
+            for x in these:         # (a Super Six's sides start from the points they brought along)
+                for r in x.games[x.games.match_id.isin(x.brought)].itertuples():
+                    for team in {r.home, r.away} & x.members:
+                        score[team] += side_points(r, team, pts, limited, leads) if pts else float(r.winner == team)
                         played[team] += 1
+            per = pd.concat([games.home, games.away]).value_counts()
+            total = {t: max((len(x.members) - 1 if x.label == PLATE else int(each)), played[t] + int(per.get(t, 0))) for t, x in groups.items()}   # each side's league games
+            late = min(LATE_GAMES, max(1, math.ceil(max(total.values(), default=0) / 4)))
+            for _, day in groupby(games.itertuples(), key=lambda r: r.date):
+                day = list(day)
+                for r in day:
+                    a, b = r.home, r.away
+                    if r.match_id not in wanted or a not in groups or b not in groups or groups[a].label != groups[b].label:
+                        continue
+                    if max(total[a] - played[a], total[b] - played[b]) > late:
+                        continue
+                    order = sorted((score[t] for t in groups[a].members), reverse=True)
+                    if how.knockouts:
+                        places = min(int(on), len(order))
+                        if places >= len(order):
+                            continue
+                        line, what = (order[places - 1] + order[places]) / 2, "in the race to go through"
+                    else:
+                        line, what = order[0], "in the title race"
+                    if abs(score[a] - line) <= one_win and abs(score[b] - line) <= one_win:
+                        out[r.match_id] = (0.7, f"a late {where} {what}")
+                for r in day:
+                    for team in (r.home, r.away):
+                        if team in score:
+                            score[team] += (side_points(r, team, pts, limited, leads) if pts else
+                                            float(r.winner == team))
+                            played[team] += 1
     return out
 
 

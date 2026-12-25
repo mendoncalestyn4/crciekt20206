@@ -7,6 +7,8 @@ from types import SimpleNamespace
 
 import pandas as pd
 
+from ccstats.loader import AUTO_SPLIT_COLUMNS, NM_JOIN_COLUMNS, Fixes
+
 
 class Book:
     def __init__(self):
@@ -85,7 +87,8 @@ class Book:
         for k, d in got.items():             # (a table without rows has its types, as the loader gives a real one)
             if d.empty:
                 got[k] = d.astype({c: v for c, v in TYPES[k].items() if c in d.columns})
-        return SimpleNamespace(name=name, times={}, **got)
+        # (nothing joined, split or corrected by hand, as in a career nobody has touched)
+        return SimpleNamespace(name=name, times={}, texts={}, fixes=Fixes(), auto_joins=pd.DataFrame(columns=NM_JOIN_COLUMNS), auto_splits=pd.DataFrame(columns=AUTO_SPLIT_COLUMNS), **got)
 
 
 def side(prefix: str, runs: list[int], outs: int = 10, balls_each: int = 30):

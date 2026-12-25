@@ -1420,7 +1420,7 @@ def test_the_new_charts_say_their_numbers_counted_another_way(every):
         ours = inns[inns.match_id.isin(dry) & (inns.team == "India")].groupby("match_id").runs.sum()
         theirs = inns[inns.match_id.isin(dry) & (inns.team != "India")].groupby("match_id").runs.sum()
         both = ours.index.intersection(theirs.index)
-        assert f"{sec} {round(ours[both].mean())} to {round(theirs[both].mean())}" in mixed["shows"]
+        assert f"{sec}: {round(ours[both].mean())} to {round(theirs[both].mean())}" in mixed["shows"]
     d = every.json("/api/myteam")
     assert d["scores"]["shows"].startswith("This season")
     # match-winners: the team's wins with its own player of the match

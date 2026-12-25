@@ -12,7 +12,7 @@ from . import competitions as C
 from .stats import on_top, rest_said, series_winners
 
 LIMITED = {"T20", "T20I", "ODI", "List A", "The Hundred"}
-KNOCKOUT_ORDER = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
+KNOCKOUT_ORDER = ["Plate Final", "Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
 
 
 def spans(seasons) -> str:
@@ -184,17 +184,12 @@ def league_tables(career, ids, groups: tuple = ()) -> list[tuple[str, pd.DataFra
     so kept under their exact contents (keep.by_matches); a copy each time. `groups` ((name, its sides), ...): these tables as they stood then, instead of the groups those matches
     make by themselves (a few games into a season they're often worked out into groups of who has met whom)."""
     from .keep import by_matches
-    got = by_matches(career, "league_tables", ids, lambda: _league_tables(career, ids, groups), ("ccstats.tables",), extra=tuple((n, tuple(sorted(s))) for n, s in groups))
+    got = by_matches(career, "league_tables", ids, lambda: _league_tables(career, ids, groups), ("ccstats.tables", "ccstats.shapes"), extra=tuple((n, tuple(sorted(s))) for n, s in groups))
     return [(label, t.copy(), rule) for label, t, rule in got]
 
 
-def _league_tables(career, ids, asked: tuple = ()) -> list[tuple[str, pd.DataFrame, str]]:
-    """[(group name, table, points rule)] for the league (non-knockout) matches.
-    Bilateral internationals have no league: they get one table of every
-    team's record, ordered by wins, with no points."""
-    m = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values("date", kind="stable")
-    if m.empty:
-        return []
+def _counting(career, m: pd.DataFrame) -> dict:
+    """What a table needs to know about its competition: the points rule and its words, who batted first, who led on first innings."""
     comp, fmt = m.competition.iloc[0], m.format.iloc[0]
     bilateral = comp in BILATERAL
     rule_text, pts = points_rule(comp, fmt)
@@ -203,42 +198,86 @@ def _league_tables(career, ids, asked: tuple = ()) -> list[tuple[str, pd.DataFra
         rule_text, pts = (f"{kind} have no league table, so this is each team's record in them, ordered by "
                           "wins, then fewest defeats" + (", then net run rate." if fmt in LIMITED else ".")), {}
     inn = career.innings[career.innings.match_id.isin(m.match_id)]
-    began = dict(zip(inn.match_id[inn.innings_no == 1], inn.team[inn.innings_no == 1]))
-    leads = draw_leads(career, m.match_id) if "draw_lead" in pts else {}
+    return dict(bilateral=bilateral, limited=fmt in LIMITED, rule=rule_text, pts=pts, began=dict(zip(inn.match_id[inn.innings_no == 1], inn.team[inn.innings_no == 1])),
+                leads=draw_leads(career, m.match_id) if "draw_lead" in pts else {})
+
+
+def table_of(career, group, how: dict | None = None) -> pd.DataFrame:
+    """One table (a shapes.Group: its games and its sides), best first. The games a Super Six brings along count in everything but net run rate."""
+    gm, members = group.games, group.members
+    how = how or _counting(career, gm)
+    limited, pts, began, leads = how["limited"], how["pts"], how["began"], how["leads"]
+    tt = A.team_table(career, gm.match_id[~gm.match_id.isin(group.brought)]).set_index("team")
+    rows = []
+    for team in sorted(set(gm.home) | set(gm.away)):
+        if team not in members:
+            continue  # a cross-group opponent: it has its own group's table
+        mine = gm[(gm.home == team) | (gm.away == team)]
+        # a tie settled by a super over counts as a win for the side that won it
+        # (no super overs in first-class cricket)
+        so = (mine.result_type == "tie") & (mine.tiebreak_winner != "") if limited else pd.Series(False, index=mine.index)
+        wins = (mine.winner == team) | (so & (mine.tiebreak_winner == team))
+        won = int(wins.sum())
+        lost = int(((mine.winner != team) & (mine.winner != "")).sum() + (so & (mine.tiebreak_winner != team)).sum())
+        tied = int(((mine.result_type == "tie") & ~so).sum())
+        nr = int((mine.result_type == "no result").sum())
+        drawn = int((mine.result_type == "draw").sum())
+        points = sum(side_points(r, team, pts, limited, leads) for r in mine.itertuples()) if pts else np.nan
+        # (the wins by who batted first add up to the wins, and the games to those with a result: until 25 December a super-over win was in neither, and a washout counted as a chase)
+        first, done = mine.match_id.map(began) == team, mine.result_type != "no result"
+        own = tt.loc[team] if team in tt.index else None
+        rows.append(dict(team=team, played=len(mine), won=won, lost=lost, drawn=drawn, tied=tied, no_result=nr,
+                         points=points, nrr=own.nrr if own is not None else np.nan, rpw_for=own.rpw_for if own is not None else np.nan,
+                         rpw_against=own.rpw_against if own is not None else np.nan,
+                         first_won=int((first & wins).sum()), first_n=int((first & done).sum()),
+                         second_won=int((~first & wins).sum()), second_n=int((~first & done).sum())))
+    if not rows:
+        return pd.DataFrame()
+    t = pd.DataFrame(rows)
+    # (the words of the rule above, in its order: a list of records split level wins by the rate before the defeats until 25 December)
+    keys = (["points"] if pts else []) + (["won", "lost", "nrr"] if how["bilateral"] and limited else ["won", "nrr", "lost"] if limited else ["won", "lost"])
+    if group.brought:   # (no game of its own stage yet: a rate of nothing, neither ahead of nor behind the others')
+        t = t.assign(rate_=t.nrr.fillna(0.0))
+        keys = [k if k != "nrr" else "rate_" for k in keys]
+    t = t.sort_values(keys, ascending=[k == "lost" for k in keys], kind="stable").reset_index(drop=True).drop(columns="rate_", errors="ignore")
+    t.index = t.index + 1
+    return t
+
+
+def stage_words(stage: str) -> str:
+    """What a second stage's table counts, for the line under it."""
+    from .shapes import brings
+    if not stage:
+        return ""
+    if brings(stage):
+        return (f"The {stage}'s own table: each side brings along the points of its group games against the others who came through from the same group, "
+                f"and nothing else; net run rate is from the {stage}'s games alone. ")
+    return f"The {stage}'s own table: it starts from nothing, and only the {stage}'s games count. "
+
+
+def _league_tables(career, ids, asked: tuple = ()) -> list[tuple[str, pd.DataFrame, str]]:
+    """[(group name, table, points rule)] for the league (non-knockout) matches.
+    Bilateral internationals have no league: they get one table of every
+    team's record, ordered by wins, with no points. A tournament with a second group stage has a table for each
+    (ccstats/shapes.py), the one being played first."""
+    from .shapes import Group, own_table, split
+    m = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values("date", kind="stable")
+    if m.empty:
+        return []
+    how = _counting(career, m)
+    groups = ([own_table(career, m, n, s) for n, s in asked] if asked else [Group("Every team", m, set(m.home) | set(m.away))] if how["bilateral"] else split(career, m))
     out = []
-    groups = ([(n, m[m.home.isin(s) | m.away.isin(s)], set(s)) for n, s in asked] if asked else [("Every team", m, set(m.home) | set(m.away))] if bilateral else _groups(m))
-    for label, gm, members in groups:
-        tt = A.team_table(career, gm.match_id).set_index("team")
-        rows = []
-        for team in tt.index:
-            if team not in members:
-                continue  # a cross-group opponent: it has its own group's table
-            mine = gm[(gm.home == team) | (gm.away == team)]
-            # a tie settled by a super over counts as a win for the side that won it
-            # (no super overs in first-class cricket)
-            so = (mine.result_type == "tie") & (mine.tiebreak_winner != "") if fmt in LIMITED else pd.Series(False, index=mine.index)
-            wins = (mine.winner == team) | (so & (mine.tiebreak_winner == team))
-            won = int(wins.sum())
-            lost = int(((mine.winner != team) & (mine.winner != "")).sum() + (so & (mine.tiebreak_winner != team)).sum())
-            tied = int(((mine.result_type == "tie") & ~so).sum())
-            nr = int((mine.result_type == "no result").sum())
-            drawn = int((mine.result_type == "draw").sum())
-            points = sum(side_points(r, team, pts, fmt in LIMITED, leads) for r in mine.itertuples()) if pts else np.nan
-            # (the wins by who batted first add up to the wins, and the games to those with a result: until 25 December a super-over win was in neither, and a washout counted as a chase)
-            first, done = mine.match_id.map(began) == team, mine.result_type != "no result"
-            rows.append(dict(team=team, played=len(mine), won=won, lost=lost, drawn=drawn, tied=tied, no_result=nr,
-                             points=points, nrr=tt.nrr[team], rpw_for=tt.rpw_for[team], rpw_against=tt.rpw_against[team],
-                             first_won=int((first & wins).sum()), first_n=int((first & done).sum()),
-                             second_won=int((~first & wins).sum()), second_n=int((~first & done).sum())))
-        if not rows:
-            continue
-        t = pd.DataFrame(rows)
-        # (the words of the rule above, in its order: a list of records split level wins by the rate before the defeats until 25 December)
-        keys = (["points"] if pts else []) + (["won", "lost", "nrr"] if bilateral and fmt in LIMITED else ["won", "nrr", "lost"] if fmt in LIMITED else ["won", "lost"])
-        t = t.sort_values(keys, ascending=[k == "lost" for k in keys], kind="stable").reset_index(drop=True)
-        t.index = t.index + 1
-        out.append((label, t, rule_text))
+    for g in groups:
+        t = table_of(career, g, how) if len(g.games) else pd.DataFrame()
+        if len(t):
+            out.append((g.label, t, stage_words(g.stage) + how["rule"]))
     return out
+
+
+def current(tables: list) -> list:
+    """Of league_tables' tables, those of the stage being played (the Super Eight's, once it has begun)."""
+    from .shapes import is_second
+    return [x for x in tables if is_second(x[0]) == is_second(tables[0][0])] if tables else []
 
 
 def knockouts(career, ids) -> pd.DataFrame:

@@ -521,7 +521,7 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
             # after the match day before, as the league table page counts places moved
             after = table_position(career, lg[lg.date <= r.date].match_id, team)
             earlier = lg[lg.date < r.date]
-            now = [(label, frozenset(t.team)) for label, t, _ in T.league_tables(career, lg[lg.date <= r.date].match_id) if team in set(t.team)]
+            now = [(label, frozenset(t.team)) for label, t, _ in T.league_tables(career, lg[lg.date <= r.date].match_id) if team in set(t.team)][:1]
             before = table_position(career, earlier.match_id, team, tuple(now)) if len(earlier) else None       # (in the table they're in now: see table_extras)
             out["position"] = (before, after)
     # series score after this match
@@ -577,11 +577,16 @@ def table_extras(career, ids, table: pd.DataFrame, label: str) -> pd.DataFrame:
     records, points per game, run rate for and against (white ball) and the change
     in position since the last match day."""
     from . import tables as T
-    m = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values(["date", "match_id"])
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    from .shapes import own_table
+    every = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values(["date", "match_id"])
+    # (this table's own games: a Super Eight's form, home record and last day aren't the groups')
+    g_ = own_table(career, every, label, set(table.team)) if len(every) else None
+    m = g_.games.sort_values(["date", "match_id"]) if g_ is not None else every
+    # (runs an over of the games its net run rate counts: not those a Super Six's sides brought along)
+    inn = career.innings[career.innings.match_id.isin(m.match_id) & ~career.innings.match_id.isin(g_.brought if g_ is not None else ())]
     rows = []
-    last_day = m.date.max()
-    before_ids = m[m.date < last_day].match_id
+    last_day = m.date[~m.match_id.isin(g_.brought)].max() if g_ is not None else m.date.max()
+    before_ids = every[every.date < last_day].match_id
     # (this table as it stood the match day before: until 25 December it was looked for among the groups those games made by themselves, and when they had made two of who had met whom,
     # everybody was "new")
     prev = {tm: int(i) for _, t, _ in (T.league_tables(career, before_ids, ((label, frozenset(table.team)),)) if len(before_ids) else []) for i, tm in zip(t.index, t.team)}

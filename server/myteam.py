@@ -86,7 +86,8 @@ def _odds_text(ch) -> str:
     if not ch:
         return ""
     pc = lambda v: "<1%" if 0 < v < 0.5 else ">99%" if 99.5 <= v < 100 else f"{v:.0f}%"  # noqa: E731
-    return (f"; playoff chance {pc(ch['playoffs'])}, title {pc(ch['title'])}" if ch["knockouts"] else
+    onto = f" {ch['onto']} chance {pc(ch['next'])}," if ch.get("onto") else ""
+    return (f";{onto} playoff chance {pc(ch['playoffs'])}, title {pc(ch['title'])}" if ch["knockouts"] else
             f"; chance of topping the table {pc(ch['top'])}")
 
 

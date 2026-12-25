@@ -15,6 +15,7 @@ from ccstats import players as PL
 from ccstats import points as PT
 from ccstats import rankings as R
 from ccstats import seasonal as SN
+from ccstats import shapes as SH
 from ccstats import tables as T
 from ccstats import teamplay as TP
 from ccstats import tournament as TN
@@ -190,7 +191,7 @@ def _body(career, event, season, ids) -> dict:
         if not leagues:
             return None
         groups = []
-        for label, t, rule in leagues:
+        for no, (label, t, rule) in enumerate(leagues):
             cols = [("team", "Team"), ("played", "P"), ("won", "W"), ("lost", "L")]
             if t.drawn.any() or not limited:
                 cols.append(("drawn", "D"))
@@ -233,13 +234,17 @@ def _body(career, event, season, ids) -> dict:
             g["label"] = label if (len(leagues) > 1 or label not in ("League", "Every team")) else ""
             g["teams"] = list(t.team)
             g["badges"] = [0]
-            g["note"] = (rule + (LIMITED_NOTE if limited else "") + f" Won batting 1st, {second}: wins out of the games with a result played "
+            # (what is the stage's own under the last of its tables; what holds for them all once, under the last one)
+            own = T.stage_words(label.split(" · ")[0]) if SH.is_second(label) else ""
+            nxt = leagues[no + 1][0] if no + 1 < len(leagues) else None
+            g["note"] = own.strip() if nxt is not None and SH.is_second(nxt) != SH.is_second(label) else "" if nxt is not None else (
+                own + ("Every table: " if len(leagues) > 1 else "") + rule[len(own):] + (LIMITED_NOTE if limited else "") + f" Won batting 1st, {second}: wins out of the games with a result played "
                          "that way." + ("" if bilateral else " Last 5: newest on the right." + (" RR: runs per over scored and conceded." if limited else "") +
                                         " Move: places gained (▲) or lost (▼) since the match day before the latest one."))
             groups.append(g)
         note = ""
         if not bilateral and (any(len(t) < 3 for _, t, _ in leagues) or len(leagues) > 1):
-            note = ("Groups come from the group names on the scorecards (a team's row counts all its league games, "
+            note = (("Each stage has its own table, the one being played first. " if T.current(leagues) != leagues else "") + "Groups come from the group names on the scorecards (a team's row counts all its league games, "
                     "cross-group ones too). Where the scorecards don't name them, they're worked out from who played "
                     "whom, so they only separate cleanly once each team has played a couple of games.")
         return dict(title="Every team's record" if bilateral else "League table" + ("s" if len(leagues) > 1 else ""),
@@ -362,8 +367,11 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         extra = _int(q.get("extra"), 0, 8, int(d.get("extra", 0))) if many else 0
         mine_left = AH.known_games(career, AH.schedules(career, sched), event, season)     # (the games of your schedule, against the sides it names)
         k = (event, str(season), games, places, extra, tuple(mine_left))
-        now = kept(career, ("odds",) + k, lambda: OD.odds_with_change(career, event, season, games, places, extra=extra, known=mine_left))
-        hist = kept(career, ("odds-history",) + k, lambda: OD.odds_history(career, event, season, games, places, extra=extra, known=mine_left))
+        # (only what was changed on the page is asked for: the stage before this one is played its own way)
+        ask = dict(games=games if games != d["games"] else None, places=places if places != d["places"] else None,
+                   extra=extra if many and extra != int(d.get("extra", 0)) else None, known=mine_left)
+        now = kept(career, ("odds",) + k, lambda: OD.odds_with_change(career, event, season, **ask))
+        hist = kept(career, ("odds-history",) + k, lambda: OD.odds_history(career, event, season, **ask))
         col, what = ("title", "the title") if ko else ("top", "topping the table")
         if now["state"] == "open" and len(hist):   # the latest point is the table's own (played out more times)
             latest = hist.date == hist.date.max()
@@ -379,7 +387,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                    teams=teams, pick=pick, groups=[], lines=[], shows="", note="")
         if now["state"] == "open":
             t = now["table"].sort_values(["group", col], ascending=[True, False])
-            ch = now.get("change") or {}
+            ch, onto = now.get("change") or {}, now["onto"]
             for grp, g in t.groupby("group", sort=False):
                 rows = []
                 for r in g.itertuples():
@@ -387,15 +395,17 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                     move = ("" if delta != delta else f"▲ {delta:.0f}" if delta >= 0.5 else
                             f"▼ {-delta:.0f}" if delta <= -0.5 else "–")
                     rows.append([r.team, int(r.played), f"{r.points:.0f}", int(r.left)]
-                                + ([chance(r.playoffs), chance(r.title)] if ko else [chance(r.top)]) + [move])
-                gt = table(["Team", "Played", "Pts", "Left"] + (["Through", "Title"] if ko else ["Top"]) + ["Change"],
+                                + ([chance(r.next)] if onto else []) + ([chance(r.playoffs), chance(r.title)] if ko else [chance(r.top)]) + [move])
+                gt = table(["Team", "Played", "Pts", "Left"] + ([onto, "Knockouts", "Title"] if onto else ["Through", "Title"] if ko else ["Top"]) + ["Change"],
                            rows, num={1, 2, 3}, hi=[x == pick for x in g.team])
                 gt["label"] = str(grp) if now["groups"] > 1 else ""
                 gt["badges"] = [0]
                 res["groups"].append(gt)
             since = now.get("since")
-            res["caption"] = ("Chances from playing the rest of the league season out 4,000 times. "
-                              + (f"Change: since before the games of {since:%d %b}." if since is not None else ""))
+            res["caption"] = ("Chances from playing the rest of the league season out 4,000 times."
+                              + (f" Change: since before the games of {since:%d %b}." if since is not None else "")
+                              + (f" {counted(now['unseen'], 'side')} {'has' if now['unseen'] == 1 else 'have'} still to play a first game: they take their share of the chances, "
+                                 "and stand here once they have." if now["unseen"] else ""))
         elif now["state"] == "league over":
             res["caption"] = "The league stage is over" + (" (see the knockouts below)." if ko else ".")
         if len(hist) and hist.date.nunique() > 1:
@@ -429,7 +439,8 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         res["note"] = ("How it's worked out: each game still to play is decided by the two sides' team ratings (the Elo on "
                        "the Rankings page), with this competition's share of " + ("no results" if limited else "draws")
                        + left + ". Ties on points go to wins, then net run rate."
-                       + (" The knockouts are played the way this competition plays them." if ko else "")
+                       + (f" The {now['onto']} and the knockouts are played the way this competition plays them." if ko and now["onto"] else
+                          " The knockouts are played the way this competition plays them." if ko else "")
                        + " The chart shows each side's chance after every match day; sides that never had a 5% chance "
                        "are left out. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))
         return res

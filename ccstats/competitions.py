@@ -213,6 +213,8 @@ STAGES = {
     # the points table, under the game's own name (only a single "Final" makes a champion)
     "d1 final": ("D1 Final", True), "d2 final": ("D2 Final", True),
     "qualifier 1": ("Qualifier 1", True), "qualifier 2": ("Qualifier 2", True),
+    # the Indian domestic competitions' own final of the plate group (until 25 December it counted in that group's table)
+    "plate final": ("Plate Final", True),
     "eliminator": ("Eliminator", True),
     # The Hundred's eliminator (2nd v 3rd) is titled "Preliminary-Final" by the game
     "preliminary-final": ("Eliminator", True), "preliminary final": ("Eliminator", True),

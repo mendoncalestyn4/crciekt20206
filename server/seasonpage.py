@@ -16,6 +16,7 @@ from ccstats import fixtures as FX
 from ccstats import hidden
 from ccstats import rankings as R
 from ccstats import seasonal as SN
+from ccstats import shapes as SH
 from ccstats import tables as T
 from ccstats import winprob as WP
 from ccstats.competitions import shown_name
@@ -379,7 +380,9 @@ def _progress(career, team, only=None) -> dict:
             stage = f"Knockouts ({ko.sort_values('date', kind='stable').stage.iloc[-1]})"
         else:
             stage = "League stage"
-        lt = T.league_tables(career, g.match_id)
+        lt = T.current(T.league_tables(career, g.match_id))
+        if stage == "League stage" and lt and SH.is_second(lt[0][0]):
+            stage = lt[0][0].split(" · ")[0]
         leader = ", ".join(t.team.iloc[0] for _, t, _ in lt if len(t)) if lt else "–"
         pct = min(len(g) / full * 100, 100) if full else None
         rows.append(dict(name=f"{shown_name(g.section.iloc[0], event)} {season}", event=str(event), season=str(season),

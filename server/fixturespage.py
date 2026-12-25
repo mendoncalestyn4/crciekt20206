@@ -570,8 +570,8 @@ def _scorelines(o) -> str:
 def _path_text(team, p) -> dict:
     where = f"{p['group']}" if p["group"] else "the table"
     lines = [f"{p['position']}{_th(p['position'])} of {p['of']} in {where} with {p['points']:g} point{'s' if p['points'] != 1 else ''}, "
-             f"{p['left']} league game{'s' if p['left'] != 1 else ''} left; the top {p['places']} go through."]
-    ch = f"Chance of the knockouts **{p['playoffs']:.0f}%**"
+             f"{p['left']} {p['stage'] or 'league'} game{'s' if p['left'] != 1 else ''} left; the top {p['places']} go through{' to the ' + p['onto'] if p['onto'] else ''}."]
+    ch = (f"Chance of the {p['onto']} **{p['next']:.0f}%** · of the knockouts **{p['playoffs']:.0f}%**" if p["onto"] else f"Chance of the knockouts **{p['playoffs']:.0f}%**")
     if np.isfinite(p["title"]):
         ch += f" · of winning it **{p['title']:.0f}%**"
     lines.append(ch + ".")

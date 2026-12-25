@@ -255,8 +255,10 @@ def position_race(career, ids) -> pd.DataFrame:
     """League position after each match day, for every team in each group of one
     league competition and season (`ids` should be one competition and season).
     The groups are the season's final ones; the order is the league table's:
-    points (or wins), then net run rate where there is one, then fewest defeats."""
-    from .tables import BILATERAL, LIMITED, _groups, draw_leads, points_rule, side_points
+    points (or wins), then net run rate where there is one, then fewest defeats. A second group stage (a World Cup's Super Eight) has tables of its own, first;
+    a Super Six's start from the points its sides brought along."""
+    from .shapes import split
+    from .tables import BILATERAL, LIMITED, draw_leads, points_rule, side_points
     from .analysis import nrr_innings
     cols = ["date", "round", "group", "team", "position", "points", "played"]
     m = career.matches[career.matches.match_id.isin(ids) & ~career.matches.knockout].sort_values(["date", "match_id"])
@@ -268,11 +270,13 @@ def position_race(career, ids) -> pd.DataFrame:
     leads = draw_leads(career, m.match_id)
     by_match = {k: x for k, x in nrr_innings(career, m.match_id).groupby("match_id")}  # as net run rate counts them
     rows = []
-    for label, gm, members in _groups(m):
+    for g_ in split(career, m):
+        label, gm, members = g_.label, g_.games, g_.members
         tally = {t: dict(points=0.0, won=0, lost=0, played=0, rf=0, bf=0, ra=0, ba=0) for t in members}
-        days = sorted(gm.date.unique())
+        early = gm.match_id.isin(g_.brought)
+        days = sorted(gm.date[~early].unique())
         for i, day in enumerate(days, start=1):
-            for r in gm[gm.date == day].itertuples():
+            for r in gm[(gm.date == day) & ~early | early & (i == 1)].itertuples():
                 x = by_match.get(r.match_id)
                 for team, opp in ((r.home, r.away), (r.away, r.home)):
                     if team not in tally:
@@ -285,7 +289,7 @@ def position_race(career, ids) -> pd.DataFrame:
                     t["won"] += win
                     t["lost"] += loss
                     t["points"] += side_points(r, team, pts, limited, leads)
-                    if x is not None and limited:
+                    if x is not None and limited and r.match_id not in g_.brought:
                         for inn_r in x.itertuples():
                             balls = inn_r.balls
                             if inn_r.team == team:
@@ -578,66 +582,45 @@ def score_chances(career, ids, score: int, team: str = "") -> dict:
 # --------------------------------------------------------------------------- #
 
 
-# the game's own shapes, for a first season with nothing earlier to learn from: league games each, places that go
-# through from each group, and how many of the best next-placed sides also go through (the Blast's two best thirds)
-KNOWN_SHAPES = {"Indian Premier League": (14, 4, 0), "The Hundred": (8, 3, 0), "T20 Blast": (12, 2, 2),
-                "County Championship": (14, 1, 0)}
-
-
 def has_knockouts(career, event: str) -> bool:
     """Does this competition end in knockouts (so there's something to qualify for)?
-    Yes if any season here had one, or it's a limited-overs league (they all do)."""
+    Yes if any season here had one; otherwise as the game plays it (ccstats/shapes.py), and a limited-overs league the site doesn't know has them."""
+    from .shapes import known
     from .tables import LIMITED
     m = career.matches[career.matches.event == event]
-    return bool(m.knockout.any() or (m.format.isin(list(LIMITED)).all() and m.competition.iloc[0] not in
-                                     ("Test", "ODI", "T20I")))
+    if m.empty or m.knockout.any():
+        return bool(len(m))
+    game = known(event, m.competition.iloc[0])
+    return game.knockouts if game else bool(m.format.isin(list(LIMITED)).all() and m.competition.iloc[0] not in ("Test", "ODI", "T20I"))
 
 
 def qualification_defaults(career, event: str, season: str) -> dict:
-    """Best guesses for a league's shape: league games per team, places that go through
-    from each group, and how many of the best next-placed sides also go through
-    (`extra`: the Blast's two best thirds), from an earlier season of the same
-    competition where there is one, otherwise the game's usual shape, otherwise this
-    season's groups (top 4 of one league, top 2 of each group)."""
-    from .tables import _groups
-    m = career.matches[(career.matches.event == event)]
-    now = m[m.season == season]
-    groups = _groups(now[~now.knockout]) if (~now.knockout).any() else []
-    n_groups = max(len(groups), 1)
-    sizes = [len(g[2]) for g in groups] or [len(set(now.home) | set(now.away))]
-    earlier = sorted(s for s in m.season.unique() if s < season)
-    games = places = extra = None
-    for s in reversed(earlier):
-        old = m[m.season == s]
-        lg = old[~old.knockout]
-        ko = old[old.knockout]
-        if lg.empty:
-            continue
-        per = pd.concat([lg.home, lg.away]).value_counts()
-        games = int(per.median())
-        if len(ko):
-            first_round = ko.sort_values("date", kind="stable")
-            teams_ko = set(first_round.home) | set(first_round.away)
-            places = max(1, len(teams_ko) // n_groups)
-            extra = len(teams_ko) - places * n_groups if n_groups > 1 else 0
-        break
-    known = KNOWN_SHAPES.get(event) or (KNOWN_SHAPES.get(m.competition.iloc[0]) if len(m) else None)
-    if games is None:
-        per = pd.concat([now[~now.knockout].home, now[~now.knockout].away]).value_counts()
-        rr = max(sizes) - 1
-        games = int(max(per.max() if len(per) else 0, known[0] if known else rr))
-    if places is None:
-        places = known[1] if known else 4 if n_groups == 1 else 2
-        extra = known[2] if known and n_groups > 1 else 0
-    places = min(places, max(sizes) - 1 if max(sizes) > 1 else 1)
-    return dict(games=games, places=places, extra=extra or 0, groups=n_groups)
+    """A league's shape (ccstats/shapes.py) for the stage being played: league games per team, places that go through
+    from each group, how many of the best next-placed sides also go through (`extra`: the Blast's two best thirds), the
+    number of its tables, and the names of this stage and of the group stage that follows ("" when it's the groups, and when the knockouts follow)."""
+    from .shapes import seconds, shape, split, way
+    m = career.matches[(career.matches.event == event) & (career.matches.season == season) & ~career.matches.knockout]
+    s = shape(career, event, season)
+    tables = split(career, m)
+    if len(m) and seconds(m).any():
+        now = [g for g in tables if g.stage]
+        w = way(now[0].stage) or (0, len(now), max(len(g.members) for g in now) - 1, 2 if len(now) > 1 else 4)
+        return dict(games=w[2], places=w[3], extra=0, groups=len(now), stage=now[0].stage, onto="")
+    sizes = [len(g.members) for g in tables] or [0]
+    per = pd.concat([m.home, m.away]).value_counts()
+    whole = sorted(sizes) == sorted([*s.sizes, *([s.plate] if s.plate else [])])
+    # (more sides or games than the shape says: this season is bigger than the one it comes from)
+    games = max(s.games, int(per.max()) if len(per) else 0)
+    places = s.places if whole or not s.sizes else min(s.places, max(max(sizes), max(s.sizes)) - 1)
+    return dict(games=games, places=max(places, 1), extra=s.extra if len(tables) > 1 else 0, groups=len(tables) or 1, stage="", onto=s.second)
 
 
 def qualification(career, event: str, season: str, games: int, places: int) -> pd.DataFrame:
     """Where every team stands in the race for the `places` qualifying spots of
     each group, with `games` league games each: through, out, or what they need.
     Ties on points could still go either way on net run rate, so 'through' and
-    'out' are only given when points alone settle it."""
+    'out' are only given when points alone settle it. The stage being played: a World Cup's Super Eight once it has begun."""
+    from .shapes import PLATE, is_second, split
     from .tables import BILATERAL, points_rule
     m = career.matches[(career.matches.event == event) & (career.matches.season == season)]
     race = position_race(career, m.match_id)
@@ -646,8 +629,12 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
     _, pts = points_rule(m.competition.iloc[0], m.format.iloc[0])
     win = pts.get("win", 1) if pts else 1
     last = race[race["round"] == race.groupby("group")["round"].transform("max")]
-    rows = []
+    rows, asked = [], games
+    size = {g.label: len(g.members) for g in split(career, m[~m.knockout])}
     for grp, g in last.groupby("group", sort=False):
+        if is_second(grp) != is_second(last.group.iloc[0]):
+            continue
+        games = size[grp] - 1 if grp == PLATE else asked       # (the smaller plate group plays fewer games)
         g = g.sort_values("position", kind="stable")
         cut_rate = None
         if len(g) > places:
@@ -670,7 +657,7 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
                 status = "Alive"
                 cut = cut_rate * games if cut_rate is not None else r.points
                 wins = int(np.ceil(max(cut - r.points, 0) / win))
-                need = (f"about {wins} win{'s' if wins != 1 else ''} from {left_}" if wins <= left_ else
+                need = "already on course" if left_ and not wins else (f"about {wins} win{'s' if wins != 1 else ''} from {left_}" if wins <= left_ else
                         ("a win" if left_ == 1 else f"all {left_} wins") + " and help from others") if left_ else "needs others to slip up"
             rows.append(dict(group=grp, position=int(r.position), team=r.team, played=int(r.played), points=r.points,
                              left=left_, max_points=mx, status=status, need=need))

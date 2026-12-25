@@ -254,7 +254,7 @@ def test_innings_by_number_and_follow_on(career):
 
 def test_qualification(season):
     d = TP.qualification_defaults(season, IPL, "2026")
-    assert d == dict(games=14, places=4, extra=0, groups=1)  # the IPL's own shape: no earlier season to learn it from
+    assert d == dict(games=14, places=4, extra=0, groups=1, stage="", onto="")  # the IPL's own shape: no earlier season to learn it from
     q = TP.qualification(season, IPL, "2026", 14, 4)
     assert len(q) == 10 and set(q.status) <= {"Through", "Out", "Alive"}
     for r in q.itertuples():
