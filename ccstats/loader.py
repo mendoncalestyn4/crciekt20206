@@ -366,8 +366,8 @@ class Career:
         left = find_leftovers(parsed, saved, fixes)
         tables = build_tables([m for s, m in parsed.items() if s not in left], fixes)
         named = {str(r.player): str(r.keep) for r in tables["auto_splits"].itertuples()}
-        if any(fixes.holders.get(n) != t for n, t in named.items()):
-            fixes = dataclasses.replace(fixes, holders={**fixes.holders, **named})
+        if not named.keys() <= fixes.holders.keys():           # (one that's noted stays: its side's cards may only be on their way, or left out for now)
+            fixes = dataclasses.replace(fixes, holders={**named, **fixes.holders})
         rows = []
         for s, (reason, auto) in left.items():
             m = parsed[s]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import os
@@ -201,8 +202,20 @@ def read_json(path: Path, fresh: bool = False, only: str | None = None):
             time.sleep(0.05)
 
 
+DEVICES = {"CON", "PRN", "AUX", "NUL", *(f"{x}{n}" for x in ("COM", "LPT") for n in range(1, 10))}      # (Windows keeps these for itself: no folder can be called one)
+LONG = 80               # letters a career's folder has at most: 300 of them is more than a disk takes, and Windows counts the whole path
+
+
 def _slug(name: str) -> str:
-    return re.sub(r"[^\w\- ]+", "_", name).strip() or "career"
+    """A name as a folder's: letters, figures, spaces, - and _ only."""
+    s = re.sub(r"[^\w\- ]+", "_", name).strip() or "career"
+    if len(s) > LONG:
+        s = f"{s[:LONG - 9].strip()}-{_short(name)}"
+    return f"{s}_" if s.upper() in DEVICES else s
+
+
+def _short(name: str) -> str:
+    return hashlib.sha1(name.encode("utf-8", "surrogatepass")).hexdigest()[:8]
 
 
 def _parts_read_back(data: bytes) -> bool:
@@ -221,7 +234,21 @@ class CareerStore:
         self.careers_dir = self.root / "careers"
 
     def _dir(self, name: str) -> Path:
-        return self.careers_dir / _slug(name)
+        """The career's own folder: its name's, or, where another career's name already makes that one ("My/career" and "My_career"; "ENGLAND" and "England" on
+        Windows), one with a few letters more. (25 December: the second was written over the first.)"""
+        d = self.careers_dir / _slug(name)
+        own = self.careers_dir / f"{d.name}-{_short(name)}"
+        if own.is_dir() and self._name_in(own) == name:             # (still its own when the other career is gone)
+            return own
+        return d if self._name_in(d) in (None, name) else own
+
+    @staticmethod
+    def _name_in(d: Path) -> str | None:
+        """Whose folder it is (None: nobody's yet)."""
+        try:
+            return str(read_json(d / "settings.json", only="name"))
+        except (OSError, ValueError, KeyError):
+            return None
 
     def names(self) -> list[str]:
         if not self.careers_dir.is_dir():
@@ -314,7 +341,7 @@ class CareerStore:
     BACKUPS_KEPT = 8
 
     def _backup_dir(self, name: str) -> Path:
-        return self.root / "backups" / _slug(name)
+        return self.root / "backups" / self._dir(name).name
 
     def backups(self, name: str) -> list[tuple[Path, float]]:
         """(file, time made) for every backup of a career, newest first."""
@@ -381,11 +408,11 @@ class CareerStore:
             raise ValueError("Give the career a name.")
         if new == old:
             return
-        if new in self.names() or (self._dir(new).exists() and _slug(new) != _slug(old)):
+        if new in self.names():
             raise ValueError("A career with that name already exists. Pick another name.")
         if old not in self.names():
             raise KeyError(old)
-        src, dst = self._dir(old), self._dir(new)
+        src, dst, b_old = self._dir(old), self._dir(new), self._backup_dir(old)
         _, settings = self.load_settings(old, fresh=True)
         if src != dst:
             dst.mkdir(parents=True, exist_ok=True)
@@ -395,7 +422,7 @@ class CareerStore:
             shutil.rmtree(src, ignore_errors=True)
         settings.name = new
         write_atomic(dst / "settings.json", json.dumps(asdict(settings), indent=1))
-        b_old, b_new = self._backup_dir(old), self._backup_dir(new)
+        b_new = self._backup_dir(new)
         if b_old.is_dir() and b_old != b_new:
             b_new.mkdir(parents=True, exist_ok=True)
             for f in b_old.iterdir():

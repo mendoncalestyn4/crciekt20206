@@ -26,10 +26,21 @@ const drawing = (d: number) => { window.chartsDrawing = Math.max(0, (window.char
 
 const wide = (v: unknown) => (typeof v === "string" ? v.replace(/ /g, " ") : v);   // a wider gap in a name
 
+/** What a chart says under the mouse is written as a page (bold, line breaks, a colour), with names from the scorecards in it: a name is only ever words. Every tag
+ *  but the few the charts use themselves is shown as it's written, never run (25 December: a player printed as "<img …>" would have been). */
+const OURS = /<(?!\/?(?:b|br|small|div|i|span)(?:\s+style="[^"<>]*")?\s*\/?>)/g;
+export const asWords = (html: unknown) => (typeof html === "string" ? html.replace(OURS, "&lt;") : html);
+function onlyWords(opt: Option): Option {
+  const wrap = (tt: Option | undefined) => (tt && typeof tt.formatter === "function" ? { ...tt, formatter: (...a: unknown[]) => asWords(tt.formatter(...a)) } : tt);
+  const one = (x: Option) => (x?.tooltip ? { ...x, tooltip: wrap(x.tooltip) } : x);
+  return { ...opt, ...(opt.tooltip ? { tooltip: Array.isArray(opt.tooltip) ? opt.tooltip.map(wrap) : wrap(opt.tooltip) } : {}),
+    ...(opt.series ? { series: Array.isArray(opt.series) ? opt.series.map(one) : one(opt.series) } : {}) };
+}
+
 /** The approved fit rules for one chart, `width` x `height` pixels (width 0 before it's measured). `asDrawn`: a chart
  *  that places its own words and rings to fit (kit/matchcharts.tsx): left as it is. */
 export function adapt(input: Option, width = 0, height = 0): Option {
-  const { asDrawn, ...given } = input;
+  const { asDrawn, ...drawnAs } = input, given = onlyWords(drawnAs);
   if (asDrawn) return { animationDuration: 600, ...given };
   const opt: Option = { ...given };
   const series = ([] as Option[]).concat(opt.series ?? []).filter(Boolean);

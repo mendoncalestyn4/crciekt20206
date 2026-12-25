@@ -455,7 +455,7 @@ def test_a_look_back_at_a_plan_knows_nothing_of_what_came_after():
     """25 December (deep check 13): "had to prove themselves" in a past match was judged on today's series marks and today's jobs, so it named other players than the
     plan had (in 7 of 12 matches looked back at). The plan of every past match is the same from the career as its cards up to that day make it."""
     from ccstats.loader import Career
-    from tests import largecareer as LC
+    import longcareer as LC
     c = Career.build("Whole", [(n, t.encode()) for n, t in LC.generate(seasons=1)])
     m = c.matches.sort_values(["date", "match_id"])
     m = m[(m.section == m.section.value_counts().index[0]) & (m.result_type != "no result")]
