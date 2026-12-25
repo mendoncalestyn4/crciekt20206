@@ -224,7 +224,7 @@ def _tables(sec_states: pd.DataFrame, date, whats=KINDS) -> dict[str, pd.DataFra
         else:
             # ranked on batting × bowling, as the official rankings (answer 24); shown on the same 1 to 10 scale as
             # the marks (the square root of the product: the same order, a number that reads like the others)
-            t = base.assign(rating=np.sqrt(base.bat * base.bowl), inns=np.minimum(base.bat_inns, base.bowl_inns))
+            t = base.assign(rating=np.sqrt(base.bat * base.bowl).round(9), inns=np.minimum(base.bat_inns, base.bowl_inns))
         t = t[t.rating.notna()]
         many = t.seasons >= 2 if one_a_season else t.series >= need_series
         ok = (t.inns >= need_inns) & many
@@ -351,7 +351,7 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
             elif what == "bowling":
                 rating, inns = bowl, w_inns
             else:
-                rating, inns = np.sqrt(bat * bowl), np.minimum(b_inns, w_inns)
+                rating, inns = np.round(np.sqrt(bat * bowl), 9), np.minimum(b_inns, w_inns)
             many = n_seasons >= 2 if one_a_season else n_series >= need_series
             ok = present & ~np.isnan(rating) & (inns >= need_inns) & many
             if what == "all-round":
@@ -360,8 +360,8 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
             if not len(sel):
                 continue
             order = sel[np.lexsort((sel, -inns[sel], -rating[sel]))]   # (codes are in name order: A to Z last)
-            r_ = np.round(rating[order], 9)
-            rank = np.searchsorted(-r_, -r_, side="left") + 1.0          # level ratings share the higher place
+            r_ = rating[order]                  # (rounded where it was worked out: level ratings share the higher place)
+            rank = np.searchsorted(-r_, -r_, side="left") + 1.0
             rows[what].append((np.full(len(order), d, dtype=dates.dtype), np.full(len(order), int(per_day.get(d, 0))),
                                order, last_row[order], r_, rank, inns[order]))
     out = {}

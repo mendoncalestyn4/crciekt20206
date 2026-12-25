@@ -44,7 +44,7 @@ from ccstats.competitions import ordered as in_order
 from . import matchplanpage, seriesmarkspage, analyticspage, comparepage, comppage, fixturespage, settingspage, datacheckpage, leaderteams, storiespage, insightspage, leaderspage, matchpage, myteam, plannerpage, playerpage, previewpage, reviewpage, rivalriespage, round9, seasonpage, styleguide, teampage, tvtpage, xilab
 from .cache import ASKED, Packed, _stamp as cache_stamp, aim_fits, carried as cache_carried, forget as cache_forget, kept, page_carried, page_made, pages_carried, put as cache_put, ready as cache_ready, save as save_kept, settled
 from .progress import HOLD, progressive
-from . import numbercheck, pagerests, progress, quickcheck, readyplan, warmers, whoteams
+from . import numbercheck, pagerests, progress, quickcheck, readyplan, sent, warmers, whoteams
 from .site import Site
 from .problems import REQUEST, Problems, report as problems_report
 from ccstats.bygroup import of_match
@@ -174,13 +174,15 @@ def _error(message: str, status: int) -> JSONResponse:
     return _json({"error": message}, status)
 
 
+def _unread(e: ValueError):
+    """What was sent couldn't be taken: not JSON at all, or something else where a word or a list belongs (sent.py)."""
+    return _error(str(e), 400 if isinstance(e, sent.Refused) else 415)
+
+
 async def _body(request: Request) -> dict:
     if not request.headers.get("content-type", "").startswith("application/json"):
         raise ValueError("send JSON")
-    data = await request.json()
-    if not isinstance(data, dict):
-        raise ValueError("send a JSON object")
-    return data
+    return sent.checked(await request.json())
 
 
 HOLD_MOST = 30.0        # seconds the pages being worked out wait at most for the watched folder to be read (one on a disk that has gone to sleep holds nothing up for longer)
@@ -221,7 +223,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             name = str((await _body(request)).get("name", ""))
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
         try:
             await anyio.to_thread.run_sync(site.select, name)
         except Absent:
@@ -390,7 +392,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             body = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
         mid, text = str(body.get("match", "")), str(body.get("text", ""))
         if len(text) > 5000:
             return _error("A note can be up to 5,000 characters.", 400)
@@ -425,7 +427,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             b = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
         action = str(b.get("action", ""))
 
         def go():
@@ -521,6 +523,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             out = await anyio.to_thread.run_sync(alone)
         except settingspage.Refused as e:
             return _error(str(e), 400)
+        except Absent:
+            return _error("No career is open yet.", 404)
         except OSError as e:          # a full disk or a protected folder: said plainly, with what to do
             said = settingspage.disk_words(e, str(site.store.root))
             if said is None:
@@ -534,7 +538,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             b = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
 
         def go():
             token = str(b.get("token") or "") or FX_new_token()
@@ -627,7 +631,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             b = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
         action = str(b.get("action", ""))
 
         def go():
@@ -713,7 +717,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             try:
                 body = await _body(request)
             except ValueError as e:
-                return _error(str(e), 415)
+                return _unread(e)
             action, team = str(body.get("action", "")), str(body.get("team", ""))
 
             def go():
@@ -853,7 +857,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             body = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
         kind, value = str(body.get("kind", "")), str(body.get("value", ""))
         if kind not in site.REMEMBERED or not value or len(value) > (2000 if kind == "section" else 200):
             return _error("Send the kind (section, season, team or event) and the value picked.", 400)
@@ -947,7 +951,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             try:
                 body = await _body(request)
             except ValueError as e:
-                return _error(str(e), 415)
+                return _unread(e)
             if "clear" in body:
                 ids = body["clear"]
                 if ids is not True and not (isinstance(ids, list) and all(isinstance(i, str) for i in ids)):
@@ -1017,7 +1021,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             body = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
 
         def go():
             if site.career() is None:
@@ -1247,7 +1251,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             try:
                 body = await _body(request)
             except ValueError as e:
-                return _error(str(e), 415)
+                return _unread(e)
             read, remove = body.get("read", []), body.get("remove", [])
             if not isinstance(read, list) or not isinstance(remove, list) or len(read) + len(remove) > 2000:
                 return _error("Send the message ids to mark read or remove, as lists.", 400)
@@ -1324,7 +1328,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         try:
             b = await _body(request)
         except ValueError as e:
-            return _error(str(e), 415)
+            return _unread(e)
         action = str(b.get("action", ""))
         if action == "focus":      # the program opened again while it runs: the open window comes forward
             hub.publish({"type": "focus"})

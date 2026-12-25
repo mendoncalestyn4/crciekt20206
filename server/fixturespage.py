@@ -31,6 +31,7 @@ from ccstats.competitions import ordered as in_order
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
+from .sent import Refused, whole
 from .teampage import fmt, table
 from ccstats.stats import a_an, a_day, counted, games_of, poss
 from ccstats.stats import elo_move
@@ -813,10 +814,6 @@ def _goals(career, team, tracked, goals, ctx) -> dict:
 
 
 # --------------------------------------------------------------------------- changes (the server saves them)
-class Refused(ValueError):
-    """A change that can't be made, with the reason in plain words (shown on the page)."""
-
-
 def _months(text: str) -> str:
     """'Jan 2027' or '2027-01' -> '2027-01'; '' stays ''."""
     t = str(text or "").strip()
@@ -825,14 +822,17 @@ def _months(text: str) -> str:
     mm = FX.RE_MON_YEAR.search(t.lower()) or FX.RE_YEAR_MON.search(t)
     if not mm:
         raise Refused(f"can't read the month '{t}' (write it like Jan 2027)")
-    return (f"{int(mm.group(2)):04d}-{FX._mon_num(mm.group(1)):02d}" if mm.re is FX.RE_MON_YEAR
-            else f"{int(mm.group(1)):04d}-{int(mm.group(2)):02d}")
+    year, month = (int(mm.group(2)), FX._mon_num(mm.group(1))) if mm.re is FX.RE_MON_YEAR else (int(mm.group(1)), int(mm.group(2)))
+    good = FX.a_month(year, month)
+    if good is None:
+        raise Refused(f"there's no month '{t}' (write it like Jan 2027)")
+    return good
 
 
 def _series_rows(team: str, b: dict) -> list[dict]:
     opp, fmt_ = str(b.get("opponent", "")), str(b.get("format", ""))
-    n = int(b.get("n") or 1)
-    if not opp or fmt_ not in FX.FORMATS or not 1 <= n <= 10:
+    n = whole(b.get("n"), 1, 10, "How many matches", 1)
+    if not opp or fmt_ not in FX.FORMATS:
         raise Refused("Pick the opponent, the format and how many matches (1 to 10).")
     venue = str(b.get("venue", "home")).lower()
     if venue not in ("home", "away", "neutral"):
@@ -845,7 +845,7 @@ def _series_rows(team: str, b: dict) -> list[dict]:
     wrong = FX.dates_in_order(dates)
     if wrong:
         raise Refused(wrong + " Put the dates in match order.")
-    month = str(b.get("month", ""))
+    month = _months(b.get("month"))
     first = next((d for d in dates if d), "")
     if first:
         month = first[:7]
@@ -889,10 +889,10 @@ def _tournament_rows(team: str, b: dict) -> list[dict]:
     fmt_ = str(b.get("format", ""))
     if not name or fmt_ not in FX.FORMATS:
         raise Refused("Pick the tournament and its format.")
-    month = str(b.get("month", ""))
+    month = _months(b.get("month"))
     if not month:
         raise Refused("Pick the month it starts.")
-    return FX.make_tournament(team, name, fmt_, month, int(b.get("games") or 0))
+    return FX.make_tournament(team, name, fmt_, month, whole(b.get("games"), 0, FX.MOST_GAMES, "How many games"))
 
 
 def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]:
@@ -999,6 +999,7 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
                 continue
             try:
                 month = _months(r.get("month", ""))
+                no, games = whole(r.get("no"), 0, FX.MOST_GAMES, "the match number"), whole(r.get("games"), 0, FX.MOST_GAMES, "how many games")
             except Refused as e:
                 bad.append(f"row {i + 1}: {e}")
                 continue
@@ -1015,9 +1016,9 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
             venue = str(r.get("venue") or "")
             new_rows.append(dict(id=rid, team=team, series=str(r.get("series") or "").strip() or
                                  FX.series_label(str(r.get("opponent") or ""), f_, 1, venue, month, date),
-                                 opponent=str(r.get("opponent") or ""), format=f_, no=int(r.get("no") or 0),
+                                 opponent=str(r.get("opponent") or ""), format=f_, no=no,
                                  venue=venue if venue in ("home", "away", "neutral") else "", date=date,
-                                 month=month or (date[:7] if date else ""), games=int(r.get("games") or 0)))
+                                 month=month or (date[:7] if date else ""), games=games))
         if bad:
             raise Refused("Not saved: " + "; ".join(bad))
         settings.fixtures = [r for r in sched if r["team"] != team] + new_rows
@@ -1069,57 +1070,50 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
     return {}, msg
 
 
-def _goal_from(career, team: str, g: dict) -> dict:
-    """A goal as the form sent it, checked: its kind and every field it needs, nothing else kept."""
-    k = str(g.get("kind", ""))
-    last = career.matches.date.max()
-    since = f"{last:%Y-%m-%d}" if pd.notna(last) else ""
-    out: dict = dict(id=FX.new_id(), kind=k, team=team)
+GOAL_BOXES = {       # each kind of goal and the boxes it needs
+    "series": ("series",), "wtc": (), "player": ("player", "format", "what", "target"), "wins": ("format", "target", "year"), "title": ("section", "season"), "top": ("section", "season"),
+    "home": ("format", "season"), "away": ("format", "season"), "no1": ("section",), "rival": ("opponent", "format", "season"), "streak": ("format", "season", "target"),
+    "topscorer": ("player", "section", "season", "what"), "average": ("player", "format", "season", "what", "target"), "hauls": ("player", "format", "season", "what", "target")}
+GOAL_WHAT = {"player": ("runs", "wickets"), "topscorer": ("runs", "wickets"), "average": ("batting", "bowling"), "hauls": ("hundreds", "fivefors")}
+BY_APRIL = ("home", "away", "rival", "streak", "average", "hauls")      # (their season is the year it starts, April to March)
 
-    def need(*fields):
-        for f_ in fields:
-            v = g.get(f_)
-            if v is None or str(v) == "":
-                raise Refused("Fill in every box for this goal.")
-            out[f_] = v
-    if k == "series":
-        need("series")
-    elif k == "wtc":
-        if team not in SN.WTC_TEAMS:
-            raise Refused(f"{team} aren't a World Test Championship side.")
-    elif k == "player":
-        need("player", "format", "what", "target")
-        out["target"] = int(out["target"])
-        out["year"] = str(g.get("year") or "")
-    elif k == "wins":
-        need("format", "target", "year")
-        out["target"] = int(out["target"])
-    elif k == "title":
-        need("section", "season")
-    elif k == "top":
-        need("section", "season")
-        out["n"] = int(g.get("n") or 0)
-    elif k == "home" or k == "away":
-        need("format", "season")
-    elif k == "no1":
-        need("section")
-        out["since"] = since
-    elif k == "rival":
-        need("opponent", "format", "season")
-    elif k == "streak":
-        need("format", "season", "target")
-        out["target"] = int(out["target"])
-    elif k == "topscorer":
-        need("player", "section", "season", "what")
-    elif k == "average":
-        need("player", "format", "season", "what", "target")
-        out["target"] = float(out["target"])
-    elif k == "hauls":
-        need("player", "format", "season", "what", "target")
-        out["target"] = int(out["target"])
-    else:
+
+def _goal_from(career, team: str, g: dict) -> dict:
+    """A goal as the form sent it, checked: its kind and every box it needs, each with something that can be there (what was kept unread, "runs" misspelt or a season that's no year,
+    failed on the page that counts it from then on: 25 December), nothing else kept."""
+    k = str(g.get("kind", ""))
+    if k not in GOAL_BOXES:
         raise Refused("Pick what kind of goal it is.")
-    for f_ in ("target", "n"):
-        if f_ in out and (not np.isfinite(float(out[f_])) or float(out[f_]) < 0 or float(out[f_]) > 100000):
-            raise Refused("That number is out of range.")
+    out: dict = dict(id=FX.new_id(), kind=k, team=team)
+    if k == "wtc" and team not in SN.WTC_TEAMS:
+        raise Refused(f"{team} aren't a World Test Championship side.")
+    for f_ in GOAL_BOXES[k]:
+        v = g.get(f_)
+        if v is None or str(v) == "":
+            raise Refused("Fill in every box for this goal.")
+        out[f_] = v if f_ == "target" else str(v)
+    if out.get("what", "") not in GOAL_WHAT.get(k, ("",)):
+        raise Refused("Pick what the goal counts.")
+    if "format" in out and out["format"] not in FX.FORMATS:
+        raise Refused("Pick the format.")
+    if "player" in out and out["player"] not in set(career.batting.player):
+        raise Refused("There's no player by that name in this career.")
+    if k in BY_APRIL:
+        out["season"] = str(whole(out["season"], 1900, 2200, "The season"))
+    if k in ("player", "wins"):
+        out["year"] = str(whole(g.get("year"), 1900, 2200, "The year") or "")
+    if k == "top":
+        out["n"] = whole(g.get("n"), 0, 100, "The place to finish in")
+    if k == "average":
+        try:
+            out["target"] = float(out["target"])
+        except ValueError:
+            raise Refused("The number to reach has to be a number.") from None
+        if not 0 < out["target"] <= 1000:
+            raise Refused("The average to reach has to be above 0.")
+    elif "target" in out:
+        out["target"] = whole(out["target"], 1, 100_000, "The number to reach")
+    if k == "no1":
+        last = career.matches.date.max()
+        out["since"] = f"{last:%Y-%m-%d}" if pd.notna(last) else ""
     return out

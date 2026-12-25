@@ -690,7 +690,7 @@ function GoalForm({ d, b, run, busy }: { d: Page; b: Goals; run: Run; busy: bool
   const pickFmt = () => boxes.push(<Pick key="fmt" label="Format" value={fmt} options={ch.formats.length ? ch.formats : d.formats ?? []} set={put("format")} />);
   const pickPlayer = () => boxes.push(<Pick key="pl" label="Player" value={player} options={ch.players} set={put("player")} />);
   const num = (k: string, label: string, dflt: string, step = "1") => boxes.push(<label key={k} className="drop"><span className="droplab">{label}</span>
-    <input className="typed" type="number" min={0} step={step} value={val(k, dflt)} onChange={(e) => put(k)(e.target.value)} /></label>);
+    <input className="typed" type="number" min={step} step={step} value={val(k, dflt)} onChange={(e) => put(k)(e.target.value)} /></label>);
   if (kind === "series") {
     if (b.series.length) { boxes.push(<Pick key="s" label="Series" value={val("series", b.series[0]!)} options={b.series} set={put("series")} />); goal.series = val("series", b.series[0]!); }
     else { ok = false; why = "Add a series on the Add matches tab first."; }

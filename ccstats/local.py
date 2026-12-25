@@ -299,7 +299,11 @@ class CareerStore:
         d = self._dir(name)
         raw = read_json(d / "settings.json", fresh=fresh)
         known = {f.name for f in fields(CareerSettings)}  # a newer or older file's other keys are left out
-        return d, CareerSettings(**{k: v for k, v in raw.items() if k in known})
+        settings = CareerSettings(**{k: v for k, v in raw.items() if k in known})
+        if settings.fixtures:
+            from .fixtures import sound
+            settings.fixtures = sound(settings.fixtures)
+        return d, settings
 
     def save_settings(self, settings: CareerSettings) -> None:
         """Only the settings (e.g. My team), without rewriting the career file."""

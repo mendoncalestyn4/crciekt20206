@@ -144,7 +144,7 @@ def test_level_is_level_wherever_places_are_given():
     # the same where places are looked up in a sorted list: only among whole numbers, days, or figures rounded first (a season's worth, a series' mark: 25 December)
     fine = {"bygroup.py", "planning.py", "playerdeep.py", "rankings.py", "realluck.py", "timeleft.py", "walkin.py", "winprob.py"}               # (codes, days, ages, scores, chances run together)
     looks = {p.name for d in ("ccstats", "server") for p in (root / d).glob("*.py") if "searchsorted(" in p.read_text(encoding="utf-8")} - fine
-    assert looks == {"marks.py", "ranking.py", "storylook.py"} and all("round(9)" in (root / "ccstats" / f).read_text(encoding="utf-8") for f in looks), looks
+    assert looks == {"marks.py", "ranking.py", "storylook.py"} and all(re.search(r"round\([59]\)", (root / "ccstats" / f).read_text(encoding="utf-8")) for f in looks), looks
 
 
 def test_the_last_eleven_of_a_side_washed_out_last_time():

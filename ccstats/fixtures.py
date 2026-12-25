@@ -19,7 +19,7 @@ from . import hidden
 from .bygroup import of_player
 from . import names as NM
 from .competitions import KNOWN
-from .stats import FORMAT_GAME, counted, ordinal, poss
+from .stats import FORMAT_GAME, a_day, counted, ordinal, poss
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
 INTL = {"Test", "ODI", "T20I"}
@@ -120,6 +120,30 @@ RE_YEAR_MON = re.compile(r"\b(\d{4})-(\d{1,2})\b")
 
 def _mon_num(word: str) -> int:
     return [x.lower() for x in MONTHS].index(word[:3].lower()) + 1
+
+
+MOST_GAMES = 60        # in one tournament (no side has ever played as many)
+
+
+def a_month(year: int, month: int) -> str | None:
+    """A month of the schedule, "2027-01", or None for one a career can't have: a slip in the year ("May 2999") or a 13th month was kept, and no page could count the days to it
+    (25 December)."""
+    return f"{year:04d}-{month:02d}" if 1 <= month <= 12 and 1900 <= year <= 2200 else None
+
+
+def sound(rows: list[dict]) -> list[dict]:
+    """The schedule as kept, with a month or a day no calendar has (kept by an older version, before `a_month`) left blank: every page can count on the rest."""
+    def ok(r: dict) -> bool:
+        month, date = str(r.get("month") or ""), str(r.get("date") or "")
+        m = RE_YEAR_MON.fullmatch(month)
+        return (not month or (m is not None and a_month(int(m.group(1)), int(m.group(2))) is not None)) and (not date or a_day(date) is not None)
+
+    def put_right(r: dict) -> dict:
+        day = a_day(r.get("date") or "")
+        m = RE_YEAR_MON.fullmatch(str(r.get("month") or ""))
+        date = f"{day:%Y-%m-%d}" if day is not None else ""
+        return dict(r, date=date, month=(a_month(int(m.group(1)), int(m.group(2))) if m else None) or date[:7])
+    return rows if all(map(ok, rows)) else [r if ok(r) else put_right(r) for r in rows]
 
 
 def _fmt_of(word: str) -> str:
@@ -256,15 +280,16 @@ def parse_line(line: str, team: str, known: list[str]) -> tuple[list[dict], str]
             date = pd.Timestamp(int(m.group(3)), int(mo) if mo.isdigit() else _mon_num(mo),
                                 int(m.group(1))).strftime("%Y-%m-%d")
             s = s.replace(m.group(0), " ")
+        if date and a_month(int(date[:4]), int(date[5:7])) is None:
+            raise ValueError(date)
     except (ValueError, IndexError):
         return [], f"couldn't read the date in “{raw}”"
     if date:
         month = date[:7]
-    elif (m := RE_MON_YEAR.search(s)):
-        month = f"{int(m.group(2)):04d}-{_mon_num(m.group(1)):02d}"
-        s = s.replace(m.group(0), " ")
-    elif (m := RE_YEAR_MON.search(s)) and 1 <= int(m.group(2)) <= 12:
-        month = f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
+    elif (m := RE_MON_YEAR.search(s) or RE_YEAR_MON.search(s)):
+        month = a_month(*((int(m.group(2)), _mon_num(m.group(1))) if m.re is RE_MON_YEAR else (int(m.group(1)), int(m.group(2)))))
+        if month is None:
+            return [], f"there's no month “{m.group(0).strip()}” (in “{raw}”)"
         s = s.replace(m.group(0), " ")
     venue = ""
     mv = re.search(r"\b(home|away|neutral)\b|\((h|a|n)\)|(?:^|\s)@(?=\s)", s)
@@ -283,6 +308,8 @@ def parse_line(line: str, team: str, known: list[str]) -> tuple[list[dict], str]
     if mg:
         games = int(mg.group(1))
         s = s.replace(mg.group(0), " ")
+        if games > MOST_GAMES:
+            return [], f"{games:,} games in one tournament? Check “{raw}”"
     s = re.sub(rf"(?<![a-z]){re.escape(team.lower())}(?![a-z])", " ", s)  # your own team isn't the opponent
     others = sorted(set(known) - {team}, key=lambda t: (-len(t), t))  # longest first, then A-Z: the same every run
     title, comp, named_comp, team_text = _known_competition(s)
@@ -437,7 +464,8 @@ BILATERAL = {"Test", "ODI", "T20I"}
 
 
 def _month_start(month: str):
-    return pd.Timestamp(f"{month}-01") if month else pd.NaT
+    d = a_day(f"{month}-01") if month else None       # (a month no calendar has, kept by an older version: no month)
+    return pd.NaT if d is None else d
 
 
 def _outcome(r, team: str) -> str:
@@ -610,7 +638,8 @@ def place(t: pd.DataFrame, m: pd.DataFrame, gaps: dict) -> pd.DataFrame:
                 elif pd.notna(last):
                     t.at[i, "anchor"] = last + day
                 else:
-                    t.at[i, "anchor"] = (_month_start(r["month"]) if r["month"] else far) + day * int(r["no"] or 0)
+                    starts = _month_start(r["month"])
+                    t.at[i, "anchor"] = (far if pd.isna(starts) else starts) + day * int(r["no"] or 0)
             continue
         gp = gap_of(g.format.iloc[0])
         dated = {int(r["no"]): pd.Timestamp(r["played_date"]) for _, r in played.iterrows()}

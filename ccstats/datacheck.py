@@ -199,6 +199,8 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         return f, f"Done: {r.home} v {r.away} ({r.date:%d %b %Y}) is left out of every figure."
     if action == "undo":                     # one of your changes
         kind, key = str(b.get("kind", "")), b.get("key")
+        if not any(x["kind"] == kind and _same_key(x["key"], key) for x in your_changes(career)):
+            raise Refused("That change isn't in the list any more.")
         if kind == "split":
             f.splits = [x for x in f.splits if not (x["player"] == key.get("player") and x["team"] == key.get("team"))]
             return f, f"Undone: {key.get('new_name', '')} is {key.get('player', '')} again."
@@ -224,6 +226,11 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
             return f, f"Undone: {key[0]} and {key[1]} are joined again (sure to be one player)."
         raise Refused("That change can't be undone.")
     raise Refused(f"Unknown change {action!r}.")
+
+
+def _same_key(a, b) -> bool:
+    """Two names of the same change: a pair of names is the same as a list or as a pair."""
+    return (list(a) if isinstance(a, tuple) else a) == (list(b) if isinstance(b, tuple) else b)
 
 
 def your_changes(career) -> list[dict]:

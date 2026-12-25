@@ -20,14 +20,12 @@ from ccstats import fixtures as FX
 from ccstats.loader import Career
 from ccstats.local import CareerSettings, default_scorecards_folder
 
+from .sent import Refused
+
 DEMO_NAME = "Demo IPL (made-up results)"
 TABS = ["Careers", "Your teams", "Backups", "Logos", "Colours", "Problems", "All features"]   # (All features: 12 December)
 SCORECARDS_HELP = ("In Cricket Captain 2026, turn on **Autosave scorecards** in Options. The folder is normally "
                    "AppData\\Roaming\\Childish Things\\Cricket Captain 2026\\Scorecards")
-
-
-class Refused(ValueError):
-    """A change that can't be made, with the reason in plain words."""
 
 
 def _when(t: float) -> str:
