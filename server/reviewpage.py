@@ -15,7 +15,7 @@ from ccstats import points as PT
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import wrapped as WR
-from ccstats.stats import counted, games_of, kind_of, num, ordinal, poss, signed_num
+from ccstats.stats import counted, games_of, kind_of, num, on_top, ordinal, poss, signed_num
 from ccstats.competitions import section_rank
 
 from . import matchpage
@@ -150,8 +150,8 @@ def _year(career, season) -> dict:
                 player=table(["", "Player", "Team", "Impact", "Runs", "Wkts"],
                              [[i + 1, r.player, r.team, f"{r.impact:.0f}", *WF.two(jobs_in(f).get(r.player), r.runs, r.wickets, "year")]
                               for i, r in enumerate(p0.itertuples())], num={0, 3, 4, 5}) if len(p0) else None,
-                most=" · ".join(([f"Most runs: {tb.player.iloc[0]} {int(tb.runs.iloc[0])}"] if len(tb) else [])
-                                + ([f"Most wickets: {tw.player.iloc[0]} {int(tw.wickets.iloc[0])}"] if len(tw) else [])),
+                most=" · ".join(([f"Most runs: {on_top(tb.player)} {int(tb.runs.iloc[0])}"] if len(tb) else [])
+                                + ([f"Most wickets: {on_top(tw.player)} {int(tw.wickets.iloc[0])}"] if len(tw) else [])),
                 xi=_xi(d["xi"], f"{f} Team of the Year {season}")))
         return res
     part("year", year)

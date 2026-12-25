@@ -799,10 +799,9 @@ def year_review(career, year: str) -> dict:
         per = per.sort_values(["impact", "player"], ascending=[False, True]).reset_index(drop=True)
         per[["runs", "wickets"]] = per[["runs", "wickets"]].astype(int)
         bat, bowl, _, _ = player_tables(career, Scope(sections=[sec], seasons=[year]))
+        most_b, most_w = bat[bat.runs == bat.runs.max()], bowl[(bowl.wickets > 0) & (bowl.wickets == bowl.wickets.max())]
         out["formats"][fmt] = dict(section=sec, matches=len(ids), player=per.head(3), xi=best_xi(career, ids),
-                                   top_bat=bat.sort_values("runs", ascending=False, kind="stable").head(1),
-                                   top_bowl=bowl[bowl.wickets > 0].sort_values(["wickets", "average"],
-                                                                                ascending=[False, True]).head(1))
+                                   top_bat=most_b, top_bowl=most_w[most_w.average == most_w.average.min()])       # (everybody level)
         total.append(per.assign(fmt=fmt))
     if total:
         t = pd.concat(total)

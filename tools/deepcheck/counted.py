@@ -114,8 +114,17 @@ def made(work: Path, seed: int, years: int, scale: float, few: int = 0) -> Path:
     facts = MC.make(seed, here / "cards", years=years, scale=scale)
     if few:
         only_a_few(here / "cards", seed, few)
-    career_of(here / "cards", here / "home", facts["my_teams"])
+    planned(career_of(here / "cards", here / "home", facts["my_teams"]), seed)
     return here / "home"
+
+
+def planned(store, seed: int):
+    """The made-up career with a schedule and goals for the sides you play as (madeplan.py)."""
+    from madeplan import add
+    career, s = store.load("Random")
+    print(f"seed {seed}: planned", add(career, s, seed, list(s.my_teams)), flush=True)
+    store.save_settings(s)
+    return store
 
 
 def one(seed: int, work: Path, out: Path, years: int, scale: float, what: list[str], home: str = "", few: int = 0) -> dict:
@@ -129,7 +138,7 @@ def one(seed: int, work: Path, out: Path, years: int, scale: float, what: list[s
         facts = MC.make(seed, work / "cards", years=years, scale=scale)
         if few:
             only_a_few(work / "cards", seed, few)
-        store = career_of(work / "cards", work / "home", facts["my_teams"])
+        store = planned(career_of(work / "cards", work / "home", facts["my_teams"]), seed)
     got = count(store, everything(store, what))
     out.mkdir(parents=True, exist_ok=True)
     (out / f"seed-{seed}.json").write_text(json.dumps({k: got[k] for k in ("figures", "pages", "wrong", "stumbled", "refused", "by")}, ensure_ascii=False, indent=0, default=str), encoding="utf-8")

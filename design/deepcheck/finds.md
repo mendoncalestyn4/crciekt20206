@@ -86,5 +86,13 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 80 | 35, 37 | **Planner → Knocking on the door couldn't be worked out** for a career of nothing but washouts | right: `stillplaying.seen` has its dates with nobody in it; the random clicks on that career are in the tests |
 | 81 | 63 | Rivalries: somebody who has played for both sides was in the list twice, with a part of their runs each (82 and 80 where the top had 154: 162 is the most of all) | right: one player, one row, with both sides; test |
 | 82 | 77 | Lists of changes against the usual still said "+408%", "+898% on the average of 35.5" in twelve places | right: "5.1×", "10.0 times the average of 35.5" (`stats.on_usual`, `beside_usual`) everywhere |
+| 83 | 1 | Preview → Match plan: a batter or bowler who changed sides lost what they did for the earlier one (253 runs in 5 innings, really 405 in 6), though the page says "each judged on its whole record here" | right: every side they've played for (`matchplan._theirs`); who came on when is counted in the whole innings first; test |
+| 84 | 12 | Honours board, a series' line and the year's review: of two level on most runs or wickets only the first by name was named | right: both, up to three, then "4 players" (`stats.on_top`); test |
+| 85 | 77 | "+150%" stood beside "2.5×" with the same place: the switch went by the number before rounding | right: by the number as it's read, so two that rank alike are written alike; test |
+| 86 | 1 | Compare → Plays like: "the competition they've played most in" counted games they never batted in | right: innings batted (spells bowled); test |
+| 87 | 2 | The usual for main bowlers could differ from one Python version to the next: exactly a tenth of the balls was in or out by the last digit of a sum | right: a tenth is a tenth (`byinnings`) |
+| 88 | 8 | Fixtures → Goals, an average: "on course" though the matches left were too few for it ever to count | right: it can only be on course while enough are left; test |
+| 89 | 9 | The same goal in a season that's over still said "needs 4 more matches to count", and "1 more matches" | right: "too few to count (it takes 5 matches)", "1 more match"; test |
+| 90 | 9 | Fixtures → Schedule, the toughest run: "(Sep 2039 to Sep 2039)" | right: "(Sep 2039)"; test |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

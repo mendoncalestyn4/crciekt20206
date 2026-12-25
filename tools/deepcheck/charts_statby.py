@@ -74,12 +74,20 @@ def together(outs: Counter) -> dict:
 def added(every, rows, kind: str, bat: bool) -> dict:
     """{player: the runs they added (or saved)} against the usual at their place in the order (or the usual bowler)."""
     out = defaultdict(float)
+    for x, v in added_each(every, rows, kind, bat):
+        out[x[-1]] += v
+    return out
+
+
+def added_each(every, rows, kind: str, bat: bool) -> list:
+    """[(the innings or the spell, the runs it added or saved)]."""
+    out = []
     if not bat:
         b, r, w = (sum(getattr(x[0], k) for x in every) for k in ("balls", "runs", "wkts"))
         for x in rows:
             if x[0].balls:
                 s = x[0]
-                out[x[-1]] += s.wkts * r / w - s.runs if kind == "multi" and w else (s.balls * r / b - s.runs) + (s.wkts - s.balls * w / b) * WICKET[kind] if kind != "multi" else 0.0
+                out.append((x, s.wkts * r / w - s.runs if kind == "multi" and w else (s.balls * r / b - s.runs) + (s.wkts - s.balls * w / b) * WICKET[kind] if kind != "multi" else 0.0))
         return out
     outs = Counter()
     for x in every:
@@ -93,11 +101,11 @@ def added(every, rows, kind: str, bat: bool) -> dict:
         r, b, o = tot[where[min(i.pos, 12)]]
         if kind == "multi":
             if o:
-                out[x[-1]] += i.runs - bool(i.out) * r / o
+                out.append((x, i.runs - bool(i.out) * r / o))
         elif b:
-            out[x[-1]] += i.runs - i.balls * r / b + (i.balls * o / b - bool(i.out)) * WICKET[kind]
+            out.append((x, i.runs - i.balls * r / b + (i.balls * o / b - bool(i.out)) * WICKET[kind]))
         else:                      # (nobody has faced a ball there: nothing is usual, so nobody's added anything to it)
-            out[x[-1]] = float("nan")
+            out.append((x, float("nan")))
     return out
 
 
@@ -249,7 +257,7 @@ def picked(look, got):
     for r, p in zip(rows, order):
         if r["player"] in pool:
             (look.fair if fair else lambda w, a, b: look.text(w, a, b, dec))(f"{r['player']} {stat}", r["text"], pool[r["player"]])
-    shown = [round(1 + pool[p] / 100, 1) * 1000 if fair and pool[p] >= 150 else round(pool[p] + 0.0, dec) for p in order]
+    shown = [round(1 + pool[p] / 100, 1) * 1000 if fair and round(pool[p]) >= 150 else round(pool[p] + 0.0, dec) for p in order]
     want = []
     for i, x in enumerate(shown[:len(rows)]):
         want.append(want[-1] if i and x == shown[i - 1] else i + 1)

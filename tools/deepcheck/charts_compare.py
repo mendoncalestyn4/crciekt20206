@@ -222,17 +222,17 @@ def rounds(look, got):
                     x = avg(v[a:a + n], disc, several)
                     if x is not None and (best is None or (x > best[0] + 1e-9 if up else x < best[0] - 1e-9)):
                         best = (x, a)
-                val, part = best[0], v[best[1]:best[1] + n]
+                val, part = (best[0], v[best[1]:best[1] + n]) if best else (None, [])
             else:
                 part = v[:n] if name == "start" else v[-n:]
                 val = avg(part, disc, several)
             look.eq(f"{name} {p}", r["values"][k], val, by=0.0051)
             look.text(f"{name} {p} shown", r["shown"][k], val, 0 if several else 1, "%" if several else "")
-            y0, y1 = part[0][3].date.year, part[-1][3].date.year
-            look.eq(f"{name} {p} when", r["when"][k], f"since {y0}" if name == "now" else str(y0) if y0 == y1 else f"{y0} to {y1}")
+            y0, y1 = (part[0][3].date.year, part[-1][3].date.year) if part else (0, 0)
+            look.eq(f"{name} {p} when", r["when"][k], "") if val is None else look.eq(f"{name} {p} when", r["when"][k], f"since {y0}" if name == "now" else str(y0) if y0 == y1 else f"{y0} to {y1}")
             shown.append(number(r["shown"][k]))
-        best = (max if up else min)(shown)
-        w = [v == best for v in shown]
+        best = (max if up else min)([v for v in shown if v is not None], default=None)
+        w = [None not in shown and v == best for v in shown]              # (nobody has the best of it while one of them has nothing to compare)
         w = [False] * len(w) if all(w) else w
         look.eq(f"{name} won", r["won"], w)
         if sum(w) == 1:

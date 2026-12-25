@@ -264,3 +264,100 @@ def test_a_haul_in_a_draw_did_not_win_it():
             b.bowl(f"m{k:02d}", no, o, t, [(f"{o}9", 90, 100, 6 if o == "A" else 2), (f"{o}10", 90, 100, 2)])
     r = {x["key"]: x for x in HB.rules(b.career(), "Tests")["rules"]}
     assert (r["haul"]["n"], r["big"]["n"]) == (40, 40) and "wins 50% of the time" in r["haul"]["say"] and "wins 50% of the time" in r["big"]["say"]
+
+
+# --------------------------------------------------------------------------- 83 · a player's record in a competition is every side's they've been in
+def test_the_match_plan_counts_what_a_player_did_for_the_side_before():
+    """Star made 60 and took 3 for C, then 30 and 1 for A: the plan's record of them here is both; and who came on when goes by the whole innings."""
+    from ccstats import matchplan as MP
+    b = Book()
+    for k, (star, runs, wk) in enumerate((("C", 60, 3), ("A", 30, 1)), start=1):
+        b.match(f"m{k}", f"202{k}-01-01", star, "B", section="Some League", fmt="T20", level="Franchise", winner=star)
+        for no, (t, o) in enumerate(((star, "B"), ("B", star)), start=1):
+            b.inns(f"m{k}", no, t, o, [("Star" if t == star else f"{t}1", runs if t == star else 40, 30, True)] + [(f"{t}{q}", 5, 5, True) for q in range(2, 12)])
+            b.bowl(f"m{k}", no, o, t, [(f"{o}10", 24, 20, 0), (f"{o}11", 24, 20, 0), ("Star" if o == star else f"{o}9", 24, 20, wk)])
+    c = b.career()
+    bat, bowl = MP.batters(c, ("m1", "m2"), "A", ["Star"]).iloc[0], MP.bowlers(c, ("m1", "m2"), "A", ["Star"]).iloc[0]
+    assert (bat.innings, bat.runs, bat["last"]) == (2, 90, "60 30")
+    assert (bowl.spells, bowl.wickets, bowl.new_ball) == (2, 4, 0)                       # (third on both times)
+    assert MP.batters(c, ("m1", "m2"), "A").set_index("player").runs["Star"] == 30        # (a side's own list is still that side's)
+
+
+# --------------------------------------------------------------------------- 84 · everybody level at the top is named
+def test_everybody_level_at_the_top_is_named():
+    from ccstats import extras as E
+    from ccstats.stats import on_top
+    assert [on_top(x) for x in (["B"], ["C", "B"], ["C", "A", "B"], list("ABCD"))] == ["B", "B and C", "A, B and C", "4 players"]
+    b = Book()
+    b.match("m1", "2024-01-01", "A", "B", section="Some League", fmt="T20", level="Franchise", winner="A", series="s1", length=1)
+    for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+        b.inns("m1", no, t, o, [(f"{t}1", 56, 30, True)] + [(f"{t}{q}", 5, 5, True) for q in range(2, 12)])
+        b.bowl("m1", no, o, t, [(f"{o}9", 24, 20, 2), (f"{o}10", 24, 20 if o == "A" else 25, 2)])
+    c = b.career()
+    m = c.matches.iloc[0]
+    assert E._event_tops(c)[m.section, m.competition, m.season] == ("A1 and B1 (56)", "A10, A9 and B9 (2)")          # (level on wickets and on average; B10's cost more)
+    s = TB.series_table(c, ["m1"]).iloc[0]
+    assert (s.top_runs, s.top_wickets) == ("A1 and B1 (56)", "4 players (2)")
+
+
+# --------------------------------------------------------------------------- 85 · two said alike are written alike
+def test_a_change_is_written_the_way_it_is_ranked():
+    from ccstats.stats import as_read, on_usual
+    for x in np.arange(140, 160, 0.01):
+        assert ("×" in on_usual(x)) == (as_read(x) % 10 == 0 and round(x) >= 150), x
+    said = {}
+    for x in np.arange(-80, 400, 0.05):                                        # (as_read says level exactly when the page's words are the same)
+        assert said.setdefault(on_usual(x), as_read(x)) == as_read(x), x
+
+
+# --------------------------------------------------------------------------- 86 · who bats like them goes by where they've batted
+def test_plays_like_is_looked_for_where_they_batted_most():
+    from server import comparepage as CP
+    b, eleven = Book(), lambda t: [(f"{t}{q}", 20 + q, 20, True) for q in range(1, 12)]
+    n = 0
+    for sec, fmt, games, batted in (("Some League", "T20", 7, 3), ("Some Cup", "List A", 5, 5)):
+        for g in range(games):
+            n += 1
+            b.match(f"m{n}", f"2024-0{1 + n // 28}-{1 + n % 28:02d}", "A", "B", section=sec, fmt=fmt, level="Franchise" if fmt == "T20" else "Domestic", winner="A")
+            for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+                x = eleven(t)
+                b.inns(f"m{n}", no, t, o, x if g < batted or t == "B" else x[:6])
+                b.bowl(f"m{n}", no, o, t, [(f"{o}{q}", 24, 20, 1) for q in range(7, 12)])
+                if g >= batted and t == "A":                                    # (on the card, not needed to bat)
+                    b.b += [dict(b.b[-1], player=f"A{q}", position=q, did_bat=False, runs=0, balls=0, fours=0, sixes=0, out=False) for q in range(7, 12)]
+    got = CP.compare_page(b.career(), {"players": "A7|A1", "section": "Some League|Some Cup", "disc": "Batting"}, ["A"])
+    assert got["like"]["player"] == "A7" and got["like"]["section"] == "Some Cup"
+
+
+# --------------------------------------------------------------------------- 88, 89 · an average that has too few matches to count
+def test_an_average_goal_that_cant_count_any_more_isnt_on_course():
+    from ccstats import fixtures as FX
+    from ccstats import goals as GL
+    b = Book()
+    for k in range(3):
+        b.match(f"m{k}", f"2024-05-{10 + k}", "England", "India", section="T20Is", fmt="T20I", winner="England")
+        for no, (t, o) in enumerate((("England", "India"), ("India", "England")), start=1):
+            b.inns(f"m{k}", no, t, o, [(f"{t}{q}", 20, 15, True) for q in range(1, 12)])
+            b.bowl(f"m{k}", no, o, t, [(f"{o}{q}", 24, 20, 2) for q in range(7, 12)])
+    c = b.career()
+    aim = lambda season=2024: dict(kind="average", team="England", player="England9", format="T20I", season=season, what="bowling", target=30)      # noqa: E731
+    for n, status in ((1, "at risk"), (2, "on course")):                            # (three played: two more make it count, one doesn't)
+        sched = FX.make_series("England", "India", "T20I", n, "home", "2024-07")
+        got = GL.progress(c, aim(), FX.tracked(c, sched, ("England",)))
+        assert got["status"] == status and "; needs 2 more matches to count" in got["text"], got
+    b.match("m9", "2025-06-01", "England", "India", section="T20Is", fmt="T20I", winner="England")
+    b.bowl("m9", 1, "England", "India", [("England9", 24, 20, 2)])
+    b.bowl("m9", 2, "England", "India", [("England9", 24, 20, 2)])
+    got = GL.progress(b.career(), aim())
+    assert got["status"] == "missed" and got["text"].endswith("; too few to count (it takes 5 matches).")
+    got = GL.progress(b.career(), aim(2025))
+    assert "; needs 4 more matches to count" in got["text"]
+
+
+# --------------------------------------------------------------------------- 90 · a stretch within one month
+def test_the_toughest_run_says_its_month_once():
+    import inspect
+
+    from server import fixturespage as FP
+    src = inspect.getsource(FP)
+    assert "{rr.when.iloc[0]} to {rr.when.iloc[-1]}" not in src

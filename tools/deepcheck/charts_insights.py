@@ -60,11 +60,15 @@ def enough(look, got):
     # the three totals: a curve of my own through the same games (halving, not Newton's method)
     g = got.get("goals")
     if g and g.get("boards"):
-        kind, own = f[0][2].kind, by_level(f)
+        all_ = [x for x in first(look.t.of or look.t, secs) if BEFORE or x[1] != "tied"]          # (seasons picked: the competition's own curve, with their level)
+        kind, own = f[0][2].kind, by_level(all_)
         if BEFORE:
             k, c = fitted([own], 0.0, 1e-6)
         else:           # (its steepness pulled to its kind's over the whole career, since 25 December)
-            k, c = fitted([own], usual_steep(look.t, kind), 25)
+            k, c = fitted([own], usual_steep(look.t.of or look.t, kind), 25)
+            if len(f) < len(all_):           # (twenty games at the usual level mixed in)
+                z = [(x[0] - own[2]) / own[3] for x in f]
+                c = [halved(lambda v: sum((x[1] == "won") - chance(k * q + v) for q, x in zip(z, f)) - 5 * (v - c[0]), -25, 25)]      # noqa: B023
         mu, sd, top = own[2], own[3], max(x[0] for x in f)
         for x, p in zip(g["boards"], (0.5, 0.75, 0.9)):
             want = mu + (math.log(p / (1 - p)) - c[0]) / k * sd

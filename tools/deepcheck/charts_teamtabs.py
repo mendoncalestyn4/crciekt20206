@@ -315,6 +315,8 @@ def seasons(look, got):
                 if len({x for m in g for x in m.teams}) != 2:
                     continue
                 for t in g[0].teams if t_ is None else [t_]:
+                    if t_ is not None and not look.t.counts(g[0], t):          # (home or away picked: the series begun there)
+                        continue
                     if t in g[0].teams and size(g) > 1 and len(g) >= size(g) and got_(g[0], t) == k:
                         w, lo = score(g, t)
                         n["won" if w > lo else "lost" if w < lo else "drawn"] += 1

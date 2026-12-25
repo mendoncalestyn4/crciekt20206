@@ -55,7 +55,7 @@ Read these at the start of every session. They come from the owner and hold unti
 - **Overlap, never wait for checks** (18 December, the owner: "over lap never wait for tests move on to the next and fix
   them later"): run tests, stress runs and Windows checks in the background while building the next piece; fix what
   they find as soon as they report, before the round is called finished.
-- **Look at every background run every 5 minutes** (23 December, the owner: "Any bg checks needs a check every 5 mins"):
+- (Replaced on 25 December: see "Spare the owner's limit".) **Look at every background run every 5 minutes** (23 December, the owner: "Any bg checks needs a check every 5 mins"):
   while tests, stress runs, Windows checks, builds or anything else run in the background, check on each of them at least
   every 5 minutes: is it still moving, has anything failed, is it stuck. A failure is looked into and fixed straight away,
   not when the run ends; a stuck run is stopped and started again.
@@ -123,6 +123,11 @@ Read these at the start of every session. They come from the owner and hold unti
   (free, six or more at once; never the owner's save), one visit of every page for all the checks that look at pages, bugs fixed in groups with every test run once for the group.
 - **About 23:42 IST the same evening: no rushing** (the owner: "Any bg works check it every 5 mins", "If u finish before 30th it's nice , don't push fix evrything don't rush it"): being done before the
   30th is nice to have, never a target; everything found is fixed properly, and the update goes out only once it all is.
+- **Spare the owner's limit** (25 December, about 08:45 IST, the owner: "Your consuming limits a bit too fast slow down on those limit consumption but I need the bugs fixed and found";
+  "But make sure bugs are found and fixed the same level"; "Don't do smaller models"): work in big rounds. Several long checks go on the machines together, then wait without a step till they
+  have finished. **This replaces "every 5 minutes"** (the owner, about 09:30 IST: "Don't watch the bf checks every 5 mins check it after it's done to see the errors and fix"): a background run
+  is looked at once, when it's over; its errors come as a short list (each kind once, with one example), are fixed together, and the tests run once for the group. Never a check
+  skipped or shortened for it, never a smaller model, and every bug still at its root with its own test.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short

@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import analysis as A
 from . import competitions as C
-from .stats import rest_said, series_winners
+from .stats import on_top, rest_said, series_winners
 
 LIMITED = {"T20", "T20I", "ODI", "List A", "The Hundred"}
 KNOCKOUT_ORDER = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
@@ -283,8 +283,8 @@ def series_table(career, ids) -> pd.DataFrame:
                          super_over=bool(((g.result_type == "tie") & (g.tiebreak_winner != "")).any()),
                          result=("Series drawn" if wa == wb else f"{a if wa > wb else b} won the series") if done else
                          ("Level" if wa == wb else f"{a if wa > wb else b} lead") + f" · {len(g)} of {length} played",
-                         top_runs=f"{bat.idxmax()} ({int(bat.max()):,})" if len(bat) else "–",
-                         top_wickets=f"{bowl.idxmax()} ({int(bowl.max())})" if len(bowl) and bowl.max() > 0 else "–",
+                         top_runs=f"{on_top(bat.index[bat == bat.max()])} ({int(bat.max()):,})" if len(bat) else "–",
+                         top_wickets=f"{on_top(bowl.index[bowl == bowl.max()])} ({int(bowl.max())})" if len(bowl) and bowl.max() > 0 else "–",
                          match_ids=list(g.match_id)))
     return pd.DataFrame(rows, columns=["series_id", "start", "teams", "score", "played", "length", "drawn", "rest", "super_over", "result",
                                        "top_runs", "top_wickets", "match_ids"]).sort_values("start", ascending=False, kind="stable")

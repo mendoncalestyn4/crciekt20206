@@ -149,7 +149,11 @@ def load(home, name: str = ""):
 def read(home, name: str = "", career=None) -> Truth:
     from ccstats import secondcount as SC
     from ccstats.stats import KIND
-    c = career if career is not None else load(home, name)[0]
+    if career is None:
+        c, kept = load(home, name)
+        c._schedule = getattr(kept, "fixtures", None)          # (what's to come, for charts_fixtures.py)
+    else:
+        c = career
     rename, right = SC.renamer(c), SC.put_right(c)
     out = []
     inn = c.innings[c.innings.innings_no == 3]

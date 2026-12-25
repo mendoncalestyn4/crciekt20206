@@ -176,8 +176,9 @@ def spells(career, ids, sl: pd.DataFrame) -> pd.DataFrame:
     w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
     w = w[w.balls > 0].merge(sl[["match_id", "innings_no", "slot"]], on=["match_id", "innings_no"])
     balls = career.innings.set_index(["match_id", "innings_no"]).balls.replace(0, np.nan)
+    # (exactly a tenth on average is a tenth, however the last digit of the sum falls: it falls differently from one Python to the next, 25 December)
     w["share"] = w.balls.values / balls.reindex(pd.MultiIndex.from_frame(w[["match_id", "innings_no"]])).values
-    w["main"] = w.player.map(w.groupby("player").share.mean() >= MAIN_SHARE).fillna(False).astype(bool)
+    w["main"] = w.player.map(w.groupby("player").share.mean() >= MAIN_SHARE - 1e-9).fillna(False).astype(bool)
     return w
 
 

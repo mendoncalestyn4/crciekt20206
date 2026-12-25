@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
-from charts import check, mean_of, per, stands_of
+from charts import check, mean_of, on_top, per, stands_of
 from truth import BEFORE, played_by, together, worth
 
 QUOTA = {"T20": 120, "T20I": 120, "The Hundred": 100, "ODI": 300, "List A": 300}
@@ -298,7 +298,7 @@ def series(look, got):
             top = max(n.values(), default=0)
             f = re.fullmatch(r"(.+) \(([\d,]+)\)", q[col])
             if f:
-                look.eq(f"{a} v {b} {col}", (int(f[2].replace(",", "")), n[f[1]]), (top, top))
+                look.eq(f"{a} v {b} {col}", (int(f[2].replace(",", "")), f[1]), (top, on_top(p for p, v in n.items() if v == top)))
             else:
                 look.eq(f"{a} v {b} {col}", q[col], "–" if not top else f"somebody with {top}")
         pts = Counter()

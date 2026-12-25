@@ -212,12 +212,18 @@ def on_usual(pct: float) -> str:
     """A figure against the usual, short: "+14%", "−3%", "0%", and from two and a half times the usual on, "6.4×" (so many times it); "–" for none."""
     if not np.isfinite(pct):
         return "–"
-    return f"{1 + pct / 100:,.1f}×" if pct >= 100 * (MANY_TIMES - 1) else signed_pct(pct)
+    return f"{1 + pct / 100:,.1f}×" if round(pct) >= 100 * (MANY_TIMES - 1) else signed_pct(pct)        # (as it's read: never "+150%" beside a "2.5×")
 
 
 def as_read(pct: float) -> float:
     """The same as a number, as somebody reads it: two that are said alike are level."""
-    return round(round(1 + pct / 100, 1) * 100 - 100, 1) if pct >= 100 * (MANY_TIMES - 1) else float(round(pct))
+    return round(round(1 + pct / 100, 1) * 100 - 100, 1) if round(pct) >= 100 * (MANY_TIMES - 1) else float(round(pct))
+
+
+def on_top(names) -> str:
+    """Everybody level at the top of a list, by name: "B Ahmed", "B Ahmed and F Hossain", "4 players" past three (never one of them alone, as if the others hadn't)."""
+    top = sorted(dict.fromkeys(names))
+    return (f"{len(top)} players" if len(top) > 3 else " and ".join([", ".join(top[:-1]), top[-1]]) if len(top) > 1 else "".join(top))
 
 
 def _safe(a, b):

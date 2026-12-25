@@ -2,6 +2,8 @@
 
     python tools/deepcheck/mutate.py run MAP.json.gz OUT K/N [--each 3] [--seed 1] [--files a.py,b.py] [--procs 4] [--most 400]
     python tools/deepcheck/mutate.py show OUT ...        what slipped through, function by function
+    python tools/deepcheck/mutate.py slipped OLD FILE OUT ...      those that slipped through (tried on the commit OLD), written down so they can be tried again on the code as it is now
+    python tools/deepcheck/mutate.py again FILE OUT K/N [--procs 4] [--tests a,b]      each of them once more, on the tests written since
 
 A mistake is one of the kinds people really make: < for <=, + for -, a number one too high, "and" for "or", the wrong end of a list, the biggest for the smallest, two branches the wrong
 way round, a step left out. For each function up to --each a dozen lines are picked (the same picks on every machine), K/N is this machine's share. Each mistake is put into a copy of the
@@ -261,17 +263,20 @@ def run(argv: list[str]) -> None:
     mine = every[k - 1:: n]
     mine = mine[: a.first] if a.first else mine
     print(len(every), "mistakes in all,", len(mine), "here", flush=True)
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
+    go(mine, cover, a.procs, a.most, Path(a.out) / f"mistakes-{k}.jsonl")
+
+
+def go(mine: list[dict], cover: dict, procs: int, most: float, into: Path) -> None:
+    into.parent.mkdir(parents=True, exist_ok=True)
     todo, done = mp.Queue(), mp.Queue()
     for m in mine:
         todo.put(m)
-    for _ in range(a.procs):
+    for _ in range(procs):
         todo.put(None)
-    ps = [mp.Process(target=worker, args=(i, todo, done, cover, a.most)) for i in range(a.procs)]
+    ps = [mp.Process(target=worker, args=(i, todo, done, cover, most)) for i in range(procs)]
     [p.start() for p in ps]
-    left, count = a.procs, defaultdict(int)
-    with open(out / f"mistakes-{k}.jsonl", "w", encoding="utf-8") as fh:
+    left, count = procs, defaultdict(int)
+    with open(into, "w", encoding="utf-8") as fh:
         while left:
             r = done.get()
             if r is None:
@@ -283,6 +288,71 @@ def run(argv: list[str]) -> None:
             if sum(count.values()) % 25 == 0 or r["result"] != "found":
                 print(dict(count), r["result"], r["file"], r["line"], r["func"], r["kind"], repr(r["was"][:80]), "->", repr(r["now"][:80]), r["by"], r["secs"], flush=True)
     print("in all", dict(count))
+
+
+def numbered(src: str) -> list[dict]:
+    """`mistakes` with, on each, which one of its kind in its function it is (`k`: so it's found again when the lines have moved)."""
+    n: dict = defaultdict(int)
+    out = []
+    for m in mistakes(src):
+        key = (m["func"], m["kind"], m["was"], m["now"])
+        out.append(dict(m, k=n[key]))
+        n[key] += 1
+    return out
+
+
+def slipped(old: str, into: str, files: list[str]) -> None:
+    import subprocess
+    rows = [r for f in files for r in map(json.loads, open(f, encoding="utf-8")) if r["result"] in ("not found", "no test runs it", "nothing ran")]
+    was: dict = {}
+    out, gone = [], 0
+    for r in rows:
+        f = r["file"]
+        if f not in was:
+            src = subprocess.run(["git", "show", f"{old}:{f}"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT).stdout
+            was[f] = {(m["a"], m["b"], m["now"]): m["k"] for m in numbered(src)}, {(m["func"], m["kind"], m["was"], m["now"], m["k"]) for m in numbered((ROOT / f).read_text(encoding="utf-8"))} if (ROOT / f).exists() else set()
+        k = was[f][0].get((r["a"], r["b"], r["now"]))
+        key = (r["func"], r["kind"], r["was"], r["now"], k)
+        if k is None or key not in was[f][1]:
+            gone += 1               # (that piece of code has been changed since: it's tried again with the next picks)
+            continue
+        out.append(dict(file=f, func=r["func"], kind=r["kind"], was=r["was"], now=r["now"], k=k))
+    with gzip.open(into, "wt", encoding="utf-8") as g:
+        json.dump(out, g)
+    print(len(rows), "slipped through;", len(out), "are in the code as it is now,", gone, "in code changed since")
+
+
+BATTERY = ("tests/test_clicks.py", "tests/test_deep_finds_2.py", "tests/test_frozen.py", "tests/test_deep_finds.py", "tests/test_stat_by_stat_picks.py", "tests/test_worth_in_runs.py", "tests/test_everybody_twice.py")
+
+
+def again(argv: list[str]) -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("file")
+    ap.add_argument("out")
+    ap.add_argument("share")
+    ap.add_argument("--procs", type=int, default=os.cpu_count() or 4)
+    ap.add_argument("--tests", default=",".join(BATTERY))
+    ap.add_argument("--first", type=int, default=0)
+    a = ap.parse_args(argv)
+    with gzip.open(a.file, "rt", encoding="utf-8") as g:
+        want = json.load(g)
+    here: dict = {}
+    every = []
+    tests = [x for x in a.tests.split(",") if x]
+    for w in want:
+        f = w["file"]
+        if f not in here:
+            here[f] = {(m["func"], m["kind"], m["was"], m["now"], m["k"]): m for m in numbered((ROOT / f).read_text(encoding="utf-8"))}
+        m = here[f].get((w["func"], w["kind"], w["was"], w["now"], w["k"]))
+        if m:
+            every.append(dict(file=f, tests=list(range(len(tests))), **m))
+    k, n = map(int, a.share.split("/"))
+    random.Random(1).shuffle(every)
+    mine = every[k - 1:: n]
+    mine = mine[: a.first] if a.first else mine
+    print(len(every), "to try again,", len(mine), "here", flush=True)
+    go(mine, dict(tests=tests, took=[60 + i for i in range(len(tests))]), a.procs, 3000, Path(a.out) / f"mistakes-{k}.jsonl")
 
 
 def show(files: list[str]) -> None:
@@ -302,4 +372,7 @@ def show(files: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    (run if sys.argv[1] == "run" else show)(sys.argv[2:])
+    if sys.argv[1] == "slipped":
+        slipped(sys.argv[2], sys.argv[3], sys.argv[4:])
+    else:
+        dict(run=run, again=again).get(sys.argv[1], show)(sys.argv[2:])

@@ -335,6 +335,7 @@ def run(home, n: int, seed: int, only, check: bool, log=print) -> tuple[Counter,
     app, live = site_of(home)
     try:
         career = app.state.site.career()
+        career._schedule = app.state.site.settings().fixtures            # (what's to come, for charts_fixtures.py)
         K, tally = Known(career, seed), Counter()
         ask = lambda u: walk.ask(live.port, u)[:2]      # noqa: E731
         if n == 0:                    # (--n=0: only whether every pick is one the page takes)

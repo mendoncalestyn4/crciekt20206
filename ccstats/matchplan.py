@@ -252,6 +252,19 @@ def _usual_bowl_in(career, ids) -> tuple[float, float, float]:
     return R / W, R / B * 6, B / W
 
 
+@_remembered
+def _came_on(career, ids) -> pd.DataFrame:
+    """Every spell in these matches, with the `order` its bowler came on in (counted among that innings' own bowlers)."""
+    w = career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.balls > 0)]
+    return w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
+
+
+def _theirs(career, t: pd.DataFrame, team: str, players: list[str] | None) -> pd.DataFrame:
+    """The rows of these players, whoever they played for in these matches (a player's record here is every side's they've been in: 25 December); without
+    names, those of the team."""
+    return t[t.team == team] if players is None else t[t.player.isin(players)]
+
+
 def _usual_bat(b: pd.DataFrame) -> pd.DataFrame:
     """Everyone's average and strike rate at each position in these innings."""
     pool = b.groupby("position").agg(runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"))
@@ -264,12 +277,11 @@ def _usual_bat(b: pd.DataFrame) -> pd.DataFrame:
 def batters(career, ids, team: str, players: list[str] | None = None) -> pd.DataFrame:
     """Each batter's figures here against the usual at the positions they batted at, settled (a few innings at the
     usual added): `rating` 1.0 is the usual; in multi-day cricket it's on average alone, otherwise average × strike
-    rate (as the site's best XI). With their last 5 scores, how they usually get out, and their usual position."""
+    rate (as the site's best XI). With their last 5 scores, how they usually get out, and their usual position. `players`: these, whoever they played for
+    here; without them, everyone who has batted for the team."""
     kind = kind_of(career, ids)
     pool = _usual_bat_in(career, ids)
-    me = rows_of(career, career.batting, "team", team, tuple(ids), "did_bat")
-    if players is not None:
-        me = me[me.player.isin(players)]
+    me = _theirs(career, career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat], team, players)
     me = me.assign(d=me.match_id.map(of_matches(career, "date"))).sort_values(["d", "innings_no"])        # (once for all of them, not one after the other)
     rows = []
     for p, g in me.groupby("player"):
@@ -305,10 +317,7 @@ def bowlers(career, ids, team: str, players: list[str] | None = None) -> pd.Data
     their last 5 spells."""
     kind = kind_of(career, ids)
     u_avg, u_econ, u_sr = _usual_bowl_in(career, ids)
-    me = rows_of(career, career.bowling, "team", team, tuple(ids), "balls")
-    me = me.assign(order=me.groupby(["match_id", "innings_no"]).cumcount() + 1)            # (one side bowls an innings: who came on when is told from its own rows)
-    if players is not None:
-        me = me[me.player.isin(players)]
+    me = _theirs(career, _came_on(career, ids), team, players)
     me = me.assign(d=me.match_id.map(of_matches(career, "date"))).sort_values(["d", "innings_no"])
     rows = []
     k = SETTLE_INNS * 30    # balls of the usual added

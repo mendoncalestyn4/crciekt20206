@@ -12,7 +12,7 @@ import pandas as pd
 
 from .bygroup import at_matches, of_match, of_matches, of_player, rows_of
 from . import analysis as A
-from .stats import Scope, as_word, kind_of, player_tables
+from .stats import Scope, as_word, kind_of, on_top, player_tables
 
 
 
@@ -461,7 +461,7 @@ def honours(career) -> pd.DataFrame:
 def _event_tops(career, ids=None) -> dict:
     """{(section, competition, season): ("top scorer (runs)", "top wicket-taker (wickets)")} for every competition
     season, in one pass: the batting and bowling tables' leaders (player_tables), most runs, then most wickets and the
-    best average, a tie going to the name first in order; the wicket-taker only when someone took a wicket."""
+    best average; everybody level is named (stats.on_top); the wicket-taker only when someone took a wicket."""
     m = career.matches[["match_id", "section", "competition", "season"]]
     if ids is not None:      # (only these matches: one competition season's)
         m = m[m.match_id.isin(set(ids))]
@@ -473,7 +473,9 @@ def _event_tops(career, ids=None) -> dict:
         r = int(runs.get(k, 0))
         g = k[:3]
         if g not in best or r > best[g][1]:
-            best[g] = (k[3], r)
+            best[g] = ([k[3]], r)
+        elif r == best[g][1]:
+            best[g][0].append(k[3])
     bowl = career.bowling.loc[career.bowling.balls > 0, ["match_id", "player", "wickets", "runs"]].merge(m, on="match_id")
     w = bowl.groupby(key + ["player"])[["wickets", "runs"]].sum()
     top_w: dict = {}
@@ -482,15 +484,17 @@ def _event_tops(career, ids=None) -> dict:
         avg = rn / wk if wk > 0 else float("nan")
         g = k[:3]
         if g not in top_w:
-            top_w[g] = (k[3], wk, avg)
+            top_w[g] = ([k[3]], wk, avg)
             continue
         _, bw, ba = top_w[g]
         if wk > bw or (wk == bw and not np.isnan(avg) and (np.isnan(ba) or avg < ba)):
-            top_w[g] = (k[3], wk, avg)
+            top_w[g] = ([k[3]], wk, avg)
+        elif wk == bw and wk and avg == ba:
+            top_w[g][0].append(k[3])
     out = {}
     for g in set(best) | set(top_w):
         tb, tw = best.get(g), top_w.get(g)
-        out[g] = (f"{tb[0]} ({tb[1]})" if tb else "", f"{tw[0]} ({tw[1]})" if tw and tw[1] > 0 else "")
+        out[g] = (f"{on_top(tb[0])} ({tb[1]})" if tb else "", f"{on_top(tw[0])} ({tw[1]})" if tw and tw[1] > 0 else "")
     return out
 
 

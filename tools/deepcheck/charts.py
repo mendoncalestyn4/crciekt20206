@@ -61,7 +61,7 @@ class Look:
         """A figure against the usual as the page prints it: "+14%", and from two and a half times the usual on "6.4×" (a half may be rounded either way)."""
         if mine is None or not math.isfinite(mine) or abs(mine) < 149 or not str(page).endswith("×"):
             return self.text(what, str(page).rstrip("%"), mine, 0)
-        return self.text(what, str(page)[:-1], 1 + mine / 100, 1) if mine >= 149.99 else self.eq(what, page, f"{mine:.0f}%")
+        return self.text(what, str(page)[:-1], 1 + mine / 100, 1) if mine >= 149.49 else self.eq(what, page, f"{mine:.0f}%")
 
     def text(self, what: str, page: str, mine: float | None, dec: int, unit: str = "") -> bool:
         """A figure as the page prints it ("24.0", "52%", "–"): mine to the same decimals (a half may be rounded either way)."""
@@ -117,6 +117,12 @@ def per(a, b, of=1.0):
 def mean_of(vals):
     vals = [v for v in vals if v is not None]
     return sum(vals) / len(vals) if vals else None
+
+
+def on_top(names) -> str:
+    """Everybody level, as a list names them: all of them up to three, how many from there on."""
+    n = sorted(names)
+    return f"{len(n)} players" if len(n) > 3 else ", ".join(n[:-1]) + " and " + n[-1] if len(n) > 1 else n[0]
 
 
 def ordinal(n: int) -> str:
@@ -432,7 +438,8 @@ def c35(look, got):
         look.eq(f"wicket {w} best", r["best"], f"{top[1]}{'*' if top[2] else ''}")
         look.eq(f"wicket {w} gap", r["gap"], round(avg) - round(u))
         tot, us = tot + avg, us + u
-    look.eq("total", (d["total"], d["usual"]), (round(tot), round(us)))
+    look.eq("total", d["total"], tot, by=0.5001)            # (a sum that ends in a half may be rounded either way)
+    look.eq("total usual", d["usual"], us, by=0.5001)
 
 
 def _stands(t, section: str) -> dict:
@@ -622,8 +629,10 @@ def crest(look, got):
 # ------------------------------------------------------------------ the run
 def every_check() -> dict:
     """All of them, whichever file they're in: {name: (kinds of answer, address, the check)}."""
+    import charts_analytics  # noqa: F401
     import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
+    import charts_fixtures  # noqa: F401
     import charts_comps  # noqa: F401
     import charts_insights  # noqa: F401
     import charts_leaders  # noqa: F401
@@ -642,6 +651,7 @@ def every_check() -> dict:
     import charts_story  # noqa: F401
     import charts_teams  # noqa: F401
     import charts_teamtabs  # noqa: F401
+    import charts_whole  # noqa: F401
     return CHECKS
 
 

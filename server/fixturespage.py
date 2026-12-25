@@ -383,7 +383,8 @@ def _outlook(career, team, tracked) -> dict | None:
     if tough and tough["hard"]:
         rr = tough["rows"]
         what = ", ".join(f"v {r.opponent} ({r.format} {int(r.no)})" for r in rr.itertuples())
-        out["tough"] = (f"**Toughest run:** {what} ({rr.when.iloc[0]} to {rr.when.iloc[-1]}): your chance of winning "
+        spell = " to ".join(dict.fromkeys((rr.when.iloc[0], rr.when.iloc[-1])))            # ("Sep 2039", not "Sep 2039 to Sep 2039")
+        out["tough"] = (f"**Toughest run:** {what} ({spell}): your chance of winning "
                         f"averages {rr.win.mean():.0f}%.")
     out["bars"] = [dict(label=f"{r.when} · v {r.opponent} · {r.format} {int(r.no)}", value=round(float(r.win), 1),
                         level=r.level, tip=f"win {r.win:.0f}%" + (f" · draw {r.draw:.0f}%" if r.draw >= 0.5 else "")

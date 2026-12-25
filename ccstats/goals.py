@@ -521,7 +521,9 @@ def _average(career, goal: dict, tracked=None) -> dict:
         return _r(0, f"Not played yet{f'; {_left(len(up), fmt)}' if len(up) else ''}.", "missed" if over else "to come")
     if not enough:
         done = min(done, 0.95)
-    need = "" if enough else f"; needs {MIN_INNINGS - n} more {'innings' if bat else 'matches'} to count"
+    short = MIN_INNINGS - n
+    need = ("" if enough else f"; too few to count (it takes {MIN_INNINGS} {'innings' if bat else 'matches'})" if over else
+            f"; needs {counted(short, 'more innings', 'more innings') if bat else counted(short, 'more match', 'more matches')} to count")
     text += need
     if over:
         return _r(1, text + ".", "achieved") if good and enough else _r(done, text + ".", "missed")
@@ -532,7 +534,9 @@ def _average(career, goal: dict, tracked=None) -> dict:
             end = r2 / d2
             good = end >= target if bat else end <= target
             text += f"; on course to finish on about {end:.1f} with the {_left(len(up), fmt)}"
-    return _r(done, text + ".", "on course" if good else "at risk")
+    # (nothing is on course that can't count any more: two innings at most in each match left of long cricket, one in the others)
+    can = n + len(up) * (2 if bat and fmt in ("Test", "First-class") else 1) >= MIN_INNINGS or not len(up)
+    return _r(done, text + ".", "on course" if good and can else "at risk")
 
 
 def _at_least(k: int, mean: float) -> float:

@@ -95,7 +95,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
     like = like if like in set(chosen) else (chosen[0] if chosen else "")
     if like:
         b = career.batting if disc == "Batting" else career.bowling
-        played = b[b.match_id.isin(ids) & (b.player == like)]
+        played = b[b.match_id.isin(ids) & (b.player == like) & (b.did_bat if disc == "Batting" else b.balls > 0)]      # (innings they batted: there has to be something to go by)
         counts = played.match_id.map(m.set_index("match_id").section).value_counts()
         sec = counts.index[0] if len(counts) else ticked[0]
         pl = CP.plays_like(career, sec, real, like, disc)

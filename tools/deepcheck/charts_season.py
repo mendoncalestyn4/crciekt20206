@@ -7,7 +7,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime
 
-from charts import check, per
+from charts import check, on_top, per
 from charts_myteam import year
 from charts_story import points, sides
 
@@ -181,5 +181,8 @@ def the_year(look, got):
                 for z in x.bowl:
                     wk[z.player] += z.wkts
         q = re.match(r"Most runs: (.+) ([\d,]+) · Most wickets: (.+) (\d+)$", f["most"])
-        look.eq(f"{sec} the most", (int(q[2].replace(",", "")), runs[q[1]], int(q[4]), wk[q[3]]), (max(runs.values()), max(runs.values()), max(wk.values()), max(wk.values()))) if q else None
+        look.eq(f"{sec} the most", (int(q[2].replace(",", "")), int(q[4])), (max(runs.values()), max(wk.values()))) if q else None
+        if q:
+            level = [p for p, v in wk.items() if v == max(wk.values())]
+            look.eq(f"{sec} who has the most", (q[1], q[3] in level or q[3] == on_top(level) or set(re.split(", | and ", q[3])) < set(level)), (on_top(p for p, v in runs.items() if v == max(runs.values())), True))
     assert sides

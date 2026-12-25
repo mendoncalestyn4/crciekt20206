@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
-from charts import check, per
+from charts import check, on_top, per
 from charts_comps import points_by, standing
 from charts_leaders import day
 from charts_stories import rows
@@ -47,7 +47,7 @@ def champion(t, event: str, season: str):
         win = f.winner if f.how == "win" else f.tiebreak
         if win:
             return win, f.other(win), "won the final"
-        return (f"{f.home} and {f.away}", "", "final drawn: title shared") if f.kind == "multi" and f.how in ("draw", "tie") else None
+        return (f"{f.home} and {f.away}", "", "final drawn: title shared") if f.format == "Test" and f.how in ("draw", "tie") else None
     if final or any(m.knockout for m in t._events[event]):
         return None
     from ccstats import tables as T
@@ -83,11 +83,11 @@ def honours(look, got):
                 runs, w = totals(ms)
                 q = re.match(r"(.+) \((\d+)\)$", r["Most runs"])
                 top = max(runs.values(), default=0)
-                look.eq(f"{at} most runs", (runs[q[1]], int(q[2])) if q else r["Most runs"], (top, top) if q else "")
-                look.eq(f"{at} most runs, everybody level", q[1] if q else "", " and ".join(sorted(p for p, v in runs.items() if v == top)) if q else "")
+                look.eq(f"{at} most runs", int(q[2]) if q else r["Most runs"], top if q else "")
+                look.eq(f"{at} most runs, everybody level", q[1] if q else "", on_top(p for p, v in runs.items() if v == top) if q else "")
                 q = re.match(r"(.+) \((\d+)\)$", r["Most wickets"])
                 best = min(((-a, b_ / a) for a, b_ in w.values() if a), default=None)
-                look.eq(f"{at} most wickets", (-w[q[1]][0], w[q[1]][1] / w[q[1]][0], int(q[2])) if q else r["Most wickets"], (*best, -best[0]) if best else "")
+                look.eq(f"{at} most wickets", (q[1], int(q[2])) if q else r["Most wickets"], (on_top(p for p, (a, b_) in w.items() if a and (-a, b_ / a) == best), -best[0]) if best else "")
                 f = [m for m in ms if m.stage == "Final"]
                 a = award(f[0]) if f else None
                 look.eq(f"{at} player of the final", r["Player of the final"], a[1] if a else "")

@@ -223,9 +223,17 @@ def rare(look, got):
         for f in got.get("fast") or []:
             q = re.match(r"Fastest to ([\d,]+) (runs|wickets)", f["title"])
             goal, took = int(q[1].replace(",", "")), {}
+            here = [f["title"].split(" · ", 1)[1]] if " · " in f["title"] else secs           # (each competition has a list of its own)
+            by_match = any("match" in r["Took"] for r in rows(f["table"]))             # (several days a match: counted in matches they played)
+            seen = defaultdict(list)
+            if by_match:
+                for m in t.pick(section=here):
+                    if not m.no_ball():
+                        for p in {b.player for x in m.inns for b in x.bat} | {w.player for x in m.inns for w in x.bowl}:
+                            seen[p].append(sum(b.runs for x in m.inns for b in x.bat if b.player == p and b.batted) if q[2] == "runs" else sum(w.wkts for x in m.inns for w in x.bowl if w.player == p))
             for p in {r["Player"] for r in rows(f["table"])} | set(innings(t)[1] if q[2] == "runs" else spells(t)[1]):
                 s = 0
-                for n, v in enumerate((i.runs for i in bats(t, p, secs)) if q[2] == "runs" else (x[2] for x in balls_(t, p, secs)), start=1):
+                for n, v in enumerate(seen[p] if by_match else (i.runs for i in bats(t, p, here)) if q[2] == "runs" else (x[2] for x in balls_(t, p, here)), start=1):
                     s += v
                     if s >= goal:
                         took[p] = n

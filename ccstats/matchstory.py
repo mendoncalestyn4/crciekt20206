@@ -228,9 +228,8 @@ def pom_headline(career, match_id: str) -> str:
 
 def _names(totals: pd.Series) -> str:
     """Who is on top ('K Rabada and W Mulder' when two share it, '4 players' past three)."""
-    top = sorted(totals[totals == totals.max()].index)
-    return (top[0] if len(top) == 1 else " and ".join([", ".join(top[:-1]), top[-1]]) if len(top) <= 3
-            else f"{len(top)} players")
+    from .stats import on_top
+    return on_top(totals[totals == totals.max()].index)
 
 
 def series_story(career, ids, team: str) -> dict:

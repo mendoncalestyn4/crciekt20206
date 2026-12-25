@@ -356,7 +356,7 @@ def main_bowlers(t, section: str) -> set:
         for w, _, x in spells(t)[0][section]:
             if x.balls:
                 share[w.player].append(w.balls / x.balls)
-        t._mains[section] = {p for p, v in share.items() if sum(v) / len(v) >= 0.10}
+        t._mains[section] = {p for p, v in share.items() if sum(v) / len(v) >= 0.10 - 1e-9}
     return t._mains[section]
 
 
