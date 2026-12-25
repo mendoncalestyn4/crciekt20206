@@ -632,7 +632,8 @@ def unlike(shot: bytes, saved: Path) -> float:
     return round(min(float((np.abs(inner - b[1 + y:h - 1 + y, 1 + x:w - 1 + x]) > 45).mean() * 100) for y in (-1, 0, 1) for x in (-1, 0, 1)), 3)
 
 
-SAVED = ["/", "/matches/MID", "/matches/MID?view=scorecard", "/teams/vs?a=India&b=England"]
+# (Home advantage: its last boards' margin goes through the box they're in, and was lost in the picture: 25 December)
+SAVED = ["/", "/matches/MID", "/matches/MID?view=scorecard", "/teams/vs?a=India&b=England", "/insights?tab=Home advantage"]
 RATINGS = "/leaders/rankings?tab=Team ratings&section=ODIs"
 
 

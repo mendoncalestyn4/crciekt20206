@@ -137,7 +137,7 @@ def main() -> None:
     stay = "stay" in a
     # (a drawing's words in one order: which of them is written first in it is nothing a reader sees)
     words = """(() => { const m = document.querySelector('main'); if (!m) return ''; const t = [...m.querySelectorAll('svg')].map((s) => [...s.querySelectorAll('text')].map((x) => x.textContent).sort().join('|'));
-      const was = [...m.querySelectorAll('svg')].map((s) => [s, s.style.display]); was.forEach(([s]) => { s.style.display = 'none'; }); const out = m.innerText; was.forEach(([s, d]) => { s.style.display = d; }); return out + '\\n' + t.join('\\n'); })()"""
+      const was = [...m.querySelectorAll('svg')].map((s) => [s, s.style.display]); was.forEach(([s]) => { s.style.display = 'none'; }); const out = m.innerText; was.forEach(([s, d]) => { s.style.display = d; }); return out.replace(/^Good (morning|afternoon|evening)/, 'Good day') + '\\n' + t.join('\\n'); })()"""
     whole = "document.body.dataset.ready === '1' && !/isn't running|not running|Reconnecting/i.test(document.body.innerText)"
     p = begin()
     with sync_playwright() as pw:

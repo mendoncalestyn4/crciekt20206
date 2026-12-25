@@ -329,6 +329,21 @@ def outcome(card: dict) -> tuple[str, str]:
 
 
 # --------------------------------------------------------------------------- one card against what the site has for that match
+def ended_in(inns: list[dict], unit: str, winner: str) -> dict:
+    """The innings the match ended in. A card prints a side's innings in turn, whoever followed on, so it's the last printed or the one before it: the winner's for a win by wickets, the
+    loser's for one by runs; and when nobody won, not that of a side ahead at the end or bowled out short (a side ahead with nobody to bat after it would have won)."""
+    if unit.startswith("wicket"):
+        return next((x for x in reversed(inns) if x["team"] == winner), inns[-1])
+    if unit.startswith("run"):
+        return next((x for x in reversed(inns) if x["team"] != winner), inns[-1])
+    if len(inns) == 4 and not winner and inns[2]["team"] != inns[3]["team"]:
+        a, b = (sum(x["total"] for x in inns if x["team"] == inns[k]["team"]) for k in (2, 3))
+        if a == b:                      # (level: a tie when whoever batted last was bowled out)
+            return inns[2] if bowled_out(inns[2]) and not bowled_out(inns[3]) else inns[3]
+        return inns[2] if b > a else inns[3]
+    return inns[-1]
+
+
 def no_ball_bowled(inns: list[dict]) -> bool:
     return all(not (x["balls"] or 0) for x in inns) and all(not (w["balls"] or 0) for x in inns for w in x["bowl"])
 
@@ -454,8 +469,7 @@ class Count:
                 at = score
             if not out and x["total"] > at:
                 self.stands.setdefault(sec, []).append((x["total"] - at, True, x["team"], mid))
-        # (the innings the match ended in: the last on the card, or, after a follow-on, printed third, the one that won it)
-        last = next((x for x in reversed(inns) if won and won["unit"].startswith("wicket") and x["team"] == card[side]), inns[-1])
+        last = ended_in(inns, won["unit"] if won else "", card[side] if side else "")
         batted, xi = {x["team"] for x in inns}, elevens(card)
         for x in inns:
             other = next(iter(teams - {x["team"]}), "")

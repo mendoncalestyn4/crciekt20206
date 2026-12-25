@@ -117,6 +117,19 @@ def test_a_winner_nobody_was_and_runs_nobody_made_are_found():
         assert [x["page"] for x in k.found] == ["Scorecard"], (table, col, k.found)
 
 
+def test_the_innings_a_match_ended_in_whoever_followed_on():
+    """381, 173, 158/1 and 444/3, drawn: the side with 444 followed on and closed its innings ("444/3d" on the site); the check read the card's order and called it wrong (25 December)."""
+    inn = lambda team, total, wkts: dict(team=team, total=total, wkts=wkts, all_out=wkts == 10, bat=[])        # noqa: E731
+    card = [inn("A", 381, 10), inn("B", 173, 10), inn("A", 158, 1), inn("B", 444, 3)]
+    assert SC.ended_in(card, "", "") is card[2]
+    same = [inn("A", 381, 10), inn("B", 250, 10), inn("A", 158, 1), inn("B", 200, 3)]                     # (B behind: nobody followed on)
+    assert SC.ended_in(same, "", "") is same[3]
+    assert SC.ended_in(card, "wickets", "A") is card[2] and SC.ended_in(card, "runs", "A") is card[3] and SC.ended_in(card, "runs", "B") is card[2]
+    level = [inn("A", 300, 10), inn("B", 100, 10), inn("A", 50, 10), inn("B", 250, 7)]                       # (a tie: whoever was bowled out level batted last)
+    assert SC.ended_in(level, "", "") is level[2]
+    assert SC.ended_in(card[:2], "", "") is card[1]
+
+
 def test_wrong_records_and_team_records_are_found(career):
     real = NC.site_books(career, ["England"], kept)
 

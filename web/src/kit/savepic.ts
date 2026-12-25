@@ -94,6 +94,16 @@ function wordsOf(c: Text, box: Element | null, lines: Lines): Node[] {
   return out;
 }
 
+/** The room under a box that comes from the last piece in it, whose own margin goes through the box's bottom edge: a copy has its height written on it, and there it would stop at the edge and be
+ *  lost (what came after some scoreboards stood right against them in the picture, 25 December). */
+function under(el: Element, cs = getComputedStyle(el)): number {
+  const own = parseFloat(cs.marginBottom) || 0;
+  if (cs.display !== "block" || parseFloat(cs.paddingBottom) || parseFloat(cs.borderBottomWidth) || cs.overflowY !== "visible") return own;
+  const last = Array.from(el.children).reverse().find((c) => { const k = getComputedStyle(c); return k.display !== "none" && k.position !== "absolute" && k.position !== "fixed" && k.float === "none"; });
+  if (!last || !/^(block|flex|grid|table|flow-root)$/.test(getComputedStyle(last).display) || Math.abs(last.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom) > 1) return own;
+  return Math.max(own, under(last));
+}
+
 /** A copy of `el` with every computed style written onto it (so it looks the same outside the page), its lines turning where they turn on the page. */
 function copyWithStyles(el: Element, lines: Lines = new Map()): Element {
   const out = el.cloneNode(false) as Element, page = el instanceof HTMLElement;
@@ -103,6 +113,7 @@ function copyWithStyles(el: Element, lines: Lines = new Map()): Element {
     write(st, cs);
     kept = cs.whiteSpace.startsWith("pre") || cs.whiteSpace === "break-spaces";
     if (page && !kept) st.whiteSpace = "nowrap";
+    if (page && under(el, cs) > (parseFloat(cs.marginBottom) || 0)) st.marginBottom = `${under(el, cs)}px`;
     if (page && cs.display.endsWith("flex") && cs.flexWrap === "wrap" && inOne(el, cs.flexDirection.startsWith("column"))) st.flexWrap = "nowrap";
   }
   const first = page ? drawn(el, "::before") : null, last = page ? drawn(el, "::after") : null;
