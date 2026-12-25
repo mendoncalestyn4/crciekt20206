@@ -175,9 +175,9 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 else:
                     easy = pd.notna(row.margin_wickets) and row.margin_wickets >= 7
                     title = first_new("{t} cruise home" if easy else "{t} get home" if change >= 25 or change <= -25 else "{t} finish it off")
-                    words = (f"{runs} more{for_}: {by}" if wa or sa else f"{done}: {by}")
+                    words = (f"{runs:,} more{for_}: {by}" if wa or sa else f"{done}: {by}")
             elif lost >= 3 and runs <= CHEAP[kind] * lost:
-                title, words = first_new("{t} run through them"), f"{NUMBER[lost]} wickets for {runs}: {by}"
+                title, words = first_new("{t} run through them"), f"{NUMBER[lost]} wickets for {runs:,}: {by}"
             else:
                 title, words = first_new("{t} finish it off", "{t} close it out"), f"{X} {done}: {by}"
         elif up:
@@ -196,14 +196,14 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
             elif wa == 0 and sa == 0:
                 title, words = first_new("{t} start well", "{t} on top", "{t} start well again"), done
             elif runs >= MANY[kind]:
-                title, words = first_new("{t} pile them up", "{t} pile on more", "{t} keep piling on"), f"{runs} more{for_}: {done}"
+                title, words = first_new("{t} pile them up", "{t} pile on more", "{t} keep piling on"), f"{runs:,} more{for_}: {done}"
             elif out and out[-1]["gain"] and out[-1]["gain"] != X and out[-1]["no"] == k:
                 title = first_new("{t} hit back", "{t} rebuild", "{t} fight on", "{t} come again")
-                words = f"{runs} more{for_}: {done}"
+                words = f"{runs:,} more{for_}: {done}"
             elif ends:
-                title, words = first_new("{t} finish well", "{t} add more"), f"{runs} more{for_}: {done}"
+                title, words = first_new("{t} finish well", "{t} add more"), f"{runs:,} more{for_}: {done}"
             else:
-                title, words = first_new("{t} build", "{t} press on", "{t} keep going"), f"{runs} more{for_}: {done}"
+                title, words = first_new("{t} build", "{t} press on", "{t} keep going"), f"{runs:,} more{for_}: {done}"
         else:
             gone = out_at(wb) if lost == 1 else ""
             r_ = runs_of.get((k, gone), (0, True))[0] if gone else 0
@@ -212,7 +212,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 title = (first_new("{t} strike early", "{t} strike early again") if early and lost <= 4 else
                          first_new(f"{NUMBER[lost].capitalize()} quick wickets", "{t} strike again", "{t} run through them") if lost <= 3 else
                          first_new("{x} collapse", "{x} collapse again", "{x} fall apart"))
-                words = f"{X} {done}" if early else f"{NUMBER[lost]} wickets for {runs}: {done}"
+                words = f"{X} {done}" if early else f"{NUMBER[lost]} wickets for {runs:,}: {done}"
             elif lost == 1 and r_ >= BIG_SCORE[kind]:
                 title, words = first_new(f"{say[gone]} falls", f"{say[gone]} goes"), f"out for {r_}: {done}"
             elif whole:
@@ -223,7 +223,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 words = f"{X} {done}"
             elif ends and lost <= 2:
                 title = first_new("A flat finish", "A quiet end", "{t} hold them")
-                words = f"only {runs} more: {done}" if wa or sa else done
+                words = f"only {runs:,} more: {done}" if wa or sa else done
             elif lost == 1:
                 title = first_new("{t} strike", "{t} strike again", "Another for {t}", "One more for {t}")
                 words = f"a wicket after {runs} run{'' if runs == 1 else 's'}: {done}" if runs else f"a wicket at once: {done}"
@@ -231,7 +231,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 title, words = first_new("{t} on top", "{t} keep them quiet", "{t} bowl well"), f"{X} {done}"
             else:
                 title = first_new("{t} hit back" if out and out[-1]["gain"] == X else "{t} take charge", "{t} chip away", "{t} keep at it", "{t} turn it round")
-                words = f"{runs} more{for_}: {done}"
+                words = f"{runs:,} more{for_}: {done}"
         out.append(dict(a=a, b=b, no=k, side=side, gain=gained if side else "", title=title, team=gained, batting=X, words=words,
                         before=round(v[a], 1), after=round(v[b], 1), swing=False))
     at = len(points) - 1 if swing_at == THE_END else next((q for q, lab in enumerate(points.label.tolist()) if lab == swing_at), None) if swing_at else None

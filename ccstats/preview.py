@@ -15,7 +15,7 @@ from .bygroup import of_match
 
 def _score_text(career, mid: str, team: str) -> str:
     inn = of_match(career, "innings", mid, team=team).sort_values("innings_no", kind="stable")
-    parts = [f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}{'d' if r.declared else ''}" for r in inn.itertuples()]
+    parts = [f"{r.runs:,}" if r.all_out else f"{r.runs:,}/{r.wickets}{'d' if r.declared else ''}" for r in inn.itertuples()]
     return " & ".join(parts) or "–"
 
 

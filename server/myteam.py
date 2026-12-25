@@ -236,9 +236,9 @@ def _aim_line(career, team: str, nx) -> str:
     head = f"v {nx['opponent']}, {'on a neutral ground' if venue == 'neutral' else venue}, {nx['format']}"
     if a["kind"] == "multi":
         won = v["typical"]["won"]
-        return (f"{head}: first-innings totals that beat them there were usually {won['typical']} "
+        return (f"{head}: first-innings totals that beat them there were usually {won['typical']:,} "
                 f"({won['n']} game{'s' if won['n'] != 1 else ''})") if won["n"] else ""
-    return f"{head}: {v['even']} for an even game, {v['seventy']} for 70%" + (" (few games, treat with care)" if v["few"] else "")
+    return f"{head}: {AIM.to_make(v['even'], v['seventy'], chance='70%')}" + (" (few games, treat with care)" if v["few"] else "")
 
 
 def report_card(career, team: str) -> dict | None:

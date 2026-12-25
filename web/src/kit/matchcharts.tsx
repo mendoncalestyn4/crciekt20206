@@ -12,6 +12,7 @@ import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc } from "./look";
 import { inkOn, numWide, shortNames, shortWho, twoLines, useFonts, whoParts, wide } from "./measure";
 import type { Theme } from "../api";
+import { opens } from "../opens";
 
 /** The colour of each side: mine gold, theirs blue; neither (or both) mine: the side batting first gold. */
 export const sideColours = (t: Theme, first: string, second: string, mine: string[]) => {
@@ -149,7 +150,7 @@ export function round(cards: Card[], stands: Stand[], n: number): Side[] {
 /** A stand's batters inside a drawing: each name opens the player menu; "≈" is the most likely pair. */
 function Who({ who, say }: { who: string; say: (n: string) => string }) {
   if (!who) return <>can't tell who</>;
-  return <>{whoParts(who).map(({ x, name }, i) => (name ? <tspan key={i} data-player={x} className="svgname">{say(x)}</tspan> : x))}</>;
+  return <>{whoParts(who).map(({ x, name }, i) => (name ? <tspan key={i} {...opens(x)} className="svgname">{say(x)}</tspan> : x))}</>;
 }
 const whoOf = (s: Stand) => s.who || (s.batter1 && s.batter2 ? `${s.batter1} & ${s.batter2}` : "");
 

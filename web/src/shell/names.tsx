@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { get } from "../api";
+import { opens } from "../opens";
 
 type Names = { set: Set<string>; longest: number };
 const NamesContext = createContext<Names>({ set: new Set(), longest: 0 });
@@ -49,7 +50,7 @@ export function T({ children }: { children: ReactNode }) {
   let last = 0;
   for (const [a, b, name] of found) {
     if (a > last) out.push(children.slice(last, a));
-    out.push(<span key={a} className="pmenu pin" data-player={name} role="button" tabIndex={0} title={`${name}: player page, batting, bowling, story`}>
+    out.push(<span key={a} className="pmenu pin" {...opens(name)} title={`${name}: player page, batting, bowling, story`}>
       {children.slice(a, b)}</span>);
     last = b;
   }

@@ -36,7 +36,7 @@ from ccstats.matchstory import pom_headline
 from ccstats.records import by_played
 from ccstats import dryspells as DS
 from ccstats import stats as ST
-from ccstats.stats import MANY_TIMES, average, beside_usual, counted, high_text, Scope, player_tables, poss, plain, signed_num
+from ccstats.stats import average, beside_usual, counted, high_text, many_times, Scope, player_tables, poss, plain, signed_num
 from ccstats.competitions import ordered as in_order
 from ccstats.walkin import QUARTERS
 
@@ -152,7 +152,7 @@ def split_shows(t: pd.DataFrame, col: str, value: str, overall: float, what: str
     many = lambda r: f"{fmt(r[value], dec)} in {r[what]:.0f}"  # noqa: E731
     said = "over" if what == "overs" and f"{hi[what]:.0f}" == "1" else what
     out = f"Best {in_words(hi[col])}: {many(hi)} {said} ({beside_usual(hi[value], overall, f'their {fmt(overall, dec)}')} overall)"
-    out += f"; worst {in_words(lo[col])}: {many(lo)} ({beside_usual(lo[value], overall)})" if lo[value] / overall < MANY_TIMES else f"; worst {in_words(lo[col])}: {many(lo)}"
+    out += f"; worst {in_words(lo[col])}: {many(lo)} ({beside_usual(lo[value], overall)})" if not many_times((lo[value] / overall - 1) * 100) else f"; worst {in_words(lo[col])}: {many(lo)}"
     return out + "."
 
 
@@ -1026,7 +1026,7 @@ def _best_format_line(b) -> str:
     if b.matches < PD.BEST_FROM:
         return (f"Best format so far: {b.section}, where they are {'above' if s > 0 else 'below' if s < 0 else 'level with'} the average {who}, but {counted(int(b.matches), 'match')} there "
                 f"{'is' if b.matches == 1 else 'are'} too few to say by how much (judged on what they're picked for).")
-    how = f"{1 + s / 100:.1f} times as good as" if s >= 100 * (MANY_TIMES - 1) else f"{s}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
+    how = f"{1 + s / 100:.1f} times as good as" if many_times(s) else f"{s}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
     return f"Best format: {b.section}, where they are {how} the average {who} (judged on what they're picked for)."
 
 
@@ -1172,7 +1172,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     secs = secs or [section]
     b = rows_of(career, bat_t, "player", player).iloc[0]
     avg = float(b.average) if pd.notna(b.average) else None
-    labels = [f"{runs}{'' if out else '*'} off {balls} v {opp} · {date:%d %b %Y}" for runs, out, balls, opp, date in zip(*(inns[c].tolist() for c in ("runs", "out", "balls", "opposition", "date")))]
+    labels = [f"{runs}{'' if out else '*'} off {balls:,} v {opp} · {date:%d %b %Y}" for runs, out, balls, opp, date in zip(*(inns[c].tolist() for c in ("runs", "out", "balls", "opposition", "date")))]
     form = _form(inns.runs, list(inns.out.astype(int)), labels, inns.match_id)
     n = min(form["window"], len(inns))
     last = inns.tail(n)
@@ -1191,7 +1191,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                        else f" The last {n} average {recent:.1f}, against {fmt(avg)} over every innings here."))
     top_i = inns.assign(_k=inns.runs * 2 + ~inns.out).sort_values("_k", kind="stable").iloc[-1]
     form["best_label"] = "Best innings"
-    form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls} v {top_i.opposition}, {top_i.date:%d %b %Y}"
+    form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls:,} v {top_i.opposition}, {top_i.date:%d %b %Y}"
     form["best_id"] = str(top_i.match_id)   # (the match named opens when clicked)
     out: dict = dict(kpis=dict(innings=int(b.innings), runs=int(b.runs), average=SG.clean(b.average), strike_rate=SG.clean(b.strike_rate),
                                high_score=b.high_score_text, hundreds=int(b.hundreds), fifties=int(b.fifties),
@@ -1621,7 +1621,7 @@ def _by_innings(career, player, section, season, ids, kind, bowling: bool, secs=
     def words(v, dec: int = 1, unit: str = "") -> str:   # "4.9 better", "0.20 worse", "the same"
         if v is None or not np.isfinite(v):
             return ""
-        if unit == "%" and v <= -100 * (MANY_TIMES - 1):       # ("705% worse" says nothing to anybody)
+        if unit == "%" and many_times(-v):       # ("705% worse" says nothing to anybody)
             return f"{1 - v / 100:.1f} times as many"
         return "the same" if round(abs(v), dec) == 0 else f"{abs(v):.{dec}f}{unit} {'better' if v > 0 else 'worse'}"
 

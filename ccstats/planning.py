@@ -99,8 +99,8 @@ def coming(career, tracked: pd.DataFrame, team: str, fmt: str | None = None) -> 
     for _, r in t.iterrows():
         g = team_games(career, team, r["format"])
         o = list(g.outcome[g.outcome != "NR"].tail(USUAL))
-        w, d, lo = (100 * o.count(k) / len(o) for k in ("W", "D", "L")) if o else (50.0, 0.0, 50.0)
-        w, lo = (w + (100 - w - d - lo) / 2, lo + (100 - w - d - lo) / 2)      # (a tie is half of each)
+        # (a tie is half of each; from the counts, never from what's left of 100: that came to a hair under nought, "on course for about -0 wins")
+        w, d, lo = (100 * (o.count(k) + (o.count("T") / 2 if k != "D" else 0)) / len(o) for k in ("W", "D", "L")) if o else (50.0, 0.0, 50.0)
         n = r.get("games_left")
         rows += [dict(format=r["format"], opponent="", venue=r["venue"], anchor=r["anchor"], win=w, draw=d, lose=lo, known=False)] * (int(n) if pd.notna(n) and n else 1)
     d = pd.concat([x for x in (ch[cols], pd.DataFrame(rows, columns=cols)) if len(x)], ignore_index=True) if len(ch) or rows else pd.DataFrame(columns=cols)
@@ -373,7 +373,7 @@ def series_records(career, team: str, opp: str, fmt: str, games: int = 3) -> lis
             i = inn[inn.team == side]
             if len(i):
                 top = i.sort_values("runs", ascending=False, kind="stable").iloc[0]
-                out.append(f"📈 {poss(side)} highest {fmt} total against {other}: {int(top.runs)}"
+                out.append(f"📈 {poss(side)} highest {fmt} total against {other}: {int(top.runs):,}"
                            + ("" if top.all_out or top.wickets >= 10 else f"/{int(top.wickets)}"))
     return out
 

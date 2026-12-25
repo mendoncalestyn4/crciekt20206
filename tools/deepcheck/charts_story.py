@@ -582,6 +582,14 @@ def big(look, got):
             look.eq(f"{r['team']} {k} bowl", r[f"{k}_bowl"], spell_figures(w) if w else "–")
 
 
+def big_ones(t, sec) -> set:
+    """The matches that mattered most in a competition: knockouts, series deciders, and the close ones: a tie, or won by a wicket or two, or by under 10 runs (T20), 20
+    (one-day) or 50 (over several days)."""
+    near = {"t20": 10, "one": 20, "multi": 50}
+    return deciders(t, sec) | {m.id for m in t.pick(section=sec) if m.knockout or m.how == "tie" or m.how == "win" and (
+        m.by == "wickets" and m.margin <= 2 or m.by == "runs" and not m.innings_win and m.margin < near[m.kind])}
+
+
 def deciders(t, sec) -> set:
     """The last match of a series that was level with one to play."""
     c = t.career.matches

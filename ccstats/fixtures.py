@@ -466,7 +466,7 @@ def _scores(career) -> dict:
         i = career.innings.sort_values("innings_no", kind="stable")
         out: dict = {}
         for mid, team, runs, wkts, all_out, declared in zip(*(i[c].tolist() for c in ("match_id", "team", "runs", "wickets", "all_out", "declared"))):
-            out.setdefault((mid, team), []).append(f"{runs}" if all_out else f"{runs}/{wkts}{'d' if declared else ''}")
+            out.setdefault((mid, team), []).append(f"{runs:,}" if all_out else f"{runs:,}/{wkts}{'d' if declared else ''}")
         return {k: " & ".join(x) for k, x in out.items()}
     return on_career(career, ("scores_said",), make) if hasattr(career, "matches") else make()
 

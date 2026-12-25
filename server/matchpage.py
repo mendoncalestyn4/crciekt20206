@@ -207,7 +207,7 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
 def _at(line, inns, n: int) -> list[str]:
     """Each point of the win-chance line in a few letters: the score at a wicket, an innings' closing score where it
     ends (the next one's start is the same moment), "start" and "result"."""
-    closed = {} if inns is None else {int(r.innings_no): f"{int(r.runs)}" if r.all_out else f"{int(r.runs)}/{int(r.wickets)}"
+    closed = {} if inns is None else {int(r.innings_no): f"{int(r.runs):,}" if r.all_out else f"{int(r.runs):,}/{int(r.wickets)}"
                                       for r in inns.itertuples()}
     out = []
     for no, wk, sc in zip(line.innings_no, line.wickets, line.score):
@@ -257,7 +257,7 @@ def _two_sides(card: dict) -> dict:
             face = f"the biggest was {said_big}{never}" if big else "not a ball was bowled"
         race = "not a ball was bowled"
         if len(two) == 2:
-            race = (f"{name[0] if gap[1] > 0 else name[1]} were {abs(gap[1])} run{'' if abs(gap[1]) == 1 else 's'} ahead at "
+            race = (f"{name[0] if gap[1] > 0 else name[1]} were {abs(gap[1]):,} run{'' if abs(gap[1]) == 1 else 's'} ahead at "
                     f"{gap[0]} down, the widest gap" if gap else "never apart at the same number of wickets down")
             race += f"; {name[0]} finished on {two[0]['total_text']}, {name[1]} on {two[1]['total_text']}"
         elif two:

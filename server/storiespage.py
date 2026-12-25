@@ -211,7 +211,7 @@ def _carried(career, ids, ticked, season) -> dict:
     out: dict = {}
     if len(ci):
         out["one"] = table(["Match", *(["Competition"] if several else []), "Player", "Runs", "Team total", "Share"],
-                           [[f"{r.team} v {r.opposition}", *([r.section] if several else []), r.player, f"{r.runs}{'' if r.out else '*'}", f"{int(r.team_total)}",
+                           [[f"{r.team} v {r.opposition}", *([r.section] if several else []), r.player, f"{r.runs}{'' if r.out else '*'}", f"{int(r.team_total):,}",
                              f"{r.share:.0f}%"] for r in ci.itertuples()], num=[k + int(several) for k in (2, 3, 4)], links=list(ci.match_id))
     top = cp.head(12)
     if top.empty:

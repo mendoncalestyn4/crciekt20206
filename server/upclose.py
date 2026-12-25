@@ -194,7 +194,7 @@ def _steps(career, ticked, ids, team, where) -> dict | None:
         return None
     one = d.usual_average.notna().any()
     rows = [dict(position=int(r.position), share=float(r.share), usual=float(r.usual), innings=int(r.innings),
-                 says=("–" if not np.isfinite(r.average) else f"avg {r.average:.0f}") if one else ("–" if not np.isfinite(r.index) else f"{r.index:.0f}% of usual")) for r in d.itertuples()]
+                 says=("–" if not np.isfinite(r.average) else f"avg {r.average:.0f}") if one else ("–" if not np.isfinite(r.index) else f"{r.index:,.0f}% of usual")) for r in d.itertuples()]
     groups = [dict(name=n, start=a, end=b, share=float(d.share[d.position.between(a, b)].sum()), usual=float(d.usual[d.position.between(a, b)].sum())) for n, a, b in GROUPS]
     gap = d.assign(g=d.share - d.usual).sort_values("g", kind="stable")
     hi, lo = gap.iloc[-1], gap.iloc[0]

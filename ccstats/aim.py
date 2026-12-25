@@ -260,6 +260,19 @@ def targets(fit: dict, section: str, me: str, opp: str, venue: str) -> dict:
                 their_batting_n=n_bat, home=s["home"], home_games=s["home_games"], games=int(fit["games"][section]))
 
 
+def to_make(even: int, seventy: int, sep: str = ", ", chance: str = "a 70% chance") -> str:
+    """'180 for an even game, 210 for a 70% chance': the totals to make batting first; where the sum comes out below a run, any total does."""
+    return sep.join(f"{f'{x:,}' if x >= 1 else 'any total'} for {w}" for x, w in ((even, "an even game"), (seventy, chance)))
+
+
+def to_keep(even: int, seventy: int, chance: str = "a 70% chance") -> str:
+    """'under 180 for an even chase, 150 for a 70% chance': the totals to keep them to; where the sum comes out below a run, no total is low enough
+    (25 December: "keep them under 130 for an even chase, -37 for a 70% chance", of a side that hardly ever wins a chase)."""
+    if even < 1:
+        return f"to as few as you can: no total is low enough for an even chase{'' if seventy < 1 else f', {seventy:,} for {chance}'}"
+    return f"under {even:,} for an even chase" + (f", {seventy:,} for {chance}" if seventy >= 1 else f"; no total is low enough for {chance}")
+
+
 def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
     """For `me` against `opp`, at home, away and on a neutral ground. One-day and T20 cricket: the total for an even
     game and for a 70% chance batting first, how sure it is, the score `opp` usually sets against `me` there and every
@@ -344,7 +357,7 @@ def _venue(mm, mid, team) -> str:
 def _first(inn, mid) -> str:
     """'India 175/6 · England 160' : each side's innings in order."""
     g = inn[inn.match_id == mid].sort_values("innings_no", kind="stable")
-    return " · ".join(f"{r.team} {r.runs}" + ("" if r.all_out else f"/{r.wickets}") for r in g.itertuples())
+    return " · ".join(f"{r.team} {r.runs:,}" + ("" if r.all_out else f"/{r.wickets}") for r in g.itertuples())
 
 
 def aim_table(career, section: str, me: str, fits=None) -> dict:

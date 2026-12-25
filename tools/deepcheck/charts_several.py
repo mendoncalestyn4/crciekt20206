@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from charts import check, per
 from charts_players import innings, spells
 from charts_stories import NUM, a2, as_pct, rows, series_of
-from charts_story import FIFTY, HAUL, deciders, team_in
+from charts_story import FIFTY, HAUL, big_ones, team_in
 
 BRIEF = {"Tests": "Test", "ODIs": "ODI", "T20Is": "T20I"}
 
@@ -133,7 +133,7 @@ def patterns(look, got):
             for k, m in enumerate(sorted(v, key=lambda m: (m.date, m.id))):
                 half[m.id, x] = k < (len(v) + 1) // 2
 
-    def split(g, mid, sec, side, season, failed):
+    def split(who, g, mid, sec, side, season, failed):
         """(the rows it's about, the ones they're set beside)."""
         if tab == "Under pressure":              # after a failure, beside all of them
             return [b for a, b in zip(g, g[1:]) if failed(a)], g
@@ -152,17 +152,19 @@ def patterns(look, got):
             on, off = [], []
             for s in secs:
                 v = [x for x in g if sec(x) == s]
-                ys = sorted({season(x) for x in v}, key=order[s].index)
-                if len(ys) >= 2 and ys[0] != order[s][0]:
-                    on += [x for x in v if season(x) == ys[0]]
-                    off += [x for x in v if season(x) != ys[0]]
+                # (their first season is the first they were in a side, whether or not they got to bat or bowl)
+                was = {m.season for m in whole.pick(section=s) if any(b.player == who for x in m.inns for b in x.bat) or any(w.player == who for x in m.inns for w in x.bowl)}
+                first = min(was, key=order[s].index, default=None)
+                if first != order[s][0]:
+                    a, b = [x for x in v if season(x) == first], [x for x in v if season(x) != first]
+                    on, off = on + (a if b else []), off + (b if a else [])
             return on, off
         return [x for x in g if half.get((mid(x), side(x))) is True], [x for x in g if half.get((mid(x), side(x))) is False]
     b = (got.get("bounce") or {}) if tab == "Under pressure" else got
     cols = {"Series starters": ("Avg in a first match", "Avg later"), "Settling in": ("Avg first season", "Avg after"), "Early and late": ("Avg first half", "Avg second half"),
             "Under pressure": ("Avg after a failure", "Avg usually")}[tab]
     for r in rows(b.get("bat")):
-        on, off = split(bats(t, r["Player"], secs), lambda i: i.m.id, lambda i: i.section, lambda i: i.team, lambda i: i.season, lambda i: bool(i.out) and i.runs < 10)
+        on, off = split(r["Player"], bats(t, r["Player"], secs), lambda i: i.m.id, lambda i: i.section, lambda i: i.team, lambda i: i.season, lambda i: bool(i.out) and i.runs < 10)
         f = lambda v: [(i.section, i.runs, bool(i.out)) for i in v]      # noqa: E731
         n, x, y = beside(f(on), f(off))
         look.eq(f"{r['Player']} {tab}", r["Inns"], n)
@@ -170,7 +172,7 @@ def patterns(look, got):
         a2(look, f"{r['Player']} {cols[1]}", r[cols[1]], y)
     for r in rows(b.get("bowl")):
         g = matches_with_the_ball(balls_(t, r["Player"], secs))
-        on, off = split(g, lambda q: q[0].id, lambda q: q[1], lambda q: team_in(q[0], r["Player"]), lambda q: q[0].season, lambda q: q[2] == 0)      # noqa: B023
+        on, off = split(r["Player"], g, lambda q: q[0].id, lambda q: q[1], lambda q: team_in(q[0], r["Player"]), lambda q: q[0].season, lambda q: q[2] == 0)      # noqa: B023
         f = lambda v: [(q[1], q[3], q[2]) for q in v]      # noqa: E731
         n, x, y = beside(f(on), f(off))
         look.eq(f"{r['Player']} {tab} with the ball", r["Mat"], n)
@@ -179,12 +181,16 @@ def patterns(look, got):
     del first_of
     if tab == "Under pressure":
         c = got.get("clutch") or {}
-        big = {m.id for m in t.pick(section=secs) if m.knockout}
-        for s in secs:
-            big |= deciders(t, s)
+        big = {i for s in secs for i in big_ones(t, s)}
         for r in rows(c.get("bat")):
             x, y = NUM(r["Avg then"]), NUM(r["Avg otherwise"])
-            look.eq(f"{r['Batter']} has as many innings", sum(i.m.id in big for i in bats(t, r["Batter"], secs)) <= r["Big-game inns"] <= len(bats(t, r["Batter"], secs)), True)
+            on, off = [], []
+            for i in bats(t, r["Batter"], secs):
+                (on if i.m.id in big or i.kind == "multi" and i.x.no == 4 else off).append((i.section, i.runs, bool(i.out)))
+            n, u, v = beside(on, off)
+            look.eq(f"{r['Batter']} has as many innings", r["Big-game inns"], n)
+            a2(look, f"{r['Batter']} then", r["Avg then"], u, 1)
+            a2(look, f"{r['Batter']} otherwise", r["Avg otherwise"], v, 1)
             if x is not None and y:
                 look.eq(f"{r['Batter']} lift", abs(as_pct(r["Lift"]) - (x / y - 1) * 100) <= 0.06 / y * (1 + x / y) * 100 + (5.1 if "×" in r["Lift"] else 0.51), True)
         one = got.get("carried") or {}

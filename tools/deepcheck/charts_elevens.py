@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 
 from charts import check
 from charts_rest3 import by_day
+from truth import KINDS
 
 SLOTS = {"t20": [("Opener", 2), ("Middle order", 2), ("Finisher", 1), ("Keeper", 1), ("All-rounder", 1), ("Bowler", 4)]}
 SLOTS["one"] = SLOTS["multi"] = [("Opener", 2), ("Middle order", 3), ("Keeper", 1), ("All-rounder", 1), ("Bowler", 4)]
@@ -22,7 +23,8 @@ def ranks(v: list[float]) -> list[float]:
 
 def pick(t, ms: list, team: str = "", every: list | None = None) -> list[tuple[str, str]]:
     """[(job, player)] of the best eleven of these matches (for one side, or everybody); `every`: all the matches the usual player is taken from (else these)."""
-    kind = Counter(m.kind for m in ms).most_common(1)[0][0] if ms else "t20"
+    kinds = Counter(m.format for m in ms)                 # (the format played most; as many of two: the first by name)
+    kind = KINDS.get(min((f for f, n in kinds.items() if n == max(kinds.values())), default=""), "t20")
     multi, ids = kind == "multi", {m.id for m in ms}
     bat, ball, games, at = defaultdict(list), defaultdict(list), defaultdict(set), defaultdict(list)
     # (the usual pace and economy are everybody's there, not only of this side's games)

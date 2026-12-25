@@ -28,7 +28,7 @@ WIDE = {
 }
 
 
-PICKS = ("/choices/", "/sections_all/", "/seasons/", "/teams/", "/every/")
+PICKS = ("/choices/", "/sections_all/", "/seasons/", "/teams/", "/every/", "/options/", "/sections/", "/comps/", "/played/")          # (and the lists to pick from stand most matches first)
 
 
 #: parts of a page that are about every competition, whatever is picked: (page, tab) -> where
@@ -61,10 +61,14 @@ def about(u: str, got: dict) -> tuple[set, set, set]:
     return secs, sides, {x for x in (q.get("name"), q.get("player"), got.get("player")) if isinstance(x, str) and x}
 
 
-def one(seed: int, work: Path, years: int, scale: float, each: int) -> Counter:
+def one(seed: int, work: Path, years: int, scale: float, each: int, cards: str = "", mine: str = "") -> Counter:
     import makecareer as MC
     t0 = time.time()
-    facts = MC.make(seed, work / "cards", years=years, scale=scale)
+    if cards:                   # (a career that's there already, big enough for no competition to lean on the others)
+        shutil.copytree(cards, work / "cards", copy_function=shutil.copy2)
+        facts = dict(my_teams=[x for x in mine.split("|") if x])
+    else:
+        facts = MC.make(seed, work / "cards", years=years, scale=scale)
     full = career_of(work / "cards", work / "full", facts["my_teams"])
     career = full.load("Random")[0]
     m = career.matches.sort_values(["date", "match_id"])
@@ -82,7 +86,8 @@ def one(seed: int, work: Path, years: int, scale: float, each: int) -> Counter:
         if f.name != src:
             shutil.copy2(f, work / "less" / f.name)
     less = career_of(work / "less", work / "without", facts["my_teams"])
-    who = set(career.batting.player[career.batting.match_id == row.match_id]) | set(career.bowling.player[career.bowling.match_id == row.match_id])
+    side = career.batting[career.batting.team.isin([row.home, row.away])]          # (whoever has played for one of the two sides: their page says how much of the side's runs are theirs)
+    who = set(side.player) | set(career.batting.player[career.batting.match_id == row.match_id]) | set(career.bowling.player[career.bowling.match_id == row.match_id])
     what = ["pages", "players", "teams", "comps", "close"]
     was = {u: got for _, u, status, got in everything(less, what, each) if status == 200}
     n, seen = Counter(), Counter()
@@ -94,7 +99,7 @@ def one(seed: int, work: Path, years: int, scale: float, each: int) -> Counter:
         page = urlsplit(u).path
         if page == "/api/competition":              # (an event's matches are one of the site's competitions: the usual of all of it is behind its marks)
             secs = secs | {s for s, e in zip(m.section, m.event) if e in secs}
-        same = json.dumps(got, sort_keys=True) == json.dumps(was[u], sort_keys=True)
+        same = json.dumps(got, sort_keys=True).replace(" \\ud83c\\udd95", "") == json.dumps(was[u], sort_keys=True).replace(" \\ud83c\\udd95", "")          # (a record is "new" for so many days before the last match)
         if not secs or row.section in secs or row.event in secs or {row.home, row.away} & sides or players & who:
             n["about it"] += 1
             n["about it, and changed"] += not same
@@ -127,6 +132,8 @@ def main() -> None:
     ap.add_argument("--scale", type=float, default=0.6)
     ap.add_argument("--each", type=int, default=1, help="only every so-manieth page")
     ap.add_argument("--work", required=True)
+    ap.add_argument("--cards", default="", help="a folder of scorecards, instead of a made-up career")
+    ap.add_argument("--mine", default="", help="with --cards: your teams, | between them")
     o = ap.parse_args()
     a, b = map(int, (o.seeds.split("-") * 2)[:2])
     k, of = map(int, o.part.split("/"))
@@ -134,7 +141,7 @@ def main() -> None:
     for seed in list(range(a, b + 1))[k - 1::of]:
         work = Path(o.work) / f"one-{seed}"
         work.mkdir(parents=True)
-        total += one(seed, work, o.years, o.scale, o.each)
+        total += one(seed, work, o.years, o.scale, o.each, o.cards, o.mine)
         shutil.rmtree(work, ignore_errors=True)
     print("all:", dict(total))
     sys.exit(bool(total["not about it, and changed"]))

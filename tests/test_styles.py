@@ -107,3 +107,11 @@ def test_a_state_never_borrows_the_name_of_a_layout():
     assert len(layouts) > 100
     wrong = {pair for sel, _ in rules for pair in re.findall(r"(\.[\w-]+)(?=(\.[\w-]+))", sel) if pair[1] in layouts and pair not in meant}
     assert not wrong, wrong
+
+
+def test_every_name_that_opens_the_menu_can_be_reached_with_the_keyboard():
+    """25 December (check 51): the names on a match's two boards and inside its charts opened the player menu with the mouse only. What makes a name one is written in one place,
+    opens.ts, with Tab and Enter in it."""
+    assert "tabIndex: 0" in (SRC / "opens.ts").read_text(encoding="utf-8")
+    alone = [str(f.relative_to(SRC)) for f in SRC.rglob("*.tsx") if re.search(r"<\w+[^<>]*\bdata-player=", f.read_text(encoding="utf-8"))]
+    assert not alone, f"these write data-player themselves (use opens(name)): {alone}"

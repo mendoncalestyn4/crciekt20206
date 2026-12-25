@@ -20,7 +20,7 @@ def overs(balls: int) -> str:
 
 
 def score(x) -> str:
-    return f"{x.runs}" + ("" if x.all_out else f"/{x.wkts}")
+    return f"{x.runs:,}" + ("" if x.all_out else f"/{x.wkts}")
 
 
 @check("a match's scorecard", "matches", "")

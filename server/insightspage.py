@@ -160,8 +160,8 @@ def _total(career, sec, season, team, score, mine) -> dict:
     out.update(what=what, score=score, default=default, multi=multi)
     c = I.chance_with(career, ids, score)
     a, b = c["at_least"], c["below"]
-    out["board"] = dict(label=where, pct=pct(a["pct"]), line=f"won with {score} or more ({num(a['won'])} of {num(a['matches'])})",
-                        res=f"With less than {score}: won {num(b['won'])} of {num(b['matches'])} ({pct(b['pct'])})")
+    out["board"] = dict(label=where, pct=pct(a["pct"]), line=f"won with {score:,} or more ({num(a['won'])} of {num(a['matches'])})",
+                        res=f"With less than {score:,}: won {num(b['won'])} of {num(b['matches'])} ({pct(b['pct'])})")
     # both sides of a score (the old site's 52): batting first and making it, or keeping them to it and chasing
     in_ids = m[m.match_id.isin(ids)]
     teams = sorted(set(in_ids.home) | set(in_ids.away))
@@ -172,8 +172,8 @@ def _total(career, sec, season, team, score, mine) -> dict:
     who = "" if team == EVERY else f"{team} "
     band = f"first-innings scores from {sc['low']} to {sc['high']}" if sc.get("band") else ""
     sides = []
-    for key, title in (("batting_first", f"If {who}batted first and made {score}"),
-                       ("bowling_first", f"If {who}kept them to {score} and {'batted second' if multi else 'chased'}")):
+    for key, title in (("batting_first", f"If {who}batted first and made {score:,}"),
+                       ("bowling_first", f"If {who}kept them to {score:,} and {'batted second' if multi else 'chased'}")):
         r = sc.get(key)
         if not r or not r["played"]:
             sides.append(dict(title=title, none="No games with a score like this yet."))
@@ -318,7 +318,7 @@ def _aim(career, sec, team, mine) -> dict:
         out["aim_none"] = a["none"]
     elif a["kind"] == "multi":
         def cell(r, k):
-            return f"{r[k]} ({r[k + '_n']})" if r[k + "_n"] else "–"
+            return f"{r[k]:,} ({r[k + '_n']})" if r[k + "_n"] else "–"
         out["aim"] = table(["Opponent", "Where", "Won", "Drawn", "Lost", "Mat"],
                            [[r["opp"], words[r["venue"]], cell(r, "won"), cell(r, "drawn"), cell(r, "lost"), r["games"]]
                             for r in a["rows"]], num=[2, 3, 4, 5])
@@ -329,7 +329,7 @@ def _aim(career, sec, team, mine) -> dict:
         won = [r for r in a["rows"] if r["won_n"] >= 3] or [r for r in a["rows"] if r["won_n"]]      # (one win says little)
         if won:
             r = max(won, key=lambda r: (r["won"], r["opp"]))
-            most = f"{r['opp']} {'at home' if r['venue'] == 'home' else 'away' if r['venue'] == 'away' else 'on neutral grounds'}, typically {r['won']} in {_n(r['won_n'], 'win')}"
+            most = f"{r['opp']} {'at home' if r['venue'] == 'home' else 'away' if r['venue'] == 'away' else 'on neutral grounds'}, typically {r['won']:,} in {_n(r['won_n'], 'win')}"
     else:
         vs = a["venues"]
         # (where playing at home is worth nothing, every place has the same two numbers: said once, not three times)
@@ -343,13 +343,13 @@ def _aim(career, sec, team, mine) -> dict:
         cols += ["Mat", "Note"]
         def val(t, key):
             guess = (key == "seventy" and t["beyond"]) or (key == "even" and t["below"])
-            return f"{t[key]}{'†' if guess else ''}"
+            return f"{f'{t[key]:,}' if t[key] >= 1 else 'any'}{'†' if guess else ''}"
         rows = [[r["opp"]] + [val(r[v], k) for v in vs for k in ("even", "seventy")] + [r["met"], "few games" if r["few"] else ""]
                 for r in a["rows"]]
         out["aim"] = table(cols, rows, num=list(range(1, 2 * len(vs) + 2)))
         r = max(a["rows"], key=lambda r: (max(r[v]["seventy"] for v in vs), r["opp"]))
         v = max(vs, key=lambda v: r[v]["seventy"])
-        most = f"{r['opp']}, {r[v]['seventy']} for a 70% chance" + ("" if same or len(vs) == 1 else {"home": " at home", "away": " away", "neutral": " on a neutral ground"}[v])
+        most = f"{r['opp']}, {r[v]['seventy']:,} for a 70% chance" + ("" if same or len(vs) == 1 else {"home": " at home", "away": " away", "neutral": " on a neutral ground"}[v])
         home = a["home"]
         out["aim"]["note"] = (
             f"Batting first against each side: the total for an even game (wins half the time) and for a 70% chance (wins "

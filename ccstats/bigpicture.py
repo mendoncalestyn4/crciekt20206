@@ -74,7 +74,7 @@ def lead_line(career, ids, lead: int, team: str) -> str:
     if row is None or row["games"] < 5:
         return ""
     where = "in every multi-day game in the career" if t["pooled"] else "here"
-    return (f"{team} led by {lead} on first innings: sides {band[2]} ahead {where} won {row['won']:.0f}% "
+    return (f"{team} led by {lead:,} on first innings: sides {band[2]} ahead {where} won {row['won']:.0f}% "
             f"(drew {row['drawn']:.0f}%) of {counted(row['games'], 'game')}.")
 
 

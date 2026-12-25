@@ -209,7 +209,7 @@ ROUNDS = ["Plate Final", "Quarter-final", "Qualifier 1", "Eliminator", "Qualifie
 
 def said(m, team) -> str:
     """A side's innings as a card of the site says them: "151/2", "204 & 87/3d", all out without the wickets."""
-    return " & ".join(f"{x.runs}" if x.all_out else f"{x.runs}/{x.wkts}{'d' if x.declared else ''}" for x in m.inns if x.team == team) or "–"
+    return " & ".join(f"{x.runs:,}" if x.all_out else f"{x.runs:,}/{x.wkts}{'d' if x.declared else ''}" for x in m.inns if x.team == team) or "–"
 
 
 def told(m) -> str:

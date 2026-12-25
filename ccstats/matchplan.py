@@ -780,7 +780,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         tops = ", ".join(f"{x.player} {int(x.runs)}{'' if x.out else '*'}" for x in top.itertuples())
         start = (" The start cost you: the top three made under a third of the runs." if top.runs.sum() < total / 3 else
                  " The top three did their share: the middle and lower order were short.")
-        return (f"{target - total} short of {target}. The top three: {tops}."
+        return (f"{target - total:,} short of {target:,}. The top three: {tops}."
                 + (f" {best.player.iloc[0]} top-scored with {int(best.runs.iloc[0])}." if len(best) else "") + start)
 
     k = key_players(then, ids, opp)
@@ -790,34 +790,35 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         """Bowling first and they made too many: who did it, and who of yours gets them out (unless that batter is
         one of the plan's, whose own row says so)."""
         best = first_bat.sort_values("runs", ascending=False, kind="stable").head(1)
+        how = f"{total - limit:,} over the {limit:,}" if limit >= 1 else "You'd be second favourite chasing anything against them"
         if best.empty:
-            return f"{total - limit} over the {limit}."
+            return f"{how}."
         p, runs = best.player.iloc[0], int(best.runs.iloc[0])
-        return (f"{total - limit} over the {limit}: {p} made {runs}"
+        return (f"{how}: {p} made {runs}"
                 + (" (one of the batters the plan named: see that call)." if p in judged_bat else ". " + nemesis(p)))
     if total is not None:
         if kind == "multi":
             s = scores_multi(then, ids, team, opp)[venue]
             if bf and s["won_with"] is not None:
                 ok = total >= s["won_with"]
-                point("Score to make", f"About {s['won_with']:.0f} in the first innings (what won batting first there).",
-                      f"{team} made {total}.", "✓" if ok else "✗", "" if ok else short_tip(int(round(s["won_with"]))))
+                point("Score to make", f"About {s['won_with']:,.0f} in the first innings (what won batting first there).",
+                      f"{team} made {total:,}.", "✓" if ok else "✗", "" if ok else short_tip(int(round(s["won_with"]))))
             elif not bf and s["lost_with"] is not None:
                 ok = total <= s["lost_with"]
-                point("Total to keep them to", f"Under {s['lost_with']:.0f} in their first innings.", f"{opp} made {total}.",
+                point("Total to keep them to", f"Under {s['lost_with']:,.0f} in their first innings.", f"{opp} made {total:,}.",
                       "✓" if ok else "✗", "" if ok else over_tip(int(round(s["lost_with"]))))
         elif fit_for is not None:
-            from .aim import LENGTH
-            sl = scores_limited(fit_for(LENGTH.get(r.format, "t20")), r.section, team, opp).get(venue)
+            from . import aim as AIM
+            sl = scores_limited(fit_for(AIM.LENGTH.get(r.format, "t20")), r.section, team, opp).get(venue)
             if sl:
                 if bf:
                     ok = total >= sl["even"]
-                    point("Score to make", f"{sl['even']} for an even game, {sl['seventy']} for a 70% chance.",
-                          f"{team} made {total}.", "✓" if ok else "✗", "" if ok else short_tip(int(sl["even"])))
+                    point("Score to make", f"{AIM.to_make(sl['even'], sl['seventy'])}.",
+                          f"{team} made {total:,}.", "✓" if ok else "✗", "" if ok else short_tip(int(sl["even"])))
                 else:
                     ok = total < sl["keep_even"]
-                    point("Total to keep them to", f"Under {sl['keep_even']} for an even chase, {sl['keep_seventy']} for a 70% chance.",
-                          f"{opp} made {total}.", "✓" if ok else "✗", "" if ok else over_tip(int(sl["keep_even"])))
+                    point("Total to keep them to", f"{AIM.to_keep(sl['keep_even'], sl['keep_seventy']).capitalize()}.",
+                          f"{opp} made {total:,}.", "✓" if ok else "✗", "" if ok else over_tip(int(sl["keep_even"])))
     # their batters to get early, and their weakest
     bar = EARLY[kind]
     b = of_match(career, "batting", match_id, did_bat=True)

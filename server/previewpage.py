@@ -349,13 +349,13 @@ def _aim(career, ids, me, opp) -> dict:
         said = {"won": "won", "drawn": "drew", "lost": "lost"}
         for where, v in a["venues"].items():
             t, g = v["typical"], v["games"]
-            got = [f"when they {said[r]}, usually {t[r]['typical']} ({_n(t[r]['n'], 'game')})"
+            got = [f"when they {said[r]}, usually {t[r]['typical']:,} ({_n(t[r]['n'], 'game')})"
                    for r in ("won", "drawn", "lost") if t[r]["n"]]
             out["venues"][where.capitalize()] = dict(
                 line=(f"{poss(me)} first-innings total against {opp}: " + "; ".join(got) + ".") if got else "",
                 none="" if g else f"{me} haven't played {opp} {_ground(where, me)} yet.",
                 games=table(["Date", f"{poss(me)} first innings", "Result"],
-                            [[x["date"], f"{x['total']}" + ("" if x["all_out"] else f"/{x['wickets']}"
+                            [[x["date"], f"{x['total']:,}" + ("" if x["all_out"] else f"/{x['wickets']}"
                                                             + (" dec" if x["declared"] else "")), x["text"]] for x in g],
                             links=[x["id"] for x in g]) if g else None)
         out["note"] = ("In multi-day cricket the first-innings total doesn't decide the match on its own (declarations, the "
@@ -364,7 +364,7 @@ def _aim(career, ids, me, opp) -> dict:
                        "and every game under it.")
         return out
     for where, v in a["venues"].items():
-        line = f"{v['even']} for an even game · {v['seventy']} for a 70% chance"
+        line = AIM.to_make(v["even"], v["seventy"], " · ")
         warn = []
         if v["beyond"]:
             warn.append("the 70% total is more than any side has made batting first here, so it's a guess beyond what "
@@ -373,13 +373,13 @@ def _aim(career, ids, me, opp) -> dict:
             warn.append("even a total lower than any made here would make it an even game, so it's a guess below what "
                         "has been seen")
         if v["they_set"] is not None:
-            they = (f"{opp} set {v['they_set']} batting first against {me} {_ground(where, me)}, in their one game."
+            they = (f"{opp} set {v['they_set']:,} batting first against {me} {_ground(where, me)}, in their one game."
                     if v["they_set_n"] == 1 else
-                    f"{opp} usually set {v['they_set']} batting first against {me} {_ground(where, me)} ({counted(v['they_set_n'], 'game')}).")
+                    f"{opp} usually set {v['they_set']:,} batting first against {me} {_ground(where, me)} ({counted(v['they_set_n'], 'game')}).")
         elif v.get("they_usual") is not None:
             they = (f"{opp} have never batted first against {me} {_ground(where, me)}. Against everyone, {_ground(where, opp, True)}, "
-                    + (f"they set {v['they_usual']} in their one game." if v["they_usual_n"] == 1 else
-                       f"they usually set {v['they_usual']} ({counted(v['they_usual_n'], 'game')})."))
+                    + (f"they set {v['they_usual']:,} in their one game." if v["they_usual_n"] == 1 else
+                       f"they usually set {v['they_usual']:,} ({counted(v['they_usual_n'], 'game')})."))
         else:
             they = f"{opp} haven't batted first {_ground(where, opp, True)} in these games yet."
         meet = v["meetings"]

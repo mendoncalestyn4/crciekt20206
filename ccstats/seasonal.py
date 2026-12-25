@@ -281,7 +281,9 @@ def best_xi(career, ids, team: str = "") -> pd.DataFrame:
     picks = []
 
     def take(pool: pd.DataFrame, by: list[str], slot: str, n: int, why) -> int:
-        pool = pool[~pool.player.isin(taken)].sort_values(by + ["player"], ascending=[False] * len(by) + [True], kind="stable")
+        pool = pool[~pool.player.isin(taken)]
+        # (level is level: two sums that differ in the sixteenth decimal go by what's asked next, not by that)
+        pool = pool.loc[pool[by + ["player"]].round(dict.fromkeys(by, 9)).sort_values(by + ["player"], ascending=[False] * len(by) + [True], kind="stable").index]
         got = 0
         for r in pool.head(n).itertuples():
             taken.append(r.player)

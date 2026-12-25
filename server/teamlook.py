@@ -65,7 +65,7 @@ LEVEL = 1.5            # under this many per cent apart is a draw
 
 
 def said(v, dec: int, unit: str = "") -> str:
-    return "–" if v is None or not np.isfinite(float(v)) else f"{float(v):.{dec}f}{unit}"
+    return "–" if v is None or not np.isfinite(float(v)) else f"{float(v):,.{dec}f}{unit}"
 
 
 def step(pct: float) -> str:

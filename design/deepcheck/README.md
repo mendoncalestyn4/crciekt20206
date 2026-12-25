@@ -40,12 +40,12 @@ on what, what it found and what was done about it.
 | 5 | Saved answers never out of date | | |
 | 6 | The order never matters | **done** | to run once more on the final version |
 | 7 | Formats ticked together | running | with 1: `charts_several.py`, `charts_analytics.py`, `charts_whole.py` |
-| 8 | Rare situations on purpose | running | careers with a third of the innings gone wild (all out for 0, 900 in an innings, ten wickets to one bowler): finds 192 to 194 |
+| 8 | Rare situations on purpose | running | careers with a third of the innings gone wild (all out for 0, 1,383 in an innings, ten wickets to one bowler): 88 million figures of 76 of them counted again, finds 192 to 199 and 202 |
 | 9 | Every scorecard's own sums | **done** | 5,366 cards read by a second reader: nothing that isn't listed on Data check (`9.md`); to run once more on the final version |
 | 10 | Random careers | running | over 1,000 whole made-up careers and 5,400 tiny ones on GitHub's machines so far; from seed 64000 on with the game's own tournaments |
 | 13 | Going back in time | **done** | to run once more on the final version |
 | 14 | Swap the sides | **done** | to run once more on the final version |
-| 15 | One match in, and only that changes | running | one match put in, and every page about something else must stay the same to the letter (`onein.py`) |
+| 15 | One match in, and only that changes | **done** | one match put in, and every page about something else stays the same to the letter: on made-up careers and on the owner's own cards (`15.md`); to run once more on the final version |
 | 16 | Odd numbers looked at | | |
 | 17 | Are the chances honest? | **done** | season chances were too sure (finds 169 to 172); now every band within luck (`17.md`); to run once more on the final version |
 | 18 | The rules of each competition | **done** | World Cups by their own stages, the plate group, no phantom games (`18.md`); to run once more on the final version |
@@ -73,7 +73,7 @@ on what, what it found and what was done about it.
 | 25 | A career from nothing | running |  |
 | 26 | Joined and split names | | |
 | 27 | Every backup restored | | |
-| 38 | Every link and button pressed | | |
+| 38 | Every link and button pressed | running | `press.py`: every link opened, every button pressed |
 | 39 | Smoothness | | |
 | 41 | Screenshots compared | running |  |
 | 43 | Readable everywhere | | |
@@ -82,7 +82,7 @@ on what, what it found and what was done about it.
 | 48 | Long and odd names | | |
 | 49 | Browser zoom | | |
 | 50 | Edge and Firefox | | |
-| 51 | Keyboard only | | |
+| 51 | Keyboard only | running | `press.py`: everything that can be clicked can be reached with Tab: find 201 |
 | 54 | All features, What's new, the tour, every ⓘ note | | |
 | 55 | On Windows: fresh install, updates | | |
 | 56 | Your PC's set-up | | |

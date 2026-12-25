@@ -7,6 +7,7 @@ import { dayY, pct, sgn } from "../format";
 import { useTheme } from "../theme";
 import { Name, PName, SpanCtx } from "./base";
 import { T } from "../shell/names";
+import { opens } from "../opens";
 
 /** A mark out of 10 as a badge: green 8 and up, gold 5 to 7, red 4 and under. */
 export function Mark({ v, big }: { v: number; big?: boolean }) {
@@ -41,7 +42,7 @@ export function AdviceList({ items }: { items: Advice[]; keep?: string }) {
   return <>{items.map((a) => (
     <div className="adv" key={a.player}>
       <div className="verdict2">{a.verdict}</div>
-      <div className="how"><span data-player={a.player}>{a.player}</span> ({a.role.toLowerCase()}): {a.why}.</div>
+      <div className="how"><span {...opens(a.player)}>{a.player}</span> ({a.role.toLowerCase()}): {a.why}.</div>
       {a.elsewhere && <div className="how"><T>{a.elsewhere}</T></div>}
       {(a.own.bat || a.own.bowl) && <div className="how">Their numbers here, last two seasons (settled): {[a.own.bat, a.own.bowl].filter(Boolean).join(" · ")}.</div>}
       {a.picks.map((p, i) => (

@@ -42,7 +42,7 @@ def _own(v: str) -> str:
 
 
 def _r(x) -> str:
-    return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:.0f}"
+    return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:,.0f}"
 
 
 def _rec(r: dict) -> str:
@@ -110,15 +110,15 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
             return dict(venues=res, kind="multi")
         m = career.matches[career.matches.match_id.isin(set(ids))]
         section = m.section.iloc[0]
-        from ccstats.aim import LENGTH
-        fit = aim_fits(career)(LENGTH.get(m.format.mode().iloc[0], "t20"))
+        from ccstats import aim as AIM
+        fit = aim_fits(career)(AIM.LENGTH.get(m.format.mode().iloc[0], "t20"))
         s = MP.scores_limited(fit, section, me, opp)
         if not s:
             return dict(none="No finished games here yet to work it out from.")
         for v, x in s.items():
-            res[WHERE[v]] = dict(bat=f"Batting first, make {x['even']} for an even game, {x['seventy']} for a 70% chance.",
-                                 bowl=f"Bowling first, keep them under {x['keep_even']} for an even chase, "
-                                      f"{x['keep_seventy']} for a 70% chance of chasing it.", also="", games=x["games"])
+            res[WHERE[v]] = dict(bat=f"Batting first, make {AIM.to_make(x['even'], x['seventy'])}.",
+                                 bowl=f"Bowling first, keep them {AIM.to_keep(x['keep_even'], x['keep_seventy'], 'a 70% chance of chasing it')}.",
+                                 also="", games=x["games"])
         return dict(venues=res, kind="limited", note=(
             "From every finished game here where a side batted first (the score to aim for, below): how the chance of "
             f"winning rises with the total, then how well {me} bowl and {opp} bat, and the other way round for keeping them "

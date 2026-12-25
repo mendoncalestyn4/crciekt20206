@@ -702,8 +702,8 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
         shows = f"{where or these} {team} {rec}."
         if single:
             if out["avg_made"] is not None:
-                shows += (f" Leaving out games shortened by rain, they averaged {out['avg_made']} and the other side "
-                          f"{out['avg_conceded']}.")
+                shows += (f" Leaving out games shortened by rain, they averaged {out['avg_made']:,} and the other side "
+                          f"{out['avg_conceded']:,}.")
             best = max(((x["runs"], r) for r in rs for x in r["ours"]), key=lambda t: t[0], default=None)
             if best:
                 shows += f" Their highest total: {best[0]:,} v {best[1]['opp']}."
@@ -712,7 +712,7 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
             for sec in secs:
                 x = [r for r in one if r["section"] == sec]
                 if x:
-                    each.append(f"{sec}: {avg('ours', x)} to {avg('theirs', x)}")
+                    each.append(f"{sec}: {avg('ours', x):,} to {avg('theirs', x):,}")
             if each:
                 shows += " Their average score to the other side's, each competition apart (rain left out): " + "; ".join(each) + "."
         out.update(shows=shows, for_="Whether the totals are winning ones: how far ahead or behind the other side's "

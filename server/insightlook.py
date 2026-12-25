@@ -310,7 +310,10 @@ def above_par(career, ids, ticked: list[str], where: str, mine: list[str]) -> di
         for r in b["rows"]:
             r["twice"] = seen[r["player"]] > 1
     lead = [f"{b['rows'][0]['player']} in {b['section']} ({signed_num(b['rows'][0]['above'])})" for b in boards]
-    tell = f"{boards[0]['rows'][0]['player']} leads, {counted(boards[0]['rows'][0]['above'], 'run')} more than the average batter would have made in the same spots." if one else (
+    first = boards[0]["rows"][0]
+    # (nobody may be above it, a career with few batters so far: "J Khanna leads, -48 runs more than the average batter", 25 December)
+    tell = (f"{first['player']} leads, {counted(first['above'], 'run')} more than the average batter would have made in the same spots." if first["above"] > 0 else
+            f"Nobody has made more than the average batter would have in the same spots: {first['player']} is the nearest, {'level with it' if not first['above'] else counted(-first['above'], 'run') + ' short'}.") if one else (
         f"{SG.listed(lead[:4])} lead." + (f" {SG.listed(twice[:4])}, in gold, {'are' if len(twice) > 1 else 'is'} on more than one board." if twice else ""))
     return dict(boards=boards, tell=tell)
 
@@ -330,8 +333,10 @@ def three_answers(career, ids, where: str) -> dict:
     r9 = TG.runs_above_expected(career, ids)
     par = [dict(player=r.player, team=r.team, runs=int(r.runs), due=round(float(r.expected)), above=float(r.worth if several else r.above)) for r in r9.head(5).itertuples()] if len(r9) else []
     say = [f"{wins_[0]['name']} and you win {wins_[0]['value']:.0f} in 100" if wins_ else "", f"{lucky[0]['team']} have won {counted(round(lucky[0]['luck']), 'more game')} than their runs deserved" if lucky and lucky[0]["luck"] >= 0.5 else "",
-           f"{par[0]['player']} beats par by " + (f"{par[0]['above']:.0f} average innings" if several else counted(par[0]['above'], 'run')) if par else ""]
-    return dict(wins=wins_, luck=lucky, par=par, several=several, tell="; ".join(x for x in say if x) + ".")
+           "" if not par else f"nobody beats par: {par[0]['player']} is the nearest to it" if round(par[0]["above"]) < 1 else
+           f"{par[0]['player']} beats par by " + (counted(round(par[0]["above"]), "average innings", "average innings") if several else counted(par[0]["above"], "run"))]
+    tell = "; ".join(x for x in say if x) + "."
+    return dict(wins=wins_, luck=lucky, par=par, several=several, tell=tell[:1].upper() + tell[1:])
 
 
 # --------------------------------------------------------------------------- 54A, 54C

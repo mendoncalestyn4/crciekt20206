@@ -464,7 +464,8 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .chap .w { font: 600 14px/1.4 Inter; color: var(--dim); margin: 9px 0; flex: 1; }
 .chap .m { font: 700 17px 'Space Grotesk'; }
 .svgname { cursor: pointer; }
-.svgname:hover { text-decoration: underline; }
+.svgname:hover, .svgname:focus-visible { text-decoration: underline; }
+.svgname:focus { outline: none; }
 .meter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
 .meter > svg { flex: none; margin: 0 auto; }
 .earned { flex: 1 1 300px; min-width: 0; }

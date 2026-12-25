@@ -104,7 +104,7 @@ def match_values(career, ids=None) -> pd.DataFrame:
     d = d.merge(side[["match_id", "team", "white", "rpb", "rpw", "weight", "bat_div", "bowl_div", "runs_own", "took"]],
                 on=["match_id", "team"], how="inner")
     speed = np.where(d.white, SPEED * (d.runs - d.balls * d.rpb.fillna(0)), 0.0)
-    saved = np.where(d.white, (d.balls_bowled * d.rpb.fillna(0) - d.conceded) / d.rpw, 0.0)
+    saved = np.where(d.white & (d.rpw > 0), (d.balls_bowled * d.rpb.fillna(0) - d.conceded) / d.rpw.where(d.rpw > 0), 0.0)          # (nothing to save where nobody has made a run)
     # the owner's fairer marks (15 December)
     worth = _wicket_worth(career, ids, m)
     d = d.merge(worth, on=key, how="left")

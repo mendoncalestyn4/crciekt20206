@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from charts import check, per
 from charts_close import rated
 from charts_players import ave, innings, quarter, said_ave, spells
-from charts_story import FIFTY, GOALS, HAUL, deciders, job_table, points, sides, team_in
+from charts_story import FIFTY, GOALS, HAUL, big_ones, job_table, points, sides, team_in
 from truth import award
 
 NUM = lambda v: None if str(v) in ("–", "") else float(str(v).replace(",", "").replace("−", "-").replace("+", "").rstrip("%*"))      # noqa: E731
@@ -224,9 +224,20 @@ def pressure(look, got):
         look.eq(f"{r['Player']} in trouble", r["Inns"], len(a))
         a2(look, f"{r['Player']} average then", r["In trouble"], ave(a))
     c = got.get("clutch") or {}
-    big = {m.id for m in t.pick(section=sec) if m.knockout} | deciders(t, sec)
+    big = big_ones(t, sec)
     for r in rows(c.get("bat")):
-        look.eq(f"{r['Batter']} has as many innings", r["Big-game inns"] <= len(mine(t, r["Batter"], sec)) and r["Big-game inns"] >= sum(i.m.id in big for i in mine(t, r["Batter"], sec)), True)
+        g = mine(t, r["Batter"], sec)
+        then = [i.m.id in big or i.kind == "multi" and i.x.no == 4 for i in g]
+        look.eq(f"{r['Batter']} has as many innings", r["Big-game inns"], sum(then))
+        for col, k in (("Avg then", True), ("Avg otherwise", False)):
+            a2(look, f"{r['Batter']} {col}", r[col], ave([i for i, z in zip(g, then) if z is k]), 1)
+    for r in rows(c.get("bowl")):
+        g = [w for w, _, _ in spells(t)[0][sec] if w.player == r["Bowler"] and w.balls]
+        then = [w.inn.match.id in big or w.inn.match.kind == "multi" and w.inn.no == 4 for w in g]
+        look.eq(f"{r['Bowler']} has as many spells", r["Big-game inns"], sum(then))
+        for col, k in (("Wkts/inns then", True), ("Otherwise", False)):
+            x = [w.wkts for w, z in zip(g, then) if z is k]
+            a2(look, f"{r['Bowler']} {col}", r[col], per(sum(x), len(x)), 2)
     for r in rows(c.get("bat")):
         a, b_ = NUM(r["Avg then"]), NUM(r["Avg otherwise"])
         look.eq(f"{r['Batter']} lift, by its own two averages", abs(as_pct(r["Lift"]) - (a / b_ - 1) * 100) <= 0.06 / b_ * (1 + a / b_) * 100 + (5.1 if "×" in r["Lift"] else 0.51) if a is not None and b_ else r["Lift"], True if a is not None and b_ else "–")
@@ -302,7 +313,7 @@ def starters(look, got):
         ss = sorted({m.season for m in t.pick(section=sec)}, key=lambda s: min(m.date for m in t.pick(section=sec, season=s)))
         for r in rows(got.get("bat")):
             g = mine(t, r["Player"], sec)
-            s0 = g[0].season
+            s0 = min({m.season for m in t.pick(section=sec) if any(b.player == r["Player"] for x in m.inns for b in x.bat)}, key=ss.index)      # (batting or not)
             look.eq(f"{r['Player']} didn't start with the career", s0 != ss[0], True)
             a, b = [i for i in g if i.season == s0], [i for i in g if i.season != s0]
             look.eq(f"{r['Player']} first season", r["Inns"], len(a))

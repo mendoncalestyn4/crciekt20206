@@ -8,6 +8,7 @@ import { Explain, Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from 
 import { FaceToFace, round, TwoRings } from "./matchcharts";
 import { ts } from "./look";
 import { T } from "../shell/names";
+import { opens } from "../opens";
 import { ROW, CARD, HEAD } from "./sizes";
 
 /** Scores like 2–1 never break across lines. */
@@ -141,8 +142,8 @@ export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) 
               <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{sc_(c)}<small>{c.overs} ov</small></span></div>
             <div className="ppl">{Array.from({ length: top }, (_, k) => (
               <Fragment key={k}>
-                <div className="p">{bt[k] && <><span className="nmx" data-player={bt[k].player}>{bt[k].player}</span><span className="v">{bt[k].runs}{bt[k].out ? "" : "*"}</span><span className="b">{bt[k].balls}</span></>}</div>
-                <div className="p">{bw[k] && <><span className="nmx" data-player={bw[k].player}>{bw[k].player}</span><span className="v">{bw[k].wickets}/{bw[k].runs}</span><span className="b">{overs(bw[k].balls)}</span></>}</div>
+                <div className="p">{bt[k] && <><span className="nmx" {...opens(bt[k].player)}>{bt[k].player}</span><span className="v">{bt[k].runs}{bt[k].out ? "" : "*"}</span><span className="b">{bt[k].balls}</span></>}</div>
+                <div className="p">{bw[k] && <><span className="nmx" {...opens(bw[k].player)}>{bw[k].player}</span><span className="v">{bw[k].wickets}/{bw[k].runs}</span><span className="b">{overs(bw[k].balls)}</span></>}</div>
               </Fragment>))}</div>
           </div>); })}
         <div className="resline">{m.result}</div>

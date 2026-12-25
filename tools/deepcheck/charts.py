@@ -604,7 +604,7 @@ def crest(look, got):
         for r, m in zip(s["results"], ms):
             look.eq(f"{m.id} how it went", r["outcome"].replace("NR", "N"), m.side(team))
             look.eq(f"{m.id} day and side", (r["date"], r["opp"], r["venue"]), (f"{m.date:%Y-%m-%d}", m.other(team), m.where(team)))
-            say = lambda q: " & ".join(f"{x.runs}" + ("" if x.all_out else f"/{x.wkts}") for x in m.inns if x.team == q)      # noqa: E731
+            say = lambda q: " & ".join(f"{x.runs:,}" + ("" if x.all_out else f"/{x.wkts}") for x in m.inns if x.team == q)      # noqa: E731
             look.eq(f"{m.id} scores", (r["us"].replace("d", ""), r["them"].replace("d", "")), (say(team), say(m.other(team))))
         for q in s["streaks"]:
             outs = {x["outcome"] for x in s["results"][q["start"]: q["end"] + 1]}

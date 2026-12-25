@@ -304,15 +304,15 @@ def scores(look, got):
     look.eq("the record", (s["played"], s["won"], s["lost"], s["drawn"], s["other"]), (len(ms), c["W"], c["L"], c["D"], c["T"] + c["NR"]))
     for sec in {m.section for m in ms}:
         one = [m for m in ms if m.section == sec and not m.rain and sum(x.team == team for x in m.inns) == 1 and any(x.team != team for x in m.inns)]
-        q = re.search(re.escape(sec) + r": (\d+) to (\d+)", s["shows"])
+        q = re.search(re.escape(sec) + r": ([\d,]+) to ([\d,]+)", s["shows"])
         if q and one:
             a = sum(next(x.runs for x in m.inns if x.team == team) for m in one) / len(one)
             b = sum(next(x.runs for x in m.inns if x.team != team) for m in one) / len(one)
-            look.eq(f"{sec} on average", (abs(int(q[1]) - a) <= 0.5, abs(int(q[2]) - b) <= 0.5), (True, True))
+            look.eq(f"{sec} on average", (abs(int(q[1].replace(",", "")) - a) <= 0.5, abs(int(q[2].replace(",", "")) - b) <= 0.5), (True, True))
         top = max((x.runs for m in ms if m.section == sec for x in m.inns if x.team == team), default=None)
-        q = re.search((re.escape(sec) + " " if " v " in s["lines"]["best"] and ";" in s["lines"]["best"] else "") + r"(\d+) v ", s["lines"]["best"])
+        q = re.search((re.escape(sec) + " " if " v " in s["lines"]["best"] and ";" in s["lines"]["best"] else "") + r"([\d,]+) v ", s["lines"]["best"])
         if q and top is not None:
-            look.eq(f"{sec} highest", int(q[1]), top)
+            look.eq(f"{sec} highest", int(q[1].replace(",", "")), top)
 
 
 @check("My team: every season", "pages", "/api/myteam")

@@ -234,14 +234,14 @@ def _firsts(career, team: str) -> pd.DataFrame:
         k = fmt_kind[r.match_id]
         if r.team == team and r.runs >= big.get(k, 999):
             add(("total", k), x.date, "team", f"First total of {big[k]} or more ({ {'one': 'one-day', 't20': 'T20', 'multi': 'Tests and first-class'}[k] })",
-                f"{r.runs}{'' if r.all_out else '/' + str(r.wickets)} v {x.opp}", r.match_id, x.section)
+                f"{r.runs:,}{'' if r.all_out else '/' + str(r.wickets)} v {x.opp}", r.match_id, x.section)
         if r.team != team and r.all_out and r.runs < 100:
             add(("under100",), x.date, "team", "First time bowling a side out for under 100", f"{x.opp} {r.runs}", r.match_id, x.section)
         if r.team == team and x.won and r.innings_no == ended[r.match_id] and r.runs >= 300:
             if k == "one" and r.innings_no == 2:
-                add(("chase300",), x.date, "team", "First chase of 300 or more in a one-day game", f"{r.runs}/{r.wickets} v {x.opp}", r.match_id, x.section)
+                add(("chase300",), x.date, "team", "First chase of 300 or more in a one-day game", f"{r.runs:,}/{r.wickets} v {x.opp}", r.match_id, x.section)
             if k == "multi" and r.innings_no == 4:
-                add(("chase300t",), x.date, "team", "First fourth-innings chase of 300 or more", f"{r.runs}/{r.wickets} v {x.opp}", r.match_id, x.section)
+                add(("chase300t",), x.date, "team", "First fourth-innings chase of 300 or more", f"{r.runs:,}/{r.wickets} v {x.opp}", r.match_id, x.section)
     # series: the first won, away, in each country, and the first clean sweep
     for sid, g in m[m.series_id != ""].groupby("series_id", sort=False):
         g = g.sort_values("date", kind="stable")

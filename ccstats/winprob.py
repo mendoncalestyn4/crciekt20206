@@ -56,13 +56,13 @@ def _stood(x) -> str:
     lead = int(x.lead)
     if x.wickets >= 10:
         last = x.innings_no >= (4 if x.kind == "multi" else 2)
-        how = f" for {int(x.score)}" if x.innings_no == 1 else ", level" if lead == 0 else f", {lead} ahead" if lead > 0 else f", {-lead} {'short' if last else 'behind'}"
+        how = f" for {int(x.score):,}" if x.innings_no == 1 else ", level" if lead == 0 else f", {lead:,} ahead" if lead > 0 else f", {-lead:,} {'short' if last else 'behind'}"
         return f"all out{how}" + ("" if last or x.kind != "multi" else f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left")
     if x.kind != "multi":
-        return f"heading for about {x.score + x.more:,.0f}" if x.innings_no == 1 else f"{max(1 - lead, 0)} needed with {hand}"
+        return f"heading for about {x.score + x.more:,.0f}" if x.innings_no == 1 else f"{max(1 - lead, 0):,} needed with {hand}"
     time = f", about {counted(x.over_left, 'over')} left" if x.over_left >= 1 else ", hardly any time left"
     if x.innings_no >= 4:
-        return f"{max(1 - lead, 0)} needed with {hand}{time}"
+        return f"{max(1 - lead, 0):,} needed with {hand}{time}"
     if x.innings_no == 1:
         return f"heading for about {x.score + x.more:,.0f}{time}"
     return (f"{lead:,} ahead" if lead > 0 else f"{-lead:,} behind" if lead < 0 else "level") + f" with {hand}{time}"

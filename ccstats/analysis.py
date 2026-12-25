@@ -389,7 +389,7 @@ def _collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.D
         if best:
             i, j, a, b = best
             out.append(dict(match_id=r.match_id, innings_no=r.innings_no, from_score=f"{a}/{i}", to_score=f"{b}/{j}",
-                            wickets=j - i, runs=b - a, total=f"{r.runs}/{r.wickets}" if not r.all_out else str(r.runs)))
+                            wickets=j - i, runs=b - a, total=f"{r.runs:,}/{r.wickets}" if not r.all_out else f"{r.runs:,}"))
     d = pd.DataFrame(out, columns=["match_id", "innings_no", "from_score", "to_score", "wickets", "runs", "total"])
     return d.merge(career.matches[["match_id", "date", "home", "away", "section"]], on="match_id")
 

@@ -200,10 +200,16 @@ def enough(times, most: int = 12, place: int = 15, least: int = 3) -> int:
 MANY_TIMES = 2.5       # from here a gap is said as so many times the usual: nobody can picture "+546%"
 
 
+def many_times(pct: float) -> bool:
+    """Whether a gap of so many per cent, as it's read (a whole number), is said as so many times the usual. The one place that decides: "+149.6%" was "2.5×" in a box and
+    "2.5× on the usual" in its sentence, which asked of the figure before it was rounded (25 December)."""
+    return round(pct) >= 100 * (MANY_TIMES - 1)
+
+
 def beside_usual(v: float, usual: float, whose: str = "") -> str:
     """How a figure stands beside the usual one, in a sentence: "+31% on their 34.5" (`whose`: "their 34.5"), and from two and a half times on, "6.5 times their 45.5"."""
     r = v / usual
-    if r >= MANY_TIMES:
+    if many_times((r - 1) * 100):
         return f"{r:,.0f} times {whose}" if whose and r >= 100 else f"{r:.1f} times {whose}" if whose else f"{r:.1f} times as many"
     return signed_pct((r - 1) * 100) + (f" on {whose}" if whose else "")
 
@@ -212,12 +218,12 @@ def on_usual(pct: float) -> str:
     """A figure against the usual, short: "+14%", "−3%", "0%", and from two and a half times the usual on, "6.4×" (so many times it); "–" for none."""
     if not np.isfinite(pct):
         return "–"
-    return f"{1 + pct / 100:,.1f}×" if round(pct) >= 100 * (MANY_TIMES - 1) else signed_pct(pct)        # (as it's read: never "+150%" beside a "2.5×")
+    return f"{1 + pct / 100:,.1f}×" if many_times(pct) else signed_pct(pct)        # (as it's read: never "+150%" beside a "2.5×")
 
 
 def as_read(pct: float) -> float:
     """The same as a number, as somebody reads it: two that are said alike are level."""
-    return round(round(1 + pct / 100, 1) * 100 - 100, 1) if round(pct) >= 100 * (MANY_TIMES - 1) else float(round(pct))
+    return round(round(1 + pct / 100, 1) * 100 - 100, 1) if many_times(pct) else float(round(pct))
 
 
 def on_top(names) -> str:

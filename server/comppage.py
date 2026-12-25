@@ -172,7 +172,7 @@ def _parts():
 
 
 def _score(inn, mid, team) -> str:
-    parts = [f"{r.runs}" if r.all_out else f"{r.runs}/{r.wickets}{'d' if r.declared else ''}"
+    parts = [f"{r.runs:,}" if r.all_out else f"{r.runs:,}/{r.wickets}{'d' if r.declared else ''}"
              for r in inn[(inn.match_id == mid) & (inn.team == team)].sort_values("innings_no", kind="stable").itertuples()]
     return " & ".join(parts) or "–"
 

@@ -198,5 +198,13 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 192 | 8 | A side that had taken no wicket yet had an error for its honours board | an empty board; test. Found by careers with wild innings on purpose (all out for 0, 900 in an innings, ten wickets to one bowler, everybody run out): `makecareer.py`, seeds 68001 on |
 | 193 | 8 | "economy 3.33 against – for their team-mates in those innings ()" where one bowler had sent down a whole innings | whoever didn't bowl isn't in the sentence |
 | 194 | 8 | A side's total of a thousand or more without its comma in ten places ("1115 v Lancashire"), with it in others | 1,115 everywhere |
+| 195 | 8 | "Bowling first, keep them under 130 for an even chase, -37 for a 70% chance": a target nobody can set, on Match plan, the match page's plan, Opponent preview, My team and Score to aim for | "no total is low enough for a 70% chance"; one place says it for all five; test |
+| 196 | 8 | "0 of 13 First-class wins in 2028; on course for about -0": a side that had won none of its matches had a chance a hair under nothing in those with no opponent yet | the chances are counted from the results, not from what's left of 100; test |
+| 197 | 8 | "J Khanna leads, -48 runs more than the average batter", "K Cheema beats par by -32 runs": a career so young that nobody is above the average batter | it says nobody is, and who is nearest; test |
+| 198 | 8 | Where no side had made a run in a match, every mark of it hung on a division by nothing | nothing was saved there; test |
+| 199 | 8 | A gap of 149.6% was "2.5×" in its box and "2.5× on the usual" in its sentence (one asked before the figure was rounded, the other after); the same on the player page's best format and best positions | one place decides, for every page; "2.5 times the usual"; test, and no other file may decide it again |
+| 200 | 19 | Two all-rounders level on the sum of their places: the one picked for the best eleven went by the sixteenth decimal | level is level: the one with more games; test |
+| 201 | 51 | The names on a match's two boards, inside its charts, in the inbox and on My team opened the player menu with the mouse only | Tab and Enter too, written in one place; an unread message is marked read by Enter; test |
+| 202 | 8 | About twenty more places where a total or a lead of a thousand or more had no comma ("led by 1186", "all out for 1177", "1050 more for nine wickets") | 1,186 |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).
