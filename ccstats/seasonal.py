@@ -876,6 +876,9 @@ def year_review(career, year: str) -> dict:
         all_ = t.groupby("player").agg(impact=("impact", "sum"), runs=("runs", "sum"), wickets=("wickets", "sum"),
                                        matches=("matches", "sum"), team=("team", "last"),
                                        formats=("fmt", lambda x: ", ".join(x))).reset_index()
+        # (in the side in a format without a run or a wicket all year: a match all the same, 25 December)
+        there = career.batting[career.batting.match_id.isin(set(m.match_id[m.section.isin(set(secs.values())) & (m.season == year)]))].groupby("player").match_id.nunique()
+        all_["matches"] = all_.player.map(there).fillna(all_.matches).astype(int)
         all_[["runs", "wickets"]] = all_[["runs", "wickets"]].astype(int)
         out["cricketer"] = all_.sort_values(["impact", "player"], ascending=[False, True]).head(5).reset_index(drop=True)
     else:

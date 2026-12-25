@@ -87,6 +87,7 @@ class Innings:
     wides: int = 0
     no_balls: int = 0
     penalties: int = 0
+    itemised: bool = False  # the card says what the extras were ("(lb2, w4)")
     total: int = 0
     wickets: int = 0
     balls: int = 0
@@ -421,7 +422,7 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
         if sum(b.runs for b in batted) + inn.extras != inn.total:
             problems.append(f"{where}: batting runs + extras do not add up to the total")
         extras = inn.byes + inn.leg_byes + inn.wides + inn.no_balls + inn.penalties
-        if extras and extras != inn.extras:
+        if (extras or inn.itemised) and extras != inn.extras:            # ("Extras: (#2) 2" is a card with a letter wrong, not one without a breakdown: 25 December)
             problems.append(f"{where}: extras breakdown does not match the extras total")
         if inn.bowling:
             if sum(b.runs for b in inn.bowling) + inn.byes + inn.leg_byes + inn.penalties + inn.uncharged != inn.total:
@@ -714,6 +715,7 @@ def _bowling_row(line: str, cols: list[str]) -> BowlingEntry | None:
 def _extras(line: str, inn: Innings) -> None:
     body = re.sub(r"^extras\s*:?", "", line.strip(), flags=re.I)
     inner = " ".join(re.findall(r"\(([^)]*)\)", body))
+    inn.itemised = bool(inner.strip())
     for key, attr in (("lb", "leg_byes"), ("nb", "no_balls"), ("b", "byes"), ("w", "wides"),
                       ("p", "penalties")):
         if mm := re.search(rf"(?<![a-z]){key}\s*(\d+)", inner, re.I):

@@ -518,9 +518,16 @@ def through(look, got):
     teams = [x["Team"] for x in r]
     # (a tournament's second stage has a table of its own: the Super Eight's games alone, a Super Six's with those brought along)
     own, along = games_in(ms, next((m.stage for m in ms if super_(m.stage)), ""), teams)
+    league = ms
     brought, ms = {m.id for m in along}, sorted(own + along, key=lambda m: (m.date, m.id))
-    if len(teams) == 6 and g == 7 and all(sum(x in m.teams for m in ms) <= 5 for x in teams):       # (the smaller plate group plays fewer)
-        g = 5
+    if len(teams) == 6 and ev in ("Ranji Trophy", "Vijay Hazare Trophy", "Syed Mushtaq Ali Trophy"):       # (India's smaller plate group plays fewer: once every group is whole, or by its final)
+        met: dict = {}
+        for m in league:
+            one = met.get(m.home, {m.home}) | met.get(m.away, {m.away})
+            met.update(dict.fromkeys(one, one))
+        last = [m for m in t._events[ev] if m.season == season and m.stage == "Plate Final"]
+        if sorted(len(x) for x in {frozenset(v) for v in met.values()}) == [6, 8, 8, 8, 8] or last and set(last[0].teams) <= set(teams):
+            g = 5
     mine = {x: [m for m in ms if x in m.teams] for x in teams}
     have = {x: sum(pts(m, x) for m in mine[x]) for x in teams}
     num = lambda v: float(str(v).replace(",", ""))      # noqa: E731
@@ -684,10 +691,10 @@ def xray_of(look, got, team: str) -> None:
         look.eq(f"{job} worth", r["worth"], worth.get(team), by=0.0051)
         look.eq(f"{job} place", (r["place"], r["of"]), (1 + sum(round(v, 6) > round(worth[team], 6) for v in worth.values()), len(worth)))
         look.eq(f"{job} average", r["average"], a.get(team), by=0.0051)
-        look.eq(f"{job} average's place", r["average_place"], 1 + sum((v > a[team] + 1e-4) if bat else (v < a[team] - 1e-4) for v in a.values()) if team in a else None)
+        look.eq(f"{job} average's place", r["average_place"], 1 + sum((round(v, 4) > round(a[team], 4)) if bat else (round(v, 4) < round(a[team], 4)) for v in a.values()) if team in a else None)
         if r["rate"] is not None:
             look.eq(f"{job} rate", r["rate"], q.get(team), by=0.0051)
-            look.eq(f"{job} rate's place", r["rate_place"], 1 + sum((v > q[team] + 1e-4) if bat else (v < q[team] - 1e-4) for v in q.values()))
+            look.eq(f"{job} rate's place", r["rate_place"], 1 + sum((round(v, 4) > round(q[team], 4)) if bat else (round(v, 4) < round(q[team], 4)) for v in q.values()))
         look.eq(f"{job} every side", sorted(x["worth"] for x in r["dots"]), sorted(round(v, 2) for v in worth.values())) if len(secs) == 1 else None
         who = defaultdict(lambda: [0, 0, 0, 0])
         for d in whole:

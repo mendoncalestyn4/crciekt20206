@@ -93,10 +93,10 @@ def test_total_enough_counted_again(career, sec):
         lo = [r for r in rows if r[0] < score]
         won_hi, won_lo = sum(r[1] for r in hi), sum(r[1] for r in lo)
         assert d["score"] == score
-        assert d["board"]["line"] == f"won with {score} or more ({won_hi} of {len(hi)})"
+        assert d["board"]["line"] == f"won with {score:,} or more ({won_hi} of {len(hi)})"
         want = f"{won_hi / len(hi) * 100:.0f}%" if hi else "–"
         assert d["board"]["pct"] == want
-        assert d["board"]["res"].startswith(f"With less than {score}: won {won_lo} of {len(lo)}")
+        assert d["board"]["res"].startswith(f"With less than {score:,}: won {won_lo} of {len(lo)}")
     # the bands: every first innings in one band, its wins counted again (and the old site's own sums, equal)
     d = page(career, section=sec)
     size = d["bands"]["size"]

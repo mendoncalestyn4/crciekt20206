@@ -393,7 +393,7 @@ def _marked(career, s: pd.DataFrame) -> pd.DataFrame:
             if pool.empty:
                 continue
             usual = pool[col].sum() / pool.games.sum()
-            settled = (part[col] + SETTLE * usual) / (part.games + SETTLE)
+            settled = ((part[col] + SETTLE * usual) / (part.games + SETTLE)).round(9)      # (level is level: two ducks alike, a hair apart by the adding up, stood in two places)
             ref_vals = np.sort(settled[part[who]].to_numpy())
             lo = np.searchsorted(ref_vals, settled.to_numpy(), side="left")
             hi = np.searchsorted(ref_vals, settled.to_numpy(), side="right")

@@ -409,7 +409,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                                  "and stand here once they have." if now["unseen"] else ""))
         elif now["state"] == "league over":
             res["caption"] = "The league stage is over" + (" (see the knockouts below)." if ko else ".")
-        if len(hist) and hist.date.nunique() > 1:
+        if len(hist) and hist.date[hist[col].notna()].nunique() > 1:          # (one day with a chance is no line: an empty chart with two dots at its end, 25 December)
             res["lines"] = [dict(team=tm, points=[dict(date=f"{d:%Y-%m-%d}", chance=round(float(v), 1))
                                                   for d, v in zip(g.date, g[col])])
                             for tm, g in hist.sort_values("date", kind="stable").groupby("team")]

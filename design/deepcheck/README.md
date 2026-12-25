@@ -37,7 +37,7 @@ on what, what it found and what was done about it.
 | | **2. The rest of the numbers, then the stress** | | |
 | 2 | Matches worked by hand | running | 150 drawn scorecards read back: 38,194 figures, a batter who retired hurt was "not out" (find 168) |
 | 4 | Sums and rules | running |  |
-| 5 | Saved answers never out of date | | |
+| 5 | Saved answers never out of date | running | `stale.py`: a career grown a few cards at a time, every kept answer beside the same one worked out from nothing on the same cards: find 215 |
 | 6 | The order never matters | **done** | to run once more on the final version |
 | 7 | Formats ticked together | running | with 1: `charts_several.py`, `charts_analytics.py`, `charts_whole.py` |
 | 8 | Rare situations on purpose | running | careers with a third of the innings gone wild (all out for 0, 1,383 in an innings, ten wickets to one bowler): 88 million figures of 76 of them counted again, finds 192 to 199 and 202 |
@@ -61,7 +61,7 @@ on what, what it found and what was done about it.
 | 36 | Restarted under an open page | | |
 | 65 | Loading on a weaker PC | | known already: up to 6.9 GB for the program and three helpers together in the hardest runs |
 | 67 | The number check, checked | | |
-| 70 | The Inbox and the alerts | | |
+| 70 | The Inbox and the alerts | running | `news.py`: a career taken in bunch by bunch, every alert that should pop up worked out again by separate code; the Inbox the same way: 205 alerts of six careers right, finds 203 and 204 |
 | 71 | Sorting, filters and search | | |
 | 72 | The right logo and colours beside every name | | |
 | | **3. Everything else** | | |

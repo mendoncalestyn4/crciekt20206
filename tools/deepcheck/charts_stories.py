@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
+from ccstats.stats import two_of
 from charts import check, per
 from charts_close import rated
 from charts_players import ave, innings, quarter, said_ave, spells
@@ -189,7 +190,7 @@ def pairs(look, got):
                         k = both[x.opp, frozenset((a.player, b.player))]
                         k[0], k[1], k[2], k[3] = k[0] + 1, k[1] + a.wkts + b.wkts, k[2] + a.runs + b.runs, k[3] + a.balls + b.balls
         for r in rows(there(look, got, "bowl")):
-            k = both.get((r["Team"], frozenset(r["Pair"].split(" & "))))
+            k = both.get((r["Team"], frozenset(two_of(r["Pair"]))))
             if not look.eq(f"{r['Pair']} bowled together", bool(k), True):
                 continue
             look.eq(f"{r['Pair']}", (r["Inns"], r["Wkts"]), (k[0], k[1]))

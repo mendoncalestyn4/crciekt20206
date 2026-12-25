@@ -76,6 +76,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
     for team in mine:
         tm = m[(m.home == team) | (m.away == team)].sort_values(["date", "match_id"])
         here = new[(new.home == team) | (new.away == team)]
+        just = set(here.match_id)
         # ------------------------------------------------------------ series won (and titles)
         for r in here.itertuples():
             n_games = int(r.series_length) if pd.notna(r.series_length) and r.series_length else 0   # not always printed
@@ -91,22 +92,19 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
                 say(f"title|{team}|{r.event}|{r.season}", "series", "Title won!", f"{team} win the {r.event} {r.season}.")
         # ------------------------------------------------------------ streaks, format by format
         for fmt in here.format.unique():
-            outs = [_outcome(x, team) for x in tm[tm.format == fmt].itertuples()]
-            outs = [o for o in outs if o != "NR"]
+            outs = [(_outcome(x, team), x.match_id) for x in tm[tm.format == fmt].itertuples()]
+            outs = [x for x in outs if x[0] != "NR"]
             if not outs:
                 continue
-            run, last = 0, outs[-1]
-            for o in reversed(outs):
-                if o != last:
-                    break
-                run += 1
-            n_played = len(outs)
-            if last == "W" and run in STREAK_WINS:
-                say(f"streak|{team}|{fmt}|W|{run}|{n_played}", "streak", "On a roll",
-                    f"{team} have won {run} {games_of(fmt)} in a row.")
-            if last == "L" and run in STREAK_LOSSES:
-                say(f"streak|{team}|{fmt}|L|{run}|{n_played}", "streak", "A losing run",
-                    f"{team} have lost {run} {games_of(fmt)} in a row.")
+            last = outs[-1][0]
+            run = _run_end([o == last for o, _ in outs])
+            began, came = outs[-run][1], sum(i in just for _, i in outs[-run:])
+            # (several matches at once may take a run past the mark: two wins at a time went from 2 in a row to 4 and nothing was said, 25 December)
+            steps = [k for k in (STREAK_WINS if last == "W" else STREAK_LOSSES if last == "L" else ()) if run - came < k <= run]
+            if steps and last == "W":
+                say(f"streak|{team}|{fmt}|W|{steps[-1]}|{began}", "streak", "On a roll", f"{team} have won {run} {games_of(fmt)} in a row.")
+            if steps and last == "L":
+                say(f"streak|{team}|{fmt}|L|{steps[-1]}|{began}", "streak", "A losing run", f"{team} have lost {run} {games_of(fmt)} in a row.")
         # ------------------------------------------------------------ No. 1 in the team ratings
         from .rankings import team_elo
         for sec in here.section.unique():

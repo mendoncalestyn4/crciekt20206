@@ -206,5 +206,19 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 200 | 19 | Two all-rounders level on the sum of their places: the one picked for the best eleven went by the sixteenth decimal | level is level: the one with more games; test |
 | 201 | 51 | The names on a match's two boards, inside its charts, in the inbox and on My team opened the player menu with the mouse only | Tab and Enter too, written in one place; an unread message is marked read by Enter; test |
 | 202 | 8 | About twenty more places where a total or a lead of a thousand or more had no comma ("led by 1186", "all out for 1177", "1050 more for nine wickets") | 1,186 |
+| 203 | 70 | Two wins arriving at once took a side from 2 in a row to 4, and "On a roll" was never said (it waited for exactly 3, 5 or 10) | said when a run goes past a mark, with how many it is; test |
+| 204 | 70 | Somebody's fourth to sixth hundred in one Test: the landmark of five passed without a word | said; test |
+| 205 | 8 | "7,618,391,576,861,538 for an even game": in a career with a handful of games the total may say nothing about who wins | then no target is given, and why; test |
+| 206 | 18 | A career that holds one of the Blast's groups only had two tables of that name while its sides were still in two halves that hadn't met, and one's places were drawn over the other's | one name is one table, whoever has met whom; test |
+| 207 | 8 | Who did the work, several formats ticked: a match in which the side made 0 and took nothing was left out of everybody's matches | counted; test |
+| 208 | 8 | Two players of one name are told apart by their team: "J Khan (Trinidad & Tobago) & B Roy" was cut into three names, and Player stories' Pairs fell over | cut only between the two, in one place; test, and nobody may cut a pair by hand |
+| 209 | 69 | Knocking on the door, a side short of bowlers: an all-rounder worth 21.6 runs a match stood under somebody worth less, as 11.9, for the batting alone | everybody named for a place is judged the same way; test |
+| 210 | 1 | Two with the very same figures in a series could be a tenth of a mark apart, or a place apart in the story of a career, by a hair of the adding up | rounded first in all three places; the standing test covers sorted lists too |
+| 211 | 20 | "Extras: (#2) 2" (a damaged letter): the total was right, so the two lost wides weren't said | said, whenever the card has a breakdown; test |
+| 212 | 51 | The headings that sort "Every player, all the figures", and the countries of the world map, took the mouse only | Tab and Enter too |
+| 213 | 38 | "▶ Play it" on the race chart did nothing in a career with a single season or month; a title race with a chance on one day only was an empty chart with two dots | no buttons, and no chart, until there's something to play or draw |
+| 214 | 52 | "County Championship · Division 1 1–1–3", "0% of the 0 scored", "-0.0×", "across the site,, with" | "Division 1: 1–1–3", left out, "0.0×", put right |
+| 215 | 5 | Bat or ball, in a competition with four games and a washed-out one: its usual comes from all cricket of its kind, but the answer was kept as if from its own matches alone, so it stayed as it was when others came in | kept under everything it's made from; test, and check 5's own tool (`stale.py`) for the whole kind |
+| 216 | 1 | The cricketer of the year: a format in which they did nothing all year was left out of their matches | counted; test |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

@@ -145,7 +145,7 @@ def units(look, un, sec: str) -> None:
         c = wkt(made[q]) / x if x else math.nan
         if kind != "multi" and v[2]:
             y = v[0] / v[2] * 6
-            a = (a + y / rate(gave[o])) / 2
+            a = (a + y / rate(gave[o])) / 2 if rate(gave[o]) else math.nan       # (nothing to set it beside: that match says nothing)
             c = (c + rate(made[q]) / y) / 2 if y else c
         bat[q].append(a)
         bowl[o].append(c)

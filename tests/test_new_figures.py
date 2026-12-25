@@ -116,15 +116,18 @@ def test_series_starters_are_each_players_first_match_of_each_series(career):
 
 
 def test_settling_in_leaves_out_the_careers_first_season_of_each_competition(career):
+    """(Their first season is the first they were in a side, whether or not they got to bat or bowl in it: 25 December.)"""
     m = career.matches.assign(season=career.matches.season.astype(str))
+    of = m.set_index("match_id").season
     for sec, ids in _sections(career):
         inn, _ = PT.tag(career, ids)
         seasons = list(m[m.section == sec].groupby("season").date.min().sort_values().index)
+        there = pd.concat([t[t.match_id.isin(set(ids))][["player", "match_id"]] for t in (career.batting, career.bowling)])
+        there = there.assign(season=there.match_id.map(of)).groupby("player").season.agg(set)
         for p, g in inn.groupby("player"):
-            mine = sorted(set(g.match_id.map(m.set_index("match_id").season)), key=seasons.index)
-            first = g.match_id.map(m.set_index("match_id").season) == mine[0]
-            assert list(g.first_season) == list(first), (sec, p)
-            assert g.season_counts.all() == (mine[0] != seasons[0] and len(mine) > 1), (sec, p)
+            debut, mine = min(there[p], key=seasons.index), set(g.match_id.map(of))
+            assert list(g.first_season) == list(g.match_id.map(of) == debut), (sec, p)
+            assert g.season_counts.all() == (debut != seasons[0] and bool(mine - {debut})), (sec, p)
 
 
 def test_early_and_late_split_each_teams_league_games_in_two(career):

@@ -28,13 +28,18 @@ NEAR = {"t20": 5, "one": 8, "multi": 20}     # runs between the two that say "a 
 COLS = ["match_id", "team", "opposition", "section", "season", "date", "kind", "won", "bat", "bowl", "mainly", "near"]
 
 
+def _counted(career) -> pd.DataFrame:
+    """The innings a usual is made from: a ball bowled, and a result."""
+    i = career.innings
+    return i[(i.balls > 0) & i.match_id.map(career.matches.set_index("match_id").result_type).ne("no result")]
+
+
 def _usuals(career, sections) -> dict:
     """{(section, year): (runs a wicket, runs a ball, wickets a ball)} for every April-to-March year of these
     competitions: its own when it has SEASON_MIN innings, else the competition's over all its years, else the same kind
     of cricket's in the whole career; None with fewer than USUAL_MIN innings even then."""
     m = career.matches.set_index("match_id")
-    i = career.innings
-    i = i[(i.balls > 0) & i.match_id.map(m.result_type).ne("no result")]
+    i = _counted(career)
     i = i.assign(section=i.match_id.map(m.section), year=i.match_id.map(m.date).map(april_year),
                  kind=i.match_id.map(m.format).map(KIND))
 
@@ -58,7 +63,10 @@ def table(career, ids) -> pd.DataFrame:
     # (the usual comes from the whole competition, so its matches are part of what's kept)
     around = career.matches[career.matches.section.isin(set(m.section))].match_id
     kinds = set(m.format.map(KIND))
-    if any(career.innings.match_id.isin(set(g.match_id)).sum() < USUAL_MIN for _, g in m.groupby("section")):
+    # (as _usuals counts them: a washed-out game's innings made it look like enough, so the answer was kept under this competition's matches alone, while its usual came from
+    # every one of its kind of cricket: matches of another one came in and it stayed as it was, 25 December)
+    sec = _counted(career).match_id.map(career.matches.set_index("match_id").section).value_counts()
+    if any(sec.get(s, 0) < USUAL_MIN for s in set(m.section)):
         around = career.matches[career.matches.format.map(KIND).isin(kinds)].match_id
     return by_matches(career, "batorball", around, lambda: _table(career, set(m.match_id)), ("ccstats.batorball", "ccstats.stats"),
                       extra=tuple(sorted(m.match_id))).copy()

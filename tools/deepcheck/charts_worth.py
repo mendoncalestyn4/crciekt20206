@@ -158,9 +158,9 @@ def door(look, got):
         for r in c["others"]:
             y = w.parts(sec, L, [r["player"] if n == c["player"] else n for n in old])
             g = {"bat": y[0] - a[0], "bowl": y[1] - a[1], "both": sum(y) - sum(a)}
-            # (a bowler in a batter's place, in an eleven short of bowlers: judged on both)
-            want = min((g["bat"], g["both"]), key=lambda v: abs(v - r["gain"])) if c["job"] == "bat" and L[r["player"]]["bowls"] else g[c["job"]]
-            look.eq(f"{r['player']} for {c['player']}", r["gain"], want, by=.0501)
+            # (somebody who bowls in a batter's place, in an eleven short of bowlers: judged on both)
+            fills = L[r["player"]]["bowls"] and not L[c["player"]]["bowls"] and sum(n in L and L[n]["bowls"] for n in old) < w.us[sec]["main"]
+            look.eq(f"{r['player']} for {c['player']}", r["gain"], g["both"] if fills else g[c["job"]], by=.0501)
     _ = share
 
 

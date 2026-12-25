@@ -114,7 +114,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         fit = aim_fits(career)(AIM.LENGTH.get(m.format.mode().iloc[0], "t20"))
         s = MP.scores_limited(fit, section, me, opp)
         if not s:
-            return dict(none="No finished games here yet to work it out from.")
+            return dict(none="Too few finished games here yet to say what a total is worth.")
         for v, x in s.items():
             res[WHERE[v]] = dict(bat=f"Batting first, make {AIM.to_make(x['even'], x['seventy'])}.",
                                  bowl=f"Bowling first, keep them {AIM.to_keep(x['keep_even'], x['keep_seventy'], 'a 70% chance of chasing it')}.",

@@ -147,7 +147,8 @@ export function Shelves({ s }: { s: ShelvesT }) {
 export function AllShares({ c }: { c: NonNullable<TeamBody["contribution"]> }) {
   const [key, setKey] = useState<"runs" | "wickets" | "matches" | "player">("runs");
   const rows = [...c.shares].sort((a, b) => (key === "player" ? a.player.localeCompare(b.player) : b[key] - a[key] || (key === "runs" ? b.wickets - a.wickets : b.runs - a.runs) || a.player.localeCompare(b.player)));
-  const head = (k: typeof key, label: string, right = true) => <th className={`${right ? "r " : ""}sortable${key === k ? " on" : ""}`} onClick={() => setKey(k)} title={`Sort by ${label.toLowerCase()}`}>{label}{key === k ? " ▾" : ""}</th>;
+  const head = (k: typeof key, label: string, right = true) => <th className={`${right ? "r " : ""}sortable${key === k ? " on" : ""}`} tabIndex={0} aria-sort={key === k ? (k === "player" ? "ascending" : "descending") : undefined} onClick={() => setKey(k)}
+    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setKey(k); } }} title={`Sort by ${label.toLowerCase()}`}>{label}{key === k ? " ▾" : ""}</th>;
   return (<details className="more"><summary>Every player, all the figures</summary><Cut rows={rows}>{(shown) => (
     <table className="c"><thead><tr>{head("player", "Player", false)}{head("matches", "Mat")}{head("runs", "Runs")}<th className="r">Of the runs</th>{head("wickets", "Wkts")}<th className="r">Of the wickets</th></tr></thead>
       <tbody>{shown.map((r) => <tr key={r.player}><td><PName p={r.player} px={15} /></td><td className="r"><span className="tn dimn">{r.matches}</span></td><td className="r"><span className="tn">{r.runs}</span></td><td className="r"><span className="tn dimn">{fx(r.run_share, 1)}%</span></td>

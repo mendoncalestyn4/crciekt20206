@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
+from ccstats.stats import two_of
 from charts import check, mine_in, per, picked, stands_of
 from charts_close import rated, table_at
 from charts_leaders import mine as on_page
@@ -218,7 +219,7 @@ def stories(look, got):
         mean = {k: per(sum(a for a, _ in v), len(v)) for k, v in usual.items()}
         for r in tb["rows"]:
             q = dict(zip(tb["cols"], r))
-            g = by[frozenset(q["Pair"].split(" & ")), q["Team"]]
+            g = by[frozenset(two_of(q["Pair"])), q["Team"]]
             look.eq(f"{q['Pair']} stands", int(num(q["Stands"])), len(g))
             if g:
                 look.text(f"{q['Pair']} average stand", str(q["Avg stand"]), sum(x[1] for x in g) / len(g), 1)

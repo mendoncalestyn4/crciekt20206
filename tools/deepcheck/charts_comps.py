@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
+from ccstats.stats import two_of
 from charts import check, mean_of, on_top, per, stands_of
 from truth import BEFORE, played_by, together, worth
 
@@ -571,9 +572,9 @@ def glance(look, d: dict, ms: list, word: str) -> None:
             hi = max(s[3] for s in g)
             fig[k] = (len(g), runs, per(runs, br), f"{hi}{'*' if any(s[3] == hi and s[4] for s in g) else ''}", len(g) - br)
         order = sorted(fig, key=lambda k: (-fig[k][1], fig[k][2] is None, -(fig[k][2] or 0), f"{k[1]} & {k[2]}"))
-        look.eq(f"{key} in their order", [(r[1], *r[0].split(" & ")) for r in tb["rows"]], order[:10])
+        look.eq(f"{key} in their order", [(r[1], *two_of(r[0])) for r in tb["rows"]], order[:10])
         for r in tb["rows"]:
-            s = fig.get((r[1], *r[0].split(" & ")))
+            s = fig.get((r[1], *two_of(r[0])))
             if s:
                 look.eq(f"{key} {r[0]}", (r[2], r[3], r[5], r[6]), (s[0], s[1], s[3], s[4]))
                 look.text(f"{key} {r[0]} on average", r[4], s[2], 1)

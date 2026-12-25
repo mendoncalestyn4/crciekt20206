@@ -427,7 +427,7 @@ def _nobody(whole, c, a: str, b: str, by: str) -> str:
         # (a name that's on no other card can't be told from a misprint of itself, nor another initial from another player: "X Virk" for "M Virk")
         elsewhere = {re.sub(r" \([^)]*\)$", "", p) for p in set(c.batting.player) | set(c.bowling.player)}
         if gone == came or not gone & elsewhere or any(p[:1] != q[:1] and p[1:] == q[1:] or min(len(p.split()[-1]), len(q.split()[-1])) < 5 for p in gone for q in came) or any(frozenset((p, q)) in listed for p in gone for q in came):
-            kinds -= names | {("batting", "bowler"), ("batting", "fielder"), ("batting", "dismissal")}
+            kinds -= names | {("batting", "bowler"), ("batting", "fielder"), ("batting", "fielder_resolved"), ("batting", "dismissal")}
         else:
             return ""
     if ("batting", "dismissal") in kinds and not kinds & {("batting", "bowler"), ("batting", "fielder")}:

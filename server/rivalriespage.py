@@ -83,6 +83,8 @@ def _close(career, ids, a, b) -> dict:
         if top.empty:
             return None
         tr = int(runs.runs.sum())
+        if not tr:                            # (nobody has made a run between them: "0% of the 0 scored", 25 December)
+            return None
         return dict(rows=[dict(player=p, team=t, runs=int(r), note=f"{i} innings · average {fmt(av, 1)}")
                           for p, t, r, i, av in zip(top.player, top.team, top.runs, top.innings, top.average)],
                     shows=f"{top.player.iloc[0]} has {counted(top.runs.iloc[0], 'run')} in these games, "
@@ -95,6 +97,8 @@ def _close(career, ids, a, b) -> dict:
         if top.empty:
             return None
         tw = int(wkts.wickets.sum())
+        if not tw:
+            return None
         return dict(rows=[dict(player=p, team=t, wickets=int(w), note=f"average {fmt(av, 1)} · {counted(bl, 'ball')}")
                           for p, t, w, av, bl in zip(top.player, top.team, top.wickets, top.average, top.balls)],
                     shows=f"{top.player.iloc[0]} has {counted(top.wickets.iloc[0], 'wicket')} in these games, "

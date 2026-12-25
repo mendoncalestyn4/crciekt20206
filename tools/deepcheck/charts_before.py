@@ -59,6 +59,9 @@ def predicted(look, got):
     t, sec = look.t, got.get("format") if got.get("section") == "Internationals" else got.get("section")
     if not got.get("head") or got.get("mine") in ("—", "", None):
         return
+    played = {m.section for m in t.matches if m.level == "International"} if sec == "All" else ()
+    if len(played) == 1:           # (one format so far: that one)
+        sec = next(iter(played))
     if sec == "All":               # (a match is played in one format: nothing to say of several together)
         look.eq("one format at a time", (h, "one format" in (got["head"].get("missing") or {}).get("predicted", "")), (None, True))
         return
@@ -111,7 +114,7 @@ def predicted(look, got):
                 worth = {n: (w.bat(sec, L[n], k) if n in L else 0.0) + (L[n]["bowl_all"] if n in can else 0.0) for k, n in enumerate(xi, 1)}
                 pts = {n: (c["q"] - moved(c["q"], -sign * v, a_run_in(t, sec))) * (1 - c["draw"] / 100) * 100 for n, v in worth.items()}
                 said = [r for r in b["movers"] if r["team"] == team]
-                look.eq(f"{where}: who moves it most for {team}", [r["player"] for r in said], sorted(pts, key=lambda n: (-abs(pts[n]), n))[:3])
+                look.eq(f"{where}: who moves it most for {team}", [r["player"] for r in said], sorted(pts, key=lambda n: (-round(abs(pts[n]), 9), n))[:3])
                 for r in said:
                     look.eq(f"{where}: {r['player']}", r["points"], pts.get(r["player"]), by=.0051)
 

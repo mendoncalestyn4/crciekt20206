@@ -710,6 +710,6 @@ def movers(st: dict, p: float, decided: float = 1.0, top: int = 3) -> list[dict]
     out = []
     for side, sign in (("mine", 1), ("theirs", -1)):
         rows = [dict(player=r["player"], mine=side == "mine", points=(p - shifted(p, -sign * r["worth"], st["points"])) * decided * 100) for r in st[side]["rows"]]
-        rows.sort(key=lambda r: (-abs(r["points"]), r["player"]))
+        rows.sort(key=lambda r: (-round(abs(r["points"]), 9), r["player"]))
         out += rows[:top]
     return out

@@ -22,10 +22,11 @@ def side_now(t, ms: list, team: str) -> dict:
     if not mine:
         return {}
     if mine[-1].id in series:
-        order = list(dict.fromkeys(series.get(m.id, m.id) for m in reversed(mine)))
-        take = [m for m in mine if series.get(m.id, m.id) == order[0]]
+        of = lambda m: series.get(m.id) or (m.event, m.season)          # noqa: E731 - (a World Cup is one, all of it)
+        order = list(dict.fromkeys(of(m) for m in reversed(mine)))
+        take = [m for m in mine if of(m) == order[0]]
         if len(take) < 2 and len(order) > 1:
-            take += [m for m in mine if series.get(m.id, m.id) == order[1]]
+            take += [m for m in mine if of(m) == order[1]]
     else:
         take = mine[-5:]
     at = defaultdict(list)

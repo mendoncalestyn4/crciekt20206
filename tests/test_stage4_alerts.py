@@ -183,8 +183,8 @@ def test_the_quick_sums_of_a_batch_are_the_plain_ones(seasons, monkeypatch):
             mine = b[b.player == p]
             total = int(mine.runs[mine.did_bat].sum())
             out += [f"{p} passes {s:,} runs" for s in PL.STEPS["runs"] if total - int(x.runs.sum()) < s <= total and s >= 500]
-            if (x.runs >= 100).any() and (n := int((mine.runs >= 100).sum())) in PL.STEPS["hundreds"]:
-                out.append(f"{p} makes hundred number {n}")
+            n, new = int((mine.runs >= 100).sum()), int((x.runs >= 100).sum())
+            out += [f"{p} makes hundred number {s}" for s in PL.STEPS["hundreds"] if n - new < s <= n]
         for p, x in here_w.groupby("player"):
             total = int(w[w.player == p].wickets.sum())
             out += [f"{p} reaches {s} wickets" for s in PL.STEPS["wickets"] if total - int(x.wickets.sum()) < s <= total and s >= 50]

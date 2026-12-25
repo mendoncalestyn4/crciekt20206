@@ -123,7 +123,9 @@ def _groups(matches: pd.DataFrame) -> list[tuple[str, pd.DataFrame, set]]:
                 count[t][stage] += 1
         home = {t: max(c, key=c.get) for t, c in count.items()}
         everyone = set(matches.home) | set(matches.away)
-        if set(home) == everyone and len(set(home.values())) > 1:
+        # (one name for everybody is one table, whoever has met whom so far: a career that holds only the Blast's North Group had two tables of that name while its sides
+        # were still in two halves that hadn't met, and one's places drawn over the other's: 25 December)
+        if set(home) == everyone:
             out = []
             # by when each group started, groups starting the same day by name (a set's own order changes from one
             # start of the site to the next: found by the speed work's checks, 9 December)
@@ -150,6 +152,13 @@ def _groups(matches: pd.DataFrame) -> list[tuple[str, pd.DataFrame, set]]:
     def name_of(gm: pd.DataFrame) -> str:
         n = gm.stage[~gm.stage.isin(["", "Group"]) & ~gm.stage.str.startswith("Division")]
         return n.mode().iloc[0] if len(n) else ""
+
+    # (sides whose games carry the same group's name are in it, met or not)
+    by_name: dict[str, set] = {}
+    for p in parts:
+        n = name_of(matches[matches.home.isin(p) | matches.away.isin(p)])
+        by_name.setdefault(n or f"?{min(p)}", set()).update(p)
+    parts = list(by_name.values())
 
     if len(parts) == 1 or any(len(p) < 3 for p in parts):
         # one group, or too few games yet to tell the groups apart

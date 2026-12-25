@@ -273,7 +273,7 @@ function CareersTab({ d }: { d: SettingsPage }) {
 function TeamsTab({ d }: { d: SettingsPage }) {
   const t = d.teams;
   if (!t) return <Tile span={12}><div className="plain">Open a career first.</div></Tile>;
-  return <Tile span={12} note={<p>The teams you manage in this career: they open My team, are lit up across the site,, with the schedule, goals, inbox and advice.</p>} title="Your teams"><TeamPicker t={t} career={d.career?.name ?? ""} /></Tile>;
+  return <Tile span={12} note={<p>The teams you manage in this career: they open My team, are lit up across the site, and have a page of their own, with the schedule, goals, inbox and advice.</p>} title="Your teams"><TeamPicker t={t} career={d.career?.name ?? ""} /></Tile>;
 }
 
 export function TeamPicker({ t, career, onDone, asking }: { t: NonNullable<SettingsPage["teams"]>; career: string; onDone?: () => void; asking?: boolean }) {

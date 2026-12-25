@@ -74,7 +74,7 @@ def record(ms: list, team: str, drawn: str = ", {} drawn") -> str:
 
 @check("Fixtures: every goal", "pages", "/api/fixtures")
 def goals(look, got):
-    if look.path != "/api/fixtures" or got.get("tab") != "Goals" or not got["body"].get("goals"):
+    if look.path != "/api/fixtures" or got.get("tab") != "Goals" or not (got.get("body") or {}).get("goals"):
         return
     t = look.t
     of = april(t, frozenset(m.section for m in t.matches))

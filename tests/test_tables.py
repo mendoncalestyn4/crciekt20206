@@ -115,5 +115,10 @@ def test_groups_from_who_played_whom():
     mixed.loc[mixed.index[:2], "stage"] = "Group"
     got = {label: set(g.home) | set(g.away) for label, g, _ in T._groups(mixed)}
     assert got == {"North Group": set(north), "South Group": set(south)}
+    # one name for everybody is one table, though its sides are still in two halves that haven't met (25 December: two tables called North Group, one's places over the other's)
+    half = pd.DataFrame(_round_robin(north[:3], "North Group", "2026-06-01") + _round_robin(south[:3], "North Group", "2026-06-02"))
+    assert [(label, teams) for label, _, teams in T._groups(half)] == [("North Group", {*north[:3], *south[:3]})]
+    more = pd.concat([half, pd.DataFrame(_round_robin(["X", "Y", "Z"], "Group", "2026-06-03"))], ignore_index=True)
+    assert {label: teams for label, _, teams in T._groups(more)} == {"North Group": {*north[:3], *south[:3]}, "Group A": {"X", "Y", "Z"}}
     # one league (IPL-style): one table
     assert [l for l, _, _ in T._groups(pd.DataFrame(_round_robin(north + south, "", "2026-04-01")))] == ["League"]

@@ -239,8 +239,10 @@ def milestones_reached(career, ids, match_id: str) -> list[str]:
         for s in STEPS["runs"]:
             if before < s <= total and s >= 500:
                 out.append(f"{p} passes {s:,} runs")
-        if max(made[p]) >= 100 and hundreds[p] in STEPS["hundreds"]:
-            out.append(f"{p} makes hundred number {hundreds[p]}")
+        new = sum(r >= 100 for r in made[p])
+        for s in STEPS["hundreds"]:               # (two in the match may pass one: their fourth and fifth were, their fourth to sixth weren't said, 25 December)
+            if hundreds[p] - new < s <= hundreds[p]:
+                out.append(f"{p} makes hundred number {s}")
     now = Counter()
     for p, n in zip(here_w.player.tolist(), here_w.wickets.tolist()):
         now[p] += n

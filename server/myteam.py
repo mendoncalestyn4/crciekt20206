@@ -349,7 +349,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
     def so_far():
         if several:
             here = tg[(tg.team == team) & tg.match_id.isin(set(now_ids))]
-            line = "This season: " + ", ".join(f"{s} {TP.wdl(TP.record(here[here.section == s]))}" for s in secs if (here.section == s).any()) + "."
+            line = "This season: " + ", ".join(f"{s}: {TP.wdl(TP.record(here[here.section == s]))}" for s in secs if (here.section == s).any()) + "."
             return dict(last5=last5, line=line, card=[dict(subject=s, grade=g, why=w) for s, g, w in MT.report_card_together(career, team, secs, now_ids)])
         sp = MT.same_point(career, team, section)
         line = ""

@@ -8,6 +8,7 @@ import math
 import re
 from collections import Counter, defaultdict
 
+from ccstats.stats import two_of
 from charts import april, check, mine_in, overview, per, stands_of
 from charts_close import rated
 from charts_leaders import mine as on_page
@@ -154,7 +155,7 @@ def runs_and_stands(look, got):
             hit = [(p, i.team) for i in m.inns for (k, r_, open_), p in zip(stands_of(i), together(i)) if k == w["wicket"] and r_ == int(num(x["runs"])) and i.team == x["team"]]
             look.eq(f"stand {x['runs']} for the {w['wicket']}", bool(hit), True)
             if hit and all(p for p, _ in hit) and "&" in x["who"]:
-                look.eq(f"who put on {x['runs']}", any(set(p) == set(x["who"].split(" & ")) for p, _ in hit), True)
+                look.eq(f"who put on {x['runs']}", any(set(p) == set(two_of(x["who"])) for p, _ in hit), True)
             look.eq(f"stand {x['runs']} where", (x["against"], x["date"]), (m.other(x["team"]), day(m.date)))
 
 
@@ -186,7 +187,7 @@ def over(look, got):
                     if s and len(w) == 2:
                         pairs[frozenset(w)].append((s[0][1], s[0][2]))
         for who, n, runs, avg, best in p["rows"]:
-            g = pairs[frozenset(who.split(" & "))]
+            g = pairs[frozenset(two_of(who))]
             look.eq(f"openers {who}", (int(num(n)), int(num(runs))), (len(g), sum(a for a, _ in g)))
             look.text(f"openers {who} average", "–" if avg is None else str(avg), per(sum(a for a, _ in g), sum(not o_ for _, o_ in g)), 1)
             top = max(g)[0] if g else None
@@ -292,7 +293,7 @@ def planner(look, got):
         if tb and tb.get("rows"):
             big = int(tb["cols"][5].rstrip("+"))
             for who, n, runs, avg, best, big_ in tb["rows"]:
-                g = pairs[frozenset(who.split(" & "))]
+                g = pairs[frozenset(two_of(who))]
                 look.eq(f"{who} together", (int(num(n)), int(num(runs)), int(num(best)), int(num(big_))), (len(g), sum(a for a, _ in g), max((a for a, _ in g), default=0), sum(a >= big for a, _ in g)))
                 look.text(f"{who} average stand", str(avg), per(sum(a for a, _ in g), sum(not o for _, o in g)), 1)
         for x in (b.get("expected") or {}).get("rows") or []:
@@ -313,7 +314,7 @@ def planner(look, got):
                             v[2] += w[a].runs + w[c].runs
                             v[3] += w[a].balls + w[c].balls
             for who, n, wk, each, ec in tb["rows"]:
-                v = two[frozenset(who.split(" & "))]
+                v = two[frozenset(two_of(who))]
                 look.eq(f"{who} bowling", (int(num(n)), int(num(wk))), (v[0], v[1]))
                 look.text(f"{who} wickets an innings", str(each), per(v[1], v[0]), 1)
                 look.text(f"{who} economy", str(ec), per(v[2], v[3], 6), 2)
@@ -414,7 +415,7 @@ def duos(look, got):
                         pairs[frozenset(w), i.team].append((r, open_))
     for r in got["table"]["rows"]:
         q = dict(zip(got["table"]["cols"], r))
-        who = frozenset(str(q.get("Pair") or r[0]).split(" & "))
+        who = frozenset(two_of(str(q.get("Pair") or r[0])))
         g = pairs.get((who, q.get("Team"))) or [x for (p, _), v in pairs.items() if p == who for x in v]
         look.eq(f"{r[0]} stands and runs", (int(num(q["Stands"])), int(num(q["Runs"]))), (len(g), sum(a for a, _ in g)))
         look.text(f"{r[0]} average", str(q["Avg"]), per(sum(a for a, _ in g), sum(not o for _, o in g)), 2)

@@ -58,7 +58,8 @@ export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
       <g transform={`scale(${k})`}>
         {world ? <><path d={shapes!.world.land} fill={t.track} />
           {Object.entries(shapes!.world.places).map(([name, d]) => { const p = fills.get(name); return p
-            ? <path key={name} d={d} fill={heat(p.pct)} className="on" onClick={() => setPick(pick === p.place ? "" : p.place)}><title>{`${said(p)}: ${rec(p)}`}</title></path> : null; })}</>
+            ? <path key={name} d={d} fill={heat(p.pct)} className="on" role="button" tabIndex={0} onClick={() => setPick(pick === p.place ? "" : p.place)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(pick === p.place ? "" : p.place); } }}><title>{`${said(p)}: ${rec(p)}`}</title></path> : null; })}</>
           : <>{(land as Land).also && <path d={(land as Land).also} fill={t.track} opacity={0.45} />}{(land as Land).shapes.map((d, i) => <path key={i} d={d} fill={t.track} stroke={t.edge} strokeWidth={1 / k} />)}</>}
       </g>
       {dots.filter((d) => Math.hypot(d.x - d.x0, d.y - d.y0) > 9).map((d) => <line key={d.p.place} x1={d.x0} y1={d.y0} x2={d.x} y2={d.y} stroke={t.dim} strokeWidth={1.2} />)}

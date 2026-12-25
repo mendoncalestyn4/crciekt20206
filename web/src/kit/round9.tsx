@@ -226,11 +226,11 @@ export function GreatRace({ r }: { r: GreatRaceT }) {
   if (r.none) return <div className="plain">{r.none}</div>;
   return (
     <div ref={box}>
-      <div className="gr-c">
+      {end > 0 && <div className="gr-c">
         <button className="btn" onClick={play} aria-label={on ? "Pause" : "Play"}>{on ? "❚❚ Pause" : at >= end ? "▶ Play it" : "▶ Go on"}</button>
         <input type="range" min={0} max={Math.max(end, 1)} step={1} value={Math.round(at)} disabled={!end} aria-label={r.by === "season" ? "Season" : "Month"}
           onChange={(e) => { setOn(false); pos.current = Number(e.target.value); setAt(pos.current); }} />
-        <span className="gr-y nm">{r.steps[Math.round(at)]}</span></div>
+        <span className="gr-y nm">{r.steps[Math.round(at)]}</span></div>}
       <div className="gr" data-chart style={{ height: r.top * step }}>
         {r.players.map((p) => { const k = place.get(p.player), x = k == null ? null : rows[k]!; return x && (
           <div className={`gr-r${p.mine ? " me" : ""}`} key={p.player} style={{ transform: `translateY(${k! * step}px)` }}>

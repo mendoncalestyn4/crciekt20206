@@ -162,12 +162,14 @@ def work(career, groups: list, team: str) -> tuple[pd.DataFrame, dict]:
         cost = price[i] = float(inn.runs.sum() / inn.wickets.sum())
         sh = team_shares(career, own, team)
         val = sh.runs + sh.wickets * cost
-        if not val.sum():
+        if not val.sum():                    # (no run and no wicket there yet: no work to share, but matches they played, 25 December)
+            price.pop(i)
+            parts.append(sh.assign(part=0.0, by_bat=0.0))
             continue
         n = len(set(inn.match_id[(inn.balls > 0) & ((inn.team == team) | (inn.opposition == team))]) & set(own))        # (a washout has no work in it, so it doesn't weigh)
         games += n
         parts.append(sh.assign(part=val / val.sum() * n, by_bat=sh.runs / val.sum() * n))
-    if not parts:
+    if not games:
         return pd.DataFrame(columns=["player", "share", "runs", "wickets", "matches", "bat"]), price
     d = pd.concat(parts).groupby("player").agg(part=("part", "sum"), by_bat=("by_bat", "sum"), runs=("runs", "sum"), wickets=("wickets", "sum"), matches=("matches", "sum")).reset_index()
     d["share"], d["bat"] = d.part / games * 100, d.by_bat * 2 >= d.part

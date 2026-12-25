@@ -128,7 +128,7 @@ def _states(career, ids=None) -> pd.DataFrame:
             if pool.empty:
                 continue
             usual = pool[col].sum() / pool.games.sum()
-            settled = (part[col] + SETTLE * usual) / (part.games + SETTLE)
+            settled = ((part[col] + SETTLE * usual) / (part.games + SETTLE)).round(9)
             yard[(ref, col)] = (usual, np.sort(settled[part[who]].to_numpy()))
     v = v.drop(columns="reference").join(s.set_index(key)["reference"], on=key)   # the reference each series is marked against
 
@@ -151,7 +151,7 @@ def _states(career, ids=None) -> pd.DataFrame:
                 continue
             usual, ref_vals = y
             part = st.loc[idx]
-            settled = ((part[col] + SETTLE * usual) / (part.games + SETTLE)).to_numpy()
+            settled = ((part[col] + SETTLE * usual) / (part.games + SETTLE)).round(9).to_numpy()      # (level is level, as in marks._marked)
             lo = np.searchsorted(ref_vals, settled, side="left")
             hi = np.searchsorted(ref_vals, settled, side="right")
             n = len(ref_vals)
@@ -360,7 +360,7 @@ def _history(career, section: str) -> dict[str, pd.DataFrame]:
             if not len(sel):
                 continue
             order = sel[np.lexsort((sel, -inns[sel], -rating[sel]))]   # (codes are in name order: A to Z last)
-            r_ = rating[order]
+            r_ = np.round(rating[order], 9)
             rank = np.searchsorted(-r_, -r_, side="left") + 1.0          # level ratings share the higher place
             rows[what].append((np.full(len(order), d, dtype=dates.dtype), np.full(len(order), int(per_day.get(d, 0))),
                                order, last_row[order], r_, rank, inns[order]))

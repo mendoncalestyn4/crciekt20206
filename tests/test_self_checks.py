@@ -229,12 +229,13 @@ def test_a_wrong_margin_in_a_two_innings_match_is_caught_never_read_as_the_rain_
             agg_w = sum(i.total for i in x.innings if i.team == winner)
             agg_l = sum(i.total for i in x.innings if i.team != winner)
             x.innings_win, x.margin_runs = True, agg_w - agg_l
-            assert not any("totals differ" in p for p in validate_match(x))     # right as it stands
+            assert not any("totals differ" in p or "more in all" in p for p in validate_match(x))     # right as it stands
         x.margin_runs += 30
         x.margin_note = ""
         _check_margin(x)
         assert not x.margin_note, "a two-innings match never gets a rain-rule margin"
-        assert any("but the totals differ by" in p for p in validate_match(x)), innings_win
+        # (by the totals themselves: the side with fewer runs is never "ahead by -12", 25 December)
+        assert any("but the totals differ by" in p or p.endswith(" more in all") or " more in all" in p for p in validate_match(x)), innings_win
     one = _find(cards, lambda m: len(m.innings) == 2 and m.result_type == "win" and m.margin_runs is not None)
     one.margin_runs += 30
     one.margin_note = ""

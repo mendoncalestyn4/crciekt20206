@@ -218,6 +218,10 @@ def model(career, length: str) -> dict | None:
     return by_matches(career, "aim_model", _games_of(career, length), lambda: _model(career, length), ("ccstats.aim",), extra=(length,))
 
 
+TELLS = 0.3       # how much a total one spread above the usual has to add to the chance (log-odds) before anything is said by it. It is 1 to 3 in every career with thirty
+#                   games of a length; in one with a handful it can come to nothing, and "7,618,391,576,861,538 for an even game" (25 December)
+
+
 def _model(career, length: str) -> dict | None:
     d = _first_innings_all(career)
     d = d[d.length == length].reset_index(drop=True)
@@ -235,7 +239,7 @@ def _model(career, length: str) -> dict | None:
     y = d.won.to_numpy()
     w = _fit(z, sec, len(secs), y)
     w0 = _fit(z0, sec, len(secs), y)
-    if w[0] <= 0:                     # more runs must mean more wins, or the fit says nothing about totals
+    if w[0] < TELLS:                  # more runs must mean more wins, or the fit says nothing about totals
         return None
     # each game judged from all the others: the curve fitted again without it (its adjustment already is)
     right, right0 = _calls(z, sec, len(secs), y, w), _calls(z0, sec, len(secs), y, w0)
@@ -314,7 +318,7 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
     out["kind"] = "limited"
     fit = (fits or (lambda n: model(career, n)))(length)
     if fit is None or section not in fit["secs"]:
-        out["none"] = "No finished games here yet to work it out from."
+        out["none"] = "Too few finished games here yet to say what a total is worth."
         return out
     d = first_innings(career, ids)
     out.update(games=int(fit["games"][section]), right=float(fit["right"][section] * 100),
@@ -404,7 +408,7 @@ def aim_table(career, section: str, me: str, fits=None) -> dict:
     out["kind"] = "limited"
     fit = (fits or (lambda n: model(career, n)))(length)
     if fit is None or section not in fit["secs"]:
-        out["none"] = "No finished games here yet to work it out from."
+        out["none"] = "Too few finished games here yet to say what a total is worth."
         return out
     st = fit["st"][section]
     bowl, n_bowl = st["bowl"].get(me, (0.0, 0))

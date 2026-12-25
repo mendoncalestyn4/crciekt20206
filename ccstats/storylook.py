@@ -51,7 +51,7 @@ def seasons(career, secs: list[str], player: str, ids, label: pd.Series, job: st
         d = worth(career, secs)
         d = d[d.match_id.isin(set(ids))]
         d = d.assign(season=d.match_id.map(label))
-        tot = d.groupby(["season", "player"])[["runs", "wickets", "points"]].sum().round(7)      # (two level with each other share the place, in whatever order their matches were added up)
+        tot = d.groupby(["season", "player"])[["runs", "wickets", "points"]].sum().round(5)      # (two level with each other share the place, in whatever order their matches were added up)
         whose = tot.index.tolist()
         return d, {k: dict(zip(whose, tot[k].tolist())) for k in tot}, {
             k: {s: np.sort(g.to_numpy()) for s, g in tot[k].groupby(level=0)} for k in tot}

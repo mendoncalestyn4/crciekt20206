@@ -141,6 +141,10 @@ def test_level_is_level_wherever_places_are_given():
     bad = [f"{p.name}:{k} {line.strip()[:120]}" for d in ("ccstats", "server") for p in sorted((root / d).glob("*.py")) for k, line in enumerate(p.read_text(encoding="utf-8").split("\n"), 1)
            if re.search(r"\.rank\((?!\()", line) and "round(" not in line and not any(w in line for w in whole)]
     assert not bad, bad
+    # the same where places are looked up in a sorted list: only among whole numbers, days, or figures rounded first (a season's worth, a series' mark: 25 December)
+    fine = {"bygroup.py", "planning.py", "playerdeep.py", "rankings.py", "realluck.py", "timeleft.py", "walkin.py", "winprob.py"}               # (codes, days, ages, scores, chances run together)
+    looks = {p.name for d in ("ccstats", "server") for p in (root / d).glob("*.py") if "searchsorted(" in p.read_text(encoding="utf-8")} - fine
+    assert looks == {"marks.py", "ranking.py", "storylook.py"} and all("round(9)" in (root / "ccstats" / f).read_text(encoding="utf-8") for f in looks), looks
 
 
 def test_the_last_eleven_of_a_side_washed_out_last_time():

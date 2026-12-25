@@ -8,6 +8,7 @@ from the same scope, so an IPL ranking is measured against the IPL.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -875,6 +876,12 @@ def a_day(text):
     if pd.isna(d) or not 1900 <= d.year <= 2200:
         return None
     return (d.tz_localize(None) if d.tzinfo else d).normalize()
+
+
+def two_of(pair: str) -> list[str]:
+    """The names of a pair written as one ("A Khan & B Roy"), cut at the "&" between them, never at one inside a bracket: two players of one name are told apart by their
+    team, and "J Khan (Trinidad & Tobago) & B Roy" came to three (25 December: Player stories' Pairs fell over)."""
+    return re.split(r" & (?![^()]*\))", str(pair))
 
 
 def often(k) -> str:

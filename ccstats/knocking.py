@@ -127,7 +127,11 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
             if job != "bat" and q in spinners and p not in spinners:
                 return False
             return bat >= least if job == "bat" else bowl >= least if job == "bowl" else min(bat, bowl) > -least
-        return bool(short and rows[p].bowls and not rows[q].bowls) or bool(not behind and p in keepers and not rows[q].bowls)
+        return fills(p, q) or bool(not behind and p in keepers and not rows[q].bowls)
+
+    def fills(p, q) -> bool:
+        """Whether p would be a bowler the eleven is short of, in the place of q, who isn't one."""
+        return bool(short and rows[p].bowls and not rows[q].bowls)
     places, pairs = {}, []
     can = [p for p in dict.fromkeys(names) if p not in xi and p in role and known(rows[p], role[p])]
     for k, q in enumerate(xi):
@@ -140,9 +144,8 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
                 got.append(dict(player=p, role=role[p], keeps=p in keepers, bat=bat, bowl=bowl, gain=bat + bowl))
         if got:
             job = SC._job(role[q])
-            for r in got:         # (a bowler in for a batter, when the eleven is short of bowlers: judged on both)
-                both = job == "both" or (rows[r["player"]].bowls and r["role"] not in TAKES.get(role[q], ()))
-                r["own"] = r["gain"] if both else r[job]
+            for r in got:         # (somebody who bowls in for a batter, when the eleven is short of bowlers: judged on both)
+                r["own"] = r["gain"] if job == "both" or fills(r["player"], q) else r[job]
             got.sort(key=lambda r: (-r["own"], -r["gain"], r["player"]))
             places[q] = dict(player=q, role=role[q], job=job, keeps=behind == [q], best=None, rows=got)
             pairs += [(-r["own"], k, r["player"], q) for r in got]
@@ -151,8 +154,10 @@ def changes(career, section: str, team: str, xi: list[str], names) -> list[dict]
         if places[q]["best"] is None and p not in used:
             places[q]["best"] = p
             used.add(p)
-            if rows[p].bowls and role[p] not in TAKES.get(role[q], ()):
-                places[q]["job"] = "both"            # (a bowler in for a batter: judged on both)
+            if fills(p, q):
+                places[q]["job"] = "both"
+                for r in places[q]["rows"]:          # (and everybody named beside them the same way: an all-rounder worth 21.6 stood under them as 11.9, for the batting alone, 25 December)
+                    r["own"] = r["gain"]
     out = [x for x in places.values() if x["best"]]
     worth = lambda x: next(r["own"] for r in x["rows"] if r["player"] == x["best"])   # noqa: E731
     return sorted(out, key=lambda x: (-worth(x), x["player"]))

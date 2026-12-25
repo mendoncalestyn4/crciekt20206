@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
+from ccstats.stats import two_of
 from charts import check, per
 from charts_players import innings, spells
 from charts_stories import NUM, a2, as_pct, rows, series_of
@@ -195,7 +196,7 @@ def patterns(look, got):
                 look.eq(f"{r['Batter']} lift", abs(as_pct(r["Lift"]) - (x / y - 1) * 100) <= 0.06 / y * (1 + x / y) * 100 + (5.1 if "×" in r["Lift"] else 0.51), True)
         one = got.get("carried") or {}
         for r in rows(one.get("one")):
-            look.eq(f"{r['Player']} {r['Runs']} of {r['Team total']}", r["Share"], f"{per(int(str(r['Runs']).rstrip('*')), int(r['Team total']), 100):.0f}%")
+            look.eq(f"{r['Player']} {r['Runs']} of {r['Team total']}", r["Share"], f"{per(int(str(r['Runs']).rstrip('*')), int(str(r['Team total']).replace(',', '')), 100):.0f}%")
 
 
 @check("several formats: Player stories, the rarest first", "pages", "/api/stories")
@@ -266,7 +267,7 @@ def pairs(look, got):
             v = [w for w, _, _ in spells(t)[0][s] if w.balls]
             usual[s] = (sum(w.wkts for w in v), sum(w.balls for w in v))
         for r in rows(got.get("bowl")):
-            a, b = r["Pair"].split(" & ")
+            a, b = two_of(r["Pair"])
             w = runs = balls = n = 0
             due = 0.0
             for m in t.pick(section=secs):
