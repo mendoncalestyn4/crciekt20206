@@ -256,5 +256,6 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 250 | 74 | Where the computer asks for no movement, the charts moved all the same | they stand still |
 | 251 | 46 | To an eye without red or green cones the charts' violet was their blue (pies, the season's lines, the rivals of a race), on a light page the teal was the green, and won and lost were nearer each other than they should be | every two colours of a chart are told apart by every eye, in all 32 looks (`colourblind.py`, now a test) |
 | 252 | 77 | "Best month: October 2028, 0 won and 0 lost" on the season's calendar, on My team and in Insights | a month has to have more wins than defeats to be the best one; test |
+| 253 | 54 | Notes that said something the site no longer does: a tie counted as not won (four notes), how many good days it takes to lean on a player, a side's first 20 matches counting up to double left out | read against the code, every one of them (`54.md`) |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

@@ -74,7 +74,7 @@ export const wheel = (d: InsightsPage): ReactNode => chartNote(d.up?.against as 
 const asked = (d: InsightsPage) => `${d.score}${d.several ? "%" : ""}`;
 export const board = (d: InsightsPage): ReactNode => d.board && <>
   <p>Every finished match in {d.board.label}, seen from the side that batted first: how often it won when its {d.what} was {asked(d)} or more,
-    and how often when it was less. A draw or a tie counts as not won. {LEFT_OUT}</p>
+    and how often when it was less. A draw counts as not won; a tie is left out, as in every win percentage. {LEFT_OUT}</p>
   {d.several ? <p>Each total is set against the usual first-innings total of its own competition, so a T20's and a Test's can be counted together: 100% is the usual, where
     the box opens; type any other share in the box above.</p>
     : <p>The box opens on the middle {d.what} here ({d.default}); type any other score in the box above.</p>}
@@ -94,7 +94,7 @@ export const side = (d: InsightsPage, s: NonNullable<InsightsPage["sides"]>[numb
 
 export const bands = (d: InsightsPage): ReactNode => chartNote(d.bands,
   <>Every first innings (no-results and rain-shortened games left out) is put in a band of {d.bands?.size}{d.several ? "%" : " runs"}
-    by its {d.what}; each bar is how often the side batting first won from that band (won ÷ matches; a draw or tie counts as not won), the highest
+    by its {d.what}; each bar is how often the side batting first won from that band (won ÷ matches; a draw counts as not won, a tie is left out), the highest
     band at the top. Hover a bar for won, lost, drawn and how many matches: a band with one or two matches is a small sample. The “Winning score”
     line is the lowest band from which every band above it (3+ matches each) wins half its games or more.</>);
 
@@ -115,7 +115,7 @@ export const aim = (d: InsightsPage): ReactNode => d.kind === "multi"
 
 export const batFirst = (d: InsightsPage): ReactNode => chartNote(d.bat_first,
   <>{poss(d.bat_first?.who)} games in this competition split by whether they batted first or {d.multi ? "second" : "chased"}: wins, defeats and the rest,
-    with the totals that decided them. Win % is out of the games played that way (a draw or tie is a game not won).</>);
+    with the totals that decided them. Win % is out of the games played that way (a draw is a game not won; ties and no-results are left out).</>);
 
 export const strength = (d: InsightsPage): ReactNode => chartNote(d.strength,
   <>Each of {poss(d.team)} games here placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour
@@ -133,7 +133,7 @@ export const chase = (d: InsightsPage): ReactNode => <>
 
 export const home = (d: InsightsPage): ReactNode => chartNote(d.home,
   <>Each competition's finished matches at home grounds (no-results left out): the share won by the home side (the first-named team on the
-    scorecard), the share won by the away side, and the rest (draws and ties). Games at neutral grounds, such as World Cups, are left out.
+    scorecard), the share won by the away side, and the rest (draws; a tie is left out). Games at neutral grounds, such as World Cups, are left out.
     Matches in brackets after each name.</>);
 
 // ---------------------------------------------------------------- Insights: breakouts, fading
@@ -210,8 +210,8 @@ export const winners = (d: AnalyticsPage): ReactNode => d.winners?.lines ? chart
 export const mwTable = (d: AnalyticsPage): ReactNode => gridNote(<>In every win, the winning side's player with the most impact ({POINTS}); Wins is how often each player was that, and the share is out of their team's wins. No fielding
   counts. Your teams are highlighted.</>, d.table);
 
-export const leans = (d: AnalyticsPage): ReactNode => gridNote(<>For every team, the player (5+ games, and 2+ each way) whose good days change its results most: the
-  team's win % when they fired ({d.leans_head?.match(/\(([^)]*)\)/)?.[1] ?? "a big score or a haul"}) against when they didn't. Gap: the
+export const leans = (d: AnalyticsPage): ReactNode => gridNote(<>For every team, the player whose good days change its results most (5 good days and 5 quiet ones at least; fewer only where nobody in the side
+ has as many): the team's win % when they fired ({d.leans_head?.match(/\(([^)]*)\)/)?.[1] ?? "a big score or a haul"}) against when they didn't. Gap: the
   difference in points. Your teams are highlighted.</>, d.leans);
 
 export const styles = (d: AnalyticsPage, which: "bat" | "bowl"): ReactNode => chartNote(which === "bat" ? d.bat as never : d.bowl as never,

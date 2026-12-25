@@ -77,13 +77,13 @@ on what, what it found and what was done about it.
 | 39 | Smoothness | | |
 | 41 | Screenshots compared | running |  |
 | 43 | Readable everywhere | | |
-| 46 | Colour-blind eyes | | |
+| 46 | Colour-blind eyes | **done** | every two colours of a chart in all 32 looks, for the three kinds of colour blindness: find 251 (`colourblind.py`, now a test), and whole pages looked at as such eyes see them |
 | 47 | "Save picture" on every chart | | |
 | 48 | Long and odd names | | |
 | 49 | Browser zoom | | |
 | 50 | Edge and Firefox | | |
 | 51 | Keyboard only | running | `press.py`: everything that can be clicked can be reached with Tab: find 201 |
-| 54 | All features, What's new, the tour, every ⓘ note | | |
+| 54 | All features, What's new, the tour, every ⓘ note | running | every note and the list of features read against the code: find 253 (`54.md`); the tour and What's new with the last update |
 | 55 | On Windows: fresh install, updates | | |
 | 56 | Your PC's set-up | | |
 | 57 | Speed watch | | begun: every page timed on 24 December (`design/SPEED_TIMES.md`) |

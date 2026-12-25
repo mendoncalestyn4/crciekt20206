@@ -29,7 +29,7 @@ export function ratingNote(d: MyTeam): ReactNode {
       this season (won–lost), counting the same April-to-March season as the Season box, so the boxes add up to it.</P>
     <P><b>Elo</b> is the team rating: every team starts at 1500; after each match the winner takes points from the loser,
       more for beating a stronger side and for a big win (20 points at stake in a normal match, 32 in a knockout; up to twice that for a win by
-      an innings, about half for a scrape), and a draw or tie moves both towards each other, so the average stays 1500. ▲▼ is how much it moved over the last 5 games; the rank is
+      an innings, about half for a scrape; and up to double in a side's first 20 matches, when nothing much is known of it), and a draw or tie moves both towards each other, so the average stays 1500. ▲▼ is how much it moved over the last 5 games; the rank is
       among every team rated in that competition{t ? <> (here {t.section}: Elo {t.elo == null ? "–" : rnd(t.elo)}
       {t.rank ? <>, {t.rank} of {t.teams}</> : null})</> : null}. The line under the box says where you are in the table.</P>
   </>;
