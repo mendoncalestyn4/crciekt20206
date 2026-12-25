@@ -80,7 +80,7 @@ def offered(got, *path):
 
 def pages(K: Known) -> dict:
     """{path: {what can be picked: how one is drawn, from the last answer of that page}}; "!" asks for it always."""
-    from server import analyticspage, comppage, fixturespage, insightspage, leaderspage, plannerpage, previewpage, reviewpage, seasonpage, storiespage, teampage
+    from server import analyticspage, comppage, fixturespage, insightspage, leaderspage, plannerpage, previewpage, seasonpage, storiespage, teampage
     r = K.r
     one = lambda xs, other="": r.choice(xs) if xs else other      # noqa: E731
     some = lambda xs, k=3: "|".join(r.sample(xs, min(len(xs), r.randint(1, k)))) if xs else ""      # noqa: E731
@@ -274,6 +274,13 @@ def main() -> int:
     out = Path(rest[-1])
     out.mkdir(parents=True, exist_ok=True)
     asked, wrong, figures, t0 = Counter(), [], 0, time.time()
+    procs = int(opts.get("procs", 1))
+    if procs > 1:                      # (so many programs at once, each with its share of the careers)
+        import subprocess
+        k, _, of = opts.get("part", "1/1").partition("/")
+        plain = [a for a in sys.argv[1:] if not a.startswith(("--part=", "--procs="))]
+        ps = [subprocess.Popen([sys.executable, "-u", __file__, *plain, f"--part={(int(k) - 1) * procs + i + 1}/{int(of or 1) * procs}"]) for i in range(procs)]
+        return max(p.wait() for p in ps)
     if "made" in opts:
         import counted
         a, _, b = opts["made"].partition("-")
@@ -282,7 +289,13 @@ def main() -> int:
         seeds = seeds[int(k) - 1::int(of or 1)]
         for s in seeds:
             home = counted.made(Path(opts.get("work", "work")), s, int(opts.get("years", 2)), float(opts.get("scale", 0.4)), int(opts.get("few", 0)))
-            x, w, f = run(home, n, seed * 1000 + s, only, check, Few(f"seed {s}: "))
+            try:
+                x, w, f = run(home, n, seed * 1000 + s, only, check, Few(f"seed {s}: "))
+            except Exception as e:      # noqa: BLE001
+                import traceback
+                wrong.append((f"seed {s}", f"the site didn't open: {type(e).__name__}: {e}"))
+                print(f"seed {s}: {traceback.format_exc()[-1500:]}", flush=True)
+                continue
             asked.update(x)
             wrong += [(f"seed {s} {u}", v) for u, v in w]
             figures += f
@@ -294,7 +307,7 @@ def main() -> int:
         asked, wrong, figures = run(rest[0], n, seed, only, check, Few())
     (out / f"clicks{opts.get('part', '').replace('/', '_')}.jsonl").write_text("".join(json.dumps(dict(url=u, what=w), ensure_ascii=False, default=str) + "\n" for u, w in wrong))
     if REACH:
-        (out / "reach.txt").write_text("".join(f"{b / a:8.1f} figures an answer, {a:4} answers  {p} [{tab}] {k or 'nothing picked'}\n" for (p, tab, k), (a, b) in sorted(REACH.items())))
+        (out / f"reach{opts.get('part', '').replace('/', '_')}.txt").write_text("".join(f"{b / a:8.1f} figures an answer, {a:4} answers  {p} [{tab}] {k or 'nothing picked'}\n" for (p, tab, k), (a, b) in sorted(REACH.items())))
     print(f"{sum(asked.values())} clicks on {len(asked)} pages in {time.time() - t0:.0f} s, {figures:,} figures counted again, {len(wrong)} wrong", flush=True)
     return 1 if wrong else 0
 

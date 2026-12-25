@@ -341,11 +341,12 @@ def c25(look, got):
         counts = sorted((v[0] for v in g.values()), reverse=True)
         least = max(5, min(25, counts[11] if len(counts) > 11 else counts[-1] if counts else 5))
         look.eq("how many starts put them on the list", f["least"], least)
-        on = sorted((q for q, v in g.items() if v[0] >= least), key=lambda q: (-round(g[q][1] / g[q][0] - g[q][2] / g[q][0], 10), -g[q][0], q))
+        gap = {q: round(v[1] / v[0] - v[2] / v[0], 7) for q, v in g.items() if v[0] >= least}
+        on = sorted(gap, key=lambda q: (-gap[q], -g[q][0], q))
         look.eq("how many are on the list", f["of"], len(on))
         for r in f["rows"]:
             v = g[r["player"]]
-            look.eq(f"finish {r['player']}", (r["chances"], r["done"], r["place"]), (v[0], v[1], on.index(r["player"]) + 1))
+            look.eq(f"finish {r['player']}", (r["chances"], r["done"], r["place"]), (v[0], v[1], 1 + sum(x > gap[r["player"]] for x in gap.values())))
             look.eq(f"finish {r['player']} share", r["share"], 100 * v[1] / v[0])
         look.eq("who's marked as them", [r["player"] for r in f["rows"] if r["me"]], [p] if p in on else [])
 
