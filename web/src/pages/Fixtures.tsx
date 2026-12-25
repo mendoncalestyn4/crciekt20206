@@ -177,6 +177,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
   const badges = (b.rows ?? []).map((x) => x.badge).filter((x): x is string => Boolean(x));   // every badge in the table
   const results = widest((b.rows ?? []).map((x) => x.result ?? ""));
   const opps = (b.rows ?? []).map((x) => x.opponent ?? ""), away = opps.some(Boolean);      // (only a tournament's matches say who they're against: a series says it in its name)
+  const whens = (b.rows ?? []).map((r) => r.when);           // ("16 Jun 2028", "about 24 Jun 2028" and "Oct 2028": every one starts at the same place)
   if (b.empty) return <>
     <Tile span={12}><Missing why={b.empty} /></Tile>
     <PreviewAnyTile p={b.preview_any ?? null} keep={keep} />
@@ -216,7 +217,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
             {/* (the logo beside the name, so a name that wraps keeps its second line under the first) */}
             <td className="lead"><span className="row2" style={{ gap: 6 }}><Logo team={r.badge || ""} size={ROW} room={badges} /><span><T>{r.series}</T>
               {r.venue_note && <span title={r.venue_note} style={{ whiteSpace: "nowrap" }}> 📍 {r.venue_real}</span>}</span></span></td>
-            <td>{r.no}</td>{away && <td><WordIn v={r.opponent} all={opps} /></td>}<td className="nw">{r.when}</td>
+            <td>{r.no}</td>{away && <td><WordIn v={r.opponent} all={opps} /></td>}<td className="nw"><WordIn v={r.when} all={whens} /></td>
             <td className="nw">{r.chance && <span className={`lv ${r.chance.level}`} title={`win ${r.chance.win}%${r.chance.draw ? `, draw ${r.chance.draw}%` : ""}, lose ${r.chance.lose}%`}>
               {r.chance.icon} {r.chance.win}% · {r.chance.level}</span>}</td>
             <td>{r.form && r.form.length > 0 && <Lamps seq={r.form} />}{r.rivalry && <span title={r.rivalry.tip}> {r.rivalry.icon}</span>}
