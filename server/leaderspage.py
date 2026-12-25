@@ -811,15 +811,19 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
     all_teams = list(elo.team)
     picked = [t for t in teams if t in set(all_teams)] or all_teams[:4]
     e0, e1 = elo.iloc[0], elo.iloc[-1]
+
+    def beside(r) -> str:
+        """A rating and how far it is from where every side starts: "1523 (+23)", and "1500" alone for a side still there."""
+        return f"{r:.0f}" + (f" ({signed_whole(round(r) - 1500)})" if round(r) != 1500 else "")
     out = dict(teams=all_teams, picked=picked,
-               elo=dict(ladder=[dict(team=r.team, elo=float(r.elo), note=f"{r.team}: {r.elo:.0f}, {signed_whole(round(r.elo) - 1500)} on the 1500 every side starts on; {counted(r.played, 'match')}, best {r.peak:.0f}")
+               elo=dict(ladder=[dict(team=r.team, elo=float(r.elo), note=f"{r.team}: {r.elo:.0f}, {signed_whole(round(r.elo) - 1500) if round(r.elo) != 1500 else 'level'} on the 1500 every side starts on; {counted(r.played, 'match')}, best {r.peak:.0f}")
                                 for r in elo.itertuples()], own=next((t for sides in (set(elo.team),) for t in mine if t in sides), None),
                         **SG.lines(f"Every team's rating (Elo) in {sec} now, the best at the top: the bigger the step between two, the further apart they are. Every team "
-                                   "starts on 1500.", f"{e0.team}, {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)})",
+                                   "starts on 1500.", f"{e0.team}, {beside(e0.elo)}",
                                    "The strongest teams right now, allowing for who they beat: beating a top side counts "
                                    "for more.", best_label="On top"),
-                        shows=f"{e0.team} lead on {e0.elo:.0f} ({signed_whole(round(e0.elo) - 1500)}); {e1.team} are lowest on "
-                              f"{e1.elo:.0f} ({signed_whole(round(e1.elo) - 1500)})."))
+                        shows=f"{e0.team} lead on {beside(e0.elo)}; {e1.team} are lowest on {beside(e1.elo)}." if round(e0.elo) != round(e1.elo) else
+                              f"Nothing between them yet: every side is on {beside(e0.elo)}."))
     rise = elo.sort_values("peak", ascending=False, kind="stable").iloc[0]
     out["lines"] = dict(teams=[dict(team=t, points=[dict(date=f"{d:%Y-%m-%d}", elo=round(float(a), 1), id=mid)
                                                     for d, a, mid in zip(g.date, g.after, g.match_id)])

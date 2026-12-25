@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 
 from .parser import Match, balls_to_overs
+from .stats import counted
 
 ZERO = {"-": "0", "–": "0"}
 
@@ -99,7 +100,7 @@ def read_back(text: str, m: Match) -> list[str]:
                     diffs.append(f"{where}: \"{line}\" read back as \"{' '.join(got)}\"")
                 # the economy the game worked out from the same figures (runs an over; The Hundred: every five balls), to its last decimal
                 elif w.balls and re.fullmatch(r"\d+\.\d\d", want[-1]) and abs(float(want[-1]) - w.runs * (5 if inn.counted_in_balls else 6) / w.balls) > 0.011:
-                    diffs.append(f"{where}: \"{line}\": the economy of {w.runs} runs off {w.balls} balls is "
+                    diffs.append(f"{where}: \"{line}\": the economy of {counted(w.runs, 'run')} off {counted(w.balls, 'ball')} is "
                                  f"{w.runs * (5 if inn.counted_in_balls else 6) / w.balls:.2f}")
             fow = " ".join(rest[fow_at + 1:]) if fow_at < len(rest) else ""
             pairs = [(int(a), int(b)) for a, b in re.findall(r"(\d+)-(\d+)", fow)]

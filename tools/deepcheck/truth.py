@@ -151,7 +151,13 @@ def read(home, name: str = "", career=None) -> Truth:
     from ccstats.stats import KIND
     if career is None:
         c, kept = load(home, name)
-        c._schedule = getattr(kept, "fixtures", None)          # (what's to come, for charts_fixtures.py)
+        fx = getattr(kept, "fixtures", None) or []
+        from ccstats import fixtures as FX
+        from ccstats import hosts as HO
+        c = HO.with_hosts(c, dict(kept.hosts or {}))           # (home, away and neutral as the site has them: the tournaments' hosts, then your schedule's neutral series, server/site.py)
+        c = FX.with_venues(c, FX.track(c, fx)) if fx else c
+        c.count_fielding = False
+        c._schedule = fx                                       # (what's to come, for charts_fixtures.py)
     else:
         c = career
     rename, right = SC.renamer(c), SC.put_right(c)

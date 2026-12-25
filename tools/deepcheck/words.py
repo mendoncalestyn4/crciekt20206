@@ -23,13 +23,14 @@ MANY = r"(?:runs|wickets|matches|games|balls|overs|seasons|hundreds|fifties|sixe
 RULES = {
     "no comma": re.compile(r"(?<![\d.,#/:\-–−A-Za-z])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\d]*[/\-–:]\d)(?![\d.]*[A-Za-z_])"),
     "1 with many": re.compile(rf"(?<![\d.,–\-/·&] )(?<![\d.,–\-/])1 {MANY}\b(?! (?:in|to) )"),
-    "many with one": re.compile(rf"(?<![\d.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s)"),
+    "many with one": re.compile(rf"(?<![\dA-Za-z.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s)"),
     "one were": re.compile(r"(?<![\d.,])1 of (?:the |their |these |those )?\d+ (?:\w+ )?were\b"),
     "a or an": re.compile(r"\b[aA] (?:8\d*|11|18)\b(?!-)|\ba (?:8\d*|11|18)-[a-z]|\b[aA]n (?!(?:8\d*|11|18)\b)\d|\ba (?:average|even|innings|over|hour|ODI|easy|opener|all-rounder|early|old|all)\b|\ban (?:run|wicket|match|Test|T20|batter|bowler|half)\b"),
     "a word twice": re.compile(r"\b([a-z]{2,}) \1\b"),
     "spaces": re.compile(r"  | [,.;:](?: |$)|\( | \)|\(\)"),
     "not a word": re.compile(r"\bnan\b|\bNaN\b|\bNone\b(?! (?:of|yet)\b)|\bundefined\b|\bnull\b|\binf\b|\bInfinity\b|\bNaT\b"),
     "nought with a sign": re.compile(r"(?<![\w.])[-+−]0(?:\.0+)?(?![\d.\\/])"),
+    "a rating's nought in brackets": re.compile(r"\b1[1-9]\d\d \(0\)"),
     "a hyphen for a minus": re.compile(r"(?:^|(?<=[ (]))-\d+(?:\.\d+)?%?(?=$|[ ),.;])"),
     "a hyphen in a range or a figure": re.compile(r"(?<![\w.:/–-])\d{1,3}-\d{1,3}(?![\w.:/–-])"),
     "stops": re.compile(r"(?<!\.)\.\.(?!\.)|,,|;\.|:\.|\.;|,\."),
@@ -38,7 +39,7 @@ RULES = {
     "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),
 }
 # what is right though a rule says it isn't: (the rule, what the sentence has in it)
-FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
+FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|, 1500$|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
         ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
         ("many with one", re.compile(r"over the \d+:|T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here|strike rate of \d+ over \d")),
         ("1 with many", re.compile(r"(?:Division|Group|no\.|No\.|innings|number|top|rank|Round) 1 (?:matches|games|teams|sides|runs|wickets|seasons)")),

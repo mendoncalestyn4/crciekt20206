@@ -537,3 +537,17 @@ def test_no_page_asks_for_a_hook_after_it_may_have_returned():
             elif re.match(r"  (if \(.*\) )?return\b", line):
                 left = True
     assert bad == []
+
+
+@pytest.mark.parametrize("winner, best, shows", [
+    ("", "1500$", r"Nothing between them yet: every side is on 1500\."),
+    ("Kent", r"Kent, 15\d\d \(\+\d+\)$", r"Kent lead on 15\d\d \(\+\d+\); Essex are lowest on 14\d\d \(−\d+\)\.")])
+def test_a_side_still_on_its_starting_rating(winner, best, shows):
+    """25 December: Rankings, Team ratings said "Surrey, 1500 (0)", and of two sides level after a draw that one led and the other was lowest."""
+    from server import leaderspage as LP
+    b = Book().match("m0", "2028-01-10", "Kent", "Essex", winner=winner, result="win" if winner else "draw")
+    b.inns("m0", 1, "Kent", "Essex", [("A One", 100, 120, True)]).inns("m0", 2, "Essex", "Kent", [("B Two", 50, 60, True)])
+    d = LP._rank_teams(b.career(), "Tests", [], None, [])
+    assert re.search(best, d["elo"]["best"]) and re.fullmatch(shows, d["elo"]["shows"])
+    assert all(bool(winner) != ("level on the 1500" in r["note"]) for r in d["elo"]["ladder"])
+    assert not [s for s in _words(d) if re.search(r"\(0\)|, 0 on the 1500", s)]

@@ -159,5 +159,7 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 153 | 23 | Two careers whose names make the same folder ("My/career" and "My_career"; on Windows also "England" and "ENGLAND"): the second was written over the first | right: each has a folder of its own, its backups too; test |
 | 154 | 23 | A career's name of 300 letters: "Something went wrong"; one called "con" or "nul" can't be a folder on Windows | right; test |
 | 155 | 23 | What a chart says under the mouse was written as a page with the names in it: a player printed as "<img …>" would have been run | right: names are only words; test in the browser |
+| 156 | 1 | Rankings, Team ratings: a side still on its starting rating read "Surrey, 1500 (0)", and with one drawn match "X lead on 1500 (0); Y are lowest on 1500 (0)" | "1500" alone, "level on the 1500 every side starts on", "Nothing between them yet"; test |
+| 157 | 1 | A scorecard's own check said "the economy of 1 runs off 6 balls" | "1 run"; the site's one way to count things is used |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

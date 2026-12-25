@@ -363,7 +363,7 @@ def write_innings(inn: Inn, f: Fmt) -> list[str]:
     if inn.label != "Super over":
         for bw in inn.bowl:
             if bw.balls or bw.runs:
-                econ = bw.runs / bw.balls * 6 if bw.balls else 0.0
+                econ = bw.runs / bw.balls * (5 if f.unit == "B" else 6) if bw.balls else 0.0       # (The Hundred: runs every five balls, as the game prints it)
                 second = bw.maidens if f.second == "M" else bw.dots
                 shown = str(bw.balls) if f.unit == "B" else overs(bw.balls)
                 out.append(f"{bw.p.name:<16}{shown:<7}{second:<6}{bw.runs:<7}{bw.wkts:<6}{econ:.2f}")

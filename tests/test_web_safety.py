@@ -27,18 +27,27 @@ def test_a_name_that_looks_like_a_page_is_only_a_name(tmp_path):
         with playwright.sync_playwright() as p:
             b = p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))
             pg = b.new_page(viewport={"width": 1600, "height": 900})
+            heard = 0
             mid = live.json("/api/matches")["matches"][0]["id"]
-            for u in ("/", "/players", f"/matches/{mid}", f"/matches/{mid}?view=scorecard", "/leaders", "/leaders/records", "/players/" + NAME, "/insights", "/settings", "/inbox", "/teams"):
+            for u in ("/", "/players", f"/matches/{mid}", f"/matches/{mid}?view=scorecard", "/leaders", "/leaders/records", "/players/" + NAME, "/insights", "/settings", "/inbox", "/teams", "/leaders/hall?tab=Player of the Match",
+                      "/leaders/hall?tab=All-round matches", "/leaders/hall?tab=Batting duos", "/teams/leaders", "/teams/England?section=T20Is", "/teams/England?section=Tests"):
                 pg.goto(live.url(u))
                 pg.wait_for_timeout(700)
                 assert pg.title() != "HIT" and pg.evaluate("document.querySelectorAll('img[src=x], img[onerror]').length") == 0, u
-                for c in pg.locator("[data-chart]").all()[:8]:          # (what each chart says under the mouse)
+                said = 0
+                for c in pg.locator("[data-chart] svg path").all()[:160]:          # (what each chart says under the mouse, bar by bar)
                     box = c.bounding_box()
-                    if box:
-                        for at in (0.2, 0.5, 0.8):
-                            pg.mouse.move(box["x"] + box["width"] * at, box["y"] + box["height"] / 2)
-                            pg.wait_for_timeout(40)
+                    if box and 6 < box["width"] < 900 and 6 < box["height"] < 60:
+                        c.scroll_into_view_if_needed()
+                        box = c.bounding_box()
+                        pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                        pg.wait_for_timeout(30)
+                        said += 1
+                        if said > 40:
+                            break
+                heard += said
                 assert pg.title() != "HIT", f"{u}: under the mouse"
+            assert heard > 20
             b.close()
     finally:
         live.stop()

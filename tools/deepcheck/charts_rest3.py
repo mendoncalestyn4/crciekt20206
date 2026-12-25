@@ -308,7 +308,7 @@ def rain(look, got):
     for t_ in got["tiles"]:
         for r in (t_.get("table") or {}).get("rows") or []:
             q = dict(zip(t_["table"]["cols"], r))
-            look.eq(f"rain {q['Date']}", any(day(m.date) == q["Date"] and m.result == q["Result"] and (m.rain or m.how in ("no result", "draw", "win", "tie")) for m in ms), True)
+            look.eq(f"rain {q['Date']}", any(day(m.date) == q["Date"] and re.sub(r" \((?:DLS|D/L|VJD)[^)]*\)", "", q["Result"]) == re.sub(r" \((?:DLS|D/L|VJD)[^)]*\)", "", m.result) and (m.rain or m.how in ("no result", "draw", "win", "tie")) for m in ms), True)
 
 
 @check("Calendars: the months", "pages", "")

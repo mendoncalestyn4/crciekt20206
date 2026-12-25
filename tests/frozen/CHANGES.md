@@ -72,3 +72,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 25 December 2026: deep checks, finds 101 and 103: everybody level named in the debut classes, and who they're best against said rightly
 - 25 December 2026: a series record only when it can be broken, one more than the record (find 122)
 - 25 December 2026 (the 20-season career): every figure written one way (1,078; −3; never −0), who goes past a season's record holds it (finds 120 to 129)
+- 25 December 2026: Data check says names shared by several players stay with whoever had them first; the prediction record doesn't call itself honest on five games (finds 129-155)
