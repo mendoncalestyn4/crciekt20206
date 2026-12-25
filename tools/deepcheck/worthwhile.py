@@ -253,10 +253,14 @@ class Worth:
         return (w[0] - avg) * u["wickets"] if self.kind[sec] == "multi" else ((w[1] - rpb) + (wpb - w[2]) * self.cost[self.kind[sec]]) * u["balls"]
 
     def eleven(self, sec, L: dict, names: list) -> float:
+        return sum(self.parts(sec, L, names))
+
+    def parts(self, sec, L: dict, names: list) -> tuple[float, float]:
+        """What an eleven is worth with the bat, and with the ball."""
         xi = sorted(names, key=lambda n: (L[n]["place"] if n in L else 8.0, n))
         got = sum(self.bat(sec, L[n], k) for k, n in enumerate(xi, 1) if n in L)
         can = sorted((n for n in xi if n in L and L[n]["bowls"]), key=lambda n: (-L[n]["load"], -L[n]["bowl_all"], n))[:self.us[sec]["main"]]
-        return got + sum(L[n]["bowl_all"] for n in can) + (self.us[sec]["main"] - len(can)) * self.saved(sec, *self.us[sec]["part"], self.us[sec])
+        return got, sum(L[n]["bowl_all"] for n in can) + (self.us[sec]["main"] - len(can)) * self.saved(sec, *self.us[sec]["part"], self.us[sec])
 
     def on_the_day(self, sec) -> dict:
         """How strong each side's eleven was on the day of each match, by what everybody had done before it, and the elevens before it."""
@@ -304,6 +308,45 @@ class Worth:
         return out
 
 
+SPREAD = {"multi": 250.0, "one": 80.0, "t20": 54.0}
+
+
+def a_run(w: Worth, sec: str) -> float:
+    """Points of chance one more run a match is worth in an even game: from how far apart the sides finish, leaning on what a stronger or weaker eleven than usual has really been worth in the results,
+    beside the ratings and the ground (a logistic fit of its own). The margins and the ratings are the site's (batorball.py, rankings.py: checked elsewhere)."""
+    from ccstats.batorball import table
+    from ccstats.rankings import chance_scale, team_elo
+    c, base = w.t.career, SPREAD[w.kind[sec]]
+    d = table(c, [m.id for m in w.t.pick(section=sec)])
+    both = [float(a + b) for a, b, won in zip(d.bat, d.bowl, d.won) if won] if len(d) else []
+    n = 2 * len(both)
+    spread = clip(math.sqrt(2 * sum(v * v for v in both) / (n - 1)), base * .6, base * 1.6) if len(both) >= 60 else base           # (each match seen from both sides: even on average)
+    bell = 100 * .3989 / spread / 25
+    _, h = team_elo(c, sec)
+    v, won = w.on_the_day(sec), [m for m in w.t.pick(section=sec) if m.how == "win"]
+    if h.empty or len(won) < 150:
+        return bell * 25
+    rated, scale, rows = {(a, b): float(e) for a, b, e in zip(h.match_id, h.team, h.before)}, chance_scale(c, sec)["scale"], []
+    for m in won:
+        a, b = v.get((m.id, m.home)), v.get((m.id, m.away))
+        if a and b and a[1] is not None and b[1] is not None:
+            rows.append((m.winner == m.home, scale * (rated.get((m.id, m.home), 1500) - rated.get((m.id, m.away), 1500)) * math.log(10) / 400, 0.0 if m.neutral else 1.0, a[0] - a[1] - b[0] + b[1]))
+    if len(rows) < 150:
+        return bell * 25
+    x = y = 0.0
+    for _ in range(40):
+        g1 = g2 = 0.0
+        aa, ab, bb = 1e-6, 0.0, 1e-6
+        for y_, off, home, s in rows:
+            p = 1 / (1 + math.exp(-(x * home + y * s + off)))
+            q = p * (1 - p)
+            g1, g2, aa, ab, bb = g1 + home * (p - y_), g2 + s * (p - y_), aa + q * home * home, ab + q * home * s, bb + q * s * s
+        g1, g2, det = g1 + 1e-6 * x, g2 + 1e-6 * y, aa * bb - ab * ab
+        x, y = x - (bb * g1 - ab * g2) / det, y - (aa * g2 - ab * g1) / det
+    se2, prior2 = aa / det, (bell / 2) ** 2
+    return max((y / se2 + bell / prior2) / (1 / se2 + 1 / prior2), 0.0) * 25
+
+
 def compare(t, sections: int = 0, seed: int = 1, log=print) -> tuple[int, list]:
     """(how many figures, those that are different)."""
     from ccstats import worth as WO
@@ -334,6 +377,9 @@ def compare(t, sections: int = 0, seed: int = 1, log=print) -> tuple[int, list]:
                 a = sum(WO.with_each(bk, xi[:10], xi[10:])[xi[10]])
                 if not near(float(a), b):
                     wrong.append((sec, "the eleventh put in", xi, a, b))
+        n += 1
+        if abs(WO.points_a_run(c, sec) - a_run(w, sec)) > 1e-4:
+            wrong.append((sec, "points a run", WO.points_a_run(c, sec), a_run(w, sec)))
         want, got = w.on_the_day(sec), WO.before(c, sec)
         if set(want) != set(got):
             wrong.append((sec, "which elevens", len(got), len(want)))

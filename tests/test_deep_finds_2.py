@@ -573,3 +573,31 @@ def test_a_goal_follows_its_player_through_a_join_and_a_split():
     split = Career.build("c", files, Fixes(splits=[dict(player=old, team=team, new_name=f"{old} (his own)")]))
     assert GL.as_named_now(split, [goal])[0]["player"] == f"{old} (his own)"
     assert GL.as_named_now(split, [dict(goal, team="Nowhere")])[0]["player"] == old
+
+
+def test_a_side_is_judged_by_the_competition_it_plays_in_now():
+    """25 December: a county that had spent most of its seasons in Division 1 and was relegated had every chance worked out in Division 1, where its opponents have no record."""
+    b = Book()
+    for k in range(6):
+        b.match(f"a{k}", f"2027-05-{k + 1:02d}", "Kent", "Essex", section="CC D1", fmt="First-class", level="Domestic", season="2027", winner="Essex")
+    for k in range(3):
+        b.match(f"b{k}", f"2028-05-{k + 1:02d}", "Kent", "Durham", section="CC D2", fmt="First-class", level="Domestic", season="2028", winner="Kent")
+    b.match("tour", "2028-06-01", "Kent", "India A", section="Tour matches", fmt="First-class", level="Tour", season="2028 tour", winner="Kent")
+    c = b.career()
+    assert set(FX.format_ids(c, "Kent", "First-class")) == {"b0", "b1", "b2"}
+    assert set(FX.format_ids(c, "Essex", "First-class")) == {f"a{k}" for k in range(6)}
+    assert set(FX.format_ids(c, "India A", "First-class")) == {"tour"}
+
+
+def test_no_predicted_result_for_several_formats_together():
+    """25 December: with every format ticked, Opponent preview said "Elo 1500 v 1500" of two sides whose ratings were nowhere near it, and gave a chance from that."""
+    from ccstats import winprob as WP
+    from server import previewpage as PV
+    b = Book().match("m0", "2028-01-10", "Kent", "Essex", winner="Kent").match("m1", "2028-02-10", "Kent", "Essex", section="ODIs", fmt="ODI", winner="Kent")
+    for k in (0, 1):
+        b.inns(f"m{k}", 1, "Kent", "Essex", [("A One", 100, 120, True)]).inns(f"m{k}", 2, "Essex", "Kent", [("B Two", 50, 60, True)])
+    c = b.career()
+    with pytest.raises(ValueError, match="one competition at a time"):
+        WP.predict(c, c.matches.match_id, "Kent", "Essex")
+    h = PV._head(c, c.matches.match_id, "Kent", "Essex", "all", "Home")
+    assert h["predicted"] is None and h["missing"]["predicted"].startswith("Pick one format")

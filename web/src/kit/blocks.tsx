@@ -216,7 +216,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
           <table className="c"><thead><tr><th>Batter</th><th className="r">R</th><th className="r">B</th><th className="r">4s</th><th className="r">6s</th><th className="r">SR</th></tr></thead>
             <tbody>{c.bat.filter((x) => x.did_bat).map((x) => (
               <tr key={x.player} className={x.player === pom && x.runs > 0 ? "me" : ""}>
-                <td><PName p={x.player} px={21} />{mark(x.player)}<div className="how">{x.out ? x.dismissal || x.how_out : "not out"}</div></td>
+                <td><PName p={x.player} px={21} />{mark(x.player)}<div className="how">{x.out ? x.dismissal || x.how_out : x.how_out === "retired hurt" ? "retired hurt" : "not out"}</div></td>
                 <td className="r"><span className="tn">{x.runs}{x.out ? "" : "*"}</span><span className="inl" style={{ width: x.runs / 1.6 }} /></td>
                 <td className="r"><span className="tn dimn">{x.balls}</span></td><td className="r"><span className="tn dimn">{x.fours}</span></td>
                 <td className="r"><span className="tn dimn">{x.sixes}</span></td><td className="r"><span className="tn dimn">{f0((x.runs / Math.max(x.balls, 1)) * 100)}</span></td></tr>))}

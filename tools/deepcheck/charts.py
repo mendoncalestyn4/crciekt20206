@@ -633,6 +633,7 @@ def every_check() -> dict:
     """All of them, whichever file they're in: {name: (kinds of answer, address, the check)}."""
     import charts_analytics  # noqa: F401
     import charts_scout  # noqa: F401
+    import charts_before  # noqa: F401
     import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
     import charts_each  # noqa: F401
@@ -660,6 +661,7 @@ def every_check() -> dict:
     import charts_teams  # noqa: F401
     import charts_teamtabs  # noqa: F401
     import charts_whole  # noqa: F401
+    import charts_worth  # noqa: F401
     return CHECKS
 
 

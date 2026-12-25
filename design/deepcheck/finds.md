@@ -169,5 +169,8 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 163 | 20 | A damaged name joined by itself with the whole one gave its own spelling to every card of that player ("V N##gidi") | the whole name always stays; test |
 | 164 | 20 | A file cut short in its result line ("won by 9 wick") was a win with half a margin, or none, without a word | said on Data check; test |
 | 165 | 22 | A goal set for a player stayed under the old name after two names were joined (or one split), and never moved again | the goal follows its player, on the page and in the alerts; an undone join has the old name back; test |
+| 166 | 17 | Match preview with every format ticked gave a predicted result from no format's ratings at all (two sides at "1500 v 1500") | says "Pick one format for a predicted result"; a chance is worked out for one competition at a time, asked for several it refuses; test |
+| 167 | 17 | A side that went up or down a division was still judged by the division it left (predicted result, series to pick) | the competition it plays in now: its latest season's; tour matches only when there's nothing else; test |
+| 168 | 2 | A batter who retired hurt stood as "not out" on the drawn scorecard | says "retired hurt" as printed; 38,194 figures of 150 drawn cards read back |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

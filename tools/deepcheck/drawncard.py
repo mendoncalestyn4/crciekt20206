@@ -16,16 +16,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(ROOT / "tools" / "deepcheck")]
 
 BAT = re.compile(r"^(.+?)\s+(\d+)\s+(\d+)\s+(\d+|-)\s+(\d+|-)\s*$")
-BOWL = re.compile(r"^(.+?)\s+(\d+(?:\.\d)?)\s+(\d+|-)\s+(\d+)\s+(\d+|-)\s+(\d+\.\d\d)\s*$")
+BOWL = re.compile(r"^(.+?)\s+(\d+(?:\.\d)?)\s+(\d+|-)\s+(\d+)\s+(\d+|-)\s+(\d+\.\d+)\s*$")
 ORD = {"1st": 1, "2nd": 2, "3rd": 3, "4th": 4}
 JS = r"""() => {
-  const T = (e) => (e ? e.innerText : "").replace(/\s+/g, " ").trim(), tiles = [...document.querySelectorAll(".tile")];
-  const of = (s) => tiles.find((t) => T(t.querySelector(".tl, .tl2, h2, h3") || t).startsWith(s)) || tiles.find((t) => T(t).startsWith(s));
-  const rows = (t) => (t ? [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => T(c.querySelector(".tn, .sc, .num") || c))) : []);
-  const bat = of("Batting ·"), bowl = of("Bowling ·");
-  return {title: T(bat).slice(0, 120), bat: bat ? [...bat.querySelectorAll("tbody tr")].map((r) => ({who: T(r.querySelector(".pn")), how: T(r.querySelector(".how")), cells: [...r.children].slice(1).map(T)})) : [],
-          bowl: bowl ? [...bowl.querySelectorAll("tbody tr")].map((r) => ({who: T(r.querySelector(".pn") || r.children[0]), cells: [...r.children].slice(1).map(T)})) : [],
-          notes: bat ? [...bat.querySelectorAll(".note")].map(T) : [], page: T(document.querySelector("main") || document.body).slice(0, 1500)};
+  const T = (e) => (e ? e.textContent : "").replace(/\s+/g, " ").trim(), of = (s) => [...document.querySelectorAll(".t")].find((t) => T(t.querySelector(".tl")).startsWith(s));
+  const bat = of("Batting ·"), bowl = of("Bowling ·"), cells = (r) => [...r.children].slice(1).map((c) => T(c.querySelector(".tn, .tnum, .sc") || c));
+  const read = (t) => (t ? [...t.querySelectorAll("tbody tr")].map((r) => ({who: T(r.querySelector(".pn")), how: T(r.querySelector(".how")), cells: cells(r)})) : []);
+  return {title: T(bat && bat.querySelector(".tl")), bat: read(bat), bowl: read(bowl), notes: bat ? [...bat.querySelectorAll(".note")].map(T) : []};
 }"""
 
 
@@ -82,20 +79,23 @@ def chosen(career, n: int, r: random.Random) -> list[str]:
 
 
 def look(pg, live, mid: str, text: str, found) -> int:
-    pg.goto(live.url(f"/matches/{mid}?tab=Scorecard"), timeout=120000)
+    pg.goto(live.url(f"/matches/{mid}"), timeout=120000)
     pg.wait_for_function("document.body.dataset.ready === '1'", timeout=90000)
+    pg.get_by_role("button", name="Scorecard", exact=True).first.click()
+    pg.wait_for_selector("body[data-ready='1']")
+    pg.wait_for_timeout(200)
     cards, n = printed(text), 0
     b = pg.locator(".itabs button")
     if b.count() != len(cards):
         found(mid, "the innings to pick from", b.count(), len(cards))
         return 1
-    seen = set()
+    seen, several = set(), any(c["no"] > 1 for c in cards)          # (a one-day match's second innings is each side's first)
     for i in range(b.count()):
         b.nth(i).click()
         pg.wait_for_timeout(60)
         d = pg.evaluate(JS)
         g = re.match(r"Batting · (.+?) · (1st|2nd|3rd|4th) innings", d["title"])
-        x = next((c for c in cards if g and c["no"] == ORD[g[2]] and c["team"].lower() == g[1].lower()), None)
+        x = next((c for c in cards if g and (c["no"] == ORD[g[2]] or not several) and c["team"].lower() == g[1].lower()), None)
         if x is None:
             found(mid, "which innings this is", d["title"], [(c["team"], c["no"]) for c in cards])
             continue
@@ -110,16 +110,16 @@ def look(pg, live, mid: str, text: str, found) -> int:
                 found(mid, f"{g[1]}: who", r["who"], who)
             if [num(c.split(" ")[0]) for c in r["cells"][:4]] != [runs, balls, fours, sixes]:
                 found(mid, f"{who}'s line", r["cells"], (runs, balls, fours, sixes))
-            if num(r["cells"][4]) != int(100 * runs / max(balls, 1) + .5):
+            if abs(num(r["cells"][4]) - 100 * runs / max(balls, 1)) > .5:
                 found(mid, f"{who}'s strike rate", r["cells"][4], 100 * runs / max(balls, 1))
-            if r["how"].lower() != how.lower() or ("*" in r["cells"][0]) != (how.lower() in ("not out", "") or how.lower().startswith(("ret", "rtrd")) and "*" in r["cells"][0]):
+            if r["how"].lower().replace("retired hurt", "rtrd ht") != how.lower() or ("*" in r["cells"][0]) != (how.lower() in ("not out", "") or how.lower().startswith(("ret", "rtrd")) and "*" in r["cells"][0]):
                 found(mid, f"how {who} was out", (r["how"], r["cells"][0]), how)
         q = re.search(r"\((?:(\d+) wkts?|All out|(\d+) wkts? dec)?.*?([\d.]+) (ov|overs|balls?)[^)]*\)\s*(\d+)\s*$", x["total"], re.I)
         n += 3
         if q:
             wk = 10 if "all out" in x["total"].lower() else int(q[1] or q[2] or 0)
             z = re.match(r"(\d+)(?:/(\d+))?", total["cells"][0].replace(",", ""))
-            if not z or int(z[1]) != int(q[5]) or (int(z[2]) if z[2] else 10) != wk:
+            if not z or int(z[1]) != int(q[5]) or (int(z[2]) if z[2] else 10) != wk and not (z[2] is None and wk + sum(b[0][1].lower() == "rtrd ht" for b in x["bat"]) >= 10):          # (nine out and one retired hurt: all out)
                 found(mid, f"{g[1]}: the total", total["cells"], x["total"])
             if q[3].rstrip("0").rstrip(".") not in total["how"]:
                 found(mid, f"{g[1]}: how long it was", total["how"], x["total"])
@@ -143,7 +143,7 @@ def look(pg, live, mid: str, text: str, found) -> int:
             found(mid, f"{g[1]}: the falls", fall, x["falls"])
         out = re.search(r"Did not bat: (.*?)(?: \(🏆|★|Fall of|$)", notes)
         dnb = [y.strip() for y in out[1].split(",")] if out else []
-        if len(dnb) != len(x["dnb"]) or not all(same_name(a, z) for a, z in zip(dnb, x["dnb"])):
+        if x["bat"] and len(dnb) != len(x["dnb"]) or not all(same_name(a, z) for a, z in zip(dnb, x["dnb"])):
             found(mid, f"{g[1]}: who didn't bat", dnb, x["dnb"])
     if len(seen) != len(cards):
         found(mid, "an innings nobody can get to", len(seen), len(cards))

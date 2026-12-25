@@ -282,7 +282,11 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
                                        + (" In multi-day cricket the draw share comes from how often games here are drawn."
                                           if pr["multi"] else "") + honest)
             return res
-        part("predicted", predicted)
+        if career.matches[career.matches.match_id.isin(ids)].section.nunique() > 1:
+            # (every format ticked: it went by "Elo 1500 v 1500", both sides level, until 25 December)
+            out["predicted"], out["missing"]["predicted"] = None, "Pick one format for a predicted result: a match is played in one, and each format has ratings of its own."
+        else:
+            part("predicted", predicted)
         part("plan", lambda: list(PV.game_plan(career, ids, me, opp)))
 
         def plan_lucks():      # (round 9, B3: the marks beside the plan's two duels)

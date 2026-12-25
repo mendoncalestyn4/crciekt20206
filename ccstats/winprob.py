@@ -212,6 +212,8 @@ def predict(career, ids, mine: str, opp: str, venue: str = "neutral", xi: list[s
     from .rankings import chance_scale, nudge_trust, team_elo
     m = career.matches[career.matches.match_id.isin(ids)]
     secs = m.section.unique()
+    if len(secs) > 1:              # (a match is played in one competition, and the ratings are each one's own)
+        raise ValueError("a chance is worked out for one competition at a time")
     ra = rb = 1500.0
     scale, trust = 1.0, None
     if len(secs) == 1:

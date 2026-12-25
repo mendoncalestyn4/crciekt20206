@@ -1042,14 +1042,18 @@ def with_venues(career, tracked: pd.DataFrame):
 def format_ids(career, team: str, fmt: str):
     """The matches a prediction for this team and format should be based on: the
     international section for Tests / ODIs / T20Is, otherwise the team's section
-    in that format (e.g. the IPL)."""
+    in that format (e.g. the IPL): the one it plays in now, its latest season's (a county promoted last year was
+    judged by the division it had played in most, where its opponents have no record: 25 December). A tour match
+    doesn't count while there's anything else."""
     m = career.matches
     x = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
     if x.empty:
         x = m[m.format == fmt]
     if x.empty:
         return m.iloc[0:0].match_id
-    sec = x.section.mode().iloc[0]
+    own = x[x.level != "Tour"] if "level" in x and (x.level != "Tour").any() else x
+    now = own[own.season == own.season[own.date.idxmax()]]
+    sec = now.section.mode().iloc[0]
     return m[m.section == sec].match_id
 
 
