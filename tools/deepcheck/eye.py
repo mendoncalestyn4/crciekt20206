@@ -1,5 +1,5 @@
 """One visit of every page in the browser, for all the checks that look at pages (37, 42, 45, 52, 53, 74): each page of pages.py in a window of some shape (Windows' own 100% to 175%, a tall one, a
-short one, a big one), at one of the site's four sizes, light or dark, then a few of its own picks clicked at random; after each: the rules of tests/fit_rules.js, align_rules.js and
+short one, a big one), at one of the site's four sizes, in the colours of one country or another (dark pages and light), then a few of its own picks clicked at random; after each: the rules of tests/fit_rules.js, align_rules.js and
 layout_rules.js, the menu from top to bottom, the page's end within reach, what the browser complained of, every sentence read (words.py), and every number on the screen looked for in what the
 server sent.
 
@@ -190,13 +190,13 @@ class Visit:
         return True
 
     def go(self, url: str, picks: int):
-        rnd, pg = self.rnd, self.page
+        pg = self.page
         w, h, _ = self.window
         self.at = (url, self.how, [])
         self.sent.clear()
         self.heard.clear()
         try:
-            pg.goto(self.live.url(url), timeout=120000)
+            pg.goto(self.live.url(url + (("&" if "?" in url else "?") + f"nation={self.colours}" if self.colours else "")), timeout=120000)
         except Exception as e:      # noqa: BLE001
             self.found("never opened", str(e).splitlines()[0][:200])
             return
@@ -228,17 +228,21 @@ def visit(home, a: dict, note, log=print) -> Counter:
         urls = PG.all_urls(c, app.state.site.my_teams(c))
         urls = [u for u in urls if a.get("only", "") in u]
         rnd.shuffle(urls)
+        from ccstats.colours import TEAM_COLOURS
+        COLOURS = ["none", *sorted(TEAM_COLOURS)]
         urls = urls[: int(a.get("pages", 10 ** 6))]
         per = 12                                                     # (pages to one window, size and colour)
         t0 = time.time()
         with sync_playwright() as p:
             b = p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))
             for i in range(0, len(urls), per):
-                win, size, dark = rnd.choice(WINDOWS), rnd.choice((100, 90, 80, 70)), rnd.random() < 0.4
+                win, size, colours = rnd.choice(WINDOWS), rnd.choice((100, 90, 80, 70)), rnd.choice(["", *COLOURS])
                 live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
-                ctx = b.new_context(viewport={"width": win[0], "height": win[1]}, device_scale_factor=win[2], reduced_motion="reduce", color_scheme="dark" if dark else "light")
+                ctx = b.new_context(viewport={"width": win[0], "height": win[1]}, device_scale_factor=win[2], reduced_motion="reduce")
                 v = Visit(live, ctx.new_page(), note, rnd)
-                v.window, v.how = win, f"{win[0]}x{win[1]} at {win[2]:g}, size {size}, {'dark' if dark else 'light'}"
+                said = f"{colours}'s colours" if colours not in ("", "none") else "the night's colours" if colours else "its own colours"
+                v.window, v.how = win, f"{win[0]}x{win[1]} at {win[2]:g}, size {size}, {said}"
+                v.colours = colours
                 for u in urls[i:i + per]:
                     v.go(u, int(a.get("picks", 4)))
                 total += v.count

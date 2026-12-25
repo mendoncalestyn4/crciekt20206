@@ -1250,7 +1250,8 @@ def test_season_calendar_keeps_each_tournament_whole_and_lights_the_best_month(e
             assert sum(mo["lost"] for mo in cal["grid"]) == int(((g.winner != team) & (g.winner != "")).sum())
             busy = [mo for mo in cal["grid"] if mo["played"]]
             best = [mo for mo in cal["grid"] if mo.get("best")]
-            assert len(best) == (1 if busy else 0)
+            assert len(best) == (1 if len(busy) > 1 else 0)            # (one month played isn't the best of anything)
+            assert ("No results yet" in cal["best"]) == (not busy)       # (nor is it "No results yet": 25 December)
             if best:
                 top = max((mo["won"] - mo["lost"], mo["played"]) for mo in busy)
                 assert (best[0]["won"] - best[0]["lost"], best[0]["played"]) == top

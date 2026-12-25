@@ -99,7 +99,7 @@ def average_side(career, team: str, every: list, where: str) -> dict:
         text = lambda r: said(r.value, dec, unit) if one else step(r.pct)   # noqa: E731
         rows.append(dict(id=col, label=label, word=word, mine=said(me.value, dec, unit), usual=said(me.usual, dec, unit), pct=float(me.pct), says=over(me.pct),
                          won="mine" if me.pct >= LEVEL else "usual" if me.pct <= -LEVEL else "", place=int(me.place), of=int(me.of), zone=TL.third(int(me.place), int(me.of)),
-                         best=dict(team=team if me.place == 1 else top, text=text(d.iloc[0])), mine_step=text(me), above=int((d.pct > 0).sum()),
+                         best=dict(team=team if me.place == 1 else top, text=text(d.iloc[0])), mine_step=text(me), above=int((d.pct.round(9) > 0).sum()),
                          sides=[[t, text(r)] for t, r in d.iterrows()]))
     if n_sides < 2 or not rows:
         return dict(rows=[], none="Only one side has played here yet: there's nobody to measure them against.")

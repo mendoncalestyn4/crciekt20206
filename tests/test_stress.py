@@ -99,14 +99,19 @@ def _slow_stands(career):
         if len(g):
             did = g[g.did_bat]
             order = [(p, int(x), bool(o)) for p, x, o in zip(did.player, did.runs, did.out)]
-            if not did.how_out.astype(str).str.contains("retired", case=False).any() and \
-                    sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
-                pairs = P._solve(order, fall, int(r.runs))
+            hurt = [k for k, how in enumerate(did.how_out.astype(str)) if "retired" in how.lower()]
+            if sum(o[2] for o in order) == len(fall) and fall == sorted(fall):
+                if not hurt:
+                    pairs = P._solve(order, fall, int(r.runs))
+                elif 2 <= hurt[0] <= len(fall) + 1:        # (the stands before somebody who left hurt came in are certain: 25 December)
+                    known = P._solve(order[:hurt[0]], fall[:hurt[0] - 1], fall[hurt[0] - 2], True)
+                    pairs = [*known, *pairs[len(known):]]
         bounds = [0] + fall
         for k, score in enumerate(fall):
             p = pairs[k]
             rows.append((r.match_id, r.innings_no, k + 1, score - bounds[k], p[0] if p else "", p[1] if p else ""))
-        if not r.all_out and len(fall) < 10:
+        # (nobody came in after a wicket that fell with the last ball: no stand of 0 by nobody, 24 December)
+        if not r.all_out and len(fall) < 10 and (int(r.runs) > bounds[-1] or not len(g) or int((did.out == False).sum()) >= 2):      # noqa: E712
             p = pairs[len(fall)] if len(pairs) > len(fall) else None
             rows.append((r.match_id, r.innings_no, len(fall) + 1, int(r.runs) - bounds[-1], p[0] if p else "",
                          p[1] if p else ""))

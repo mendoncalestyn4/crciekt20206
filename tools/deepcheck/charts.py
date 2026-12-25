@@ -272,7 +272,7 @@ def c33(look, got):
         look.eq(k + " pct", r["pct"], me[2])
         p = place({q: round(x[2], 9) for q, x in v.items()}, team)
         look.eq(k + " place", (r["place"], r["of"], r["zone"]), (p, len(v), third(p, len(v))))
-        look.eq(k + " above", r["above"], sum(x[2] > 0 for x in v.values()))
+        look.eq(k + " above", r["above"], sum(round(x[2], 9) > 0 for x in v.values()))
         w = "" if abs(me[2]) < 1.5 else "mine" if me[2] > 0 else "usual"
         look.eq(k + " won", r["won"], w)
         v_ = re.match(r"(\d+)% (better|worse)$", r["says"])

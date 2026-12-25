@@ -635,7 +635,7 @@ def _innings(career, ticked) -> dict:
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
         if dry:
             w = out["innings"]["wear"]
-            w["tell"] = (w["tell"] + " " if w["tell"] else "") + f"Nobody has been out in a {SG.listed(dry)} innings yet."
+            w["tell"] = (w["tell"] + " " if w["tell"] else "") + f"Nobody has been out in {a_an(SG.listed(dry))} innings yet."
     out["chased"] = kept(career, ("insights_chased", tuple(ticked), where, True), lambda: IK.chased(career, ids, where, True))
     fl = WP.first_innings_lead(career, ids)
     if fl.matches.sum() == 0:

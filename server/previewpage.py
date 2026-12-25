@@ -919,6 +919,8 @@ def side_by_side(career, ids, me, opp, where_note, mu, cur) -> dict:
                 a += "%"
             if "%" in x.measure and pd.notna(x.theirs):
                 b += "%"
+            if x.measure == "Elo rating":              # (a rating is written 1590 everywhere, never 1,590)
+                a, b = a.replace(",", ""), b.replace(",", "")
             rows.append([x.measure, ("✓ " if x.better == "mine" else "") + a, ("✓ " if x.better == "theirs" else "") + b])
         t = table(["", me, opp], rows, num={1, 2})
         n1, n2 = int((sb.better == "mine").sum()), int((sb.better == "theirs").sum())

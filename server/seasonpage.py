@@ -195,9 +195,10 @@ def _calendar(career, team, q, sched, only=None) -> dict:
         if best and out["view"] == "season":
             shows += f" The best month: {best['name']} {best['year']}, {best['won']} won and {best['lost']} lost."
         out["shows"] = shows
+        one = next((mo for mo in out.get("grid", []) if mo["played"]), None)         # (a season with games in one month only: that month, best of nothing)
         out.update(is_=f"Every {team} match in {when} on its day" + (", month by month." if out["view"] == "season" else "."),
                    best_label="Best month" if out["view"] == "season" else "Record",
-                   best=(f"{best['name']} {best['year']}, {best['won']} won and {best['lost']} lost" if best else "No results yet.")
+                   best=(f"{best['name']} {best['year']}, {best['won']} won and {best['lost']} lost" if best else f"all of it in {one['name']} {one['year']}, {one['won']} won and {one['lost']} lost" if one else "No results yet.")
                    if out["view"] == "season" else f"played {len(span)}, won {w}, lost {lost}")
         out["for_"] = "When the season's cricket falls: the busy months and the quiet ones, and which went well."
     else:

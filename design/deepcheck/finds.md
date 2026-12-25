@@ -131,5 +131,7 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 125 | 52 | The best of the five greatest matches lost its nought: "(51 & 0,  for 115)" | right |
 | 126 | 2 | Rankings' level innings sorted another way from one computer to the next | right |
 | 127 | 35 | Two of the site's own small files read without saying the letters used (Windows takes others) | right; a standing test for every file the site, the program and the tools open |
+| 128 | 52 | Seasons: a season with games in one month only said "Best month: No results yet." | right: that month and its record; test |
+| 129 | 2 | "Better than the average side: 4 sides" counted one that was level but for a hair of the computer's | right |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).
