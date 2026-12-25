@@ -96,7 +96,7 @@
   // a column of names or words (players, teams, roles) in the middle of a table: every one starts at the same place, under a centred heading (the
   // owner, 23 December: "Allign it straight check each single page"). Sentences that wrap, marks and pills keep to the middle.
   for (const table of document.querySelectorAll("table")) {
-    if (!visible(table) || !table.tHead) continue;
+    if (!visible(table) || !table.tHead || table.matches(".plan-review")) continue;            // (what a plan said and what happened are sentences)
     const heads = table.tHead.rows[table.tHead.rows.length - 1].cells, rows = [...table.tBodies].flatMap((b) => [...b.rows]).filter((r) => visible(r) && r.cells.length === heads.length);
     for (let j = 1; j < heads.length; j++) {
       const at = [];
@@ -150,7 +150,8 @@
     if (rows.length < 2) return;
     const each = rows.map((r) => ({ r, b: badges(r.el), at: r.at })).filter((x) => x.b.length);
     if (each.length < 2) return;
-    for (let k = 0; k < Math.max(...each.map((x) => x.b.length)); k++) {
+    const shelf = rows.some((r) => r.el.querySelector("[data-shelf]"));            // (cards one after the other on a shelf: only the first of each stand under one another)
+    for (let k = 0; k < (shelf ? 1 : Math.max(...each.map((x) => x.b.length))); k++) {
       const here = each.filter((x) => x.b[k] && x.b.length === each[0].b.length);
       const mid = (x) => (x.b[k].left + x.b[k].right) / 2 - x.at, all = here.map(mid).sort((a, b) => a - b), usual = all[Math.floor(all.length / 2)];
       for (const x of here) {

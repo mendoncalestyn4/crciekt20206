@@ -7,6 +7,7 @@ import { useTheme } from "../theme";
 import { alpha } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
+import { wide } from "./measure";
 
 const show = (v: number, d: number) => (d ? fx(v, d) : Math.round(v).toLocaleString("en-GB"));
 
@@ -38,13 +39,13 @@ export function RankBars({ rows, reference, decimals, best }: { rows: SbsBar[]; 
 
 /** Lines over time: one per player (a rating) or team (Elo), each point a match day; `base` draws a dashed line
  *  (1500 for Elo). `own`: your side, always the gold one (null when it isn't drawn: then nobody is gold). */
-export function TimeLines({ series, y, base, dec = 2, height = 0, own }: { series: { name: string; points: { date: string; v: number; id?: string }[] }[]; y: string; base?: number; dec?: number; height?: number; own?: string | null }) {
+export function TimeLines({ series, y, base, dec = 2, height = 0, own, short }: { /** the names on top as their three letters when there isn't room for them all on one line */ short?: boolean; series: { name: string; points: { date: string; v: number; id?: string }[] }[]; y: string; base?: number; dec?: number; height?: number; own?: string | null }) {
   const t = useTheme();
   const option = useMemo<Option>(() => {
     const L = look(t), pal = [...(own === undefined ? [t.led] : []), t.blue, t.win, t.violet, t.warm, t.teal, t.grey], rest = series.filter((s) => s.name !== own).map((s) => s.name);
     const ink = (name: string) => (name === own ? t.led : pal[rest.indexOf(name) % pal.length]!);
     return {
-      legend: { type: "scroll", top: 0, textStyle: { color: t.ink, fontFamily: "Inter", fontSize: ts(11) } },
+      legend: { top: 0, ...(short && series.reduce((a, x) => a + wide(x.name, ts(11), 400) + 44, 0) > 520 ? { formatter: (n: string) => ab(n) } : {}), textStyle: { color: t.ink, fontFamily: "Inter", fontSize: ts(11) } },
       grid: { left: 56, right: 24, top: 40, bottom: 36 },
       xAxis: { type: "time", ...L.AX },
       yAxis: { type: "value", name: y, scale: true, nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, ...L.AX },
@@ -54,7 +55,7 @@ export function TimeLines({ series, y, base, dec = 2, height = 0, own }: { serie
         data: s.points.map((p) => ({ value: [p.date, p.v], ...(p.id ? { match: p.id } : {}) })),
         ...(i === 0 && base != null ? { markLine: { silent: true, symbol: "none", lineStyle: { color: t.dim, type: "dashed" }, label: { show: false }, data: [{ yAxis: base }] } } : {}) })),
     };
-  }, [t, series, y, base, dec, own]);
+  }, [t, series, y, base, dec, own, short]);
   if (!series.length) return <div className="empty">Pick someone to draw.</div>;
   return <EChart option={option} height={height || 380} label={`${y} over time`} />;
 }

@@ -247,6 +247,8 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
         const p = l[i]!;
         for (let k = 0; k <= 12; k++) { const x = X(p[0] + ((q[0] - p[0]) * k) / 12), v = Y(p[1] + ((q[1] - p[1]) * k) / 12); if (x > a - 6 && x < b + 6 && Math.abs(v - y) < 24) hits++; }
       }));
+      // (nor any of the scores written over and under the points)
+      pts.forEach((o, k) => o.forEach((p) => { if (!p.s) return; const other = pts[1 - k]?.find((q) => q.x === p.x)?.y, up = other == null || other <= p.y || Y(p.y) < 27; if (X(p.x) > a - 14 && X(p.x) < b + 14 && Math.abs(Y(p.y) + (up ? 18 : -18) - y) < 27) hits += 3; }));
       return hits;
     };
     const spots: Spot[] = show ? [...[0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].flatMap((f) => (["left", "right"] as const).map((side) => ({ side, y: Y(show.lo + (show.hi - show.lo) * f) }))),

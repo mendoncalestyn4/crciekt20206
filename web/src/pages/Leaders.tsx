@@ -365,7 +365,7 @@ export function Rankings() {
           {d.elo && <Tile span={5} title="Team ratings now" right="by Elo" note={NL.elo(d)}><div data-chart className="rl-1"><Rungs list={d.elo.ladder.map((x, i) => ({ ...x, place: i + 1 }))} team={d.elo.own ?? ""} room={rungs} /></div>
             <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
           {d.lines && !Array.isArray(d.lines) && <Tile span={7} title="Ratings over time" right="every match moves both teams" note={NL.eloLines(d)}>
-            <TimeLines series={d.lines.teams.map((x) => ({ name: x.team, points: x.points.map((p) => ({ date: p.date, v: p.elo, id: p.id })) }))} y="Elo rating" base={1500} dec={0} own={d.elo?.own}
+            <TimeLines series={d.lines.teams.map((x) => ({ name: x.team, points: x.points.map((p) => ({ date: p.date, v: p.elo, id: p.id })) }))} y="Elo rating" short base={1500} dec={0} own={d.elo?.own}
               height={Math.max(300, rungsHeight(d.elo?.ladder.length ?? 0, rungs) - 60)} />
             <Explain is_={d.lines.is_} best={d.lines.best} best_label={d.lines.best_label} best_id={d.lines.best_id} for_={d.lines.for_} />
             {d.note && <div className="note">{d.note}</div>}</Tile>}

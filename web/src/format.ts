@@ -73,7 +73,7 @@ const ABBR: Record<string, string> = {
 export const ab = (t: string) => {
   if (ABBR[t]) return ABBR[t];
   const words = t.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
-  return words.length > 1 ? words.map((w) => w[0]).join("").toUpperCase() : t.slice(0, 3).toUpperCase();
+  return words.length > 1 ? words.map((w) => w[0]).join("").slice(0, 5).toUpperCase() : t.slice(0, 3).toUpperCase();
 };
 /** '245/6', or '180' when all out */
 export const score = (runs: number, wickets: number, allOut: boolean, declared = false) =>

@@ -94,5 +94,29 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 88 | 8 | Fixtures → Goals, an average: "on course" though the matches left were too few for it ever to count | right: it can only be on course while enough are left; test |
 | 89 | 9 | The same goal in a season that's over still said "needs 4 more matches to count", and "1 more matches" | right: "too few to count (it takes 5 matches)", "1 more match"; test |
 | 90 | 9 | Fixtures → Schedule, the toughest run: "(Sep 2039 to Sep 2039)" | right: "(Sep 2039)"; test |
+| 91 | 7 | Analytics in a season only one of the ticked competitions was played in: percentages of the usual where that one's own figures belong | right: by the competitions with a match there; my counts agree |
+| 92 | 37 | Player → Against each team: the shelf names were white on white: a newer chart styled the same names | right: each chart its own names; a test on every style name, and the visitor reads how well every word stands out |
+| 93 | 37 | Honours board on a laptop: names ran under the last five scores | right: three widths, the name keeps 180 |
+| 94 | 37 | Who finishes the job?: a batter whose side has no logo stood in the logo's place, one letter a line | right |
+| 95 | 37 | Names broken in the middle ("HANGARGEK / AR", "NOVEMB / ER", "WELLINGT / ON") in eleven charts | right: a name too wide for its place is drawn smaller (`fit.ts`, unsplit), never broken |
+| 96 | 37 | Stand by stand, the two honours boards, series marks: a long name lay over what's beside it | right: smaller till it fits, then on two lines (`fit.ts`, squeeze); in series marks it wraps |
+| 97 | 74 | A window narrower than 1,280 (Windows at 150% or 175%): the page scrolled sideways | right: the size gives way till the page fits (`zoom.ts`, fitting) |
+| 98 | 74 | A very short window: the menu's foot was out of it | right |
+| 99 | 52 | "-11%", "-30" with a hyphen for a minus, "+0%" | right: `sgn` everywhere, every axis of numbers; test |
+| 100 | 52 | Summary card of a match: "4-17" for 4/17; fall of wickets "1-0 (+0)" | right: 4/17, 1–0 (0) |
+| 101 | 52 | "1 wickets" (Debut classes), "1 runs between the wickets"; the best of a class named one of several level | right; every sentence of every answer is read in the click runs now |
+| 102 | 52 | Fixtures → Match by match: **Save changes** with its stars | right: bold; the visitor looks for such marks |
+| 103 | 53 | Against each team: "Best against: nobody has got them out yet" of somebody out four times | right: "nobody yet: only once against each" |
+| 104 | 8 | The season's calendar: "★ best" on the only month played | right: from two months on |
+| 105 | 37 | Season by season: "20" on the axis over the word Average; the usual curve's figures over each other; win chance's "1%" over the scores under it | right |
+| 106 | 37 | The race, wicket by wicket: the note over a score, the last score cut at the edge | right |
+| 107 | 37 | The ground: the bars cut at the right, "230 runs between the wickets" under the 36% | right |
+| 108 | 37 | Ratings over time: the names on top over "Elo rating" | right: short names when there isn't room |
+| 109 | 37 | How sure was it?: two circles over each other | right |
+| 110 | 37 | One box's ⓘ open stretched every box beside it | right |
+| 111 | 37 | Match by match, and anything a click brings into the page, reached over its box's edge | right: fitted after a click too |
+| 112 | 37 | Seven ladders: logos up to 7 out of line by the width of the place before them | right |
+| 113 | 37 | Style maps: the axis's words and its top figure over the edge | right |
+| 114 | 2 | What home is worth: two sides level in another order from one computer to the next | right: by name |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

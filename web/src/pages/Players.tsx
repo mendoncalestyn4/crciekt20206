@@ -285,9 +285,9 @@ export function PlayerView() {
             <Explain {...lines(x)} /></Box>)}
           {[b.came_in].map((ci) => <Fragment key="came_in">
           <Box span={12} title="The situation they walked into" right={ci.boards.some(Boolean) ? "four scoreboards" : "opening the innings"} note={NP.cameInNote(ci)}><WalkIn w={ci} team={d.teams[d.teams.length - 1] ?? ""} /><Explain {...lines(ci)} /></Box>
-          <Box title="Best rescue innings" right="came in at no. 4 to 8 with the side in trouble" note={NP.rescueNote()}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th>Against</th><th>Date</th></tr></thead>
+          <Box title="Best rescue innings" right="came in at no. 4 to 8 with the side in trouble" note={NP.rescueNote()}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th className="lead">Against</th><th>Date</th></tr></thead>
             <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><MatchLink id={r.id} className="tn lk">{r.score}</MatchLink></td><td className="r"><span className="tn dimn">{r.balls}</span></td>
-              <td><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></Fragment>)}
+              <td className="lead"><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></Fragment>)}
           {per(b.each?.consistency, b.consistency, (cs, sfx) => <Box title={`Consistency${sfx}`} note={NP.consistencyNote(cs.bar)}><Sub cols={2}>{([[`${cs.bar}+ scores`, `${f0(cs.past_bar_pct)}%`], ["Single figures", `${f0(cs.single_figures_pct)}%`],
             ["Golden ducks", cs.golden_ducks], ["50s → 100s", cs.conversion_pct == null ? "–" : `${f0(cs.conversion_pct)}%`]] as [string, ReactNode][]).map(([k, v]) =>
               <div className="bf-side" key={k}><div className="k">{k}</div><Num v={v} px={40} /></div>)}</Sub>

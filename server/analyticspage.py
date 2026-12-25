@@ -56,7 +56,7 @@ def _where(career, ticked, season="") -> str:
 
 def _tab(career, tab, ticked, season, team, mine) -> dict:
     ids = ids_of(career, ticked, season)
-    # (several: those with a match here: in a season only one of those ticked was played in, it's that one's own figures: finds 67 and 105)
+    # (several: those with a match here: in a season only one of those ticked was played in, it's that one's own figures: finds 67 and 91)
     where, several = _where(career, ticked, season), career.matches[career.matches.match_id.isin(set(ids))].section.nunique() > 1
     if tab == TABS[0]:
         return dict(_rae(career, ids, where, several), par=IK.above_par(career, ids, ticked, where, mine))

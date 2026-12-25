@@ -469,7 +469,7 @@ function TableEditor({ b, run, busy }: { b: Change; run: Run; busy: boolean }) {
     <Tile span={12} title="Match by match (advanced)" note={<p>Every match of the schedule one row at a time, for the rare change a whole-series edit can't make (one match moved to another month, or to another venue).</p>} right={<button className="btn quiet sm" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button>}>
       <div className="note" style={{ marginTop: 0 }}>Change any cell, add or delete rows.</div>
       {open && <>
-        <div className="note"><T>{b.table_caption.replace("select rows and press delete (the bin icon)", "press ✕ on a row")}</T></div>
+        <div className="note"><Md s={b.table_caption.replace("select rows and press delete (the bin icon)", "press ✕ on a row")} /></div>
         <div className="tablewrap"><table className="c fxedit"><thead><tr><th>Series</th><th>Opponent</th><th>Format</th><th>Match</th><th>Home/away</th>
           <th>Month</th><th>Date</th><th>Games (tournament)</th><th /></tr></thead>
           <tbody>{rows.map((r, i) => gone.has(i) ? null : (

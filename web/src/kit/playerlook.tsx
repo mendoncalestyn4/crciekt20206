@@ -23,7 +23,7 @@ export function Ground({ r }: { r: Batting["runs_from"] }) {
   useFonts();
   const s = r.share, u = r.usual, w8 = r.whole;
   if (!s || !w8) return null;
-  const W = Math.max(520, W0 || 640), wideOne = W >= 760, R0 = wideOne ? 178 : 132, cx = R0 + 8, cy = R0 + 12, H = cy * 2;
+  const W = Math.max(520, W0 || 640), wideOne = W >= 870, R0 = wideOne ? 178 : 132, cx = R0 + 8, cy = R0 + 12, H = cy * 2;
   const r1 = R0 * Math.sqrt(Math.max(0.02, s.run / 100)), r2 = R0 * Math.sqrt(Math.min(0.995, (s.run + s.four) / 100));
   const X = cx * 2 + 26, bx = wideOne ? X + 330 : X, most = Math.max(s.six, s.four, s.run, u?.six ?? 0, u?.four ?? 0, u?.run ?? 0);
   const rows: [string, number, number, number, string, string, number, number][] = [
@@ -215,7 +215,7 @@ export function Shelves({ a }: { a: AgainstT }) {
   return (
     <div className="ags" data-chart style={ink}>{a.shelves.map((s, i) => (
       <div className={`ag s${i}`} key={s.name}><div className="ag-n"><span className="pn">{s.name}</span><small>{s.says}</small></div>
-        <div className="ag-r">{on(i).length ? on(i).map((r) => (
+        <div className="ag-r" data-shelf>{on(i).length ? on(i).map((r) => (
           <div className={`shc${r.innings < a.few ? " pale" : ""}`} key={r.team} title={`${r.team}: ${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")}, best ${r.high}, ${plural(r.hundreds, "hundred")} and ${plural(r.fifties, "fifty", "fifties")}; their usual here ${f1(r.own)}`}>
             <span className="disc"><Logo team={r.team} size={34} on="light" fallback /></span><span className="shc-t"><span className="pn">{wide(r.team.toUpperCase(), 24, 400, "Bebas Neue") > 150 ? ab(r.team) : r.team}</span><b className="nm">{f1(r.average)}</b></span>
             <small>{plural(r.runs, "run")}, {plural(r.innings, "inns", "inns")}<br />{r.hundreds || !r.fifties ? plural(r.hundreds, "hundred") : plural(r.fifties, "fifty", "fifties")}</small></div>)) : <span className="ag-0">nobody</span>}</div></div>))}

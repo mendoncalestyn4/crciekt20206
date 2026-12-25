@@ -76,7 +76,7 @@ export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
         <i style={{ background: heat(p.pct) }} /><Logo team={p.place} size={32} room={m.places.map((y) => y.place)} /><b>{name}</b><span>{rec(p)}{p.pct == null ? "" : ` · ${rnd(p.pct)}%`}</span></button>); })}</div>
     {row && <div className="wm-g"><div className="k3">{pick === "nowhere" ? "Neutral or unknown ground" : said(row)} · every match</div>
       <table className="c"><tbody>{row.games.map((g) => <tr key={g.id}><td><span className="tn dimn">{g.date}</span></td><td><Lamp o={g.outcome} /></td>
-        <td><span className="cell"><Logo team={g.opp} size={ROW} room={row.games.map((y) => y.opp)} /><MatchLink id={g.id} className="why lk">v {ab(g.opp) === g.opp ? g.opp : g.opp}</MatchLink></span></td>
+        <td className="lead"><span className="cell"><Logo team={g.opp} size={ROW} room={row.games.map((y) => y.opp)} /><MatchLink id={g.id} className="why lk">v {ab(g.opp) === g.opp ? g.opp : g.opp}</MatchLink></span></td>
         <td><span className="why"><T>{g.result}</T></span></td></tr>)}</tbody></table></div>}
     {!row && <div className="note">Click a circle or a name for every match there.</div>}
     <Explain {...three(m)} /></>);

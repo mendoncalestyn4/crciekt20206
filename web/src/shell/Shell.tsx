@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { Link, NavLink, useLocation, useSearchParams } from "react-router";
 import { ApiError, get, post, type CareerInfo, type InboxPage, type Live, type ProblemsPage, type Theme } from "../api";
 import { ab, dayY, STAT_WORDS } from "../format";
-import { refit } from "../fit";
+import { refit, settle } from "../fit";
 import { explainTables } from "../howto";
 import { ThemeProvider } from "../theme";
 import { Broken } from "./Broken";
@@ -178,8 +178,10 @@ export function Shell({ children }: { children: ReactNode }) {
     const again = () => { window.clearTimeout(timer); timer = window.setTimeout(() => refit(), 150); };
     const opened = () => { window.clearTimeout(timer); timer = window.setTimeout(() => refit(), 20); };      // (what's inside a fold-out has no size till it's opened)
     document.addEventListener("toggle", opened, true);
+    const clicked = () => { window.setTimeout(() => settle(), 60); };            // (what a click brought into the page keeps inside its box too)
+    document.addEventListener("click", clicked);
     window.addEventListener("resize", again);
-    return () => { window.removeEventListener("resize", again); document.removeEventListener("toggle", opened, true); };
+    return () => { window.removeEventListener("resize", again); document.removeEventListener("toggle", opened, true); document.removeEventListener("click", clicked); };
   }, []);
 
   // what every page reads from here, made again only when it changes (15 December: made afresh at every redraw of the

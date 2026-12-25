@@ -8,6 +8,7 @@ import { cap, f0, f1, fmtOf, fx, ord, plural, rnd, sgn, wdl } from "../format";
 import { Cut, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
+import { floor } from "./look";
 import { useFonts, wide } from "./measure";
 import { Disc } from "./teamlook";
 
@@ -187,8 +188,8 @@ export function Families({ q }: { q: FamiliesT }) {
       {q.points.filter((p) => !p.named).map((p) => <circle key={p.player} className={`fam-d c-${q.boxes[p.fam]!.tone}${p.mine ? " own_" : ""}`} cx={v.X(p.x)} cy={v.Y(p.y)} r={5.4}><title>{said(p)}</title></circle>)}
       {v.names.map((p) => { const nx = Math.max(p.spot.x, Math.min(p.px, p.spot.x + p.spot.w)), ny = Math.max(p.spot.y, Math.min(p.py, p.spot.y + p.spot.h)); return Math.hypot(nx - p.px, ny - p.py) > 20 ? <line key={p.player} className="fam-l" x1={p.px} y1={p.py} x2={nx} y2={ny} /> : null; })}
       {v.names.map((p) => <circle key={p.player} className={`fam-d top_ c-${q.boxes[p.fam]!.tone}${p.mine ? " own_" : ""}`} cx={p.px} cy={p.py} r={8}><title>{said(p)}</title></circle>)}
-      {v.xs.map((t) => <text key={`x${t}`} x={v.X(t)} y={H - B + 19} textAnchor="middle">{t}</text>)}{v.ys.map((t) => <text key={`y${t}`} x={L - 9} y={v.Y(t) + 5} textAnchor="end">{t}</text>)}
-      <text className="fam-a" x={W - 2} y={H - 5} textAnchor="end">{q.x_low ? `${q.x_label}: cheaper →` : `${q.x_label} →`}</text><text className="fam-a" transform={`rotate(-90) translate(${-(H - B)}, 13)`}>{q.y_low ? `${q.y_label}: fewer →` : `${q.y_label} →`}</text></svg>
+      {v.xs.filter((t) => v.X(t) < W - 14).map((t) => <text key={`x${t}`} x={v.X(t)} y={H - B + 19} textAnchor="middle">{t}</text>)}{v.ys.filter((t) => v.Y(t) > 13 && v.Y(t) < H - B - 3).map((t) => <text key={`y${t}`} x={L - 9} y={v.Y(t) + 5} textAnchor="end">{t}</text>)}
+      <text className="fam-a" x={W - 2} y={H - 5} textAnchor="end">{q.x_low ? `${q.x_label}: cheaper →` : `${q.x_label} →`}</text><text className="fam-a" transform={`rotate(-90) translate(${-(H - B)}, ${Math.ceil(Math.max(14, floor()) * 0.95)})`}>{q.y_low ? `${q.y_label}: fewer →` : `${q.y_label} →`}</text></svg>
       {v.boxes.map((b) => <span key={b.name} className={`fam-t c-${b.tone}${b.r ? " r_" : ""}`} style={{ [b.r ? "right" : "left"]: b.r ? 14 : L + 14, [b.d ? "bottom" : "top"]: b.d ? B + 10 : 10 } as CSSProperties}><b className="pn">{b.name}</b><small>{plural(b.count, q.noun.slice(0, -1))}: {b.says}</small></span>)}
       {v.names.map((p) => <span key={p.player} className={`fam-n${p.mine ? " own_" : ""}`} style={{ left: p.spot.x, top: p.spot.y }}><PName p={p.player} px={15.8} /></span>)}</div></div>
   );
