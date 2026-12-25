@@ -43,7 +43,7 @@ from . import myteam
 from . import playerlook as LOOK
 from . import styleguide as SG
 from .cache import RESTS, kept
-from ccstats.stats import signed_pct
+from ccstats.stats import on_usual, signed_pct
 from ccstats.stats import often
 
 BAT_HELP = {"Mat": "Matches played", "Inns": "Innings batted", "NO": "Not outs", "Runs": "Runs", "HS": "Highest score (* = not out)",
@@ -1314,14 +1314,15 @@ def _positions(career, ids, inns, secs=(), label_of=None) -> dict | None:
                          small=bool(len(g) < AT.SMALL), best=best is not None and best["position"] == int(pos),
                          parts=dict(runs=int(g.runs.sum()), outs=int(g.out.sum()), bf=int(g.balls.sum()), inns=len(g))))
     if best:
+        no_ = f"the average no. {best['position']}"
         others = [x for x in rows if x["position"] != best["position"] and x["innings"] >= AT.BEST_FROM and x["edge"] is not None]
         shows = (f"Best at no. {best['position']}: {counted(best['runs'], 'run')} in {best['innings']} innings"
                  + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
-                 + f", {signed_pct(best['edge'])} on the average no. {best['position']} here ({fmt(best['all_average'])}), settled"
+                 + f", {beside_usual(100 + best['edge'], 100, no_)} here ({fmt(best['all_average'])}), settled"
                  + (" (only a few innings there, so it may change)" if best["small"] else "")
-                 + (f"; over a longer run, no. {best['proven']['position']} ({signed_pct(best['proven']['edge'])} in "
+                 + (f"; over a longer run, no. {best['proven']['position']} ({on_usual(best['proven']['edge'])} in "
                     f"{best['proven']['innings']} innings)" if best.get("proven") else "") + ". "
-                 + " · ".join(f"no. {x['position']}: {signed_pct(x['edge'])}" for x in others) + ("." if others else ""))
+                 + " · ".join(f"no. {x['position']}: {on_usual(x['edge'])}" for x in others) + ("." if others else ""))
     elif len([x for x in rows if x["innings"] >= AT.BEST_FROM]) == 1:
         x = next(x for x in rows if x["innings"] >= AT.BEST_FROM)
         shows = f"Has batted twice or more only at no. {x['position']}, so there's no other position to compare it with."
@@ -1341,7 +1342,7 @@ def _positions(career, ids, inns, secs=(), label_of=None) -> dict | None:
                 best_label="Best position", luck=_luck(career, secs, player, "bat", "position", inns, "position", best["position"]) if best and secs else None,
                 best=(f"no. {best['position']}: {counted(best['runs'], 'run')}"
                       + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
-                      + f", {signed_pct(best['edge'])} on the average no. {best['position']} (settled)") if best else shows,
+                      + f", {beside_usual(100 + best['edge'], 100, no_)} (settled)") if best else shows,
                 for_="Tells you where to bat them. In the table, 'They are' is settled: a few innings at the usual level for that position are added before "
                      "comparing, so two big scores count for a lot but can't decide it alone; ★ is their best, from 2 innings there.")
 

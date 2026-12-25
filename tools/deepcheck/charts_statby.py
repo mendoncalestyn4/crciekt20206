@@ -96,6 +96,8 @@ def added(every, rows, kind: str, bat: bool) -> dict:
                 out[x[-1]] += i.runs - bool(i.out) * r / o
         elif b:
             out[x[-1]] += i.runs - i.balls * r / b + (i.balls * o / b - bool(i.out)) * WICKET[kind]
+        else:                      # (nobody has faced a ball there: nothing is usual, so nobody's added anything to it)
+            out[x[-1]] = float("nan")
     return out
 
 
@@ -230,7 +232,7 @@ def picked(look, got):
         look.eq("what it's set against", by, "section" if several and stat in RATES[disc] else "all")
     v = raw if by == "all" or stat == ADDED[disc] and by == "section" else added_by_season(t, got) if stat == ADDED[disc] else fairly(t, got, stat, by)
     least = got["minimum"]["value"]
-    pool = {p: x for p, x in v.items() if balls[p] >= least and (not got["only"] or p in got["only"])}
+    pool = {p: x for p, x in v.items() if x == x and balls[p] >= least and (not got["only"] or p in got["only"])}
     look.eq("how many qualify", int(re.search(r": ([\d,]+) players? qualif", got["statdef"]["note"])[1].replace(",", "")), len(pool))
     if not pool:
         return look.eq("nobody does", bool(got.get("none")), True)

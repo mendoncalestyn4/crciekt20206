@@ -209,7 +209,9 @@ def beside_usual(v: float, usual: float, whose: str = "") -> str:
 
 
 def on_usual(pct: float) -> str:
-    """A figure against the usual, short: "+14%", "−3%", "0%", and from two and a half times the usual on, "6.4×" (so many times it)."""
+    """A figure against the usual, short: "+14%", "−3%", "0%", and from two and a half times the usual on, "6.4×" (so many times it); "–" for none."""
+    if not np.isfinite(pct):
+        return "–"
     return f"{1 + pct / 100:,.1f}×" if pct >= 100 * (MANY_TIMES - 1) else signed_pct(pct)
 
 

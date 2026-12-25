@@ -159,7 +159,7 @@ def pages(K: Known) -> dict:
         "/api/competition": {"!event": lambda a, q: one([e for e in K.events if "bilateral" in e] if r.random() < .4 else K.events) or r.choice(K.events), "season": season, "tab": tab(comppage.TABS), "series": num(0, 6), "games": num(5, 20), "places": num(2, 6), "extra": num(0, 2), "pick": team},
         "/api/season": {"!tab": tab(seasonpage.TABS), "team": lambda a, q: one(["All teams", K.team()]), "section": sec, "view": say("season", "month"), "season": lambda a, q: r.choice(K.seasons)[:4], "month": lambda a, q: f"{r.choice(K.career.matches.date):%Y-%m}"},
         "/api/review": {"pick": lambda a, q: "|".join(map(str, r.choice(list(zip(K.career.matches.section, K.career.matches.season))))), "points": say("", "ipl"), "wteam": team, "wcomp": pick("wrapped", "wrapped", "comps"), "wview": say("", "whole", "career")},
-        "/api/honours": {"tab": say("", "Honours board", "Trophy cabinets"), "group": pick("groups"), "comp": pick("comps")},
+        "/api/honours": {"tab": say("", "Honours board", "Trophy cabinets"), "group": pick("groups"), "comp": many("comps")},
         "/api/seriesmarks": {"group": pick("groups"), "comp": pick("comps"), "series": pick("series")},
         "/api/rivalries": {"section": lambda a, q: K.section(), "season": many("seasons"), "pick": pick("pairs")},
         "/api/fixtures": {"!tab": tab(fixturespage.TABS), "team": team, "section": sec, "season": season},

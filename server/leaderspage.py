@@ -27,7 +27,7 @@ from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
 from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons, yours
-from ccstats.stats import as_read, on_usual, signed_num, signed_pct
+from ccstats.stats import as_read, beside_usual, on_usual, signed_num, signed_pct
 from ccstats.stats import signed_whole
 
 TOPS = {"10": 10, "20": 20, "50": 50, "all": 10_000}
@@ -218,7 +218,8 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     r0 = shown.iloc[0]
     v0 = float(r0[stat.column])
     ref = stat.reference
-    vs = (f", {signed_pct((v0 - ref) / abs(ref) * 100)} on the average of {fmt(ref, max(stat.decimals, 1))}"
+    said_ = f"the average of {fmt(ref, max(stat.decimals, 1))}" if ref is not None and np.isfinite(ref) else ""
+    vs = (", " + (beside_usual(v0, ref, said_) if ref > 0 else f"{signed_pct((v0 - ref) / abs(ref) * 100)} on {said_}")
           if ref is not None and np.isfinite(ref) and ref else "")
     lower = stat.better == "low"
     word = "best" if best else "worst"

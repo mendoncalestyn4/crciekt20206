@@ -23,7 +23,7 @@ from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
-from ccstats.stats import signed_pct
+from ccstats.stats import on_usual
 from ccstats.stats import num
 
 TABS = ["Runs above expected", "Fair averages", "What wins games", "Luck", "Match-winners", "Style maps", "Boom or bust",
@@ -96,13 +96,13 @@ def _rae(career, ids, where, several=False) -> dict:
     if several:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position with the same number of wickets down "
                         "in the same competition, counted in average innings there.",
-                        f"{t0.player}, worth {signed_num(t0.worth)} average innings ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
+                        f"{t0.player}, worth {signed_num(t0.worth)} average innings ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {on_usual(edge)})",
                         "Fair credit for batting position and for the format: 30 runs more than expected is a whole innings in a T20 and half of one in a Test. " + spots,
                         best_label="Most above expected")
     else:
         says = SG.lines(f"Each batter's runs in {where} against what the average batter made coming in at the same position "
                         "with the same number of wickets down.",
-                        f"{t0.player}, {signed_num(t0.above)} ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {signed_pct(edge)})",
+                        f"{t0.player}, {signed_num(t0.above)} ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {on_usual(edge)})",
                         "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
                         "opener making 30 at 0 for 0. " + spots, best_label="Most above expected")
     bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 1), text=signed_num(r.worth if several else r.above),

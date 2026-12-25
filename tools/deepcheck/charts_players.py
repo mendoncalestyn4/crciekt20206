@@ -18,7 +18,7 @@ STAR = {"multi": 100, "one": 100, "t20": 50}
 class In:
     """One innings of one batter."""
 
-    __slots__ = ("p", "m", "x", "pos", "runs", "balls", "fours", "sixes", "out", "way", "opp", "team", "score", "down", "season", "section", "kind", "q")
+    __slots__ = ("p", "m", "x", "pos", "runs", "balls", "fours", "sixes", "out", "way", "opp", "team", "score", "down", "season", "section", "kind", "q", "by")
 
 
 def innings(t) -> dict:
@@ -496,6 +496,12 @@ def older(look, got):
             if i.out and i.way in ("caught", "bowled", "lbw", "stumped", "hit wicket"):
                 n[i.m.id, i.x.no, i.pos] += 1
         look.eq("nemesis in order", [r["value"] for r in b["nemesis"]["rows"]], sorted((r["value"] for r in b["nemesis"]["rows"]), reverse=True))
+        beaten_by(look.t)
+        by = Counter(i.by for i in mine if i.out and i.way in ("caught", "bowled", "lbw", "stumped", "hit wicket"))
+        if not by[""]:                       # (every wicket of theirs has one bowler it can be)
+            for r in b["nemesis"]["rows"]:
+                look.eq(f"out to {r['label']}", r["value"], by[r["label"]])
+            look.eq("the ones who got them most", [r["value"] for r in b["nemesis"]["rows"]], sorted(by.values(), reverse=True)[:len(b["nemesis"]["rows"])])
         look.eq("no more than they were out to bowlers", sum(r["value"] for r in b["nemesis"]["rows"]) <= sum(n.values()), True)
     if len(secs) > 1:
         return
@@ -604,3 +610,62 @@ def _played(m):
     if m.id not in _played.seen:
         _played.seen[m.id] = played_by(m)
     return _played.seen[m.id]
+
+
+def bare(name: str) -> str:
+    """A name as the card prints it, without the side or the number the site puts after two of the same name."""
+    return re.sub(r" \([^)]*\)$", "", name)
+
+
+def got_out_by(x) -> dict:
+    """{place in the order: the bowler the card gives the wicket to} for an innings: "b Khan" is the bowler whose surname it is, whole ("Hasan" is A Hasan before H Al Hasan); where two bowl with it, the one
+    way to share the wickets out that gives everybody as many as the card says, if there is only one."""
+    want, may = Counter(), {}
+    for w in x.bowl:
+        want[w.player] += w.wkts
+    for b in x.bat:
+        q = re.search(r"(?:^|\s)b (.+)$", b.how) if b.out else None
+        if not q:
+            continue
+        last = q[1].strip().lower()
+        names = [(w.player, bare(w.player).lower().split(" ")) for w in x.bowl]
+        whole = [p for p, n in names if " ".join(n) == last or " ".join(n[1:]) == last]
+        may[b.pos] = sorted(set(whole or [p for p, n in names if " ".join(n).endswith(" " + last)]))
+    sure = {k: v[0] for k, v in may.items() if len(v) == 1}
+    open_ = [k for k, v in may.items() if len(v) > 1]
+    if open_:
+        left = want - Counter(sure.values())
+        ways = []
+
+        def go(i, box, left):
+            if len(ways) > 200:
+                return
+            if i == len(open_):
+                ways.append(dict(box))
+                return
+            for p in may[open_[i]]:
+                if left[p] > 0:
+                    left[p] -= 1
+                    box[open_[i]] = p
+                    go(i + 1, box, left)
+                    left[p] += 1
+        go(0, {}, Counter(left))
+        for k in open_:
+            who = {w[k] for w in ways}
+            if len(who) == 1:
+                sure[k] = who.pop()
+    return sure
+
+
+def beaten_by(t):
+    """`innings` with, on each, the bowler who got them out (`by`; "" for none, a run out, or a card that doesn't say which of two)."""
+    if not hasattr(t, "_by_done"):
+        t._by_done = True
+        seen: dict = {}
+        for v in innings(t)[0].values():
+            for i in v:
+                k = (i.m.id, i.x.no)
+                if k not in seen:
+                    seen[k] = got_out_by(i.x)
+                i.by = seen[k].get(i.pos, "") if i.out else ""
+    return innings(t)

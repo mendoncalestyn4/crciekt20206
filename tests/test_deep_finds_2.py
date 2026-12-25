@@ -79,6 +79,9 @@ def test_a_table_without_rows_keeps_its_types():
     from ccstats import partnerships as P
     from ccstats import timeleft as TL
     c = _hardly_begun("never began")
+    from ccstats import stillplaying as SP
+    c.batting = c.batting.iloc[:0]
+    assert SP.seen(c).date.dtype.kind == SP.seen(c).side.dtype.kind == "M" and SP.playing(c, "Tests", "A") == frozenset()
     for d, yes in ((P.stands(c, ["m1"]), ("known", "unbroken")), (TL.last_innings(c), ("all_out", "declared")), (TP.games(c, []), ("batted_first", "knockout"))):
         assert d.empty and all(d[k].dtype == bool for k in yes), (yes, d.dtypes)
 
@@ -217,3 +220,47 @@ def test_a_washout_does_not_weigh_in_who_did_the_work():
     with_, without = ([(list(m.match_id[(m.section == s) & k]), list(m.match_id[(m.section == s) & ours & k])) for s in secs] for k in (m.match_id != "", m.result_type != "no result"))
     assert sum(len(b) for _, b in with_) >= sum(len(b) for _, b in without) + 3
     pd.testing.assert_frame_equal(TK.work(c, with_, "A")[0], TK.work(c, without, "A")[0])
+
+
+# --------------------------------------------------------------------------- 80 · somebody who has played for both sides of a rivalry
+def test_a_player_for_both_sides_is_one_player():
+    from ccstats import extras as E
+    b = Book()
+    for k, (star, runs) in enumerate((("A", 80), ("B", 82)), start=1):          # (for A in the first, for B in the second)
+        b.match(f"m{k}", f"202{k}-01-01", "A", "B", section="Some League", fmt="T20", level="Franchise", winner="A")
+        for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+            b.inns(f"m{k}", no, t, o, [("Star" if t == star else f"{t}1", runs if t == star else 90, 50, True)] + [(f"{t}{q}", 5, 5, True) for q in range(2, 12)])
+            b.bowl(f"m{k}", no, o, t, [("Star" if o == star else f"{o}9", 24, 20, k)] + [(f"{o}{q}", 24, 20, 0) for q in range(10, 12)])
+    runs, wkts = E.rivalry_players(b.career(), ["m1", "m2"], "A", "B")
+    top = runs.iloc[0]
+    assert (top.player, top.team, top.runs, top.innings) == ("Star", "B / A", 162, 2) and runs.player.is_unique and wkts.player.is_unique
+    assert wkts.set_index("player").wickets["Star"] == 3
+
+
+# --------------------------------------------------------------------------- 78 · who is on top goes by what is usual, and by luck
+def test_the_verdict_on_two_players_agrees_with_the_mark_beside_it(monkeypatch):
+    from server import round9 as R9
+    c = _cup()
+    c.batting["bowler"] = [f"{o}7" if out else "" for o, out in zip(c.batting.opposition, c.batting.out)]
+    ask = lambda: ST.stories_page(c, dict(tab="Batter v bowler", section="Some League", batter="A1", bowler="B7"), [])["verdict"]      # noqa: E731
+    from server import cache as KEPT
+    for state, expected, says in (("real", 0.4, "bowler on top"), ("real", 9.0, "batter on top"), ("luck", 0.4, "even so far"), ("early", 0.4, "too early to say")):
+        monkeypatch.setattr(R9, "duel_mark", lambda *a, state=state, expected=expected, **k: dict(state=state, tip="", expected=expected))
+        KEPT.clear() if hasattr(KEPT, "clear") else None
+        c = _cup()
+        c.batting["bowler"] = [f"{o}7" if out else "" for o, out in zip(c.batting.opposition, c.batting.out)]
+        assert f"Verdict: {says}" in ask() and f"{expected:.1f} would be usual" in ask()
+
+
+# --------------------------------------------------------------------------- 79 · a draw is a match not won, in the handbook too
+def test_a_haul_in_a_draw_did_not_win_it():
+    from ccstats import handbook as HB
+    b = Book()
+    for k in range(1, 41):
+        won = k % 2
+        b.match(f"m{k:02d}", f"2026-{1 + k // 28:02d}-{1 + k % 28:02d}", "A", "B", winner="A" if won else "", result="win" if won else "draw")
+        for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+            b.inns(f"m{k:02d}", no, t, o, [(f"{t}{q}", 160 if t == "A" and q == 1 else 10, 20, True) for q in range(1, 12)])
+            b.bowl(f"m{k:02d}", no, o, t, [(f"{o}9", 90, 100, 6 if o == "A" else 2), (f"{o}10", 90, 100, 2)])
+    r = {x["key"]: x for x in HB.rules(b.career(), "Tests")["rules"]}
+    assert (r["haul"]["n"], r["big"]["n"]) == (40, 40) and "wins 50% of the time" in r["haul"]["say"] and "wins 50% of the time" in r["big"]["say"]

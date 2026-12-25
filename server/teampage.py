@@ -27,7 +27,7 @@ from ccstats.competitions import ordered as in_order
 from . import styleguide as SG
 from . import teamlook as TLK
 from .cache import kept
-from ccstats.stats import signed_pct
+from ccstats.stats import beside_usual
 
 TABS = ["Overview", "How they win", "Opponents and stages", "Season", "Series and Tests", "Squad", "Results", "Then and now",
         "Eras"]
@@ -569,7 +569,7 @@ def overview(career, section, season, team, venue) -> dict:
                    rows=[dict(player=r.team, team=r.team, extras=r.value / r.usual * 100 if several else r.value, place=int(r.place),
                               note=f"wides {rate(r.team, 'wides')} · no-balls {rate(r.team, 'no_balls')} · byes {rate(r.team, 'byes')} · leg byes {rate(r.team, 'leg_byes')} per match") for r in d.itertuples()],
                    shows=f"{team} give away {fmt(me.value, 1)} extras a match ({rate(team, 'wides')} wides, {rate(team, 'no_balls')} no-balls), "
-                         f"{signed_pct((me.value - me.usual) / me.usual * 100)} against the average of {fmt(me.usual, 1)}{' in the same formats' if several else ''}: {ordinal(int(me.place))} of {int(me['of'])} for discipline.",
+                         f"{beside_usual(me.value, me.usual, f'the average of {fmt(me.usual, 1)}')}{' in the same formats' if several else ''}: {ordinal(int(me.place))} of {int(me['of'])} for discipline.",
                    **lines, best=f"{first.team}, {said(first)}" + ("" if first.team == team or me.place == 1 else f" · {team} {ordinal(int(me.place))}, {said(me)}"))
         return out
     P("discipline", discipline)

@@ -149,7 +149,7 @@ def home(look, got):
                 for x in m.inns:
                     o = h if x.team == m.home else v
                     o[0], o[1] = o[0] + x.runs, o[1] + x.wkts
-            look.eq(f"{sec} runs a wicket", q["rpw"], f"{h[0] / h[1]:.1f} home, {v[0] / v[1]:.1f} away")
+            look.eq(f"{sec} runs a wicket", q["rpw"], ", ".join(f"{f'{o[0] / o[1]:.1f}' if o[1] else '–'} {w_}" for o, w_ in ((h, "home"), (v, "away"))))
             look.eq(f"{sec} level", q["level"], len(g) - w - a)
     g = home_games(look.t, secs)
     at = defaultdict(lambda: defaultdict(Counter))

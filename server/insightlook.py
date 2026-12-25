@@ -84,7 +84,8 @@ def home(career, ticked: list[str], where: str) -> dict | None:
     rank = section_rank(career.matches)
     main = all_ if len(all_) <= BOARDS else [b for b in all_ if b["section"] in INTL] or all_[:3]
     rest = [b for b in all_ if b not in main]
-    boards = [dict(name=b["section"], kind=kind_in(career, b["section"]), home=b["home"], away=b["away"], says=_hundred(b), tone=_tone(b), rpw=f"{b['rpw_home']:.1f} home, {b['rpw_away']:.1f} away" if np.isfinite(b["rpw_home"]) and np.isfinite(b["rpw_away"]) else "–",
+    one = lambda v: f"{v:.1f}" if np.isfinite(v) else "–"   # noqa: E731
+    boards = [dict(name=b["section"], kind=kind_in(career, b["section"]), home=b["home"], away=b["away"], says=_hundred(b), tone=_tone(b), rpw=f"{one(b['rpw_home'])} home, {one(b['rpw_away'])} away",
                    level=b["drawn"] + b["tied"], drawn=b["drawn"] > 0) for b in main]
     lines = []
     for name, lev in (("Franchise leagues", 1), ("Domestic competitions", 2), ("Other internationals", 0)):

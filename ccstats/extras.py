@@ -178,14 +178,18 @@ def rivalries(career, ids) -> pd.DataFrame:
 
 
 def rivalry_players(career, ids, a: str, b: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Top run-scorers and wicket-takers in games between two teams."""
+    """Top run-scorers and wicket-takers in games between two teams. Somebody who has played for both is one player, with both their sides ("A / B", the one they did more for first): until 25 December they
+    were in the list twice, with a part of their runs each, and never at the top of it."""
     m = career.matches[career.matches.match_id.isin(ids)]
     games = m[((m.home == a) & (m.away == b)) | ((m.home == b) & (m.away == a))].match_id
     bat = career.batting[career.batting.match_id.isin(games) & career.batting.did_bat]
     bowl = career.bowling[career.bowling.match_id.isin(games)]
-    tb = bat.groupby(["player", "team"]).agg(runs=("runs", "sum"), innings=("runs", "size"), outs=("out", "sum")).reset_index()
+    sides = lambda d, what: {p: " / ".join(g.sort_values([what, "team"], ascending=[False, True]).team) for p, g in d.groupby(["player", "team"])[what].sum().reset_index().groupby("player")}   # noqa: E731
+    tb = bat.groupby("player").agg(runs=("runs", "sum"), innings=("runs", "size"), outs=("out", "sum")).reset_index()
+    tb.insert(1, "team", tb.player.map(sides(bat, "runs")))
     tb["average"] = np.where(tb.outs > 0, tb.runs / tb.outs.replace(0, np.nan), np.nan)
-    tw = bowl.groupby(["player", "team"]).agg(wickets=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum")).reset_index()
+    tw = bowl.groupby("player").agg(wickets=("wickets", "sum"), runs=("runs", "sum"), balls=("balls", "sum")).reset_index()
+    tw.insert(1, "team", tw.player.map(sides(bowl, "wickets")))
     tw["average"] = np.where(tw.wickets > 0, tw.runs / tw.wickets.replace(0, np.nan), np.nan)
     return (tb.sort_values("runs", ascending=False, kind="stable").reset_index(drop=True),
             tw[tw.wickets > 0].sort_values(["wickets", "runs"], ascending=[False, True]).reset_index(drop=True))

@@ -14,6 +14,11 @@ from truth import award
 NUM = lambda v: None if str(v) in ("–", "") else float(str(v).replace(",", "").replace("−", "-").replace("+", "").rstrip("%*"))      # noqa: E731
 
 
+def as_pct(v: str) -> float:
+    """"+14%" as 14, "3.8×" as 280."""
+    return (float(v.rstrip("×").replace(",", "")) - 1) * 100 if v.endswith("×") else NUM(v)
+
+
 def there(look, got: dict, key: str):
     """This part of an answer; when it isn't in it, the page has to say why ("Batters need 6+ innings.")."""
     if got.get(key) is None:
@@ -222,6 +227,13 @@ def pressure(look, got):
     big = {m.id for m in t.pick(section=sec) if m.knockout} | deciders(t, sec)
     for r in rows(c.get("bat")):
         look.eq(f"{r['Batter']} has as many innings", r["Big-game inns"] <= len(mine(t, r["Batter"], sec)) and r["Big-game inns"] >= sum(i.m.id in big for i in mine(t, r["Batter"], sec)), True)
+    for r in rows(c.get("bat")):
+        a, b_ = NUM(r["Avg then"]), NUM(r["Avg otherwise"])
+        look.eq(f"{r['Batter']} lift, by its own two averages", abs(as_pct(r["Lift"]) - (a / b_ - 1) * 100) <= 0.06 / b_ * (1 + a / b_) * 100 + (5.1 if "×" in r["Lift"] else 0.51) if a is not None and b_ else r["Lift"], True if a is not None and b_ else "–")
+    for r in rows(c.get("bowl")):
+        a, b_ = NUM(r["Wkts/inns then"]), NUM(r["Otherwise"])
+        if b_:
+            look.eq(f"{r['Bowler']} lift, by its own two figures", abs(as_pct(r["Lift"]) - (a / b_ - 1) * 100) <= 0.006 / b_ * (1 + a / b_) * 100 + (5.1 if "×" in r["Lift"] else 0.51), True)
     one = sorted((per(i.runs, i.x.runs, 100) for i in every if i.x.runs > 0 and i.runs >= {"t20": 25, "one": 40, "multi": 50}[i.kind]), reverse=True)
     for r, v in zip(rows((got.get("carried") or {}).get("one")), one):
         look.text(f"the biggest share: {r['Player']}", r["Share"], v, 0, "%")

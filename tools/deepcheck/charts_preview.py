@@ -3,6 +3,7 @@ men, the totals and the toss, and your squad against them (41D and the tabs arou
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter, defaultdict
 
@@ -240,6 +241,8 @@ def side(look, got):
             if "SR overall" in c:
                 look.text(f"{r[0]} rate v them", r[c["SR v them"]], per(sum(i.runs for i in v), sum(i.balls for i in v), 100), 0)
                 look.text(f"{r[0]} rate", r[c["SR overall"]], per(sum(i.runs for i in every), sum(i.balls for i in every), 100), 0)
+            m_ = lambda g: per(sum(i.runs for i in g), max(sum(i.out for i in g), 1)) * (1 if every[0].kind == "multi" else (per(sum(i.runs for i in g), sum(i.balls for i in g)) if any(i.balls for i in g) else math.nan))      # noqa: E731, B023
+            look.fair(f"{r[0]} change", r[c["Change"]], (m_(v) / m_(every) - 1) * 100 if m_(every) else None)
     if x and x.get("bowl"):
         for r in x["bowl"]["rows"]:
             every = [w for w, m, _ in spells(t)[1].get(r[0], []) if m.section == sec]
@@ -251,6 +254,8 @@ def side(look, got):
             if "Econ overall" in c:
                 look.text(f"{r[0]} economy v them", r[c["Econ v them"]], per(sum(w.runs for w in v), sum(w.balls for w in v), 6), 2)
                 look.text(f"{r[0]} economy", r[c["Econ overall"]], per(sum(w.runs for w in every), sum(w.balls for w in every), 6), 2)
+            m_ = lambda g: per(sum(w.runs for w in g), sum(w.wkts for w in g)) and per(sum(w.runs for w in g), sum(w.wkts for w in g)) * (sum(w.runs for w in g) / max(sum(w.balls for w in g), 1) if "Econ overall" in c else 1)      # noqa: E731, B023
+            look.fair(f"{r[0]} change with the ball", r[c["Change"]], (m_(v) / m_(every) - 1) * 100 if m_(every) and m_(v) is not None else None)
 
 
 @check("Preview: the plan's records", "pages", "/api/preview")

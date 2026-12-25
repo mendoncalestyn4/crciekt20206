@@ -164,7 +164,7 @@ def fight(look, got):
             low = one and (k in LESS or f"{k}:{disc}" in LESS) or k == "ducks"
             best = (min if low else max)(have)
             w = [v == best for v in shown]
-            look.eq(f"{k} who takes it", r["won"], [False] * len(w) if all(w) else w)
+            look.eq(f"{k} who takes it", r["won"], [False] * len(w) if all(x for x, v in zip(w, shown) if v is not None) else w)          # (level, all who have one: nobody's)
         if sum(r["won"]) == 1:
             score[r["won"].index(True)] += 1
     look.eq("the score", f["score"], score)

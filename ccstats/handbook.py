@@ -296,7 +296,7 @@ def _toss(career, ids, section: str) -> dict:
 
 def _haul(career, ids, kind: str, section: str) -> dict:
     k_ = HAUL[kind]
-    m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type == "win")].set_index("match_id")
+    m = career.matches[career.matches.match_id.isin(set(ids)) & career.matches.result_type.isin(["win", "draw"])].set_index("match_id")      # (a draw is a match not won, as in every win %: left out until 25 December)
     w = career.bowling[career.bowling.match_id.isin(set(m.index)) & (career.bowling.wickets >= k_)].drop_duplicates(["match_id", "team"])
     title, why = f"A bowler taking {k_} or more", "How much one big spell decides."
     n = len(w)
@@ -308,7 +308,7 @@ def _haul(career, ids, kind: str, section: str) -> dict:
 
 def _big(career, ids, kind: str, section: str) -> dict:
     r_ = BIG[kind]
-    m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type == "win")].set_index("match_id")
+    m = career.matches[career.matches.match_id.isin(set(ids)) & career.matches.result_type.isin(["win", "draw"])].set_index("match_id")
     b = career.batting[career.batting.match_id.isin(set(m.index)) & (career.batting.runs >= r_)].drop_duplicates(["match_id", "team"])
     title, why = f"A batter making {r_} or more", "How much one big innings decides."
     n = len(b)
@@ -356,7 +356,7 @@ def _favourites(career, section: str) -> dict:
     big = g[g.gap.abs() >= 100]
     kb = int(((big.gap > 0) == (big.won > 0.5)).sum())
     more = f"; rated 100 or more higher, {kb / len(big) * 100:.0f}% of {len(big)}" if len(big) >= 10 else ""
-    return _rule("favourites", title, f"The side rated higher has won {k / len(g) * 100:.0f}% of {counted(len(g), 'match', 'matches')}{more}.", len(g), how_sure(k, len(g)), tab="Prediction record", why=why)
+    return _rule("favourites", title, f"The side rated higher has won {k / len(g) * 100:.0f}% of {counted(len(g), 'match', 'matches')} with a winner{more}.", len(g), how_sure(k, len(g)), tab="Prediction record", why=why)
 
 
 def _home(career, ids, section: str) -> dict | None:

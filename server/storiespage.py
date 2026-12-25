@@ -12,12 +12,14 @@ from __future__ import annotations
 
 from ccstats.partnerships import suffix
 
+import numpy as np
 import pandas as pd
 
 from ccstats import form as FM
 from ccstats import playerdeep as PD
 from ccstats import players as PL
 from ccstats import points as PT
+from ccstats import realluck as RL
 from ccstats import teamdeep as TD
 from ccstats import together as TG
 from ccstats import whatfor as WF
@@ -28,7 +30,7 @@ from . import round9 as R9
 from . import styleguide as SG
 from .cache import kept
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, signed, table, yours
-from ccstats.stats import signed_pct
+from ccstats.stats import beside_usual, on_usual
 from ccstats.stats import num
 
 PRESSURE = "Under pressure"
@@ -40,8 +42,8 @@ OLD_TABS = {"Clutch": "clutch", "Carried the team": "carried", "Bouncing back": 
 
 
 def _pct_s(v) -> str:
-    t = signed(v)
-    return t if t == "–" else t + "%"
+    """A figure against the usual one, in a table: "+14%", and "3.8×" for one two and a half times as big (nobody can picture "+275%")."""
+    return on_usual(np.nan if v is None else v)
 
 
 def stories_page(career, q: dict, mine: list[str]) -> dict:
@@ -405,9 +407,9 @@ def _impact(career, ids, ticked, season, hi) -> dict:
                             best_label="Most impact per match")
         else:
             mean = float(mi.impact.mean())
+            whose = f"the average player's {mean:.0f}"
             says = SG.lines(f"Impact per match of the regulars in {where}: {PT.rule(mi.attrs.get('kind', 'one'))}.",
-                            f"{t0.player}, {t0.avg:.0f} a match ({signed_pct((t0.avg / mean - 1) * 100)} on "
-                            f"the average player's {mean:.0f})" if mean else f"{t0.player}, {t0.avg:.0f} a match",
+                            f"{t0.player}, {t0.avg:.0f} a match ({beside_usual(t0.avg, mean, whose)})" if mean else f"{t0.player}, {t0.avg:.0f} a match",
                             "One number for everything a player does in a match with bat and ball, so a batter and "
                             "a bowler can be compared.", best_label="Most impact per match")
         out["per"] = dict(rows=[dict(label=r.player, value=round(float(r.avg), 2 if several else 1), text=f"{r.avg:.1f}×" if several else f"{r.avg:.0f}", note=f"{counted(r.matches, 'match')} · {r.team}")
@@ -491,10 +493,11 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
                            dict(k="Batter's runs in those innings", v=str(bv["runs"])),
                            dict(k="Average v this bowler", v=fmt(bv["runs_when_out"] / bv["dismissals"], 1) if bv["dismissals"] else "–",
                                 how=(f"{counted(bv['runs_when_out'], 'run')} ÷ {counted(bv['dismissals'], 'time')} out" if bv["dismissals"] else ""))]
-            verdict = ("bowler on top" if bv["dismissals"] / bv["meetings"] >= 0.4 else
-                       "batter on top" if bv["dismissals"] == 0 and bv["meetings"] >= 3 else "even")
-            out["verdict"] = f"Verdict: {verdict} ({_n(bv['dismissals'], 'dismissal')} in {bv['meetings']} innings)."
             k = R9.duel_mark(career, tuple(ids), batter, bowler, whole, [batter])
+            # (by what is usual for two like these, and only when it's more than luck: until 25 December anybody out four times in ten had "bowler on top", with "could be luck" beside it)
+            ahead = bv["dismissals"] - k["expected"]
+            verdict = ("too early to say" if k["state"] == RL.EARLY else "even so far" if k["state"] != RL.REAL else "bowler on top" if ahead > 0 else "batter on top")
+            out["verdict"] = f"Verdict: {verdict} ({_n(bv['dismissals'], 'dismissal')} in {bv['meetings']} innings, {k['expected']:.1f} would be usual)."
             out["kpis"].insert(2, dict(k="Usual for these two", v=f"{k['expected']:.1f}", how=k["tip"]))
             out["luck"] = dict(state=k["state"], tip=k["tip"])
             out["meetings"] = table(["Match", "Competition", "Batter's score", "How out", "Bowler's figures"],

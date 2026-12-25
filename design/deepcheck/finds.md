@@ -81,5 +81,10 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 75 | 35, 37 | **A crash:** Stories → Pairs for a competition whose only games had no stand in them | right: the same kind (`partnerships.TYPES`); test |
 | 76 | 77 | Analytics → Luck: "won 0 of 0, expected nan" for a side with nothing but washouts | right: a side without a result isn't there; "No games with a result yet."; test |
 | 77 | 77 | Insights → A side up close: "usually nan%" for a side that hasn't made a run yet; "The average home side here wins –" and "– won at home (0–0)" when no home game has a result | right: said in words; tests |
+| 78 | 77 | Stories → Batter v bowler: "Verdict: bowler on top" for anybody out four times in ten, whatever is usual for two like them, with "could be luck" beside it | right: it goes by what is usual for the two and only when it's more than luck; "even so far", "too early to say"; test |
+| 79 | 3, 73 | The captain's handbook, long cricket: "when one bowler takes 5 or more, their side wins 85% of the time" left the draws out, as no other win % does; and "the side rated higher has won 62% of 1,200 matches" didn't say that only those with a winner are counted | right: a draw is a match not won (the one rule of find 16); said; test |
+| 80 | 35, 37 | **Planner → Knocking on the door couldn't be worked out** for a career of nothing but washouts | right: `stillplaying.seen` has its dates with nobody in it; the random clicks on that career are in the tests |
+| 81 | 63 | Rivalries: somebody who has played for both sides was in the list twice, with a part of their runs each (82 and 80 where the top had 154: 162 is the most of all) | right: one player, one row, with both sides; test |
+| 82 | 77 | Lists of changes against the usual still said "+408%", "+898% on the average of 35.5" in twelve places | right: "5.1×", "10.0 times the average of 35.5" (`stats.on_usual`, `beside_usual`) everywhere |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

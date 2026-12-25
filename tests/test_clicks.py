@@ -25,8 +25,8 @@ def _click(tmp_path, *args) -> str:
     return got.stdout
 
 
-# (these careers' pages were errors until 25 December: Pairs without a stand, the captain's handbook without a last innings)
-@pytest.mark.parametrize("few, seeds", [(3, "1746-1746"), (3, "1938-1938"), (1, "11-12"), (2, "21-22")])
+# (these careers' pages were errors until 25 December: Pairs without a stand, the captain's handbook without a last innings, the planner of a career of nothing but washouts)
+@pytest.mark.parametrize("few, seeds", [(3, "1746-1746"), (3, "1938-1938"), (2, "30898-30898"), (1, "11-12"), (2, "21-22")])
 def test_a_reader_who_clicks_at_random_on_a_career_just_begun(tmp_path, few, seeds):
     said = _click(tmp_path, f"--made={seeds}", f"--few={few}", f"--n={2000 if WEEKLY else 90}")
     assert " 0 wrong" in said and "figures" in said

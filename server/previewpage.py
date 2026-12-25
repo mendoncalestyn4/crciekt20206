@@ -32,8 +32,8 @@ from ccstats.competitions import ordered as in_order
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
-from .teampage import _n, first_of, fmt, pct, say, signed, table
-from ccstats.stats import num, signed_pct
+from .teampage import _n, first_of, fmt, pct, say, table
+from ccstats.stats import num, on_usual, signed_pct
 
 INTL = "Internationals"
 FMT_SECTION = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
@@ -317,7 +317,7 @@ def _in_form(career, ids, team: str, n: int = 3) -> list[dict]:
         if d["player"] in seen:
             continue
         seen.add(d["player"])
-        out.append(dict(d, lift="not out" if lift != lift else signed_pct(lift * 100)))
+        out.append(dict(d, lift="not out" if lift != lift else on_usual(lift * 100)))
         if len(out) == n:
             break
     return out
@@ -944,24 +944,21 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
             res["none"] = f"None of your current squad has played {opp} here yet."
             return res
 
-        def signed_pct(v):
-            t = signed(v)
-            return t if t == "–" else t + "%"
         if multi_x:
             res["bat"] = table(["Player", "Inns v them", "Runs", "Avg v them", "Avg overall", "Change", "Verdict"],
-                               [[r.player, int(r.inns_vs), int(r.runs_vs), fmt(r.avg_vs, 1), fmt(r.avg, 1), signed_pct(r.change), r.verdict]
+                               [[r.player, int(r.inns_vs), int(r.runs_vs), fmt(r.avg_vs, 1), fmt(r.avg, 1), on_usual(r.change), r.verdict]
                                 for r in pb.itertuples()], num={1, 2, 3, 4, 5}, hi=[r.mark == "pick" for r in pb.itertuples()])
         else:
             res["bat"] = table(["Player", "Inns v them", "Runs", "Avg v them", "SR v them", "Avg overall", "SR overall", "Change",
                                 "Verdict"],
                                [[r.player, int(r.inns_vs), int(r.runs_vs), fmt(r.avg_vs, 1), fmt(r.sr_vs, 0), fmt(r.avg, 1),
-                                 fmt(r.sr, 0), signed_pct(r.change), r.verdict] for r in pb.itertuples()],
+                                 fmt(r.sr, 0), on_usual(r.change), r.verdict] for r in pb.itertuples()],
                                num={1, 2, 3, 4, 5, 6, 7}, hi=[r.mark == "pick" for r in pb.itertuples()])
         res["bat"]["dim"] = [r.mark == "think" for r in pb.itertuples()]
         cols_ = (["Player", "Innings v them", "Wkts", "Avg v them"] + ([] if multi_x else ["Econ v them"]) + ["Avg overall"]
                  + ([] if multi_x else ["Econ overall"]) + ["Change", "Verdict"])
         res["bowl"] = table(cols_, [[r.player, int(r.spells_vs), int(r.wkts_vs), fmt(r.avg_vs, 1)] + ([] if multi_x else [fmt(r.econ_vs, 2)])
-                                    + [fmt(r.avg, 1)] + ([] if multi_x else [fmt(r.econ, 2)]) + [signed_pct(r.change), r.verdict]
+                                    + [fmt(r.avg, 1)] + ([] if multi_x else [fmt(r.econ, 2)]) + [on_usual(r.change), r.verdict]
                                     for r in pw.itertuples()],
                             num=set(range(1, len(cols_) - 1)), hi=[r.mark == "pick" for r in pw.itertuples()])
         res["bowl"]["dim"] = [r.mark == "think" for r in pw.itertuples()]

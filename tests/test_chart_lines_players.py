@@ -7,6 +7,7 @@ import re
 import pytest
 
 from ccstats.loader import Career
+from ccstats.stats import often
 from server import playerpage as PP
 from serverkit import FIXTURES
 
@@ -90,7 +91,7 @@ def test_whos_best_on_the_player_page_counted_again_from_the_scorecards(career):
         # their nemesis: the bowler who got them out most
         if b["nemesis"]:
             got = mine[mine.out & (mine.bowler != "")].bowler.value_counts()
-            assert b["nemesis"]["best"].endswith(f"{got.iloc[0]} time{'s' if got.iloc[0] != 1 else ''}")
+            assert b["nemesis"]["best"].endswith(often(got.iloc[0]))
             assert b["nemesis"]["best"].startswith(got.index[0]) or got.iloc[0] == got.iloc[1]
         checked += 1
     for p in career.bowling[career.bowling.balls > 0].player.value_counts().index[:10]:

@@ -419,6 +419,7 @@ def test_the_handbooks_rules_counted_again(two, sec):
         k = int((at_home.winner == at_home.home).sum())
         assert r["home"]["n"] == len(at_home) and f"won {k / len(at_home) * 100:.0f}% of" in r["home"]["say"]
     least, winner = HB.HAUL[d["kind"]], dict(zip(win.match_id, win.winner))
+    winner |= dict.fromkeys(m.match_id[m.result_type == "draw"], "")          # (a draw is a match not won)
     hauls = {(w.match_id, w.team) for w in two.bowling.itertuples() if w.match_id in winner and w.wickets >= least}
     assert r["haul"]["n"] == len(hauls)
     if not r["haul"]["need"]:
