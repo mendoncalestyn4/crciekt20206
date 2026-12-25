@@ -467,7 +467,8 @@ def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
                     twin = [h for h in hurt if now.get(h) == of[x] or h in now and set(hurt[h][1].split("\n")[:3]) == set(texts[x].split("\n")[:3])]
                     note("a whole card left out", f"because of {[hurt[h][0] for h in twin]}", f"seed {seed} round {round_} {x}")
                 elif x in now and plain(figures(c, now[x])) != plain(was[x]):
-                    note("a whole card changed", "by a damaged one beside it", f"seed {seed} round {round_} {x}")
+                    rows = [str(sorted(set(p) ^ set(q)))[:300] for p, q in zip(plain(was[x]), plain(figures(c, now[x]))) if p != q]
+                    note("a whole card changed", f"by a damaged one beside it: {rows[:2]}", f"seed {seed} round {round_} {x}")
                 elif x in now and figures(c, now[x]) != was[x] and not told_apart(c, hurt):
                     note("a name on a whole card changed", f"{sorted(set(c.auto_splits.new_name) ^ set(whole.auto_splits.new_name))}", f"seed {seed} round {round_} {x}")
             elif x in now and now[x] not in said and figures(c, now[x]) != was[x]:

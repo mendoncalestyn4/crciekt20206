@@ -516,7 +516,7 @@ def _clutch(career, ids, hi, ticked) -> dict:
     multi = cb.attrs.get("kind") in ("multi", "several")
     fourth = multi and (not several or "multi" in TG.kinds(career, ids).values())
     out: dict = dict(clutch_note=f"Big games: knockouts, close games (by {'each' if several else 'this'} format's margins) and series deciders"
-                     + (", plus the 4th innings of a multi-day game." if fourth else ".") + ""
+                     + (", plus the 4th innings of a multi-day game." if fourth else ".")
                      + (" Otherwise: the rest of their games, in the same mix of formats." if several else ""))
     if cb.empty:
         out["bat_none"] = "Not enough big games yet."

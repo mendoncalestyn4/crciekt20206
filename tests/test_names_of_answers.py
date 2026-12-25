@@ -51,7 +51,7 @@ def _unsaid(text: str) -> set[tuple[str, str]]:
             said |= {x for d in make.args.defaults for x in _names(d) if x in said}
             body = make.body if isinstance(make, ast.Lambda) else ast.Module(make.body, [])
             own = {a.arg for a in make.args.args} | {x.id for x in ast.walk(body) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
-            own |= {a.arg for x in ast.walk(body) if isinstance(x, (ast.Lambda, ast.FunctionDef)) for a in x.args.args} | {x.name for x in ast.walk(body) if isinstance(x, ast.FunctionDef)}
+            own |= {a.arg for x in ast.walk(body) if isinstance(x, (ast.Lambda, ast.FunctionDef)) for a in x.args.args} | {x.name for x in ast.walk(body) if isinstance(x, (ast.FunctionDef, ast.ExceptHandler))}
             word = next((x.value for x in ast.walk(key) if isinstance(x, ast.Constant) and isinstance(x.value, str)), ast.unparse(key)[:40])
             out |= {(word, x) for x in _names(body) - own - top - said - set(dir(builtins)) - set(inner) - {"career", "c", "self"}}
     return out

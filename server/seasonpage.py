@@ -271,7 +271,7 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
         for (who, fm), outs in parts.items():
             w, lo = outs.count("W"), outs.count("L")
             other = [f"{outs.count(k)} {k}" for k in ("D", "T", "NR") if outs.count(k)]
-            notes.append(dict(kind="played", text=f"{who}{' · ' + fm if fm else ''} {w}–{lo}" + (f" ({', '.join(other)})" if other else "")))
+            notes.append(dict(kind="played", text=f"{who}{' · ' + fm if fm else ''}{':' if who[-1:].isdigit() and not fm else ''} {w}–{lo}" + (f" ({', '.join(other)})" if other else "")))
         if todo is not None and len(todo):
             by: dict = {}
             for _, r in todo.iterrows():

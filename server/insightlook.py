@@ -59,7 +59,7 @@ def three_totals(career, ticked: list[str], ids, where: str) -> dict | None:
         best = f"{text(r, 'three')}, against {text(r, 'even')} for an even game"
     else:
         tell = "To win three times in four: " + SG.listed([f"{text(r, 'three')} in {r['section']}" for r in rows]) + "."
-        best = "; ".join(f"{r['section']} {_said(r, 'three')['text']}" for r in rows)
+        best = "; ".join(f"{r['section']}: {_said(r, 'three')['text']}" for r in rows)
     beyond = any(x["beyond"] for b_ in boards for x in b_["rows"] + b_["others"])
     drawn = beyond and any(kind_in(career, r["section"]) == "multi" for r in rows + others)
     return dict(boards=boards, tell=tell, note=("+ is more than the highest total anybody has made batting first there" + (" (over several days many games are drawn, and a draw isn't a win)" if drawn else "") + ".") if beyond else "", **SG.lines(

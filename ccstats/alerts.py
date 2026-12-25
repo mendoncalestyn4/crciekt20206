@@ -56,12 +56,13 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
 
     # ---------------------------------------------------------------- goals reached
     from .fixtures import goal_label, goal_progress, track
+    from .goals import as_named_now
     try:
         tracked = track(career, [], auto=tuple(mine))
     except Exception as e:  # noqa: BLE001
         hidden.note(e, "alerts: the schedule")
         tracked = None
-    for g in goals:
+    for g in as_named_now(career, goals):
         if g.get("team") not in mine and g.get("kind") not in ("player", "topscorer", "average", "hauls"):
             continue
         try:
@@ -288,7 +289,7 @@ def form_alerts(career, new: pd.DataFrame, mine: list[str]) -> list[tuple]:
                 if low >= SLUMP_RUN:
                     first = f"{b.match_id.iloc[-low]}:{int(b.innings_no.iloc[-low])}"
                     out.append((f"slumpbat|{p}|{sec}|{first}", "slump", "A lean spell",
-                                f"{p} has been out for under {SLUMP_BAT[kind]} {often(low)} in a row in {sec} "
+                                f"{p} has been out {often(low)} in a row for under {SLUMP_BAT[kind]} in {sec} "
                                 f"({', '.join(str(r) for r in runs[-low:])})."))
             w = of_player(career, "bowling", p, ids)
             if len(w) and job.get(p) != "bat":

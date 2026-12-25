@@ -226,13 +226,13 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
           {/* (each fall kept whole: "5-74 (+19)" never turns its line at the hyphen) */}
           <div className="note">Fall of wickets (the stand in brackets): {falls.length ? falls.map((x, k) => <span key={x}><span style={{ whiteSpace: "nowrap" }}>{x}{k < falls.length - 1 ? "," : ""}</span>{" "}</span>) : "none"}</div>
         </Tile>
-        <Tile span={5} title={`Bowling · ${opp}`} note={<p>The bowling card as printed: each bowler's {balls ? "balls" : "overs"}, {dots ? "dot balls (a T20 card has no maidens)" : "maidens"}, runs, wickets and economy (runs per over). ★ the best bowler of the innings; 🏆 the player of the match, shaded where they earned it.</p>}>
+        <Tile span={5} title={`Bowling · ${opp}`} note={<p>The bowling card as printed: each bowler's {balls ? "balls" : "overs"}, {dots ? "dot balls (a T20 card has no maidens)" : "maidens"}, runs, wickets and economy ({balls ? "runs every five balls, as the game prints it in The Hundred; everywhere else on the site an economy is runs every six balls, so it can be set beside other cricket" : "runs per over"}). ★ the best bowler of the innings; 🏆 the player of the match, shaded where they earned it.</p>}>
           <table className="c"><thead><tr><th>Bowler</th><th className="r">{balls ? "B" : "O"}</th><th className="r" title={dots ? "Dot balls" : "Maidens"}>{dots ? "0s" : "M"}</th><th className="r">R</th><th className="r">W</th><th className="r">Econ</th></tr></thead>
             <tbody>{c.bowl.map((x) => (
               <tr key={x.player} className={x.player === pom && x.wickets > 0 ? "me" : ""}><td><span className="cell"><Logo team={opp} size={ROW} /><Name p={x.player} px={21} />{mark(x.player)}</span></td>
                 <td className="r"><span className="tn dimn">{balls ? x.balls : overs(x.balls)}</span></td><td className="r"><span className="tn dimn">{(dots ? x.dots : x.maidens) ?? "–"}</span></td>
                 <td className="r"><span className="tn dimn">{x.runs}</span></td><td className="r"><span className="tn">{x.wickets}</span></td>
-                <td className="r"><span className="tn dimn">{x.balls ? f2((x.runs / x.balls) * 6) : "–"}</span></td></tr>))}</tbody></table>
+                <td className="r"><span className="tn dimn">{x.balls ? f2((x.runs / x.balls) * (balls ? 5 : 6)) : "–"}</span></td></tr>))}</tbody></table>
           <div className="note">★ the best batter and the best bowler in this innings · 🏆 the player of the match (shaded where they earned it).{dots ? " 0s: dot balls (a T20 card has no maidens)." : ""}</div>
         </Tile>
         <Tile span={12} title="Partnerships, face to face" right={two.length > 1 ? "who won each one" : undefined} note={<><p>Every wicket's partnership for both sides, side by side{isTest(m) ? ` (their ${ORD[round_ - 1]} innings: pick another innings above)` : ""}: the runs added

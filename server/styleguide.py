@@ -711,7 +711,7 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
             for sec in secs:
                 x = [r for r in one if r["section"] == sec]
                 if x:
-                    each.append(f"{sec} {avg('ours', x)} to {avg('theirs', x)}")
+                    each.append(f"{sec}: {avg('ours', x)} to {avg('theirs', x)}")
             if each:
                 shows += " Their average score to the other side's, each competition apart (rain left out): " + "; ".join(each) + "."
         out.update(shows=shows, for_="Whether the totals are winning ones: how far ahead or behind the other side's "
@@ -721,7 +721,7 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
         for sec in secs:
             b = max(((x["runs"], r) for r in rs if r["section"] == sec for x in r["ours"]), key=lambda t: t[0], default=None)
             if b:
-                tops.append(f"{b[0]} v {b[1]['opp']}" if single else f"{sec} {b[0]} v {b[1]['opp']}")
+                tops.append(f"{b[0]} v {b[1]['opp']}" if single else f"{sec}: {b[0]} v {b[1]['opp']}")
         n = min(boards, len(rs))
         out["lines"] = lines((f"The latest {f'{n} matches' if n > 1 else 'match'} on the ground's scoreboard: both sides' scores, "
                               "the winner's line lit up.") if boards else

@@ -50,8 +50,10 @@ def _month(d) -> str:
 
 
 # --------------------------------------------------------------------------- real or luck (N1)
-def mark(j: dict, real: str, luck: str = "") -> dict:
-    """A mark for the page: {state, tip}: `real` / `luck` say what each means here."""
+def mark(j: dict, real: str, luck: str = "", early: str = "") -> dict:
+    """A mark for the page: {state, tip}: `real` / `luck` / `early` say what each means here (`early` when it isn't an "in it" against an "out of it": two players' meetings, two sides' games)."""
+    if j["state"] == RL.EARLY and early:
+        return dict(state=RL.EARLY, tip=f"Too early to say: {early} needed before luck can be told apart.")
     if j["state"] == RL.EARLY:
         n = j.get("n", j.get("met", 0))
         return dict(state=RL.EARLY, tip=(f"Too early to say: {often(n)} so far, and at least {RL.MIN_THERE} in it and {RL.MIN_THERE} out of it are needed before luck can be told apart."
@@ -124,7 +126,8 @@ def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -
     d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like), batter, bowler)
     e = f"{d['expected']:.1f}"
     out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for the two of them.",
-               f"Could be luck: {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for a bowler and a batter like these two.")
+               f"Could be luck: {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for a bowler and a batter like these two.",
+               early=(f"{often(d['times'])} in {counted(d['met'], 'meeting')} so far" if d["met"] else "they haven't met yet") + f", and at least {RL.MIN_THERE} meetings are")
     return dict(out, met=d["met"], times=d["times"], expected=round(float(d["expected"]), 1))
 
 
@@ -171,7 +174,7 @@ def rival_mark(career, section, team: str, opp: str, better: bool = True) -> dic
     """A favourite opponent or a bogey side: against what the two sides' ratings said before each match."""
     d = RL.rival(RL.rivals(career, section), team, opp, better)
     said = f"{team} have won {d['won']} of {counted(d['n'], 'match', 'matches')} with a winner against {opp}; the ratings before each match said about {d['expected']:.0f}"
-    return mark(d, f"More than luck: {said}.", f"Could be luck: {said}.")
+    return mark(d, f"More than luck: {said}.", f"Could be luck: {said}.", early=f"{counted(d['n'], 'match', 'matches')} with a winner so far, and at least {RL.MIN_THERE} are")
 
 
 # --------------------------------------------------------------------------- N7 · bat or ball

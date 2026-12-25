@@ -18,7 +18,20 @@ from truth import read as read_truth  # noqa: E402
 DULL = re.compile(r"(^|/)(id|ids|link|links|date|dates|season|seasons|event|section|key|player|team|opp|url|colour|color|print|version|num|hi|badges|span|order|missing|choices|options|menu|tabs|catalogue|features)(/|$)")
 
 
-GENERAL = {"every match's line, wherever it stands", "a table's averages and rates against its own runs, outs and balls", "every record adds up", "every sentence"}      # (they walk through every answer: read, but not counted again)
+GENERAL = {"every sentence", "a table's averages and rates against its own runs, outs and balls", "every record adds up"}      # (they only set an answer beside itself, or read its words)
+
+
+def raw_dicts(x, path: str = ""):
+    """charts_shapes.dicts, walked without a trace: only what those checks then ask a dictionary for has been looked at."""
+    if isinstance(x, dict):
+        yield path, x
+        for k, v in dict.items(x):
+            if isinstance(v, (dict, list)):
+                yield from raw_dicts(v, f"{path}/{k}")
+    elif isinstance(x, list):
+        for v in list.__iter__(x):
+            if isinstance(v, (dict, list)):
+                yield from raw_dicts(v, path)
 
 
 class Seen:
@@ -130,6 +143,8 @@ def figure(v) -> bool:
 
 def main() -> None:
     every_check()
+    for mod in [m for n, m in list(sys.modules.items()) if n.startswith("charts") and hasattr(m, "dicts")]:
+        mod.dicts = raw_dicts
     home, folder = [x for x in sys.argv[1:] if not x.startswith("--")][:2]
     said = dict(x[2:].split("=") for x in sys.argv[1:] if x.startswith("--") and "=" in x)
     every, kinds = int(said.get("every", 1)), said.get("kinds", "pages,players,matches,teams,comps,close").split(",")

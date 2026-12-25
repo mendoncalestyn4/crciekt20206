@@ -344,7 +344,7 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .lad-card.decider { border: 2px solid var(--led); }
 .lad-card .when { font: 400 20px 'Bebas Neue'; letter-spacing: .1em; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .lad-card .sc { font: 700 21px 'Space Grotesk'; color: var(--led); margin-top: 8px; white-space: nowrap; }
-.lad-card .sc b { font-weight: inherit; } .lad-card .sc.two { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: baseline; } .lad-card .sc.two b { grid-column: 2; } .lad-card .sc.two i { margin: 0; grid-row: 2; }        /* (two innings each on a line of its own: "168 & 246 v 253 & 162/3" ran out of its card) */
+.lad-card .sc b { font-weight: inherit; } .lad-card .sc.onetwo { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: baseline; } .lad-card .sc.onetwo b { grid-column: 2; } .lad-card .sc.onetwo i { margin: 0; grid-row: 2; }        /* (two innings each on a line of its own: "168 & 246 v 253 & 162/3" ran out of its card) */
 .lad-card .sc span { color: var(--dimn); }
 .lad-card .sc i { font: 500 14px Inter; color: var(--dim); font-style: normal; margin: 0 6px; }
 .lad-card .res { font: 600 14px Inter; margin-top: 6px; }

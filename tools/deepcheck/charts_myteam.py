@@ -304,7 +304,7 @@ def scores(look, got):
     look.eq("the record", (s["played"], s["won"], s["lost"], s["drawn"], s["other"]), (len(ms), c["W"], c["L"], c["D"], c["T"] + c["NR"]))
     for sec in {m.section for m in ms}:
         one = [m for m in ms if m.section == sec and not m.rain and sum(x.team == team for x in m.inns) == 1 and any(x.team != team for x in m.inns)]
-        q = re.search(re.escape(sec) + r" (\d+) to (\d+)", s["shows"])
+        q = re.search(re.escape(sec) + r": (\d+) to (\d+)", s["shows"])
         if q and one:
             a = sum(next(x.runs for x in m.inns if x.team == team) for m in one) / len(one)
             b = sum(next(x.runs for x in m.inns if x.team != team) for m in one) / len(one)

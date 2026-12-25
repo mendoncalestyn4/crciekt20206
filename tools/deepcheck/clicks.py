@@ -133,6 +133,11 @@ def pages(K: Known) -> dict:
         for _ in range(min(r.randint(1, 3), len(squad)) if xi else 0):
             xi[r.randrange(len(xi))] = r.choice(squad)
         return "|".join(dict.fromkeys(xi))
+
+    def who(a, q):
+        """The players set side by side: mostly some the page offers, now and then anybody (they may not have played there)."""
+        n, names = r.choice((2, 2, 3, 4)), offered(a, "names")
+        return "|".join(r.sample(names, n) if len(names) >= n and r.random() < .7 else dict.fromkeys(K.player() for _ in range(n)))
     return {
         "/api/team": {"!team": team, "section": sec, "season": season, "venue": say("", "home", "away"), "!tab": tab(teampage.TABS)},
         "/api/teamvteam": {"!a": team, "!b": pick("page", "others"), "section": sec, "season": season, "which": say("any", "each"), "ground": pick("page", "grounds")},
@@ -140,7 +145,7 @@ def pages(K: Known) -> dict:
         "/api/player_filtered": {"!name": lambda a, q: K.seen.get("/api/player", {}).get("player") or K.player(), "!section": lambda a, q: K.section(), "season": season,
                                  "opps": lambda a, q: some(offered(K.seen.get("/api/player"), "filters", "opps") or K.teams[:14]), "series": lambda a, q: some(offered(K.seen.get("/api/player"), "filters", "series"))},
         "/api/player_part": {"!name": lambda a, q: K.player(), "!part": say("countries", "big", "bounce"), "!sections": lambda a, q: K.section()},
-        "/api/compare": {"section": lambda a, q: K.section(), "season": season, "disc": say("Batting", "Bowling"), "players": lambda a, q: "|".join(dict.fromkeys(K.player() for _ in range(r.choice((2, 2, 3, 4))))), "like": lambda a, q: one([x for x in q.get("players", "").split("|") if x])},
+        "/api/compare": {"section": lambda a, q: K.section(), "season": season, "disc": say("Batting", "Bowling"), "players": who, "like": lambda a, q: one([x for x in q.get("players", "").split("|") if x])},
         "/api/statbystat": {"section": lambda a, q: K.section(), "seasons": many("seasons"), "events": many("events"), "teams": many("teams"), "opps": many("teams"), "venues": many("venues"), "result": pick("results"), "inns": many("innings"),
                             "pos": many("groups"), "stat": pick("stats"), "disc": say("Batting", "Bowling"), "view": say("Best", "Worst"), "top": say("10", "20", "50", "all"), "min": pick("minimum", "options"), "measure": pick("measures"),
                             "find": pick("names"), "posn": lambda a, q: some([str(x) for x in range(1, 12)])},
@@ -163,7 +168,7 @@ def pages(K: Known) -> dict:
         "/api/honours": {"tab": say("", "Honours board", "Trophy cabinets"), "group": pick("groups"), "comp": many("comps")},
         "/api/seriesmarks": {"group": pick("groups"), "comp": pick("comps"), "series": pick("series")},
         "/api/rivalries": {"section": lambda a, q: K.section(), "season": many("seasons"), "pick": pick("pairs")},
-        "/api/fixtures": {"!tab": tab(fixturespage.TABS), "team": team, "section": sec, "season": season},
+        "/api/fixtures": {"!tab": tab(fixturespage.TABS), "team": lambda a, q: one(offered(a, "teams")) or K.team(), "section": sec, "season": season},
         "/api/matches": {"section": lambda a, q: r.choice(K.sections), "team": team},
         "/api/matches/best": {"section": lambda a, q: r.choice(K.sections), "team": team},
         "/api/myteam": {"!team": team, "section": sec, "formats": lambda a, q: some(["Tests", "ODIs", "T20Is"])},

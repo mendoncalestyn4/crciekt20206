@@ -76,7 +76,7 @@ def then_now(look, got):
                         look.eq(f"{at} {w}", int(num(said)), y["big"][("Hundreds", "Fifties", "Five-wicket hauls").index(w)])
                     elif w in ("Most runs", "Most wickets") and said not in ("–", ""):
                         d = y["runs" if w == "Most runs" else "wkts"]
-                        say = [(p, int(v.replace(",", ""))) for p, v in re.findall(r"([^,\d][^\d]*?) ([\d,]*\d)(?:, |$)", said)]
+                        say = [(p, int(v.replace(",", ""))) for p, v in re.findall(r"([^,]+?) ([\d,]*\d)(?:, |$)", said)]
                         look.eq(f"{at} {w}", (all(d.get(p) == v for p, v in say), [v for _, v in say]), (True, sorted((v for v in d.values() if v), reverse=True)[:3]))
             look.eq(f"{at}: who came in", {x["player"]: x["games"] for x in c["came_in"]}, {p: n for p, n in gz.items() if p not in ga})
             look.eq(f"{at}: who went out", {x["player"]: x["games"] for x in c["went_out"]}, {p: n for p, n in ga.items() if p not in gz})

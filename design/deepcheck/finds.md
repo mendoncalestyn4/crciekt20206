@@ -161,5 +161,13 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 155 | 23 | What a chart says under the mouse was written as a page with the names in it: a player printed as "<img …>" would have been run | right: names are only words; test in the browser |
 | 156 | 1 | Rankings, Team ratings: a side still on its starting rating read "Surrey, 1500 (0)", and with one drawn match "X lead on 1500 (0); Y are lowest on 1500 (0)" | "1500" alone, "level on the 1500 every side starts on", "Nothing between them yet"; test |
 | 157 | 1 | A scorecard's own check said "the economy of 1 runs off 6 balls" | "1 run"; the site's one way to count things is used |
+| 158 | 77 | Beside a bowler who had got a batter out 3 times: "Too early to say: 4 times so far" (it was counting their meetings) | "3 times in 4 meetings so far, and at least 8 meetings are needed"; the same for two sides' games; counted again on every player's page |
+| 159 | 52 | Two numbers running into each other: "out for under 15 5 times in a row", "CSA One-Day Cup · Division 1 346 v Knights", "Division 1 8.7 (10 inns)" | "out 5 times in a row for under 15", "Division 1: 346"; a rule reads every sentence for the kind |
+| 160 | 3 | My team ended a lean spell with a small score unbeaten; the alerts and the selection review didn't | one rule: it's no failure, and ends no lean spell |
+| 161 | 2 | A Hundred match's bowling card said "as printed" but worked the economy out for six balls (10.20 where the game prints 8.50) | every five balls, as printed, and the note says so; every card's drawn lines are set beside the printed ones (`tools/deepcheck/drawncard.py`) |
+| 162 | 20 | A damaged name on a card ("I Broa#", "e Topley", "T S arkar") was counted as a new player without a word | Data check says the file is damaged; test |
+| 163 | 20 | A damaged name joined by itself with the whole one gave its own spelling to every card of that player ("V N##gidi") | the whole name always stays; test |
+| 164 | 20 | A file cut short in its result line ("won by 9 wick") was a win with half a margin, or none, without a word | said on Data check; test |
+| 165 | 22 | A goal set for a player stayed under the old name after two names were joined (or one split), and never moved again | the goal follows its player, on the page and in the alerts; an undone join has the old name back; test |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

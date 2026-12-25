@@ -119,7 +119,7 @@ def test_form_alerts_on_made_streaks(c):
     for i in ranked[-5:]:
         cc.batting.loc[i, "runs"] = 1
     low = [a for a in AL.form_alerts(cc, m[m.section == sec], [team]) if a[0].startswith("slumpbat|" + p)]
-    assert len(low) == 1 and "5 innings in a row" in low[0][3]
+    assert len(low) == 1 and "has been out 5 times in a row for under" in low[0][3]
 
 
 def test_form_alerts_only_for_your_players(c):
@@ -251,9 +251,9 @@ def test_selection_review_dropped_and_kept_on_made_cases(demo):
             break
     for k in range(j, j + 5):
         idx = cc.batting.index[(cc.batting.match_id == xis[k][0]) & (cc.batting.player == p) & (cc.batting.team == team)]
-        cc.batting.loc[idx, ["runs", "did_bat"]] = [1, True]
+        cc.batting.loc[idx, ["runs", "did_bat", "out"]] = [1, True, True]          # (out for it: a small score unbeaten is no failure)
     r = SEL.review(cc, team, sec)
-    kept = [x for x in r["kept"] if x["player"] == p and "innings" in x["did"]]
+    kept = [x for x in r["kept"] if x["player"] == p and "times in a row" in x["did"]]
     assert any("(1, 1, 1, 1, 1)" in x["did"] and x["next_id"] == xis[j + 5][0] for x in kept)
 
 

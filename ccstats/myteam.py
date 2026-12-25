@@ -9,7 +9,7 @@ import pandas as pd
 from . import teamplay as TP
 from .analysis import team_table
 from .records import played_order
-from .stats import counted, Scope, counts_fielding
+from .stats import Scope, counted, counts_fielding, often
 
 
 def _order_of_play(career) -> tuple[dict, dict]:
@@ -168,13 +168,12 @@ def squad(career, team: str, section, season: str, ids=None) -> pd.DataFrame:
 
 
 def _low_run(runs: list[int], outs: list[bool]) -> int:
-    """Innings in a row under 10 (out) at the end."""
+    """Times out in a row for under 10 at the end (a small score unbeaten is no failure, and ends no lean spell either: as the alerts have it, alerts.form_alerts)."""
     n = 0
     for r, o in zip(reversed(runs), reversed(outs)):
-        if r < 10 and o:
-            n += 1
-        else:
+        if r >= 10:
             break
+        n += bool(o)
     return n
 
 
@@ -184,7 +183,7 @@ def alerts(career, team: str, section: str, season: str, sq: pd.DataFrame | None
     out = []
     # only the batters (usually in the top 7): a no. 8 bowler making a few low scores is no news
     for r in sq[(sq.low_run >= 3) & (sq.usual_position <= 7) & (sq.job != "bowl")].itertuples():
-        out.append(f"📉 {r.player} has been out for under 10 in {r.low_run} innings in a row.")
+        out.append(f"📉 {r.player} has been out {often(r.low_run)} in a row for under 10.")
     if len(sq):
         avg_runs = sq.runs.sum() / max(sq.games.sum(), 1)
         for r in sq[~sq.recent & (sq.games >= 2)].itertuples():

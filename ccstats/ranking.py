@@ -447,7 +447,7 @@ def combined(career, sections: list[str], what: str) -> pd.DataFrame:
                         "team": a.sort_values("inns", kind="stable").groupby("player").team.last()})
     parts: dict[str, list[str]] = {}
     for p_, s_, r_, i_ in zip(a.player, a.section, a.rating, a.inns):
-        parts.setdefault(p_, []).append(f"{s_} {r_:.1f} ({int(i_)} inns)")
+        parts.setdefault(p_, []).append(f"{s_}: {r_:.1f} ({int(i_)} inns)")
     out["parts"] = [" · ".join(parts[p_]) for p_ in out.index]
     out = out.reset_index().sort_values(["rating", "inns", "player"], ascending=[False, False, True]).reset_index(drop=True)
     out["rank"] = out.rating.rank(method="min", ascending=False).astype(int)

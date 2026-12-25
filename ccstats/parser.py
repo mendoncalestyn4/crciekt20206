@@ -411,6 +411,8 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
         where = f"{inn.team} innings {inn.team_innings}"
         batted = [b for b in inn.batting if b.did_bat]
         problems += _impossible(inn, where, quota)
+        problems += [f"{where}: \"{p}\" isn't how the game prints a name, so the file is damaged: save the scorecard again"
+                     for p in dict.fromkeys([b.player for b in inn.batting] + [w.player for w in inn.bowling]) if not a_name(p)]
         for b in batted:
             if 4 * b.fours + 6 * b.sixes > b.runs:
                 problems.append(f"{where}: {b.player} has more boundary runs than runs")
@@ -443,6 +445,7 @@ def validate_match(match: "Match", quota: int | None = None) -> list[str]:
         problems += _never_so(inn, where, batted)
     sides = (match.team1, match.team2)
     problems += match.missing
+    problems += _result_cut(match)
     problems += [f"an innings is headed {x}, but the match is {match.team1} v {match.team2}" for x in dict.fromkeys(i.team for i in match.innings) if x not in sides]
     if (won := WINNER_RE.match(match.result)) and match.innings and not match.winner and won["who"].strip() not in sides:
         problems.append(f"the result \"{match.result[:80]}\" names neither side")
@@ -556,6 +559,17 @@ def _who_played(match: "Match") -> list[str]:
                 out.append(f"{inn.team} innings {inn.team_innings}: {w.player} bowled but isn't in {inn.bowling_team}'s "
                            "eleven")
     return out
+
+
+WHOLE_WIN_RE = re.compile(r"\bw(?:o|i)n (?:by (?:(?:an? )?innings and )?(?:1 (?:run|wicket)|(?!1 )\d+ (?:runs|wickets))\b|on \w+ \w+|.*(?:run[\s-]?rate|super over|eliminator|bowl[\s-]?out|toss|forfeit|walkover|default|count-?back|lead)\b)", re.I)
+
+
+def _result_cut(match: "Match") -> list[str]:
+    """A win that isn't told to the end ("Lancashire won by 9 wick"): the file was cut short there (25 December: the match was counted as won, with no margin or half of it, without a word)."""
+    said = (match.result_line or match.result).strip()
+    if match.result_type != "win" or WHOLE_WIN_RE.search(said):
+        return []
+    return [f"the result line \"{said}\" isn't whole, so the file was cut short there: save the scorecard again"]
 
 
 def _result_problems(match: "Match") -> list[str]:
@@ -741,6 +755,17 @@ def plain_text(text: str) -> str:
     if "\t" in text:
         text = text.expandtabs(8)
     return UNSEEN_RE.sub("", text.replace("\xa0", " "))
+
+
+_LETTER = "A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff"
+NAME_RE = re.compile(rf"^[{_LETTER}]+(?:[ \-'’.]+[{_LETTER}]+)*[.'’]?(?: \(.+\))?$")
+
+
+def a_name(name: str) -> bool:
+    """Whether this can be a player's name as the game prints one: letters, a space, an apostrophe, a hyphen or a stop, and a capital at the front and in the last word ("R van der Merwe", "H ur-Rehman"; every one of the
+    owner's 3,502 names is). "I Broa#", "e Topley" and "T S arkar" are what a damaged file makes of a name."""
+    last = re.sub(r" \(.+\)$", "", name).split()[-1:]
+    return bool(NAME_RE.match(name)) and name[:1].isupper() and (last != [last[0].lower()] or bool(re.search(r"['’\-]", last[0])))        # ("S v'ensburg")
 
 
 def alike(a: str, b: str) -> bool:

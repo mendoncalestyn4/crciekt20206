@@ -484,7 +484,7 @@ def test_a_small_score_unbeaten_is_no_failure():
     assert not why or "out for single figures in 38%" in why[0]
     c = _scores([(5, True), (6, False), (3, True), (8, False), (2, True), (4, True), (1, True), (9, True), (7, True), (0, True)])
     kept = [x["did"] for x in SL.review(c, "Kent", "ODIs")["kept"] if x["player"] == "A One"]
-    assert kept and all("out for under" in x and "6" not in x and "8" not in x for x in kept), kept
+    assert kept and all("times in a row for under" in x and "6" not in x and "8" not in x for x in kept), kept
 
 
 def test_a_date_from_outside_is_a_day_or_nothing():
@@ -551,3 +551,25 @@ def test_a_side_still_on_its_starting_rating(winner, best, shows):
     assert re.search(best, d["elo"]["best"]) and re.fullmatch(shows, d["elo"]["shows"])
     assert all(bool(winner) != ("level on the 1500" in r["note"]) for r in d["elo"]["ladder"])
     assert not [s for s in _words(d) if re.search(r"\(0\)|, 0 on the 1500", s)]
+
+
+def test_a_goal_follows_its_player_through_a_join_and_a_split():
+    """25 December (deep check 22): after "T Vyas" was joined with "T Vyass", the goal set for T Vyas stayed on the page under the old name and never moved again."""
+    from pathlib import Path
+
+    from ccstats import goals as GL
+    from ccstats.loader import Career, Fixes
+    files = [(f.name, f.read_bytes()) for f in sorted((Path(__file__).parent / "fixtures").glob("*.txt"))]
+    c = Career.build("c", files)
+    b = c.batting[c.batting.did_bat.astype(bool)].groupby(["player", "team"]).runs.sum()
+    apart = lambda x, y: not set(c.batting[c.batting.player == x].match_id) & set(c.batting[c.batting.player == y].match_id)      # noqa: E731
+    old, team = next(k for k, v in b.items() if v > 0 and "(" not in k[0])
+    new = next(p for p, _ in b.index if p != old and "(" not in p and apart(old, p))
+    goal = dict(id="g", kind="player", team=team, player=old, format="", what="runs", target=10 ** 6, year="")
+    assert GL.as_named_now(c, [goal]) == [goal]
+    joined = Career.build("c", files, Fixes(merges={old: new}))
+    now, = GL.as_named_now(joined, [goal])
+    assert now["player"] == new and goal["player"] == old and old not in GL.label(now)
+    split = Career.build("c", files, Fixes(splits=[dict(player=old, team=team, new_name=f"{old} (his own)")]))
+    assert GL.as_named_now(split, [goal])[0]["player"] == f"{old} (his own)"
+    assert GL.as_named_now(split, [dict(goal, team="Nowhere")])[0]["player"] == old

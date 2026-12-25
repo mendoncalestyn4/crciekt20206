@@ -197,7 +197,7 @@ export function soFarNote(section: string, season: string): ReactNode {
 export function starsNote(): ReactNode {
   return <P>Your top three run-scorers (runs and average: runs per time out) and wicket-takers (wickets and economy: runs
     per over) in this competition this season. ▲ hot: their last five innings this season are in the best tenth of what their own earlier innings here give; ▼
-    cold: in the worst tenth. "Worth a look": a top-seven batter out for under 10 in 3 innings or more in a row, or a player left
+    cold: in the worst tenth. "Worth a look": a top-seven batter out 3 times or more in a row for under 10, or a player left
     out of your last 3 XIs whose runs or wickets per game would stand out.</P>;
 }
 

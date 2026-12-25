@@ -498,7 +498,7 @@ def combined(look, got, secs, what):
     for r, (v, n, p, g) in zip(rows, mine):
         look.text(f"{p} rating", r[3], v, 2)
         look.eq(f"{p} innings and formats", (r[4], r[5]), (n, len(g)))
-        look.eq(f"{p} in each", r[6], " · ".join(f"{s} {q['rating']:.1f} ({q['inns']} inns)" for s, q in g))
+        look.eq(f"{p} in each", r[6], " · ".join(f"{s}: {q['rating']:.1f} ({q['inns']} inns)" for s, q in g))
 
 
 _ = (BEFORE, dicts)

@@ -166,7 +166,7 @@ def page(career, q: dict, mine: list[str], settings) -> dict:
     team = q.get("team", "") if q.get("team", "") in teams else teams[0]
     out["team"] = team
     sched = list(settings.fixtures) if settings else []
-    goals = list(settings.goals) if settings else []
+    goals = GL.as_named_now(career, settings.goals) if settings else []
     notes = dict(settings.notes) if settings else {}
     saved_fc = dict(settings.forecasts) if settings else {}
     tracked = _tracked(career, sched, team)
@@ -1044,7 +1044,7 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         msg = "Note saved"
     elif action == "goal_add":
         g = _goal_from(career, team, b.get("goal") or {})
-        have = {GL._key(x) for x in settings.goals}
+        have = {GL._key(x) for x in GL.as_named_now(career, settings.goals)}
         if GL._key(g) in have:
             raise Refused("You already have that goal.")
         settings.goals = list(settings.goals) + [g]
@@ -1054,7 +1054,7 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         goals = list(settings.goals)
         for x in (b.get("goals") or [])[:10]:
             g = _goal_from(career, team, x)
-            if GL._key(g) not in {GL._key(y) for y in goals}:
+            if GL._key(g) not in {GL._key(y) for y in GL.as_named_now(career, goals)}:
                 goals.append(g)
                 added += 1
         settings.goals = goals

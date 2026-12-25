@@ -470,7 +470,7 @@ def selection(look, got):
                     scores[p].append(b.runs)
                     low[p] = low[p] + 1 if b.runs < poor else 0
                     if low[p] == 5 and nxt and p in nxt[1]:
-                        kept.append((m.date, p, f"out for under {poor} 5 times in a row ({', '.join(map(str, scores[p][-5:]))})", m.id, nxt[0].id))
+                        kept.append((m.date, p, f"out 5 times in a row for under {poor} ({', '.join(map(str, scores[p][-5:]))})", m.id, nxt[0].id))
             for p, v in w.items():
                 dry[p] = 0 if v else dry[p] + 1
                 if dry[p] == 5 and nxt and p in nxt[1]:

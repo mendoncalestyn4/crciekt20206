@@ -17,6 +17,8 @@ every projection goes by (ahead.py). With nothing in the schedule it says only w
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 
@@ -77,6 +79,13 @@ def _games(fmt: str) -> str:
     """'Tests', 'ODIs', 'first-class games', 'one-day games'."""
     from .fixtures import plural
     return plural(fmt, 2).split(" ", 1)[1]
+
+
+def as_named_now(career, goals: list[dict]) -> list[dict]:
+    """Your goals with each player under the name they count under today: a goal set for "T Vyas" before two names were joined (or one was split) goes on for the same player. (25 December, deep check
+    22: it stayed on the page under the old name, with nothing ever counted for it.) What's saved isn't changed, so a join undone has the old name back."""
+    fx = dataclasses.replace(career.fixes, merges={**dict(zip(career.auto_joins.other, career.auto_joins.keep)), **career.fixes.merges}, splits=[*career.fixes.splits, *career.auto_splits.to_dict("records")])
+    return [dict(g, player=fx.rename(g["player"], g.get("team"))) if g.get("player") else g for g in goals]
 
 
 def label(goal: dict) -> str:

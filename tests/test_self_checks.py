@@ -355,3 +355,46 @@ def test_a_missing_line_at_the_top_is_said():
     assert any("below the line that closes the batting" in p for p in validate_match(parse_scorecard("\n".join(moved), whole.source)))
     first = next(k for k, i in enumerate(head) if "nnings" in lines[i])
     assert any("a line not understood" in p for p in validate_match(gone(first)))
+
+
+@pytest.mark.parametrize("name, right", [("I Broad", True), ("R van der Merwe", True), ("H ur-Rehman", True), ("S v'ensburg", True), ("L P'n-White", True), ("S Khan (2)", True), ("R Céspedes", True), ("Kohli", True),
+                                         ("I Broa#", False), ("e Topley", False), ("T S arkar", False), ("V N\ufffd\ufffdgidi", False), ("K\u540dapoor", False), ("M 3ates", False), ("", False)])
+def test_what_can_be_a_players_name(name, right):
+    """25 December (deep check 20): a damaged card with "I Broa#" on it was counted, a new player and all, without a word."""
+    from ccstats.parser import a_name
+    assert a_name(name) is right
+
+
+def test_a_damaged_name_is_said_and_never_the_one_that_stays(cards):
+    """A damaged "N�gidi" on one card, joined by itself with the whole name on another, used to give its spelling to both."""
+    from ccstats import lookalike as LA
+    m = _find(cards, lambda m: m.innings and m.innings[0].batting)
+    m.innings[0].batting[0].player = "V N\ufffdgidi"
+    assert any("isn't how the game prints a name" in p for p in validate_match(m))
+    import pandas as pd
+    d = pd.DataFrame([dict(player=p, team="Kerala", match_id=i, date=pd.Timestamp(f"2028-01-{i:02d}"), format="List A", runs=10, innings=1, wickets=0) for i, p in ((1, "V Ngidi"), (2, "V N\ufffdgidi"), (3, "V N\ufffdgidi"))])
+    got = LA.pairs(d)
+    assert got[["other", "keep"]].values.tolist() == [["V N\ufffdgidi", "V Ngidi"]]
+
+
+@pytest.mark.parametrize("said, whole", [("won by 9 wickets", True), ("won by 1 wicket", True), ("won by 1 run", True), ("won by 14 runs (DLS)", True), ("won by an innings and 1 run", True), ("won by an innings and 24 runs", True),
+                                         ("won on higher run-rate", True), ("won on more wickets left", True),
+                                         ("won", False), ("won by", False), ("won by 9", False), ("won by 9 wick", False), ("won by 9 wicket", False), ("won by an innings and 24", False), ("won by an innings and 24 r", False)])
+def test_a_result_cut_off_half_way_is_said(cards, said, whole):
+    """A file cut short in its last lines ("Lancashire won by 9 wick") was counted as a win with half a margin, or none, without a word."""
+    m = _find(cards, lambda m: m.result_type == "win" and not m.result_line)
+    m.result = f"{m.winner} {said}"
+    assert any("isn't whole" in p for p in validate_match(m)) is not whole
+
+
+def test_nothing_in_the_code_is_named_twice():
+    """25 December: a new pattern was given the name of one that was there already, and every drawn match was read as having no result. Nothing at the top of a file is named twice."""
+    import ast
+    from collections import Counter
+    twice = []
+    for f in [*(HERE.parent / "ccstats").glob("*.py"), *(HERE.parent / "server").glob("*.py"), *(HERE.parent / "tools" / "deepcheck").glob("*.py")]:
+        n = Counter()
+        for x in ast.parse(f.read_text(encoding="utf-8")).body:
+            n.update([q.id for q in x.targets if isinstance(q, ast.Name)] if isinstance(x, ast.Assign) else [x.name] if isinstance(x, (ast.FunctionDef, ast.ClassDef)) else [])
+        twice += [f"{f.name}: {k}" for k, v in n.items() if v > 1 and k != "_"]
+    assert twice == []
