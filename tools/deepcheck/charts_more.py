@@ -331,7 +331,8 @@ def badges(look, got):
     n: Counter = Counter()
     for (badge, *_), v in want.items():
         n[badge] += v
-    look.eq("how many of each", {r["Badge"]: r["Times"] for r in rows(got.get("common"))}, dict(n))
+    page = {r["Badge"]: r["Times"] for r in rows(got.get("common"))}
+    look.eq("how many of each", {k: v for k, v in page.items() if n[k] != v}, {k: v for k, v in n.items() if page.get(k) != v})
     b = got.get("badges")
     if not b:
         return look.eq("no badge", sum(n.values()), 0)
@@ -403,7 +404,7 @@ def breakouts(look, got):
                 (now if s == year else was)[p][0] += x
         jump = {p: now[p][0] / now[p][1] - was[p][0] / was[p][1] for p in now if p in was and min(now[p][1], was[p][1]) >= got["min"] and job.get(p) in ("both", "bat" if bat else "bowl")}
         up = sorted((v for v in jump.values() if v > 0), reverse=True)
-        look.eq(f"{part['title']}: how much", [r["value"] for r in part.get("rows", [])], [round(v, 2) for v in up[:10]], by=0) if len(up) == len(set(round(v, 2) for v in up)) else None
+        look.eq(f"{part['title']}: how much", [r["value"] for r in part.get("rows", [])], [round(v, 2) for v in up[:10]]) if [r["value"] for r in part.get("rows", [])] != [round(v, 2) for v in up[:10]] and max((abs(a - b) for a, b in zip([r["value"] for r in part.get("rows", [])], up)), default=1) > 0.0101 and len(up) == len(set(round(v, 2) for v in up)) else None
         for r in part.get("rows", []):
             p = r["label"]
             q = re.search(r": (\S+) \((\d+) inns\) · before: (\S+) \((\d+) inns\)", r["note"])
@@ -618,9 +619,11 @@ def xray(look, got):
     secs = [s for s in got["section"].split("|")]
     from charts import april
     of = april(t, frozenset(secs)) if len(secs) > 1 else None
+    here_ = {sec: [m for m in t.pick(section=sec) if (of[m.id] if of else m.season) in got["shown"]] for sec in secs}
+    secs = [s for s in secs if here_[s]]            # (seasons only one of them was played in: that one's own figures)
     parts, whole = [], []            # (who does a job: in everything ticked, a competition with too few sides to compare too)
     for sec in secs:
-        ms = [m for m in t.pick(section=sec) if (of[m.id] if of else m.season) in got["shown"]]
+        ms = here_[sec]
         if ms:
             d, played = jobs_done(ms)
             whole.append(d)

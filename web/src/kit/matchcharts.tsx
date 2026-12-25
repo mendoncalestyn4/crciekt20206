@@ -109,7 +109,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
           data: v.map((y, i) => {
             const low = i > 0 && i < n - 1 && y <= v[i - 1]! && y <= v[i + 1]!;   // (a dip, or right under the chapters' numbers: the number goes below)
             return { value: [i, y], itemStyle: { color: y >= 49.5 ? c1 : c2, borderColor: t.tile, borderWidth: 2.5 },
-              label: { show: marks.has(i), position: i === n - 1 ? "right" : low || y > 96.5 ? "bottom" : "top" } };
+              label: { show: marks.has(i), position: i === n - 1 ? "right" : (low && y >= 9) || y > 96.5 ? "bottom" : "top" } };
           }),
           label: { show: true, distance: 7, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: t.ink, textBorderColor: t.tile, textBorderWidth: 4, formatter: (p: { value: number[] }) => `${rnd(p.value[1]!)}%` },
           markLine: { silent: true, symbol: "none", label: { show: false }, data: [{ yAxis: 50, lineStyle: { color: t.dim, type: "dashed", width: 1.5 } },
@@ -250,7 +250,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
       return hits;
     };
     const spots: Spot[] = show ? [...[0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].flatMap((f) => (["left", "right"] as const).map((side) => ({ side, y: Y(show.lo + (show.hi - show.lo) * f) }))),
-      ...[50, 66, 84, 104, 126, 150].flatMap((d) => [{ side: "top" as const, y: Y(show.hi) + d }, { side: "bottom" as const, y: Y(show.lo) - d }])] : [];
+      ...[50, 66, 84, 104, 126, 150].flatMap((d) => [{ side: "top" as const, y: Y(show.hi) + d }, { side: "bottom" as const, y: Y(show.lo) - d }]), { side: "top" as const, y: H - 14 }] : [];
     const spot = spots.map((s) => ({ ...s, n: covered(s) })).sort((a, b) => a.n - b.n)[0];
     const beside = spot?.side === "left" || spot?.side === "right", toLeft = spot?.side !== "right", noteY = spot ? (spot.y / H) * top : 0;
     const near = (k: number, x: number, y: number) => {   // the other side's line at this place (between its own points)
@@ -274,7 +274,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
           data: pts[k]!.map((p) => {
             const other = near(k, p.x, p.y), under = other != null && other > 0, low = (p.y / top) * H < 27, tight = other != null && (Math.abs(other) / top) * H < 40;
             const s = p.s, u = s && !s.unbroken ? usual.get(s.wicket) : undefined;
-            return { value: [p.x, p.y], end: s?.unbroken, label: { show: Boolean(s), position: under && low && tight ? "right" : under && !low ? "bottom" : "top", ...(under && low && tight ? { offset: [0, 9] } : show && beside && p.x === show.x && p.y === show.lo ? { offset: [toLeft ? 26 : -26, 0] } : {}) },
+            return { value: [p.x, p.y], end: s?.unbroken, label: { show: Boolean(s), position: under && low && tight ? (p.x > 9 ? "left" : "right") : under && !low ? "bottom" : "top", ...(under && low && tight ? { offset: [0, 9] } : show && beside && p.x === show.x && p.y === show.lo ? { offset: [p.x > 9.4 ? 0 : toLeft ? 26 : -26, 0] } : {}) },
               tip: s ? `${i.label}: <b>${s.score}${s.unbroken ? "*" : `/${s.wicket}`}</b><br/>${s.who || "the stand"} added ${s.stand}${s.unbroken ? ", unbroken" : ""}${u != null ? `<br/><span style="opacity:.7">usual at ${s.wicket} down: ${rnd(u)}</span>` : ""}` : "" };
           }),
           lineStyle: { width: 4.5, color: col, ...L.glow(alpha(col, 0.35)) }, itemStyle: { color: col, borderColor: t.tile, borderWidth: 2.5 }, areaStyle: { color: fade(col, 0.2, 0) },

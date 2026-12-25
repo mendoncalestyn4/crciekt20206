@@ -44,7 +44,7 @@ export function TimeLines({ series, y, base, dec = 2, height = 0, own }: { serie
     const L = look(t), pal = [...(own === undefined ? [t.led] : []), t.blue, t.win, t.violet, t.warm, t.teal, t.grey], rest = series.filter((s) => s.name !== own).map((s) => s.name);
     const ink = (name: string) => (name === own ? t.led : pal[rest.indexOf(name) % pal.length]!);
     return {
-      legend: { top: 0, textStyle: { color: t.ink, fontFamily: "Inter", fontSize: ts(11) } },
+      legend: { type: "scroll", top: 0, textStyle: { color: t.ink, fontFamily: "Inter", fontSize: ts(11) } },
       grid: { left: 56, right: 24, top: 40, bottom: 36 },
       xAxis: { type: "time", ...L.AX },
       yAxis: { type: "value", name: y, scale: true, nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, ...L.AX },

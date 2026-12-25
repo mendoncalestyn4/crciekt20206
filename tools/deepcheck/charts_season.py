@@ -82,7 +82,7 @@ def done(look, got):
         for col, k in ((5, runs), (6, wk)):
             q = re.match(r"(.+) \(([\d,]+)\)$", r[col])
             if q:
-                look.eq(f"{r[0]} {r[2]} {'runs' if col == 5 else 'wickets'}", (int(q[2].replace(",", "")), k[q[1]]), (max(k.values()), max(k.values())))
+                look.eq(f"{r[0]} {r[2]} {'runs' if col == 5 else 'wickets'}", (int(q[2].replace(",", "")), q[1]), (max(k.values()), on_top(p for p, v in k.items() if v == max(k.values()))))
 
 
 @check("Fixtures: the World Test Championship", "pages", "/api/fixtures")

@@ -78,7 +78,7 @@
     const text = el.textContent || "", node = [...el.childNodes].find(n => n.nodeType === 3);
     if (!node || !el.offsetParent) continue;
     let at = 0;
-    for (const w of node.textContent.split(/(\s+)/)) {
+    for (const w of node.textContent.split(/(\s+|(?<=[-–/]))/)) {
       if (w.trim().length > 1) {
         const rg = document.createRange(); rg.setStart(node, at); rg.setEnd(node, at + w.length);
         const tops = new Set([...rg.getClientRects()].filter(q => q.width >= 1).map(q => Math.round(q.top)));

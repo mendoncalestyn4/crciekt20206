@@ -400,7 +400,7 @@ def block(look, got):
     s = b.get("since_cup")
     if s and s["match"]:
         last = t.by_id[s["match"]]
-        x = [m for m in ms if m.order > last.order]
+        x = [m for m in ms if m.order > last.order and m.date > last.date]
         c = Counter(out(m, team) for m in x)
         look.eq(f"{s['title']}", (s["played"], s["record"]["won"], s["record"]["lost"], s["record"]["drawn"], s["record"]["tied"], s["record"]["no_result"]), (len(x), c["W"], c["L"], c["D"], c["T"], c["NR"]))
         look.eq("who won it", s["winner"], last.winner or last.tiebreak)

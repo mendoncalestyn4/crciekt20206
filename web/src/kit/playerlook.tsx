@@ -29,7 +29,7 @@ export function Ground({ r }: { r: Batting["runs_from"] }) {
   const rows: [string, number, number, number, string, string, number, number][] = [
     ["Sixes", r.sixes, s.six, w8.six, `${th(r.sixes)} runs, ${plural(r.n6, "six", "sixes")}`, "var(--g6)", cx + (r2 + R0) / 2 * Math.cos(-0.78), cy + (r2 + R0) / 2 * Math.sin(-0.78)],
     ["Fours", r.fours, s.four, w8.four, `${th(r.fours)} runs, ${plural(r.n4, "four")}`, "var(--g4)", cx + (r1 + r2) / 2, cy],
-    ["Ran", r.running, s.run, w8.run, `${th(r.running)} ${r.running === 1 ? "run" : "runs"} between the wickets`, "var(--g1)", cx + r1 * 0.62, cy + r1 * 0.5]];
+    ["Ran", r.running, s.run, w8.run, `${th(r.running)} ${r.running === 1 ? "run" : "runs"}${wideOne ? " between the wickets" : ""}`, "var(--g1)", cx + r1 * 0.62, cy + r1 * 0.5]];
   const us = [u?.six, u?.four, u?.run], rh = H / 3, small = (v: number) => (v > 0 && v < 10 ? `${f1(v)}%` : `${rnd(v)}%`), usualSaid = (v: number) => (wideOne ? small(v) : `usual ${small(v)}`);
   const bw = Math.max(80, W - bx - 14 - Math.max(numWide(small(most), sc(16)), ...us.map((v) => (v == null ? 0 : numWide(usualSaid(v), sc(16))))));
   return (

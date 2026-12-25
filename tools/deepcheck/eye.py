@@ -45,7 +45,7 @@ FAINT = """() => { const out = [], rgb = (c) => { const m = c.match(/[\\d.]+/g);
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   for (const e of document.querySelectorAll('.t *, .hero *')) { if (e.closest('svg') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue; const r = e.getBoundingClientRect(), st = getComputedStyle(e);
     if (r.width < 2 || r.height < 2 || st.visibility === 'hidden') continue; const layers = []; let b = e, art = false;
-    while (b) { const q = getComputedStyle(b); if (q.backgroundImage !== 'none' || Number(q.opacity) < 0.35 && b !== e) { art = true; break; } const c = rgb(q.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } b = b.parentElement; }
+    while (b) { const q = getComputedStyle(b); if (['::before', '::after'].some((x) => { const w = getComputedStyle(b, x); return w.content !== 'none' && w.position === 'absolute' && w.backgroundColor !== 'rgba(0, 0, 0, 0)'; }) || b === e && [...(e.parentElement?.children || [])].some((k) => k !== e && getComputedStyle(k).backgroundColor !== 'rgba(0, 0, 0, 0)' && (() => { const a = k.getBoundingClientRect(); return a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top; })())) { art = true; break; } if (q.backgroundImage !== 'none' || Number(q.opacity) < 0.35 && b !== e) { art = true; break; } const c = rgb(q.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } b = b.parentElement; }
     if (art) continue; let back = [255, 255, 255, 1]; for (const c of layers.reverse()) back = over(c, back); const ink = rgb(st.color); if (!ink) continue; const f = over(ink, back), x = lum(f), y = lum(back), k = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     if (k < 2) out.push(`${((e.closest('.t') || document).querySelector('.tl') || {}).textContent || ''}: "${e.textContent.trim().slice(0, 40)}" can hardly be read (${k.toFixed(1)} to 1)`); }
   return out; }"""
@@ -156,12 +156,15 @@ class Visit:
                 if self.at[0].startswith("/settings") and (s == "None" or "team emblems" in s or "/" in s):
                     continue
                 self.found("words: " + name, s[:220], tile=tile[:60], where=where)
+            if "**" in s or "](" in s:
+                self.found("words: marks of the writing", s[:200], tile=tile[:60], where=where)
             for x in NUM.findall(s):
                 v = x.replace(",", "")
                 self.count["numbers"] += 1
                 if v not in sent and v.lstrip("0") not in sent and not plain(v) and not worked_out(v, row):
                     self.found("not sent", x, tile=tile[:60], where=where, text=s[:120])
         self.count["looks"] += 1
+        pg.keyboard.press("Escape")            # (a list left open lies over what's under it)
         for x in self.heard:
             self.found("browser", x)
         self.heard.clear()

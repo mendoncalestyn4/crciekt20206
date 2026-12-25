@@ -18,6 +18,13 @@ def several(look, got, tab: str):
     """The competitions ticked, when there are two or more and this is the tab; the career narrowed to the season picked is look.t."""
     if look.path != "/api/stories" or got.get("tab") != tab or len(got.get("ticked") or []) < 2:
         return None
+    s = got.get("season")
+    if s and s != "All seasons":            # (a season only one of them was played in is that one's own page)
+        from charts import april
+        whole, secs = look.t.of or look.t, frozenset(got["ticked"])
+        of = april(whole, secs)
+        if len({m.section for m in whole.matches if m.section in secs and of.get(m.id) == s}) < 2:
+            return None
     return got["ticked"]
 
 

@@ -14,6 +14,7 @@ function undo(): void {
     el.style.zoom = el.dataset.fitZoom ?? "";
     delete el.dataset.fitFs;
     delete el.dataset.fitZoom;
+    if (el.dataset.fitWs) { el.style.whiteSpace = ""; delete el.dataset.fitWs; }
   }
   shrunk.clear();
   document.querySelectorAll<HTMLElement>(".tk[data-fit-hidden]").forEach((k) => {
@@ -46,11 +47,11 @@ function unsplit(el: HTMLElement): void {
   const least = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1"), floor = 12.2 / (least || 1);
   for (let i = 0; i < 4; i++) {
     let need = 1, at = 0;
-    for (const w of (text.textContent ?? "").split(/(\s+)/)) {
+    for (const w of (text.textContent ?? "").split(/(\s+|(?<=[-–/]))/)) {
       if (w.trim()) {
         const r = document.createRange(); r.setStart(text, at); r.setEnd(text, at + w.length);
         const bits = [...r.getClientRects()].filter((b) => b.width > 0);
-        if (new Set(bits.map((b) => Math.round(b.top))).size > 1 && !/[-–/]/.test(w)) need = Math.min(need, Math.max(...bits.map((b) => b.width)) / bits.reduce((a, b) => a + b.width, 0));
+        if (new Set(bits.map((b) => Math.round(b.top))).size > 1 && true) need = Math.min(need, Math.max(...bits.map((b) => b.width)) / bits.reduce((a, b) => a + b.width, 0));
       }
       at += w.length;
     }
@@ -58,6 +59,17 @@ function unsplit(el: HTMLElement): void {
     if (need >= 1 || now <= floor) return;
     if (!shrunk.has(el)) { el.dataset.fitFs = el.style.fontSize; shrunk.add(el); }
     el.style.fontSize = `${Math.max(floor, now * need * 0.97)}px`;
+  }
+}
+
+/** A name that has to stay on one line and is wider than its place ("D FERREIRA (TITANS)" over the card beside it): smaller till it fits, and at the smallest size on two lines. */
+function squeeze(el: HTMLElement, avail: number): void {
+  const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1"), floor = 12.2 / (z || 1);
+  for (let i = 0; i < 4 && el.scrollWidth > avail + 1; i++) {
+    const now = parseFloat(getComputedStyle(el).fontSize);
+    if (now <= floor + 0.05) { if (!el.dataset.fitWs) { el.dataset.fitWs = "1"; el.style.whiteSpace = "normal"; shrunk.add(el); } return; }
+    if (!shrunk.has(el)) { el.dataset.fitFs = el.style.fontSize; shrunk.add(el); }
+    el.style.fontSize = `${Math.max(floor, now * (avail / el.scrollWidth) * 0.985)}px`;
   }
 }
 
@@ -96,7 +108,7 @@ export function keepInside(root: ParentNode = document): void {
     if (el.closest("svg") || el.closest("table")) return;
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? "").trim());
     if (own && getComputedStyle(el).display !== "inline" && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
-      shrink(el, el.clientWidth);
+      if (el.classList.contains("pn")) squeeze(el, el.clientWidth); else shrink(el, el.clientWidth);
   });
 }
 

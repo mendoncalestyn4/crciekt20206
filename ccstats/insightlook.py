@@ -170,6 +170,7 @@ def home_sides(career, sections: list[str]) -> tuple[pd.DataFrame, int]:
     g = g.assign(home=g.h / g.w * 100, away=g.a / g.w * 100, se=np.sqrt(g.v) / g.w * 100)
     g["gap"] = g.home - g.away
     g["sure"] = (g.gap.abs() >= 2 * g.se) & (g.se > 0)
+    g = g.assign(gap=g.gap.round(9))            # (level by the sums is level, however the last digit falls: by name)
     g = g.rename_axis("team").reset_index().sort_values(["gap", "team"], ascending=[False, True], kind="stable").reset_index(drop=True)
     return g[["team", "home", "away", "gap", "sure", "hw", "hl", "hd", "aw", "al", "ad"]], few
 

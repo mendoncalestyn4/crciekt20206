@@ -128,8 +128,11 @@ Read these at the start of every session. They come from the owner and hold unti
   have finished. **This replaces "every 5 minutes"** (the owner, a few minutes later: "Don't watch the bf checks every 5 mins check it after it's done to see the errors and fix"): a background run
   is looked at once, when it's over; its errors come as a short list (each kind once, with one example), are fixed together, and the tests run once for the group. Never a check
   skipped or shortened for it, never a smaller model, and every bug still at its root with its own test.
-- **One summary, when it's all done** (25 December, about 08:40 IST, the owner: "Don't give me summary each thing give it once it's all done"): no summary after a piece, a round or an evening of the 77
-  checks; one at the very end, with the update. Before that only what needs their answer, a slipping date, or an answer to what they ask.
+- **No target date** (25 December, about 11:25 IST, the owner: "Don't keep a target take time"): no finishing time is aimed for or promised for the 77 checks; they're done when everything found is put right.
+- **One short note in the evening, nothing in between** (25 December, about 11:35 IST, the owner: "No need to update me with ss or texts or anything only in the evening once"; an hour
+  before: "Don't give me summary each thing give it once it's all done"): no pictures and no texts during the day; one short note each evening, one summary at the very end with the
+  update. Otherwise only what needs their answer, or an answer to what they ask. And "Save limits": whole lists of faults read once and mended together, never the pictures cut ("Image checks are needed that's how u find the errors more"): every page is
+  looked at with my own eyes, several on one sheet; only repeats of the same page are left out.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short

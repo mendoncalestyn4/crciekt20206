@@ -176,8 +176,10 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     let timer = 0;
     const again = () => { window.clearTimeout(timer); timer = window.setTimeout(() => refit(), 150); };
+    const opened = () => { window.clearTimeout(timer); timer = window.setTimeout(() => refit(), 20); };      // (what's inside a fold-out has no size till it's opened)
+    document.addEventListener("toggle", opened, true);
     window.addEventListener("resize", again);
-    return () => window.removeEventListener("resize", again);
+    return () => { window.removeEventListener("resize", again); document.removeEventListener("toggle", opened, true); };
   }, []);
 
   // what every page reads from here, made again only when it changes (15 December: made afresh at every redraw of the
