@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type TLRow, type TeamLeadersPage, remember } from "../api";
+import { plural } from "../format";
 import { Drop, Formats, Logo, Missing, Tile } from "../kit/base";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -65,7 +66,7 @@ export function TeamLeaders() {
           {d.teams && <Drop label="Teams" all={d.teams} on={d.picked ?? []} none="All teams" set={(v) => set({ teams: v.length ? v.join("|") : "all" })} />}
         </div><div className="note">{d.note}</div></Tile>
         {d.blocks?.map((b) => (
-          <Tile key={b.team} span={d.blocks!.length === 1 ? 12 : 6} title={<span className="tlname"><Logo team={b.team} size={HEAD} /> {b.team}</span>} right={`${b.matches} match${b.matches === 1 ? "" : "es"}`} className={b.yours ? "mine" : ""} note={<><p>{poss(b.team)} top run-scorers and wicket-takers in the competition and season picked above ({b.matches} matches), most first. Share: their share of the team's runs (off the bat) or wickets; Mat: their matches for the team. Greyed out: no game for the team here in its last two seasons.</p>{b.runs[0] ? <p>Most runs: {b.runs[0].player}, {b.runs[0].value.toLocaleString("en-GB")} ({b.runs[0].share}).</p> : null}{d.note ? <p>{d.note}</p> : null}</>}>
+          <Tile key={b.team} span={d.blocks!.length === 1 ? 12 : 6} title={<span className="tlname"><Logo team={b.team} size={HEAD} /> {b.team}</span>} right={`${b.matches} match${b.matches === 1 ? "" : "es"}`} className={b.yours ? "mine" : ""} note={<><p>{poss(b.team)} top run-scorers and wicket-takers in the competition and season picked above ({plural(b.matches, "match")}), most first. Share: their share of the team's runs (off the bat) or wickets; Mat: their matches for the team. Greyed out: no game for the team here in its last two seasons.</p>{b.runs[0] ? <p>Most runs: {b.runs[0].player}, {b.runs[0].value.toLocaleString("en-GB")} ({b.runs[0].share}).</p> : null}{d.note ? <p>{d.note}</p> : null}</>}>
             {/* runs, then wickets under them (beside them for one side alone, across the page): so a long name always fits */}
             <div className={d.blocks!.length === 1 ? "halves" : undefined}>
               <div><div className="glabel" style={{ marginTop: 0 }}>Runs</div>{b.runs.length ? <Rows rows={b.runs} unit="Runs" /> : <div className="plain">No runs yet.</div>}</div>

@@ -249,7 +249,7 @@ export function PlayerView() {
           <Box span={12} title="Form · every innings" right="oldest first" note={NP.formBatNote(b)}>
             <Skyline f={b.form} />
             {b.form.tell && <div className="plain">{b.form.tell}</div>}<Explain {...lines(b.form)} /><Dry rows={b.dry} /><OwnStretch s={b.stretch} /></Box>
-          {b.compare && <Box span={7} title={`How they compare · v ${b.compare.pool} batters here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
+          {b.compare && <Box span={7} title={`How they compare · v ${plural(b.compare.pool, "batter")} here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
           <Box span={b.compare ? 5 : 12} title="Where the runs come from" right="the ground" note={NP.runsFromNote(b)}><Ground r={b.runs_from} />

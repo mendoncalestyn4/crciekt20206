@@ -130,7 +130,7 @@ export function formBatNote(b: Batting): ReactNode {
 export function compareNote(b: Batting): ReactNode {
   const c = b.compare;
   if (!c) return null;
-  return <P>Where they rank among the {c.pool} batters here with 3 or more innings, measure by measure: 100 is the best, 50 the
+  return <P>Where they rank among the {plural(c.pool, "batter")} here with 3 or more innings, measure by measure: 100 is the best, 50 the
     middle of the pack. Each bar is one measure (average, strike rate, boundaries and so on); with several formats ticked,
     each format's own rank is weighted by their innings in it.</P>;
 }

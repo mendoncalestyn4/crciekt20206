@@ -49,7 +49,7 @@ export function Season() {
             {d.options && d.options.length > 1 && <Drop label="Competition" all={d.options} on={d.ticked ?? []} set={(v) => set({ section: v.join("|") })} keepOne />}</div>
         </Tile>
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : <>
-          {d.ranks && d.ranks.rows.length > 0 && <Tile span={12} title={`Where ${d.team} rank`} right={`this season · ${d.ranks.season}`} note={<><p>{d.ranks.note}</p><p>Here: {d.ranks.rows.map((r) => `${r.section}: ${ord(r.runs_rank)} of ${r.teams} by runs (${f0(r.runs)}), ${ord(r.wickets_rank)} by wickets (${r.wickets}), ${r.matches} matches`).join("; ")}.</p></>}>
+          {d.ranks && d.ranks.rows.length > 0 && <Tile span={12} title={`Where ${d.team} rank`} right={`this season · ${d.ranks.season}`} note={<><p>{d.ranks.note}</p><p>Here: {d.ranks.rows.map((r) => `${r.section}: ${ord(r.runs_rank)} of ${r.teams} by runs (${f0(r.runs)}), ${ord(r.wickets_rank)} by wickets (${r.wickets}), ${plural(r.matches, "match")}`).join("; ")}.</p></>}>
             <div className="ranks">{d.ranks.rows.map((r) => (
               <div key={r.section} className="bf-side"><div className="k">{r.section}</div>
                 <div className="rk"><span><Num v={ord(r.runs_rank)} px={40} /><small>of {r.teams} teams by runs ({f0(r.runs)})</small>

@@ -163,7 +163,7 @@ export function Insights() {
           {d.boards && <Tile span={12} title="Home against away, on the scoreboard" right="every match at a home ground" note={NI.homeBoards(d)}>
             <HomeBoards h={d.boards} /><div className="plain">{d.boards.tell}</div><Explain {...three(d.boards)} />
             {d.home.rows.length > 1 && <details className="more"><summary>Competition by competition: won at home, won away and neither</summary><HomeBars rows={d.home.rows} /><Explain {...three(d.home)} /></details>}</Tile>}
-          {d.sides_ && <Tile span={12} title="Who's hard to beat at home?" right={`${d.sides_.rows.length} sides, the biggest gain from home first`} note={NI.homeSides(d)}>
+          {d.sides_ && <Tile span={12} title="Who's hard to beat at home?" right={`${plural(d.sides_.rows.length, "side")}, the biggest gain from home first`} note={NI.homeSides(d)}>
             <HomeSides d={d.sides_} /><div className="plain"><T>{d.sides_.tell}</T></div><Explain {...three(d.sides_)} />
             {d.sides_.few > 0 && <div className="note">{plural(d.sides_.few, "side")} left out: fewer than {d.sides_.least} matches at home or away.</div>}</Tile>}
           {d.own && <Tile span={12} title={`${d.own.team}, home and away`} right="against everybody" note={d.own.home ? NI.ownHome(d) : undefined}>
@@ -252,7 +252,7 @@ export function Insights() {
           </div></Tile>
           <Tile span={12} title={`Next landmark · ${d.where ?? d.section}`} right="how far away is it?" note={d.landmarks ? NI.landmarks(d) : undefined}>
             {d.landmarks ? <><LandmarkRoads rows={d.landmarks} what={d.what_} />
-              {(d.land_of ?? 0) > d.landmarks.length && <div className="note">The first {d.landmarks.length} of {d.land_of} players who have played here in the last year.</div>}
+              {(d.land_of ?? 0) > d.landmarks.length && <div className="note">The first {d.landmarks.length} of {plural(d.land_of ?? 0, "player")} who have played here in the last year.</div>}
               <Explain is_={d.is_} best={d.best} best_label={d.best_label} for_={d.for_} /></> : <div className="plain">{d.land_none}</div>}</Tile>
         </>}
 

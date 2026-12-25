@@ -69,3 +69,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 25 December 2026: The deep checks' first finds (24 and 25 December, design/deepcheck/finds.md): one win percentage everywhere (ties and no results in none), never out is no average, figures against each format's own usual, a series mark on what a player is in the side for, the rankings' two whole years, Stat by stat's minimum from the career, once and twice for 1 time and 2 times, ranges and signs written one way
 - 25 December 2026: deep checks, finds 78 to 87: changes against the usual said as so many times it, draws in the handbook, everybody level named, a player's whole record in the Match plan
 - 25 December 2026 (the 20-season career): deep checks, finds 60 to 90
+- 25 December 2026: deep checks, finds 101 and 103: everybody level named in the debut classes, and who they're best against said rightly

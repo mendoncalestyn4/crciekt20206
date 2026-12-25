@@ -118,5 +118,7 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 112 | 37 | Seven ladders: logos up to 7 out of line by the width of the place before them | right |
 | 113 | 37 | Style maps: the axis's words and its top figure over the edge | right |
 | 114 | 2 | What home is worth: two sides level in another order from one computer to the next | right: by name |
+| 115 | 21 | An address with a country the site doesn't know (?nation=...): every page blank for ever | right: your own colours; test |
+| 116 | 52 | "1 matches", "1 runs", "1 wins" in ten more notes and charts put together on the page | right: `plural` |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

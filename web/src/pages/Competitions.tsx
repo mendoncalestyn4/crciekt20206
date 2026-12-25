@@ -112,9 +112,9 @@ export function Competitions() {
             </Tile>
             {d.series_one?.ladder && (() => { const one = d.series_one!, l = one.ladder!;
               return <>
-                <Tile span={6} title="Most runs in the series" note={<><p>The top run-scorers of the series picked, both sides, with their innings, highest score (* not out) and strike rate (runs per 100 balls); your team's players lit.</p>{l.most_runs[0] ? <p>Top: {String(l.most_runs[0].player)}, {String(l.most_runs[0].runs)} runs.</p> : null}</>}>
+                <Tile span={6} title="Most runs in the series" note={<><p>The top run-scorers of the series picked, both sides, with their innings, highest score (* not out) and strike rate (runs per 100 balls); your team's players lit.</p>{l.most_runs[0] ? <p>Top: {String(l.most_runs[0].player)}, {plural(Number(l.most_runs[0].runs), "run")}.</p> : null}</>}>
                   <TvTable rows={l.most_runs} mine={one.team} cols={[["Runs", (x) => x.runs], ["Inns", (x) => x.inns], ["HS", (x) => x.hs], ["SR", (x) => (x.balls ? f1((x.runs / x.balls) * 100) : "–")]]} parts={(x) => ({ runs: x.runs, bf: x.balls, inns: x.inns })} /></Tile>
-                <Tile span={6} title="Most wickets in the series" note={<><p>The top wicket-takers of the series picked, both sides, with the runs they gave away, overs and economy (runs per over); your team's players lit.</p>{l.most_wickets[0] ? <p>Top: {String(l.most_wickets[0].player)}, {String(l.most_wickets[0].wickets)} wickets.</p> : null}</>}>
+                <Tile span={6} title="Most wickets in the series" note={<><p>The top wicket-takers of the series picked, both sides, with the runs they gave away, overs and economy (runs per over); your team's players lit.</p>{l.most_wickets[0] ? <p>Top: {String(l.most_wickets[0].player)}, {plural(Number(l.most_wickets[0].wickets), "wicket")}.</p> : null}</>}>
                   <TvTable rows={l.most_wickets} mine={one.team} cols={[["Wkts", (x) => x.wickets], ["Runs", (x) => x.runs], ["Overs", (x) => overs(x.balls)], ["Econ", (x) => f2(x.economy)]]} /></Tile>
               </>; })()}
             {d.series_one?.tournament && <TourTiles t={d.series_one.tournament} keep={keep} word="series" />}

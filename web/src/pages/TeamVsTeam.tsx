@@ -7,7 +7,7 @@ import { get, type TvtPage, remember } from "../api";
 import { Explain, FormatTicks, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
 import { WhoIsBetter } from "../kit/teams";
 import { AddedUp, BestWorst, Duels, TossRows, TwoBoards } from "../kit/versuslook";
-import { dayY, NO_MATCHES } from "../format";
+import { dayY, NO_MATCHES, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -106,7 +106,7 @@ export function TeamVsTeam() {
             : <Tile span={12} title="Bat against bat, ball against ball">{m.duels ? <Missing why={m.duels} /> : <div className="plain">Nobody has batted or bowled here yet.</div>}</Tile>}
           {b.added?.together.length ? <>
             <Tile span={12} title="The best and the worst, with bat and ball" right={`${p.a} v ${p.b}`} note={NV.best(p.ticked.length > 1)}><BestWorst d={b.added} a={p.a} /><div className="plain">{b.added.best.tell}</div><Explain {...three(b.added.best)} /></Tile>
-            <Tile span={12} title="Bat and ball added up" right={`${b.added.together.length} players`} note={NV.sum(b.added, p.ticked.length > 1)}><AddedUp d={b.added} a={p.a} b={p.b} />{b.added.sum.tell && <div className="plain">{b.added.sum.tell}</div>}<Explain {...three(b.added.sum)} /></Tile></>
+            <Tile span={12} title="Bat and ball added up" right={plural(b.added.together.length, "player")} note={NV.sum(b.added, p.ticked.length > 1)}><AddedUp d={b.added} a={p.a} b={p.b} />{b.added.sum.tell && <div className="plain">{b.added.sum.tell}</div>}<Explain {...three(b.added.sum)} /></Tile></>
             : m.added ? <Tile span={12} title="The best and the worst, with bat and ball"><Missing why={m.added} /></Tile> : null}
         </>}
       </div>

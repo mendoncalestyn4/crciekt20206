@@ -247,8 +247,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
 
     async def theme_(request: Request):
         nation = request.query_params.get("nation", "")
-        if nation and nation not in TEAM_COLOURS and nation != "none":
-            return _error(f"No colours for {nation!r}.", 404)
+        if nation not in TEAM_COLOURS and nation != "none":            # (an address with a country the site doesn't know opens in your own colours: it stayed blank for ever, 25 December)
+            nation = ""
         if nation == "none":
             from .theme import tokens
             return _json(tokens(None))

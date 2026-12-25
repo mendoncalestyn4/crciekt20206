@@ -77,7 +77,8 @@ def test_your_colours(live, pc):
     assert t["nation"] == "England" and t["dark"] is False and t["page"] == "#eff3f9"
     assert live.json("/api/theme?nation=India") == TH.tokens("India")
     assert live.json("/api/theme?nation=none")["nation"] is None
-    assert live.get("/api/theme?nation=Kent")[0] == 404
+    # (a country it doesn't know: your own colours; refused, every page of that address stayed blank for ever, 25 December)
+    assert live.json("/api/theme?nation=Narnia") == live.json("/api/theme")
     assert live.json("/api/nations")["nations"][:3] == ["Afghanistan", "Australia", "Bangladesh"]
 
 
