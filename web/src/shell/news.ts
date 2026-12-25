@@ -7,7 +7,7 @@ import type { Live } from "../api";
 
 const SLOTS = 3, CHANNEL = "stats-pack-news";
 type Heard = Live & { news?: number };
-type Passed = { id: number; run: string; e: Heard } | { away: boolean };
+type Passed = { id: number; run: string; e: Heard } | { away: boolean } | /** a page just opened: how do things stand? */ { hi: true };
 export type Ears = {
   /** something happened */
   event: (e: Live) => void;
@@ -27,7 +27,7 @@ export function listen(to: Ears): () => void {
   const hear = (id: number, of: string, e: Heard) => {
     if (e.type === "hello") {
       const other = run !== "" && run !== of, passed = run !== "" && (other || e.news !== news);
-      if (other) last = -1;
+      if (run !== of) last = id;
       run = of;
       news = e.news;
       if (passed) again(other);
@@ -53,13 +53,22 @@ export function listen(to: Ears): () => void {
       }
     };
     es.onmessage = (m: MessageEvent<string>) => {
-      const e = JSON.parse(m.data) as Heard, id = Number(m.lastEventId) || 0, of = e.type === "hello" ? e.run : run;
+      const e = JSON.parse(m.data) as Heard, hello = e.type === "hello", id = hello ? -1 : Number(m.lastEventId) || 0, of = hello ? e.run : run;
       hear(id, of, e);
       others?.postMessage({ id, run: of, e } satisfies Passed);
     };
   };
   const shut = () => { window.clearTimeout(late); window.clearTimeout(retry); es?.close(); es = null; };
-  if (others) others.onmessage = (m: MessageEvent<Passed>) => { if (es) return; if ("away" in m.data) to.away(m.data.away); else hear(m.data.id, m.data.run, m.data.e); };
+  if (others) {
+    others.onmessage = (m: MessageEvent<Passed>) => {
+      const d = m.data;
+      if ("hi" in d) { if (es && run) others.postMessage({ id: last, run, e: { type: "hello", run, news } } satisfies Passed); }
+      else if (es) return;
+      else if ("away" in d) to.away(d.away);
+      else hear(d.id, d.run, d.e);
+    };
+    others.postMessage({ hi: true } satisfies Passed);         // (so it knows from the start what it has heard: the next hello may be from another run of the program)
+  }
 
   /** One of the places, for as long as it's wanted: the page keeps the connection while it has any. */
   const place = (name: string, signal: AbortSignal) => {

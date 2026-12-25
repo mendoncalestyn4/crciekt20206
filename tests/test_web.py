@@ -1663,8 +1663,7 @@ def test_ten_pages_open_at_once_and_all_of_them_hear_the_news(browser, tmp_path)
             pg.wait_for_function(whole, timeout=60000)
             tabs.append((u, pg))
         assert 1 <= app.state.windows() <= 3
-        for f in LATEST:
-            shutil.copy(f, folder / f.name)
+        shutil.copy(LATEST[0], folder / LATEST[0].name)
         for u, pg in tabs:                                   # every one is told, and says what a page just opened says
             pg.wait_for_selector(".toast:has-text('New matches')", timeout=30000)
         fresh = ctx.new_page()
@@ -1684,6 +1683,14 @@ def test_ten_pages_open_at_once_and_all_of_them_hear_the_news(browser, tmp_path)
         fresh.close()
         tabs[0][1].wait_for_timeout(500)
         assert 1 <= app.state.windows() <= 3
+        # and the program closed and opened again, with a match it didn't have: all nine know, those without a place too
+        live.stop()
+        clock = "document.querySelector('.clock').innerText"
+        was = {u: pg.evaluate(clock) for u, pg in tabs}
+        shutil.copy(LATEST[1], folder / LATEST[1].name)
+        live = Live(create_app(store, web=WEB, watch_every=0.5), port=live.port)
+        for u, pg in tabs:
+            pg.wait_for_function(f"(was) => {clock} !== was", arg=was[u], timeout=60000)
     finally:
         ctx.close()
         live.stop()

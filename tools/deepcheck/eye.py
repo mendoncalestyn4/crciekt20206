@@ -123,7 +123,7 @@ class Visit:
         import words
         self.live, self.page, self.note, self.rnd, self.words = live, page, note, rnd, words
         self.sent: list = []
-        self.sides: dict = {}                  # {player: the sides they've played for}
+        self.sides, self.every_side = {}, set()                  # {player: the sides they've played for}, and every side there is
         self.heard: list = []
         self.at = ("", "", [])
         self.count: Counter = Counter()
