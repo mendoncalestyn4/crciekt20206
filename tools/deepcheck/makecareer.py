@@ -682,7 +682,71 @@ def build_world(rnd: random.Random) -> tuple[list, list, dict]:
     return countries, keep, {}
 
 
-def schedule(rnd: random.Random, years: int, scale: float, countries: list, comps: list) -> list[dict]:
+# the game's own tournaments, stage by stage (from the seeds 64000 on; the older seeds keep the plain World Cup of eight they were made with): the title, the format, the file's
+# code, groups, sides a group, how many go through, the second stage with its code, the month
+CUPS = {"World Cup": ("ODI", "wc", 2, 7, 3, "Super Six", "s6", 10), "World Cup 20": ("T20", "wc20", 4, 5, 2, "Super Eight", "s8", 10),
+        "Asia Trophy": ("ODI", "asia odi", 2, 3, 2, "Super Four", "s4", 8), "Asia Trophy 20": ("T20", "asia 20", 2, 3, 2, "Super Four", "s4", 8)}
+OTHERS = ["Scotland", "Netherlands", "Nepal", "Namibia", "Oman", "USA", "Uganda", "Canada", "UAE", "Papua New Guinea"]
+REAL_CUPS = 64000
+
+
+def real_cup(rnd: random.Random, name: str, year: int, countries: list) -> list[dict]:
+    """A tournament's group games, and the entry that makes its second stage once they've been played."""
+    fmt, code, groups, size, through, second, short, month = CUPS[name]
+    teams = rnd.sample(countries, groups * size) if groups * size <= len(countries) else countries + rnd.sample(OTHERS, groups * size - len(countries))
+    rnd.shuffle(teams)
+    sets, d, games = [teams[i::groups] for i in range(groups)], date(year, month, 1), []
+    table = {t: 0 for t in teams}
+    rounds = [[(g[i], g[j]) for i in range(size) for j in range(i + 1, size)] for g in sets]
+    for r in rounds:
+        rnd.shuffle(r)
+    for k in range(len(rounds[0])):
+        for r in rounds:
+            games.append(dict(date=d, home=r[k][0], away=r[k][1], title=f"{name} - Group Match", fmt=fmt, comp=name, code=f"{code} - group", knockout=False, final=False, so=True,
+                              table=table))
+        d += timedelta(days=1)
+    return [*games, dict(date=d + timedelta(days=2), stage="super", comp=name, fmt=fmt, code=code, sets=sets, table=table, through=through, second=second, short=short)]
+
+
+def supers(rnd: random.Random, g: dict) -> list[list[str]]:
+    """The second stage's tables: (in a Super Six the three of one group against the other's; in a Super Eight two winners and two runners-up each)."""
+    on = [sorted(s, key=lambda t: (-g["table"][t], rnd.random()))[: g["through"]] for s in g["sets"]]
+    if g["second"] != "Super Eight":
+        return [[t for s in on for t in s]]
+    return [[on[0][0], on[1][1], on[2][0], on[3][1]], [on[0][1], on[1][0], on[2][1], on[3][0]]]
+
+
+def super_games(rnd: random.Random, g: dict, tables: list) -> list[dict]:
+    """Its games, each table's own points in g["table2"] (a Super Six's sides start with what they took from each other)."""
+    met = {frozenset((a, b)) for s in g["sets"] for a in s for b in s} if g["second"] == "Super Six" else set()
+    pairs = [[(x[i], x[j]) for i in range(len(x)) for j in range(i + 1, len(x)) if frozenset((x[i], x[j])) not in met] for x in tables]
+    for p in pairs:
+        rnd.shuffle(p)
+    out, d = [], g["date"]
+    for k in range(max(map(len, pairs))):
+        for p in pairs:
+            if k < len(p):
+                out.append(dict(date=d, home=p[k][0], away=p[k][1], title=f"{g['comp']} - {g['second']}", fmt=g["fmt"], comp=g["comp"], code=f"{g['code']} - {g['short']}", knockout=False,
+                                final=False, so=True, table=g["table2"]))
+        d += timedelta(days=1)
+    g["then"] = d + timedelta(days=2)
+    return out
+
+
+def super_ends(rnd: random.Random, g: dict, tables: list) -> list[dict]:
+    """The semi-finals and the final, or the final alone, from the second stage's tables."""
+    order = [sorted(x, key=lambda t: (-g["table2"][t], rnd.random())) for x in tables]
+    base = dict(fmt=g["fmt"], comp=g["comp"], knockout=True, so=True)
+    final = dict(base, title=f"{g['comp']} - Final", code=f"{g['code']} - f", final=True)
+    if g["second"] == "Super Four":
+        return [dict(final, date=g["then"], home=order[0][0], away=order[0][1])]
+    a, b = ((order[0][0], order[0][3]), (order[0][1], order[0][2])) if len(order) == 1 else ((order[0][0], order[1][1]), (order[1][0], order[0][1]))
+    semi = dict(base, title=f"{g['comp']} - Semi-Final", code=f"{g['code']} - sf", final=False)
+    return [dict(semi, date=g["then"], home=a[0], away=a[1], then="f1"), dict(semi, date=g["then"] + timedelta(days=1), home=b[0], away=b[1], then="f2"),
+            dict(final, date=g["then"] + timedelta(days=4), home="?f1", away="?f2")]
+
+
+def schedule(rnd: random.Random, years: int, scale: float, countries: list, comps: list, real: bool = False) -> list[dict]:
     """Every game: (date, home, away, title, format, competition, code, knockout, final)."""
     games = []
     start = 2027
@@ -703,7 +767,10 @@ def schedule(rnd: random.Random, years: int, scale: float, countries: list, comp
                                   knockout=False, final=False, so=True))
                 d += timedelta(days=6 if kind == "Test" else 3)
         # a world cup every other year (ODI then T20)
-        if (y - start) % 2 == 0:
+        if real:
+            k = (y - start) % 4
+            games += real_cup(rnd, ("World Cup", "Asia Trophy 20", "World Cup 20", "Asia Trophy")[k], y, countries)
+        elif (y - start) % 2 == 0:
             wc, fmt_, code = ("World Cup", "ODI", "wc") if (y - start) % 4 == 0 else ("World Cup 20", "T20", "wc20")
             teams = rnd.sample(countries, 8)
             d = date(y, 10, 1)
@@ -757,10 +824,13 @@ def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool 
     WINNERS.clear()
     BUSY.clear()
     countries, comps, _ = build_world(rnd)
+    real = seed >= REAL_CUPS
     taken: set = set()
     squads: dict = {}
     for t in countries:
         squads[t] = squad(rnd, taken, strength=rnd.uniform(.9, 1.1))
+    for t in OTHERS if real else ():
+        squads[t] = squad(rnd, taken, strength=rnd.uniform(.75, .95))
     for c in comps:
         for t in c.teams:
             if t not in squads:
@@ -772,7 +842,7 @@ def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool 
     t1, t2 = rnd.sample(league.teams, 2)
     squads[t2][3].name = squads[t1][3].name
     mover_from, mover_to = rnd.sample([x for c in comps for x in c.teams], 2)
-    games = schedule(rnd, years, scale, countries, comps)
+    games = schedule(rnd, years, scale, countries, comps, real)
     # never two games of the same sides on one day (the game would save the second as "(2)", a copy)
     seen_day: set = set()
     for g in games:
@@ -788,6 +858,18 @@ def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool 
     when_saved = datetime(2026, 12, 1).timestamp()
     moved = False
     for g in games:
+        if g.get("stage") == "super":
+            tables = supers(rnd, g)
+            g["table2"] = {t: 0 for x in tables for t in x}
+            if g["second"] == "Super Six":
+                for t in g["table2"]:
+                    g["table2"][t] = 2 * sum(f.get("winner") == t and {f["home"], f["away"]} <= set(tables[0]) and f["title"] == f"{g['comp']} - Group Match" and f["when"].year == g["date"].year
+                                             for f in facts if not f.get("skipped"))
+            for k in super_games(rnd, g, tables):
+                facts.append(play_and_write(rnd, k, squads, codes, out, beyond, made))
+            for k in super_ends(rnd, g, tables):
+                facts.append(play_and_write(rnd, k, squads, codes, out, beyond, made))
+            continue
         if "stage" in g:
             games_ko = knockouts(rnd, g)
             for k in games_ko:
@@ -894,7 +976,7 @@ def play_and_write(rnd, g, squads, codes, out: Path, beyond: bool, made: list) -
         k += 1
     path.write_bytes(p.text.encode("utf-8"))
     made.append((d, path))
-    return dict(file=path.name, home=home, away=away, title=g["title"], kind=p.kind, winner=p.winner, notes=p.notes)
+    return dict(file=path.name, home=home, away=away, title=g["title"], kind=p.kind, winner=p.winner, notes=p.notes, when=d)
 
 
 def main() -> None:

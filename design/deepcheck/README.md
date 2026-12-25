@@ -18,43 +18,43 @@ on what, what it found and what was done about it.
 | 3 | The same number everywhere | running | with 1 |
 | 64 | All 70 new charts (with 11) | running | every one of the 70 counted again (`tools/deepcheck/charts*.py`), one and several formats |
 | 12 | Who batted together | **done** | 116,317 stands told again, 0 different |
-| 63 | The new ratings, by separate code | running | 33,821 series marks and the rankings again, 0 different; excitement, win chances and attributes still to do |
+| 63 | The new ratings, by separate code | **done** | what a player is worth: 1,519,736 figures of 39 competitions, 0 different; to run once more on the final version |
 | 68 | Every forecast and countdown | running | the schedule, the season ahead, milestones and goals (finds 88 to 90) |
 | 69 | Every suggestion makes sense | | |
 | 73 | The owner's own rules on every page | running |  |
-| 74 | Every window shape | | the owner's find of 24 December: the side bar cut short on their PC |
+| 74 | Every window shape | running | the owner's find of 24 December: the side bar cut short on their PC |
 | 76 | Everything the owner ever asked for | | |
-| 37 | Every page, tab and pick in the browser | | |
+| 37 | Every page, tab and pick in the browser | running |  |
 | 40 | My own eyes | begun | pictures looked at with each fix |
-| 42 | What's drawn is what was sent | | |
-| 44 | Charts squeezed and stretched | | |
-| 45 | Charts with extreme numbers | | |
+| 42 | What's drawn is what was sent | running |  |
+| 44 | Charts squeezed and stretched | running |  |
+| 45 | Charts with extreme numbers | running |  |
 | 52 | Every sentence on every page | running | with every find: words are read as well as numbers |
 | 53 | Words against numbers | running | with 1 |
 | 77 | Would a reader believe it? (the owner's find of 25 December: "721% above average") | running | finds 60 to 65, 77, 82, 85: from two and a half times the usual on it's "6.4×" |
 | 59 | Small mistakes put in on purpose | running | 1,844 of the first mistakes slipped through; 1,536 to try again with the newer checks |
 | 60 | The code read through | begun |  |
 | | **2. The rest of the numbers, then the stress** | | |
-| 2 | Matches worked by hand | | |
+| 2 | Matches worked by hand | running | 150 drawn scorecards read back: 38,194 figures, a batter who retired hurt was "not out" (find 168) |
 | 4 | Sums and rules | running |  |
 | 5 | Saved answers never out of date | | |
-| 6 | The order never matters | | |
+| 6 | The order never matters | **done** | to run once more on the final version |
 | 7 | Formats ticked together | running | with 1: `charts_several.py`, `charts_analytics.py`, `charts_whole.py` |
 | 8 | Rare situations on purpose | | |
 | 9 | Every scorecard's own sums | | |
-| 10 | Random careers | running | over 700 whole made-up careers and 5,000 tiny ones on GitHub's machines so far |
-| 13 | Going back in time | | known already: Match plan's "must prove" uses today's marks inside a look back |
-| 14 | Swap the sides | | |
+| 10 | Random careers | running | over 1,000 whole made-up careers and 5,400 tiny ones on GitHub's machines so far; from seed 64000 on with the game's own tournaments |
+| 13 | Going back in time | **done** | to run once more on the final version |
+| 14 | Swap the sides | **done** | to run once more on the final version |
 | 15 | One match in, and only that changes | | |
 | 16 | Odd numbers looked at | | |
-| 17 | Are the chances honest? | | |
-| 18 | The rules of each competition | | |
+| 17 | Are the chances honest? | **done** | season chances were too sure (finds 169 to 172); now every band within luck (`17.md`); to run once more on the final version |
+| 18 | The rules of each competition | **done** | World Cups by their own stages, the plate group, no phantom games (`18.md`); to run once more on the final version |
 | 19 | Awards and team of the year | | |
 | 28 | The long run | | |
 | 29 | Pulling the plug | | |
 | 30 | Trouble with the disk | | |
 | 31 | Huge careers | | |
-| 32 | Floods | | |
+| 32 | Floods | running |  |
 | 33 | A weak computer | | |
 | 34 | 50 tabs at once | | |
 | 35 | Room on the disk over years | | begun: what's kept no longer grows for ever (24 December) |
@@ -65,17 +65,17 @@ on what, what it found and what was done about it.
 | 71 | Sorting, filters and search | | |
 | 72 | The right logo and colours beside every name | | |
 | | **3. Everything else** | | |
-| 20 | Broken scorecards | | |
-| 21 | Every page with odd picks | | |
-| 22 | Every change undone | | |
-| 23 | Safety | | |
-| 24 | Two careers side by side | | |
-| 25 | A career from nothing | | |
+| 20 | Broken scorecards | running | damaged names, cut result lines (finds 163, 164) |
+| 21 | Every page with odd picks | running |  |
+| 22 | Every change undone | running | goals follow a joined name (find 165) |
+| 23 | Safety | **done** | careers never share a folder, long and odd names (finds 153 to 155) |
+| 24 | Two careers side by side | running |  |
+| 25 | A career from nothing | running |  |
 | 26 | Joined and split names | | |
 | 27 | Every backup restored | | |
 | 38 | Every link and button pressed | | |
 | 39 | Smoothness | | |
-| 41 | Screenshots compared | | |
+| 41 | Screenshots compared | running |  |
 | 43 | Readable everywhere | | |
 | 46 | Colour-blind eyes | | |
 | 47 | "Save picture" on every chart | | |
