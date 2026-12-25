@@ -20,7 +20,7 @@ on what, what it found and what was done about it.
 | 12 | Who batted together | **done** | 116,317 stands told again, 0 different |
 | 63 | The new ratings, by separate code | **done** | what a player is worth: 1,519,736 figures of 39 competitions, 0 different; to run once more on the final version |
 | 68 | Every forecast and countdown | running | the schedule, the season ahead, milestones and goals (finds 88 to 90) |
-| 69 | Every suggestion makes sense | | |
+| 69 | Every suggestion makes sense | **done** | 428 sides asked for everything the site suggests: an eleven with nobody to keep wicket, players gone for years, a kind of error the site hid from itself (`69.md`, finds 178 to 180); to run once more on the final version |
 | 73 | The owner's own rules on every page | running |  |
 | 74 | Every window shape | running | the owner's find of 24 December: the side bar cut short on their PC |
 | 76 | Everything the owner ever asked for | | |
@@ -40,16 +40,16 @@ on what, what it found and what was done about it.
 | 5 | Saved answers never out of date | | |
 | 6 | The order never matters | **done** | to run once more on the final version |
 | 7 | Formats ticked together | running | with 1: `charts_several.py`, `charts_analytics.py`, `charts_whole.py` |
-| 8 | Rare situations on purpose | | |
-| 9 | Every scorecard's own sums | | |
+| 8 | Rare situations on purpose | running | careers with a third of the innings gone wild (all out for 0, 900 in an innings, ten wickets to one bowler): finds 192 to 194 |
+| 9 | Every scorecard's own sums | **done** | 5,366 cards read by a second reader: nothing that isn't listed on Data check (`9.md`); to run once more on the final version |
 | 10 | Random careers | running | over 1,000 whole made-up careers and 5,400 tiny ones on GitHub's machines so far; from seed 64000 on with the game's own tournaments |
 | 13 | Going back in time | **done** | to run once more on the final version |
 | 14 | Swap the sides | **done** | to run once more on the final version |
-| 15 | One match in, and only that changes | | |
+| 15 | One match in, and only that changes | running | one match put in, and every page about something else must stay the same to the letter (`onein.py`) |
 | 16 | Odd numbers looked at | | |
 | 17 | Are the chances honest? | **done** | season chances were too sure (finds 169 to 172); now every band within luck (`17.md`); to run once more on the final version |
 | 18 | The rules of each competition | **done** | World Cups by their own stages, the plate group, no phantom games (`18.md`); to run once more on the final version |
-| 19 | Awards and team of the year | | |
+| 19 | Awards and team of the year | **done** | every best eleven and award picked again by separate code: several formats together mixed raw averages (`19.md`, find 177); to run once more on the final version |
 | 28 | The long run | | |
 | 29 | Pulling the plug | | |
 | 30 | Trouble with the disk | | |

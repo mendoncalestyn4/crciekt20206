@@ -335,6 +335,8 @@ def main() -> None:
                                totals=[(ci["team"], ci["label"], ci["total"], ci["wkts"], ci["all_out"], ci["balls"])
                                        for ci in main_inns], result=card["result"]))
         teams = {card["home"], card["away"]}
+        # (two of one name in a side's batting list, and only one of them bowls: whichever the site says)
+        twice = {ci["team"]: {n for n, k in Counter(b["name"] for b in ci["bat"]).items() if k > 1} for ci in main_inns}
         for ci, si in pairs:
             k = int(si.innings_no)
             counts["innings"] += 1
@@ -384,7 +386,7 @@ def main() -> None:
                     if cw.get("unread"):
                         diff(k, "bowling row the second reader can't read", cw["name"], sr.player)
                         continue
-                    if sr.player not in expected(cw["name"], other, printed[cw["name"]] > 1):
+                    if sr.player not in expected(cw["name"], other, printed[cw["name"]] > 1 or cw["name"] in twice.get(other, ())):
                         names[(cw["name"], sr.player)] += 1
                         diff(k, "bowler", cw["name"], sr.player)
                         continue

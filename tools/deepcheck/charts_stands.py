@@ -15,7 +15,7 @@ SETTLE, LEAST, OTHERS, MIN_PAIRS = 20, 8, 40, 30
 def side_now(t, ms: list, team: str) -> dict:
     """{player: their usual place in the order}: everybody of the side's last series here (with the one before when it has a single game so far), or of its last five games in a league."""
     x = t.career.matches
-    series = t.__dict__.setdefault("_series_of", {i: s for i, s in zip(x.match_id, x.series_id) if isinstance(s, str) and s})
+    series = t.__dict__.setdefault("_series_ids", {i: s for i, s in zip(x.match_id, x.series_id) if isinstance(s, str) and s})
     mine = sorted((m for m in ms if team in m.teams), key=lambda m: (m.date, m.id))
     mine = [m for m in mine if (mine[-1].date - m.date).days <= 730]                                     # (never from years ago)
     mine = [m for m in mine if any(i.team == team and i.bat for i in m.inns)] or mine                    # (nor from a match nobody played in)

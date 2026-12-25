@@ -768,7 +768,10 @@ NAME_RE = re.compile(rf"^[{_LETTER}]+(?:[ \-'’.]+[{_LETTER}]+)*[.'’]?(?: \(.
 
 def a_name(name: str) -> bool:
     """Whether this can be a player's name as the game prints one: letters, a space, an apostrophe, a hyphen or a stop, and a capital at the front and in the last word ("R van der Merwe", "H ur-Rehman"; every one of the
-    owner's 3,502 names is). "I Broa#", "e Topley" and "T S arkar" are what a damaged file makes of a name."""
+    owner's 3,502 names is). "I Broa#", "e Topley", "T S arkar" and "M Broad X McDonald" are what a damaged file makes of a name."""
+    words = [w.strip(".") for w in re.sub(r" \(.+\)$", "", name).split()]
+    if any(len(w) == 1 and any(len(x) > 1 for x in words[:i]) for i, w in enumerate(words)):              # (an initial after a surname)
+        return False
     last = re.sub(r" \(.+\)$", "", name).split()[-1:]
     return bool(NAME_RE.match(name)) and name[:1].isupper() and (last != [last[0].lower()] or bool(re.search(r"['’\-]", last[0])))        # ("S v'ensburg")
 

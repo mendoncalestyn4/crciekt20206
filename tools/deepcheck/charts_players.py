@@ -604,12 +604,8 @@ def tables(look, got):
 
 
 def _played(m):
-    from truth import played_by
-    if not hasattr(_played, "seen"):
-        _played.seen = {}
-    if m.id not in _played.seen:
-        _played.seen[m.id] = played_by(m)
-    return _played.seen[m.id]
+    from charts_story import sides
+    return sides(m)
 
 
 def bare(name: str) -> str:

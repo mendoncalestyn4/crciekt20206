@@ -156,9 +156,8 @@ def short(name: str) -> str:
 def takers(x) -> dict:
     """{the batter's place: who got them out} of an innings: the bowler whose whole surname is printed (the game prints it whole); of two with the same one, the one whose own line still has a wicket for
     it; nobody when that doesn't settle it either."""
-    key = (x.match.id, x.no, x.match.right)          # (a match's id is made from its card: the same in any career)
-    if key in _TAKERS:
-        return _TAKERS[key]
+    if hasattr(x, "_takers"):                        # (kept with the innings itself: a shared name told apart later on has other names on the same card)
+        return x._takers
     left = Counter()
     for w in x.bowl:
         left[w.player] += w.wkts
@@ -184,11 +183,8 @@ def takers(x) -> dict:
         if len(able) == 1:
             out[b.pos] = able[0]
             left[able[0]] -= 1
-    _TAKERS[key] = out
+    x._takers = out
     return out
-
-
-_TAKERS: dict = {}
 
 
 def taker(x, b) -> str | None:

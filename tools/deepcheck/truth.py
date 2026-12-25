@@ -38,7 +38,7 @@ class Bowl:
 
 
 class Inn:
-    __slots__ = ("match", "no", "nth", "team", "opp", "runs", "wkts", "balls", "all_out", "declared", "extras", "parts", "bat", "bowl", "falls", "last")
+    __slots__ = ("match", "no", "nth", "team", "opp", "runs", "wkts", "balls", "all_out", "declared", "extras", "parts", "bat", "bowl", "falls", "last", "_takers")
 
     @property
     def outs(self) -> int:
@@ -48,7 +48,7 @@ class Inn:
 
 class Match:
     __slots__ = ("id", "date", "section", "season", "event", "stage", "knockout", "neutral", "format", "kind", "home", "away", "how", "winner", "tiebreak", "margin", "by", "innings_win", "motm", "inns",
-                 "order", "right", "card", "level", "venue", "super", "result", "rain")
+                 "order", "right", "card", "level", "venue", "super", "result", "rain", "_sides")
 
     def side(self, team: str) -> str:
         """W, L, D, T or N for this side."""

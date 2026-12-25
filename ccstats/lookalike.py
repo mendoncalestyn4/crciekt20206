@@ -182,7 +182,7 @@ def pairs(appear: pd.DataFrame, keep_apart: list | None = None) -> pd.DataFrame:
         ma, mb = int(tot.matches[a]), int(tot.matches[b])
         # the name used more often stays; with the same number of games, the newer name
         # (a damaged file's "V N#gidi" is never the one that stays, however few matches the whole name has: 25 December)
-        keep, other = (a, b) if (a_name(a), ma, first[a]) >= (a_name(b), mb, first[b]) else (b, a)
+        keep, other = (a, b) if (a_name(a), ma, a.isascii(), first[a]) >= (a_name(b), mb, b.isascii(), first[b]) else (b, a)
         if not shared:
             w += "; moved team (one name's games all before the other's)"
         sure = bool(shared and apart_in_time and count[a] == 1 and count[b] == 1 and _straight_after(appear, a, b, shared))

@@ -18,12 +18,10 @@ FIFTY, HAUL = {"t20": 50, "one": 50, "multi": 100}, {"t20": 3, "one": 4, "multi"
 
 
 def sides(m) -> dict:
-    """played_by(m), kept."""
-    if not hasattr(sides, "seen"):
-        sides.seen = {}
-    if m.id not in sides.seen:
-        sides.seen[m.id] = played_by(m)
-    return sides.seen[m.id]
+    """played_by(m), kept with the match itself (a career that grows splits a shared name later on: kept by the match's id, the names were the old ones)."""
+    if not hasattr(m, "_sides"):
+        m._sides = played_by(m)
+    return m._sides
 
 
 def team_in(m, p: str) -> str | None:

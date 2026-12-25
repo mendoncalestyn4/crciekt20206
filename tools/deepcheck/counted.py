@@ -30,7 +30,9 @@ def career_of(cards: Path, home: Path, mine: list[str]):
     store = CareerStore(home)
     Watcher(store).create("Random", cards)
     _, s = store.load_settings("Random")
-    s.my_teams, s.teams_asked = list(dict.fromkeys(mine)), True
+    m = store.load("Random")[0].matches
+    played = set(m.home) | set(m.away)              # (only sides with a match on the cards can be picked: ones without were refused when a change was undone)
+    s.my_teams, s.teams_asked = [t for t in dict.fromkeys(mine) if t in played], True
     store.save_settings(s)
     return store
 

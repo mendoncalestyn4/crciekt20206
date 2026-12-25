@@ -401,13 +401,18 @@ def told_apart(c, hurt: dict) -> bool:
 
 
 def nobody_can_know(whole, c, a: str, b: str) -> str:
+    """`_nobody`, the lines set beside each other by name (two of them changed places) or by place (a name changed)."""
+    return _nobody(whole, c, a, b, "player") or _nobody(whole, c, a, b, "position")
+
+
+def _nobody(whole, c, a: str, b: str, by: str) -> str:
     """Why a damaged card can be counted without a word, or "": the one figure changed is tied to nothing else on the card and still possible, or the one
     name changed is listed on Data check among the names that may be one player."""
     from ccstats import checks
     kinds = set()
     for t in ("innings", "batting", "bowling"):
         x, y = (getattr(k, t) for k in (whole, c))
-        x, y = (d[d.match_id == m].drop(columns="match_id").astype(object).where(lambda d: d.notna(), None).sort_values([q for q in ("innings_no", "player") if q in d]).reset_index(drop=True) for d, m in ((x, a), (y, b)))
+        x, y = (d[d.match_id == m].drop(columns="match_id").astype(object).where(lambda d: d.notna(), None).sort_values([q for q in ("innings_no", by) if q in d], kind="stable").reset_index(drop=True) for d, m in ((x, a), (y, b)))
         if len(x) != len(y):
             return ""
         for col in x.columns:
@@ -419,10 +424,14 @@ def nobody_can_know(whole, c, a: str, b: str) -> str:
         may = checks.merge_suggestions(c)
         listed = set(map(frozenset, zip(may.other, may.keep))) if len(may) else set()
         gone, came = ({re.sub(r" \([^)]*\)$", "", p) for p in s} for s in (new[0] - new[1], new[1] - new[0]))
-        if gone == came or any(frozenset((p, q)) in listed for p in gone for q in came):
+        # (a name that's on no other card can't be told from a misprint of itself, nor another initial from another player: "X Virk" for "M Virk")
+        elsewhere = {re.sub(r" \([^)]*\)$", "", p) for p in set(c.batting.player) | set(c.bowling.player)}
+        if gone == came or not gone & elsewhere or any(p[:1] != q[:1] and p[1:] == q[1:] or min(len(p.split()[-1]), len(q.split()[-1])) < 5 for p in gone for q in came) or any(frozenset((p, q)) in listed for p in gone for q in came):
             kinds -= names | {("batting", "bowler"), ("batting", "fielder"), ("batting", "dismissal")}
         else:
             return ""
+    if ("batting", "dismissal") in kinds and not kinds & {("batting", "bowler"), ("batting", "fielder")}:
+        kinds.discard(("batting", "dismissal"))                 # (a letter wrong in how somebody got out, and the bowler and the fielder found all the same)
     loose = {("batting", "balls"), ("batting", "fours"), ("batting", "sixes"), ("batting", "position"), ("bowling", "dots"), ("bowling", "maidens")}
     return ", ".join(sorted(col for _, col in kinds)) or "a name" if kinds <= loose else ""
 
@@ -458,7 +467,7 @@ def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
             continue
         now = dict(zip(c.matches.source, c.matches.match_id))
         left = set(c.leftovers.match_id) if len(c.leftovers) else set()
-        said = set(c.problems.match_id) | set(c.corrections.match_id if "match_id" in c.corrections else []) | set(c.guesses.match_id if "match_id" in c.guesses else [])
+        said = set(c.matches.match_id[~c.matches.recognised.astype(bool)]) | set(c.problems.match_id) | set(c.corrections.match_id if "match_id" in c.corrections else []) | set(c.guesses.match_id if "match_id" in c.guesses else [])
         for x in texts:
             if x not in of:
                 continue
@@ -468,7 +477,13 @@ def broken(work: Path, note, seed: int, n: int, count: Counter) -> None:
                     note("a whole card left out", f"because of {[hurt[h][0] for h in twin]}", f"seed {seed} round {round_} {x}")
                 elif x in now and plain(figures(c, now[x])) != plain(was[x]):
                     rows = [str(sorted(set(p) ^ set(q)))[:300] for p, q in zip(plain(was[x]), plain(figures(c, now[x]))) if p != q]
+                    j = c.auto_joins
+                    if len(j) and (j.keep_matches == j.other_matches).any() and all(x_ in str(rows) for x_ in j.keep[j.keep_matches == j.other_matches].head(1)):
+                        count["nobody can know: which spelling is the right one, a match each"] += 1
+                        continue
                     note("a whole card changed", f"by a damaged one beside it: {rows[:2]}", f"seed {seed} round {round_} {x}")
+                elif x in now and figures(c, now[x]) != was[x] and set(c.auto_splits.new_name) < set(whole.auto_splits.new_name):
+                    count["nobody can know: that a name is two players', the other's card being the damaged one"] += 1
                 elif x in now and figures(c, now[x]) != was[x] and not told_apart(c, hurt):
                     note("a name on a whole card changed", f"{sorted(set(c.auto_splits.new_name) ^ set(whole.auto_splits.new_name))}", f"seed {seed} round {round_} {x}")
             elif x in now and now[x] not in said and figures(c, now[x]) != was[x]:
