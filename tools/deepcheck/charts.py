@@ -632,6 +632,7 @@ def crest(look, got):
 def every_check() -> dict:
     """All of them, whichever file they're in: {name: (kinds of answer, address, the check)}."""
     import charts_analytics  # noqa: F401
+    import charts_scout  # noqa: F401
     import charts_close  # noqa: F401
     import charts_compare  # noqa: F401
     import charts_fixtures  # noqa: F401

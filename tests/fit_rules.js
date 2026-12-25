@@ -21,7 +21,7 @@
     const fold = el.closest("details:not([open])");
     if (fold && !el.closest("summary")) continue;
     // an open dropdown list sits on top of the page by design (its box lets it show: .t:has(.drop))
-    if (el.closest(".dropmenu")) continue;
+    if (el.closest(".dropmenu, .dp-pop")) continue;
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (!own) continue;
     const st = getComputedStyle(el);
@@ -75,7 +75,7 @@
     if (lines.size > 3) out.push({type: "squeezed", where: titleOf(tileOf(sp)), what: label(sp)});
   }
   for (const el of document.querySelectorAll(".pn")) {
-    if (el.closest("details:not([open]), .dropmenu")) continue;
+    if (el.closest("details:not([open]), .dropmenu, .dp-pop")) continue;
     const text = el.textContent || "", node = [...el.childNodes].find(n => n.nodeType === 3);
     if (!node || !el.offsetParent) continue;
     let at = 0;

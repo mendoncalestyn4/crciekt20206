@@ -90,6 +90,15 @@ def count(store, answers) -> dict:
                     except Exception as e:      # noqa: BLE001
                         import traceback
                         stumbled.append((name, u, f"{type(e).__name__}: {e}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])))
+    if len(t.career.matches):                    # (check 63: the win chance at every point of every match, learnt and worked out again)
+        import winchance
+        try:
+            n, bad = winchance.compare(t.career)
+            tally["win chances, every state"] += n
+            wrong += [("win chances, every state", str(x[0]), "the chance", str(x[1])[:160], str(x[2:])[:160]) for x in bad]
+        except Exception as e:      # noqa: BLE001
+            import traceback
+            stumbled.append(("win chances, every state", "", f"{type(e).__name__}: {e}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])))
     return dict(figures=sum(tally.values()), pages=pages, wrong=wrong, stumbled=stumbled, refused=refused, by=dict(tally))
 
 

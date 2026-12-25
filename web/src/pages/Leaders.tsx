@@ -343,10 +343,10 @@ export function Rankings() {
             <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
           {d.table && <Tile span={12} title="The rankings" right="each competition's rating, combined by innings" note={NL.rankCombined(d)}><Grid t={d.table} /></Tile>}
           {d.near && d.near.length > 0 && <Tile span={6} title="Not ranked yet" right={d.need ? `${d.need} innings needed` : undefined} note={NL.near(d)}>
-            <Cut rows={d.near} part={[11, 8]}>{(near) => { const teams = near.map((r) => r.team); return (
+            <Cut rows={d.near} part={[11, 8]}>{(near) => { const teams = near.map((r) => r.team), needs = near.map((r) => r.needs); return (
             <table className="c"><thead><tr><th>Player</th><th>Team</th><th className="r">Inns</th><th className="r">Rating so far</th><th>Still needs</th></tr></thead>
               <tbody>{near.map((r) => <tr key={r.player}><td><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={teams} /></td>
-                <td className="r"><span className="tn">{r.inns}</span></td><td className="r"><span className="tn">{r.rating}</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table>); }}</Cut>
+                <td className="r"><span className="tn">{r.inns}</span></td><td className="r"><span className="tn">{r.rating}</span></td><td><WordIn v={r.needs} all={needs} /></td></tr>)}</tbody></table>); }}</Cut>
           </Tile>}
         </>}
         {d.tab === d.tabs[1] && !d.none && <>
@@ -425,7 +425,7 @@ export function HallOfFame() {
   const note = (x: string) => plural(d.choices.find((c) => c.section === x)?.matches ?? 0, "match");
   const firsts = d.tab === "Firsts", ind = d.tab === "Inductions";
   const played = comps.filter((c) => (d.events ?? []).some((e) => e.section === c));
-  const nextIn = { team: (d.next ?? []).map((r) => r.team), section: (d.next ?? []).map((r) => r.section ?? "") };
+  const nextIn = { team: (d.next ?? []).map((r) => r.team), section: (d.next ?? []).map((r) => r.section ?? ""), needs: (d.next ?? []).map((r) => r.needs) };
   const events = (d.events ?? []).filter((e) => (kind === "all" || e.kind === kind) && (!fmts.length || fmts.includes(e.section)));
   const years = [...new Set(events.map((e) => e.year))];
   return (
@@ -461,7 +461,7 @@ export function HallOfFame() {
           {d.next && d.next.length > 0 && <Tile span={12} title="Next in" right="the closest, and what each still needs" note={NL.nextIn(d)}>
             <table className="c"><thead><tr><th>Player</th><th>Team</th>{d.ticked.length > 1 && <th>Competition</th>}<th className="r">How close</th><th>Still needs</th></tr></thead>
               <tbody>{d.next.map((r) => <tr key={r.player + (r.section ?? "")}><td><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={nextIn.team} /></td>
-                {d.ticked.length > 1 && <td><WordIn v={r.section ?? ""} all={nextIn.section} /></td>}<td className="r"><span className="tn">{r.share}%</span></td><td><span className="why">{r.needs}</span></td></tr>)}</tbody></table></Tile>}
+                {d.ticked.length > 1 && <td><WordIn v={r.section ?? ""} all={nextIn.section} /></td>}<td className="r"><span className="tn">{r.share}%</span></td><td><WordIn v={r.needs} all={nextIn.needs} /></td></tr>)}</tbody></table></Tile>}
         </>}
         {(d.tab === "Player of the Match" || d.tab === "Batting duos" || d.tab === "All-round matches") && d.bars && <Tile span={d.tab === "All-round matches" ? 12 : 7}
           title={d.tab === "Player of the Match" ? "Most Player of the Match awards" : d.tab === "Batting duos" ? "Most runs together" : "Best all-round matches"} note={NL.hallBars(d)}>

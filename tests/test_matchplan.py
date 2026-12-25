@@ -449,3 +449,22 @@ def test_the_preview_shows_how_your_plans_have_gone_for_your_side_only(career):
     assert MPP.match_plan(career, ids, "", opp, "", None, None)["plans_record"] is None
     both = list(career.matches[career.matches.section.isin(["ODIs", "Tests"])].match_id)
     assert MPP.match_plan(career, both, me, opp, "", None, None)["plans_record"] is None
+
+
+def test_a_look_back_at_a_plan_knows_nothing_of_what_came_after():
+    """25 December (deep check 13): "had to prove themselves" in a past match was judged on today's series marks and today's jobs, so it named other players than the
+    plan had (in 7 of 12 matches looked back at). The plan of every past match is the same from the career as its cards up to that day make it."""
+    from ccstats.loader import Career
+    from tests import largecareer as LC
+    c = Career.build("Whole", [(n, t.encode()) for n, t in LC.generate(seasons=1)])
+    m = c.matches.sort_values(["date", "match_id"])
+    m = m[(m.section == m.section.value_counts().index[0]) & (m.result_type != "no result")]
+    n = 0
+    for r in m.iloc[[len(m) // 3, len(m) // 2, 2 * len(m) // 3]].itertuples():
+        keep = set(c.matches.source[c.matches.date <= r.date])
+        then = Career.build("Then", [], c.fixes, existing={s: t for s, t in c.texts.items() if s in keep})
+        for team in (r.home, r.away):
+            a = MP._plan_review(c, r.match_id, team)
+            assert a == MP._plan_review(then, r.match_id, team), (r.section, r.date, team)
+            n += a is not None
+    assert n >= 4

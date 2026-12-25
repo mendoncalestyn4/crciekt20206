@@ -104,7 +104,7 @@ export const near = (d: RankingsPage): ReactNode => {
 
 export const history = (d: RankingsPage): ReactNode => chartNote(d as never,
   <>Each line is one player's rating after every match day on which they were ranked (a gap: not ranked then). Pick up to six players above;
-    it opens on the top five now.</>);
+    it opens on the top five now. Every mark is measured against every series of the career as it is now, so a rating from years ago can move a little as the career grows.</>);
 
 export const peaks = (d: RankingsPage): ReactNode => chartNote(d.peaks,
   <>The highest rating each player ever reached in this competition, with the month it came; the ten highest are drawn.</>);

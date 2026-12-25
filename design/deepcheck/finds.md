@@ -155,5 +155,6 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 149 | 77 | "Honest all the way" said after 7 games | right: under 20 games it says it's too few to tell |
 | 150 | 60 | An error in the alerts, a goal's chance, the next match's battle or the news was caught and thrown away: all it showed as was news that never came | right: noted in Settings → Problems, and every check now stops at one; test |
 | 151 | 12 | "Nobody has been out in a innings yet" (the number was lost on 25 December, my own slip, caught by its test) | right |
+| 152 | 13 | "How the plan went": "had to prove themselves" was judged on today's marks and jobs, not those of that day (other players named in 7 of 12 past matches) | right: the whole plan is worked out on the career as it stood that morning; test; `lookback.py` goes back to random days (ratings, records, firsts, chances before a match, plans) |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

@@ -177,7 +177,7 @@ export function Families({ q }: { q: FamiliesT }) {
     const named = q.points.filter((p) => p.named).map((p) => ({ ...p, px: X(p.x), py: Y(p.y) })).sort((a, b) => a.py - b.py);
     named.forEach((p) => busy.push({ x: p.px - 9, y: p.py - 9, w: 18, h: 18 }));
     const names = named.map((p) => { const w = wide(p.player.toUpperCase(), 23, 400, "Bebas Neue") * 1.12 + 6, h = 22;
-      const tries: [number, number][] = []; for (const far of [13, 26, 42, 60]) tries.push([far, -h / 2], [-far - w, -h / 2], [-w / 2, -far - h + 4], [-w / 2, far - 4], [far * 0.8, -far - h / 2], [far * 0.8, far - h / 2], [-far * 0.8 - w, -far - h / 2], [-far * 0.8 - w, far - h / 2]);
+      const tries: [number, number][] = []; for (const far of [13, 26, 42, 60, 84, 112, 146]) tries.push([far, -h / 2], [-far - w, -h / 2], [-w / 2, -far - h + 4], [-w / 2, far - 4], [far * 0.8, -far - h / 2], [far * 0.8, far - h / 2], [-far * 0.8 - w, -far - h / 2], [-far * 0.8 - w, far - h / 2]);
       const spot = tries.map(([dx, dy]) => ({ x: p.px + dx, y: p.py + dy, w, h })).find((s) => s.x > L + 2 && s.x + w < W - 2 && s.y > 2 && s.y + h < H - B - 2 && !busy.some((b) => over(s, b))) ?? { x: Math.min(W - w - 4, p.px + 13), y: p.py - h / 2, w, h };
       busy.push(spot); return { ...p, spot }; });
     const nice = (lo: number, hi: number) => { const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * mag).find((m) => m >= raw)!; const out: number[] = []; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out.push(+t.toFixed(6)); return out; };

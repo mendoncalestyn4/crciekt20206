@@ -679,12 +679,11 @@ def plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
 
 
 def _kept_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
-    """_plan_review, kept on disk too under all it rests on, so a match elsewhere leaves it as it is (24 December: after every new match each of the last five games in
-    every competition was looked back on again, 16 seconds of one page): its competition's matches, what its players are in a side for and what their series are marked
-    with (marks.section_prints), every match before that day (the eleven suggested then), and the games the score to aim for is learnt from (aim.rests_on: a `fit_for`
-    that can't say is never kept)."""
+    """_plan_review, kept on disk too under all it rests on (24 December: after every new match each of the last five games in every competition was looked back on
+    again, 16 seconds of one page): the match itself, every match before that day in every competition (the plan is worked out on the career as it stood that morning), and
+    the games the score to aim for is learnt from (aim.rests_on: a `fit_for` that can't say is never kept). Nothing played later is in it, so a new match needs its own
+    look back only, not its whole competition's again."""
     from . import keep as KEEP
-    from .marks import section_prints
     m = career.matches
     at = m[m.match_id == match_id]
     says = getattr(fit_for, "rests_on", None)
@@ -693,8 +692,8 @@ def _kept_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     from .aim import LENGTH
     r = at.iloc[0]
     fit = "" if fit_for is None or KIND.get(r.format, "t20") == "multi" else says(LENGTH.get(r.format, "t20"))
-    return KEEP.by_matches(career, "plan_review", m.match_id[m.section == r.section], lambda: _plan_review(career, match_id, team, fit_for), ("ccstats.matchplan",),
-                           extra=(match_id, team, fit_for is None, fit, section_prints(career)[r.section], KEEP.set_print(career, m.match_id[m.date < r.date])))
+    return KEEP.by_matches(career, "plan_review", [match_id], lambda: _plan_review(career, match_id, team, fit_for), ("ccstats.matchplan", "ccstats.marks", "ccstats.whatfor"),
+                           extra=(match_id, team, fit_for is None, fit, KEEP.set_print(career, m.match_id[m.date < r.date])))
 
 
 def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
@@ -718,6 +717,10 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     ids = list(before.match_id)
     kind = KIND.get(r.format, "t20")
     venue = "neutral" if bool(r.neutral) else "home" if r.home == team else "away"
+    # what the plan said is worked out on the competition as it stood that morning: on the whole career, whose series marks and jobs know what came after, "had to prove
+    # themselves" named other players than the plan had (25 December: in 7 of 12 matches looked back at)
+    from . import asof
+    then = asof.before(career, r.date, r.section)
     points: list[dict] = []
     res = "won" if r.winner == team else "lost" if r.winner == opp else "drawn" if r.result_type == "draw" else "tied"
 
@@ -741,7 +744,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
                                                                      if outs else "."))
 
     # the toss
-    t = toss(career, ids, team, opp)[venue]
+    t = toss(then, ids, team, opp)[venue]
     bf = r.batted_first == team
     if t["call"] == "either":
         point("Toss", "Either way: no clear edge.", f"{team} {'batted' if bf else 'bowled'} first and {res}.", "·")
@@ -776,7 +779,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         return (f"{target - total} short of {target}. The top three: {tops}."
                 + (f" {best.player.iloc[0]} top-scored with {int(best.runs.iloc[0])}." if len(best) else "") + start)
 
-    k = key_players(career, ids, opp)
+    k = key_players(then, ids, opp)
     judged_bat = set(k["key"].player) | set(k["weak"].player)
 
     def over_tip(limit: int) -> str:
@@ -790,7 +793,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
                 + (" (one of the batters the plan named: see that call)." if p in judged_bat else ". " + nemesis(p)))
     if total is not None:
         if kind == "multi":
-            s = scores_multi(career, ids, team, opp)[venue]
+            s = scores_multi(then, ids, team, opp)[venue]
             if bf and s["won_with"] is not None:
                 ok = total >= s["won_with"]
                 point("Score to make", f"About {s['won_with']:.0f} in the first innings (what won batting first there).",
@@ -833,7 +836,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
             point(label, f"Get {p} early.", f"{p} made {said}.", "✓" if got else "✗" if failed else "·",
                   nemesis(p) if failed else "")
     # your players who had to prove themselves
-    pr = must_prove(career, ids, team)
+    pr = must_prove(then, ids, team)
     w = of_match(career, "bowling", match_id, balls=ANY)
     for p in pr.player:
         x, said = scores_of(p)
