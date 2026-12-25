@@ -1,0 +1,74 @@
+************************************************************
+Perth Pelicans v Melbourne Meteors
+Big Bash League - 1 Dec 2027
+************************************************************
+
+Perth Pelicans - 1st Innings              R    B    4s  6s
+------------------------------------------------------------
+B Mukherjee     c Agarwal b Dutta         17   20   -   2
+A O'Brien       b King                    6    5    1   -
+H Bhullar       c Walker b Dutta          42   29   4   3
+S Bajwa         lbw b Pollard             36   26   1   3
+R Green         c Pollard b Dutta         8    8    1   -
+R Fernando      not out                   39   25   5   2
+C Duckett       not out                   10   7    -   1
+L Chopra        
+D McDonald      
+V Pooran        
+T Butt          
+------------------------------------------------------------
+Extras: (w2)                              2
+TOTAL: (5 wkts, 20 overs)                 160
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+J Pollard       4      15    18     1     4.50
+D Dutta         4      16    27     3     6.75
+K King          3      7     32     0     10.67
+T Ali           3      11    20     0     6.67
+M Bravo         2      5     21     0     10.50
+S King          4      7     42     1     10.50
+------------------------------------------------------------
+Fall of Wickets:
+1-16  2-36  3-96  4-111  5-117  
+
+************************************************************
+************************************************************
+
+Melbourne Meteors - 1st Innings           R    B    4s  6s
+------------------------------------------------------------
+E Labuschagne   c & b Duckett             9    6    1   -
+V Fernando      not out                   49   46   2   1
+F Walker        b Duckett                 26   21   3   1
+S King          lbw b Pooran              41   24   7   1
+S Agarwal       c Fernando b Chopra       2    4    -   -
+B Raza          run out                   32   14   4   2
+M Bravo         not out                   1    2    -   -
+D Dutta         
+K King          
+T Ali           
+J Pollard       
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (5 wkts, 19.3 overs)               161
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+C Duckett       4      10    29     2     7.25
+D McDonald      4      7     39     0     9.75
+T Butt          4      10    26     0     6.50
+L Chopra        3.3    11    16     1     4.57
+V Pooran        2      4     17     1     8.50
+R Green         2      3     34     0     17.00
+------------------------------------------------------------
+Fall of Wickets:
+1-11  2-47  3-114  4-120  5-160  
+
+************************************************************
+Melbourne Meteors won by 5 wickets
+Man of the match: D Dutta
+************************************************************

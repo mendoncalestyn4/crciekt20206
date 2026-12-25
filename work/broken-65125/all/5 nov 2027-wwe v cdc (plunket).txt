@@ -1,0 +1,111 @@
+************************************************************
+Wellington v Central Districts
+Plunket Shield - 5 Nov 2027
+************************************************************
+
+Central Districts - 1st Innings           R    B    4s  6s
+------------------------------------------------------------
+J Gaikwad       lbw b Chakraborty         74   141  11  -
+G Jansen        st MacLeod b Kapoor       4    3    1   -
+M Dubey         b Jacks                   280  340  40  1
+F Ul-Haq        lbw b Banerjee            133  157  15  6
+J Hartley       lbw b Kapoor              19   27   2   1
+J Dhillon       b Bairstow                1    4    -   -
+L Evans         st MacLeod b Bairstow     14   23   2   -
+J Chase         not out                   7    26   1   -
+B Singh         lbw b Bairstow            0    1    -   -
+C Broad         lbw b Bairstow            0    10   -   -
+U Jain          c MacLeod b Chakraborty   0    10   -   -
+------------------------------------------------------------
+Extras: (nb3,w5)                          8
+TOTAL: (all out, 123.4 overs)             540
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Kapoor        30     3     136    2     4.53
+O Jacks         20     2     96     1     4.80
+P Banerjee      26     5     118    1     4.54
+A Dubey         16     1     64     0     4.00
+S Chakraborty   13.4   0     56     2     4.10
+S Bairstow      18     3     70     4     3.89
+------------------------------------------------------------
+Fall of Wickets:
+1-5  2-201  3-459  4-510  5-513  
+6-526  7-534  8-534  9-534  10-540
+
+************************************************************
+************************************************************
+
+Wellington - 1st Innings                  R    B    4s  6s
+------------------------------------------------------------
+A Yadav         c Gaikwad b Chase         86   95   12  1
+J Lyon          c Evans b Singh           2    12   -   -
+S Chakraborty   c Dhillon b Broad         91   190  12  1
+R Herath        c Dhillon b Evans         28   39   4   -
+S Starc         lbw b Chase               41   66   5   -
+A MacLeod       c & b Broad               13   21   2   -
+S Bairstow      lbw b Chase               9    39   -   -
+A Dubey         lbw b Jain                4    7    1   -
+D Kapoor        not out                   12   37   1   -
+P Banerjee      c Jansen b Singh          0    7    -   -
+O Jacks         c Evans b Broad           5    18   -   -
+------------------------------------------------------------
+Extras: (w2)                              2
+TOTAL: (all out, 88.3 overs)              293
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+C Broad         17.3   6     26     3     1.49
+J Chase         18     2     46     3     2.56
+B Singh         17     2     73     2     4.29
+U Jain          10     3     26     1     2.60
+L Evans         14     1     57     1     4.07
+J Hartley       12     1     65     0     5.42
+------------------------------------------------------------
+Fall of Wickets:
+1-13  2-117  3-184  4-246  5-252  
+6-270  7-274  8-280  9-282  10-293
+
+************************************************************
+************************************************************
+
+Wellington - 2nd Innings                  R    B    4s  6s
+------------------------------------------------------------
+A Yadav         b Evans                   10   17   1   -
+J Lyon          b Hartley                 8    16   1   -
+S Chakraborty   b Chase                   28   45   3   1
+R Herath        c Dhillon b Evans         0    1    -   -
+S Starc         lbw b Singh               40   46   7   -
+A MacLeod       c Jain b Singh            1    3    -   -
+S Bairstow      st Dhillon b Broad        0    10   -   -
+A Dubey         c Dhillon b Broad         13   32   1   -
+D Kapoor        lbw b Broad               9    38   -   -
+P Banerjee      c Jain b Singh            7    24   1   -
+O Jacks         not out                   0    0    -   -
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (all out, 38.4 overs)              118
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J Chase         7      1     26     1     3.71
+B Singh         10     1     16     3     1.60
+C Broad         10.4   1     36     3     3.38
+U Jain          3      1     15     0     5.00
+L Evans         6      1     17     2     2.83
+J Hartley       2      0     8      1     4.00
+------------------------------------------------------------
+Fall of Wickets:
+1-17  2-23  3-23  4-64  5-71  
+6-78  7-95  8-103  9-118  10-118
+
+************************************************************
+Central Districts won by an innings and 129 runs
+Man of the match: M Dubey
+************************************************************

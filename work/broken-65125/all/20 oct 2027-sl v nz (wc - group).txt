@@ -1,0 +1,76 @@
+************************************************************
+Sri Lanka v New Zealand
+World Cup - Group Match - 20 Oct 2027
+************************************************************
+
+Sri Lanka - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+N Bansal        c Hazlewood b Grewal      3    4    -   -
+B Rashid        b Hazlewood               37   41   2   1
+D Bashir        c Hazlewood b Burl        10   13   1   -
+R Taylor        lbw b Burl                0    1    -   -
+R Dissanayake   c Thompson b Raza         1    8    -   -
+K Saha          st Khanna b Hazlewood     1    5    -   -
+J Santner       b Hazlewood               87   83   12  1
+M Bose          run out                   5    12   -   -
+K O'Brien       not out                   44   62   4   1
+A Archer        c Lyon b Islam            21   20   4   -
+C Patel         c Lyon b Grewal           1    6    -   -
+------------------------------------------------------------
+Extras: (nb1,w9)                          10
+TOTAL: (all out, 42.3 overs)              220
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          9      1     38     2     4.22
+J Grewal        5.3    0     21     2     3.82
+Z Hazlewood     7      1     18     3     2.57
+U Raza          9      0     69     1     7.67
+F Thompson      6      0     36     0     6.00
+P Islam         6      0     38     1     6.33
+------------------------------------------------------------
+Fall of Wickets:
+1-6  2-21  3-21  4-24  5-25  
+6-101  7-130  8-179  9-219  10-220
+
+************************************************************
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+V Desai         b Bose                    13   14   1   -
+F Jayasuriya    c Dissanayake b Santner   62   60   7   2
+P Islam         run out                   20   15   2   1
+J Thakur        c Patel b O'Brien         79   65   8   3
+G Lyon          st Saha b Santner         13   21   1   -
+K Khanna        c Rashid b Santner        0    1    -   -
+F Thompson      c Archer b Bose           11   22   1   -
+J Grewal        not out                   9    11   1   -
+Z Hazlewood     not out                   5    2    1   -
+U Raza          
+N Burl          
+------------------------------------------------------------
+Extras: (nb3,w6)                          9
+TOTAL: (7 wkts, 35.1 overs)               221
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K O'Brien       10     0     59     1     5.90
+M Bose          7      0     56     2     8.00
+A Archer        4      1     18     0     4.50
+J Santner       6.1    0     34     3     5.51
+C Patel         6      0     34     0     5.67
+N Bansal        2      0     20     0     10.00
+------------------------------------------------------------
+Fall of Wickets:
+1-31  2-60  3-126  4-174  5-174  
+6-196  7-212  
+
+************************************************************
+New Zealand won by 3 wickets
+Man of the match: J Thakur
+************************************************************

@@ -1,0 +1,144 @@
+************************************************************
+Yorkshire v Kent
+County Championship - D1 - 13 Apr 2027
+************************************************************
+
+Yorkshire - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Potts         lbw b Bairstow            1    5    -   -
+H Narine        c Paul b Bairstow         23   49   1   -
+D Silva         lbw b de Kock             21   48   2   -
+H Agarwal       b Thakur                  42   50   6   -
+T Menon         c Khawaja b Bairstow      31   44   4   -
+Y Salt          not out                   38   80   4   1
+T Agarwal       c Henry b Thakur          33   36   6   -
+V Holder        c Crawley b Thakur        4    23   -   -
+Y Toor          c Ngidi b Bairstow        0    4    -   -
+Y Jackson       st Ali b Khawaja          3    11   -   -
+R Livingstone   b Khawaja                 0    3    -   -
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (all out, 58.5 overs)              197
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J de Kock       10     4     16     1     1.60
+K Bairstow      12     0     42     4     3.50
+N Ngidi         15     1     59     0     3.93
+S Henry         10     0     28     0     2.80
+D Thakur        8      3     33     3     4.12
+S Khawaja       3.5    0     19     2     4.96
+------------------------------------------------------------
+Fall of Wickets:
+1-2  2-38  3-55  4-114  5-119  
+6-169  7-187  8-194  9-197  10-197
+
+************************************************************
+************************************************************
+
+Kent - 1st Innings                        R    B    4s  6s
+------------------------------------------------------------
+D Paul          c Agarwal b Toor          52   83   7   -
+O Arora         c Salt b Agarwal          58   86   7   1
+T Rao           c Menon b Jackson         25   35   4   -
+S Khawaja       b Livingstone             24   34   4   -
+C Crawley       c Potts b Jackson         8    11   1   -
+M Ali           not out                   67   115  7   1
+D Thakur        lbw b Jackson             2    5    -   -
+K Bairstow      b Toor                    24   54   3   -
+S Henry         b Holder                  10   16   1   -
+J de Kock       st Salt b Jackson         2    6    -   -
+N Ngidi         lbw b Agarwal             12   32   1   -
+------------------------------------------------------------
+Extras: (nb2)                             2
+TOTAL: (all out, 79.3 overs)              286
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Y Toor          17     2     53     2     3.12
+R Livingstone   18     0     80     1     4.44
+V Holder        14     1     42     1     3.00
+T Agarwal       14.3   1     57     2     3.93
+Y Jackson       16     0     54     4     3.38
+------------------------------------------------------------
+Fall of Wickets:
+1-92  2-131  3-147  4-163  5-176  
+6-181  7-230  8-241  9-245  10-286
+
+************************************************************
+************************************************************
+
+Yorkshire - 2nd Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Potts         st Ali b Khawaja          25   30   -   2
+H Narine        b Ngidi                   115  133  20  1
+D Silva         run out                   45   63   6   -
+H Agarwal       b Ngidi                   70   88   12  -
+T Menon         c Arora b Ngidi           41   31   6   1
+Y Salt          lbw b Bairstow            5    20   -   -
+T Agarwal       b de Kock                 1    7    -   -
+V Holder        c Thakur b Khawaja        12   23   1   -
+Y Toor          b Henry                   5    6    1   -
+Y Jackson       c Paul b Khawaja          8    19   -   -
+R Livingstone   not out                   4    11   -   -
+------------------------------------------------------------
+Extras: (nb2,w2)                          4
+TOTAL: (all out, 71.5 overs)              335
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J de Kock       13     1     46     1     3.54
+K Bairstow      11     0     47     1     4.27
+N Ngidi         13     0     61     3     4.69
+S Henry         11     1     59     1     5.36
+D Thakur        13     3     60     0     4.62
+S Khawaja       10.5   0     62     3     5.72
+------------------------------------------------------------
+Fall of Wickets:
+1-50  2-144  3-208  4-279  5-300  
+6-304  7-306  8-315  9-329  10-335
+
+************************************************************
+************************************************************
+
+Kent - 2nd Innings                        R    B    4s  6s
+------------------------------------------------------------
+D Paul          b Agarwal                 22   24   -   1
+O Arora         c Agarwal b Toor          22   38   3   -
+T Rao           c Agarwal b Holder        76   101  11  1
+S Khawaja       c Narine b Agarwal        27   79   1   1
+C Crawley       c Narine b Toor           9    13   1   -
+M Ali           c Agarwal b Livingstone   22   25   4   -
+D Thakur        run out                   21   33   3   -
+K Bairstow      run out                   11   23   1   -
+S Henry         c Silva b Toor            0    10   -   -
+J de Kock       not out                   21   52   2   -
+N Ngidi         not out                   6    22   -   -
+------------------------------------------------------------
+Extras: (nb3,w7)                          10
+TOTAL: (9 wkts, 70 overs)                 247
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Y Toor          20     4     80     3     4.00
+V Holder        9      2     25     1     2.78
+R Livingstone   19     2     77     1     4.05
+Y Jackson       13     0     35     0     2.69
+T Agarwal       9      0     30     2     3.33
+------------------------------------------------------------
+Fall of Wickets:
+1-40  2-57  3-136  4-164  5-172  
+6-191  7-216  8-218  9-218  
+
+************************************************************
+Kent won by 1 wicket
+Man of the match: S Khawaja
+************************************************************

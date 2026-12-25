@@ -1,0 +1,74 @@
+************************************************************
+England v Australia
+World Cup - Group Match - 12 Oct 2027
+************************************************************
+
+England - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+R Jadhav        run out                   115  131  7   2
+E Cummins       c Thakur b Zadran         17   30   2   -
+H Dave          c Bavuma b le Roux        7    9    1   -
+F Hossain       lbw b Thakur              77   65   7   3
+F Robinson      lbw b Rahman              35   25   2   2
+N Chowdhury     c Bavuma b le Roux        12   15   -   -
+A Marsh         c & b le Roux             3    8    -   -
+P Virk          not out                   1    10   -   -
+D Dockrell      not out                   5    7    1   -
+C Akhtar        
+S Wright        
+------------------------------------------------------------
+Extras: (nb2,w7)                          9
+TOTAL: (7 wkts, 50 overs)                 281
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Thakur        10     0     61     1     6.10
+B Rahman        10     0     53     1     5.30
+S Zadran        10     0     68     1     6.80
+D van der Merwe 10     1     47     0     4.70
+W le Roux       10     1     52     3     5.20
+------------------------------------------------------------
+Fall of Wickets:
+1-52  2-76  3-205  4-232  5-268  
+6-273  7-275  
+
+************************************************************
+************************************************************
+
+Australia - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+J Banerjee      c Marsh b Wright          4    9    1   -
+A Atwal         b Wright                  18   16   3   -
+T Green         c Cummins b Wright        75   67   7   2
+P Narine        lbw b Dockrell            71   64   4   2
+K Atwal         lbw b Dockrell            5    12   -   -
+V Bavuma        not out                   70   58   6   2
+D van der Merwe c Robinson b Akhtar       2    5    -   -
+W le Roux       run out                   5    5    1   -
+I Thakur        not out                   28   29   2   -
+B Rahman        
+S Zadran        
+------------------------------------------------------------
+Extras: (nb3,w2)                          5
+TOTAL: (7 wkts, 44.1 overs)               283
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Dockrell      10     0     69     2     6.90
+S Wright        10     0     68     3     6.80
+C Akhtar        9.1    0     64     1     6.98
+A Marsh         6      0     32     0     5.33
+P Virk          9      0     50     0     5.56
+------------------------------------------------------------
+Fall of Wickets:
+1-5  2-47  3-172  4-174  5-192  
+6-207  7-212  
+
+************************************************************
+Australia won by 3 wickets
+Man of the match: T Green
+************************************************************

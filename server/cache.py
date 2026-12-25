@@ -248,6 +248,7 @@ def save(career, every: float = 0) -> bool:
     with open(tmp, "wb") as fh:
         pickle.dump(head, fh, protocol=pickle.HIGHEST_PROTOCOL)
         pickle.dump({"values": small, "rests": {k: v for k, v in rests.items() if k in small}, "pages": pages}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        KEEP.to_disk(fh)
     os.replace(tmp, f)
     old = sorted(KEEP.DIR.glob("answers-*.pickle"), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP_FILES:]
     for p in old:

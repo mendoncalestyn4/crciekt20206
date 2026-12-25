@@ -1,0 +1,143 @@
+************************************************************
+South Africa v Ireland
+3rd Test Match (of 3) - 3 Oct 2027
+************************************************************
+
+Ireland - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+U Johnson       lbw b Miller              9    13   1   -
+G Desai         c Bavuma b Miller         112  145  19  -
+D Robinson      c Miller b Bedi           22   58   2   -
+A Dutta         c Steyn b Bavuma          12   29   1   -
+C Smith         b Bavuma                  23   37   3   -
+R Ferguson      run out                   9    11   2   -
+S Marsh         c Steyn b Bedi            88   97   11  2
+Z White         c Archer b Bavuma         15   59   2   -
+B Atwal         c Afridi b Miller         5    27   -   -
+T Mitchell      not out                   1    8    -   -
+R Hall          c D'Arcy b Bedi           4    5    1   -
+------------------------------------------------------------
+Extras: (nb2,w9)                          11
+TOTAL: (all out, 81.3 overs)              311
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        22     3     96     3     4.36
+N Bavuma        14     0     53     3     3.79
+W ten Doeschate 17     2     54     0     3.18
+A Bedi          19.3   2     71     3     3.64
+T Afridi        9      1     37     0     4.11
+------------------------------------------------------------
+Fall of Wickets:
+1-32  2-109  3-132  4-180  5-194  
+6-194  7-277  8-299  9-307  10-311
+
+************************************************************
+************************************************************
+
+South Africa - 1st Innings                R    B    4s  6s
+------------------------------------------------------------
+M Sidhu         c Desai b Mitchell        0    2    -   -
+A Jacks         c Desai b Mitchell        66   99   10  -
+S Mukherjee     b Johnson                 56   79   6   3
+I Steyn         c Robinson b Hall         9    24   1   -
+B Archer        c Ferguson b Atwal        23   27   3   1
+O D'Arcy        c Marsh b Mitchell        75   101  10  2
+W ten Doeschate c White b Hall            11   20   1   -
+A Bedi          c Atwal b White           10   26   1   -
+N Bavuma        c Johnson b Hall          10   26   1   -
+R Miller        not out                   8    11   1   -
+T Afridi        c Ferguson b Hall         2    4    -   -
+------------------------------------------------------------
+Extras: (nb1,w4)                          5
+TOTAL: (all out, 69.5 overs)              275
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          17.5   1     57     4     3.20
+Z White         9      2     38     1     4.22
+T Mitchell      17     2     46     3     2.71
+B Atwal         11     2     36     1     3.27
+S Marsh         11     0     74     0     6.73
+U Johnson       4      0     24     1     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-120  3-128  4-140  5-181  
+6-199  7-232  8-247  9-272  10-275
+
+************************************************************
+************************************************************
+
+Ireland - 2nd Innings                     R    B    4s  6s
+------------------------------------------------------------
+U Johnson       lbw b ten Doeschate       31   28   5   -
+G Desai         c D'Arcy b ten Doeschate  40   59   6   -
+D Robinson      c Mukherjee b Bedi        9    10   1   -
+A Dutta         c Steyn b ten Doeschate   30   54   3   -
+C Smith         c ten Doeschate b Bedi    20   31   2   1
+R Ferguson      c Jacks b Afridi          8    7    -   1
+S Marsh         not out                   28   37   4   -
+Z White         lbw b Miller              1    5    -   -
+B Atwal         run out                   0    1    -   -
+T Mitchell      run out                   0    11   -   -
+R Hall          c ten Doeschate b Afridi  4    7    1   -
+------------------------------------------------------------
+Extras: (nb2,w1)                          3
+TOTAL: (all out, 41.4 overs)              174
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        14     1     51     1     3.64
+A Bedi          6      1     25     2     4.17
+T Afridi        7.4    1     40     2     5.22
+N Bavuma        6      1     22     0     3.67
+W ten Doeschate 8      1     36     3     4.50
+------------------------------------------------------------
+Fall of Wickets:
+1-42  2-63  3-98  4-125  5-135  
+6-148  7-151  8-151  9-157  10-174
+
+************************************************************
+************************************************************
+
+South Africa - 2nd Innings                R    B    4s  6s
+------------------------------------------------------------
+M Sidhu         b Johnson                 81   91   12  2
+A Jacks         c Ferguson b Johnson      32   22   2   2
+S Mukherjee     lbw b Johnson             44   59   6   1
+I Steyn         st Ferguson b Atwal       12   18   1   -
+B Archer        not out                   25   46   4   -
+O D'Arcy        b Atwal                   4    2    1   -
+W ten Doeschate not out                   14   23   2   -
+A Bedi          
+N Bavuma        
+R Miller        
+T Afridi        
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (5 wkts, 43.3 overs)               214
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          9      0     39     0     4.33
+B Atwal         9      0     51     2     5.67
+Z White         4      0     18     0     4.50
+T Mitchell      5      1     17     0     3.40
+S Marsh         8      0     53     0     6.62
+U Johnson       8.3    1     36     3     4.24
+------------------------------------------------------------
+Fall of Wickets:
+1-58  2-154  3-163  4-181  5-185  
+
+************************************************************
+South Africa won by 5 wickets
+Man of the match: A Bedi
+************************************************************

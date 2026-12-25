@@ -526,7 +526,6 @@ def test_each_worker_goes_through_every_part_from_its_own_starting_point(monkeyp
 
 def test_a_part_another_worker_is_on_is_waited_for_not_worked_out_twice(tmp_path, monkeypatch):
     import os
-    import pickle
     import threading
     monkeypatch.setattr(KEEP, "DIR", tmp_path)
     KEEP.reset()
@@ -540,7 +539,7 @@ def test_a_part_another_worker_is_on_is_waited_for_not_worked_out_twice(tmp_path
         while not stop.wait(0.2):
             os.utime(claims / "k1")
         with open(parts / "k1.pickle", "wb") as fh:
-            pickle.dump("theirs", fh)
+            fh.write(KEEP.signed("theirs"))
         (claims / "k1").unlink()
     t = threading.Thread(target=other_worker)
     t.start()

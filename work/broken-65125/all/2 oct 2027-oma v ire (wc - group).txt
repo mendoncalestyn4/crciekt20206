@@ -1,0 +1,75 @@
+************************************************************
+Oman v Ireland
+World Cup - Group Match - 2 Oct 2027
+************************************************************
+
+Oman - 1st Innings                        R    B    4s  6s
+------------------------------------------------------------
+Y Saha          c Robinson b White        22   32   -   1
+V Sandhu        b Silva                   1    5    -   -
+K Duckett       c Desai b Atwal           19   27   1   -
+M Virk          c Mitchell b Silva        27   41   1   -
+K Boult         c Smith b Hall            4    14   -   -
+H Sarkar        c Ferguson b Silva        10   8    1   -
+E Duckett       not out                   20   22   1   -
+J Henry         c Robinson b Silva        0    2    -   -
+J Clarke        b Atwal                   2    4    -   -
+M Roach         c & b White               6    16   -   -
+K Dockrell      b Mitchell                1    5    -   -
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (all out, 29.2 overs)              115
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          4      0     19     1     4.75
+B Atwal         5      0     18     2     3.60
+T Mitchell      4.2    0     15     1     3.46
+W Silva         8      0     20     4     2.50
+Z White         3      0     7      2     2.33
+S Marsh         5      0     36     0     7.20
+------------------------------------------------------------
+Fall of Wickets:
+1-7  2-40  3-59  4-72  5-85  
+6-96  7-96  8-100  9-114  10-115
+
+************************************************************
+************************************************************
+
+Ireland - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+U Johnson       c Sandhu b Duckett        25   21   2   1
+G Desai         lbw b Roach               23   16   3   -
+C Smith         b Henry                   3    7    -   -
+D Robinson      c Duckett b Dockrell      4    10   -   -
+S Marsh         not out                   20   30   1   -
+R Ferguson      not out                   40   35   2   3
+Z White         
+W Silva         
+R Hall          
+T Mitchell      
+B Atwal         
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (4 wkts, 19.5 overs)               116
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Dockrell      5.5    0     27     1     4.63
+J Henry         3      0     24     1     8.00
+M Roach         5      1     26     1     5.20
+J Clarke        1      0     4      0     4.00
+E Duckett       3      0     25     1     8.33
+Y Saha          2      0     10     0     5.00
+------------------------------------------------------------
+Fall of Wickets:
+1-38  2-51  3-53  4-61  
+
+************************************************************
+Ireland won by 6 wickets
+Man of the match: W Silva
+************************************************************

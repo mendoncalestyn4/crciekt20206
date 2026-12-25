@@ -1,0 +1,142 @@
+************************************************************
+Yorkshire v Somerset
+County Championship - D1 - 29 Apr 2027
+************************************************************
+
+Somerset - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+S Bavuma        run out                   25   24   2   1
+B Ervine        b Toor                    44   70   6   -
+K Brar          lbw b Brar                141  186  20  3
+I Joseph        c Agarwal b Brar          6    7    1   -
+C Archer        b Toor                    45   54   4   2
+H Ghosh         c Jackson b Toor          48   66   8   -
+V Wood          c Toor b Livingstone      18   41   1   -
+I Rabada        b Holder                  8    27   1   -
+B Khawaja       lbw b Toor                6    16   1   -
+S Hartley       b Holder                  2    6    -   -
+R Jackson       not out                   1    1    -   -
+------------------------------------------------------------
+Extras: (nb1,w5)                          6
+TOTAL: (all out, 83 overs)                350
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Y Toor          24     1     108    4     4.50
+R Livingstone   14     3     39     1     2.79
+V Holder        16     3     56     2     3.50
+Y Jackson       13     0     72     0     5.54
+F Brar          16     1     75     2     4.69
+------------------------------------------------------------
+Fall of Wickets:
+1-30  2-97  3-109  4-197  5-286  
+6-333  7-340  8-347  9-349  10-350
+
+************************************************************
+************************************************************
+
+Yorkshire - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Potts         c Ghosh b Joseph          2    3    -   -
+T Menon         not out                   125  153  17  1
+H Agarwal       lbw b Jackson             7    11   1   -
+H Narine        c Joseph b Jackson        2    3    -   -
+D Silva         lbw b Hartley             66   82   8   -
+Y Salt          c Ghosh b Hartley         0    2    -   -
+F Brar          b Jackson                 9    14   2   -
+Y Toor          c Bavuma b Hartley        14   28   -   1
+V Holder        c Bavuma b Wood           6    23   -   -
+R Livingstone   c Joseph b Hartley        1    9    -   -
+Y Jackson       run out                   1    5    -   -
+------------------------------------------------------------
+Extras: (nb3,w3)                          6
+TOTAL: (all out, 55.3 overs)              239
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+B Khawaja       8      0     40     0     5.00
+V Wood          14     0     57     1     4.07
+R Jackson       10.3   0     46     3     4.38
+S Hartley       10     0     37     4     3.70
+I Rabada        5      1     20     0     4.00
+I Joseph        8      0     39     1     4.88
+------------------------------------------------------------
+Fall of Wickets:
+1-2  2-13  3-15  4-161  5-162  
+6-192  7-218  8-236  9-238  10-239
+
+************************************************************
+************************************************************
+
+Somerset - 2nd Innings                    R    B    4s  6s
+------------------------------------------------------------
+S Bavuma        c Salt b Livingstone      14   44   -   -
+B Ervine        lbw b Brar                40   68   6   -
+K Brar          lbw b Toor                47   52   7   1
+I Joseph        not out                   33   41   4   -
+C Archer        c Salt b Brar             1    3    -   -
+H Ghosh         not out                   27   32   3   1
+V Wood          
+I Rabada        
+B Khawaja       
+S Hartley       
+R Jackson       
+------------------------------------------------------------
+Extras: (nb1)                             1
+TOTAL: (4 wkts, 40 overs)                 163
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Livingstone   7      0     39     1     5.57
+Y Toor          15     1     51     1     3.40
+V Holder        5      1     15     0     3.00
+Y Jackson       6      1     23     0     3.83
+F Brar          7      0     35     2     5.00
+------------------------------------------------------------
+Fall of Wickets:
+1-29  2-90  3-106  4-109  
+
+************************************************************
+************************************************************
+
+Yorkshire - 2nd Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Potts         lbw b Khawaja             139  128  24  -
+T Menon         c Ghosh b Jackson         109  119  15  3
+H Agarwal       not out                   14   28   1   -
+H Narine        not out                   11   20   1   -
+D Silva         
+Y Salt          
+F Brar          
+Y Toor          
+V Holder        
+R Livingstone   
+Y Jackson       
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (2 wkts, 49.1 overs)               275
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Jackson       11     0     51     1     4.64
+B Khawaja       9      1     43     1     4.78
+V Wood          6      0     34     0     5.67
+S Hartley       6.1    0     35     0     5.68
+I Rabada        10     0     72     0     7.20
+S Bavuma        7      1     40     0     5.71
+------------------------------------------------------------
+Fall of Wickets:
+1-222  2-260  
+
+************************************************************
+Yorkshire won by 8 wickets
+Man of the match: T Menon
+************************************************************

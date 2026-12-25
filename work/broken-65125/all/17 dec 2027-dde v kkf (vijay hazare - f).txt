@@ -1,0 +1,75 @@
+************************************************************
+Delhi v Kerala
+Vijay Hazare Trophy - Final - 17 Dec 2027
+************************************************************
+
+Kerala - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+S Malik         run out                   99   85   15  1
+Z Livingstone   c Carey b Roberts         76   64   9   2
+K Dutta         c Sohal b Roberts         11   7    -   1
+B Campher       c Wright b Roberts        0    1    -   -
+S Hall          b du Plessis              9    10   -   1
+O Moeen         c & b du Plessis          0    1    -   -
+S Jones         c Ferguson b Carey        32   28   4   1
+V Uddin         b Wright                  14   21   1   -
+T Lewis         c Ngidi b Sohal           4    10   -   -
+R Johnson       not out                   8    7    1   -
+H Pawar         c Carey b Wright          1    4    -   -
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (all out, 39.4 overs)              257
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Sohal         7      0     35     1     5.00
+B Carey         7      0     43     1     6.14
+J Roberts       8      0     56     3     7.00
+D Wright        3.4    0     14     2     3.82
+K du Plessis    9      0     75     2     8.33
+K Atkinson      5      0     34     0     6.80
+------------------------------------------------------------
+Fall of Wickets:
+1-172  2-184  3-184  4-190  5-190  
+6-197  7-240  8-247  9-251  10-257
+
+************************************************************
+************************************************************
+
+Delhi - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+D de Kock       lbw b Johnson             0    1    -   -
+Y Ferguson      c Hall b Pawar            88   76   11  2
+S Ngidi         c Moeen b Pawar           62   70   4   2
+L Archer        c & b Johnson             5    19   -   -
+K Atkinson      c Johnson b Pawar         15   19   1   1
+A Carey         not out                   40   54   5   -
+J Roberts       c Lewis b Jones           16   15   2   -
+H Sohal         b Lewis                   0    2    -   -
+K du Plessis    lbw b Lewis               8    16   -   1
+B Carey         not out                   21   19   1   1
+D Wright        
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (8 wkts, 48.3 overs)               258
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Johnson       10     1     63     2     6.30
+V Uddin         10     1     41     0     4.10
+H Pawar         10     1     45     3     4.50
+T Lewis         10     0     65     2     6.50
+S Jones         8.3    0     44     1     5.18
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-151  3-152  4-171  5-171  
+6-194  7-195  8-221  
+
+************************************************************
+Delhi won by 2 wickets
+Man of the match: Y Ferguson
+************************************************************

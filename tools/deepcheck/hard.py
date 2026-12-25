@@ -432,7 +432,8 @@ def _nobody(whole, c, a: str, b: str, by: str) -> str:
             return ""
     if ("batting", "dismissal") in kinds and not kinds & {("batting", "bowler"), ("batting", "fielder")}:
         kinds.discard(("batting", "dismissal"))                 # (a letter wrong in how somebody got out, and the bowler and the fielder found all the same)
-    loose = {("batting", "balls"), ("batting", "fours"), ("batting", "sixes"), ("batting", "position"), ("bowling", "dots"), ("bowling", "maidens")}
+    loose = {("batting", "balls"), ("batting", "fours"), ("batting", "sixes"), ("batting", "position"), ("bowling", "dots"), ("bowling", "maidens"),
+             ("batting", "fielder"), ("batting", "fielder_resolved")}           # (which of two Atwals held a catch, once the other's name was misprinted: no page says who caught it)
     return ", ".join(sorted(col for _, col in kinds)) or "a name" if kinds <= loose else ""
 
 

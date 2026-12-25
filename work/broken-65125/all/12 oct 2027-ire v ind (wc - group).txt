@@ -1,0 +1,76 @@
+************************************************************
+Ireland v India
+World Cup - Group Match - 12 Oct 2027
+************************************************************
+
+India - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+T Ngidi         lbw b Hall                31   38   4   -
+J Carey         c Ferguson b Atwal        3    20   -   -
+T Gaikwad       lbw b Mitchell            26   22   2   1
+H Herath        c Hall b Atwal            5    9    -   -
+S Brar          c Smith b Mitchell        55   59   7   1
+N Uddin         b Hall                    25   20   3   1
+Y Grewal        not out                   59   65   6   2
+P Wood          lbw b Mitchell            8    23   -   -
+E Mitchell      c Ferguson b Atwal        0    5    -   -
+S Dubey         c Hall b Atwal            0    3    -   -
+V Nair          b Johnson                 2    9    -   -
+------------------------------------------------------------
+Extras: (nb2,w6)                          8
+TOTAL: (all out, 45.3 overs)              222
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          9      0     45     2     5.00
+Z White         7      1     18     0     2.57
+B Atwal         10     0     42     4     4.20
+T Mitchell      10     1     66     3     6.60
+R Grewal        5      0     33     0     6.60
+U Johnson       4.3    0     18     1     4.00
+------------------------------------------------------------
+Fall of Wickets:
+1-25  2-57  3-61  4-67  5-108  
+6-184  7-208  8-209  9-209  10-222
+
+************************************************************
+************************************************************
+
+Ireland - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+A Dutta         c Herath b Dubey          37   37   5   -
+G Desai         lbw b Dubey               0    1    -   -
+U Johnson       st Uddin b Wood           18   28   2   -
+D Robinson      b Ngidi                   15   19   1   -
+C Smith         run out                   26   30   2   1
+R Ferguson      c Dubey b Mitchell        36   42   3   -
+Z White         run out                   1    4    -   -
+T Mitchell      c Grewal b Mitchell       0    1    -   -
+B Atwal         lbw b Mitchell            1    3    -   -
+R Hall          lbw b Dubey               5    11   -   -
+R Grewal        not out                   3    8    -   -
+------------------------------------------------------------
+Extras: (nb3,w5)                          8
+TOTAL: (all out, 30.4 overs)              150
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+S Dubey         8.4    1     35     3     4.04
+P Wood          9      0     40     1     4.44
+E Mitchell      6      0     28     3     4.67
+V Nair          2      1     7      0     3.50
+Y Grewal        3      0     19     0     6.33
+T Ngidi         2      0     21     1     10.50
+------------------------------------------------------------
+Fall of Wickets:
+1-6  2-36  3-66  4-74  5-122  
+6-127  7-127  8-129  9-142  10-150
+
+************************************************************
+India won by 72 runs
+Man of the match: S Dubey
+************************************************************

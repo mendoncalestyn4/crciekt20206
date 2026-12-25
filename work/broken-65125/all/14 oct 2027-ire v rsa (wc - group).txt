@@ -1,0 +1,72 @@
+************************************************************
+Ireland v South Africa
+World Cup - Group Match - 14 Oct 2027
+************************************************************
+
+Ireland - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+G Desai         c D'Arcy b Taylor         31   45   3   -
+U Johnson       c ten Doeschate b Bavuma  24   33   2   -
+A Dutta         lbw b ten Doeschate       18   18   1   1
+C Smith         c Sidhu b Bavuma          10   8    1   -
+C Root          c Taylor b Miller         5    4    1   -
+R Ferguson      c Jacks b Miller          4    2    1   -
+Z White         c D'Arcy b Miller         0    2    -   -
+W Silva         c D'Arcy b ten Doeschate  3    10   -   -
+R Hall          lbw b Taylor              6    15   -   -
+B Atwal         not out                   8    11   1   -
+T Mitchell      c ten Doeschate b Taylor  5    19   -   -
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (all out, 27.5 overs)              117
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        9      1     40     3     4.44
+N Bavuma        5      0     22     2     4.40
+W ten Doeschate 6      0     32     2     5.33
+T Afridi        4      0     11     0     2.75
+D Taylor        3.5    0     12     3     3.13
+------------------------------------------------------------
+Fall of Wickets:
+1-42  2-63  3-75  4-80  5-84  
+6-84  7-96  8-101  9-109  10-117
+
+************************************************************
+************************************************************
+
+South Africa - 1st Innings                R    B    4s  6s
+------------------------------------------------------------
+M Sidhu         lbw b Mitchell            0    4    -   -
+S Mukherjee     not out                   16   15   1   1
+A Jacks         c Silva b White           15   16   2   -
+B Archer        not out                   3    4    -   -
+I Steyn         
+O D'Arcy        
+W ten Doeschate 
+R Miller        
+N Bavuma        
+D Taylor        
+T Afridi        
+------------------------------------------------------------
+Extras:                                   0
+TOTAL: (2 wkts, 6.3 overs)                34
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          1      0     5      0     5.00
+B Atwal         0.3    0     2      0     4.00
+T Mitchell      2      0     12     1     6.00
+Z White         2      0     7      1     3.50
+U Johnson       1      0     8      0     8.00
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-31  
+
+************************************************************
+Match abandoned
+************************************************************

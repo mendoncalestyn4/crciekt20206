@@ -674,6 +674,9 @@ def _batting_row(line: str, cols: list[str], position: int) -> BattingEntry | No
         # but something in the dismissal column, is a dismissal it doesn't know (flagged by the self-check), never part
         # of the name
         name, dismissal = body.strip()[:gap.start()], body.strip()[gap.end():]
+    elif gap := re.search(r"\S\s{2,}(?=\S)", name):
+        # (a letter wrong in the dismissal, "S Bavuma        lbX b Pandey": what stands after the gap was taken for the end of the name, and there was a player called S Bavuma lbX)
+        name, dismissal = name[:gap.start() + 1], body.strip()[gap.end():]
     if not re.search(r"[A-Za-z]", name) or len(name.split()) > 5:
         return None   # not a player (no player's name is more than five words): a line not understood
     info = parse_dismissal(dismissal)

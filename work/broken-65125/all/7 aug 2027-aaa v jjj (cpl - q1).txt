@@ -1,0 +1,74 @@
+************************************************************
+Antigua Admirals v Jamaica Jaguars
+Caribbean Premier League - Qualifier 1 - 7 Aug 2027
+************************************************************
+
+Antigua Admirals - 1st Innings            R    B    4s  6s
+------------------------------------------------------------
+S Islam         c Steyn b Mendis          18   7    3   1
+B Stokes        st Khanna b Neesham       8    4    -   1
+S Rahman        c Neesham b Mendis        2    2    -   -
+T Rashid        not out                   100  56   9   6
+A Joseph        c Trivedi b Neesham       31   17   2   2
+W Bavuma        c Rao b Neesham           4    2    1   -
+T Yadav         lbw b Neesham             9    10   -   1
+Z Mishra        lbw b Trivedi             18   10   1   1
+J Hetmyer       c Mendis b Trivedi        0    1    -   -
+A Brook         c & b Paul                10   9    1   -
+H Yadav         c Neesham b Paul          0    1    -   -
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (all out, 19.5 overs)              203
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+U Mendis        4      7     42     2     10.50
+O White         4      7     60     0     15.00
+P Trivedi       4      8     35     2     8.75
+K Paul          3.5    12    26     2     6.78
+S Neesham       4      9     40     4     10.00
+------------------------------------------------------------
+Fall of Wickets:
+1-25  2-27  3-30  4-111  5-115  
+6-143  7-187  8-187  9-203  10-203
+
+************************************************************
+************************************************************
+
+Jamaica Jaguars - 1st Innings             R    B    4s  6s
+------------------------------------------------------------
+J Trivedi       b Mishra                  39   27   4   2
+T Steyn         c Islam b Yadav           55   29   10  1
+W Sharma        c Joseph b Mishra         4    5    -   -
+P Khawaja       c & b Yadav               15   13   -   1
+L Rao           c Hetmyer b Yadav         13   8    2   -
+G Khanna        not out                   24   12   1   2
+S Neesham       c Rashid b Mishra         3    5    -   -
+K Paul          b Yadav                   1    5    -   -
+U Mendis        b Yadav                   0    1    -   -
+O White         c & b Yadav               0    1    -   -
+P Trivedi       c Stokes b Yadav          0    1    -   -
+------------------------------------------------------------
+Extras: (w2)                              2
+TOTAL: (all out, 17.5 overs)              156
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+A Brook         4      8     40     0     10.00
+Z Mishra        4      10    25     3     6.25
+J Hetmyer       3      6     22     0     7.33
+T Yadav         4      8     43     2     10.75
+H Yadav         2.5    8     26     5     9.18
+------------------------------------------------------------
+Fall of Wickets:
+1-79  2-99  3-99  4-115  5-145  
+6-151  7-156  8-156  9-156  10-156
+
+************************************************************
+Antigua Admirals won by 47 runs
+Man of the match: H Yadav
+************************************************************

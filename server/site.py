@@ -19,6 +19,7 @@ from ccstats import hidden
 from ccstats import hosts as HO
 from ccstats import local as L
 from ccstats import logos as LG
+from ccstats import mend as MEND
 from ccstats.loader import Career
 from ccstats.local import CareerSettings, CareerStore, Watcher
 
@@ -39,6 +40,12 @@ class Site:
         self._logos_looked: tuple[float, tuple] = (0.0, ())   # when the logo folders were last looked in, and which
         self.current_name: str | None = self.store.last_used()
         self.checked_at: float = 0.0
+
+    def opened_again(self) -> list[str]:
+        """Once, before anybody asks for anything: what a computer switched off in the middle left half done is put right (ccstats/mend.py), and what there is to say about it."""
+        said = MEND.opened(self.store)
+        self.current_name = self.store.last_used()
+        return said
 
     # ------------------------------------------------------------------ careers
     def names(self) -> list[str]:
@@ -355,6 +362,8 @@ class Site:
         except OSError:
             pass  # a full or read-only disk must never stop the site; the next check tries again
         folders = sorted({s.folder for n in self.names() if (s := self.settings(n)) and s.folder})
+        while self.store.mended:            # (a career's file that couldn't be read)
+            events.append(dict(type="problem", where="careers", what=self.store.mended.pop(0)))
         for folder in folders:
             try:
                 # (the career with the new matches takes its place the moment it's saved: 24 December, it was read back from its file, every card's

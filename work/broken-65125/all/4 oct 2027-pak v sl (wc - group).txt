@@ -1,0 +1,76 @@
+************************************************************
+Pakistan v Sri Lanka
+World Cup - Group Match - 4 Oct 2027
+************************************************************
+
+Pakistan - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+Z Mitchell      run out                   74   78   4   2
+K Brown         c Rashid b O'Brien        16   22   2   -
+N Duckett       c & b Archer              26   38   1   1
+A Mann          b Patel                   66   68   6   2
+F Dockrell      c & b Patel               2    4    -   -
+T Mishra        c Saha b Archer           37   38   1   2
+E Jain          run out                   0    1    -   -
+Z Kulkarni      c Bashir b O'Brien        1    6    -   -
+T Topley        lbw b Ahmed               6    10   -   -
+B Mishra        lbw b Ahmed               2    8    -   -
+E Dutta         not out                   1    3    -   -
+------------------------------------------------------------
+Extras: (nb1,w9)                          10
+TOTAL: (all out, 46 overs)                241
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+M Bose          7      0     46     0     6.57
+K O'Brien       10     0     44     2     4.40
+A Archer        9      0     54     2     6.00
+V Ahmed         7      0     33     2     4.71
+C Patel         10     1     44     2     4.40
+N Bansal        3      0     20     0     6.67
+------------------------------------------------------------
+Fall of Wickets:
+1-46  2-96  3-153  4-157  5-215  
+6-215  7-226  8-236  9-239  10-241
+
+************************************************************
+************************************************************
+
+Sri Lanka - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Rashid        lbw b Mann                14   12   2   -
+D Bashir        c Kulkarni b Mann         15   21   1   1
+K Kumar         b Topley                  32   34   3   1
+R Taylor        c Mishra b Jain           19   28   3   -
+N Bansal        lbw b Jain                24   23   2   2
+K Saha          c Mann b Kulkarni         23   37   1   1
+M Bose          c Mann b Mishra           24   21   2   -
+A Archer        lbw b Topley              15   11   2   -
+K O'Brien       c Duckett b Kulkarni      11   14   2   -
+C Patel         lbw b Jain                5    14   -   -
+V Ahmed         not out                   0    3    -   -
+------------------------------------------------------------
+Extras: (w4)                              4
+TOTAL: (all out, 36.2 overs)              186
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Z Kulkarni      7      0     19     2     2.71
+B Mishra        7      0     40     1     5.71
+E Dutta         6      0     16     0     2.67
+T Topley        6      0     39     2     6.50
+E Jain          6.2    1     42     3     6.63
+A Mann          4      0     30     2     7.50
+------------------------------------------------------------
+Fall of Wickets:
+1-30  2-31  3-75  4-102  5-108  
+6-146  7-169  8-176  9-185  10-186
+
+************************************************************
+Pakistan won by 55 runs
+Man of the match: A Mann
+************************************************************

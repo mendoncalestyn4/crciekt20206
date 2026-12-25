@@ -1,0 +1,143 @@
+************************************************************
+England v New Zealand
+Test Championship Final - 16 Jun 2027
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+F Jayasuriya    b Akhtar                  12   13   2   -
+V Desai         c Henry b Wright          168  195  28  1
+J Thakur        b Dockrell                19   24   3   -
+P Islam         c Marsh b Wright          68   93   9   1
+P Chowdhury     c Henry b Dockrell        2    11   -   -
+K Khanna        c Henry b Dockrell        55   51   10  1
+Z Hazlewood     b Virk                    4    18   -   -
+J Grewal        c Wright b Akhtar         0    2    -   -
+S Ul-Haq        not out                   8    19   -   -
+S Steyn         c Hossain b Akhtar        2    9    -   -
+N Burl          c Jadhav b Marsh          1    8    -   -
+------------------------------------------------------------
+Extras: (nb1,w7)                          8
+TOTAL: (all out, 73.5 overs)              347
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Dockrell      19     4     73     3     3.84
+S Wright        17     1     107    2     6.29
+C Akhtar        14     4     56     3     4.00
+P Virk          10     0     67     1     6.70
+A Marsh         13.5   2     44     1     3.18
+------------------------------------------------------------
+Fall of Wickets:
+1-29  2-74  3-223  4-234  5-299  
+6-336  7-336  8-338  9-346  10-347
+
+************************************************************
+************************************************************
+
+England - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+F Hossain       lbw b Burl                11   15   2   -
+R Jadhav        c Khanna b Islam          222  282  41  1
+F Robinson      b Islam                   138  210  11  6
+C Henry         c Chowdhury b Grewal      10   29   1   -
+Y Pawar         not out                   88   158  7   2
+N Chowdhury     b Hazlewood               47   94   6   1
+A Marsh         c Thakur b Islam          14   50   2   -
+P Virk          lbw b Burl                26   34   4   -
+D Dockrell      not out                   0    4    -   -
+C Akhtar        
+S Wright        
+------------------------------------------------------------
+Extras: (nb5,w3)                          8
+TOTAL: (7 wkts, 146 overs)                564
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          34     7     98     2     2.88
+J Grewal        29     7     99     1     3.41
+Z Hazlewood     26     2     109    1     4.19
+S Ul-Haq        24     1     109    0     4.54
+S Steyn         16     2     64     0     4.00
+P Islam         17     2     85     3     5.00
+------------------------------------------------------------
+Fall of Wickets:
+1-27  2-326  3-368  4-393  5-474  
+6-527  7-563  
+
+************************************************************
+************************************************************
+
+New Zealand - 2nd Innings                 R    B    4s  6s
+------------------------------------------------------------
+F Jayasuriya    c Wright b Dockrell       36   54   4   2
+V Desai         c Akhtar b Dockrell       4    14   -   -
+J Thakur        c Akhtar b Marsh          45   76   6   1
+P Islam         lbw b Akhtar              158  223  22  3
+P Chowdhury     run out                   27   47   3   1
+K Khanna        c Robinson b Wright       25   28   5   -
+Z Hazlewood     c Wright b Dockrell       12   10   1   -
+J Grewal        lbw b Wright              5    15   -   -
+S Ul-Haq        c Robinson b Wright       6    29   -   -
+S Steyn         not out                   1    5    -   -
+N Burl          c Chowdhury b Marsh       1    4    -   -
+------------------------------------------------------------
+Extras: (nb2,w5)                          7
+TOTAL: (all out, 84.1 overs)              327
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Dockrell      27     5     88     3     3.26
+S Wright        20     0     76     3     3.80
+C Akhtar        18     3     69     1     3.83
+P Virk          9      1     28     0     3.11
+A Marsh         10.1   1     66     2     6.49
+------------------------------------------------------------
+Fall of Wickets:
+1-26  2-65  3-109  4-166  5-218  
+6-266  7-280  8-322  9-325  10-327
+
+************************************************************
+************************************************************
+
+England - 2nd Innings                     R    B    4s  6s
+------------------------------------------------------------
+F Hossain       b Ul-Haq                  3    11   -   -
+R Jadhav        not out                   55   98   5   1
+F Robinson      c Burl b Grewal           41   57   7   -
+C Henry         not out                   14   24   -   1
+Y Pawar         
+N Chowdhury     
+A Marsh         
+P Virk          
+D Dockrell      
+C Akhtar        
+S Wright        
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (2 wkts, 31.4 overs)               115
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          6      0     16     0     2.67
+J Grewal        6      1     18     1     3.00
+S Ul-Haq        7.4    1     24     1     3.13
+Z Hazlewood     2      0     9      0     4.50
+P Chowdhury     6      0     24     0     4.00
+S Steyn         4      0     24     0     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-7  2-78  
+
+************************************************************
+England won by 8 wickets
+Man of the match: R Jadhav
+************************************************************

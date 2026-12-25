@@ -1,0 +1,75 @@
+************************************************************
+Mumbai v Kerala
+Vijay Hazare Trophy - Group Match - 2 Dec 2027
+************************************************************
+
+Kerala - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+Z Livingstone   c & b Taylor              68   51   7   2
+K Dutta         c Agarwal b Taylor        25   24   5   -
+S Malik         lbw b Agarwal             11   12   1   -
+B Campher       b Taylor                  85   72   12  1
+S Hall          c Mann b Taylor           10   20   1   -
+O Moeen         c Taylor b Rizwan         8    9    1   -
+C King          st Ervine b Rizwan        44   44   6   -
+T Moeen         not out                   34   39   1   2
+V Uddin         c Mann b Agarwal          9    15   2   -
+H Pawar         lbw b Stirling            2    6    -   -
+R Johnson       not out                   2    8    -   -
+------------------------------------------------------------
+Extras: (nb3,w8)                          11
+TOTAL: (9 wkts, 50 overs)                 309
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Bairstow      9      0     61     0     6.78
+B Taylor        10     0     70     4     7.00
+J Stirling      10     0     55     1     5.50
+S Dhillon       6      0     34     0     5.67
+S Rizwan        8      0     47     2     5.88
+J Agarwal       7      0     42     2     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-78  2-105  3-107  4-127  5-142  
+6-243  7-274  8-294  9-299  
+
+************************************************************
+************************************************************
+
+Mumbai - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+J Agarwal       b Uddin                   0    2    -   -
+A Bravo         b Uddin                   2    4    -   -
+B Roy           c Malik b King            25   20   2   1
+Y Mann          lbw b Moeen               37   40   4   1
+U Davies        c Dutta b Johnson         5    3    1   -
+W Ervine        c & b Moeen               2    7    -   -
+S Dhillon       b Uddin                   8    23   -   -
+B Taylor        lbw b King                11   24   1   -
+S Rizwan        lbw b Moeen               0    5    -   -
+I Bairstow      c Dutta b Uddin           2    5    -   -
+J Stirling      not out                   2    2    -   -
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (all out, 22.3 overs)              96
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Johnson       6      0     34     1     5.67
+V Uddin         8.3    1     36     4     4.24
+C King          4      1     13     2     3.25
+H Pawar         1      0     7      0     7.00
+T Moeen         3      0     6      3     2.00
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-9  3-45  4-54  5-72  
+6-75  7-92  8-92  9-92  10-96
+
+************************************************************
+Kerala won by 213 runs
+Man of the match: T Moeen
+************************************************************

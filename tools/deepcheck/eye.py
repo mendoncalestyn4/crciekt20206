@@ -101,11 +101,29 @@ def worked_out(v: str, row: str) -> bool:
     return any(b and near(100 * a / b) for a in n for b in n) or any(b and (near(6 * a / b) or near(100 * a / b)) for a in n for b in balls)
 
 
+# (every team's logo, and the name that stands right beside it: a player's, or a team's own; by where they are on the screen, whatever they're made of)
+BESIDE = r"""() => {
+  const vis = (r) => r.width > 0 && r.height > 0, out = [];
+  const names = [...document.querySelectorAll('main [data-player]')].map((e) => [e.getAttribute('data-player'), e.getBoundingClientRect()]).filter((x) => vis(x[1]));
+  const words = [...document.querySelectorAll('main .badged > span, main .badged')].filter((e) => e.querySelectorAll('img.lg').length === 1);
+  for (const w of words) out.push(['team', w.querySelector('img.lg').title, w.innerText.trim()]);
+  for (const im of document.querySelectorAll('main img.lg[src*="/api/logo/team/"]')) {
+    const r = im.getBoundingClientRect(); if (!vis(r)) continue;
+    const y = (r.top + r.bottom) / 2, z = r.width / 40 + 1;
+    const near = names.filter(([, n]) => n.top - 2 < y && n.bottom + 2 > y && ((n.left - r.right > -3 && n.left - r.right < 9 * z) || (r.left - n.right > -3 && r.left - n.right < 9 * z)))
+      .sort((a, b) => Math.abs(a[1].left - r.right) - Math.abs(b[1].left - r.right));
+    if (near.length) out.push(['player', im.title, near[0][0]]);
+  }
+  return out;
+}"""
+
+
 class Visit:
     def __init__(self, live, page, note, rnd):
         import words
         self.live, self.page, self.note, self.rnd, self.words = live, page, note, rnd, words
         self.sent: list = []
+        self.sides: dict = {}                  # {player: the sides they've played for}
         self.heard: list = []
         self.at = ("", "", [])
         self.count: Counter = Counter()
@@ -148,6 +166,12 @@ class Visit:
             self.found("shape", x)
         for x in pg.evaluate(FAINT):
             self.found("faint", x)
+        for what, team, name in pg.evaluate(BESIDE):
+            self.count["logos beside a name"] += 1
+            if what == "player" and self.sides and team not in self.sides.get(name, {team}):
+                self.found("logo", f"{name} beside the logo of {team}; they've played for {', '.join(sorted(self.sides[name]))[:120]}")
+            elif what == "team" and name != team and name in self.every_side and team in self.every_side:
+                self.found("logo", f"{name} beside the logo of {team}")
         said = pg.evaluate(SAID)
         sent: set = set()
         for g in self.sent:
@@ -233,6 +257,7 @@ def visit(home, a: dict, note, log=print) -> Counter:
         from ccstats.colours import TEAM_COLOURS
         COLOURS = ["none", *sorted(TEAM_COLOURS)]
         urls = urls[: int(a.get("pages", 10 ** 6))]
+        sides = c.batting.groupby("player").team.agg(set).to_dict()
         per = 12                                                     # (pages to one window, size and colour)
         t0 = time.time()
         with sync_playwright() as p:
@@ -245,12 +270,13 @@ def visit(home, a: dict, note, log=print) -> Counter:
                 said = f"{colours}'s colours" if colours not in ("", "none") else "the night's colours" if colours else "its own colours"
                 v.window, v.how = win, f"{win[0]}x{win[1]} at {win[2]:g}, size {size}, {said}"
                 v.colours = colours
+                v.sides, v.every_side = sides, set(c.matches.home) | set(c.matches.away)
                 for u in urls[i:i + per]:
                     v.go(u, int(a.get("picks", 4)))
                 total += v.count
                 ctx.close()
             b.close()
-        log(f"{len(urls)} pages, {total['looks']} looks, {total['numbers']:,} numbers, found {({k: n for k, n in total.items() if k not in ('looks', 'numbers')})}, {time.time() - t0:.0f} s", flush=True)
+        log(f"{len(urls)} pages, {total['looks']} looks, {total['numbers']:,} numbers, found {({k: n for k, n in total.items() if k not in ('looks', 'numbers', 'logos beside a name')})}, {total['logos beside a name']:,} logos beside a name, {time.time() - t0:.0f} s", flush=True)
     finally:
         live.stop()
     return total

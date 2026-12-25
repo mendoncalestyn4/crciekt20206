@@ -52,7 +52,7 @@ export function gridNote(what: ReactNode, g: GridT | null | undefined, extra?: R
   return <>
     {what ? <p>{what}</p> : null}
     {cols.length ? <p>{cols.map((c, i) => <span key={c}>{i ? "; " : ""}<b>{c}</b>: {meaning(c)}</span>)}.</p> : null}
-    {g && row ? <p>First row: {g.cols.map((c, i) => (c ? `${c} ${cellText(row[i])}` : cellText(row[i]))).join(" · ")}.</p> : null}
+    {g && row ? <p>First row: {g.cols.map((c, i) => [c, cellText(row[i])]).filter((x) => x[1]).map((x) => x.filter(Boolean).join(": ")).join(" · ")}.</p> : null}
     {extra}
   </>;
 }

@@ -1,0 +1,75 @@
+************************************************************
+South Africa v Zimbabwe
+World Cup - Group Match - 17 Oct 2027
+************************************************************
+
+South Africa - 1st Innings                R    B    4s  6s
+------------------------------------------------------------
+M Sidhu         c Smith b Salt            22   29   2   -
+A Jacks         b Stokes                  194  164  23  5
+I Steyn         c Smith b Roberts         5    11   1   -
+S Mukherjee     lbw b Roberts             34   38   5   -
+B Archer        c Afridi b Stokes         12   7    2   -
+O D'Arcy        run out                   7    11   1   -
+W ten Doeschate not out                   30   39   2   -
+I Dhillon       not out                   0    1    -   -
+A Bedi          
+N Bavuma        
+R Miller        
+------------------------------------------------------------
+Extras: (nb3,w10)                         13
+TOTAL: (6 wkts, 50 overs)                 317
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+W Shukla        10     0     58     0     5.80
+K Stokes        7      0     38     2     5.43
+B Sidhu         9      0     75     0     8.33
+W Salt          10     1     62     1     6.20
+T Roberts       10     0     49     2     4.90
+O Afridi        4      0     35     0     8.75
+------------------------------------------------------------
+Fall of Wickets:
+1-69  2-82  3-174  4-198  5-217  
+6-316  
+
+************************************************************
+************************************************************
+
+Zimbabwe - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+P Raza          c Jacks b Dhillon         16   18   2   -
+O Afridi        c Dhillon b Bavuma        30   46   1   -
+M Atwal         c Dhillon b Miller        16   18   1   -
+G Uddin         not out                   88   99   9   2
+H Williams      run out                   5    6    1   -
+R Smith         c Bedi b Dhillon          40   48   5   -
+W Shukla        c Jacks b Bavuma          4    10   -   -
+W Salt          c Jacks b Bavuma          18   38   1   -
+T Roberts       c D'Arcy b Bedi           2    5    -   -
+K Stokes        not out                   8    12   -   -
+B Sidhu         
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (8 wkts, 50 overs)                 230
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        10     1     46     1     4.60
+N Bavuma        10     1     46     3     4.60
+W ten Doeschate 10     0     38     0     3.80
+A Bedi          10     0     65     1     6.50
+I Dhillon       10     1     35     2     3.50
+------------------------------------------------------------
+Fall of Wickets:
+1-34  2-56  3-78  4-83  5-153  
+6-160  7-193  8-205  
+
+************************************************************
+South Africa won by 87 runs
+Man of the match: A Jacks
+************************************************************

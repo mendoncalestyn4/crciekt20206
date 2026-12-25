@@ -1,0 +1,76 @@
+************************************************************
+Delhi v Saurashtra
+Syed Mushtaq Ali Trophy - Semi-Final - 11 Nov 2027
+************************************************************
+
+Delhi - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+Y Ferguson      lbw b Arora               52   27   8   1
+D de Kock       c Hussain b Campher       3    4    -   -
+S Smith         c Smith b Hussain         15   15   1   1
+S Ngidi         c Jain b Malhotra         34   18   4   1
+K Atkinson      b Jain                    27   14   3   1
+A Carey         lbw b Jain                12   15   1   -
+J Roberts       b Malhotra                0    1    -   -
+H Sohal         c Arora b Jain            2    4    -   -
+B Carey         c Arora b Jain            0    1    -   -
+D Wright        c Smith b Malhotra        1    4    -   -
+K du Plessis    not out                   0    2    -   -
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (all out, 17.3 overs)              147
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+M Arora         3      7     32     1     10.67
+F Malhotra      1.3    6     6      3     4.00
+B Thompson      1      3     4      0     4.00
+B Hussain       4      9     32     1     8.00
+R Campher       4      4     47     1     11.75
+V Jain          4      12    26     4     6.50
+------------------------------------------------------------
+Fall of Wickets:
+1-18  2-69  3-78  4-127  5-136  
+6-136  7-146  8-146  9-147  10-147
+
+************************************************************
+************************************************************
+
+Saurashtra - 1st Innings                  R    B    4s  6s
+------------------------------------------------------------
+U Henry         c Carey b Roberts         10   14   1   -
+S Ahmed         b du Plessis              7    5    1   -
+A Walker        c Wright b Carey          7    3    -   1
+V Jain          c Carey b Atkinson        49   40   4   2
+D Sidhu         b Wright                  1    4    -   -
+H Smith         c Roberts b Carey         7    10   1   -
+F Malhotra      b Sohal                   25   19   4   -
+B Thompson      c Wright b Roberts        10   7    2   -
+R Campher       lbw b Roberts             0    2    -   -
+B Hussain       c Carey b Roberts         0    2    -   -
+M Arora         not out                   0    0    -   -
+------------------------------------------------------------
+Extras: (nb2,w3)                          5
+TOTAL: (all out, 17.4 overs)              121
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+H Sohal         3      7     23     1     7.67
+B Carey         4      10    35     2     8.75
+J Roberts       3      12    12     4     4.00
+K du Plessis    2      6     9      1     4.50
+D Wright        2      4     17     1     8.50
+K Atkinson      3.4    10    25     1     6.82
+------------------------------------------------------------
+Fall of Wickets:
+1-17  2-24  3-26  4-36  5-54  
+6-109  7-121  8-121  9-121  10-121
+
+************************************************************
+Delhi won by 26 runs
+Man of the match: J Roberts
+************************************************************

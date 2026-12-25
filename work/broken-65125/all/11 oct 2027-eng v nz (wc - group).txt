@@ -1,0 +1,75 @@
+************************************************************
+England v New Zealand
+World Cup - Group Match - 11 Oct 2027
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+V Desai         lbw b Wright              35   37   2   1
+P Islam         c Jadhav b Virk           13   22   1   -
+F Jayasuriya    c Hossain b Akhtar        24   30   3   -
+J Thakur        c Chowdhury b Virk        36   37   5   -
+S Gill          not out                   81   88   9   1
+K Khanna        c Virk b Akhtar           5    6    1   -
+Z Hazlewood     c Chowdhury b Wright      19   22   3   -
+S Ul-Haq        c Chowdhury b Virk        1    4    -   -
+J Grewal        c Jadhav b Virk           10   15   -   -
+N Burl          c Hossain b Virk          2    2    -   -
+S Maharaj       c Chowdhury b Virk        0    1    -   -
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (all out, 44 overs)                229
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Dockrell      10     0     51     0     5.10
+S Wright        10     0     53     2     5.30
+P Virk          9      0     44     6     4.89
+C Akhtar        8      0     39     2     4.88
+A Marsh         7      0     42     0     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-30  2-71  3-75  4-145  5-153  
+6-197  7-198  8-227  9-229  10-229
+
+************************************************************
+************************************************************
+
+England - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+R Jadhav        c Ul-Haq b Grewal         51   45   7   -
+F Hossain       c Jayasuriya b Burl       5    5    1   -
+F Robinson      c Maharaj b Ul-Haq        0    6    -   -
+Y Pawar         st Khanna b Burl          0    2    -   -
+H Dave          c Maharaj b Grewal        5    8    1   -
+N Chowdhury     c Grewal b Maharaj        5    5    1   -
+D Dockrell      c Ul-Haq b Hazlewood      2    7    -   -
+C Akhtar        c Thakur b Hazlewood      0    4    -   -
+A Marsh         b Grewal                  25   41   2   -
+P Virk          not out                   9    17   1   -
+S Wright        lbw b Grewal              0    1    -   -
+------------------------------------------------------------
+Extras: (nb2,w4)                          6
+TOTAL: (all out, 23.3 overs)              108
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          6      0     34     2     5.67
+J Grewal        5.3    0     25     4     4.55
+Z Hazlewood     3      1     2      2     0.67
+S Ul-Haq        4      0     18     1     4.50
+P Islam         3      0     21     0     7.00
+S Maharaj       2      0     8      1     4.00
+------------------------------------------------------------
+Fall of Wickets:
+1-19  2-22  3-23  4-30  5-48  
+6-53  7-53  8-85  9-108  10-108
+
+************************************************************
+New Zealand won by 121 runs
+Man of the match: J Grewal
+************************************************************

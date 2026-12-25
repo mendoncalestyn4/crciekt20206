@@ -1,0 +1,146 @@
+************************************************************
+Kent v Somerset
+County Championship - D1 - 9 Apr 2027
+************************************************************
+
+Somerset - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+S Bavuma        c Ahmed b Bairstow        35   64   4   1
+C Archer        c Ahmed b Bairstow        9    11   2   -
+B Ervine        c Ali b Bairstow          0    2    -   -
+K Brar          run out                   62   61   10  1
+I Joseph        run out                   28   63   4   -
+H Ghosh         c & b Bairstow            41   50   6   -
+V Wood          not out                   20   38   2   -
+I Rabada        st Ali b Bairstow         3    14   -   -
+B Khawaja       c Ali b de Kock           1    7    -   -
+R Jackson       c Santner b Ngidi         0    6    -   -
+G Bansal        c Kumar b de Kock         1    12   -   -
+------------------------------------------------------------
+Extras: (nb2,w5)                          7
+TOTAL: (all out, 54.4 overs)              207
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J de Kock       9.4    3     31     2     3.21
+K Bairstow      11     1     51     5     4.64
+B Santner       8      1     28     0     3.50
+N Ngidi         7      1     21     1     3.00
+M Ahmed         11     2     32     0     2.91
+S Khawaja       8      0     44     0     5.50
+------------------------------------------------------------
+Fall of Wickets:
+1-22  2-22  3-101  4-115  5-179  
+6-189  7-193  8-197  9-199  10-207
+
+************************************************************
+************************************************************
+
+Kent - 1st Innings                        R    B    4s  6s
+------------------------------------------------------------
+D Paul          c Bansal b Bavuma         20   42   2   1
+C Crawley       c Brar b Jackson          18   18   2   -
+O Arora         c Ervine b Bavuma         20   18   2   1
+S Khawaja       b Bavuma                  0    2    -   -
+C Kumar         b Bavuma                  26   31   4   -
+M Ali           c Joseph b Khawaja        6    21   1   -
+K Bairstow      c Archer b Bavuma         0    1    -   -
+J de Kock       b Bansal                  18   31   -   1
+B Santner       c Ervine b Jackson        12   36   -   -
+N Ngidi         not out                   7    37   -   -
+M Ahmed         b Khawaja                 8    22   1   -
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (all out, 43.1 overs)              138
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+B Khawaja       9.1    0     39     2     4.25
+R Jackson       8      1     21     2     2.62
+V Wood          11     2     38     0     3.45
+G Bansal        3      1     4      1     1.33
+I Rabada        7      1     20     0     2.86
+S Bavuma        5      0     16     5     3.20
+------------------------------------------------------------
+Fall of Wickets:
+1-26  2-54  3-59  4-60  5-91  
+6-91  7-93  8-119  9-126  10-138
+
+************************************************************
+************************************************************
+
+Somerset - 2nd Innings                    R    B    4s  6s
+------------------------------------------------------------
+S Bavuma        c Khawaja b Bairstow      4    5    1   -
+C Archer        c Ahmed b de Kock         54   88   8   -
+B Ervine        c Ali b Ngidi             3    8    -   -
+K Brar          st Ali b Ngidi            75   88   11  2
+I Joseph        c Bairstow b Ahmed        29   47   5   -
+H Ghosh         c Ali b Bairstow          41   56   6   -
+V Wood          not out                   19   38   3   -
+I Rabada        c Ali b de Kock           5    30   -   -
+B Khawaja       c Santner b de Kock       0    2    -   -
+R Jackson       lbw b de Kock             0    1    -   -
+G Bansal        c Ali b Ngidi             0    2    -   -
+------------------------------------------------------------
+Extras: (w4)                              4
+TOTAL: (all out, 60.5 overs)              234
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J de Kock       6      0     27     4     4.50
+N Ngidi         14.5   2     43     3     2.90
+B Santner       13     2     64     0     4.92
+K Bairstow      13     2     53     2     4.08
+M Ahmed         9      0     42     1     4.67
+S Khawaja       5      3     5      0     1.00
+------------------------------------------------------------
+Fall of Wickets:
+1-4  2-13  3-120  4-147  5-187  
+6-210  7-229  8-229  9-229  10-234
+
+************************************************************
+************************************************************
+
+Kent - 2nd Innings                        R    B    4s  6s
+------------------------------------------------------------
+D Paul          c Bavuma b Jackson        73   88   12  -
+C Crawley       lbw b Jackson             1    4    -   -
+O Arora         c Wood b Bansal           51   85   4   -
+S Khawaja       c Ervine b Bansal         34   51   5   -
+C Kumar         c Ervine b Jackson        4    3    1   -
+M Ali           c Ervine b Rabada         9    11   1   -
+K Bairstow      lbw b Bansal              15   27   3   -
+J de Kock       b Rabada                  37   67   5   -
+B Santner       c Joseph b Rabada         6    13   1   -
+N Ngidi         lbw b Khawaja             9    44   -   -
+M Ahmed         not out                   4    7    1   -
+------------------------------------------------------------
+Extras: (nb1,w5)                          6
+TOTAL: (all out, 66.4 overs)              249
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Jackson       10     2     29     3     2.90
+B Khawaja       12     1     30     1     2.50
+V Wood          10     0     66     0     6.60
+I Rabada        13.4   3     39     3     2.85
+G Bansal        11     1     47     3     4.27
+I Joseph        10     3     38     0     3.80
+------------------------------------------------------------
+Fall of Wickets:
+1-4  2-113  3-133  4-137  5-172  
+6-181  7-194  8-207  9-241  10-249
+
+************************************************************
+Somerset won by 54 runs
+Man of the match: S Bavuma
+************************************************************

@@ -1,0 +1,75 @@
+************************************************************
+Mumbai v Delhi
+Vijay Hazare Trophy - Semi-Final - 11 Dec 2027
+************************************************************
+
+Mumbai - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+U Davies        c du Plessis b Roberts    46   44   6   2
+A Bravo         c Hall b Sohal            1    4    -   -
+B Williams      c Archer b Sohal          49   42   4   1
+J Agarwal       b du Plessis              20   36   2   -
+B Roy           b Roberts                 5    4    1   -
+W Ervine        c du Plessis b Roberts    22   37   1   1
+S Dhillon       b Roberts                 2    4    -   -
+B Taylor        c Carey b Sohal           13   17   2   -
+I Bairstow      not out                   8    17   -   -
+P Agar          run out                   3    4    -   -
+J Stirling      lbw b du Plessis          1    4    -   -
+------------------------------------------------------------
+Extras: (nb1,w8)                          9
+TOTAL: (all out, 35.3 overs)              179
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Sohal         7      1     28     3     4.00
+J Roberts       10     0     54     4     5.40
+B Carey         4      0     14     0     3.50
+K du Plessis    6.3    1     31     2     4.77
+V Phillips      6      0     38     0     6.33
+S Ngidi         2      0     14     0     7.00
+------------------------------------------------------------
+Fall of Wickets:
+1-3  2-91  3-101  4-106  5-147  
+6-149  7-154  8-172  9-176  10-179
+
+************************************************************
+************************************************************
+
+Delhi - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+Y Ferguson      run out                   76   65   11  1
+D de Kock       c Ervine b Agarwal        32   17   3   1
+L Archer        c & b Agar                42   56   4   1
+S Ngidi         not out                   17   19   2   -
+D Hall          b Agar                    0    1    -   -
+A Carey         c Roy b Agarwal           0    4    -   -
+V Phillips      not out                   11   8    -   1
+J Roberts       
+B Carey         
+H Sohal         
+K du Plessis    
+------------------------------------------------------------
+Extras: (w2)                              2
+TOTAL: (5 wkts, 28.2 overs)               180
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Bairstow      7      1     39     0     5.57
+B Taylor        4      0     27     0     6.75
+S Dhillon       3      0     22     0     7.33
+P Agar          4      0     32     2     8.00
+J Stirling      6      0     39     0     6.50
+J Agarwal       4.2    0     21     2     4.85
+------------------------------------------------------------
+Fall of Wickets:
+1-49  2-146  3-152  4-152  5-153  
+
+************************************************************
+Delhi won by 5 wickets
+Man of the match: J Roberts
+************************************************************

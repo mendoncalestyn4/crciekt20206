@@ -1,0 +1,75 @@
+************************************************************
+Netherlands v Pakistan
+World Cup - Group Match - 10 Oct 2027
+************************************************************
+
+Pakistan - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+A Mann          b Jansen                  115  103  14  2
+K Brown         c Shukla b McCoy          0    2    -   -
+Z Mitchell      lbw b Bedi                1    5    -   -
+N Duckett       c Singh b Shukla          128  125  13  3
+F Dockrell      not out                   64   49   7   2
+T Mishra        not out                   29   16   2   2
+E Jain          
+Z Kulkarni      
+T Topley        
+E Dutta         
+B Mishra        
+------------------------------------------------------------
+Extras: (nb1,w14)                         15
+TOTAL: (4 wkts, 50 overs)                 352
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Bedi          10     0     60     1     6.00
+R McCoy         10     0     64     1     6.40
+V Shah          5      1     43     0     8.60
+N Smith-Jones   9      0     71     0     7.89
+G Shukla        10     0     71     1     7.10
+U Jansen        6      0     43     1     7.17
+------------------------------------------------------------
+Fall of Wickets:
+1-1  2-7  3-234  4-291  
+
+************************************************************
+************************************************************
+
+Netherlands - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+U Jansen        c Duckett b Mishra        0    1    -   -
+A Patel         lbw b Jain                22   23   2   -
+L Singh         c Mitchell b Dutta        49   42   4   2
+R Vyas          b Dutta                   38   42   5   1
+R Bansal        c Mishra b Kulkarni       14   26   -   1
+P Green         c Mitchell b Dutta        0    1    -   -
+V Shah          c Mann b Mishra           15   32   -   -
+G Shukla        b Mishra                  5    10   -   -
+N Smith-Jones   run out                   6    18   -   -
+K Bedi          b Jain                    0    11   -   -
+R McCoy         not out                   7    16   1   -
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (all out, 37 overs)                157
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Z Kulkarni      10     0     38     1     3.80
+B Mishra        6      1     24     3     4.00
+E Dutta         5      0     22     3     4.40
+T Topley        6      1     33     0     5.50
+E Jain          5      1     17     2     3.40
+A Mann          5      0     23     0     4.60
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-70  3-85  4-122  5-122  
+6-126  7-144  8-145  9-146  10-157
+
+************************************************************
+Pakistan won by 195 runs
+Man of the match: N Duckett
+************************************************************

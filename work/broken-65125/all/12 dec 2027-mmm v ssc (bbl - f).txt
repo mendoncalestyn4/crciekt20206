@@ -1,0 +1,76 @@
+************************************************************
+Melbourne Meteors v Sydney Swans CC
+Big Bash League - Final - 12 Dec 2027
+************************************************************
+
+Melbourne Meteors - 1st Innings           R    B    4s  6s
+------------------------------------------------------------
+E Labuschagne   b van Wyk                 70   33   9   2
+I Afridi        lbw b Tongue              17   12   3   -
+V Fernando      c Tongue b Hossain        18   12   2   1
+S King          b Gill                    29   22   3   1
+J Jain          lbw b Tongue              27   19   3   1
+B Raza          not out                   21   13   2   1
+M Bravo         c Maxwell b Das           1    3    -   -
+D Dutta         c Maxwell b van Wyk       0    2    -   -
+K King          not out                   2    4    -   -
+J Pollard       
+T Ali           
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (7 wkts, 20 overs)                 188
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+G Tongue        4      10    25     2     6.25
+O Dissanayake   3      6     28     0     9.33
+J Hossain       4      6     51     1     12.75
+W van Wyk       4      7     40     2     10.00
+K Das           3      10    20     1     6.67
+R Gill          2      4     24     1     12.00
+------------------------------------------------------------
+Fall of Wickets:
+1-32  2-75  3-129  4-162  5-164  
+6-174  7-175  
+
+************************************************************
+************************************************************
+
+Sydney Swans CC - 1st Innings             R    B    4s  6s
+------------------------------------------------------------
+G Cummins       c Jain b Pollard          31   16   5   1
+H Pollard       b Pollard                 0    2    -   -
+R Gill          lbw b Pollard             0    1    -   -
+U Clarke        c Afridi b Ali            27   17   3   1
+H Agar          not out                   96   49   8   8
+A Maxwell       c Jain b Dutta            6    5    1   -
+O Dissanayake   c King b King             1    4    -   -
+K Das           c Bravo b King            28   20   3   1
+W van Wyk       not out                   0    2    -   -
+G Tongue        
+J Hossain       
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (7 wkts, 19.2 overs)               190
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+J Pollard       4      10    29     3     7.25
+K King          3      11    20     2     6.67
+D Dutta         2.2    4     35     1     15.00
+T Ali           4      10    42     1     10.50
+M Bravo         2      5     17     0     8.50
+S King          4      9     47     0     11.75
+------------------------------------------------------------
+Fall of Wickets:
+1-5  2-5  3-51  4-61  5-80  
+6-82  7-180  
+
+************************************************************
+Sydney Swans CC won by 3 wickets
+Man of the match: H Agar
+************************************************************

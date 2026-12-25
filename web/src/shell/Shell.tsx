@@ -4,7 +4,7 @@ import { Daily, TeamsAsk } from "../pages/Settings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useSearchParams } from "react-router";
-import { ApiError, get, post, type CareerInfo, type InboxPage, type Live, type ProblemsPage, type Theme } from "../api";
+import { ApiError, AWAY, get, post, type CareerInfo, type InboxPage, type Live, type ProblemsPage, type Theme } from "../api";
 import { ab, dayY, STAT_WORDS } from "../format";
 import { refit, settle } from "../fit";
 import { explainTables } from "../howto";
@@ -13,7 +13,7 @@ import { Broken } from "./Broken";
 import { Finder } from "./Finder";
 import { NamesProvider } from "./names";
 import { PlayerMenu } from "./PlayerMenu";
-import { Tour, UpdateBar, useProgram, useSiteSize } from "./Program";
+import { Tour, UpdateBar, useProgram, useSiteSize, type ProgramInfo } from "./Program";
 
 const I = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 export const SECTIONS: { to: string; label: string; icon: ReactNode }[] = [
@@ -91,6 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const problems = useQuery({ queryKey: ["problems"], queryFn: () => get<ProblemsPage>("/api/problems"), retry: false, refetchInterval: 30_000 });
   const [finder, setFinder] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [away, setAway] = useState(false);
   const [watch, setWatch] = useState<{ at: number; folders: number } | null>(null);
 
   // the page you're on, noted (your choice of 14 November: the program reopens where you left off), a second after
@@ -150,7 +151,19 @@ export function Shell({ children }: { children: ReactNode }) {
   // the news of new matches: the folder is checked every 20 seconds by the server
   useEffect(() => {
     const es = new EventSource("/api/events");
-    let n = 0;
+    let n = 0, lost = false, late = 0;
+    // the program closed (or updated) and opened again under this window: every page asks again, as after new matches, for what came in meanwhile was told to nobody; a new version of the
+    // site is loaded afresh (25 December: an open page went on with the numbers it had, and one opened while the program was away stayed empty)
+    es.onerror = () => { lost = true; window.clearTimeout(late); late = window.setTimeout(() => setAway(true), 2500); };
+    es.onopen = () => {
+      window.clearTimeout(late);
+      if (!lost) return;
+      lost = false;
+      setAway(false);
+      const was = qc.getQueryData<ProgramInfo>(["program"])?.version;
+      void get<ProgramInfo>("/api/program").then((p) => { if (was && p.version && p.version !== was) window.location.reload(); }).catch(() => undefined);
+      void qc.invalidateQueries();
+    };
     const toast = (kind: Toast["kind"], title: string, text: string) => {
       const id = ++n + Date.now();
       setToasts((ts) => [...ts.slice(-4), { id, kind, title, text }]);
@@ -169,7 +182,7 @@ export function Shell({ children }: { children: ReactNode }) {
         toast("bad", "Couldn't read", `${e.files.length} file${e.files.length > 1 ? "s" : ""} couldn't be read: ${e.files.map((f) => f.file).join(", ")}`);
       }
     };
-    return () => es.close();
+    return () => { window.clearTimeout(late); es.close(); };
   }, [qc]);
 
   // nothing may spill out of its tile: fitted again when the window changes size
@@ -189,7 +202,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const noCareer = career.error instanceof ApiError && career.error.status === 404;
   const shared = useMemo<Shared>(() => ({ career: career.data ?? null, noCareer, openFinder: () => setFinder(true), nation,
     logos: { teams: new Set(logos.data?.teams ?? []), comps: new Set(logos.data?.comps ?? []) } }), [career.data, noCareer, nation, logos.data]);
-  if (!theme.data || !logos.data) return theme.error ? <div className="main"><div className="empty">The stats server isn't answering: {String(theme.error)}</div></div> : null;
+  if (!theme.data || !logos.data) return theme.error ? <div className="main"><div className="empty">{String(theme.error)}</div></div> : null;
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   return (
     <ThemeProvider theme={theme.data}>
@@ -207,7 +220,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {watch && watch.folders > 0 && <div className="watch" title={`Watching ${watch.folders} Scorecards folder${watch.folders > 1 ? "s" : ""}; new matches are added by themselves`}>
             <i />Watching<br />{new Date(watch.at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</div>}</div>
         </div></div></nav>
-        <main className="main"><UpdateBar /><Broken at={loc.pathname + loc.search}>{children}</Broken></main>
+        <main className="main">{away && <div className="updatebar bad"><span>{AWAY}</span></div>}<UpdateBar /><Broken at={loc.pathname + loc.search}>{children}</Broken></main>
         {finder && <Finder close={() => setFinder(false)} keep={keep} />}
         <PlayerMenu keep={keep} />
         <TeamsAsk />

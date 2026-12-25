@@ -203,6 +203,15 @@ def from_upload(site, files: list[tuple[str, bytes]], mode: str, name: str) -> d
     return save_new(site, Career.build(name.strip() or "Uploaded career", files), name)
 
 
+def put_back(site, name: str, backup: Path) -> None:
+    """A backup in the career's place. Its folder is to be read again first: stopped in the middle, the matches since then still come back."""
+    s = site.settings(name)
+    if s and s.folder:
+        site.watcher.rescan(s.folder)
+    site.store.restore(name, backup)
+    site.forget(name)
+
+
 def decode(files: list[dict]) -> list[tuple[str, bytes]]:
     out = []
     for f in files:

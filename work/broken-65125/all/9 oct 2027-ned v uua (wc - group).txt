@@ -1,0 +1,76 @@
+************************************************************
+Netherlands v UAE
+World Cup - Group Match - 9 Oct 2027
+************************************************************
+
+UAE - 1st Innings                         R    B    4s  6s
+------------------------------------------------------------
+R Goyal         c Green b Shah            34   36   6   -
+Y Shinwari      lbw b Bedi                34   32   5   -
+L Bairstow      c Green b Bedi            113  123  11  1
+L Bansal        c Shukla b Jansen         25   25   2   -
+R Reddy         c Singh b Smith-Jones     41   35   4   1
+H Wilson        lbw b McCoy               15   23   -   1
+P Mukherjee     b Shah                    3    10   -   -
+B Broad         c Green b Bedi            0    1    -   -
+K Crawley       not out                   4    9    -   -
+H Steyn         c & b McCoy               4    6    1   -
+W Henry         not out                   0    0    -   -
+------------------------------------------------------------
+Extras: (w4)                              4
+TOTAL: (9 wkts, 50 overs)                 277
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Bedi          9      0     37     3     4.11
+N Smith-Jones   9      0     46     1     5.11
+R McCoy         9      0     43     2     4.78
+G Shukla        9      0     54     0     6.00
+V Shah          8      0     51     2     6.38
+U Jansen        6      0     46     1     7.67
+------------------------------------------------------------
+Fall of Wickets:
+1-60  2-72  3-126  4-212  5-260  
+6-267  7-267  8-272  9-277  
+
+************************************************************
+************************************************************
+
+Netherlands - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+A Patel         lbw b Crawley             41   45   4   1
+U Jansen        c Steyn b Broad           0    1    -   -
+E Pope          lbw b Bansal              55   58   6   1
+R Bansal        c Goyal b Mukherjee       93   79   6   3
+L Singh         lbw b Mukherjee           22   17   2   1
+P Green         b Crawley                 0    1    -   -
+G Shukla        c Mukherjee b Henry       15   14   3   -
+V Shah          b Crawley                 36   46   1   1
+R McCoy         lbw b Crawley             2    6    -   -
+N Smith-Jones   not out                   2    3    -   -
+K Bedi          c Mukherjee b Henry       1    8    -   -
+------------------------------------------------------------
+Extras: (w5)                              5
+TOTAL: (all out, 46.2 overs)              272
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Steyn         5      0     29     0     5.80
+W Henry         6.2    0     41     2     6.47
+B Broad         10     0     50     1     5.00
+K Crawley       9      0     40     4     4.44
+P Mukherjee     8      0     68     2     8.50
+L Bansal        8      0     44     1     5.50
+------------------------------------------------------------
+Fall of Wickets:
+1-3  2-85  3-121  4-153  5-156  
+6-187  7-258  8-268  9-269  10-272
+
+************************************************************
+UAE won by 5 runs
+Man of the match: L Bairstow
+************************************************************

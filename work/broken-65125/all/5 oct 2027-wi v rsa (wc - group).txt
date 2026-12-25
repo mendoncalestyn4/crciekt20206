@@ -1,0 +1,75 @@
+************************************************************
+West Indies v South Africa
+World Cup - Group Match - 5 Oct 2027
+************************************************************
+
+West Indies - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+J Toor          c Markram b Miller        18   24   1   -
+I O'Brien       c D'Arcy b McCoy          54   44   7   1
+R Arora         c Mukherjee b Miller      23   37   1   1
+W Smith         c D'Arcy b Bavuma         18   14   -   1
+E Shinde        c D'Arcy b ten Doeschate  54   48   7   1
+R Yadav         c Sidhu b Bedi            43   42   5   1
+H Virk          b Bedi                    0    2    -   -
+K Ferguson      c D'Arcy b Miller         3    5    -   -
+U Gill          not out                   8    10   -   -
+U Archer        lbw b ten Doeschate       4    5    -   -
+A Saha          c Jacks b ten Doeschate   0    1    -   -
+------------------------------------------------------------
+Extras: (nb1)                             1
+TOTAL: (all out, 38.4 overs)              226
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        10     0     58     3     5.80
+N Bavuma        9      1     61     1     6.78
+W ten Doeschate 7.4    0     27     3     3.52
+C McCoy         8      0     58     1     7.25
+A Bedi          4      0     22     2     5.50
+------------------------------------------------------------
+Fall of Wickets:
+1-39  2-88  3-107  4-144  5-203  
+6-208  7-211  8-218  9-226  10-226
+
+************************************************************
+************************************************************
+
+South Africa - 1st Innings                R    B    4s  6s
+------------------------------------------------------------
+M Sidhu         b Saha                    34   23   5   1
+A Jacks         c O'Brien b Virk          6    10   -   -
+G Markram       c Smith b Archer          24   27   4   -
+S Mukherjee     st Yadav b Smith          25   33   2   -
+I Steyn         run out                   26   35   2   -
+O D'Arcy        c Yadav b Smith           0    3    -   -
+W ten Doeschate b Gill                    2    4    -   -
+A Bedi          c & b Saha                7    17   -   -
+N Bavuma        c Gill b Saha             2    8    -   -
+R Miller        b Virk                    4    8    -   -
+C McCoy         not out                   0    2    -   -
+------------------------------------------------------------
+Extras: (nb2,w10)                         12
+TOTAL: (all out, 28.2 overs)              142
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Ferguson      4      0     18     0     4.50
+H Virk          7.2    0     33     2     4.50
+U Gill          2      0     7      1     3.50
+U Archer        6      0     32     1     5.33
+A Saha          6      0     28     3     4.67
+W Smith         3      0     24     2     8.00
+------------------------------------------------------------
+Fall of Wickets:
+1-15  2-44  3-88  4-113  5-113  
+6-117  7-136  8-137  9-142  10-142
+
+************************************************************
+West Indies won by 84 runs
+Man of the match: A Saha
+************************************************************

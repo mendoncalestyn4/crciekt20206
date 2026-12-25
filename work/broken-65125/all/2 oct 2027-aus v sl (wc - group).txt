@@ -1,0 +1,75 @@
+************************************************************
+Australia v Sri Lanka
+World Cup - Group Match - 2 Oct 2027
+************************************************************
+
+Australia - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+T Green         not out                   195  145  15  9
+A Atwal         run out                   63   56   7   2
+J Khanna        c Dissanayake b Bose      42   34   6   1
+P Narine        c Bansal b O'Brien        12   14   2   -
+T Jones         not out                   45   51   5   -
+V Bavuma        
+T Hazlewood     
+D van der Merwe 
+W le Roux       
+I Thakur        
+S Zadran        
+------------------------------------------------------------
+Extras: (w8)                              8
+TOTAL: (3 wkts, 50 overs)                 365
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K O'Brien       10     1     59     1     5.90
+M Bose          10     0     61     1     6.10
+A Archer        10     0     78     0     7.80
+V Ahmed         10     0     92     0     9.20
+J Santner       8      0     58     0     7.25
+N Bansal        2      0     17     0     8.50
+------------------------------------------------------------
+Fall of Wickets:
+1-129  2-228  3-262  
+
+************************************************************
+************************************************************
+
+Sri Lanka - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+D Bashir        c Narine b van der Merwe  2    4    -   -
+K Kumar         b le Roux                 19   16   2   -
+B Rashid        b Hazlewood               29   27   4   1
+R Dissanayake   c le Roux b van der Merwe 27   26   4   -
+N Bansal        c le Roux b Zadran        58   57   6   1
+K Saha          c Bavuma b Jones          2    3    -   -
+J Santner       c Hazlewood b Thakur      21   52   -   -
+M Bose          b Zadran                  0    2    -   -
+K O'Brien       c Khanna b van der Merwe  4    10   -   -
+A Archer        b van der Merwe           0    1    -   -
+V Ahmed         not out                   0    2    -   -
+------------------------------------------------------------
+Extras: (nb3,w3)                          6
+TOTAL: (all out, 33.2 overs)              168
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+W le Roux       7      0     35     1     5.00
+I Thakur        4.2    0     26     1     6.00
+S Zadran        8      0     46     2     5.75
+T Hazlewood     5      1     14     1     2.80
+D van der Merwe 8      0     44     4     5.50
+T Jones         1      0     3      1     3.00
+------------------------------------------------------------
+Fall of Wickets:
+1-2  2-51  3-59  4-108  5-111  
+6-155  7-155  8-168  9-168  10-168
+
+************************************************************
+Australia won by 197 runs
+Man of the match: T Green
+************************************************************

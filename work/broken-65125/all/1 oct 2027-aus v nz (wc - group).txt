@@ -1,0 +1,75 @@
+************************************************************
+Australia v New Zealand
+World Cup - Group Match - 1 Oct 2027
+************************************************************
+
+Australia - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+T Green         lbw b Chowdhury           14   12   1   1
+P Narine        c Thakur b Hazlewood      51   46   4   2
+J Banerjee      c Desai b Grewal          58   41   7   2
+J Khanna        lbw b Grewal              9    4    2   -
+T Jones         c Burl b Hazlewood        0    1    -   -
+V Bavuma        not out                   31   31   3   1
+T Hazlewood     b Burl                    10   8    1   -
+D van der Merwe b Burl                    0    2    -   -
+I Thakur        c Khanna b Burl           0    1    -   -
+S Zadran        c Jayasuriya b Raza       5    7    -   -
+B Rahman        c Khanna b Raza           0    5    -   -
+------------------------------------------------------------
+Extras: (nb2,w1)                          3
+TOTAL: (all out, 26.2 overs)              181
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          3      0     14     3     4.67
+Z Hazlewood     4      0     22     2     5.50
+J Grewal        6      0     39     2     6.50
+S Ul-Haq        4      0     20     0     5.00
+U Raza          5.2    0     43     2     8.06
+P Chowdhury     4      0     43     1     10.75
+------------------------------------------------------------
+Fall of Wickets:
+1-23  2-122  3-126  4-126  5-136  
+6-158  7-158  8-158  9-173  10-181
+
+************************************************************
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+V Desai         c & b Zadran              6    7    1   -
+J Thakur        b Thakur                  31   37   4   -
+F Jayasuriya    lbw b Thakur              22   15   2   1
+P Chowdhury     not out                   81   66   8   3
+G Lyon          b Jones                   1    4    -   -
+K Khanna        not out                   38   39   3   1
+J Grewal        
+Z Hazlewood     
+S Ul-Haq        
+U Raza          
+N Burl          
+------------------------------------------------------------
+Extras: (nb2,w1)                          3
+TOTAL: (4 wkts, 28 overs)                 182
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Thakur        10     0     51     2     5.10
+S Zadran        4      0     22     1     5.50
+T Hazlewood     4      0     39     0     9.75
+D van der Merwe 1      0     1      0     1.00
+B Rahman        4      0     27     0     6.75
+T Jones         5      0     42     1     8.40
+------------------------------------------------------------
+Fall of Wickets:
+1-7  2-46  3-80  4-81  
+
+************************************************************
+New Zealand won by 6 wickets
+Man of the match: P Chowdhury
+************************************************************

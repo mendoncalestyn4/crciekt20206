@@ -1,0 +1,109 @@
+************************************************************
+New Zealand v South Africa
+2nd Test Match (of 2) - 30 May 2027
+************************************************************
+
+South Africa - 1st Innings                R    B    4s  6s
+------------------------------------------------------------
+M Sidhu         b Hazlewood               63   80   5   1
+S Mukherjee     c Thompson b Burl         160  229  21  1
+G Markram       c Grewal b Hazlewood      7    27   -   -
+B Archer        c Thompson b Islam        1    4    -   -
+A Jacks         c Gill b Hazlewood        12   28   1   -
+O D'Arcy        c Grewal b Burl           100  127  14  -
+I Dhillon       b Thompson                33   58   6   -
+R Miller        b Burl                    17   35   1   -
+C McCoy         c Jayasuriya b Raza       47   103  6   -
+D Taylor        not out                   37   83   5   -
+N Bavuma        c Raza b Grewal           5    28   -   -
+------------------------------------------------------------
+Extras: (nb9,w4)                          13
+TOTAL: (all out, 133.4 overs)             495
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          25     5     78     3     3.12
+J Grewal        28.4   2     115    1     4.01
+Z Hazlewood     26     3     104    3     4.00
+F Thompson      17     2     52     1     3.06
+U Raza          26     2     104    1     4.00
+P Islam         11     1     42     1     3.82
+------------------------------------------------------------
+Fall of Wickets:
+1-140  2-166  3-169  4-191  5-332  
+6-373  7-388  8-427  9-478  10-495
+
+************************************************************
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+V Desai         lbw b Bavuma              4    16   -   -
+J Thakur        run out                   40   41   3   2
+F Jayasuriya    lbw b McCoy               13   16   2   -
+P Islam         lbw b Miller              0    6    -   -
+S Gill          c Taylor b Miller         28   52   2   1
+K Khanna        st D'Arcy b McCoy         35   65   5   -
+Z Hazlewood     c Archer b Miller         0    2    -   -
+F Thompson      c D'Arcy b Miller         15   32   1   -
+J Grewal        c D'Arcy b Dhillon        0    1    -   -
+U Raza          run out                   21   33   -   1
+N Burl          not out                   1    10   -   -
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (all out, 45.4 overs)              160
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        13.4   1     41     4     3.00
+N Bavuma        8      0     33     1     4.12
+I Dhillon       10     1     34     1     3.40
+C McCoy         9      0     32     2     3.56
+D Taylor        5      0     20     0     4.00
+------------------------------------------------------------
+Fall of Wickets:
+1-17  2-34  3-36  4-69  5-87  
+6-87  7-115  8-116  9-158  10-160
+
+************************************************************
+************************************************************
+
+New Zealand - 2nd Innings                 R    B    4s  6s
+------------------------------------------------------------
+V Desai         c Dhillon b Miller        0    6    -   -
+J Thakur        c Markram b Taylor        0    1    -   -
+F Jayasuriya    c Markram b Miller        28   42   5   -
+P Islam         c Dhillon b Miller        7    13   -   -
+S Gill          b McCoy                   101  208  5   2
+K Khanna        b Miller                  34   59   5   -
+Z Hazlewood     run out                   56   109  6   1
+F Thompson      b Taylor                  2    10   -   -
+J Grewal        st D'Arcy b Miller        10   12   1   -
+U Raza          not out                   16   32   1   1
+N Burl          lbw b Taylor              1    15   -   -
+------------------------------------------------------------
+Extras: (nb2,w1)                          3
+TOTAL: (all out, 84.3 overs)              258
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Miller        21     3     60     5     2.86
+N Bavuma        21     3     79     0     3.76
+I Dhillon       12     4     21     0     1.75
+C McCoy         17     3     53     1     3.12
+D Taylor        13.3   1     45     3     3.33
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-0  3-25  4-39  5-110  
+6-228  7-231  8-241  9-241  10-258
+
+************************************************************
+South Africa won by an innings and 77 runs
+Man of the match: R Miller
+************************************************************

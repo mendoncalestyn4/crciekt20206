@@ -1,0 +1,74 @@
+************************************************************
+Jamaica Jaguars v Antigua Admirals
+Caribbean Premier League - 1 Aug 2027
+************************************************************
+
+Jamaica Jaguars - 1st Innings             R    B    4s  6s
+------------------------------------------------------------
+J Trivedi       c Gayle b Mishra          60   35   5   4
+W Sharma        c Hetmyer b Gayle         4    2    1   -
+U Khan          c Stokes b Brook          8    3    -   1
+L Rao           lbw b Brook               38   37   3   1
+T Steyn         not out                   44   30   5   1
+G Khanna        not out                   17   13   -   1
+S Neesham       
+O White         
+U Mendis        
+R Carey         
+P Trivedi       
+------------------------------------------------------------
+Extras: (nb1,w4)                          5
+TOTAL: (4 wkts, 20 overs)                 176
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+A Brook         4      9     35     2     8.75
+J Gayle         4      11    33     1     8.25
+Z Mishra        4      7     31     1     7.75
+J Hetmyer       4      8     42     0     10.50
+R Brook         3      8     18     0     6.00
+H Ahmed         1      1     17     0     17.00
+------------------------------------------------------------
+Fall of Wickets:
+1-9  2-26  3-85  4-144  
+
+************************************************************
+************************************************************
+
+Antigua Admirals - 1st Innings            R    B    4s  6s
+------------------------------------------------------------
+B Stokes        c Khanna b Trivedi        0    1    -   -
+S Islam         c Trivedi b Neesham       6    12   -   -
+S Rahman        c Sharma b Carey          82   51   7   4
+H Ahmed         c Khanna b White          56   32   3   5
+A Joseph        not out                   21   13   2   1
+W Bavuma        c Mendis b White          5    3    -   -
+R Brook         lbw b White               0    1    -   -
+J Hetmyer       not out                   2    1    -   -
+Z Mishra        
+J Gayle         
+A Brook         
+------------------------------------------------------------
+Extras: (nb3,w2)                          5
+TOTAL: (6 wkts, 19 overs)                 177
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+U Mendis        4      11    32     0     8.00
+O White         3      8     23     3     7.67
+P Trivedi       4      8     46     1     11.50
+S Neesham       4      8     40     1     10.00
+R Carey         4      6     36     1     9.00
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-29  3-136  4-166  5-175  
+6-175  
+
+************************************************************
+Antigua Admirals won by 4 wickets
+Man of the match: S Rahman
+************************************************************

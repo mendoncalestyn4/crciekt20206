@@ -1,0 +1,72 @@
+************************************************************
+New Zealand v Australia
+World Cup - Semi-Final - 5 Nov 2027
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+F Jayasuriya    c Green b Jones           6    10   -   -
+V Desai         lbw b Rahman              4    6    1   -
+J Thakur        c Narine b Jones          30   33   4   -
+G Lyon          b le Roux                 61   48   4   2
+S Gill          lbw b Thakur              19   21   2   -
+K Khanna        b le Roux                 5    4    1   -
+P Islam         b le Roux                 0    1    -   -
+Z Hazlewood     c le Roux b Thakur        5    7    -   -
+F Thompson      not out                   1    2    -   -
+J Grewal        c Rahman b Jones          7    10   1   -
+N Burl          c Atwal b Jones           0    1    -   -
+------------------------------------------------------------
+Extras: (w1)                              1
+TOTAL: (all out, 23.5 overs)              139
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Thakur        8      0     44     2     5.50
+B Rahman        6      1     30     1     5.00
+W le Roux       4      0     11     3     2.75
+T Jones         5.5    0     54     4     9.26
+------------------------------------------------------------
+Fall of Wickets:
+1-6  2-20  3-47  4-116  5-126  
+6-126  7-127  8-131  9-139  10-139
+
+************************************************************
+************************************************************
+
+Australia - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+T Green         c Desai b Burl            65   49   8   1
+A Atwal         c Grewal b Thompson       46   29   6   2
+P Narine        not out                   24   16   3   1
+T Jones         not out                   2    1    -   -
+J Banerjee      
+V Bavuma        
+D van der Merwe 
+I Thakur        
+W le Roux       
+B Rahman        
+S Zadran        
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (2 wkts, 15.5 overs)               140
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          3.5    0     32     1     8.35
+J Grewal        3      0     14     0     4.67
+Z Hazlewood     3      0     30     0     10.00
+F Thompson      3      0     34     1     11.33
+P Islam         3      0     30     0     10.00
+------------------------------------------------------------
+Fall of Wickets:
+1-97  2-138  
+
+************************************************************
+Australia won by 8 wickets
+Man of the match: T Jones
+************************************************************

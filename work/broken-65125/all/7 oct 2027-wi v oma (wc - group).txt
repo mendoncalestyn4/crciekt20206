@@ -1,0 +1,75 @@
+************************************************************
+West Indies v Oman
+World Cup - Group Match - 7 Oct 2027
+************************************************************
+
+West Indies - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+R Arora         c Henry b Clarke          2    6    -   -
+J Toor          c Boult b Roach           70   74   7   2
+I O'Brien       c Sandhu b Henry          95   88   11  2
+W Smith         not out                   91   75   10  3
+E Shinde        c Sarkar b Clarke         61   49   6   1
+R Yadav         not out                   16   8    1   1
+H Virk          
+U Gill          
+K Ferguson      
+U Archer        
+A Saha          
+------------------------------------------------------------
+Extras: (nb2,w8)                          10
+TOTAL: (4 wkts, 50 overs)                 345
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Dockrell      10     0     76     0     7.60
+J Henry         6      0     29     1     4.83
+J Clarke        10     0     61     2     6.10
+E Duckett       9      0     59     0     6.56
+M Roach         6      0     53     1     8.83
+N Buttler       9      0     67     0     7.44
+------------------------------------------------------------
+Fall of Wickets:
+1-5  2-154  3-184  4-316  
+
+************************************************************
+************************************************************
+
+Oman - 1st Innings                        R    B    4s  6s
+------------------------------------------------------------
+V Sandhu        c O'Brien b Archer        29   30   3   1
+K Duckett       b Virk                    21   15   1   1
+K Boult         b Saha                    5    7    -   -
+Y Foakes        c Saha b Ferguson         20   29   2   -
+N Buttler       run out                   0    1    -   -
+H Sarkar        c Yadav b Ferguson        43   52   5   1
+E Duckett       lbw b Ferguson            0    1    -   -
+J Henry         c Smith b Archer          12   22   1   -
+M Roach         b Gill                    4    7    -   -
+J Clarke        not out                   0    1    -   -
+K Dockrell      c Arora b Archer          1    6    -   -
+------------------------------------------------------------
+Extras: (nb1,w7)                          8
+TOTAL: (all out, 28.3 overs)              143
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+U Gill          5      0     29     1     5.80
+K Ferguson      6      0     26     3     4.33
+A Saha          3      0     6      1     2.00
+H Virk          4      0     20     1     5.00
+U Archer        7.3    0     45     3     6.00
+W Smith         3      0     17     0     5.67
+------------------------------------------------------------
+Fall of Wickets:
+1-39  2-57  3-60  4-60  5-122  
+6-122  7-135  8-142  9-142  10-143
+
+************************************************************
+West Indies won by 202 runs
+Man of the match: I O'Brien
+************************************************************

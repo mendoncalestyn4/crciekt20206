@@ -222,7 +222,7 @@ def wear(ib, several: bool) -> dict:
         v = float(r.runs_per_wicket)
         ch = (v - first) / first * 100 if first else 0.0
         rows.append(dict(no=int(r.innings), value=f"{v:.0f}%" if several else f"{v:.1f}", change=round(ch), n=int(r.innings_played), total=round(float(r.average_total)), out=round(float(r.all_out_pct))))
-    how = lambda r: "no harder" if not r["change"] else f"{abs(r['change'])}% {'harder' if r['change'] < 0 else 'easier'}"   # noqa: E731
+    how = lambda r: "no harder" if not r["change"] else f"{abs(r['change']):,}% {'harder' if r['change'] < 0 else 'easier'}"   # noqa: E731
     said = [f"the {w} is {how(r)}" for w, r in zip(("second innings", "third", "fourth"), rows[1:])]
     least = min(rows, key=lambda r: r["n"])
     few = f" Only {counted(least['n'], 'innings')} to go by in the {ordinal(least['no'])} so far." if least["n"] < 5 else ""

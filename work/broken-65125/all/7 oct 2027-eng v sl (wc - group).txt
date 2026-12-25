@@ -1,0 +1,75 @@
+************************************************************
+England v Sri Lanka
+World Cup - Group Match - 7 Oct 2027
+************************************************************
+
+England - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+R Jadhav        not out                   125  141  10  3
+F Hossain       c Ahmed b O'Brien         20   14   4   -
+F Robinson      c O'Brien b Patel         13   20   -   -
+H Dave          c Bansal b Patel          44   57   5   -
+E Cummins       c O'Brien b Patel         3    5    -   -
+N Chowdhury     c Bashir b Patel          11   10   -   1
+R van Wyk       c Saha b Patel            0    1    -   -
+P Virk          c Saha b Ahmed            3    7    -   -
+C Akhtar        c Dissanayake b Patel     1    5    -   -
+D Dockrell      c Bansal b Ahmed          4    9    -   -
+S Wright        c Ahmed b O'Brien         2    3    -   -
+------------------------------------------------------------
+Extras: (nb1,w11)                         12
+TOTAL: (all out, 45.2 overs)              238
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+M Bose          8      0     41     0     5.12
+K O'Brien       7.2    0     46     2     6.27
+C Patel         10     1     32     6     3.20
+A Archer        7      0     44     0     6.29
+V Ahmed         10     0     56     2     5.60
+N Bansal        3      0     19     0     6.33
+------------------------------------------------------------
+Fall of Wickets:
+1-34  2-60  3-156  4-166  5-195  
+6-195  7-205  8-206  9-221  10-238
+
+************************************************************
+************************************************************
+
+Sri Lanka - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+N Bansal        lbw b Virk                5    9    -   -
+B Rashid        c Akhtar b Wright         38   35   4   -
+R Dissanayake   lbw b Dockrell            10   15   1   -
+K Kumar         c Chowdhury b Wright      0    2    -   -
+D Bashir        c Hossain b Dockrell      16   18   2   -
+K Saha          not out                   44   39   5   -
+M Bose          c Cummins b Virk          4    10   -   -
+K O'Brien       c Cummins b Wright        0    5    -   -
+A Archer        c Robinson b Wright       11   17   2   -
+C Patel         c Chowdhury b Wright      7    11   1   -
+V Ahmed         c van Wyk b Dockrell      0    3    -   -
+------------------------------------------------------------
+Extras: (w3)                              3
+TOTAL: (all out, 27.2 overs)              138
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Dockrell      7.2    0     34     3     4.64
+S Wright        6      1     31     5     5.17
+C Akhtar        3      0     16     0     5.33
+P Virk          6      0     18     2     3.00
+R van Wyk       5      0     39     0     7.80
+------------------------------------------------------------
+Fall of Wickets:
+1-17  2-44  3-45  4-68  5-79  
+6-108  7-109  8-125  9-135  10-138
+
+************************************************************
+England won by 100 runs
+Man of the match: R Jadhav
+************************************************************

@@ -360,8 +360,7 @@ def test_the_kept_sums_are_tidied_up_oldest_first_and_never_what_this_round_used
     assert KEEP.tidy(now) == 3                          # (within the room there is: only what was left behind half-written)
     assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == sorted([f"p{i}.pickle" for i in range(9)] + ["p10.77.88.tmp", "answers-1.pickle", "new"])
     # one that's read is of use again, so it isn't the oldest any more
-    import pickle
-    (parts / "p0.pickle").write_bytes(pickle.dumps("still wanted"))
+    (parts / "p0.pickle").write_bytes(KEEP.signed("still wanted"))
     os.utime(parts / "p0.pickle", (now - 9000, now - 9000))
     assert KEEP._find("p0") == (True, "still wanted") and (parts / "p0.pickle").stat().st_mtime > now - 10
     file(parts / "p9.pickle", 400, 0)

@@ -5,10 +5,27 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
+  /** Said on the page as it is ("Error: " in front of it is no English). */
+  override toString(): string {
+    return this.message;
+  }
+}
+
+/** What's said while the program is closed under an open window. */
+export const AWAY = "The Stats Pack isn't running. Open it again and this page carries on by itself.";
+
+/** A question to the server; when nobody is there to answer it, that's said in words. */
+async function ask(path: string, how: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, how);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    throw new ApiError(0, AWAY);
+  }
 }
 
 export async function get<T>(path: string): Promise<T> {
-  const r = await fetch(path, { headers: { Accept: "application/json" } });
+  const r = await ask(path, { headers: { Accept: "application/json" } });
   if (!r.ok) {
     let message = `The server said ${r.status}.`;
     try {
@@ -32,7 +49,7 @@ export function remember(changes: Record<string, string>, as: Record<string, str
 }
 
 export async function post<T>(path: string, body: unknown): Promise<T> {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new ApiError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? `The server said ${r.status}.`);
   return (await r.json()) as T;
 }

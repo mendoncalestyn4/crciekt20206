@@ -498,15 +498,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 return dict(message="Backed up.")
             if action == "restore":
                 name = site.current() or ""
-                hit = next((p for p, _ in st.backups(name) if p.name == str(b.get("file", ""))), None)
+                hit = next((x for x in st.backups(name) if x[0].name == str(b.get("file", ""))), None)
                 if hit is None:
                     raise settingspage.Refused("That backup isn't there any more.")
-                made = next(t for p, t in st.backups(name) if p == hit)
-                st.restore(name, hit)
-                s2 = site.settings(name)
-                if s2 and s2.folder:
-                    site.watcher.rescan(s2.folder)
-                site.forget(name)
+                made = hit[1]
+                settingspage.put_back(site, name, hit[0])
                 return dict(message=f"Restored the backup from {time.strftime('%d %b %Y, %H:%M', time.localtime(made))}. "
                                     "Any newer matches still in your Scorecards folder are added back within a few seconds.")
             if action == "logos_folder":
@@ -1609,15 +1605,19 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                 left.clear()
                 left.update(s[0] for s in [*todo, *out] if counts(s))
                 state["whole"], state["laying"] = sum(map(counts, steps)) + len(more), False
-                _bar()
+                _bar(begun=first)
                 got = take(0, lambda s: s[0] == "myteam") if first else []
                 cv.notify_all()
             return got
 
-        def _bar() -> None:
+        def _bar(begun: bool = False) -> None:
+            """How far it is. `begun`: the round's first word of it, that there's something to do said in the same breath as how much. (25 December: for a moment it was "0 of 800, nothing
+            to do", and a page that asked just then took it for ready, and didn't ask again for half a minute.)"""
             with WARM_LOCK:
                 if WARM["gen"] == gen:
                     WARM.update(total=state["whole"], done=max(0, state["whole"] - sum(left.values())))
+                    if begun:
+                        WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
 
         def finish(step, took: float, name=None, made=None) -> None:
             """A step is done. (Until it's written down as done it stays among those being worked out, whatever happens here: laid out again in that very moment, it was neither, and the
@@ -1784,9 +1784,6 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             first = lay_out(first=True)
             if not going():
                 return None
-            with WARM_LOCK:
-                if WARM["gen"] == gen:
-                    WARM.update(busy=not quiet and sum(left.values()) > 0, background=quiet and bool(todo), career=c.name)
             ROUND[0] = lay_out
             with cv:         # (started early and stopped already, on a PC that lets no other program be started: the server does it all, or it would wait for them for ever: 24 December)
                 state["helped"] = helping is not None and not state["gone"] and (early or len(todo) >= HELP_FROM)
@@ -2143,6 +2140,11 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     @contextlib.asynccontextmanager
     async def lifespan(app):
         LOOP[0] = asyncio.get_running_loop()
+        try:
+            for w in await anyio.to_thread.run_sync(site.opened_again):
+                problems.add("server", "careers", w)
+        except Exception as e:  # noqa: BLE001 - whatever can't be put right must never stop the site
+            problems.note_crash("opening the site", e, "")
         if watch_every:
             _short_turns()
             try:

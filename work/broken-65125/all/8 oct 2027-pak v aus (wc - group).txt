@@ -1,0 +1,76 @@
+************************************************************
+Pakistan v Australia
+World Cup - Group Match - 8 Oct 2027
+************************************************************
+
+Australia - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+A Atwal         c Dutta b Topley          13   15   2   -
+T Green         c Brown b Mishra          49   32   4   3
+J Banerjee      lbw b Kulkarni            27   33   2   1
+K Atwal         lbw b Pawar               66   45   7   4
+T Jones         b Kulkarni                45   54   3   1
+V Bavuma        lbw b Pawar               66   47   6   2
+T Hazlewood     b Topley                  22   27   2   -
+D van der Merwe c Mann b Pawar            23   26   2   1
+S Zadran        c Mishra b Topley         0    1    -   -
+I Thakur        not out                   5    12   -   -
+B Rahman        not out                   3    8    -   -
+------------------------------------------------------------
+Extras: (nb5,w2)                          7
+TOTAL: (9 wkts, 50 overs)                 326
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Z Kulkarni      10     0     66     2     6.60
+E Dutta         5      0     43     0     8.60
+B Mishra        10     0     58     1     5.80
+E Jain          7      0     61     0     8.71
+T Topley        9      1     35     3     3.89
+B Pawar         9      0     63     3     7.00
+------------------------------------------------------------
+Fall of Wickets:
+1-36  2-77  3-141  4-170  5-258  
+6-284  7-316  8-316  9-321  
+
+************************************************************
+************************************************************
+
+Pakistan - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+K Brown         lbw b Zadran              4    8    -   -
+A Mann          c Green b Zadran          11   12   1   -
+Z Mitchell      b Thakur                  53   48   6   1
+F Dockrell      b van der Merwe           48   71   5   -
+B Pawar         c Banerjee b Hazlewood    7    4    1   -
+T Mishra        c Atwal b Hazlewood       43   36   4   1
+E Jain          c Bavuma b Rahman         41   37   3   2
+T Topley        c Green b Hazlewood       27   25   3   1
+Z Kulkarni      b van der Merwe           6    11   1   -
+B Mishra        b Zadran                  9    19   -   -
+E Dutta         not out                   2    2    -   -
+------------------------------------------------------------
+Extras: (nb1,w4)                          5
+TOTAL: (all out, 45.3 overs)              256
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Thakur        10     0     55     1     5.50
+D van der Merwe 6      0     35     2     5.83
+T Hazlewood     10     0     48     3     4.80
+S Zadran        6.3    0     40     3     6.15
+B Rahman        9      0     47     1     5.22
+T Jones         4      0     31     0     7.75
+------------------------------------------------------------
+Fall of Wickets:
+1-7  2-16  3-97  4-107  5-170  
+6-172  7-238  8-238  9-250  10-256
+
+************************************************************
+Australia won by 70 runs
+Man of the match: T Hazlewood
+************************************************************

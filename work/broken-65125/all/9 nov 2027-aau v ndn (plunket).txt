@@ -1,0 +1,145 @@
+************************************************************
+Auckland v Northern Districts
+Plunket Shield - 9 Nov 2027
+************************************************************
+
+Auckland - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+I Vyas          c Leach b Steyn           96   138  9   2
+I Taylor        lbw b Steyn               4    2    1   -
+T Banerjee      c Thakur b Steyn          145  164  20  1
+R Williamson    c Nabi b Nabi             115  179  18  -
+B Shinwari      lbw b Nabi                38   76   3   -
+D Bairstow      c Gupta b Nabi            4    2    1   -
+M Jayasuriya    lbw b Nabi                28   47   4   -
+A Agarwal       c Gupta b Nabi            29   55   2   2
+J Khan          c Perera b Labuschagne    6    9    1   -
+T Paul          c Labuschagne b Perera    5    34   -   -
+S Qureshi       not out                   0    6    -   -
+------------------------------------------------------------
+Extras: (nb4,w4)                          8
+TOTAL: (all out, 118.4 overs)             478
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+M Nabi          17     1     63     3     3.71
+E Steyn         28     3     106    3     3.79
+D Labuschagne   18     3     67     1     3.72
+E Perera        26.4   4     106    1     3.97
+R Nabi          19     3     66     2     3.47
+S Gupta         10     0     70     0     7.00
+------------------------------------------------------------
+Fall of Wickets:
+1-4  2-206  3-265  4-349  5-353  
+6-416  7-467  8-468  9-477  10-478
+
+************************************************************
+************************************************************
+
+Northern Districts - 1st Innings          R    B    4s  6s
+------------------------------------------------------------
+P Leach         lbw b Jayasuriya          0    1    -   -
+S Gupta         b Taylor                  24   46   3   -
+H Brook         b Paul                    49   77   7   -
+B Zadran        c Bairstow b Taylor       35   44   6   -
+F Joshi         c Taylor b Qureshi        54   83   7   -
+R Thakur        b Jayasuriya              61   82   5   3
+E Steyn         c Vyas b Khan             7    4    -   1
+D Labuschagne   rtrd ht                   4    17   -   -
+M Nabi          not out                   1    14   -   -
+R Nabi          c Banerjee b Jayasuriya   0    2    -   -
+E Perera        b Jayasuriya              0    2    -   -
+------------------------------------------------------------
+Extras: (nb2,w4)                          6
+TOTAL: (9 wkts, 62 overs)                 241
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J Khan          14     1     46     1     3.29
+S Qureshi       12     0     38     1     3.17
+T Paul          7      0     35     1     5.00
+M Jayasuriya    10     1     37     4     3.70
+A Agarwal       13     1     71     0     5.46
+I Taylor        6      1     14     2     2.33
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-34  3-109  4-120  5-214  
+6-221  7-240  8-240  9-241  
+
+************************************************************
+************************************************************
+
+Auckland - 2nd Innings                    R    B    4s  6s
+------------------------------------------------------------
+I Vyas          c Thakur b Nabi           20   31   2   1
+I Taylor        c Thakur b Nabi           98   125  13  1
+T Banerjee      b Nabi                    9    11   -   1
+R Williamson    lbw b Steyn               0    1    -   -
+B Shinwari      not out                   48   90   6   -
+D Bairstow      not out                   0    1    -   -
+M Jayasuriya    
+A Agarwal       
+J Khan          
+T Paul          
+S Qureshi       
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (4 wkts, 43.1 overs)               178
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+M Nabi          10     2     39     2     3.90
+E Steyn         9      1     34     1     3.78
+E Perera        6      0     31     0     5.17
+R Nabi          9      1     31     1     3.44
+D Labuschagne   6.1    0     23     0     3.73
+S Gupta         3      1     20     0     6.67
+------------------------------------------------------------
+Fall of Wickets:
+1-37  2-54  3-59  4-174  
+
+************************************************************
+************************************************************
+
+Northern Districts - 2nd Innings          R    B    4s  6s
+------------------------------------------------------------
+P Leach         c Bairstow b Taylor       0    4    -   -
+S Gupta         b Khan                    130  159  15  3
+H Brook         b Khan                    33   39   5   -
+B Zadran        c Vyas b Paul             90   153  11  -
+F Joshi         st Bairstow b Taylor      101  118  14  -
+R Thakur        not out                   39   92   4   1
+E Steyn         lbw b Jayasuriya          8    11   1   -
+D Labuschagne   c Bairstow b Paul         0    18   -   -
+M Nabi          c Shinwari b Paul         1    5    -   -
+R Nabi          c Bairstow b Paul         0    1    -   -
+E Perera        c Taylor b Jayasuriya     2    9    -   -
+------------------------------------------------------------
+Extras: (nb3,w5)                          8
+TOTAL: (all out, 101.3 overs)             412
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+J Khan          22     1     93     2     4.23
+S Qureshi       18     4     66     0     3.67
+A Agarwal       16     0     71     0     4.44
+M Jayasuriya    18.3   1     74     2     4.00
+T Paul          20     5     82     4     4.10
+I Taylor        7      1     26     2     3.71
+------------------------------------------------------------
+Fall of Wickets:
+1-1  2-68  3-224  4-303  5-386  
+6-398  7-405  8-410  9-410  10-412
+
+************************************************************
+Auckland won by 6 wickets
+Man of the match: I Taylor
+************************************************************

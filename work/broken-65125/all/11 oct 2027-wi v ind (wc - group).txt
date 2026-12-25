@@ -1,0 +1,76 @@
+************************************************************
+West Indies v India
+World Cup - Group Match - 11 Oct 2027
+************************************************************
+
+India - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+T Gaikwad       run out                   38   26   6   -
+S Brar          c Archer b Ferguson       58   44   9   -
+H Herath        b Saha                    1    3    -   -
+T Ngidi         b Gill                    1    3    -   -
+J Carey         b Smith                   56   57   5   2
+N Uddin         c Saha b Archer           29   38   2   -
+A Nortje        not out                   32   44   4   -
+P Wood          c Yadav b Gill            5    6    -   -
+E Mitchell      lbw b Smith               6    4    1   -
+S Dubey         c O'Brien b Virk          31   29   3   2
+V Nair          run out                   0    1    -   -
+------------------------------------------------------------
+Extras: (nb1,w5)                          6
+TOTAL: (all out, 42.3 overs)              263
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Ferguson      7      0     36     1     5.14
+U Gill          10     1     70     2     7.00
+H Virk          6.3    0     41     1     6.31
+U Archer        5      0     21     1     4.20
+A Saha          8      0     45     1     5.62
+W Smith         6      0     50     2     8.33
+------------------------------------------------------------
+Fall of Wickets:
+1-66  2-69  3-70  4-128  5-174  
+6-194  7-199  8-208  9-263  10-263
+
+************************************************************
+************************************************************
+
+West Indies - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+W Smith         c Carey b Dubey           1    4    -   -
+R Arora         c Uddin b Wood            67   80   8   -
+J Toor          lbw b Nair                23   20   3   1
+I O'Brien       c Mitchell b Nortje       61   72   6   -
+D Broad         lbw b Ngidi               27   46   1   -
+R Yadav         lbw b Ngidi               6    12   1   -
+H Virk          c Brar b Nortje           17   37   1   -
+U Gill          c Brar b Nair             1    4    -   -
+K Ferguson      c Nortje b Nair           2    5    -   -
+A Saha          not out                   8    13   1   -
+U Archer        c Carey b Nair            0    4    -   -
+------------------------------------------------------------
+Extras: (nb4,w2)                          6
+TOTAL: (all out, 49.3 overs)              219
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+S Dubey         10     1     52     1     5.20
+P Wood          10     1     43     1     4.30
+E Mitchell      10     0     38     0     3.80
+V Nair          7.3    0     24     4     3.20
+T Ngidi         7      0     43     2     6.14
+A Nortje        5      0     19     2     3.80
+------------------------------------------------------------
+Fall of Wickets:
+1-2  2-46  3-157  4-157  5-168  
+6-199  7-202  8-208  9-218  10-219
+
+************************************************************
+India won by 44 runs
+Man of the match: V Nair
+************************************************************

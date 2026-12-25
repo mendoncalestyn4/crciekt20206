@@ -1,0 +1,75 @@
+************************************************************
+Netherlands v New Zealand
+World Cup - Group Match - 15 Oct 2027
+************************************************************
+
+New Zealand - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+F Jayasuriya    lbw b McCoy               15   11   -   1
+V Desai         c Singh b Shukla          18   11   1   1
+J Thakur        b Shah                    22   20   3   -
+G Lyon          c Vyas b Shukla           69   54   4   4
+P Chowdhury     c Bansal b Bedi           15   35   -   -
+K Khanna        c Bansal b Shah           14   13   1   -
+P Islam         c Patel b Shah            64   53   4   3
+J Grewal        lbw b McCoy               1    12   -   -
+S Ul-Haq        b Smith-Jones             28   47   1   -
+U Raza          c Smith-Jones b Shah      10   11   2   -
+N Burl          not out                   1    4    -   -
+------------------------------------------------------------
+Extras: (nb3,w3)                          6
+TOTAL: (all out, 45.1 overs)              263
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K Bedi          10     1     47     1     4.70
+R McCoy         10     1     62     2     6.20
+N Smith-Jones   7      0     49     1     7.00
+G Shukla        10     1     46     2     4.60
+V Shah          8.1    0     59     4     7.22
+------------------------------------------------------------
+Fall of Wickets:
+1-23  2-49  3-62  4-108  5-144  
+6-159  7-177  8-244  9-256  10-263
+
+************************************************************
+************************************************************
+
+Netherlands - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+R Bansal        lbw b Ul-Haq              8    17   -   -
+A Patel         b Burl                    28   25   4   1
+R Vyas          c Lyon b Chowdhury        5    3    1   -
+E Pope          c Burl b Ul-Haq           0    1    -   -
+L Singh         b Islam                   13   29   -   -
+P Green         b Raza                    12   18   -   -
+G Shukla        not out                   15   32   1   -
+V Shah          c Lyon b Islam            0    1    -   -
+N Smith-Jones   c Chowdhury b Ul-Haq      4    6    -   -
+R McCoy         c Desai b Grewal          4    6    -   -
+K Bedi          c Jayasuriya b Burl       5    20   -   -
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (all out, 26.2 overs)              97
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+N Burl          9.2    0     24     2     2.57
+J Grewal        4      0     15     1     3.75
+U Raza          4      0     17     1     4.25
+S Ul-Haq        5      0     21     3     4.20
+P Chowdhury     1      0     5      1     5.00
+P Islam         3      0     15     2     5.00
+------------------------------------------------------------
+Fall of Wickets:
+1-36  2-38  3-38  4-44  5-67  
+6-68  7-68  8-77  9-83  10-97
+
+************************************************************
+New Zealand won by 166 runs
+Man of the match: P Islam
+************************************************************

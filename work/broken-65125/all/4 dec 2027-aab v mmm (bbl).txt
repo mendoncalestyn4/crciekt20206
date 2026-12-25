@@ -1,0 +1,74 @@
+************************************************************
+Adelaide Anchors v Melbourne Meteors
+Big Bash League - 4 Dec 2027
+************************************************************
+
+Melbourne Meteors - 1st Innings           R    B    4s  6s
+------------------------------------------------------------
+E Labuschagne   c Hartley b Wood          32   29   4   1
+I Afridi        c Hartley b Bairstow      18   10   2   1
+V Fernando      c Hartley b de Villiers   74   38   5   5
+S King          b de Villiers             8    11   1   -
+S Agarwal       not out                   31   24   3   2
+B Raza          not out                   8    8    1   -
+M Bravo         
+K King          
+J Pollard       
+T Ali           
+D Dutta         
+------------------------------------------------------------
+Extras: (nb2,w1)                          3
+TOTAL: (4 wkts, 20 overs)                 174
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+S White         2      6     20     0     10.00
+Y de Kock       3      8     24     0     8.00
+K Wood          4      8     39     1     9.75
+A Steyn         4      9     37     0     9.25
+B Bairstow      4      8     34     1     8.50
+O de Villiers   3      7     20     2     6.67
+------------------------------------------------------------
+Fall of Wickets:
+1-32  2-79  3-90  4-157  
+
+************************************************************
+************************************************************
+
+Adelaide Anchors - 1st Innings            R    B    4s  6s
+------------------------------------------------------------
+J Bravo         st Raza b King            48   32   7   1
+O Goyal         c Raza b Bravo            47   27   4   3
+Z Jacks         not out                   39   25   6   -
+O de Villiers   st Raza b Pollard         18   20   1   1
+K Ngidi         not out                   19   14   2   1
+B Hartley       
+A Steyn         
+S White         
+B Bairstow      
+Y de Kock       
+K Wood          
+------------------------------------------------------------
+Extras: (nb1,w3)                          4
+TOTAL: (3 wkts, 19.4 overs)               175
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+J Pollard       3.4    9     25     1     6.82
+K King          4      8     51     1     12.75
+D Dutta         2      7     9      0     4.50
+M Bravo         3      6     35     1     11.67
+T Ali           3      11    13     0     4.33
+S King          4      5     42     0     10.50
+------------------------------------------------------------
+Fall of Wickets:
+1-86  2-105  3-148  
+
+************************************************************
+Adelaide Anchors won by 7 wickets
+Man of the match: O de Villiers
+************************************************************

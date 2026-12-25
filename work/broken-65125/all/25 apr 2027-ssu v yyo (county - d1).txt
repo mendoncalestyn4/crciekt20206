@@ -1,0 +1,143 @@
+************************************************************
+Surrey v Yorkshire
+County Championship - D1 - 25 Apr 2027
+************************************************************
+
+Yorkshire - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Potts         c Thompson b Wright       55   86   8   1
+T Menon         b McDonald                114  146  18  -
+H Mehta         c Vyas b Hussain          14   29   2   -
+H Narine        c van der Merwe b McDonald4    2    1   -
+H Agarwal       c Jadhav b White          12   29   2   -
+Y Salt          c Jadhav b White          13   15   2   -
+M Sarkar        not out                   23   51   3   -
+Y Toor          c Thompson b Wright       6    11   1   -
+V Holder        c Vyas b Dissanayake      3    16   -   -
+Y Jackson       lbw b Wright              1    8    -   -
+R Livingstone   b Wright                  0    1    -   -
+------------------------------------------------------------
+Extras: (nb2,w3)                          5
+TOTAL: (all out, 65.4 overs)              250
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+O Wright        10.4   2     22     4     2.06
+K McDonald      10     1     46     2     4.60
+C Dissanayake   11     0     43     1     3.91
+O Hussain       14     2     51     1     3.64
+N Fernando      8      0     40     0     5.00
+Y White         12     1     48     2     4.00
+------------------------------------------------------------
+Fall of Wickets:
+1-163  2-183  3-187  4-194  5-207  
+6-218  7-225  8-247  9-250  10-250
+
+************************************************************
+************************************************************
+
+Surrey - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+O Vyas          c Salt b Sarkar           49   62   9   -
+E Thompson      b Livingstone             102  143  12  2
+Y White         rtrd ht                   29   69   3   -
+Y Zampa         b Sarkar                  29   53   4   -
+B Jadhav        c Livingstone b Jackson   30   44   4   1
+P van der Merwe run out                   9    13   2   -
+O Wright        c Salt b Livingstone      4    7    -   -
+C Dissanayake   not out                   9    44   -   -
+K McDonald      c Menon b Sarkar          1    19   -   -
+N Fernando      lbw b Sarkar              0    2    -   -
+O Hussain       lbw b Sarkar              6    12   1   -
+------------------------------------------------------------
+Extras: (nb2,w3)                          5
+TOTAL: (9 wkts, 78 overs)                 273
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Y Toor          19     4     57     0     3.00
+R Livingstone   16     1     73     2     4.56
+V Holder        10     0     40     0     4.00
+Y Jackson       20     2     61     1     3.05
+M Sarkar        13     0     42     5     3.23
+------------------------------------------------------------
+Fall of Wickets:
+1-97  2-200  3-220  4-231  5-241  
+6-262  7-264  8-264  9-273  
+
+************************************************************
+************************************************************
+
+Yorkshire - 2nd Innings                   R    B    4s  6s
+------------------------------------------------------------
+B Potts         c Thompson b Dissanayake  0    4    -   -
+T Menon         not out                   148  195  21  3
+H Mehta         c Jadhav b Hussain        4    12   1   -
+H Narine        b McDonald                54   77   9   -
+H Agarwal       b White                   11   20   1   -
+Y Salt          b White                   0    2    -   -
+M Sarkar        c Thompson b Fernando     16   58   1   -
+Y Toor          c Zampa b Fernando        0    2    -   -
+V Holder        b Hussain                 0    7    -   -
+Y Jackson       b Hussain                 17   43   2   -
+R Livingstone   lbw b Dissanayake         1    9    -   -
+------------------------------------------------------------
+Extras: (w2)                              2
+TOTAL: (all out, 71.3 overs)              253
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+K McDonald      15     3     52     1     3.47
+O Wright        11     2     31     0     2.82
+C Dissanayake   18.3   2     76     2     4.11
+O Hussain       10     1     39     3     3.90
+N Fernando      9      3     22     2     2.44
+Y White         8      0     33     2     4.12
+------------------------------------------------------------
+Fall of Wickets:
+1-0  2-11  3-138  4-157  5-157  
+6-211  7-211  8-212  9-251  10-253
+
+************************************************************
+************************************************************
+
+Surrey - 2nd Innings                      R    B    4s  6s
+------------------------------------------------------------
+O Vyas          not out                   101  197  12  -
+E Thompson      c Salt b Holder           48   60   7   -
+Y White         c Mehta b Livingstone     41   81   6   -
+Y Zampa         b Livingstone             0    1    -   -
+B Jadhav        not out                   39   65   6   -
+P van der Merwe 
+O Wright        
+C Dissanayake   
+K McDonald      
+N Fernando      
+O Hussain       
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (3 wkts, 67.2 overs)               231
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+Y Toor          18     0     76     0     4.22
+R Livingstone   16.2   3     45     2     2.76
+V Holder        12     2     32     1     2.67
+Y Jackson       11     1     38     0     3.45
+M Sarkar        10     0     40     0     4.00
+------------------------------------------------------------
+Fall of Wickets:
+1-72  2-153  3-153  
+
+************************************************************
+Surrey won by 7 wickets
+Man of the match: Y White
+************************************************************

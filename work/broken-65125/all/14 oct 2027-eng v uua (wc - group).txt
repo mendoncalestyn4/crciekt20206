@@ -1,0 +1,74 @@
+************************************************************
+England v UAE
+World Cup - Group Match - 14 Oct 2027
+************************************************************
+
+UAE - 1st Innings                         R    B    4s  6s
+------------------------------------------------------------
+R Goyal         c Hossain b Dockrell      20   19   2   1
+L Bansal        c Chowdhury b Dockrell    29   35   3   -
+L Bairstow      c Jadhav b Dockrell       10   16   -   -
+Y Shinwari      c Wright b van Wyk        27   22   4   -
+A Klaasen       not out                   32   29   4   -
+H Wilson        c Chowdhury b Virk        13   13   3   -
+T Jackson       c Chowdhury b Wright      5    5    -   -
+B Broad         c van Wyk b Wright        0    2    -   -
+H Steyn         lbw b Wright              0    1    -   -
+K Crawley       c Chowdhury b Dockrell    2    3    -   -
+W Henry         b Dockrell                0    3    -   -
+------------------------------------------------------------
+Extras: (w6)                              6
+TOTAL: (all out, 24.4 overs)              144
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+D Dockrell      7.4    0     35     5     4.57
+S Wright        7      0     44     3     6.29
+C Akhtar        6      0     40     0     6.67
+P Virk          2      0     13     1     6.50
+R van Wyk       2      0     12     1     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-26  2-40  3-68  4-106  5-129  
+6-138  7-138  8-139  9-144  10-144
+
+************************************************************
+************************************************************
+
+England - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+R Jadhav        not out                   96   75   9   5
+C Henry         c Wilson b Broad          9    15   1   -
+F Hossain       lbw b Broad               32   41   2   1
+H Dave          not out                   5    6    1   -
+F Robinson      
+N Chowdhury     
+R van Wyk       
+P Virk          
+D Dockrell      
+C Akhtar        
+S Wright        
+------------------------------------------------------------
+Extras: (nb1,w3)                          4
+TOTAL: (2 wkts, 22.5 overs)               146
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+B Broad         6      0     33     2     5.50
+W Henry         3      0     24     0     8.00
+H Steyn         1      0     3      0     3.00
+K Crawley       4.5    0     37     0     7.66
+T Jackson       5      0     25     0     5.00
+L Bansal        3      0     24     0     8.00
+------------------------------------------------------------
+Fall of Wickets:
+1-43  2-127  
+
+************************************************************
+England won by 8 wickets
+Man of the match: D Dockrell
+************************************************************

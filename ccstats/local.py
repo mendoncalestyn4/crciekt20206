@@ -18,12 +18,16 @@ import shutil
 import re
 import threading
 import time
+import zipfile
+import zlib
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 from . import catalogue as CAT
 from . import competitions as C
 from . import fixtures as FX
+from . import keep as KEEP
+from . import mend as MEND
 from . import names as NM
 from .absent import Absent
 from .loader import Career, decode
@@ -154,13 +158,25 @@ def write_atomic(path: Path, data: str | bytes) -> None:
     """Write a whole file so nobody can ever read it half-written: write a temporary
     file next to it, then swap it in (another browser tab, or the folder watcher,
     may read it at any moment)."""
+    write_beside(path, data)()
+
+
+def write_beside(path: Path, data: str | bytes):
+    """The first half of `write_atomic`: all of it written beside the file, whole and on the disk. Calling what comes back swaps it in, in a moment."""
     path = Path(path)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
     try:
-        if isinstance(data, str):
-            tmp.write_text(data, encoding="utf-8")
-        else:
-            tmp.write_bytes(data)
+        with open(tmp, "wb") as fh:
+            fh.write(data.encode("utf-8") if isinstance(data, str) else data)
+            KEEP.to_disk(fh)
+    except BaseException:
+        tmp.unlink(missing_ok=True)  # a full disk or any failure: no half-written temp file left behind
+        raise
+    return lambda: _swapped_in(tmp, path)
+
+
+def _swapped_in(tmp: Path, path: Path) -> None:
+    try:
         for attempt in range(20):  # Windows refuses the swap while another reader has the file open: try again
             try:
                 os.replace(tmp, path)
@@ -171,7 +187,7 @@ def write_atomic(path: Path, data: str | bytes) -> None:
                     raise
                 time.sleep(0.05)
     finally:
-        tmp.unlink(missing_ok=True)  # a full disk or any failure: no half-written temp file left behind
+        tmp.unlink(missing_ok=True)
 
 
 _JSON_CACHE: dict[str, tuple[tuple, object, float]] = {}
@@ -221,7 +237,6 @@ def _short(name: str) -> str:
 
 def _parts_read_back(data: bytes) -> bool:
     """Every part of a career file opens and reads back undamaged (each part checked against its own checksum)."""
-    import zipfile
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             return zf.testzip() is None
@@ -233,6 +248,7 @@ class CareerStore:
     def __init__(self, root: Path | None = None):
         self.root = Path(root) if root else home_dir()
         self.careers_dir = self.root / "careers"
+        self.mended: list[str] = []      # what a damaged file was put right with, still to be said (ccstats/mend.py)
 
     def _dir(self, name: str) -> Path:
         """The career's own folder: its name's, or, where another career's name already makes that one ("My/career" and "My_career"; "ENGLAND" and "England" on
@@ -274,8 +290,8 @@ class CareerStore:
         d = self._dir(career.name)
         d.mkdir(parents=True, exist_ok=True)
         packed = career.to_pack()
+        put_in = write_beside(d / "career.stats-pack.zip", packed)          # (the slow part, before anybody waits)
         with together:
-            write_atomic(d / "career.stats-pack.zip", packed)
             if (d / "settings.json").is_file():
                 # the folder watcher loads the settings, rebuilds the career for a few seconds, then saves: anything you
                 # changed meanwhile (a schedule edit, a note) is on disk now, so it's taken from there, never overwritten
@@ -289,7 +305,9 @@ class CareerStore:
             if untold:
                 settings.untold = list(dict.fromkeys([*settings.untold, *untold]))[-5000:]
             settings.updated = time.time()
-            write_atomic(d / "settings.json", json.dumps(asdict(settings), indent=1))
+            # (the settings first: stopped between the two, the news still to be told is written down before its matches are in, and a new career's folder is known)
+            self._put_settings(d, settings)
+            put_in()
             write_atomic(self.root / "last.json", json.dumps({"career": career.name}))
             if then is not None:
                 then()
@@ -301,21 +319,31 @@ class CareerStore:
         known = {f.name for f in fields(CareerSettings)}  # a newer or older file's other keys are left out
         settings = CareerSettings(**{k: v for k, v in raw.items() if k in known})
         if settings.fixtures:
-            from .fixtures import sound
-            settings.fixtures = sound(settings.fixtures)
+            settings.fixtures = FX.sound(settings.fixtures)
         return d, settings
+
+    def _put_settings(self, d: Path, settings: CareerSettings) -> None:
+        """The settings saved, and a second copy of them, at most once a minute and each time the site opens (mend.py: a file no disk can read back any more took the career out of the list)."""
+        text = json.dumps(asdict(settings), indent=1)
+        write_atomic(d / "settings.json", text)
+        kept = d / MEND.KEPT
+        with contextlib.suppress(OSError):
+            if not kept.is_file() or not 0 <= time.time() - kept.stat().st_mtime < 60:
+                write_atomic(kept, text)
 
     def save_settings(self, settings: CareerSettings) -> None:
         """Only the settings (e.g. My team), without rewriting the career file."""
         d = self._dir(settings.name)
         if d.is_dir():
-            write_atomic(d / "settings.json", json.dumps(asdict(settings), indent=1))
+            self._put_settings(d, settings)
 
     def load(self, name: str) -> tuple[Career, CareerSettings]:
         d, settings = self.load_settings(name)
         use_game_names(settings.folder)  # before the matches are read, so a renamed competition is understood
-        raw = (d / "career.stats-pack.zip").read_bytes()
-        career = _ready_copy(d, raw)
+        try:
+            career = _ready_copy(d, (d / "career.stats-pack.zip").read_bytes())
+        except (FileNotFoundError, zipfile.BadZipFile, zlib.error, KeyError, ValueError, EOFError) as e:       # (gone, or damaged)
+            career = MEND.career_back(self, name, e)
         career.name = name
         return career, settings
 
@@ -417,24 +445,20 @@ class CareerStore:
             raise ValueError("A career with that name already exists. Pick another name.")
         if old not in self.names():
             raise Absent(old)
-        src, dst, b_old = self._dir(old), self._dir(new), self._backup_dir(old)
-        _, settings = self.load_settings(old, fresh=True)
-        if src != dst:
-            dst.mkdir(parents=True, exist_ok=True)
-            for f in src.iterdir():
-                if f.is_file():
-                    os.replace(f, dst / f.name)
-            shutil.rmtree(src, ignore_errors=True)
-        settings.name = new
-        write_atomic(dst / "settings.json", json.dumps(asdict(settings), indent=1))
-        b_new = self._backup_dir(new)
-        if b_old.is_dir() and b_old != b_new:
-            b_new.mkdir(parents=True, exist_ok=True)
-            for f in b_old.iterdir():
-                os.replace(f, b_new / f.name)
-            shutil.rmtree(b_old, ignore_errors=True)
+        steps = dict(old=old, new=new, src=self._dir(old).name, dst=self._dir(new).name)
+        with MEND.underway(self, do="rename", **steps):
+            self.finish_rename(**steps)
+
+    def finish_rename(self, old: str, new: str, src: str, dst: str) -> None:
+        """Every step of a rename (`src`, `dst`: the two folders); begun again after a stop anywhere in it, it's finished."""
+        a, b = self.careers_dir / src, self.careers_dir / dst
+        MEND.moved(a, b)
+        for f in ("settings.json", MEND.KEPT):
+            if (raw := MEND._json(b / f)) is not None:
+                write_atomic(b / f, json.dumps(dict(raw, name=new), indent=1))
+        MEND.moved(self.root / "backups" / src, self.root / "backups" / dst)
         Watcher(self).renamed(old, new)
-        if self.last_used() is None or read_json(self.root / "last.json").get("career") == old:
+        if self.last_used() is None or (MEND._json(self.root / "last.json") or {}).get("career") == old:
             write_atomic(self.root / "last.json", json.dumps({"career": new}))
 
     def remove(self, name: str) -> Path | None:
@@ -445,19 +469,28 @@ class CareerStore:
         made = None
         if (self._dir(name) / "career.stats-pack.zip").is_file():
             made = self.backup(name, note="before-remove")
-        Watcher(self).forget_career(name)
-        shutil.rmtree(self._dir(name), ignore_errors=True)
+        folder = self._dir(name).name
+        with MEND.underway(self, do="remove", name=name, folder=folder):
+            self.finish_remove(name, folder)
         return made
+
+    def finish_remove(self, name: str, folder: str) -> None:
+        Watcher(self).forget_career(name)
+        shutil.rmtree(self.careers_dir / folder, ignore_errors=True)
 
     def reset_all(self) -> dict:
         """Delete every career and every backup on this PC, and the answers kept for them (the full reset you asked
         for, 26 November). The game's Scorecards folders and your preferences (the logos folder) are never touched."""
         n_careers, n_backups = len(self.names()), sum(len(self.backups(n)) for n in self._backup_names())
+        with MEND.underway(self, do="reset"):
+            self.finish_reset()
+        return dict(careers=n_careers, backups=n_backups)
+
+    def finish_reset(self) -> None:
         for d in (self.careers_dir, self.root / "backups", self.root / "kept"):
             shutil.rmtree(d, ignore_errors=True)
         for f in ("folders.json", "last.json"):
             (self.root / f).unlink(missing_ok=True)
-        return dict(careers=n_careers, backups=n_backups)
 
     def _backup_names(self) -> list[str]:
         d = self.root / "backups"
@@ -517,12 +550,13 @@ class CareerStore:
         return done, problems
 
     def last_used(self) -> str | None:
-        f = self.root / "last.json"
+        f, there = self.root / "last.json", self.names()
         try:
             name = read_json(f, only="career")
-        except (OSError, ValueError, KeyError):
-            return None
-        return name if name in self.names() else None
+        except (OSError, ValueError, KeyError, TypeError):          # (not there, or not to be read: the one with the newest matches, never "no career yet" beside careers)
+            when = {n: read_json(self._dir(n) / "settings.json").get("updated") or 0 for n in there}
+            return max(there, key=when.__getitem__, default=None)
+        return name if name in there else None
 
 
 # --------------------------------------------------------------------------- #
@@ -576,6 +610,7 @@ def _write_ready(f: Path, key: str, career: Career) -> None:
         tmp = f.with_name(f.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
         with open(tmp, "wb") as fh:
             pickle.dump({"key": key, "career": KEEP.copy_with(career, report=career.report_as_read())}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            KEEP.to_disk(fh)          # (a copy with a hole in it would be read as if it were whole: every number of it wrong)
         os.replace(tmp, f)
     except Exception:   # noqa: BLE001 - a full disk or a read-only folder: next start reads it afresh
         with contextlib.suppress(OSError):
@@ -644,9 +679,22 @@ class Watcher:
 
     def _all(self) -> dict:
         try:
-            return read_json(self.path)
+            got = read_json(self.path)
         except (OSError, ValueError):
-            return {}
+            got = None
+        return got if isinstance(got, dict) else {}
+
+    def _whose(self, folder: str, entry: dict) -> str | None:
+        """The career that watches this folder: as written down here, or (this list couldn't be read, or the program was stopped before it was written) the one whose own settings
+        say so. Its new matches never came in otherwise."""
+        names = self.store.names()
+        if entry.get("career") in names:
+            return entry["career"]
+        for n in names:
+            with contextlib.suppress(OSError, ValueError, TypeError):
+                if self.store.load_settings(n)[1].folder == folder:
+                    return n
+        return None
 
     def _write(self, data: dict) -> None:
         self.store.root.mkdir(parents=True, exist_ok=True)
@@ -654,8 +702,7 @@ class Watcher:
 
     def owner(self, folder: str) -> str | None:
         """The career that watches this folder, if any."""
-        name = self._all().get(folder, {}).get("career")
-        return name if name in self.store.names() else None
+        return self._whose(folder, self._all().get(folder, {}))
 
     def renamed(self, old: str, new: str) -> None:
         """A career was renamed: the folders it watches stay its own."""
@@ -722,9 +769,10 @@ class Watcher:
             return None
         data = self._all()
         entry = data.setdefault(folder, {"snapshot": {}})
-        name = entry.get("career")
-        if not name or name not in self.store.names():
+        name = self._whose(folder, entry)
+        if name is None:
             return None
+        entry["career"] = name
         if begun is not None:
             begun()
         now, dated = time.time(), path.stat().st_mtime_ns         # (taken before the files are looked at)

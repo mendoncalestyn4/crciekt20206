@@ -1,0 +1,76 @@
+************************************************************
+Karnataka v Mumbai
+Syed Mushtaq Ali Trophy - Group Match - 2 Nov 2027
+************************************************************
+
+Karnataka - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+N Tiwari        c Ervine b Taylor         8    4    -   1
+A Henry         st Ervine b Taylor        59   33   4   5
+M Cummins       c Bairstow b Dhillon      48   27   5   2
+R Zampa         not out                   56   28   6   3
+U Kulkarni      c Bairstow b Agarwal      16   12   2   1
+T Bhatt         run out                   14   11   2   -
+M Reddy         b Ali                     6    4    1   -
+O Bhullar       not out                   0    1    -   -
+K Green         
+G Shinde        
+A Bavuma        
+------------------------------------------------------------
+Extras: (nb2,w3)                          5
+TOTAL: (6 wkts, 20 overs)                 212
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+I Bairstow      4      10    42     0     10.50
+F Ali           4      7     47     1     11.75
+P Agar          1      3     14     0     14.00
+B Taylor        4      8     35     2     8.75
+S Dhillon       3      7     25     1     8.33
+J Agarwal       4      3     49     1     12.25
+------------------------------------------------------------
+Fall of Wickets:
+1-12  2-103  3-133  4-162  5-201  
+6-212  
+
+************************************************************
+************************************************************
+
+Mumbai - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+U Davies        c Shinde b Reddy          7    7    -   -
+J Agarwal       lbw b Green               4    6    -   -
+A Bravo         lbw b Bhullar             36   23   1   3
+B Williams      b Bavuma                  26   20   1   2
+Y Mann          c Kulkarni b Shinde       9    5    2   -
+W Ervine        c Reddy b Shinde          1    3    -   -
+S Dhillon       lbw b Bavuma              27   18   2   1
+B Taylor        c Bhatt b Green           3    4    -   -
+F Ali           c Shinde b Zampa          4    12   -   -
+P Agar          c Henry b Shinde          6    4    1   -
+I Bairstow      not out                   2    3    -   -
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (all out, 17.3 overs)              128
+
+************************************************************
+
+                O      D     R      W     Econ
+------------------------------------------------------------
+K Green         3      8     20     2     6.67
+G Shinde        3.3    12    15     3     4.29
+A Bavuma        3      9     18     2     6.00
+O Bhullar       2      3     21     1     10.50
+M Reddy         4      6     42     1     10.50
+R Zampa         2      6     12     1     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-7  2-15  3-74  4-85  5-86  
+6-91  7-109  8-118  9-122  10-128
+
+************************************************************
+Karnataka won by 84 runs
+Man of the match: R Zampa
+************************************************************

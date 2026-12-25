@@ -11,6 +11,7 @@ It picks up where it was after a restart (its state is in <work>/state.json), so
 
     python -I tools/deepcheck/soak.py --cards <scorecards dir> --work <work dir> --web web/dist
         [--hold 1200] [--every 45] [--hours 150]
+    python tools/deepcheck/soak.py --made 69001 --out out --work <work dir> --web web/dist --hours 5.4 --every 20      (a made-up career, on GitHub's machines; comes back with a fault when it found one)
 
 Read <work>/summary.json for how it's going. Pass: no errors of any kind, every match in within two minutes, ready
 again within ten minutes of each burst, pages fast once ready, memory and page times on the last day like the first."""
@@ -113,7 +114,11 @@ def make_career(cards_dir: Path, work: Path, hold: int, state: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cards", required=True)
+    ap.add_argument("--cards")
+    ap.add_argument("--made", type=int, help="a made-up career of this seed instead of cards")
+    ap.add_argument("--years", type=int, default=8)
+    ap.add_argument("--scale", type=float, default=2.0)
+    ap.add_argument("--out", help="where the notebook goes at the end")
     ap.add_argument("--work", required=True)
     ap.add_argument("--web", required=True)
     ap.add_argument("--hold", type=int, default=1200)
@@ -131,6 +136,10 @@ def main() -> None:
         tmp = sf.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
         os.replace(tmp, sf)
+    if a.made and not state.get("made"):
+        import makecareer as MC
+        MY_TEAMS[:] = MC.make(a.made, work / "cards", years=a.years, scale=a.scale)["my_teams"]
+        a.cards = work / "cards"
     if not state.get("made"):
         make_career(Path(a.cards), work, a.hold, state)
         save_state()
@@ -393,6 +402,15 @@ def main() -> None:
     state["elapsed"] = elapsed0 + now() - started
     state["finished"] = state["elapsed"] >= a.hours * 3600
     save_state()
+    if a.out:
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for f in ("summary.json", "problems.jsonl", "log.jsonl"):
+            if (work / f).is_file():
+                shutil.copy2(work / f, out / f"soak-{a.made}-{f}")
+        print(state.get("problem_count", 0), "problems;", (out / f"soak-{a.made}-summary.json").read_text(encoding="utf-8")[-3000:])
+        if log.problems:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

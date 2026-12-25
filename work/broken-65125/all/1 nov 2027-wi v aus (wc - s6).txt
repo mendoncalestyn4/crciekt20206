@@ -1,0 +1,76 @@
+************************************************************
+West Indies v Australia
+World Cup - Super Six - 1 Nov 2027
+************************************************************
+
+West Indies - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+E Shinde        c Bavuma b Zadran         51   36   7   1
+J Toor          c Jones b Rahman          11   6    1   1
+W Smith         c Khanna b Jones          55   48   5   1
+R Arora         b Zadran                  0    2    -   -
+S Nortje        c Bavuma b Rahman         2    6    -   -
+R Yadav         c Hazlewood b Rahman      88   107  7   2
+H Virk          b Hazlewood               47   56   4   2
+U Gill          not out                   23   32   3   -
+K Ferguson      c Rahman b Zadran         2    5    -   -
+U Archer        not out                   3    2    -   -
+A Saha          
+------------------------------------------------------------
+Extras: (nb1,w6)                          7
+TOTAL: (8 wkts, 50 overs)                 289
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+S Zadran        10     0     54     3     5.40
+W le Roux       9      0     57     0     6.33
+D van der Merwe 10     0     58     0     5.80
+T Hazlewood     9      1     55     1     6.11
+B Rahman        7      0     30     3     4.29
+T Jones         5      0     35     1     7.00
+------------------------------------------------------------
+Fall of Wickets:
+1-15  2-88  3-88  4-105  5-142  
+6-256  7-272  8-286  
+
+************************************************************
+************************************************************
+
+Australia - 1st Innings                   R    B    4s  6s
+------------------------------------------------------------
+T Green         not out                   102  101  11  3
+T Jones         c Archer b Gill           11   24   1   -
+K Atwal         c Saha b Ferguson         16   22   2   -
+A Atwal         b Ferguson                0    1    -   -
+J Khanna        b Ferguson                0    1    -   -
+V Bavuma        run out                   6    7    -   -
+T Hazlewood     lbw b Archer              10   18   -   -
+D van der Merwe c Gill b Virk             6    5    1   -
+W le Roux       c Yadav b Ferguson        0    3    -   -
+B Rahman        c Shinde b Gill           7    5    1   -
+S Zadran        not out                   1    5    -   -
+------------------------------------------------------------
+Extras: (nb1,w5)                          6
+TOTAL: (9 wkts, 32 overs)                 165
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Virk          5      0     31     1     6.20
+K Ferguson      7      0     36     4     5.14
+U Gill          5      1     16     2     3.20
+A Saha          4      1     19     0     4.75
+U Archer        9      0     51     1     5.67
+W Smith         2      0     12     0     6.00
+------------------------------------------------------------
+Fall of Wickets:
+1-35  2-81  3-81  4-81  5-110  
+6-140  7-151  8-152  9-159  
+
+************************************************************
+West Indies won by 33 runs
+Man of the match: K Ferguson
+************************************************************

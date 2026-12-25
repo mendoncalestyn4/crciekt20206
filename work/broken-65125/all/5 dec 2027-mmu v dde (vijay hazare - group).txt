@@ -1,0 +1,75 @@
+************************************************************
+Mumbai v Delhi
+Vijay Hazare Trophy - Group Match - 5 Dec 2027
+************************************************************
+
+Mumbai - 1st Innings                      R    B    4s  6s
+------------------------------------------------------------
+J Agarwal       b Roberts                 121  131  10  4
+B Roy           c & b Sohal               63   54   6   2
+U Davies        c de Kock b Carey         41   34   4   1
+A Bravo         c Ngidi b du Plessis      31   37   2   1
+Y Mann          c Carey b Sohal           23   21   2   1
+W Ervine        not out                   10   16   1   -
+S Dhillon       not out                   4    7    -   -
+B Taylor        
+S Rizwan        
+I Bairstow      
+F Ali           
+------------------------------------------------------------
+Extras: (nb4,w6)                          10
+TOTAL: (5 wkts, 50 overs)                 303
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Sohal         10     0     72     2     7.20
+B Carey         8      0     42     1     5.25
+K du Plessis    8      1     41     1     5.12
+J Roberts       5      0     25     1     5.00
+D Wright        9      0     62     0     6.89
+N Davies        10     0     61     0     6.10
+------------------------------------------------------------
+Fall of Wickets:
+1-128  2-197  3-249  4-287  5-291  
+
+************************************************************
+************************************************************
+
+Delhi - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+S Smith         c Roy b Rizwan            34   33   2   1
+D de Kock       c Taylor b Bairstow       80   82   4   6
+Y Ferguson      b Rizwan                  0    1    -   -
+N Davies        lbw b Bairstow            16   23   2   -
+S Ngidi         c & b Bairstow            22   17   3   1
+A Carey         c Bairstow b Ali          9    11   1   -
+J Roberts       b Ali                     0    1    -   -
+H Sohal         not out                   1    4    -   -
+B Carey         not out                   2    2    -   -
+D Wright        
+K du Plessis    
+------------------------------------------------------------
+Extras:                                   0
+TOTAL: (7 wkts, 29 overs)                 164
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+I Bairstow      9      0     39     3     4.33
+F Ali           5      0     23     2     4.60
+B Taylor        3      0     23     0     7.67
+S Dhillon       4      0     22     0     5.50
+S Rizwan        7      0     42     2     6.00
+J Agarwal       1      0     15     0     15.00
+------------------------------------------------------------
+Fall of Wickets:
+1-71  2-71  3-98  4-140  5-161  
+6-161  7-161  
+
+************************************************************
+Mumbai won by 27 runs
+Man of the match: J Agarwal
+************************************************************

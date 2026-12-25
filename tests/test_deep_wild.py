@@ -261,3 +261,14 @@ def test_the_cricketer_of_the_years_matches_are_all_theirs():
     c.batting.loc[(c.batting.match_id == "m2") & (c.batting.player == "A K"), "did_bat"] = False
     r = SE.year_review(c, "2026")["cricketer"].set_index("player")
     assert r.matches["A K"] == c.batting[c.batting.player == "A K"].match_id.nunique() == 2
+
+
+def test_a_letter_wrong_in_how_somebody_got_out_is_no_new_player():
+    """"S Bavuma        lbX b Pandey": a player called S Bavuma lbX was made of it, bowled by D Pandey, and nothing was said (deep check 20)."""
+    from ccstats import parser as P
+    e = P._batting_row("S Bavuma        lbX b Pandey              27   32   3   -", ["r", "b", "4s", "6s"], 5)
+    assert (e.player, e.dismissal, e.how_out, e.runs, e.balls) == ("S Bavuma", "lbX b Pandey", "other", 27, 32)          # ("other": the card's own check says so)
+    for line, who, how in (("W ten Doeschate c van der Merwe b Thakur  7    23   -   -", "W ten Doeschate", "caught"), ("L Lion-Cachet   st Rathnayake b Viyaskanth38   53   6   -", "L Lion-Cachet", "stumped"),
+                           ("O D'Arcy        not out                   30   24   4   -", "O D'Arcy", "not out"), ("D van der Merwe ", "D van der Merwe", "dnb")):
+        e = P._batting_row(line, ["r", "b", "4s", "6s"], 5)
+        assert (e.player, e.how_out) == (who, how)

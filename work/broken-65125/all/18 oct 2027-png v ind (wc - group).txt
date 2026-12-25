@@ -1,0 +1,76 @@
+************************************************************
+Papua New Guinea v India
+World Cup - Group Match - 18 Oct 2027
+************************************************************
+
+India - 1st Innings                       R    B    4s  6s
+------------------------------------------------------------
+H Herath        b Phillips                8    9    -   -
+T Gaikwad       b Pretorius               2    8    -   -
+S Brar          c Butt b Chauhan          32   29   5   1
+T Ngidi         c Dubey b Phillips        49   61   7   -
+K Kapoor        c Phillips b Chauhan      103  111  14  2
+N Uddin         c Dubey b Pretorius       5    11   -   -
+P Wood          c Taylor b Brook          66   60   7   1
+S Dubey         c Taylor b Chauhan        2    3    -   -
+V Nair          c Taylor b van Wyk        0    4    -   -
+E Mitchell      not out                   0    1    -   -
+L Shinwari      c van Wyk b Brook         0    2    -   -
+------------------------------------------------------------
+Extras: (nb4,w5)                          9
+TOTAL: (all out, 49.5 overs)              276
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Phillips      10     0     41     2     4.10
+C van Wyk       8      0     41     1     5.12
+C Pretorius     10     0     59     2     5.90
+T Chauhan       8      0     39     3     4.88
+C Brook         7.5    0     65     2     8.30
+N Pawar         6      0     31     0     5.17
+------------------------------------------------------------
+Fall of Wickets:
+1-5  2-24  3-80  4-133  5-145  
+6-264  7-267  8-268  9-276  10-276
+
+************************************************************
+************************************************************
+
+Papua New Guinea - 1st Innings            R    B    4s  6s
+------------------------------------------------------------
+E Banerjee      c Uddin b Shinwari        12   24   -   -
+N Dubey         c Mitchell b Nair         40   37   4   1
+C Taylor        lbw b Mitchell            18   21   1   -
+R Butt          b Nair                    4    4    1   -
+N Pawar         c Gaikwad b Wood          8    3    2   -
+K Taylor        c Shinwari b Dubey        9    10   2   -
+C Brook         c Uddin b Ngidi           51   72   3   1
+C van Wyk       c Gaikwad b Wood          35   50   1   1
+H Phillips      lbw b Ngidi               4    7    -   -
+C Pretorius     run out                   0    1    -   -
+T Chauhan       not out                   7    10   -   -
+------------------------------------------------------------
+Extras: (nb2,w5)                          7
+TOTAL: (all out, 39.5 overs)              195
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+S Dubey         10     0     55     1     5.50
+P Wood          10     0     39     2     3.90
+V Nair          8      0     47     2     5.88
+E Mitchell      3      0     10     1     3.33
+L Shinwari      2      0     8      1     4.00
+T Ngidi         6.5    0     36     2     5.27
+------------------------------------------------------------
+Fall of Wickets:
+1-34  2-65  3-69  4-78  5-94  
+6-99  7-171  8-176  9-176  10-195
+
+************************************************************
+India won by 81 runs
+Man of the match: P Wood
+************************************************************

@@ -1,0 +1,76 @@
+************************************************************
+Ireland v Zimbabwe
+World Cup - Group Match - 10 Oct 2027
+************************************************************
+
+Zimbabwe - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+O McCoy         b Atwal                   43   32   5   2
+G Uddin         b Hall                    5    8    -   -
+P Raza          lbw b Mitchell            27   23   4   1
+M Atwal         c Ferguson b Mitchell     23   24   3   -
+H Williams      c Dutta b Silva           80   102  9   1
+R Smith         run out                   23   19   3   1
+K Jain          b Marsh                   6    6    1   -
+W Shukla        c Smith b Silva           22   45   1   1
+J Green         b Mitchell                1    2    -   -
+B Sidhu         c Robinson b White        8    9    1   -
+T Roberts       not out                   7    10   1   -
+------------------------------------------------------------
+Extras: (nb3,w6)                          9
+TOTAL: (all out, 46.4 overs)              254
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          10     0     55     1     5.50
+B Atwal         8      0     58     1     7.25
+T Mitchell      7      0     36     3     5.14
+W Silva         7.4    0     33     2     4.30
+Z White         8      0     38     1     4.75
+S Marsh         6      0     34     1     5.67
+------------------------------------------------------------
+Fall of Wickets:
+1-40  2-67  3-84  4-127  5-160  
+6-178  7-220  8-221  9-246  10-254
+
+************************************************************
+************************************************************
+
+Ireland - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+C Smith         b Green                   14   6    2   1
+G Desai         lbw b Sidhu               55   38   5   1
+D Robinson      c Atwal b Jain            23   32   2   -
+A Dutta         lbw b Shukla              7    10   -   -
+S Marsh         c Shukla b Roberts        1    3    -   -
+R Ferguson      b Roberts                 8    12   1   -
+Z White         run out                   8    18   1   -
+W Silva         c Williams b Green        0    6    -   -
+B Atwal         c Uddin b Shukla          2    7    -   -
+T Mitchell      lbw b Atwal               2    8    -   -
+R Hall          not out                   3    8    -   -
+------------------------------------------------------------
+Extras: (nb1,w1)                          2
+TOTAL: (all out, 24.4 overs)              125
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+W Shukla        6      1     27     2     4.50
+J Green         5      0     35     2     7.00
+K Jain          6      0     26     1     4.33
+T Roberts       4      0     15     2     3.75
+B Sidhu         3      0     21     1     7.00
+M Atwal         0.4    0     1      1     1.50
+------------------------------------------------------------
+Fall of Wickets:
+1-14  2-80  3-99  4-100  5-102  
+6-116  7-118  8-119  9-120  10-125
+
+************************************************************
+Zimbabwe won by 129 runs
+Man of the match: H Williams
+************************************************************

@@ -427,6 +427,12 @@ class Career:
         except zipfile.BadZipFile:
             return False
 
+    @staticmethod
+    def name_in(data: bytes) -> str:
+        """The name a career's file says is its own."""
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            return str(json.loads(zf.read(PACK_INFO))["name"])
+
     @classmethod
     def from_pack(cls, data: bytes) -> "Career":
         with zipfile.ZipFile(io.BytesIO(data)) as zf:

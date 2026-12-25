@@ -1,0 +1,75 @@
+************************************************************
+Papua New Guinea v Zimbabwe
+World Cup - Group Match - 9 Oct 2027
+************************************************************
+
+Papua New Guinea - 1st Innings            R    B    4s  6s
+------------------------------------------------------------
+E Banerjee      c Stokes b Roberts        77   66   11  1
+N Dubey         c Stokes b Shukla         70   52   7   2
+J Rahman        c Stokes b Green          28   27   2   1
+C Taylor        lbw b Stokes              12   8    1   1
+S Green         not out                   105  88   12  2
+K Taylor        c Raza b Green            26   35   2   -
+C van Wyk       c Uddin b Roberts         6    14   -   -
+C Pretorius     c Roberts b Green         2    5    -   -
+T Chauhan       b Green                   0    1    -   -
+H Phillips      not out                   0    4    -   -
+Z Babar         
+------------------------------------------------------------
+Extras: (nb2,w10)                         12
+TOTAL: (8 wkts, 50 overs)                 338
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+W Shukla        10     0     47     1     4.70
+T Roberts       10     0     75     2     7.50
+J Green         9      1     50     4     5.56
+K Stokes        10     0     73     1     7.30
+W Salt          3      0     10     0     3.33
+J Perera        8      0     83     0     10.38
+------------------------------------------------------------
+Fall of Wickets:
+1-144  2-152  3-171  4-220  5-290  
+6-330  7-338  8-338  
+
+************************************************************
+************************************************************
+
+Zimbabwe - 1st Innings                    R    B    4s  6s
+------------------------------------------------------------
+G Uddin         c Dubey b Babar           19   15   -   2
+P Raza          c van Wyk b Chauhan       44   42   4   1
+O McCoy         c Dubey b Phillips        85   72   2   5
+M Atwal         c Taylor b Babar          12   16   1   -
+J Perera        b Chauhan                 19   20   -   2
+R Smith         c van Wyk b Babar         27   31   2   1
+J Green         c Rahman b van Wyk        29   44   2   -
+K Stokes        c Taylor b Pretorius      9    14   -   1
+W Shukla        not out                   16   23   2   -
+W Salt          lbw b Pretorius           9    19   1   -
+T Roberts       not out                   0    4    -   -
+------------------------------------------------------------
+Extras: (nb1,w2)                          3
+TOTAL: (9 wkts, 50 overs)                 272
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+H Phillips      10     1     54     1     5.40
+C Pretorius     10     1     61     2     6.10
+T Chauhan       10     0     64     2     6.40
+C van Wyk       10     0     62     1     6.20
+Z Babar         10     1     31     3     3.10
+------------------------------------------------------------
+Fall of Wickets:
+1-27  2-94  3-130  4-181  5-187  
+6-236  7-241  8-247  9-271  
+
+************************************************************
+Papua New Guinea won by 66 runs
+Man of the match: S Green
+************************************************************

@@ -1,0 +1,74 @@
+************************************************************
+West Indies v Ireland
+World Cup - Group Match - 20 Oct 2027
+************************************************************
+
+Ireland - 1st Innings                     R    B    4s  6s
+------------------------------------------------------------
+C Smith         c Broad b Virk            53   54   3   2
+S Marsh         c Broad b Gill            13   16   1   -
+G Desai         c Virk b Gill             8    3    2   -
+U Johnson       c Toor b Saha             16   11   2   1
+A Dutta         c Archer b Saha           16   16   1   -
+R Ferguson      c Virk b Ferguson         2    4    -   -
+W Silva         b Gill                    15   23   -   1
+Z White         c Gill b Virk             3    10   -   -
+R Hall          b Ferguson                10   31   -   -
+T Mitchell      b Archer                  1    5    -   -
+B Atwal         not out                   1    4    -   -
+------------------------------------------------------------
+Extras: (w5)                              5
+TOTAL: (all out, 29.3 overs)              143
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+U Gill          5.3    0     37     3     6.73
+K Ferguson      6      0     28     2     4.67
+H Virk          8      0     56     2     7.00
+A Saha          7      0     15     2     2.14
+U Archer        3      1     7      1     2.33
+------------------------------------------------------------
+Fall of Wickets:
+1-27  2-35  3-66  4-98  5-104  
+6-110  7-115  8-140  9-141  10-143
+
+************************************************************
+************************************************************
+
+West Indies - 1st Innings                 R    B    4s  6s
+------------------------------------------------------------
+R Arora         c Mitchell b White        2    7    -   -
+J Toor          c Ferguson b White        27   32   2   1
+E Shinde        c Silva b Atwal           24   35   1   1
+I O'Brien       not out                   26   32   3   -
+D Broad         c White b Hall            6    4    1   -
+R Yadav         not out                   58   36   5   3
+H Virk          
+K Ferguson      
+U Gill          
+U Archer        
+A Saha          
+------------------------------------------------------------
+Extras: (w6)                              6
+TOTAL: (4 wkts, 24.2 overs)               149
+
+************************************************************
+
+                O      M     R      W     Econ
+------------------------------------------------------------
+R Hall          5      0     27     1     5.40
+B Atwal         6.2    0     33     1     5.21
+T Mitchell      2      0     19     0     9.50
+Z White         5      0     38     2     7.60
+W Silva         2      0     10     0     5.00
+S Marsh         4      0     22     0     5.50
+------------------------------------------------------------
+Fall of Wickets:
+1-3  2-56  3-56  4-65  
+
+************************************************************
+West Indies won by 6 wickets
+Man of the match: U Gill
+************************************************************

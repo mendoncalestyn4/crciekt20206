@@ -26,11 +26,16 @@ def asker(live, count):
     return lambda u: hard.Site.ask(s, u, most=120)
 
 
-def settled(home, teams):
-    """The career's own settings: your teams (those that have played), asked already."""
+def settled(home, teams, holders=None):
+    """The career's own settings: your teams (those that have played), asked already. `holders`: whose a name shared by several players is (told apart once, it's never passed on:
+    a site that saw the cards one after another may have given it to another of them than one that sees them all at once)."""
+    import dataclasses
     from ccstats.local import CareerStore
     st = CareerStore(Path(home))
     c, s = st.load("Random")
+    if holders is not None and holders != c.fixes.holders:
+        c = c.with_fixes(dataclasses.replace(c.fixes, holders=holders))
+        st.save(c, s)
     s.my_teams, s.teams_asked = [t for t in teams if t in set(c.matches.home) | set(c.matches.away)], True
     st.save_settings(s)
     return c
@@ -42,7 +47,7 @@ def scratch(cards: str, home: str, ask: str, out: str) -> None:
     from ccstats.local import CareerStore, Watcher
     job = json.loads(Path(ask).read_text(encoding="utf-8"))
     Watcher(CareerStore(Path(home))).create("Random", Path(cards))
-    settled(home, job["teams"])
+    settled(home, job["teams"], job["holders"])
     app, live = clicks.site_of(home)
     try:
         app.state.site.career()
@@ -86,7 +91,7 @@ def grown(work: Path, note, seed: int, a: dict, count: Counter) -> None:
                 pool = (rnd.sample(pool, min(len(pool), int(a.get("urls", 60)) // 2)) + [u for u in dict.fromkeys(new)])[: 2 * int(a.get("urls", 60))]
             before = [get(u) for u in pool]
             ask, out, other = work / f"ask-{step}.json", work / f"said-{step}.json", work / f"home-{step}"
-            ask.write_text(json.dumps(dict(urls=pool, teams=teams)), encoding="utf-8")
+            ask.write_text(json.dumps(dict(urls=pool, teams=teams, holders=c.fixes.holders)), encoding="utf-8")
             p = subprocess.run([sys.executable, __file__, "scratch", str(here), str(other), str(ask), str(out)], capture_output=True, text=True, timeout=1500)
             if not out.exists():
                 note("the site from nothing never answered", p.stderr[-600:], f"seed {seed} step {step}")

@@ -15,12 +15,14 @@ file that can't be read, everything is simply worked out again.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import os
 import pickle
 import threading
 import time
+import zlib
 from pathlib import Path
 
 DIR: Path | None = None          # set by the server: <home>/kept
@@ -196,6 +198,26 @@ def changed(kind: str) -> None:
         _dirty.add(kind)
 
 
+def to_disk(fh) -> None:
+    """What was written is really on the disk before the file takes its name: without it a computer switched off seconds later has the file, the right length, with nothing or half of it in
+    it (25 December), and half a table of numbers reads as if it were whole."""
+    fh.flush()
+    with contextlib.suppress(OSError):          # (a folder on another computer may not know how)
+        os.fsync(fh.fileno())
+
+
+def signed(value) -> bytes:
+    """An answer as one of thousands of small files holds it, with a sum of its own at the end (asking each onto the disk takes far longer than checking it when it's read)."""
+    data = pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL)
+    return data + zlib.crc32(data).to_bytes(4, "big")
+
+
+def read_signed(data: bytes):
+    if len(data) < 5 or zlib.crc32(memoryview(data)[:-4]) != int.from_bytes(data[-4:], "big"):
+        raise ValueError("not whole")
+    return pickle.loads(data)
+
+
 def save() -> None:
     """Write every kind with new answers (to a temporary file first, so a crash never leaves half a file)."""
     if not DIR:
@@ -211,6 +233,7 @@ def save() -> None:
         tmp = f.with_suffix(f".{os.getpid()}.tmp")
         with open(tmp, "wb") as fh:
             pickle.dump(values, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            to_disk(fh)
         os.replace(tmp, f)
     # files made by other code than each kind's own are never read again
     for old in DIR.glob("memo-*.pickle"):
@@ -323,6 +346,7 @@ def _save_disk() -> None:
         try:
             with open(tmp, "wb") as fh:
                 pickle.dump(values, fh, protocol=pickle.HIGHEST_PROTOCOL)
+                to_disk(fh)
             os.replace(tmp, f)
         except Exception:   # noqa: BLE001 - a full disk: worked out again next time
             try:
@@ -885,7 +909,7 @@ def _find(key: str) -> tuple:
         try:
             with open(f, "rb") as fh:
                 old = time.time() - os.fstat(fh.fileno()).st_mtime > USED_EVERY
-                value = pickle.load(fh)
+                value = read_signed(fh.read())
             if old:             # (its date says when it was last of use: `tidy` goes by it)
                 os.utime(f)
             _remember(key, value)
@@ -942,7 +966,7 @@ def _put(key: str, value) -> None:
             d.mkdir(parents=True, exist_ok=True)
             tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
             with open(tmp, "wb") as fh:
-                pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
+                fh.write(signed(value))
             os.replace(tmp, d / f"{key}.pickle")
         except Exception:   # noqa: BLE001 - a full disk: kept in memory, worked out again next start
             pass
