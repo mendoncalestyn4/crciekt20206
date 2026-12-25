@@ -47,7 +47,7 @@ def add(career, settings, seed: int, teams: list[str]) -> dict:
         goals = [dict(x) for x in GL.suggested(career, team, [], tracked)]
         year = int(start.year) - (start.month < 4)
         b = career.batting[(career.batting.team == team) & career.batting.did_bat]
-        who = sorted(b.groupby("player").runs.sum().sort_values(ascending=False).index[:6])
+        who = sorted(b.groupby("player").runs.sum().sort_values(ascending=False).index[:6]) or sorted(set(career.batting.player))[:4] or ["Nobody"]            # (a side that has only been rained off)
         w = career.bowling[career.bowling.team == team]
         bowl = sorted(w.groupby("player").wickets.sum().sort_values(ascending=False).index[:4]) or who
         for fmt in sorted(set(mine.format)):

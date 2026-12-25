@@ -123,11 +123,13 @@ Read these at the start of every session. They come from the owner and hold unti
   (free, six or more at once; never the owner's save), one visit of every page for all the checks that look at pages, bugs fixed in groups with every test run once for the group.
 - **About 23:42 IST the same evening: no rushing** (the owner: "Any bg works check it every 5 mins", "If u finish before 30th it's nice , don't push fix evrything don't rush it"): being done before the
   30th is nice to have, never a target; everything found is fixed properly, and the update goes out only once it all is.
-- **Spare the owner's limit** (25 December, about 08:45 IST, the owner: "Your consuming limits a bit too fast slow down on those limit consumption but I need the bugs fixed and found";
+- **Spare the owner's limit** (25 December, about 08:25 IST, the owner: "Your consuming limits a bit too fast slow down on those limit consumption but I need the bugs fixed and found";
   "But make sure bugs are found and fixed the same level"; "Don't do smaller models"): work in big rounds. Several long checks go on the machines together, then wait without a step till they
-  have finished. **This replaces "every 5 minutes"** (the owner, about 09:30 IST: "Don't watch the bf checks every 5 mins check it after it's done to see the errors and fix"): a background run
+  have finished. **This replaces "every 5 minutes"** (the owner, a few minutes later: "Don't watch the bf checks every 5 mins check it after it's done to see the errors and fix"): a background run
   is looked at once, when it's over; its errors come as a short list (each kind once, with one example), are fixed together, and the tests run once for the group. Never a check
   skipped or shortened for it, never a smaller model, and every bug still at its root with its own test.
+- **One summary, when it's all done** (25 December, about 08:40 IST, the owner: "Don't give me summary each thing give it once it's all done"): no summary after a piece, a round or an evening of the 77
+  checks; one at the very end, with the update. Before that only what needs their answer, a slipping date, or an answer to what they ask.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short
