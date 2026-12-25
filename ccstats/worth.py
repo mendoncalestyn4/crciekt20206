@@ -175,10 +175,10 @@ def _usual(career, section: str) -> dict:
         r, n, w = d.wr.sum(), d.wb.sum(), d.ww.sum()
         return dict(avg=r / w if w else np.nan, rpb=r / n if n else np.nan, wpb=w / n if n else np.nan, balls=float(n))
     every, regular, parts = bowl(tot), bowl(reg), bowl(part)
-    if not np.isfinite(every["avg"]):        # (nobody has bowled here yet, or no bowler has a wicket yet: 30 a wicket till one does)
+    if not every["avg"] > 0:        # (nobody has bowled here yet, or no bowler has a wicket yet, or they came without a run: 30 a wicket till one costs something)
         pace = every["rpb"] if np.isfinite(every["rpb"]) and every["rpb"] > 0 else 1.0
         every = dict(avg=30.0, rpb=pace, wpb=pace / 30, balls=every["balls"])
-    if regular["balls"] < 600 or not np.isfinite(regular["avg"]):
+    if regular["balls"] < 600 or not regular["avg"] > 0:
         regular = every
     a, e = regular["avg"] * PART_DEARER[0], regular["rpb"] * PART_DEARER[1]
     if parts["balls"] >= 600 and np.isfinite(parts["avg"]):

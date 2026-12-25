@@ -41,7 +41,7 @@ class Book:
         """`spells`: (player, balls, runs, wickets[, dots]) for the side bowling in innings `no`, in the order they came on."""
         for p, bl, r, wk, *dots in spells:
             self.w.append(dict(match_id=mid, innings_no=no, team=team, opposition=opp, player=p, balls=bl, runs=r,
-                               wickets=wk, maidens=0, dots=dots[0] if dots else 0))
+                               wickets=wk, maidens=0, dots=dots[0] if dots else 0, counted_in_balls=False))
         return self
 
     def catch(self, mid: str, no: int, team: str, player: str, kind: str = "caught"):
@@ -52,7 +52,7 @@ class Book:
     def career(self, name: str = "Made up"):
         f_cols = ["match_id", "innings_no", "team", "opposition", "player", "printed", "kind", "batter", "bowler",
                   "resolved", "credit_key"]
-        w_cols = ["match_id", "innings_no", "team", "opposition", "player", "balls", "runs", "wickets", "maidens", "dots"]
+        w_cols = ["match_id", "innings_no", "team", "opposition", "player", "balls", "runs", "wickets", "maidens", "dots", "counted_in_balls"]
         # every column a read scorecard has, so the made-up career can go wherever a real one goes: who batted first, the
         # result in words, which innings of the side's own it is; what these cards don't say is empty
         first, own = {}, {}
@@ -76,11 +76,16 @@ class Book:
                   "counted_in_balls", "extras", "byes", "leg_byes", "wides", "no_balls", "uncharged", "home", "batting_first"]
         b_cols = ["match_id", "innings_no", "team", "opposition", "player", "position", "did_bat", "runs", "balls", "fours", "sixes", "out",
                   "how_out", "dismissal", "bowler", "fielder", "fielder_resolved"]
-        return SimpleNamespace(name=name, matches=pd.DataFrame(self.m), innings=pd.DataFrame(self.i, columns=None if self.i else i_cols),
-                               batting=pd.DataFrame(self.b, columns=None if self.b else b_cols), bowling=pd.DataFrame(self.w, columns=w_cols),
-                               fielding=pd.DataFrame(self.f, columns=f_cols), times={},
-                               # (these scorecards don't say when each wicket fell)
-                               fow=pd.DataFrame(columns=["match_id", "innings_no", "team", "wicket", "score"]))
+        got = dict(matches=pd.DataFrame(self.m), innings=pd.DataFrame(self.i, columns=None if self.i else i_cols),
+                   batting=pd.DataFrame(self.b, columns=None if self.b else b_cols), bowling=pd.DataFrame(self.w, columns=w_cols),
+                   fielding=pd.DataFrame(self.f, columns=f_cols),
+                   # (these scorecards don't say when each wicket fell)
+                   fow=pd.DataFrame(columns=["match_id", "innings_no", "team", "wicket", "score"]))
+        from ccstats.loader import TYPES
+        for k, d in got.items():             # (a table without rows has its types, as the loader gives a real one)
+            if d.empty:
+                got[k] = d.astype({c: v for c, v in TYPES[k].items() if c in d.columns})
+        return SimpleNamespace(name=name, times={}, **got)
 
 
 def side(prefix: str, runs: list[int], outs: int = 10, balls_each: int = 30):

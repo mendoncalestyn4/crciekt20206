@@ -440,12 +440,17 @@ def _month_start(month: str):
 
 
 def _outcome(r, team: str) -> str:
-    win = r.winner or (r.tiebreak_winner if r.result_type == "tie" else "")
-    if win == team:
-        return "W"
-    if win:
-        return "L"
+    """How a match went for a side, as every record on the site has it: a tie is a tie, whoever won the super over. (Until 25 December the season's calendar, its tallies and the year's poster had
+    a super over's winner down as having won the match, and the same side's record on Teams and My team had it tied.)"""
+    if r.winner:
+        return "W" if r.winner == team else "L"
     return {"draw": "D", "tie": "T"}.get(r.result_type, "NR")
+
+
+def _counted(r, team: str) -> str:
+    """What a match counts as in a series' score, or towards a number of wins: a super over's winner has won it (stats.series_winner)."""
+    win = r.winner or (r.tiebreak_winner if r.result_type == "tie" else "")
+    return ("W" if win == team else "L") if win else _outcome(r, team)
 
 
 def _score(career, mid: str, team: str) -> str:
@@ -695,7 +700,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
     `auto` every match they've played this year (or since their schedule starts, if
     earlier) that isn't in it is added (series by series, tournament by tournament),
     marked auto-added."""
-    cols = COLUMNS + ["kind", "status", "match_id", "played_date", "outcome", "result", "score", "anchor", "stage",
+    cols = COLUMNS + ["kind", "status", "match_id", "played_date", "outcome", "counts", "result", "score", "anchor", "stage",
                       "auto"]
     auto = [t for t in dict.fromkeys(auto or ()) if t]
     if not fixtures and not auto:
@@ -767,13 +772,13 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
 
     def played(row: dict, mid: str, team: str, opp: str) -> dict:
         mr = info.loc[mid]
-        row.update(match_id=mid, status="played", played_date=mr.date, outcome=_outcome(mr, team), result=mr.result,
+        row.update(match_id=mid, status="played", played_date=mr.date, outcome=_outcome(mr, team), counts=_counted(mr, team), result=mr.result,
                    score=f"{team} {_score(career, mid, team)} · {opp} {_score(career, mid, opp)}",
                    stage=mr.stage if mr.knockout else "")
         return row
 
     def to_come(row: dict) -> dict:
-        row.update(match_id="", status="to come", played_date=pd.NaT, outcome="", result="", score="")
+        row.update(match_id="", status="to come", played_date=pd.NaT, outcome="", counts="", result="", score="")
         row.setdefault("stage", "")
         return row
 
@@ -982,7 +987,7 @@ def series_groups(tracked: pd.DataFrame, team: str) -> list[dict]:
     g = tracked[(tracked.team == team) & (tracked.kind == "match")]
     for (series, opp, fmt), x in g.groupby(["series", "opponent", "format"], sort=False):
         x = x.sort_values("no", kind="stable")
-        w, lo = int((x.outcome == "W").sum()), int((x.outcome == "L").sum())
+        w, lo = int((x.counts == "W").sum()), int((x.counts == "L").sum())
         d = int((x.outcome == "D").sum())
         played = int((x.status == "played").sum())
         left = int(x.status.isin(["to come", "next"]).sum())  # overdue ones with no scorecard aren't still to play
@@ -1375,7 +1380,7 @@ def _wins_goal(career, tracked, goal: dict) -> dict:
     g = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
     if year:
         g = g[g.date.dt.year == int(year)]
-    outs = [_outcome(r, team) for r in g.itertuples()]
+    outs = [_counted(r, team) for r in g.itertuples()]
     won = outs.count("W")
     done = min(won / target, 1.0) if target else 0.0
     text = f"{won} of {counted(target, f'{fmt} win')}" + (f" in {year}" if year else "")

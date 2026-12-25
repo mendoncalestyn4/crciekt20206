@@ -8,7 +8,7 @@ import numpy as np
 from ccstats import comparelook as CL
 from ccstats import deep as D
 from ccstats import leaders as L
-from ccstats.stats import counted, on_usual, signed_num
+from ccstats.stats import as_read, counted, on_usual, signed_num
 
 from . import styleguide as SG
 from .teamlook import step
@@ -47,7 +47,7 @@ def fight(career, scope, stats, rows, chosen: list[str], one: bool, disc: str, w
                 usual = f"usual {text(st.reference, max(dec, 1))}" if one and st.reference is not None and np.isfinite(st.reference) else ""
             small = {p: text(raw[p], st.decimals) if fair is not None else "" for p in chosen}
         have = {p: v for p, v in vals.items() if np.isfinite(v)}
-        won = CL.owners(have, dec, low) if len(have) > 1 else []
+        won = CL.owners({p: as_read(v) for p, v in have.items()} if fair is not None else have, dec, low) if len(have) > 1 else []         # (two that read "2.5×" are level)
         if len(won) == 1:
             score[won[0]] += 1
         # how far apart the two are, as a share of the figure itself (a % against the usual: of what it is a % of; a figure round nought has no such share, and 2 against 1 of something

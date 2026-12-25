@@ -20,6 +20,8 @@ from . import keep as KEEP
 
 STAND_COLUMNS = ["match_id", "innings_no", "team", "opposition", "wicket", "runs", "start", "end", "unbroken",
                  "batter1", "batter2", "known"]
+TYPES = {**dict.fromkeys(("innings_no", "wicket", "runs", "start", "end"), "int64"), "unbroken": bool, "known": bool}     # (with no stands at all too: until 25 December Stories → Pairs was
+# an error for a competition whose only game hadn't had one)
 MAX_SOLUTIONS = 1024  # every order there can be (at each of ten wickets, one of two): a stand is named only when all of them agree
 
 
@@ -157,7 +159,7 @@ def _all_stands(career) -> pd.DataFrame:
         return {x: st[(of == x).to_numpy()].reset_index(drop=True) for x in secs}
     parts = [x for x in KEEP.by_groups(career, "stands", ids, make, ("ccstats.partnerships",)).values() if len(x)]
     if not parts:
-        return pd.DataFrame(columns=STAND_COLUMNS)
+        return pd.DataFrame(columns=STAND_COLUMNS).astype(TYPES)
     st = pd.concat(parts, ignore_index=True)
     first: dict = {}
     for i, k in enumerate(zip(career.innings.match_id.tolist(), career.innings.innings_no.tolist())):
@@ -240,7 +242,7 @@ def _stands_in(career, ids=None) -> pd.DataFrame:
                          True, p[0] if p else "", p[1] if p else "", p is not None))
     if len(solved) != known:
         KEEP.changed("stands")
-    return pd.DataFrame(rows, columns=STAND_COLUMNS)
+    return pd.DataFrame(rows, columns=STAND_COLUMNS).astype(TYPES)
 
 
 def big_stands(career, ids, team: str, n: int = 10) -> pd.DataFrame:

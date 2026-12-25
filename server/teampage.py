@@ -705,6 +705,8 @@ def how_they_win(career, section, season, team, venue) -> dict:
                          pct(r.chase_pct) if r.chase_played else "–", pct(a_.chase_pct),
                          f"{r.defend_won}/{r.defend_played}" if r.defend_played else "–",
                          pct(r.defend_pct) if r.defend_played else "–", pct(a_.defend_pct)])
+        if not rows:
+            return dict(title=f"Chasing and defending by the size of the {label}", none="No fourth innings yet." if multi else "No games yet.")
         out = table(["Target" if multi else "Total", "Chased (won/played)", "Win %", "Every team", "Defended (won/played)",
                      "Win %", "Every team"], rows, num={2, 3, 5, 6})
         out.update(title=f"Chasing and defending by the size of the {label}",
@@ -834,6 +836,8 @@ def opponents(career, section, season, team, venue) -> dict:
         fz = kept(career, ("fortress", tuple(ids)), lambda: TD.fortress(career, ids))
         if fz.empty:
             return dict(none="No home games here (neutral venues).")
+        if not np.isfinite(fz.attrs["average"]):
+            return dict(none="No home game with a result yet.")
         out = table(["Team", "Home record", "Home win %", "v average home side"],
                     [[r.team, rec, pct(r.win_pct), signed(r.vs) + (" pts" if np.isfinite(r.vs) else "")]
                      for r, rec in zip(fz.itertuples(), TP.records(fz.itertuples()))], num={2, 3}, hi=[r.team == team for r in fz.itertuples()])
@@ -1184,7 +1188,7 @@ def eras_tab(career, section, season, team, venue) -> dict:
         f"An era is {ER.MIN_SEASONS} or more of the team's seasons in a row finished near the top of the team ratings "
         f"(the top {ER.TOP}, or the top sixth when more than 12 teams played that season), ranked by each team's rating at "
         "the end of the season. A season the team didn't play here doesn't break an era. Key players: the most runs and "
-        "wickets for the team in those seasons. Every season of the competition, whatever season is picked above.")))
+        "wickets for the team in those seasons. Every season of the competition and every ground, whatever is picked above.")))
     return P.out
 
 

@@ -190,7 +190,7 @@ def _steps(career, ticked, ids, team, where) -> dict | None:
     m = career.matches[career.matches.match_id.isin(set(ids))]
     parts = [(s, list(m.match_id[m.section == s])) for s in ticked]
     d = UC.steps(career, [p for p in parts if p[1]], team)
-    if d.empty or not d.innings.sum():
+    if d.empty or not d.innings.sum() or not d.usual.notna().any():       # (not a run off the bat yet: no share of them to show, "usually nan%" until 25 December)
         return None
     one = d.usual_average.notna().any()
     rows = [dict(position=int(r.position), share=float(r.share), usual=float(r.usual), innings=int(r.innings),

@@ -261,7 +261,7 @@ def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
             bilateral = r.competition in ("Test", "ODI", "T20I") or r.series_id
             who = f"v {opp}" if bilateral else shown_name(r.section, r.event)
             k = (who, FX.plural(r.format, 2).split(" ", 1)[1] if bilateral else "")
-            parts.setdefault(k, []).append(FX._outcome(r, team))
+            parts.setdefault(k, []).append(FX._counted(r, team))         # (as a series' score and a points table count it: a super over's winner has won)
             foot.setdefault(k, dict(opp=opp if bilateral else "", comp="" if bilateral else r.section, name=k[1] if bilateral else who, code=SHORT.get(r.format, r.format[:2])))
         for k, outs in parts.items():
             foot[k].update(_tally(outs))

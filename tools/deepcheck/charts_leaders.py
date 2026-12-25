@@ -136,9 +136,14 @@ def race(look, got):
         return
     t, team = look.t, "" if r["team"] == "Everyone" else r["team"]
     tot, first = defaultdict(Counter), {}
-    for i in innings(t)[0][secs[0]]:
-        if not team or i.team == team:
-            tot[i.season][i.p] += i.runs
+    if got["what"] == "bowling":
+        for w, m, _ in spells(t)[0][secs[0]]:
+            if not team or w.team == team:
+                tot[m.season][w.player] += w.wkts
+    else:
+        for i in innings(t)[0][secs[0]]:
+            if not team or i.team == team:
+                tot[i.season][i.p] += i.runs
     for m in t.pick(section=secs[0]):
         first[m.season] = min(first.get(m.season, m.date), m.date)
     steps = sorted(first, key=lambda s: first[s])

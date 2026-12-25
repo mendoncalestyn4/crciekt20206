@@ -343,7 +343,7 @@ def opening_partnerships(career, ids, team: str) -> pd.DataFrame:
         a, b = bat.get((*k, 1), ""), bat.get((*k, 2), "")
         rows.append(dict(match_id=r.match_id, innings_no=r.innings_no, pair=" & ".join(sorted([a, b])), runs=int(stand),
                          unbroken=unbroken))
-    d = pd.DataFrame(rows, columns=["match_id", "innings_no", "pair", "runs", "unbroken"])
+    d = pd.DataFrame(rows, columns=["match_id", "innings_no", "pair", "runs", "unbroken"]).astype({"unbroken": bool})
     return d.merge(career.matches[["match_id", "date", "home", "away", "section"]], on="match_id")
 
 

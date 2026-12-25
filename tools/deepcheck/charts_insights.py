@@ -37,7 +37,7 @@ def first(t, secs):
 @check("49 is this total enough", "pages", "/api/insights")
 def enough(look, got):
     secs, tab = ticked(look, got)
-    if look.path != "/api/insights" or tab != "Is this total enough?" or look.q.get("season") or len(secs) != 1 or not got.get("board"):
+    if look.path != "/api/insights" or tab != "Is this total enough?" or len(secs) != 1 or not got.get("board"):
         return
     f = [x for x in first(look.t, secs) if BEFORE or x[1] != "tied"]         # (a tie is neither won nor lost: in no share since 25 December)
     s = got["score"]
@@ -138,6 +138,9 @@ def home(look, got):
         g = home_games(look.t, [sec])
         w, a = sum(m.winner == m.home for m in g), sum(m.winner == m.away for m in g)
         look.eq(f"{sec} home and away wins", (q["home"], q["away"]), (w, a))
+        if not w + a:
+            look.eq(f"{sec} says", "no winner yet" in q["says"], True)
+            continue
         look.eq(f"{sec} says", f" {round(w / (w + a) * 100)} in 100" in q["says"] or abs(w / (w + a) * 100 % 1 - 0.5) < 1e-6, True)
         look.eq(f"{sec} more than luck", q["tone"] != "", abs(w / (w + a) - 0.5) >= 1 / math.sqrt(w + a))
         if "rpw" in q:
@@ -327,7 +330,7 @@ def measures(m):
 @check("53D what wins games", "pages", "/api/analytics")
 def wins(look, got):
     secs, tab = ticked(look, got)
-    if look.path != "/api/analytics" or tab != "What wins games" or look.q.get("season") or not got.get("wins_grid"):
+    if look.path != "/api/analytics" or tab != "What wins games" or not got.get("wins_grid"):
         return
     for col in got["wins_grid"]["cols"]:
         if not col["section"]:
@@ -348,7 +351,7 @@ def wins(look, got):
 @check("53F above par", "pages", "/api/analytics")
 def par(look, got):
     secs, tab = ticked(look, got)
-    if look.path != "/api/analytics" or tab != "Runs above expected" or look.q.get("season") or len(secs) != 1 or not got.get("rae_table"):
+    if look.path != "/api/analytics" or tab != "Runs above expected" or len(secs) != 1 or not got.get("rae_table"):
         return
     # the usual for everybody who came in at the same place with as many wickets down (2 fewer than the place, 0 for the openers)
     ins = innings(look.t)[0][secs[0]]
@@ -362,7 +365,7 @@ def par(look, got):
 @check("54 the four kinds", "pages", "/api/analytics")
 def styles(look, got):
     secs, tab = ticked(look, got)
-    if look.path != "/api/analytics" or tab != "Style maps" or look.q.get("season") or len(secs) != 1:
+    if look.path != "/api/analytics" or tab != "Style maps" or len(secs) != 1:
         return
     for disc, k in (("Batting", "bat"), ("Bowling", "bowl")):
         d = got.get(k)
@@ -390,7 +393,7 @@ def leans(look, got):
 
 def one_of(look, got, tab, path="/api/analytics"):
     secs, t_ = ticked(look, got)
-    if look.path != path or t_ != tab or look.q.get("season") or len(secs) != 1:
+    if look.path != path or t_ != tab or len(secs) != 1:
         return None
     return secs[0]
 
@@ -462,7 +465,9 @@ def lucky(look, got):
         for m in t.pick(section=sec):
             for s in m.teams:
                 c[s][m.side(s)] += 1
-        for r in got["luck"]["rows"]:
+        if not got.get("luck"):
+            look.eq("no game with a result yet", sum(v["W"] + v["L"] + v["D"] for v in c.values()), 0)
+        for r in (got.get("luck") or {}).get("rows", []):
             x = c[r["label"]]
             q = r["note"].replace(",", "").split()
             look.eq(f"{r['label']}", (int(q[1]), int(q[3])), (x["W"], x["W"] + x["L"] + x["D"]))
@@ -573,12 +578,14 @@ def rest(look, got):
                 look.text(f"lead {lo} lost", r["Lost"], per(c["L"], sum(c.values()), 100), 0, "%")
     if look.path == ins and look.q.get("tab") == "Month by month" and got.get("months"):
         team = got["team"]
-        ms = [m for m in this_year(t, team) if m.section in got["formats"]]
+        ms = [m for m in this_year(t, team, got["season"]) if m.section in (got["ticked"] or got["formats"])]
         look.eq("every match of the year", [x["id"] for mo in got["months"] for x in mo["matches"]], [m.id for m in sorted(ms, key=lambda m: (m.date.year, m.date.month, m.order))]) if len(got["formats"]) > 1 else None
         c = Counter(m.side(team) for m in ms)
         look.eq("the record", got["record"].split(",")[0], f"{c['W']} won") if len(got["formats"]) > 1 else None
     if sec := one_of(look, got, "Next landmark", ins):
-        for r in got["landmarks"]:
+        if "landmarks" not in got:
+            look.eq("no landmark in sight, and why", bool(got.get("land_none")), True)
+        for r in got.get("landmarks") or []:
             p = r["player"]
             if got["what_"] == "runs":
                 g = [i for i in every_innings(t)[1].get(p, []) if i.section == sec]

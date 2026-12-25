@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
-from charts import check, mine_in, per
+from charts import check, mine_in, per, picked
 from charts_preview import rec
 from truth import BEFORE
 
@@ -17,8 +17,9 @@ MULTI = "multi"
 def tab(look, got, name: str):
     """(the tab's body, team, its competition's matches, the side's own) of one competition, whole career, any ground; None otherwise."""
     pg = got.get("page") or {}
-    if look.path != "/api/team" or look.q.get("tab") != name or look.q.get("season") or look.q.get("venue") or len(pg.get("ticked") or []) != 1 or not pg.get("body"):
+    if look.path != "/api/team" or pg.get("tab") != name or len(pg.get("ticked") or []) != 1 or not pg.get("body"):
         return None
+    look.t = picked(look.t, pg)
     sec, team = pg["ticked"][0], pg["team"]
     return pg["body"], team, [m for m in look.t.matches if m.section == sec], mine_in(look.t, [sec], team)
 
@@ -123,7 +124,7 @@ def wins(look, got):
             lo, hi = band(q[0])
             here = [(m, w) for m in every if (z := target(m)) and lo <= z[0] <= hi for w in [z[1]]]
             for k, (col, chasing) in enumerate(((1, True), (4, False))):
-                g = [m for m, w in here if team in m.teams and (w == team) == chasing]
+                g = [m for m, w in here if team in m.teams and (w == team) == chasing and look.t.counts(m, team)]
                 c = Counter(m.side(team) for m in g)
                 look.eq(f"{'chasing' if chasing else 'defending'} {q[0]}", q[col], f"{c['W']}/{len(g)}" if g else "–")
                 look.text(f"{'chasing' if chasing else 'defending'} {q[0]} %", q[col + 1], won(g, team), 0, "%")
@@ -147,7 +148,7 @@ def wins(look, got):
         balls = {"The Hundred": 100, "Hundred": 100}.get(every[0].format, {"t20": 120, "one": 300}.get(kind))
         last = 5 if balls == 100 else 6
         win = [(m, balls - m.inns[-1].balls, m.margin) for m in every if m.how == "win" and m.by == "wickets" and not m.rain and m.inns and m.inns[-1].balls]
-        for k, g in ((1, [x for x in win if x[0].winner == team]), (2, win)):
+        for k, g in ((1, [x for x in win if x[0].winner == team and look.t.counts(x[0], team)]), (2, win)):
             col = [r[k] for r in ch["rows"]]
             n = len(g)
             look.eq(f"chases won ({k})", col[0], f"{n:,}")
@@ -206,9 +207,10 @@ def opponents(look, got):
     bo = b.get("bounce")
     if bo and bo.get("rows"):
         after = defaultdict(list)
-        real = [m for m in mine if m.how != "no result"] if False else mine
+        real = [m for m in every if team in m.teams]                # (the game before it may have been on any ground)
         for a, z in zip(real, real[1:]):
-            after[a.side(team)].append(z)
+            if look.t.counts(z, team):
+                after[a.side(team)].append(z)
         for r in bo["rows"]:
             g = after[{"After a win": "W", "After a loss": "L", "After a draw": "D"}[r[0]]]
             look.eq(f"{r[0]} played", r[1], len(g))
@@ -225,6 +227,8 @@ def opponents(look, got):
             look.eq(f"v {r[0]}", (r[1], r[2], r[4]), (len(g), told(g, team, draws), f"{max(m.date for m in g):%d %b %Y}"))
             look.text(f"v {r[0]} win %", r[3], won(g, team), 0, "%")
     f = b.get("fortress")
+    if f and f.get("none") and not f["none"].startswith("No home games"):
+        look.eq("no home game with a result", any(m.how in ("win", "draw") for m in every if not m.neutral), False)
     if f and f.get("rows"):
         home = defaultdict(list)
         for m in every:
@@ -240,9 +244,11 @@ def opponents(look, got):
     rv = b.get("revenge")
     if rv and rv.get("rows"):
         last, a, z = {}, [], []
-        for m in mine:
-            (a if last.get(m.other(team)) == "L" else z).append(m)
-            last[m.other(team)] = m.side(team)
+        for m in every:
+            if team in m.teams:
+                if look.t.counts(m, team):
+                    (a if last.get(m.other(team)) == "L" else z).append(m)
+                last[m.other(team)] = m.side(team)
         rows_as(look, "revenge", rv, [("Revenge games", a), ("Every other game", z)], team, dict(rec=1, pct=2))
     mp = b.get("map")
     if mp:
@@ -330,7 +336,8 @@ def seasons(look, got):
                 for k, m in enumerate(g):
                     left = size(g) - k                      # (this one counted)
                     what = "Dead rubbers" if abs(w - lo) > left else "Deciders" if left == 1 and w == lo and size(g) > 1 else "Other live games"
-                    groups[what].append(m)
+                    if look.t.counts(m, team):
+                        groups[what].append(m)
                     w, lo = w + (got_(m, team) == "W"), lo + (got_(m, team) == "L")
             for r in de["rows"]:
                 look.eq(f"{r[0]} played", r[1], len(groups[r[0]]))
@@ -365,7 +372,8 @@ def eras(look, got):
     o = tab(look, got, "Eras")
     if not o or not (o[0].get("eras") or {}).get("blocks"):
         return
-    b, team, every, mine = o
+    b, team, _, _ = o
+    mine = mine_in(look.t.of, got["page"]["ticked"], team)                 # (the eras are of the whole career, on every ground)
     for bl in b["eras"]["blocks"]:
         for e in bl["eras"]:
             g = [m for m in mine if m.season in e["seasons"]]

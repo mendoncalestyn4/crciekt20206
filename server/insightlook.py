@@ -154,7 +154,7 @@ def own_home(career, ticked: list[str], team: str, mine: list[str], where: str) 
     tell = bad("At home", "h") + "; " + bad("away", "a") + "."
     return dict(out, home=h, away=a, home_pct=pc(h), away_pct=pc(a), rows=rows, tell=tell, **SG.lines(
         f"{poss(team)} matches in {where} against every opponent, at home on the left and away on the right: green won, grey drawn or tied, red lost.",
-        f"{pc(h)} won at home ({_rec(h)}), {pc(a)} away ({_rec(a)})", "Who has your number at home, and who only at theirs.", best_label="All together"))
+        "; ".join((f"{pc(x)} won {w} ({_rec(x)})" if sum(x) else f"no games {w} yet") for x, w in ((h, "at home"), (a, "away"))), "Who has your number at home, and who only at theirs.", best_label="All together"))
 
 
 def _rec(v: list[int]) -> str:

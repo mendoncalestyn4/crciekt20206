@@ -53,6 +53,17 @@ def _no_kept_answers_from_another_file():
     KEEP.DIR = before
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _a_table_without_rows_has_its_types():
+    """Rows picked by a yes/no column that isn't one, because its table was made without rows: stops the test there (tools/deepcheck/tripwire.py)."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("tripwire", Path(__file__).resolve().parents[1] / "tools" / "deepcheck" / "tripwire.py")
+    wire = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wire)
+    wire.set_up()
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "weekly: a heavy accuracy check run by the weekly run on GitHub (WEEKLY=1), so a "
                                        "normal test run takes no longer than before")

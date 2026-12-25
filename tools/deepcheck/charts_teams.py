@@ -5,24 +5,24 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from charts import STAND_OF_NOBODY, Side, check, per
+from charts import STAND_OF_NOBODY, Side, against, check, everywhere, mine_in, per, picked
 from charts_players import ave, innings, spells
 
 WORTH = {"t20": 8, "one": 14}
 
 
 def pair(look, got):
-    """(body, a, b, competitions, a's matches, b's, whether it's their meetings) of Team v team on every ground and season."""
-    if look.path != "/api/teamvteam" or look.q.get("season") or look.q.get("ground"):
-        return None
+    """(body, a, b, competitions, a's matches, b's, whether it's their meetings) of Team v team: the season and the ground picked, a's home against b's away and the like."""
     p = got.get("page") or {}
     b = p.get("body")
-    if not b:
+    if look.path != "/api/teamvteam" or not b:
         return None
     secs, x, y = p["ticked"], p["a"], p["b"]
     each = p["which"] == "each"
-    of = lambda t, o: [m for m in look.t.matches if m.section in secs and t in m.teams and (not each or o in m.teams)]      # noqa: E731
-    return b, x, y, secs, of(x, y), of(y, x), each
+    look.t = everywhere(look.t, p)
+    at = {"all": ("", ""), "a_home": ("home", "away"), "b_home": ("away", "home"), "neutral": ("neutral", "neutral")}[p["ground"]]
+    of = lambda t, o, w: [m for m in look.t.matches if m.section in secs and t in m.teams and (not each or o in m.teams) and (not w or m.where(t) == w)]      # noqa: E731
+    return b, x, y, secs, of(x, y, at[0]), of(y, x, at[1]), each
 
 
 def record(ms, team):
@@ -49,6 +49,56 @@ def first_second(ms, team) -> dict:
     return out
 
 
+FIRST = {"Win % batting first": "first", "Win % chasing": "second", "Win % batting second": "second"}
+AGAINST = {"Win %": "win_pct", "Runs per wicket (batting)": "rpw_for", "Run rate (batting)": "rr_for", "Avg score batting first": "first_innings_avg", "Runs per wicket conceded": "rpw_against",
+           "Economy (bowling)": "rr_against", "Wickets taken per match": "wkts_per_match"}
+
+
+def verdict(look, tape, x, y):
+    """Who's better on each measure by the figures as they're printed, and how many each takes."""
+    fair, n = any("%" in r["at"] for r in tape["rows"]), [0, 0]
+    val = lambda s: float(s.replace(",", "").replace("−", "-").rstrip("%"))      # noqa: E731
+    for r in tape["rows"]:
+        p, q = val(r["at"]), val(r["bt"])
+        low = not fair and ("conceded" in r["label"] or "Economy" in r["label"])
+        ahead = 0 if p == q else 1 if (p > q) != low else 2
+        look.eq(f"{r['label']} who's better", (r["a_better"], r["b_better"]), (ahead == 1, ahead == 2))
+        n[0] += ahead == 1
+        n[1] += ahead == 2
+    look.eq("the verdict", tape["verdict"], f"Level: {n[0]} measure{'s' if n[0] != 1 else ''} each." if n[0] == n[1] else f"{x if n[0] > n[1] else y} come out ahead on {max(n)} of {sum(n)} measures.")
+
+
+def against_the_average(look, page, secs, x, y):
+    """Several competitions, each side's own games: every measure is how much better than the average side of each competition on the same sort of ground, added up by what it's out of."""
+    at = {"all": ("", ""), "a_home": ("home", "away"), "b_home": ("away", "home"), "neutral": ("neutral", "neutral")}[page["ground"]]
+    out = []
+    for t, w in ((x, at[0]), (y, at[1])):
+        v = look.t.of.view(page["ticked"], [] if page["season"] in ("", "All seasons") else [page["season"]], w)
+        f = {}
+        for label, k in AGAINST.items():
+            got = against(v, secs, k, "measures").get(t)
+            f[label] = got[2] if got else None
+        for half in ("first", "second"):
+            parts = []
+            for s in secs:
+                own = defaultdict(list)
+                for m in v.pick(section=s):
+                    for q in m.teams:
+                        if v.counts(m, q):
+                            own[q].append(m)
+                done = {q: first_second(ms, q)[half] for q, ms in own.items()}
+                rate = {q: d[0] / d[1] for q, d in done.items() if d[1]}
+                if t in rate:
+                    parts.append((rate[t], sum(rate.values()) / len(rate), done[t][1]))
+            u = sum(a * k for _, a, k in parts)
+            f[half] = (sum(r * k for r, _, k in parts) - u) / u * 100 if u else None
+        out.append(f)
+    for r in page["body"]["tape"]["rows"]:
+        k = r["label"] if r["label"] in AGAINST else FIRST.get(r["label"])
+        for t, said, f in ((x, r["at"], out[0]), (y, r["bt"], out[1])):
+            look.fair(f"{t} {r['label']}, against the average side", said, f[k])
+
+
 @check("14B the tale of the tape", "pages", "")
 def tape(look, got):
     o = pair(look, got)
@@ -62,25 +112,25 @@ def tape(look, got):
         look.eq(f"{t} won", f["Won–Lost"], f"{c['won']}–{c['lost']}")
         look.eq(f"{t} highest", f["Highest"], str(max((n.runs for m in ms for n in m.inns if n.team == t), default=0)))
     if len(secs) > 1 and not each:
+        against_the_average(look, got["page"], secs, x, y)
+        verdict(look, b["tape"], x, y)
         return
     a, z = record(mx, x), record(my, y)
     ma, mz = a.measures(), z.measures()
     names = {"Win %": ("win_pct", 0), "Runs per wicket (batting)": ("rpw_for", 1), "Run rate (batting)": ("rr_for", 2), "Avg score batting first": ("first_innings_avg", 0),
              "Runs per wicket conceded": ("rpw_against", 1), "Economy (bowling)": ("rr_against", 2), "Wickets taken per match": ("wkts_per_match", 1)}
-    n = [0, 0]
+    fa, fz = first_second(mx, x), first_second(my, y)
     for r in b["tape"]["rows"]:
         if r["label"] in names:
             k, d = names[r["label"]]
             look.text(f"{x} {r['label']}", r["at"], ma[k][0], d)
             look.text(f"{y} {r['label']}", r["bt"], mz[k][0], d)
-        p, q = float(r["at"].replace(",", "")), float(r["bt"].replace(",", ""))
-        low = "conceded" in r["label"] or "Economy" in r["label"]
-        ahead = 0 if p == q else 1 if (p > q) != low else 2
-        look.eq(f"{r['label']} who's better", (r["a_better"], r["b_better"]), (ahead == 1, ahead == 2))
-        n[0] += ahead == 1
-        n[1] += ahead == 2
-    v = b["tape"]["verdict"]
-    look.eq("the verdict", v, f"Level: {n[0]} measure{'s' if n[0] != 1 else ''} each." if n[0] == n[1] else f"{x if n[0] > n[1] else y} come out ahead on {max(n)} of {sum(n)} measures.")
+        elif r["label"] in FIRST:
+            for t, said, f in ((x, r["at"], fa), (y, r["bt"], fz)):
+                look.text(f"{t} {r['label']}", said, per(f[FIRST[r["label"]]][0], f[FIRST[r["label"]]][1], 100), 0)
+        else:
+            look.eq("a measure I know", r["label"], "one of these")
+    verdict(look, b["tape"], x, y)
     m = b["meetings"]
     met = [q for q in mx if y in q.teams]
     look.eq("their meetings", len(m["rows"]), len(met)) if not m["none"] else None
@@ -98,11 +148,13 @@ def c38(look, got):
             for s, ms in zip(b["bat_first"]["sides"], (mx, my)):
                 toss(look, s, s["team"], ms)
         return
-    if look.path == "/api/team" and look.q.get("tab") == "How they win" and not look.q.get("season") and not look.q.get("venue"):
-        p = got.get("page") or {}
+    p = got.get("page") or {}
+    if look.path == "/api/team" and p.get("tab") == "How they win":
         d = (p.get("body") or {}).get("toss")
         if d and d.get("rows"):
-            toss(look, d, p["team"], [m for m in look.t.matches if m.section in p["ticked"] and p["team"] in m.teams])
+            mine = mine_in(picked(look.t, p), p["ticked"], p["team"])
+            look.t = everywhere(look.t, p)               # ("every side" is every side there, on any ground)
+            toss(look, d, p["team"], mine)
 
 
 def toss(look, s, team, ms):

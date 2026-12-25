@@ -24,6 +24,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("FIXED_REPO") or HERE.parents[1])
 sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "tools"), str(ROOT / "tests")]
 os.environ["STATS_PACK_NUMBER_CHECK"] = os.environ["STATS_PACK_QUICK_CHECK"] = "0"
+import tripwire      # noqa: E402
+
+tripwire.set_up()
 ODD = re.compile(r"(?<![A-Za-z])(nan|NaN|inf|undefined|null|NaT)(?![A-Za-z])|\bNone\b(?! (of|yet|so|in|has|have|were|was|with|here|left|at|to|is|are|this|for)\b)|Traceback|\{[a-z_.]+\}")
 FAILED = re.compile(r"[Cc]ouldn[’']t be worked out|Something went wrong|isn[’']t available right now")
 NAMES = {"Infinity"}
@@ -41,9 +44,12 @@ class Known:
         self.seasons = sorted(map(str, m.season.unique()), reverse=True)
         self.teams = [str(t) for t in m.home.value_counts().index]
         self.of = {t: list(dict.fromkeys(m.section[(m.home == t) | (m.away == t)])) for t in self.teams}
+        self.busy = [t for t in self.teams if len(self.of[t]) > 1] or self.teams              # (sides with several competitions: the formats ticked together are theirs)
         played = career.batting.player.value_counts()
         self.players = [str(p) for p in played.index]
         self.ids = m.match_id.tolist()
+        self.events = [str(e) for e in m.event.unique()]
+        self.seen: dict = {}            # {page: its last answer} (what one page offers for another)
 
     def section(self, team: str = "") -> str:
         """One competition, a few together, or all of a side's: the ones with most matches oftenest."""
@@ -62,11 +68,39 @@ class Known:
         return "" if k < .35 else r.choice(self.seasons) if k < .8 else "|".join(sorted(r.sample(self.seasons, min(len(self.seasons), r.choice((2, 3)))), reverse=True))
 
     def team(self) -> str:
-        return self.r.choice(self.teams[:12] if self.r.random() < .7 else self.teams)
+        k = self.r.random()
+        return self.r.choice(self.busy if k < .5 else self.teams[:12] if k < .8 else self.teams)
 
     def player(self) -> str:
         n = len(self.players)
-        return self.players[min(n - 1, int(n * self.r.random() ** 2.5))]
+        return self.players[min(n - 1, int(n * self.r.random() ** 2.5))] if n else ""          # (a career of nothing but washouts has nobody)
+
+
+# what has to be picked for another pick to mean anything (a month only in the month's view, a target only in the chase calculator): it's picked with it
+NEEDS = {("/api/statbystat", "posn"): {"single": ("1",), "disc": ("Batting",)}, ("/api/statbystat", "pos"): {"single": ("",)}, ("/api/preview", "format"): {"section": "Internationals"},
+         ("/api/season", "month"): {"tab": "Calendar", "view": "month"}, ("/api/season", "view"): {"tab": "Calendar"}, ("/api/season", "season"): {"tab": "Calendar"},
+         ("/api/planner", "event"): {"tab": "Qualification"}, ("/api/planner", "games"): {"tab": "Qualification"}, ("/api/planner", "places"): {"tab": "Qualification"},
+         ("/api/planner", "opp"): {"tab": "XI lab"}, ("/api/planner", "at"): {"tab": "XI lab"}, ("/api/planner", "start"): {"tab": "XI lab"}, ("/api/planner", "xi"): {"tab": "XI lab"},
+         ("/api/planner", "recent"): {"tab": "Batting order"},
+         ("/api/rankings", "players"): {"tab": "Rankings history"}, ("/api/rankings", "teams"): {"tab": "Team ratings"}, ("/api/rankings", "date"): {"tab": "Teams by runs and wickets"},
+         ("/api/rankings", "seasons"): {"tab": "Teams by runs and wickets"}, ("/api/rankings", "team"): {"tab": ("The great race", "Team ratings")},
+         ("/api/rankings", "what"): {"tab": ("Players", "Rankings history", "The great race")},
+         ("/api/insights", "score"): {"tab": "Is this total enough?"}, ("/api/insights", "min"): {"tab": "Breakout players"}, ("/api/insights", "what"): {"tab": "Next landmark"},
+         ("/api/insights", "order"): {"tab": "Next landmark"}, ("/api/insights", "formats"): {"tab": "Month by month"}, ("/api/insights", "player"): {"tab": "A player up close"},
+         **{("/api/insights", k): {"tab": "Chase calculator"} for k in ("target", "now", "down", "left")},
+         ("/api/insights", "season"): {"tab": ("Is this total enough?", "Breakout players", "Month by month")},
+         ("/api/stories", "batter"): {"tab": "Batter v bowler"}, ("/api/stories", "bowler"): {"tab": "Batter v bowler"},
+         ("/api/preview", "htp"): {"tab": "About them"}, ("/api/preview", "mu"): {"tab": "Head to head"}, ("/api/preview", "cur"): {"tab": ("Head to head", "About them")},
+         ("/api/competition", "series"): {"tab": "Tables, brackets and series"}, ("/api/review", "wcomp"): {"wview": ("", "whole", "career")},
+         ("/api/honours", "comp"): {"tab": ""}, ("/api/fixtures", "section"): {"tab": "Series"}, ("/api/fixtures", "season"): {"tab": "Calendar"}}
+
+
+def needed(p: str, k: str, q: dict, r) -> None:
+    """The picks that have to go with this one, put right in `q`."""
+    for j, v in NEEDS.get((p, k), {}).items():
+        ok = v if isinstance(v, tuple) else (v,)
+        if q.get(j, "") not in ok:
+            q[j] = r.choice(ok)
 
 
 def offered(got, *path):
@@ -75,7 +109,7 @@ def offered(got, *path):
         got = got.get(k) if isinstance(got, dict) else None
     if not isinstance(got, list):
         return []
-    return [str(x.get("id", x.get("section", x.get("v", x.get("event", ""))))) if isinstance(x, dict) else str(x) for x in got]
+    return [str(next((x[k] for k in ("id", "section", "v", "event", "key", "player", "label") if k in x), "")) if isinstance(x, dict) else str(x) for x in got]
 
 
 def pages(K: Known) -> dict:
@@ -92,42 +126,49 @@ def pages(K: Known) -> dict:
     many = lambda *path: (lambda a, q: some(offered(a, *path)))      # noqa: E731
     num = lambda lo, hi: (lambda a, q: str(r.randint(lo, hi)))      # noqa: E731
     say = lambda *xs: (lambda a, q: one(list(xs)))      # noqa: E731
+    def eleven(a, q):
+        """The lab's eleven with one, two or three of them swapped for others of the side."""
+        xi, squad = offered(a, "body", "lab", "xi"), offered(a, "body", "lab", "bench")
+        for _ in range(min(r.randint(1, 3), len(squad)) if xi else 0):
+            xi[r.randrange(len(xi))] = r.choice(squad)
+        return "|".join(dict.fromkeys(xi))
     return {
         "/api/team": {"!team": team, "section": sec, "season": season, "venue": say("", "home", "away"), "!tab": tab(teampage.TABS)},
-        "/api/teamvteam": {"!a": team, "!b": pick("page", "others"), "section": sec, "season": season, "which": say("any", "each other"), "ground": say("", "home", "away", "neutral")},
+        "/api/teamvteam": {"!a": team, "!b": pick("page", "others"), "section": sec, "season": season, "which": say("any", "each"), "ground": pick("page", "grounds")},
         "/api/player": {"!name": lambda a, q: K.player(), "section": lambda a, q: K.section(), "season": season},
-        "/api/player_filtered": {"!name": lambda a, q: K.player(), "!section": lambda a, q: K.section(), "season": season, "opps": lambda a, q: some(K.teams[:14]), "series": say("")},
+        "/api/player_filtered": {"!name": lambda a, q: K.seen.get("/api/player", {}).get("player") or K.player(), "!section": lambda a, q: K.section(), "season": season,
+                                 "opps": lambda a, q: some(offered(K.seen.get("/api/player"), "filters", "opps") or K.teams[:14]), "series": lambda a, q: some(offered(K.seen.get("/api/player"), "filters", "series"))},
         "/api/player_part": {"!name": lambda a, q: K.player(), "!part": say("countries", "big", "bounce"), "!sections": lambda a, q: K.section()},
-        "/api/compare": {"section": lambda a, q: K.section(), "season": season, "disc": say("Batting", "Bowling"), "players": lambda a, q: "|".join(dict.fromkeys(K.player() for _ in range(r.choice((2, 2, 3, 4))))), "like": lambda a, q: K.player()},
+        "/api/compare": {"section": lambda a, q: K.section(), "season": season, "disc": say("Batting", "Bowling"), "players": lambda a, q: "|".join(dict.fromkeys(K.player() for _ in range(r.choice((2, 2, 3, 4))))), "like": lambda a, q: one([x for x in q.get("players", "").split("|") if x])},
         "/api/statbystat": {"section": lambda a, q: K.section(), "seasons": many("seasons"), "events": many("events"), "teams": many("teams"), "opps": many("teams"), "venues": many("venues"), "result": pick("results"), "inns": many("innings"),
                             "pos": many("groups"), "stat": pick("stats"), "disc": say("Batting", "Bowling"), "view": say("Best", "Worst"), "top": say("10", "20", "50", "all"), "min": pick("minimum", "options"), "measure": pick("measures"),
-                            "find": pick("names")},
-        "/api/records": {"section": lambda a, q: K.section(), "season": many("seasons"), "team": pick("teams"), "top": say("5", "10", "20"), "record": pick("timeline", "names")},
-        "/api/rankings": {"!tab": tab(leaderspage.RANK_TABS), "section": lambda a, q: K.section(), "season": many("seasons"), "what": say("batting", "bowling", "all-round"), "teams": many("teams"), "team": pick("race9", "teams"), "of": say("runs", "wickets"),
-                          "date": lambda a, q: f"{r.choice(K.career.matches.date):%Y-%m-%d}", "players": many("players"), "long": say("", "1")},
+                            "find": pick("names"), "posn": lambda a, q: some([str(x) for x in range(1, 12)])},
+        "/api/records": {"section": lambda a, q: K.section(), "season": many("seasons"), "team": pick("teams"), "top": say("5", "10", "20"), "record": pick("timeline", "names"), "long": pick("stretches", "lengths"), "of": pick("stretches", "teams")},
+        "/api/rankings": {"!tab": tab(leaderspage.RANK_TABS), "section": lambda a, q: K.section(), "what": say("batting", "bowling", "all-round"), "teams": many("teams"), "team": lambda a, q: one(offered(a, "race9", "teams") or offered(a, "teams")),
+                          "date": lambda a, q: f"{r.choice(K.career.matches.date):%Y-%m-%d}", "players": many("players"), "seasons": many("seasons")},
         "/api/hall": {"!tab": tab(leaderspage.HALL_TABS), "section": lambda a, q: K.section(), "season": many("seasons"), "team": team},
         "/api/teamleaders": {"section": lambda a, q: K.section(), "season": many("seasons"), "teams": many("teams")},
-        "/api/insights": {"!tab": tab(insightspage.TABS), "section": lambda a, q: K.section(), "season": pick("seasons"), "team": pick("teams"), "score": num(60, 420), "target": num(60, 420), "overs": num(1, 40), "wickets": num(0, 9), "min": num(1, 9),
+        "/api/insights": {"!tab": tab(insightspage.TABS), "section": lambda a, q: K.section(), "season": pick("seasons"), "team": pick("teams"), "score": num(60, 420), "target": num(60, 420), "now": num(0, 200), "down": num(0, 9), "left": num(1, 300), "min": num(1, 9),
                           "what": say("runs", "wickets"), "order": say("most", "closest"), "player": lambda a, q: K.player(), "formats": many("formats")},
         "/api/analytics": {"!tab": tab(analyticspage.TABS), "section": lambda a, q: K.section(), "season": many("seasons"), "team": pick("teams")},
         "/api/stories": {"!tab": tab(storiespage.TABS), "section": lambda a, q: K.section(), "season": many("seasons"), "batter": pick("batters"), "bowler": pick("bowlers")},
         "/api/preview": {"!tab": tab(previewpage.TABS), "!mine": team, "section": lambda a, q: one(offered(a, "choices") + [K.section()]), "format": lambda a, q: one(offered(a, "formats") + ["ODIs|T20Is"]), "opp": team, "mu": say("", "every"),
                          "cur": say("", "1"), "htp": say("", "last")},
         "/api/planner": {"!tab": tab(plannerpage.NAMES), "section": lambda a, q: K.section(), "!team": team, "season": season, "opp": pick("body", "lab", "opps"), "at": say("home", "away", "neutral"), "start": say("last", "suggested", "best"),
-                         "games": num(5, 20), "places": num(2, 6), "recent": say("0", "1"), "event": pick("body", "qualification", "events")},
-        "/api/competition": {"!event": lambda a, q: r.choice(K.career.matches.event.unique().tolist()), "season": season, "tab": tab(comppage.TABS), "series": num(0, 6), "games": num(5, 20), "places": num(2, 6), "extra": num(0, 2)},
+                         "games": num(5, 20), "places": num(2, 6), "recent": say("0"), "xi": eleven, "event": pick("body", "qualification", "events")},
+        "/api/competition": {"!event": lambda a, q: one([e for e in K.events if "bilateral" in e] if r.random() < .4 else K.events) or r.choice(K.events), "season": season, "tab": tab(comppage.TABS), "series": num(0, 6), "games": num(5, 20), "places": num(2, 6), "extra": num(0, 2), "pick": team},
         "/api/season": {"!tab": tab(seasonpage.TABS), "team": lambda a, q: one(["All teams", K.team()]), "section": sec, "view": say("season", "month"), "season": lambda a, q: r.choice(K.seasons)[:4], "month": lambda a, q: f"{r.choice(K.career.matches.date):%Y-%m}"},
         "/api/review": {"pick": lambda a, q: "|".join(map(str, r.choice(list(zip(K.career.matches.section, K.career.matches.season))))), "points": say("", "ipl"), "wteam": team, "wcomp": pick("wrapped", "wrapped", "comps"), "wview": say("", "whole", "career")},
-        "/api/honours": {"tab": say("", "Honours board", "Trophy cabinets"), "group": pick("groups"), "comp": many("comps"), "team": team},
-        "/api/seriesmarks": {"group": pick("groups"), "comp": many("comps"), "series": pick("series")},
-        "/api/rivalries": {"section": lambda a, q: K.section(), "season": many("seasons"), "pick": lambda a, q: "|".join(sorted(r.sample(K.teams[:12], 2)))},
+        "/api/honours": {"tab": say("", "Honours board", "Trophy cabinets"), "group": pick("groups"), "comp": pick("comps")},
+        "/api/seriesmarks": {"group": pick("groups"), "comp": pick("comps"), "series": pick("series")},
+        "/api/rivalries": {"section": lambda a, q: K.section(), "season": many("seasons"), "pick": pick("pairs")},
         "/api/fixtures": {"!tab": tab(fixturespage.TABS), "team": team, "section": sec, "season": season},
-        "/api/matches": {"section": sec, "team": team, "season": season, "text": say("", "final", "2")},
-        "/api/matches/best": {"section": sec, "team": team, "season": season},
+        "/api/matches": {"section": lambda a, q: r.choice(K.sections), "team": team},
+        "/api/matches/best": {"section": lambda a, q: r.choice(K.sections), "team": team},
         "/api/myteam": {"!team": team, "section": sec, "formats": lambda a, q: some(["Tests", "ODIs", "T20Is"])},
         "/api/xray": {"!team": team, "!section": sec, "seasons": many("seasons")},
-        "/api/scouting": {"!team": team, "section": sec},
-        "/api/selection": {"!team": team, "section": sec},
+        "/api/scouting": {"!team": team},
+        "/api/selection": {"!team": team},
     }
 
 
@@ -159,7 +200,7 @@ def odd(got) -> list[str]:
 
 def click(live_ask, K: Known, spec: dict, n: int, look=None, only=(), log=print) -> tuple[Counter, list]:
     """`n` clicks; (how many of each page, what was wrong)."""
-    r, last, asked, wrong, slow = K.r, {}, Counter(), [], []
+    r, last, asked, wrong, slow = K.r, K.seen, Counter(), [], []
     paths = [p for p in spec if not only or p in only]
     # (a page with more to pick is opened more often)
     weight = [2 + len(spec[p]) for p in paths]
@@ -176,6 +217,8 @@ def click(live_ask, K: Known, spec: dict, n: int, look=None, only=(), log=print)
         for k in r.sample(free, min(len(free), r.choice((0, 1, 1, 2, 3)))):
             v = spec[p][k](a, q)
             q[k] = v
+            if v:
+                needed(p, k, q, r)
         for k in list(q):                       # (a pick taken off again now and then)
             if not q[k] or f"!{k}" not in spec[p] and r.random() < .12:
                 q.pop(k)
@@ -184,6 +227,8 @@ def click(live_ask, K: Known, spec: dict, n: int, look=None, only=(), log=print)
         status, got = live_ask(url)
         took = time.time() - t0
         asked[p] += 1
+        if status == 404 and not K.players and p.startswith("/api/player"):
+            continue
         if status != 200:
             wrong.append((url, f"status {status}: {str(got)[:200]}"))
             log(f"{status} {url} {str(got)[:160]}")
@@ -207,6 +252,41 @@ def click(live_ask, K: Known, spec: dict, n: int, look=None, only=(), log=print)
     if slow:
         log(f"slowest: {sorted(slow, reverse=True)[:5]}")
     return asked, wrong
+
+
+def idle(ask, K: Known, spec: dict, only=(), tries: int = 14, log=print) -> list[str]:
+    """What is picked and never changes anything: a pick this program makes up that the page doesn't take ("each other" for "each": three of them were, 25 December, and the views behind them had
+    never been looked at). Every pick of every page is tried `tries` times, with and without it; the answers have to differ once."""
+    out = []
+    for p in [p for p in spec if not only or p in only]:
+        for k in spec[p]:
+            name, seen, moved = k.lstrip("!"), set(), False
+            for _ in range(tries * 4):
+                q: dict = {}
+                a: dict = {}
+                for j in spec[p]:            # (a page as it opens, with what has to be picked)
+                    if j.startswith("!") and j[1:] != name:
+                        q[j[1:]] = spec[p][j](a, q)
+                needed(p, name, q, K.r)
+                url = lambda q: p + ("?" + "&".join(f"{x}={quote(str(v), safe='')}" for x, v in q.items() if v) if any(q.values()) else "")      # noqa: E731, B023
+                s0, plain = ask(url(q))
+                if s0 != 200 or not isinstance(plain, dict):
+                    continue
+                v = str(spec[p][k](plain, dict(q)))
+                if not v or (v, url(q)) in seen:
+                    continue
+                seen.add((v, url(q)))
+                s1, got = ask(url({**q, name: v}))
+                same = lambda x: json.dumps(x, sort_keys=True, default=str) if not isinstance(x, dict) else json.dumps({i: w for i, w in x.items() if i != name}, sort_keys=True, default=str)      # noqa: E731, B023
+                if s1 == 200 and same(got) != same(plain):
+                    moved = True
+                    break
+                if len(seen) >= tries:
+                    break
+            if not moved:
+                out.append(f"{p} {name}: tried {len(seen)}, e.g. {sorted(x[0] for x in seen)[:4]}")
+                log("IDLE " + out[-1])
+    return out
 
 
 def checker(career, tally: Counter):
@@ -257,6 +337,9 @@ def run(home, n: int, seed: int, only, check: bool, log=print) -> tuple[Counter,
         career = app.state.site.career()
         K, tally = Known(career, seed), Counter()
         ask = lambda u: walk.ask(live.port, u)[:2]      # noqa: E731
+        if n == 0:                    # (--n=0: only whether every pick is one the page takes)
+            left = idle(ask, K, pages(K), only, log=print)
+            return Counter(), [("picks", x) for x in left], 0
         look = checker(career, tally) if check else None
         asked, wrong = click(ask, K, pages(K), n, look, only, log)
         for k, (a, b) in (look.reach.items() if look else ()):

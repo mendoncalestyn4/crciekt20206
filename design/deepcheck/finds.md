@@ -69,5 +69,17 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 63 | 77 | "Bottom 0%" for the last of more than a hundred, and every "bottom" share a point low; 12th of 25 was "top 49%" | right: rounded up on both sides (`deep.top_text`); tests at 25, 300 and 430 players |
 | 64 | 77 | With "Anyone" as the minimum, players who were never in to bat were among the worst, with 0 | right: only those with an innings; test |
 | 65 | 63 | Level players stood in the order of the last digit of a sum, not of the rule (fewer balls first) | right in the ranking, the three charts under it and the share of players beaten; test. Stat by stat with 2,000 picks at random, 1.3 million figures: 0 different |
+| 66 | 7 | Team v team, the tale of the tape with several formats ticked and a ground picked: "Win % batting first" and "chasing" counted every ground | right: `teamplay.bat_first_table(…, venue)`; test |
+| 67 | 77 | Teams → Squad, the best eleven: "0 wkts at nan, SR nan" for the best of those left without a wicket yet, and an average for somebody never out | right: "no wicket yet, 51 runs given away", "without being out"; test |
+| 68 | 7 | League table, places moved: everybody was "new" when the games of the days before fell into groups of who had met whom | right: the same table as it stood then (`tables.league_tables(…, groups)`), on the match report too; test |
+| 69 | 4, 7 | A super over's winner had won the match on the Season calendar, in its tallies and on the year's poster, and tied it on every other page | right: a tie in every record (`fixtures._outcome`), a win only in a series' score, a points table and a goal of wins (`fixtures._counted`); test |
+| 70 | 37 | **A crash:** Stories → Heroes in defeat with several competitions ticked and a season only one of them was played in | right: a season is about the competitions played in it; a test asks for every tab of four pages that way |
+| 71 | 35, 37 | **A crash:** Teams → How they win, chasing by target, for a competition of long cricket without a last innings | right; see 74 |
+| 72 | 15, 77 | Fight card: two that read the same ("2.5×" and "2.5×") had a winner | right: `stats.as_read`; test |
+| 73 | 7 | "Who did the work" with several formats: a washout weighed as much as a match | right: only games with a ball bowled; test |
+| 74 | 35, 37 | **A crash:** Insights → The captain's handbook for a competition without a last innings (9 of 1,332 careers of three matches) | right, and its whole kind: a table made of no rows had no yes/no columns, so picking rows by one picked columns. They have their types; `tools/deepcheck/tripwire.py` stops at the very place in every test and every random click |
+| 75 | 35, 37 | **A crash:** Stories → Pairs for a competition whose only games had no stand in them | right: the same kind (`partnerships.TYPES`); test |
+| 76 | 77 | Analytics → Luck: "won 0 of 0, expected nan" for a side with nothing but washouts | right: a side without a result isn't there; "No games with a result yet."; test |
+| 77 | 77 | Insights → A side up close: "usually nan%" for a side that hasn't made a run yet; "The average home side here wins –" and "– won at home (0–0)" when no home game has a result | right: said in words; tests |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

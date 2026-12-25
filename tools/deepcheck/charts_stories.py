@@ -32,7 +32,7 @@ def rows(tb) -> list[dict]:
 
 
 def story(look, got, tab):
-    if look.path != "/api/stories" or look.q.get("tab") != tab or len(got.get("ticked") or []) != 1 or look.q.get("season"):
+    if look.path != "/api/stories" or look.q.get("tab") != tab or len(got.get("ticked") or []) != 1:
         return None
     return got["ticked"][0]
 
@@ -66,10 +66,10 @@ def small(look, got):
             a2(look, f"{r['Player']} economy of them", r["Econ last 5"], per(sum(w.runs for w in g[-5:]), sum(w.balls for w in g[-5:]), 6), 2)
     if sec := story(look, got, "Heroes in defeat"):
         lost = [i for i in innings(t)[0][sec] if i.m.side(i.team) == "L"]
-        n = [int(re.match(r"(\d+)", r["Score"])[1]) for r in rows(there(look, got, "bat"))]
-        look.eq("the best scores in a defeat", n, sorted((i.runs for i in lost), reverse=True)[:len(n)])
+        n = [int(re.match(r"(\d+)", r["Score"])[1]) for r in rows(got.get("bat"))]
+        look.eq("the best scores in a defeat", n, sorted((i.runs for i in lost), reverse=True)[:len(n) or 1])       # (none only where nobody has lost: the page says so by itself)
         w = sorted(((w.wkts, -w.runs) for w, m, _ in spells(t)[0][sec] if m.side(w.team) == "L"), reverse=True)
-        look.eq("the best figures in a defeat", [tuple(int(q) * s for q, s in zip(r["Figures"].split("/"), (1, -1))) for r in rows(there(look, got, "bowl"))], w[:len(rows(there(look, got, "bowl")))])
+        look.eq("the best figures in a defeat", [tuple(int(q) * s for q, s in zip(r["Figures"].split("/"), (1, -1))) for r in rows(got.get("bowl"))], w[:len(rows(got.get("bowl"))) or 1])
     if sec := story(look, got, "Quirks"):
         by = defaultdict(list)
         for i in innings(t)[0][sec]:
@@ -206,9 +206,13 @@ def pressure(look, got):
     sec = story(look, got, "Under pressure")
     if not sec:
         return
-    every = innings(t)[0][sec]
+    every, whole = innings(t)[0][sec], t.of or t
+    at = {}                                      # (in trouble by the scores at that wicket in the whole competition, whatever seasons are picked)
+    for i in innings(whole)[0][sec]:
+        quarter(whole, i)
+        at[i.m.id, i.x.no, i.p] = i.q
     for i in every:
-        quarter(t, i)
+        i.q = at[i.m.id, i.x.no, i.p]
     for r in rows(got.get("trouble")):
         g = [i for i in mine(t, r["Player"], sec) if 4 <= i.pos <= 8]
         a = [i for i in g if i.q == 0]
@@ -313,8 +317,9 @@ def starters(look, got):
 @check("Stories: impact, player of the series, upsets, debuts", "pages", "/api/stories")
 def impact(look, got):
     t = look.t
+    whole = t.of or t                       # (what a match was worth and a side's rating are of the whole competition, whatever seasons are picked)
     if sec := story(look, got, "Match impact"):
-        pts = points(t, sec)
+        pts = {k: d for k, d in points(whole, sec).items() if k in t.by_id}
         all_ = sorted((v for d in pts.values() for v in d.values()), reverse=True)
         n = [NUM(r["Impact"]) for r in rows(there(look, got, "top"))]
         look.eq("the biggest", all(abs(a - b) <= 0.5 + 1e-6 for a, b in zip(n, all_)), True)
@@ -327,7 +332,7 @@ def impact(look, got):
             look.eq(f"{r['label']} a match", r["value"], sum(v) / len(v), by=0.051)
             look.eq(f"{r['label']} matches", int(re.match(r"(\d+)", r["note"])[1]), len(v))
     if sec := story(look, got, "Player of the Series"):
-        pts, of = points(t, sec), series_of(t)
+        pts, of = points(whole, sec), series_of(t)
         by = defaultdict(lambda: defaultdict(float))
         first = {}
         for m in t.pick(section=sec):
@@ -344,8 +349,8 @@ def impact(look, got):
             look.eq(f"{r['Started']} {r['Series']}", any(abs(NUM(r["Impact"]) - x) <= 0.5 + 1e-6 for x in v), True)
     if sec := story(look, got, "Upsets"):
         seen, chance = defaultdict(lambda: 1500.0), []
-        for m, a, x, b, y in rated(t, sec):
-            if m.how == "win":
+        for m, a, x, b, y in rated(whole, sec):
+            if m.how == "win" and m.id in t.by_id:
                 w, lo = (a, b) if m.winner == a else (b, a)
                 chance.append((round(seen[w]), round(seen[lo]), f"{m.date:%d %b %Y}", w))
             seen[a], seen[b] = x, y

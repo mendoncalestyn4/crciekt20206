@@ -113,7 +113,7 @@ def unit_ratings(career, ids) -> pd.DataFrame:
     perf_bowl: dict[str, list] = {}
     for r in agg.itertuples():
         rpw = r.r / max(r.w, 1)
-        bat = rpw / rpw_conc.get(r.opposition, rpw)
+        bat = rpw / (rpw_conc.get(r.opposition, rpw) or np.nan)
         bowl = rpw_bat.get(r.team, rpw) / rpw if rpw else np.nan  # what this batting side usually makes
         if white and r.b:
             rr = r.r / r.b * 6
@@ -212,7 +212,7 @@ def chemistry(career, ids, team: str = "", min_stands: int = 3) -> pd.DataFrame:
     if team:
         k = k[k.team == team]
     k = k.assign(pair=[" & ".join(sorted([a, b])) for a, b in zip(k.batter1, k.batter2)],
-                 few=k.match_id.map(career.matches.set_index("match_id").format).map(KIND).map(PAIR_STANDS).fillna(PAIR_STANDS["one"]))
+                 few=k.match_id.map(career.matches.set_index("match_id").format).map(KIND).map(PAIR_STANDS).fillna(PAIR_STANDS["one"]).astype(float))
     g = k.groupby(["pair", "team"]).agg(stands=("runs", "size"), average=("runs", "mean"), expected=("expected", "mean"),
                                         best=("runs", "max"), few=("few", "mean")).reset_index()
     g = g[g.stands >= min_stands]

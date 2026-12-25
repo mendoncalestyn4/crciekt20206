@@ -181,9 +181,8 @@ def league(look, got):
             if white:
                 look.text(f"{t} runs an over", q["RR for"], per(f[0], f[2], 6), 2)
                 look.text(f"{t} runs an over given", q["RR against"], per(a[0], a[2], 6), 2)
-            if len(lg["groups"]) == 1 or g["label"] in {m.stage for m in earlier}:      # (a table worked out from who met whom can have been another table the day before)
-                was = before.get(t)
-                look.eq(f"{t} moved", q["Move"], "new" if was is None else f"▲{was - pos}" if was > pos else f"▼{pos - was}" if was < pos else "▬")
+            was = before.get(t)
+            look.eq(f"{t} moved", q["Move"], "new" if was is None else f"▲{was - pos}" if was > pos else f"▼{pos - was}" if was < pos else "▬")
 
 
 ROUNDS = ["Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]

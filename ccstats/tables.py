@@ -179,15 +179,16 @@ def league_finished(matches: pd.DataFrame) -> bool:
     return bool(len(played) and (played >= full).all())
 
 
-def league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
+def league_tables(career, ids, groups: tuple = ()) -> list[tuple[str, pd.DataFrame, str]]:
     """[(group name, table, points rule)] for the league (non-knockout) matches: worked out from these matches only,
-    so kept under their exact contents (keep.by_matches); a copy each time."""
+    so kept under their exact contents (keep.by_matches); a copy each time. `groups` ((name, its sides), ...): these tables as they stood then, instead of the groups those matches
+    make by themselves (a few games into a season they're often worked out into groups of who has met whom)."""
     from .keep import by_matches
-    got = by_matches(career, "league_tables", ids, lambda: _league_tables(career, ids), ("ccstats.tables",))
+    got = by_matches(career, "league_tables", ids, lambda: _league_tables(career, ids, groups), ("ccstats.tables",), extra=tuple((n, tuple(sorted(s))) for n, s in groups))
     return [(label, t.copy(), rule) for label, t, rule in got]
 
 
-def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
+def _league_tables(career, ids, asked: tuple = ()) -> list[tuple[str, pd.DataFrame, str]]:
     """[(group name, table, points rule)] for the league (non-knockout) matches.
     Bilateral internationals have no league: they get one table of every
     team's record, ordered by wins, with no points."""
@@ -205,7 +206,7 @@ def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
     began = dict(zip(inn.match_id[inn.innings_no == 1], inn.team[inn.innings_no == 1]))
     leads = draw_leads(career, m.match_id) if "draw_lead" in pts else {}
     out = []
-    groups = [("Every team", m, set(m.home) | set(m.away))] if bilateral else _groups(m)
+    groups = ([(n, m[m.home.isin(s) | m.away.isin(s)], set(s)) for n, s in asked] if asked else [("Every team", m, set(m.home) | set(m.away))] if bilateral else _groups(m))
     for label, gm, members in groups:
         tt = A.team_table(career, gm.match_id).set_index("team")
         rows = []
@@ -229,6 +230,8 @@ def _league_tables(career, ids) -> list[tuple[str, pd.DataFrame, str]]:
                              points=points, nrr=tt.nrr[team], rpw_for=tt.rpw_for[team], rpw_against=tt.rpw_against[team],
                              first_won=int((first & wins).sum()), first_n=int((first & done).sum()),
                              second_won=int((~first & wins).sum()), second_n=int((~first & done).sum())))
+        if not rows:
+            continue
         t = pd.DataFrame(rows)
         # (the words of the rule above, in its order: a list of records split level wins by the rate before the defeats until 25 December)
         keys = (["points"] if pts else []) + (["won", "lost", "nrr"] if bilateral and fmt in LIMITED else ["won", "nrr", "lost"] if fmt in LIMITED else ["won", "lost"])

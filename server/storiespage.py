@@ -68,6 +68,9 @@ def stories_page(career, q: dict, mine: list[str]) -> dict:
 def _tab(career, tab, ticked, season, mine, *extra) -> dict:
     all_ids = ids_of(career, ticked)                   # milestones, records, upsets and fastest-to: every season
     ids = ids_of(career, ticked, season) if season else all_ids
+    if season and len(ticked) > 1:       # (a season only some of them were played in is about those: Heroes in defeat was an error for one with a single competition in it, 25 December)
+        there = set(career.matches.section[career.matches.match_id.isin(set(ids))])
+        ticked = [s for s in ticked if s in there] or ticked
     mine_s = set(mine)
     hi = lambda teams: [any(t in mine_s for t in str(x).split(" / ")) for x in teams]   # noqa: E731
     fn = {"Form guide": lambda: _form(career, ids, hi, ticked), "Milestones and records": lambda: _milestones(career, all_ids, ticked, hi),

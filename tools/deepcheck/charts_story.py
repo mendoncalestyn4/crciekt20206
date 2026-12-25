@@ -173,7 +173,7 @@ def story(look, got):
     for c, (m, team, v) in zip(f, good):
         look.eq(f"{c['id']}", (c["opp"], c["outcome"]), (m.other(team), {"N": "NR", **({"T": "D"} if BEFORE else {})}.get(m.side(team), m.side(team))))
         look.eq(f"{c['id']} worth", c["value"], v, by=0.0051)
-        look.eq(f"{c['id']} times", c["times"], v / us, by=0.0051)
+        look.eq(f"{c['id']} times", c["times"], v / us if us > 0 else None, by=0.0051)       # (a usual match worth nothing, or less, has no "so many times" of it)
 
 
 @check("the milestones", "players pages", "")

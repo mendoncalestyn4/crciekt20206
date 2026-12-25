@@ -190,11 +190,13 @@ def player_pool(career, ids, team: str = "") -> tuple[pd.DataFrame, dict]:
 def _bat_why(r, kind) -> str:
     sr = f", SR {r.sr:.0f}" if kind != "multi" and np.isfinite(r.sr) else ""
     where = f" (usually #{int(r.pos)})" if pd.notna(r.pos) else ""
-    return f"{counted(r.runs, 'run')} at {r.avg:.1f}{sr} in {r.inns} inns{where}"
+    return f"{counted(r.runs, 'run')} {f'at {r.avg:.1f}' if r.outs else 'without being out'}{sr} in {r.inns} inns{where}"       # (never out is no average, here as everywhere: stats.average)
 
 
 def _bowl_why(r, kind) -> str:
     if kind == "multi":
+        if not r.wkts:                       # (until 25 December: "0 wkts at nan, SR nan", for the best of those left in a side without a wicket yet)
+            return f"no wicket yet, {counted(r.conceded, 'run')} given away"
         ff = f", {r.fivefor} five-for{'s' if r.fivefor != 1 else ''}" if r.fivefor else ""
         return f"{r.wkts} wkt{'' if r.wkts == 1 else 's'} at {r.bowl_avg:.1f}, SR {r.bowl_sr:.0f}{ff}"
     return f"{r.wkts} wkt{'' if r.wkts == 1 else 's'}, econ {r.econ:.2f}" + (f", avg {r.bowl_avg:.1f}" if r.wkts else "")
@@ -478,10 +480,10 @@ def picks_against(career, ids, team: str, opponent: str, min_innings: int = FEW_
 # --------------------------------------------------------------------------- #
 
 
-def table_position(career, ids, team: str) -> tuple[int, int, str] | None:
-    """(position, teams, group) in the league table of these matches, or None."""
+def table_position(career, ids, team: str, groups: tuple = ()) -> tuple[int, int, str] | None:
+    """(position, teams, group) in the league table of these matches, or None (`groups`: tables.league_tables)."""
     from . import tables as T
-    for label, t, _ in T.league_tables(career, ids):
+    for label, t, _ in T.league_tables(career, ids, groups):
         if team in set(t.team):
             return int(t.index[t.team == team][0]), len(t), label
     return None
@@ -493,6 +495,7 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
     milestones and the players who rose or fell against their season so far."""
     from . import players as PL
     from . import rankings as R
+    from . import tables as T
     from . import teamplay as TP
     m = career.matches
     po = RC.played_order(career)
@@ -518,7 +521,8 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
             # after the match day before, as the league table page counts places moved
             after = table_position(career, lg[lg.date <= r.date].match_id, team)
             earlier = lg[lg.date < r.date]
-            before = table_position(career, earlier.match_id, team) if len(earlier) else None
+            now = [(label, frozenset(t.team)) for label, t, _ in T.league_tables(career, lg[lg.date <= r.date].match_id) if team in set(t.team)]
+            before = table_position(career, earlier.match_id, team, tuple(now)) if len(earlier) else None       # (in the table they're in now: see table_extras)
             out["position"] = (before, after)
     # series score after this match
     if r.series_id:
@@ -578,10 +582,9 @@ def table_extras(career, ids, table: pd.DataFrame, label: str) -> pd.DataFrame:
     rows = []
     last_day = m.date.max()
     before_ids = m[m.date < last_day].match_id
-    prev = {}
-    for lab, t, _ in (T.league_tables(career, before_ids) if len(before_ids) else []):
-        if lab == label:
-            prev = {tm: int(i) for i, tm in zip(t.index, t.team)}
+    # (this table as it stood the match day before: until 25 December it was looked for among the groups those games made by themselves, and when they had made two of who had met whom,
+    # everybody was "new")
+    prev = {tm: int(i) for _, t, _ in (T.league_tables(career, before_ids, ((label, frozenset(table.team)),)) if len(before_ids) else []) for i, tm in zip(t.index, t.team)}
     for pos, team in zip(table.index, table.team):
         g = m[(m.home == team) | (m.away == team)]
         # a tie settled by a super over counts as a win for the side that won it, as in the table

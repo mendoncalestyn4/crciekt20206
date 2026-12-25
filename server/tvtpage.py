@@ -182,7 +182,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         for team, venue in ((a, venue_a), (b, venue_b)):
             t = [A.team_table(career, in_sec[x], venue if venue in ("home", "away") else "all") if venue != "neutral" else
                  A.team_table(career, here.match_id[(here.section == x) & here.neutral.astype(bool)]) for x in secs]
-            f = [TP.bat_first_table(career, in_sec[x])[0] for x in secs]
+            f = [TP.bat_first_table(career, in_sec[x], venue)[0] for x in secs]       # (on the ground picked, as the rest of it: until 25 December these two rows counted every ground)
             for col, out_of, more in TL.MEASURES + [("bf_win_pct", "bf_decided", True), ("ch_win_pct", "ch_decided", True)]:
                 d = TL.against(f if col.endswith("_win_pct") else t, col, out_of, more)
                 out.setdefault(col, {})[team] = float(d.pct[team]) if team in d.index else np.nan

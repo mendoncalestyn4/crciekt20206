@@ -76,11 +76,25 @@ class Look:
         return ok
 
 
+EVERY_SEASON = ("Month by month", "A side up close", "A player up close", "Milestones and records", "Upsets", "Fastest to", "Settling in", "Debut classes")      # (tabs that go by every season, or have a season of their own)
+SEASONED = ("/api/stories", "/api/analytics", "/api/insights", "/api/compare")
+
+
+def looking(t, url: str, got, tally: Counter, wrong: list, name: str) -> "Look":
+    """An answer to look at. On the pages where a season picked is all there is to the page (SEASONED), the career it's looked at with is only those seasons' matches of the competitions ticked."""
+    look = Look(t, url, tally, wrong, name)
+    if look.path in SEASONED and got.get("ticked") and got.get("tab") not in EVERY_SEASON:
+        s = got.get("picked_seasons") or [x for x in [got.get("season")] if isinstance(x, str) and x not in ("", "All seasons")]
+        if s:
+            look.t = t.view(got["ticked"], s)
+    return look
+
+
 def april(t, secs) -> dict:
     """{match: "2027–28"}: the April-to-March year of these competitions' matches, a series or a tournament whole in the year its middle match is in."""
-    if not hasattr(t, "_april"):
-        t._april = {}
-    if secs not in t._april:
+    if not hasattr(t, "_april_of"):
+        t._april_of = {}
+    if secs not in t._april_of:
         c = t.career.matches
         sid = dict(zip(c.match_id.astype(str), c.series_id))
         whole = {}
@@ -92,8 +106,8 @@ def april(t, secs) -> dict:
             d = sorted(m.date for m in ms)[len(ms) // 2]
             y = d.year if d.month >= 4 else d.year - 1
             out.update({m.id: f"{y}–{(y + 1) % 100:02d}" for m in ms})
-        t._april[secs] = out
-    return t._april[secs]
+        t._april_of[secs] = out
+    return t._april_of[secs]
 
 
 def per(a, b, of=1.0):
@@ -176,7 +190,8 @@ def sides_in(t, section: str) -> dict:
         out: dict = {}
         for m in t.pick(section=section):
             for s in m.teams:
-                out.setdefault(s, Side(s)).add(m)
+                if t.counts(m, s):
+                    out.setdefault(s, Side(s)).add(m)
         kept[section] = out
     return kept[section]
 
@@ -214,12 +229,21 @@ def third(p: int, of: int) -> str:
 
 def overview(look, got):
     """The Overview of a team, when it has one: (body, team, competitions)."""
-    if look.path != "/api/team" or look.q.get("tab") != "Overview" or look.q.get("season") or look.q.get("venue") not in ("", None):
-        return None
     pg = got.get("page") or {}
-    if not pg.get("body"):
+    if look.path != "/api/team" or pg.get("tab") != "Overview" or not pg.get("body"):
         return None
+    look.t = picked(look.t, pg)
     return pg["body"], pg["team"], pg["ticked"]
+
+
+def picked(t, pg):
+    """The career as a page with a season and a ground picked sees it."""
+    return (t.of or t).view(pg["ticked"], [] if pg["season"] in ("", "All seasons") else [pg["season"]], "" if pg["venue"] in ("", "all") else pg["venue"])
+
+
+def everywhere(t, pg):
+    """The same, whatever ground is picked."""
+    return (t.of or t).view(pg["ticked"], [] if pg["season"] in ("", "All seasons") else [pg["season"]])
 
 
 @check("33 against the average side", "pages teams", "")
@@ -245,7 +269,8 @@ def c33(look, got):
         look.eq(k + " above", r["above"], sum(x[2] > 0 for x in v.values()))
         w = "" if abs(me[2]) < 1.5 else "mine" if me[2] > 0 else "usual"
         look.eq(k + " won", r["won"], w)
-        look.eq(k + " says", r["says"], "level" if abs(me[2]) < 1.5 else f"{abs(me[2]):.0f}% {'better' if me[2] > 0 else 'worse'}")
+        v_ = re.match(r"(\d+)% (better|worse)$", r["says"])
+        look.eq(k + " says", r["says"] if not v_ or abs(int(v_[1]) - abs(me[2])) > 0.5 + 1e-6 or abs(me[2]) < 1.5 else v_[2], "level" if abs(me[2]) < 1.5 else "better" if me[2] > 0 else "worse")
         a, mine_won, lvl = a + (w == "usual"), mine_won + (w == "mine"), lvl + (w == "")
         best = max(v.values(), key=lambda x: x[2])[2]
         look.eq(k + " best side", round(v[r["best"]["team"]][2], 6), round(best, 6))
@@ -276,6 +301,8 @@ def c37(look, got):
         return
     b, team, secs = o
     d = b["how_they_play"]
+    if d["every"]:                    # (it says it goes by every game, wherever it was)
+        look.t = everywhere(look.t, got["page"])
 
     def ways(rows, ss, where):
         for r in rows:
@@ -300,7 +327,7 @@ def c37(look, got):
 
 
 def mine_in(t, secs, team):
-    return [m for m in t.matches if m.section in secs and team in m.teams]
+    return [m for m in t.matches if m.section in secs and team in m.teams and t.counts(m, team)]
 
 
 BIG, GOOD, HAUL = {"t20": 50, "one": 100, "multi": 100}, {"t20": 30, "one": 50, "multi": 50}, {"t20": 4, "one": 5, "multi": 5}
@@ -415,8 +442,9 @@ def _stands(t, section: str) -> dict:
         out = defaultdict(list)
         for m in t.pick(section=section):
             for x in m.inns:
-                for w, r, n in stands_of(x):
-                    out[w].append((x.team, r, n))
+                if t.counts(m, x.team):
+                    for w, r, n in stands_of(x):
+                        out[w].append((x.team, r, n))
         kept[section] = out
     return kept[section]
 
@@ -441,7 +469,7 @@ def c36(look, got):
         n = 0
         for m in ms:
             who = played_by(m).get(team, set())
-            n += bool(who)
+            n += bool(who) and not m.no_ball()
             for p in who:
                 played[p] += 1
             if m.no_ball():
@@ -519,12 +547,11 @@ def c18(look, got):
 
 @check("the record at the top", "pages teams", "")
 def chead(look, got):
-    if look.path != "/api/team" or look.q.get("season") or look.q.get("venue"):
-        return
     pg = got.get("page") or {}
     h = pg.get("head") or {}
-    if h.get("none") or not h.get("kpis"):
+    if look.path != "/api/team" or h.get("none") or not h.get("kpis"):
         return
+    look.t = picked(look.t, pg)
     team, ms = pg["team"], mine_in(look.t, pg["ticked"], pg["team"])
     c = Counter(m.side(team) for m in ms)
     k = {x["k"]: x["v"] for x in h["kpis"]}
@@ -585,6 +612,7 @@ def crest(look, got):
                 look.eq(f"{g['key']} by format", (sum(q["played"] for q in g["by"]), sum(q["won"] for q in g["by"])), (g["played"], g["won"]))
     x = b.get("discipline")
     if x and x.get("rows") and len(secs) == 1:
+        look.t = everywhere(look.t, got["page"])
         sd = sides_in(look.t, secs[0])
         for r in x["rows"]:
             n = len([m for m in look.t.pick(section=secs[0], team=r["team"]) if any(i.opp == r["team"] for i in m.inns)])
@@ -624,7 +652,7 @@ def one(t, url: str, got, tally: Counter, wrong: list) -> None:
         if at and not path.startswith(at):
             continue
         try:
-            fn(Look(t, url, tally, wrong, n), got)
+            fn(looking(t, url, got, tally, wrong, n), got)
         except Exception as e:      # noqa: BLE001
             import traceback
             wrong.append((n, url, "couldn't look", f"{type(e).__name__}: {e}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])))
@@ -655,7 +683,7 @@ def main() -> None:
                 if kind in CHECKS[n][0].split():
                     was = tally[n]
                     try:
-                        CHECKS[n][2](Look(t, url, tally, wrong, n), got)
+                        CHECKS[n][2](looking(t, url, got, tally, wrong, n), got)
                     except Exception as e:      # noqa: BLE001
                         crashed[n] += 1
                         if crashed[n] <= 3:

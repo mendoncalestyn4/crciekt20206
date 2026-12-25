@@ -162,7 +162,7 @@ def work(career, groups: list, team: str) -> tuple[pd.DataFrame, dict]:
         val = sh.runs + sh.wickets * cost
         if not val.sum():
             continue
-        n = sh.attrs["team_matches"]
+        n = len(set(inn.match_id[(inn.balls > 0) & ((inn.team == team) | (inn.opposition == team))]) & set(own))        # (a washout has no work in it, so it doesn't weigh)
         games += n
         parts.append(sh.assign(part=val / val.sum() * n, by_bat=sh.runs / val.sum() * n))
     if not parts:

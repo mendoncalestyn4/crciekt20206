@@ -38,10 +38,11 @@ def year_of(t, team: str) -> dict:
     return t._yearof[team]
 
 
-def this_year(t, team: str) -> list:
+def this_year(t, team: str, label: str = "") -> list:
+    """A side's matches of its latest April-to-March year, or of the one asked for ("2037–38")."""
     y = year_of(t, team)
     mine = [m for m in t.matches if team in m.teams]
-    now = y[mine[-1].id]
+    now = next((v for v in y.values() if f"{v}–{(v + 1) % 100:02d}" == label), None) if label else y[mine[-1].id]
     return [m for m in mine if y[m.id] == now]
 
 
@@ -62,8 +63,8 @@ def season(look, got):
     s, ms = g["season"], this_year(look.t, team)
     look.eq("which matches", [r["id"] for r in s["results"]], [m.id for m in ms])
     for r, m in zip(s["results"], ms):
-        look.eq(f"{m.id}", (r["outcome"], r["opp"], r["section"], r["result"].split(" · ")[0].replace(" (DLS)", ""), r["venue"]),
-                (out(m, team), m.other(team), m.section, m.result.replace(" (DLS)", ""), m.where(team)))         # (the site says so itself when the margin can't be the totals' own)
+        look.eq(f"{m.id}", (r["outcome"], r["opp"], r["section"], (r["result"] if m.tiebreak else r["result"].split(" · ")[0]).replace(" (DLS)", ""), r["venue"]),
+                (out(m, team), m.other(team), m.section, f"Match tied · {m.tiebreak} won the super over" if m.tiebreak and m.how == "tie" else m.result.replace(" (DLS)", ""), m.where(team)))         # (the site says so itself when the margin can't be the totals' own)
         ours = [(x.runs, x.outs, x.all_out) for x in m.inns if x.team == team]
         theirs = [(x.runs, x.outs, x.all_out) for x in m.inns if x.team != team]
         look.eq(f"{m.id} scores", ([(x["runs"], x["wkts"], x["all_out"]) for x in r["ours"]], [(x["runs"], x["wkts"], x["all_out"]) for x in r["theirs"]]), (ours, theirs))
@@ -255,7 +256,7 @@ def series(look, got):
     look.eq("which series", sorted(s["key"] for s in g["series"]), sorted(by))
     for s in g["series"]:
         x = by.get(s["key"], [])
-        n = Counter(m.winner or m.tiebreak for m in x)
+        n = Counter(m.winner or (m.tiebreak if m.how == "tie" else "") for m in x)            # (a super over's winner has won one of the series; a drawn final stays drawn in the record)
         w, l = n[team], sum(v for k, v in n.items() if k and k != team)
         look.eq(f"{s['key']}", (s["won"], s["lost"], s["other"], s["played"], s["start"], s["end"]), (w, l, len(x) - w - l, len(x), str(min(m.date for m in x))[:10], str(max(m.date for m in x))[:10]))
 

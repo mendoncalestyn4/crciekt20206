@@ -85,7 +85,7 @@ def count(store, answers) -> dict:
             for name, (kinds, _, fn) in charts.CHECKS.items():
                 if kind in kinds.split():
                     try:
-                        fn(charts.Look(t, u, tally, wrong, name), got)
+                        fn(charts.looking(t, u, got, tally, wrong, name), got)
                     except Exception as e:      # noqa: BLE001
                         import traceback
                         stumbled.append((name, u, f"{type(e).__name__}: {e}", " / ".join(x.strip() for x in traceback.format_exc().splitlines()[-5:-1])))

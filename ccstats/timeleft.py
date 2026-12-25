@@ -106,7 +106,8 @@ def last_innings(career, sections=None, only=None) -> pd.DataFrame:
                          overs=b[3] / 6, runs=int(r[3]), wickets=int(w_[3]), all_out=bool(out_[3]),
                          result=res, declared=bool(dec[2]), falls=falls.get(mid, [])))
     return pd.DataFrame(rows, columns=["match_id", "section", "date", "team", "setter", "target", "left", "overs", "runs",
-                                       "wickets", "all_out", "result", "declared", "falls"])
+                                       "wickets", "all_out", "result", "declared", "falls"]).astype(dict(all_out=bool, declared=bool))
+    # (yes or no even with no rows at all: until 25 December the captain's handbook was an error for a competition whose only games had no last innings)
 
 
 def looks(d: pd.DataFrame) -> pd.DataFrame:

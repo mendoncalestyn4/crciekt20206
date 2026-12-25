@@ -78,7 +78,7 @@ def pairs(career, ids, team: str, players: dict[str, float] | None = None) -> pd
             own = believed(tg, team, a, b)
             rows.append(dict(pair=f"{a} & {b}", a=a, b=b, wicket=w, own=own, expect=expect(fx, a, b, w, own), usual=fx["usual"].get(w, np.nan),
                              known=a in fx["adds"] and b in fx["adds"], **g))
-    d = pd.DataFrame(rows, columns=["pair", "a", "b", "wicket", "expect", "usual", "own", "known", "stands", "runs", "broken", "best"])
+    d = pd.DataFrame(rows, columns=["pair", "a", "b", "wicket", "expect", "usual", "own", "known", "stands", "runs", "broken", "best"]).astype({"known": bool})
     d["over"] = d.expect - d.usual
     d.attrs.update(differ=float(np.sqrt(tg["tau2"])), judged=tg["pairs"])
     return d.sort_values(["over", "expect", "pair"], ascending=[False, False, True]).reset_index(drop=True)

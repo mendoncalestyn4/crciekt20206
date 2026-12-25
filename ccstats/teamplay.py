@@ -129,10 +129,12 @@ def is_multi(g: pd.DataFrame) -> bool:
 # --------------------------------------------------------------------------- #
 
 
-def bat_first_table(career, ids) -> tuple[pd.DataFrame, dict]:
+def bat_first_table(career, ids, venue: str = "all") -> tuple[pd.DataFrame, dict]:
     """(one row per team: record batting first and batting second, and the
-    competition's average: how often the side batting first wins)."""
+    competition's average: how often the side batting first wins). `venue`: each side's own games at home, away or on neutral grounds only."""
     g = games(career, ids)
+    if venue != "all":
+        g = g[g.venue == venue]
     rows = []
     for team, t in g.groupby("team"):
         a, b = record(t[t.batted_first]), record(t[~t.batted_first])
@@ -198,7 +200,7 @@ def target_buckets(career, ids, team: str = "") -> pd.DataFrame:
             target = before.get((r.match_id, opp), 0) - before.get((r.match_id, chaser), 0) + 1
             rows.append((r.Index, chaser == r.team, target))
         side = pd.DataFrame(rows, columns=["i", "chasing", "size"]).set_index("i")
-        g = g.loc[side.index].assign(chasing=side.chasing, size=side["size"])
+        g = g.loc[side.index].assign(chasing=side.chasing.astype(bool), size=side["size"].astype(float))         # (no fourth innings at all: still a yes or a no, not an error)
         edges = MULTI_EDGES
     else:
         g = g.assign(chasing=~g.batted_first, size=g.first_score)

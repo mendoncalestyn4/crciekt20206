@@ -162,7 +162,7 @@ def _what_wins(career, ids, where, several=False) -> dict:
 def _luck(career, ids, where, several=False) -> dict:
     ew = TG.expected_wins(career, ids)
     if ew.empty:
-        return dict(luck_none="No games yet.")
+        return dict(luck_none="No games with a result yet.")
     hi, lo = ew.iloc[0], ew.iloc[-1]
     return dict(luck=dict(rows=[dict(label=r.team, value=round(float(r.luck), 2), text=signed_num(r.luck, 1),
                                      note=f"won {r.won} of {r.decided}, expected {r.expected:.1f}") for r in ew.itertuples()],

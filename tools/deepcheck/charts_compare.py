@@ -120,7 +120,7 @@ def number(text):
 
 @check("31A the fight card", "pages", "")
 def fight(look, got):
-    if look.path != "/api/compare" or not got.get("fight") or look.q.get("season"):
+    if look.path != "/api/compare" or not got.get("fight"):
         return
     f, disc, secs, names = got["fight"], got["disc"], got["ticked"], got["players"]
     one = len(secs) == 1
@@ -202,7 +202,7 @@ def avg(rows, disc, several):
 
 @check("32F the start, the peak and now", "pages", "")
 def rounds(look, got):
-    if look.path != "/api/compare" or not got.get("rounds") or look.q.get("season"):
+    if look.path != "/api/compare" or not got.get("rounds"):
         return
     d, disc, secs = got["rounds"], got["disc"], got["ticked"]
     several = len(secs) > 1
@@ -242,7 +242,7 @@ def rounds(look, got):
 
 @check("32H whose is it", "pages", "")
 def things(look, got):
-    if look.path != "/api/compare" or not got.get("things") or look.q.get("season"):
+    if look.path != "/api/compare" or not got.get("things"):
         return
     d, disc, secs = got["things"], got["disc"], got["ticked"]
     several = len(secs) > 1
@@ -306,9 +306,10 @@ def things(look, got):
 @check("plays like", "pages", "")
 def like(look, got):
     d = got.get("like") if look.path == "/api/compare" else None
-    if not d or look.q.get("season"):
+    if not d:
         return
-    disc, sec, p = got["disc"], d["section"], d["player"]
+    if look.path == "/api/compare":
+        disc, sec, p = got["disc"], d["section"], d["player"]
     n = defaultdict(int)
     for sec_ in ([i.section for i in innings(look.t)[1][p]] if disc == "Batting" else [m.section for _, m, _ in spells(look.t)[1][p]]):
         if sec_ in got["ticked"]:

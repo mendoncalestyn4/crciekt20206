@@ -74,6 +74,26 @@ class Truth:
     def __init__(self, matches: list, career):
         self.matches, self.career = matches, career
         self.by_id = {m.id: m for m in matches}
+        self.venue = ""               # ("home", "away", "neutral": only every side's own games there: see view)
+        self.of = None                # (the whole career this is a view of)
+
+    def view(self, secs, seasons=(), venue: str = "") -> "Truth":
+        """The same career narrowed to what a page with these picks is about: these competitions' matches, in these seasons ("2038", or "2037–38" for several competitions together), and of each side's
+        only its games at home, away or on neutral grounds (`venue`: counts)."""
+        key = (frozenset(secs), frozenset(seasons), venue)
+        kept = self.__dict__.setdefault("_views", {})
+        if key not in kept:
+            of = {}
+            if any("–" in s for s in seasons):
+                from charts import april
+                of = april(self, key[0])
+            kept[key] = Truth([m for m in self.matches if m.section in key[0] and (not seasons or (of[m.id] if of else m.season) in key[1])], self.career)
+            kept[key].venue, kept[key].of = venue, self
+        return kept[key]
+
+    def counts(self, m, team: str) -> bool:
+        """Whether a match is one of this side's here (home or away picked: only their own there)."""
+        return not self.venue or m.where(team) == self.venue
 
     def pick(self, section=None, team=None, season=None, only=None):
         secs = None if section is None else set(section) if isinstance(section, (list, tuple, set)) else {section}

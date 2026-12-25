@@ -145,7 +145,7 @@ def _countries(career) -> pd.DataFrame:
         if shared:
             how += " (a shared name: more than one player)"
         out.append((p, country, capped, how, shared, nations, homes, shut))
-    return pd.DataFrame(out, columns=["player", "country", "capped", "how", "shared", "nations", "homes", "closed"])
+    return pd.DataFrame(out, columns=["player", "country", "capped", "how", "shared", "nations", "homes", "closed"]).astype({"capped": bool, "shared": bool})
 
 
 def national_ok(c, team: str) -> bool:

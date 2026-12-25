@@ -211,13 +211,13 @@ def side(look, got):
     s = b.get("sbs")
     if s and s.get("rows"):
         from charts import sides_in
-        a = [sides_in(t, sec)[x] for x in s["cols"][1:3]]
+        a = [sides_in(t, sec).get(x) for x in s["cols"][1:3]]          # (None: a side that hasn't played there yet)
         num = lambda v: v.replace("✓ ", "")      # noqa: E731
         for r in s["rows"]:
             f = {"Win %": ("win_pct", 0, "%"), "Runs per wicket (batting)": ("rpw_for", 1, ""), "Runs per wicket conceded": ("rpw_against", 1, ""), "Run rate": ("rr_for", 2, ""), "Economy": ("rr_against", 2, "")}.get(r[0])
             if f:
-                for x, v in zip(a, r[1:3]):
-                    look.text(f"{r[0]} {x.team}", num(v), x.measures()[f[0]][0], f[1], f[2])
+                for x, name, v in zip(a, s["cols"][1:3], r[1:3]):
+                    look.text(f"{r[0]} {name}", num(v), x.measures()[f[0]][0] if x else None, f[1], f[2])
             elif r[0] in ("Win % batting first", "Win % chasing", "Win % batting second"):
                 for x, v in zip(s["cols"][1:3], r[1:3]):
                     look.text(f"{r[0]} {x}", num(v), pct([m for m in ms if x in m.teams and m.inns and (m.inns[0].team == x) == (r[0] == "Win % batting first")], x), 0, "%")
@@ -293,8 +293,9 @@ def plan(look, got):
         look.eq(f"{r[0]} last five", r[6 if not multi else 5], " ".join(f"{i.runs}{'' if i.out else '*'}" for i in g[-5:]))
     tt = b.get("their_totals")
     if tt and not multi:
+        full = [m for m in ms if m.how in ("win", "draw", "tie") and not m.rain and m.inns]          # (a tie's totals are totals like any other)
         for v, x in tt["venues"].items():
-            here = [m for m in done if opp in m.teams and (v == "All" or m.where(opp) == kind[v][1])]
+            here = [m for m in full if opp in m.teams and (v == "All" or m.where(opp) == kind[v][1])]
             for line in x["lines"]:
                 q = re.search(r"(Batting|Bowling) first they (?:make|keep sides to) ([\d,]+) \((\d+) game", line)
                 if q:

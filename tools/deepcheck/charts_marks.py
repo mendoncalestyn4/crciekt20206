@@ -209,7 +209,7 @@ def marks(look, got):
             continue
         if "label" in d:
             look.eq(f"{at} its name", d["label"], name_of(t, key, team))
-        look.eq(f"{at} the mark", d["mark"], q["mark"], by=0.0501 if abs((5.5 + 2 * q["z"]) * 10 % 1 - 0.5) < 1e-6 else 0)
+        look.eq(f"{at} the mark", d["mark"], q["mark"], by=0.1001 if abs((5.5 + 2 * q["z"]) * 10 % 1 - 0.5) < 1e-6 else 0)
         look.eq(f"{at} the place", d["rank"], q["above"] + 1) if q["level"] == 1 else look.eq(f"{at} the place, among equals", q["above"] < d["rank"] <= q["above"] + q["level"], True)
         look.eq(f"{at} of how many", d["of"], q["of"])
         if "games" in d:

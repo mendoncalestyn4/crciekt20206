@@ -688,7 +688,7 @@ def expected_wins(career, ids) -> pd.DataFrame:
     from .teamplay import games, record
     g = games(career, ids)
     if g.empty:
-        return pd.DataFrame(columns=["team", "played", "won", "expected", "luck", "win_pct", "expected_pct"])
+        return pd.DataFrame(columns=["team", "played", "decided", "won", "expected", "luck", "win_pct", "expected_pct"])
     inn = career.innings[career.innings.match_id.isin(ids)]
     multi = (g.kind == "multi").mean() > 0.5
     rows = []
@@ -701,8 +701,11 @@ def expected_wins(career, ids) -> pd.DataFrame:
         if multi:
             rf, ra = rf / max(wf, 1), ra / max(wa, 1)
         rec = record(t)
-        rows.append(dict(team=team, played=rec["played"], decided=rec["decided"], won=rec["won"],
-                         win_pct=rec["win_pct"], rf=rf, ra=ra))
+        if rec["decided"] and ra > 0:       # (a side with nothing but ties and washouts has nothing to expect: "won 0 of 0, expected nan" until 25 December)
+            rows.append(dict(team=team, played=rec["played"], decided=rec["decided"], won=rec["won"],
+                             win_pct=rec["win_pct"], rf=rf, ra=ra))
+    if not rows:
+        return pd.DataFrame(columns=["team", "played", "decided", "won", "expected", "luck", "win_pct", "expected_pct"])
     d = pd.DataFrame(rows)
     ratio = d.rf / d.ra.replace(0, np.nan)
     best, err = 2.0, np.inf
