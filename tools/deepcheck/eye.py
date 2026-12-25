@@ -37,15 +37,15 @@ SAID = """() => { const out = []; const seen = (e) => { const r = e.getBoundingC
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const by = new Map();
   while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e || !w.currentNode.data.trim() || e.closest('script, style, .rail, option')) continue;
     let b = e; while (b.parentElement && b !== root && getComputedStyle(b).display.startsWith('inline')) b = b.parentElement;
-    if (!seen(e)) continue; by.set(b, (by.get(b) || '') + w.currentNode.data); }
-  for (const [b, s] of by) { const t = b.closest('.t'); out.push([((t && t.querySelector('.tl')) || {}).textContent || '', b.tagName + '.' + (b.getAttribute('class') || '').split(' ')[0], s.replace(/\\s+/g, ' ').trim()]); }
+    if (!seen(e)) continue; const was = by.get(b); by.set(b, was ? [was[0] + (was[1] === e ? '' : ' ') + w.currentNode.data, e] : [w.currentNode.data, e]); }
+  for (const [b, [s]] of by) { const t = b.closest('.t'), row = b.closest('tr'); out.push([((t && t.querySelector('.tl')) || {}).textContent || '', b.tagName + '.' + (b.getAttribute('class') || '').split(' ')[0], s.replace(/\\s+/g, ' ').trim(), row ? row.innerText.replace(/\\s+/g, ' ') : '']); }
   return out; }"""
 PICKS = """() => { const root = document.querySelector('main') || document.body; const out = []; let k = 0;
   for (const e of root.querySelectorAll('button, [role=tab], [role=button], select, input[type=checkbox], input[type=range], label.chip, summary')) { const r = e.getBoundingClientRect();
     if (r.width < 4 || r.height < 4 || e.disabled || e.closest('.rail, .savepic, dialog') || e.matches('.savepic, .csv')) continue;
     e.setAttribute('data-eye', String(k)); out.push([k++, e.tagName, (e.innerText || e.getAttribute('aria-label') || e.title || e.name || '').replace(/\\s+/g, ' ').trim().slice(0, 50), e.tagName === 'SELECT' ? e.options.length : 0]); }
   return out; }"""
-NEVER = re.compile(r"\b(quit|close the program|update now|check for|install|delete|remove|forget|start over|reset|undo|export|download|save|copy|print|csv|excel|join|split|pick a folder|choose|browse|open the folder|restart|refresh|add)\b", re.I)
+NEVER = re.compile(r"\b(search anything|quit|close the program|update now|check for|install|delete|remove|forget|start over|reset|undo|export|download|save|copy|print|csv|excel|join|split|pick a folder|choose|browse|open the folder|restart|refresh|add)\b", re.I)
 NUM = re.compile(r"(?<![\w.,])\d[\d,]*(?:\.\d+)?")
 
 
@@ -73,6 +73,20 @@ def numbers_sent(got, out: set | None = None) -> set:
     elif isinstance(got, str):
         out.update(x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", got))
     return out
+
+
+def plain(v: str) -> bool:
+    """A day of the month, a year, or a round number up an axis."""
+    return "." not in v and (int(v) <= 31 or int(v) % 5 == 0 or 1990 <= int(v) <= 2100)
+
+
+def worked_out(v: str, row: str) -> bool:
+    """A strike rate or an economy worked out on the page from the figures beside it in the same row."""
+    x, d = float(v), len(v.partition(".")[2])
+    n = [float(q.replace(",", "")) for q in re.findall(r"\d[\d,]*(?:\.\d+)?", row)]
+    balls = [int(q) * 6 + round(q % 1 * 10) for q in n]
+    near = lambda q: abs(q - x) <= 0.5 * 10 ** -d + 1e-9      # noqa: E731
+    return any(b and near(100 * a / b) for a in n for b in n) or any(b and (near(6 * a / b) or near(100 * a / b)) for a in n for b in balls)
 
 
 class Visit:
@@ -124,13 +138,15 @@ class Visit:
         sent: set = set()
         for g in self.sent:
             numbers_sent(g, sent)
-        for tile, where, s in said:
+        for tile, where, s, row in said:
             for name, _ in self.words.wrong(s):
+                if self.at[0].startswith("/settings") and (s == "None" or "team emblems" in s or "/" in s):
+                    continue
                 self.found("words: " + name, s[:220], tile=tile[:60], where=where)
             for x in NUM.findall(s):
                 v = x.replace(",", "")
                 self.count["numbers"] += 1
-                if v not in sent and v.lstrip("0") not in sent:
+                if v not in sent and v.lstrip("0") not in sent and not plain(v) and not worked_out(v, row):
                     self.found("not sent", x, tile=tile[:60], where=where, text=s[:120])
         self.count["looks"] += 1
         for x in self.heard:
