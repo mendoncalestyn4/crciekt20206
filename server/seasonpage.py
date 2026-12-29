@@ -85,7 +85,7 @@ def _ranks(career, team) -> dict:
     scored off the bat and by wickets taken, among every team in that competition this season (the stage 3 ranking,
     counted to the latest match)."""
     m = career.matches
-    year_of = kept(career, ("april_seasons",), lambda: SN.april_seasons(m))
+    year_of = SN.april_of(career)
     mine = m[(m.home == team) | (m.away == team)]
     if mine.empty:
         return dict(rows=[], season="")
@@ -124,7 +124,7 @@ def _calendar(career, team, q, sched, only=None) -> dict:
     if only is not None:
         games = games[games.section.isin(only)]
     todo = _tracked(career, team, sched, only)
-    year_of = kept(career, ("april_seasons",), lambda: SN.april_seasons(m))   # a tournament whole to its season
+    year_of = SN.april_of(career)   # a tournament whole to its season
     seasons = sorted({int(year_of[i]) for i in games.match_id}
                      | ({season_of(d) for d in todo.anchor.dropna()} if todo is not None and "anchor" in todo else set()),
                      reverse=True)

@@ -296,7 +296,7 @@ def _years(career, secs: tuple) -> dict[str, set]:
     def make():
         m = career.matches
         here = m[m.section.isin(secs)]
-        year = dict(zip(here.match_id.tolist(), SN.april_seasons(here).map(year_label).tolist()))
+        year = dict(zip(here.match_id.tolist(), SN.april_of(career, secs).map(year_label).tolist()))
         of = [year.get(i) for i in m.match_id.tolist()]
         return {p: got for p, rows in _played(career).items() if (got := {of[k] for k in rows} - {None})}
     return KEEP.on_career(career, ("years_played", secs), make)
@@ -429,7 +429,7 @@ def page(career, player: str, section: str = "", season: str = "", into: dict | 
     secs = [s for s in order if s in asked] or [my_matches.section.value_counts().index[0]]
     several = len(secs) > 1
     if several:   # seasons are April-to-March years, a league or tournament whole in the year most of it is played in
-        season_of = SN.april_seasons(m[m.section.isin(secs)]).map(year_label)
+        season_of = SN.april_of(career, secs).map(year_label)
         seasons = sorted({season_of[i] for i in my_matches[my_matches.section.isin(secs)].match_id}, reverse=True)
     else:
         season_of = None
@@ -515,8 +515,7 @@ def filtered(career, player: str, section: str = "", season: str = "", series: l
     and season), against the opponents ticked (else anyone). Absent for a player who hasn't played."""
     section, season = picks(career, player, section, season)
     secs = section.split("|")
-    m = career.matches
-    season_of = SN.april_seasons(m[m.section.isin(secs)]).map(year_label) if len(secs) > 1 else None
+    season_of = SN.april_of(career, secs).map(year_label) if len(secs) > 1 else None
     opts = PF.options(career, player)
     series = [x for x in (series or []) if x in {o["key"] for o in opts["series"]}]
     opponents = [x for x in (opponents or []) if x in set(opts["opponents"])]

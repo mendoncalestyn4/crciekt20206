@@ -22,9 +22,8 @@ NEAR = 5             # and either side of the share asked about
 
 def years(career, sections) -> pd.Series:
     """Match id -> the April-to-March year it belongs to ("2026–27")."""
-    from .seasonal import april_seasons
-    m = career.matches
-    return april_seasons(m[m.section.isin(set(sections))]).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
+    from .seasonal import april_of
+    return april_of(career, sections).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
 
 
 # --------------------------------------------------------------------------- is this total enough?

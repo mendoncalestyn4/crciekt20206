@@ -42,10 +42,10 @@ def matches_wrapped(career, mine: pd.DataFrame, team: str, season: str, ratings_
 
 def whole_season_wrapped(career, year: int, team: str, ratings_for=None, only=None) -> dict:
     """The whole April-to-March season for `team`: every competition it played added up, or just the ones in `only`."""
-    from .seasonal import april_seasons
+    from .seasonal import april_of
     m = career.matches
     mine = m[((m.home == team) | (m.away == team)) & (m.section.isin(list(only)) if only is not None else True)]
-    year_of = april_seasons(m)
+    year_of = april_of(career)
     return matches_wrapped(career, mine[mine.match_id.map(year_of) == year], team, f"{year}–{str(year + 1)[-2:]}", ratings_for)
 
 

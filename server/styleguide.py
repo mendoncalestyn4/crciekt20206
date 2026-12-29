@@ -548,8 +548,7 @@ def calendar(career, team: str, only=None) -> dict:
     rs = results(career, team)
     if not rs:
         raise NotYet("The team hasn't played yet.")
-    m = career.matches
-    year_of = SN.april_seasons(m[m.match_id.isin([r["id"] for r in rs])])   # a tournament goes whole to its season
+    year_of = SN.april_of(career)   # a tournament goes whole to its season
     latest = in_played_order(career, rs)[-1]
     y = int(year_of[latest["id"]])
     start, end = f"{y}-04-01", f"{y + 1}-03-31"

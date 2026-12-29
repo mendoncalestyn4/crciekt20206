@@ -410,7 +410,7 @@ def _fair(career, ids, side: str, min_innings: int) -> pd.DataFrame:
     g = d.groupby("player")[["innings", "runs", out, "own", "met", "k", "rely"]].sum()
     k = g.k / g.innings
     g["average"], g["adjusted"], g["settled"] = g.runs / g[out].where(g[out] > 0), g.met / g[out].where(g[out] > 0) * 100, (g.own + k) / (g[out] + k) * 100
-    g["tag"], g["team"] = np.where(g.rely >= 1, "reliable", "still settling"), team
+    g["tag"], g["team"] = np.where(g.rely >= 1 - 1e-9, "reliable", "still settling"), team
     return g[g.innings >= min_innings].reset_index()
 
 

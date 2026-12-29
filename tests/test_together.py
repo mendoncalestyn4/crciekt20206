@@ -390,3 +390,17 @@ def test_no_page_is_without_the_picker_unless_it_says_why():
     several = [f.name for f in (ROOT / "web/src/pages").glob("*.tsx") if re.search(r"<Formats |<FormatTicks |<Drop label=\"(Competition|Formats)\"", f.read_text(encoding="utf-8"))]
     assert set(several) >= {"Stories.tsx", "Insights.tsx", "Leaders.tsx", "Teams.tsx", "TeamVsTeam.tsx", "Rivalries.tsx", "TeamLeaders.tsx", "Compare.tsx", "Players.tsx",
                             "Matches.tsx", "MyTeam.tsx", "Honours.tsx", "SeriesMarks.tsx", "Review.tsx", "Season.tsx", "Fixtures.tsx"}
+
+
+def test_exactly_enough_over_several_formats_is_enough(monkeypatch):
+    """A batter out 2 times of 15 needed in one format, 2 of 12 and 7 of 10 in the others has exactly enough; added up it's 0.9999999999999999, and they were "still settling" (deep check 58, 29 December)."""
+    import pandas as pd
+    from ccstats import players as PL
+    from ccstats import together as TG
+    need, outs = {"a": "t20", "b": "one", "c": "multi"}, {"a": 2, "b": 2, "c": 7}
+    monkeypatch.setattr(TG, "apart", lambda career, ids: [(k, k) for k in need])
+    monkeypatch.setattr(PL, "adjusted_averages", lambda career, own, n: pd.DataFrame([dict(player="A", innings=outs[own] + 2, runs=100, outs=outs[own], adj_runs=100.0, team="X")]))
+    monkeypatch.setattr(PL, "kind_of_ids", lambda career, own: need[own])
+    monkeypatch.setattr(PL, "innings", lambda career, own: pd.DataFrame(dict(runs=[300], out=[10])))
+    assert TG._fair(None, None, "bat", 1).tag.tolist() == ["reliable"]
+

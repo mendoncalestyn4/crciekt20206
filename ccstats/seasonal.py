@@ -893,6 +893,17 @@ def april_year(d) -> int:
     return d.year if d.month >= 4 else d.year - 1
 
 
+def april_of(career, secs=None) -> pd.Series:
+    """`april_seasons` of the whole career, the one way every page asks for it; `secs`: only the matches of these competitions. (Worked out from one side's own matches alone, a tournament round
+    1 April was in one season on Month by month and in another on the season's calendar: the side's only match of it was in March, most of it in April. Found with careers made for it, 29 December.)"""
+    from .keep import on_career
+    out = on_career(career, ("april_seasons",), lambda: april_seasons(career.matches))
+    if secs is None:
+        return out
+    m = career.matches
+    return out[m.section.isin(set(secs)).to_numpy()]
+
+
 def april_seasons(matches: pd.DataFrame) -> pd.Series:
     """Match id -> the April-to-March season it belongs to. A series or a tournament goes whole to the season most of
     it is played in (by its middle match), so an IPL starting on 29 March stays with the rest of its season."""

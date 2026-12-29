@@ -875,7 +875,7 @@ def _months(career, team, season, formats, mine) -> dict:
     teams += [t for t in sorted(count.index, key=lambda t: (-count[t], t)) if t not in teams]
     team = team if team in set(teams) else teams[0]
     rs = SG.results(career, team)
-    year_of = SN.april_seasons(m[m.match_id.isin([r["id"] for r in rs])])   # (a tournament goes whole to its season)
+    year_of = SN.april_of(career)   # (a tournament goes whole to its season)
     years = sorted({int(year_of[r["id"]]) for r in rs}, reverse=True)
     label = {y: f"{y}–{str(y + 1)[2:]}" for y in years}
     y = next((k for k, v in label.items() if v == season), years[0])

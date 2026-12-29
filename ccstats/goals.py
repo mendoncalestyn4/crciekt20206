@@ -52,9 +52,8 @@ def april_label(year) -> str:
 
 def april_seasons_of(career) -> pd.Series:
     """Match id -> the April-to-March season year (a series or tournament goes whole to one season)."""
-    from .keep import on_career
-    from .seasonal import april_seasons
-    return on_career(career, ("goal_april",), lambda: april_seasons(career.matches))
+    from .seasonal import april_of
+    return april_of(career)
 
 
 def _april_over(career, year: int) -> bool:

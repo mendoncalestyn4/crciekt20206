@@ -181,7 +181,7 @@ def main() -> None:
         ps = [subprocess.Popen([sys.executable, "-u", __file__, *rest, "--part", f"{(k - 1) * a.procs + i + 1}/{n * a.procs}"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                encoding="utf-8") for i in range(a.procs)]
         [print(p.communicate()[0], flush=True) for p in ps]
-        return
+        sys.exit(1 if any(p.returncode for p in ps) else 0)          # (red when anything was found: until 29 December seventeen careers with a difference ended green)
     kinds, bad = Counter(), 0
     for seed in list(range(int(lo), int(hi or lo) + 1))[k - 1:: n]:
         try:
@@ -203,6 +203,7 @@ def main() -> None:
                 print("   !", seed, *map(lambda q: str(q)[:400], w), sep=" | ", flush=True)
         bad += bool(got["wrong"] or got["stumbled"] or got["refused"])
     print(f"{bad} careers with something")
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":

@@ -263,5 +263,8 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 257 | 74 | In a table every name with a badge sat 2px higher than the words of its row, and "(Saurashtra), 2nd wkt" broke before the last word (the owner's screenshot of 29 December) | level to the dot, and "2nd wkt" is one piece; every row of every table is now looked at (`align_rules.js`) |
 | 258 | 77 | "+1013%" against the average, on a player's formats, a side's stands, who to bring in and in five sentences: from two and a half times the usual on it's "11.1×" elsewhere | the same rule there |
 | 259 | 74 | On computers that round their letters, a pair's names went over two lines in a column that had room for them | a hair of room to spare |
+| 260 | 31 | With 18,200 matches the program and its three helpers took 14 of a computer's 16 GB: a helper was reckoned at 1.3 GB however big the career | how many there are goes by the size of the career and the memory free; test |
+| 261 | 58 | A cup played round 1 April could be in one season on Month by month and in the next on the season's calendar: some pages went by a side's own matches of it, others by all of them | one rule for every page (`seasonal.april_of`), and a test that nobody works it out for themselves |
+| 262 | 58 | "Reliable" or "still settling", "a bit less" or "as usual": decided by the sixteenth decimal when a figure stood exactly on the line | a hair of slack on the line; tests |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

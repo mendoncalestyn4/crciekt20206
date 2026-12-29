@@ -25,16 +25,18 @@ def my(look, got):
 
 
 def year_of(t, team: str) -> dict:
-    """{match: the April-to-March year it counts in}: a series or a tournament goes whole to the year of its middle match."""
+    """{match: the April-to-March year it counts in}: a series or a tournament goes whole to the year of its middle match, whoever played it (not of this side's own matches in it)."""
     if not hasattr(t, "_yearof"):
         t._yearof = {}
-    if team not in t._yearof:
+    if "" not in t._yearof:
         sid = dict(zip(t.career.matches.match_id.astype(str), t.career.matches.series_id.fillna("")))
         by = defaultdict(list)
         for m in t.matches:
-            if team in m.teams:
-                by[("s", sid[m.id]) if sid[m.id] else ("e", m.event, m.season)].append(m)
-        t._yearof[team] = {m.id: year(sorted(x.date for x in g)[len(g) // 2]) for g in by.values() for m in g}
+            by[("s", sid[m.id]) if sid[m.id] else ("e", m.event, m.season)].append(m)
+        t._yearof[""] = {m.id: year(sorted(x.date for x in g)[len(g) // 2]) for g in by.values() for m in g}
+    if team not in t._yearof:
+        mine = {m.id for m in t.matches if team in m.teams}
+        t._yearof[team] = {i: y for i, y in t._yearof[""].items() if i in mine}
     return t._yearof[team]
 
 

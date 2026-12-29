@@ -8,7 +8,7 @@ from ccstats import knocking as KN
 from ccstats import matchplan as MP
 from ccstats import scouting as SC
 from ccstats import seasonal as SE
-from fakecareer import Book
+from fakecareer import Book, side
 
 
 def _names(side: str, n: int = 11) -> list[str]:
@@ -289,3 +289,33 @@ def test_a_side_without_a_run_or_without_a_wicket_has_an_honours_board():
     for side in ("A", "Z"):
         h = TL.honours(c, c.matches.match_id, side)
         assert h["bowl"] == [] and [x["player"] for x in h["bat"]] == ([] if side == "A" else ["Z A"])
+
+
+def test_a_tournament_round_the_first_of_april_is_in_one_season_everywhere():
+    """A side whose only match of a cup was on 29 March, most of the cup in April: Month by month put it in the season just over (from that side's own matches of the cup), the season's calendar in the
+    new one (from all of it). One rule for every page: seasonal.april_of (deep check 58, 29 December)."""
+    import re
+    from ccstats import seasonal as SN
+    from server import insightspage as IP
+    from server import styleguide as SG
+    b = Book()
+    def played(mid, date, home, away, event):
+        b.match(mid, date, home, away, section=event, fmt="List A", level="Domestic", country="India", winner=home, event=event, season="2028")
+        for no, team, opp in ((1, home, away), (2, away, home)):
+            b.inns(mid, no, team, opp, side(team[0], [40, 30, 20, 10, 5, 4, 3, 2, 1, 1, 0]))
+    played("own", "2028-03-29", "Mumbai", "Saurashtra", "Vijay Hazare Trophy")
+    for k, day in enumerate(("04-02", "04-04", "04-06", "04-08")):
+        played(f"rest{k}", f"2028-{day}", "Delhi", "Kerala", "Vijay Hazare Trophy")
+    played("league", "2028-04-10", "Mumbai", "Kerala", "Ranji Trophy")
+    c = b.career()
+    assert SN.april_of(c)["own"] == 2028 and SN.april_of(c, ["Ranji Trophy"]).index.tolist() == ["league"]
+    got = IP._months(c, "Mumbai", "", "", ["Mumbai"])
+    assert (got["season"], [x["id"] for m in got["months"] for x in m["matches"]]) == ("2028–29", ["own", "league"])
+    cal = SG.calendar(c, "Mumbai")
+    assert cal["year"] == 2028 and len(cal["results"]) == 2
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    # nobody works it out from part of the career by themselves any more
+    for f in [*(root / "ccstats").glob("*.py"), *(root / "server").glob("*.py")]:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            assert not re.search(r"(?<!def )\bapril_seasons\(", line) or "career.matches" in line, (f.name, line.strip())

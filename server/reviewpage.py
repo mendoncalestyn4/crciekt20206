@@ -351,7 +351,7 @@ def _wrapped(career, section, season, asked, comps, mine, view="") -> dict:
         team = asked if asked in teams else yours[0] if yours else sorted(teams, key=lambda t: (-played[t], t))[0]
         # the competitions the team played there: what the picker offers
         theirs, span = (x[(x.home == team) | (x.away == team)] for x in (m, here))
-        year_of = theirs.match_id.map(SN.april_seasons(m))
+        year_of = theirs.match_id.map(SN.april_of(career))
         year = int(year_of[span.index].mode().max())      # (the April-to-March season most of the team's games here are in)
         span = theirs if view == "career" else theirs[year_of == year] if view == "whole" else span
         pool = CO.ordered(m, span.section.unique())

@@ -29,8 +29,8 @@ def classes(career, section) -> list[dict]:
     if len(secs) == 1:
         season = m.set_index("match_id").season.astype(str)
     else:
-        from .seasonal import april_seasons
-        season = april_seasons(m).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
+        from .seasonal import april_of
+        season = april_of(career).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
     of = m.set_index("match_id").section
     order = by_played(career, m[["match_id"]].copy()).match_id.tolist()
     pos = {mid: i for i, mid in enumerate(order)}

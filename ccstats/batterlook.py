@@ -155,7 +155,8 @@ def beyond_chance(k: int, n: int, usual_: float | None, least: float = 0.03, sur
     if usual_ is None or not n:
         return "same"
     u, gap = min(max(float(usual_), 0.0), 1.0), k / n - usual_
-    if abs(gap) < least:
+    # (a hair of slack on each line: 0 of 6 against 1 in 7 is one standard error to the digit, and the sixteenth decimal said "as usual" one time and "a bit less" the next)
+    if abs(gap) < least - 1e-9:
         return "same"
     if u in (0.0, 1.0):
         return "same" if n < 10 else "bit_more" if gap > 0 else "bit_less"
@@ -164,9 +165,9 @@ def beyond_chance(k: int, n: int, usual_: float | None, least: float = 0.03, sur
     lg, lu, lv = math.lgamma, math.log(u), math.log1p(-u)
     p = sum(math.exp(lg(n + 1) - lg(i + 1) - lg(n - i + 1) + i * lu + (n - i) * lv) for i in ks)
     word = "more" if gap > 0 else "less"
-    if p <= sure:
+    if p <= sure + 1e-12:
         return word
-    return f"bit_{word}" if abs(gap) >= (max(u * (1 - u), 0.01) / n) ** 0.5 and (gap < 0 or k >= 3) else "same"
+    return f"bit_{word}" if abs(gap) >= (max(u * (1 - u), 0.01) / n) ** 0.5 - 1e-9 and (gap < 0 or k >= 3) else "same"
 
 
 # --------------------------------------------------------------------------- 22A · where the runs come from

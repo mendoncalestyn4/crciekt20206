@@ -167,8 +167,7 @@ def year_labels(career, secs: list[str]) -> pd.Series:
     """Match id -> its April-to-March year ("2026–27"): the seasons when several competitions are ticked, a league or
     tournament whole in the year most of it is played in (as on My team)."""
     def make():
-        m = career.matches
-        return SN.april_seasons(m[m.section.isin(secs)]).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
+        return SN.april_of(career, secs).map(lambda y: f"{int(y)}–{str(int(y) + 1)[2:]}")
     return kept(career, ("year_labels", tuple(secs)), make)
 
 

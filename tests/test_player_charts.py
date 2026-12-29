@@ -77,6 +77,8 @@ def test_a_word_for_more_than_usual_needs_more_than_luck():
             assert word in ("same", f"bit_{'more' if gap > 0 else 'less'}"), (k, n, u, word)
     assert BL.beyond_chance(3, 0, 0.2) == BL.beyond_chance(3, 5, None) == "same"
     assert BL.beyond_chance(900, 2000, 0.3) == "more"      # (big numbers never overflow)
+    # exactly one standard error: 0 of 6 against 1 in 7, however the sixteenth decimal fell ("as usual" one time, "a bit less" the next: 29 December)
+    assert {BL.beyond_chance(0, 6, u) for u in (1 / 7, 0.14285714285714282, 0.14285714285714285, 0.1428571428571429)} == {"bit_less"}
 
 
 # --------------------------------------------------------------------------- 22A, 23A · where the runs come from, how they get out

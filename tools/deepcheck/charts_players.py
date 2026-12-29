@@ -140,14 +140,14 @@ def state(k, n, u):
     if u is None or not n:
         return "same"
     gap = k / n - u
-    if abs(gap) < 0.03:
+    if abs(gap) < 0.03 - 1e-9:
         return "same"
     if u <= 0 or u >= 1:
         return "same" if n < 10 else "bit_more" if gap > 0 else "bit_less"
     word = "more" if gap > 0 else "less"
-    if tail(k, n, u, gap > 0) <= 0.025:
+    if tail(k, n, u, gap > 0) <= 0.025 + 1e-12:
         return word
-    return "bit_" + word if abs(gap) >= math.sqrt(max(u * (1 - u), 0.01) / n) and (gap < 0 or k >= 3) else "same"
+    return "bit_" + word if abs(gap) >= math.sqrt(max(u * (1 - u), 0.01) / n) - 1e-9 and (gap < 0 or k >= 3) else "same"
 
 
 def picked(look, got):

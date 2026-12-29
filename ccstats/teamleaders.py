@@ -25,8 +25,8 @@ def gone(career, section, team: str) -> set[str]:
     m = pd.concat([rows_of(career, career.matches, side, team) for side in ("home", "away")])
     m = m[m.section.isin(secs)]
     if len(secs) > 1:
-        from .seasonal import april_seasons
-        season = m.match_id.map(april_seasons(m))
+        from .seasonal import april_of
+        season = m.match_id.map(april_of(career))
     else:
         season = m.season
     seasons = sorted(season.unique())
