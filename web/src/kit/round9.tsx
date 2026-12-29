@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Link } from "react-router";
 import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type DoorChange, type DoorT, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
   type PairsT, type ScoutCheckT, type SinceCupT, type SlumpsT, type StretchesT, type XRayT } from "../api";
-import { cap, f1, f2, fmtOf, plural, rnd, sgn } from "../format";
+import { cap, f1, f2, fmtOf, ofThem, plural, rnd, sgn } from "../format";
 import { useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { useTheme } from "../theme";
@@ -102,7 +102,7 @@ export function SinceCup({ s, team, section }: { s: SinceCupT; team: string; sec
           <div className="sj" key={j.job}><span className="pn" style={{ fontSize: 27 }}>{j.job}</span>
             <span className="sj-p">{j.players.map((p, i) => <span key={p.player}>{i ? " and " : ""}<PName p={p.player} px={18} /> <small>{p.games} of {j.of}</small></span>)}</span>
             <span className={`sj-s ${j.state}`} title={`${plural(j.tried, "player")} tried since then. Settled: the same ${j.places === 1 ? "player" : "two"} in at least 7 of the last 10; nearly: 5 or 6.`}>{j.word}</span></div>))}
-        <div className="note">Who did each job in the last {plural(s.counted, "match")}. <Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}${nat(nation)}`}>Try an eleven in the XI lab →</Link></div>
+        <div className="note">Who did each job in the last {ofThem(s.counted, "match")}. <Link className="lk" to={`/teams/planner?tab=XI lab&section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}${nat(nation)}`}>Try an eleven in the XI lab →</Link></div>
       </div>
     </div>
   );
@@ -268,7 +268,7 @@ const LEVEL: Record<string, string> = { dangerous: "bad", useful: "warm", "about
 export function NewFaces({ f, opp }: { f: NewFacesT; opp: string }) {
   const list = (rows: NewFacesT["new"], gone: boolean) => rows.map((p) => (
     <div className={`nf${gone ? " gone" : ""}`} key={p.player}><span className="cell"><Logo team={opp} size={30} /><PName p={p.player} px={20} /></span>
-      <span className="how">{gone ? `played ${p.games} of ${p.of} v you` : `in ${p.games} of their last ${p.of}, bats no. ${p.position}`}; {p.did}</span>
+      <span className="how">{gone ? `played ${p.games} of ${p.of} v you` : `in ${p.of === 1 ? "their last match" : `${p.games} of their last ${p.of}`}, bats no. ${p.position}`}; {p.did}</span>
       {!gone && <span className={`tag ${LEVEL[p.verdict] ?? ""}`}>{cap(p.verdict)}</span>}</div>));
   return (<>
     <div className="plain"><b><T>{f.line}</T></b> <MatchLink id={f.last_id} className="lk">Open that match →</MatchLink></div>

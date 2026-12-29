@@ -666,6 +666,9 @@ def every_check() -> dict:
     import charts_story  # noqa: F401
     import charts_teams  # noqa: F401
     import charts_teamtabs  # noqa: F401
+    import charts_derived  # noqa: F401
+    import charts_teamrest  # noqa: F401
+    import charts_recordrest  # noqa: F401
     import charts_told  # noqa: F401
     import charts_whole  # noqa: F401
     import charts_worth  # noqa: F401

@@ -101,7 +101,7 @@ const Sp = ({ s, overall, dec = 1, unit, low }: { s: Split; overall?: number | n
 const emOf = (v: ReactNode) => [...String(v ?? "")].reduce((a, c) => a + (/[\d–-]/.test(c) ? 0.63 : 0.36), 0);
 const KP = ({ items, note }: { items: ([string, ReactNode] | [string, ReactNode, string | undefined])[]; note?: ReactNode }) => {
   const size = `min(${sc(56)}px, calc(100cqi / ${Math.max(...items.map(([, v]) => emOf(v)), 1).toFixed(2)}))`;
-  return <Sub cols={items.length}>{items.map(([k, v, how]) => <Tile span={1} key={k} title={k} note={note}><div style={{ containerType: "inline-size" }}><Num v={v} px={56} how={how} style={{ fontSize: size, whiteSpace: "nowrap" }} /></div></Tile>)}</Sub>;
+  return <Sub cols={items.length} note={note}>{items.map(([k, v, how]) => <Tile span={1} key={k} title={k}><div style={{ containerType: "inline-size" }}><Num v={v} px={56} how={how} style={{ fontSize: size, whiteSpace: "nowrap" }} /></div></Tile>)}</Sub>;
 };
 
 export function PlayerView() {
@@ -167,8 +167,8 @@ export function PlayerView() {
         {tabWaits(tab) ? <Tile span={12} title={tab}><Working /></Tile> : <>
         {tab === "Overview" && <>
           {/* a bowler's career in their own terms, a batter's in theirs (the owner's rule): the other half is on its own tab */}
-          {c && <Sub cols={c.job === "bat" || c.job === "bowl" ? 4 : 6}>{([["Matches", c.matches], ...(c.job === "bowl" ? [] : [["Runs", c.runs.toLocaleString("en-GB")], ["Best score", c.best_score]]),
-            ...(c.job === "bat" ? [] : [["Wickets", c.wickets], ["Best bowling", c.best_bowling]]), ["Badges", c.badges]] as [string, ReactNode][]).map(([k, v]) => <Tile span={1} key={k} title={k} note={NP.cardNote(d)}><Num v={v} px={50} /></Tile>)}</Sub>}
+          {c && <Sub cols={c.job === "bat" || c.job === "bowl" ? 4 : 6} note={NP.cardNote(d)}>{([["Matches", c.matches], ...(c.job === "bowl" ? [] : [["Runs", c.runs.toLocaleString("en-GB")], ["Best score", c.best_score]]),
+            ...(c.job === "bat" ? [] : [["Wickets", c.wickets], ["Best bowling", c.best_bowling]]), ["Badges", c.badges]] as [string, ReactNode][]).map(([k, v]) => <Tile span={1} key={k} title={k}><Num v={v} px={50} /></Tile>)}</Sub>}
           {c && c.badge_list.length > 0 && <Tile span={12} title="Badges" right="every competition" note={NP.badgesNote()}>
             <div className="row2" style={{ flexWrap: "wrap", gap: 10 }}>{c.badge_list.map((x) => <span key={x.badge} className="tag" title={x.detail}>🏅 {x.badge}{x.times > 1 ? ` ×${x.times}` : ""}</span>)}</div></Tile>}
           {d.winners ? <Tile span={12} title="Match-winners" right="player of the match in a win, and what they did" note={NP.winnersNote(d)}>
@@ -273,7 +273,7 @@ export function PlayerView() {
           {[b.positions].map((x) => x && <Box key="positions" span={12} title="At each batting position" right={x.best_position ? `best at no. ${x.best_position}` : "where they batted, and how it went"} note={NP.positionsNote(x)}>
             <PlaceMap years={x.years} few={x.few} />
             <table className="c" style={{ marginTop: 10 }}><thead><tr><th>Position</th><th className="r">Inns</th><th className="r">Runs</th><th className="r">NO</th>
-              <th className="r">HS</th><th className="r">Avg</th><th className="r">SR</th><th className="r">50</th><th className="r">100</th><th className="r">Average batter there</th><th className="r" title="Settled: a few innings at the usual level for that position added before comparing">They are (settled)</th></tr></thead>
+              <th className="r">HS</th><th className="r">Avg</th><th className="r">SR</th><th className="r">50</th><th className="r">100</th><th className="r">Average batter there</th><th className="r" title="Better than the average batter there: a few innings at the usual level are added first. Worse: as it is">They are (settled)</th></tr></thead>
               <tbody>{x.table.map((r) => (
                 <tr key={r.position} className={r.best ? "me" : ""} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={`No. ${r.position}`} mark={r.best ? "★" : ""} px={19} />{r.small && <div className="how">only {r.innings} innings</div>}</td>
                   <td className="r"><span className="tn dimn">{r.innings}</span></td><td className="r"><span className="tn">{r.runs}</span></td>

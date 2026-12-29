@@ -88,6 +88,9 @@ function autoNote(children: ReactNode): ReactNode {
 
 /** How many of the page's twelve columns the tile takes: a list in a part of the page starts short, so the tile beside it isn't left half empty. */
 export const SpanCtx = createContext(12);
+/** A row of number boxes that share one explanation (`Sub note`): which box's ⓘ opened it. It opens once, under the whole row, as wide as the row is: in the box
+    itself it was 20 lines of ten letters in a narrow window (30 December). */
+const RowNote = createContext<{ on: ReactNode; toggle: (box: ReactNode) => void } | null>(null);
 
 export function Tile({ span, rows, title, right, className, style, children, note, id }: {
   span: number; rows?: number; title?: ReactNode; right?: ReactNode; className?: string; style?: CSSProperties; children?: ReactNode;
@@ -100,7 +103,8 @@ export function Tile({ span, rows, title, right, className, style, children, not
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const said = note != null && note !== false ? note : title != null ? autoNote(children) : null;
-  const notes = useNotesOn() && said != null;
+  const row = useContext(RowNote);
+  const notes = useNotesOn() && (said != null || (row != null && title != null)), shown = row ? row.on === title : open;
   // "save picture": on every tile that holds a chart (the styles show it only there, when you point at the tile)
   // the page's tiles fit together like bricks (bricks.ts)
   useLayoutEffect(() => {
@@ -118,11 +122,11 @@ export function Tile({ span, rows, title, right, className, style, children, not
     <div ref={box} id={id} className={`t ${className ?? ""}`} style={{ gridColumn: `span ${span}`, ...(rows ? { gridRow: `span ${rows}` } : {}), ...style }}>
       <button className="savepic" onClick={save} title="Save this tile as a picture" aria-label="Save picture">{saving ? "Saving…" : "⤓ Save picture"}</button>
       {/* the ⓘ beside the title, not inside it: the title's own text stays only the title (read by "save picture" and the tests) */}
-      {title != null && <div className="tt"><span className="tlw"><span className="tl">{title}</span>{notes && <button className={`nb${open ? " on" : ""}`}
-        aria-expanded={open} aria-label="What this shows" title="What this shows" onClick={() => setOpen((x) => !x)}>ⓘ</button>}</span>
+      {title != null && <div className="tt"><span className="tlw"><span className="tl">{title}</span>{notes && <button className={`nb${shown ? " on" : ""}`}
+        aria-expanded={shown} aria-label="What this shows" title="What this shows" onClick={() => (row ? row.toggle(title) : setOpen((x) => !x))}>ⓘ</button>}</span>
         {right != null && <span className="tr">{right}</span>}</div>}
-      {notes && open && <div className="tnote" role="note">{said}</div>}
-      <SpanCtx.Provider value={span}>{children}</SpanCtx.Provider>
+      {notes && open && !row && <div className="tnote" role="note">{said}</div>}
+      <RowNote.Provider value={null}><SpanCtx.Provider value={span}>{children}</SpanCtx.Provider></RowNote.Provider>
     </div>
   );
 }
@@ -147,8 +151,11 @@ export function Cut<R>({ rows, children, ...short }: Short & { rows: R[]; childr
 }
 
 /** Tiles side by side inside the grid (equal columns). */
-export function Sub({ cols, children }: { cols: number; children: ReactNode }) {
-  return <div className="sub" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>{children}</div>;
+export function Sub({ cols, children, note }: { cols: number; children: ReactNode; /** one explanation for the whole row, opened by any box's ⓘ */ note?: ReactNode }) {
+  const [on, setOn] = useState<ReactNode>(null);
+  const row = note == null ? null : { on, toggle: (box: ReactNode) => setOn((was) => (was === box ? null : box)) };
+  return <div className="sub" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}><RowNote.Provider value={row}>{children}</RowNote.Provider>
+    {row && on != null && <div className="tnote" role="note" style={{ gridColumn: "1 / -1" }}>{note}</div>}</div>;
 }
 
 /** The scoreboard panel at the top of a page. */
@@ -156,12 +163,30 @@ export function Hero({ logo, px = 180, kicker, title, size, side, sideName, h }:
   logo?: string; px?: number; kicker: ReactNode; title: ReactNode; size?: number; side?: [ReactNode, ReactNode, ReactNode?];
   sideName?: boolean; h?: number;
 }) {
+  // a long name in smaller letters on one line, before it breaks after its initial ("A / Radhakrishnan", 30 December); one that still doesn't fit wraps
+  const name = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const el = name.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = size ? `${size}px` : ""; el.style.whiteSpace = "nowrap";
+      const full = parseFloat(getComputedStyle(el).fontSize), k = el.clientWidth / Math.max(1, el.scrollWidth);
+      if (k >= 1) return;
+      el.style.fontSize = `${Math.floor(full * Math.max(k, 0.6))}px`;
+      if (k < 0.6) el.style.whiteSpace = "";
+    };
+    fit();
+    let on = true;
+    void document.fonts?.ready.then(() => { if (on) fit(); });
+    const ro = new ResizeObserver(fit); ro.observe(el.closest(".hero")!);
+    return () => { on = false; ro.disconnect(); };
+  }, [title, size]);
   return (
     <section className="hero" style={h ? { minHeight: h } : undefined}>
       {logo && <Logo team={logo} size={px} />}
       <div className="hero-main" style={{ position: "relative", zIndex: 2 }}>
         <div className="k">{kicker}</div>
-        <h2 style={size ? { fontSize: size } : undefined}>{title}</h2>
+        <h2 ref={name}>{title}</h2>
       </div>
       {side && <div className="side">{side[0]}<b className={sideName ? "isname" : ""}>{side[1]}</b>{side[2]}</div>}
     </section>

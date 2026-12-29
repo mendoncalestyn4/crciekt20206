@@ -9,7 +9,7 @@ import pandas as pd
 from . import teamplay as TP
 from .analysis import team_table
 from .records import played_order
-from .stats import Scope, counted, counts_fielding, often
+from .stats import Scope, counted, counts_fielding, often, so_many
 
 
 def _order_of_play(career) -> tuple[dict, dict]:
@@ -237,7 +237,7 @@ def report_card(career, team: str, section: str, season: str) -> list[tuple[str,
         out.append(("Fielding", _grade(d), f"{cpm[team]:.1f} catches a game, average team {cpm.mean():.1f}"))
     last5 = in_played_order(career, tg[tg.team == team]).tail(5)
     w5 = int((last5.outcome == "W").sum())
-    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {w5} of the last {len(last5)}"))
+    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {so_many(w5, len(last5))}"))
     return out
 
 
@@ -271,7 +271,7 @@ def report_card_together(career, team: str, sections, ids) -> list[tuple[str, st
             out.append((what, _grade(v), said(v, good, bad) + ", each format against its own"))
     last5 = in_played_order(career, tg).tail(5)
     w5 = int((last5.outcome == "W").sum())
-    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {w5} of the last {len(last5)}"))
+    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {so_many(w5, len(last5))}"))
     return out
 
 

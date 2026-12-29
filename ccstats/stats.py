@@ -217,6 +217,26 @@ def beside_usual(v: float, usual: float, whose: str = "") -> str:
     return signed_pct((r - 1) * 100) + (f" on {whose}" if whose else "")
 
 
+def fair_edge(settled, plain):
+    """How far over or under the usual somebody is in one of THEIR OWN places (a spot in the order, an innings of the match), in %, to set those places beside each other: `settled` (a few
+    innings of the usual mixed in) where it's over, so two big scores can't decide it alone; `plain`, as it is, where it's under. There mixing the usual in lifts them, and the place they had
+    tried least came out as their best ("Best at no. 8: 1 run in 2 innings at 0.5, −23% on the average no. 8", 30 December). Never out yet: no plain figure, so the settled one."""
+    a, b = np.asarray(settled, dtype=float), np.asarray(plain, dtype=float)
+    out = np.where(b < 0, b, a)
+    return out if out.ndim else float(out)
+
+
+def best_and_worst(edges: dict, apart: float = 0.0):
+    """(best, worst) of somebody's own places: {place: (settled, plain)} in %. None when there aren't two, when they're no more than `apart` apart, or when it hangs on how few innings one of them
+    has: the one ahead has to be ahead as it is too, not only with the usual mixed in."""
+    if len(edges) < 2:
+        return None
+    hi = max(edges, key=lambda k: fair_edge(*edges[k]))
+    lo = min(edges, key=lambda k: -fair_edge(-edges[k][0], -edges[k][1]))
+    plain = lambda k: edges[k][1] if edges[k][1] == edges[k][1] else np.inf          # noqa: E731  (never out)
+    return (hi, lo) if hi != lo and edges[hi][0] - edges[lo][0] > apart and plain(hi) > plain(lo) else None
+
+
 FEW_WAYS, FEW_IN_100 = 5, 20        # games each way before one is called better; games before a share is said "in 100"
 
 
@@ -898,6 +918,17 @@ def counted(k, one: str, many: str | None = None) -> str:
     return f"{k:,} {one if k == 1 else many}"
 
 
+def of_them(k, one: str, many: str | None = None) -> str:
+    """The number after "the", "their", "the last": "3 matches", and of one only "match" ("in the last 1 match", in 335 places on 24 careers, 30 December)."""
+    return one if int(round(float(k))) == 1 else counted(k, one, many)
+
+
+def left_out(tied: int, no_result: int) -> str:
+    """" 1 tied left out.": the matches a share of wins leaves out, only the kinds there are."""
+    said = " and ".join([f"{tied} tied"] * bool(tied) + [f"{no_result} with no result"] * bool(no_result))
+    return f" {said} left out." if said else ""
+
+
 def begun(inn: pd.DataFrame) -> pd.DataFrame:
     """The innings in which a ball was bowled. A match washed out after the toss has one of 0/0 on its card, and it stood among a competition's highest totals (25 December)."""
     return inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]
@@ -925,6 +956,31 @@ def often(k) -> str:
     """How many times, as it's said: "never", "once", "twice", "3 times"."""
     k = int(k)
     return {0: "never", 1: "once", 2: "twice"}.get(k, f"{k} times")
+
+
+def so_many(k, n) -> str:
+    """How many of the last few: "2 of the last 5", "none of the last 5", "all of the last 5", "the last one", "nothing yet from one" (never "0 of the last 1": 30 December)."""
+    k, n = int(k), int(n)
+    return ("the only one so far" if k else "none so far, one played") if n == 1 else f"none of the last {n}" if not k else f"all of the last {n}" if k == n else f"{k} of the last {n}"
+
+
+def only_these(*kinds) -> str:
+    """"3 won and 1 lost" out of (number, word) pairs: only the kinds there are, never "won 0 and lost 7" or "0 decided by the rain rule"."""
+    said = [f"{k} {word}" for k, word in kinds if k]
+    return " and ".join([", ".join(said[:-1])] * (len(said) > 1) + said[-1:])
+
+
+def averaging(average, bat: bool = True, dec: int = 1) -> str:
+    """"average 34.5"; with no average "never out", or "no wickets" for a bowler: never "average –" (30 December: "Struggles against the best sides (average – against the stronger half)")."""
+    return f"average {average:.{dec}f}" if average is not None and np.isfinite(average) else "never out" if bat else "no wickets"
+
+
+def made_at(made, average, bat: bool = True, dec: int = 1, word: bool = True) -> str:
+    """"55 runs at 27.5", "55 runs, never out"; "3 wickets at 20.1", "no wickets". `word`: with "runs" or "wickets" (a table's own column says it already: "55 at 27.5", "55, never out", "0")."""
+    said = counted(made, "run" if bat else "wicket") if word else num(made)
+    if average is not None and np.isfinite(average):
+        return f"{said} at {average:.{dec}f}"
+    return f"{said}, never out" if bat else "no wickets" if word else said
 
 
 def never_began(inns) -> bool:

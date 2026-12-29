@@ -152,7 +152,8 @@ img.lg, .lgslot, .lgx { margin-right: 6px; }
 
 /* the hero: a scoreboard panel */
 .hero { grid-column: span 12; position: relative; min-height: 220px; background: var(--tile); border: 1px solid var(--edge);
-  border-radius: var(--r); display: flex; align-items: center; gap: 30px; padding: 0 40px; overflow: hidden; }
+  border-radius: var(--r); display: flex; align-items: center; gap: 30px; padding: 18px 40px; overflow: hidden; }
+.hero > img { flex: none; } .hero-main { min-width: 0; }
 .hero .k { font: 400 29px 'Bebas Neue'; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; }
 .hero:has(> .side) .hero-main { padding-right: 290px; }   /* room for the panel on the right: a long line wraps instead */
 .hero h2 { font: 400 112px/.86 'Bebas Neue'; letter-spacing: .02em; word-spacing: .05em; margin-top: 6px; }
@@ -871,6 +872,7 @@ table .badged { font-size: 15.4px; }      /* (as big as the words in the columns
 .evn, .badged > span.evn { display: inline-grid; row-gap: 0; justify-items: start; text-align: left; }      /* (no gap: the line under the name is only its width) */
 .evn::after { content: attr(data-w); height: 0; overflow: hidden; visibility: hidden; padding-right: 3px; }      /* (3px to spare: names and the words between them are drawn a hair wider apart than as one line, and the last word went to the next) */
 .evn.end { justify-items: end; text-align: right; }
+.evn.in > span { width: 0; min-width: 100%; }      /* (longer than the column's others: it wraps within their room) */
 /* (what fills a cell by itself is the whole of its line: standing on the line like a word, it left room under it and sat 2px higher than the words beside it, the owner's screenshot of 29 December) */
 td > .badged:only-child, td > .evn:only-child { vertical-align: top; }
 .nb { white-space: nowrap; }

@@ -264,8 +264,8 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         ct = MP.collapses_and_tail(career, ids, opp)
         lines = []
         if ct["innings"]:
-            lines.append(f"{opp} have collapsed (4 or more wickets for 30 or fewer) {ct['collapses']} time"
-                         f"{'s' if ct['collapses'] != 1 else ''} in {_n(ct['innings'], 'innings', 'innings')}.")
+            lines.append(f"{opp} have collapsed (4 or more wickets for 30 or fewer) {often(ct['collapses'])} in "
+                         f"{_n(ct['innings'], 'innings', 'innings')}.")
         if ct["tail"] is not None and ct["tail_all"]:
             d = ct["tail"] / ct["tail_all"] - 1
             said = ("longer than usual: keep attacking after the 7th wicket" if d >= 0.15 else

@@ -23,7 +23,7 @@ MANY = r"(?:runs|wickets|matches|games|balls|overs|seasons|hundreds|fifties|sixe
 RULES = {
     "no comma": re.compile(r"(?<![\d.,#/:\-–−A-Za-z])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\d]*[/\-–:]\d)(?![\d.]*[A-Za-z_])"),
     "1 with many": re.compile(rf"(?<![\d.,–\-/·&] )(?<![\d.,–\-/])1 {MANY}\b(?! (?:in|to) )"),
-    "many with one": re.compile(rf"(?<![\dA-Za-z.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s)"),
+    "many with one": re.compile(rf"(?<![\dA-Za-z.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s| out\b)"),
     "only one of them": re.compile(r"\b(?:[Tt]heir|[Tt]hose|[Tt]hese|[Ll]ast|[Nn]ext|[Tt]he|[Ff]irst|[Oo]ther|[Yy]our|(?!Division|Group|Round|Pool)[A-Za-z]+(?:'s|s')) 1 (?!of |in |to |v |over |and |by |for |each|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b)[a-zA-Z]|\b0 of 0\b"),
     "one were": re.compile(r"(?<![\d.,])1 of (?:the |their |these |those )?\d+ (?:\w+ )?were\b"),
     "a or an": re.compile(r"\b[aA] (?:8\d*|11|18)\b(?!-)|\ba (?:8\d*|11|18)-[a-z]|\b[aA]n (?!(?:8\d*|11|18)\b)\d|\ba (?:average|even|innings|over|hour|ODI|easy|opener|all-rounder|early|old|all)\b|\ban (?:run|wicket|match|Test|T20|batter|bowler|half)\b"),
@@ -31,13 +31,17 @@ RULES = {
     "spaces": re.compile(r"  | [,.;:](?: |$)|\( | \)|\(\)"),
     "not a word": re.compile(r"\bnan\b|\bNaN\b|\bNone\b(?! (?:of|yet)\b)|\bundefined\b|\bnull\b|\binf\b|\bInfinity\b|\bNaT\b"),
     "nought with a sign": re.compile(r"(?<![\w.])[-+−]0(?:\.0+)?(?![\d.\\/])"),
-    "two numbers running into each other": re.compile(r"\b(?:Division|Group|Pool|Plate) \d (?!(?:19|20)\d\d\b)\d|\bunder \d+ \d"),
+    "two numbers running into each other": re.compile(r"\b(?:Division|Group|Pool|Plate) \d (?!(?:19|20)\d\d\b)\d|\bunder \d+ \d+\b(?! \d)"),          # (not a chart's axis: "out for under 10  0 10 20 30")
     "a rating's nought in brackets": re.compile(r"\b1[1-9]\d\d \(0\)"),
     "a hyphen for a minus": re.compile(r"(?:^|(?<=[ (]))-\d+(?:\.\d+)?%?(?=$|[ ),.;])"),
     "a hyphen in a range or a figure": re.compile(r"(?<![\w.:/–-])\d{1,3}-\d{1,3}(?![\w.:/–-])"),
     "stops": re.compile(r"(?<!\.)\.\.(?!\.)|,,|;\.|:\.|\.;|,\."),
     "he or she": re.compile(r"\b(?:he|him|his|she|her|hers|himself|herself|He|His|She|Her)\b"),
     "fielding": re.compile(r"\b(?:catches|stumpings|ct/st|run-out credits?)\b", re.I),
+    # (nothing said as if it were something: 30 December, reading the pages through)
+    "an average of nothing": re.compile(r"\b(?:at|average|averages|averaging|economy|rate) –(?=$|[ ,.;)])|\(before that –\)"),
+    "nought of them": re.compile(r"(?<![\d.,–\-/])0 of (?:the last|the only|their last|its last|them|those|these)\b|(?<![\d.,–\-/])0 (?:still had|had no|calls|decided by)\b"
+                                 r"|\b(?:won|lost|drew) 0 (?:and|,)|\bwait: 0\b|(?<![\d.,–\-/])0 (?:batting first|chasing|batting second)\b"),
     "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),
 }
 # what is right though a rule says it isn't: (the rule, what the sentence has in it)
@@ -48,6 +52,7 @@ FINE = [("no comma", re.compile(r"\bElo\b|\brated 1\d{3}\b|[Rr]ating|on 1[1-9]\d
         ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
         ("many with one", re.compile(r"over the \d+:|T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here|strike rate of \d+ over \d")),
         ("1 with many", re.compile(r"(?:Division|Group|no\.|No\.|innings|number|top|rank|Round) 1 (?:matches|games|teams|sides|runs|wickets|seasons)")),
+        ("a hole", re.compile(r"nothing to go by$")),
         ("fielding", re.compile(r"[Nn]o fielding|caught|Catches win"))]
 
 

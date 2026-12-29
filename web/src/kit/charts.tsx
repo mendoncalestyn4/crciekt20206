@@ -2,7 +2,7 @@
 // engine's numbers. Heights are the mock-up's with the approved 20% extra room for the bigger words.
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Banner, Bar, Elo, Form, Result, Strength } from "../api";
-import { ab, day, dayer, f0, fmtOf, ord, rnd, seriesWord } from "../format";
+import { ab, day, dayer, f0, fmtOf, ord, rnd, seriesWord, wonPct } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
@@ -94,12 +94,12 @@ export function Donut({ items, centre, sub, height, radius = ["48%", "68%"], cen
   return <EChart option={option} height={height} label={`${centre} ${sub}`} />;
 }
 
-/** A ring: won and lost this season, the win share in the middle. */
-export function Ring({ won, lost, other = 0, height = 240 }: { won: number; lost: number; other?: number; height?: number }) {
+/** A ring: won and lost this season, the win share in the middle (`drawn`: how many of the others were draws, which count as not won). */
+export function Ring({ won, lost, drawn = 0, other = 0, height = 240 }: { won: number; lost: number; drawn?: number; other?: number; height?: number }) {
   const t = useTheme();
-  const decided = won + lost;
+  const share = wonPct(won, lost, drawn);
   return <Donut items={[["Won", won, t.win], ["Lost", lost, t.loss], ["Drawn or no result", other, t.grey]]}
-    centre={decided ? `${Math.round((won / decided) * 100)}%` : "–"} sub="won" height={height} radius={["70%", "92%"]}
+    centre={share == null ? "–" : `${rnd(share)}%`} sub="won" height={height} radius={["70%", "92%"]}
     centrePx={54} labels={false} pad={4} />;
 }
 

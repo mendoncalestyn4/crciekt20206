@@ -37,7 +37,7 @@ export const sbsTable = (d: StatByStat): ReactNode => gridNote(<>The full figure
 // ---------------------------------------------------------------- records
 export const recTable = (t: RecTable, where?: string): ReactNode => gridNote(<>The top {t.rows.length} for “{t.title.toLowerCase()}” in {where ?? "the competitions picked"};
   equal records share a place, 🆕 marks one set in your 10 most recent matches. {t.cols.length < 4 ? "One figure per player per season." : "Click a row for its match."}</>,
-  t, t.near ? <p>{t.near.replace(/^😬 Near miss · /, "Near miss: ").replace(/^🤝 /, "")}</p> : null);
+  t, t.near ? <p>{t.near.replace(/^(?:😬 )?(Near miss|Next best) · /, "$1: ").replace(/^🤝 /, "")}</p> : null);
 
 export const pace = (d: RecordsPage): ReactNode => d.pace && <>
   <p>Blue: what the player usually makes (or takes) in a match of their side's, counting how often they're picked. Red outline: what they'd need in every one of the matches left to pass the season's record. When the

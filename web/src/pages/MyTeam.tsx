@@ -15,7 +15,7 @@ import { ScoreSum, Streaks } from "../kit/season";
 import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl, onUsual } from "../format";
+import { dayY, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl, onUsual, wonPct } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -70,6 +70,7 @@ export function MyTeam() {
   const cal = d.season, rs: Result[] = cal?.results ?? [];
   const news = (box.q.data?.messages ?? []).filter((m) => m.team === d.team && !m.read);
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
+  const drawn = rs.filter((r) => r.outcome === "D").length, share = wonPct(won, lost, drawn);
   const label = cal ? `${cal.year}–${String(cal.year + 1).slice(2)} season` : "";
   const b = d.block, tiles = d.banner?.tiles ?? [];
   const hows = b?.trophies?.map((r) => r.how) ?? [], beaten = b?.trophies?.map((r) => r.runners_up) ?? [], finishes = (d.history ?? []).map((r) => r.finish || "–");
@@ -100,8 +101,8 @@ export function MyTeam() {
           <Drop label="Formats" all={d.season_formats!.all} on={d.season_formats!.on.length ? d.season_formats!.on : d.season_formats!.all} keepOne local set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div>}
         <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={TOP} /><div><Num v={`${won}–${lost}`} px={48} />
-            <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
-          {rs.length ? <Ring won={won} lost={lost} other={rs.length - won - lost} /> : <Missing why={miss.season} />}
+            <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{share == null ? "–" : `${rnd(share)}%`}</b></div></div></div>
+          {rs.length ? <Ring won={won} lost={lost} drawn={drawn} other={rs.length - won - lost} /> : <Missing why={miss.season} />}
           <div className="note">{d.season_formats?.on.length ? d.season_formats.on.join(", ") : "Every format"}, April to March{cal ? ` (Apr ${cal.year} – Mar ${cal.year + 1})` : ""}.</div>
           {rs.length > 0 && cal?.record_lines && <Explain {...cal.record_lines} />}</>}
         </Tile>

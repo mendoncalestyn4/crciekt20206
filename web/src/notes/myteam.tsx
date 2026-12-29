@@ -6,19 +6,19 @@ import type { HonoursT, MyTeam, Result } from "../api";
 import { poss } from "./common";
 import { seriesPlaces } from "../kit/teamcharts";
 import { LUCK } from "./round9";
-import { f1, rnd, plural } from "../format";
+import { f1, rnd, plural, wonPct } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
 
 export function seasonNote(d: MyTeam, rs: Result[], label: string): ReactNode {
   const won = rs.filter((r) => r.outcome === "W").length, lost = rs.filter((r) => r.outcome === "L").length;
-  const other = rs.length - won - lost;
+  const drawn = rs.filter((r) => r.outcome === "D").length, other = rs.length - won - lost, share = wonPct(won, lost, drawn);
   return <>
     <P>{poss(d.team)} {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match")}</b>,
       {" "}<b>{won}</b> won and <b>{lost}</b> lost{other ? <>, and {other} drawn, tied or with no result</> : null}.</P>
-    <P>The big number is won–lost. "Won" % is wins out of the games that had a winner: {won} ÷ {won + lost || 0}
-      {won + lost ? <> = <b>{rnd((won / (won + lost)) * 100)}%</b></> : " (no decided games yet)"}; draws, ties and no
-      results don't count for or against it. The ring shows the same split: green won, red lost, grey the rest.</P>
+    <P>The big number is won–lost. "Won" % is wins out of the games won, lost or drawn: {won} ÷ {won + lost + drawn}
+      {share != null ? <> = <b>{rnd(share)}%</b></> : " (none yet)"}; ties and games with no result
+      are left out. The ring shows the same split: green won, red lost, grey the rest.</P>
   </>;
 }
 

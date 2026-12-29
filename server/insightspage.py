@@ -27,7 +27,7 @@ from ccstats import togetherwhole as TW
 from ccstats import whatfor as WF
 from ccstats import winmodel as WM
 from ccstats import winprob as WP
-from ccstats.stats import as_word, better_way, counted, kind_of, num, ordinal, poss, signed_num
+from ccstats.stats import as_word, better_way, counted, kind_of, left_out, num, of_them, only_these, ordinal, poss, signed_num
 from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
@@ -185,7 +185,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
             sides.append(dict(title=title, none="No games with a score like this yet."))
             continue
         few = " · few matches, treat with care" if r["decided"] < 8 else ""
-        left = f" {r['tied']} tied and {r['no_result']} with no result left out." if r["tied"] or r["no_result"] else ""
+        left = left_out(r["tied"], r["no_result"])
         sides.append(dict(title=title, label="Chance of winning", value=pct(r["win_pct"]),
                           note=(f"Won–drawn–lost {r['won']}–{r['drawn']}–{r['lost']}. " if multi else "")
                           + f"Won {r['won']} of {r['decided']} ({band}){few}.{left}"))
@@ -272,7 +272,7 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
             sides.append(dict(title=title, none="No games with a score like this yet."))
             continue
         few = " · few matches, treat with care" if r["decided"] < 8 else ""
-        left = f" {r['tied']} tied and {r['no_result']} with no result left out." if r["tied"] or r["no_result"] else ""
+        left = left_out(r["tied"], r["no_result"])
         sides.append(dict(title=title, label="Chance of winning", value=pct(r["win_pct"]),
                           note=(f"Won–drawn–lost {r['won']}–{r['drawn']}–{r['lost']}. " if r["drawn"] else "")
                           + f"Won {r['won']} of {r['decided']} (first innings from {sc['low']:.0f}% to {sc['high']:.0f}% of the usual){few}.{left}"))
@@ -815,12 +815,13 @@ def _rain_games(career, ticked, mine, fits=None) -> dict:
     r = BP.rain_games(career, ids, list(mine))
     if not r.get("games"):
         return dict(tiles=[_tile("Rain games", none=f"No game in {sec} has been shortened or washed out by rain yet.")])
-    lines = [f"{r['games']} of the games in {sec} ({r['share']:.0f}%) were hit by rain: {r['decided']} still had a "
-             f"winner ({r['rule']} decided by the rain rule) and {r['no_result']} had no result.",
-             (f"Of those with a winner, the side batting first won {r['first']} and the side chasing {r['second']}."
-              if r["decided"] else "")]
+    won = (f"{r['decided']} still had a winner" + (f" ({'it was' if r['decided'] == 1 else r['rule'] if r['rule'] < r['decided'] else 'all'} decided by the rain rule)" if r["rule"] else "")) if r["decided"] else ""
+    none = f"{r['no_result']} had no result" if r["no_result"] else ""
+    lines = [f"{counted(r['games'], 'game')} in {sec} ({r['share']:.0f}% of them all) {'was' if r['games'] == 1 else 'were'} hit by rain" + (": " + " and ".join(x for x in (won, none) if x) if won or none else "") + ".",
+             (("The side batting first won it." if r["first"] else "The side chasing won it.") if r["decided"] == 1 else
+              f"Of those with a winner, the side batting first won {r['first'] or 'none'} and the side chasing {r['second'] or 'none'}." if r["decided"] else "")]
     for t, x in r["yours"].items():
-        lines.append(f"{t} in rain games here: won {x['W']}, lost {x['L']}, no result {x['NR']}.")
+        lines.append(f"{t} in rain games here: {only_these((x['W'], 'won'), (x['L'], 'lost'), (x['DT'], 'drawn or tied'), (x['NR'], 'with no result'))}.")
     games = table(["Date", *(["Competition"] if several else []), "Match", "Result"], [[x["date"], *([of[x["match_id"]]] if several else []), x["match"], x["result"]] for x in r["rows"][:40]],
                   links=[x["match_id"] for x in r["rows"][:40]])
     return dict(tiles=[_tile("Rain games", lines, right=counted(r['games'], 'game'),
@@ -860,7 +861,7 @@ def _predictions(career, ticked, mine, fits=None) -> dict:
         pr = {k: sum(x[k] for x in each) for k in each[0]}
         if pr:
             lines = [f"Your match plans (Opponent preview → Match plan, as it stood before each game) in your last "
-                     f"{counted(pr['games'], 'game')} here{' (up to five in each competition)' if len(each) > 1 else ''}: {pr['hits']} of {counted(pr['calls'], 'call')} went their way."]
+                     f"{of_them(pr['games'], 'game')} here{' (up to five in each competition)' if len(each) > 1 else ''}: " + ("no call to judge." if not pr["calls"] else f"the one call {'went' if pr['hits'] else 'did not go'} its way." if pr["calls"] == 1 else f"{pr['hits']} of {pr['calls']} calls went their way.")]
             if pr["toss"]:
                 lines.append(f"The toss call: {pr['toss_hits']} of {pr['toss']} followed and won.")
             if pr["score"]:

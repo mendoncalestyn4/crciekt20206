@@ -11,7 +11,7 @@ import { MatchBlameBars } from "../kit/round9";
 import { ScoreRows } from "../kit/season";
 import { BestTable, NoteBox } from "../kit/match";
 import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
-import { FORMAT, NO_MATCHES, ord, plural } from "../format";
+import { calls, FORMAT, NO_MATCHES, ord } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, POINTS, poss } from "../notes/common";
@@ -146,7 +146,7 @@ export function MatchView() {
             <div className="plain">The scorecard doesn't agree with itself; the rest of it shows what happened, so it's counted this way:</div>
             {d.corrected.map((x) => <div className="how" key={x}>{x}.</div>)}</Tile> : null}
           <Tile span={7} title="Excitement rating · out of 10" right={d.excitement ? `${ord(d.excitement.rank)} of ${d.excitement.of.toLocaleString("en-GB")}` : undefined}
-            note={<p>How exciting the match was, out of 10, against every other in {d.section}. The coloured arc is made of what earned it, each part as long as the points it gave, after the 1 every match starts at; the
+            note={<p>How exciting the match was, out of 10, against every other in {d.section}. The coloured arc is made of what earned it, each part as long as the points it gave, after the one point every match starts with; the
               needle is the rating and the notch a usual game here. Beside it: each part's points, and why.</p>}>
             {d.excitement ? <><ExcitementMeter ex={d.excitement} what={ONE_OF[d.section] ?? "game here"} />
               <div className="note">The whole match counts. The finish, twists and turns (how far the win chance moved, wicket by wicket, and how often there was a new favourite) and a comeback
@@ -192,7 +192,7 @@ export function MatchView() {
               <div className="note">By match impact, as on the player pages: {POINTS} (no fielding is counted). Did least: of those who batted in the top seven or bowled.</div>
             </Tile>))}
           {(d.plans ?? []).map((p, k) => (
-            <Tile span={12} key={`plan-${p.team}`} id={k === 0 ? "plan" : undefined} title={`📋 ${p.team}: how the plan went`} right={p.line ? `${p.hits} of ${plural(p.judged ?? 0, "call")} went its way` : undefined}
+            <Tile span={12} key={`plan-${p.team}`} id={k === 0 ? "plan" : undefined} title={`📋 ${p.team}: how the plan went`} right={p.line ? calls(p.hits ?? 0, p.judged ?? 0, "went its way", "didn't go its way") : undefined}
               note={<p>The match plan of Opponent preview as it would have looked before this match (worked out again from this competition's earlier
                 games only), each point against what happened: ✓ went the plan's way, ✗ didn't, · nothing to judge (the plan said either way, or the
                 player didn't play). A batter is got early when out for under {"15 in T20 cricket, 20 in one-day cricket, 25 in multi-day cricket"} (in a

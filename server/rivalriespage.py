@@ -4,11 +4,11 @@ best in those games, as the old site's Rivalries page shows it."""
 from __future__ import annotations
 
 from ccstats import extras as E
-from ccstats.stats import counted, Scope
+from ccstats.stats import averaging, counted, Scope
 
 from . import styleguide as SG
 from .cache import kept
-from .teampage import asked_of, choices, fmt, named, seasons_said, table, ticked_seasons
+from .teampage import asked_of, choices, named, seasons_said, table, ticked_seasons
 from ccstats.stats import num
 
 
@@ -85,7 +85,7 @@ def _close(career, ids, a, b) -> dict:
         tr = int(runs.runs.sum())
         if not tr:                            # (nobody has made a run between them: "0% of the 0 scored", 25 December)
             return None
-        return dict(rows=[dict(player=p, team=t, runs=int(r), note=f"{i} innings · average {fmt(av, 1)}")
+        return dict(rows=[dict(player=p, team=t, runs=int(r), note=f"{i} innings · {averaging(av)}")
                           for p, t, r, i, av in zip(top.player, top.team, top.runs, top.innings, top.average)],
                     shows=f"{top.player.iloc[0]} has {counted(top.runs.iloc[0], 'run')} in these games, "
                           f"{top.runs.iloc[0] / max(tr, 1) * 100:.0f}% of the {num(tr)} scored by everyone in them.",
@@ -99,7 +99,7 @@ def _close(career, ids, a, b) -> dict:
         tw = int(wkts.wickets.sum())
         if not tw:
             return None
-        return dict(rows=[dict(player=p, team=t, wickets=int(w), note=f"average {fmt(av, 1)} · {counted(bl, 'ball')}")
+        return dict(rows=[dict(player=p, team=t, wickets=int(w), note=f"{averaging(av, bat=False)} · {counted(bl, 'ball')}")
                           for p, t, w, av, bl in zip(top.player, top.team, top.wickets, top.average, top.balls)],
                     shows=f"{top.player.iloc[0]} has {counted(top.wickets.iloc[0], 'wicket')} in these games, "
                           f"{top.wickets.iloc[0] / max(tw, 1) * 100:.0f}% of the {num(tw)} taken.",

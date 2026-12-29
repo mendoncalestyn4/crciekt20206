@@ -693,8 +693,9 @@ def scores(rs: list[dict], team: str | None = None, where: str | None = None, ra
     single = len(secs) <= 1
     out = dict(avg_made=avg("ours", one) if single else None, avg_conceded=avg("theirs", one) if single else None, **_record(rs))
     if team is not None and rs:
-        rec = f"won {out['won']} and lost {out['lost']}" + (f", drew {out['drawn']}" if out["drawn"] else "") + \
-            (f", {out['other']} tied or with no result" if out["other"] else "")
+        parts = [f"{word} {k}" for word, k in (("won", out["won"]), ("lost", out["lost"]), ("drew", out["drawn"])) if k]          # (never "won 0 and lost 7")
+        rec = " and ".join(parts) if len(parts) < 3 else ", ".join(parts)
+        rec += (", " if parts else "had ") + f"{out['other']} tied or with no result" if out["other"] else ""
         these = "In this one match" if len(rs) == 1 else f"In these {len(rs)} matches"
         shows = f"{where or these} {team} {rec}."
         if single:

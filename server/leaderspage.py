@@ -453,8 +453,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
             rows = [[str(r["rank"]), f"{r.holder} 🆕" if r.source in fresh else str(r.holder), str(r.value)]
                     + ([] if per_season else [r.against or "", f"{r.date:%d %b %Y}"]) for _, r in t.iterrows()]
             g = table(cols, rows, num=[0], links=None if per_season else list(t.match_id))
-            near = SN.near_miss(name, t)
-            g.update(title=name, near=(("🤝 " if near.startswith("shared") else "😬 Near miss · ") + near) if near else "")
+            g.update(title=name, near=SN.near_miss(name, t))
             g["links"] = [] if per_season else list(t.match_id)
             # the team beside each name in "Who" (16 December, the owner: "whenever player names are there, their
             # team logos"): the side they played for in that record (a team's own record: the team)
@@ -463,8 +462,8 @@ def _records(career, ids, top: int, ticked, season) -> dict:
         if tables:
             groups.append(dict(group=group, tables=tables))
     out["groups"] = groups
-    out["caption"] = ("Equal records share a place. 🆕 set in your 10 most recent matches. 😬 Near miss: the closest "
-                      "anyone else has come (it can be the record holder's own next best). Partnerships come from the "
+    out["caption"] = ("Equal records share a place. 🆕 set in your 10 most recent matches. Under each list: the closest "
+                      "anyone else has come (it can be the record holder's own next best), a 😬 near miss when it's within a tenth of the record. Partnerships come from the "
                       "fall of wickets; * means unbroken at the end of the innings. The fastest fifties and hundreds "
                       "can't be worked out because scorecards don't record when each run was scored.")
     # the best stand for each wicket (answer 8)
@@ -987,7 +986,7 @@ def _pom(career, ids, where) -> dict:
                                      "Who wins matches on their own most often. Rate = awards as a share of the matches "
                                      "they played here.", best_label="Most awards"),
                           shows=f"{t0.player} has {counted(t0.awards, 'award')} in {counted(t0.matches, 'match')}: "
-                                f"{t0.rate:.0f}% of their games, {int(t0.knockouts)} of them in knockouts."),
+                                f"{t0.rate:.0f}% of their games, {int(t0.knockouts) or 'none'} of them in a knockout."),
                 big=table(["Player", "Team", "Knockouts", "Finals"],
                           [[r.player, r.team, int(r.knockouts), int(r.finals)] for r in big.itertuples()], num=[2, 3])
                 if len(big) else None,

@@ -20,7 +20,7 @@ from .bygroup import got_out, rows_of
 from .keep import ids_key, on_career
 from .parser import balls_to_overs
 from .players import SHRINK
-from .stats import places_together
+from .stats import best_and_worst, places_together
 
 SAVE_RATE = 3.0          # runs an over needed in the time left from which the 4th innings is batting to save
 TEST_OVERS = 450         # five days of 90 overs
@@ -119,6 +119,13 @@ def batting(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None) -
     """One row a slot the player batted in (in order): innings, not outs, runs, balls, high (text), average, strike
     rate, fifties, hundreds; their average and strike rate in their other innings; the usual average and strike rate
     for a batter at the positions they batted at in that slot; settled edge on the usual (for naming the best)."""
+    b, pool_avg, pool_sr = _bat_usual(career, ids, kind, sl)
+    me = rows_of(career, b, "player", name)
+    return _bat_rows(me, pool_avg, pool_sr, kind)
+
+
+def _bat_usual(career, ids, kind: str, sl: pd.DataFrame | None = None) -> tuple:
+    """Every innings batted in these matches with its slot, and the usual average and strike rate of each place in the order in each slot."""
     def everybody():         # (once for these matches: every player's page is set beside the same usual)
         s = slots(career, ids, kind) if sl is None else sl
         b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
@@ -135,8 +142,11 @@ def batting(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None) -
                 r, o, n = sums[:, of == of[at]].sum(axis=1)
                 avg[slot, at], sr[slot, at] = (r / o if o else np.nan), (r / n * 100 if n else np.nan)
         return b, avg, sr
-    b, pool_avg, pool_sr = on_career(career, ("batting_by_slot", ids_key(ids), kind), everybody)
-    me = rows_of(career, b, "player", name)
+    return on_career(career, ("batting_by_slot", ids_key(ids), kind), everybody)
+
+
+def _bat_rows(me: pd.DataFrame, pool_avg: dict, pool_sr: dict, kind: str) -> pd.DataFrame:
+    """batting()'s table for these innings of one player."""
     mine: dict = {}                 # {slot: their innings in it: (place in the order, runs, out, balls)}
     for slot, *x in zip(*(me[c].tolist() for c in ("slot", "position", "runs", "out", "balls"))):
         mine.setdefault(slot, []).append(x)
@@ -163,7 +173,8 @@ def batting(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None) -
                          other_innings=len(o), other_average=_avg(o_runs, o_outs),
                          other_sr=o_runs / o_balls * 100 if o_balls else np.nan,
                          usual_average=usual, usual_sr=usual_sr,
-                         edge=(settled - usual) / usual * 100 if np.isfinite(settled) and usual else np.nan))
+                         edge=(settled - usual) / usual * 100 if np.isfinite(settled) and usual else np.nan,
+                         plain=(_avg(runs, outs) - usual) / usual * 100 if np.isfinite(usual) and usual and outs else np.nan))
     return _mark(pd.DataFrame(rows))
 
 
@@ -224,7 +235,11 @@ def bowling(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w
     sl = slots(career, ids, kind) if sl is None else sl
     w = spells(career, ids, sl) if w is None else w
     book = _book(career, w)
-    me = book.of.get(name, [])
+    return _bowl_rows(book.of.get(name, []), book, kind)
+
+
+def _bowl_rows(me: list, book: _Book, kind: str) -> pd.DataFrame:
+    """bowling()'s table for these spells of one player."""
     k = SHRINK[kind]
     haul = 5 if kind == "multi" else 4
     rows = []
@@ -242,15 +257,17 @@ def bowling(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w
         if kind == "t20":
             settled = (runs + ECON_SETTLE_BALLS * u_econ / 6) / (balls + ECON_SETTLE_BALLS) * 6
             edge = (u_econ - settled) / u_econ * 100 if u_econ else np.nan
+            plain = (u_econ - runs / balls * 6) / u_econ * 100 if u_econ else np.nan
         else:
             settled = (runs + k * u_avg) / (wkts + k) if np.isfinite(u_avg) else np.nan
             edge = (u_avg - settled) / u_avg * 100 if np.isfinite(settled) and u_avg else np.nan
+            plain = (u_avg - runs / wkts) / u_avg * 100 if np.isfinite(settled) and u_avg and wkts else np.nan if runs == 0 else -np.inf
         rows.append(dict(slot=slot, label=label(kind, slot, True), innings=len(g), balls=balls, overs=balls_to_overs(balls),
                          runs=runs, wickets=wkts, bbi=f"{int(bb.wickets)}/{int(bb.runs)}", average=_avg(runs, wkts),
                          economy=runs / balls * 6, strike_rate=balls / wkts if wkts else np.nan,
                          hauls=sum(x.wickets >= haul for x in g), other_innings=o["innings"],
                          other_average=o["average"], other_economy=o["economy"],
-                         usual_average=u_avg, usual_economy=u_econ, edge=edge))
+                         usual_average=u_avg, usual_economy=u_econ, edge=edge, plain=plain))
     return _mark(pd.DataFrame(rows))
 
 
@@ -388,91 +405,87 @@ def dots(career, ids, name: str, kind: str, sl: pd.DataFrame | None = None, w: p
 
 
 def _mark(d: pd.DataFrame) -> pd.DataFrame:
-    """`small` (under 5 innings), and `best` / `weakest`: the biggest and smallest settled edge among the slots with 5+
-    innings, when there are two such slots and they're more than 10% apart (`same` when they aren't)."""
+    """`small` (under 5 innings), and `best` / `weakest` among the slots with 5+ innings (stats.best_and_worst: settled, and ahead as it is too), when there are two such slots and they're
+    more than 10% apart (`same` when they aren't; none of the three when it hangs on how few innings one of them has)."""
     if d.empty:
         return d
     d["small"] = d.innings < SMALL
     d["best"] = d["weakest"] = d["same"] = False
     ok = d[~d.small & d.edge.notna()]
     if len(ok) >= 2:
-        hi, lo = ok.edge.idxmax(), ok.edge.idxmin()
-        if ok.edge[hi] - ok.edge[lo] > SAME:
-            d.loc[hi, "best"] = True
-            d.loc[lo, "weakest"] = True
-        else:
+        ends = best_and_worst(dict(zip(ok.index, zip(ok.edge, ok.plain))), SAME)
+        if ends:
+            d.loc[ends[0], "best"] = True
+            d.loc[ends[1], "weakest"] = True
+        elif ok.edge.max() - ok.edge.min() <= SAME:
             d.loc[ok.index, "same"] = True
     return d
 
 
-def squad(career, ids, team: str, kind: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _best_slot(rows: list) -> str | None:
+    """The slot named the best on their own page, by its label; `rows`: a table like batting's or bowling's for each competition. Several of a kind together: each is set
+    against its own usual, and how far over or under it they are is added up by their innings (the owner, 23 December: any formats, everywhere)."""
+    if len(rows) == 1:
+        t = rows[0]
+    else:
+        every = pd.concat(rows, ignore_index=True)
+        every = every[every.edge.notna()]
+        if every.empty:
+            return None
+        n = every.innings.astype(float)
+        g = every.assign(edge=every.edge * n, plain=every.plain * n).groupby("slot", sort=False)
+        t = pd.DataFrame(dict(label=g.label.first(), innings=g.innings.sum()))
+        t["edge"], t["plain"] = g.edge.sum() / t.innings, g.plain.sum(min_count=1) / t.innings
+        t = _mark(t.reset_index())
+    return next(iter(t.label[t.best]), None)
+
+
+def squad(career, ids, team: str, kind: str, own=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """A side's players innings by innings (asked for 15 December, the Team page's Squad tab): batting, one row a player
     with innings, runs, average and strike rate in each innings of the match (batting first and second in one-day and
-    T20 cricket, the 1st to the 4th in Tests), their usual and best batting position, and the innings they do best in
-    (settled against the usual there, named only from SMALL innings in two innings or more); bowling the same with
-    wickets, average and economy. Most innings first."""
-    from .attributes import BEST_FROM
+    T20 cricket, the 1st to the 4th in Tests), their usual and best batting position, and the innings they do best in, by its name; bowling the same with
+    wickets, average and economy. Most innings first. The best ones are found exactly as on the player's own page (batting(), bowling(), attributes.best_position): until 30 December
+    this table had sums of its own, against a usual number of any place in the order, and named a best where their page said about the same. `own`: only the side's innings in these of the matches (home or away picked); the usual is everybody's in all of them."""
+    from .attributes import best_of, positions_of
     nums = [1, 2, 3, 4] if kind == "multi" else [1, 2]
-    k = SHRINK[kind]
-    ids = set(ids)
-    b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat & career.batting.innings_no.isin(nums)]
-    pool = b.groupby("innings_no").agg(runs=("runs", "sum"), outs=("out", "sum"))
-    usual = pool.runs / pool.outs.replace(0, np.nan)
-    pos_pool = b.groupby("position").agg(runs=("runs", "sum"), outs=("out", "sum"))
-    pos_usual = pos_pool.runs / pos_pool.outs.replace(0, np.nan)
-    me = b[b.team == team]
+    m = career.matches[career.matches.match_id.isin(set(ids))]
+    parts = [(x, slots(career, x, kind)) for x in (list(g.match_id) for _, g in m.groupby("section", sort=False))]
+    usual = [_bat_usual(career, x, kind, sl) for x, sl in parts]
+    here = set(ids if own is None else own)
+    b = [u[0][(u[0].team == team) & u[0].match_id.isin(here)] for u in usual]
+    of = [dict(list(d.groupby("player", sort=False))) for d in b]
     rows = []
-    for player, g in me.groupby("player", sort=False):
+    for player, g in (pd.concat(b, ignore_index=True) if b else pd.DataFrame(columns=["player"])).groupby("player", sort=False):
         r = dict(player=player, innings=len(g), runs=int(g.runs.sum()))
-        edges = {}
         for n in nums:
             s = g[g.innings_no == n]
             runs, outs, balls = int(s.runs.sum()), int(s.out.sum()), int(s.balls.sum())
             r[f"inns{n}"], r[f"runs{n}"] = len(s), runs
             r[f"avg{n}"] = _avg(runs, outs)
             r[f"sr{n}"] = runs / balls * 100 if balls else np.nan
-            u = usual.get(n, np.nan)
-            if len(s) >= SMALL and np.isfinite(u) and u:
-                edges[n] = ((runs + k * u) / (outs + k) - u) / u
-        r["best"] = max(edges, key=edges.get) if len(edges) >= 2 else None
-        pos = g.groupby("position").agg(n=("runs", "size"), runs=("runs", "sum"), outs=("out", "sum"))
-        r["usual_position"] = int(pos.n.idxmax())
-        ok = pos[pos.n >= BEST_FROM]
-        if len(ok) >= 2:
-            u = pos_usual.reindex(ok.index)
-            edge = ((ok.runs + k * u) / (ok.outs + k) - u) / u
-            r["best_position"] = int(edge.idxmax()) if edge.notna().any() else None
-        else:
-            r["best_position"] = None
+        mine = [(i, d[player]) for i, d in enumerate(of) if player in d]
+        r["best"] = _best_slot([_bat_rows(d, usual[i][1], usual[i][2], kind) for i, d in mine])
+        r["usual_position"] = int(g.groupby("position").size().idxmax())
+        top = best_of(positions_of(career, [(parts[i][0], d) for i, d in mine]))
+        r["best_position"] = top["position"] if top else None
         rows.append(r)
     bat = pd.DataFrame(rows)
     if len(bat):
         bat = bat.sort_values(["innings", "runs"], ascending=False, kind="stable").reset_index(drop=True)
 
-    w = career.bowling[career.bowling.match_id.isin(ids) & career.bowling.innings_no.isin(nums) & (career.bowling.balls > 0)]
-    wp = w.groupby("innings_no").agg(runs=("runs", "sum"), wickets=("wickets", "sum"), balls=("balls", "sum"))
-    w_avg = wp.runs / wp.wickets.replace(0, np.nan)
-    w_econ = wp.runs / wp.balls.replace(0, np.nan) * 6
+    books = [_book(career, spells(career, x, sl)) for x, sl in parts]
     rows = []
-    for player, g in w[w.team == team].groupby("player", sort=False):
-        r = dict(player=player, innings=len(g), wickets=int(g.wickets.sum()))
-        edges = {}
+    for player in dict.fromkeys(x.player for book in books for x in book.every if x.team == team):
+        mine = [(book, [x for x in book.of[player] if x.team == team and x.match in here]) for book in books if player in book.of]
+        mine = [(book, x) for book, x in mine if x]
+        g = [x for _, xs in mine for x in xs]
+        if not g:
+            continue
+        r = dict(player=player, innings=len(g), wickets=int(sum(x.wickets for x in g)))
         for n in nums:
-            s = g[g.innings_no == n]
-            runs, wkts, balls = int(s.runs.sum()), int(s.wickets.sum()), int(s.balls.sum())
-            r[f"inns{n}"], r[f"wkts{n}"] = len(s), wkts
-            r[f"avg{n}"] = _avg(runs, wkts)
-            r[f"econ{n}"] = runs / balls * 6 if balls else np.nan
-            if len(s) >= SMALL:
-                if kind == "t20":
-                    u = w_econ.get(n, np.nan)
-                    if np.isfinite(u) and u:
-                        edges[n] = (u - (runs + ECON_SETTLE_BALLS * u / 6) / (balls + ECON_SETTLE_BALLS) * 6) / u
-                else:
-                    u = w_avg.get(n, np.nan)
-                    if np.isfinite(u) and u:
-                        edges[n] = (u - (runs + k * u) / (wkts + k)) / u
-        r["best"] = max(edges, key=edges.get) if len(edges) >= 2 else None
+            f = _figs([x for x in g if x.innings == n])
+            r[f"inns{n}"], r[f"wkts{n}"], r[f"avg{n}"], r[f"econ{n}"] = f["innings"], f["wickets"], f["average"], f["economy"]
+        r["best"] = _best_slot([_bowl_rows(x, book, kind) for book, x in mine])
         rows.append(r)
     bowl = pd.DataFrame(rows)
     if len(bowl):

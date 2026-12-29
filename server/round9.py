@@ -21,6 +21,7 @@ from ccstats import slumps as SL
 from ccstats import stands as SN
 from ccstats import stillplaying as SP
 from ccstats import stretches as ST
+from ccstats import teamplay as TP
 from ccstats import timeleft as TL
 from ccstats import together as TG
 from ccstats import trouble as TR
@@ -30,7 +31,7 @@ from ccstats import worth as WO
 from ccstats import xray as XR
 from ccstats.bygroup import rows_of
 from ccstats.competitions import ordered as in_order
-from ccstats.stats import KIND, as_word, counted, often, ordinal, plain, poss, signed_pct, win_pct
+from ccstats.stats import KIND, as_word, counted, of_them, often, ordinal, plain, poss, signed_pct, win_pct
 
 from . import styleguide as SG
 from .cache import kept
@@ -241,9 +242,10 @@ def since_cup(career, team: str, section: str) -> dict | None:
         return None
     r = d["record"]
     pc = win_pct(r["won"], r["lost"], r["drawn"])
+    rate = lambda x: win_pct(x["won"], x["lost"], x.get("drawn", 0))   # noqa: E731 - (draws count as not won, as in the win % above it: until 30 December they were left out here)
     good = [x for x in d["rows"] if x["won"] + x["lost"] >= 2]
-    best = max(good, key=lambda x: (x["won"] / (x["won"] + x["lost"]), x["won"]), default=None)
-    worst = min(good, key=lambda x: (x["won"] / (x["won"] + x["lost"]), -x["lost"]), default=None)
+    best = max(good, key=lambda x: (rate(x), x["won"]), default=None)
+    worst = min(good, key=lambda x: (rate(x), -x["lost"]), default=None)
     open_ = [j["job"].lower() if not j["job"].startswith("No") else j["job"].replace("No", "no", 1) for j in d["jobs"] if j["state"] in ("open", "nearly")]
     done = [j for j in d["jobs"] if j["state"] == "settled"]
     title = f"Since {d['label']}" if d["label"] else f"{section} so far"
@@ -253,7 +255,7 @@ def since_cup(career, team: str, section: str) -> dict | None:
                 rows=[dict(x, last=_day(x["last"])) for x in d["rows"]], counted=d["counted"], ready=len(done), of=len(d["jobs"]),
                 jobs=[dict(j, word=STATE[j["state"]]) for j in d["jobs"]], verdict=" ".join(said), note=note,
                 **SG.lines(f"{poss(team)} record in {section} since {d['label'] or 'the career began'}, against each side, and who has had each job in the last {counted(d['counted'], 'match', 'matches') if d['counted'] != 1 else 'match'}.",
-                           (f"{best['opponent']}, {best['won']}–{best['lost']}" + (f"; worst: {worst['opponent']}, {worst['won']}–{worst['lost']}" if worst and worst is not best else "")) if best else "no side met twice yet",
+                           (f"{best['opponent']}, {TP.wdl(best)}" + (f"; worst: {worst['opponent']}, {TP.wdl(worst)}" if worst and worst is not best else "")) if best else "no side met twice yet",
                            "Shows whether the side is ready for the next one: who you beat, and which jobs still change hands.", best_label="Best against"))
 
 
@@ -391,7 +393,7 @@ def handbook(career, section: str) -> dict:
     d = kept(career, ("handbook", section), lambda: HB.rules(career, section))
     said = [r for r in d["rules"] if not r["need"]]
     return dict(rules=d["rules"], matches=d["matches"], kind=d["kind"], proved=len(said), waiting=len(d["rules"]) - len(said),
-                intro=(f"{counted(len(said), 'rule')} proved by the {counted(d['matches'], f'{as_word(section)} match', f'{as_word(section)} matches')} in your career" + (f", {len(d['rules']) - len(said)} still waiting for more" if len(d["rules"]) > len(said) else "") + "."))
+                intro=(f"{counted(len(said), 'rule')} proved by the {of_them(d['matches'], f'{as_word(section)} match', f'{as_word(section)} matches')} in your career" + (f", {len(d['rules']) - len(said)} still waiting for more" if len(d["rules"]) > len(said) else "") + "."))
 
 
 # --------------------------------------------------------------------------- N15 · the map
@@ -430,8 +432,8 @@ def new_faces(career, ids, me: str, opp: str) -> dict | None:
     elif not new and not gone:
         line = f"The same players as when you last met on {_day(d['last'])}."
     else:
-        line = (f"Since you last met on {_day(d['last'])}, {counted(len(new), 'new player')} {'has' if len(new) == 1 else 'have'} come in and {counted(len(gone), 'player')} "
-                f"of that side {'has' if len(gone) == 1 else 'have'} gone" + (": your old plan may be out of date." if len(new) >= 4 else "."))
+        line = (f"Since you last met on {_day(d['last'])}, {counted(len(new), 'new player') if new else 'nobody new'} {'have' if len(new) > 1 else 'has'} come in and "
+                f"{counted(len(gone), 'player') if gone else 'nobody'} of that side {'have' if len(gone) > 1 else 'has'} gone" + (": your old plan may be out of date." if len(new) >= 4 else "."))
     return dict(line=line, last=_day(d["last"]), last_id=d["last_id"], new=new, gone=gone, stayed=d["stayed"], games=k,
                 note=f"The side now: everybody in {poss(opp)} last {'match' if k == 1 else counted(k, 'match', 'matches')} here since you met. The old side: everybody they used in the last series against you.")
 
@@ -517,8 +519,8 @@ def chase_time(career, section: str, target: int, now: int, down: int, left: int
     out.update(SG.lines(f"The same chase with fewer or more overs left: {need} to get, {counted(10 - down, 'wicket')} in hand.",
                         f"{counted(top['left'], 'over')} left: {_pct(top['draw'])} drawn" if top["draw"] >= 5 else "the draw hardly comes into it with this much time",
                         "Shows whether to go for the target or bat out time, and how much time to leave them when you declare.", best_label="Drawn most often"))
-    whose = (f"the {counted(md['own'], 'last innings', 'last innings')} in {section}" + (f", and a little from the other {md['n'] - md['own']:,} in multi-day cricket" if md["n"] > md["own"] else "")
-             if md["own"] else f"the {counted(md['n'], 'last innings', 'last innings')} in all your multi-day cricket ({section} has none yet)")
+    whose = (f"the {of_them(md['own'], 'last innings', 'last innings')} in {section}" + (f", and a little from the other {md['n'] - md['own']:,} in multi-day cricket" if md["n"] > md["own"] else "")
+             if md["own"] else f"the {of_them(md['n'], 'last innings', 'last innings')} in all your multi-day cricket ({section} has none yet)")
     if md["n"] < TL.FEWEST:       # (a new career: what is usual in cricket, and the few it has)
         whose = "what is usual in cricket over several days" + (f" and the {counted(md['n'], 'last innings', 'last innings') if md['n'] != 1 else 'one last innings'} your career has had so far" if md["n"] else "")
     out["note"] = (f"Learnt from {whose}: how often the wickets in hand and the overs left were enough for what was needed. A match here lasts about {counted(longest, 'over')}; the overs left are what remains of them. "
@@ -634,6 +636,8 @@ def knocking(career, section: str, team: str) -> dict:
     last = (WO.xis(career, section, team, 1) or [[]])[-1]
 
     def lately(x):
+        if d["games"] == 1:
+            return "the last match" if x["games"] else "not in the last match"
         return f"{x['games']} of the last {games}" if x["games"] < d["games"] else f"all of the last {games}"
     changes, least = [], KN.LEVEL[d["kind"]]
     for a in d["places"]:            # (the most to gain first)

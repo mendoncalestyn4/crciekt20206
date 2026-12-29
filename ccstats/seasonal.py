@@ -75,31 +75,35 @@ NEAR_UNIT = {"Highest team totals": "run", "Biggest wins by runs": "run", "Innin
              "Most chases finished": "chase"}
 
 
+NEAR = 0.1       # within a tenth of the record (or one short of it) is a near miss; further off it's only the next best
+
+
 def near_miss(name: str, t: pd.DataFrame) -> str:
-    """'closest: 131 by Rahul (9 short)' for a record list (from records()), or ''
-    when nobody else is on the list.  A shared record says so."""
+    """'😬 Near miss · 131 by Rahul (9 runs short)' for a record list (from records()), 'Next best · 458 by Essex (198 runs short)' when it was nowhere near (a near miss
+    whatever the gap, until 30 December), or '' when nobody else is on the list. A shared record says so."""
     if t is None or len(t) < 2:
         return ""
     top = t[t["rank"] == 1]
     if len(top) > 1:
-        return f"shared by {len(top)}: " + ", ".join(top.holder.astype(str))
+        return f"🤝 shared by {len(top)}: " + ", ".join(top.holder.astype(str))
     r0, r1 = t.iloc[0], t[t["rank"] > 1].iloc[0]
     s0, s1 = float(r0["sort"]), float(r1["sort"])
     if name == "Highest individual scores":
-        g = int(s0 // 2 - s1 // 2)
+        g, of = int(s0 // 2 - s1 // 2), s0 // 2
         gap = f"{g} run{'s' if g != 1 else ''} short" if g else "the same score, but out"
     elif name in ("Best bowling in an innings", "Best bowling in a match", "Most wickets in a season"):
         unit = 100000 if "season" in name else 1000
         (w0, c0), (w1, c1) = _split(s0, unit), _split(s1, unit)
+        g, of = w0 - w1, w0
         gap = (f"{counted(w0 - w1, 'wicket')} short" if w0 != w1
                else f"the same wickets for {counted(c1 - c0, 'more run')}")
     elif name.startswith("Lowest"):
-        g = int(s1 - s0)
+        g, of = int(s1 - s0), s0
         gap = f"{counted(g, 'run')} more"
     else:
-        gap = f"{counted(int(s0 - s1), NEAR_UNIT[name])} short"
-    who = r1.holder
-    return f"closest: {r1.value} by {who} ({gap})"
+        g, of = int(s0 - s1), s0
+        gap = f"{counted(g, NEAR_UNIT[name])} short"
+    return f"{'😬 Near miss' if g <= max(1, NEAR * abs(of)) else 'Next best'} · {r1.value} by {r1.holder} ({gap})"
 
 
 # --------------------------------------------------------------------------- #

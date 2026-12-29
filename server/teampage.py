@@ -745,8 +745,8 @@ def how_they_win(career, section, season, team, venue) -> dict:
                       r.result] for r in cb.itertuples()],
                     num={2}, links=list(cb.match_id))
         out["right"] = f"{team} wins from a losing position (their chance fell under 25%)"
-        out["note"] = (f"{len(cb)} comeback win{'s' if len(cb) != 1 else ''} for {team}, and {len(against)} game"
-                       f"{'s' if len(against) != 1 else ''} they lost from a winning position. The chance is from the "
+        out["note"] = ((f"{counted(len(cb), 'comeback win')} for {team}" if len(cb) else f"No comeback wins yet for {team}")
+                       + (f", and {counted(len(against), 'game')} they lost from a winning position" if len(against) else ", and no game lost from a winning position") + ". The chance is from the "
                        "Matches page's win-chance line: games in the same spot (innings, wickets down, lead).")
         return out
     P("comebacks", comebacks)
@@ -1018,8 +1018,8 @@ def squad_tab(career, section, season, team, venue) -> dict:
     def made():             # (batters by their batting, bowlers by their bowling)
         def make():
             secs = list(here.section.unique())
-            return tuple(WF.only(career, secs, side, d) for side, d in zip(("bat", "bowl"), BI.squad(career, tids, team, kind)))
-        return kept(career, ("squad_innings", tuple(tids), team, kind), make)
+            return tuple(WF.only(career, secs, side, d) for side, d in zip(("bat", "bowl"), BI.squad(career, ids, team, kind, tids)))
+        return kept(career, ("squad_innings", tuple(ids), tuple(tids), team, kind), make)
 
     four = kind == "multi"
     nums = [1, 2, 3, 4] if four else [1, 2]
@@ -1028,11 +1028,8 @@ def squad_tab(career, section, season, team, venue) -> dict:
     def head_(n, bowl):
         return f"{ordinal(n)} inns" if four else f"{'Bowl' if bowl else 'Bat'} {'1st' if n == 1 else '2nd'}"
 
-    def best_said(n, bowl):
-        if n is None or pd.isna(n):   # (no best yet: a column of numbers holds it as NaN, found on the owner's save)
-            return "–"
-        n = int(n)
-        return f"{ordinal(n)} innings" if four else f"{'Bowling' if bowl else 'Batting'} {'first' if n == 1 else 'second'}"
+    def best_said(name):
+        return name if isinstance(name, str) else "–"   # (no best yet: a column with a name nowhere holds it as NaN, found on the owner's save)
 
     def bat_innings():
         title = f"Batting innings by innings · {team}"
@@ -1053,13 +1050,13 @@ def squad_tab(career, section, season, team, venue) -> dict:
                 row.append(_f(getattr(r, f"avg{n}"), 1) if getattr(r, f"inns{n}") else "–")
                 if not four:
                     row.append(_f(getattr(r, f"sr{n}"), 1) if getattr(r, f"inns{n}") else "–")
-            rows.append(row + [best_said(r.best, False)])
+            rows.append(row + [best_said(r.best)])
         out = table(cols, rows, num=set(range(3, len(cols) - 1)))
         out.update(title=title, note=(
             "Their average (and strike rate in one-day and T20 cricket) in each innings of the match. Usual spot: where "
-            "they batted most; best spot: where they beat the average batter at that spot by the most (from 2 innings "
-            f"there). Best innings: where they beat the usual for that innings by the most, named once they have "
-            f"{BI.SMALL} innings or more in two of them, settled as everywhere on the site so one big score doesn't decide it."))
+            "they batted most; best spot: where they do best against the average batter at that spot (from 2 innings "
+            f"there). Best innings: where they do best against the usual for that innings and their place in the order, named once they have "
+            f"{BI.SMALL} innings or more in two of them and it's more than {BI.SAME}% better than the weakest, settled as everywhere on the site so one big score doesn't decide it."))
         return out
     P("by_innings_bat", bat_innings)
 
@@ -1081,12 +1078,12 @@ def squad_tab(career, section, season, team, venue) -> dict:
                 row.append(_f(getattr(r, f"avg{n}"), 1) if getattr(r, f"inns{n}") else "–")
                 if not four:
                     row.append(_f(getattr(r, f"econ{n}"), 2) if getattr(r, f"inns{n}") else "–")
-            rows.append(row + [best_said(r.best, True)])
+            rows.append(row + [best_said(r.best)])
         out = table(cols, rows, num=set(range(1, len(cols) - 1)))
         out.update(title=title, note=(
             "Their bowling average (and economy in one-day and T20 cricket) in each innings of the match. Best innings: "
-            "where they beat the usual for that innings by the most (economy in T20 cricket, average otherwise), named "
-            f"once they have {BI.SMALL} innings or more in two of them, settled so one big haul doesn't decide it."))
+            "where they do best against the usual for that innings (economy in T20 cricket, average otherwise), named "
+            f"once they have {BI.SMALL} innings or more in two of them and it's more than {BI.SAME}% better than the weakest, settled so one big haul doesn't decide it."))
         return out
     P("by_innings_bowl", bowl_innings)
     return P.out
@@ -1129,11 +1126,11 @@ def then_now_tab(career, section, season, team, venue) -> dict:
         for k, _, _ in TN.choices(career, sec, team):
             c = TN.compare(career, sec, team, k)
             a, b = c["then"], c["now"]
-            rec = lambda x: f"{x['won']}–{x['lost']}" + (f"–{x['other']}" if x["other"] else "")   # noqa: E731
+            said = TP.records([a, b])          # (won–drawn–lost as on every page: "0–1–1" here was no wins, one defeat and a draw, until 30 December)
             better = lambda x, y, low=False: (None if x is None or y is None or abs(x - y) < 1e-9   # noqa: E731
                                               else ("now" if (y < x) == low else "then"))
             rows = [("Matches", str(a["matches"]), str(b["matches"]), None),
-                    ("Won–lost" + ("–other" if a["other"] or b["other"] else ""), rec(a), rec(b), None),
+                    ("Won–drawn–lost" if a["drawn"] or b["drawn"] else "Won–lost", said[0], said[1], None),
                     ("Win %", _f(a["win_pct"], 0), _f(b["win_pct"], 0), better(a["win_pct"], b["win_pct"])),
                     ("Runs per wicket batting", _f(a["bat_avg"]), _f(b["bat_avg"]), better(a["bat_avg"], b["bat_avg"])),
                     ("Run rate batting", _f(a["bat_rate"], 2), _f(b["bat_rate"], 2), better(a["bat_rate"], b["bat_rate"])),

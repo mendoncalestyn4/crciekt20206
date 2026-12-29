@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { BannerTile, HonoursT, Record_, Venues, Winners, XRayT } from "../api";
-import { ab, day, dayY, f0, f1, f2, fmtOf, ord, plural, rnd, wdl } from "../format";
+import { ab, day, dayY, f0, f1, f2, fmtOf, ord, plural, rnd, wdl, wonPct } from "../format";
 import { Cut, Logo, MatchLink, Name, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
@@ -70,7 +70,7 @@ export function JobLadder({ x, team, door }: { x: XRayT; team: string; door: str
 
 // ------------------------------------------------------------------ 18C · home against away, format by format
 type Cell = Venues["rows"][number]["home"];
-const pctOf = (r: Record_) => { const of = r.won + r.lost + r.drawn; return of ? (r.won / of) * 100 : null; };
+const pctOf = (r: Record_) => wonPct(r.won, r.lost, r.drawn);
 const tone = (r: Record_) => (r.won > r.lost ? "up" : r.won < r.lost ? "down" : "");
 export function HomeAway({ v }: { v: Venues }) {
   const ink = useInks(), rows = v.rows, most = Math.max(1, ...rows.flatMap((r) => [r.home.played, r.away.played])), blocks = rows.some((r) => r.home.matches.length || r.away.matches.length);

@@ -266,6 +266,46 @@ def test_a_brand_new_career_opens_cleanly(browser, tmp_path_factory, which):
         live.stop()
 
 
+def test_my_teams_won_percentage_counts_a_draw_and_leaves_out_a_tie(browser, site):
+    """The big number of the season (and the ring, and its ⓘ): 2 won, 1 lost, 1 drawn, a tie and a washed-out game is 50%, as on every other page; it said 67% (30 December)."""
+    live, _ = site
+    pg = browser.new_page(viewport={"width": 1440, "height": 900})
+
+    def changed(route):
+        r = route.fetch()
+        d = r.json()
+        if (d.get("season") or {}).get("results"):
+            one = d["season"]["results"][0]
+            d["season"]["results"] = [dict(one, id=f"{one['id']}{i}", outcome=o) for i, o in enumerate(("W", "L", "D", "T", "NR", "W"))]
+        route.fulfill(response=r, json=d)
+    pg.route("**/api/myteam*", changed)
+    pg.goto(live.url("/"), wait_until="networkidle")
+    pg.wait_for_selector("body[data-ready='1']", timeout=30000)
+    tile = pg.locator(".t", has=pg.locator(".tl", has_text=re.compile("^Season$"))).first
+    assert "6 matches · won 50%" in tile.inner_text()
+    tile.locator(".nb").first.click()
+    said = tile.locator(".tnote").inner_text()
+    assert "2 ÷ 4" in said and "50%" in said, said
+    pg.close()
+
+
+def test_a_row_of_boxes_explains_itself_once_across_the_whole_row(browser, site):
+    """A player's six numbers share one explanation: in the box it was opened from it ran to twenty lines of ten letters in a narrow window (30 December)."""
+    pg, said = open_page(browser, site, "/players/S Gill?view=batting", width=1097)
+    row = pg.locator(".sub").first
+    marks = row.locator(".nb")
+    assert marks.count() == 6
+    marks.nth(2).click()
+    note = row.locator("> .tnote")
+    assert note.count() == 1 and row.locator(".t .tnote").count() == 0
+    assert note.bounding_box()["width"] > row.bounding_box()["width"] * 0.97
+    marks.nth(4).click()                       # another box's: the same words, still once
+    assert row.locator("> .tnote").count() == 1 and marks.nth(4).get_attribute("aria-expanded") == "true" and marks.nth(2).get_attribute("aria-expanded") == "false"
+    marks.nth(4).click()
+    assert row.locator("> .tnote").count() == 0 and not said
+    pg.close()
+
+
 @pytest.mark.parametrize("width", [1280, 1366])
 def test_long_team_names_in_the_match_list_are_never_cut_short(browser, site, width):
     """Found by the stress test on an IPL-only save: at 1280 wide, "Lucknow Super Giants won by 7 wickets" was cut

@@ -89,6 +89,8 @@ def line(r: dict) -> str:
         return f"No {r['noun'].split(' ', 1)[1]} yet in {counted(r['now'], one)}."
     if r["now"] == 0:
         n = r["longest"]
+        if not n:            # (nothing to wait for yet: "their longest wait: 0 spells", until 30 December)
+            return f"{r['noun'][0].upper()}{r['noun'][1:]} in every {one} so far."
         return f"{r['noun'][0].upper()}{r['noun'][1:]} in their latest {one} (their longest wait: {counted(n, one)})."
     if r["record"]:
         return f"{counted(r['now'], one)} since {r['noun']}: their longest wait ever, right now."

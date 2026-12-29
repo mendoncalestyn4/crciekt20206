@@ -198,7 +198,6 @@ def walked_into(career, secs, player: str, ids) -> dict:
                                           means=said[i]) for i, b in enumerate(got["boards"])]
     live = [b for b in boards if b and b["average"] is not None and b["usual"] is not None and b["n"] >= 5]
     best = max(live, key=lambda b: b["average"] - b["usual"]) if live else None
-    top = max((b for b in boards if b and b["average"] is not None), key=lambda b: (b["n"] >= 5, b["average"]), default=None)
     tell = ""
     if len(live) >= 2:
         worst = min(live, key=lambda b: b["average"] - b["usual"])
@@ -211,6 +210,8 @@ def walked_into(career, secs, player: str, ids) -> dict:
             tell = (f"Most use when the side is {side(best)}: {f1(best['average'])}, where others average {f1(best['usual'])}. "
                     + (f"Least when it's {side(worst)}: {f1(worst['average'])} against {f1(worst['usual'])}." if gap(best) - gap(worst) >= 3 else "There's little between the four."))
     op = got["opening"]
+    # (the one the sentence names too, and only out of two with innings enough: "Best when the side is on top: 54.0 in 1 innings", under "Most use when the side is behind", until 30 December)
+    top, only = best if len(live) >= 2 else None, live[0] if len(live) == 1 and (not op or live[0]["n"] > op["n"]) else None
     if op:
         op = dict(op, least=op["usual"] / op["outs"] ** .5 if op["usual"] is not None and op["outs"] else None)
     if op and not tell:
@@ -218,9 +219,11 @@ def walked_into(career, secs, player: str, ids) -> dict:
     return dict(boards=boards, opening=op, unknown=got["unknown"], stars=stars, tell=tell,
                 is_="What they average when they walk in with the side in trouble, behind, ahead or on top. What's good and what's bad is worked out for each competition: every score at the "
                     "fall of that wicket, cut into four equal quarters.",
-                best_label="Best when the side is" if top else "Opening the innings",
+                best_label="Best when the side is" if top or only or not op or op["average"] is None else "Opening the innings",
                 best=(f"{top['name'].lower()}: {f1(top['average'])} in {top['n']} innings, others {f1(top['usual'])}" if top else
-                      f"{f1(op['average'])} in {op['n']} innings, others who open {f1(op['usual'])}" if op and op["average"] is not None else "never out coming in here"),
+                      f"{f1(op['average'])} in {op['n']} innings, others who open {f1(op['usual'])}" if op and op["average"] is not None and not only else
+                      f"too early to say: 5 innings only when it's {only['name'].lower()} so far ({f1(only['average'])}, others {f1(only['usual'])})" if only else
+                      "too early to say (under 5 innings coming in at each)"),
                 best_name=None if top is None else top["name"],
                 for_="Shows whether they handle pressure. Others are the usual batter in the same place in the order from the same position; the score comes from the fall of wickets "
                      "(the number 5 walks in when the 3rd wicket falls).")

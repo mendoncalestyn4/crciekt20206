@@ -56,6 +56,27 @@ def test_a_sign_is_never_put_together_by_hand():
     assert not found, found
 
 
+def test_a_win_percentage_is_worked_out_in_one_place():
+    """My team's own season left the draws out of "won %" and batting first or chasing counted the washed-out games as not won, while every other page did neither
+    (30 December): the browser has one rule (format.ts, wonPct), the server's own (ccstats/stats.py, win_pct). A bar's width is no percentage said."""
+    found = [f"{f.relative_to(SRC)}: {m[0]}" for f in SRC.rglob("*.ts*") if f.name != "format.ts"
+             for m in re.finditer(r"[^\n]{0,60}\bwon\)? / (?!lost)[^\n]{0,40}", f.read_text(encoding="utf-8")) if "width" not in m[0]]
+    assert not found, found
+
+
+def test_the_browser_counts_a_win_percentage_as_the_server_does():
+    """The browser's own rule run beside the server's, for every small record there can be."""
+    from ccstats.stats import win_pct
+    src = (SRC / "format.ts").read_text(encoding="utf-8")
+    js = re.sub(r": number\b", "", re.search(r"export const wonPct = [^\n]+", src)[0].replace("export ", ""))
+    said = json.loads(subprocess.run(["node", "-e", js + "\nconst o=[];for(let w=0;w<6;w++)for(let l=0;l<6;l++)for(let d=0;d<4;d++)o.push([w,l,d,wonPct(w,l,d)]);console.log(JSON.stringify(o))"],
+                                     capture_output=True, text=True, check=True).stdout)
+    assert len(said) == 144
+    for w, lo, d, v in said:
+        want = win_pct(w, lo, d)
+        assert (v is None) if want != want else abs(v - want) < 1e-9, (w, lo, d, v, want)
+
+
 @pytest.mark.parametrize("args, pages", [(("--made=71-71", "--years=1", "--scale=0.3"), 10), (("--made=85-85", "--few=2"), 10)])
 def test_every_page_looked_at_as_a_reader_would(tmp_path, args, pages):
     """The visitor (tools/deepcheck/eye.py) on some pages of two made-up careers, in windows of every shape: nothing cut, over another, broken, crooked, unreadable or badly written. Weekly on all of them."""

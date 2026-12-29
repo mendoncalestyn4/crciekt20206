@@ -26,7 +26,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import better_way, counted, kind_of, often, ordinal, poss, signed_num
+from ccstats.stats import averaging, better_way, counted, kind_of, made_at, often, only_these, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order
 
 from . import round9 as R9
@@ -377,11 +377,11 @@ def _aim(career, ids, me, opp) -> dict:
                     if v["they_set_n"] == 1 else
                     f"{opp} usually set {v['they_set']:,} batting first against {me} {_ground(where, me)} ({counted(v['they_set_n'], 'game')}).")
         elif v.get("they_usual") is not None:
-            they = (f"{opp} have never batted first against {me} {_ground(where, me)}. Against everyone, {_ground(where, opp, True)}, "
+            they = (f"{opp} have never batted first against {me} {_ground(where, me)}{' in a game that counts here' if v.get('they_did') else ''}. Against everyone, {_ground(where, opp, True)}, "
                     + (f"they set {v['they_usual']:,} in their one game." if v["they_usual_n"] == 1 else
                        f"they usually set {v['they_usual']:,} ({counted(v['they_usual_n'], 'game')})."))
         else:
-            they = f"{opp} haven't batted first {_ground(where, opp, True)} in these games yet."
+            they = f"{opp} haven't batted first {_ground(where, opp, True)} in a game that counts here yet."
         meet = v["meetings"]
         out["venues"][where.capitalize()] = dict(
             line=line, warn=("Careful: " + "; ".join(warn) + ".") if warn else "", they=they,
@@ -506,8 +506,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                       potm=cd["potm"] or "", story=cd["story"]) for cd in mt["cards"]]
         return dict(never="", kpis=[dict(k="Meetings", v=f"{r['played']}"), dict(k=f"{me} record", v=TP.wdl(r)),
                                     dict(k="Win %", v=pct(r["win_pct"]))], last5=list(mt["last5"]),
-                    how=(f"How the games were won: {me} {h['bat_first_wins'][me]} batting first and {h['chasing_wins'][me]} "
-                         f"{second}; {opp} {h['bat_first_wins'][opp]} batting first and {h['chasing_wins'][opp]} {second}."),
+                    how="How the games were won: " + "; ".join(f"{t} " + (only_these((h["bat_first_wins"][t], "batting first"), (h["chasing_wins"][t], second)) or "none yet") for t in (me, opp)) + ".",
                     typical=f"Typical first-innings score: {me} {fmt(ty[me], 0)}, {opp} {fmt(ty[opp], 0)}.",
                     keys=keys, cards=cards)
     part("h2h", h2h)
@@ -530,7 +529,9 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                       [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{num(x.runs_when_out)} ({num(x.balls_when_out)})"]
                        for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])
             t["luck"] = [dict(state=k["state"], tip=k["tip"]) for k in lucks]
-            t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {often(d.dismissals.iloc[0])} v {d.player.iloc[0]}.")
+            # (one wicket makes nobody a danger man: "⚠️ Danger man: S de Kock, once v M Gayle", from one meeting, until 30 December)
+            t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {often(d.dismissals.iloc[0])} v {d.player.iloc[0]}." if d.dismissals.iloc[0] > 1 else
+                     "Nobody has got the same batter out more than once yet.")
             sides.append(t)
         return sides
     part("matchups", matchups)
@@ -553,7 +554,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
         other = (f"See last season ({before}, {_n(n[before], 'match', 'matches')}) instead." if before else
                  "There's no earlier season of theirs here.")
         out["note"] = (other if not n.get(this, 0) else
-                       f"{opp} have played {_n(n[this], 'match', 'matches')} in {where_note} this season ({this}): too few to "
+                       f"{opp} have played {'only ' if n[this] == 1 else ''}{_n(n[this], 'match', 'matches')} in {where_note} this season ({this}): too few to "
                        f"read much from. " + other)
     if not n.get(season, 0):
         out["none"] = f"{opp} haven't played in {where_note} in {season} yet."
@@ -641,7 +642,7 @@ def _danger_men(career, ids, opp, where_note) -> dict:
     season, note = this, ""
     if n.get(this, 0) < HP.MIN_MATCHES and before:
         season = before
-        note = (f"{opp} have played {_n(n.get(this, 0), 'match', 'matches')} here this season ({this}), so these are last "
+        note = (f"{opp} " + (f"have played {_n(n[this], 'match', 'matches')} here this season" if n.get(this, 0) else "haven't played here this season") + f" ({this}), so these are last "
                 f"season's ({before}, {_n(n[before], 'match', 'matches')}).")
     men = MO.danger_men(career, section, season, opp)
     if not men:
@@ -679,8 +680,8 @@ def _big_players(career, ids, opp, where_note) -> dict | None:
     for r in bm.itertuples():
         bb, ob, bw, ow = r.big_bat, r.ord_bat, r.big_bowl, r.ord_bowl
         rows.append([r.player, r.big] + WF.halves(job.get(r.player),
-                                                  [f"{num(x['runs'])} at {fmt(x['average'], 1)}" if x["innings"] else "–" for x in (bb, ob)],
-                                                  [f"{x['wickets']} at {fmt(x['average'], 1)}" if x["spells"] else "–" for x in (bw, ow)]))
+                                                  [made_at(x["runs"], x["average"], word=False) if x["innings"] else "–" for x in (bb, ob)],
+                                                  [made_at(x["wickets"], x["average"], bat=False, word=False) if x["spells"] else "–" for x in (bw, ow)]))
     t = table(["Player", "Big games", "Runs in big games", "Runs otherwise", "Wickets in big games", "Wickets otherwise"],
               rows, num={1})
     t.update(none="", shows=f"{poss(opp)} current players with {MO.BIG_MIN} or more big games in {where_note}: runs and "
@@ -743,9 +744,9 @@ def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
     b = b.assign(when=b.match_id.map(when)).sort_values(["when", "match_id", "innings_no"], kind="stable")
     last = {p: " ".join(f"{int(r.runs)}{'' if r.out else '*'}" for r in g.tail(5).itertuples()) for p, g in b.groupby("player")}
     tot, totw = float(bat.runs.sum()), float(bowl.wickets.sum())
-    batters = [dict(player=r.player, runs=int(r.runs), said=last.get(r.player, ""), note=f"{counted(r.innings, 'innings', 'innings')} · average {fmt(r.average, 1)} · strike rate {fmt(r.strike_rate, 1)} · best {r.best}")
+    batters = [dict(player=r.player, runs=int(r.runs), said=last.get(r.player, ""), note=f"{counted(r.innings, 'innings', 'innings')} · {averaging(r.average)} · strike rate {fmt(r.strike_rate, 1)} · best {r.best}")
                for r in bat.head(6).itertuples()]
-    bowlers = [dict(player=r.player, wickets=int(r.wickets), said=f"{fmt(r.economy, 1)} an over, {counted(r.innings, 'innings', 'innings')}", note=f"economy {fmt(r.economy, 2)} · average {fmt(r.average, 1)}")
+    bowlers = [dict(player=r.player, wickets=int(r.wickets), said=f"{fmt(r.economy, 1)} an over, {counted(r.innings, 'innings', 'innings')}", note=f"economy {fmt(r.economy, 2)} · {averaging(r.average, bat=False)}")
                for r in bowl[bowl.wickets > 0].head(6).itertuples()]
     stands = [dict(wicket=int(r.wicket), value=float(r.vs), said=f"{counted(r.average, 'run')}, others {r.all:.0f}", note=counted(r.stands, "stand")) for r in ws.itertuples()]
     worst = min(stands, key=lambda x: x["value"]) if stands else None
@@ -864,10 +865,11 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
 
     def trend():
         tr = PV.trend(career, ids, opp)
-        line = f"Win % last 5: {pct(tr['recent']['win_pct'])} (before that {pct(tr['before']['win_pct'])})."
+        # (their first games: nothing before them, and "(before that –)" until 30 December)
+        line = f"Win % last 5: {pct(tr['recent']['win_pct'])}" + (f" (before that {pct(tr['before']['win_pct'])})" if np.isfinite(tr["before"]["win_pct"]) else "") + "."
         if np.isfinite(tr["elo_now"]):
             d = tr["elo_now"] - tr["elo_then"]
-            line += f" Elo rating {tr['elo_now']:.0f} ({signed_num(d)} over the last 5), {tr['elo_rank']} of {tr['teams']} here."
+            line += f" Elo rating {tr['elo_now']:.0f} ({signed_num(d)} over the last 5), {ordinal(tr['elo_rank'])} of {tr['teams']} here."
         return dict(last=list(tr["last"]), line=line)
     part("trend", trend)
 

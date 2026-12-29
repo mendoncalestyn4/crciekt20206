@@ -60,7 +60,14 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  *  as `counted` on the server). Every counted word on a page goes through it: a one-match career said "1 matches". */
 export const plural = (n: number, one: string, many = /(innings|inns|series)$/.test(one) ? one : /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies`
   : /(ch|sh|ss|x)$/.test(one) ? `${one}es` : `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+/** The number after "the", "their" or "the last": "3 matches", and of one only "match", never "the last 1 match". */
+export const ofThem = (n: number, one: string, many?: string) => (n === 1 ? one : plural(n, one, many));
+/** "3 of 5 calls worked", "the one call worked", "no call to judge": how many of a plan's calls did. */
+export const calls = (hits: number, judged: number, did: string, didnt: string) => (!judged ? "no call to judge" : judged === 1 ? `the one call ${hits ? did : didnt}` : `${hits.toLocaleString("en-GB")} of ${plural(judged, "call")} ${did}`);
 /** A series' score in words, from one side: "won 2–1", "lost 0–3", "drew 1–1"; one that can still be caught is only led. */
+/** The share of the matches won, %, out of those won, lost or drawn (a tie or no result is left out): the server's rule (ccstats/stats.py, win_pct) and the only one,
+ *  on every page (My team's own season left the draws out, and batting first or chasing counted the washed-out games as not won: until 30 December). */
+export const wonPct = (won: number, lost: number, drawn = 0) => (won + lost + drawn ? (won / (won + lost + drawn)) * 100 : null);
 /** a record, always in this order: won–lost, or won–drawn–lost when there were draws */
 export const wdl = (won: number, drawn: number | null | undefined, lost: number) => (drawn ? `${won}–${drawn}–${lost}` : `${won}–${lost}`);
 export const seriesWord = (s: { won: number; lost: number; left?: number }) => `${s.left && s.left >= Math.abs(s.won - s.lost)

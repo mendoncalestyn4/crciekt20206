@@ -83,7 +83,7 @@ def test_near_misses_measure_the_gap(season):
     top2 = b.sort_values(["runs", "out"], ascending=[False, True]).head(2)
     txt = SN.near_miss("Highest individual scores", recs["Highest individual scores"])
     gap = int(top2.runs.iloc[0] - top2.runs.iloc[1])
-    assert txt.startswith("closest:") and (f"({gap} run" in txt or "same score" in txt)
+    assert txt.startswith("😬 Near miss · " if gap <= max(1, top2.runs.iloc[0] * SN.NEAR) else "Next best · ") and (f"({gap} run" in txt or "same score" in txt)
     assert top2.player.iloc[1] in txt
     t = recs["Highest team totals"]
     if (t["rank"] == 1).sum() == 1:

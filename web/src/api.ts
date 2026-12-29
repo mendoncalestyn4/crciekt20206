@@ -104,7 +104,7 @@ export type HonoursT = { bat: HonoursRow[]; bowl: HonoursRow[]; star: [string, s
 export type HonoursRow = { player: string; runs?: number; wickets?: number; innings: number; average: number | null; rate: number | null; big: number; last: [number, boolean, 0 | 1 | 2][] };
 export type Strength = { id: string; date: string; section: string; opp: string; outcome: Outcome; me: number; them: number; gap: number };
 export type Brief = { score: number; opp: string; date: string; result: string } | null;
-export type BatFirst = { first: { played: number; won: number; lost: number }; chase: { played: number; won: number; lost: number };
+export type BatFirst = { first: { played: number; won: number; lost: number; drawn: number }; chase: { played: number; won: number; lost: number; drawn: number };
   multi: boolean; avg_set?: number | null; lowest_defended?: Brief; highest_lost?: Brief; highest_chased?: Brief; lowest_missed?: Brief };
 export type Scores = Record_ & { avg_made: number | null; avg_conceded: number | null; shows?: string; for_?: string; lines?: Three };
 export type Winners = { players: { player: string; matches: { id: string; date: string; section: string; opp: string; headline: string; /** "90 and 161", "4 for 28" */ did?: string }[] }[];

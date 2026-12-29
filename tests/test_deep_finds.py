@@ -314,7 +314,13 @@ def test_every_near_miss_is_counted_in_what_the_record_counts():
     word = {"Most chases finished": "chase", "Most sixes in an innings": "six"}
     for name in names - own:
         t = pd.DataFrame(dict(rank=[1, 2], holder=["A", "B"], value=["17", "16"], sort=[17.0, 16.0]))
-        assert SN.near_miss(name, t) == f"closest: 16 by B (1 {word.get(name, 'run')} short)"
+        assert SN.near_miss(name, t) == f"😬 Near miss · 16 by B (1 {word.get(name, 'run')} short)"
+    # (whatever the gap, it was a "near miss": "458 by Essex (198 runs short)", until 30 December)
+    far = pd.DataFrame(dict(rank=[1, 2], holder=["A", "B"], value=["656/6d", "458"], sort=[656.0, 458.0]))
+    assert SN.near_miss("Highest team totals", far) == "Next best · 458 by B (198 runs short)"
+    assert SN.near_miss("Highest team totals", far.assign(sort=[656.0, 591.0])).startswith("😬 Near miss · ")
+    two = pd.DataFrame(dict(rank=[1, 1], holder=["A", "B"], value=["4", "4"], sort=[4.0, 4.0]))
+    assert SN.near_miss("Most sixes in an innings", two) == "🤝 shared by 2: A, B"
 
 
 # --------------------------------------------------------------------------- 26 and 27 · the match plan: which games a record is counted over, and whose innings against them
@@ -438,15 +444,20 @@ def test_a_big_gap_is_said_so_a_reader_can_picture_it():
 def test_a_best_and_a_worst_have_innings_behind_them():
     """"Best drawn: 294.0 (+546% on their 45.5 overall)", from two innings (463 lines on a third of the owner's players)."""
     t = pd.DataFrame(dict(s=["Won", "Lost", "Drawn"], innings=[40, 31, 2], average=[52.0, 38.8, 294.0]))
-    assert PP.split_shows(t, "s", "average", 45.5, "innings") == "Best won: 52.0 in 40 innings (+14% on their 45.5 overall); worst lost: 38.8 in 31 (−15%)."
-    assert PP.split_best(t, "s", "average").startswith("Won") and PP.split_top(t, "s", "average") == "Won"
-    few = pd.DataFrame(dict(who=["Kent", "Essex", "Surrey"], econ=[6.0, 9.0, 7.2], overs=[3.0, 12.0, 5.0]))        # (three overs are never a best: 29 December)
+    assert PP.split_shows(t, "s", "average", 45.5, "innings") == "Best in wins: 52.0 in 40 innings (+14% on their 45.5 overall); worst in defeats: 38.8 in 31 (−15%)."
+    assert PP.split_best(t, "s", "average").startswith("In wins") and PP.split_top(t, "s", "average") == "Won"
+    few = pd.DataFrame(dict(opposition=["Kent", "Essex", "Surrey"], econ=[6.0, 9.0, 7.2], overs=[3.0, 12.0, 5.0]))        # (three overs are never a best: 29 December)
     lead = dict(overall=8.0, what="overs", low_better=True, dec=2)
-    assert PP.split_shows(few, "who", "econ", **lead) == "Best Surrey: 7.20 in 5 overs (−10% on their 8.00 overall); worst Essex: 9.00 in 12 (+12%)."
-    assert PP.split_shows(few.assign(overs=[3.0, 12.0, 4.0]), "who", "econ", **lead) == "Too few overs in each to say yet." and PP.split_top(few.assign(overs=[3.0, 12.0, 4.0]), "who", "econ", count="overs") is None
-    assert PP.split_shows(few[:1], "who", "econ", **lead) == "Only Kent so far (6.00): nothing to compare it with yet."
+    assert PP.split_shows(few, "opposition", "econ", **lead) == "Best against Surrey: 7.20 in 5 overs (−10% on their 8.00 overall); worst against Essex: 9.00 in 12 (+12%)."
+    assert PP.split_shows(few.assign(overs=[3.0, 12.0, 4.0]), "opposition", "econ", **lead) == "Too few overs in each to say yet." and PP.split_top(few.assign(overs=[3.0, 12.0, 4.0]), "opposition", "econ", count="overs") is None
+    assert PP.split_shows(few[:1], "opposition", "econ", **lead) == "Only against Kent so far (6.00): nothing to compare it with yet."
+    assert PP.split_best(few[:1], "opposition", "econ", low_better=True, dec=2, count="overs") == "Only against Kent so far, 6.00"
     small = t.assign(innings=[3, 2, 1])                          # (hardly anything yet: the ones with two or more)
     assert PP.split_top(small, "s", "average") == "Won" and "294" not in PP.split_shows(small, "s", "average", 45.5, "innings")
+    never = t[:2].assign(average=[52.0, float("nan")])           # (never out in the other: the 40 innings aren't the only ones played)
+    assert PP.split_shows(never, "s", "average", 45.5, "innings") == "An average only in wins so far (52.0): nothing to compare it with yet."
+    assert PP.split_best(never, "s", "average") == "An average only in wins so far, 52.0" and PP.split_top(never, "s", "average") is None
+    assert PP.split_shows(t[:2].assign(innings=[40, 1]), "s", "average", 45.5, "innings") == "Too few innings in each to say yet."
 
 
 def test_a_pick_is_more_than_luck_on_both_pages(two):
@@ -908,3 +919,49 @@ def test_the_clearest_round_is_a_gap_and_not_a_figure_near_nought(two):
         r = next(r for r in f["rows"] if CLK._low(r["label"]) == name)
         assert not re.match(r"[+−]", str(r["values"][0])), r
     assert n
+
+
+# --------------------------------------------------------------------------- 303 and 304 · one best in both places
+def test_the_squads_best_innings_and_spot_are_their_own_pages(two):
+    """The Squad table had a sum of its own: "Best innings: Chasing" where the player's own page said "about the same in each" (30 December)."""
+    from ccstats import attributes as AT
+    from ccstats import byinnings as BI
+    m, named = two.matches, 0
+    for sec in ("ODIs", "Tests", "Indian Premier League"):
+        x = m[m.section == sec]
+        ids, kind = tuple(x.match_id), TPG.kind_of(x)
+        sl = BI.slots(two, ids, kind)
+        for team in sorted(set(x.home))[:3]:
+            for side, t in zip((BI.batting, BI.bowling), BI.squad(two, ids, team, kind)):
+                for r in t.itertuples():
+                    p = side(two, ids, r.player, kind, sl)
+                    if int(p.innings.sum()) != r.innings:          # (they played for another side here too)
+                        continue
+                    best = next(iter(p.label[p.best]), None)
+                    assert best == (r.best if isinstance(r.best, str) else None), (sec, team, r.player)
+                    if side is BI.batting:
+                        spot = AT.best_position(two, ids, r.player)
+                        assert (spot["position"] if spot else None) == (r.best_position if r.best_position == r.best_position else None), (sec, team, r.player)
+                    named += best is not None
+    assert named >= 10
+
+
+def test_the_scoreboard_named_the_best_is_the_one_the_sentence_names(two):
+    """"Most use when the side is behind", and under it "Best when the side is on top: 54.0 in 1 innings": the one had the biggest gap over the usual, the other the highest average (30 December)."""
+    from server import playerlook as LOOK
+    m, said = two.matches, 0
+    for sec in ("Tests", "ODIs"):
+        ids = list(m[m.section == sec].match_id)
+        for p in two.batting[two.batting.match_id.isin(ids) & two.batting.did_bat].player.value_counts().index[:150]:
+            w = LOOK.walked_into(two, [sec], p, ids)
+            if not w["best_label"].startswith("Best when"):
+                continue
+            fair = {b["name"].lower(): b for b in w["boards"] if b and b["average"] is not None and b["n"] >= 5}
+            if len(fair) < 2:
+                assert w["best"].startswith("too early to say") and "innings, others" not in w["best"], (sec, p, w["best"])
+                continue
+            name = w["best"].split(":")[0]
+            assert fair[name]["average"] - fair[name]["usual"] == max(b["average"] - b["usual"] for b in fair.values()), (sec, p)
+            assert f"side is {name}" in w["tell"] and f"in {fair[name]['n']} innings" in w["best"], (sec, p, w["tell"])
+            said += 1
+    assert said >= 20

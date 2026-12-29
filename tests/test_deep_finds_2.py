@@ -642,3 +642,18 @@ def test_a_split_with_no_best_says_the_right_reason():
     assert split_best(a, "r", "average") == "Not enough yet to name one (too few innings in each)."
     assert split_best(a, "r", "economy", True, 2, "overs") == "Not enough yet to name one (too few overs in each)."
     assert split_best(a.assign(average=float("nan")), "r", "average") == "Not enough yet to name one (no average: never out in these innings)."
+
+
+# --------------------------------------------------------------------------- 301 · "Best at no. 8: 1 run in 2 innings at 0.5": mixing the usual in lifts somebody who's under it
+def test_the_place_tried_least_isnt_the_best_for_being_tried_least():
+    from ccstats import attributes as AT
+    from ccstats.stats import best_and_worst, fair_edge
+    assert fair_edge(-23.5, -93.9) == -93.9 and fair_edge(28.0, 250.0) == 28.0 and fair_edge(3.0, float("nan")) == 3.0
+    # (settled the one with two innings is nearer the usual, as it is it's far worse)
+    assert best_and_worst({7: (-26.6, -49.0), 8: (-23.5, -93.9)}) is None
+    assert best_and_worst({1: (20.0, 24.0), 2: (-15.0, -18.0)}, 10) == (1, 2) and best_and_worst({1: (4.0, 5.0), 2: (-3.0, -4.0)}, 10) is None
+    # (both over the usual: the one behind as it is isn't "the weakest" for having fewer innings either way round)
+    assert best_and_worst({"a": (15.0, 60.0), "b": (41.0, 50.0)}, 10) is None
+    t = pd.DataFrame(dict(position=[7, 8], innings=[7, 2], runs=[53, 1], outs=[7, 2], balls=[109, 21], average=[53 / 7, 0.5], all_average=[14.95, 8.18],
+                          settled=[0.0, 0.0], edge=fair_edge([-26.6, -23.5], [-49.4, -93.9]), raw_edge=[-49.4, -93.9]))
+    assert AT.best_of(t)["position"] == 7

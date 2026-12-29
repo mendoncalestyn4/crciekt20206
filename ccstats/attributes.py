@@ -38,7 +38,7 @@ from .keep import ids_in
 from .analysis import role_labels, team_strength
 from .players import SHRINK
 from .stats import counted, KIND, bars_for, often
-from .stats import a_an, on_usual
+from .stats import a_an, averaging, fair_edge, on_usual
 
 ENOUGH_INNS = {"multi": 8, "one": 5, "t20": 5}
 ENOUGH_BALLS = {"multi": 600, "one": 180, "t20": 90}
@@ -122,8 +122,8 @@ def _table(career, section: str) -> dict:
     g = b.groupby("player")
     bt = g.agg(innings=("runs", "size"), runs=("runs", "sum"), outs=("out", "sum"), balls=("balls", "sum"),
                boundary_runs=("boundary_runs", "sum"), decent=("decent", "sum"), big=("big", "sum"))
-    s = b[b.vs_strong].groupby("player").agg(s_runs=("runs", "sum"), s_outs=("out", "sum"))
-    bt = bt.join(s).fillna({"s_runs": 0, "s_outs": 0})
+    s = b[b.vs_strong].groupby("player").agg(s_n=("runs", "size"), s_runs=("runs", "sum"), s_outs=("out", "sum"))
+    bt = bt.join(s).fillna({"s_n": 0, "s_runs": 0, "s_outs": 0})
     from .whatfor import jobs
     job = jobs(career, section)
     bt = bt[(bt.innings >= ENOUGH_INNS[kind]) & (bt.index.map(job.get) != "bowl")].copy()         # (batters among batters)
@@ -160,8 +160,8 @@ def _table(career, section: str) -> dict:
         wt = wt.join(w.groupby("player").dots.sum().rename("pressure_n"))
     else:
         wt = wt.join(w.groupby("player").maidens.sum().rename("pressure_n"))
-    sw = w[w.vs_strong].groupby("player").agg(s_runs=("runs", "sum"), s_wkts=("wickets", "sum"))
-    wt = wt.join(sw).fillna({"s_runs": 0, "s_wkts": 0, "pressure_n": 0})
+    sw = w[w.vs_strong].groupby("player").agg(s_n=("runs", "size"), s_runs=("runs", "sum"), s_wkts=("wickets", "sum"))
+    wt = wt.join(sw).fillna({"s_n": 0, "s_runs": 0, "s_wkts": 0, "pressure_n": 0})
     top3 = career.batting[career.batting.match_id.isin(ids) & career.batting.out & (career.batting.bowler != "")]
     wt = wt.join(top3[top3.position <= 3].groupby("bowler").size().rename("top3")).fillna({"top3": 0})
     wt = wt[(wt.balls >= ENOUGH_BALLS[kind]) & (wt.index.map(job.get) != "bat")].copy()
@@ -195,20 +195,20 @@ def _text(name: str, r, t: dict) -> str:
     def num(v, d=1, none="–"):
         return none if v is None or not np.isfinite(v) else f"{v:.{d}f}"
     words = {
-        "Run-scoring": lambda: f"average {num(r.raw_average, none='never out')}",
+        "Run-scoring": lambda: averaging(r.raw_average),
         "Tempo": lambda: f"strike rate {r.strike_rate:.0f}",
         "Boundary hitting": lambda: f"{counted(r.boundary_per_100, 'run')} in fours and sixes per 100 balls",
         "Consistency": lambda: f"passes {bars['decent']} in {r.decent / r.innings * 100:.0f}% of innings",
         "Big scores": lambda: (f"their only score of {bars['decent']}+ {'went' if r.big else 'did not go'} on to {bars['big']}" if r.decent == 1 else f"{int(r.big)} of their {int(r.decent)} scores of {bars['decent']}+ went on to {bars['big']}"
                                if r.decent else f"no score of {bars['decent']}+ yet"),
-        "bat:Against the best": lambda: f"average {num(r.raw_strong)} against the stronger half",
+        "bat:Against the best": lambda: f"{averaging(r.raw_strong)} against the stronger half" if r.s_n else "no innings against the stronger half yet",
         "Wicket-taking": lambda: (f"a wicket every {counted(r.raw_bpw, 'ball')}" if np.isfinite(r.raw_bpw) else "no wicket yet"),
         "Control": lambda: f"{r.economy:.2f} runs an over",
         "Pressure": lambda: f"{r.pressure:.0f}% dot balls" if t["dots"] else f"{r.pressure:.0f} maidens per 100 overs",
-        "Top-order hunter": lambda: (f"their only wicket is {'' if r.top3 else 'not '}one of the top three" if r.wickets == 1 else
+        "Top-order hunter": lambda: ("no wicket yet" if not r.wickets else f"their only wicket is {'' if r.top3 else 'not '}one of the top three" if r.wickets == 1 else
                                      f"{int(r.top3)} of their {counted(r.wickets, 'wicket')} {'is one of' if r.top3 == 1 else 'are'} the top three"),
         "Match-winning spells": lambda: f"{bars['haul']}+ wickets in {int(r.hauls)} of {int(r.innings)} innings",
-        "bowl:Against the best": lambda: f"average {num(r.raw_strong)} against the stronger half",
+        "bowl:Against the best": lambda: f"{averaging(r.raw_strong, bat=False)} against the stronger half" if r.s_n else "hasn't bowled to the stronger half yet",
     }
     return words[name]()
 
@@ -279,7 +279,7 @@ def scout_report(career, section: str, name: str) -> dict:
     for job in jobs:
         for x in a[job]:
             key = f"{job}:{x['name']}" if x["name"] == "Against the best" else x["name"]
-            if x["score"] is None:
+            if x["score"] is None or x["name"] == "Against the best" and not t[job].loc[name, "s_n"]:         # (never met them: no strength and no weakness)
                 continue
             if x["score"] >= 15:
                 strengths.append((x["score"], f"{STRONG[key].capitalize()} ({x['text']}, {x['score']}/20)"))
@@ -295,7 +295,7 @@ def scout_report(career, section: str, name: str) -> dict:
         bp = best_position(career, ids, name)
         if bp:
             avg = f"average {bp['average']:.1f}" if bp["average"] is not None else "never out"
-            notes.append(f"Best at no. {bp['position']}: {counted(bp['runs'], 'run')}, {avg} there in {bp['innings']} innings, against "
+            notes.append(f"{'Best' if bp['edge'] >= 0 else 'Under the average batter everywhere, closest'} at no. {bp['position']}: {counted(bp['runs'], 'run')}, {avg} there in {bp['innings']} innings, against "
                          f"{bp['all_average']:.1f} for the average no. {bp['position']} here"
                          + (" (only a few innings there)" if bp["small"] else "")
                          + (f"; over a longer run, no. {bp['proven']['position']} ({on_usual(bp['proven']['edge'])} in "
@@ -311,12 +311,16 @@ SMALL = 5       # fewer innings than this at a position: said to be a small samp
 
 def position_table(career, ids, name: str) -> pd.DataFrame:
     """Every position the player has batted at on its own: position, innings, runs, outs, balls, average, the average
-    batter's average at that position in these matches, and their edge on that batter (%), settled as everywhere on
-    the site (a few dismissals at that position's usual level added), so 2 innings of 228 and 12 still count for a
-    lot and 12 ordinary innings stay ordinary, without one big score deciding it on its own."""
+    batter's average at that position in these matches, and their edge on that batter (%): where they're over it,
+    settled as everywhere on the site (a few dismissals at that position's usual level added), so 2 innings of 228 and
+    12 still count for a lot without one big score deciding it on its own; where they're under it, as it is (fair_edge)."""
+    return _table_of(career, ids, of_player(career, "batting", name, ids, only="did_bat"))
+
+
+def _table_of(career, ids, b: pd.DataFrame) -> pd.DataFrame:
+    """position_table of these innings of theirs."""
     cols = ["position", "innings", "runs", "outs", "balls", "average", "all_average", "settled", "edge", "raw_edge"]
     from .keep import ids_key, on_career
-    b = of_player(career, "batting", name, ids, only="did_bat")
     if b.empty:
         return pd.DataFrame(columns=cols)
 
@@ -333,7 +337,7 @@ def position_table(career, ids, name: str) -> pd.DataFrame:
         average = np.where(outs > 0, runs / np.maximum(outs, 1), np.nan)
         settled = (runs + k * usual) / (outs + k)
         return pd.DataFrame(dict(position=g.keys, innings=g.size(), runs=runs, outs=outs, balls=g.sum("balls"), average=average, all_average=usual, settled=settled,
-                                 edge=(settled - usual) / usual * 100, raw_edge=(average - usual) / usual * 100))
+                                 edge=fair_edge((settled - usual) / usual * 100, (average - usual) / usual * 100), raw_edge=(average - usual) / usual * 100))
 
 
 def best_position(career, ids, name: str) -> dict | None:
@@ -348,10 +352,19 @@ def positions_together(career, parts: list, name: str) -> pd.DataFrame:
     competition (`parts`: its matches) sets them against its own average batter in each place, settled its own way, and the
     edges are added up by their innings there; the average batter's figure is what that batter would have averaged from the
     same dismissals."""
-    ts = [t for t in (position_table(career, ids, name) for ids in parts) if len(t)]
-    if len(ts) == 1:
-        return ts[0]
-    t = pd.concat(ts, ignore_index=True) if ts else position_table(career, [], name)
+    return _together([position_table(career, ids, name) for ids in parts])
+
+
+def positions_of(career, parts: list) -> pd.DataFrame:
+    """The same from (a competition's matches, their innings in them): the innings for one side, say."""
+    return _together([_table_of(career, ids, b) for ids, b in parts])
+
+
+def _together(ts: list) -> pd.DataFrame:
+    full = [t for t in ts if len(t)]
+    if len(full) == 1:
+        return full[0]
+    t = pd.concat(full, ignore_index=True) if full else ts[0]
     rows = []
     for pos, g in t.groupby("position"):
         outs = g.outs.sum()

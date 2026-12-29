@@ -161,7 +161,7 @@ def rain_games(career, ids, mine: list[str]) -> dict:
         x = r[(r.home == t) | (r.away == t)]
         if len(x):
             yours[t] = dict(W=int((x.winner == t).sum()), L=int(((x.winner != t) & (x.winner != "")).sum()),
-                            NR=int((x.winner == "").sum()))
+                            NR=int((x.result_type == "no result").sum()), DT=int(((x.winner == "") & (x.result_type != "no result")).sum()))          # (a tie was called "no result": 30 December)
     rows = [dict(date=f"{x.date:%d %b %Y}", match=f"{x.home} v {x.away}", result=x.result, match_id=x.match_id)
             for x in r.sort_values("date", ascending=False, kind="stable").itertuples()]
     return dict(games=len(r), decided=len(won), rule=int(rule.sum()), first=first, second=len(won) - first,

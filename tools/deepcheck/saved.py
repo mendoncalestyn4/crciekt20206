@@ -3,7 +3,8 @@
     python tools/deepcheck/saved.py OUT (--made=A-B [--part=K/N] [--work=DIR] | --home=HOME) [--pages=N] [--letters] [--browser=chromium|msedge]
 
 Each page of pages.py (a page for each kind of address, not every player's), in a window, a size and the colours of one country or another; every tile with a chart is saved with its own button and the
-picture laid over the tile as it stands (over 0.6% of it different is a find, with both pictures beside each other in OUT). OUT/saved-SEED.jsonl."""
+picture laid over the tile as it stands (over 0.6% of it different is a find, with both pictures beside each other in OUT). OUT/saved-SEED.jsonl.
+On GitHub's machines always with --letters: they round every letter's width differently, so without it hundreds of pictures that are the same to the eye come back (saved18, 30 December)."""
 
 from __future__ import annotations
 
@@ -97,6 +98,7 @@ def main() -> None:
         k, n = map(int, a.get("part", "1/1").split("/"))
         seeds = list(range(lo, hi + 1))[k - 1::n]
     found = pictures = 0
+    kept: list = []
     for seed in seeds:
         home = a.get("home") or counted.made(Path(a.get("work", "work")), seed, 2, 0.4, 0)
         rnd, t0 = random.Random(seed), time.time()
@@ -146,8 +148,13 @@ def main() -> None:
                             if off > 0.6:
                                 found += 1
                                 if shot:
-                                    if found <= 12:          # (enough to see what it is: hundreds of pictures don't come back from GitHub's machines)
+                                    # (the twelve that differ most: hundreds of pictures don't come back from GitHub's machines)
+                                    if len(kept) < 12 or off > kept[0][0]:
                                         beside(shot, f, out / f"{seed}-{found}.png")
+                                        kept.append((off, out / f"{seed}-{found}.png"))
+                                        kept.sort(key=lambda x: x[0])
+                                        if len(kept) > 12:
+                                            kept.pop(0)[1].unlink(missing_ok=True)
                                     log.write(json.dumps(dict(seed=seed, kind="another picture", what=f"{name}: {off}%", where=how, picture=f"{seed}-{found}.png"), ensure_ascii=False) + "\n")
                                 log.flush()
                     ctx.close()

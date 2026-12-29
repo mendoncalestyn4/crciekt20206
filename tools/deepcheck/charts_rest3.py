@@ -50,8 +50,9 @@ def then_now(look, got):
                     if w.team == team:
                         balls[w.player] += w.wkts
                         big[2] += w.wkts >= 5
-        rest = c["D"] + c["T"]
-        return dict(matches=len(ms), record=f"{c['W']}–{c['L']}" + (f"–{rest}" if rest else ""), pct=per(c["W"], c["W"] + c["L"] + c["D"], 100), bat=per(*f), bowl=per(*a), top=max(best, default=None),
+        none = len(ms) - c["W"] - c["L"] - c["D"] - c["T"]
+        extra = ", ".join([f"{c['T']} tied"] * bool(c["T"]) + [f"{none} NR"] * bool(none))
+        return dict(matches=len(ms), drawn=c["D"], record=lambda draws: f"{c['W']}" + (f"–{c['D']}" if draws else "") + f"–{c['L']}" + (f" ({extra})" if extra else ""), pct=per(c["W"], c["W"] + c["L"] + c["D"], 100), bat=per(*f), bowl=per(*a), top=max(best, default=None),
                     big=big, runs=bats, wkts=balls), {p: len(v) for p, v in games.items()}
     for b in o[0]["then_now"]["blocks"]:
         for c in b["comps"]:
@@ -62,9 +63,9 @@ def then_now(look, got):
                 for said, y in ((r["then"], a), (r["now"], z)):
                     if w == "Matches":
                         look.eq(f"{at} matches", int(num(said)), y["matches"])
-                    elif w.startswith("Won–lost"):
-                        got_, want = [int(x) for x in said.split("–")], [int(x) for x in y["record"].split("–")]
-                        look.eq(f"{at} record", got_ + [0] * (3 - len(got_)), want + [0] * (3 - len(want)))
+                    elif w.startswith("Won–"):
+                        draws = bool(a["drawn"] or z["drawn"])
+                        look.eq(f"{at} record", (w, said), ("Won–drawn–lost" if draws else "Won–lost", y["record"](draws)))
                     elif w == "Win %":
                         look.text(f"{at} win %", str(said), y["pct"], 0)
                     elif w == "Runs per wicket batting":

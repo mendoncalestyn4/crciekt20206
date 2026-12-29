@@ -266,7 +266,7 @@ def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: st
         steps.append((name, why + ("" if trust is None else trust_said(k, trust["basis"])), (p - was) * 100))
     last = {t: g[g.team == t].tail(5) for t in (mine, opp)}
     wa, wb = int((last[mine].outcome == "W").sum()), int((last[opp].outcome == "W").sum())
-    nudge("Form", "form", f"won {wa} of their last {len(last[mine])} v {wb} of {len(last[opp])}", form_nudge(wa, wb))
+    nudge("Form", "form", f"won {wa or 'none'} of their last {len(last[mine])} v {wb or 'none'} of {len(last[opp])}", form_nudge(wa, wb))
     hrec = TP.record(g[(g.team == mine) & (g.opponent == opp)])
     # (both from the games with a winner: p is the chance of winning when somebody does, and the draw is taken off after)
     if hrec["won"] + hrec["lost"] >= MET_MIN:

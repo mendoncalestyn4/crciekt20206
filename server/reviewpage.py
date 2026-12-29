@@ -15,7 +15,7 @@ from ccstats import points as PT
 from ccstats import seasonal as SN
 from ccstats import whatfor as WF
 from ccstats import wrapped as WR
-from ccstats.stats import counted, games_of, kind_of, num, on_top, ordinal, plain, poss, signed_num
+from ccstats.stats import counted, games_of, kind_of, made_at, num, on_top, ordinal, plain, poss, signed_num
 from ccstats.competitions import section_rank
 
 from . import matchpage
@@ -174,8 +174,8 @@ def _season(career, section, season, mine) -> dict:
         f = rv["final"]
         if f is not None:
             res["final"] = dict(id=f.match_id, teams=f"{f.home} v {f.away}", result=f.result, pom=f.player_of_match or "")
-        rows = [["Runs", r.player, f"{num(r.runs)} at {fmt(r.average, 1)}"] for r in rv["top_bat"].itertuples()]
-        rows += [["Wickets", r.player, f"{num(r.wickets)} at {fmt(r.average, 1)}"] for r in rv["top_bowl"].itertuples()]
+        rows = [["Runs", r.player, made_at(r.runs, r.average, word=False)] for r in rv["top_bat"].itertuples()]
+        rows += [["Wickets", r.player, made_at(r.wickets, r.average, bat=False, word=False)] for r in rv["top_bowl"].itertuples()]
         bb, bw = rv["breakout_bat"], rv["breakout_bowl"]
         if len(bb):
             r = bb.iloc[0]

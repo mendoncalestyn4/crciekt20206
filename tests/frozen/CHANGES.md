@@ -80,3 +80,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 25 December 2026 (the 20-season career): Player of the Match in a final says what they did in it; the last eleven after a washed-out match; keepers and the side as it is now; places on rounded numbers (finds 176 to 192)
 - 29 December 2026: deep checks, finds 163 to 298: said as one thing, best only from enough of it, usual as everybody's together, the title race with every side of the league, a stand's usual stand by stand (design/deepcheck/finds.md)
 - 29 December 2026 (the 20-season career): deep checks, finds 163 to 298 (as above)
+- 29 December 2026: a place under the usual counted as it is; splits said in words (only … so far); the squad's best innings and spot as the player's page; the best scoreboard is the sentence's; Next best on Records

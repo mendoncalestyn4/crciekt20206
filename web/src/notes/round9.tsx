@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { Blame, BowlPlan, ChaseTime, DoorT, GreatRaceT, HandbookT, MatchBlame, PairsT, ScoutCheckT, SinceCupT, SlumpsT, StretchesT, TroubleT, WhereMapT, XRayT } from "../api";
 import { chartNote, gridNote, poss } from "./common";
-import { plural, sgn } from "../format";
+import { ofThem, sgn } from "../format";
 
 /** What the "Real or luck?" mark means, wherever it stands (ccstats/realluck.py). */
 export const LUCK = <><b>Real or luck?</b> A record is set against what luck alone would give: the player's own innings, dealt out at random. First the whole
@@ -29,7 +29,7 @@ export const matchBlame = (b: MatchBlame | null | undefined): ReactNode => b && 
 export const since = (s: SinceCupT, team: string): ReactNode => chartNote(s,
   <>{poss(team)} matches {s.label ? <>after {s.label}</> : "here so far"}: won–lost, then against each side, the most-met first (green won, red lost, grey a draw, a tie or no result). For a league
     side it counts from the league's last final (or, where the table decides it, the end of its last finished season).</>,
-  <p>The jobs: who opened, batted at no. 3 and so on, took the new ball and came on first change, in the last {plural(s.counted, "match")}. <b>Settled</b>: the same player (or the
+  <p>The jobs: who opened, batted at no. 3 and so on, took the new ball and came on first change, in the last {ofThem(s.counted, "match")}. <b>Settled</b>: the same player (or the
     same two) in 7 of 10 or more; <b>nearly</b>: 5 or 6 of 10; <b>open</b>: fewer. How often is counted for the one of the two who changes most.</p>);
 
 // xray.py

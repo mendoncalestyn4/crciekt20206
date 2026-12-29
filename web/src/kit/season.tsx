@@ -3,7 +3,7 @@
 // sides, home and away, and the match-winners. Every number comes from the server (server/styleguide.py).
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BatFirst, Brief, Calendar, Form, Innings, Outcome, Result, Run, Scores, Series, Strength, Venues, Winners } from "../api";
-import { ab, day, dayer, fmtOf, ord, plural, rnd, sgn } from "../format";
+import { ab, day, dayer, fmtOf, ord, plural, rnd, sgn, wdl, wonPct } from "../format";
 import { useTheme } from "../theme";
 import { useShell } from "../shell/Shell";
 import { Cut, Lamp, Logo, MatchLink, Name, Num, PName } from "./base";
@@ -13,7 +13,7 @@ import { useFonts, wide } from "./measure";
 import { ROW } from "./sizes";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const pct = (w: number, n: number) => (n ? `${rnd((w / n) * 100)}%` : "–");
+const pct = (r: { won: number; lost: number; drawn: number }) => { const v = wonPct(r.won, r.lost, r.drawn); return v == null ? "–" : `${rnd(v)}%`; };
 const colourOf = (t: ReturnType<typeof useTheme>, o: Outcome) => (o === "W" ? t.win : o === "L" ? t.loss : t.dim);
 
 /** The line under each match in the calendar: one colour per format (longest game first: cream, blue, gold, then
@@ -289,10 +289,10 @@ export function ScoreRows({ results, scores, narrow }: { results: Result[]; scor
   );
 }
 
-function Side({ title, rec, sub, children }: { title: string; rec: { played: number; won: number; lost: number }; sub?: ReactNode; children?: ReactNode }) {
+function Side({ title, rec, sub, children }: { title: string; rec: BatFirst["first"]; sub?: ReactNode; children?: ReactNode }) {
   return (
     <div className="bf-side"><div className="k">{title}</div>
-      <div className="big"><Num v={rec.played ? `${rec.won}–${rec.lost}` : "–"} px={52} /><small>{rec.played ? `${rec.played} played · won ${pct(rec.won, rec.played)}` : "none yet"}</small></div>
+      <div className="big"><Num v={rec.played ? wdl(rec.won, rec.drawn, rec.lost) : "–"} px={52} /><small>{rec.played ? `${rec.played} played${wonPct(rec.won, rec.lost, rec.drawn) == null ? "" : ` · won ${pct(rec)}`}` : "none yet"}</small></div>
       {sub && <div className="note" style={{ marginTop: 0 }}>{sub}</div>}{children}</div>
   );
 }
@@ -305,15 +305,15 @@ function Fact({ label, b }: { label: string; b: Brief | undefined }) {
 /** Batting first or chasing: the record each way, with the totals defended, lost with, chased down and not chased.
  *  `who` names the side when it isn't yours (Opponent preview: their own record). */
 export function BatFirstSides({ bf, who }: { bf: BatFirst; who?: string }) {
-  const a = bf.first, c = bf.chase, rate = (x: typeof a) => (x.played ? x.won / x.played : 0);
-  const better = !a.played || !c.played || pct(a.won, a.played) === pct(c.won, c.played) ? "" : rate(a) > rate(c) ? "batting first" : bf.multi ? "batting second" : "chasing";
+  const a = bf.first, c = bf.chase, rate = (x: typeof a) => wonPct(x.won, x.lost, x.drawn);
+  const one = rate(a), two = rate(c), better = one == null || two == null || rnd(one) === rnd(two) ? "" : one > two ? "batting first" : bf.multi ? "batting second" : "chasing";
   const they = who ? "they" : "you";
   return (
     <>
       <div className="bf" data-chart><Side title="Batting first" rec={a}><Fact label="Lowest total defended" b={bf.lowest_defended} /><Fact label={`Highest total ${they} lost with`} b={bf.highest_lost} /></Side>
         <Side title={bf.multi ? "Batting second" : "Chasing"} rec={c}><Fact label="Highest total chased down" b={bf.highest_chased} /><Fact label={`Lowest total ${they} failed to chase`} b={bf.lowest_missed} /></Side></div>
       {bf.avg_set != null && <div className="fact" style={{ border: 0, marginTop: 8 }}><span>Average score batting first</span><b>{bf.avg_set}</b></div>}
-      {better && <div className="verdict">{who ?? "You"} win more often <span>{better}</span>: {pct(c.won, c.played)} {bf.multi ? "batting second" : "chasing"}, {pct(a.won, a.played)} batting first.</div>}
+      {better && <div className="verdict">{who ?? "You"} win more often <span>{better}</span>: {pct(c)} {bf.multi ? "batting second" : "chasing"}, {pct(a)} batting first.</div>}
     </>
   );
 }
@@ -321,7 +321,8 @@ export function BatFirstSides({ bf, who }: { bf: BatFirst; who?: string }) {
 /** Against stronger and weaker sides: the record each way, every match placed by the rating gap, the best win and the
  *  worst defeat. */
 export function StrengthPanel({ rows, lanes, who }: { rows: Strength[]; lanes: string[]; who?: string }) {
-  const rec = (x: Strength[]) => ({ played: x.length, won: x.filter((r) => r.outcome === "W").length, lost: x.filter((r) => r.outcome === "L").length });
+  const rec = (x: Strength[]) => ({ played: x.length, won: x.filter((r) => r.outcome === "W").length, lost: x.filter((r) => r.outcome === "L").length,
+    drawn: x.filter((r) => r.outcome === "D").length });
   const above = rows.filter((r) => r.gap > 0), level = rows.filter((r) => r.gap === 0), below = rows.filter((r) => r.gap < 0);
   const best = rows.filter((r) => r.outcome === "W" && r.gap > 0).sort((a, b) => b.gap - a.gap)[0];
   const worst = rows.filter((r) => r.outcome === "L" && r.gap < 0).sort((a, b) => a.gap - b.gap)[0];

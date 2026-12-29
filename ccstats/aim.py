@@ -341,6 +341,8 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
             res["they_usual_n"] = int(len(a))
         meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False, kind="stable")
         inn = career.innings[career.innings.match_id.isin(meet.match_id)]
+        # (they did bat first, in a game rain or a tie leaves out here: "never batted first against you" stood over the game itself until 30 December)
+        res["they_did"] = bool(((inn.innings_no == 1) & (inn.team == opp)).any())
         res["meetings"] = [dict(id=x, date=f"{dt:%d %b %Y}", first=_first(inn, x), result=r)
                            for x, dt, r in zip(meet.match_id, meet.date, meet.result)]
         out["venues"][venue] = res

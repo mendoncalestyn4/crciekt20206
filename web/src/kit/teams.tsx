@@ -43,11 +43,18 @@ export function TeamIn({ team, all }: { team: string; all: string[] }) {
 /** A word (a role, a competition, a stage) in a column of them: every one starts at the same place (`all`: the whole column). A column of sentences wraps,
  *  so it's left as it is. */
 export function WordIn({ v, all }: { v: string; all: string[] }) {
-  return all.some((x) => x.length > SHORT) ? <span className="why"><T>{v}</T></span> : <Even w={widestOf(all)} className="why"><T>{v}</T></Even>;
+  const w = room(all);
+  return w == null ? <span className="why"><T>{v}</T></span> : <Even w={w} className={v.length > SHORT ? "why in" : "why"}><T>{v}</T></Even>;
 }
 
-/** A column whose longest words are longer than this is one of sentences: they wrap, and are left as they are. */
+/** A column whose words are longer than this is one of sentences: they wrap, and are left as they are. */
 const SHORT = 60;
+/** The room of a column of words: its widest, or null for a column of sentences. One or two long ones among short ones don't make it that: they wrap within the room of the
+ *  others ("Z van der Merwe with N Cholmondeley, L Siriwardhana or F Wimmeramommaw" left all ten pairs above it to wander left and right, 30 December). */
+const room = (all: string[]): string | null => {
+  const few = all.filter((x) => x.length <= SHORT);
+  return few.length && all.length - few.length <= all.length / 4 ? widest(few) : null;
+};
 
 /** How big a team's badge is beside a player's name in a table (the owner picks it from screenshots, 16 December). */
 export const WHO_LOGO = ROW;
@@ -113,8 +120,8 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
     // (and the columns of short words in the middle of a table, players without a badge most of all: they start together too, under a centred heading;
     // a column of sentences wraps, so it's left alone)
     const words = new Map(t.cols.flatMap((_, j) => {
-      const all = of(j);
-      return j && !num.has(j) && !badge.has(j) && all.length > 1 && all.every((x) => x.length <= SHORT) && all.some((x) => /\p{L}{2}/u.test(x)) ? [[j, widest(all)] as const] : [];
+      const all = of(j), w = all.length > 1 ? room(all) : null;
+      return j && !num.has(j) && !badge.has(j) && w != null && all.some((x) => /\p{L}{2}/u.test(x)) ? [[j, w] as const] : [];
     }));
     // (a date, a score, "6/30 (3.4)": never in two lines; where there isn't room it's the names that wrap)
     const tight = new Set(t.cols.flatMap((_, j) => (!badge.has(j) && j !== t.who_col && of(j).every((x) => x.length <= 14) ? [j] : [])));
@@ -136,7 +143,7 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
           if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} /></Link>
             : <Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : wide.tight.has(j) ? "nw" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
-            : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : wide.words.has(j) ? <Even w={wide.words.get(j)!} className="why"><T>{text}</T></Even>
+            : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : wide.words.has(j) ? <Even w={wide.words.get(j)!} className={text.length > SHORT ? "why in" : "why"}><T>{text}</T></Even>
             : <span className="why"><T>{text}</T>{j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : ""}</span>}</td>;
         })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>)} />
     {rest}</>

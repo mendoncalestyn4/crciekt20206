@@ -78,10 +78,9 @@ def h2h(look, got):
     look.eq("the record", k[f"{me} record"], rec(met, me))
     look.text("won", k["Win %"], pct(met, me), 0, "%")
     look.eq("the last five", h["last5"], [{"N": "NR"}.get(m.side(me), m.side(me)) for m in met[-5:]])
-    q = re.search(rf"{re.escape(me)} (\d+) batting first and (\d+) .*?; {re.escape(opp)} (\d+) batting first and (\d+)", h["how"])
-    if q:
-        w = Counter((m.winner, m.inns[0].team == m.winner) for m in met if m.how == "win" and m.inns)
-        look.eq("how they were won", tuple(map(int, q.groups())), (w[me, True], w[me, False], w[opp, True], w[opp, False]))
+    w = Counter((m.winner, m.inns[0].team == m.winner) for m in met if m.how == "win" and m.inns)
+    ways = lambda t: " and ".join([f"{w[t, True]} batting first"] * bool(w[t, True]) + [f"{w[t, False]} {'chasing' if 'chasing' in h['how'] else 'batting second'}"] * bool(w[t, False])) or "none yet"   # noqa: E731
+    look.eq("how they were won", h["how"], f"How the games were won: {me} {ways(me)}; {opp} {ways(opp)}.")
     look.eq("the latest meetings", [c["id"] for c in h["cards"]], [m.id for m in met[::-1][:len(h["cards"])]])
     ids = {m.id for m in met}
     for x, side in zip(h["keys"], (me, opp)):

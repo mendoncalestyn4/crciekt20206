@@ -9,7 +9,7 @@ import type { ComponentProps } from "react";
 import { KeepScores, MatchRows, MatchSummary, PercentileBars, PomCard, Scorecard, SquadTable, Story, TopList, TvTable, Ticker } from "../kit/blocks";
 import { EloLines, InningsBars, LeaderBars, RankRace, RankTrack, Ring, RingList, TugOfWar } from "../kit/charts";
 import { BatFirstSides, FormBig, FormCard, Goes, Ladder, MatchWinners, MonthTiles, ScoreRows, StrengthPanel, Streaks, VenueRecord } from "../kit/season";
-import { ab, cap, day, dayY, f0, f1, f2, fmtOf, ord, overs, plural, rnd } from "../format";
+import { ab, cap, day, dayY, f0, f1, f2, fmtOf, ord, overs, plural, rnd, wonPct } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 
@@ -43,6 +43,7 @@ export function StyleGuide() {
   if (!team) return <><Head title="Style guide" crumb={d.career} /><div className="grid"><Tile span={12}><Missing why={miss.everything} /></Tile></div></>;
   const season = d.this_season ?? [], seq = season.map((r) => r.outcome);
   const won = seq.filter((o) => o === "W").length, lost = seq.filter((o) => o === "L").length;
+  const drawn = seq.filter((o) => o === "D").length, share = wonPct(won, lost, drawn);
   const st = d.star, L = d.leaders, s = d.series, m = d.match, latest = d.results?.[0], cal = d.calendar;
   const lanes = cal ? [...cal.formats].reverse().map((f) => f.section).filter((x) => d.strength?.some((r) => r.section === x)) : [];
   const mineBat = (d.squad ?? []).filter((x) => x.runs > 0).sort((a, b) => b.runs - a.runs).slice(0, 5);
@@ -69,8 +70,8 @@ export function StyleGuide() {
         {!d.banner?.length && <Tile span={12} title="Season tiles"><Missing why={miss.banner} /></Tile>}
         <Tile span={4} title="Season" rows={2}>
           <div className="row2"><Logo team={team} size={TOP} /><div><Num v={`${won}–${lost}`} px={48} />
-            <div className="s"><b>{season.length}</b> {season.length === 1 ? "match" : "matches"} · won <b>{won + lost ? `${rnd((won / (won + lost)) * 100)}%` : "–"}</b></div></div></div>
-          {season.length ? <Ring won={won} lost={lost} other={season.length - won - lost} /> : <Missing why={miss.this_season} />}
+            <div className="s"><b>{season.length}</b> {season.length === 1 ? "match" : "matches"} · won <b>{share == null ? "–" : `${rnd(share)}%`}</b></div></div></div>
+          {season.length ? <Ring won={won} lost={lost} drawn={drawn} other={season.length - won - lost} /> : <Missing why={miss.this_season} />}
           <Used on="My team" />
         </Tile>
         <Tile span={4} title={`Form · the last ten of ${d.season}`}>

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { Batting, Bowling, PlayerPage, Split, StoryLookT, WalkInT } from "../api";
 import { POINTS, poss } from "./common";
 import { LUCK } from "./round9";
-import { f1, f2, plural } from "../format";
+import { f1, f2, ofThem, plural } from "../format";
 
 const P = ({ children }: { children: ReactNode }) => <p>{children}</p>;
 
@@ -139,7 +139,7 @@ const PLACES = "the usual batter in the same places in the order here (a number 
 
 export function runsFromNote(b: Batting): ReactNode {
   const r = b.runs_from;
-  return <P>Their {plural(b.kpis.runs, "run")} as a cricket ground: the middle is what they ran, the outfield the {plural(r.n4, "four")}, and beyond the rope the {plural(r.n6, "six", "sixes")}, each
+  return <P>Their {plural(b.kpis.runs, "run")} as a cricket ground: the middle is what they ran, the outfield the {ofThem(r.n4, "four")}, and beyond the rope the {ofThem(r.n6, "six", "sixes")}, each
     part as big as its share. The bars beside it set each share against {PLACES}.</P>;
 }
 
@@ -154,7 +154,7 @@ export function seasonsNote(b: Batting): ReactNode {
 
 export function waysOutNote(b: Batting): ReactNode {
   const h = b.how_out;
-  return <P>A card for each way of being out: how many of their {h ? plural(h.n, "dismissal") : "dismissals"} came that way and what share that is, then how often {PLACES} goes that way. "More" and "less" in colour: luck alone would
+  return <P>A card for each way of being out: how many of their {h && h.n > 1 ? plural(h.n, "dismissal") : "dismissals"} came that way and what share that is, then how often {PLACES} goes that way. "More" and "less" in colour: luck alone would
     give a gap like that one time in forty or less (and it's at least 3 points). "A bit more" and "a bit less", in grey: there's a gap, but it could well be luck. The rest are "as usual". The strip is every dismissal together.</P>;
 }
 
@@ -232,8 +232,8 @@ export function positionsNote(x: { shows?: string; best_position?: number | null
   return <>
     <P>The map: a row for each place in the order they've batted at, a column for each season. The number in a disc is their average there that season, the small one how many innings, and the disc grows with them. Green beats the usual batter in that place that season,
       red doesn't, grey is under {x.few ?? 5} innings. The line follows the place they batted at most.</P>
-    <P>The table: each place on its own over every season shown, with the average batter there. <b>They are (settled)</b>: how much better (+) or worse than that batter they are, after a few innings at the usual level for the position are added to theirs, so a couple of lucky
-      innings don't decide it. ★ their best position{x.best_position ? <> (no. {x.best_position})</> : null}, from 2 innings there. {LUCK}</P>
+    <P>The table: each place on its own over every season shown, with the average batter there. <b>They are (settled)</b>: how much better (+) or worse than that batter they are. Better is counted after a few innings at the usual level for the position are added to theirs, so a couple of
+      lucky innings don't decide it; worse is as it is. ★ their best position{x.best_position ? <> (no. {x.best_position})</> : null}, from 2 innings there. {LUCK}</P>
     {here(x)}
   </>;
 }
