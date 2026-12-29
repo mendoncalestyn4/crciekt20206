@@ -199,6 +199,8 @@ def main() -> None:
                 (game / src.name).write_bytes(data[: len(data) // 2])
                 time.sleep(1.5)
                 (game / src.name).write_bytes(data)
+                at = src.stat().st_mtime          # (stamped like the cards around it: a card of 2028 saved "in 2026" looked left over from an earlier playthrough, and was set aside as it should be)
+                os.utime(game / src.name, (at, at))
             else:
                 shutil.copy2(src, game / src.name)
         except OSError as e:
@@ -388,7 +390,10 @@ def main() -> None:
                         el = pg.locator('main a[href^="/"], main [role=tab]').nth(i)
                         busy = getting_ready()
                         t0 = now()
-                        el.click(timeout=15000)
+                        try:
+                            el.click(timeout=15000)
+                        except Exception:  # noqa: BLE001 - (the page drew itself anew with a match just in, and that link went: a person would click the next)
+                            continue
                         pg.wait_for_function("document.body.dataset.ready === '1'", timeout=180000)
                         here[0] = pg.url.split(str(live.port), 1)[-1]
                         took = now() - t0

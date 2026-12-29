@@ -1541,7 +1541,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
         if c is None:
             WARM.update(done=0, total=0, busy=False, background=False, career="", want="")
             return None
-        n_help = warmers.helpers()
+        n_help = warmers.helpers(len(c.matches))
         counts = readyplan.counts
         WARM_TIMES.update(kinds={}, steps=[], failed=[], started=time.time(), main=None, helpers=None, mine=None, comp=None,
                           ready=None, gen=gen)

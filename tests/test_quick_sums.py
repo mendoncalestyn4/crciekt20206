@@ -230,6 +230,11 @@ def test_as_many_helpers_as_the_pc_has_cores_and_memory_for(monkeypatch):
         monkeypatch.setattr(warmers.os, "cpu_count", lambda n=cores: n)
         monkeypatch.setattr(warmers, "_free_memory", lambda f=free: f)
         assert warmers.helpers() == want, (cores, free)
+    # and the bigger the career the more each needs (three helpers left 0.4 GB of 16 with 18,200 matches: 29 December)
+    for matches, free, want in ((3100, 8, 4), (5365, 8, 3), (5365, 30, 7), (11570, 12, 3), (18200, 12, 2), (18200, 6, 0), (18200, 7, 1), (18200, None, 1)):
+        monkeypatch.setattr(warmers.os, "cpu_count", lambda: 8)
+        monkeypatch.setattr(warmers, "_free_memory", lambda f=free: f)
+        assert warmers.helpers(matches) == want, (matches, free, warmers.helpers(matches))
     monkeypatch.undo()
     assert warmers._free_memory() is None or 0 < warmers._free_memory() < 5000
 

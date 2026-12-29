@@ -1,4 +1,4 @@
-"""Things the eye found (eye.py), looked at once more on today's site, each with a picture: eyeagain.py OUT --spec=... [--part=K/N] [--work=DIR]
+"""Things the eye found (eye.py), looked at once more on today's site, each with a picture: eyeagain.py OUT --spec=... [--part=K/N] [--work=DIR] [--browser=firefox|msedge] [--letters=1]
 
 --spec: the finds, as eye.py wrote them ([{seed, url, window, clicked, tile, what, key}]), squeezed: base64 of zlib of the JSON (`eyeagain.py pack FINDS.json` makes it). For each: the same made-up career, page, window,
 size and colours, the same clicks, then the rules; OUT/again.txt says what they say now, OUT/N.png shows the box it's about (the whole page when the find doesn't say which)."""
@@ -41,7 +41,6 @@ def main() -> None:
     import counted
     import eye
     from playwright.sync_api import sync_playwright
-    from serverkit import chrome
     k, n = map(int, a.get("part", "1/1").split("/"))
     by = defaultdict(list)
     for i, s in enumerate(json.loads(zlib.decompress(base64.urlsafe_b64decode(a["spec"])))):
@@ -52,7 +51,7 @@ def main() -> None:
         app, live = clicks.site_of(home if home.exists() else counted.made(Path(a.get("work", "work")), seed, 2, 0.4, 0))
         app.state.site.career()
         with sync_playwright() as p:
-            b = p.chromium.launch(**({"executable_path": chrome()} if chrome() else {}))
+            b = eye.begin(p, a, app.state.site.store.root)
             for i, s in by[seed]:
                 m = re.match(r"(\d+)x(\d+) at ([\d.]+), size (\d+), (.*)", s["window"])
                 live.request("/api/program", json.dumps({"action": "size", "size": int(m[4])}).encode(), "application/json")

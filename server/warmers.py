@@ -106,7 +106,7 @@ def work(steps: list, stamp: str, which: tuple = (0, 1)) -> bytes:
 
 
 GB = 1 << 30
-EACH = 1.3              # gigabytes a helper needs, and what is left free for the game and everything else on the PC
+EACH = 1.3              # gigabytes a helper needs (at least: `each`), and what is left free for the game and everything else on the PC
 FREE = 2.5
 
 
@@ -127,11 +127,18 @@ def _free_memory() -> float | None:
         return None
 
 
-def helpers() -> int:
+def each(matches: int) -> float:
+    """Gigabytes a helper needs for a career of so many matches: it holds the career and what it's working on (measured with the whole program at work: 1.05 GB each at 3,100 matches, 2.65 at
+    11,570 and 3.5 at 18,200, where three helpers reckoned at 1.3 left a computer of 16 GB with nothing: the deep check of huge careers, 29 December)."""
+    return max(EACH, 0.5 + 0.18 * matches / 1000)
+
+
+def helpers(matches: int = 0) -> int:
     """How many helpers: every core but one (kept for the server and your browser), at most seven, and no more than there's memory for (each holds the career
     and what it's working on; 24 December: it was three at most, whatever the PC had)."""
     if os.environ.get("STATS_PACK_HELPERS", "").isdigit():   # set by the tests (0: none), never needed otherwise
         return int(os.environ["STATS_PACK_HELPERS"])
     free = _free_memory()
-    room = 3 if free is None else max(1, int((free - FREE) / EACH))
+    need = each(matches)
+    room = min(3, 1 if need > 2 else 3) if free is None else max(1 if need < 2 else 0, int((free - FREE) / need))        # (a huge career on a small computer: worked out by the program itself, slower)
     return max(0, min(7, room, (os.cpu_count() or 1) - 1))
