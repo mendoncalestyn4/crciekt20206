@@ -36,7 +36,7 @@ from .cache import aim_fits, kept
 from .leaderspage import _strength_of
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
 from ccstats.competitions import ordered as in_order
-from ccstats.stats import a_an, signed_pct
+from ccstats.stats import a_an, on_usual, signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games",
@@ -535,7 +535,7 @@ def _fading(career, ticked, season, bat, bowl, mine, least) -> dict:
                 if r.player in own.index:
                     p = SC.picks_for(career, team, sec, r.player, own.loc[r.player].role, top=1)
                     if p:
-                        pick = f"{p[0]['player']} ({p[0]['role'].lower()}{', ' + signed_pct(p[0]['gain'] * 100) + ' better' if p[0]['clears'] else ''}{', ' + sec if several else ''})"
+                        pick = f"{p[0]['player']} ({p[0]['role'].lower()}{', ' + on_usual(p[0]['gain'] * 100) + ' better' if p[0]['clears'] else ''}{', ' + sec if several else ''})"
             except Exception as e:  # noqa: BLE001 - no scouting pick for this competition: the player is still listed
                 hidden.note(e, "Insights: whether a breakout player is a scouting pick")
                 pick = ""

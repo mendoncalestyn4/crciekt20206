@@ -195,6 +195,8 @@ class Visit:
         self.count["looks"] += 1
         pg.keyboard.press("Escape")            # (a list left open lies over what's under it)
         for x in self.heard:
+            if "400" in x and "Read these lines" in " ".join(self.at[2][-1:]):          # (nothing typed: refused in words, as it should be)
+                continue
             self.found("browser", x)
         self.heard.clear()
 
@@ -242,11 +244,11 @@ class Visit:
             self.look()
 
 
-def letters(work: Path) -> dict:
-    """What a browser on Linux has to be started with to round its letters to whole pixels (up to 5% wider than it measures them)."""
+def letters(work: Path, whole: bool = True) -> dict:
+    """What a browser on Linux has to be started with to round its letters to whole pixels (up to 5% wider than it measures them), or never to (`whole` False)."""
     conf = work / "letters.conf"
     conf.write_text('<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include>'
-                    + "".join(f'<match target="{t}"><edit name="hinting" mode="assign"><bool>true</bool></edit><edit name="hintstyle" mode="assign"><const>hintmedium</const></edit></match>' for t in ("pattern", "font"))
+                    + "".join(f'<match target="{t}"><edit name="hinting" mode="assign"><bool>{str(whole).lower()}</bool></edit><edit name="hintstyle" mode="assign"><const>{"hintmedium" if whole else "hintnone"}</const></edit></match>' for t in ("pattern", "font"))
                     + "</fontconfig>", encoding="utf-8")
     return dict(env={**os.environ, "FONTCONFIG_FILE": str(conf)})
 
@@ -255,7 +257,7 @@ def begin(p, a: dict, home):
     """The browser asked for."""
     from serverkit import chrome
     which = a.get("browser", "chromium")
-    more = letters(Path(home)) if "letters" in a else {}
+    more = letters(Path(home), a["letters"] != "exact") if "letters" in a and sys.platform.startswith("linux") else {}
     if which == "firefox":
         return p.firefox.launch(**more)
     if which == "msedge":

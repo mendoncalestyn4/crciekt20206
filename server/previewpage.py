@@ -33,7 +33,7 @@ from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
 from .teampage import _n, first_of, fmt, pct, say, table
-from ccstats.stats import num, on_usual, signed_pct
+from ccstats.stats import num, on_usual
 
 INTL = "Internationals"
 FMT_SECTION = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
@@ -771,8 +771,8 @@ def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
     if bowlers:
         r = bowlers[0]
         best.append(f"{r['player']}, {counted(r['wickets'], 'wicket')}" + (f" ({r['wickets'] / totw * 100:.0f}%)" if totw else ""))
-    tell = "" if not worst else (f"Their softest stand is the {ordinal(worst['wicket'])} wicket, {signed_pct(worst['value'])} on every team's here." if worst["value"] < 0 else
-                                 f"No soft spot: every stand is better than other sides', and the least strong is the {ordinal(worst['wicket'])} wicket, {signed_pct(worst['value'])}.")
+    tell = "" if not worst else (f"Their softest stand is the {ordinal(worst['wicket'])} wicket, {on_usual(worst['value'])} on every team's here." if worst["value"] < 0 else
+                                 f"No soft spot: every stand is better than other sides', and the least strong is the {ordinal(worst['wicket'])} wicket, {on_usual(worst['value'])}.")
     return dict(batters=batters, bowlers=bowlers, stands=stands, worst=None if worst is None else worst["wicket"], so=so, tell=tell, **SG.lines(
         f"The dressing-room board for {opp}: their batters in form (runs in their last 10 games here, the last five scores beside them), their bowlers in form, and how their stands for the first six wickets compare with every team's; the ring is the weakest.",
         "; ".join(best), "Who to get early, who to see off, and which wicket to push hardest for.", best_label="In form"))

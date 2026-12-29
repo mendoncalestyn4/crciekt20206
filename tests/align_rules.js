@@ -35,7 +35,8 @@
           if (el.matches("canvas, [_echarts_instance_], .echarts")) return "chart";
           if (el.matches("img, svg, .slot, .cslot, .lgslot, .lgx, .l5, .logo, .lamp, .dot, .chip, .bp-k")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
           // a name taking the room of the widest one of its column (kit/even.tsx) is as wide as that room
-          if (el.matches(".evn")) { take(el.getBoundingClientRect()); continue; }
+          // (and a won or lost lamp is its circle, not the letters in it: "NR" is wider than "W")
+          if (el.matches(".evn, .wl")) { take(el.getBoundingClientRect()); continue; }
           if (!textOnly && painted(el, cell)) take(el.getBoundingClientRect());
           if (walk(el) === "chart") return "chart";
         }
@@ -124,22 +125,26 @@
   for (const table of document.querySelectorAll("table")) {
     if (!visible(table)) continue;
     [...table.tBodies].flatMap((b) => [...b.rows]).filter(visible).forEach((tr, i) => {
-      const mids = [];
+      const mids = [], same = new Map();
       if (getComputedStyle(tr.cells[0]).verticalAlign === "top") return;      // (a table read from the top of each row, on purpose: Problems)
       for (const c of tr.cells) {
         if (c.querySelector("canvas, svg:not(.ic), .l5")) continue;                  // (a small chart with its numbers under it)
-        let top = Infinity, foot = -Infinity, line = 0;
+        let top = Infinity, foot = -Infinity, line = 0; const types = new Set();
         const words = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
         for (let n = words.nextNode(); n; n = words.nextNode()) {
           if (!n.textContent.trim() || !visible(n.parentElement)) continue;
-          const g = document.createRange(); g.selectNodeContents(n);
+          const g = document.createRange(), type = getComputedStyle(n.parentElement); g.selectNodeContents(n); types.add(`${type.fontFamily} ${parseFloat(type.fontSize).toFixed(1)}`);
           for (const r of g.getClientRects()) if (r.height > 0) { top = Math.min(top, r.top); foot = Math.max(foot, r.bottom); line = Math.max(line, r.height); }
         }
         if (!(foot > top)) continue;
         const several = foot - top > line * 1.6;
+        const plain = types.size === 1 && foot - top < line * 1.3 ? [...types][0] : ""; if (plain) same.set(plain, [...(same.get(plain) ?? []), [(top + foot) / 2, c.textContent.trim().slice(0, 25)]]);
         for (const el of c.querySelectorAll("*")) if (painted(el, c)) { const r = el.getBoundingClientRect(); if (!r.height) continue; if (r.top >= foot - 3) foot = Math.max(foot, r.bottom); else if (r.bottom <= top + 3) top = Math.min(top, r.top); }
         mids.push([(top + foot) / 2, c.textContent.trim().slice(0, 25), several]);
       }
+      // (one line of the same type in each: level to the dot; every name with a badge sat 2px higher than its row, the owner's screenshot of 29 December)
+      for (const at of same.values()) { const all = at.map((m) => m[0]).sort((x, y) => x - y), mid = all[Math.floor(all.length / 2)]; for (const [y, said] of at) if (all.length > 1 && Math.abs(y - mid) > 1.2)
+        out.push(`${name(table)}: row ${i + 1}: "${said}" sits ${(Math.abs(y - mid)).toFixed(1)}px ${y < mid ? "above" : "below"} the same type beside it`); }
       if (mids.length < 3) return;
       const usual = mids.map((m) => m[0]).sort((x, y) => x - y)[Math.floor(mids.length / 2)];
       for (const [y, said, several] of mids) if (Math.abs(y - usual) > (several ? SLACK + 2 : SLACK)) out.push(`${name(table)}: row ${i + 1}: "${said}" sits ${Math.round(Math.abs(y - usual))}px ${y < usual ? "above" : "below"} the rest of its row`);

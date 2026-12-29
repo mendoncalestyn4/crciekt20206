@@ -259,5 +259,9 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 253 | 54 | Notes that said something the site no longer does: a tie counted as not won (four notes), how many good days it takes to lean on a player, a side's first 20 matches counting up to double left out | read against the code, every one of them (`54.md`) |
 | 254 | 47 | A saved picture could lose the room between two parts of a tile (the sentence under some scoreboards stood right against them) | the copy keeps a margin that goes through the box it's in; test. Every chart of every page is now saved and laid over the screen (`saved.py`) |
 | 255 | 67 | The number check called "Australia 444/3d" wrong: a drawn Test in which they followed on and closed their innings, printed last on the card | it works out which innings a match ended in by itself, whoever followed on; test |
+| 256 | 72 | Two players of one name are told apart by their side, "F Miller (Mumbai)": in a sentence that name opened the other F Miller, the one who keeps the plain name | it opens its own player, wherever a name stands in a sentence; test |
+| 257 | 74 | In a table every name with a badge sat 2px higher than the words of its row, and "(Saurashtra), 2nd wkt" broke before the last word (the owner's screenshot of 29 December) | level to the dot, and "2nd wkt" is one piece; every row of every table is now looked at (`align_rules.js`) |
+| 258 | 77 | "+1013%" against the average, on a player's formats, a side's stands, who to bring in and in five sentences: from two and a half times the usual on it's "11.1×" elsewhere | the same rule there |
+| 259 | 74 | On computers that round their letters, a pair's names went over two lines in a column that had room for them | a hair of room to spare |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

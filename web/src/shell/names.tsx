@@ -34,26 +34,36 @@ export function findNames(text: string, names: Names): [number, number, string][
       if (/ {2,}|[^\p{L}\p{N}'’. -]/u.test(s)) continue;   // the words must sit side by side, one space apart
       if (/['’]s$/.test(s) && !names.set.has(s)) { s = s.slice(0, -2); end -= 2; }
       if (s.endsWith(".") && !names.set.has(s)) { s = s.slice(0, -1); end -= 1; }
-      if (names.set.has(s)) { out.push([start, end, s]); i += len - 1; break; }
+      if (names.set.has(s)) {
+        // (two players of one name are told apart by their side, "F Miller (Mumbai)": that one's own page, never the other F Miller's, 29 December)
+        const side = /^ \((?:[^()]|\([^()]*\))+\)/.exec(text.slice(end));
+        if (side && names.set.has(s + side[0])) { s += side[0]; end += side[0].length; }
+        while (i + 1 < words.length && words[i + 1]![0] < end) i++;
+        out.push([start, end, s]); break;
+      }
     }
   }
   return out;
 }
+
+/** What never breaks over two lines, whatever the room: "2nd wkt" ("… (Saurashtra), 2nd / wkt": the owner's screenshot of 29 December). */
+const WHOLE = /(\d+(?:st|nd|rd|th) (?:wkt|wicket|innings|inns)\b)/;
+const whole = (text: string, key: string): ReactNode => (WHOLE.test(text) ? text.split(WHOLE).map((x, i) => (i % 2 ? <span key={`${key}-${i}`} className="nb">{x}</span> : x)) : text);
 
 /** A sentence in which every player's name opens the player menu. Anything that isn't plain text is left as it is. */
 export function T({ children }: { children: ReactNode }) {
   const names = useNames();
   if (typeof children !== "string") return <>{children}</>;
   const found = findNames(children, names);
-  if (!found.length) return <>{children}</>;
+  if (!found.length) return <>{whole(children, "w")}</>;
   const out: ReactNode[] = [];
   let last = 0;
   for (const [a, b, name] of found) {
-    if (a > last) out.push(children.slice(last, a));
+    if (a > last) out.push(whole(children.slice(last, a), `b${a}`));
     out.push(<span key={a} className="pmenu pin" {...opens(name)} title={`${name}: player page, batting, bowling, story`}>
       {children.slice(a, b)}</span>);
     last = b;
   }
-  out.push(children.slice(last));
+  out.push(whole(children.slice(last), "e"));
   return <>{out}</>;
 }

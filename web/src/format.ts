@@ -20,6 +20,8 @@ export const f1 = (v: number | null | undefined) => (v == null || Number.isNaN(v
 export const f2 = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : fx(+v, 2));
 /** A gap with its sign: "+3", "−0.4", and plain "0" when it comes to nothing (never "−0" or "+0.0"). */
 export const sgn = (v: number, dec = 0) => { const s = fx(Math.abs(v), dec); return Number(s) === 0 ? s : `${v > 0 ? "+" : "−"}${s}`; };
+/** A gap from the usual: "+14%", "−3%", and from two and a half times the usual on "6.4×" (nobody can picture "+1013%"): the same rule as the server's (ccstats/stats.py, on_usual). */
+export const onUsual = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : Math.round(v) >= 150 ? `${(1 + v / 100).toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×` : `${sgn(v)}%`);
 export const pct = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : `${f0(v)}%`);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

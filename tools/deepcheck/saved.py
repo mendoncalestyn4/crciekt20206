@@ -89,7 +89,7 @@ def main() -> None:
             c = app.state.site.career()
             urls = kinds(PG.all_urls(c, app.state.site.my_teams(c)), rnd)[: int(a.get("pages", 10 ** 6))]
             with sync_playwright() as p:
-                b = eye.begin(p, a, home)
+                b = eye.begin(p, {"letters": "exact", **a}, home)            # (letters drawn as they're measured: rounded to whole pixels, a picture at twice the size has them elsewhere)
                 for i in range(0, len(urls), 8):
                     win, size, colours = rnd.choice(eye.WINDOWS), rnd.choice((100, 90, 80, 70)), rnd.choice(["none", *sorted(TEAM_COLOURS)])
                     live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
@@ -129,7 +129,8 @@ def main() -> None:
                             if off > 0.6:
                                 found += 1
                                 if shot:
-                                    beside(shot, f, out / f"{seed}-{found}.png")
+                                    if found <= 12:          # (enough to see what it is: hundreds of pictures don't come back from GitHub's machines)
+                                        beside(shot, f, out / f"{seed}-{found}.png")
                                     log.write(json.dumps(dict(seed=seed, kind="another picture", what=f"{name}: {off}%", where=how, picture=f"{seed}-{found}.png"), ensure_ascii=False) + "\n")
                                 log.flush()
                     ctx.close()

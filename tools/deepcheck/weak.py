@@ -185,7 +185,13 @@ def main() -> None:
                     found("page words", txt[:300], u)
                 return round((over_ if over_ is not None else 60000) / 1000, 2)
             except Exception as e:      # noqa: BLE001
-                found("a page that never came", str(e).splitlines()[0], u)
+                try:                       # (what it waits for, and the page opened afresh: every page after it would wait with it)
+                    why = pg.evaluate("() => JSON.stringify({at: location.href, ready: document.body.dataset.ready ?? null, drawing: window.chartsDrawing ?? null, fetching: window.fetchingNow?.() ?? null, seen: document.visibilityState, says: (document.querySelector('main')?.innerText ?? '').slice(0, 200)})")
+                    pg.goto(f"http://127.0.0.1:{port}/", timeout=300000)
+                    pg.wait_for_function(whole, timeout=300000)
+                except Exception as e2:      # noqa: BLE001
+                    why = str(e2)[:200]
+                found("a page that never came", f"{str(e).splitlines()[0]} {why}", u)
                 return None
         said["while_loading"], got = [], None
         for u in urls[:n_urls] * 20:

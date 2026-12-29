@@ -38,7 +38,7 @@ from .keep import ids_in
 from .analysis import role_labels, team_strength
 from .players import SHRINK
 from .stats import counted, KIND, bars_for, often
-from .stats import a_an, signed_pct
+from .stats import a_an, on_usual
 
 ENOUGH_INNS = {"multi": 8, "one": 5, "t20": 5}
 ENOUGH_BALLS = {"multi": 600, "one": 180, "t20": 90}
@@ -297,7 +297,7 @@ def scout_report(career, section: str, name: str) -> dict:
             notes.append(f"Best at no. {bp['position']}: {counted(bp['runs'], 'run')}, {avg} there in {bp['innings']} innings, against "
                          f"{bp['all_average']:.1f} for the average no. {bp['position']} here"
                          + (" (only a few innings there)" if bp["small"] else "")
-                         + (f"; over a longer run, no. {bp['proven']['position']} ({signed_pct(bp['proven']['edge'])} in "
+                         + (f"; over a longer run, no. {bp['proven']['position']} ({on_usual(bp['proven']['edge'])} in "
                             f"{bp['proven']['innings']} innings)." if bp.get("proven") else "."))
     return dict(verdict=verdict + ".", role=role, overall=round(ov, 1), main=main,
                 strengths=[s for _, s in sorted(strengths, reverse=True)[:3]],

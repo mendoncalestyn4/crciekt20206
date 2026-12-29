@@ -135,6 +135,9 @@ Read these at the start of every session. They come from the owner and hold unti
   before: "Don't give me summary each thing give it once it's all done"): no pictures and no texts during the day; one short note each evening, one summary at the very end with the
   update. Otherwise only what needs their answer, or an answer to what they ask. And "Save limits": whole lists of faults read once and mended together, never the pictures cut ("Image checks are needed that's how u find the errors more"): every page is
   looked at with my own eyes, several on one sheet; only repeats of the same page are left out.
+- **29 December, about 23:00 IST: everything together** (the owner, asked whether they'd like the fixes so far as a first update: "Go everything together"): one update at the end, when all
+  77 checks are done. Nothing was checked from the night of 25 December till then (the chat stood still), and the copy of their career here was lost with the old machine; they have no
+  Scorecards folder to send ("I don't have my scorecard folder what now?"): the checks go on with made-up careers, and the last count of their own matches is the site's own, on their PC.
 - Explain in plain words, not code words.
 - **Brief answers** (24 December, about 16:13 IST, the owner: "Give me briefs"): a few short lines, the times and what is next; the long version only when they ask for details.
 - **Quiet while working** (18 November): no running commentary of steps. When a part is done, write only a short

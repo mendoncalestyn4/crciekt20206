@@ -867,8 +867,11 @@ table.c th.sortable { cursor: pointer; user-select: none; } table.c th.sortable.
 table .badged { font-size: 15.4px; }      /* (as big as the words in the columns beside it: .why) */
 /* a name that takes the room of the widest one of its column (kit/even.tsx): the badges before and after it stand in straight lines */
 .evn, .badged > span.evn { display: inline-grid; row-gap: 0; justify-items: start; text-align: left; }      /* (no gap: the line under the name is only its width) */
-.evn::after { content: attr(data-w); height: 0; overflow: hidden; visibility: hidden; }
+.evn::after { content: attr(data-w); height: 0; overflow: hidden; visibility: hidden; padding-right: 3px; }      /* (3px to spare: names and the words between them are drawn a hair wider apart than as one line, and the last word went to the next) */
 .evn.end { justify-items: end; text-align: right; }
+/* (what fills a cell by itself is the whole of its line: standing on the line like a word, it left room under it and sat 2px higher than the words beside it, the owner's screenshot of 29 December) */
+td > .badged:only-child, td > .evn:only-child { vertical-align: top; }
+.nb { white-space: nowrap; }
 .badged .slot { display: inline-flex; width: 38px; height: 38px; flex: none; }
 .badged .vs { font-style: normal; color: var(--dim); margin: 0 2px; } .badged img.lg { flex: none; }
 

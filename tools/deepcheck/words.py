@@ -41,6 +41,8 @@ RULES = {
 }
 # what is right though a rule says it isn't: (the rule, what the sentence has in it)
 FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|, 1500$|^1\d{3} \d+%$|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
+        ("no comma", re.compile(r"1000 being an average|: 1\d{3} ·.*#: \d|^\d+(?:st|nd|rd|th) · 1\d{3}$|Division 1 \d{3,4}$")),
+        ("a hole", re.compile(r"\S+ : \S.*(?: ;|\.$)")),                                              # (a key: "P : Played ; W : Won", each a piece of its own on the page)
         ("no comma", re.compile(r"by an innings and \d{4} runs")),                                  # (the result as the game prints it)
         ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
         ("many with one", re.compile(r"over the \d+:|T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here|strike rate of \d+ over \d")),

@@ -1705,6 +1705,41 @@ def test_letters_drawn_wider_than_they_were_measured_stay_in_their_place(browser
     assert not bad, "\n".join(bad[:12])
 
 
+def test_a_name_told_apart_by_its_side_opens_its_own_page(browser, tmp_path):
+    """29 December: in a sentence "F Miller (Mumbai)" opened the other F Miller, the one who keeps the plain name. The whole kind: every name on the pages that name one of them."""
+    from ccstats.loader import Career
+    store, folder, _ = make_pc(tmp_path, team="India", files=[])
+    text = (Path(__file__).parent / "fixtures" / "10_jul_2026-wrc_v_glc_blast_-_s.txt").read_text(encoding="utf-8")
+    first = Career.build("One", [("a.txt", text.encode())])
+    ours = first.batting[first.batting.team == "Worcestershire"].player.iloc[0]
+    theirs = [p for p in first.batting[first.batting.team == "Gloucestershire"].player]
+    for d in (10, 11, 12):          # (Worcestershire's opener has a namesake at Essex, on other days)
+        (folder / f"w{d}.txt").write_text(text.replace("10 Jul 2026", f"{d} Jul 2026"), encoding="utf-8")
+        t = text.replace("10 Jul 2026", f"{d + 5} Jul 2026").replace("Worcestershire", "Essex").replace("Gloucestershire", "Kent")
+        for p in [q for q in first.batting[first.batting.team == "Worcestershire"].player if q != ours] + theirs:
+            t = t.replace(p, "Q" + p[1:])
+        (folder / f"e{d}.txt").write_text(t, encoding="utf-8")
+    live = Live(create_app(store, web=WEB, watch_every=0.5))
+    pg = browser.new_page(viewport={"width": 1440, "height": 900})
+    try:
+        pg.goto(live.url("/"))
+        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        names = [n for n in live.json("/api/names")["names"] if n.startswith(ours)]
+        assert len(names) == 2 and ours in names, names
+        other = next(n for n in names if n != ours)
+        seen = 0
+        for u in ("/teams/Worcestershire?section=T20 Blast&tab=Results", "/teams/Essex?section=T20 Blast&tab=Results", "/leaders/records?section=T20 Blast", "/matches", "/players/stories?section=T20 Blast"):
+            pg.goto(live.url(u))
+            pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+            for who, after in pg.evaluate("""() => [...document.querySelectorAll('main [data-player]')].map((e) => [e.getAttribute('data-player'), (e.nextSibling?.nodeType === 3 ? e.nextSibling.data : '')])"""):
+                assert not (who == ours and after.startswith(" (") and other.startswith(ours + after[:4])), (u, who, after)
+                seen += who == other
+        assert seen, "the one told apart is on none of them"
+    finally:
+        pg.close()
+        live.stop()
+
+
 def test_ten_pages_open_at_once_and_all_of_them_hear_the_news(browser, tmp_path):
     """25 December (deep check 34): every open page kept a connection of its own for the news, and a browser gives one site six: with six pages open the seventh never opened, and none of
     the six could ask for anything any more. At most three keep one now, and tell the others."""
