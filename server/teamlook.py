@@ -8,6 +8,7 @@ import pandas as pd
 from ccstats import teamlook as TL
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
+from ccstats.preview import WEAK_UPTO
 from ccstats.stats import KIND, counted, ordinal, poss, plain, signed_pct
 
 from . import styleguide as SG
@@ -232,25 +233,30 @@ def expected(career, team: str, rows: list[dict], where: str, order: list[str]) 
 
 
 # --------------------------------------------------------------------------- 35E · the innings, stand by stand
+ENOUGH = 3                 # stands for a wicket before it's called better or worse than usual
+
+
 def innings(career, groups: list, team: str, where: str, venue: str) -> dict:
     rows = TL.stand_by_stand(career, groups, team, venue)
     if not rows:
         return dict(rows=[])
     for r in rows:
         gap = r["average"] - r["usual"]
-        r["gap"], r["tone"] = round(r["average"]) - round(r["usual"]), "" if abs(gap) < max(1.5, r["usual"] * 0.06) else "up" if gap > 0 else "down"
-    top = max(rows, key=lambda r: r["average"])
+        r["gap"], r["tone"] = round(r["average"]) - round(r["usual"]), "" if r["stands"] < ENOUGH or abs(gap) < max(1.5, r["usual"] * 0.06) else "up" if gap > 0 else "down"
+    firm = [r for r in rows if r["stands"] >= ENOUGH]
+    top = max(firm or rows, key=lambda r: r["average"])
     name = lambda r: f"the {ordinal(r['wicket'])} wicket"   # noqa: E731
-    up, down = max(rows, key=lambda r: r["average"] - r["usual"]), min(rows, key=lambda r: r["average"] - r["usual"])
+    front = [r for r in firm if r["wicket"] <= WEAK_UPTO]             # (the tail is never called the hole: the owner, 15 December)
+    up, down = max(firm, key=lambda r: r["average"] - r["usual"], default=None), min(front, key=lambda r: r["average"] - r["usual"], default=None)
     say = []
-    if up["tone"] == "up":
+    if up and up["tone"] == "up":
         say.append(f"The {ordinal(up['wicket'])} wicket is the strength, {up['gap']} better than usual" + (f": {up['pair']['a']} and {up['pair']['b']} have put on {up['pair']['runs']:,} for it" if up["pair"] else "") + ".")
-    if down["tone"] == "down":
+    if down and down["tone"] == "down":
         say.append(f"The {ordinal(down['wicket'])} is the hole, {abs(down['gap'])} short.")
     return dict(rows=rows, total=round(sum(r["average"] for r in rows)), usual=round(sum(r["usual"] for r in rows)), tell=" ".join(say), **SG.lines(
         f"{poss(team)} average partnerships {where} end to end, with the usual side's underneath: the score if every stand makes its average runs along the top, and the label between is how many runs better or worse. "
         "At the foot, the pair who've made most for each wicket.", f"{name(top)}, {top['average']:.1f} runs on average (usual {top['usual']:.1f}) over {counted(top['stands'], 'stand')}",
-        "Which partnerships hold the innings together, and where it tends to fall apart. An unbroken stand (*) counts its runs; the average is over the stands that were broken.", best_label="Best stand"))
+        "Which partnerships hold the innings together, and where it tends to fall apart. An unbroken stand (*) counts with the runs it had made.", best_label="Best stand"))
 
 
 # --------------------------------------------------------------------------- 36F · carried it, helped, hardly seen

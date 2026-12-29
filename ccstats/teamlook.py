@@ -116,17 +116,20 @@ def _own_way(career, s: pd.DataFrame, venue: str) -> pd.DataFrame:
 
 
 def stand_by_stand(career, groups: list, team: str, venue: str = "all") -> list[dict]:
-    """For each wicket the side's average stand and the usual one (every side's stands in the same competition; several: each its own, by the
-    side's stands there), how many, the best, and the pair who made most for it (only stands where the card says who batted)."""
+    """For each wicket the runs the side's stands put on, on average, and the usual side's (every side's stands in the same competition; several: each its own, by the
+    side's stands there), how many, the best, and the pair who made most for it (only stands where the card says who batted).
+
+    Runs over every stand, an unbroken one with the runs it had made: laid end to end they're the score of a usual innings. (Until 29 December over the broken ones alone, as a batting average is
+    counted: four stands worth 519 with one of them broken were "519 on average, 459 better than usual", the best of them 187, and the innings came to 735. Deep check 16.)"""
     mine, usual = [], []
     for ids in groups:
         s = _own_way(career, PS.stands(career, ids), venue)
         if s.empty or not (s.team == team).any():
             continue
-        u = PS.by_wicket(s).set_index("wicket").average
+        u = s.groupby("wicket").runs.mean()
         x = s[s.team == team]
         mine.append(x)
-        usual.append(x[~x.unbroken.astype(bool)].groupby("wicket").size().rename("n").to_frame().assign(u=lambda d, u=u: d.index.map(u)))
+        usual.append(x.groupby("wicket").size().rename("n").to_frame().assign(u=lambda d, u=u: d.index.map(u)))
     if not mine:
         return []
     s, u = pd.concat(mine), pd.concat(usual)
@@ -134,8 +137,6 @@ def stand_by_stand(career, groups: list, team: str, venue: str = "all") -> list[
     known = s[s.known.astype(bool)]
     out = []
     for r in PS.by_wicket(s).itertuples():
-        if pd.isna(r.average) or r.wicket not in expect.index:
-            continue
         k = known[known.wicket == r.wicket]
         pair = None
         if len(k):
@@ -143,7 +144,7 @@ def stand_by_stand(career, groups: list, team: str, venue: str = "all") -> list[
             t = pd.DataFrame(dict(runs=g.runs.sum(), stands=g.size(), best=g.runs.first(), star=g.unbroken.first())).reset_index()
             b = t.sort_values(["runs", "stands", "batter1", "batter2"], ascending=[False, True, True, True]).iloc[0]
             pair = dict(a=b.batter1, b=b.batter2, runs=int(b.runs), stands=int(b.stands), best=f"{int(b.best)}{'*' if b.star else ''}")
-        out.append(dict(wicket=int(r.wicket), average=float(r.average), usual=float(expect[r.wicket]), stands=int(r.stands), best=f"{int(r.best)}{'*' if r.best_unbroken else ''}", pair=pair))
+        out.append(dict(wicket=int(r.wicket), average=float(r.runs / r.stands), usual=float(expect[r.wicket]), stands=int(r.stands), best=f"{int(r.best)}{'*' if r.best_unbroken else ''}", pair=pair))
     return out
 
 

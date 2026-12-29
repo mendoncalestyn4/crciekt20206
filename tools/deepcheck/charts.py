@@ -419,27 +419,27 @@ def c35(look, got):
     mine, usual = defaultdict(list), defaultdict(list)
     for s in secs:
         every = _stands(look.t, s)
-        u = {w: sum(r for _, r, _ in v) / sum(not n for _, _, n in v) for w, v in every.items() if any(not n for _, _, n in v)}
+        u = {w: sum(r for _, r, _ in v) / len(v) for w, v in every.items() if v}
         own = {w: [x for x in v if x[0] == team] for w, v in every.items()}
         for w, v in own.items():
             mine[w] += v
-            k = sum(not n for _, _, n in v)
-            if k and w in u:
-                usual[w].append((u[w], k))
+            if v:
+                usual[w].append((u[w], len(v)))
     tot = us = 0
     for r in d["rows"]:
         w = r["wicket"]
         v = mine[w]
-        broken = sum(not n for _, _, n in v)
-        avg = sum(x[1] for x in v) / broken
+        avg = sum(x[1] for x in v) / len(v)
         u = sum(a * k for a, k in usual[w]) / sum(k for _, k in usual[w])
         look.eq(f"wicket {w} average", r["average"], avg)
         look.eq(f"wicket {w} usual", r["usual"], u)
         look.eq(f"wicket {w} stands", r["stands"], len(v))
+        look.eq(f"wicket {w} judged only by three or more", bool(r["tone"]) and len(v) < 3, False)
         top = max(v, key=lambda x: (x[1], x[2]))
         look.eq(f"wicket {w} best", r["best"], f"{top[1]}{'*' if top[2] else ''}")
         look.eq(f"wicket {w} gap", r["gap"], round(avg) - round(u))
         tot, us = tot + avg, us + u
+    look.eq("every wicket there was a stand for", [r["wicket"] for r in d["rows"]], sorted(w for w in mine if mine[w]))
     look.eq("total", d["total"], tot, by=0.5001)            # (a sum that ends in a half may be rounded either way)
     look.eq("total usual", d["usual"], us, by=0.5001)
 

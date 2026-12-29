@@ -178,7 +178,8 @@ def test_the_stands_of_a_side_and_the_usual_ones(career):
         s = PS.stands(career, ids)
         for r in TL.stand_by_stand(career, [ids], team):
             mine, every = s[(s.wicket == r["wicket"]) & (s.team == team)], s[s.wicket == r["wicket"]]
-            avg = lambda x: x.runs.sum() / (~x.unbroken.astype(bool)).sum()   # noqa: E731
+            avg = lambda x: x.runs.sum() / len(x)   # noqa: E731
+            assert r["average"] <= mine.runs.max()          # (four stands worth 519, one of them broken, were "519 on average": 29 December)
             assert (r["average"], r["usual"], r["stands"]) == (pytest.approx(avg(mine)), pytest.approx(avg(every)), len(mine))
             assert int(r["best"].rstrip("*")) == mine.runs.max()
             if r["pair"]:
@@ -188,8 +189,24 @@ def test_the_stands_of_a_side_and_the_usual_ones(career):
     assert seen >= 60
 
 
+def test_one_or_two_stands_are_never_the_strength_or_the_hole():
+    """A 5th wicket that fell once for nought was "the hole, 43 short", and the tail is never the hole (the owner, 15 December)."""
+    from server import teamlook as LOOK
+    rows = [dict(wicket=w, average=a, usual=40.0, stands=n, best="60", pair=None) for w, a, n in ((1, 60.0, 5), (2, 30.0, 4), (3, 90.0, 2), (4, 0.0, 1), (8, 5.0, 3))]
+    old, TL.stand_by_stand = TL.stand_by_stand, lambda *a: [dict(r) for r in rows]
+    try:
+        got = LOOK.innings(None, [], "A", "here", "all")
+        assert got["tell"] == "The 1st wicket is the strength, 20 better than usual. The 2nd is the hole, 10 short."
+        assert [r["tone"] for r in got["rows"]] == ["up", "down", "", "", "down"] and got["best"].startswith("the 1st wicket, 60.0")
+        del rows[:2], rows[-1]
+        got = LOOK.innings(None, [], "A", "here", "all")
+        assert got["tell"] == "" and got["best"].startswith("the 3rd wicket")
+    finally:
+        TL.stand_by_stand = old
+
+
 def test_the_usual_stand_over_two_competitions_goes_by_the_sides_own_stands(career):
-    """Each competition's usual, by how many of the side's stands there were broken: a side average for every wicket in both is level."""
+    """Each competition's usual, by how many stands the side had there: a side average for every wicket in both is level."""
     m = career.matches
     done = 0
     for team in ("England", "India", "Australia", "Pakistan"):
@@ -202,9 +219,9 @@ def test_the_usual_stand_over_two_competitions_goes_by_the_sides_own_stands(care
             for ids in groups:
                 s = PS.stands(career, ids)
                 s = s[s.wicket == r["wicket"]]
-                k = int((~s.unbroken[s.team == team].astype(bool)).sum())
+                k = int((s.team == team).sum())
                 if k:
-                    top, n = top + k * s.runs.sum() / (~s.unbroken.astype(bool)).sum(), n + k
+                    top, n = top + k * s.runs.sum() / len(s), n + k
             assert r["usual"] == pytest.approx(top / n), (team, r)
             done += 1
     assert done >= 15
