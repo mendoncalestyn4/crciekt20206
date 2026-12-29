@@ -35,6 +35,8 @@ DASH = "-" * 60
 WILD_SEEDS = range(68000, 69000)
 EDGE_SEEDS = range(67000, 68000)         # (careers whose series and seasons lie across the year's edges: 31 December and 1 January, 31 March and 1 April, 28 and 29 February)
 EDGE = False
+LONG_SEEDS = range(66900, 67000)         # (careers where nearly everybody has the longest name a card has room for, some of the widest letters, a few the shortest: deep check 48)
+LONG = False
 
 
 def edge(rnd: random.Random, y: int, d: date, back: int) -> date:
@@ -92,11 +94,17 @@ Bhatt Vyas Trivedi Dave Parikh Shukla Dubey Saxena Agarwal Bansal Goyal Jain Kap
 Gill Sidhu Dhillon Sandhu Grewal Bajwa Randhawa Cheema Virk Toor Brar Mann Sohal Bhullar Atwal""".split()
 ODD_SURNAMES = ["O'Brien", "O'Rourke", "de Villiers", "van Wyk", "van der Merwe", "du Plessis", "Smith-Jones",
                 "McDonald", "D'Souza", "Ul-Haq", "de Kock", "ten Doeschate", "MacLeod", "D'Arcy", "le Roux"]
+LONG_SURNAMES = ["van der Merwe", "ten Doeschate", "de Grandhomme", "O'Shaughnessy", "Smith-Wallace", "McMahon-Woods", "Wommamowmmwow", "Krishnamurthy", "Karunathilaka", "Wickramaratne",
+                 "Chattopadhyay", "Bhattacharjee", "Satyanarayana", "Venkataraman", "Vaidyanathan", "Gopalakrishna", "Abeywickreme", "Wijewickreme", "Siriwardhana", "Mukhopadhyay", "Higginbottom",
+                 "Throckmorton", "Shuttleworth", "Wolstenholme", "Featherstone", "Cholmondeley", "Fitzwilliams", "Brathwaite-Jo", "Labuschagne", "Ramakrishnan", "Weerasinghege", "Mwamwenda-Mom"]
+SHORT_SURNAMES = ["Vo", "Li", "Oz", "Ng", "Jo", "Il", "Fi"]
 
 
 def make_name(rnd: random.Random, taken: set) -> str:
-    for _ in range(200):
+    for _ in range(2000 if LONG else 200):
         sur = rnd.choice(ODD_SURNAMES) if rnd.random() < .06 else rnd.choice(SURNAMES)
+        if LONG:
+            sur = rnd.choice(SHORT_SURNAMES if rnd.random() < .08 else LONG_SURNAMES)
         n = f"{rnd.choice(INITIALS)} {sur}"
         if len(n) <= 15 and n not in taken:
             taken.add(n)
@@ -847,8 +855,8 @@ GROUP_CODE = {"Group Match": "group", "D1": "d1", "North": "n"}
 
 
 def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool = False) -> dict:
-    global WILD, EDGE
-    WILD, EDGE = seed in WILD_SEEDS, seed in EDGE_SEEDS
+    global WILD, EDGE, LONG
+    WILD, EDGE, LONG = seed in WILD_SEEDS, seed in EDGE_SEEDS, seed in LONG_SEEDS
     rnd = random.Random(seed)
     WINNERS.clear()
     BUSY.clear()
