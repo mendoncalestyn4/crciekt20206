@@ -139,12 +139,15 @@
         if (!(foot > top)) continue;
         const several = foot - top > line * 1.6;
         const plain = types.size === 1 && foot - top < line * 1.3 ? [...types][0] : ""; if (plain) same.set(plain, [...(same.get(plain) ?? []), [(top + foot) / 2, c.textContent.trim().slice(0, 25)]]);
+        const words_ = (top + foot) / 2;
         for (const el of c.querySelectorAll("*")) if (painted(el, c)) { const r = el.getBoundingClientRect(); if (!r.height) continue; if (r.top >= foot - 3) foot = Math.max(foot, r.bottom); else if (r.bottom <= top + 3) top = Math.min(top, r.top); }
-        mids.push([(top + foot) / 2, c.textContent.trim().slice(0, 25), several]);
+        mids.push([(top + foot) / 2, c.textContent.trim().slice(0, 25), several, plain, words_]);
       }
       // (one line of the same type in each: level to the dot; every name with a badge sat 2px higher than its row, the owner's screenshot of 29 December)
       for (const at of same.values()) { const all = at.map((m) => m[0]).sort((x, y) => x - y), mid = all[Math.floor(all.length / 2)]; for (const [y, said] of at) if (all.length > 1 && Math.abs(y - mid) > 1.2)
         out.push(`${name(table)}: row ${i + 1}: "${said}" sits ${(Math.abs(y - mid)).toFixed(1)}px ${y < mid ? "above" : "below"} the same type beside it`); }
+      // (a number with a bar hung under it is level by its words, as the numbers beside it are: the scorecard's runs, 29 December)
+      for (const m of mids) if (m[3] && same.get(m[3]).length > 1) m[0] = m[4];
       if (mids.length < 3) return;
       const usual = mids.map((m) => m[0]).sort((x, y) => x - y)[Math.floor(mids.length / 2)];
       for (const [y, said, several] of mids) if (Math.abs(y - usual) > (several ? SLACK + 2 : SLACK)) out.push(`${name(table)}: row ${i + 1}: "${said}" sits ${Math.round(Math.abs(y - usual))}px ${y < usual ? "above" : "below"} the rest of its row`);

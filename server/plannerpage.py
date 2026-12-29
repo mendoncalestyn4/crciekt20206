@@ -11,7 +11,8 @@ from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import worth as WO
-from ccstats.stats import Scope, counted, enough, signed_num
+from ccstats.shapes import over
+from ccstats.stats import Scope, counted, enough, ordinal, signed_num
 
 from . import round9 as R9
 from . import styleguide as SG
@@ -98,7 +99,7 @@ def _qualification(career, team, options, ev, games_q, places_q) -> dict:
         return out
 
     def qual():
-        d = TP.qualification_defaults(career, *ev)
+        d, done = TP.qualification_defaults(career, *ev), over(career, *ev)
         d = dict(d, places=d["places"] + (1 if d.get("extra") else 0))
         games, places = _int(games_q, 1, 60, d["games"]), _int(places_q, 1, 16, d["places"])
         q = kept(career, ("qualification", ev, games, places), lambda: TP.qualification(career, ev[0], ev[1], games, places))
@@ -106,9 +107,9 @@ def _qualification(career, team, options, ev, games_q, places_q) -> dict:
                    default_games=d["games"], default_places=d["places"], line="", table=None,
                    note=(f"The {d['stage']}: {d['games']} games each, {counted(d['places'], 'side')} going through{' from each table' if d['groups'] > 1 else ''} (you can change both above). " if d["stage"] else
                          f"{d['games']} league games each and {d['places']} going through{' to the ' + d['onto'] if d['onto'] else ''}, as this competition is played (you can change both above). ")
-                        + "'Through' and 'out' only when points alone "
-                        "settle it (net run rate can split teams level on points). 'Needs' aims at the points the team in the "
-                        "last qualifying place is on course for.")
+                        + ("The league stage is over, so this is how it ended." if done else "'Through' and 'out' only when points alone "
+                           "settle it (net run rate can split teams level on points). 'Needs' aims at the points the team in the "
+                           "last qualifying place is on course for."))
         if q.empty:
             res["none"] = "No league table here yet."
             return res
@@ -119,7 +120,8 @@ def _qualification(career, team, options, ev, games_q, places_q) -> dict:
         me = g[g.team == team]
         if len(me):
             r = me.iloc[0]
-            res["line"] = {"Through": f"✅ {team} are through on points alone.",
+            res["line"] = (f"✅ {team} went through." if r.status == "Through" else f"❌ {team} didn't go through: {ordinal(int(r.position))} in the table.") if done else \
+                          {"Through": f"✅ {team} are through on points alone.",
                            "Out": f"❌ {team} can't reach the top {places} any more.",
                            "Alive": f"🔶 {team} are still in it: {r.need}{' for a place' if r.need == 'already on course' else ' to reach the usual cut' if 'slip' not in r.need else ''}."}[r.status]
         res["table"] = table(["#", "Team", "Played", "Points", "Left", "Most possible", "Status", "Needs"],

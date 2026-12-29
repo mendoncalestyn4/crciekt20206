@@ -40,17 +40,47 @@
     if ((st.overflow === "hidden" || st.textOverflow === "ellipsis") && el.scrollWidth > el.clientWidth + T)
       out.push({type: "cut", where: titleOf(tileOf(el)), what: label(el)});
   }
+  // a chart label's own ink: where its letters are drawn, not the box its font reserves (Firefox reserves more than Chrome, and two numbers with air between them were "on top of each other");
+  // null where it can't be told (several lines in one label, a middle line of its own)
+  const pen = document.createElement("canvas").getContext("2d");
+  const inkOf = tx => {
+    const st = getComputedStyle(tx), words = tx.textContent;
+    if (tx.childElementCount || !["auto", "alphabetic"].includes(st.dominantBaseline) || !tx.getNumberOfChars()) return null;
+    pen.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const m = pen.measureText(words), c = tx.getScreenCTM(), s = tx.getStartPositionOfChar(0), x1 = s.x + tx.getComputedTextLength();
+    const at = [[s.x, s.y - m.actualBoundingBoxAscent], [x1, s.y - m.actualBoundingBoxAscent], [s.x, s.y + m.actualBoundingBoxDescent], [x1, s.y + m.actualBoundingBoxDescent]].map(([x, y]) => [c.a * x + c.c * y + c.e, c.b * x + c.d * y + c.f]);
+    const xs = at.map(p => p[0]), ys = at.map(p => p[1]), l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+    return {left: l, right: r, top: t, bottom: b, width: r - l, height: b - t};
+  };
   for (const svg of document.querySelectorAll(".t svg, .hero svg")) {
     const box = svg.getBoundingClientRect();
     for (const tx of svg.querySelectorAll("text")) {
-      const r = tx.getBoundingClientRect();
+      const ink = inkOf(tx), r = ink || tx.getBoundingClientRect();
       if (r.width < 1 || !tx.textContent.trim()) continue;
-      const sh = r.height * .12;
+      const sh = ink ? -1 : r.height * .12;                                  // (a pixel of air round the ink)
       const box1 = {left: r.left, right: r.right, top: r.top + sh, bottom: r.bottom - sh, width: r.width, height: r.height - 2 * sh};
       pieces.push({el: tx, r: box1, lines: [box1], kind: "chart"});
       if (r.left < box.left - T || r.right > box.right + T || r.top < box.top - T || r.bottom > box.bottom + T)
         out.push({type: "edge", where: titleOf(tileOf(svg)), what: "chart label '" + tx.textContent.trim().slice(0, 40) + "'"});
     }
+  }
+  // dot: a chart's dot over somebody's name or a number (the best bowlers' stood on "The match-winners", the big ones at 0% on the numbers under the chart, 29 December): each dot against
+  // every word drawn in its chart, by the letters' own ink; a number written in the middle of its own dot is what it's for
+  for (const ch of document.querySelectorAll("[data-chart], .t svg")) {
+    if (ch.parentElement.closest("[data-chart]") || !ch.getClientRects().length) continue;
+    const dots = [...ch.querySelectorAll("svg circle")].filter(c => { const s = getComputedStyle(c), w = c.getBoundingClientRect().width;
+      return w >= 6 && w <= 80 && s.fill !== "none" && +s.opacity > .15 && +s.fillOpacity > .15 && s.visibility !== "hidden" && !c.closest(".lgslot, .lgx, .ic, defs"); });
+    if (!dots.length) continue;
+    const words = [];
+    for (const tx of ch.querySelectorAll("svg text")) { const k = tx.textContent.trim() && inkOf(tx); if (k && k.width > 0) words.push([k, tx]); }
+    const walk = document.createTreeWalker(ch, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.textContent.trim() && !n.parentElement.closest("svg")) {
+      const g = document.createRange(); g.selectNodeContents(n);
+      for (const q of g.getClientRects()) words.push([{left: q.left, right: q.right, top: q.top + q.height * .2, bottom: q.bottom - q.height * .2}, n.parentElement]); }
+    for (const c of dots) { const b = c.getBoundingClientRect(), cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, r = b.width / 2;
+      for (const [k, el] of words) {
+        const deep = r - Math.hypot(Math.max(k.left, Math.min(cx, k.right)) - cx, Math.max(k.top, Math.min(cy, k.bottom)) - cy);
+        if (deep > 1.5 && Math.hypot((k.left + k.right) / 2 - cx, (k.top + k.bottom) / 2 - cy) >= r * .75) out.push({type: "dot", where: titleOf(tileOf(ch)), what: `a dot over '${el.textContent.trim().slice(0, 40)}' by ${deep.toFixed(1)}px`}); } }
   }
   // edge: any text past its tile (tiles hide what spills over) or past the window
   for (const p of pieces) {

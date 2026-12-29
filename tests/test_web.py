@@ -1003,6 +1003,12 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         pg.set_content(style + arrows)
         kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
         assert ("arrow", "Alone") in kinds and ("arrow", "Kept") not in kinds, kinds
+        # a chart's dot over a number under it (29 December: the big dots at 0% lay on "60%" and "70%"); a number in the middle of its own dot is what the dot is for, and one beside it is fine
+        dots = "".join(f'<div class="t" style="width:220px"><span class="tl">{name}</span><div data-chart><svg width="200" height="100"><circle cx="60" cy="50" r="20" fill="green"/>'
+                       f'<text x="60" y="{y}" text-anchor="middle">70%</text></svg></div></div>' for name, y in (("Over", 76), ("Inside", 56), ("Under", 92)))
+        pg.set_content(style + dots)
+        kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
+        assert ("dot", "Over") in kinds and not {("dot", "Inside"), ("dot", "Under")} & kinds, kinds
     finally:
         pg.close()
 
@@ -1675,6 +1681,45 @@ def test_the_strip_of_results_is_fitted_again_when_a_match_comes_in(browser, tmp
     finally:
         pg.close()
         live.stop()
+
+
+@pytest.fixture(scope="module")
+def made_site(tmp_path_factory):
+    """A made-up career of one season (tests/longcareer.py): enough players for the charts that need many."""
+    import longcareer as LC
+    folder = tmp_path_factory.mktemp("made")
+    files = [folder / n for n, _ in LC.generate(seasons=1)]
+    for f, (_, text) in zip(files, LC.generate(seasons=1), strict=True):
+        f.write_text(text, encoding="utf-8", newline="\r\n")
+    store, there, _ = make_pc(tmp_path_factory.mktemp("made-pc"), team="India", files=files)
+    live = Live(create_app(store, web=WEB, watch_every=0))
+    yield live, there
+    live.stop()
+
+
+@pytest.mark.parametrize("width, size", [(1366, 80), (1920, 100), (1100, 70)])
+def test_a_charts_dots_names_and_numbers_keep_off_each_other(browser, made_site, width, size):
+    """29 December (the owner's two screenshots): the best bowlers' dots stood on "The match-winners", the outermost ones were cut in half, a name was drawn tiny because the page had been
+    fitted while the chart was at a guessed width, and a season's average lay on its own dot."""
+    live, _ = made_site
+    live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
+    best = live.json("/api/names")["names"][0]
+    try:
+        for path in ("/insights/analytics?tab=Style maps&section=Indian Premier League", "/insights/analytics?tab=Style maps&section=Tests", f"/players/{best}?tab=Batting", "/fixtures?tab=Series"):
+            pg, said = open_page(browser, made_site, path, width=width)
+            try:
+                assert said == [], (path, said)
+                assert fit_problems(pg) == [], (path, width, fit_problems(pg))
+                got = pg.evaluate("""() => { const out = [];
+                  for (const f of document.querySelectorAll(".fam")) { const svg = f.querySelector("svg").getBoundingClientRect(), px = new Set([...f.querySelectorAll(".fam-n .pn")].map((n) => getComputedStyle(n).fontSize));
+                    for (const c of f.querySelectorAll("circle")) { const b = c.getBoundingClientRect(); if (b.left < svg.left - .5 || b.right > svg.right + .5 || b.top < svg.top - .5 || b.bottom > svg.bottom + .5) out.push("a dot cut at the edge"); }
+                    out.push(px.size === 1 ? "names" : [...px].join(" ")); }
+                  return out; }""")
+                assert got == (["names", "names"] if "Style maps" in path else []), (path, got)
+            finally:
+                pg.close()
+    finally:
+        live.request("/api/program", json.dumps({"action": "size", "size": 100}).encode(), "application/json")
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="how letters are rounded is set here for Linux")

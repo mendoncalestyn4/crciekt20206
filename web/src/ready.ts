@@ -1,7 +1,7 @@
 // When a page has all its numbers (nothing still being fetched) and every chart has finished drawing, it is fitted (nothing spills out of its tile) and
 // marked ready: <body data-ready="1">. The browser tests wait for that.
 import { useEffect } from "react";
-import { refit } from "./fit";
+import { refit, widths } from "./fit";
 
 declare global { interface Window { fetchingNow?: () => number } }
 
@@ -16,9 +16,10 @@ export function useReady(ok: boolean, key: unknown = null): void {
       if (stop) return;
       if (!idle()) { window.setTimeout(wait, 50); return; }
       // fitting can move tiles and so resize a chart, which redraws it: ready only when the charts are still idle after
+      const before = widths;
       refit(() => window.setTimeout(() => {
         if (stop) return;
-        if (idle() || ++rounds > 5) document.body.dataset.ready = "1";
+        if ((idle() && widths === before) || ++rounds > 5) document.body.dataset.ready = "1";
         else wait();
       }, 120));
     };

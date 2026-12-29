@@ -141,7 +141,8 @@ table.tv tr.me td { background: color-mix(in srgb, var(--orange) 16%, transparen
 .tn.dimn { color: var(--dimn); }
 .how { color: var(--dim); font-size:  15.4px; margin-top: 3px; }
 /* the runs bar under a score, centred, so it never pushes the number out of line */
-.inl { display: block; height: 6px; border-radius: 3px; background: var(--led); margin: 4px auto 0; max-width: 100%; }
+/* (the bar hangs under the number without a line of its own: the runs sat 5px higher than the balls and the fours beside them, 29 December) */
+.inl { display: block; height: 6px; border-radius: 3px; background: var(--led); margin: 3px auto -9px; max-width: 100%; }
 .cell { display: flex; align-items: center; gap: 14px; }
 .mvl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; } .mvr { display: inline-flex; align-items: center; gap: 6px; }
 img.lg { vertical-align: middle; flex: none; object-fit: contain; }
@@ -281,7 +282,7 @@ select.pick { font: 500 17px Inter; background: var(--page); color: var(--ink); 
 .swatch span b { color: var(--ink); font-weight: 600; }
 .stage { font: 400 22px 'Bebas Neue'; letter-spacing: .14em; color: var(--led); }
 .plain { font: 400 19px/1.6 Inter; color: var(--soft); }
-.plain + .plain { margin-top: 10px; }
+.plain + .plain, .legend + .plain { margin-top: 10px; }
 .plain b { color: var(--ink); }
 ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 

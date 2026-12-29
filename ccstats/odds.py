@@ -181,7 +181,7 @@ class _Season:
                  extra: int | None = None):
         from .analysis import nrr_innings
         from .rankings import team_elo
-        from .shapes import GAME, PLATE, Group, brings, halves, own_table, seconds, shape, split, way, went_through
+        from .shapes import GAME, PLATE, Group, brings, halves, knocked, over, own_table, seconds, shape, split, way, went_through
         from .tables import LIMITED, draw_leads, points_rule, side_points
         self.career, self.event, self.season = career, event, season
         self.m = career.matches[(career.matches.event == event) & (career.matches.season == season)]
@@ -203,7 +203,8 @@ class _Season:
         self.plate = next((g.label for g in self.first if g.label == PLATE), "")
         self.elite = [g for g in self.first if g.label != PLATE]
         # is every side of the season on the cards, in groups that can be told apart? (a season long over is as it is)
-        self.over = bool(self.m.knockout.any()) or season != max(career.matches[career.matches.event == event].season)
+        self.over = over(career, event, season)
+        self.on = knocked(self.m)          # (who went through, once the knockouts are on the cards)
         self.known_draw = (self.over or not (event in GAME or self.comp in GAME or len(set(career.matches[career.matches.event == event].season)) > 1)
                            or (sorted(len(g.members) for g in self.elite) == sorted(s.sizes) and bool(self.plate) == bool(s.plate)))
         # the second group stage: its tables as they are, or the ways they can still be
@@ -457,7 +458,8 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
     onto = S.second if S.second and not second else ""
     base = dict(empty, knockouts=S.knockouts, games=each_, places=go, extra=more, groups=len(S.ways[0]) if second else len(S.first),
                 onto=onto, stage=S.second if second else "")
-    if before is None and (S.m.knockout & (S.m.stage != "Plate Final")).any():
+    # (a season with no knockouts on its cards is over too once the next has begun: a County Championship long won still had "20%" beside its champions, 29 December)
+    if before is None and (S.on or season != max(career.matches[career.matches.event == event].season)):
         return dict(base, state="league over")
     rating = _rating_at(career, S.section, before, S.elo)
     # each gap weighed by how well the ratings have predicted results in this competition (rankings.chance_scale,
@@ -521,6 +523,8 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
                 heads[0][:, loc[x.team], loc[x.opponent]] += x.points
                 heads[1][:, loc[x.team], loc[x.opponent]] += x.won
         keys, wins = _play_out(rng, S, strength, sides, have, [(loc[a], loc[b]) for a, b in fx], heads)
+        # (every league game played and the knockouts on the cards: those who are in them went through, whatever a game missing from the cards makes of the table)
+        gone_on = np.array([1e12 if t in S.on else 0.0 for t in names]) if not fx and not onto and before is not None and len(S.on) >= go * len(S.first if not second else groups) + more else None
         if track in loc:   # how many of its games left the tracked side won in each run (for "what it needs")
             track_wins = wins[:, loc[track]] - float(tb.won.iloc[loc[track]])
         for t in names:
@@ -528,13 +532,17 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
         for label, teams, plate in groups:
             n, cols = len(teams), [loc[t] for t in teams]
             order, key = _ranked(keys[:, cols])
+            finish = order
+            if gone_on is not None and not plate:
+                order, key = _ranked(keys[:, cols] + gone_on[cols])
             if not plate:
                 orders.append((np.take_along_axis(sides[:, cols], order, axis=1), key))
                 each.append((order, heads[0][:, cols][:, :, cols], heads[1][:, cols][:, :, cols]) if heads is not None else None)
-            rank = np.empty_like(order)
-            rank[np.arange(runs)[:, None], order] = np.arange(n)[None, :]
+            rank, goes = np.empty_like(order), np.empty_like(order)
+            rank[np.arange(runs)[:, None], finish] = np.arange(n)[None, :]
+            goes[np.arange(runs)[:, None], order] = np.arange(n)[None, :]
             for i, t in enumerate(teams):
-                (reach if plate else through)[:, idx[t]] |= rank[:, i] < go
+                (reach if plate else through)[:, idx[t]] |= goes[:, i] < go
                 place[idx[t]] += np.bincount(rank[:, i], minlength=place.shape[1]) / runs
                 top[idx[t]] += (rank[:, i] == 0).mean()
         if more:  # the best of the next-placed sides across the groups go through too

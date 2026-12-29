@@ -84,8 +84,10 @@ def test_merge_suggestions_never_pair_players_from_the_same_match(career):
     # joined by themselves (26 November), not one of those waiting for a click
     every = LA.pairs(LA.from_tables(fake.batting, fake.bowling, fake.matches))
     assert {("S Gill", "S  Gill", True)} <= set(zip(every.keep, every.other, every.sure))
+    # (a career joins those before anything is asked, so they're one name by then: test_stage4_names.py; one that still looks sure here wasn't joined, and waits for a click like the rest,
+    # 25 December)
     s = checks.merge_suggestions(fake)
-    assert ("S Gill", "S  Gill") not in set(zip(s.keep, s.other))
+    assert ("S Gill", "S  Gill") in set(zip(s.keep, s.other))
     for r in every.itertuples():
         ma = set(b[b.player == r.keep].match_id)
         mb = set(b[b.player == r.other].match_id)

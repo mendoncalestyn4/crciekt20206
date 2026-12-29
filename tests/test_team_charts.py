@@ -189,6 +189,13 @@ def test_the_stands_of_a_side_and_the_usual_ones(career):
     assert seen >= 60
 
 
+def test_so_many_times_the_average_side_is_said_as_that():
+    """29 December: a side winning 75% where the usual is 25% was "200% better" on the team page, and "3.0×" everywhere else."""
+    from server import teamlook as LOOK
+    assert [LOOK.over(x) for x in (200.0, 150.0, 149.4, 12.2, 0.4, -40.0)] == ["3.0 times as good", "2.5 times as good", "149% better", "12% better", "level", "40% worse"]
+    assert [LOOK.step(x) for x in (200.0, 14.0, -3.0, 0.0)] == ["3.0×", "+14%", "−3%", "0%"]
+
+
 def test_one_or_two_stands_are_never_the_strength_or_the_hole():
     """A 5th wicket that fell once for nought was "the hole, 43 short", and the tail is never the hole (the owner, 15 December)."""
     from server import teamlook as LOOK

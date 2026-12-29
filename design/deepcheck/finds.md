@@ -266,5 +266,15 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 260 | 31 | With 18,200 matches the program and its three helpers took 14 of a computer's 16 GB: a helper was reckoned at 1.3 GB however big the career | how many there are goes by the size of the career and the memory free; test |
 | 261 | 58 | A cup played round 1 April could be in one season on Month by month and in the next on the season's calendar: some pages went by a side's own matches of it, others by all of them | one rule for every page (`seasonal.april_of`), and a test that nobody works it out for themselves |
 | 262 | 58 | "Reliable" or "still settling", "a bit less" or "as usual": decided by the sixteenth decimal when a figure stood exactly on the line | a hair of slack on the line; tests |
+| 263 | 16 | "The innings, stand by stand": the average of a wicket counted a stand carried over a break twice, so its runs a stand were too few | counted a stand (`teamlook.stand_by_stand`); its counter and test |
+| 264 | 43 | Four kinds of batter and bowler (the owner's screenshot): the best ones' dots stood on "The match-winners", the outermost were cut in half, the axis's name lay on its numbers | the corners' names have a line of their own, room at both sides; every page is now looked at for a dot over words (`tests/fit_rules.js`, "dot") |
+| 265 | 43 | A name on a chart drawn tiny: the page had been fitted while the chart was still at a guessed width | the width is measured before the first drawing, and the page is fitted again when a chart's width changes; test |
+| 266 | 43 | Season by season: an average lay on its own dot, or touched the box's edge; At each batting position: two numbers in a disc touched | room for both |
+| 267 | 5 | Title race: a season long over was still open ("needs 3 wins", champions 100% and then 20%) when a game was missing from the cards | over once its knockouts or a later season has begun, on the race, the table and Qualification |
+| 268 | 5 | Title race: a side at 0% after the league that then won the title (four went through from one group, the chart took two) | the places are as many as the season's own knockouts show; who played in them went through |
+| 269 | 5 | Title race: "sides that never had a 5% chance are left out" was no longer true | the note says what the chart shows |
+| 270 | 45 | The scorecard's runs sat 5px higher than the balls and fours beside them (the bar under them) | level; the rule goes by the words |
+| 271 | 16 | "200% better" on the team page and in Insights, "3.0×" everywhere else | one way of saying it; test |
+| 272 | 43 | When it says 70%, is it 70%?: the big dots at 0% lay on the numbers under the chart, one at 100% on the words above it | the chart's box has room for the biggest dot |
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

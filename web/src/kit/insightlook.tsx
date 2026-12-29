@@ -8,7 +8,7 @@ import { cap, f0, f1, fmtOf, fx, ord, plural, rnd, sgn, wdl } from "../format";
 import { Cut, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
-import { floor } from "./look";
+import { fl, floor } from "./look";
 import { useFonts, wide } from "./measure";
 import { Disc } from "./teamlook";
 
@@ -163,32 +163,41 @@ type Spot = { x: number; y: number; w: number; h: number };
 const over = (a: Spot, b: Spot) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /** The style map with its four families named, counted and in their own colours; the best is always at the top right. A few players are named. */
 export function Families({ q }: { q: FamiliesT }) {
-  const [box, W0] = useWidth(), ink = useInks(), ready = useFonts(), W = Math.max(560, W0 || 1200), H = Math.round(Math.max(420, Math.min(560, W * 0.42))), L = 62, B = 46, gap = 5;
+  const [box, W0] = useWidth(), ink = useInks(), ready = useFonts(), W = Math.max(560, W0 || 1200), H = Math.round(Math.max(480, Math.min(620, W * 0.47))), B = 46, gap = 5;
   const under_ = (b: FamiliesT["boxes"][number]) => `${plural(b.count, q.noun.slice(0, -1))}: ${b.says}`;          // (the words under a corner's name, as drawn: their whole width keeps the players' names off them)
   const v = useMemo(() => {
     const cutOff = (list: number[], ref: number) => { const s = [...list].sort((a, b) => a - b), at = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]!; const lo = Math.min(at(0.015), ref), hi = Math.max(at(0.985), ref), pad = (hi - lo || 1) * 0.05; return [lo - pad, hi + pad] as const; };
     const [x0, x1] = cutOff(q.points.map((p) => p.x), q.x_ref), [y0, y1] = cutOff(q.points.map((p) => p.y), q.y_ref), within = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
     // the four kinds meet where the average is, but never so near an edge that a kind has no room for its own name (one batter far ahead of everybody, and the two kinds on the left
     // were a strip with their names written over the players beside them, 25 December): then each side of the average has its own scale, its numbers on the axis at their own places
-    const need = (left: boolean) => (Math.max(...q.boxes.map((b, i) => (Boolean((q.x_low ? [0, 1, 0, 1] : [1, 0, 1, 0])[i]) !== left ? wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12 : 0))) + 36) / (W - L), high = 96 / (H - B);
+    const nice = (lo: number, hi: number) => { const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * mag).find((m) => m >= raw)!; const out: number[] = []; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out.push(+t.toFixed(6)); return out; };
+    // the axis's name up the side, then its numbers, whatever size they're drawn at (at a small page size "200" lay on the name, 29 December)
+    const ys = nice(y0, y1), L = Math.max(62, Math.ceil(fl(14) * 1.25 + 8 + Math.max(...ys.map((t) => wide(String(t), fl(14), 600))) + 9));
+    const need = (left: boolean) => (Math.max(...q.boxes.map((b, i) => (Boolean((q.x_low ? [0, 1, 0, 1] : [1, 0, 1, 0])[i]) !== left ? wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12 : 0))) + 36) / (W - L), tall = 86;
     const meet = (ref: number, lo: number, hi: number, low: number, up: number) => within((ref - lo) / (hi - lo), low, 1 - up);
-    const mx = meet(q.x_ref, x0, x1, need(!q.x_low), need(Boolean(q.x_low))), my = meet(q.y_ref, y0, y1, high, high);
+    const mx = meet(q.x_ref, x0, x1, need(!q.x_low), need(Boolean(q.x_low)));
     const k = (a: number, lo: number, hi: number, ref: number, m: number) => within(a <= ref ? (ref > lo ? (m * (a - lo)) / (ref - lo) : m) : m + ((1 - m) * (a - ref)) / (hi - ref), 0, 1);
-    const kx = (a: number) => k(a, x0, x1, q.x_ref, mx), ky = (a: number) => k(a, y0, y1, q.y_ref, my);
-    const X = (a: number) => L + (q.x_low ? 1 - kx(a) : kx(a)) * (W - L), Y = (a: number) => (q.y_low ? ky(a) : 1 - ky(a)) * (H - B), cx = X(q.x_ref), cy = Y(q.y_ref);
+    const kx = (a: number) => k(a, x0, x1, q.x_ref, mx), X = (a: number) => L + 10 + (q.x_low ? 1 - kx(a) : kx(a)) * (W - L - 20), cx = X(q.x_ref);
     const places = [[1, 0], [0, 0], [1, 1], [0, 1]] as const, at = (fam: number) => (q.x_low ? [places[3], places[2], places[1], places[0]] : places)[fam]!;          // (right?, bottom?) of each family
+    // a corner's name has a line of its own, along the top or the foot: nobody's dot is ever drawn on it (the best bowlers' stood on "The match-winners", 29 December)
+    const room = q.boxes.map((b, i) => { const r = at(i)[0], w = (r ? W - cx : cx - L) - gap; return Math.max(wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12, wide(under_(b), fl(14.5), 600)) + 18 > Math.max(120, w - 20) ? 78 : 56; });
+    const band = Math.max(...room) + 14, my = meet(q.y_ref, y0, y1, tall / (H - B - 2 * band), tall / (H - B - 2 * band)), ky = (a: number) => k(a, y0, y1, q.y_ref, my);
+    const Y = (a: number) => band + (q.y_low ? ky(a) : 1 - ky(a)) * (H - B - 2 * band), cy = Y(q.y_ref);
     const boxes = q.boxes.map((b, i) => { const [r, d] = at(i); return { ...b, r, d, x: r ? cx + gap : L, y: d ? cy + gap : 0, w: r ? W - cx - gap : cx - L - gap, h: d ? H - B - cy - gap : cy - gap }; });
     // the titles' own places, then each name where nothing else is: right, left, above, below its dot, a little further each time
-    const busy: Spot[] = boxes.map((b) => { const w = Math.max(wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12, wide(under_(b), Math.max(floor(), 14.5), 600)) + 18, has = Math.max(120, b.w - 20), h = w > has ? 78 : 56; const kept = Math.min(w, has + 18);
+    const busy: Spot[] = boxes.map((b, i) => { const w = Math.max(wide(b.name.toUpperCase(), 29, 400, "Bebas Neue") * 1.12, wide(under_(b), fl(14.5), 600)) + 18, has = Math.max(120, b.w - 20), h = room[i]!; const kept = Math.min(w, has + 18);
       return { x: b.r ? b.x + b.w - kept - 12 : b.x + 8, y: b.d ? b.y + b.h - h - 6 : b.y + 6, w: kept + 8, h }; });
     const named = q.points.filter((p) => p.named).map((p) => ({ ...p, px: X(p.x), py: Y(p.y) })).sort((a, b) => a.py - b.py);
     named.forEach((p) => busy.push({ x: p.px - 9, y: p.py - 9, w: 18, h: 18 }));
+    // (and off everybody else's small dots too, wherever there's a place that is: "T Kulkarni" was written over two of them, 29 December)
+    const small = q.points.filter((p) => !p.named).map((p) => ({ x: X(p.x) - 6, y: Y(p.y) - 6, w: 12, h: 12 }));
     const names = named.map((p) => { const w = wide(p.player.toUpperCase(), 23, 400, "Bebas Neue") * 1.12 + 6, h = 22;
-      const tries: [number, number][] = []; for (const far of [13, 26, 42, 60, 84, 112, 146]) tries.push([far, -h / 2], [-far - w, -h / 2], [-w / 2, -far - h + 4], [-w / 2, far - 4], [far * 0.8, -far - h / 2], [far * 0.8, far - h / 2], [-far * 0.8 - w, -far - h / 2], [-far * 0.8 - w, far - h / 2]);
-      const spot = tries.map(([dx, dy]) => ({ x: p.px + dx, y: p.py + dy, w, h })).find((s) => s.x > L + 2 && s.x + w < W - 2 && s.y > 2 && s.y + h < H - B - 2 && !busy.some((b) => over(s, b))) ?? { x: Math.min(W - w - 4, p.px + 13), y: p.py - h / 2, w, h };
+      const tries: [number, number][] = []; for (const far of [13, 20, 28, 36, 46, 58, 72, 88, 108, 130, 156]) tries.push([far, -h / 2], [-far - w, -h / 2], [-w / 2, -far - h + 4], [-w / 2, far - 4], [far * 0.8, -far - h / 2], [far * 0.8, far - h / 2], [-far * 0.8 - w, -far - h / 2], [-far * 0.8 - w, far - h / 2]);
+      const free = tries.map(([dx, dy]) => ({ x: p.px + dx, y: p.py + dy, w, h })).filter((s) => s.x > L + 2 && s.x + w < W - 2 && s.y > 2 && s.y + h < H - B - 2 && !busy.some((b) => over(s, b)));
+      const on = free.map((s) => { const ink = { x: s.x, y: s.y + 3, w: s.w - 4, h: s.h - 6 }; return small.reduce((n, d) => n + (over(ink, d) ? 1 : 0), 0); });
+      const spot = free[on.indexOf(Math.min(...on))] ?? { x: Math.min(W - w - 4, p.px + 13), y: p.py - h / 2, w, h };
       busy.push(spot); return { ...p, spot }; });
-    const nice = (lo: number, hi: number) => { const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * mag).find((m) => m >= raw)!; const out: number[] = []; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out.push(+t.toFixed(6)); return out; };
-    return { X, Y, boxes, names, xs: nice(x0, x1), ys: nice(y0, y1) };
+    return { X, Y, L, boxes, names, xs: nice(x0, x1), ys };
   }, [q, W, H, ready]);
   const said = (p: FamiliesT["points"][number]) => `${p.player} (${p.team}): ${q.x_label.toLowerCase()} ${fx(p.x, q.x_low && !q.x_label.includes("%") ? 2 : 1)}, ${q.y_label.toLowerCase()} ${f1(p.y)}`;
   return (
@@ -197,9 +206,9 @@ export function Families({ q }: { q: FamiliesT }) {
       {q.points.filter((p) => !p.named).map((p) => <circle key={p.player} className={`fam-d c-${q.boxes[p.fam]!.tone}${p.mine ? " own_" : ""}`} cx={v.X(p.x)} cy={v.Y(p.y)} r={5.4}><title>{said(p)}</title></circle>)}
       {v.names.map((p) => { const nx = Math.max(p.spot.x, Math.min(p.px, p.spot.x + p.spot.w)), ny = Math.max(p.spot.y, Math.min(p.py, p.spot.y + p.spot.h)); return Math.hypot(nx - p.px, ny - p.py) > 20 ? <line key={p.player} className="fam-l" x1={p.px} y1={p.py} x2={nx} y2={ny} /> : null; })}
       {v.names.map((p) => <circle key={p.player} className={`fam-d top_ c-${q.boxes[p.fam]!.tone}${p.mine ? " own_" : ""}`} cx={p.px} cy={p.py} r={8}><title>{said(p)}</title></circle>)}
-      {v.xs.filter((t) => v.X(t) < W - 14).map((t) => <text key={`x${t}`} x={v.X(t)} y={H - B + 19} textAnchor="middle">{t}</text>)}{v.ys.filter((t) => v.Y(t) > 13 && v.Y(t) < H - B - 3).map((t) => <text key={`y${t}`} x={L - 9} y={v.Y(t) + 5} textAnchor="end">{t}</text>)}
+      {v.xs.filter((t) => v.X(t) < W - 14).map((t) => <text key={`x${t}`} x={v.X(t)} y={H - B + 19} textAnchor="middle">{t}</text>)}{v.ys.filter((t) => v.Y(t) > 13 && v.Y(t) < H - B - 3).map((t) => <text key={`y${t}`} x={v.L - 9} y={v.Y(t) + 5} textAnchor="end">{t}</text>)}
       <text className="fam-a" x={W - 2} y={H - 5} textAnchor="end">{q.x_low ? `${q.x_label}: cheaper →` : `${q.x_label} →`}</text><text className="fam-a" transform={`rotate(-90) translate(${-(H - B)}, ${Math.ceil(Math.max(14, floor()) * 0.95)})`}>{q.y_low ? `${q.y_label}: fewer →` : `${q.y_label} →`}</text></svg>
-      {v.boxes.map((b) => <span key={b.name} className={`fam-t c-${b.tone}${b.r ? " r_" : ""}`} style={{ [b.r ? "right" : "left"]: b.r ? 14 : L + 14, [b.d ? "bottom" : "top"]: b.d ? B + 10 : 10, maxWidth: Math.max(120, b.w - 20) } as CSSProperties}><b className="pn">{b.name}</b><small>{under_(b)}</small></span>)}
+      {v.boxes.map((b) => <span key={b.name} className={`fam-t c-${b.tone}${b.r ? " r_" : ""}`} style={{ [b.r ? "right" : "left"]: b.r ? 14 : v.L + 14, [b.d ? "bottom" : "top"]: b.d ? B + 10 : 10, maxWidth: Math.max(120, b.w - 20) } as CSSProperties}><b className="pn">{b.name}</b><small>{under_(b)}</small></span>)}
       {v.names.map((p) => <span key={p.player} className={`fam-n${p.mine ? " own_" : ""}`} style={{ left: p.spot.x, top: p.spot.y }}><PName p={p.player} px={15.8} /></span>)}</div></div>
   );
 }

@@ -620,7 +620,7 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
     each group, with `games` league games each: through, out, or what they need.
     Ties on points could still go either way on net run rate, so 'through' and
     'out' are only given when points alone settle it. The stage being played: a World Cup's Super Eight once it has begun."""
-    from .shapes import PLATE, is_second, split
+    from .shapes import PLATE, is_second, knocked, over, split
     from .tables import BILATERAL, points_rule
     m = career.matches[(career.matches.event == event) & (career.matches.season == season)]
     race = position_race(career, m.match_id)
@@ -630,6 +630,10 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
     win = pts.get("win", 1) if pts else 1
     last = race[race["round"] == race.groupby("group")["round"].transform("max")]
     rows, asked = [], games
+    done, on = over(career, event, season), knocked(m)
+    if on:       # (who is in the knockouts went through, however many points; not when other places are asked for)
+        d = qualification_defaults(career, event, season)
+        on = on if places in (d["places"], d["places"] + bool(d["extra"])) and len(on) >= d["places"] * d["groups"] + d["extra"] else set()
     size = {g.label: len(g.members) for g in split(career, m[~m.knockout])}
     for grp, g in last.groupby("group", sort=False):
         if is_second(grp) != is_second(last.group.iloc[0]):
@@ -641,14 +645,14 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
             q = g.iloc[places - 1]  # the team in the last qualifying place now
             cut_rate = q.points / q.played if q.played else 0
         for r in g.itertuples():
-            left_ = max(games - r.played, 0)
+            left_ = 0 if done else max(games - r.played, 0)
             mx = r.points + left_ * win
             others = g[g.team != r.team]
             can_catch = int((others.points + (games - others.played).clip(lower=0) * win >= r.points).sum())
             ahead_for_sure = int((others.points > mx).sum())
-            finished = bool((g.played >= games).all())  # every game played: the table is final
+            finished = done or bool((g.played >= games).all())  # every game played, or the season over: the table is final
             if finished:
-                status, need = ("Through", "") if r.position <= places else ("Out", "")
+                status, need = ("Through", "") if (r.team in on if on and grp != PLATE else r.position <= places) else ("Out", "")
             elif len(g) <= places or can_catch < places:
                 status, need = "Through", ""
             elif ahead_for_sure >= places:

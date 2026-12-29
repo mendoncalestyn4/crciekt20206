@@ -276,6 +276,9 @@ def c33(look, got):
         w = "" if abs(me[2]) < 1.5 else "mine" if me[2] > 0 else "usual"
         look.eq(k + " won", r["won"], w)
         v_ = re.match(r"(\d+)% (better|worse)$", r["says"])
+        if t_ := re.match(r"([\d,.]+) times as good$", r["says"]):            # (from two and a half times on, as everywhere)
+            look.eq(k + " so many times", abs(float(t_[1].replace(",", "")) - 1 - me[2] / 100) <= 0.05 + 1e-6 and float(t_[1].replace(",", "")) >= 2.5, True)
+            v_, r = None, {**r, "says": "better"}
         look.eq(k + " says", r["says"] if not v_ or abs(int(v_[1]) - abs(me[2])) > 0.5 + 1e-6 or abs(me[2]) < 1.5 else v_[2], "level" if abs(me[2]) < 1.5 else "better" if me[2] > 0 else "worse")
         a, mine_won, lvl = a + (w == "usual"), mine_won + (w == "mine"), lvl + (w == "")
         best = max(v.values(), key=lambda x: x[2])[2]

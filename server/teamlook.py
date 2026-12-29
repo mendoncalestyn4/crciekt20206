@@ -9,7 +9,7 @@ from ccstats import teamlook as TL
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.preview import WEAK_UPTO
-from ccstats.stats import KIND, counted, ordinal, poss, plain, signed_pct
+from ccstats.stats import KIND, counted, many_times, on_usual, ordinal, poss, plain
 
 from . import styleguide as SG
 
@@ -70,13 +70,13 @@ def said(v, dec: int, unit: str = "") -> str:
 
 
 def step(pct: float) -> str:
-    """A step of a ladder of several competitions: "+14%", "−3%", "0%"."""
-    return signed_pct(pct)
+    """A step of a ladder of several competitions: "+14%", "−3%", "0%", "3.0×"."""
+    return on_usual(pct)
 
 
 def over(pct: float) -> str:
-    """How much better or worse: "12% better", "4% worse", "level"."""
-    return "level" if abs(pct) < LEVEL else f"{abs(pct):.0f}% {'better' if pct > 0 else 'worse'}"
+    """How much better or worse: "12% better", "4% worse", "level", and from two and a half times on "3.0 times as good" (29 December: "200% better", 75% of matches won to 25%)."""
+    return "level" if abs(pct) < LEVEL else f"{1 + pct / 100:,.1f} times as good" if many_times(pct) else f"{abs(pct):.0f}% {'better' if pct > 0 else 'worse'}"
 
 
 def kind_in(career, section: str) -> str:
@@ -126,7 +126,7 @@ def average_side(career, team: str, every: list, where: str) -> dict:
     each = "" if one else " Each competition is measured against its own average side first, then added up."
     n = WORDS.get(len(rows), {1: "one", 7: "seven"}.get(len(rows), len(rows)))
     fight = SG.lines(f"A fight in {n} rounds between {team} and {against}: the better number is lit, the margin is in the middle and the score is at the top. Under {LEVEL:g}% apart is a draw.{each}",
-                     f"{hi['word']}, {over(hi['pct'])}{' with' if over(hi['pct']) == 'level' else ' than'} the average side ({hi['mine']} to {hi['usual']})",
+                     f"{hi['word']}, {over(hi['pct'])}{' with' if over(hi['pct']) == 'level' else ' as' if many_times(hi['pct']) else ' than'} the average side ({hi['mine']} to {hi['usual']})",
                      f"Shows at a glance where {team} are strong and where they're short.", best_label="Strongest at")
     tell = f"{counted(a, 'round')} to {b}" + (f", {lv} level" if lv else "") + "."
     if lo["pct"] <= -LEVEL:

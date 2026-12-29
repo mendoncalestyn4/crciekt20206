@@ -91,16 +91,18 @@ export function Poster({ p }: { p: PosterT }) {
 
 // ------------------------------------------------------------------ 45A · when it says 70%, is it 70%?
 export function HowSure({ h }: { h: HowSureT }) {
-  const [box, W0] = useWidth(), ink = useInks(), W = Math.max(320, W0 || 760), H = 388, L = 62, B = 58, T = 30, top = Math.max(1, ...h.groups.map((g) => g.games));
+  const [box, W0] = useWidth(), ink = useInks(), W = Math.max(320, W0 || 760), H = 420, L = 62, B = 58, T = 30, top = Math.max(1, ...h.groups.map((g) => g.games));
   const lo = Math.min(50, ...h.groups.map((g) => Math.floor(g.did / 10) * 10)), hi = Math.min(100, Math.max(90, ...h.groups.map((g) => Math.ceil(Math.max(g.said, g.did) / 10) * 10)));
-  const X = (v: number) => L + ((v - 48) / (hi + 2 - 48)) * (W - L - 16), Y = (v: number) => T + (1 - (v - lo + 2) / (hi - lo + 4)) * (H - T - B), ticks = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10);
+  // (the chart's own box has room for the biggest dot at 0%, 100% and 50%: they lay on the numbers under it and on the words above it, 29 December)
+  const P = 34, R = W - 16, sx = (R - L - 2 * P) / (hi - 50), sy = (H - T - B - 2 * P) / (hi - lo), X = (v: number) => L + P + (v - 50) * sx, Y = (v: number) => H - B - P - (v - lo) * sy;
+  const ticks = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10), yL = Y(50 - P / sx), yR = Y(hi + P / sx);          // (where the dashed line meets the box's two sides)
   return (
     <div className="hs" data-chart style={ink}><div ref={box} className="hs-c"><svg width={W} height={H} role="img" aria-label="How sure the site was, and how often it was right">
-      <path className="hs-up" d={`M ${X(48)} ${Y(Math.max(lo - 2, 48))} L ${X(hi + 2)} ${Y(hi + 2)} H ${X(48)} Z`} /><path className="hs-dn" d={`M ${X(48)} ${Y(Math.max(lo - 2, 48))} L ${X(hi + 2)} ${Y(hi + 2)} V ${Y(lo - 2)} H ${X(48)} Z`} />
-      {ticks.map((v) => <g key={v}><line className="hs-l" x1={X(48)} x2={X(hi + 2)} y1={Y(v)} y2={Y(v)} /><text x={L - 12} y={Y(v) + 5} textAnchor="end">{v}%</text></g>)}
+      <path className="hs-up" d={`M ${L} ${yL} L ${R} ${yR} V ${T} H ${L} Z`} /><path className="hs-dn" d={`M ${L} ${yL} L ${R} ${yR} V ${H - B} H ${L} Z`} />
+      {ticks.map((v) => <g key={v}><line className="hs-l" x1={L} x2={R} y1={Y(v)} y2={Y(v)} /><text x={L - 12} y={Y(v) + 5} textAnchor="end">{v}%</text></g>)}
       {Array.from({ length: (hi - 50) / 10 + 1 }, (_, i) => 50 + i * 10).map((v) => <text key={v} x={X(v)} y={H - B + 24} textAnchor="middle">{v}%</text>)}
-      <line className="hs-e" x1={X(48)} y1={Y(48)} x2={X(hi + 2)} y2={Y(hi + 2)} />
-      <text className="hs-g" x={X(48)} y={T - 12}>▲ above the line: won more than it said</text><text className="hs-b" x={X(hi + 2)} y={T - 12} textAnchor="end">▼ below it: won less</text><text className="hs-a" x={(L + W) / 2} y={H - 8} textAnchor="middle">how sure the site was →</text>
+      <line className="hs-e" x1={L} y1={yL} x2={R} y2={yR} />
+      <text className="hs-g" x={L} y={T - 12}>▲ above the line: won more than it said</text><text className="hs-b" x={R} y={T - 12} textAnchor="end">▼ below it: won less</text><text className="hs-a" x={(L + W) / 2} y={H - 8} textAnchor="middle">how sure the site was →</text>
       {h.groups.map((g, gi) => { const gap = Math.min(...h.groups.map((o, k) => (k === gi ? 1e9 : Math.hypot(X(o.said) - X(g.said), Y(o.did) - Y(g.did))))), r = Math.max(15, Math.min(17 + 13 * Math.sqrt(g.games / top), gap / 2)), tight = gap < 34 && gi % 2 === 1;      /* (two that are close never lie over each other) */ return <g key={g.name} className={`g-${g.tone}`}><title>{`It said ${g.name} (${f1(g.said)}% on average) in ${plural(g.games, "game")}: the favourite won ${g.right}, ${f1(g.did)}%`}</title><line x1={X(g.said)} x2={X(g.said)} y1={Y(g.said)} y2={Y(g.did)} /><circle cx={X(g.said)} cy={Y(g.did)} r={r} /><text x={X(g.said)} y={Y(g.did) + (tight ? r + 17 : 5.5)} textAnchor="middle" style={tight ? { fill: "var(--ink)" } : undefined}>{rnd(g.did)}%</text></g>; })}
     </svg></div>
     <div className="hs-t"><div><b>It said</b><b>It happened</b><span /></div>{h.groups.map((g) => <div key={g.name} className={`g-${g.tone}`}><b className="nm">{g.name}</b><b className="nm hs-v">{rnd(g.did)}%</b><small>{g.right} of {g.games}</small></div>)}</div></div>

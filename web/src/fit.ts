@@ -124,6 +124,10 @@ export function keepInside(root: ParentNode = document): void {
   });
 }
 
+/** How often a chart's own width has changed since the page came, and who wants to know: what was fitted at the width before is fitted again. */
+export let widths = 0;
+export function widthMoved(): void { widths++; window.dispatchEvent(new Event("chart-width")); }
+
 /** Run the fit after each frame until the layout stops moving (a shrink can move what follows it). */
 export function settle(done: () => void = () => {}, left = 3): void {
   keepInside();

@@ -53,6 +53,7 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 | 53 | What wins games, luck, and runs above expected | Analytics | **53A** From a coin toss to a sure thing · **53B** Lucky and unlucky sides · **53C** Par, and what they added |
 | 54 | Style maps | Analytics | **54A** Four kinds of batter · **54B** Your side on the map · **54C** Four kinds of bowler |
 | 55 | Who carries their team, and most impact | Insights and Stories | **55A** The weight on their shoulders · **55B** With them, and without them · **55C** Most impact, with the luck taken out |
+| 56 | Title race (asked for on 29 December) | Season | **56A** Who owned the title · **56B** The race, day by day · **56C** The days that turned it · **56D** The run to the trophy (drawn in `js/r56.js`; the owner's pick is awaited) |
 
 ## The second round (23 December, better ideas for the ones the owner sent back)
 

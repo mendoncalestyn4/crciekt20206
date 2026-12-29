@@ -10,7 +10,7 @@ import { Logo, Luck, MatchLink, PName } from "./base";
 import { Board, Flip, Gap, useInks } from "./boards";
 import { useWidth } from "./charts";
 import { WayPic, wayOf } from "./howout";
-import { sc } from "./look";
+import { fl, sc } from "./look";
 import { inkOn, numWide, under, useFonts, wide } from "./measure";
 
 const th = (n: number) => rnd(n).toLocaleString("en-GB");
@@ -79,12 +79,12 @@ export function WaysOut({ h }: { h: WaysOutT }) {
 export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string }) {
   const t = useTheme(), [box, W0] = useWidth();
   useFonts();
-  const W = Math.max(420, W0 || 900), n = rows.length, x0 = 58, cw = (W - x0 - 6) / Math.max(1, n), bar = Math.min(76, cw * 0.72), topH = 150, barH = 176, starPx = Math.max(12, Math.min(18, cw / 5)), per = Math.max(1, Math.min(3, Math.floor((cw - 4) / starPx)));
+  const W = Math.max(420, W0 || 900), n = rows.length, x0 = 58, cw = (W - x0 - 6) / Math.max(1, n), bar = Math.min(76, cw * 0.72), topH = 172, barH = 176, starPx = Math.max(12, Math.min(18, cw / 5)), per = Math.max(1, Math.min(3, Math.floor((cw - 4) / starPx)));
   // the bars start low enough that no season's stars reach the average's panel above them
   const tops = Math.max(1, ...rows.map((r) => r.runs)), over = (r: SeasonRow) => { const k = Math.ceil(r.stars / per); return (k > 3 ? 1 : k) * (starPx + 1) + 12 - (1 - r.runs / tops) * barH; };
   const y0 = topH + Math.max(34, 14 + Math.max(...rows.map(over))), H = y0 + barH + 58;
   const most = tops, avgs = rows.flatMap((r) => [r.average ?? 0, r.usual ?? 0]), aMax = Math.max(20, ...avgs) * 1.16;
-  const best = rows.reduce((a, r) => (r.runs > a.runs ? r : a), rows[0]!), at = (i: number) => x0 + cw * (i + 0.5), ay = (v: number) => 14 + (1 - v / aMax) * (topH - 30), step = [10, 20, 40, 50, 100, 200, 500, 1000].find((s) => aMax / s < 4.6) ?? 2000;
+  const best = rows.reduce((a, r) => (r.runs > a.runs ? r : a), rows[0]!), at = (i: number) => x0 + cw * (i + 0.5), ay = (v: number) => 24 + (1 - v / aMax) * (topH - 62), step = [10, 20, 40, 50, 100, 200, 500, 1000].find((s) => aMax / s < 4.6) ?? 2000;
   const good = under(t.win), bad = under(t.loss), name = sc(Math.max(12, Math.min(20, (cw - 4) / (Math.max(...rows.map((r) => r.season.length)) * 0.44)))), num = sc(Math.max(12, Math.min(17, cw / 3.4))), every = Math.ceil((wide("2033–34", name, 400, "Bebas Neue") + 6) / cw);
   const line = rows.map((r, i) => (r.average == null ? null : `${at(i)} ${ay(r.average)}`)).filter(Boolean).join(" L ");
   const starsOf = (r: SeasonRow, i: number) => { const px = starPx, top = y0 + barH - (r.runs / most) * barH - 8; const rowsOf = Math.ceil(r.stars / per);
@@ -100,7 +100,7 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
         const above = r.average == null || r.usual == null || r.average >= r.usual;
         return (<g key={r.season}><title>{tip}</title>
           {r.average != null && <>{r.usual != null && <><line x1={at(i)} x2={at(i)} y1={ay(r.average)} y2={ay(r.usual)} stroke={c} strokeWidth="6" opacity=".45" /><line x1={at(i) - Math.min(18, cw * 0.32)} x2={at(i) + Math.min(18, cw * 0.32)} y1={ay(r.usual)} y2={ay(r.usual)} className="ss-us" /></>}
-            <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : Math.min(topH - 6, ay(r.average) + 26)} textAnchor="middle" className="ss-n" fill={c} style={{ fontSize: num }}>{f1(r.average)}</text></>}
+            <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : ay(r.average) + 13 + 0.71 * num} textAnchor="middle" className="ss-n" fill={c} style={{ fontSize: num }}>{f1(r.average)}</text></>}
           <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 52%, var(--tile))"} />
           <text x={at(i)} y={inside ? y0 + barH - 10 : y - 8 - (r.stars ? 20 : 0)} textAnchor="middle" className="ss-n" style={{ fontSize: num }} fill={inside ? (r === best && n > 1 ? "var(--led-ink)" : "var(--ink)") : "var(--ink)"}>{th(r.runs)}</text>{starsOf(r, i)}
           {i % every === 0 && <text x={at(i)} y={H - 26} textAnchor="middle" className="ss-s" style={{ fontSize: name }}>{r.season}</text>}<rect x={x0 + cw * i} y="0" width={cw} height={H} fill="transparent" /></g>); })}
@@ -176,10 +176,12 @@ export function PlaceMap({ years, few }: { years: PlaceYear[]; few: number }) {
     <div ref={box} data-chart><svg className="pm" width="100%" height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Where they batted each season, and their average there">
       {all.map((p, i) => <g key={p}><rect x="0" y={i * rh + 2} width={W} height={rh - 4} rx="12" className={i % 2 ? "pm-b alt" : "pm-b"} /><text x="14" y={py(p) + 8} className="pm-p">No. {p}</text></g>)}
       {years.length > 1 && <path d={`M ${years.map((y, i) => `${at(i)} ${py(y.usual)}`).join(" L ")}`} className="pm-l" />}
-      {years.map((y, i) => (<g key={y.season}>{y.dots.map((d) => { const r = rad(d.innings), small = d.innings < few || d.average == null || d.usual == null, c = small ? grey : d.average! >= d.usual! ? good : bad, big = r >= 19, s = d.average == null ? "–" : String(rnd(d.average));
+      {years.map((y, i) => (<g key={y.season}>{y.dots.map((d) => { const r = rad(d.innings), small = d.innings < few || d.average == null || d.usual == null, c = small ? grey : d.average! >= d.usual! ? good : bad, s = d.average == null ? "–" : String(rnd(d.average));
+        // the average and, under it, how many innings: both in the middle of the disc with air between them, or the average alone where the disc is too small for two (a figure is 0.71 of its size high)
+        const px = Math.max(sc(12), Math.min(sc(18), r * 0.78)), few_ = fl(12), tall = 0.71 * (px + few_) + 4, big = Math.hypot(tall / 2, numWide(s, px) / 2) < r - 1.5, top = py(d.position) - (big ? tall : 0.71 * px) / 2;
         return (<g key={d.position}><title>{`${y.season}, no. ${d.position}: ${plural(d.runs, "run")} in ${plural(d.innings, "innings", "innings")}, average ${d.average == null ? "– (never out)" : f1(d.average)}${d.usual == null ? "" : `, the usual batter there ${f1(d.usual)}`}`}</title>
-          <circle cx={at(i)} cy={py(d.position)} r={r} fill={c} stroke="var(--tile)" strokeWidth="2.5" /><text x={at(i)} y={py(d.position) + (big ? 1 : 5)} textAnchor="middle" className="pm-n" fill={inkOn(c)} style={{ fontSize: Math.max(sc(12), Math.min(sc(18), r * 0.78)) }}>{s}</text>
-          {big && <text x={at(i)} y={py(d.position) + 15} textAnchor="middle" className="pm-i" fill={inkOn(c)}>{d.innings}</text>}</g>); })}
+          <circle cx={at(i)} cy={py(d.position)} r={r} fill={c} stroke="var(--tile)" strokeWidth="2.5" /><text x={at(i)} y={top + 0.71 * px} textAnchor="middle" className="pm-n" fill={inkOn(c)} style={{ fontSize: px }}>{s}</text>
+          {big && <text x={at(i)} y={top + tall} textAnchor="middle" className="pm-i" fill={inkOn(c)}>{d.innings}</text>}</g>); })}
         {i % every === 0 && <text x={at(i)} y={H - 12} textAnchor="middle" className="ss-s" style={{ fontSize: name }}>{y.season}</text>}</g>))}
     </svg>
       <div className="legend"><span><i style={{ background: good }} />above the usual batter there</span><span><i style={{ background: bad }} />below</span><span><i style={{ background: grey }} />under {few} innings</span><span><i className="ln pm-li" />their usual place</span></div></div>

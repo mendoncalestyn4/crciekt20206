@@ -105,6 +105,48 @@ def test_a_finished_league_stage_and_the_history(demo):
         assert day.title.sum() == pytest.approx(100)
 
 
+def without(c, drop):
+    """The career with those matches' cards missing."""
+    gone = set(c.matches[c.matches.match_id.isin(set(drop))].source)
+    return Career.build("cut", [], existing={s: t for s, t in c.texts.items() if s not in gone})
+
+
+def test_a_season_long_over_is_never_open(demo):
+    """29 December: a County Championship won the year before still had 14 games a side to play out: "20%" beside its champions, and who still "needs 3 wins". Here a season whose last
+    games and knockouts aren't on the cards, with the next one begun."""
+    m = demo.matches[(demo.matches.event == IPL) & (demo.matches.season == "2026")]
+    end = sorted(m.date.unique())[-14]
+    sub = without(demo, m[m.knockout | (m.date >= end)].match_id)
+    assert O.season_odds(sub, IPL, "2026")["state"] == "league over" and O.odds_with_change(sub, IPL, "2026")["state"] == "league over"
+    q = TP.qualification(sub, IPL, "2026", 18, 4)
+    assert set(q.status) == {"Through", "Out"} and (q.left == 0).all() and (q.max_points == q.points).all() and (q[q.status == "Through"].position <= 4).all()
+
+
+def test_who_played_the_knockouts_went_through(demo):
+    """29 December: with games missing from the cards the table can leave out a side that did go through, and the race said "0%" till it won the title. The knockouts say who was in them."""
+    m = demo.matches[(demo.matches.event == IPL) & (demo.matches.season == "2026")]
+    champ = honours(demo).query("section == @IPL and season == '2026'").champion_teams.iloc[0][0]
+    sub = without(demo, m[~m.knockout & (m.winner == champ)].match_id)
+    ko = m[m.knockout]
+    on = set(ko.home) | set(ko.away)
+    d = TP.qualification_defaults(sub, IPL, "2026")
+    q = TP.qualification(sub, IPL, "2026", d["games"], d["places"]).set_index("team")
+    assert q.position[champ] > d["places"], "the table alone leaves them out"
+    assert {t for t in q.index if q.status[t] == "Through"} == on
+    h = O.odds_history(sub, IPL, "2026", sims=400)
+    last = h[h.date == sorted(h.date.unique())[-2]].set_index("team")          # (the last day of the league; the one after is the final's)
+    assert {t for t in last.index if last.playoffs[t] == 100} == on and last.title[champ] > 0 and last.title.sum() == pytest.approx(100)
+    # and asked for other places, the table's own order counts
+    assert TP.qualification(sub, IPL, "2026", d["games"], 2).set_index("team").status[champ] == "Out"
+
+
+def test_the_places_are_as_many_as_the_knockouts_show(demo):
+    """29 December: four semi-finalists from one group of a competition that lets two through from each of its four."""
+    from ccstats import shapes as SH
+    s = SH.shape(demo, IPL, "2026")
+    assert SH._shown(demo, IPL, "2026", s._replace(places=2)).places == s.places == 4 and SH._shown(demo, IPL, "2026", s) == s
+
+
 def test_the_blast_takes_the_two_best_thirds():
     """Three groups, two through from each and the two best thirds: the field is seeded winners, runners-up, then
     the best thirds, and a quarter-final pairs 1 v 8."""

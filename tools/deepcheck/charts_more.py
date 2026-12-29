@@ -532,16 +532,21 @@ def through(look, got):
     have = {x: sum(pts(m, x) for m in mine[x]) for x in teams}
     num = lambda v: float(str(v).replace(",", ""))      # noqa: E731
     look.eq("the order", teams, standing(ms, set(teams), pts, ms[0].kind != "multi", False, brought))
-    over = all(len(mine[x]) >= g for x in teams)
+    # (a season with its knockouts begun, or the next one, has nothing left to play; who is in the knockouts went through, whatever the cards that are here add up to)
+    ko = [m for m in t._events[ev] if m.season == season and m.knockout and m.stage != "Plate Final"]
+    done = any(m.knockout for m in t._events[ev] if m.season == season) or any(m.season > season for m in t._events[ev])
+    into = {x for m in ko for x in m.teams}
+    into = into if places == q["default_places"] and into and len(into & set(teams)) >= min(places, len(teams)) and g != 5 else set()
+    over = done or all(len(mine[x]) >= g for x in teams)
     cut = have[teams[places - 1]] / max(len(mine[teams[places - 1]]), 1) * g if len(teams) > places else None
     for k, x in enumerate(r):
         a = x["Team"]
-        left = max(g - len(mine[a]), 0)
+        left = 0 if done else max(g - len(mine[a]), 0)
         look.eq(f"{a} so far", (x["#"], x["Played"], num(x["Points"]), x["Left"], num(x["Most possible"])), (k + 1, len(mine[a]), have[a], left, have[a] + left * win))
         rest = [b for b in teams if b != a]
         catch = sum(have[b] + max(g - len(mine[b]), 0) * win >= have[a] for b in rest)
         gone = sum(have[b] > have[a] + left * win for b in rest)
-        want = ("Through" if k < places else "Out") if over else "Through" if len(teams) <= places or catch < places else "Out" if gone >= places else "Alive"
+        want = ("Through" if (a in into if into else k < places) else "Out") if over else "Through" if len(teams) <= places or catch < places else "Out" if gone >= places else "Alive"
         look.eq(f"{a} state", x["Status"].split(" ")[1], want)
         if want == "Alive":
             need = max(cut - have[a], 0) / win

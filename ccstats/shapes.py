@@ -265,7 +265,33 @@ def shape(career, event: str, season: str) -> Shape:
     """How a competition is played in this season: as its own cards show once its final is among them, else as the last season with one did, else the game's own
     way, else what an earlier part of a season shows, else a guess from this season's games so far. (What the cards show always comes before the game's usual way.)"""
     from .keep import on_career
-    return on_career(career, ("shape", event, str(season)), lambda: _shape(career, event, season))
+    return on_career(career, ("shape", event, str(season)), lambda: _shown(career, event, season, _shape(career, event, season)))
+
+
+def knocked(season: pd.DataFrame) -> set[str]:
+    """The sides seen in a season's knockouts so far (the plate's own final apart)."""
+    ko = season[season.knockout.astype(bool) & (season.stage != "Plate Final")]
+    return set(ko.home) | set(ko.away)
+
+
+def over(career, event: str, season: str) -> bool:
+    """Is its league stage over: its knockouts have begun, or a later season of it has (one that was never finished on the cards stays as it was)."""
+    m = career.matches[career.matches.event == event]
+    return bool(m[m.season == season].knockout.any()) or season != max(m.season, default=season)
+
+
+def _shown(career, event: str, season: str, s: Shape) -> Shape:
+    """The shape with as many places as its own knockouts show, when more sides are in them than the shape lets through: a season with games missing from the cards is read by the game's
+    usual way, and four semi-finalists from a group that lets two through left the champions out of their own race (29 December)."""
+    m = career.matches[(career.matches.event == event) & (career.matches.season == season)]
+    on = knocked(m)
+    league = m[~m.knockout.astype(bool)]
+    if not on or league.empty or seconds(league).any():
+        return s
+    n = max(len([g for g in split(career, league) if g.label != PLATE]), 1)
+    if len(on) <= s.places * n + (s.extra if n > 1 else 0):
+        return s
+    return s._replace(places=len(on) // n, extra=len(on) % n if n > 1 else 0)
 
 
 def _shape(career, event: str, season: str) -> Shape:

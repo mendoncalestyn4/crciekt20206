@@ -361,6 +361,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
 
     def race():
         ko = TP.has_knockouts(career, event)
+        m = career.matches[(career.matches.event == event) & (career.matches.season == season)]
         d = TP.qualification_defaults(career, event, season)
         many = d["groups"] > 1
         games = _int(q.get("games"), 1, 60, d["games"])
@@ -408,7 +409,8 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                               + (f" {counted(now['unseen'], 'side')} {'has' if now['unseen'] == 1 else 'have'} still to play a first game: they take their share of the chances, "
                                  "and stand here once they have." if now["unseen"] else ""))
         elif now["state"] == "league over":
-            res["caption"] = "The league stage is over" + (" (see the knockouts below)." if ko else ".")
+            res["caption"] = "The league stage is over" + (" (see the knockouts below)." if m.knockout.any() else
+                                                           "; its knockouts aren't among your scorecards." if ko else ".")
         if len(hist) and hist.date[hist[col].notna()].nunique() > 1:          # (one day with a chance is no line: an empty chart with two dots at its end, 25 December)
             res["lines"] = [dict(team=tm, points=[dict(date=f"{d:%Y-%m-%d}", chance=round(float(v), 1))
                                                   for d, v in zip(g.date, g[col])])
@@ -425,7 +427,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                                 f"{chance(best[col])} (after {best.date:%d %b}), {chance(mine_h[col].iloc[-1])} "
                                 f"{'at the end' if decided else 'now'}. {fav_days.index[0]} were the favourites most "
                                 f"often ({fav_days.iloc[0]} of {known.date.nunique()} match days).")
-                res.update(is_=f"Each side's chance of {what} after every match day.", best_label="Favourite most often",
+                res.update(is_=f"Each side's chance of {what} after every match day of the league.", best_label="Favourite most often",
                            best=f"{fav_days.index[0]}, {fav_days.iloc[0]} of {known.date.nunique()} match days"
                                 + (f" · {pick} at best {chance(best[col])}" if pick != fav_days.index[0] else ""))
             res["for_"] = f"See when the race for {what} turned, and how much each result moved a side's chances."
@@ -442,8 +444,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                        + left + ". Ties on points go to wins, then net run rate."
                        + (f" The {now['onto']} and the knockouts are played the way this competition plays them." if ko and now["onto"] else
                           " The knockouts are played the way this competition plays them." if ko else "")
-                       + " The chart shows each side's chance after every match day; sides that never had a 5% chance "
-                       "are left out. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))
+                       + " The chart shows each side's chance after every match day of the league, and at the end. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))
         return res
     part("race", race)
     return out

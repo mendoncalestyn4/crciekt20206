@@ -192,6 +192,10 @@ export function Shell({ children }: { children: ReactNode }) {
     const clicked = () => { window.setTimeout(() => settle(), 60); };            // (what a click brought into the page keeps inside its box too)
     document.addEventListener("click", clicked);
     window.addEventListener("resize", again);
+    // (a chart whose own box became wider or narrower: its names were made to fit the one before. No more than three times in a row, should the fitting itself ever move the box)
+    let moved = 0, last = 0;
+    const wider = () => { if (document.body.dataset.ready !== "1") return; const t = Date.now(); moved = t - last < 2000 ? moved + 1 : 1; last = t; if (moved <= 3) again(); };
+    window.addEventListener("chart-width", wider);
     // (and when what a page shows changes while it's open, a match just in, the last of its numbers arriving: the strip of results kept its hidden ones and showed a new one cut in half at
     // the edge, 25 December. What only the menu shows doesn't count, and a page still opening is fitted by itself: ready.ts)
     const has = new WeakMap<object, unknown>();
@@ -201,7 +205,7 @@ export function Shell({ children }: { children: ReactNode }) {
       has.set(e.query, now);
       if (was !== now && document.body.dataset.ready === "1") again();
     });
-    return () => { off(); window.removeEventListener("resize", again); document.removeEventListener("toggle", opened, true); document.removeEventListener("click", clicked); };
+    return () => { off(); window.removeEventListener("resize", again); window.removeEventListener("chart-width", wider); document.removeEventListener("toggle", opened, true); document.removeEventListener("click", clicked); };
   }, [qc]);
 
   // what every page reads from here, made again only when it changes (15 December: made afresh at every redraw of the

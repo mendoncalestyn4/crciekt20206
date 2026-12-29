@@ -1,6 +1,6 @@
 // The chart pieces, exactly as on the approved mock-up (idea 4: idea 1's charts in idea 2's look), drawn from the
 // engine's numbers. Heights are the mock-up's with the approved 20% extra room for the bigger words.
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Banner, Bar, Elo, Form, Result, Strength } from "../api";
 import { ab, day, dayer, f0, fmtOf, ord, rnd, seriesWord } from "../format";
 import { useTheme } from "../theme";
@@ -8,6 +8,7 @@ import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc, ts } from "./look";
 import { onLines } from "./measure";
 import { cssRect } from "../zoom";
+import { widthMoved } from "../fit";
 import { poss } from "../notes/common";
 
 export const alpha = (hex: string, a: number) => {
@@ -164,9 +165,14 @@ export function RankRace({ elo, team, height = 360 }: { elo: Elo; team: string |
 export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
-  useEffect(() => {
+  // measured before it's first painted (a chart that began at a guessed width was drawn twice, and on a busy computer the page was fitted in between: names that stuck out only at the guess were made
+  // tiny and stayed so, 29 December), and again whenever its box changes: then the page is fitted anew
+  useLayoutEffect(() => {
     if (!box.current) return;
-    const ro = new ResizeObserver(() => setW(Math.round(box.current ? cssRect(box.current).width : 0)));
+    let now = 0;
+    const look = () => { const x = box.current ? Math.round(cssRect(box.current).width) : 0; if (x === now) return; if (now) widthMoved(); now = x; setW(x); };
+    look();
+    const ro = new ResizeObserver(look);
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);

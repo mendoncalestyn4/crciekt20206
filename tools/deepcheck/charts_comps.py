@@ -261,6 +261,56 @@ def knockouts(look, got):
     look.eq("the champion", k["champion"], want)
 
 
+@check("Competitions: the title race", "comps", "")
+def title_race(look, got):
+    """The chances themselves are played out by the site; what they have to agree with is counted here: the days, that each day's add up to one title, who can still win it once the knockouts'
+    sides are known, the champions at the end, and what is said under the chart. (Nothing looked at it till 29 December: a side on "0%" won the title, and a season long over was still open.)"""
+    ms, r = here(look, got), ((got.get("race") or {}).get("race") or {})
+    if not ms or not r.get("lines"):
+        return
+    from datetime import timedelta
+
+    from charts_more import champion
+    t, event, season = look.t, got["event"], got["season"]
+    said_ = lambda d: str(d)[:10]      # noqa: E731
+    league = [m for m in ms if not m.knockout]
+    into = {x for m in ms if m.knockout and m.stage != "Plate Final" for x in m.teams}
+    later = any(m.season > season for m in t.matches if m.event == event)
+    if into or later:
+        look.eq("nothing left to play", (r["state"], r["groups"]), ("league over", []))
+    by = {x["team"]: {p["date"]: p["chance"] for p in x["points"] if p["chance"] is not None} for x in r["lines"]}
+    days, shown = sorted({said_(m.date) for m in league}), sorted({d for v in by.values() for d in v})
+    won = champion(t, event, season)
+    ended = bool(won) and (won[2] != "" or later or r["state"] == "league over")          # (a league the table decides: over with the next one begun, or every game played)
+    if ended:
+        end = said_(max(m.date for m in ms) + timedelta(days=1))
+        look.eq("the day after it all", shown[-1], end)
+        champs = {x for x in by if x in str(won[0]).split(" and ")} or {won[0]}
+        look.eq("the champions at the end", {x: v[end] for x, v in by.items() if end in v and v[end]}, dict.fromkeys(champs, 100.0))
+        shown = shown[:-1]
+    look.eq("only match days", [d for d in shown if d not in days], [])
+    sides = {x for m in league for x in m.teams}
+    for d in shown:
+        so = {x for m in league if said_(m.date) <= d for x in m.teams}
+        tot, n = sum(v.get(d, 0) for v in by.values()), len(by)
+        look.eq(f"{d} one title in all", tot <= 100 + 0.05 * n + 1e-6 and (so != sides or not (into or later) or tot >= 100 - 0.05 * n - 1e-6), True)
+    if into and shown and shown[-1] == days[-1] and len(into) >= r["places"] * max(r["groups"] and len(r["groups"]) or 1, 1) and not r["extra"] and not r["many"]:
+        last = {x: v[days[-1]] for x, v in by.items() if days[-1] in v}
+        look.eq("who could still win it after the league", {x for x, v in last.items() if v > 0}, into & set(last))
+    mine = by.get(r["pick"], {})
+    if mine and r.get("best"):
+        every = sorted({d for v in by.values() for d in v})
+        lead = {x: [sum(v.get(d, -1) >= max(w.get(d, -1) for w in by.values()) - slack for d in every) for slack in (-0.11, 0.0)] for x, v in by.items()}
+        side, n, of = re.match(r"(.+), (\d+) of (\d+) match days", r["best"]).groups()
+        clear = {x: sum(all(v.get(d, -1) > w.get(d, -1) + 0.1 for y, w in by.items() if y != x) for d in every) for x, v in by.items()}
+        look.eq("the favourite most often", (int(of), clear[side] <= int(n) <= lead[side][1] + sum(1 for d in every if by[side].get(d, -1) >= max(w.get(d, -1) for w in by.values()) - 0.11)),
+                (len(every), True))
+        look.eq("nobody was it more often", max(clear.values()) <= int(n), True)
+        if " at best " in r["best"]:
+            top, said__ = max(mine.values()), r["best"].split(" at best ")[1]
+            look.eq("at best", 0 < top < 0.56 if said__ == "<1%" else 99.44 <= top < 100 if said__ == ">99%" else abs(float(said__[:-1]) - top) <= 0.56, True)
+
+
 def of_series(t) -> tuple[dict, dict, dict]:
     """{match: its series}, {match: how many the series has}, {match: which of them it is}: what the career has from the cards' titles ("2nd ODI (of 3)")."""
     if not hasattr(t, "_comp_series"):
