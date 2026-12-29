@@ -228,9 +228,9 @@ def rivalries(look, got):
         look.eq("most runs between them", [r["runs"] for r in c["runs"]["rows"]], sorted(runs_.values(), reverse=True)[:len(c["runs"]["rows"])])
         for r in c["runs"]["rows"]:
             v = [z for m in g for x in m.inns for z in x.bat if z.player == r["player"] and z.batted]
-            q = re.match(r"(\d+) innings · average (\S+)", r["note"])
+            q = re.match(r"(\d+) innings · (?:average (\S+)|never out)", r["note"])
             look.eq(f"{r['player']} runs between them", (r["runs"], int(q[1])), (sum(z.runs for z in v), len(v)))
-            look.text(f"{r['player']} average between them", q[2], per(sum(z.runs for z in v), sum(z.out for z in v)), 1)
+            look.text(f"{r['player']} average between them", q[2] or "–", per(sum(z.runs for z in v), sum(z.out for z in v)), 1)
         q = re.search(r", (\d+)% of the ([\d,]+) scored", c["runs"]["shows"])
         every = sum(runs_.values())
         look.eq("all their runs", int(q[2].replace(",", "")), every)

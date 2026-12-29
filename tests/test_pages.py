@@ -1402,7 +1402,7 @@ def test_the_new_charts_say_their_numbers_counted_another_way(every):
             w = sum(m.winner[i] == team for i in ids)
             lo = sum(m.winner[i] not in ("", team) and m.result_type[i] not in ("tie", "no result", "abandoned") for i in ids)
             s = sc["summary"]
-            assert (s["won"], s["lost"]) == (w, lo) and f"won {w} and lost {lo}" in s["shows"]
+            assert (s["won"], s["lost"]) == (w, lo) and all(x in s["shows"] for x, k in ((f"won {w}", w), (f"lost {lo}", lo)) if k) and not re.search(r"(won|lost|drew) 0\b", s["shows"])
             dry = [i for i in ids if not m.rain[i]]
             ours = inns[inns.match_id.isin(dry) & (inns.team == team)].groupby("match_id").runs.sum()
             theirs = inns[inns.match_id.isin(dry) & (inns.team != team)].groupby("match_id").runs.sum()

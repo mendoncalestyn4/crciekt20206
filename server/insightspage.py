@@ -184,6 +184,9 @@ def _total(career, sec, season, team, score, mine) -> dict:
         if not r or not r["played"]:
             sides.append(dict(title=title, none="No games with a score like this yet."))
             continue
+        if not r["decided"]:        # (the only one was tied: "Won 0 of 0", 30 December)
+            sides.append(dict(title=title, none=f"No game with a score like this was won or lost yet.{left_out(r['tied'], r['no_result'])}"))
+            continue
         few = " · few matches, treat with care" if r["decided"] < 8 else ""
         left = left_out(r["tied"], r["no_result"])
         sides.append(dict(title=title, label="Chance of winning", value=pct(r["win_pct"]),
@@ -270,6 +273,9 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
         r = sc.get(key)
         if not r or not r["played"]:
             sides.append(dict(title=title, none="No games with a score like this yet."))
+            continue
+        if not r["decided"]:        # (the only one was tied: "Won 0 of 0", 30 December)
+            sides.append(dict(title=title, none=f"No game with a score like this was won or lost yet.{left_out(r['tied'], r['no_result'])}"))
             continue
         few = " · few matches, treat with care" if r["decided"] < 8 else ""
         left = left_out(r["tied"], r["no_result"])

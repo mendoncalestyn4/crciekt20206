@@ -90,12 +90,33 @@ export function Poster({ p }: { p: PosterT }) {
 }
 
 // ------------------------------------------------------------------ 45A · when it says 70%, is it 70%?
+/** Where each dot's number stands: in the dot when it fits there, or else beside, over or under it, wherever it touches the fewest other dots, their stems and the numbers placed before.
+ *  ("100%" was cut at both sides of a small dot, and the one next to it had its own on the line down to the dashes: 30 December.) `at`: its middle, null for in the dot. */
+export function dotWords<D extends { x: number; y: number; r: number; w: number; from: number }>(dots: D[], [x0, y0, x1, y1]: [number, number, number, number]): (D & { at: [number, number] | null })[] {
+  type Box = [number, number, number, number];
+  const apart = (a: Box, b: Box) => a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], said: Box[] = [];
+  return dots.map((d) => {
+    if (d.w + 8 <= 2 * d.r) return { ...d, at: null };
+    const box = ([x, y]: [number, number]): Box => [x - d.w / 2 - 2, y - 8, x + d.w / 2 + 2, y + 8];
+    const all: [number, number][] = [[d.x + d.r + 6 + d.w / 2, d.y], [d.x - d.r - 6 - d.w / 2, d.y], [d.x, d.y - d.r - 12], [d.x, d.y + d.r + 13]];
+    const bad = (p: [number, number]) => { const b = box(p); return dots.reduce((n, o) => n + (apart(b, [o.x - o.r - 1, o.y - o.r - 1, o.x + o.r + 1, o.y + o.r + 1]) ? 0 : 3)
+      + (apart(b, [o.x - 3, Math.min(o.y, o.from), o.x + 3, Math.max(o.y, o.from)]) ? 0 : 1), 0) + said.reduce((n, q) => n + (apart(b, q) ? 0 : 3), 0) + (b[0] < x0 || b[1] < y0 || b[2] > x1 || b[3] > y1 ? 2 : 0); };
+    const at = all.reduce((a, b) => (bad(b) < bad(a) ? b : a));
+    said.push(box(at));
+    return { ...d, at };
+  });
+}
+
 export function HowSure({ h }: { h: HowSureT }) {
   const [box, W0] = useWidth(), ink = useInks(), W = Math.max(320, W0 || 760), H = 420, L = 62, B = 58, T = 30, top = Math.max(1, ...h.groups.map((g) => g.games));
   const lo = Math.min(50, ...h.groups.map((g) => Math.floor(g.did / 10) * 10)), hi = Math.min(100, Math.max(90, ...h.groups.map((g) => Math.ceil(Math.max(g.said, g.did) / 10) * 10)));
   // (the chart's own box has room for the biggest dot at 0%, 100% and 50%: they lay on the numbers under it and on the words above it, 29 December)
   const P = 34, R = W - 16, sx = (R - L - 2 * P) / (hi - 50), sy = (H - T - B - 2 * P) / (hi - lo), X = (v: number) => L + P + (v - 50) * sx, Y = (v: number) => H - B - P - (v - lo) * sy;
   const ticks = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10), yL = Y(50 - P / sx), yR = Y(hi + P / sx);          // (where the dashed line meets the box's two sides)
+  const placed = dotWords(h.groups.map((g, i) => {
+    const x = X(g.said), y = Y(g.did), gap = Math.min(...h.groups.map((o, k) => (k === i ? 1e9 : Math.hypot(X(o.said) - x, Y(o.did) - y))));
+    return { g, x, y, from: Y(g.said), r: Math.max(9, Math.min(17 + 13 * Math.sqrt(g.games / top), gap / 2 - 1)), w: numWide(`${rnd(g.did)}%`, 15.5) };          // (two that are close never lie over each other)
+  }), [L, T, R, H - B]);
   return (
     <div className="hs" data-chart style={ink}><div ref={box} className="hs-c"><svg width={W} height={H} role="img" aria-label="How sure the site was, and how often it was right">
       <path className="hs-up" d={`M ${L} ${yL} L ${R} ${yR} V ${T} H ${L} Z`} /><path className="hs-dn" d={`M ${L} ${yL} L ${R} ${yR} V ${H - B} H ${L} Z`} />
@@ -103,7 +124,9 @@ export function HowSure({ h }: { h: HowSureT }) {
       {Array.from({ length: (hi - 50) / 10 + 1 }, (_, i) => 50 + i * 10).map((v) => <text key={v} x={X(v)} y={H - B + 24} textAnchor="middle">{v}%</text>)}
       <line className="hs-e" x1={L} y1={yL} x2={R} y2={yR} />
       <text className="hs-g" x={L} y={T - 12}>▲ above the line: won more than it said</text><text className="hs-b" x={R} y={T - 12} textAnchor="end">▼ below it: won less</text><text className="hs-a" x={(L + W) / 2} y={H - 8} textAnchor="middle">how sure the site was →</text>
-      {h.groups.map((g, gi) => { const gap = Math.min(...h.groups.map((o, k) => (k === gi ? 1e9 : Math.hypot(X(o.said) - X(g.said), Y(o.did) - Y(g.did))))), r = Math.max(15, Math.min(17 + 13 * Math.sqrt(g.games / top), gap / 2)), tight = gap < 34 && gi % 2 === 1;      /* (two that are close never lie over each other) */ return <g key={g.name} className={`g-${g.tone}`}><title>{`It said ${g.name} (${f1(g.said)}% on average) in ${plural(g.games, "game")}: the favourite won ${g.right}, ${f1(g.did)}%`}</title><line x1={X(g.said)} x2={X(g.said)} y1={Y(g.said)} y2={Y(g.did)} /><circle cx={X(g.said)} cy={Y(g.did)} r={r} /><text x={X(g.said)} y={Y(g.did) + (tight ? r + 17 : 5.5)} textAnchor="middle" style={tight ? { fill: "var(--ink)" } : undefined}>{rnd(g.did)}%</text></g>; })}
+      {placed.map(({ g, x, y, r }) => <g key={g.name} className={`g-${g.tone}`}><title>{`It said ${g.name} (${f1(g.said)}% on average) in ${plural(g.games, "game")}: the favourite won ${g.right}, ${f1(g.did)}%`}</title>
+        <line x1={x} x2={x} y1={Y(g.said)} y2={y} /><circle cx={x} cy={y} r={r} /></g>)}
+      {placed.map(({ g, x, y, at }) => <g key={g.name} className={`g-${g.tone}`}><text x={at ? at[0] : x} y={(at ? at[1] : y) + 5.5} textAnchor="middle" style={at ? { fill: "var(--ink)" } : undefined}>{rnd(g.did)}%</text></g>)}
     </svg></div>
     <div className="hs-t"><div><b>It said</b><b>It happened</b><span /></div>{h.groups.map((g) => <div key={g.name} className={`g-${g.tone}`}><b className="nm">{g.name}</b><b className="nm hs-v">{rnd(g.did)}%</b><small>{g.right} of {g.games}</small></div>)}</div></div>
   );

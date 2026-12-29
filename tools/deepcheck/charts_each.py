@@ -151,7 +151,7 @@ def bowl_splits(look, got):
             g = by[r["label"]]
             wk, runs, sent = sum(w.wkts for w in g), sum(w.runs for w in g), sum(w.balls for w in g)
             look.eq(f"{r['label']}: economy", r["value"], per(runs, sent, 6), by=0.0051)
-            look.eq(f"{r['label']}: words", r["note"].split(",")[0], f"{wk:,} wicket{'' if wk == 1 else 's'}")
+            look.eq(f"{r['label']}: words", r["note"].split(",")[0], f"{wk:,} wicket{'' if wk == 1 else 's'}" if wk else "no wickets")
             z = re.search(r"average ([\d.,]+)", r["note"])
             if z:
                 look.text(f"{r['label']}: average", z[1], per(runs, wk), 1)

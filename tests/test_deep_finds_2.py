@@ -657,3 +657,59 @@ def test_the_place_tried_least_isnt_the_best_for_being_tried_least():
     t = pd.DataFrame(dict(position=[7, 8], innings=[7, 2], runs=[53, 1], outs=[7, 2], balls=[109, 21], average=[53 / 7, 0.5], all_average=[14.95, 8.18],
                           settled=[0.0, 0.0], edge=fair_edge([-26.6, -23.5], [-49.4, -93.9]), raw_edge=[-49.4, -93.9]))
     assert AT.best_of(t)["position"] == 7
+
+
+# --------------------------------------------------------------------------- 306 to 318 · 30 December: what a figure of nought, of one, or of nothing is called
+def test_one_none_and_all_are_said_in_words():
+    """"in the last 1 match" (335 places on 24 careers), "won 0 of the last 5", "won 0 and lost 7", "3 wickets at –"."""
+    from ccstats import stats as ST
+    assert (ST.of_them(1, "match"), ST.of_them(3, "match"), ST.of_them(1.0, "win")) == ("match", "3 matches", "win")
+    assert [ST.so_many(k, 5) for k in (0, 2, 5)] == ["none of the last 5", "2 of the last 5", "all of the last 5"] and ST.so_many(1, 1) == "the only one so far" and ST.so_many(0, 1) == "none so far, one played"
+    assert ST.only_these((0, "won"), (7, "lost")) == "7 lost" and ST.only_these((3, "won"), (1, "lost"), (2, "drawn")) == "3 won, 1 lost and 2 drawn" and ST.only_these((0, "won")) == ""
+    assert ST.left_out(0, 0) == "" and ST.left_out(1, 0) == " 1 tied left out." and ST.left_out(1, 2) == " 1 tied and 2 with no result left out."
+    nan = float("nan")
+    assert (ST.averaging(34.51), ST.averaging(nan), ST.averaging(None, bat=False)) == ("average 34.5", "never out", "no wickets")
+    assert (ST.made_at(55, 27.5), ST.made_at(55, nan), ST.made_at(3, 20.12, False), ST.made_at(0, nan, False)) == ("55 runs at 27.5", "55 runs, never out", "3 wickets at 20.1", "no wickets")
+
+
+def test_the_top_order_hunters_figures_for_few_wickets():
+    """"0 of their 0 wickets are the top three" (30 December, Windows), "1 of their 1 wicket are"."""
+    from ccstats import attributes as AT
+    for top, wkts, said in ((0, 0, "no wicket yet"), (1, 1, "their only wicket is one of the top three"), (0, 1, "their only wicket is not one of the top three"), (0, 6, "none of their 6 wickets is one of the top three"),
+                            (1, 6, "1 of their 6 wickets is one of the top three"), (4, 6, "4 of their 6 wickets are the top three")):
+        assert AT._text("Top-order hunter", SimpleNamespace(top3=top, wickets=wkts), dict(bars=dict(haul=3), dots=True)) == said
+
+
+def test_no_game_won_or_lost_isnt_won_0_of_0():
+    """"Won 0 of 0 (first-innings scores from 133 to 153). 1 tied left out." on Score to aim for and Is this total enough? (30 December)."""
+    src = Path(IN.__file__).read_text(encoding="utf-8")
+    assert src.count('if not r["decided"]:') == 2 == src.count("of {r['decided']} (")
+
+
+def test_the_last_few_games_of_two_sides_in_words():
+    """"won 0 of their last 5 v 2 of 5", "won 1 of their last 1 v 0 of 0" in the steps of every predicted match; the counter of the deep checks reads them back."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "deepcheck"))
+    from charts_before import last_few
+    from ccstats.winprob import lately
+    assert lately((3, 5), (0, 5)) == "won 3 of their last 5 v none of 5" and lately((3, 3), (1, 1)) == "won all of their last 3 v won their only game" and lately((0, 0), (2, 4)) == "no game yet v won 2 of their last 4"
+    for a, b in ((x, y) for x in ((0, 0), (0, 1), (1, 1), (0, 3), (2, 5), (4, 4)) for y in ((0, 0), (0, 1), (1, 1), (0, 5), (3, 5), (5, 5))):
+        assert last_few(lately(a, b) + "; not counted yet: fewer than 20 games") == (*a, *b), (a, b)
+
+
+def test_what_is_said_where_there_is_none():
+    """"South Africa 1 win, Bangladesh 0 wins in 1 meeting", "need **0 wins from 2** Tests", "0/25, 0 of the 0 wickets London Lions took" (30 December)."""
+    from server.fixturespage import wtc_need
+    from server.matchplanpage import met_line
+    said = [met_line("SA", "B", *x) for x in ((1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1), (0, 0, 0, 1), (3, 1, 1, 5), (1, 0, 0, 2), (0, 0, 2, 2))]
+    assert said == ["SA won the only meeting.", "B won the only meeting.", "The only meeting was drawn.", "The only meeting had no winner.", "SA 3 wins, B 1 win, 1 drawn in 5 meetings.",
+                    "SA 1 win, B no win, 1 without a winner in 2 meetings.", "No winner yet in 2 meetings, 2 drawn."]
+    assert [wtc_need("SA", *x) for x in ((0, 2), (0, 1), (1, 1), (2, 3), (3, 3))] == [
+        "SA need **no more wins**, even if they lose both Tests they have left", "SA need **no more wins**, even if they lose the only Test they have left", "SA need to **win the only Test** they have left",
+        "SA need **2 wins from 3** Tests, whichever they are", "SA need to **win all 3 Tests** they have left"]
+
+
+def test_not_out_twice_without_a_run_is_no_best_place():
+    from ccstats import attributes as AT
+    t = pd.DataFrame(dict(position=[9, 10, 11], innings=[2, 2, 2], runs=[12, 6, 0], average=[6.0, 6.0, np.nan], all_average=[7.58, 8.02, 3.78], edge=[-20.8, -25.2, 0.0]))
+    assert AT.best_of(t)["position"] == 9 and AT.best_of(t.assign(runs=[12, 6, 3]))["position"] == 11

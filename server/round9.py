@@ -421,7 +421,7 @@ def new_faces(career, ids, me: str, opp: str) -> dict | None:
     def one(p):
         bat = (f"averages {p['average']:.1f}" if p["average"] == p["average"] and p["average"] is not None else f"{counted(p['runs'], 'run')}, never out") + (
             f" at {p['strike_rate']:.0f}" if kind != "multi" and p["strike_rate"] == p["strike_rate"] else "") + f" in {p['innings']} innings" if p["innings"] and p["bats"] else ""
-        bowl = (f"{counted(p['wickets'], 'wicket')}" + (f" at {p['bowl_average']:.1f}" if p["wickets"] else "") + (f", economy {p['economy']:.2f}" if kind != "multi" and p["economy"] == p["economy"] else "")
+        bowl = ((counted(p["wickets"], "wicket") if p["wickets"] else "no wickets") + (f" at {p['bowl_average']:.1f}" if p["wickets"] else "") + (f", economy {p['economy']:.2f}" if kind != "multi" and p["economy"] == p["economy"] else "")
                 + f" in {counted(p['spells'], 'match', 'matches')}") if p["spells"] and p["bowls"] else ""
         return dict(player=p["player"], games=p["games"], of=p["of"], position=round(p["position"]), did="; ".join(x for x in (bat, bowl) if x) or "hasn't batted or bowled here yet",
                     verdict=p["verdict"], first=_day(p["first"]) if p["first"] is not None and p["first"] == p["first"] else "")
@@ -435,7 +435,7 @@ def new_faces(career, ids, me: str, opp: str) -> dict | None:
         line = (f"Since you last met on {_day(d['last'])}, {counted(len(new), 'new player') if new else 'nobody new'} {'have' if len(new) > 1 else 'has'} come in and "
                 f"{counted(len(gone), 'player') if gone else 'nobody'} of that side {'have' if len(gone) > 1 else 'has'} gone" + (": your old plan may be out of date." if len(new) >= 4 else "."))
     return dict(line=line, last=_day(d["last"]), last_id=d["last_id"], new=new, gone=gone, stayed=d["stayed"], games=k,
-                note=f"The side now: everybody in {poss(opp)} last {'match' if k == 1 else counted(k, 'match', 'matches')} here since you met. The old side: everybody they used in the last series against you.")
+                note=(f"The side now: everybody in {poss(opp)} last {'match' if k == 1 else counted(k, 'match', 'matches')} here since you met. " if k else "") + "The old side: everybody they used in the last series against you.")
 
 
 # --------------------------------------------------------------------------- B2 · what usually happens next

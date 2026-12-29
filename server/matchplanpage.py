@@ -49,6 +49,17 @@ def _rec(r: dict) -> str:
     return f"won {r['won']} of {r['played']} ({r['pct']:.0f}%)" if r["played"] else "no games yet"
 
 
+def met_line(me: str, opp: str, won: int, lost: int, drawn: int, played: int) -> str:
+    """Two sides' record in a line: "South Africa 3 wins, Bangladesh 1 win, 1 drawn in 5 meetings.", "South Africa won the only meeting." (never "South Africa 1 win, Bangladesh 0 wins in 1 meeting": 30 December)."""
+    if played == 1:
+        return f"{me if won else opp} won the only meeting." if won or lost else "The only meeting was drawn." if drawn else "The only meeting had no winner."
+    if not (won or lost):
+        return f"No winner yet in {_n(played, 'meeting')}" + (f", {drawn} drawn" if drawn else "") + "."
+    said = [f"{t} {_n(k, 'win') if k else 'no win'}" for t, k in ((me, won), (opp, lost))]
+    other = played - won - lost - drawn
+    return ", ".join(said + [f"{drawn} drawn"] * bool(drawn) + [f"{other} without a winner"] * bool(other)) + f" in {_n(played, 'meeting')}."
+
+
 def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
     """The tab. The parts first made for the top of the page (form, predicted result, the score to aim for in full,
     game plan, records within reach) are shown in their places in this tab from there, worked out once."""
@@ -173,8 +184,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
             lines = []
             if multi:
                 if x["bat_first_n"] or x["second_n"]:
-                    lines.append(f"Their 1st innings: {_r(x['bat_first'])} batting first ({_n(x['bat_first_n'], 'game')}), "
-                                 f"{_r(x['second'])} batting second ({_n(x['second_n'], 'game')}).")
+                    lines.append("Their 1st innings: " + ", ".join(f"{_r(x[k])} batting {w} ({_n(x[n], 'game')})" for k, w, n in (("bat_first", "first", "bat_first_n"), ("second", "second", "second_n")) if x[n]) + ".")
                 if x["keep_to_n"]:
                     lines.append(f"Sides batting first against them make {_r(x['keep_to'])} ({_n(x['keep_to_n'], 'game')}).")
             else:
@@ -252,8 +262,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         r = mt["record"]
         if not r["played"]:
             return dict(none=f"{me} and {opp} haven't met in {where_note} yet.")
-        return dict(none="", line=f"{me} {_n(r['won'], 'win')}, {opp} {_n(r['lost'], 'win')}" + (f", {r['drawn']} drawn" if r.get("drawn") else "")
-                    + f" in {_n(r['played'], 'meeting')}.", last5=list(mt["last5"]))
+        return dict(none="", line=met_line(me, opp, r["won"], r["lost"], r.get("drawn") or 0, r["played"]), last5=list(mt["last5"]))
     part("h2h_short", h2h)
 
     # ---- 10. ideas

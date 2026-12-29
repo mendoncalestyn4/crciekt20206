@@ -1530,7 +1530,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
                                  f"their {int(ss.wickets.sum())} here), economy {fmt(top.economy, 2)}." if ss.wickets.sum() else
                                  f"No wickets here yet (economy {fmt(econ, 2)})."),
                           is_="Their wickets in each season here, the latest first.", best_label="Best season",
-                          best=f"{top.season}: {counted(top.wickets, 'wicket')}, economy {fmt(top.economy, 2)}",
+                          best=f"{top.season}: {counted(top.wickets, 'wicket')}, economy {fmt(top.economy, 2)}" if top.wickets else "no wickets yet",
                           for_="Shows whether they are getting better or fading, season by season.")
     wt = A.wicket_types(career, ids, player)
     out["how_wickets"] = None if wt.empty else dict(

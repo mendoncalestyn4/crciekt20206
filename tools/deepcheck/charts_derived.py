@@ -55,7 +55,7 @@ def places(look, got):
         near(look, f"no. {r['position']}: over the usual", r["edge"], e, 0.011 + 1.1 / max(r["all_average"] or 1, 1))
         look.eq(f"no. {r['position']}: only a few", r["small"], r["innings"] < 5)
         look.eq(f"no. {r['position']}: made from", tuple(r["parts"][k] for k in ("runs", "outs", "inns")), (r["runs"], outs, r["innings"]))
-    ok = {p: e for p, (r, e) in rows.items() if r["innings"] >= 2 and e is not None}
+    ok = {p: e for p, (r, e) in rows.items() if r["innings"] >= 2 and e is not None and (r["runs"] or r["innings"] > r["not_outs"])}          # (not out without a run: nothing to go by)
     best = max(sorted(ok), key=lambda p: round(ok[p], 9)) if len(ok) >= 2 else None
     look.eq("the best place", d["best_position"], best)
     look.eq("the starred place", [r["position"] for r in d["table"] if r["best"]], [best] if best else [])

@@ -206,7 +206,7 @@ def _text(name: str, r, t: dict) -> str:
         "Control": lambda: f"{r.economy:.2f} runs an over",
         "Pressure": lambda: f"{r.pressure:.0f}% dot balls" if t["dots"] else f"{r.pressure:.0f} maidens per 100 overs",
         "Top-order hunter": lambda: ("no wicket yet" if not r.wickets else f"their only wicket is {'' if r.top3 else 'not '}one of the top three" if r.wickets == 1 else
-                                     f"{int(r.top3)} of their {counted(r.wickets, 'wicket')} {'is one of' if r.top3 == 1 else 'are'} the top three"),
+                                     f"{int(r.top3) or 'none'} of their {counted(r.wickets, 'wicket')} {'is one of' if r.top3 <= 1 else 'are'} the top three"),
         "Match-winning spells": lambda: f"{bars['haul']}+ wickets in {int(r.hauls)} of {int(r.innings)} innings",
         "bowl:Against the best": lambda: f"{averaging(r.raw_strong, bat=False)} against the stronger half" if r.s_n else "hasn't bowled to the stronger half yet",
     }
@@ -381,7 +381,8 @@ def _together(ts: list) -> pd.DataFrame:
 
 def best_of(t: pd.DataFrame) -> dict | None:
     """The best position of a table like position_table's (best_position)."""
-    ok = t[(t.innings >= BEST_FROM) & t.edge.notna()]
+    # (not out twice without a run says nothing of a place: "Best at no. 11: 0 runs in 2 innings, never out", 30 December)
+    ok = t[(t.innings >= BEST_FROM) & t.edge.notna() & (t.average.notna() | (t.runs > 0))]
     if len(ok) < 2:
         return None
     def one(r) -> dict:

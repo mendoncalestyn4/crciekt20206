@@ -462,12 +462,12 @@ def won(look, got):
 
 def figures(g) -> str:
     r = sum(i.runs for i in g)
-    return f"{r:,} run{'' if r == 1 else 's'} at " + (f"{r / sum(i.out for i in g):.1f}" if any(i.out for i in g) else "–")
+    return f"{r:,} run{'' if r == 1 else 's'}" + (f" at {r / sum(i.out for i in g):.1f}" if any(i.out for i in g) else ", never out")
 
 
 def spell_figures(g) -> str:
     k = sum(w.wkts for w in g)
-    return f"{k:,} wicket{'' if k == 1 else 's'} at " + (f"{sum(w.runs for w in g) / k:.1f}" if k else "–")
+    return f"{k:,} wicket{'' if k == 1 else 's'} at {sum(w.runs for w in g) / k:.1f}" if k else "no wickets"
 
 
 @check("bouncing back", "players", "")

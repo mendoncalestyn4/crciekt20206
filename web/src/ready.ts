@@ -1,11 +1,17 @@
 // When a page has all its numbers (nothing still being fetched) and every chart has finished drawing, it is fitted (nothing spills out of its tile) and
 // marked ready: <body data-ready="1">. The browser tests wait for that.
-import { useEffect } from "react";
-import { refit, widths } from "./fit";
+import { useEffect, useLayoutEffect } from "react";
+import { refit, tablesInside, widths } from "./fit";
 
 declare global { interface Window { fetchingNow?: () => number } }
 
 export function useReady(ok: boolean, key: unknown = null): void {
+  // before the first picture of the page: no table over the edge of its tile, not for a moment
+  useLayoutEffect(() => {
+    if (!ok) return;
+    delete document.body.dataset.ready;
+    tablesInside();
+  }, [ok, key]);
   useEffect(() => {
     delete document.body.dataset.ready;
     if (!ok) return;

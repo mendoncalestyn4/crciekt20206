@@ -29,7 +29,9 @@ def test_every_sentence_is_right_whatever_its_numbers(which):
 @pytest.mark.parametrize("s, rule", [
     ("The team's runs are 108878 here", "no comma"), ("needs 1 wickets", "1 with many"), ("won by 2 wicket", "many with one"), ("heading for about nan", "not a word"), ("+0% on the usual", "nought with a sign"),
     ("level with a 8-ball gap: a 8", "a or an"), ("(-4 bowling)", "a hyphen for a minus"), ("he made 50", "he or she"), ("beaten by .", "a hole"), ("won the the toss", "a word twice"), ("ended.. there", "stops"),
-    ("3 catches and a run", "fielding"), ("two  spaces", "spaces")])
+    ("3 catches and a run", "fielding"), ("two  spaces", "spaces"),
+    ("5 wickets at –", "an average of nothing"), ("Struggles against the best sides (average –)", "an average of nothing"), ("won 0 of the last 5", "nought of them"), ("won 0 of their last 5", "nought of them"),
+    ("in the last 1 match", "only one of them"), ("SA 1 win, B 0 wins in 1 meeting.", "nought of a thing"), ("2027: 0 wickets, economy 12.00", "nought of a thing"), ("0 of the 0 wickets India took", "nought of a thing")])
 def test_the_rules_see_what_they_are_for(s, rule):
     assert rule in {name for name, _ in words.wrong(s)}
 

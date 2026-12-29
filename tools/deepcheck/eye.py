@@ -146,9 +146,13 @@ class Visit:
     def quiet(self) -> bool:
         pg = self.page
         try:
-            pg.wait_for_function("document.body.dataset.ready === '1'", timeout=90000)
-            pg.wait_for_load_state("networkidle", timeout=30000)
-            pg.wait_for_timeout(500)
+            for _ in range(20):            # (a click that opens another page leaves "ready" of the one before standing till the new one is there: looked at in the very moment it came, 30 December)
+                pg.wait_for_function("document.body.dataset.ready === '1'", timeout=90000)
+                pg.wait_for_load_state("networkidle", timeout=30000)
+                url = pg.url
+                pg.wait_for_timeout(500)
+                if pg.url == url and pg.evaluate("document.body.dataset.ready === '1'"):
+                    break
             return True
         except Exception as e:      # noqa: BLE001
             self.found("never quiet", str(e).splitlines()[0][:200])

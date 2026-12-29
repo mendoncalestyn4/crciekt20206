@@ -118,3 +118,13 @@ def test_nobody_left_to_bat_is_all_out_not_a_declaration():
     for r in inn[inn.declared].itertuples():
         b = c.batting[(c.batting.match_id == r.match_id) & (c.batting.innings_no == r.innings_no)]
         assert b.how_out.isin(["not out", "dnb"]).sum() >= 2
+
+
+def test_a_tie_in_the_rain_isnt_called_no_result(career):
+    """Insights, games hit by rain: the tied ODI in Zimbabwe counted as "no result" for both sides until 30 December."""
+    from ccstats import bigpicture as BP
+    r = row(career, "20_sep_2026-zim_v_aus_3rd_odi.txt")
+    assert r.result_type == "tie"
+    got = BP.rain_games(career, career.matches.match_id, [r.home])["yours"][r.home]
+    mine = career.matches[career.matches.rain & ((career.matches.home == r.home) | (career.matches.away == r.home))]
+    assert got["DT"] >= 1 and got["NR"] == int((mine.result_type == "no result").sum()) and sum(got.values()) == len(mine)

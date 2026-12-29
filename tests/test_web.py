@@ -306,6 +306,85 @@ def test_a_row_of_boxes_explains_itself_once_across_the_whole_row(browser, site)
     pg.close()
 
 
+@pytest.mark.parametrize("width, lines", [(1097, 1), (1366, 1), (1920, 1)])
+def test_a_long_name_stands_on_one_line_over_the_players_page(browser, site, width, lines):
+    """"A / RADHAKRISHNAN": the name broke after its initial and pushed the team's name into the top edge of the panel (30 December). It's drawn smaller first."""
+    live, _ = site
+    pg = browser.new_page(viewport={"width": width, "height": 700})
+
+    def longer(route):
+        r = route.fetch()
+        d = r.json()
+        if d.get("player") == "S Gill":
+            d["player"] = "A Radhakrishnan"
+        route.fulfill(response=r, json=d)
+    pg.route("**/api/player?*", longer)
+    pg.goto(live.url("/players/S Gill"), wait_until="networkidle")
+    pg.wait_for_selector("body[data-ready='1']", timeout=30000)
+    name, panel = pg.locator(".hero h2"), pg.locator(".hero")
+    assert "Radhakrishnan" in name.inner_text()
+    size = float(name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"))
+    assert name.evaluate("e => e.scrollWidth <= e.clientWidth + 1") and round(name.bounding_box()["height"] / (size * 0.86)) == lines and size >= 104 * 0.6
+    assert pg.locator(".hero .k").bounding_box()["y"] >= panel.bounding_box()["y"] + 14 and fit_problems(pg) == []
+    pg.close()
+
+
+def test_no_table_stands_over_its_tiles_edge_for_a_moment(browser, site):
+    """A page just opened showed its wide tables over the edge of their tiles till its charts had come to rest, and again for a moment at each fitting (30 December): looked at after every frame."""
+    pg, said = open_page(browser, site, "/leaders?section=ODIs", width=1097)
+
+    def longer(route):          # (names of the longest there are, so that the tables are wide)
+        r = route.fetch()
+        route.fulfill(response=r, body=re.sub(r'"([A-Z]) (?!Series)([A-Z][a-z]+)"', r'"\1 \2-Wimmeramommaw"', r.text()))
+    pg.route(re.compile(r"/api/(leaders|records|review|season|team|teamleaders|player)\b"), longer)
+    pg.evaluate("""() => { window.over = []; window.frames_ = 0; const ch = new MessageChannel();
+        ch.port1.onmessage = () => { window.frames_++; for (const tb of document.querySelectorAll(".t table")) { const t = tb.closest(".t").getBoundingClientRect(), r = tb.getBoundingClientRect();
+            if (r.width && r.right > t.right + 1) window.over.push([location.pathname, tb.closest(".t").querySelector(".tl")?.textContent, Math.round(r.right - t.right)]); } };
+        const go = () => { ch.port2.postMessage(0); requestAnimationFrame(go); }; go(); }""")
+    for path in ("/leaders/records?section=ODIs", "/seasons/review?section=ODIs", "/leaders/records?section=T20Is", "/teams/India?section=ODIs", "/teams/leaders?section=ODIs", "/players/S Gill?view=batting"):
+        pg.evaluate("p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate', {state: {}})); }", path)
+        pg.wait_for_function("p => location.pathname + location.search === encodeURI(p)", arg=path)
+        pg.wait_for_function("document.body.dataset.ready !== '1'", timeout=10000)
+        pg.wait_for_selector("body[data-ready='1']", timeout=30000)
+    assert pg.evaluate("window.frames_") > 30 and pg.evaluate("window.over.slice(0, 8)") == [] and said == []
+    pg.close()
+
+
+def test_one_long_line_doesnt_put_a_column_out_of_line(browser, site):
+    """Big stands: one pair of three ("Z van der Merwe with N Cholmondeley, L Siriwardhana or F Wimmeramommaw") left every other pair starting at a place of its own (30 December)."""
+    live, _ = site
+    pg = browser.new_page(viewport={"width": 1366, "height": 700})
+
+    def named(route):
+        r = route.fetch()
+        d = r.json()
+        found = []
+
+        def walk(x):
+            if isinstance(x, dict):
+                if isinstance(x.get("big_stands"), dict) and x["big_stands"].get("rows"):
+                    found.append(x["big_stands"]["rows"])
+                for v in x.values():
+                    walk(v)
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v)
+        walk(d)
+        for rows in found:
+            for i, z in enumerate(rows):
+                z[-1] = ("Z van der Merwe with N Cholmondeley, L Siriwardhana or F Wimmeramommaw" if i == 1 else ("F Wimmeramommaw & Z van der Merwe", "", "H Cholmondeley & Y Jayawardenage", "L Gill & A Roy")[i % 4]
+                         or "B Throckmorton & O O'Shaughnessy")
+        route.fulfill(response=r, json=d)
+    pg.route("**/api/team?*", named)
+    pg.goto(live.url("/teams/India?section=ODIs&tab=Overview"), wait_until="networkidle")
+    pg.wait_for_selector("body[data-ready='1']", timeout=30000)
+    tile = pg.locator(".t", has=pg.locator(".tl", has_text=re.compile("^Big stands$"))).first
+    at = tile.evaluate("""t => [...t.querySelectorAll("tbody tr td:last-child")].map(c => { const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), n = w.nextNode(), r = document.createRange();
+        r.selectNodeContents(n); return Math.round(r.getClientRects()[0].left); })""")
+    assert len(at) >= 4 and max(at) - min(at) <= 1, at
+    pg.close()
+
+
 @pytest.mark.parametrize("width", [1280, 1366])
 def test_long_team_names_in_the_match_list_are_never_cut_short(browser, site, width):
     """Found by the stress test on an IPL-only save: at 1280 wide, "Lucknow Super Giants won by 7 wickets" was cut

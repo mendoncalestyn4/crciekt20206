@@ -84,32 +84,7 @@ export function keepInside(root: ParentNode = document): void {
       }
     });
   });
-  root.querySelectorAll<HTMLElement>(".t table").forEach((tb) => {
-    const tile = tb.closest(".t");
-    if (!tile) return;
-    // (its own box, not only the tile: one of two tables side by side reached over the tile's edge, found on 23 December)
-    let box = tb.parentElement;
-    while (box && box !== tile && !cssRect(box).width) box = box.parentElement;
-    const [l, r] = room(tile), [pl, pr] = box ? room(box) : [l, r], w = cssRect(tb).width, has = Math.min(r - l, pr - pl);
-    if (has > 0 && w > has + 0.5) {
-      // (more than a tenth too wide: its long words, a club's whole name most often, go on two lines first; drawn smaller straight away, the logos and the
-      // figures of a whole table were hard to see for one long name)
-      if (has < w * 0.9 && !tb.classList.contains("wraps")) {
-        tb.classList.add("wraps");
-        shrunk.add(tb);
-        tb.dataset.fitZoom = tb.style.zoom;
-        tb.querySelectorAll("td, th").forEach((c) => { if ((c.textContent ?? "").trim().length > 16) c.classList.add("wr"); });
-        return;          // (measured again on the next frame: settle)
-      }
-      if (!shrunk.has(tb)) {
-        tb.dataset.fitZoom = tb.style.zoom;
-        shrunk.add(tb);
-      }
-      // (looked at again each time: a browser that rounds its letters to whole pixels can draw the smaller words as wide as before, and a table was left 2 to 4 pixels over its box, 25 December)
-      for (let i = 0, now = w; i < 6 && now > has + 0.5; i++, now = cssRect(tb).width)
-        tb.style.zoom = String(Math.floor(parseFloat(tb.style.zoom || "1") * Math.min(has / now, i ? 0.995 : 1) * 1000) / 1000);
-    }
-  });
+  tablesInside(root);
   root.querySelectorAll<HTMLElement>(".t .nm, .t .pn, .hero h2, .hero .side b").forEach((el) => {
     const box = el.closest(".t, .hero");
     if (!box || el.closest("table")) return;
@@ -121,6 +96,39 @@ export function keepInside(root: ParentNode = document): void {
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? "").trim());
     if (own && getComputedStyle(el).display !== "inline" && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
       if (el.classList.contains("pn")) squeeze(el, el.clientWidth); else shrink(el, el.clientWidth);
+  });
+}
+
+/** The tables alone. (A page just opened does this before it's drawn for the first time: its wide tables stood over the edge of their tiles
+ *  till the charts had come to rest, 30 December.) */
+export function tablesInside(root: ParentNode = document): void {
+  root.querySelectorAll<HTMLElement>(".t table").forEach((tb) => {
+    const tile = tb.closest(".t");
+    if (!tile) return;
+    // (its own box, not only the tile: one of two tables side by side reached over the tile's edge, found on 23 December)
+    let box = tb.parentElement;
+    while (box && box !== tile && !cssRect(box).width) box = box.parentElement;
+    const [l, r] = room(tile), [pl, pr] = box ? room(box) : [l, r], w = cssRect(tb).width, has = Math.min(r - l, pr - pl);
+    let now = w;
+    if (has > 0 && w > has + 0.5) {
+      // (more than a tenth too wide: its long words, a club's whole name most often, go on two lines first; drawn smaller straight away, the logos and the
+      // figures of a whole table were hard to see for one long name)
+      if (has < w * 0.9 && !tb.classList.contains("wraps")) {
+        tb.classList.add("wraps");
+        shrunk.add(tb);
+        tb.dataset.fitZoom = tb.style.zoom;
+        tb.querySelectorAll("td, th").forEach((c) => { if ((c.textContent ?? "").trim().length > 16) c.classList.add("wr"); });
+        now = cssRect(tb).width;          // (measured again at once: left for the next frame, every such table stood over its edge for a moment at each fitting, 30 December)
+        if (now <= has + 0.5) return;
+      }
+      if (!shrunk.has(tb)) {
+        tb.dataset.fitZoom = tb.style.zoom;
+        shrunk.add(tb);
+      }
+      // (looked at again each time: a browser that rounds its letters to whole pixels can draw the smaller words as wide as before, and a table was left 2 to 4 pixels over its box, 25 December)
+      for (let i = 0; i < 6 && now > has + 0.5; i++, now = cssRect(tb).width)
+        tb.style.zoom = String(Math.floor(parseFloat(tb.style.zoom || "1") * Math.min(has / now, i ? 0.995 : 1) * 1000) / 1000);
+    }
   });
 }
 

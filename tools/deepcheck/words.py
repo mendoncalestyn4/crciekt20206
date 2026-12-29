@@ -40,6 +40,7 @@ RULES = {
     "fielding": re.compile(r"\b(?:catches|stumpings|ct/st|run-out credits?)\b", re.I),
     # (nothing said as if it were something: 30 December, reading the pages through)
     "an average of nothing": re.compile(r"\b(?:at|average|averages|averaging|economy|rate) –(?=$|[ ,.;)])|\(before that –\)"),
+    "nought of a thing": re.compile(r"(?<![\d.,–\-/&] )(?<![\d.,–\-/])0 (?:wins? (?:in|from|where)\b|wickets,|wickets [A-Z]|matches here|games\))|: 0 (?:runs, average|wickets)"),
     "nought of them": re.compile(r"(?<![\d.,–\-/])0 of (?:the last|the only|their last|its last|them|those|these)\b|(?<![\d.,–\-/])0 (?:still had|had no|calls|decided by)\b"
                                  r"|\b(?:won|lost|drew) 0 (?:and|,)|\bwait: 0\b|(?<![\d.,–\-/])0 (?:batting first|chasing|batting second)\b"),
     "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),

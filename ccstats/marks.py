@@ -495,6 +495,8 @@ def _moment(r, half: str = "") -> str:
             return f"{int(r.dismissals)} ct/st {where}" if r.dismissals else f"0 {where}"
         return f"{int(r.runs)} of {poss(r.team)} {int(r.runs_own):,} {where}"
     took = int(r.took)
+    if not took:          # ("0/25, 0 of the 0 wickets London Lions took", 30 December)
+        return f"0/{int(r.conceded)}, {r.team} took no wicket {where}"
     share = f"{int(r.wickets)} of the {took} wickets" if took != 1 else "the only wicket" if r.wickets else "not in on the only wicket"
     return f"{int(r.wickets)}/{int(r.conceded)}, {share} {r.team} took {where}"
 

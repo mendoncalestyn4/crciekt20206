@@ -733,6 +733,15 @@ def _calendar(career, team, q, sched) -> dict:
     return dict(season_calendar(career, team, {"season": q.get("season", "")}, sched, None if ticked == options else tuple(ticked)), options=options, ticked=ticked)
 
 
+def wtc_need(team: str, k: int, left: int) -> str:
+    """What a side still needs: "England need **2 wins from 3** Tests, whichever they are", "England need to **win both Tests** they have left"; and where they're there already "England need
+    **no more wins**, even if they lose both Tests they have left" (until 30 December "need **0 wins from 2** Tests")."""
+    rest = "the only Test" if left == 1 else "both Tests" if left == 2 else f"all {left} Tests"
+    if not k:
+        return f"{team} need **no more wins**, even if they lose {rest} they have left"
+    return f"{team} need **{k} win{'s' if k != 1 else ''} from {left}** Tests, whichever they are" if k < left else f"{team} need to **win {rest}** they have left"
+
+
 def _wtc(career, team, tracked) -> dict:
     race = FX.wtc_race(career, tracked, team) if len(tracked) else (
         FX.wtc_race(career, FX.track(career, []), team) if team in SN.WTC_TEAMS else None)
@@ -748,7 +757,7 @@ def _wtc(career, team, tracked) -> dict:
     if race["remaining"]:
         k = race["need"]
         line = (("To finish in the top two " if not race["bar_team"] else f"To finish above **{race['bar_team']}** ({race['bar']:.1f}%, the side in the top two after you) ")
-                + (f"{team} need **{k} win{'s' if k != 1 else ''} from {race['remaining']}** Test{'s' if race['remaining'] != 1 else ''}, whichever they are" if k is not None
+                + (wtc_need(team, k, race["remaining"]) if k is not None
                    else f"{team} can't get there with the Tests left") + ". ")
         line += f"Best possible: {race['best']:.1f}%."
         if np.isfinite(race["chance"]):

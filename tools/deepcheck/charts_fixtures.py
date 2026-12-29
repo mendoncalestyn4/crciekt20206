@@ -142,7 +142,7 @@ def goals(look, got):
                 up = [r for r in a[1] if r.format == fmt and (r.anchor != r.anchor or r.anchor.year >= 2200) * (y == last.year) + (r.anchor == r.anchor and r.anchor.year == y)]
                 e = won + sum(r.win for r in up) / 100
                 look.eq(f"{lab}: on course for", int(re.search(r"about (\d+)", text)[1]), e, by=0.501)
-                look.eq(f"{lab}: left", f"the {len(up)} " in text, True)
+                look.eq(f"{lab}: left", ("the only " if len(up) == 1 else f"the {len(up)} ") in text, True)
                 look.eq(f"{lab}: how it looks", status, "on course" if e >= need - 0.5 and won + len(up) >= need else "at risk")
         elif q := re.match(r"(.+): ([\d,]+) (.+) (runs|wickets) (?:in their career|in (\d{4}))$", lab):
             p, need, fmt, what, y = q[1], int(q[2].replace(",", "")), q[3], q[4], q[5]

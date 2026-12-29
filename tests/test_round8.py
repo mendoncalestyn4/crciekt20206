@@ -490,7 +490,7 @@ def test_rain_games_and_the_prediction_record():
     c.matches["batted_first"] = "A"
     r = BP.rain_games(c, c.matches.match_id, ["A"])
     assert (r["games"], r["decided"], r["rule"], r["first"], r["second"], r["no_result"]) == (2, 1, 1, 1, 0, 1)
-    assert r["yours"] == {"A": dict(W=1, L=0, NR=1)}
+    assert r["yours"] == {"A": dict(W=1, L=0, NR=1, DT=0)}
     _league(Book(), "x", "International", 1, True, 1)   # (the helper builds; a real league below)
     lb = _league(Book(), "Real", "International", 400, True, 7)
     lc = _career(lb)

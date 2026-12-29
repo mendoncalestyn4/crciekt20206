@@ -85,7 +85,9 @@
     for (const c of dots) { const b = c.getBoundingClientRect(), cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, r = b.width / 2;
       for (const [k, el] of words) {
         const deep = r - Math.hypot(Math.max(k.left, Math.min(cx, k.right)) - cx, Math.max(k.top, Math.min(cy, k.bottom)) - cy);
-        if (deep > 1.5 && Math.hypot((k.left + k.right) / 2 - cx, (k.top + k.bottom) / 2 - cy) >= r * .75) out.push({type: "dot", where: titleOf(tileOf(ch)), what: `a dot over '${el.textContent.trim().slice(0, 40)}' by ${deep.toFixed(1)}px`}); } }
+        if (deep > 1.5 && Math.hypot((k.left + k.right) / 2 - cx, (k.top + k.bottom) / 2 - cy) >= r * .75) out.push({type: "dot", where: titleOf(tileOf(ch)), what: `a dot over '${el.textContent.trim().slice(0, 40)}' by ${deep.toFixed(1)}px`});
+        // (a number written in its own dot and wider than it: "100%" cut at both sides, 30 December)
+        else if (el.closest("svg") && Math.hypot((k.left + k.right) / 2 - cx, (k.top + k.bottom) / 2 - cy) < 2.5 && k.right - k.left > 2 * r - 1 && r >= 8) out.push({type: "dot", where: titleOf(tileOf(ch)), what: `'${el.textContent.trim().slice(0, 40)}' wider than its dot by ${(k.right - k.left - 2 * r).toFixed(1)}px`}); } }
   }
   // edge: any text past its tile (tiles hide what spills over) or past the window
   for (const p of pieces) {

@@ -117,7 +117,7 @@ def seasons(career, secs, player: str, ids, label) -> dict:
             f"{'Better' if up else 'Not better'} than the usual batter in their one season here.")
     return dict(rows=rows, star=star, tell=tell,
                 is_=f"Each season's runs as a bar with a star for every {star}, and the average above it: green over what {USUAL} averaged that season (the small line), red under it.",
-                best_label="Best season", best=f"{top['season']}: {counted(top['runs'], 'run')}" + (f", average {f1(top['average'])}" if top["average"] is not None else ", never out"),
+                best_label="Best season", best="no runs yet" if not top["runs"] else f"{top['season']}: {counted(top['runs'], 'run')}" + (f", average {f1(top['average'])}" if top["average"] is not None else ", never out"),
                 for_="Shows whether they are getting better or fading, season by season.")
 
 

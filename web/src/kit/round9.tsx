@@ -272,9 +272,10 @@ export function NewFaces({ f, opp }: { f: NewFacesT; opp: string }) {
       {!gone && <span className={`tag ${LEVEL[p.verdict] ?? ""}`}>{cap(p.verdict)}</span>}</div>));
   return (<>
     <div className="plain"><b><T>{f.line}</T></b> <MatchLink id={f.last_id} className="lk">Open that match →</MatchLink></div>
-    {(f.new.length > 0 || f.gone.length > 0) && <div className="two" style={{ marginTop: 8 }}>
-      <div><div className="k3">New since then</div>{f.new.length ? list(f.new, false) : <div className="note">Nobody.</div>}</div>
-      <div><div className="k3">Gone since then</div>{f.gone.length ? list(f.gone, true) : <div className="note">Nobody.</div>}</div></div>}
+    {/* (nobody new, or nobody gone, the line over it says: no half of the tile for the one word "Nobody") */}
+    {(f.new.length > 0 || f.gone.length > 0) && <div className={f.new.length && f.gone.length ? "two" : ""} style={{ marginTop: 8 }}>
+      {f.new.length > 0 && <div className="nfs"><div className="k3">New since then</div><div className="nfl">{list(f.new, false)}</div></div>}
+      {f.gone.length > 0 && <div className="nfs"><div className="k3">Gone since then</div><div className="nfl">{list(f.gone, true)}</div></div>}</div>}
     <div className="note">{f.note}</div></>);
 }
 

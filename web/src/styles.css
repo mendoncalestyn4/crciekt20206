@@ -1270,8 +1270,10 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 .hb-m i:last-of-type { margin-right: 5px; } .hb-m.s1 i:nth-of-type(1), .hb-m.s2 i:nth-of-type(-n+2), .hb-m.s3 i { background: var(--led); }
 
 /* N11 · new faces */
-.nf { display: grid; grid-template-columns: minmax(150px, max-content) minmax(0, 1fr) max-content; gap: 14px; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
-.nf .how { margin: 0; } .nf.gone { opacity: .75; }
+.nfl { display: grid; grid-template-columns: minmax(150px, max-content) minmax(0, 1fr) max-content; column-gap: 14px; }
+.nf { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
+.nf .how { margin: 0; } .nf .tag { justify-self: end; } .nf.gone { opacity: .75; }
+.nfs { container-type: inline-size; } @container (max-width: 640px) { .nfl { grid-template-columns: minmax(0, 1fr) max-content; } .nf { row-gap: 4px; } .nf .tag { grid-area: 1 / 2; } .nf .how { grid-column: 1 / -1; } }      /* (too narrow for all three side by side: "in 3 of their last 3, bats no. 2; averag…" stood on six lines between the name and the mark, 30 December) */
 .tag.warm { background: var(--led); color: var(--led-ink); }
 
 /* B2 · after a slump, B7 · past call-ups: one bar in three parts, blue good, grey between, orange bad */

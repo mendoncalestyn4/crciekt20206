@@ -248,6 +248,16 @@ def _elevens(career, section: str, mine: str, opp: str, xi, their, out: dict) ->
     out.update(win=q * (1 - d) * 100, lose=(1 - q) * (1 - d) * 100, elevens=st, movers=movers(st, q, 1 - d))
 
 
+def lately(mine: tuple[int, int], theirs: tuple[int, int]) -> str:
+    """Two sides' last few games, (won, played) each: "won 3 of their last 5 v none of 5", "won all of their last 3 v no game yet"."""
+    def said(k: int, n: int, first: bool) -> str:
+        if n < 2:
+            return "no game yet" if not n else ("won" if k else "didn't win") + " their only game"
+        return f"{'won ' if first else ''}{'none' if not k else 'all' if k == n else k} of {'their last ' if first else ''}{n}"
+    first = said(*mine, True)
+    return f"{first} v {said(*theirs, mine[1] < 2)}"
+
+
 def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: str, scale: float = 1.0, trust: dict | None = None) -> dict:
     """The steps of `predict` from the two ratings and the games (in the order played) it's based on. `scale`: how
     far the ratings' chances are trusted in this competition (rankings.chance_scale); `trust`: how far form, head to head and
@@ -266,7 +276,7 @@ def _chance(career, ids, g, ra: float, rb: float, mine: str, opp: str, venue: st
         steps.append((name, why + ("" if trust is None else trust_said(k, trust["basis"])), (p - was) * 100))
     last = {t: g[g.team == t].tail(5) for t in (mine, opp)}
     wa, wb = int((last[mine].outcome == "W").sum()), int((last[opp].outcome == "W").sum())
-    nudge("Form", "form", f"won {wa or 'none'} of their last {len(last[mine])} v {wb or 'none'} of {len(last[opp])}", form_nudge(wa, wb))
+    nudge("Form", "form", lately((wa, len(last[mine])), (wb, len(last[opp]))), form_nudge(wa, wb))
     hrec = TP.record(g[(g.team == mine) & (g.opponent == opp)])
     # (both from the games with a winner: p is the chance of winning when somebody does, and the draw is taken off after)
     if hrec["won"] + hrec["lost"] >= MET_MIN:

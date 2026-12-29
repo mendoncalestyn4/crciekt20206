@@ -53,6 +53,16 @@ def full(t, sec: str, mine: str, opp: str, where: str, xi=None) -> dict:
     return dict(out, q=p, win=p * (1 - d) * 100, draw=d * 100, lose=(1 - p) * (1 - d) * 100)
 
 
+def last_few(why: str) -> tuple:
+    """(won, played) of each side's last few, one after the other, out of "won 3 of their last 5 v none of 5", "won their only game v no game yet"."""
+    out = []
+    for x in why.split(";")[0].split(" (")[0].split(" v ")[:2]:
+        q = re.search(r"(none|all|\d+) of (?:their last )?(\d+)", x)
+        n = int(q[2]) if q else 0
+        out += [{"none": 0, "all": n}.get(q[1]) if q[1] in ("none", "all") else int(q[1]), n] if q else [int(x.startswith("won")), int("only" in x)]
+    return tuple(out)
+
+
 @check("the predicted result, step by step", "pages", "/api/preview")
 def predicted(look, got):
     h = (got.get("head") or {}).get("predicted")
@@ -85,7 +95,7 @@ def predicted(look, got):
                 look.eq(f"{where}: the ratings", tuple(map(float, re.match(r"Elo ([\d.]+) v ([\d.]+)", why).groups())), tuple(map(lambda x: round(x), c["elo"])))
                 look.eq(f"{where}: weighed or not", "weighed" in why, abs(c["scale"] - 1) >= .05)
             elif name == "Form":
-                look.eq(f"{where}: the last five", tuple(map(int, re.match(r"won (\d+) of their last (\d+) v (\d+) of (\d+)", why).groups())), c["form"])
+                look.eq(f"{where}: the last five", last_few(why), c["form"])
             elif name == "Head to head":
                 rec, n = c["met"]
                 z = re.match(r"(\d+)–(\d+)(?:–(\d+))?(?: \((.+?)\))? in ([\d,]+) meeting", why)

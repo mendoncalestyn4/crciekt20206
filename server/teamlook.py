@@ -218,7 +218,7 @@ def expected(career, team: str, rows: list[dict], where: str, order: list[str]) 
                + (", far more than luck alone usually moves it" if abs(gap) > 2 * wobble else ""))
     have = [f"{'stronger' if g['key'] == 'up' else 'weaker'} {'sides they won' if not k else 'ones'} {g['won']} of {g['played']} ({g['expect']:.1f}{' to expect' if not k else ''})"
             for k, g in enumerate(g for g in groups if g["key"] != "level" and g["played"])]
-    tell = (f"Against {', against '.join(have)}. " if have else "") + f"All together {counted(won, 'win')} where {exp:.1f} {'was' if f'{exp:.1f}' == '1.0' else 'were'} to be expected: {verdict}."
+    tell = (f"Against {', against '.join(have)}. " if have else "") + f"All together {counted(won, 'win') if won else 'no win'} where {exp:.1f} {'was' if f'{exp:.1f}' == '1.0' else 'were'} to be expected: {verdict}."
     even = next((g for g in groups if g["key"] == "level"), None)
     if even and even["played"] < 0.1 * len(rows):      # (a bar of its own only when there are more than a few)
         groups.remove(even)
