@@ -182,6 +182,14 @@ def test_the_four_boards_hold_every_innings_once(two):
 
 
 # --------------------------------------------------------------------------- 27B, 29A · where they batted, each opponent
+def test_only_noughts_in_a_competition_is_a_usual_too():
+    """30 December: out once for 0 in T20Is, ODIs and T20Is ticked: nought over nought was no figure, and the whole Batting tab was "couldn't be worked out"."""
+    rows = [dict(runs=r, out=o, opposition=opp, section=s) for r, o, opp, s in ((40, True, "A", "ODIs"), (20, True, "B", "ODIs"), (0, True, "C", "T20Is"), (30, False, "D", "ODIs"), (0, True, "D", "T20Is"))]
+    got = {r["team"]: r for r in BL.opponents(pd.DataFrame(rows))}
+    assert (got["C"]["average"], got["C"]["own"], got["C"]["ratio"], BL.shelf(got["C"]["ratio"])) == (0, 0, 1, 2)
+    assert got["D"]["average"] == 30 and got["D"]["own"] == 90 / 4 and all(r["ratio"] is not None for r in got.values() if r["average"] is not None)
+
+
 def test_the_places_and_the_opponents(two):
     m = two.matches.set_index("match_id").season.astype(str)
     for secs in (["Tests"], ["Tests", "ODIs"]):

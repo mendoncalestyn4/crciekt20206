@@ -8,7 +8,7 @@ import numpy as np
 
 from ccstats import versuslook as VL
 from ccstats import whatfor as WF
-from ccstats.stats import counted, on_usual, poss, signed_num
+from ccstats.stats import better_way, counted, on_usual, poss, signed_num
 
 from . import styleguide as SG
 from .teamlook import kind_in, star_words
@@ -40,9 +40,7 @@ def toss(career, team: str, groups: list, where: str) -> dict:
         else:
             up, down = (a, b) if r["call"] == "first" else (b, a)
             say.append(sec(f"{'bat first' if r['call'] == 'first' else 'bowl first'}: {p(up['pct'])} against {p(down['pct'])}."))
-        have = [(n, w) for n, w in (("batting first", a), (second, b)) if w["decided"]]
-        top = max(have, key=lambda x: x[1]["pct"])
-        best.append((f"{r['section']}: " if many else "") + (f"level, {p(top[1]['pct'])} each way" if len(have) == 2 and p(have[0][1]["pct"]) == p(have[1][1]["pct"]) else f"{top[0]}, {p(top[1]['pct'])} won"))
+        best.append((f"{r['section']}: " if many else "") + better_way([("batting first", a["won"], a["decided"]), (second, b["won"], b["decided"])]))
         # the totals that decided them, a one-innings game's only
         f = SG.bat_first(career, team, ids[r["section"]]) if not r["multi"] else {}
         r["facts"] = [dict(label=label, **(dict(score=f[k]) if k == "avg_set" else f[k])) for k, label in FACTS if f.get(k) is not None]

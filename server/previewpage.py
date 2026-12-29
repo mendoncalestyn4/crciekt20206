@@ -26,7 +26,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import counted, kind_of, often, ordinal, poss, signed_num, win_pct
+from ccstats.stats import better_way, counted, kind_of, often, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order
 
 from . import round9 as R9
@@ -443,14 +443,10 @@ def _their_record(career, ids, opp, where_note, part) -> None:
                                 f"(not only you), with the totals they defended, lost with, chased down and failed to chase.",
                  for_="Whether they would rather set a total or chase one, and the totals that have been enough against "
                       "them: think about it at the toss.")
-        def share(r):
-            return None if (pc := win_pct(r["won"], r["lost"], r["drawn"])) != pc else pc          # (one rule for every win percentage)
-        a, c = share(x["first"]), share(x["chase"])
-        each = [f"batting first, {a:.0f}% won" if a is not None else "", f"{second}, {c:.0f}% won" if c is not None else ""]
+        count = lambda r: (r["won"], r["won"] + r["lost"] + r["drawn"])   # noqa: E731  (one rule for every win percentage: stats.win_pct)
         x.update(is_=f"{poss(opp)} wins and defeats batting first and {second} in {where_note}, with the totals that decided them.",
                  best_label="Better at",
-                 best=(each[0] if c is None or (a is not None and a > c) else each[1] if a is None or c > a else
-                       f"level, {a:.0f}% won each way") if a is not None or c is not None else "No games yet.")
+                 best=better_way([("batting first", *count(x["first"])), (second, *count(x["chase"]))]))
         return x
     part("bat_first", bat_first)
 

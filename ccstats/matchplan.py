@@ -866,7 +866,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     judged = [p for p in points if p["mark"] != "·"]
     hits = sum(p["mark"] == "✓" for p in judged)
     return dict(match_id=match_id, team=team, opp=opp, result=res, venue=venue, points=points, hits=hits, judged=len(judged),
-                line=(f"{hits} of {len(judged)} call{'' if len(judged) == 1 else 's'} the plan made went its way" if judged
+                line=(f"The one call the plan made {'went' if hits else 'did not go'} its way" if len(judged) == 1 else f"{hits} of {len(judged)} calls the plan made went its way" if judged
                       else "No call of the plan to judge")
                 + f"; {team} {res}.")
 

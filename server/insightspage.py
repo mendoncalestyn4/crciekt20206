@@ -27,7 +27,7 @@ from ccstats import togetherwhole as TW
 from ccstats import whatfor as WF
 from ccstats import winmodel as WM
 from ccstats import winprob as WP
-from ccstats.stats import as_word, counted, kind_of, num, ordinal, poss, signed_num, win_pct
+from ccstats.stats import as_word, better_way, counted, kind_of, num, ordinal, poss, signed_num
 from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
@@ -140,6 +140,13 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
 
 
 # --------------------------------------------------------------------------- is this total enough?
+def _board(where: str, score: str, of: str, up: dict, down: dict) -> dict:
+    """What a first-innings total has been worth: the share won with that much or more, and with less. (With nobody on a side of it, that's said: never "won 0 of 0", 30 December.)"""
+    return dict(label=where, pct=pct(up["pct"]),
+                line=f"{pct(up['pct'])} won with {score}{of} or more ({num(up['won'])} of {num(up['matches'])})" if up["matches"] else f"Nobody has made {score}{of} or more batting first yet",
+                res=f"With less than {score}: won {num(down['won'])} of {num(down['matches'])} ({pct(down['pct'])})" if down["matches"] else f"Nobody has made less than {score}")
+
+
 def _total(career, sec, season, team, score, mine) -> dict:
     m = career.matches
     here = m[m.section == sec]
@@ -160,8 +167,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
     out.update(what=what, score=score, default=default, multi=multi)
     c = I.chance_with(career, ids, score)
     a, b = c["at_least"], c["below"]
-    out["board"] = dict(label=where, pct=pct(a["pct"]), line=f"won with {score:,} or more ({num(a['won'])} of {num(a['matches'])})",
-                        res=f"With less than {score:,}: won {num(b['won'])} of {num(b['matches'])} ({pct(b['pct'])})")
+    out["board"] = _board(where, f"{score:,}", "", a, b)
     # both sides of a score (the old site's 52): batting first and making it, or keeping them to it and chasing
     in_ids = m[m.match_id.isin(ids)]
     teams = sorted(set(in_ids.home) | set(in_ids.away))
@@ -248,8 +254,7 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
     out.update(what=what, score=score, default=100, multi=multi, several=True)
     c = TW.chance_with(d, score)
     x, y = c["at_least"], c["below"]
-    out["board"] = dict(label=where, pct=pct(x["pct"]), line=f"won with {score}% of the usual total or more ({num(x['won'])} of {num(x['matches'])})",
-                        res=f"With less than {score}%: won {num(y['won'])} of {num(y['matches'])} ({pct(y['pct'])})")
+    out["board"] = _board(where, f"{score}%", " of the usual total", x, y)
     m = career.matches[career.matches.match_id.isin(set(ids))]
     teams = sorted(set(m.home) | set(m.away))
     if team not in teams and team != EVERY:
@@ -374,14 +379,10 @@ def _aim(career, sec, team, mine) -> dict:
         x = None
     if x is not None:
         second = "batting second" if x["multi"] else "chasing"
-        def share(r):
-            return None if (pc := win_pct(r["won"], r["lost"], r["drawn"])) != pc else pc          # (one rule for every win percentage)
-        f_, c_ = share(x["first"]), share(x["chase"])
-        each = [f"batting first, {f_:.0f}% won" if f_ is not None else "", f"{second}, {c_:.0f}% won" if c_ is not None else ""]
+        count = lambda r: (r["won"], r["won"] + r["lost"] + r["drawn"])   # noqa: E731  (one rule for every win percentage: stats.win_pct)
         x.update(who=team, **SG.lines(
             f"{poss(team)} wins and defeats batting first and {second} in {sec}, with the totals that decided them.",
-            (each[0] if c_ is None or (f_ is not None and f_ > c_) else each[1] if f_ is None or c_ > f_ else
-             f"level, {f_:.0f}% won each way") if f_ is not None or c_ is not None else "No games yet.",
+            better_way([("batting first", *count(x["first"])), (second, *count(x["chase"]))]),
             "Whether to set a total or chase one at the toss, and the totals that have been enough.", best_label="Better at"))
         out["bat_first"] = x
     out["strength"] = _strength_of(career, team, ids, sec)
@@ -444,13 +445,16 @@ def _home(career, ticked: list[str], team: str, mine: list[str]) -> dict:
     if several:           # every game counted once, whatever its format
         n, won, lost, rest = (int(h[k].sum()) for k in ("matches", "home_wins", "away_wins", "other"))
         rows.insert(0, row(NS(section="", matches=n, home_wins=won, away_wins=lost, other=rest, home_pct=won / n * 100, away_pct=lost / n * 100), "All together"))
-    hi = h.sort_values(["home_pct", "matches"], ascending=[False, False]).iloc[0]
-    lo = h.sort_values(["home_pct", "matches"], ascending=[True, False]).iloc[0]
-    best = (f"{hi.section}: home sides won {hi.home_pct:.0f}%, away sides {hi.away_pct:.0f}%"
-            + (f" (least: {lo.section}, {lo.home_pct:.0f}% against {lo.away_pct:.0f}%). All together: {rows[0]['home']:.0f}% against {rows[0]['away']:.0f}%" if several else ""))
-    where = "every competition picked" if several else hi.section
+    solid = h[h.matches >= IK.HOME_FEW].sort_values(["home_pct", "matches"], ascending=[False, False])       # (one match is no "home sides won 100%": 29 December)
+    if len(solid):
+        hi, lo = solid.iloc[0], solid.sort_values(["home_pct", "matches"], ascending=[True, False]).iloc[0]
+        best = (f"{hi.section}: home sides won {hi.home_pct:.0f}%, away sides {hi.away_pct:.0f}%" + (f" (least: {lo.section}, {lo.home_pct:.0f}% against {lo.away_pct:.0f}%)" if len(solid) > 1 else "")
+                + (f". All together: {rows[0]['home']:.0f}% against {rows[0]['away']:.0f}%" if several else ""))
+    else:
+        best = f"too few matches to say: home sides won {int(h.home_wins.sum()):,} of {int(h.matches.sum()):,}"
+    where = "every competition picked" if several else h.section.iloc[0]
     return dict(boards=IK.home(career, ticked, where), sides_=IK.home_sides(career, ticked, mine, where), own=IK.own_home(career, ticked, team, mine, where), home=dict(rows=rows, **SG.lines(
-        f"Home wins against away wins in {'every competition picked' if several else hi.section}, of the matches played at home grounds (how many in brackets; ties and games without a result left out).", best,
+        f"Home wins against away wins in {where}, of the matches played at home grounds (how many in brackets; ties and games without a result left out).", best,
         "Shows how much playing at home is worth in each competition, so you know how much to read into a home or away "
         "result. The first-named team on a scorecard is the home side; World Cups and other ICC events are left out "
         "because they're at neutral grounds.", best_label="Home sides win most")))

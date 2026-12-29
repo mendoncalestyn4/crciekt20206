@@ -385,8 +385,11 @@ def opponents(mine: pd.DataFrame) -> list[dict]:
         outs = int(o.sum())
         usual_ = float((o * w).sum() / outs) if outs else float(w.mean())
         avg = r.sum() / outs if outs else None
+        # (only noughts so far in that competition: nought against them is as usual, and anything more is set beside everything they've made. Until 30 December one such side,
+        # with two competitions ticked, took the whole Batting tab away)
+        usual_ = usual_ if usual_ or not avg else float(whole)
         rows.append(dict(team=str(t), innings=len(at), runs=int(r.sum()), outs=outs, average=avg, own=usual_,
-                         ratio=avg / usual_ if avg is not None and usual_ else None, hundreds=int((r >= 100).sum()),
+                         ratio=None if avg is None else avg / usual_ if usual_ else 1.0, hundreds=int((r >= 100).sum()),
                          fifties=int(((r >= 50) & (r < 100)).sum()), high=int(r.max())))
     return sorted(rows, key=lambda r: (-r["innings"], r["team"]))
 

@@ -519,6 +519,7 @@ def through(look, got):
     # (a tournament's second stage has a table of its own: the Super Eight's games alone, a Super Six's with those brought along)
     own, along = games_in(ms, next((m.stage for m in ms if super_(m.stage)), ""), teams)
     league = ms
+    plate = False
     brought, ms = {m.id for m in along}, sorted(own + along, key=lambda m: (m.date, m.id))
     if len(teams) == 6 and ev in ("Ranji Trophy", "Vijay Hazare Trophy", "Syed Mushtaq Ali Trophy"):       # (India's smaller plate group plays fewer: once every group is whole, or by its final)
         met: dict = {}
@@ -527,7 +528,7 @@ def through(look, got):
             met.update(dict.fromkeys(one, one))
         last = [m for m in t._events[ev] if m.season == season and m.stage == "Plate Final"]
         if sorted(len(x) for x in {frozenset(v) for v in met.values()}) == [6, 8, 8, 8, 8] or last and set(last[0].teams) <= set(teams):
-            g = 5
+            g, plate = 5, True
     mine = {x: [m for m in ms if x in m.teams] for x in teams}
     have = {x: sum(pts(m, x) for m in mine[x]) for x in teams}
     num = lambda v: float(str(v).replace(",", ""))      # noqa: E731
@@ -536,7 +537,7 @@ def through(look, got):
     ko = [m for m in t._events[ev] if m.season == season and m.knockout and m.stage != "Plate Final"]
     done = any(m.knockout for m in t._events[ev] if m.season == season) or any(m.season > season for m in t._events[ev])
     into = {x for m in ko for x in m.teams}
-    into = into if places == q["default_places"] and into and len(into & set(teams)) >= min(places, len(teams)) and g != 5 else set()
+    into = into if places == q["default_places"] and into and len(into & set(teams)) >= min(places, len(teams)) and not plate else set()
     over = done or all(len(mine[x]) >= g for x in teams)
     cut = have[teams[places - 1]] / max(len(mine[teams[places - 1]]), 1) * g if len(teams) > places else None
     for k, x in enumerate(r):
@@ -678,11 +679,13 @@ def xray_of(look, got, team: str) -> None:
         sign = 1 if bat else -1
         worth, ave, rate = defaultdict(float), defaultdict(lambda: [0.0, 0.0]), defaultdict(lambda: [0.0, 0.0])
         n: Counter = Counter()
+        usual = (100.0, 100.0)
         for ms, d, played, sides, per_ in parts:
             here = {s: d[job, s] for s in sides if (job, s) in d}
             R, B, O = (sum(g[i] for g in here.values()) for i in (0, 1, 2))
             if not B or not O or len(parts) > 1 and not per_:
                 continue
+            usual = usual if len(secs) > 1 else (R / O, R / B * (100 if bat else 6))
             for s, (a, b, o, *_) in here.items():
                 v = sign * (a - o * R / O if ms[0].kind == "multi" else (a - b * R / B) - (o - b * O / B) * COST[ms[0].kind])
                 worth[s] += v / per_ * 100 if len(secs) > 1 else v
@@ -694,6 +697,8 @@ def xray_of(look, got, team: str) -> None:
         a = {s: v[0] / v[1] * of100 for s, v in ave.items() if v[1]}
         q = {s: v[0] / v[1] * of_rate for s, v in rate.items() if v[1]}
         look.eq(f"{job} worth", r["worth"], worth.get(team), by=0.0051)
+        look.eq(f"{job} the usual average", r["usual_average"], usual[0], by=0.0051)
+        look.eq(f"{job} the usual rate", r["usual_rate"], usual[1], by=0.0051)
         look.eq(f"{job} place", (r["place"], r["of"]), (1 + sum(round(v, 6) > round(worth[team], 6) for v in worth.values()), len(worth)))
         look.eq(f"{job} average", r["average"], a.get(team), by=0.0051)
         look.eq(f"{job} average's place", r["average_place"], 1 + sum((round(v, 4) > round(a[team], 4)) if bat else (round(v, 4) < round(a[team], 4)) for v in a.values()) if team in a else None)

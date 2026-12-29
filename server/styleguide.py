@@ -27,7 +27,7 @@ from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
 from ccstats.stats import KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import FORMAT_WORD, as_word, counted, poss, series_winner, win_pct
+from ccstats.stats import FORMAT_WORD, as_word, better_way, counted, poss, series_winner, win_pct
 from ccstats.bygroup import of_match
 
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
@@ -622,17 +622,14 @@ def venues(rs: list[dict], team: str, order=()) -> dict:
     top = max(known, key=lambda h: (settled(h), h["played"])) if known else None
     out["each"] = max((h["played"] for h in out["hosts"]), default=0) <= EACH
     # home against away: who does better where, of the matches won, lost or drawn
-    part = lambda r: r["won"] / (r["won"] + r["lost"] + r["drawn"]) * 100 if r["won"] + r["lost"] + r["drawn"] else None   # noqa: E731
-    h, a = part(out["home"]), part(out["away"])
-    of = lambda k: f"won {part(out[k]):.0f}% of {out[k]['won'] + out[k]['lost'] + out[k]['drawn']}"   # noqa: E731
-    more = "" if h is None and a is None else f"home, {of('home')}" if a is None else f"away, {of('away')}" if h is None else (
-        f"level: {of('home')} at home, {of('away')} away" if round(h) == round(a) else f"at home, {of('home')} (away {of('away')})" if h > a else f"away, {of('away')} (at home {of('home')})")
+    count = lambda k: (out[k]["won"], out[k]["won"] + out[k]["lost"] + out[k]["drawn"])   # noqa: E731
+    more = better_way([("at home", *count("home")), ("away", *count("away"))], "")
     out["lines"] = lines(f"{poss(team)} matches at home (left) and away (right)"
                          + (", a row for each competition" if len(secs) > 1 else "") + (": a block for each match, the wins nearest the middle, so the further the green reaches the better" if few else
                                                                                        ": the longer the bar the more matches, the wins nearest the middle")
                          + ".", more or "no match with a result at home or away yet", "Shows how much home helps, and in which format.", "Better")
     out["host_lines"] = lines(f"{poss(team)} results {'in each country' if out['nation'] else 'at each ground'}{', in order' if out['each'] else ': green won, grey drawn, red lost'}; the longer the bar, the more matches there.",
-                              "no match with a winner yet" if top is None else f"{where(top)}, won {top['won']} of the {counted(top['won'] + top['lost'], 'match', 'matches')} with a winner",
+                              "no match with a winner yet" if top is None else "too few matches with a winner to say yet" if top["won"] + top["lost"] < 3 else f"{where(top)}, won {top['won']} of the {counted(top['won'] + top['lost'], 'match', 'matches')} with a winner",
                               "Shows where the side does well and where it struggles.", "Best place")
     return out
 
@@ -746,7 +743,8 @@ def match_winners(rs: list[dict], team: str) -> dict:
         top = [p for p in players if len(p["matches"]) == len(players[0]["matches"])]
         n = len(top[0]["matches"])
         who = top[0]["player"] if len(top) == 1 else " and ".join([", ".join(p["player"] for p in top[:-1]), top[-1]["player"]])
-        shows = (f"{who} {'was' if len(top) == 1 else 'were each'} player of the match in {n} of {poss(team)} {wins} "
+        shows = (f"{who} was player of the match in {poss(team)} only win." if wins == 1 else
+                 f"{who} {'was' if len(top) == 1 else 'were each'} player of the match in {n} of {poss(team)} {wins} "
                  f"win{'' if wins == 1 else 's'} ({n / wins * 100:.0f}%); {len(players)} "
                  f"player{' has' if len(players) == 1 else 's have'} won at least one.")
         if others:

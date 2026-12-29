@@ -56,13 +56,14 @@ AGAINST = {"Win %": "win_pct", "Runs per wicket (batting)": "rpw_for", "Run rate
 
 def verdict(look, tape, x, y):
     """Who's better on each measure by the figures as they're printed, and how many each takes."""
-    fair, n = any("%" in r["at"] for r in tape["rows"]), [0, 0]
-    val = lambda s: float(s.replace(",", "").replace("−", "-").rstrip("%"))      # noqa: E731
+    fair, n = any("%" in r["at"] + r["bt"] for r in tape["rows"]), [0, 0]
+    val = lambda s: round(float(s[:-1]) * 100 - 100, 1) if s.endswith("×") else float(s.replace(",", "").replace("−", "-").rstrip("%"))      # noqa: E731
     for r in tape["rows"]:
         p, q = val(r["at"]), val(r["bt"])
         low = not fair and ("conceded" in r["label"] or "Economy" in r["label"])
         ahead = 0 if p == q else 1 if (p > q) != low else 2
         look.eq(f"{r['label']} who's better", (r["a_better"], r["b_better"]), (ahead == 1, ahead == 2))
+        look.eq(f"{r['label']} by how much", r["gap"], "level" if p == q else f"{abs(p - q):,.0f} point{'s' if round(abs(p - q)) != 1 else ''}") if fair else None
         n[0] += ahead == 1
         n[1] += ahead == 2
     look.eq("the verdict", tape["verdict"], f"Level: {n[0]} measure{'s' if n[0] != 1 else ''} each." if n[0] == n[1] else f"{x if n[0] > n[1] else y} come out ahead on {max(n)} of {sum(n)} measures.")

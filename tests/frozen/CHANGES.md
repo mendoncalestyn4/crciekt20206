@@ -78,3 +78,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 25 December 2026 (the 20-season career): 25 December: World Cups and Asia Trophies by their own stages, season chances played out through them and honest, tournaments as goals; hints say how many meetings there have been
 - 25 December 2026: Player of the Match in a final says what they did in it (find 184)
 - 25 December 2026 (the 20-season career): Player of the Match in a final says what they did in it; the last eleven after a washed-out match; keepers and the side as it is now; places on rounded numbers (finds 176 to 192)
+- 29 December 2026: deep checks, finds 163 to 298: said as one thing, best only from enough of it, usual as everybody's together, the title race with every side of the league, a stand's usual stand by stand (design/deepcheck/finds.md)
+- 29 December 2026 (the 20-season career): deep checks, finds 163 to 298 (as above)

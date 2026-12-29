@@ -205,6 +205,16 @@ class _Season:
         # is every side of the season on the cards, in groups that can be told apart? (a season long over is as it is)
         self.over = over(career, event, season)
         self.on = knocked(self.m)          # (who went through, once the knockouts are on the cards)
+        # (a side in the knockouts was in the league too, though not one of its league games is on the cards: without it the place it had went to a side that was out, which then
+        # "could still win it", 30 December)
+        unseen = sorted(self.on - {t for g in self.first for t in g.members})
+        if unseen and not seconds(self.league).any() and not s.second:
+            for i, g in enumerate(self.first):
+                if g.label != PLATE and unseen:
+                    room = max(s.places + bool(s.extra) - len(self.on & set(g.members)), 0) if len(self.elite) > 1 else len(unseen)
+                    self.first[i] = g._replace(members=set(g.members) | set(unseen[:room]))
+                    unseen = unseen[room:]
+            self.elite = [g for g in self.first if g.label != PLATE]
         self.known_draw = (self.over or not (event in GAME or self.comp in GAME or len(set(career.matches[career.matches.event == event].season)) > 1)
                            or (sorted(len(g.members) for g in self.elite) == sorted(s.sizes) and bool(self.plate) == bool(s.plate)))
         # the second group stage: its tables as they are, or the ways they can still be

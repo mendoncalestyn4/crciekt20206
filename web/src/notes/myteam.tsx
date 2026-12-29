@@ -84,7 +84,7 @@ export function marksNote(d: MyTeam): ReactNode {
       that series ranks among every player's series in {r.among} in this career (batters against batters, bowlers against
       bowlers). <b>In the series</b>: their runs and average, and wickets and bowling average, in it. <b>Best match</b>: the
       match they did most in.</P>
-    {top ? <P>For example {top.player}: {top.line} in {plural(top.games, "match")}, best {top.best}, gets {top.mark === 8 ? "an" : "a"} {top.mark}
+    {top ? <P>For example {top.player}: {top.line} in {plural(top.games, "match")}, best {top.best}, gets {String(top.mark).startsWith("8") ? "an" : "a"} {top.mark}
       {top.mark >= 8 ? <> (8 or more is about the best one in seven series)</> : top.mark >= 5 ? <> (5–6 is a usual series)</> : null}.</P> : null}
     <P>How a match counts: its runs as a share of the side's runs and of the average side's; wickets as a share of the wickets
       the side took; speed and economy too in white-ball cricket; no fielding. A few matches at the usual level are added

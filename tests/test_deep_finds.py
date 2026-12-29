@@ -440,6 +440,11 @@ def test_a_best_and_a_worst_have_innings_behind_them():
     t = pd.DataFrame(dict(s=["Won", "Lost", "Drawn"], innings=[40, 31, 2], average=[52.0, 38.8, 294.0]))
     assert PP.split_shows(t, "s", "average", 45.5, "innings") == "Best won: 52.0 in 40 innings (+14% on their 45.5 overall); worst lost: 38.8 in 31 (−15%)."
     assert PP.split_best(t, "s", "average").startswith("Won") and PP.split_top(t, "s", "average") == "Won"
+    few = pd.DataFrame(dict(who=["Kent", "Essex", "Surrey"], econ=[6.0, 9.0, 7.2], overs=[3.0, 12.0, 5.0]))        # (three overs are never a best: 29 December)
+    lead = dict(overall=8.0, what="overs", low_better=True, dec=2)
+    assert PP.split_shows(few, "who", "econ", **lead) == "Best Surrey: 7.20 in 5 overs (−10% on their 8.00 overall); worst Essex: 9.00 in 12 (+12%)."
+    assert PP.split_shows(few.assign(overs=[3.0, 12.0, 4.0]), "who", "econ", **lead) == "Too few overs in each to say yet." and PP.split_top(few.assign(overs=[3.0, 12.0, 4.0]), "who", "econ", count="overs") is None
+    assert PP.split_shows(few[:1], "who", "econ", **lead) == "Only Kent so far (6.00): nothing to compare it with yet."
     small = t.assign(innings=[3, 2, 1])                          # (hardly anything yet: the ones with two or more)
     assert PP.split_top(small, "s", "average") == "Won" and "294" not in PP.split_shows(small, "s", "average", 45.5, "innings")
 
@@ -560,7 +565,7 @@ def test_a_tie_is_in_no_win_percentage_on_any_page(two, sec):
     asks |= {f"insights, {t}": lambda c, t=t: IN.insights_page(c, dict(tab=t, section=sec, team=team), [team]) for t in IN.TABS}
     asks |= {f"analytics, {t}": lambda c, t=t: AN.analytics_page(c, dict(tab=t, section=sec, team=team), [team]) for t in AN.TABS}
     # (what isn't a share of these matches: an average that takes in a tied match's runs, the totals to aim for beside the usual one, and what the ratings, which do go by a tie, said beforehand)
-    other = re.compile(r"first_innings_avg|vs_average/rows/3/|/board/res|/goals|Prediction record|favourites|rated higher|favourite|comebacks|chance")
+    other = re.compile(r"first_innings_avg|vs_average/rows/3/|/board/(?:res|line)|/goals|Prediction record|favourites|rated higher|favourite|comebacks|chance")
     seen, wrong = 0, []
     plain = lambda v: re.sub(r", \d+ tied| \(ties left out\)", "", v) if isinstance(v, str) else v      # noqa: E731  (the ties are said beside a record, never counted in its share)
     for name, ask in asks.items():
@@ -724,7 +729,7 @@ def test_a_mark_is_said_in_what_it_was_made_on(two):
     s = MK.series_marks(two)
     sec = s.best_match.map(two.matches.set_index("match_id").section)
     job = what_for(two).job.reindex(pd.MultiIndex.from_arrays([sec, s.player])).fillna("both").to_numpy()
-    ball = s.best.str.match(r"\d+/\d+, \d+ of the ")
+    ball = s.best.str.match(r"\d+/\d+, (?:\d+ of the|the only wicket|not in on the only wicket) ")
     runs, wkts = s.line.str.contains(r"\d runs? "), s.line.str.contains(r"\d wkts? ")
     assert (runs | wkts).all(), s[~(runs | wkts)].line.unique()[:5]
     a, b = s[(job == "bowl") & ~ball & ~runs], s[(job == "bat") & ball & ~wkts]

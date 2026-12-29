@@ -252,7 +252,7 @@ export function MyTeam() {
               better than your weakest in the role they are after the conversion (green: 10% or more).</div></Tile>}
           {sq.length > 0 && <Tile span={6} title="How you win" note={N.howWinNote(b.how_you_win?.second.word ?? "chasing")}>{b.how_you_win ? <>
               {([["Batting first", b.how_you_win.first], [b.how_you_win.second.word.replace(/^./, (x) => x.toUpperCase()), b.how_you_win.second]] as const).map(([k, x]) => (
-                <div className="hw" key={k}><span>{k}</span><b>{x.pct}</b><div className="bar"><i style={{ width: `${x.decided ? (x.won / x.decided) * 100 : 0}%` }} /></div><small>won {x.won} of {x.decided}</small></div>))}
+                <div className="hw" key={k}><span>{k}</span><b>{x.pct}</b><div className="bar"><i style={{ width: `${x.decided ? (x.won / x.decided) * 100 : 0}%` }} /></div><small>{x.decided ? `won ${x.won} of ${x.decided}` : "none yet"}</small></div>))}
               {b.how_you_win.extra && <div className="note">{b.how_you_win.extra}</div>}
               {b.how_you_win.recipe && <div className="note"><T>{b.how_you_win.recipe}</T> The full recipe is on Teams → Team record → How they win.</div>}</> : <Missing why="No decided games here yet." />}</Tile>}
           <Tile span={6} title={`📰 ${d.team} headlines`} note={N.headlinesNote(d.team)}>{b.headlines?.length ? <ul className="dots">{b.headlines.map((h) => <li key={h}><T>{h}</T></li>)}</ul>

@@ -36,8 +36,8 @@ SHAPE = """() => { if (document.querySelector('.dropmenu')) return []; const out
   scrollTo(0, 0); return out; }"""
 SAID = """() => { const out = []; const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const root = document.querySelector('main') || document.querySelector('.page') || document.body;
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const by = new Map();
-  while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e || e.closest('script, style, .rail, option')) continue; if (!w.currentNode.data.trim()) { for (const x of by.values()) if (x[1] === e) x[0] += ' '; continue; }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); const by = new Map();
+  while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e || e.closest('script, style, .rail, option')) continue; if (w.currentNode.nodeType === 1) { if (w.currentNode.tagName === 'BR') for (const x of by.values()) if (x[1] === e) x[0] += ' '; continue; } if (!w.currentNode.data.trim()) { for (const x of by.values()) if (x[1] === e) x[0] += ' '; continue; }
     let b = e; while (b.parentElement && b !== root && getComputedStyle(b).display.startsWith('inline')) b = b.parentElement;
     if (!seen(e)) continue; const was = by.get(b); by.set(b, was ? [was[0] + (was[1] === e ? '' : ' ') + w.currentNode.data, e] : [w.currentNode.data, e]); }
   for (const [b, [s]] of by) { const t = b.closest('.t'), row = b.closest('tr'); out.push([((t && t.querySelector('.tl')) || {}).textContent || '', b.tagName + '.' + (b.getAttribute('class') || '').split(' ')[0], s.replace(/\\s+/g, ' ').trim(), row ? row.innerText.replace(/\\s+/g, ' ') : '']); }
@@ -105,12 +105,12 @@ def worked_out(v: str, row: str) -> bool:
 
 # (every team's logo, and the name that stands right beside it: a player's, or a team's own; by where they are on the screen, whatever they're made of)
 BESIDE = r"""() => {
-  const vis = (r) => r.width > 0 && r.height > 0, out = [];
-  const names = [...document.querySelectorAll('main [data-player]')].map((e) => [e.getAttribute('data-player'), e.getBoundingClientRect()]).filter((x) => vis(x[1]));
+  const vis = (r) => r.width > 0 && r.height > 0, out = [], open = (e) => !e.closest('details:not([open]) > :not(summary)');      // (what's folded away has a place too, on top of what's on screen)
+  const names = [...document.querySelectorAll('main [data-player]')].filter(open).map((e) => [e.getAttribute('data-player'), e.getBoundingClientRect()]).filter((x) => vis(x[1]));
   const words = [...document.querySelectorAll('main .badged > span, main .badged')].filter((e) => e.querySelectorAll('img.lg').length === 1);
   for (const w of words) out.push(['team', w.querySelector('img.lg').title, w.innerText.trim()]);
   for (const im of document.querySelectorAll('main img.lg[src*="/api/logo/team/"]')) {
-    const r = im.getBoundingClientRect(); if (!vis(r)) continue;
+    const r = im.getBoundingClientRect(); if (!vis(r) || !open(im)) continue;
     const y = (r.top + r.bottom) / 2, z = r.width / 40 + 1;
     const near = names.filter(([, n]) => n.top - 2 < y && n.bottom + 2 > y && ((n.left - r.right > -3 && n.left - r.right < 9 * z) || (r.left - n.right > -3 && r.left - n.right < 9 * z)))
       .sort((a, b) => Math.abs(a[1].left - r.right) - Math.abs(b[1].left - r.right));
@@ -213,7 +213,7 @@ class Visit:
             else:
                 e.click(timeout=4000)
         except Exception as x:      # noqa: BLE001 - (something over it: looked at, since a reader couldn't click it either)
-            if "intercepts pointer events" in str(x):
+            if "intercepts pointer events" in str(x) and tag != "path":          # (a country of the map under its own round logo, which opens the same side)
                 self.found("can't be clicked", f"{tag} {text}", why=re.sub(r"\s+", " ", str(x))[-400:-150])
             return False
         self.at[2].append(f"{tag}: {text}")

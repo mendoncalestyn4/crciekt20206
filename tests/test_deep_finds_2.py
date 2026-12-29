@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -449,13 +450,10 @@ def test_a_series_record_only_when_it_is_there_to_be_broken(monkeypatch):
     assert "B Two would need about 120 a game over the 5 games to beat it" in said(5) and "D Four would need about 1.8 a game over the 5 games to beat it" in said(5)
 
 
-def test_one_over_and_figures_as_they_are_read():
-    """25 December: "9.00 in 1 overs", "−0 impact a match", "B Gaikwad (1022)"."""
+def test_figures_as_they_are_read():
+    """25 December: "−0 impact a match", "B Gaikwad (1022)"."""
     from ccstats.stats import plain
-    from server.playerpage import split_shows
     assert [plain(v, d) for v, d in ((-0.3, 0), (1078.4, 0), (-12.4, 0), (-0.04, 1), (1234.56, 1))] == ["0", "1,078", "−12", "0.0", "1,234.6"]
-    t = pd.DataFrame(dict(who=["Kent", "Essex"], econ=[6.0, 9.0], overs=[1.0, 2.0]))
-    assert split_shows(t, "who", "econ", 8.0, "overs", low_better=True, dec=2).startswith("Best Kent: 6.00 in 1 over (")
 
 
 def _scores(runs: list, player: str = "A One", section: str = "ODIs", fmt: str = "ODI"):
@@ -601,3 +599,46 @@ def test_no_predicted_result_for_several_formats_together():
         WP.predict(c, c.matches.match_id, "Kent", "Essex")
     h = PV._head(c, c.matches.match_id, "Kent", "Essex", "all", "Home")
     assert h["predicted"] is None and h["missing"]["predicted"].startswith("Pick one format")
+
+
+def test_nothing_is_called_best_from_a_match_or_two():
+    """29 December, on small careers: "Home sides win most: ODIs, 100 in 100" (one match), "Better at: chasing, 100% won" (two), "make more big stands and you win 100 times in 100" (seven)."""
+    from ccstats.stats import better_way, beside_usual, times_won
+    assert better_way([("batting first", 3, 8), ("chasing", 7, 9)]) == "chasing: won 7 of 9 (78%), batting first 3 of 8 (38%)"
+    assert better_way([("batting first", 3, 8), ("chasing", 1, 1)]) == "too few to say: won batting first 3 of 8, chasing 1 of 1"
+    assert better_way([("at home", 4, 8), ("away", 3, 6)]) == "level: won 4 of 8 at home, 3 of 6 away (50% each)"
+    assert better_way([("at home", 2, 2), ("away", 0, 0)]) == "only at home so far: won 2 of 2" and better_way([("at home", 5, 8), ("away", 0, 0)]).endswith("5 of 8 (62%)")
+    assert better_way([("at home", 0, 0)], "") == "" and [times_won(100, 7), times_won(64.3, 28)] == ["7 of 7", "64 in 100"]
+    assert beside_usual(35.0, 35.05, "the average no. 4") == "level with the average no. 4" and beside_usual(35.0, 35.05) == "0%"
+
+
+def test_a_few_games_against_the_chance_are_not_too_sure(monkeypatch):
+    """29 December: "When it said 60–65%, the favourite won 0 of 2 (0%): too sure there". Two games against a chance of 62% go wrong one time in seven: nothing to say from."""
+    from ccstats import winprob as WP
+
+    def chance(right: int, of: int, sure: float = 62.0) -> float:
+        rows = [dict(match_id=str(i), date=pd.Timestamp("2027-01-01"), section="ODIs", opponent="B", win=sure, lose=100 - sure, draw=0.0, outcome="W" if i < right else "L") for i in range(of)]
+        monkeypatch.setattr(WP, "chances_before", lambda c, t: pd.DataFrame(rows))
+        return WP.how_sure(None, "A")["groups"][0]["luck"]
+    assert abs(chance(0, 2) - 0.38 ** 2) < 1e-9 and chance(62, 100) > 0.9 and chance(40, 100) < 0.001 and 0.012 < chance(13, 30) < 0.13
+
+
+def test_the_sentence_about_one_thing_is_about_one_thing():
+    """29 December: "In the 1 innings they bowled in … in those innings", "0 wins of the 1 win their side had", "1 of their 1 wicket are the top three"."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "deepcheck"))
+    import words
+    for s in ("In the 1 innings they bowled in: average 19.0", "0 wins of the 1 win their side had", "0 of their 1 scores of 50+ went on to 100", "player of the match in 1 of South Africa's 1 win", "everybody in Kent's last 1 match here",
+              "won 1 of 2 after a win, 0 of 0 after a defeat"):
+        assert "only one of them" in [n for n, _ in words.wrong(s)], s
+    for s in ("the 1 April match", "County Championship · Division 1 matches", "First hundred in County Championship · Division 1 S Salt", "Group 1 leaders", "the 1st wicket", "position 1 of the order"):
+        assert "only one of them" not in [n for n, _ in words.wrong(s)], s
+
+
+def test_a_split_with_no_best_says_the_right_reason():
+    """30 December: "Not enough yet to name one (no average: never out in these innings)" under a bowler's figures, and under those of a batter out every time."""
+    from server.playerpage import split_best
+    a = pd.DataFrame({"r": ["Won", "Lost"], "average": [36.0, 11.0], "innings": [1, 2], "economy": [7.5, 9.0], "overs": [4.0, 3.0]})
+    assert split_best(a, "r", "average") == "Not enough yet to name one (too few innings in each)."
+    assert split_best(a, "r", "economy", True, 2, "overs") == "Not enough yet to name one (too few overs in each)."
+    assert split_best(a.assign(average=float("nan")), "r", "average") == "Not enough yet to name one (no average: never out in these innings)."

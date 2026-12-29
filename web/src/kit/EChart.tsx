@@ -12,10 +12,12 @@ import { useNavigate } from "react-router";
 import { useNames } from "../shell/names";
 import { useShell } from "../shell/Shell";
 import { ts } from "./look";
+import { drawnWidth } from "./measure";
 import { cssRect } from "../zoom";
 
 echarts.use([BarChart, LineChart, PieChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent,
   MarkAreaComponent, MarkLineComponent, MarkPointComponent, GraphicComponent, LabelLayout, SVGRenderer]);
+echarts.setPlatformAPI({ measureText: (words: string, font?: string) => ({ width: drawnWidth(words, font || "12px sans-serif") }) });      // (the words of a chart, measured as they're drawn)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Option = Record<string, any>;

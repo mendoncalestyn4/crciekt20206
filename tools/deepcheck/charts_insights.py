@@ -44,9 +44,9 @@ def enough(look, got):
     a, b = [x for x in f if x[0] >= s], [x for x in f if x[0] < s]
     n = lambda v: f"{sum(x[1] == 'won' for x in v):,}".replace(",", "") + " of " + f"{len(v)}"      # noqa: E731
     plain = lambda q: q.replace(",", "")      # noqa: E731
-    look.eq("won with it", n(a) in plain(got["board"]["line"]), True)
+    look.eq("won with it", (n(a) if a else "Nobody has made") in plain(got["board"]["line"]), True)
     look.text("won with it %", got["board"]["pct"], per(sum(x[1] == "won" for x in a), len(a), 100), 0, "%")
-    look.eq("won with less", n(b) in plain(got["board"]["res"]), True)
+    look.eq("won with less", (n(b) if b else "Nobody has made") in plain(got["board"]["res"]), True)
     size = got["bands"]["size"]
     look.eq("the bands' size", size, SIZE[f[0][2].kind])
     seen = 0
@@ -145,7 +145,7 @@ def home(look, got):
         if not w + a:
             look.eq(f"{sec} says", "no winner yet" in q["says"], True)
             continue
-        look.eq(f"{sec} says", f" {round(w / (w + a) * 100)} in 100" in q["says"] or abs(w / (w + a) * 100 % 1 - 0.5) < 1e-6, True)
+        look.eq(f"{sec} says", f" {round(w / (w + a) * 100)} in 100" in q["says"] or abs(w / (w + a) * 100 % 1 - 0.5) < 1e-6 if w + a >= 20 else q["says"].endswith(f"won {w} of {w + a}"), True)
         look.eq(f"{sec} more than luck", q["tone"] != "", abs(w / (w + a) - 0.5) >= 1 / math.sqrt(w + a))
         if "rpw" in q:
             h, v = [0, 0], [0, 0]

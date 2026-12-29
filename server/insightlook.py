@@ -10,7 +10,7 @@ import numpy as np
 from ccstats import insightlook as IL
 from ccstats import together as TG
 from ccstats.competitions import section_rank
-from ccstats.stats import counted, ordinal, poss, signed_num, win_pct
+from ccstats.stats import FEW_IN_100, counted, ordinal, poss, signed_num, times_won, win_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -68,8 +68,12 @@ def three_totals(career, ticked: list[str], ids, where: str) -> dict | None:
 
 
 # --------------------------------------------------------------------------- 50D, 50E, 50F
-def _hundred(b: dict) -> str:
-    return f"home sides win {b['share']:.0f} in 100" if np.isfinite(b["share"]) else "no winner yet"
+HOME_FEW = 10        # matches with a winner before a competition can be the one "home sides win most" in
+
+
+def _hundred(b: dict, who: str = "home sides") -> str:
+    n = b["home"] + b["away"]
+    return "no winner yet" if not n else f"{who} {'won' if n < FEW_IN_100 else 'win' if who.endswith('s') else ''} {times_won(b['share'], n)}".replace("  ", " ")
 
 
 def _tone(b: dict) -> str:
@@ -92,10 +96,10 @@ def home(career, ticked: list[str], where: str) -> dict | None:
         x = [b for b in rest if rank.get(b["section"], (2,))[0] == lev]
         if x:
             t = IL.home_together(x)
-            lines.append(dict(name=x[0]["section"] if len(x) == 1 else name, home=t["home"], away=t["away"], says=_hundred(t).replace("home sides win", "home"), tone=_tone(t)))
+            lines.append(dict(name=x[0]["section"] if len(x) == 1 else name, home=t["home"], away=t["away"], says=_hundred(t, "home"), tone=_tone(t)))
     if len(all_) == 1:                         # one on its own: the other internationals on a line each beside it
         for b in IL.home_boards(career, [s for s in INTL if s != all_[0]["section"]]):
-            lines.append(dict(name=b["section"], home=b["home"], away=b["away"], says=_hundred(b).replace("home sides win", "home"), tone=_tone(b)))
+            lines.append(dict(name=b["section"], home=b["home"], away=b["away"], says=_hundred(b, "home"), tone=_tone(b)))
     t = IL.home_together(all_)
     named = [(b["section"], b) for b in main] + ([(ln["name"], ln) for ln in lines] if len(all_) > 1 else [])
     tone = lambda b: _tone(b) if "sure" in b else b["tone"]   # noqa: E731
@@ -104,10 +108,13 @@ def home(career, ticked: list[str], where: str) -> dict | None:
     said = [f"Home is worth something in {SG.listed(helps)}" if helps else "", f"the visitors do better in {SG.listed(hurts)}" if hurts else ""]
     rest_ = "in the others any difference could be luck" if helps or hurts else ("Home makes no real difference" + (" in any of them" if len(named) > 1 else "") + ": what there is could be luck")
     tell = "; ".join(x for x in [*said, rest_ if len(named) > len(helps) + len(hurts) else ""] if x)
-    top = max([b for b in all_ if np.isfinite(b["share"])], key=lambda b: (b["share"], b["matches"]), default=None)
+    n = t["home"] + t["away"]
+    top = max([b for b in all_ if b["home"] + b["away"] >= HOME_FEW], key=lambda b: (b["share"], b["matches"]), default=None)
+    whole = f"all together {times_won(t['share'], n)} ({t['home']:,} against {t['away']:,})" if n else ""
     return dict(boards=boards, lines=lines, tell=tell[:1].upper() + tell[1:] + ".", **SG.lines(
         f"Matches won by the home side against matches won by the visitors in {where}, at home grounds only (World Cups and other neutral grounds left out). Under it: how many of every 100 with a winner the home side won, and what each averaged for a wicket.",
-        (f"{top['section']}, {top['share']:.0f} in 100" if len(all_) > 1 else f"{top['share']:.0f} in 100") + (f"; all together {t['share']:.0f} in 100 ({t['home']:,} against {t['away']:,})" if len(all_) > 1 else "") if top else "No winner yet",
+        "No winner yet" if not n else (f"too few matches in any one of them yet; {whole}" if len(all_) > 1 else f"too few matches to say: {t['home']:,} of {n:,}") if top is None else
+        f"{top['section']}, {times_won(top['share'], top['home'] + top['away'])}; {whole}" if len(all_) > 1 else times_won(top["share"], n),
         "How much to read into a home or an away result. A coloured label is more than luck; a grey one isn't.", best_label="Home sides win most"))
 
 
@@ -265,24 +272,27 @@ def wins(career, ids, ticked: list[str], where: str) -> dict | None:
     cols = []
     if several:
         whole = TG.what_wins(career, ids)
-        cols.append(dict(section="", name="All together", kind="none", cells={IL._do(r.measure): float(r.won_pct) for r in whole.itertuples()}))
-    cols += [dict(section=s, name=s, kind=kind_in(career, s), cells={k: v[0] for k, v in d.items()}) for s, d in list(each.items())[:COLUMNS]]
+        cols.append(dict(section="", name="All together", kind="none", cells={IL._do(r.measure): float(r.won_pct) for r in whole.itertuples()}, games={IL._do(r.measure): int(r.games) for r in whole.itertuples()}))
+    cols += [dict(section=s, name=s, kind=kind_in(career, s), cells={k: v[0] for k, v in d.items()}, games={k: v[1] for k, v in d.items()}) for s, d in list(each.items())[:COLUMNS]]
     for c in cols:
         c["best"] = max(c["cells"], key=lambda k: (c["cells"][k], k))
     lead = cols[0]
+    often = lambda c, k: times_won(c["cells"][k], c["games"][k])   # noqa: E731  ("6 of 7" until there are enough games for "86 in 100")
     order = sorted(names, key=lambda n: (-lead["cells"].get(n, 0), n)) if several else names
     low = min(lead["cells"], key=lambda k: lead["cells"][k])
     if several:
         same = {c["best"] for c in cols[1:]}
         tell = (f"{_low(next(iter(same)))[:1].upper() + _low(next(iter(same)))[1:]}, whatever the format." if len(same) == 1 else
-                "; ".join(f"{c['name']}: {_low(c['best'])} ({c['cells'][c['best']]:.0f})" for c in cols[1:]) + ".") + f" {low}: only {lead['cells'][low]:.0f} in 100, so it decides nothing." * (lead["cells"][low] < 56)
+                "; ".join(f"{c['name']}: {_low(c['best'])} ({often(c, c['best'])})" for c in cols[1:]) + ".") + f" {low}: only {often(lead, low)}, so it decides nothing." * (lead["cells"][low] < 56)
     else:
         second = sorted(lead["cells"], key=lambda k: -lead["cells"][k])[1:2]
-        tell = f"{lead['best']} and you win {counted(lead['cells'][lead['best']], 'time')} in 100" + (f"; {_low(second[0])}, {lead['cells'][second[0]]:.0f}" if second else "") + "."
+        n = lead["games"][lead["best"]]
+        tell = (f"{lead['best']} and you win {counted(lead['cells'][lead['best']], 'time')} in 100" if n >= FEW_IN_100 else f"{lead['best']}: the side that did has won {often(lead, lead['best'])} so far") + (
+            f"; {_low(second[0])}, {often(lead, second[0]).replace(' in 100', '')}" if second else "") + "."
     return dict(names=order, cols=cols, more=max(0, len(each) - COLUMNS), tell=tell, **SG.lines(
         f"Something to do better than the other side on each line, and how many times in 100 the side that did it won in {where} (games level on it left out). 50 is a coin toss; the greener the box, the more it decides"
         + (", and the star is what decides most in that format." if several else "."),
-        (f"{lead['best']}, {lead['cells'][lead['best']]:.0f} in 100"), "What to aim for" + (", format by format." if several else ".") + (f" A big stand, by each format's own bar: {TG.bars_said(career, ids, 'stand')}." if several else ""), best_label="Decides most"))
+        f"{lead['best']}, {often(lead, lead['best'])}", "What to aim for" + (", format by format." if several else ".") + (f" A big stand, by each format's own bar: {TG.bars_said(career, ids, 'stand')}." if several else ""), best_label="Decides most"))
 
 
 def above_par(career, ids, ticked: list[str], where: str, mine: list[str]) -> dict | None:
@@ -323,7 +333,7 @@ def three_answers(career, ids, where: str) -> dict:
     parts = [(s, own) for s, own in TG.apart(career, ids) if own]
     several = len(parts) > 1
     w = TG.what_wins(career, ids)
-    wins_ = [dict(name=IL._do(r.measure), value=float(r.won_pct)) for r in w.head(5).itertuples()]
+    wins_ = [dict(name=IL._do(r.measure), value=float(r.won_pct), games=int(r.games)) for r in w.head(5).itertuples()]
     e = TG.expected_wins(career, ids)
     lucky = []
     if len(e):
@@ -332,7 +342,7 @@ def three_answers(career, ids, where: str) -> dict:
         lucky = [dict(team=r.team, won=int(r.won), due=float(r.expected), luck=float(r.luck)) for d in (top, low) for r in d.itertuples()]
     r9 = TG.runs_above_expected(career, ids)
     par = [dict(player=r.player, team=r.team, runs=int(r.runs), due=round(float(r.expected)), above=float(r.worth if several else r.above)) for r in r9.head(5).itertuples()] if len(r9) else []
-    say = [f"{wins_[0]['name']} and you win {wins_[0]['value']:.0f} in 100" if wins_ else "", f"{lucky[0]['team']} have won {counted(round(lucky[0]['luck']), 'more game')} than their runs deserved" if lucky and lucky[0]["luck"] >= 0.5 else "",
+    say = ["" if not wins_ else f"{wins_[0]['name']} and you win {wins_[0]['value']:.0f} in 100" if wins_[0]["games"] >= FEW_IN_100 else f"{wins_[0]['name']}: the side that did has won {times_won(wins_[0]['value'], wins_[0]['games'])}", f"{lucky[0]['team']} have won {counted(round(lucky[0]['luck']), 'more game')} than their runs deserved" if lucky and lucky[0]["luck"] >= 0.5 else "",
            "" if not par else f"nobody beats par: {par[0]['player']} is the nearest to it" if round(par[0]["above"]) < 1 else
            f"{par[0]['player']} beats par by " + (counted(round(par[0]["above"]), "average innings", "average innings") if several else counted(par[0]["above"], "run"))]
     tell = "; ".join(x for x in say if x) + "."

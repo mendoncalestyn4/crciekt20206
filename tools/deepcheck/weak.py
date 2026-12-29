@@ -177,7 +177,9 @@ def main() -> None:
 
         def opened(u: str) -> float | None:
             try:
-                pg.evaluate("() => { delete document.body.dataset.ready; history.pushState({}, '', '/settings'); dispatchEvent(new PopStateEvent('popstate', {state: {}})); }")
+                # (from another page every time: from Settings to Settings nothing happens, and this waited two minutes for it, twice a run, until 30 December)
+                pg.evaluate("p => { delete document.body.dataset.ready; history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate', {state: {}})); }",
+                            "/style-guide" if "/settings" in u + pg.url else "/settings")
                 pg.wait_for_function(whole, timeout=120000)
                 shown, over_, _ = pg.evaluate(GO, u)
                 txt = pg.evaluate("document.querySelector('main')?.innerText ?? ''")

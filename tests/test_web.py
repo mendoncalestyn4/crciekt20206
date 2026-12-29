@@ -1756,13 +1756,13 @@ def test_a_name_told_apart_by_its_side_opens_its_own_page(browser, tmp_path):
     store, folder, _ = make_pc(tmp_path, team="India", files=[])
     text = (Path(__file__).parent / "fixtures" / "10_jul_2026-wrc_v_glc_blast_-_s.txt").read_text(encoding="utf-8")
     first = Career.build("One", [("a.txt", text.encode())])
-    ours = first.batting[first.batting.team == "Worcestershire"].player.iloc[0]
+    ours = first.batting[first.batting.team == "Worcestershire"].player.iloc[1]          # (said first in the openers' pair)
     theirs = [p for p in first.batting[first.batting.team == "Gloucestershire"].player]
     for d in (10, 11, 12):          # (Worcestershire's opener has a namesake at Essex, on other days)
         (folder / f"w{d}.txt").write_text(text.replace("10 Jul 2026", f"{d} Jul 2026"), encoding="utf-8")
         t = text.replace("10 Jul 2026", f"{d + 5} Jul 2026").replace("Worcestershire", "Essex").replace("Gloucestershire", "Kent")
         for p in [q for q in first.batting[first.batting.team == "Worcestershire"].player if q != ours] + theirs:
-            t = t.replace(p, "Q" + p[1:])
+            t = t.replace(p, "Z" + p[1:])
         (folder / f"e{d}.txt").write_text(t, encoding="utf-8")
     live = Live(create_app(store, web=WEB, watch_every=0.5))
     pg = browser.new_page(viewport={"width": 1440, "height": 900})
@@ -1772,14 +1772,19 @@ def test_a_name_told_apart_by_its_side_opens_its_own_page(browser, tmp_path):
         names = [n for n in live.json("/api/names")["names"] if n.startswith(ours)]
         assert len(names) == 2 and ours in names, names
         other = next(n for n in names if n != ours)
-        seen = 0
+        seen, pairs, side = 0, 0, other[len(ours):]
         for u in ("/teams/Worcestershire?section=T20 Blast&tab=Results", "/teams/Essex?section=T20 Blast&tab=Results", "/leaders/records?section=T20 Blast", "/matches", "/players/stories?section=T20 Blast"):
             pg.goto(live.url(u))
             pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
             for who, after in pg.evaluate("""() => [...document.querySelectorAll('main [data-player]')].map((e) => [e.getAttribute('data-player'), (e.nextSibling?.nodeType === 3 ? e.nextSibling.data : '')])"""):
                 assert not (who == ours and after.startswith(" (") and other.startswith(ours + after[:4])), (u, who, after)
                 seen += who == other
-        assert seen, "the one told apart is on none of them"
+            # (30 December: a pair says its side once, "D Bavuma & F Mire (Essex)": its first name opened the other D Bavuma)
+            for who, first, rest in pg.evaluate("""() => [...document.querySelectorAll('main [data-player]')].map((e) => [e.getAttribute('data-player'), e.textContent, (() => { const r = document.createRange(); r.setStartAfter(e); r.setEndAfter(e.parentElement.lastChild); return r.toString(); })()])"""):
+                if first == ours and re.match(r" & [^()]+" + re.escape(side), rest):
+                    assert who == other, (u, who, first, rest)
+                    pairs += 1
+        assert seen and pairs, ("the one told apart is on none of them", seen, pairs)
     finally:
         pg.close()
         live.stop()

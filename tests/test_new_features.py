@@ -465,6 +465,18 @@ def test_match_report_says_who_won_the_series_after_the_last_match(season, caree
     assert last_line(career, "Test-7", 2) == "England take an unbeatable 2–0 lead."
     assert last_line(career, "Test-7", 3) == "England win the series 3–0."
     assert last_line(career, "ODI-9", 2) == "India take an unbeatable 2–0 lead."  # the third match isn't in the career
+    # (a series won already isn't won again: "take an unbeatable 2–0 lead" a match after 3–0, 30 December)
+    import copy
+    long_ = copy.copy(career)
+    long_.matches = career.matches.assign(series_length=career.matches.series_length.where(career.matches.series_id != "Test-7", 4))
+    long_.__dict__.pop("_kept", None)
+    assert last_line(long_, "Test-7", 2) == "England lead the series 2–0."
+    assert last_line(long_, "Test-7", 3) == "England take an unbeatable 3–0 lead."
+    first = career.matches[(career.matches.series_id == "Test-7") & (career.matches.series_match_no == 1)]
+    five = pd.concat([first.assign(match_id="zz", date=first.date - pd.Timedelta(days=9), series_match_no=0), career.matches])
+    long_.matches = five.assign(series_length=five.series_length.where(five.series_id != "Test-7", 5)).reset_index(drop=True)
+    assert last_line(long_, "Test-7", 2) == "England take an unbeatable 3–0 lead."
+    assert last_line(long_, "Test-7", 3) == "England have won the series and lead it 4–0."
     assert last_line(season, "ODI-1", 2) == "The series is level at 1–1."
     assert last_line(season, "ODI-1", 3) == "New Zealand win the series 2–1."
     assert last_line(season, "T20I-2", 3) == "New Zealand win the series 2–1."

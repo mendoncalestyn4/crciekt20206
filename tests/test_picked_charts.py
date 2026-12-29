@@ -214,6 +214,7 @@ def test_who_is_better_says_the_gap_the_reader_can_work_out(career, monkeypatch)
     assert TV._edge("Win %", "40", "60") == dict(edge=20.0, gap="20 points") and TV._edge("Win % chasing", "50", "51")["gap"] == "1 point"
     assert TV._edge("Run rate (batting)", "7.71", "7.71") == dict(edge=0.0, gap="level") and TV._edge("Run rate (batting)", "7.71", "7.72")["gap"] == "under 1%"
     assert TV._edge("Avg score batting first", "1,204", "0")["gap"] == "100%"
+    assert TV._edge("Wickets taken per match", "10.0", "1.0")["gap"] == "10.0×" and TV._edge("Runs per wicket (batting)", "24.8", "10.0")["gap"] == "148%", "from two and a half times on it's so many times, as everywhere"
     rows = TV.page(career, "Indian Premier League", "", "Chennai Super Kings", "Punjab Kings", "", "all", [])["body"]["tape"]["rows"]
     assert len(rows) >= 6
     lower = ("Runs per wicket conceded", "Economy (bowling)")

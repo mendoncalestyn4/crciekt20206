@@ -114,6 +114,8 @@ def test_xray_every_job_counted_again(two, sec):
             assert near(r.average, runs / out if out else math.nan) and near(r.rate, runs / balls * (100 if up > 0 else 6))
             above = runs - out * R / O if kind == "multi" else (runs - balls * R / B) - (out - balls * O / B) * cost[kind]
             worth[r.team] = up * above / sides[r.team]
+            assert near(r.usual_average, R / O) and near(r.usual_rate, R / B * (100 if up > 0 else 6)), "the usual is what the worth is measured against"
+            assert kind != "multi" or math.isnan(r.average) or (r.worth > 1e-9) <= (up * (r.average - r.usual_average) > -1e-9), "above the usual and yet worth less"
             assert near(r.worth, worth[r.team], 1e-7) and r.of == len(g) and r.matches == sides[r.team]
         for r in g.itertuples():
             assert r.place == 1 + sum(v > worth[r.team] + 1e-6 for v in worth.values())

@@ -12,7 +12,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import teamlook as TL
 from ccstats import teamplay as TP
-from ccstats.stats import as_word, counted, player_tables, poss, signed_num
+from ccstats.stats import as_read, as_word, counted, many_times, on_usual, player_tables, poss, signed_num
 
 from . import styleguide as SG
 from . import versuslook as VLK
@@ -22,7 +22,7 @@ from .teamlook import step
 
 def _edge(label: str, a: str, b: str) -> dict:
     """How much better one side is on a measure, from the two figures as they're printed: points for a win %, a share of
-    the lower figure for the rest ("63%"). `edge` is the same number, for the bar's length."""
+    the lower figure for the rest ("63%", and from two and a half times it on "9.3×"). `edge` is the same number, for the bar's length."""
     x, y = float(a.replace(",", "")), float(b.replace(",", ""))
     gap = abs(x - y)
     if not gap:
@@ -31,7 +31,7 @@ def _edge(label: str, a: str, b: str) -> dict:
         return dict(edge=gap, gap=f"{gap:.0f} point{'' if round(gap) == 1 else 's'}")
     low = min(abs(x), abs(y))
     share = 100 * gap / low if low else 100.0
-    return dict(edge=share, gap=f"{share:,.0f}%" if share >= 1 else "under 1%")
+    return dict(edge=share, gap="under 1%" if share < 1 else on_usual(share) if many_times(share) else f"{share:.0f}%")
 
 
 def page(career, section: str, season: str, a: str, b: str, which: str, ground: str, mine: list[str]) -> dict:
@@ -198,8 +198,9 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
                 va, vb = fair[{"bf_pct": "bf_win_pct", "ch_pct": "ch_win_pct"}.get(col, col)]
                 if not (np.isfinite(va) and np.isfinite(vb)):
                     continue
-                gap = abs(round(va) - round(vb))
-                a_better, b_better = bool(gap and va > vb), bool(gap and vb > va)
+                ra, rb = as_read(va), as_read(vb)          # (two that are said alike, "2.6×" and "2.6×", are level)
+                gap = round(abs(ra - rb))
+                a_better, b_better = ra > rb, rb > ra
                 a_wins, b_wins = a_wins + a_better, b_wins + b_better
                 got.append(dict(label=label, a=1.0, b=1.0, at=step(va), bt=step(vb), a_better=a_better, b_better=b_better, edge=float(gap), gap=counted(gap, "point") if gap else "level"))
                 continue

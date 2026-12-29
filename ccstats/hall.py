@@ -276,7 +276,7 @@ def _firsts(career, team: str) -> pd.DataFrame:
             if i + 1 < len(rows) and rows[i + 1][:2] == (d, mid):      # (both sides of a match, then the table)
                 continue
             if team in rating and len(rating) > 1 and rating[team] > max(v for t_, v in rating.items() if t_ != team):
-                add(("elo", sec), d, "team", f"First time top of the team ratings in {sec}", f"{rating[team]:.0f}", mid, sec)
+                add(("elo", sec), d, "team", f"First time top of the team ratings in {sec}", f"rated {rating[team]:.0f}", mid, sec)
                 break
     # the players
     b = career.batting[career.batting.match_id.isin(m.match_id) & (career.batting.team == team) & career.batting.did_bat]

@@ -93,10 +93,10 @@ def test_total_enough_counted_again(career, sec):
         lo = [r for r in rows if r[0] < score]
         won_hi, won_lo = sum(r[1] for r in hi), sum(r[1] for r in lo)
         assert d["score"] == score
-        assert d["board"]["line"] == f"won with {score:,} or more ({won_hi} of {len(hi)})"
         want = f"{won_hi / len(hi) * 100:.0f}%" if hi else "–"
+        assert d["board"]["line"] == (f"{want} won with {score:,} or more ({won_hi} of {len(hi)})" if hi else f"Nobody has made {score:,} or more batting first yet")
         assert d["board"]["pct"] == want
-        assert d["board"]["res"].startswith(f"With less than {score:,}: won {won_lo} of {len(lo)}")
+        assert d["board"]["res"].startswith(f"With less than {score:,}: won {won_lo} of {len(lo)}" if lo else f"Nobody has made less than {score:,}")
     # the bands: every first innings in one band, its wins counted again (and the old site's own sums, equal)
     d = page(career, section=sec)
     size = d["bands"]["size"]
@@ -382,4 +382,5 @@ def test_batting_first_line_matches_its_chart(career):
             for key, word in (("first", "batting first"), ("chase", "batting second" if bf["multi"] else "chasing")):
                 r = bf[key]
                 if r["played"] and word in bf["best"]:
-                    assert f"{r['won'] / r['played'] * 100:.0f}% won" in bf["best"], (team, bf["best"], r)
+                    n = r["won"] + r["lost"] + r["drawn"]
+                    assert f"{r['won']} of {n}" in bf["best"] and (bf["best"].startswith(("too few", "only")) or "level" in bf["best"] or f"({r['won'] / n * 100:.0f}%)" in bf["best"]), (team, bf["best"], r)

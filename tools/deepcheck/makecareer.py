@@ -96,7 +96,9 @@ ODD_SURNAMES = ["O'Brien", "O'Rourke", "de Villiers", "van Wyk", "van der Merwe"
                 "McDonald", "D'Souza", "Ul-Haq", "de Kock", "ten Doeschate", "MacLeod", "D'Arcy", "le Roux"]
 LONG_SURNAMES = ["van der Merwe", "ten Doeschate", "de Grandhomme", "O'Shaughnessy", "Smith-Wallace", "McMahon-Woods", "Wommamowmmwow", "Krishnamurthy", "Karunathilaka", "Wickramaratne",
                  "Chattopadhyay", "Bhattacharjee", "Satyanarayana", "Venkataraman", "Vaidyanathan", "Gopalakrishna", "Abeywickreme", "Wijewickreme", "Siriwardhana", "Mukhopadhyay", "Higginbottom",
-                 "Throckmorton", "Shuttleworth", "Wolstenholme", "Featherstone", "Cholmondeley", "Fitzwilliams", "Brathwaite-Jo", "Labuschagne", "Ramakrishnan", "Weerasinghege", "Mwamwenda-Mom"]
+                 "Throckmorton", "Shuttleworth", "Wolstenholme", "Featherstone", "Cholmondeley", "Fitzwilliams", "Brathwaite-Jo", "Labuschagne", "Ramakrishnan", "Weerasinghege", "Mwamwenda-Mom",
+                 "Papanastasiou", "Oluwasegunfun", "Radhakrishnan", "Subramaniam", "Thiruvengadam", "Jayawardenage", "Samaraweerage", "Kumarasiriwan", "Hettiarachchi", "Liyanaarachch", "Wanigamuniage",
+                 "McCullough-Bo", "MacGillivray", "Featherstonh", "Butterworthe", "Hollingsworth", "Knatchbull-Wo", "Van Bouwmeest", "Swammerdammer", "Mwalimwangwe", "Mommsen-Wommm", "Wimmeramommaw"]
 SHORT_SURNAMES = ["Vo", "Li", "Oz", "Ng", "Jo", "Il", "Fi"]
 
 
@@ -107,6 +109,12 @@ def make_name(rnd: random.Random, taken: set) -> str:
             sur = rnd.choice(SHORT_SURNAMES if rnd.random() < .08 else LONG_SURNAMES)
         n = f"{rnd.choice(INITIALS)} {sur}"
         if len(n) <= 15 and n not in taken:
+            taken.add(n)
+            return n
+    if LONG:                                                    # (every pair of an initial and a long surname is taken: an ordinary one)
+        left = [n for n in (f"{i} {x}" for x in SURNAMES + ODD_SURNAMES for i in sorted(set(INITIALS))) if len(n) <= 15 and n not in taken]
+        if left:
+            n = rnd.choice(left)
             taken.add(n)
             return n
     raise RuntimeError("no names left")

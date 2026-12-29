@@ -456,8 +456,8 @@ def won(look, got):
     look.eq("wins their side had", w["wins"], len(won_))
     look.eq("the ones they won", sorted(x["id"] for q in w["players"] for x in q["matches"]), sorted(m.id for m in best))
     if won_:
-        look.eq("the sentence", w["line"], f"Player of the match in {len(best):,} win{'' if len(best) == 1 else 's'} of the {len(won_):,} win{'' if len(won_) == 1 else 's'} their side had in the games they played "
-                                           f"({len(best) / len(won_) * 100:.0f}%).")
+        one = {0: "Their side won once in the games they played: somebody else was the player of the match.", 1: "Player of the match in the only win their side had in the games they played."}[len(best[:1])]
+        look.eq("the sentence", w["line"], one if len(won_) == 1 else f"Player of the match in {f'{len(best):,}' if best else 'none'} of the {len(won_):,} wins their side had in the games they played" + (f" ({len(best) / len(won_) * 100:.0f}%)." if best else "."))
 
 
 def figures(g) -> str:

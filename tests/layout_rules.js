@@ -14,6 +14,8 @@
 //   over  - a table wider than the box it stands in (one of two side by side, reaching over the tile's edge)
 //   stack - names and the words between them on a line each ("G Clarke / & / N Charles") where there's room for them on one
 //   lap   - two of the page's tiles lying over each other (the tiles are placed by web/src/bricks.ts)
+//   thin  - words squeezed into a column of six lines or more with under 13 letters on each (the wrapped poster's game of the season, 30 December: over the number beside it)
+//   close - words right under a chart's key, less than 6px of air between them (Season by season, 30 December: 3px)
 () => {
   const out = [], zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
   // (a folded part isn't on screen: tests/test_web.py opens them all and looks again)
@@ -64,7 +66,7 @@
     for (const y of [...g.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => (r.top + r.bottom) / 2).sort((p, q) => p - q)) { if (y > last + 8) lines++; last = y; }
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0;
     while (walk.nextNode()) { const q = document.createRange(); q.selectNodeContents(walk.currentNode); for (const r of q.getClientRects()) w += r.width; n++; }
-    const cell = el.closest("td"), logo = cell.querySelector("img.lg, .lgslot") ? 52 : 0, css = getComputedStyle(cell);
+    const cell = el.closest("td"), logo = cell.querySelector("img.lg, .lgslot, .slot") ? 52 : 0, css = getComputedStyle(cell);
     if (n > 1 && lines > 1 && w / zoom + 6 * n < cell.getBoundingClientRect().width / zoom - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - logo) out.push(`stack: ${title(el)}: ${el.textContent.trim().slice(0, 40)}`);
   }
   const head = document.querySelector(".head"), search = head?.querySelector(":scope > .pill"), h1 = head?.querySelector("h1");
@@ -88,6 +90,22 @@
       if (side && room >= -2 / zoom && room < 8 && a.matches(".t") && b.matches(".t")) out.push(`touch: ${title(a)} and ${title(b)}: ${Math.round(room)}px between them`);
       if (side && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) out.push(`lap: ${title(a)} lies over ${title(b)}`);
     }
+  }
+  for (const key of document.querySelectorAll(".t .legend")) {
+    if (!shown(key)) continue;
+    const r = key.getBoundingClientRect(), low = Math.max(...[...key.children].map((c) => c.getBoundingClientRect().bottom)), tile = key.closest(".t"), w = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
+    let next = null;
+    while (w.nextNode()) {
+      const n = w.currentNode; if (!n.data.trim() || key.contains(n) || !shown(n.parentElement)) continue;
+      const g = document.createRange(); g.selectNodeContents(n);
+      for (const q of g.getClientRects()) if (q.width > 1 && q.right > r.left && q.left < r.right && q.top >= low - 4 && (!next || q.top < next[0])) next = [q.top, n.data.trim()];
+    }
+    if (next && (next[0] - low) / zoom < 6) out.push(`close: ${title(key)}: "${next[1].slice(0, 40)}" ${Math.round((next[0] - low) / zoom)}px under the key`);
+  }
+  for (const el of document.querySelectorAll(".t *")) {
+    if (el.childElementCount || !el.textContent.trim() || el.closest("svg, table, select, .savepic") || !shown(el)) continue;
+    const g = document.createRange(); g.selectNodeContents(el); const lines = new Set([...g.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+    if (lines > 5 && el.textContent.trim().length / lines < 13) out.push(`thin: ${title(el)}: "${el.textContent.trim().slice(0, 40)}" on ${lines} lines`);
   }
   return out;
 }

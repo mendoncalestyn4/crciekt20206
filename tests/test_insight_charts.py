@@ -443,7 +443,9 @@ def test_the_words_of_the_insight_charts_say_the_numbers(two):
             assert all((x["tone"] == "") or (("home" if x["home"] > x["away"] else "away") == x["tone"]) for x in b.values())
         w = ILK.wins(two, ids, ticked, "here")
         lead = w["cols"][0]["cells"]
-        assert w["best"] == f"{max(lead, key=lambda k: (lead[k], k))}, {max(lead.values()):.0f} in 100"
+        top = max(lead, key=lambda k: (lead[k], k))
+        n = w["cols"][0]["games"][top]
+        assert w["best"] == f"{top}, " + (f"{lead[top]:.0f} in 100" if n >= 20 else f"{round(lead[top] * n / 100)} of {n}")
         assert [lead.get(n, 0) for n in w["names"]] == sorted((lead.get(n, 0) for n in w["names"]), reverse=True)
         if len(ticked) == 1:
             c = ILK.chased(two, ids, "here", ticked == ["Tests"])

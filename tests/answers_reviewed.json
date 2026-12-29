@@ -361,9 +361,6 @@
   ]
  },
  "server/seasonpage.py": {
-  "april_seasons": [
-   "m"
-  ],
   "momentum_line": [
    "m"
   ]

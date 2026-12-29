@@ -108,7 +108,7 @@ export function Insights() {
                 <SignedBars rows={d.bands.rows} colour={t.blue} /><Explain {...three(d.bands)} /></details>}</Tile>}
             {d.board && <Tile span={12} title={d.board.label} note={NI.board(d)}>
               <div className="kpis"><div><span>Won with {d.score}{d.several ? "% of the usual total" : ""} or more</span><Num v={d.board.pct} px={56} /></div></div>
-              <div className="plain" style={{ marginTop: 6 }}>{d.board.pct} {d.board.line}. {d.board.res}.</div></Tile>}
+              <div className="plain" style={{ marginTop: 6 }}>{d.board.line}. {d.board.res}.</div></Tile>}
             {d.means && <Tile span={12} title="What that is in runs" right="in each competition" note={NI.means(d)}><Grid t={d.means} />{d.means.note && <div className="note">{d.means.note}</div>}</Tile>}
             {d.sides?.map((s) => (
               <Tile key={s.title} span={6} title={<T>{s.title}</T>} note={NI.side(d, s)}>

@@ -3,10 +3,19 @@
 import { useEffect, useState } from "react";
 import { NUMF } from "./look";
 
-let pen: CanvasRenderingContext2D | null = null;
+let pen: CanvasRenderingContext2D | null = null, exact: CanvasRenderingContext2D | null = null;
 const kept = new Map<string, number>();
 
-/** The width of some words, in the page's own pixels, at a size, weight and typeface. */
+/** Some computers' browsers round every letter to whole dots, so a word is drawn up to 5% wider than it's measured at another size (a page at 90% is another size). Words in a drawing never
+ *  are: styles.css asks for them exactly (text-rendering: geometricPrecision), and this measures them so ("Wommamowmmwow40", the name over its runs; 30 December). */
+export function drawnWidth(words: string, font: string): number {
+  if (!exact) { exact = document.createElement("canvas").getContext("2d"); if (exact) exact.textRendering = "geometricPrecision"; }
+  if (!exact) return words.length * 8;
+  if (exact.font !== font) exact.font = font;
+  return exact.measureText(words).width;
+}
+
+/** The width of some words, in the page's own pixels, at a size, weight and typeface: the wider of the two ways a browser may draw them (in a drawing, or on the page itself). */
 export function wide(words: string, px: number, weight = 600, face = "Inter"): number {
   const key = `${weight} ${px} ${face} ${words}`;
   const was = kept.get(key);
@@ -14,7 +23,7 @@ export function wide(words: string, px: number, weight = 600, face = "Inter"): n
   pen ??= document.createElement("canvas").getContext("2d");
   if (!pen) return words.length * px * 0.62;
   pen.font = `${weight} ${px}px '${face}', Inter, sans-serif`;
-  const w = pen.measureText(words).width;
+  const w = Math.max(pen.measureText(words).width, drawnWidth(words, pen.font));
   if (kept.size > 6000) kept.clear();
   // (kept only once the site's own typefaces are in: before that the measure is of another face)
   if (document.fonts?.check?.(`${weight} ${px}px '${face}'`) ?? true) kept.set(key, w);

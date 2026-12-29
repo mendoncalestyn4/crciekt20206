@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("FIXED_REPO") or HERE.parents[1])
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(HERE)]
+FAILED = re.compile(r"[Cc]ouldn[’']t be worked out|Something went wrong|isn[’']t available right now")
 
 
 def career_of(cards: Path, home: Path, mine: list[str]):
@@ -84,6 +86,8 @@ def count(store, answers) -> dict:
         if status != 200:
             refused.append((u, status, str(got)[:300]))
             continue
+        for m in FAILED.finditer(json.dumps(got, ensure_ascii=False)):          # (a part that couldn't be worked out is a find too: its figures simply weren't there to count, 30 December)
+            wrong.append(("a part that couldn't be worked out", u, "it says", m.string[max(m.start() - 60, 0): m.end() + 160], "nothing of the kind"))
         if isinstance(got, dict):
             for name, (kinds, _, fn) in charts.CHECKS.items():
                 if kind in kinds.split():

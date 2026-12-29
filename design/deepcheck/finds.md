@@ -276,5 +276,37 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 270 | 45 | The scorecard's runs sat 5px higher than the balls and fours beside them (the bar under them) | level; the rule goes by the words |
 | 271 | 16 | "200% better" on the team page and in Insights, "3.0×" everywhere else | one way of saying it; test |
 | 272 | 43 | When it says 70%, is it 70%?: the big dots at 0% lay on the numbers under the chart, one at 100% on the words above it | the chart's box has room for the biggest dot |
+| 273 | 1 | A player's whole Batting tab "couldn't be worked out" with ODIs and T20Is ticked: out for only noughts in one of them, so there was no usual to set nought beside | nought against them is as usual, anything more is set beside everything they've made; test; the counters now report every part that isn't there (its missing figures had passed unseen) |
+| 274 | 77 | "Home sides win most: ODIs, 100 in 100" after one match, "Better at: chasing, 100% won" after two, "you win 100 times in 100" after seven | best only from enough matches (home sides from ten), otherwise "too few to say: won batting first 3 of 8, chasing 1 of 1"; test |
+| 275 | 77 | "In the 1 innings they bowled in", "1 of their 1 wicket", "their 1 away game", "in the last 1 match", "won with 414 or more (0 of 0)": sentences about one of a thing, or none, in about 30 places | said as one ("the only wicket", "the last match", "Nobody has made 414 or more batting first yet"); a rule for it in `words.py`; test |
+| 276 | 17 | "When it said 60–65%, the favourite won 0 of 2: too sure there": two games say nothing | too sure (red) only when luck alone would do it less than about once in eighty; test |
+| 277 | 77 | "0% on the average no. 4" | "level with the average no. 4"; test |
+| 278 | 77 | "To finish above **** and win the race" when there was nobody left to finish above | "To finish in the top two …" |
+| 279 | 48 | "Best auckland", "worst canterbury": a side the game's list doesn't know was written small | a side's name as it's written |
+| 280 | 43 | Career firsts: "First run" 1.3px above the words beside it, on some window sizes | level |
+| 281 | 43 | "13th" touched the edge of its chart; a name touched the photo-like frame of Up close | room for both |
+| 282 | 52 | "Division 1 1540", "gets a 8.6" | "Division 1, rated 1540", "gets an 8.6" |
+| 283 | 5 | Title race: a side that played in the knockouts, but whose league cards weren't there, was missing, and a side that was out had its place | a side seen in the knockouts was in the league; test |
+| 284 | 16 | Team X-ray: "usual" was the middle side's average, "worth" went by everybody's together: a batter over the usual could be worth less than nothing | both go by everybody's together; test |
+| 285 | 16 | Team v team, several formats: "900%" and "880%" on the tape | "10.0×", as everywhere; two that read alike are level; counted again |
+| 286 | 54 | A line under a player's record that had nothing in it still took its place | not drawn |
+| 287 | 54 | A side up close, a side with no defeat yet: "lost the next one too: 0 of 0 times" over a row of dashes; the two panels' bars on different heights | "no defeat yet, so nothing to go by"; the bars level |
+| 288 | 77 | A side up close: "a lot for one player" after three wins, with the pointer nearer "the whole team" | under six wins it says how many there are, and that it's too few |
+| 289 | 77 | Goals: "with the 1 one-day game left in your schedule", "the 1 T20I left … is not enough" | "with the only one-day game left"; the rule for it reads capitals too |
+| 290 | 40 | Season by season: the sentence stood 3 dots under the chart's key | a line's air between them; a rule for it on every page (`close`) |
+| 291 | 53 | The innings, stand by stand: the stand the sentence calls "the hole, 22 short" was the one with no label on the chart, its bar being the shortest | the biggest gaps get their label first |
+| 292 | 48 | The longest names broke inside a word on "The innings, stand by stand" and "Carried it, helped, hardly seen" | five cards in a line, or the figures on a line of their own, when a name needs it |
+| 293 | 48, 50 | Charts, on a computer that rounds its letters to whole dots: a word up to 3% wider than it was measured, a name running into the number beside it | words in a drawing are drawn and measured exactly, on every computer; the same to a tenth of a dot either way |
+| 294 | 74 | The season's poster: when the best game's result is a long sentence, its story stood in a thin column over the rating | the match, its story and its rating each keep their own room; a rule for words in a thin column (`thin`) |
+| 295 | 77 | "1 wickets" in the middle of How they take wickets | "1 wicket", in every ring |
+| 296 | 26 | Highest partnerships: two players of one name, and in a pair ("D Bavuma & F Mire (Essex)") a click on the first opened the other one | the side after a pair is both's; test |
+| 297 | 43 | Best games: the two sides' names 3 dots right of the column's middle, in every row | both logos as far from their names |
+| 298 | 77 | My team: "won 0 of 0" in a format or place with no result yet | "none yet" |
+| 299 | 77 | "Not enough yet to name one (no average: never out in these innings)" under a bowler's figures, and under a batter's who was out every time | the reason there is: "too few overs in each"; test |
+| 300 | 53 | The report of the fourth match of five: "England take an unbeatable 4–0 lead", a match after 3–0 had won it | "England have won the series and lead it 4–0"; test; every sentence of the match page is counted again now (`charts_told.py`) |
+
+Mistakes of the checks themselves, mended on the way (30 December): "outside its box" 5,758 times in Firefox (the ruler didn't know the page's own size there; a real Firefox runs here now), Settings opened from Settings, which waits for ever,
+a lowest total never counted as a record, a country on the map under its own logo, words on two lines read as one, names running out in the careers of very long names, a logo in a folded part taken for the one beside a name, saved pictures called different
+where only the letters' widths differ by a hair (`saved.py --letters` goes by where the lines and boxes stand now).
 
 Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 orders of dismissals were enough; never once named a wrong pair, now all 1,024 there can be are looked at).

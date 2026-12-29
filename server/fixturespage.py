@@ -692,9 +692,8 @@ def _predictions(career, team, asked: str = "") -> dict | None:
     rows = [[r["format"], r["games"], r["right"], f"{r['pct']:.0f}%", r["upsets"],
              (f"{r['sure']:.0f}% of {r['sure_n']}" if r["sure_n"] else "–")] for r in pr["rows"]]
     for g in h["groups"]:
-        far = (g["did"] - g["said"]) / g["wobble"] if g["wobble"] else 0.0
         g["name"] = f"{g['lo']}% or more" if g["hi"] == 100 else f"{g['lo']}–{g['hi']}%"
-        g["tone"] = "fair" if abs(far) < 1.5 else "off" if abs(far) < 2.5 else "wrong"      # (in luck's usual reach, a little out, or too sure or not sure enough)
+        g["tone"] = "fair" if g["luck"] >= 0.13 else "off" if g["luck"] >= 0.012 else "wrong"      # (in luck's usual reach, a little out, or too sure or not sure enough)
     # (the best of the formats with enough games to mean something: one first-class match once made "right 100% of 1 game")
     fair = [r for r in pr["rows"] if r["games"] >= PREDICTED_MIN] or [max(pr["rows"], key=lambda r: r["games"])]
     best = max(fair, key=lambda r: (r["pct"], r["games"]))
@@ -706,8 +705,10 @@ def _predictions(career, team, asked: str = "") -> dict | None:
     elif not out_of:
         tell = "Honest all the way: in every group the favourite has won about as often as it said."
     else:
-        g = max(out_of, key=lambda g: abs(g["did"] - g["said"]))
-        tell = (f"When it said {g['name']}, the favourite won {g['right']} of {g['games']} ({g['did']:.0f}%): " + ("too sure there." if g["did"] < g["said"] else "it could have been surer there.")
+        g = min(out_of, key=lambda g: g["luck"])
+        less = g["did"] < g["said"]
+        tell = (f"When it said {g['name']}, the favourite won {g['right']} of {g['games']} ({g['did']:.0f}%): "
+                + (("too sure there." if less else "it could have been surer there.") if g["tone"] == "wrong" else f"a little {'less' if less else 'more'} often than it said, which luck alone can do.")
                 + (f" The other {counted(len(h['groups']) - len(out_of), 'group')} are about right." if len(h["groups"]) - len(out_of) > 1 else ""))
     w = h["wrong"][0] if h["wrong"] else None
     name = lambda x: f"{team if x['won'] else x['opp']} beat {x['opp'] if x['won'] else team}"   # noqa: E731
@@ -719,7 +720,7 @@ def _predictions(career, team, asked: str = "") -> dict | None:
                                f"{h['right']} of {counted(h['games'], 'game')} ({h['right'] / h['games'] * 100:.0f}%)" if h["games"] else "",
                                "How far to trust the chances on this page: each game's chance is worked out exactly as the site works it out, from only the matches played before it. "
                                "Games with no winner (draws, ties, no result) are left out.", best_label="Called right"),
-                shock=SG.lines(f"The {len(h['wrong'])} {team} games where the site was surest of one side and the other one won. The bar is the chance it gave each side before the game.",
+                shock=SG.lines(f"The {str(len(h['wrong'])) + f' {team} games' if len(h['wrong']) != 1 else f'one {team} game'} where the site was surest of one side and the other one won. The bar is the chance it gave each side before the game.",
                                f"{name(w)}, who had {a_an(round(away(w)))} {away(w):.0f}% chance, {SG._day(w['date'])}" if w else "", "The great upsets, for and against: click one for its scorecard.", best_label="Biggest surprise",
                                best_id=w["id"] if w else None) if w else None)
 
@@ -746,7 +747,7 @@ def _wtc(career, team, tracked) -> dict:
                            hi=[i for i, x in enumerate(t.team) if x == team]))
     if race["remaining"]:
         k = race["need"]
-        line = (f"To finish above **{race['bar_team']}** ({race['bar']:.1f}%, the side in the top two after you) "
+        line = (("To finish in the top two " if not race["bar_team"] else f"To finish above **{race['bar_team']}** ({race['bar']:.1f}%, the side in the top two after you) ")
                 + (f"{team} need **{k} win{'s' if k != 1 else ''} from {race['remaining']}** Test{'s' if race['remaining'] != 1 else ''}, whichever they are" if k is not None
                    else f"{team} can't get there with the Tests left") + ". ")
         line += f"Best possible: {race['best']:.1f}%."

@@ -12,8 +12,10 @@ import { numWide, useFonts, wide } from "./measure";
 import { Disc, Plate } from "./teamlook";
 
 /** The two of a pair, each on one line in `room` pixels and both the same size: at `px`, smaller when a name is long. */
+/** How long a name is on the board's letters, in times their size. */
+const nameEm = (p: string) => wide(p.toUpperCase(), 100, 400, "Bebas Neue") / 100 + p.length * 0.045 + 0.08;
 function PairNames({ a, b, px, room }: { a: string; b: string; px: number; room: number }) {
-  const full = Math.max(...[a, b].map((p) => wide(p.toUpperCase(), 100, 400, "Bebas Neue") / 100 + p.length * 0.045 + 0.08)), k = ts(100) / 100, size = Math.min(px, room / full / k);
+  const full = Math.max(nameEm(a), nameEm(b)), k = ts(100) / 100, size = Math.min(px, room / full / k);
   return <><PName p={a} px={size} style={{ whiteSpace: "nowrap" }} /><PName p={b} px={size} style={{ whiteSpace: "nowrap" }} /></>;
 }
 /** "Seven": the ladders' title counts them. */
@@ -107,10 +109,17 @@ export function StandByStand({ s, team }: { s: InningsT; team: string }) {
   let x = 0, z = 0, sum = 0;
   const cells = s.rows.map((r) => { const c = { r, x, w: r.average * k, z, u: r.usual * k, at: (sum += r.average) }; x += c.w; z += c.u; return c; });
   const say = (r: InningsT["rows"][number]) => (r.gap ? `${r.gap > 0 ? "+" : "−"}${Math.abs(r.gap)}` : "level"), tone = (r: InningsT["rows"][number]) => r.tone || "same";
-  const room = (W - (W > 1120 ? 63 : 28)) / (W > 1120 ? 10 : 5) - 14;      // (the foot's cards: ten in a line, or five where the tile is narrow)
+  // the foot's cards: ten in a line, or five where the tile is narrow or somebody's name wouldn't fit in a tenth of it at the smallest size it may be written in
+  const longest = Math.max(0, ...s.rows.flatMap((r) => (r.pair ? [nameEm(r.pair.a), nameEm(r.pair.b)] : []))), ten = W > 1120 && longest * fl(0) <= (W - 63) / 10 - 14, room = (W - (ten ? 63 : 28)) / (ten ? 10 : 5) - 14;
   // (the score at each wicket where there's room for it, from the first on)
   let free = -99;
   const marks = cells.slice(0, -1).filter((c) => { const at = c.x + c.w, w = numWide(`${rnd(c.at)}/${c.r.wicket}`, fl(15)) / 2 + 5; if (at - w < free || at + w > W - end + 40) return false; free = at + w; return true; });
+  // (the biggest gaps first: the stand the sentence calls the hole is never the one left without its label because its bar is short; 30 December)
+  const gaps: { r: InningsT["rows"][number]; at: number; w: number }[] = [];
+  for (const c of [...cells].sort((a, b) => Math.abs(b.r.gap) - Math.abs(a.r.gap))) {
+    const w = numWide(say(c.r), fl(14.5)) + 22, at = Math.max(w / 2, (c.x + c.w / 2 + c.z + c.u / 2) / 2);
+    if ((c.r.gap || Math.min(c.w, c.u) > 48) && gaps.every((g) => Math.abs(g.at - at) > (g.w + w) / 2 + 5)) gaps.push({ r: c.r, at, w });
+  }
   return (
     <div ref={box} data-chart style={ink} className="ss">
       <div className="ss-m">{marks.map((c) => <span key={c.r.wicket} style={{ left: c.x + c.w }}>{rnd(c.at)}/{c.r.wicket}</span>)}</div>
@@ -119,10 +128,10 @@ export function StandByStand({ s, team }: { s: InningsT; team: string }) {
         {cells.map((c) => (<div key={c.r.wicket} className={`ss-i t-${tone(c.r)}`} title={`${ord(c.r.wicket)} wicket: ${f1(c.r.average)} on average over ${plural(c.r.stands, "stand")} (usual ${f1(c.r.usual)}), best ${c.r.best}`} style={{ left: c.x + 1.5, width: Math.max(2, c.w - 3) }}>
           {c.w > 42 && <small>{ord(c.r.wicket)}</small>}{c.w > 24 && <b style={{ fontSize: c.w > 96 ? 40 : c.w > 56 ? 29 : 18 }}>{rnd(c.r.average)}</b>}</div>))}
         {cells.map((c) => <div key={c.r.wicket} className="ss-u" style={{ left: c.z + 1.5, width: Math.max(2, c.u - 3) }}>{c.u > 28 && <b style={{ fontSize: c.u > 58 ? 24 : 16 }}>{rnd(c.r.usual)}</b>}</div>)}
-        {cells.map((c) => (Math.min(c.w, c.u) > (c.r.gap ? 34 : 48) ? <span key={c.r.wicket} className={`ss-g t-${tone(c.r)}`} style={{ left: (c.x + c.w / 2 + c.z + c.u / 2) / 2 }}>{say(c.r)}</span> : null))}
+        {gaps.map((g) => <span key={g.r.wicket} className={`ss-g t-${tone(g.r)}`} style={{ left: g.at }}>{say(g.r)}</span>)}
         <div className="ss-e" style={{ left: x + 13 }}><b className="nm">{s.total}</b><span className="pn" title={team}>{wide(team.toUpperCase(), 24, 400, "Bebas Neue") > end - 14 ? ab(team) : team}</span></div>
         <div className="ss-e low" style={{ left: z + 13 }}><b className="nm">{s.usual}</b><span className="pn">usual</span></div></div>
-      <div className="ss-p">{s.rows.map((r) => (<div key={r.wicket} className={`t-${tone(r)}${Math.abs(r.gap) >= 10 ? " far" : ""}`}><span className="pn ss-w">{ord(r.wicket)} wicket</span><small className="ss-v">{say(r) === "level" ? "as usual" : `${Math.abs(r.gap)} ${r.gap > 0 ? "better" : "short"}`}</small>
+      <div className={`ss-p${ten ? "" : " five"}`}>{s.rows.map((r) => (<div key={r.wicket} className={`t-${tone(r)}${Math.abs(r.gap) >= 10 ? " far" : ""}`}><span className="pn ss-w">{ord(r.wicket)} wicket</span><small className="ss-v">{say(r) === "level" ? "as usual" : `${Math.abs(r.gap)} ${r.gap > 0 ? "better" : "short"}`}</small>
         {r.pair ? <><PairNames a={r.pair.a} b={r.pair.b} px={18} room={room} /><small>{plural(r.pair.runs, "run")}</small><small>in {plural(r.pair.stands, "stand")}</small><small>best {r.pair.best}</small></> : <small className="ss-0">the cards don't say who</small>}</div>))}</div>
     </div>
   );

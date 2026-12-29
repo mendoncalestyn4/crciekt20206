@@ -51,6 +51,23 @@ def apart(shot: bytes, saved: Path) -> float:
     return round(bad / (h * w) * 100, 3)
 
 
+def moved(shot: bytes, saved: Path) -> float:
+    """For letters rounded as another computer rounds them (--letters): every word is a hair wider or narrower on the screen than in the picture, so the words are smoothed along their line and only
+    where the lines and boxes stand is compared, strip by strip (40 dots), five dots up or down allowed. The same tile gives up to 7; everything under a line that broke elsewhere 15 and more."""
+    import numpy as np
+    from PIL import Image
+
+    def smooth(x, r: int = 24):
+        c = np.cumsum(np.pad(x, ((0, 0), (r + 1, r)), mode="edge"), axis=1)
+        return ((c[:, 2 * r + 1:] - c[:, :-2 * r - 1]) / (2 * r + 1))[:, ::8]
+    a = Image.open(io.BytesIO(shot)).convert("L")
+    a, b = (smooth(np.asarray(x, dtype=float)) for x in (a, Image.open(saved).convert("L").resize(a.size, Image.LANCZOS)))
+    worst = 0.0
+    for y in range(18, len(a) - 39, 20):          # (under the coloured line along its top)
+        worst = max(worst, min(float(np.abs(a[y: y + 40] - b[y + d: y + d + 40]).mean()) for d in range(-5, 6) if 0 <= y + d and y + d + 40 <= len(a)))
+    return round(worst, 2)
+
+
 def beside(shot: bytes, saved: Path, to: Path) -> None:
     from PIL import Image
     a, b = Image.open(io.BytesIO(shot)).convert("RGB"), Image.open(saved).convert("RGB")
@@ -121,7 +138,7 @@ def main() -> None:
                                     t.locator("> .savepic").evaluate("b => b.click()")
                                 f = out / "one.png"
                                 dl.value.save_as(f)
-                                off = apart(shot, f)
+                                off = moved(shot, f) / 8 * 0.6 if "letters" in a else apart(shot, f)
                             except Exception as e:      # noqa: BLE001
                                 off, shot = 100.0, b""
                                 log.write(json.dumps(dict(seed=seed, kind="no picture", what=f"{name}: {str(e)[:200]}", where=how), ensure_ascii=False) + "\n")

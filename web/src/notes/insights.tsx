@@ -78,7 +78,7 @@ export const board = (d: InsightsPage): ReactNode => d.board && <>
   {d.several ? <p>Each total is set against the usual first-innings total of its own competition, so a T20's and a Test's can be counted together: 100% is the usual, where
     the box opens; type any other share in the box above.</p>
     : <p>The box opens on the middle {d.what} here ({d.default}); type any other score in the box above.</p>}
-  <p>Here: {d.board.pct} {d.board.line}. {d.board.res}.</p>
+  <p>Here: {d.board.line}. {d.board.res}.</p>
 </>;
 
 export const side = (d: InsightsPage, s: NonNullable<InsightsPage["sides"]>[number]): ReactNode => {

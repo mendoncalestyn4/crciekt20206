@@ -331,7 +331,7 @@ def test_bat_or_bowl_by_hand():
     c = _toss_book((8, 2), (2, 8))
     ids = list(c.matches.match_id)
     d = VLK.toss(c, "A", [("Lg", ids, ids)], "in Lg")
-    assert d["tell"] == "Bat first: 80% against 20%." and d["best"] == "batting first, 80% won"
+    assert d["tell"] == "Bat first: 80% against 20%." and d["best"] == "batting first: won 8 of 10 (80%), chasing 2 of 10 (20%)"
 
 
 # --------------------------------------------------------------------------- 39 · bat against bat, ball against ball

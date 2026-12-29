@@ -48,7 +48,12 @@
     if (tx.childElementCount || !["auto", "alphabetic"].includes(st.dominantBaseline) || !tx.getNumberOfChars()) return null;
     pen.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
     const m = pen.measureText(words), c = tx.getScreenCTM(), s = tx.getStartPositionOfChar(0), x1 = s.x + tx.getComputedTextLength();
-    const at = [[s.x, s.y - m.actualBoundingBoxAscent], [x1, s.y - m.actualBoundingBoxAscent], [s.x, s.y + m.actualBoundingBoxDescent], [x1, s.y + m.actualBoundingBoxDescent]].map(([x, y]) => [c.a * x + c.c * y + c.e, c.b * x + c.d * y + c.f]);
+    // (Firefox gives that matrix without the page's own size: at 70% every label of every chart was "outside its box", 5,758 of them, 30 December. So it's set right by the label's
+    // own box, which both browsers measure on the screen)
+    const bb = tx.getBBox(), real = tx.getBoundingClientRect(), cs = [[bb.x, bb.y], [bb.x + bb.width, bb.y], [bb.x, bb.y + bb.height], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => [c.a * x + c.c * y + c.e, c.b * x + c.d * y + c.f]);
+    const l0 = Math.min(...cs.map(p => p[0])), t0 = Math.min(...cs.map(p => p[1])), w0 = Math.max(...cs.map(p => p[0])) - l0, h0 = Math.max(...cs.map(p => p[1])) - t0;
+    const fx = w0 ? real.width / w0 : 1, fy = h0 ? real.height / h0 : 1;
+    const at = [[s.x, s.y - m.actualBoundingBoxAscent], [x1, s.y - m.actualBoundingBoxAscent], [s.x, s.y + m.actualBoundingBoxDescent], [x1, s.y + m.actualBoundingBoxDescent]].map(([x, y]) => [real.left + (c.a * x + c.c * y + c.e - l0) * fx, real.top + (c.b * x + c.d * y + c.f - t0) * fy]);
     const xs = at.map(p => p[0]), ys = at.map(p => p[1]), l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
     return {left: l, right: r, top: t, bottom: b, width: r - l, height: b - t};
   };

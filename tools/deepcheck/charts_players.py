@@ -477,8 +477,9 @@ def c29(look, got):
                 (len(g), sum(i.runs for i in g), len(outs), sum(i.runs >= 100 for i in g), sum(50 <= i.runs < 100 for i in g), max(i.runs for i in g)))
         a, u = ave(g), mean((own[i.section] if own[i.section] is not None else whole) for i in (outs or g))
         look.eq(r["team"] + " average", r["average"], a)
+        u = whole if a and not u else u
         look.eq(r["team"] + " their usual", r["own"], u)
-        q = None if a is None or not u else a / u
+        q = None if a is None else a / u if u else 1
         look.eq(r["team"] + " ratio", r["ratio"], q)
         look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 0 if q >= 1.25 - 1e-9 else 1 if q > 1 + (-1e-9 if BEFORE else 1e-9) else 2 if q >= 0.87 - 1e-9 else 3)
 

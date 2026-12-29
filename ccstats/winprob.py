@@ -385,7 +385,10 @@ def how_sure(career, team: str, sections=None, surprises: int = 6) -> dict:
         g = c[(c.sure >= lo) & ((c.sure < hi) | (hi == 100))]
         if len(g):
             p = g.sure.to_numpy(dtype=float) / 100
-            groups.append(dict(lo=lo, hi=hi, games=len(g), right=int(g.right.sum()), said=float(g.sure.mean()), did=float(g.right.mean() * 100), wobble=float(np.sqrt((p * (1 - p)).sum()) / len(g) * 100)))
+            ways = np.ones(1)                      # (the chance of every number of right ones, game by game, and so of one as unlikely as this: 0 of 2 is nothing odd)
+            for q in p:
+                ways = np.convolve(ways, [1 - q, q])
+            groups.append(dict(lo=lo, hi=hi, luck=float(ways[ways <= ways[int(g.right.sum())] + 1e-12].sum()), games=len(g), right=int(g.right.sum()), said=float(g.sure.mean()), did=float(g.right.mean() * 100), wobble=float(np.sqrt((p * (1 - p)).sum()) / len(g) * 100)))
     w = c[~c.right].sort_values(["sure", "date"], ascending=[False, False]).head(surprises)
     wrong = [dict(id=r.match_id, date=r.date, section=r.section, opp=r.opponent, mine=float(r.win / (r.win + r.lose) * 100), won=r.outcome == "W") for r in w.itertuples()]
     return dict(groups=groups, wrong=wrong, games=len(c), right=int(c.right.sum()), sections=have)
@@ -522,7 +525,9 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
             if left is not None and left <= 0:  # the last match: the series is over
                 lead_ = f"{ahead} win the series {up}–{down}" if up > down else f"the series is drawn {up}–{down}"
             elif left is not None and up - down > left:  # can't be caught any more
-                lead_ = f"{ahead} take an unbeatable {up}–{down} lead"
+                taken = series_winners(sm[sm.match_id != match_id])
+                already = abs(taken.count(a) - taken.count(b)) > left + 1          # (won before this one: "take an unbeatable 4–0 lead" a match after 3–0 had done it, 30 December)
+                lead_ = f"{ahead} have won the series and lead it {up}–{down}" if already else f"{ahead} take an unbeatable {up}–{down} lead"
             else:
                 lead_ = f"{ahead} lead the series {up}–{down}" if up > down else f"the series is level at {up}–{down}"
             sents.append(lead_[0].upper() + lead_[1:] + ".")

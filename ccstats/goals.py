@@ -24,7 +24,7 @@ import pandas as pd
 
 from . import hidden
 from .bygroup import of_player
-from .stats import counted, ordinal, series_score
+from .stats import counted, ordinal, series_score, the_counted
 
 TEAM_KINDS = {
     "title": "Win a title",
@@ -541,7 +541,7 @@ def _topscorer(career, goal: dict, tracked=None) -> dict:
         rest = max(((v, k) for k, v in final.items() if k != p), default=(0.0, ""))
         course = final.get(p, 0.0) >= rest[0]
         mine_p = pace[pace.player == p]
-        by = (f"with the {counted(int(mine_p.left.iloc[0]), 'match')} left in your schedule" if mine_p.by.iloc[0] == "schedule" else "if their sides play as many as last season") if len(mine_p) else ""
+        by = (f"with {the_counted(int(mine_p.left.iloc[0]), 'match')} left in your schedule" if mine_p.by.iloc[0] == "schedule" else "if their sides play as many as last season") if len(mine_p) else ""
         later = f"; on course for about {final.get(p, 0.0):,.0f}{' ' + by if by else ''}, {rest[1]} about {rest[0]:,.0f}" if rest[1] else ""
     if p in leaders:
         shared = f" (level with {', '.join(x for x in leaders if x != p)})" if len(leaders) > 1 else ""
@@ -594,7 +594,7 @@ def _average(career, goal: dict, tracked=None) -> dict:
         if d2 > 0:
             end = r2 / d2
             good = end >= target if bat else end <= target
-            text += f"; on course to finish on about {end:.1f} with the {_left(len(up), fmt)}"
+            text += f"; on course to finish on about {end:.1f} with {'the only ' + _left(1, fmt)[2:] if len(up) == 1 else 'the ' + _left(len(up), fmt)}"
     # (nothing is on course that can't count any more: two innings at most in each match left of long cricket, one in the others)
     can = n + len(up) * (2 if bat and fmt in ("Test", "First-class") else 1) >= MIN_INNINGS or not len(up)
     return _r(done, text + ".", "on course" if good and can else "at risk")

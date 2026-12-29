@@ -181,7 +181,8 @@ export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
 
 /** A ring with its list beside it (no words on the ring): each part with its number, its share and a bar. In a
  *  narrow tile the list goes under the ring. */
-export function RingList({ items, centre, sub }: { items: [string, number, string][]; centre: string; sub: string }) {
+export function RingList({ items, centre, sub: many }: { items: [string, number, string][]; centre: string; sub: string }) {
+  const sub = centre === "1" ? many.replace(/s$/, "") : many;      // ("1 wicket")
   const t = useTheme();
   const shown = items.filter(([, v]) => v > 0), tot = shown.reduce((a, [, v]) => a + v, 0);
   const option = useMemo<Option>(() => ({

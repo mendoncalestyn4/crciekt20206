@@ -110,7 +110,8 @@ def next_(look, got):
         se = 100 * math.sqrt(m * (1 - m) * (1 / a + 1 / b))
         real = se > 0 and abs(p - q) >= 2 * se
         look.eq("luck or not", ("come in spells" in n["tell"], "bounce back" in n["tell"]), (real and p > q, real and p < q))
-    look.eq("the line", n["best"], f"won the next {won['W']} of {ones(a, 'time')} after a win, {won['L']} of {b} after a defeat")
+    look.eq("the line", n["best"], f"won the next {won['W']} of {ones(a, 'time')} after a win, {won['L']} of {b} after a defeat" if a and b else f"won the next {won['W']} of {ones(a, 'time')} after a win, no game after a defeat yet" if a
+            else f"no game after a win yet, won the next {won['L']} of {ones(b, 'time')} after a defeat")
 
 
 @check("19C one player or the whole team", "pages close", "")

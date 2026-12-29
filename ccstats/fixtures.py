@@ -19,7 +19,7 @@ from . import hidden
 from .bygroup import of_player
 from . import names as NM
 from .competitions import KNOWN
-from .stats import FORMAT_GAME, a_day, counted, ordinal, poss
+from .stats import FORMAT_GAME, a_day, counted, ordinal, poss, the_counted
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
 INTL = {"Test", "ODI", "T20I"}
@@ -1341,7 +1341,7 @@ def goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
         if not race["remaining"]:
             return dict(done=0.5 if pos and pos <= 2 else 0.25, status="on course" if pos and pos <= 2 else "at risk",
                         text=f"{now}, with none of your Tests left in your schedule for the {name} cycle (to May {race['cycle'] + 2}); the other sides' can still change it")
-        need = (f"; needs {race['need']} win{'s' if race['need'] != 1 else ''} from the {counted(race['remaining'], 'Test')} left in your schedule"
+        need = (f"; needs {race['need']} win{'s' if race['need'] != 1 else ''} from {the_counted(race['remaining'], 'Test')} left in your schedule"
                 if race["need"] is not None else "; can't get there with the Tests left in your schedule")
         if not np.isfinite(ch):
             return dict(done=0.0, text=now + need, status="unknown")
@@ -1387,8 +1387,8 @@ def _player_goal(career, tracked, goal: dict) -> dict:
     r, k = AH.reach(up, AH.each_match(career, team, p, up.section.unique(), what), target - now)
     more = AH.expected(career, up, team, p, what)
     if more <= 0:
-        return dict(done=done, status="at risk", text=f"{text}; not in {poss(team)} {fmt} side this season, so nothing to count on from the {counted(len(up), 'match')} left in your schedule")
-    left = f"with the {counted(len(up), fmt + ' match' if fmt not in ('Test', 'ODI', 'T20I') else fmt)} left in your schedule{f' in {year}' if year else ''}"
+        return dict(done=done, status="at risk", text=f"{text}; not in {poss(team)} {fmt} side this season, so nothing to count on from {the_counted(len(up), 'match')} left in your schedule")
+    left = f"with {the_counted(len(up), fmt + ' match' if fmt not in ('Test', 'ODI', 'T20I') else fmt)} left in your schedule{f' in {year}' if year else ''}"
     if r is not None:
         return dict(done=done, status="on course", text=f"{text}; on course to get there {r.said}{f' ({r.when:%b %Y})' if pd.notna(r.when) else ''}")
     if not year:       # (a career's goal has no end: when it's further off than the schedule, how far)
@@ -1431,13 +1431,13 @@ def _wins_goal(career, tracked, goal: dict) -> dict:
     if not left:
         return dict(done=done, text=text, status="under way")
     more = float(to_come.win.sum()) / 100
-    word = counted(left, fmt if fmt in ("Test", "ODI", "T20I") else f"{fmt} match")
+    word = the_counted(left, fmt if fmt in ("Test", "ODI", "T20I") else f"{fmt} match")
     here = f"left in your schedule{f' in {year}' if year else ''}"
     if won + left < target:
         return dict(done=done, status="at risk" if year else "under way",
-                    text=f"{text}; on course for about {won + more:.0f}: the {word} {here} {'is' if left == 1 else 'are'} not enough to get there")
+                    text=f"{text}; on course for about {won + more:.0f}: {word} {here} {'is' if left == 1 else 'are'} not enough to get there")
     return dict(done=done, status="on course" if won + more >= target - 0.5 else "at risk",
-                text=f"{text}; on course for about {won + more:.0f}: needs {target - won} from the {word} {here}")
+                text=f"{text}; on course for about {won + more:.0f}: needs {target - won} from {word} {here}")
 
 
 def goal_label(goal: dict) -> str:

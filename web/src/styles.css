@@ -9,6 +9,7 @@ html, body { background: var(--page); }
 body { color: var(--ink); font-family: Inter, sans-serif; min-width: 1280px; }
 button { font: inherit; color: inherit; }
 a { color: inherit; }
+svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing exactly as wide as kit/measure.ts says, on every computer) */
 #root { display: flex; min-height: var(--vh); }
 
 /* ------------------------------------------------------------------ the rail */
@@ -449,7 +450,7 @@ input.typed:focus { border-color: var(--led); }
 .mli .res { font: 600 15px/1.3 Inter; color: var(--soft); text-align: right; min-width: 0; overflow-wrap: anywhere; }
 table.best td { vertical-align: middle; } table.best td:nth-child(2) { min-width: 304px; } table.best td.lead .tn { white-space: nowrap; }
 .sub:has(> .t > .tnote) { align-items: start; }      /* (one box's ⓘ open doesn't stretch the boxes beside it) */
-.bgm :is(img, .lgx, .lgslot):last-child { margin-right: 0; }
+.bgm > :is(img, .lgx, .lgslot) { margin-right: 0; }      /* (both logos as far from their names: "v" in the middle of the column, 30 December) */
 .bgm { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; white-space: nowrap; } .bgm .pn { font-size: 26px; line-height: 1; } .bgm i { font: 600 15px Inter; color: var(--dim); }
 .bgw { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 table.best .rate { font: 700 30px/1 'Space Grotesk'; color: var(--led); text-decoration: none; }

@@ -207,14 +207,14 @@ def bat_or_ball(career, team: str, sections: list[str], season_ids=None, season_
     if lost["n"]:
         most, what = max(lost["bat"], lost["ball"]), "batting" if lost["bat"] > lost["ball"] else "bowling"
         verdict = (f"Neither first: the batting and the bowling were each mainly behind half of the {counted(lost['n'], 'defeat')} {when}." if lost["bat"] == lost["ball"] else
-                   f"Fix the {what} first: it was mainly behind {most} of the {counted(lost['n'], 'defeat')} {when}" + (", though it's close." if most / lost["n"] < 0.6 else "."))
+                   f"Fix the {what} first: it was mainly behind {'the only defeat' if lost['n'] == 1 else f"{most} of the {counted(lost['n'], 'defeat')}"} {when}" + (", though it's close." if most / lost["n"] < 0.6 else "."))
         if lost["n"] < BLAME_LEAST:
             verdict = f"Only {counted(lost['n'], 'defeat')} so far, too few to say what to fix: {lost['bat']} mainly the batting, {lost['ball']} mainly the bowling."
     else:
         verdict = "No defeats yet."
     top = max(rows, key=lambda r: r["all"]["lost"]["n"])
     a = top["all"]["lost"]
-    best = (f"{top['section']}: the {'bowling' if a['ball'] >= a['bat'] else 'batting'} was mainly behind {max(a['ball'], a['bat'])} of {counted(a['n'], 'defeat')} over the career"
+    best = (f"{top['section']}: the {'bowling' if a['ball'] >= a['bat'] else 'batting'} was mainly behind {'the only defeat' if a['n'] == 1 else f"{max(a['ball'], a['bat'])} of {counted(a['n'], 'defeat')}"} over the career"
             if a["n"] else "no defeats yet")
     return dict(rows=rows, none="", verdict=verdict, when=season_word if season_ids is not None else "", **SG.lines(
         f"What was mainly behind each of {poss(team)} defeats and wins: the batting or the bowling, each measured in runs against the usual for that competition and season.",
@@ -252,7 +252,7 @@ def since_cup(career, team: str, section: str) -> dict | None:
     return dict(title=title, label=d["label"], match=d["match"], winner=d["winner"], played=d["played"], record=r, win_pct=None if pc != pc else pc,
                 rows=[dict(x, last=_day(x["last"])) for x in d["rows"]], counted=d["counted"], ready=len(done), of=len(d["jobs"]),
                 jobs=[dict(j, word=STATE[j["state"]]) for j in d["jobs"]], verdict=" ".join(said), note=note,
-                **SG.lines(f"{poss(team)} record in {section} since {d['label'] or 'the career began'}, against each side, and who has had each job in the last {counted(d['counted'], 'match', 'matches')}.",
+                **SG.lines(f"{poss(team)} record in {section} since {d['label'] or 'the career began'}, against each side, and who has had each job in the last {counted(d['counted'], 'match', 'matches') if d['counted'] != 1 else 'match'}.",
                            (f"{best['opponent']}, {best['won']}–{best['lost']}" + (f"; worst: {worst['opponent']}, {worst['won']}–{worst['lost']}" if worst and worst is not best else "")) if best else "no side met twice yet",
                            "Shows whether the side is ready for the next one: who you beat, and which jobs still change hands.", best_label="Best against"))
 
@@ -282,11 +282,10 @@ def xray(career, team: str, section, seasons: list[str] | None = None) -> dict:
         g = d[d.job == r.job]
         best = g.iloc[0]
         bat = r.side == "bat"
-        mid = lambda c: float(g[c].median())   # noqa: E731
         out["rows"].append(dict(
             job=r.job, side=r.side, place=int(r.place), of=int(r.of), weak=r.place / r.of > XR.WEAK, average=r.average, rate=r.rate if white or not bat else None,
             average_place=None if pd.isna(r.average_place) else int(r.average_place), rate_place=None if pd.isna(r.rate_place) else int(r.rate_place),
-            usual_average=100.0 if several else mid("average"), usual_rate=100.0 if several else mid("rate"), best_team=best.team, best_average=best.average, best_rate=best.rate, rate_word=rate if bat else "economy",
+            usual_average=r.usual_average, usual_rate=r.usual_rate, best_team=best.team, best_average=best.average, best_rate=best.rate, rate_word=rate if bat else "economy",
             worth=float(r.worth), who=kept(career, ("xray_who", key, tuple(sorted(use)), team, r.job), lambda j=r.job: XR.who(career, ids, team, j)),
             dots=[dict(team=t, worth=round(float(w), 2)) for t, w in zip(g.team, g.worth)]))
     v = XR.verdict(d, team)
@@ -434,7 +433,7 @@ def new_faces(career, ids, me: str, opp: str) -> dict | None:
         line = (f"Since you last met on {_day(d['last'])}, {counted(len(new), 'new player')} {'has' if len(new) == 1 else 'have'} come in and {counted(len(gone), 'player')} "
                 f"of that side {'has' if len(gone) == 1 else 'have'} gone" + (": your old plan may be out of date." if len(new) >= 4 else "."))
     return dict(line=line, last=_day(d["last"]), last_id=d["last_id"], new=new, gone=gone, stayed=d["stayed"], games=k,
-                note=f"The side now: everybody in {poss(opp)} last {counted(k, 'match', 'matches')} here since you met. The old side: everybody they used in the last series against you.")
+                note=f"The side now: everybody in {poss(opp)} last {'match' if k == 1 else counted(k, 'match', 'matches')} here since you met. The old side: everybody they used in the last series against you.")
 
 
 # --------------------------------------------------------------------------- B2 · what usually happens next
@@ -521,7 +520,7 @@ def chase_time(career, section: str, target: int, now: int, down: int, left: int
     whose = (f"the {counted(md['own'], 'last innings', 'last innings')} in {section}" + (f", and a little from the other {md['n'] - md['own']:,} in multi-day cricket" if md["n"] > md["own"] else "")
              if md["own"] else f"the {counted(md['n'], 'last innings', 'last innings')} in all your multi-day cricket ({section} has none yet)")
     if md["n"] < TL.FEWEST:       # (a new career: what is usual in cricket, and the few it has)
-        whose = "what is usual in cricket over several days" + (f" and the {counted(md['n'], 'last innings', 'last innings')} your career has had so far" if md["n"] else "")
+        whose = "what is usual in cricket over several days" + (f" and the {counted(md['n'], 'last innings', 'last innings') if md['n'] != 1 else 'one last innings'} your career has had so far" if md["n"] else "")
     out["note"] = (f"Learnt from {whose}: how often the wickets in hand and the overs left were enough for what was needed. A match here lasts about {counted(longest, 'over')}; the overs left are what remains of them. "
                    "The scorecards don't print when each run came, so an innings is taken to have gone at a steady rate between its wickets. Matches cut by rain are left out.")
     return out

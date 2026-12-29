@@ -125,11 +125,11 @@ def behind(j: str, name: str, d: Counter, s: dict) -> list:
     div = lambda a, b: a / b if b else None                  # noqa: E731
     return {("bat", "Run-scoring"): [(div(d["runs"], d["outs"]), 1)], ("bat", "Tempo"): [(div(100 * d["runs"], d["balls"]), 0)], ("bat", "Boundary hitting"): [(div(100 * d["edge"], d["balls"]), 0), (100, 0)],
             ("bat", "Consistency"): [(decent, 0), (100 * d["decent"] / max(d["inns"], 1), 0)],
-            ("bat", "Big scores"): [(d["big"], 0), (d["decent"], 0), (decent, 0), (big, 0)] if d["decent"] else [(decent, 0)],
+            ("bat", "Big scores"): [(d["big"], 0), (d["decent"], 0), (decent, 0), (big, 0)][0 if d["decent"] > 1 else 2:] if d["decent"] else [(decent, 0)],
             ("bat", "Against the best"): [(div(d["sr"], d["so"]), 1)],
             ("bowl", "Wicket-taking"): [(div(d["balls"], d["wkts"]), 0)], ("bowl", "Control"): [(6 * d["runs"] / max(d["balls"], 1), 2)],
             ("bowl", "Pressure"): [(100 * d["second"] / max(d["balls"], 1), 0)] if s["dots"] else [(600 * d["second"] / max(d["balls"], 1), 0), (100, 0)],
-            ("bowl", "Top-order hunter"): [(d["top"], 0), (d["wkts"], 0)], ("bowl", "Match-winning spells"): [(haul, 0), (d["hauls"], 0), (d["inns"], 0)],
+            ("bowl", "Top-order hunter"): [(d["top"], 0), (d["wkts"], 0)] if d["wkts"] > 1 else [], ("bowl", "Match-winning spells"): [(haul, 0), (d["hauls"], 0), (d["inns"], 0)],
             ("bowl", "Against the best"): [(div(d["sr"], d["sw"]), 1)]}[j, name]
 
 

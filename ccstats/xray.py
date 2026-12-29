@@ -34,12 +34,13 @@ def periods(career, section) -> tuple[list[str], list[str]]:
     return s, s[:SEASONS]
 
 
-COLS = ["team", "job", "side", "average", "rate", "worth", "place", "of", "average_place", "rate_place", "innings", "matches"]
+COLS = ["team", "job", "side", "average", "rate", "worth", "place", "of", "average_place", "rate_place", "innings", "matches", "usual_average", "usual_rate"]
 
 
 def table(career, ids) -> pd.DataFrame:
     """One row per side and job: team, job, side ("bat"/"bowl"), average, rate (strike rate or economy), worth (runs a match
-    against the usual side), place, of, average_place, rate_place, innings, matches. Only sides with enough matches. Several
+    against the usual side), place, of, average_place, rate_place, innings, matches, usual_average, usual_rate
+    (everybody's together, what `worth` is measured against: until 30 December the page showed the middle side's, so a job could be "average, as usual" and 12 runs a match worse). Only sides with enough matches. Several
     competitions: each side is set against the usual one of each competition it plays, then those are added up by its matches in
     them, so average and rate are a share (%) of the usual in the same competitions (100 = usual) and worth a share (%) of the
     runs a side makes in a match (attrs: several)."""
@@ -57,6 +58,7 @@ def table(career, ids) -> pd.DataFrame:
     if not each:
         return pd.DataFrame(columns=COLS)
     d = pd.concat(each, ignore_index=True).groupby(["job", "side", "team"])[["w", "r", "b", "o", "due_a", "due_r", "innings", "matches"]].sum().reset_index()
+    d["usual_average"] = d["usual_rate"] = 100.0
     d["worth"], d["average"], d["rate"] = d.w / d.matches, d.r / d.due_a.where(d.due_a > 0) * 100, d.r / d.due_r.where(d.due_r > 0) * 100
     rows = []
     for _, x in d.groupby("job"):
@@ -94,14 +96,13 @@ def _one(career, ids) -> pd.DataFrame:
             R, B, O = x.r.sum(), x.b.sum(), x.o.sum()
             if not B or not O:
                 continue
-            sign = 1 if side == "bat" else -1
+            sign, up = (1, True) if side == "bat" else (-1, False)
             if kind == "multi":
                 worth = sign * (x.r - x.o * R / O) / x.n
             else:
                 worth = sign * ((x.r - x.b * R / B) - (x.o - x.b * O / B) * COST[kind]) / x.n
             avg, rate = x.r / x.o.replace(0, np.nan), x.r / x.b.replace(0, np.nan) * (100 if side == "bat" else 6)
-            up = side == "bat"
-            x = x.assign(job=job, side=side, average=avg, rate=rate, worth=worth, matches=x.n, of=len(x), R=R, B=B, O=O,
+            x = x.assign(job=job, side=side, average=avg, rate=rate, worth=worth, matches=x.n, of=len(x), R=R, B=B, O=O, usual_average=R / O, usual_rate=R / B * (100 if up else 6),
                          place=worth.round(6).rank(ascending=False, method="min").astype(int),
                          average_place=avg.round(4).rank(ascending=not up, method="min"), rate_place=rate.round(4).rank(ascending=not up, method="min"))
             rows.append(x)

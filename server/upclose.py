@@ -123,7 +123,10 @@ def _next(rs: list[dict], team: str, where: str) -> dict | None:
             "The last result doesn't say much about the next one: a difference like that could be luck.")
     return dict(sides=sides, tell=tell, **SG.lines(
         f"The match after every win (left) and after every defeat (right) {team} have had in {where}: the ring is how that next one went, the same result first. Under it, how long the runs lasted.",
-        f"won the next {won['W']} of {counted(a, 'time')} after a win, {won['L']} of {b} after a defeat", "Whether they build on a win, and whether one defeat becomes three.", best_label="The next match"))
+        ", ".join([f"won the next {won['W']} of {counted(a, 'time')} after a win" if a else "no game after a win yet", (f"{won['L']} of {b} after a defeat" if a else f"won the next {won['L']} of {counted(b, 'time')} after a defeat") if b else "no game after a defeat yet"]), "Whether they build on a win, and whether one defeat becomes three.", best_label="The next match"))
+
+
+FEW_WINS = 6
 
 
 def _heroes(rs: list[dict], team: str, where: str) -> dict | None:
@@ -136,7 +139,9 @@ def _heroes(rs: list[dict], team: str, where: str) -> dict | None:
     pc = top["n"] / w["wins"] * 100
     n = sum(p["n"] for p in ps)
     level = [p["player"] for p in ps if p["n"] == top["n"]]
-    tell = (f"Nobody carries this side: {counted(len(ps), 'player')} have won a match, and the most by one is {top['n']} of {w['wins']} ({pc:.0f}%)." if pc < 25 or len(level) > 3 else
+    few = w["wins"] < FEW_WINS          # (3 wins, 2 of them by one player: "a lot for one player", with the pointer nearer "the whole team", 30 December)
+    tell = (f"{SG.listed(level[:3])}{', and others,' if len(level) > 3 else ''} {'have each' if len(level) > 1 else 'has'} won {top['n']} of the {w['wins']}: too few wins yet to say whether the side leans on one player." if few else
+            f"Nobody carries this side: {counted(len(ps), 'player')} have won a match, and the most by one is {top['n']} of {w['wins']} ({pc:.0f}%)." if pc < 25 or len(level) > 3 else
             f"{SG.listed(level)} have each won {top['n']} of the {w['wins']} ({pc:.0f}%); {len(ps)} different players have won one." if len(level) > 1 else
             f"{top['player']} has won {top['n']} of the {w['wins']} ({pc:.0f}%)" + (": a lot for one player." if pc >= 40 else f"; {len(ps)} different players have won one."))
     return dict(players=ps[:10], more=max(0, len(ps) - 10), rest=sum(p["n"] for p in ps[10:]), heroes=len(ps), wins=w["wins"], others=w["others"], each=w["wins"] <= SLICES, even=even, top=pc, tell=tell, **SG.lines(

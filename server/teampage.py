@@ -250,7 +250,7 @@ def head(career, section: str, season: str, team: str, venue: str) -> dict:
                runs=f"Longest winning run: {sk['longest_win']} · longest losing run: {sk['longest_loss']}",
                venue_note="", ratings="", limited=limited)
     if venue != "all":
-        out["venue_note"] = (f"{label} games only: everything about {team} on this page counts their {len(tids)} "
+        out["venue_note"] = (f"{label} games only: everything about {team} on this page counts their {f'{len(tids):,}' if len(tids) != 1 else 'only'} "
                              f"{label.lower()} game{'s' if len(tids) != 1 else ''} here: results, players, how they win, "
                              "opponents, series. The tables of every team (ratings, how teams play, discipline) and the "
                              "'every team' columns still count every game here.")

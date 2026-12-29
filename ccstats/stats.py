@@ -212,7 +212,34 @@ def beside_usual(v: float, usual: float, whose: str = "") -> str:
     r = v / usual
     if many_times((r - 1) * 100):
         return f"{r:,.0f} times {whose}" if whose and r >= 100 else f"{r:.1f} times {whose}" if whose else f"{r:.1f} times as many"
+    if whose and signed_pct((r - 1) * 100) == "0%":
+        return f"level with {whose}"
     return signed_pct((r - 1) * 100) + (f" on {whose}" if whose else "")
+
+
+FEW_WAYS, FEW_IN_100 = 5, 20        # games each way before one is called better; games before a share is said "in 100"
+
+
+def better_way(ways, none: str = "No games yet.") -> str:
+    """The better of two ways for a "Better at" line, always with what it rests on: "chasing: won 7 of 9 (78%), batting first 3 of 8 (38%)". `ways`: (its name, won, how many). Under five
+    of either it says so and names neither (until 29 December: "chasing, 100% won", from one match)."""
+    have = [(k, int(w), int(n)) for k, w, n in ways if n]
+    if not have:
+        return none
+    said = [f"{k} {w:,} of {n:,}" for k, w, n in have]
+    if len(have) == 1:
+        k, w, n = have[0]
+        return f"only {k} so far: won {w:,} of {n:,}" + (f" ({w / n * 100:.0f}%)" if n >= FEW_WAYS else "")
+    if min(n for _, _, n in have) < FEW_WAYS:
+        return f"too few to say: won {', '.join(said)}"
+    (a, w, n), (b, v, m) = sorted(have, key=lambda x: -x[1] / x[2])
+    p, q = f"{w / n * 100:.0f}%", f"{v / m * 100:.0f}%"
+    return f"level: won {w:,} of {n:,} {a}, {v:,} of {m:,} {b} ({p} each)" if p == q else f"{a}: won {w:,} of {n:,} ({p}), {b} {v:,} of {m:,} ({q})"
+
+
+def times_won(share: float, n: int) -> str:
+    """How often, in words that say how much it rests on: "64 in 100", and under twenty games "6 of 7" (until 29 December: "100 in 100", from one match)."""
+    return f"{share:.0f} in 100" if n >= FEW_IN_100 else f"{round(share * n / 100):,} of {n:,}"
 
 
 def on_usual(pct: float) -> str:
@@ -852,6 +879,11 @@ def games_of(fmt: str) -> str:
 
 
 FORMAT_GAME = {"The Hundred": "Hundred game", "List A": "one-day game", "First-class": "first-class game"}      # (one of them; the others go by their own name)
+
+
+def the_counted(k, one: str, many: str | None = None) -> str:
+    """'the 3 ODIs', and 'the only ODI' of one (30 December: "with the 1 one-day game left in your schedule")."""
+    return f"the only {one}" if int(round(float(k))) == 1 else f"the {counted(k, one, many)}"
 
 
 def counted(k, one: str, many: str | None = None) -> str:

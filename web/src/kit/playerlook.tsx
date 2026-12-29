@@ -82,7 +82,7 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
   const W = Math.max(420, W0 || 900), n = rows.length, x0 = 58, cw = (W - x0 - 6) / Math.max(1, n), bar = Math.min(76, cw * 0.72), topH = 172, barH = 176, starPx = Math.max(12, Math.min(18, cw / 5)), per = Math.max(1, Math.min(3, Math.floor((cw - 4) / starPx)));
   // the bars start low enough that no season's stars reach the average's panel above them
   const tops = Math.max(1, ...rows.map((r) => r.runs)), over = (r: SeasonRow) => { const k = Math.ceil(r.stars / per); return (k > 3 ? 1 : k) * (starPx + 1) + 12 - (1 - r.runs / tops) * barH; };
-  const y0 = topH + Math.max(34, 14 + Math.max(...rows.map(over))), H = y0 + barH + 58;
+  const y0 = topH + Math.max(34, 14 + Math.max(...rows.map(over))), H = y0 + barH + 44;
   const most = tops, avgs = rows.flatMap((r) => [r.average ?? 0, r.usual ?? 0]), aMax = Math.max(20, ...avgs) * 1.16;
   const best = rows.reduce((a, r) => (r.runs > a.runs ? r : a), rows[0]!), at = (i: number) => x0 + cw * (i + 0.5), ay = (v: number) => 24 + (1 - v / aMax) * (topH - 62), step = [10, 20, 40, 50, 100, 200, 500, 1000].find((s) => aMax / s < 4.6) ?? 2000;
   const good = under(t.win), bad = under(t.loss), name = sc(Math.max(12, Math.min(20, (cw - 4) / (Math.max(...rows.map((r) => r.season.length)) * 0.44)))), num = sc(Math.max(12, Math.min(17, cw / 3.4))), every = Math.ceil((wide("2033–34", name, 400, "Bebas Neue") + 6) / cw);
@@ -103,7 +103,7 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
             <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : ay(r.average) + 13 + 0.71 * num} textAnchor="middle" className="ss-n" fill={c} style={{ fontSize: num }}>{f1(r.average)}</text></>}
           <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 52%, var(--tile))"} />
           <text x={at(i)} y={inside ? y0 + barH - 10 : y - 8 - (r.stars ? 20 : 0)} textAnchor="middle" className="ss-n" style={{ fontSize: num }} fill={inside ? (r === best && n > 1 ? "var(--led-ink)" : "var(--ink)") : "var(--ink)"}>{th(r.runs)}</text>{starsOf(r, i)}
-          {i % every === 0 && <text x={at(i)} y={H - 26} textAnchor="middle" className="ss-s" style={{ fontSize: name }}>{r.season}</text>}<rect x={x0 + cw * i} y="0" width={cw} height={H} fill="transparent" /></g>); })}
+          {i % every === 0 && <text x={at(i)} y={y0 + barH + 32} textAnchor="middle" className="ss-s" style={{ fontSize: name }}>{r.season}</text>}<rect x={x0 + cw * i} y="0" width={cw} height={H} fill="transparent" /></g>); })}
     </svg>
       <div className="legend"><span><b className="ss-star">★</b> a {star}</span><span><i style={{ background: good }} />average above the usual batter's</span><span><i style={{ background: bad }} />below it</span><span><i className="ln" style={{ background: "var(--ink)" }} />the usual batter that season</span></div></div>
   );

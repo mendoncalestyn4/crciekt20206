@@ -24,6 +24,7 @@ RULES = {
     "no comma": re.compile(r"(?<![\d.,#/:\-–−A-Za-z])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\d]*[/\-–:]\d)(?![\d.]*[A-Za-z_])"),
     "1 with many": re.compile(rf"(?<![\d.,–\-/·&] )(?<![\d.,–\-/])1 {MANY}\b(?! (?:in|to) )"),
     "many with one": re.compile(rf"(?<![\dA-Za-z.,/–\-])(?:[2-9]|[1-9]\d+|\d,\d{{3}}) {ONE}\b(?!-|s)"),
+    "only one of them": re.compile(r"\b(?:[Tt]heir|[Tt]hose|[Tt]hese|[Ll]ast|[Nn]ext|[Tt]he|[Ff]irst|[Oo]ther|[Yy]our|(?!Division|Group|Round|Pool)[A-Za-z]+(?:'s|s')) 1 (?!of |in |to |v |over |and |by |for |each|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b)[a-zA-Z]|\b0 of 0\b"),
     "one were": re.compile(r"(?<![\d.,])1 of (?:the |their |these |those )?\d+ (?:\w+ )?were\b"),
     "a or an": re.compile(r"\b[aA] (?:8\d*|11|18)\b(?!-)|\ba (?:8\d*|11|18)-[a-z]|\b[aA]n (?!(?:8\d*|11|18)\b)\d|\ba (?:average|even|innings|over|hour|ODI|easy|opener|all-rounder|early|old|all)\b|\ban (?:run|wicket|match|Test|T20|batter|bowler|half)\b"),
     "a word twice": re.compile(r"\b([a-z]{2,}) \1\b"),
@@ -40,7 +41,7 @@ RULES = {
     "a hole": re.compile(r"\b(?:by|for|v|against|with|and|than|to|of|from|at|in) (?:,|\.(?!\.)|\)|;|:)|(?:\S+ ){3,}(?:by|v|against|than)$"),
 }
 # what is right though a rule says it isn't: (the rule, what the sentence has in it)
-FINE = [("no comma", re.compile(r"\bElo\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|, 1500$|^1\d{3} \d+%$|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
+FINE = [("no comma", re.compile(r"\bElo\b|\brated 1\d{3}\b|[Rr]ating|on 1[1-9]\d\d\b|\bat 1[1-9]\d\d\b|\(now 1\d{3}\)|, 1\d{3} \([+−]|on the 1500|, 1500$|^1\d{3} \d+%$|1000 = |1100 = |starts on 1500|^1\d{3} v 1\d{3}$|^✓ 1\d{3}$|over the last \d+, \d+ of")),
         ("no comma", re.compile(r"1000 being an average|: 1\d{3} ·.*#: \d|^\d+(?:st|nd|rd|th) · 1\d{3}$|Division 1 \d{3,4}$")),
         ("a hole", re.compile(r"\S+ : \S.*(?: ;|\.$)")),                                              # (a key: "P : Played ; W : Won", each a piece of its own on the page)
         ("no comma", re.compile(r"by an innings and \d{4} runs")),                                  # (the result as the game prints it)

@@ -140,6 +140,19 @@ def test_who_played_the_knockouts_went_through(demo):
     assert TP.qualification(sub, IPL, "2026", d["games"], 2).set_index("team").status[champ] == "Out"
 
 
+def test_a_side_in_the_knockouts_with_no_league_card_was_in_the_league(demo):
+    """30 December: none of a semi-finalist's league games on the cards, and its place in the race went to a side that was out: "2% to win it" after the last day of the league."""
+    m = demo.matches[(demo.matches.event == IPL) & (demo.matches.season == "2026")]
+    ko = m[m.knockout]
+    on = set(ko.home) | set(ko.away)
+    gone = sorted(on)[0]
+    sub = without(demo, m[~m.knockout & ((m.home == gone) | (m.away == gone))].match_id)
+    h = O.odds_history(sub, IPL, "2026", sims=400)
+    last = h[h.date == sorted(h.date.unique())[-2]].set_index("team")
+    assert gone in last.index and {t for t in last.index if last.title[t] > 0} <= on and {t for t in last.index if last.playoffs[t] == 100} == on
+    assert last.title.sum() == pytest.approx(100)
+
+
 def test_the_places_are_as_many_as_the_knockouts_show(demo):
     """29 December: four semi-finalists from one group of a competition that lets two through from each of its four."""
     from ccstats import shapes as SH

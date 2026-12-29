@@ -36,8 +36,11 @@ export function findNames(text: string, names: Names): [number, number, string][
       if (s.endsWith(".") && !names.set.has(s)) { s = s.slice(0, -1); end -= 1; }
       if (names.set.has(s)) {
         // (two players of one name are told apart by their side, "F Miller (Mumbai)": that one's own page, never the other F Miller's, 29 December)
-        const side = /^ \((?:[^()]|\([^()]*\))+\)/.exec(text.slice(end));
+        const rest = text.slice(end), side = /^ \((?:[^()]|\([^()]*\))+\)/.exec(rest);
         if (side && names.set.has(s + side[0])) { s += side[0]; end += side[0].length; }
+        // (and in a pair the side is said once, after both: "D Bavuma & F Mire (Essex)" is Essex's D Bavuma, 30 December)
+        const pair = side ? null : /^ (?:&|and) [^()&,;:]{2,40}( \((?:[^()]|\([^()]*\))+\))/.exec(rest);
+        if (pair && names.set.has(s + pair[1])) s += pair[1];
         while (i + 1 < words.length && words[i + 1]![0] < end) i++;
         out.push([start, end, s]); break;
       }

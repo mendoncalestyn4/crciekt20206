@@ -42,9 +42,9 @@ def total(look, got):
     done = [x for x in every if x[1] != "tied"]
     a, b = [x for x in done if x[0] >= got["score"]], [x for x in done if x[0] < got["score"]]
     n = lambda v: f"{sum(x[1] == 'won' for x in v)} of {len(v)}"      # noqa: E731
-    look.eq("won with it", f"({n(a)})" in got["board"]["line"].replace(",", ""), True)
+    look.eq("won with it", (f"({n(a)})" if a else "Nobody has made") in got["board"]["line"].replace(",", ""), True)
     look.text("won with it %", got["board"]["pct"], per(sum(x[1] == "won" for x in a), len(a), 100), 0, "%")
-    look.eq("won with less", n(b) in got["board"]["res"].replace(",", ""), True)
+    look.eq("won with less", (n(b) if b else "Nobody has made") in got["board"]["res"].replace(",", ""), True)
     seen = 0
     for r in got["bands"]["rows"]:
         lo = int(r["label"].split("–")[0])
