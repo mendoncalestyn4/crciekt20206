@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { Band, FormT } from "../api";
 import { f1, plural, rnd } from "../format";
-import { useTheme } from "../theme";
+import { asWords, useTheme } from "../theme";
 import { useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc } from "./look";
@@ -100,7 +100,7 @@ export function DangerMeter({ rows }: { rows: Band[] }) {
   return (
     <div className="dms" ref={box} data-chart style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>
       {rows.map((r) => { const head = under(col[r.state]); return (
-        <div className={`dm ${r.state}`} key={r.label} style={{ ["--c" as string]: col[r.state] }}>
+        <div className={`dm ${r.state}`} key={r.label} style={{ ["--c" as string]: col[r.state], ["--c-t" as string]: asWords(t, col[r.state]) }}>
           <div className="dm-h" style={{ background: head, color: inkOn(head), fontSize: px }}>{SAYS[r.state]}</div>
           <div className="dm-o">{r.key ? "★ " : ""}Out for {r.label}</div>
           <div className="dm-n">{r.me == null ? "–" : `${rnd(r.me)}%`}</div>

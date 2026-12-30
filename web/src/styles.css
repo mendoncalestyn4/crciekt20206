@@ -20,7 +20,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .rail-in { position: sticky; top: 0; width: 108px; height: var(--vh); container-type: size; }
 .rail-list { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1px;
   padding: clamp(6px, 1.8cqh, 20px) 0 clamp(6px, 1.4cqh, 16px); overflow-y: auto; scrollbar-width: none; }
-.rail .mark { width: clamp(34px, 5.3cqh, 62px); height: clamp(34px, 5.3cqh, 62px); border-radius: 30%; background: var(--page); color: var(--gold); display: grid;
+.rail .mark { width: clamp(34px, 5.3cqh, 62px); height: clamp(34px, 5.3cqh, 62px); border-radius: 30%; background: var(--page); color: var(--gold-t); display: grid;
   place-items: center; font: 400 clamp(17px, 2.65cqh, 31px) 'Bebas Neue'; letter-spacing: .04em; margin-bottom: clamp(1px, 1cqh, 12px); text-decoration: none; flex: none; }
 .rail a.nav { width: 92px; padding: clamp(2px, calc(1.6cqh - 6.7px), 11px) 0 clamp(2px, calc(1.5cqh - 7.4px), 9px); border-radius: 16px; display: flex; flex-direction: column; align-items: center;
   gap: clamp(1px, .4cqh, 5px); color: var(--rail-ink); font: 400 clamp(var(--fmin), 1.83cqh, 21.5px) 'Bebas Neue'; letter-spacing: .1em; text-transform: uppercase;
@@ -56,7 +56,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
   color: var(--dim); display: flex; gap: 10px; align-items: center; flex: none; white-space: nowrap; cursor: pointer; }
 .pill kbd { font: 600 max(var(--fmin), 11px) Inter; border: 1px solid var(--edge); border-radius: 6px; padding: 1px 6px; color: var(--ink); }
 .chips ~ .clock { margin-left: 0; }
-.clock { margin-left: auto; font: 600 17px 'Space Grotesk'; color: var(--win); letter-spacing: .02em; flex: none; white-space: nowrap; }
+.clock { margin-left: auto; font: 600 17px 'Space Grotesk'; color: var(--win-t); letter-spacing: .02em; flex: none; white-space: nowrap; }
 
 /* ------------------------------------------------------------------ tiles */
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
@@ -87,7 +87,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
   white-space: normal; min-width: 0; overflow-wrap: break-word; }
 .s { color: var(--dim); font-size:  18.1px; margin-top: 6px; line-height: 1.5; }
 .s b { color: var(--led); }
-.up { color: var(--win) !important; } .down { color: var(--loss) !important; }
+.up { color: var(--win-t) !important; } .down { color: var(--loss-t) !important; }
 .row2 { display: flex; align-items: center; gap: 16px; }
 .note { font: 400 16.8px/1.45 Inter; color: var(--dim); margin-top: 8px; }
 .empty { font: 400 16.8px/1.45 Inter; color: var(--dim); padding: 24px 0; text-align: center; }
@@ -105,7 +105,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .li .how { display: block; margin-top: 4px; }
 .li .pn { white-space: normal; }   /* a long competition ("County Championship · Division 1") wraps in its column */
 .av { width: 44px; height: 44px; border-radius: 50%; background: var(--tile2); border: 1px solid var(--edge); display: grid;
-  place-items: center; font: 400 17.2px 'Bebas Neue'; letter-spacing: .04em; color: var(--gold); }
+  place-items: center; font: 400 17.2px 'Bebas Neue'; letter-spacing: .04em; color: var(--gold-t); }
 .bar { height: 8px; background: var(--track); margin-top: 6px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--led); }
 .glow .bar i { filter: drop-shadow(0 0 4px rgba(255, 198, 90, .6)); }
@@ -173,7 +173,7 @@ img.lg, .lgslot, .lgx { margin-right: 6px; }
 .tk .wl { width: 22px; height: 22px; }
 
 /* the player-of-the-match story: kicker, headline, the engine's match report */
-.kick { font: 400 24.5px 'Bebas Neue'; letter-spacing: .18em; text-transform: uppercase; color: var(--win); }
+.kick { font: 400 24.5px 'Bebas Neue'; letter-spacing: .18em; text-transform: uppercase; color: var(--win-t); }
 .hl { font: 400 46px/1 'Bebas Neue'; letter-spacing: .02em; word-spacing: .05em; margin: 8px 0 12px; }
 .deck { font: 400 19px/1.6 Inter; color: var(--soft); }
 .rule { border-top: 1px solid var(--edge); margin: 14px 0 12px; }
@@ -208,7 +208,7 @@ img.lg, .lgslot, .lgx { margin-right: 6px; }
 
 /* the match summary (after the TV graphic) */
 .msum .ttl { text-align: center; font: 400 65.2px/1 'Bebas Neue'; letter-spacing: .05em; }
-.msum .sub2 { text-align: center; font: 600 18.1px Inter; letter-spacing: .14em; text-transform: uppercase; color: var(--gold);
+.msum .sub2 { text-align: center; font: 600 18.1px Inter; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-t);
   margin-top: 4px; }
 .msgrid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 28px; margin-top: 18px; align-items: start; }
 .inn + .inn { margin-top: 14px; }
@@ -232,7 +232,7 @@ img.lg, .lgslot, .lgx { margin-right: 6px; }
 .inn .p .nmx { font: 400 30.8px 'Bebas Neue'; letter-spacing: .045em; word-spacing: .08em; }
 .inn .p .v { font: 700 20.8px 'Space Grotesk'; text-align: right; color: var(--led); }
 .inn .p .b { font: 500 16.3px Inter; color: var(--dim); text-align: right; }
-.resline { text-align: center; font: 400 48.9px 'Bebas Neue'; letter-spacing: .05em; margin-top: 18px; color: var(--gold); }
+.resline { text-align: center; font: 400 48.9px 'Bebas Neue'; letter-spacing: .05em; margin-top: 18px; color: var(--gold-t); }
 .pomx { background: var(--tile2); border: 1px solid var(--edge); border-radius: calc(var(--r) - 6px); padding: 18px 20px; }
 
 /* the innings switch */
@@ -298,7 +298,7 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .mts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 16px; padding-top: 8px; }
 .mt { background: var(--tile2); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; min-width: 0; overflow: visible; }
 .mt.best { border: 2px solid var(--led); }
-.mt.quiet { opacity: .5; }
+.mt.quiet, .mt.quiet * { color: var(--dim); }
 .mt-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 8px; }
 .mt-h .r { font: 700 20px 'Space Grotesk'; color: var(--led); white-space: nowrap; }
 .mt-h .r small { font: 500 max(var(--fmin), 13px) Inter; color: var(--dim); margin-left: 4px; }
@@ -507,12 +507,12 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .lm-r .road { position: relative; height: 20px; border-radius: 10px; background: var(--track); } .lm-r .road i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--led); min-width: 10px; }
 .lm-r .road b { position: absolute; top: -6px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; border: 6px solid var(--led); background: var(--tile); box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
 .lm-r .flag { width: 34px; height: 44px; } .lm-r .flag path { fill: var(--gold); stroke: var(--gold); stroke-width: 3; }
-.lm-r .to b { font: 700 22px/1.1 'Space Grotesk'; color: var(--gold); }
+.lm-r .to b { font: 700 22px/1.1 'Space Grotesk'; color: var(--gold-t); }
 
 /* Leaders · the podium (13A) */
 .pod { display: grid; gap: 22px 40px; margin: 10px 0 12px; } .pod.beside { grid-template-columns: minmax(0, 2.15fr) minmax(300px, 1fr); }
 .pod-s { display: flex; align-items: flex-end; justify-content: center; gap: 8px; min-height: 410px; }
-.pod-p { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; --m1: #b9744a; --m2: #8a4d2c; } .pod-p.p1 { --m1: #cf9a22; --m2: #946608; } .pod-p.p2 { --m1: #a3acbc; --m2: #5d687f; }
+.pod-p { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; --m1: #b9744a; --m2: #8a4d2c; } .pod-p.p1 { --m1: #b98518; --m2: #80570a; } .pod-p.p2 { --m1: #7d889b; --m2: #5d687f; }
 .pod-p .disc { display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: #fff; border: 6px solid var(--m1); box-shadow: 0 4px 12px rgb(0 0 0 / .16); margin-bottom: 12px; } .pod-p .disc :is(img.lg, .lgx) { margin: 0; }
 .pod-p .pn { line-height: 1; white-space: nowrap; } .pod-p .nm { margin: 7px 0 10px; }
 .pod-p .blk { width: 100%; border-radius: 16px 16px 0 0; background: linear-gradient(180deg, var(--m1), var(--m2) 118px); color: #fff; padding: 10px 8px 0; }
@@ -533,12 +533,12 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 
 /* Team v team · who's better, and by how much (14B) */
 .wb { margin: 14px 0 12px; } .wb-h { display: grid; grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1fr) 78px; align-items: center; margin-bottom: 10px; }
-.wb-h b { font: 400 29px/1.05 'Bebas Neue'; letter-spacing: .02em; } .wb-h .a { color: var(--led); text-align: right; padding-right: 150px; } .wb-h .b { color: var(--blue); padding-left: 150px; } .wb-h :is(img, .lgx):last-child { justify-self: end; margin: 0; }
+.wb-h b { font: 400 29px/1.05 'Bebas Neue'; letter-spacing: .02em; } .wb-h .a { color: var(--led); text-align: right; padding-right: 150px; } .wb-h .b { color: var(--blue-t); padding-left: 150px; } .wb-h :is(img, .lgx):last-child { justify-self: end; margin: 0; }
 .wb-r { display: grid; grid-template-columns: 78px minmax(0, 1fr) 246px minmax(0, 1fr) 78px; align-items: center; height: 48px; border-radius: 10px; padding: 0 16px; } .wb-r:nth-child(even) { background: var(--tile2); }
-.wb-r .n { font: 700 20px 'Space Grotesk'; color: var(--dim); } .wb-r .n.b { text-align: right; } .wb-r .n.a.on { color: var(--led); } .wb-r .n.b.on { color: var(--blue); }
+.wb-r .n { font: 700 20px 'Space Grotesk'; color: var(--dim); } .wb-r .n.b { text-align: right; } .wb-r .n.a.on { color: var(--led); } .wb-r .n.b.on { color: var(--blue-t); }
 .wb-r .pill2 { text-align: center; font: 700 15.5px/1.1 Inter; padding: 9px 8px; margin: 0 8px; border-radius: 18px; background: var(--tile); border: 1.5px solid var(--edge); } .wb-r .pill2 small { font: inherit; color: var(--dim); font-weight: 500; }
 .wb-b { display: flex; align-items: center; gap: 10px; min-width: 0; } .wb-b.a { flex-direction: row-reverse; } .wb-b i { display: block; height: 27px; border-radius: 7px; background: var(--led); } .wb-b.b i { background: var(--blue); }
-.wb-b b { font: 700 18px 'Space Grotesk'; white-space: nowrap; color: var(--led); } .wb-b.b b { color: var(--blue); }
+.wb-b b { font: 700 18px 'Space Grotesk'; white-space: nowrap; color: var(--led); } .wb-b.b b { color: var(--blue-t); }
 .meets.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
 
 /* Players · the danger meter (12A): a box for each part of an innings */
@@ -547,7 +547,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .dm.hot { background: var(--tile); border: 5px solid color-mix(in srgb, var(--c) 88%, #000); box-shadow: 0 5px 16px rgb(0 0 0 / .16); margin: -4px 0; }
 .dm-h { font: 400 28px/1 'Bebas Neue'; letter-spacing: .03em; padding: 14px 6px 12px; white-space: nowrap; }
 .dm-o { font: 400 28px/1 'Bebas Neue'; letter-spacing: .02em; margin: 20px 6px 0; }
-.dm-n { font: 700 60px/1 'Space Grotesk'; letter-spacing: -.02em; color: var(--c); margin: 12px 0 14px; }
+.dm-n { font: 700 60px/1 'Space Grotesk'; letter-spacing: -.02em; color: var(--c-t); margin: 12px 0 14px; }
 .dm-b { display: block; height: 13px; border-radius: 7px; background: var(--track); margin: 0 20px 10px; overflow: hidden; } .dm-b i { display: block; height: 100%; border-radius: 7px; }
 .dm-t { font: 500 15px/1.5 Inter; color: var(--dim); text-align: left; margin: 4px 20px 0; } .dm-t b { font-weight: 700; }
 
@@ -574,7 +574,7 @@ a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
 .batt-c .tag { position: absolute; top: -13px; right: 8px; background: var(--gold); color: var(--tile); font: 700 max(var(--fmin), 13px)/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 11px; padding: 5px 10px; }
 .batt-r { display: flex; align-items: center; gap: 16px; min-width: 250px; }
 .batt-r .st { display: flex; align-items: center; gap: 7px; font: 400 29px/1 'Bebas Neue'; letter-spacing: .03em; color: var(--dim); }
-.batt-r .st.Charging { color: var(--win); } .batt-r .st.Draining { color: var(--loss); }
+.batt-r .st.Charging { color: var(--win-t); } .batt-r .st.Draining { color: var(--loss-t); }
 .bolt { width: 15px; height: 27px; fill: var(--warm); }
 /* (a narrower window: smaller badges, then the words alone) */
 @container (max-width: 1260px) { .batt-c { gap: 6px; padding: 6px 3px 6px 6px; } .batt-c .disc { width: 38px; height: 38px; } .batt-c .disc :is(img.lg, .lgx) { width: 28px; height: 28px; }
@@ -628,7 +628,7 @@ a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
   border-radius: 12px; padding: 12px 14px; resize: vertical; outline: none; }
 .notebox textarea:focus { border-color: var(--led); }
 .notebox .btn:disabled { opacity: .5; cursor: default; }
-.notebox .saved { font: 600 15px Inter; color: var(--win); }
+.notebox .saved { font: 600 15px Inter; color: var(--win-t); }
 .bw { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .k3 { font: 400 21px 'Bebas Neue'; letter-spacing: .12em; color: var(--dim); margin-bottom: 6px; }
 .bwr { display: grid; grid-template-columns: 30px auto; gap: 2px 8px; align-items: center; padding: 5px 0; }
@@ -651,9 +651,9 @@ a.plink { color: var(--ink); text-decoration: none; } a.plink:hover { text-decor
 .pickx { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--edge); }
 .how + .pickx { margin-top: 8px; }   /* (the words above the first one stood on its line) */
 .pickx .n { font: 700 18px 'Space Grotesk'; color: var(--dim); }
-.pickx.ok .n { color: var(--win); }
+.pickx.ok .n { color: var(--win-t); }
 .pickx .gain { font: 700 20px 'Space Grotesk'; color: var(--dim); white-space: nowrap; }
-.pickx.ok .gain { color: var(--win); }
+.pickx.ok .gain { color: var(--win-t); }
 .tagx { display: block; font: 600 max(var(--fmin), 13px) Inter; color: var(--dim); margin-top: 3px; letter-spacing: .02em; }
 .facts .fact span { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; color: var(--dim); }
 .frm { display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 0; }
@@ -666,7 +666,9 @@ a.plink { color: var(--ink); text-decoration: none; } a.plink:hover { text-decor
   background: var(--track); color: var(--ink); }
 .grade.gA { background: var(--win); color: #0b1b3d; } .grade.gB { background: color-mix(in srgb, var(--win) 55%, var(--track)); }
 .grade.gD { background: color-mix(in srgb, var(--loss) 55%, var(--track)); } .grade.gE { background: var(--loss); color: #0b1b3d; }
-table.tv tr.dim td { opacity: .45; }
+/* (a row in grey: its words in the quiet colour, which can still be read, and only its marks paler; at 45% everything in it was 1.9 to 1, 30 December) */
+table.tv tr.dim td, table.tv tr.dim td :is(span, a, b, small, button), table.c tr.dimrow td, table.c tr.dimrow td :is(span, a, b, small, button) { color: var(--dim); font-weight: 500; }
+table.tv tr.dim td :is(img, .lgx, .l5), table.c tr.dimrow td :is(img, .lgx, .l5) { opacity: .5; }
 
 /* ------------------------------------------------------------------ demo: attributes, scout report, depth, inbox */
 .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
@@ -679,7 +681,7 @@ table.tv tr.dim td { opacity: .45; }
 .attr .atv { grid-row: 1; grid-column: 2; }
 .sr { font: 400 15.4px/1.45 Inter; color: var(--soft); padding: 6px 0 6px 26px; position: relative; border-top: 1px solid var(--edge); }
 .sr::before { position: absolute; left: 2px; top: 5px; font: 700 17px 'Space Grotesk'; }
-.sr.plus::before { content: "+"; color: var(--win); } .sr.minus::before { content: "−"; color: var(--loss); } .sr.note2::before { content: "•"; color: var(--dim); }
+.sr.plus::before { content: "+"; color: var(--win-t); } .sr.minus::before { content: "−"; color: var(--loss-t); } .sr.note2::before { content: "•"; color: var(--dim); }
 .depth { columns: 3; column-gap: 30px; }
 .drole { break-inside: avoid; padding-bottom: 14px; }
 .drow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; }
@@ -694,7 +696,7 @@ table.tv tr.dim td { opacity: .45; }
 /* (a long name, "M Khan (Lucknow Super Giants)", wraps in its own column instead of running into the figure or marks
    beside it) */
 .dwait .pn, .drow .pn { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
-.dwait.ok .gain { color: var(--win); }
+.dwait.ok .gain { color: var(--win-t); }
 .inbox { display: grid; }
 .msg { display: grid; grid-template-columns: 34px minmax(0, 1fr) 120px; gap: 12px; align-items: start; padding: 9px 4px; border-top: 1px solid var(--edge); }
 .msg:first-child { border-top: 0; }
@@ -717,7 +719,7 @@ table.tv tr.dim td { opacity: .45; }
 /* one job alone (a bowler's bowling): its attributes in two columns across the box, not one down half of it */
 .attrs.one { grid-template-columns: 1fr; } .attrs.one > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-content: start; } .attrs.one > div > :is(.k3, .note) { grid-column: 1 / -1; }
 .msg { position: relative; cursor: default; }
-.msg.read { opacity: .5; background: color-mix(in srgb, #000 30%, transparent); border-radius: 8px; }
+.msg.read, .msg.read :is(span, b, small, a, button, div) { color: var(--dim); } .msg.read img { opacity: .55; } .msg.read { background: color-mix(in srgb, #000 30%, transparent); border-radius: 8px; }
 .msg.read .msgt { font-weight: 500; }
 .msg .dotnew { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--led); margin-right: 8px; vertical-align: 2px; }
 .msg .msgx { position: absolute; top: 6px; right: 4px; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--edge);
@@ -734,7 +736,7 @@ table.tv tr.dim td { opacity: .45; }
 /* Settings → Problems */
 .tag.bad { background: var(--loss); color: #fff; }
 .probbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
-.numcheck { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--edge); } .numcheck.good b { color: var(--win); } .numcheck.bad b { color: var(--loss); }
+.numcheck { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--edge); } .numcheck.good b { color: var(--win-t); } .numcheck.bad b { color: var(--loss-t); }
 .probbar .note { margin-top: 0; }
 .btn.sm { padding: 5px 12px; font-size:  14.5px; }
 .btn + .btn.sm { margin-left: 6px; }
@@ -787,7 +789,7 @@ table.rec td .tn { font-size:  15px; }
 .meet .how { display: block; margin-top: 2px; }
 .meet:hover b { color: var(--led); }
 details summary.lk { cursor: pointer; margin-top: 10px; font-size:  15px; }
-table.c tr.dimrow td { opacity: .45; }
+
 /* Opponent preview: every meeting as a card */
 .mcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .mcard { border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; background: var(--tile2); }
@@ -818,7 +820,7 @@ table.c tr.dimrow td { opacity: .45; }
 /* ------------------------------------------------------------------ stage 2: Season (calendar) */
 .cms { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
 .cm { background: var(--tile2); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-.cm.quiet { opacity: .6; }
+.cm.quiet, .cm.quiet * { color: var(--dim); }
 .cm-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 16px Inter; color: var(--ink); }
 .cm-h span { font: 500 max(var(--fmin), 13.5px) Inter; color: var(--dim); white-space: nowrap; }
 .cm-n { margin: 6px 0 2px; font: 400 max(var(--fmin), 13px)/1.4 Inter; color: var(--soft); overflow-wrap: anywhere; }
@@ -928,8 +930,8 @@ a.lkrow:hover, a.mlk:hover { background: var(--tile2); }
 .hls a.lkrow { display: block; border-radius: 6px; }
 .ticker a.tk { color: inherit; text-decoration: none; }
 /* the "checked ✓" mark on each match */
-.chk { color: var(--win); font-weight: 700; }
-.chk.bad { color: var(--loss); }
+.chk { color: var(--win-t); font-weight: 700; }
+.chk.bad { color: var(--loss-t); }
 /* how it's worked out: point at a number for its sum; dotted when it rests on few games */
 .how-tip { cursor: help; }
 .few { text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -1012,7 +1014,7 @@ td.bold .tn, td.bold { font-weight: 800; }
   border-bottom: 1px solid var(--edge); font: 400 16px/1.45 Inter; color: var(--soft); }
 .tev .td { color: var(--dim); font-weight: 600; }
 .tev b { color: var(--ink); }
-.tev.player b { color: var(--blue); }
+.tev.player b { color: var(--blue-t); }
 /* Insights (stage 3): the page's one-line description above its tabs */
 .intro { grid-column: span 12; font: 500 15px Inter; color: var(--soft); margin: 2px 0 -6px; }
 .quadkey { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; font: 500 max(var(--fmin), 13px) Inter; color: var(--soft); margin: 4px 0 6px; }
@@ -1031,8 +1033,8 @@ tr.gone .why, tr.gone .tn { text-decoration: line-through; opacity: .7; }
 table.tleads td .why { white-space: nowrap; }
 
 /* Fixtures (stage 4) */
-.saidok { font: 600 17px Inter; color: var(--win); margin: 10px 0; }
-.saidbad { font: 600 16px/1.45 Inter; color: var(--loss); margin-top: 6px; }
+.saidok { font: 600 17px Inter; color: var(--win-t); margin: 10px 0; }
+.saidbad { font: 600 16px/1.45 Inter; color: var(--loss-t); margin-top: 6px; }
 .hist { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--edge);
   font: 400 17px/1.45 Inter; color: var(--soft); }
 .hist:first-of-type { border-top: 0; }
@@ -1041,7 +1043,7 @@ table.tleads td .why { white-space: nowrap; }
 .tablewrap { overflow-x: auto; }
 table.fxt td { font: 400 15.5px/1.4 Inter; color: var(--soft); }
 table.fxt tr.hi td { background: color-mix(in srgb, var(--led) 10%, transparent); }
-table.fxt .lv.easy { color: var(--win); } table.fxt .lv.hard { color: var(--loss); } table.fxt .lv.even { color: var(--soft); }
+table.fxt .lv.easy { color: var(--win-t); } table.fxt .lv.hard { color: var(--loss-t); } table.fxt .lv.even { color: var(--soft); }
 table.fxt td :is(img, .lgslot) { vertical-align: middle; flex: none; } table.fxt td.nw { white-space: nowrap; }
 .confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; padding: 10px 14px; border-radius: 10px;
   border: 1px solid var(--loss); font: 400 16px/1.45 Inter; color: var(--soft); }
@@ -1126,8 +1128,8 @@ ul.notes { margin: 6px 0 0 18px; padding: 0; line-height: 1.5; }
 
 /* career arc (stage 5): ahead of, on or behind the usual curve */
 .arcv { font: 600 14px 'Inter'; white-space: nowrap; }
-.arcv.ahead { color: var(--win); }
-.arcv.behind { color: var(--loss); }
+.arcv.ahead { color: var(--win-t); }
+.arcv.behind { color: var(--loss-t); }
 .arcv.on { color: var(--dim); }
 
 /* ---- words that were too small at the picked size (the owner, 3 December: "if the words seem too small, just those
@@ -1182,7 +1184,7 @@ details.more { margin-top: 12px; }
 details.more > summary { cursor: pointer; color: var(--soft); font: 500 15px Inter; }
 /* Match page · how the plan went: ✓ green, ✗ red */
 .plan-review td.mk { font-weight: 700; text-align: center; width: 32px; }
-.plan-review td.mk.ok { color: var(--win); } .plan-review td.mk.bad { color: var(--loss); }
+.plan-review td.mk.ok { color: var(--win-t); } .plan-review td.mk.bad { color: var(--loss-t); }
 
 /* ------------------------------------------------------------------ round 9: the owner's 19 picks of 23 December */
 /* real or luck: bright when it's more than luck, small and grey when it could be luck (N1, B3) */
@@ -1276,7 +1278,7 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 /* N11 · new faces */
 .nfl { display: grid; grid-template-columns: minmax(150px, max-content) minmax(0, 1fr) max-content; column-gap: 14px; }
 .nf { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 6px 0; border-top: 1px solid var(--edge); }
-.nf .how { margin: 0; } .nf .tag { justify-self: end; } .nf.gone { opacity: .75; }
+.nf .how { margin: 0; } .nf .tag { justify-self: end; } .nf.gone, .nf.gone :is(span, b, small, a, div) { color: var(--dim); } .nf.gone img { opacity: .6; }
 .nfs { container-type: inline-size; } @container (max-width: 640px) { .nfl { grid-template-columns: minmax(0, 1fr) max-content; } .nf { row-gap: 4px; } .nf .tag { grid-area: 1 / 2; } .nf .how { grid-column: 1 / -1; } }      /* (too narrow for all three side by side: "in 3 of their last 3, bats no. 2; averag…" stood on six lines between the name and the mark, 30 December) */
 .tag.warm { background: var(--led); color: var(--led-ink); }
 
@@ -1326,8 +1328,8 @@ svg.wm { display: block; width: 100%; height: auto; max-height: 640px; }
 .xl-r.on { background: color-mix(in srgb, var(--orange) 13%, transparent); border-radius: 10px; } .xl-r.none { opacity: .7; }
 .xl-o { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--edge); background: var(--page); cursor: pointer; display: grid; place-items: center; font: 700 16px 'Space Grotesk'; }
 button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--led); color: var(--led-ink); }
-.xl-pn { min-width: 0; } .xl-pn small { display: block; color: var(--dim); line-height: 1.35; margin-top: 1px; } .xl-pn small.guess { color: var(--orange); }
-.tagx.guess { display: inline-block; margin: 0 0 0 9px; color: var(--orange); }
+.xl-pn { min-width: 0; } .xl-pn small { display: block; color: var(--dim); line-height: 1.35; margin-top: 1px; } .xl-pn small.guess { color: var(--orange-t); }
+.tagx.guess { display: inline-block; margin: 0 0 0 9px; color: var(--orange-t); }
 .xl-w { position: relative; display: block; height: 18px; background: var(--track); border-radius: 4px; }
 .xl-w u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--dim); }
 .xl-w i { position: absolute; top: 2px; bottom: 2px; } .xl-w i.bat { background: var(--bat); } .xl-w i.bowl { background: var(--bowl); }

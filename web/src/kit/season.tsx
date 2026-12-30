@@ -4,7 +4,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BatFirst, Brief, Calendar, Form, Innings, Outcome, Result, Run, Scores, Series, Strength, Venues, Winners } from "../api";
 import { ab, day, dayer, fmtOf, ord, plural, rnd, sgn, wdl, wonPct } from "../format";
-import { useTheme } from "../theme";
+import { asWords, useTheme } from "../theme";
 import { useShell } from "../shell/Shell";
 import { Cut, Lamp, Logo, MatchLink, Name, Num, PName } from "./base";
 import { FormLine, StrengthDots } from "./charts";
@@ -211,7 +211,7 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
       {rs.length > MANY ? <ByYear rs={rs} lw={lw} ll={ll} /> :
       <div className="strip" data-chart ref={strip} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {segs.map((s, i) => <div className="brk" key={i} style={{ left: s.left, width: s.width, top: s.top, borderColor: s.colour }}>
-          {s.text && <span style={{ color: s.colour }}>{s.text}</span>}</div>)}
+          {s.text && <span style={{ color: asWords(t, s.colour) }}>{s.text}</span>}</div>)}
         {rs.map((r, i) => <MatchLink key={r.id} id={r.id} className={`cellx lkrow${up.has(Math.floor(i / cols)) ? " up" : ""}`}><Lamp o={r.outcome} /><small className="f">{fmtOf(r.section)}</small><small>{ab(r.opp)}</small><small>{day(r.date)}</small>{multi && <small>’{r.date.slice(2, 4)}</small>}</MatchLink>)}
       </div>}
     </>
@@ -224,8 +224,8 @@ const score = (i: Innings | undefined) => (i ? `${i.runs}${i.all_out ? "" : `/${
 export function ScoreSum({ scores, of }: { scores: Scores; /** how many matches these are of, when the boards under them are only the latest of them ("won 0, lost 7" over six boards, 30 December) */ of?: number }) {
   const t = useTheme();
   return <div className="db-sum">{of ? <div>All {of} this season</div> : null}{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
-    {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue }}>{scores.avg_conceded}</b></div>}
-    <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div>
+    {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue_t }}>{scores.avg_conceded}</b></div>}
+    <div>Won<b style={{ color: t.win_t }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss_t }}>{scores.lost}</b></div>
     {scores.drawn > 0 && <div>Drawn<b style={{ color: t.dim }}>{scores.drawn}</b></div>}{scores.other > 0 && <div>Tied or no result<b style={{ color: t.dim }}>{scores.other}</b></div>}</div>;
 }
 
@@ -260,8 +260,8 @@ export function ScoreRows({ results, scores, narrow }: { results: Result[]; scor
   const lab = (pos: number, other: number | null, ours: boolean, text: string, colour: string) => {
     const left = other == null || pos < other || (pos === other && ours);   // the lower score's label on its left
     return left
-      ? <span className="v" style={{ right: `calc(${100 - pos}% + 14px)`, color: colour }}>{text}</span>
-      : <span className="v" style={{ left: `calc(${pos}% + 14px)`, color: colour }}>{text}</span>;
+      ? <span className="v" style={{ right: `calc(${100 - pos}% + 14px)`, color: asWords(t, colour) }}>{text}</span>
+      : <span className="v" style={{ left: `calc(${pos}% + 14px)`, color: asWords(t, colour) }}>{text}</span>;
   };
   return (
     <div ref={box} data-chart>

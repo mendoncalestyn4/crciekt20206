@@ -11,6 +11,9 @@ export function useTheme(): Theme {
   return t;
 }
 
+/** A mark's colour as words: the same colour, deep or light enough to be read (server/theme.py); any other colour as it is. */
+export const asWords = (t: Theme, c: string): string => ({ [t.win]: t.win_t, [t.loss]: t.loss_t, [t.blue]: t.blue_t, [t.orange]: t.orange_t, [t.warm]: t.warm_t, [t.grey]: t.grey_t, [t.gold]: t.gold_t, [t.led]: t.led })[c] ?? c;
+
 export function ThemeProvider({ theme, children }: { theme: Theme; children: ReactNode }) {
   useLayoutEffect(() => {
     const s = document.documentElement.style;

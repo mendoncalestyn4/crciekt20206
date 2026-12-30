@@ -56,11 +56,12 @@ const light = (hex: string) => {
   return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 };
 /** The words on a coloured shape: white on a dark colour, dark on a light one (the night look's gold and blue are light). */
-export const inkOn = (hex: string): string => (1.05 / (light(hex) + 0.05) >= 3 ? "#ffffff" : "#0f1b2d");
+export const inkOn = (hex: string): string => { const l = light(hex) + 0.05, white = 1.05 / l; return white >= 4.5 || white >= l / 0.0592 ? "#ffffff" : "#0f1b2d"; };      // (0.0592: the dark ink's own light, and 0.05)
+const takesWhite = (hex: string): boolean => 1.05 / (light(hex) + 0.05) >= 3;
 
 /** A colour deep enough for small white words on it (4.5 to 1); a light one that takes dark words stays as it is. */
 export function under(hex: string): string {
-  if (inkOn(hex) !== "#ffffff") return hex;
+  if (!takesWhite(hex)) return hex;
   let c = hex;
   for (let i = 1; i <= 20 && 1.05 / (light(c) + 0.05) < 4.5; i++)
     c = `#${rgb(hex).map((v) => Math.round(v * (1 - i / 20)).toString(16).padStart(2, "0")).join("")}`;

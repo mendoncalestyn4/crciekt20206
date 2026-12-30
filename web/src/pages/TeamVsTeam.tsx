@@ -75,7 +75,7 @@ export function TeamVsTeam() {
           {b.tiles ? b.tiles.map((tl, i) => (
             <Tile key={tl.team} span={6} title={tl.team} className={i === 0 ? "tvA" : "tvB"} note={<><p>{poss(tl.team)} record in {tl.sub}: played, won–lost, win % (out of every game played), net run rate in white-ball cricket (runs per over scored less conceded) or draws in multi-day cricket, and their highest total. A figure in green is better than the other side's.</p><p>Here: {tl.figures.map((f) => `${f.k} ${f.v}`).join(" · ")}.</p></>}>
               <div className="row2" style={{ gap: 18, flexWrap: "wrap" }}><Logo team={tl.team} size={TOP} />
-                <div className="kpis">{tl.figures.map((f) => <div key={f.k}><span>{f.k}</span><Num v={f.v} px={30} style={f.up ? { color: "var(--win)" } : undefined} /></div>)}</div></div>
+                <div className="kpis">{tl.figures.map((f) => <div key={f.k}><span>{f.k}</span><Num v={f.v} px={30} style={f.up ? { color: "var(--win-t)" } : undefined} /></div>)}</div></div>
               <div className="note">{tl.sub}</div>
             </Tile>)) : <Tile span={12}><Missing why={m.tiles} /></Tile>}
           <Tile span={12} title="Tale of the tape" right="who's better, and by how much" note={b.tape ? <><p>One bar for each measure, pointing at the side that's better and as long as its lead: {p.a} to the left in gold,

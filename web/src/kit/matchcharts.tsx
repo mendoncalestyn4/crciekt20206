@@ -5,12 +5,12 @@
 import { useMemo } from "react";
 import type { Card, Chapter, Excitement, Stand, WicketStep, Wickets, WinChance } from "../api";
 import { ab, cap, f1, ord, rnd, plural } from "../format";
-import { useTheme } from "../theme";
+import { asWords, useTheme } from "../theme";
 import { T } from "../shell/names";
 import { alpha, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, NUMF, sc } from "./look";
-import { inkOn, numWide, shortNames, shortWho, twoLines, useFonts, whoParts, wide } from "./measure";
+import { inkOn, numWide, shortNames, shortWho, twoLines, under, useFonts, whoParts, wide } from "./measure";
 import type { Theme } from "../api";
 import { opens } from "../opens";
 
@@ -132,9 +132,9 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
       {chs.length > 0 && <div className="chaps" style={{ gridTemplateColumns: `repeat(${inLines(chs.length, w)}, minmax(0, 1fr))` }}>{chs.map((c, k) => { const col = sideOf(c), up = c.after >= c.before; return (
         <div className={`chap${c.swing ? " big" : ""}`} key={k} style={{ borderTopColor: col, ...(c.swing ? { borderColor: col, background: alpha(col, 0.1) } : {}) }}>
           {c.swing && <span className="chip" style={{ color: inkOn(t.gold) }}>Biggest swing</span>}
-          <div className="h"><span className="n" style={{ background: col, color: inkOn(col) }}>{k + 1}</span><span className="ti" style={{ fontSize: titleSize(said(c)) }}>{said(c)}</span></div>
+          <div className="h"><span className="n" style={{ background: under(col), color: inkOn(under(col)) }}>{k + 1}</span><span className="ti" style={{ fontSize: titleSize(said(c)) }}>{said(c)}</span></div>
           <div className="w"><T>{c.words}</T></div>
-          <div className="m" style={{ color: col }}>{c.side ? (up ? "▲" : "▼") : "="} {rnd(c.before)}% → {rnd(c.after)}%</div>
+          <div className="m" style={{ color: asWords(t, col) }}>{c.side ? (up ? "▲" : "▼") : "="} {rnd(c.before)}% → {rnd(c.after)}%</div>
         </div>); })}</div>}
     </div>
   );
@@ -192,7 +192,7 @@ export function FaceToFace({ sides, mine, first, second }: { sides: Side[]; mine
     const star = starred(s.wicket, left), other = left ? B.get(s.wicket) : A.get(s.wicket), bright = !other || star || other.runs === s.runs;
     const l = lab(s, star), how = place(l, M) ?? "out2", len = Math.max(5, (s.runs / max) * M), y = top + (s.wicket - 1) * row + 5, col = colour(left ? first : second);
     const x0 = left ? mid - gut - len : mid + gut, inside = how.startsWith("in"), cy = y + bar / 2;
-    const ink = inside && bright ? inkOn(col) : inside ? t.ink : t.dim, vc = inside && bright ? inkOn(col) : inside ? t.ink : bright ? col : t.dim, faint = bright ? 1 : 0.38;
+    const ink = inside && bright ? inkOn(col) : inside ? t.ink : t.dim, vc = inside && bright ? inkOn(col) : inside ? t.ink : bright ? asWords(t, col) : t.dim, faint = bright ? 1 : 0.38;
     const numX = left ? (inside ? x0 + 12 : x0 - 10) : inside ? x0 + len - 12 : x0 + len + 10, numA = left === inside ? "start" : "end";
     const wx = left ? (inside ? x0 + len - 12 : x0 - 18 - l.nw) : inside ? x0 + 12 : x0 + len + 18 + l.nw, wa = left ? "end" : "start";
     const onTwo = how.endsWith("2") && l.two;
@@ -209,8 +209,8 @@ export function FaceToFace({ sides, mine, first, second }: { sides: Side[]; mine
   return (
     <div ref={box} data-chart className="drawn" style={{ minHeight: H }}>
       {w > 0 && a && <svg width={w} height={H} role="img" aria-label="Partnerships face to face">
-        <text x={b ? mid - 76 : mid} y={34} dominantBaseline="central" textAnchor={b ? "end" : "middle"} fontFamily="Bebas Neue" fontSize={big} fill={colour(a.team)}>{fit(a.team).toUpperCase()}</text>
-        {b && <><text x={mid + 76} y={34} dominantBaseline="central" fontFamily="Bebas Neue" fontSize={big} fill={colour(b.team)}>{fit(b.team).toUpperCase()}</text>
+        <text x={b ? mid - 76 : mid} y={34} dominantBaseline="central" textAnchor={b ? "end" : "middle"} fontFamily="Bebas Neue" fontSize={big} fill={asWords(t, colour(a.team))}>{fit(a.team).toUpperCase()}</text>
+        {b && <><text x={mid + 76} y={34} dominantBaseline="central" fontFamily="Bebas Neue" fontSize={big} fill={asWords(t, colour(b.team))}>{fit(b.team).toUpperCase()}</text>
           <rect x={mid - 62} y={6} width={124} height={54} rx={15} fill={t.gold} />
           <text x={mid} y={34} dominantBaseline="central" textAnchor="middle" fontFamily={NUMF} fontWeight={700} fontSize={sc(28)} fill={inkOn(t.gold)}>{won[0]} – {won[1]}</text>
           <text x={mid} y={73} dominantBaseline="central" textAnchor="middle" fontFamily="Inter" fontWeight={600} fontSize={sm} fill={t.dim}>stands won</text></>}
@@ -300,7 +300,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
               tip: s ? `${i.label}: <b>${s.score}${s.unbroken ? "*" : `/${s.wicket}`}</b><br/>${s.who || "the stand"} added ${s.stand}${s.unbroken ? ", unbroken" : ""}${u != null ? `<br/><span style="opacity:.7">usual at ${s.wicket} down: ${rnd(u)}</span>` : ""}` : "" };
           }),
           lineStyle: { width: 4.5, color: col, ...L.glow(alpha(col, 0.35)) }, itemStyle: { color: col, borderColor: t.tile, borderWidth: 2.5 }, areaStyle: { color: fade(col, 0.2, 0) },
-          label: { show: true, distance: 9, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: col, textBorderColor: t.tile, textBorderWidth: 3,
+          label: { show: true, distance: 9, fontFamily: NUMF, fontWeight: 700, fontSize: px, color: asWords(t, col), textBorderColor: t.tile, textBorderWidth: 3,
             formatter: (p: { value: number[]; data: { end?: boolean } }) => `${p.value[1]}${p.data.end ? "*" : ""}` } }; }),
         // (a line from the point to its note, unless the note sits right by it)
         ...(show && (!beside || noteY > show.hi || noteY < show.lo) && (Math.abs(noteY - (noteY > show.hi ? show.hi : show.lo)) / top) * H > 56 ? [{ type: "line", name: "to the note", silent: true, symbol: "none", z: 6, data: [[show.x, noteY > show.hi ? show.hi + (32 / H) * top : show.lo - (32 / H) * top], [show.x, noteY]], lineStyle: { color: t.gold, width: 1.5, type: "dotted" } }] : []),
@@ -359,7 +359,7 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
         {parts.map((p, i) => (
           <div className={`er${p.v > 0 ? "" : " none"}`} key={p.name}><i style={{ background: p.v > 0 ? p.col : t.track }} />
             <span className="what">{p.name}{p.v > 0 && p.why ? <small><T>{p.why}</T></small> : null}</span>
-            <span className="v" style={{ color: p.v > 0 ? p.col : t.dim }}>{p.v > 0 ? tenth[i]! < 0.05 ? "under 0.1" : `${i ? "+" : ""}${f1(tenth[i]!)}` : "–"}{p.most ? <small> of {p.most}</small> : null}</span></div>))}
+            <span className="v" style={{ color: p.v > 0 ? asWords(t, p.col) : t.dim }}>{p.v > 0 ? tenth[i]! < 0.05 ? "under 0.1" : `${i ? "+" : ""}${f1(tenth[i]!)}` : "–"}{p.most ? <small> of {p.most}</small> : null}</span></div>))}
         {usual != null && <div className="note">The notch on the dial: a usual {what}, {f1(usual)}.</div>}
       </div>
     </div>
@@ -399,7 +399,7 @@ function OneRing({ side, width, label, mine, first, second }: { side: Side; widt
       itemStyle: { color: x.runs === big && big > 0 ? colourOf(k) : alpha(colourOf(k), 0.6), borderColor: x.runs === big && big > 0 ? t.ink : t.tile, borderWidth: x.runs === big && big > 0 ? 3 : 2 } })));
     return {
       asDrawn: true,
-      title: { text: String(outs.length), subtext: words ? (outs.length === 1 ? "wicket" : "wickets") : "", left: "center", top: "middle", itemGap: 0, textStyle: { color: col, fontFamily: NUMF, fontWeight: 700, fontSize: Math.round(hole * (words ? 0.76 : 0.95)) },
+      title: { text: String(outs.length), subtext: words ? (outs.length === 1 ? "wicket" : "wickets") : "", left: "center", top: "middle", itemGap: 0, textStyle: { color: asWords(t, col), fontFamily: NUMF, fontWeight: 700, fontSize: Math.round(hole * (words ? 0.76 : 0.95)) },
         subtextStyle: { color: t.dim, fontFamily: "Bebas Neue", fontWeight: 400, fontSize: Math.max(sc(13), Math.round(hole * 0.34)) } },
       tooltip: { ...L.TT, formatter: (p: { data: { x?: { player: string; runs: number; balls: number; how_out: string; dismissal: string }; name: string; value: number } }) => {
         const x = p.data.x;
@@ -411,11 +411,11 @@ function OneRing({ side, width, label, mine, first, second }: { side: Side; widt
         { type: "pie", roseType: "area", radius: [mid + R * 0.04, R], center: ["50%", "50%"], padAngle: outs.length > 1 ? 1 : 0, startAngle: 100, itemStyle: { borderRadius: 5 }, data: outer, minShowLabelAngle: 0,
           labelLine: { length: 17, length2: 8, lineStyle: { color: t.dim } }, labelLayout: { hideOverlap: false },
           label: { overflow: "none", formatter: (p: { name: string; data: { x: { runs: number; how_out: string; dismissal: string } } }) => `{n|${say(p.name)}} {r|${p.data.x.runs}}\n{h|${byWhom(p.data.x)}}`,
-            rich: { n: { fontFamily: "Inter", fontWeight: 700, fontSize: px, color: t.ink }, r: { fontFamily: NUMF, fontWeight: 700, fontSize: px, color: col }, h: { fontFamily: "Inter", fontSize: sc(12.5), color: t.dim, lineHeight: sc(17) } } } }],
+            rich: { n: { fontFamily: "Inter", fontWeight: 700, fontSize: px, color: t.ink }, r: { fontFamily: NUMF, fontWeight: 700, fontSize: px, color: asWords(t, col) }, h: { fontFamily: "Inter", fontSize: sc(12.5), color: t.dim, lineHeight: sc(17) } } } }],
     };
   }, [t, c, col, room]);
   return (
-    <div className="ring1"><div className="rh" style={{ color: col }}>{side.team} {c.total_text}</div>
+    <div className="ring1"><div className="rh" style={{ color: asWords(t, col) }}>{side.team} {c.total_text}</div>
       <div className="rkey">{fell.map(([k, n]) => <span key={k}><i style={{ background: KINDS(t)[k] ?? t.dim }} />{cap(k)} <b>{n}</b></span>)}</div>
       {c.bat.some((x) => x.out) ? <EChart option={option} height={H} label={`How ${side.team} got out`} />
         : <div className="note" style={{ padding: "90px 0", textAlign: "center" }}>No wickets fell.</div>}</div>

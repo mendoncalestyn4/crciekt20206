@@ -36,5 +36,5 @@ export function useInks(): CSSProperties {
   const t = useTheme(), good = under(t.win), bad = under(t.loss), a = under(t.led), b = under(t.blue), mid = under(t.warm);
   return { ["--good" as string]: good, ["--good-ink" as string]: inkOn(good), ["--bad" as string]: bad, ["--bad-ink" as string]: inkOn(bad), ["--one" as string]: a, ["--one-ink" as string]: inkOn(a),
     ["--two" as string]: b, ["--two-ink" as string]: inkOn(b), ["--mid" as string]: mid, ["--mid-ink" as string]: inkOn(mid),
-    ["--good-t" as string]: t.dark ? t.win : good, ["--bad-t" as string]: t.dark ? t.loss : bad, ["--one-t" as string]: t.dark ? t.led : a, ["--two-t" as string]: t.dark ? t.blue : b, ["--mid-t" as string]: t.dark ? t.warm : mid };
+    ["--good-t" as string]: t.win_t, ["--bad-t" as string]: t.loss_t, ["--one-t" as string]: t.led, ["--two-t" as string]: t.blue_t, ["--mid-t" as string]: t.warm_t };
 }

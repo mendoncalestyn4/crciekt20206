@@ -59,6 +59,7 @@ export type Theme = {
   page: string; rail: string; rail_ink: string; rail_on: string; rail_on_ink: string; main: string; line: [string, string];
   tile: string; tile2: string; edge: string; deep: string; track: string; meter: string; ppl: string; ppl_edge: string;
   split: string; other: string; ink: string; dim: string; soft: string; blue: string; gold: string; dimn: string;
+  win_t: string; loss_t: string; blue_t: string; orange_t: string; warm_t: string; grey_t: string; gold_t: string;      // (the same colours as words: 4.5 to 1 on every ground)
   win: string; loss: string; orange: string; led: string; led_ink: string; warm: string; cream: string; grey: string; violet: string; teal: string;
   /** the always-dark panels (the series on TV, the scoreboards), in the side's own colour */
   tv1: string; tv2: string; tv3: string; board: string;

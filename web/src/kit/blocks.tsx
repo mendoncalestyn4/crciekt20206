@@ -103,7 +103,7 @@ export function Story({ kicker, headline, report, size = 46, scores, comp }: {
           {([[scores.team, scores.r.us], [scores.opp, scores.r.them]] as const).map(([tm, s]) => (
             <span className="row2" style={{ gap: 12 }} key={tm}><Logo team={tm} size={CARD} /><Name p={tm} px={28} /><Num v={s} px={32} /></span>))}
           <span className="tag" style={{ background: `color-mix(in srgb, ${scores.r.outcome === "W" ? t.win : t.loss} 16%, transparent)`,
-            color: scores.r.outcome === "W" ? t.win : t.loss }}>● {scores.r.result}</span>
+            color: scores.r.outcome === "W" ? t.win_t : t.loss_t }}>● {scores.r.result}</span>
         </div>)}
       <div className="deck"><T>{report}</T></div>
     </>
@@ -266,7 +266,7 @@ export function SquadTable({ rows, mark, dim }: { rows: SquadRow[]; mark?: strin
           <td className="r"><span className="tn dimn">{x.job === "bowl" ? "–" : f1(x.average)}</span></td><td className="r"><span className="tn dimn">{x.job === "bowl" ? "–" : f0(x.strike_rate)}</span></td>
           <td className="r"><span className="tn">{x.job === "bat" ? "–" : x.wickets || (x.bowled ? 0 : "–")}</span></td><td className="r"><span className="tn dimn">{x.job === "bat" ? "–" : f2(x.economy)}</span></td>
           <td><LastFive s={x.last5} wickets={x.last5_of === "wickets"} /></td>
-          <td className="r" style={{ fontSize: 18, color: x.form === "▲" ? t.win : x.form === "▼" ? t.loss : t.dim }}>{x.form}</td></tr>))}</tbody></table>
+          <td className="r" style={{ fontSize: 18, color: x.form === "▲" ? t.win_t : x.form === "▼" ? t.loss_t : t.dim }}>{x.form}</td></tr>))}</tbody></table>
   );
 }
 
@@ -284,6 +284,6 @@ export function MatchRows({ results, team, compact }: { results: Result[]; team:
       <span className="sc2"><Logo team={team} size={ROW} /><Num v={r.us} px={26} /><span className="s" style={{ margin: "0 2px" }}>v</span>
         <Num v={r.them} px={26} style={{ opacity: 0.7 }} /><Logo team={r.opp} size={ROW} /></span>
       <span><Name p={r.headline || r.result} px={18} /></span>
-      <span className="res" style={{ color: r.outcome === "W" ? t.win : r.outcome === "L" ? t.loss : t.dim }}>{r.result}</span></span></MatchLink>))}</>;
+      <span className="res" style={{ color: r.outcome === "W" ? t.win_t : r.outcome === "L" ? t.loss_t : t.dim }}>{r.result}</span></span></MatchLink>))}</>;
 }
 

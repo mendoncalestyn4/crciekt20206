@@ -68,7 +68,7 @@ export function WaysOut({ h }: { h: WaysOutT }) {
           <b className="nm">{r.n}</b><div className="way-s">{r.n ? `${rnd(r.share)}% of them` : "never"}</div>
           {r.usual != null && <span className={`way-u ${r.state}`}>{SAID[r.state]} {rnd(r.usual)}%</span>}</div>); })}</div>
       <div className="way-b" title={h.rows.filter((r) => r.n).map((r) => `${wayOf(r.way).name}: ${r.n}`).join(" · ")}>{h.rows.filter((r) => r.n).map((r) => (
-        <i key={r.way} style={{ flexGrow: r.n, background: wayOf(r.way).c }}>{r.share >= 6 ? `${rnd(r.share)}%` : ""}</i>))}</div>
+        <i key={r.way} style={{ flexGrow: r.n, background: wayOf(r.way).c, color: inkOn(wayOf(r.way).c) }}>{r.share >= 6 ? `${rnd(r.share)}%` : ""}</i>))}</div>
       <div className="note">All {plural(h.n, "dismissal")}{more.length ? `, ${more.map((r) => `${r.n} ${r.way}`).join(", ")} among them` : ""}.</div>
       <div className="plain">{h.tell}</div></div>
   );
@@ -100,8 +100,8 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
         const above = r.average == null || r.usual == null || r.average >= r.usual;
         return (<g key={r.season}><title>{tip}</title>
           {r.average != null && <>{r.usual != null && <><line x1={at(i)} x2={at(i)} y1={ay(r.average)} y2={ay(r.usual)} stroke={c} strokeWidth="6" opacity=".45" /><line x1={at(i) - Math.min(18, cw * 0.32)} x2={at(i) + Math.min(18, cw * 0.32)} y1={ay(r.usual)} y2={ay(r.usual)} className="ss-us" /></>}
-            <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : ay(r.average) + 13 + 0.71 * num} textAnchor="middle" className="ss-n" fill={c} style={{ fontSize: num }}>{f1(r.average)}</text></>}
-          <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 52%, var(--tile))"} />
+            <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : ay(r.average) + 13 + 0.71 * num} textAnchor="middle" className="ss-n" fill={up ? t.win_t : t.loss_t} style={{ fontSize: num }}>{f1(r.average)}</text></>}
+          <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 44%, var(--tile))"} />
           <text x={at(i)} y={inside ? y0 + barH - 10 : y - 8 - (r.stars ? 20 : 0)} textAnchor="middle" className="ss-n" style={{ fontSize: num }} fill={inside ? (r === best && n > 1 ? "var(--led-ink)" : "var(--ink)") : "var(--ink)"}>{th(r.runs)}</text>{starsOf(r, i)}
           {i % every === 0 && <text x={at(i)} y={y0 + barH + 32} textAnchor="middle" className="ss-s" style={{ fontSize: name }}>{r.season}</text>}<rect x={x0 + cw * i} y="0" width={cw} height={H} fill="transparent" /></g>); })}
     </svg>

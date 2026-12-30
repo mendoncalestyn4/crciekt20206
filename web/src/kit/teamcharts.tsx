@@ -58,7 +58,7 @@ function Battery({ f }: { f: NonNullable<MyTeam["forms"]>[number] }) {
       </div>
       <div className="batt-r">
         {tr ? <>
-          <Num v={now == null ? "–" : `${now}%`} px={56} style={{ color: now == null ? t.dim : now >= 60 ? t.win : now >= 40 ? t.warm : t.loss }} />
+          <Num v={now == null ? "–" : `${now}%`} px={56} style={{ color: now == null ? t.dim : now >= 60 ? t.win_t : now >= 40 ? t.warm_t : t.loss_t }} />
           <div>{state && <div className={`st ${state}`}>{state === "Charging" && <Bolt />}{state}</div>}
             <small>{now == null ? "all drawn or no result" : tr.prev != null ? `was ${tr.prev}%` : `the last ${n} matches`}
               {top != null && now != null ? <><br />best this season {top}%</> : null}</small></div>

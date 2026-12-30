@@ -250,8 +250,8 @@ export function FormLine({ results, form, big = false, height }: { results: Resu
             color: t.dim, fontFamily: "Bebas Neue", fontSize: 16, distance: 6 }, data: [[{ xAxis: 0 }, { xAxis: Math.min(N - 1, n - 1) }]] } : undefined },
         { type: "line", xAxisIndex: 0, yAxisIndex: 0, data: solid, smooth: 0.3, symbol: "none", z: 3, silent: true, lineStyle: { color: t.led, width: big ? 4 : 3 },
           markArea: { silent: true, data: [
-            [{ yAxis: 60, itemStyle: { color: alpha(t.win, 0.1) }, label: { show: big, position: "insideTopRight", formatter: "HOT · 60%+", color: t.win, fontFamily: "Bebas Neue", fontSize: 18 } }, { yAxis: 100 }],
-            [{ yAxis: 0, itemStyle: { color: alpha(t.loss, 0.1) }, label: { show: big, position: "insideBottomRight", formatter: "COLD · UNDER 40%", color: t.loss, fontFamily: "Bebas Neue", fontSize: 18 } }, { yAxis: 40 }]] },
+            [{ yAxis: 60, itemStyle: { color: alpha(t.win, 0.1) }, label: { show: big, position: "insideTopRight", formatter: "HOT · 60%+", color: t.win_t, fontFamily: "Bebas Neue", fontSize: 18 } }, { yAxis: 100 }],
+            [{ yAxis: 0, itemStyle: { color: alpha(t.loss, 0.1) }, label: { show: big, position: "insideBottomRight", formatter: "COLD · UNDER 40%", color: t.loss_t, fontFamily: "Bebas Neue", fontSize: 18 } }, { yAxis: 40 }]] },
           markPoint: { silent: true, data: marks } },
         { type: "scatter", xAxisIndex: 2, yAxisIndex: 1, symbolSize: big ? 28 : 10, z: 4,
           data: results.map((r, i) => ({ value: [i, big ? 0.32 : 0.5], itemStyle: { color: lamp(r.outcome) } })),
@@ -290,7 +290,7 @@ export function TugOfWar({ matches, progress, team, opp, height = 380 }: {
           markLine: { silent: true, symbol: "none", lineStyle: { color: t.ink, width: 2 }, data: [{ yAxis: 0 }], label: { show: false } } },
         { type: "line", lineStyle: { opacity: 0 }, symbolSize: 14, z: 3,
           data: pts.map((p) => ({ value: p.v, itemStyle: { color: t.ink, borderWidth: 3, borderColor: p.v > 0 ? t.led : p.v < 0 ? t.blue : t.dim },
-            label: { color: p.v > 0 ? t.led : p.v < 0 ? t.blue : t.ink } })),
+            label: { color: p.v > 0 ? t.led : p.v < 0 ? t.blue_t : t.ink } })),
           label: { show: true, position: "top", distance: 10, ...L.VAL(19), formatter: (p: { dataIndex: number }) => pts[p.dataIndex]?.s ?? "" } },
       ],
     };

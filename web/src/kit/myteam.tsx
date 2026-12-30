@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { Link } from "react-router";
 import type { Advice, MyTeam, ReportCard } from "../api";
 import { dayY, pct, onUsual } from "../format";
-import { useTheme } from "../theme";
+import { asWords, useTheme } from "../theme";
 import { Name, PName, SpanCtx } from "./base";
 import { T } from "../shell/names";
 import { opens } from "../opens";
@@ -13,7 +13,7 @@ import { opens } from "../opens";
 export function Mark({ v, big }: { v: number; big?: boolean }) {
   const t = useTheme();
   const c = v >= 8 ? t.win : v >= 5 ? t.led : t.loss;
-  return <span className={`mark ${big ? "big" : ""}`} style={{ borderColor: c, color: c }}>{v}</span>;
+  return <span className={`mark ${big ? "big" : ""}`} style={{ borderColor: c, color: asWords(t, c) }}>{v}</span>;
 }
 
 /** Every player who played in the series, best first: the mark, what they did, and their best match. */
@@ -61,9 +61,9 @@ export function AfterLines({ a, keep }: { a: NonNullable<MyTeam["after"]>; keep:
   return (
     <>
       <div className="facts">{a.lines.map((l) => (
-        <div className="fact" key={l.k}><span>{l.k}</span><b style={l.up == null ? undefined : { color: l.up ? t.win : t.loss }}><T>{l.text}</T></b></div>))}</div>
+        <div className="fact" key={l.k}><span>{l.k}</span><b style={l.up == null ? undefined : { color: l.up ? t.win_t : t.loss_t }}><T>{l.text}</T></b></div>))}</div>
       {a.form.map((f) => (
-        <div className="frm" key={f.player}><span style={{ color: f.arrow === "▲" ? t.win : f.arrow === "▼" ? t.loss : t.dim }}>{f.arrow}</span>
+        <div className="frm" key={f.player}><span style={{ color: f.arrow === "▲" ? t.win_t : f.arrow === "▼" ? t.loss_t : t.dim }}>{f.arrow}</span>
           <PName p={f.player} px={21} /><span className="how"><T>{f.text}</T></span></div>))}
       {a.news.map((n) => <div className="how" key={n} style={{ marginTop: 6 }}>{n}</div>)}
       <div className="note">v {a.opponent}, {dayY(a.date)} · <Link to={`/matches/${a.match_id}${keep}`}>the scorecard</Link>. Rating: Elo before and after this game.

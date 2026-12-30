@@ -395,3 +395,35 @@ def test_the_usual_score_at_a_wicket_is_one_they_have_had():
     u = AIM.usual_by_wicket(c, set(c.matches.match_id), "A")
     assert len(u) and (u.usual <= u.best).all() and (u.usual >= u.worst).all(), u
     assert int(u.wicket.max()) < 7
+
+
+def test_every_meaningful_colour_has_one_for_words_that_can_be_read():
+    """Deep check 43 (30 December): "won" in green and "lost" in red were 3.1 to 1 on every light page: a bar's colour, never deep enough for words. Each has its own for words: 4.5 to 1 on every ground of
+    all 32 looks; and a word is never written in a mark's colour."""
+    from ccstats.colours import TEAM_COLOURS, contrast
+    from server.theme import tokens
+    for nation in (None, *TEAM_COLOURS):
+        t = tokens(nation)
+        for k in ("win_t", "loss_t", "blue_t", "orange_t", "warm_t", "grey_t", "gold_t", "led", "ink", "soft", "dim"):
+            assert min(contrast(t[k], t[g]) for g in ("page", "tile", "tile2")) >= 4.5, (nation, k)
+    src = Path(__file__).parents[1] / "web" / "src"
+    marks = "win|loss|blue|orange|warm|grey|gold"
+    css = [f"{n}: {m[0]}" for n in ("styles.css", "picks.css") for m in re.finditer(rf"[^;{{}}]*(?<![-\w])color: var\(--({marks})\)", (src / n).read_text(encoding="utf-8"))]
+    assert not css, css
+    drawn = [f"{f.name}: {m[0]}" for f in src.rglob("*.tsx") for m in re.finditer(rf"(?:Style: \{{ ?)?(?<![-\w])color: (?!alpha|inkOn|asWords)[^,}}]*\bt\.({marks})\b[^,}}]*", f.read_text(encoding="utf-8"))
+             if not re.search(r"(item|line|area)Style: \{[^}]*$", f.read_text(encoding="utf-8")[max(0, m.start() - 60):m.start() + 12])]
+    assert not drawn, drawn
+
+
+def test_the_readable_check_tells_a_faint_word():
+    """The check itself (tools/deepcheck/readable.py): grey on white found, black on white not; a half see-through word by what's left of it; big words by their own measure."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).parents[1] / "tools" / "deepcheck"))
+    import readable as R
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (400, 200), "#ffffff")
+    ImageDraw.Draw(img).rectangle((10, 10, 60, 20), fill="#999999")
+    word = lambda c, o=1, px=14: [[10, 8, 100, 20, c, o, px, 400, "x", "word", ""]]  # noqa: E731
+    assert [f["what"] for f in R.judge(word("rgb(153, 153, 153)"), img)] == ["faint"]
+    assert not R.judge(word("rgb(0, 0, 0)"), img) and [f["what"] for f in R.judge(word("rgb(0, 0, 0)", 0.3), img)] == ["faint"]
+    assert not R.judge(word("rgb(130, 130, 130)", 1, 30), img) and [f["what"] for f in R.judge(word("rgb(0, 0, 0)", 1, 11), img)] == ["small"]

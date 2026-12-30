@@ -65,6 +65,11 @@ def _rail_ink(sidebar: str, fallback: str) -> str:
     return ink if contrast(ink, sidebar) >= 4.5 else fallback
 
 
+def _reads(colour: str, grounds: list[str], need: float) -> str:
+    """The colour, deep (or light) enough to be read as words on every one of the grounds."""
+    return _readable(colour, min(grounds, key=lambda g: contrast(colour, g)), need)
+
+
 def tokens(nation: str | None) -> dict:
     """Every colour the website draws with, for a national side (None: the night look)."""
     pal = team_palette(nation) if nation else None
@@ -93,11 +98,11 @@ def tokens(nation: str | None) -> dict:
         t.update(tile=tile, tile2=page, edge=pal["panel_edge"], deep=_mix(page, main, 0.16),
                  track=_mix(tile, main, 0.12), meter=_mix(tile, main, 0.16), ppl=_mix(page, main, 0.04),
                  ppl_edge=_mix(page, main, 0.30), split=pal["grid"], other=_mix(tile, main, 0.38),
-                 ink=pal["ink"], dim=pal["muted"], soft=pal["ink2"], blue=_readable(DAY["s1"], tile, 3.0),
+                 ink=pal["ink"], dim=pal["muted"], soft=pal["ink2"], blue=_readable(_readable(DAY["s1"], tile, 3.0), "#ffffff", 4.6),
                  gold=_readable(sidebar, tile, 3.0), glow=False, rail_on_ink=pal["ink"], dimn=pal["ink2"])
         # (the charts' blue is a real blue for every side, never the team's own colour: "better" in blue and "worse" in
         # red must never be the same colour, as they were for a side in red, nor called blue when drawn green)
-        t["led"] = _readable(FIXED["led"], tile, 4.5)        # the gold numbers, deep enough to read on a light tile
+        t["led"] = _reads(FIXED["led"], [tile, page], 4.9)        # the gold numbers, deep enough to read on a light tile and on the page
         t["led_ink"] = "#ffffff" if contrast("#ffffff", t["led"]) >= 4.5 else "#1b1300"
         t["win"] = _readable(ON_LIGHT["win"], tile, 3.0)       # marks (lamps, bars) need 3:1 against the tile
         t["loss"] = _readable(ON_LIGHT["loss"], tile, 3.0)
@@ -107,6 +112,11 @@ def tokens(nation: str | None) -> dict:
         for k in ("warm", "grey", "violet", "teal"):
             t[k] = _readable(ON_LIGHT.get(k, FIXED[k]), tile, 3.0)
         t["cream"] = t["violet"]
+    # the same colours as words: a mark reads at 3 to 1, a word needs 4.5 on any ground there is, a box tinted with its own colour included (30 December, deep check 43: "won" and "lost" were 3.1 to 1
+    # as words on every light page)
+    grounds = [t["page"], t["tile"], t["tile2"]]
+    for k in ("win", "loss", "blue", "orange", "warm", "grey", "gold"):
+        t[k + "_t"] = _reads(t[k], grounds, 4.9 if dark else 5.3)
     # the panels that look like a TV graphic or the ground's scoreboard (22 December: 9C, 10E): always dark, in the side's
     # own main colour, deep enough for white and gold words on any part of them
     # (on a dark page they go towards the page's own deep shade, so they never turn greenish beside it)

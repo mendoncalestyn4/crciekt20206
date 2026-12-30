@@ -377,6 +377,9 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 371 | 40 | Team page: a hole beside Big stands | Opening pairs stands there |
 | 372 | 48 | Identity card: a long club name over both sides of its white card | On two lines; the rule for words past their own box looks at such cards too |
 | 373 | 51 | The usual score at each wicket: "178/8" with a highest of 156 (only the poorest innings had lost eight) | The list ends where the usual is no score they've had |
+| 374 | 43 | On the 26 light looks "won" in green, "lost" in red, the blue and the orange were 3.1 to 1 as words (4.5 is asked): one colour served bars and words alike | Every such colour has its own for words, deep (or light) enough on every ground of all 32 looks; a test for all looks, and one that no word is written in a mark's colour |
+| 375 | 43 | Players greyed out (not in the last three games), months without games, read messages, ways never out, sides hardly met: everything in them at half strength, 1.9 to 1 | Their words in the quiet colour, only their pictures paler |
+| 376 | 43 | White words on bright green (Against each team), on the orange tag (Where they rank), on the podium's silver; a cup's "1 win", the rating pill, small words on five picked charts | The ink that reads on each |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

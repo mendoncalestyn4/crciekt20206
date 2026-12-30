@@ -29,7 +29,7 @@ def _rules(css: str):
             at.append(buf.strip())
             buf = ""
             if not any(a.startswith("@") for a in at):
-                for one in at[-1].split(","):
+                for one in re.split(r",(?![^()]*\))", at[-1]):          # (not the commas inside ":is(.pn, .nm)")
                     yield " ".join(one.split()), line
         elif ch in "};":
             if ch == "}" and at:

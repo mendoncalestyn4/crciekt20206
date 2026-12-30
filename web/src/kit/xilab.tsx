@@ -81,8 +81,8 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
       <div className="kpis">
         <div><span>{lab.team} win</span><Num v={`${rnd(lab.chance.win)}%`} px={60} style={{ color: "var(--led)" }} /></div>
         {lab.chance.draw != null && <div><span>Draw</span><Num v={`${rnd(lab.chance.draw)}%`} px={38} style={{ color: "var(--dim)" }} /></div>}
-        <div><span>{lab.opp} win</span><Num v={`${rnd(lab.chance.lose)}%`} px={38} style={{ color: "var(--blue)" }} /></div>
-        {!lab.same && <div><span>Against your last eleven</span><Num v={`${pts(lab.moved)}`} px={38} style={{ color: lab.moved >= 0 ? t.win : t.loss }} /></div>}</div>
+        <div><span>{lab.opp} win</span><Num v={`${rnd(lab.chance.lose)}%`} px={38} style={{ color: "var(--blue-t)" }} /></div>
+        {!lab.same && <div><span>Against your last eleven</span><Num v={`${pts(lab.moved)}`} px={38} style={{ color: lab.moved >= 0 ? t.win_t : t.loss_t }} /></div>}</div>
       <div className="ct-b xl-c" data-chart title={`${lab.team} ${rnd(lab.chance.win)}%${lab.chance.draw != null ? `, draw ${rnd(lab.chance.draw)}%` : ""}, ${lab.opp} ${rnd(lab.chance.lose)}%`}>
         <i style={{ width: `${lab.chance.win}%`, background: t.led }} />{lab.chance.draw != null && <i style={{ width: `${lab.chance.draw}%`, background: t.grey }} />}<i style={{ width: `${lab.chance.lose}%`, background: t.blue }} /></div>
       {lab.warn.map((w) => <div className="plain" key={w} style={{ marginTop: 8 }}>⚠ {w}</div>)}

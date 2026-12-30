@@ -103,7 +103,7 @@ export function ElevenSteps({ s }: { s: StepsT }) {
       {s.groups.map((g) => { const a = x(g.start), z = x(g.end) + w; return <g key={g.name}><rect x={a} width={z - a} y={0} height={foot} rx={13} className="stp-g" /><text x={a + 13} y={34} className="stp-n">{g.name}</text><text x={z - 13} y={33} textAnchor="end" className="stp-v">{rnd(g.share)}%</text><text x={z - 13} y={53} textAnchor="end" className="stp-s">average side {rnd(g.usual)}%</text></g>; })}
       {s.rows.map((r) => { const more = r.share >= r.usual, c = more ? good : bad, a = x(r.position), h = Math.max(3, foot - Y(r.share)), lab = `${fx(r.share, 1)}%`, up = Math.min(Y(r.share), Y(r.usual)) - 8, pw = numWide(lab, 17) + 10; return (
         <g key={r.position}><title>{`No. ${r.position}: ${fx(r.share, 1)}% of the runs in ${plural(r.innings, "innings")}, the average side ${fx(r.usual, 1)}%`}</title><rect x={a + w * 0.1} width={w * 0.8} y={foot - h} height={h} rx={8} fill={c} /><line x1={a + w * 0.03} x2={a + w * 0.97} y1={Y(r.usual)} y2={Y(r.usual)} className="stp-u" />
-          <rect x={a + w / 2 - pw / 2} y={up - 16} width={pw} height={21} rx={5} className="stp-k" /><text x={a + w / 2} y={up} textAnchor="middle" className="stp-p" style={{ fill: t.dark ? (more ? t.win : t.loss) : c }}>{lab}</text>
+          <rect x={a + w / 2 - pw / 2} y={up - 16} width={pw} height={21} rx={5} className="stp-k" /><text x={a + w / 2} y={up} textAnchor="middle" className="stp-p" style={{ fill: more ? t.win_t : t.loss_t }}>{lab}</text>
           <text x={a + w / 2} y={foot + 26} textAnchor="middle" className="stp-o">No. {r.position}</text><text x={a + w / 2} y={foot + 46} textAnchor="middle" className="stp-s">{r.says}</text></g>); })}</svg></div>
   );
 }

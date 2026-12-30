@@ -205,7 +205,7 @@ function PlansRecord({ r, me, keep }: { r: NonNullable<PreviewPage["body"]>["pla
         <div style={{ flex: "2 1 320px" }}><div className="glabel">By kind of call</div>
           <table className="c"><thead><tr><th>Call</th><th className="r">Worked</th><th className="r">Failed</th></tr></thead><tbody>{r.kinds.map((k) => (
             <tr key={k.what}><td>{k.failed > k.worked ? <b>{k.what}</b> : k.what}</td><td className="r"><span className="tn">{k.worked}</span></td>
-              <td className="r"><span className="tn" style={k.failed > k.worked ? { color: "var(--loss)", fontWeight: 700 } : undefined}>{k.failed}</span></td></tr>))}</tbody></table></div>
+              <td className="r"><span className="tn" style={k.failed > k.worked ? { color: "var(--loss-t)", fontWeight: 700 } : undefined}>{k.failed}</span></td></tr>))}</tbody></table></div>
       </div>
       {(r.weakest.length > 0 || r.tips.length > 0) && <div style={{ marginTop: 10 }}><div className="glabel">What to change</div>
         {r.weakest.map((x) => <div key={x.what} className="plain">⚠️ <b>{x.what}</b> failed {x.failed} of {x.of}: <T>{x.advice}</T></div>)}

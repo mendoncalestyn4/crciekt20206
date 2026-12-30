@@ -262,7 +262,7 @@ export function TwoScatter({ points, a, slope, x, y }: { points: Dot[]; a: strin
           lineStyle: { color: p.team === a ? t.led : t.blue, width: 1, opacity: 0.6 } })),
         // (a name written here opens the player menu, like a name on an axis)
         { type: "scatter", symbolSize: 0, z: 5, tooltip: { show: false }, data: named.map((p, k) => ({ value: at(k), name: p.player,
-          label: { show: true, position: "left", formatter: who(p.player, p.team), color: p.team === a ? t.led : t.blue, fontFamily: "Bebas Neue", fontSize: ts(13) } })) },
+          label: { show: true, position: "left", formatter: who(p.player, p.team), color: p.team === a ? t.led : t.blue_t, fontFamily: "Bebas Neue", fontSize: ts(13) } })) },
         ...teams.map((tm) => ({ name: tm, type: "scatter", symbolSize: 13, z: tm === a ? 4 : 3,
           itemStyle: { color: tm === a ? t.led : t.blue, borderColor: t.tile, borderWidth: 2 },
           data: points.filter((p) => p.team === tm).map((p) => ({ value: [p.x, p.y], d: p })) })),
