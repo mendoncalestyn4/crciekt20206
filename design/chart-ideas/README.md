@@ -198,3 +198,4 @@ deeply". Shown in groups of five, the original first; drawn by `js/r57.js` (and 
 All 27 shown by 30 December, about 13:40 IST; every pick in by the afternoon of the same day ("66 k and L in analysis / 69 e f g / 75 e / 76 e and h / 78 e / 82 e"): 55 charts, plus 56F and 56G.
 
 Built so far: 57C, 57A, 58A, 58D (`server/seasonboards.py`, `web/src/kit/seasonboards.tsx`, `tests/test_picks30.py`, `tools/deepcheck/charts_picks30.py`).
+59B, 59D, 67A, 67B, 67C, 68A, 68C, 73B, 73D (`server/ranklook.py`, `web/src/kit/ranklook.tsx`; the numbers: `charts_marks.py`, `charts_rest.py`, `charts_picks30.py`).

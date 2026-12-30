@@ -87,8 +87,9 @@ export const rankTable = (d: RankingsPage): ReactNode => {
   </>;
 };
 
-export const rankBars = (d: RankingsPage): ReactNode => chartNote(d.bars,
-  <>The ten highest ratings in the table, each bar against the leader's. A rating is on the same marks out of 10 as the Player page.</>);
+export const rankBoard = (d: RankingsPage): ReactNode => d.board && !("own" in d.board) ? chartNote(d.board,
+  <>The ten highest ratings, on the same marks out of 10 as the Player page. The arrow: places up (▲) or down (▼) since before the last match day; new: not on the list then. The line on a bar is the best rating they
+    ever had, the tinted part what they've lost since. With several competitions ticked, every number is their rating in each, weighed by their innings in it.</>) : null;
 
 export const rankCombined = (d: RankingsPage): ReactNode => gridNote(<>{d.rule} Formats: how many of the ticked competitions they're ranked in; Each one:
   their rating in each.</>, d.table);
@@ -102,12 +103,16 @@ export const near = (d: RankingsPage): ReactNode => {
   </>;
 };
 
-export const history = (d: RankingsPage): ReactNode => chartNote(d as never,
-  <>Each line is one player's rating after every match day on which they were ranked (a gap: not ranked then). Pick up to six players above;
-    it opens on the top five now. Every mark is measured against every series of the career as it is now, so a rating from years ago can move a little as the career grows.</>);
+export const race67 = (d: RankingsPage): ReactNode => d.race67 ? chartNote(d.race67,
+  <>Each lane is a place on the list, 1st at the top; each line is one player, with a dot where their place changed (a gap: not on the list then). Pick up to six players above; it opens on the first five now. Every
+    mark is measured against every series of the career as it is now, so a place from years ago can move a little as the career grows.</>) : null;
+
+export const cards67 = (d: RankingsPage): ReactNode => d.cards ? chartNote(d.cards,
+  <>The small line is their rating since they came on the list, every card on the same scale, so the lines can be compared. Gold dot: the best it has been. The change compares today with the first day they were on the
+    list.</>) : null;
 
 export const peaks = (d: RankingsPage): ReactNode => chartNote(d.peaks,
-  <>The highest rating each player ever reached in this competition, with the month it came; the ten highest are drawn.</>);
+  <>The highest rating each player ever reached, with the day it came, each player once; the ten highest are drawn. The white mark (and the figure under the mouse) is their rating today; no mark: not ranked now.</>);
 
 export const reigns = (d: RankingsPage): ReactNode => gridNote("Every spell at No. 1, newest first: from the day they went top to their last day there.", d.reigns, extraOf(d.reigns));
 
@@ -120,9 +125,9 @@ export const rankRace = (d: RankingsPage): ReactNode => d.race ? chartNote(d.rac
     top. It shows today's top ten{d.race.teams.some((x) => x.mine) ? " and your team, in bold gold with its place on the line" : ""}; places count every rated team ({d.race.of} now). Three rivals are coloured:
     pick others with Teams to draw above (one from below the top ten gets a line underneath). Point at any team, or its name on the right, to follow it alone. The number beside a name is its rating now.</>) : null;
 
-export const eloLines = (d: RankingsPage): ReactNode => !Array.isArray(d.lines) && d.lines ? chartNote(d.lines,
-  <>Each line is a team's rating (Elo) after every match it played; the 1500 line is where every team starts. Pick the teams to draw above; it
-    opens on the top four.</>, d.note ? <p>{d.note}</p> : null) : null;
+export const eloLines = (d: RankingsPage): ReactNode => d.board && "own" in d.board ? chartNote(d.board,
+  <>The bar and the figure are each side's rating (Elo) now, the small mark on the bar 1500, where every side starts. The line is the rating after each of its last {d.board.games} matches, all on one scale. The lamps
+    are its last five results; tap one to open the match. The ten strongest are shown first{d.board.own ? ", with your own side in gold" : ""}, and the teams picked above.</>, d.note ? <p>{d.note}</p> : null) : null;
 
 export const units = (d: RankingsPage): ReactNode => gridNote(<>Each team's batting and bowling rated apart, 1000 being an average side against the
   same opponents. # is the rank on each.</>, d.units, extraOf(d.units));

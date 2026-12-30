@@ -99,3 +99,113 @@ def test_easy_even_and_hard_hold_every_match_left(two_years):
 def test_the_run_a_season_is_on():
     said = lambda o: SB._now([dict(outcome=x) for x in o.split()])   # noqa: E731
     assert said("W W W W W L L L") == ", but lost the last 3" and said("L L W W W W") == ", and won the last 4" and said("W W W") == "" and said("W L W") == "" and said("L L L W NR W W") == ", and won the last 3"
+
+
+# --------------------------------------------------------------------------- 59B and 59D, 67A to C, 73B and D: the rankings
+@pytest.fixture(scope="module")
+def run_dry():
+    """A and B rated in ODIs (three series in 2026) and T20Is (2029 on); after 2026 only C and D play ODIs, one in 2027 and one in October 2028: from that one on nobody is ranked in them."""
+    b, n = Book(), 0
+
+    def series(sid, year, month, x, y, fmt, games):
+        nonlocal n
+        for g in range(games):
+            n += 1
+            mid = f"m{n:03d}"
+            b.match(mid, f"{year}-{month:02d}-{2 + 3 * g:02d}", x, y, section=f"{fmt}s", fmt=fmt, winner=x if n % 2 else y)
+            b.m[-1].update(season=str(year), series_id=sid, series_match_no=g + 1, series_length=games, competition=fmt)
+            for no, (t, o) in enumerate(((x, y), (y, x)), start=1):
+                b.inns(mid, no, t, o, [(f"{t}{k}", 10 * k + (n * k) % 7, 30, k < 9) for k in range(1, 12)])
+                b.bowl(mid, no, o, t, [(f"{o}{k}", 60 if fmt == "ODI" else 24, 50 - k, 1) for k in range(7, 12)])
+    for s, month in enumerate((1, 4, 8)):
+        series(f"o{s}", 2026, month, "A", "B", "ODI", 3)
+    series("o8", 2027, 3, "C", "D", "ODI", 1)
+    series("o9", 2028, 10, "C", "D", "ODI", 1)
+    for s, (year, month) in enumerate(((2029, 5), (2029, 8), (2029, 11), (2030, 5))):
+        series(f"t{s}", year, month, "A", "B", "T20I", 4)
+    return b.career()
+
+
+def test_a_list_that_has_run_empty_counts_for_nothing(run_dry):
+    """ODIs and T20Is together: once nobody is ranked in the ODIs, a rating together is the T20I one alone, in the rankings history as on the Players tab (the last ODI list went on counting for
+    ever until 30 December: another No. 1 on each tab)."""
+    from ccstats import ranking as RK
+    odis = RK.history(run_dry, "ODIs", "batting")
+    assert len(odis) and str(odis.date.max().date()) == "2027-03-02" and RK.board(run_dry, "ODIs", "batting")["table"].empty
+    assert RK.board(run_dry, "ODIs", "batting")["reigns"][-1]["to"] == odis.date.max()
+    both, alone = (RK.combined(run_dry, s, "batting") for s in (["ODIs", "T20Is"], ["T20Is"]))
+    assert len(both) and list(zip(both.player, both.rating.round(9))) == list(zip(alone.player, alone.rating.round(9)))
+    h = RK.run_together(run_dry, ["ODIs", "T20Is"], "batting", tuple(both.player))
+    assert {p: x[-1][1:] for p, x in h["lines"].items()} == {r.player: (round(r.rating, 9), r.rank) for r in both.itertuples()}
+    # nobody at all was ranked from October 2028 till the T20Is had enough: the No. 1 before it and the one after it are two reigns
+    assert not [r for r in h["reigns"] if r["start"] < pd.Timestamp("2028-10-02") <= r["to"]] and h["reigns"][0]["to"] == pd.Timestamp("2027-03-02")
+    assert sum(r["matches"] for r in h["reigns"]) == len({d for x in h["lines"].values() for d, *_ in x} | {r["start"] for r in h["reigns"]})
+
+
+def test_the_rankings_charts_when_nobody_is_ranked_any_more(run_dry):
+    from ccstats import ranking as RK
+    from server import leaderspage as LP
+    from server import ranklook as RL
+    d = LP.rankings_page(run_dry, dict(tab="Rankings history", section="ODIs"), ["A"])
+    assert d["race67"]["tell"].startswith("Nobody is ranked after the latest matches; ") and all(p["now"] is None and p["ranks"][-1] is None for p in d["race67"]["players"])
+    assert d["thrones"]["held"] is False and all(x["now"] is None for x in d["thrones"]["people"]) and "Nobody is ranked after the latest matches" in d["thrones"]["tell"]
+    assert all(c["rank"] is None and not c["best_now"] for c in d["cards"]["rows"]) and d["peaks"]["podium"].endswith("nobody is today.")
+    assert "board" not in LP.rankings_page(run_dry, dict(section="ODIs"), ["A"]) or LP.rankings_page(run_dry, dict(section="ODIs"), ["A"])["board"] is None
+    # ranked, and the ones a few innings short, where their rating would put them
+    a = RL.ours_among(run_dry, ["T20Is"], "A", "T20Is")
+    t = RK.board(run_dry, "T20Is", "batting")["table"]
+    bat = a["halves"][0]
+    order = [r["player"] for r in bat["rows"] if "rank" in r]
+    assert order == [p for p in t.player if p in order] and all(r["mine"] == (r["team"] == "A") for r in bat["rows"])
+    # (a bowler is among the bowlers only, a batter among the batters, each with the place the rankings give them)
+    from ccstats import whatfor
+    job = whatfor.jobs(run_dry, ["T20Is"])
+    assert {"bat", "bowl"} <= set(job.values()) and not [p for p in order if job[p] == "bowl"] and not [r["player"] for r in a["halves"][1]["rows"] if job[r["player"]] == "bat"]
+    places = dict(zip(t.player, t["rank"]))
+    assert all(r["rank"] == places[r["player"]] for r in bat["rows"] if "rank" in r)
+    assert RL.ours_among(run_dry, ["ODIs"], "A", "ODIs") is None
+
+
+def _day(d, rating, rank):
+    return dict(date=d, rating=rating, rank=rank)
+
+
+def test_the_race_the_cards_and_the_thrones_by_hand():
+    from server import ranklook as RL
+    days = ["2029-01-01", "2029-01-05", "2029-01-09", "2029-02-01"]
+    lines = [dict(player="P One", points=[_day(days[0], 7.0, 1), _day(days[1], 6.5, 2), _day(days[2], 7.4, 1), _day(days[3], 7.4, 1)]),
+             dict(player="Q Two", points=[_day(days[1], 6.9, 1), _day(days[2], 6.9, 2)])]
+    ts = pd.Timestamp
+    reigns = [dict(players=["P One"], start=ts(days[0]), to=ts(days[0]), matches=2), dict(players=["Q Two"], start=ts(days[1]), to=ts(days[1]), matches=5),
+              dict(players=["P One"], start=ts(days[2]), to=ts(days[3]), matches=1)]
+    r = RL.race(lines, days, {"P One": "India"}, reigns, "batting", "T20Is")
+    assert [p["ranks"] for p in r["players"]] == [[1, 2, 1, 1], [None, 1, 2, None]] and [(p["now"], p["rating"]) for p in r["players"]] == [(1, "7.40"), (None, "")]
+    assert r["tell"] == "P One has been first since 9 Jan 2029. The top spot has changed hands twice, and nobody has held it longer in all than Q Two: 5 matches."
+    c = RL.cards(lines, {}, days[-1], {"P One": (7.4, days[2]), "Q Two": (6.9, days[1])}, "batting", "T20Is")
+    one, two = c["rows"]
+    assert (one["change"], one["since"], one["best"], one["best_day"], one["rank"]) == (0.4, "Jan 2029", "7.40", "9 Jan 2029", 1)
+    assert (two["change"], two["rank"], two["last"], two["single"]) == (0.0, None, "9 Jan 2029", False)
+    t = RL.thrones(reigns, {}, {"P One": 1}, "batting", "T20Is")
+    assert t["total"] == 8 and [(p["player"], p["matches"], p["reigns"], p["now"]) for p in t["people"]] == [("Q Two", 5, 1, None), ("P One", 3, 2, 1)]
+    assert t["tell"] == "Q Two was number one for 5 of the 8 matches, but P One has it now."
+    # best ever and today: the podium's sentence counts everybody ever rated that high, not the ten drawn
+    top = pd.DataFrame(dict(player=[f"P{i}" for i in range(12)], team="India", rating=[9.0, 8.5] + [8.0] * 10, date=ts("2029-01-01")))
+    p = RL.peaks(top, {"P0": 9.0, "P3": 7.0}, "bowling", "ODIs")
+    assert p["podium"] == "Only 12 bowlers have ever been rated 8 or more; P0 is one of them today." and [x["rank"] for x in p["rows"]] == [1, 2] + [3] * 8
+    assert p["tell"].startswith("P0 is at their best right now. P3 has come down the furthest: 8.00 then, 7.00 today.")
+
+
+# --------------------------------------------------------------------------- 68A and 68C: the strength board, your chance
+def test_the_strength_board_and_the_chance_by_hand(two_years):
+    from ccstats import rankings as R
+    from server import ranklook as RL
+    elo, hist = R.team_elo(two_years, "ODIs")
+    b = RL.strength_board(two_years, "ODIs", ["India"])
+    assert [r["team"] for r in b["rows"]] == list(elo.team) and b["own"] == "India"
+    me = next(r for r in b["rows"] if r["mine"])
+    assert me["road"][0] == 1500 and me["road"][1:] == [round(v, 1) for v in hist[hist.team == "India"].after] and me["last"] == ["W", "L", "W", "L", "W"][-5:] or me["last"]
+    c = RL.chances(two_years, ["ODIs", "Nowhere"], "India")
+    s = R.chance_scale(two_years, "ODIs")["scale"]
+    mine = float(elo.elo[elo.team == "India"].iloc[0])
+    assert {r["team"]: r["pct"] for r in c["sections"][0]["rows"]} == {t: round(100 / (1 + 10 ** (-s * (mine - e) / 400)), 1) for t, e in zip(elo.team, elo.elo) if t != "India"}
+    assert RL.chances(two_years, ["ODIs"], "Peru") is None

@@ -16,6 +16,7 @@ from ccstats.bygroup import at_matches
 from ccstats.stats import counted, ordinal, poss, win_pct
 
 from . import playerlook as PLK
+from . import ranklook as RL
 from . import seasonboards as SB
 from . import styleguide as SG
 from . import whoteams as WT
@@ -50,6 +51,7 @@ def side(career, ticked: list[str], team: str, season: str, mine: list[str], sch
     out: dict = dict(teams=teams, team=team, seasons=seasons, season=season, where=where)
     out["balls"] = SB.balls(career, ticked, team, season, sched)                          # (57A, and 58D below: picked on 30 December)
     out["left"] = SB.easy_hard(career, ticked, team, sched)
+    out["chance"] = RL.chances(career, ticked, team)                                      # 68C
     if rs:
         out["chains"] = _chains(rs, team, where, every)
         out["next"] = _next(rs, team, where)

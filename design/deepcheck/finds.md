@@ -393,6 +393,8 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 387 | 50 | "The players they pick now" (match plan, danger men, weak spots, matchups, depth, knocking on the door, XI lab) kept a batter who has been another county's for a season, with their runs for it | Who has since played for another side of the same competitions is gone; never in internationals |
 | 388 | 1 | A player's best place in the order hung on three thousandths of a per cent (20.0 against 28.57, 22.5 against 32.14) | Level to a tenth: the place with more innings |
 | 389 | 12 | "0/6 (1 balls)" in The Hundred's records; "probably not in the 1 match left this season" | "1 ball"; "the one match" |
+| 390 | 11 | Rankings history with several formats ticked: a format where nobody is ranked any more kept its last list for ever (a batter 1st on "Rankings history", 5th on "Players"); the counter had made the same mistake | the list counts for nothing from the match day it runs empty; a reign ends there too; tested by hand and counted on every career |
+| 391 | 1 | Rankings: "Move" compared with the last day anybody was ranked, not with the match day before | the match day before, whoever was ranked after it |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

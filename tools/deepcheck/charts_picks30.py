@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
+from beforehand import Before, chance
 from charts import april, check
+from charts_close import rated
 from charts_fixtures import ahead, all_ways
+from charts_marks import BEFORE, NEED, needs_of, ranked_days, rankings, together_days
 from charts_rest3 import by_day
 
 
@@ -160,3 +163,51 @@ def road(look, got):
         look.eq("the busiest month", (int(q[2]), int(q[3])), (max(by_month.values()), len(rows)))
     for q in re.findall(r"against (.+?) \((\d+)%", r["tell"]):
         look.eq(f"{q[0]}: the chance said", int(q[1]) in {round(x[4]) for x in mine if x[1] == q[0]}, True)
+
+
+# --------------------------------------------------------------------------- 59D and 68C
+@check("My team: your players among the best", "pages", "/api/myteam")
+def among(look, got):
+    b = (got.get("block") or {}).get("among")
+    if not b or look.path != "/api/myteam" or BEFORE:
+        return
+    team, secs = got["team"], got["block"].get("sections") or [got["block"]["section"]]
+    from ccstats import whatfor           # (the career's own word for what each is in a side for: checked by itself)
+    job = whatfor.jobs(look.t.career, secs)
+    for h in b["halves"]:
+        what = h["what"]
+        days = together_days(look.t, secs, what) if len(secs) > 1 else ranked_days(look.t, secs[0], what)
+        for_it = lambda p, no="bowl" if what == "batting" else "bat": job.get(p, "both") != no   # noqa: E731  (a bowler among the bowlers only, a batter among the batters)
+        every = days[-1][1] if days else []
+        g = [r for r in every if for_it(r["player"])]
+        mine = [r for r in g[10:] if r["side"] == team][:3]
+        want = {r["player"]: (r["rank"], f"{r['rating']:.2f}") for r in g[:10] + mine}
+        look.eq(f"{what}: who, and where they stand", {r["player"]: (r["rank"], r["text"]) for r in h["rows"] if "rank" in r}, want)
+        look.eq(f"{what}: yours in gold", {r["player"] for r in h["rows"] if r["mine"] and "rank" in r}, {r["player"] for r in g[:10] + mine if r["side"] == team})
+        near = [r for r in h["rows"] if r.get("needs")]
+        if len(secs) == 1:
+            lists = rankings(look.t, secs[0])[what]
+            need = NEED[next(m.kind for m in look.t.matches if m.section == secs[0])]
+            own = sorted((r for r in lists[max(lists)] if not r["ranked"] and r["inns"] >= 0.6 * need and r["side"] == team and for_it(r["player"])), key=lambda r: -r["rating"])[:4] if lists else []
+            look.eq(f"{what}: nearly ranked", [(r["text"], r["needs"], r["would"]) for r in near], [(f"{r['rating']:.2f}", needs_of(r, need, what), 1 + sum(x["rating"] > r["rating"] for x in every)) for r in own])
+        look.eq(f"{what}: from the best down", [r["value"] for r in h["rows"]], sorted((r["value"] for r in h["rows"]), reverse=True))
+
+
+@check("A side up close: your chance against each of them", "pages", "/api/insights")
+def against(look, got):
+    c = (got.get("side") or {}).get("chance") if isinstance(got.get("side"), dict) else None
+    if not c or look.path != "/api/insights":
+        return
+    team = got["side"]["team"]
+    if not hasattr(look.t, "_before"):
+        look.t._before = Before(look.t)
+    for x in c["sections"]:
+        now: dict = {}
+        for _, a, p, b, q in rated(look.t, x["section"]):
+            now[a], now[b] = p, q
+        s = look.t._before.scale(x["section"])
+        look.eq(f"{x['section']}: every other side", {r["team"] for r in x["rows"]}, set(now) - {team})
+        for r in x["rows"]:
+            look.eq(f"{x['section']}: the chance against {r['team']}", r["pct"], 100 * chance(now[team] - now[r["team"]], s), by=0.051)
+            look.eq(f"{x['section']}: {r['team']}'s rating", r["elo"], now[r["team"]], by=0.501)
+        look.eq(f"{x['section']}: harder, and level", (x["harder"], x["level"]), (sum(round(r["pct"]) < 50 for r in x["rows"]), sum(round(r["pct"]) == 50 for r in x["rows"])))

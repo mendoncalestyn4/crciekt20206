@@ -23,6 +23,7 @@ from ccstats.stats import a_day, counted, kind_of, KIND, Scope, ordinal, poss
 
 from . import round9 as R9
 from . import leaderlook as LLK
+from . import ranklook as RL
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
@@ -609,7 +610,6 @@ def _move(v, new: bool) -> str:
 
 def _rank_players(career, ticked, what, mine) -> dict:
     from ccstats import ranking as RK
-    word = RANK_KINDS[what].lower()
     half = {"batting": "for their batting", "bowling": "for their bowling"}.get(what, "for their batting and for their bowling")
     how_rule = (f"A rating is the player's marks out of 10 {half} in every series or tournament of the last two seasons, each counting for its games, a series that ended a year ago counting "
                 "half. (A season only just begun isn't one yet: until it is well under way the one before the last still counts.) "
@@ -624,17 +624,10 @@ def _rank_players(career, ticked, what, mine) -> dict:
                 for r in c.itertuples()]
         t = table(["#", "Player", "Team", "Rating", "Inns", "Formats", "Each one"], rows, num=[0, 3, 4, 5],
                   hi=[r.team in set(mine) for r in c.itertuples()])
-        top = c.head(10)
+        where = called(career, ticked)
         return dict(rule=how_rule + " Several competitions ticked: each player's rating where they are ranked, "
                                     "combined by their innings in each, so the format they play most counts most.",
-                    combined=True, table=t, bars=dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2),
-                                                                 text=f"{r.rating:.2f}", hi=r.team in set(mine))
-                                                            for r in top.itertuples()],
-                                                      **SG.lines(f"The top 10 {word} across {' + '.join(ticked)}, each "
-                                                                 "player's ratings combined by their innings in each.",
-                                                                 SG.best_line(zip(c.player, c.rating), fmt=lambda v: f"{v:.2f}"),
-                                                                 "One ranking across formats, so an all-format star can be "
-                                                                 "compared with a specialist.")))
+                    combined=True, table=t, board=RL.top_board(career, ticked, what, where, mine))                      # 59B
     sec = ticked[0]
     b = RK.board(career, sec, what)
     t, near = b["table"], b["near"]
@@ -657,12 +650,7 @@ def _rank_players(career, ticked, what, mine) -> dict:
                             peak_date=f"{r.peak_date:%d %b %Y}" if r.peak_date == r.peak_date else "",
                             at_one=int(r.at_one), inns=int(r.inns), series=int(r.series), how=h,
                             mine=r.team in set(mine)) for r, h in zip(t.itertuples(), hows)]
-        top = t.head(10)
-        out["bars"] = dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2), text=f"{r.rating:.2f}",
-                                      hi=r.team in set(mine)) for r in top.itertuples()],
-                           **SG.lines(f"The top 10 {word} in {sec} as of {b['latest']:%d %b %Y}, on the marks out of 10.",
-                                      SG.best_line(zip(t.player, t.rating), fmt=lambda v: f"{v:.2f}"),
-                                      "Who is playing best right now: recent series count most, so it moves with form."))
+        out["board"] = RL.top_board(career, [sec], what, sec, mine, out["latest"])                                         # 59B
     out["near"] = [dict(player=r.player, team=r.team, inns=int(r.inns), rating=f"{r.rating:.2f}", needs=r.needs)
                    for r in near.head(15).itertuples()]
     out["need"] = b.get("need")
@@ -681,19 +669,9 @@ def _rank_history(career, sec, what, picked) -> dict:
     lines = [dict(player=p, points=[dict(date=f"{d:%Y-%m-%d}", rating=round(float(r), 2), rank=int(k))
                                     for d, r, k in zip(g.date, g.rating, g["rank"])])
              for p in players for g in [h[h.player == p]]]
-    peaks = b["peaks"].head(10)
-    word = RANK_KINDS[what].lower()
-    out = dict(players=every, picked=players, lines=lines,
-               **SG.lines(f"The {word} rating of the players picked after every match day in {sec} they were ranked.",
-                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}"
-                                    for p in lines if p["points"]),
-                          "Shows who is rising and who is falling, match day by match day.", best_label="From first to now"))
-    out["peaks"] = dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2),
-                                   text=f"{r.rating:.2f}", sub=f"{r.date:%b %Y}", hi=False) for r in peaks.itertuples()],
-                        **SG.lines(f"The highest {word} rating each player reached in {sec}, and when.",
-                                   f"{peaks.player.iloc[0]}, {peaks.rating.iloc[0]:.2f} on {peaks.date.iloc[0]:%d %b %Y}",
-                                   "Who reached the greatest heights, not just who is on top today.",
-                                   best_label="The highest ever"))
+    days = list(map(pd.Timestamp, RK.match_days(career, sec)))
+    teams = h.sort_values("date", kind="stable").groupby("player").team.last().to_dict()
+    out = dict(players=every, picked=players, **_history_look(lines, days, teams, b["reigns"], b["peaks"], now, what, sec))
     rv = b["reigns"][::-1]
     out["reigns"] = table(["No. 1", "From", "To", "Matches at No. 1"],
                           [[" & ".join(x["players"]), f"{x['start']:%d %b %Y}", f"{x['to']:%d %b %Y}", x["matches"]] for x in rv],
@@ -703,11 +681,20 @@ def _rank_history(career, sec, what, picked) -> dict:
     return out
 
 
+def _history_look(lines, days, teams, reigns, peaks, now, what, where) -> dict:
+    """The rankings history's five pictures (67A, 67B, 67C, 73B, 73D)."""
+    place, rating = (dict(zip(now.player, now[k])) if len(now) else {} for k in ("rank", "rating"))
+    days = [f"{d:%Y-%m-%d}" for d in days if d >= reigns[0]["start"]]          # (from the first day anybody was ranked)
+    best = {p: (float(r), f"{d:%Y-%m-%d}") for p, r, d in zip(peaks.player, peaks.rating, peaks.date)}
+    return dict(race67=RL.race(lines, days, teams, reigns, what, where), cards=RL.cards(lines, teams, days[-1], best, what, where),
+                thrones=RL.thrones(reigns, teams, {p: int(k) for p, k in place.items()}, what, where), peaks=RL.peaks(peaks, rating, what, where))
+
+
 def _rank_history_together(career, ticked, what, picked) -> dict:
     """The rankings history of several competitions together: each player's rating there is their rating in each, weighed by their
     innings in it, as on the Players tab."""
     from ccstats import ranking as RK
-    where, word = called(career, ticked), RANK_KINDS[what].lower()
+    where = called(career, ticked)
     now = kept(career, ("rank_combined", tuple(ticked), what), lambda: RK.combined(career, ticked, what))
     follow = [p for p in picked][:6] or list(now.player.head(5))
     h = RK.run_together(career, ticked, what, follow)
@@ -720,15 +707,7 @@ def _rank_history_together(career, ticked, what, picked) -> dict:
         players = every[:5]
         h = RK.run_together(career, ticked, what, players)
     lines = [dict(player=p, points=[dict(date=f"{d:%Y-%m-%d}", rating=round(float(r), 2), rank=int(k)) for d, r, k in h["lines"][p]]) for p in players]
-    out = dict(players=every, picked=players, lines=lines,
-               **SG.lines(f"The {word} rating of the players picked after every match day in {where} they were ranked: their rating in each competition, by their innings in it.",
-                          "; ".join(f"{p['player']} {p['points'][0]['rating']:.2f} → {p['points'][-1]['rating']:.2f}" for p in lines if p["points"]),
-                          "Shows who is rising and who is falling, match day by match day, over every format they play.", best_label="From first to now"))
-    peaks = h["peaks"].head(10)
-    out["peaks"] = dict(rows=[dict(player=r.player, team=r.team, value=round(r.rating, 2), text=f"{r.rating:.2f}", sub=f"{r.date:%b %Y}", hi=False) for r in peaks.itertuples()],
-                        **SG.lines(f"The highest {word} rating each player reached in {where}, and when.",
-                                   f"{peaks.player.iloc[0]}, {peaks.rating.iloc[0]:.2f} on {peaks.date.iloc[0]:%d %b %Y}",
-                                   "Who reached the greatest heights, not just who is on top today.", best_label="The highest ever"))
+    out = dict(players=every, picked=players, **_history_look(lines, h["days"], h["peaks"].set_index("player").team.to_dict(), h["reigns"], h["peaks"], now, what, where))
     out["reigns"] = table(["No. 1", "From", "To", "Matches at No. 1"],
                           [[" & ".join(x["players"]), f"{x['start']:%d %b %Y}", f"{x['to']:%d %b %Y}", x["matches"]] for x in h["reigns"][::-1]], num=[3])
     out["reigns"]["note"] = "A reign is counted in matches played in any of these competitions while they were top (level at the top: both count)."
@@ -822,14 +801,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                                    "for more.", best_label="On top"),
                         shows=f"{e0.team} lead on {beside(e0.elo)}; {e1.team} are lowest on {beside(e1.elo)}." if round(e0.elo) != round(e1.elo) else
                               f"Nothing between them yet: every side is on {beside(e0.elo)}."))
-    rise = elo.sort_values("peak", ascending=False, kind="stable").iloc[0]
-    out["lines"] = dict(teams=[dict(team=t, points=[dict(date=f"{d:%Y-%m-%d}", elo=round(float(a), 1), id=mid)
-                                                    for d, a, mid in zip(g.date, g.after, g.match_id)])
-                               for t in picked for g in [hist[hist.team == t]]],
-                        **SG.lines(f"The rating (Elo) of the teams picked after every match in {sec}.",
-                                   f"{rise.team} at {rise.peak:.0f} (now {rise.elo:.0f})",
-                                   "Shows each team's strength over time: rising lines are teams on a run.",
-                                   best_label="The highest anyone has been"))
+    out["board"] = RL.strength_board(career, sec, mine, picked if teams else ())                       # 68A
     out["race"] = _rank_race(career, sec, elo, hist, picked if teams else [], mine)
     out["note"] = (f"Every team starts at 1500. The winner takes points from the loser, {R.ELO_K:g} at stake in a league match "
                    f"and {R.ELO_K_KNOCKOUT:g} in a knockout: more for beating a stronger side, up to twice as many for a big win and "

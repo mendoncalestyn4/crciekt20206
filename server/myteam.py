@@ -34,6 +34,7 @@ from ccstats.stats import counted, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
+from . import ranklook as RL
 from . import seasonboards as SB
 from . import styleguide as SG
 from . import teamlook as TLK
@@ -370,6 +371,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
     piece("stars", lambda: dict(
         bat=SG.rows(sq.sort_values("runs", ascending=False, kind="stable").head(3), ["player", "runs", "average", "form"]),
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False, kind="stable").head(3), ["player", "wickets", "economy"])))
+    piece("among", lambda: kept(career, ("ours_among", tuple(secs), team, where_), lambda: RL.ours_among(career, secs, team, where_)))      # 59D
     piece("alerts", lambda: MT.alerts(career, team, section, season, sq, several))
     piece("honours", lambda: TLK.honours(career, now_ids if several else ids_of(career, secs, season), team, f"in {where_} {season}"))      # 21E
     piece("headlines", lambda: E.headlines(career, n_matches=8, limit=6, team=team))

@@ -5,6 +5,7 @@ out from one series to the next, and how exciting a match was."""
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 
 from charts import check, mine_in, per, picked
@@ -72,7 +73,7 @@ def season(look, got):
 
 @check("Team ratings: after every match, every season, against whom", "pages", "/api/rankings")
 def ratings(look, got):
-    if not on_page(look, got, "/api/rankings", "Team ratings") or not got.get("lines"):
+    if not on_page(look, got, "/api/rankings", "Team ratings") or not got.get("board"):
         return
     sec = got["section"]
     all_ = rated(look.t, sec)
@@ -82,11 +83,22 @@ def ratings(look, got):
         now[a], now[b] = x, y
         for q in (a, b):
             line[q].append((str(m.date)[:10], now[q], m.id))
-    for q in got["lines"]["teams"]:
-        mine = line[q["team"]]
-        look.eq(f"{q['team']}'s line: every match", [(p["date"][:10], p["id"]) for p in q["points"]], [(d, i) for d, _, i in mine])
-        for p, (_, v, _) in zip(q["points"], mine):
-            look.eq(f"{q['team']}'s rating after {p['id']}", p["elo"], v, by=0.051)
+    b = got["board"]
+    order = sorted(line, key=lambda q: (-round(line[q][-1][1], 6), q))
+    look.eq("the strength board: every side, in order", [r["team"] for r in b["rows"]], order)
+    for k, r in enumerate(b["rows"], start=1):
+        q, mine = r["team"], line[r["team"]]
+        look.eq(f"{q}: place, matches", (r["rank"], r["played"]), (k, len(mine)))
+        look.eq(f"{q}: rating", r["elo"], mine[-1][1], by=0.051)
+        look.eq(f"{q}: the highest it has been", r["peak"], max(1500.0, *(v for _, v, _ in mine)), by=0.051)
+        road = ([1500.0] if len(mine) <= b["games"] else []) + [v for _, v, _ in mine][-b["games"]:]
+        look.eq(f"{q}'s road", len(r["road"]) == len(road) and all(abs(x - y) <= 0.051 for x, y in zip(r["road"], road)), True)
+        look.eq(f"{q}'s last five", (r["ids"], r["last"]), ([i for *_, i in mine[-5:]], [look.t.by_id[i].side(q) for *_, i in mine[-5:]]))
+    if g := re.search(r"(?:the last defeat|defeats in the last (\d+)) cost them (\d+)", b["tell"]):
+        q, n = b["own"], int(g[1] or 1)
+        mine = [1500.0] + [v for _, v, _ in line[q]]
+        look.eq("what the defeats cost", int(g[2]), round(mine[-1 - n]) - round(mine[-1]), by=1)
+        look.eq("defeats running", [look.t.by_id[i].side(q) for *_, i in line[q][-n:]], ["L"] * n)
     st = got.get("strength")
     if st and st.get("rows"):
         who = got["team"]

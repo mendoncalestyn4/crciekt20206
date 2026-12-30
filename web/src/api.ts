@@ -240,7 +240,7 @@ export type SeriesItem = { key: string; opp: string; event: string; section: str
 export type SectionBlock = {
   section: string; season: string; missing: Record<string, string>;
   so_far: { last5: Outcome[]; line: string; card: { subject: string; grade: string; why: string }[] } | null;
-  squad: (SquadRow & { recent: boolean })[] | null;
+  among?: AmongT | null; squad: (SquadRow & { recent: boolean })[] | null;
   stars: { bat: { player: string; runs: number; average: number | null; form: string }[]; bowl: { player: string; wickets: number; economy: number | null }[] } | null;
   alerts: string[] | null; headlines: string[] | null; milestones: { player: string; chasing: string; needs: string; when: string }[] | null;
   reach?: { player: string; needs: string; record: string; holder: string; now: string }[] | null;
@@ -776,6 +776,16 @@ export type HeroesT = { players: { player: string; n: number; did: string[] }[];
 export type PlacesT = { cards: { section: string; kind: string; place: number; of: number; rows: { season: string; place: number | null; of: number }[]; above: { team: string; points: number } | null; below: { team: string; points: number } | null }[]; tell: string } & Three;
 export type TwoSeasonsT = { now: string; before: string; parts: { what: string; rows: { player: string; now: number; before: number; innings: number; innings_before: number; change: number; new: boolean }[] }[]; tell: string } & Three;
 export type StepsT = { rows: { position: number; share: number; usual: number; innings: number; says: string }[]; groups: { name: string; start: number; end: number; share: number; usual: number }[]; tell: string } & Three;
+/** The rankings' picked charts (59B, 59D, 67A-C, 68A, 68C, 73B, 73D: server/ranklook.py). */
+export type RankRow10 = { rank: number; player: string; team: string; value: number; text: string; move: string; peak: number; peak_text: string; when: string; at_best: boolean; mine: boolean };
+export type RankTen = { rows: RankRow10[]; tell: string } & Three;
+export type AmongT = { halves: { what: string; name: string; rows: (Partial<RankRow10> & { player: string; team: string; value: number; text: string; mine: boolean; would?: number; needs?: string })[]; ranked: string[]; near: string[] }[]; tell: string } & Three;
+export type RaceT = { days: string[]; of: number; lanes: number; more: boolean; players: { player: string; team: string; ranks: (number | null)[]; now: number | null; rating: string }[]; tell: string } & Three;
+export type CardsT = { rows: { player: string; team: string; rank: number | null; rating: string; change: number; since: string; single: boolean; last: string; points: [string, number][]; best: string; best_at: number; best_day: string; best_now: boolean }[]; tell: string } & Three;
+export type ThronesT = { reigns: { players: string[]; team: string; matches: number; start: string; to: string }[]; people: { player: string; team: string; matches: number; reigns: number; now: number | null }[]; total: number; held: boolean; tell: string } & Three;
+export type PeaksT = { rows: { rank: number; player: string; team: string; value: number; text: string; when: string; now: number | null; now_text: string }[]; tell: string; podium: string; podium_lines: Three } & Three;
+export type StrengthT = { rows: { rank: number; team: string; elo: number; peak: number; at_peak: boolean; played: number; road: number[]; last: Outcome[]; ids: string[]; mine: boolean; follow: boolean }[]; own: string | null; low: number; high: number; games: number; tell: string } & Three;
+export type ChanceT = { sections: { section: string; rows: { team: string; pct: number; elo: number; rank: number }[]; elo: number; rank: number; of: number; harder: number; level: number }[]; tell: string } & Three;
 /** The season's boards and the road ahead (57A, 57C, 58A, 58D: server/seasonboards.py). */
 export type Won = { won: number; drawn: number; lost: number; tied: number; no_result: number; other: number; played: number; pct: number | null; said: string };
 export type BoardsT = Won & { rows: (Won & { section: string; left: number; last: Won | null })[]; last: Won | null; label: string; before: string; left: number; tell: string };
@@ -783,7 +793,7 @@ export type BallsT = { rows: (Won & { name: string; balls: { o: string; opp: str
 export type RoadSeries = { opponent: string; name: string; games: string; n: number; format: string; when: string; month: string; win: number; draw: number; lose: number; level: "easy" | "even" | "hard"; known: boolean; expect: number };
 export type RoadT = { months: { key: string; name: string; year: number; games: number; series: RoadSeries[] }[]; now: string; other: number; heading: string; low: number; high: number; tell: string; drawn: boolean };
 export type LeftT = { boxes: { level: "easy" | "even" | "hard"; name: string; what: string; n: number; rows: RoadSeries[]; expect: number }[]; n: number; season: string; tell: string } & Three;
-export type SideT = { teams: string[]; team: string; seasons: string[]; season: string; where: string; balls?: BallsT; left?: LeftT; chains?: ChainsT; next?: NextT; heroes?: HeroesT; places?: PlacesT; pairs?: TwoSeasonsT; steps?: StepsT };
+export type SideT = { teams: string[]; team: string; seasons: string[]; season: string; where: string; balls?: BallsT; left?: LeftT; chance?: ChanceT; chains?: ChainsT; next?: NextT; heroes?: HeroesT; places?: PlacesT; pairs?: TwoSeasonsT; steps?: StepsT };
 export type OnePlayerT = { names: string[]; none?: string; player?: string; team?: string; where?: string; why?: string; plan?: PlanT | null; situations?: SituationsT; situations_none?: string; against?: AgainstT };
 /** Stat by stat's picked charts (server/leaderlook.py): how many and how good (46D), four boxes (46E), the figure from every innings (46F). */
 export type LookRow = { player: string; team: string; innings: number; many: string; good: string; value: number | null; mine: boolean; find: boolean; line?: string; said?: string };
@@ -826,10 +836,8 @@ export type RankingsPage = {
   kinds: { id: string; label: string }[]; what: string; none?: string; rule?: string; combined?: boolean; latest?: string;
   seasons?: string[]; picked_seasons?: string[];
   rows?: RankRow[]; near?: { player: string; team: string; inns: number; rating: string; needs: string }[]; need?: number;
-  table?: NGrid; bars?: { rows: SbsBar[] } & Explained;
-  players?: string[]; picked?: string[]; lines?: { player: string; points: { date: string; rating: number; rank: number }[] }[] |
-    ({ teams: { team: string; points: { date: string; elo: number; id: string }[] }[] } & Explained);
-  peaks?: { rows: SbsBar[] } & Explained; reigns?: NGrid; is_?: string; best?: string; best_label?: string; best_id?: string; for_?: string;
+  table?: NGrid; bars?: { rows: SbsBar[] } & Explained; board?: RankTen | StrengthT | null;
+  players?: string[]; picked?: string[]; race67?: RaceT; cards?: CardsT; thrones?: ThronesT | null; peaks?: PeaksT | null; reigns?: NGrid;
   teams?: string[]; elo?: { ladder: { team: string; elo: number; note: string }[]; own: string | null } & Explained; race?: RankRaceT | null; note?: string; units?: NGrid; team?: string;
   strength?: ({ rows: Strength[]; lanes: string[] } & Explained) | null;
   date?: string; first?: string; last?: string; ends?: { label: string; date: string }[]; race9?: GreatRaceT;

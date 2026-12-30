@@ -2,8 +2,8 @@
 // explanation of what the box shows, every column and number, with this page's own numbers. Each note is written once
 // for its kind of box and filled from the same answer the box draws (never a number the box doesn't show).
 import type { ReactNode } from "react";
-import type { HonoursT, MyTeam, Result } from "../api";
-import { poss } from "./common";
+import type { AmongT, HonoursT, MyTeam, Result } from "../api";
+import { chartNote, poss } from "./common";
 import { seriesPlaces } from "../kit/teamcharts";
 import { LUCK } from "./round9";
 import { f1, rnd, plural, wonPct } from "../format";
@@ -213,6 +213,9 @@ export function howWinNote(word: string): ReactNode {
   return <P>Games won batting first, and {word}, in this competition this season: wins out of the games decided either way
     (draws, ties and no results left out). The two percentages show which way round suits you better.</P>;
 }
+
+export const among = (a: AmongT): ReactNode => chartNote(a, <>The bar and the figure are the rating of Leaders → Rankings, on marks out of 10, and the place is the one there; a bowler is only among the bowlers and a batter only among the batters, so a place can be missing in between. Gold: your own players. A dashed row isn't ranked yet: they've played most of the innings needed, and stand where
+  their rating so far would put them. With several formats together each player's rating is their rating in each, weighed by their innings, and only ranked players are shown.</>);
 
 export function squadNote(): ReactNode {
   return <P>Everyone who has played for you in this competition this season. Mat: matches; Runs; Avg: runs per time out;

@@ -133,7 +133,7 @@ def balls(career, ticked: list[str], team: str, season: str, sched: list | None)
         tell += f" {counted(n, 'match')} left, and on their chances {team} finish near {head['said']}."
     return dict(rows=rows, every=every, now=dict(rec, name=new if every else season), head=head, left=n, more=max(0, len(seasons) - SEASONS) if every else 0, tell=tell, **SG.lines(
         f"A ball for every match {team} played in {where}{'' if every else f' in {season}'}, in the order played: W won, L lost, D drawn{', and a row for each season' if every else ''}. The outlines are the matches still to come in your schedule.",
-        f"{best['name']}, {best['pct']:.0f}% won ({best['said']})" if best else "no win yet",
+        f"{best['name']}, {best['pct']:.0f}% won ({wdl(dict(best, tied=0, no_result=0))})" if best else "no win yet",
         "How the season went match by match, where the good and bad spells were, and where it's heading.", best_label="Best season" if every else "Best"))
 
 

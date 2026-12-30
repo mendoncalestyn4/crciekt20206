@@ -10,6 +10,8 @@ import re
 from collections import Counter, defaultdict
 from statistics import mean, median
 
+import pandas as pd
+
 from charts import check, stands_of
 from charts_comps import of_series
 from charts_player2 import taker
@@ -364,16 +366,20 @@ def name_of(t, key: str, team: str) -> str:
 
 
 def ranked_days(t, section: str, what: str) -> list:
-    """[(day, [the ranked, in order], matches played in the competition that day)] of the days somebody was ranked."""
+    """[(day, [the ranked, in order], matches played in the competition that day)] of every day with a result in it, also the ones after which nobody was ranked."""
     n = Counter(m.date for m in t.matches if m.section == section)
-    return [(d, x, n[d]) for d, g in rankings(t, section)[what].items() for x in [[r for r in g if r["ranked"]]] if x]
+    lists = rankings(t, section)
+    return [(d, [r for r in lists[what].get(d, []) if r["ranked"]], n[d]) for d in sorted({d for g in lists.values() for d in g})]
 
 
 def reigns_of(days) -> list:
-    out = []
+    out, broken = [], False
     for d, g, n in days:
-        top = sorted(r["player"] for r in g if r["rating"] == g[0]["rating"])
-        if out and out[-1][0] == top:
+        if not g:
+            broken = True
+            continue
+        top, on, broken = sorted(r["player"] for r in g if r["rating"] == g[0]["rating"]), not broken, False
+        if out and on and out[-1][0] == top:
             out[-1] = [top, out[-1][1], d, out[-1][3] + n]
         else:
             out.append([top, d, d, n])
@@ -461,6 +467,7 @@ def ratings(look, got):
                 look.eq(f"{p} each series' mark, matches and weight", sorted((float(g[2]), int(g[3]), float(g[4])) for g in parts),
                         sorted((a, n, float(f"{w:.1f}")) for _, a, n, w in m["parts"]))
                 look.eq(f"{p} the series they are", sorted(g[1] for g in parts), sorted(name_of(t, key[0], key[1]) for key, *_ in m["parts"]))
+    the_board(look, got.get("board"), now, before, best, top)
     need = NEED[next(m.kind for m in t.matches if m.section == secs[0])]
     near = sorted((r for r in lists[latest] if not r["ranked"] and r["inns"] >= 0.6 * need), key=lambda r: (-r["inns"], -r["rating"]))[:15]
     look.eq("those nearly ranked: innings and ratings", [(r["inns"], r["rating"]) for r in got.get("near") or []], [(r["inns"], f"{r['rating']:.2f}") for r in near])
@@ -469,7 +476,36 @@ def ratings(look, got):
         look.eq(f"{r['player']} still needs", r["needs"], needs_of(by[r["player"]], need, what))
 
 
+short = lambda d: f"{d.day} {d:%b %Y}"      # noqa: E731
+
+
+def the_board(look, b, now, before, best, _=None) -> None:
+    """59B: the first ten, how far they moved, their mark and the best they ever had (`before`: {player: place on the match day before})."""
+    look.eq("the board: there is one", bool(b), bool(now))
+    if not b or not now:
+        return
+    look.eq("the board: who", [r["player"] for r in b["rows"]], [r["player"] for r in now[:10]])
+    for r, m in zip(b["rows"], now):
+        p, d = m["player"], before.get(m["player"])
+        look.eq(f"the board: {p}", (r["rank"], r["text"], r["peak_text"], r["when"]), (m["rank"], f"{m['rating']:.2f}", f"{best[p][0]:.2f}", short(best[p][1])))
+        look.eq(f"the board: {p} moved", r["move"], "new" if d is None else "–" if d == m["rank"] else f"▲{d - m['rank']}" if d > m["rank"] else f"▼{m['rank'] - d}")
+        look.eq(f"the board: {p} at their best", r["at_best"], f"{m['rating']:.2f}" == f"{best[p][0]:.2f}")
+    if q := re.search(r"(\S.*?) has slipped the furthest: ([\d.]+) on (.+?), ([\d.]+) now", b["tell"].split("today. ")[-1].split("been. ")[-1]):
+        far = max(now[:10], key=lambda m: round(best[m["player"]][0], 2) - round(m["rating"], 2))
+        look.eq("the board: who slipped", q.groups(), (far["player"], f"{best[far['player']][0]:.2f}", short(best[far["player"]][1]), f"{far['rating']:.2f}"))
+
+
+def bests(days) -> dict:
+    out: dict = {}
+    for d, g, _ in days:
+        for r in g:
+            if r["player"] not in out or r["rating"] > out[r["player"]][0]:
+                out[r["player"]] = (r["rating"], d)
+    return out
+
+
 def history(look, got, days):
+    days = days[next((i for i, x in enumerate(days) if x[1]), len(days)):]          # (from the first day anybody was ranked)
     if not days:
         return look.eq("nobody has been ranked", "none" in got, True)
     own, best = defaultdict(list), {}
@@ -478,16 +514,36 @@ def history(look, got, days):
             own[r["player"]].append((f"{d:%Y-%m-%d}", r["rating"], r["rank"]))
             if r["player"] not in best or r["rating"] > best[r["player"]][0]:
                 best[r["player"]] = (r["rating"], d)
-    for line in got.get("lines") or []:
-        mine = own[line["player"]]
-        look.eq(f"{line['player']} the days ranked", [x["date"] for x in line["points"]], [x[0] for x in mine])
-        for a, b in zip(line["points"], mine):
-            look.eq(f"{line['player']} {b[0]} rating", a["rating"], round(b[1], 2), by=0.0101)
-            look.eq(f"{line['player']} {b[0]} place", a["rank"], b[2])
-    tops = sorted(best.items(), key=lambda x: (-x[1][0], x[1][1], x[0]))[:10]
-    look.eq("the highest ever reached", [r["text"] for r in got["peaks"]["rows"]], [f"{v:.2f}" for _, (v, _) in tops])
+    ra, every = got["race67"], [f"{d:%Y-%m-%d}" for d, _, _ in days]
+    look.eq("the race: every match day there has been", (ra["of"], ra["days"][0], ra["days"][-1], set(ra["days"]) <= set(every)), (len(every), every[0], every[-1], True))
+    last = {r["player"]: r for r in days[-1][1]}
+    for x in ra["players"]:
+        at = {d: k for d, _, k in own[x["player"]]}
+        look.eq(f"the race: {x['player']}'s places", x["ranks"], [at.get(d) for d in ra["days"]])
+        look.eq(f"the race: {x['player']} now", (x["now"], x["rating"]), (last[x["player"]]["rank"], f"{last[x['player']]['rating']:.2f}") if x["player"] in last else (None, ""))
+    for c in got["cards"]["rows"]:
+        g, (v, d) = own[c["player"]], best[c["player"]]
+        look.eq(f"the card: {c['player']}", (c["rank"], c["rating"], c["best"], c["best_day"]), (last[c["player"]]["rank"] if c["player"] in last else None, f"{g[-1][1]:.2f}", f"{v:.2f}", short(d)))
+        look.eq(f"the card: {c['player']} since", (c["since"], c["single"]), (f"{pd.Timestamp(g[0][0]):%b %Y}", len(g) == 1))
+        look.eq(f"the card: {c['player']} moved", c["change"], round(g[-1][1], 2) - round(g[0][1], 2), by=0.0051)
+        at = {a: b for a, b, _ in g}
+        look.eq(f"the card: {c['player']}'s line", all(a in at and abs(at[a] - b) < 0.0051 for a, b in c["points"]) and c["points"][0][0] == g[0][0] and c["points"][-1][0] == g[-1][0], True)
+        look.eq(f"the card: {c['player']}'s gold dot", c["points"][c["best_at"]][0], f"{d:%Y-%m-%d}")
+    tops = sorted(best.items(), key=lambda x: (-x[1][0], x[1][1], x[0]))
+    look.eq("the highest ever reached", [r["text"] for r in got["peaks"]["rows"]], [f"{v:.2f}" for _, (v, _) in tops[:10]])
     for r in got["peaks"]["rows"]:
-        look.eq(f"{r['player']} the month of their best", r["sub"], f"{best[r['player']][1]:%b %Y}")
+        p = r["player"]
+        look.eq(f"{p}'s best: when, and today", (r["when"], r["now_text"]), (short(best[p][1]), f"{last[p]['rating']:.2f}" if p in last else ""))
+    if q := re.match(r"Only (\d+) \S+(?: \S+)? ha(?:s|ve) ever been rated (\d+) or more", got["peaks"]["podium"]):
+        look.eq("the podium's sentence", int(q[1]), sum(round(v, 2) >= int(q[2]) for v, _ in best.values()))
+    spells = reigns_of(days)
+    th = got["thrones"]
+    look.eq("who sat on top", [(r["players"], r["start"], r["to"], r["matches"]) for r in th["reigns"]], [(p, f"{a:%Y-%m-%d}", f"{b:%Y-%m-%d}", n) for p, a, b, n in spells])
+    look.eq("who sat on top: the matches in all", th["total"], sum(n for _, g, n in days if g))
+    for x in th["people"]:
+        mine = [n for p, _, _, n in spells if x["player"] in p]
+        look.eq(f"on top: {x['player']}", (x["matches"], x["reigns"], x["now"]), (sum(mine), len(mine), last[x["player"]]["rank"] if x["player"] in last else None))
+    look.eq("on top: everybody who has been", {x["player"] for x in th["people"]}, {p for x in spells for p in x[0]})
     mine = [[" & ".join(p), day_of(a), day_of(b), n] for p, a, b, n in reigns_of(days)][::-1]
     look.eq("every reign at No. 1", got["reigns"]["rows"], mine)
 
@@ -506,6 +562,9 @@ def combined(look, got, secs, what):
         look.text(f"{p} rating", r[3], v, 2)
         look.eq(f"{p} innings and formats", (r[4], r[5]), (n, len(g)))
         look.eq(f"{p} in each", r[6], " · ".join(f"{s}: {q['rating']:.1f} ({q['inns']} inns)" for s, q in g))
+    days = together_days(look.t, secs, what)
+    if days:
+        the_board(look, got.get("board"), days[-1][1], {r["player"]: r["rank"] for r in days[-2][1]} if len(days) > 1 else {}, bests(days))
 
 
 _ = (BEFORE, dicts)

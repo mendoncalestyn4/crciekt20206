@@ -74,6 +74,7 @@ def main() -> None:
     ap.add_argument("--ways", type=int, default=4, help="how many ask at once")
     ap.add_argument("--now", action="store_true", help="don't wait until every page is ready")
     ap.add_argument("--part", default="1/1", help="K/N: only this share of each list (several sites side by side, each with its own copy of the folder)")
+    ap.add_argument("--begins", default="", help="addresses beginning with one of these only, | between them (/api/rankings|/api/myteam)")
     ap.add_argument("--only", default="", help="a file of addresses, one a line (what's after a tab is left out): only these of the list")
     ap.add_argument("--quiet", action="store_true", help="nothing got ready beforehand: each page worked out when it's asked for (one program, little memory)")
     a = ap.parse_args()
@@ -120,7 +121,7 @@ def main() -> None:
     k, n = map(int, a.part.split("/"))
     only = {x.split("\t")[0] for x in Path(a.only).read_text(encoding="utf-8").splitlines()} if a.only else None
     for kind, urls in lists.items():
-        urls = [u for u in urls if only is None or u in only][k - 1:: n]
+        urls = [u for u in urls if (only is None or u in only) and (not a.begins or u.startswith(tuple(a.begins.split("|"))))][k - 1:: n]
         urls = urls[: a.most] if a.most else urls
         todo, done, t0, bad, slow = queue.Queue(), queue.Queue(maxsize=200), time.time(), 0, []
         [todo.put(u) for u in urls]

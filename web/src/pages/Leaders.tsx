@@ -8,11 +8,12 @@ import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, typ
 import { Cut, Drop, Explain, Logo, MatchLink, Missing, PName, Pick, three, Tile, useCut } from "../kit/base";
 import { Podium, RankRaceChart } from "../kit/leadercharts";
 import { EachBars, FourBoxes, recordLine, Throne, TwoLists, WhatItTakes } from "../kit/leaderlook";
-import { RankBars, TimeLines } from "../kit/leaders";
+import { RankBars } from "../kit/leaders";
 import { BestTable } from "../kit/match";
+import { BestEver, PlaceRace, RaceRest, RankCards, RankingsBoard, RatingPodium, StrengthBoard, Thrones } from "../kit/ranklook";
 import { GreatRace, Stretches } from "../kit/round9";
 import { StrengthPanel, Streaks } from "../kit/season";
-import { Rungs, rungsHeight } from "../kit/teamlook";
+import { Rungs } from "../kit/teamlook";
 import { Grid, TeamIn, WordIn } from "../kit/teams";
 import { T } from "../shell/names";
 import * as NL from "../notes/leaders";
@@ -338,11 +339,10 @@ export function Rankings() {
                   <td className="r"><span className="tn">{r.series}</span></td></tr>))}</tbody></table></div>); }}</Cut>
             <div className="note">Move: places up or down since before the competition's last match day. At No. 1: matches played in the competition while
               they were top. Peak: the best rating they reached, and when.</div></Tile>}
-          {d.bars && <Tile span={6} title={`Top 10 · ${d.kinds.find((k) => k.id === d.what)?.label.toLowerCase()}`} right={d.latest} note={NL.rankBars(d)}>
-            <RankBars rows={d.bars.rows} reference={null} decimals={2} best />
-            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
+          {d.board && "what" in d && d.board && !("own" in d.board) && <Tile span={d.near?.length ? 7 : 12} title="The rankings board" right={`${d.kinds.find((k) => k.id === d.what)?.label.toLowerCase()} · ${d.latest || "now"}`} note={NL.rankBoard(d)}>
+            <RankingsBoard b={d.board} /><div className="plain"><T>{d.board.tell}</T></div><Explain {...three(d.board)} /></Tile>}
           {d.table && <Tile span={12} title="The rankings" right="each competition's rating, combined by innings" note={NL.rankCombined(d)}><Grid t={d.table} /></Tile>}
-          {d.near && d.near.length > 0 && <Tile span={6} title="Not ranked yet" right={d.need ? `${d.need} innings needed` : undefined} note={NL.near(d)}>
+          {d.near && d.near.length > 0 && <Tile span={5} title="Not ranked yet" right={d.need ? `${d.need} innings needed` : undefined} note={NL.near(d)}>
             <Cut rows={d.near} part={[11, 8]}>{(near) => { const teams = near.map((r) => r.team), needs = near.map((r) => r.needs); return (
             <table className="c"><thead><tr><th>Player</th><th>Team</th><th className="r">Inns</th><th className="r">Rating so far</th><th>Still needs</th></tr></thead>
               <tbody>{near.map((r) => <tr key={r.player}><td><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={teams} /></td>
@@ -350,26 +350,28 @@ export function Rankings() {
           </Tile>}
         </>}
         {d.tab === d.tabs[1] && !d.none && <>
-          {d.lines && Array.isArray(d.lines) && <Tile span={12} title="Rating over time" note={NL.history(d)}>
-            <TimeLines series={d.lines.map((l) => ({ name: l.player, points: l.points.map((p) => ({ date: p.date, v: p.rating })) }))} y="Rating" />
-            <Explain is_={d.is_} best={d.best} best_label={d.best_label} best_id={d.best_id} for_={d.for_ ?? ""} /></Tile>}
-          {d.peaks && <Tile span={6} title="Highest ratings ever" right="the peak each player reached, and when" note={NL.peaks(d)}>
-            <RankBars rows={d.peaks.rows} reference={null} decimals={2} best />
-            <Explain is_={d.peaks.is_} best={d.peaks.best} best_label={d.peaks.best_label} best_id={d.peaks.best_id} for_={d.peaks.for_} /></Tile>}
-          {d.reigns && <Tile span={6} title="No. 1 reigns" right="newest first" note={NL.reigns(d)}><Grid t={d.reigns} />{d.reigns.note && <div className="note">{d.reigns.note}</div>}</Tile>}
+          {d.race67 && <Tile span={12} title="The race for number one" right={d.race67.days.length < d.race67.of ? `${d.race67.days.length} of the ${d.race67.of} match days` : "match day by match day"} note={NL.race67(d)}>
+            <PlaceRace r={d.race67} /><RaceRest r={d.race67} />{d.race67.tell && <div className="plain"><T>{d.race67.tell}</T></div>}<Explain {...three(d.race67)} /></Tile>}
+          {d.cards && d.cards.rows.length > 0 && <Tile span={12} title={d.cards.rows.length === 1 ? "The one followed" : "A card each"} right={`${d.kinds.find((k) => k.id === d.what)?.label.toLowerCase()} · ${d.where}`} note={NL.cards67(d)}>
+            <RankCards c={d.cards} />{d.cards.tell && <div className="plain"><T>{d.cards.tell}</T></div>}<Explain {...three(d.cards)} /></Tile>}
+          {d.thrones && <Tile span={12} title="Who sat on top, and for how long" right={plural(d.thrones.reigns.length, "reign")} note={NL.reigns(d)}>
+            <Thrones t={d.thrones} /><div className="plain"><T>{d.thrones.tell}</T></div><Explain {...three(d.thrones)} /></Tile>}
+          {d.peaks && <Tile span={6} title="Best ever, and where they are today" note={NL.peaks(d)}>
+            <BestEver p={d.peaks} /><div className="plain"><T>{d.peaks.tell}</T></div><Explain {...three(d.peaks)} /></Tile>}
+          {d.peaks && <Tile span={6} title={d.peaks.rows.length < 3 ? "The highest ever" : "The three highest ever"} note={NL.peaks(d)}>
+            <RatingPodium p={d.peaks} /><div className="plain"><T>{d.peaks.podium}</T></div><Explain {...three(d.peaks.podium_lines)} /></Tile>}
+          {d.reigns && <Tile span={12} title="No. 1 reigns, one by one" right="newest first" note={NL.reigns(d)}><Grid t={d.reigns} />{d.reigns.note && <div className="note">{d.reigns.note}</div>}</Tile>}
         </>}
         {d.tab === d.tabs[2] && !d.none && <>
           {d.race && <Tile span={12} title="The rank race" right={d.race.by === "season" ? "place by rating, season by season" : "place by rating, through the career"} note={NL.rankRace(d)}>
             <RankRaceChart race={d.race} />
             <Explain is_={d.race.is_} best={d.race.best} best_label={d.race.best_label} best_id={d.race.best_id} for_={d.race.for_} /></Tile>}
+          {d.board && "own" in d.board && <Tile span={12} title="The strength board" right={`every side's rating · ${d.ticked[0]}`} note={NL.eloLines(d)}>
+            <StrengthBoard s={d.board} />{d.board.tell && <div className="plain">{d.board.tell}</div>}<Explain {...three(d.board)} />
+            {d.note && <div className="note">{d.note}</div>}</Tile>}
           {d.elo && <Tile span={5} title="Team ratings now" right="by Elo" note={NL.elo(d)}><div data-chart className="rl-1"><Rungs list={d.elo.ladder.map((x, i) => ({ ...x, place: i + 1 }))} team={d.elo.own ?? ""} room={rungs} /></div>
             <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
-          {d.lines && !Array.isArray(d.lines) && <Tile span={7} title="Ratings over time" right="every match moves both teams" note={NL.eloLines(d)}>
-            <TimeLines series={d.lines.teams.map((x) => ({ name: x.team, points: x.points.map((p) => ({ date: p.date, v: p.elo, id: p.id })) }))} y="Elo rating" short base={1500} dec={0} own={d.elo?.own}
-              height={Math.max(300, rungsHeight(d.elo?.ladder.length ?? 0, rungs) - 60)} />
-            <Explain is_={d.lines.is_} best={d.lines.best} best_label={d.lines.best_label} best_id={d.lines.best_id} for_={d.lines.for_} />
-            {d.note && <div className="note">{d.note}</div>}</Tile>}
-          {d.units && <Tile span={12} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} />
+          {d.units && <Tile span={7} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} />
             {d.units.note && <div className="note">{d.units.note}</div>}</Tile>}
           {d.teams && <Tile span={12} title={`Against stronger and weaker sides · ${d.team}`} right="by the ratings just before each match" note={d.strength ? NL.rkStrength(d) : undefined}>
             <div className="drops"><Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} /></div>

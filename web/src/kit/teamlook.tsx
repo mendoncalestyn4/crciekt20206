@@ -136,8 +136,6 @@ export function Rungs({ list, team, room = 96 }: { list: Rung[]; team: string; r
   return (<div className="rl-l" style={{ height: Math.max(...ys) + RUNG + 8 }}><i className="rl-r" /><i className="rl-r two" />{list.map((s, i) => (
     <div key={s.team} className={`rl-o${s.team === team ? " me" : ""}`} style={{ top: ys[i] }} title={s.note}><span className="rl-p">{s.place}</span><span className="rl-b"><Disc team={s.team} px={38} /><span className={`rl-n${s.team.length > 13 ? " long" : ""}`}>{s.team}</span></span><b className="nm">{elo(s.elo)}</b></div>))}</div>);
 }
-/** How tall a ladder of `n` rungs is. */
-export const rungsHeight = (n: number, room = 96) => 14 + RUNG * n + (n > 1 ? room : 0) + 8;
 export function RatingLadders({ tiles, team }: { tiles: BannerTile[]; team: string }) {
   const rows = tiles.filter((t) => t.rank != null && t.ladder?.some((s) => s.team === team));
   return (
