@@ -3,7 +3,7 @@
 // Every number and every word comes from the server (server/teamlook.py); this only draws it.
 import { useState } from "react";
 import type { AverageT, ExpectedT, IdentityT, InningsT, ShelvesT, TeamBody } from "../api";
-import { aAn, ab, dayY, f1, fmtOf, fx, ord, plural, rnd } from "../format";
+import { aAn, ab, dayY, f1, fmtOf, fx, ord, plural, rnd, thou } from "../format";
 import { Cut, Logo, MatchLink, PName } from "./base";
 import { useInks } from "./boards";
 import { useWidth } from "./charts";
@@ -160,8 +160,8 @@ export function AllShares({ c }: { c: NonNullable<TeamBody["contribution"]> }) {
     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setKey(k); } }} title={`Sort by ${label.toLowerCase()}`}>{label}{key === k ? " ▾" : ""}</th>;
   return (<details className="more"><summary>Every player, all the figures</summary><Cut rows={rows}>{(shown) => (
     <table className="c"><thead><tr>{head("player", "Player", false)}{head("matches", "Mat")}{head("runs", "Runs")}<th className="r">Of the runs</th>{head("wickets", "Wkts")}<th className="r">Of the wickets</th></tr></thead>
-      <tbody>{shown.map((r) => <tr key={r.player}><td><PName p={r.player} px={15} /></td><td className="r"><span className="tn dimn">{r.matches}</span></td><td className="r"><span className="tn">{r.runs}</span></td><td className="r"><span className="tn dimn">{fx(r.run_share, 1)}%</span></td>
-        <td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><span className="tn dimn">{fx(r.wicket_share, 1)}%</span></td></tr>)}</tbody></table>)}</Cut></details>);
+      <tbody>{shown.map((r) => <tr key={r.player}><td><PName p={r.player} px={15} /></td><td className="r"><span className="tn dimn">{r.matches}</span></td><td className="r"><span className="tn">{thou(r.runs)}</span></td><td className="r"><span className="tn dimn">{fx(r.run_share, 1)}%</span></td>
+        <td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><span className="tn dimn">{fx(r.wicket_share, 1)}%</span></td></tr>)}</tbody></table>)}</Cut></details>);
 }
 
 // ------------------------------------------------------------------ 37E · the identity card

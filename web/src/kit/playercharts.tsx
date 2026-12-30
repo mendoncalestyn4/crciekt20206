@@ -43,6 +43,13 @@ export function Skyline({ f }: { f: FormT }) {
     const max = (tall * base) / (base - head), sy = (x: number) => base - (x / max) * base;
     const marks = tall > 220 ? [100, 200, 300, 400] : tall > 130 ? [50, 100, 150, 200] : [50, 100], px = sc(16);
     const left = Math.ceil(numWide("100", px)) + 20, slot = Math.max(0.1, (Math.max(w, 300) - left - 6) / n), mid = (i: number) => left + (i + 0.5) * slot;
+    // a hundred's star is as big as its place allows: two of them side by side stand as two small ones, and where the buildings are thinner than that the taller one has it
+    const hundreds = v.flatMap((r, i) => (r >= 100 ? [i] : [])), starPx = new Map<number, number>();
+    for (const i of hundreds) {
+      const by = hundreds.filter((j) => j !== i && Math.abs(j - i) * slot < 14 && Math.abs(sy(v[j]!) - sy(v[i]!)) < 14);
+      const near = Math.min(14, ...by.map((j) => Math.abs(j - i) * slot));
+      starPx.set(i, near >= 7 ? near : by.some((j) => Math.abs(j - i) * slot < 7 && (v[j]! > v[i]! || (v[j] === v[i] && j < i))) ? 0 : 7);
+    }
     const seasons = f.seasons ?? [], small = sc(13), under_ = { fontFamily: "Inter", fontWeight: 600, fontSize: small };
     const streets = seasons.reduce<{ s: string; a: number; b: number }[]>((a, s, i) => { const l = a[a.length - 1]; if (l && l.s === s) l.b = i; else a.push({ s, a: i, b: i }); return a; }, []);
     const top = [...v.keys()].sort((a, b) => v[b]! - v[a]! || b - a).slice(0, 3).filter((i) => v[i]! > 0);
@@ -73,7 +80,7 @@ export function Skyline({ f }: { f: FormT }) {
       series: [{ type: "bar", barWidth: Math.max(1, Math.min(46, slot - Math.min(1, slot * 0.2))), cursor: "pointer", barMinHeight: 3,
         data: v.map((r, i) => ({ value: r, match: f.ids?.[i],
           itemStyle: r >= 50 ? { color: down(r >= 100 ? LIT.hundred : LIT.fifty), ...(slot >= 5 ? { decal: { symbol: "rect", symbolSize: 0.62, color: "rgba(110,68,12,.5)", dashArrayX: [[3, 3], [3, 3]], dashArrayY: [4, 5], rotation: 0 } } : {}) } : { color: r >= 30 ? LIT.thirty : LIT.low },
-          ...(r >= 100 ? { label: { show: true, position: "top", distance: 1, formatter: "★", color: "#ffdf8a", fontSize: 14 } } : {}) })) }],
+          ...(starPx.get(i) ? { label: { show: true, position: "top", distance: 1, formatter: "★", color: "#ffdf8a", fontSize: starPx.get(i) } } : {}) })) }],
     };
   }, [t, f, w, fonts]);
   const has = (a: number, b: number) => f.values.some((x) => x >= a && x < b);

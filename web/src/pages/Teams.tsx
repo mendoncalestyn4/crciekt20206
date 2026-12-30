@@ -135,7 +135,7 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
   if (tab === "Overview") return <>
     {va?.rows.length ? <>
       <Tile span={12} title={`${team} against the average side`} right={scope} note={NT.fight(va, team)}><AverageFight d={va} team={team} /><div className="plain">{va.fight.tell}</div><Explain {...three(va.fight)} /></Tile>
-      <Tile span={12} title={`${numberWord(va.rows.length)} ladders`} right={`${team} among the ${va.sides}`} note={NT.ladders(va, team)}><SevenLadders d={va} team={team} /><div className="plain">{va.ladders.tell}</div><Explain {...three(va.ladders)} /></Tile>
+      <Tile span={12} title={`${numberWord(va.rows.length)} ladder${va.rows.length === 1 ? "" : "s"}`} right={`${team} among the ${va.sides}`} note={NT.ladders(va, team)}><SevenLadders d={va} team={team} /><div className="plain">{va.ladders.tell}</div><Explain {...three(va.ladders)} /></Tile>
       <Tile span={12} title="Strong, middling, weak" right={va.formats.length > 1 ? "every format ticked" : scope} note={NT.board(va, team)}><StrongWeak d={va} /><div className="plain">{va.board.tell}</div><Explain {...three(va.board)} />
         {va.formats.length < 2 && <div className="note">Tick more formats at the top to see them side by side, with a table of the same measures in each.</div>}</Tile>
       {va.table && <Tile span={12} title="The same measures, in every format" right="against the average side of each" note={NT.table(va, team)}><EveryFormat d={va} /><Explain {...three(va.table)} /></Tile>}</>

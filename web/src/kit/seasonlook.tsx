@@ -10,6 +10,7 @@ import { useWidth } from "./charts";
 import { fl } from "./look";
 import { numWide, wide } from "./measure";
 import { savePicture, slugOf } from "./savepic";
+import { Sym } from "./sym";
 import { Disc, Plate } from "./teamlook";
 
 const short = (s: string) => (s.length > 12 ? fmtOf(s) : s);
@@ -61,7 +62,7 @@ export function SeriesScenes({ s, team, keep }: { s: Pick<Series, "opp" | "match
 }
 
 // ------------------------------------------------------------------ 44D, 44E · the poster
-const Star = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M12 1.6 15 8.9l7.8.6-6 5.1 1.9 7.6L12 18l-6.7 4.2 1.9-7.6-6-5.1 7.8-.6Z" fill="#ffd76a" /></svg>;
+const Star = () => <Sym s="⭐" px={22} />;
 /** The same scatter on every drawing: colour, place and turn of each piece of confetti. */
 const BITS = Array.from({ length: 34 }, (_, i) => ({ x: (i * 37.7 + 11) % 100, y: (i * 23.3 + 5) % 96, r: (i * 47) % 180, c: ["#ffd76a", "#9db8ff", "#ffffff"][i % 3]!, s: 5 + (i % 4) }));
 export function Poster({ p }: { p: PosterT }) {

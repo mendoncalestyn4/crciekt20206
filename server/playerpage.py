@@ -160,7 +160,7 @@ def split_shows(t: pd.DataFrame, col: str, value: str, overall: float, what: str
         return f"An average only {word(hi[col])} so far ({fmt(hi[value], dec)}): nothing to compare it with yet."
     if len(t) == 1:     # one group only: nothing to be best or worst against (the read-through of 3 December)
         return f"Only {word(hi[col])} so far ({fmt(hi[value], dec)}): nothing to compare it with yet."
-    many = lambda r: f"{fmt(r[value], dec)} in {r[what]:.0f}"  # noqa: E731
+    many = lambda r: f"{fmt(r[value], dec)} in {r[what]:,.0f}"  # noqa: E731
     out = f"Best {word(hi[col])}: {many(hi)} {what} ({beside_usual(hi[value], overall, f'their {fmt(overall, dec)}')} overall)"
     out += f"; worst {word(lo[col])}: {many(lo)} ({beside_usual(lo[value], overall)})" if not many_times((lo[value] / overall - 1) * 100) else f"; worst {word(lo[col])}: {many(lo)}"
     return out + "."
@@ -999,10 +999,9 @@ def _bounce(career, player, section, ids) -> dict:
 
 
 def _card(career, player, my_matches, bat_all, bowl_all) -> dict:
-    date = of_matches(career, "date")
-    # their innings, the earliest first: (date, innings, runs, out)
-    bats = sorted(((date[i], n, k, r, bool(o)) for k, (i, n, r, o, did) in enumerate(zip(*(bat_all[c].tolist() for c in ("match_id", "innings_no", "runs", "out", "did_bat")))) if did))
-    bats = [(r, o) for *_, r, o in bats]
+    # their innings in the order they were played: (runs, out). (By date and innings alone, somebody who turned out for two sides on one day, a name the game gives twice, had the two the wrong way round: 30 December)
+    b = by_played(career, bat_all[bat_all.did_bat.astype(bool)].sort_values("innings_no", kind="stable"))
+    bats = [(int(r), bool(o)) for r, o in zip(b.runs.tolist(), b.out.tolist())]
     spells = [(w, r) for w, r, b in zip(*(bowl_all[c].tolist() for c in ("wickets", "runs", "balls"))) if b > 0]
     last_best = lambda xs, key: max(reversed(xs), key=key)   # noqa: E731 - (the last of several as good)
     said = lambda x: f"{int(x[0])}{'' if x[1] else '*'}"   # noqa: E731

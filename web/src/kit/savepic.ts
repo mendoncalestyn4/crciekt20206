@@ -2,7 +2,8 @@
 // every style written onto it, its pictures (team badges, logos) and the site's fonts put inside the copy, drawn into
 // an SVG and from there onto a canvas at twice the size, so the picture is sharp and matches the page.
 
-let fonts: Promise<string> | null = null;
+type Face = { css: string; symbols: boolean; of: string };
+let fonts: Promise<Face[]> | null = null;
 
 import { cssRect, pageZoom } from "../zoom";
 
@@ -15,9 +16,9 @@ const toData = (url: string): Promise<string> =>
   }));
 
 /** Every @font-face of the site's own style sheets, with the font files put inside (worked out once). */
-function fontRules(): Promise<string> {
+function faces(): Promise<Face[]> {
   if (fonts) return fonts;
-  const jobs: Promise<string>[] = [];
+  const jobs: Promise<Face>[] = [], got = new Map<string, Promise<string>>();       // (the symbols are one file for eight faces: read once)
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try { rules = sheet.cssRules; } catch { continue; }   // a sheet from elsewhere can't be read
@@ -26,11 +27,26 @@ function fontRules(): Promise<string> {
       const css = rule.cssText, m = css.match(/url\(["']?([^"')]+)["']?\)/);
       if (!m) continue;
       const url = new URL(m[1]!, sheet.href ?? location.href).href;
-      jobs.push(toData(url).then((d) => css.replace(m[0], `url("${d}")`)).catch(() => ""));
+      if (!got.has(url)) got.set(url, toData(url));
+      const face = { symbols: /symbols[^/]*$/.test(url), of: faceOf(rule.style.getPropertyValue("font-family"), rule.style.getPropertyValue("font-weight")) };
+      jobs.push(got.get(url)!.then((d) => ({ ...face, css: css.replace(m[0], `url("${d}")`) })).catch(() => ({ ...face, css: "" })));
     }
   }
-  fonts = Promise.all(jobs).then((r) => r.join("\n"));
+  fonts = Promise.all(jobs);
   return fonts;
+}
+const faceOf = (family: string, weight: string) => `${family.split(",")[0]!.replace(/["']/g, "").trim()} ${weight}`;
+const SYMBOL = /[\u2328\u23e9-\u23ff\u2694-\u27a1\u2b50\ue001-\ue0ff]|[\u{1f000}-\u{1faff}]/u;
+
+/** The faces this copy needs: every one of letters, and the symbols (a file of 165 KB) only for the weights that have one in them. */
+async function fontRules(copy: HTMLElement): Promise<string> {
+  const all = await faces(), used = new Set<string>(), w = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!SYMBOL.test(n.nodeValue ?? "")) continue;
+    for (let p = n.parentElement as HTMLElement | null; p; p = p.parentElement) if (p.style?.fontFamily) { used.add(faceOf(p.style.fontFamily, p.style.fontWeight || "400")); break; }
+  }
+  const known = new Set(all.filter((f) => f.symbols).map((f) => f.of)), strange = [...used].some((f) => !known.has(f));      // (a weight no face has: all of them, the browser picks)
+  return all.filter((f) => !f.symbols || (used.size && (strange || used.has(f.of)))).map((f) => f.css).join("\n");
 }
 
 const write = (to: CSSStyleDeclaration, cs: CSSStyleDeclaration) => {
@@ -156,7 +172,7 @@ export async function savePicture(el: HTMLElement, name: string): Promise<void> 
     const src = img.getAttribute("src") ?? "";
     if (src && !src.startsWith("data:")) img.setAttribute("src", await toData(src).catch(() => ""));
   }));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w * at)}" height="${Math.ceil(h * at)}"><style>${await fontRules()}</style>` +
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w * at)}" height="${Math.ceil(h * at)}"><style>${await fontRules(copy)}</style>` +
     `<foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="zoom:${at}">${new XMLSerializer().serializeToString(copy)}</div></foreignObject></svg>`;
   const img = new Image();
   await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("The picture couldn't be drawn.")); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; });

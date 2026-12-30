@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Link } from "react-router";
 import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type DoorChange, type DoorT, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
   type PairsT, type ScoutCheckT, type SinceCupT, type SlumpsT, type StretchesT, type XRayT } from "../api";
-import { cap, f1, f2, fmtOf, ofThem, plural, rnd, sgn } from "../format";
+import { cap, f1, f2, fmtOf, ofThem, plural, rnd, sgn, thou } from "../format";
 import { useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { useTheme } from "../theme";
@@ -344,7 +344,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
       <tbody>{p.rows.map((r) => (
         <tr key={r.player}><td><span className="cell"><span className="bp-k" style={paint(r.player)}>{letters(r.player)}</span><Logo team={team} size={ROW} /><PName p={r.player} px={20} />{r.new && <span className="tagx">a fair guess: new here</span>}</span></td>
           <td><WordIn v={r.job} all={jobs} /></td><td className="r"><span className="tn">{r.overs}</span></td>
-          <td className="r"><span className="cell" style={{ justifyContent: "center" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{r.runs}</span></span></td>
+          <td className="r"><span className="cell" style={{ justifyContent: "center" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{thou(r.runs)}</span></span></td>
           <td className="r"><span className="tn">{f1(r.wickets)}</span></td><td className="r"><span className="tn">{p.kind === "multi" ? f1(r.average) : f2(r.economy)}</span></td></tr>))}</tbody></table>
     {p.short > 0 && <div className="plain" style={{ marginTop: 8 }}>⚠ Only {plural(p.rows.length, "regular bowler")} in the side: {plural(p.short, "place")} in the attack to fill.</div>}
     {p.others.length > 0 && <div className="note">Not needed, going by runs and wickets together: {p.others.map((o) => `${o.player} (${p.kind === "multi" ? "" : `economy ${f2(o.economy)}, `}average ${f1(o.average)})`).join(", ")}.</div>}

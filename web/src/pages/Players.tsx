@@ -18,7 +18,7 @@ import { EveryMark, Finishers, FourQuestions, Ground, HeadToHeads, PlaceMap, Sea
 import { ImpactBars, RecordTable, SplitBars } from "../kit/player";
 import { BowlSeasons, FourWays, NowUsual, SeriesBalls, Tell } from "../kit/bowlerlook";
 import { DuelBars, OwnStretch } from "../kit/round9";
-import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, fx, onUsual } from "../format";
+import { cap, dayY, f0, f1, f2, fmtOf, fx, NO_MATCHES, onUsual, plural, thou } from "../format";
 import { useReady } from "../ready";
 import { FiveGreatest, ImpactRank, ThreeActs } from "../kit/storylook";
 import { AwardCards } from "../kit/winnerslook";
@@ -177,8 +177,8 @@ export function PlayerView() {
               <tbody>{d.share.slice(0, 12).map((r) => (
                 <tr key={r.section + r.season + r.team}><td><span className="tn dimn">{r.season}</span></td><td className="lead"><Name p={fmtOf(r.section)} px={19} /><div className="how">{r.team}</div></td>
                   <td className="r"><span className="tn dimn">{r.matches}/{r.team_matches}</span></td>
-                  {c?.job !== "bowl" && <><td className="r"><span className="tn">{r.runs}</span></td><td className="r"><ShareBar v={r.run_share} of={r.team_runs} /></td></>}
-                  {c?.job !== "bat" && <><td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></>}</tr>))}</tbody></table>
+                  {c?.job !== "bowl" && <><td className="r"><span className="tn">{thou(r.runs)}</span></td><td className="r"><ShareBar v={r.run_share} of={r.team_runs} /></td></>}
+                  {c?.job !== "bat" && <><td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></>}</tr>))}</tbody></table>
             <div className="note">{c?.job === "bowl" ? "Their wickets out of all the wickets the team took that season there" : c?.job === "bat" ? "Their runs out of all the runs the team's batters made that season there (off the bat: extras are no one's)"
               : "Their runs out of all the runs the team's batters made that season there (off the bat: extras are no one's), and their wickets out of all the wickets the team took"}; matches: theirs of the team's.</div></Tile>}
           {per(d.each?.profile, d.profile, (pf, sfx) => <>
@@ -200,7 +200,7 @@ export function PlayerView() {
               <tbody>{steps.map((j) => (
                 <tr key={j.first + j.team + j.section}><td><span className="tn dimn">{dayY(j.first)}</span></td><td><span className="tn dimn">{dayY(j.last)}</span></td><td className="lead"><Name p={j.team} px={19} /></td>
                   <td className="lead"><span className="why">{j.section}</span></td><td><span className="tn dimn">{j.season}</span></td><td className="r"><span className="tn dimn">{j.matches}</span></td>
-                  {c?.job !== "bowl" && <td className="r"><span className="tn">{j.runs}</span></td>}{c?.job !== "bat" && <td className="r"><span className="tn">{j.wickets}</span></td>}</tr>))}</tbody></table>}</Cut></Tile>}
+                  {c?.job !== "bowl" && <td className="r"><span className="tn">{thou(j.runs)}</span></td>}{c?.job !== "bat" && <td className="r"><span className="tn">{thou(j.wickets)}</span></td>}</tr>))}</tbody></table>}</Cut></Tile>}
         </>}
 
         {tab === "Batting" && <>
@@ -274,7 +274,7 @@ export function PlayerView() {
               <th className="r">HS</th><th className="r">Avg</th><th className="r">SR</th><th className="r">50</th><th className="r">100</th><th className="r">Average batter there</th><th className="r" title="Better than the average batter there: a few innings at the usual level are added first. Worse: as it is">They are (settled)</th></tr></thead>
               <tbody>{x.table.map((r) => (
                 <tr key={r.position} className={r.best ? "me" : ""} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={`No. ${r.position}`} mark={r.best ? "★" : ""} px={19} />{r.small && <div className="how">only {r.innings} innings</div>}</td>
-                  <td className="r"><span className="tn dimn">{r.innings}</span></td><td className="r"><span className="tn">{r.runs}</span></td>
+                  <td className="r"><span className="tn dimn">{r.innings}</span></td><td className="r"><span className="tn">{thou(r.runs)}</span></td>
                   <td className="r"><span className="tn dimn">{r.not_outs}</span></td><td className="r"><span className="tn dimn">{r.high}</span></td>
                   <td className="r"><span className="tn">{f1(r.average)}</span></td><td className="r"><span className="tn dimn">{f1(r.strike_rate)}</span></td>
                   <td className="r"><span className="tn dimn">{r.fifties}</span></td><td className="r"><span className="tn dimn">{r.hundreds}</span></td>
@@ -284,7 +284,7 @@ export function PlayerView() {
           {[b.came_in].map((ci) => <Fragment key="came_in">
           <Box span={12} title="The situation they walked into" right={ci.boards.some(Boolean) ? "four scoreboards" : "opening the innings"} note={NP.cameInNote(ci)}><WalkIn w={ci} team={d.teams[d.teams.length - 1] ?? ""} /><Explain {...lines(ci)} /></Box>
           <Box title="Best rescue innings" right="came in at no. 4 to 8 with the side in trouble" note={NP.rescueNote()}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th className="lead">Against</th><th>Date</th></tr></thead>
-            <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><MatchLink id={r.id} className="tn lk">{r.score}</MatchLink></td><td className="r"><span className="tn dimn">{r.balls}</span></td>
+            <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><MatchLink id={r.id} className="tn lk">{r.score}</MatchLink></td><td className="r"><span className="tn dimn">{thou(r.balls)}</span></td>
               <td className="lead"><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></Fragment>)}
           {per(b.each?.consistency, b.consistency, (cs, sfx) => <Box title={`Consistency${sfx}`} note={NP.consistencyNote(cs.bar)}><Sub cols={2}>{([[`${cs.bar}+ scores`, `${f0(cs.past_bar_pct)}%`], ["Single figures", `${f0(cs.single_figures_pct)}%`],
             ["Golden ducks", cs.golden_ducks], ["50s → 100s", cs.conversion_pct == null ? "–" : `${f0(cs.conversion_pct)}%`]] as [string, ReactNode][]).map(([k, v]) =>
@@ -318,7 +318,7 @@ export function PlayerView() {
           {per(w.each?.with_without, w.with_without, (ww, sfx) => <Box title={`With and without wickets${sfx}`} right="their spells split" note={NP.withWithoutNote()}>
             <table className="c"><thead><tr><th /><th className="r">Spells</th><th className="r">Wkts</th><th className="r">Econ</th><th className="r">Maidens per 10 overs</th></tr></thead>
               <tbody>{ww.rows.map((r) => <tr key={r.label} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={r.label} px={19} /></td><td className="r"><span className="tn dimn">{r.spells}</span></td>
-                <td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><span className="tn">{r.economy}</span></td><td className="r"><span className="tn dimn">{r.maidens}</span></td></tr>)}</tbody></table>
+                <td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><span className="tn">{r.economy}</span></td><td className="r"><span className="tn dimn">{r.maidens}</span></td></tr>)}</tbody></table>
             {ww.shows && <Explain shows={ww.shows} for_={ww.for_ ?? ""} />}</Box>)}
           <Box span={12} title={`Every season in ${d.section}`} right="the same columns as the table at the top" note={NP.seasonTableNote()}><RecordTable t={w.season_table} /></Box>
           {per(d.each?.bowl_innings, d.bowl_innings, (x, sfx) => <InningsTile x={x} sfx={sfx} />)}
@@ -432,7 +432,7 @@ function Slot({ r }: { r: InningsMarks }) {
 
 function Cell({ c, v }: { c: InningsCol; v: unknown }) {
   if (c.t === "d") return <td className="r"><Diff v={typeof v === "number" ? v : null} dec={c.dec} unit={c.unit} /></td>;
-  const text = v == null ? "–" : typeof v === "number" ? `${fx(v, c.dec)}${c.unit}` : String(v);
+  const text = v == null ? "–" : typeof v === "number" ? `${c.dec ? fx(v, c.dec) : f0(v)}${c.unit}` : thou(v as string);
   return <td className="r"><span className={`tn${c.t === "n" ? "" : " dimn"}`}>{text}</span></td>;
 }
 
@@ -566,10 +566,10 @@ function FormatsTile({ f, kind }: { f: NonNullable<PlayerPage["formats"]>; kind:
         <tbody>{rows.map((r) => (
           <tr key={r.section} className={r.best ? "me" : ""} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={r.section} mark={r.best ? "⭐" : ""} px={20} /></td>
             <td className="r"><span className="tn dimn">{r.matches}</span></td>{kind === "bat" ? <>
-              <td className="r"><span className="tn">{r.runs}</span></td><td className="r"><span className="tn dimn">{f1(r.average)}</span></td>
+              <td className="r"><span className="tn">{thou(r.runs)}</span></td><td className="r"><span className="tn dimn">{f1(r.average)}</span></td>
               <td className="r"><span className="tn">{pc(r.bat_vs)}</span></td><td className="r"><span className="tn dimn">{f1(r.strike_rate)}</span></td>
               <td className="r"><span className="tn">{pc(r.sr_vs)}</span></td></> : <>
-              <td className="r"><span className="tn">{r.wickets}</span></td><td className="r"><span className="tn dimn">{f1(r.bowl_average)}</span></td>
+              <td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><span className="tn dimn">{f1(r.bowl_average)}</span></td>
               <td className="r"><span className="tn">{pc(r.bowl_vs)}</span></td></>}</tr>))}</tbody></table>
       <Explain shows={f.shows} for_={f.for_} /></Tile>
   );

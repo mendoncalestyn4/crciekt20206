@@ -78,17 +78,18 @@ def races(career, ids, label: str = "", ups: dict | None = None) -> pd.DataFrame
             g = g.sort_values(["games", "need"]).head(RUNNERS).reset_index(drop=True)
             first, second = g.iloc[0], g.iloc[1]
             close = bool(np.isfinite(second.games) and second.games <= CLOSE_GAMES)
+            level = bool(np.isfinite(first.games)) and first.games == second.games          # (47 wickets each and "about 1 more match" for both: nobody gets there first, 30 December)
             name = f"{int(lm):,} {(label + ' ') if label else ''}{UNIT[what]}"
             runners = " v ".join(f"{r.player} {int(r.total):,}" for r in g.itertuples())
             pace = "; ".join(f"{r.player} about {int(r.games)} more match{'es' if r.games != 1 else ''}"
                              if np.isfinite(r.games) else f"{r.player} no recent {UNIT[what]}" for r in g.itertuples())
-            rows.append(dict(what=what, landmark=int(lm), leader=first.player, close=close,
+            rows.append(dict(what=what, landmark=int(lm), leader="" if level else first.player, close=close,
                              runners=[dict(player=r.player, team=r.team, total=int(r.total), need=int(r.need),
                                            games=None if not np.isfinite(r.games) else int(r.games),
                                            when=AH.when_said(AH.when(career, ups, r.team, r.player, [sec], what, r.need)) if sec else "")
                                       for r in g.itertuples()],
-                             text=f"Race to {name}: {runners}. At their usual pace ({pace}), {first.player} gets there "
-                                  "first."))
+                             text=f"Race to {name}: {runners}. At their usual pace ({pace}), "
+                                  + ("there's nothing between them." if level else f"{first.player} gets there first.")))
     d = pd.DataFrame(rows, columns=cols)
     if d.empty:
         return d

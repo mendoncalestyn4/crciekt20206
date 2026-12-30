@@ -132,7 +132,9 @@ def night(look, got):
     cups = {(m.event, m.season) for m in all_}
     look.eq("the cups to pick", len(n["cups"]), len(cups))
     ko = sorted((m for m in t.matches if m.knockout and (m.event, m.season) == (n["event"], n["season"])), key=lambda m: (_no(m), m.date, m.id))
-    look.eq("every game of it", [g["id"] for g in n["games"]], [m.id for m in ko])
+    # (two semi-finals of one day: either may come first)
+    day = {m.id: (_no(m), m.date) for m in ko}
+    look.eq("every game of it", sorted((g["id"] for g in n["games"]), key=lambda i: (day.get(i, (99, "")), i)), sorted((m.id for m in ko), key=lambda i: (day[i], i)))
     mine = [m for m in all_ if team in m.teams and (d["season"] == "all" or len(secs) > 1 or m.season == d["season"])] or [m for m in all_ if team in m.teams] or all_
     if len(secs) == 1:
         ends = {c: max(m.date for m in all_ if (m.event, m.season) == c) for c in {(m.event, m.season) for m in mine}}

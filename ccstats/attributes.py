@@ -307,7 +307,7 @@ def scout_report(career, section: str, name: str) -> dict:
         bp = best_position(career, ids, name)
         if bp:
             avg = f"average {bp['average']:.1f}" if bp["average"] is not None else "never out"
-            notes.append(f"{'Best' if bp['edge'] >= 0 else 'Under the average batter everywhere, closest'} at no. {bp['position']}: {counted(bp['runs'], 'run')}, {avg} there in {bp['innings']} innings, against "
+            notes.append(f"{'Best' if bp['edge'] >= 0 else 'Under the average batter everywhere, closest'} at no. {bp['position']}: {counted(bp['runs'], 'run') + ', ' + avg if bp['runs'] else 'no runs'} there in {bp['innings']} innings, against "
                          f"{bp['all_average']:.1f} for the average no. {bp['position']} here"
                          + (" (only a few innings there)" if bp["small"] else "")
                          + (f"; over a longer run, no. {bp['proven']['position']} ({on_usual(bp['proven']['edge'])} in "

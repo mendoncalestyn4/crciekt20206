@@ -576,7 +576,7 @@ function SeriesTab({ d, b, keep, set, run, busy }: { d: Page; b: SeriesBody; kee
           {s.records.map((r) => <div key={r} className="plain">🏆 <T>{r}</T></div>)}
           {s.milestones.map((r) => <div key={r} className="plain">🎯 <T>{r}</T></div>)}
           {s.scenes ? <SeriesScenes s={s.scenes} team={team} keep={keep} /> : <div className="plain">Matches: {s.matches.map((m, i) => <span key={m.id}>{i ? " · " : ""}<MatchLink id={m.id}>{m.date}</MatchLink></span>)}</div>}
-          {s.review && <div className="review"><div className="plain"><b>🧑‍🏫 Series review: {team}</b></div>
+          {s.review && <div className="review"><div className="plain"><b>📣 Series review: {team}</b></div>
             {s.review.use_more.length > 0 && <div className="plain"><b>📈 Use more:</b> <T>{s.review.use_more.map((r) => `${r.player} (${r.why})`).join("; ")}</T></div>}
             {s.review.drop.length > 0 && <div className="plain"><b>📉 Think about dropping:</b> <T>{s.review.drop.map((r) => `${r.player} (${r.why})`).join("; ")}</T></div>}
             {s.review.keep.length > 0 && <div className="plain"><b>✅ Keep:</b> <T>{s.review.keep.join(", ")}</T></div>}

@@ -17,7 +17,7 @@ import { ScoreSum, Streaks } from "../kit/season";
 import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, elo, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl, onUsual, wonPct } from "../format";
+import { dayY, elo, f0, f1, f2, fmtOf, onUsual, ord, plural, rnd, seriesWord, thou, wdl, wonPct } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -220,9 +220,9 @@ export function MyTeam() {
           </Tile>
           <Tile span={6} title="Your stars this season" right="▲▼ form: hot or cold" note={N.starsNote()}>
             {b.stars && (b.stars.bat.length || b.stars.bowl.length) ? <table className="c"><tbody>
-              {b.stars.bat.map((r) => <tr key={`b${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{r.runs}</span> runs</td>
+              {b.stars.bat.map((r) => <tr key={`b${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{thou(r.runs)}</span> runs</td>
                 <td className="r"><span className="tn dimn">avg {f1(r.average)}</span></td><td className="r">{r.form}</td></tr>)}
-              {b.stars.bowl.map((r) => <tr key={`w${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{r.wickets}</span> wkts</td>
+              {b.stars.bowl.map((r) => <tr key={`w${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{thou(r.wickets)}</span> wkts</td>
                 <td className="r"><span className="tn dimn">econ {f2(r.economy)}</span></td><td /></tr>)}</tbody></table> : <Missing why="No games yet." />}
             {b.alerts && b.alerts.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>Worth a look</div>{b.alerts.map((a) => <div className="plain" key={a}><T>{a}</T></div>)}</>}
           </Tile>

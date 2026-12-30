@@ -9,7 +9,7 @@ import type { ComponentProps } from "react";
 import { KeepScores, MatchRows, MatchSummary, PercentileBars, PomCard, Scorecard, SquadTable, Story, TopList, TvTable, Ticker } from "../kit/blocks";
 import { EloLines, InningsBars, LeaderBars, RankRace, RankTrack, Ring, RingList, TugOfWar } from "../kit/charts";
 import { BatFirstSides, FormBig, FormCard, Goes, Ladder, MatchWinners, MonthTiles, ScoreRows, StrengthPanel, Streaks, VenueRecord } from "../kit/season";
-import { ab, cap, day, dayY, elo, f0, f1, f2, fmtOf, ord, overs, plural, rnd, wonPct } from "../format";
+import { ab, cap, day, dayY, elo, f0, f1, f2, fmtOf, ord, overs, plural, rnd, thou, wonPct } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 
@@ -145,7 +145,7 @@ export function StyleGuide() {
             <table className="tv"><thead><tr><th>Format</th><th className="r">Inns</th><th className="r">Runs</th><th className="r">Avg</th><th className="r">SR</th><th className="r">HS</th></tr></thead>
               <tbody>{st.formats.map((v) => (
                 <tr key={v.section} className={v.section === st.section ? "me" : ""} data-parts={v.parts ? JSON.stringify(v.parts) : undefined}><td><Name p={fmtOf(v.section)} px={22} /></td>
-                  <td className="r"><span className="tn dimn">{v.innings}</span></td><td className="r"><span className="tn">{v.runs}</span></td>
+                  <td className="r"><span className="tn dimn">{v.innings}</span></td><td className="r"><span className="tn">{thou(v.runs)}</span></td>
                   <td className="r"><span className="tn dimn">{f1(v.average)}</span></td><td className="r"><span className="tn dimn">{f0(v.strike_rate)}</span></td>
                   <td className="r"><span className="tn dimn">{v.high_score_text || "–"}</span></td></tr>))}</tbody></table>
             <div className="note" style={{ marginTop: 14 }}>{st.formats.map((v) => `${fmtOf(v.section)}: ${v.fours} fours, ${v.sixes} sixes`).join(" · ")}</div>

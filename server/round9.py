@@ -169,7 +169,8 @@ def fire_mark(career, section, player: str, side: str, ids=None) -> dict:
     crowd = abs(j["own"]) < 0.5 * abs(j["all"]) if j["all"] else False
     said = f"To expect: they win {_much(j['expect'], 'points')} {'more' if up else 'less'} often then"
     return mark(j, f"More than luck, and true of most players here, not only of {player}: a side wins more when one of its own fires. {said}." if crowd else
-                f"More than luck: {player} firing goes with more wins than it does for most. {said}.", f"Could be luck: too few of them to tell from chance. {said}.")
+                f"More than luck: {player} firing goes with more wins than it does for most. {said}.", f"Could be luck: they have won {'less' if up else 'more'} often then so far, which isn't what to expect from it. {said}." if j["gap"] * j["expect"] < 0 else
+                f"Could be luck: too few of them to tell from chance. {said}.")
 
 
 def rival_mark(career, section, team: str, opp: str, better: bool = True) -> dict:

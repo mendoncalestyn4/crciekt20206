@@ -63,6 +63,10 @@
   for (const svg of document.querySelectorAll(".t svg, .hero svg")) {
     if (svg.closest("details:not([open]) > :not(summary)")) continue;      // (folded away again: it keeps its place in the browser's books, over what follows)
     const box = svg.getBoundingClientRect();
+    if (svg.classList.contains("sym")) {                                     // (a symbol of the site's own font: a picture as big as its square, whatever room the letter keeps beside it; a cup carries its badge on purpose)
+      if (box.width >= 1 && !svg.closest(".cup")) pieces.push({el: svg, r: box, lines: [box], kind: "chart"});
+      continue;
+    }
     for (const tx of svg.querySelectorAll("text")) {
       const ink = inkOf(tx), r = ink || tx.getBoundingClientRect();
       if (r.width < 1 || !tx.textContent.trim()) continue;
@@ -177,6 +181,14 @@
       const top = i => { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1); return g.getBoundingClientRect(); }, w = top(b), a = top(k);
       if (a.height && w.height && a.top > w.top + w.height / 2) out.push({type: "arrow", where: titleOf(tileOf(el)), what: s.trim().slice(0, 60)});
     }
+  }
+  // comma: a count of a thousand or more in a table without its comma ("1995" runs in the Preview's lists of batters: 30 December), a season or a rating left alone
+  for (const table of document.querySelectorAll("table")) {
+    if (!table.offsetParent) continue;
+    const heads = [...(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [])].map((h) => h.textContent.trim());
+    for (const tr of table.tBodies[0]?.rows ?? []) [...tr.cells].forEach((c, i) => {
+      if (/^\d{4,}\*?$/.test(c.textContent.trim()) && !/season|year|elo|rating|^$/i.test(heads[i] ?? "")) out.push({type: "comma", where: titleOf(tileOf(c)), what: `${heads[i]}: ${c.textContent.trim()}`});
+    });
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push({type: "wide", where: "page", what: document.documentElement.scrollWidth + "px"});
   return out;

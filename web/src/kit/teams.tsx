@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { Dot, GridT, SignedBar, TapeRow, TeamBarRow } from "../api";
-import { ab, sgn } from "../format";
+import { ab, sgn, thou } from "../format";
 import { T } from "../shell/names";
 import { Logo, Luck, useCut, type Short } from "./base";
 import { useShell } from "../shell/Shell";
@@ -134,7 +134,8 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
       row={(i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{t.rows[i]!.map((v, j) => {
           if (!holds[j]) return null;
-          const text = v == null ? "–" : String(v).replace(" 🆕", "\u00a0🆕");      // (the mark never on a line of its own)
+          // (a mark never on a line of its own; 1,995 runs with its comma, a season or a rating without: "1995" in the Preview's lists, 30 December)
+          const text = v == null ? "–" : num.has(j) ? thou(v, t.cols[j]) : String(v).replace(" 🆕", "\u00a0🆕");
           const link = j === 0 ? t.links[i] : null;
           if (whoSlot && j === t.who_col && v != null) {
             const who = t.who_teams?.[i];

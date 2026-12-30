@@ -174,7 +174,7 @@ def _played_order(career) -> pd.DataFrame:
     m = career.matches.sort_values(["date", "match_id"]).reset_index(drop=True)
     times = getattr(career, "times", {}) or {}
     t = m.source.map(times).astype(float)
-    if t.notna().any():
+    if t.notna().any() and _in_step(t):
         # only matches without a time are filled in: with the latest time of any match dated on or before them
         t = t.fillna(t.ffill().cummax()).fillna(t.min())
     else:
@@ -182,6 +182,17 @@ def _played_order(career) -> pd.DataFrame:
     m["saved_at"] = t
     m["_d"] = range(len(m))
     return m.sort_values(["saved_at", "_d"], kind="stable").drop(columns="_d").reset_index(drop=True)
+
+
+def _in_step(t: pd.Series) -> bool:
+    """Do the files' times say anything about the order of play? (`t`: each match's, the matches by date.) Scorecards copied or unpacked by a program that stamps each with the time it did so
+    come in the order of their names (1 Apr, 1 Aug, 10 Apr …): the last five innings, every run of wins and the ratings then followed the alphabet (found on 30 December). The game's own times go
+    up with the dates, but for the odd scorecard dated months ahead."""
+    t = t.dropna()
+    if len(t) < 20 or t.nunique() < 2:
+        return True
+    a, b = t.rank().to_numpy(), np.arange(len(t), dtype=float)
+    return float(np.corrcoef(a, b)[0, 1]) > 0.5
 
 
 def by_played(career, rows: pd.DataFrame) -> pd.DataFrame:

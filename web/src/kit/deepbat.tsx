@@ -22,7 +22,7 @@ function useSides<R extends { mine: boolean }>(rows: R[], n = 10): [R[], ReactNo
 // ------------------------------------------------------------------ 69E · how deep does it go, man by man
 export function ManByMan({ d }: { d: DeepOrderT }) {
   const [box, W0] = useWidth(), W = W0 || 640, small = W < 480, name = nameRoom(d.rows.map((r) => r.player), ts(20), W * 0.4), most = Math.max(1, ...d.rows.map((r) => Math.max(r.runs ?? 0, r.usual))) * 1.03;
-  const bar = Math.max(40, W - 24 - 30 - name - (small ? 0 : 52) - 58 - (small ? 3 : 4) * 10), x = (v: number) => (v / most) * bar;
+  const yet = wide("hasn't batted yet", fl(14), 500), bar = Math.max(40, W - 24 - 30 - name - (small ? 0 : 52) - 58 - (small ? 3 : 4) * 10), x = (v: number) => (v / most) * bar;
   return (
     <div ref={box} data-chart className="dpo" style={{ ["--cols" as string]: `30px ${name}px minmax(0, 1fr) ${small ? "" : "52px "}58px` }}>
       <div className="dpo-h"><span /><span /><span>runs an innings</span>{!small && <span>usual</span>}<span /></div>
@@ -30,7 +30,7 @@ export function ManByMan({ d }: { d: DeepOrderT }) {
         <div key={r.place} className="dpo-w"><div className={`dpo-r${r.place > d.deep ? " low_" : ""}`} title={r.runs == null ? undefined : `${r.player}: ${plural(r.n, "innings", "innings")} here`}>
           <b className="nm">{r.place}</b><PName p={r.player} px={20} />
           <span className="dpo-b">{r.runs != null && <i className={`${r.state}_`} style={{ width: Math.max(5, x(r.runs)) }}>{inside && <b>{f0(r.runs)}</b>}</i>}
-            {r.runs == null ? <small style={x(at) + 13 + wide("hasn't batted yet", fl(14), 500) <= bar ? { left: x(at) + 9 } : { right: bar - x(at) + 9 }}>hasn't batted yet</small> : !inside && <b style={{ left: x(at) + 9 }}>{f0(r.runs)}</b>}<u style={{ left: x(r.usual) }} /></span>
+            {r.runs == null ? <small title="hasn't batted yet" style={x(at) + 13 + yet <= bar ? { left: x(at) + 9 } : x(at) - 9 >= yet || x(at) > bar / 2 ? { right: bar - x(at) + 9 } : { left: x(at) + 9 }}>{Math.max(bar - x(at) - 13, x(at) - 9) >= yet ? "hasn't batted yet" : "not yet"}</small> : !inside && <b style={{ left: x(at) + 9 }}>{f0(r.runs)}</b>}<u style={{ left: x(r.usual) }} /></span>
           {!small && <span className="nm us_">{f0(r.usual)}</span>}<b className={`nm df_ ${r.state}_`}>{r.diff == null ? "" : r.diff === 0 ? "level" : sgn(r.diff)}</b></div>
           {r.place === d.deep && r.place < d.rows[d.rows.length - 1]!.place && <div className="dpo-l"><span>{`the batting goes down to no. ${d.deep}`}</span></div>}</div>); })}</div>
   );

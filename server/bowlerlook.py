@@ -112,7 +112,7 @@ def ways(career, secs, player: str, ids) -> dict | None:
     tell = "About the usual mix." if big is None else f"{fact}, but luck alone could give that." if big["state"].startswith("bit") else f"{fact}, more than luck would give." + (f" {advice[more['way']]}" if more else "")
     return dict(rows=[dict(way=r["way"], n=r["n"], share=100 * r["share"], usual=100 * r["usual"], state=r["state"]) for r in rows], n=n, tell=tell,
                 **SG.lines(f"Their wickets by kind, each with the share {usual_word(secs)} gets that way (the white mark): green when they get more of them so, red when fewer.",
-                           f"{WORD.get(top['way'], top['way'])}: {top['n']} of {n} ({top['n'] / n * 100:.0f}%)", "How they get batters out, and so the field to set for them.", best_label="Most often"))
+                           f"{WORD.get(top['way'], top['way'])}: {top['n']:,} of {n:,} ({top['n'] / n * 100:.0f}%)", "How they get batters out, and so the field to set for them.", best_label="Most often"))
 
 
 # --------------------------------------------------------------------------- 70A and 70B · season by season
@@ -169,7 +169,7 @@ def spell_kinds(career, secs, player: str, spells: pd.DataFrame, ids=None) -> di
     most = max(KINDS, key=lambda k: count[k[0]])
     alone = sum(v == count[most[0]] for v in count.values()) == 1
     is_the = {"winner": "a match-winner's spell", "dear": "dear, but with the wickets", "quiet": "tight, without the wickets", "bad": "a day to forget"}
-    tell = f"{count[most[0]]} of {n} {'was' if count[most[0]] == 1 else 'were'} {is_the[most[0]]}{', the most of the four' if alone else ''}" + (f"; of the last five, {int((five == most[0]).sum()) or 'none'}." if n > 5 else ".")
+    tell = f"{count[most[0]]:,} of {n:,} {'was' if count[most[0]] == 1 else 'were'} {is_the[most[0]]}{', the most of the four' if alone else ''}" + (f"; of the last five, {int((five == most[0]).sum()) or 'none'}." if n > 5 else ".")
     u, one = BO.usuals(career, secs, ids)[secs[0]], len(secs) == 1
     need = int(d.need.iloc[0]) if one else None
     best = d.assign(_k=d.wickets * 1000 - d.runs)[which == "winner"].sort_values("_k", kind="stable")
@@ -207,7 +207,7 @@ def whose(career, secs, player: str, ids) -> dict | None:
     real = rows[0]["n"] + rows[1]["n"]
     k, h = max(by, key=lambda x: (by[x], x))
     where = {"top": "the top order", "middle": "the middle order", "tail": "the tail"}
-    return dict(ways=ways_, rows=rows, all=[sum(r["cells"][i] for r in rows) for i in range(len(ways_))], n=n, tell=f"{real} of {n} {'is a real batter' if real == 1 and n == 1 else 'are real batters'} (1 to 7), {rows[2]['n']} from the tail.",
+    return dict(ways=ways_, rows=rows, all=[sum(r["cells"][i] for r in rows) for i in range(len(ways_))], n=n, tell=f"{real:,} of {n:,} {'is a real batter' if real == 1 and n == 1 else 'are real batters'} (1 to 7), {rows[2]['n']} from the tail.",
                 **SG.lines("Across: how they got them. Down: where the batter bats. The brighter the box, the more wickets.", f"{where[k]}, {WORD.get(h, h)}: {by[(k, h)]}", "Whether their wickets are the ones that matter, and how each part of the order falls to them.", best_label="Most often"))
 
 

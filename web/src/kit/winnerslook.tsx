@@ -7,15 +7,11 @@ import { MatchLink, PName, useCut } from "./base";
 import { useWidth } from "./charts";
 import { fl, ts } from "./look";
 import { nameRoom, nameWide, numWide, wide } from "./measure";
+import { Sym } from "./sym";
 import { Disc } from "./teamlook";
 
 /** A gold medal on its ribbon. */
-export function Medal({ px }: { px: number }) {
-  return <svg className="medal" viewBox="0 0 48 64" width={px * 0.75} height={px} aria-hidden>
-    <path d="M9 2 H21 L28 27 L20 32 Z" fill="#c8323c" stroke="#3a1a12" strokeWidth="2.6" strokeLinejoin="round" /><path d="M39 2 H27 L20 27 L28 32 Z" fill="#2f63c9" stroke="#3a1a12" strokeWidth="2.6" strokeLinejoin="round" />
-    <circle cx="24" cy="45" r="16.5" fill="#f3b93a" stroke="#3a1a12" strokeWidth="2.8" /><circle cx="24" cy="45" r="11" fill="none" stroke="#b67d12" strokeWidth="2" />
-    <path d="M24 36.5 l2.7 5.4 6 .9 -4.3 4.2 1 6 -5.4 -2.8 -5.4 2.8 1 -6 -4.3 -4.2 6 -.9 Z" fill="#fff0b8" stroke="#b67d12" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
-}
+export const Medal = ({ px }: { px: number }) => <Sym s="🏅" px={px} className="medal" />;
 
 // ------------------------------------------------------------------ 74A · the medal shelf
 export function MedalShelf({ d }: { d: ShelfT }) {

@@ -2,7 +2,7 @@
 // strip, top-player lists, the player of the match's card and story, the TV-style match summary, the scorecard.
 import { Fragment, useState, type ReactNode } from "react";
 import type { Card, Match, MatchPage, Parts, Pom, Result, SquadRow } from "../api";
-import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score, sgn, plural } from "../format";
+import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, plural, score, sgn, thou } from "../format";
 import { useTheme } from "../theme";
 import { Explain, Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from "./base";
 import { FaceToFace, round, TwoRings } from "./matchcharts";
@@ -218,8 +218,8 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
             <tbody>{c.bat.filter((x) => x.did_bat).map((x) => (
               <tr key={x.player} className={x.player === pom && x.runs > 0 ? "me" : ""}>
                 <td><PName p={x.player} px={21} />{mark(x.player)}<div className="how">{x.out ? x.dismissal || x.how_out : x.how_out === "retired hurt" ? "retired hurt" : "not out"}</div></td>
-                <td className="r"><span className="tn">{x.runs}{x.out ? "" : "*"}</span><span className="inl" style={{ width: x.runs / 1.6 }} /></td>
-                <td className="r"><span className="tn dimn">{x.balls}</span></td><td className="r"><span className="tn dimn">{x.fours}</span></td>
+                <td className="r"><span className="tn">{thou(x.runs)}{x.out ? "" : "*"}</span><span className="inl" style={{ width: x.runs / 1.6 }} /></td>
+                <td className="r"><span className="tn dimn">{thou(x.balls)}</span></td><td className="r"><span className="tn dimn">{x.fours}</span></td>
                 <td className="r"><span className="tn dimn">{x.sixes}</span></td><td className="r"><span className="tn dimn">{f0((x.runs / Math.max(x.balls, 1)) * 100)}</span></td></tr>))}
               <tr><td><span className="pn" style={{ fontSize: ts(21) }}>Total</span><div className="how">{c.length ?? `${c.overs} over${String(c.overs) === "1" ? "" : "s"}`} · {c.extras_text ?? `extras ${c.extras}`}</div></td>
                 <td className="r" colSpan={5}><Num v={sc_(c)} px={34} /></td></tr></tbody></table>
@@ -232,7 +232,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
             <tbody>{c.bowl.map((x) => (
               <tr key={x.player} className={x.player === pom && x.wickets > 0 ? "me" : ""}><td><span className="cell"><Logo team={opp} size={ROW} /><Name p={x.player} px={21} />{mark(x.player)}</span></td>
                 <td className="r"><span className="tn dimn">{balls ? x.balls : overs(x.balls)}</span></td><td className="r"><span className="tn dimn">{(dots ? x.dots : x.maidens) ?? "–"}</span></td>
-                <td className="r"><span className="tn dimn">{x.runs}</span></td><td className="r"><span className="tn">{x.wickets}</span></td>
+                <td className="r"><span className="tn dimn">{thou(x.runs)}</span></td><td className="r"><span className="tn">{thou(x.wickets)}</span></td>
                 <td className="r"><span className="tn dimn">{x.balls ? f2((x.runs / x.balls) * (balls ? 5 : 6)) : "–"}</span></td></tr>))}</tbody></table>
           <div className="note">★ the best batter and the best bowler in this innings · 🏆 the player of the match (shaded where they earned it).{dots ? " 0s: dot balls (a T20 card has no maidens)." : ""}</div>
         </Tile>

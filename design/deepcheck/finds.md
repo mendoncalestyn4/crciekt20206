@@ -420,6 +420,19 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 414 | 47 | Logos under 28px on six of the new charts; words over each other or over an edge on five of them in the smallest windows | bigger, and measured before they're drawn |
 | 415 | 46 | Rankings and "A side up close" carried over from yesterday though they go by the ratings' chances; pages worked out without the new boards of My team | both are on the list of what is worked out again |
 | 416 | 53 | "a 8 chance", "in 2 batter", "In County Championship · Division 1 2 sides would…", "None easy enough to rest players in" | put right, with a check for the whole kind |
+| 417 | 66 | A folder of scorecards copied or unpacked by a program: every file has the time of the copying, in the order of their names, and "the last five", every run of wins and the ratings followed the alphabet | the times are believed only where they go up with the dates (the game's own do); otherwise the order is by date |
+| 418 | 1 | Last 10 innings: two matches on one day the wrong way round | in the order they were played |
+| 419 | 53 | A thousand without its comma: "were given 1012 in 90 matches", "in 1204 overs", and in every table of a player's page, Records, Preview and Teams (4095 runs) | one rule for every table's cell, and a check on every page (`comma` in `tests/fit_rules.js`) |
+| 420 | 1 | A side exactly at the average was "the most of 12" or "the fewest of 12" by the last digit of a sum | nothing is nothing |
+| 421 | 47 | Where they stand on every ladder, with one format: "In the top third on 1 of the 1 ladder" | "In the top third of the ladder." |
+| 422 | 47 | Where the runs come from, of somebody who has never hit one: "the outfield the 0 fours" | "their fours (none yet)" |
+| 423 | 47 | The toss (79B): the heading "what happened" over the first column in narrow windows; 69E: "hasn't batted yet" over a name | each has its room |
+| 424 | 47 | Form · every innings, a long career: the stars of two hundreds beside each other on top of each other | as small as their place, the taller one's alone where it's narrower still |
+| 425 | 47 | The symbols (🏆, 🎯, ⚠️, caught, bowled …) were the PC's own, other ones on every Windows, and seven of them drawn by hand | the site's own font of 80 drawings (Set 3), the same everywhere; every symbol a page uses must be in it (`tests/test_symbols.py`) |
+| 426 | 53 | Rankings history, a ranking one match old: "was number one for 1 of the 1 match"; a player's report: "0 runs, average 0.0 there in 2 innings" | "was number one after the only match with a ranking"; "no runs there in 2 innings" |
+| 427 | 8 | Who gets to a landmark first: two players with 47 wickets each and "about 1 more match" for both, and "N Roy gets there first" | "there's nothing between them", and nobody is marked ahead (My team too) |
+| 428 | 9 | Match plan, the three to stop: a share under 1% printed as 1% of the side's runs | one decimal under 1%, as everywhere else |
+| 429 | 9 | Player stories, Win when they fire: "✔ Real" beside sides that won 18 points less often when that player made 50 (what's to be expected is that they win more; their own few matches went the other way) | a gap that went the other way is "could be luck", and the words say so |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 
@@ -429,6 +442,9 @@ where only the letters' widths differ by a hair (`saved.py --letters` goes by wh
 
 Counters' own mistakes in the run of 30 December (seeds 64890–64929, 57.8 million figures, 14 kinds, most of them these): a win in a super over in the points table taken for a tie, a Super Six's first day taken from who had played last, the last eleven of a match
 nobody played in, a bowler without a wicket in one of the competitions ticked, percentages rounded twice, two level players in the other order, two seasons and the one under way.
+
+Counters' own mistakes in the second run of 30 December (seeds 64966–65005, 56.9 million figures, 6 kinds): how many games a side had left in a season with only half its cards (826 of them), a tie lost in a super over on a side's road, two innings
+level but for a rounding.
 
 The camera's own: a picture of a whole page at once shrinks the window to nothing for a moment, and what overlaps there overlaps nowhere else (`shots.py` uses a tall window).
 

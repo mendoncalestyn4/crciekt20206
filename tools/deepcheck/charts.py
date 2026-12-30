@@ -327,6 +327,7 @@ def c37(look, got):
             mean = sum(xs) / len(xs)
             sd = math.sqrt(sum((x - mean) ** 2 for x in xs) / len(xs))
             z = me[2] / sd if sd > 1e-9 else 0.0
+            z = 0.0 if abs(z) < 1e-9 else z
             look.eq(f"{where}{k} plain", r["plain"], abs(z) < 0.5)
             p = place({q: round(x[2], 9) for q, x in v.items()}, team, z > 0)
             look.eq(f"{where}{k} place", r["place"], f"{'the' if p == 1 else ordinal(p)} {'most' if z > 0 else 'fewest'} of {len(v)}")

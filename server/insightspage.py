@@ -195,7 +195,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
         left = left_out(r["tied"], r["no_result"])
         sides.append(dict(title=title, label="Chance of winning", value=pct(r["win_pct"]),
                           note=(f"Won–drawn–lost {r['won']}–{r['drawn']}–{r['lost']}. " if multi else "")
-                          + f"Won {r['won']} of {r['decided']} ({band}){few}.{left}"))
+                          + f"Won {r['won']:,} of {r['decided']:,} ({band}){few}.{left}"))
     out["sides"] = sides
     out["sides_note"] = ("Built from matches whose first-innings score was close to the one you typed "
                          f"(within {counted(sc.get('band', 0), 'run')} either way)."
@@ -255,7 +255,7 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
         left = left_out(r["tied"], r["no_result"])
         sides.append(dict(title=title, label="Chance of winning", value=pct(r["win_pct"]),
                           note=(f"Won–drawn–lost {r['won']}–{r['drawn']}–{r['lost']}. " if r["drawn"] else "")
-                          + f"Won {r['won']} of {r['decided']} (first innings from {sc['low']:.0f}% to {sc['high']:.0f}% of the usual){few}.{left}"))
+                          + f"Won {r['won']:,} of {r['decided']:,} (first innings from {sc['low']:.0f}% to {sc['high']:.0f}% of the usual){few}.{left}"))
     out["sides"] = sides
     out["sides_note"] = (f"Built from matches whose first innings came close to the share you typed (within {TW.NEAR} points either way), each against the usual total of its own competition."
                          + (" A multi-day game can be drawn, which counts as not won." if multi else ""))
@@ -377,7 +377,7 @@ def _chase(career, sec, target, now, down, left=None) -> dict:
     rows = []
     for w in sorted({max(0, down - 1), down, min(9, down + 1)}):
         x = WM.alike(career, sec, kind, target, now, w)
-        rows.append([f"{w} down", pct(WM.chase(career, sec, kind, target, now, w)), f"{x['won']} of {x['n']}" if x["n"] else "–"])
+        rows.append([f"{w} down", pct(WM.chase(career, sec, kind, target, now, w)), f"{x['won']:,} of {x['n']:,}" if x["n"] else "–"])
     out["table"] = table(["Wickets down", "Chasers win", "Real chases like it won"], rows, num=[1, 2], hi=[r[0] == f"{down} down" for r in rows])
     out["table"]["note"] = (f"How much one wicket either way is worth. Worked out from every finished {what}: what the wickets in hand usually still add against what's needed, "
                             "and how big the target was. The scorecards have no overs, so this is runs and wickets only: early in a chase it can't tell a quick start from a slow one.")

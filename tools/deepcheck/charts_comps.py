@@ -290,7 +290,8 @@ def title_race(look, got):
             for q in g["teams"]:
                 if any(q in m.teams for m in ko):          # (a side that went through whatever the cards of its league games say)
                     continue
-                left = lambda d, q=q: max(r["games"] - sum(q in m.teams and iso(m.date) <= d for m in league), 0)      # noqa: E731
+                # (the block is for a season that's over: its games left on a day are the ones that really followed, however many a full season has; 826 "not out yet" in seasons with half their cards, 30 December)
+                left = lambda d, q=q: sum(q in m.teams and iso(m.date) > d for m in league)      # noqa: E731
                 due = next((d for d in days if d < began and sum(have(o, d) > have(q, d) + max(win, big) * left(d) for o in g["teams"] if o != q) >= r["places"]), None)
                 last = max(iso(m.date) for m in league)
                 if due is not None and due < last:

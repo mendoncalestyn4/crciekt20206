@@ -183,7 +183,8 @@ def thrones(reigns: list[dict], teams: dict, now: dict, what: str, where: str) -
     rows = [dict(players=r["players"], team=teams.get(r["players"][0], ""), matches=r["matches"], start=f"{r['start']:%Y-%m-%d}", to=f"{r['to']:%Y-%m-%d}") for r in reigns]
     top, last = people[0], reigns[-1]
     holder, held = SG.listed(last["players"]), any(p in now for p in last["players"])
-    tell = f"{top['player']} was number one for {top['matches']:,} of the {counted(total, 'match')}" + ("." if top["player"] in last["players"] or not held else f", but {holder} {'has' if len(last['players']) == 1 else 'have'} it now, for the last {last['matches']:,}." if last["matches"] > 1 else f", but {holder} {'has' if len(last['players']) == 1 else 'have'} it now.")
+    # ("number one for 1 of the 1 match", a ranking one match old: 30 December)
+    tell = (f"{top['player']} was number one for {top['matches']:,} of the {counted(total, 'match')}" if total > 1 else f"{top['player']} was number one after the only match with a ranking") + ("." if top["player"] in last["players"] or not held else f", but {holder} {'has' if len(last['players']) == 1 else 'have'} it now, for the last {last['matches']:,}." if last["matches"] > 1 else f", but {holder} {'has' if len(last['players']) == 1 else 'have'} it now.")
     long = max(reigns, key=lambda r: r["matches"])
     return dict(reigns=rows, people=people, total=total, held=held, tell=tell + ("" if held else f" Nobody is ranked after the latest matches: {holder} {'was' if len(last['players']) == 1 else 'were'} the last."), **SG.lines(
         f"The number one {ONES[what]} of {where} from the first ranking to now: a block for every reign, as wide as the matches it lasted. Below, everybody who has been first and all their reigns together (level at the top: both count).",

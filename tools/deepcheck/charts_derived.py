@@ -201,7 +201,8 @@ def named(look, part, bat, kind, v, rows) -> None:
         plain = lambda k: math.inf if e[k][1] is None else e[k][1]      # noqa: E731
         if hi != lo and e[hi][0] - e[lo][0] > 10 and plain(hi) > plain(lo):
             best, weak = hi, lo
-        edgy = abs(e[hi][0] - e[lo][0] - 10) < 0.05
+        near_ = sorted((fair(*x) for x in e.values()), reverse=True)
+        edgy = abs(e[hi][0] - e[lo][0] - 10) < 0.05 or near_[0] - near_[1] < 0.05          # (two innings as good as each other but for the usual average's rounding: 23.73 and 23.73, 30 December)
         if edgy:
             return
     look.eq(f"{part}: named the best and the weakest", ([r["label"] for r in rows if r["best"]], [r["label"] for r in rows if r["weakest"]]), ([best] if best else [], [weak] if weak else []))

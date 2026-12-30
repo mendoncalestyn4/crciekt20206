@@ -3,7 +3,7 @@
 // competition). The charts picked on 23 December are in kit/playerlook.tsx.
 import { useMemo } from "react";
 import type { Bar, RecordTableT } from "../api";
-import { fx } from "../format";
+import { fx, thou } from "../format";
 import { useTheme } from "../theme";
 import { FEW, Name } from "./base";
 import { alpha, nameRoom, useWidth } from "./charts";
@@ -79,7 +79,7 @@ export function RecordTable({ t }: { t: RecordTableT }) {
             const few = ["Avg", "SR", "Econ"].includes(c) && r[c] != null && r[c] !== "–" && inns < FEW;
             return (
               <td key={c} className={c === t.first ? "" : "r"}>{c === t.first ? <Name p={String(r[c] ?? "")} px={19} />
-                : <span className={`tn ${["Runs", "Wkts"].includes(c) ? "" : "dimn"}${few ? " few" : ""}`}>{r[c] ?? "–"}</span>}</td>);
+                : <span className={`tn ${["Runs", "Wkts"].includes(c) ? "" : "dimn"}${few ? " few" : ""}`}>{thou(r[c], c)}</span>}</td>);
           })}</tr>);
       })}</tbody></table>
       {t.rows.some((r) => Number(r.Inns ?? 0) < FEW) && <div className="note">Point at an average, strike rate or economy for how

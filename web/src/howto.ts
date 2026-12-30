@@ -15,7 +15,7 @@ const num = (s: string | undefined): number | undefined => {
 };
 // "12.3" overs is 12 overs and 3 balls
 const ballsOf = (overs: string | undefined): number | undefined => {
-  const m = /^(\d+)(?:\.(\d))?$/.exec((overs ?? "").trim());
+  const m = /^(\d+)(?:\.(\d))?$/.exec((overs ?? "").replace(/,/g, "").trim());
   return m ? Number(m[1]) * 6 + Number(m[2] ?? 0) : undefined;
 };
 

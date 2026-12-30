@@ -11,7 +11,7 @@ import { MatchBlameBars } from "../kit/round9";
 import { ScoreRows } from "../kit/season";
 import { BestTable, NoteBox } from "../kit/match";
 import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
-import { calls, FORMAT, NO_MATCHES, ord } from "../format";
+import { calls, FORMAT, NO_MATCHES, ord, thou } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { EXCITEMENT, POINTS, poss } from "../notes/common";
@@ -174,7 +174,7 @@ export function MatchView() {
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
               <tbody>{d.top_scores.map((r) => (
                 <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={ROW} room={d.top_scores.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
-                  <td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{r.balls}</span></td></tr>))}</tbody></table>
+                  <td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{thou(r.balls)}</span></td></tr>))}</tbody></table>
           </Tile>
           <Tile span={6} title="Best bowling" note={<><p>The best bowling figures in the match, both sides together (most wickets, then fewest runs), with overs bowled.</p>{d.best_bowling[0] ? <p>Top: {d.best_bowling[0].player}, {d.best_bowling[0].figures} off {String(d.best_bowling[0].overs) === "1" ? "1 over" : `${d.best_bowling[0].overs} overs`}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Bowler</th><th className="r">Figures</th><th className="r">Overs</th></tr></thead>

@@ -1142,6 +1142,10 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         pg.set_content(style + arrows)
         kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
         assert ("arrow", "Alone") in kinds and ("arrow", "Kept") not in kinds, kinds
+        # a count of a thousand or more without its comma in a table (30 December: "1995" runs); a season, a rating and one with it are fine
+        pg.set_content(style + '<div class="t"><span class="tl">Runs</span><table><thead><tr><th>Player</th><th>Runs</th><th>Season</th><th>Elo</th></tr></thead><tbody><tr><td>A</td><td>1995</td><td>2038</td><td>1684</td></tr>'
+                       '<tr><td>B</td><td>1,995</td><td>2038</td><td>1684</td></tr></tbody></table></div>')
+        assert [(p["type"], p["what"]) for p in pg.evaluate(f"(\n{FIT}\n)()")] == [("comma", "Runs: 1995")]
         # a chart's dot over a number under it (29 December: the big dots at 0% lay on "60%" and "70%"); a number in the middle of its own dot is what the dot is for, and one beside it is fine
         dots = "".join(f'<div class="t" style="width:220px"><span class="tl">{name}</span><div data-chart><svg width="200" height="100"><circle cx="60" cy="50" r="20" fill="green"/>'
                        f'<text x="60" y="{y}" text-anchor="middle">70%</text></svg></div></div>' for name, y in (("Over", 76), ("Inside", 56), ("Under", 92)))
@@ -1817,7 +1821,7 @@ def test_the_strip_of_results_is_fitted_again_when_a_match_comes_in(browser, tmp
         assert n and was == [True] * n + [None] * (len(was) - n)
         for f in theirs:
             shutil.copy(f, folder / f.name)
-        pg.wait_for_function("(first) => document.querySelector('.ticker .tk').innerText !== first", arg=first, timeout=60000)
+        pg.wait_for_function("(first) => { const t = document.querySelector('.ticker .tk'); return t && t.innerText !== first; }", arg=first, timeout=60000)
         pg.wait_for_timeout(800)
         now = pg.evaluate(look)
         n = now.index(None)

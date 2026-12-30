@@ -268,8 +268,10 @@ def pace(look, got):
                 pace_ = sum(last) / len(last)
             go[p] = math.ceil(round(n / pace_, 6)) if pace_ > 0 else None
         order = sorted(need, key=lambda p: (go[p] if go[p] is not None else 10**9, need[p]))[:3]
+        if [(go[p], need[p]) for p in order] == [(x["games"], x["need"]) for x in r["runners"]] and len({(go[p], need[p]) for p in order}) < len(order):
+            order = [x["player"] for x in r["runners"]]          # (as near as each other: either may stand first)
         look.eq(f"{sec}, race to {lm}: who", [x["player"] for x in r["runners"]], order)
         look.eq(f"{sec}, race to {lm}: their figures", [(x["team"], x["total"], x["need"], x["games"]) for x in r["runners"]], [(side[p], tot[p], need[p], go[p]) for p in order])
-        look.eq(f"{sec}, race to {lm}: close, and who leads", (r["close"], r["leader"]), (go[order[1]] is not None and go[order[1]] <= 3, order[0]))
+        look.eq(f"{sec}, race to {lm}: close, and who leads", (r["close"], r["leader"]), (go[order[1]] is not None and go[order[1]] <= 3, "" if go[order[0]] is not None and go[order[0]] == go[order[1]] else order[0]))
 
 

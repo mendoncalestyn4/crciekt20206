@@ -572,11 +572,11 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
     if falls:
         bowl.append("Opponents usually lose " + (", ".join(falls[:-1]) + " and " + falls[-1] if len(falls) > 1 else falls[0]) + ".")
     if bw["innings"]:
-        bowl.append(f"They had sides 3 down for {bw['cheap_line']} or fewer in {bw['cheap']} of {bw['innings']} innings, and "
+        bowl.append(f"They had sides 3 down for {bw['cheap_line']} or fewer in {bw['cheap']:,} of {bw['innings']:,} innings, and "
                     f"bowled them out in {bw['bowled_out']}.")
     if bw["wickets"]:
         bowl.append(f"The new-ball pair (the first two bowlers on) took {one(bw['new_ball_share'])}% of the wickets "
-                    f"({bw['new_ball']} of {bw['wickets']}); {one(bw['top_order_share'])}% of the batters they got out "
+                    f"({bw['new_ball']:,} of {bw['wickets']:,}); {one(bw['top_order_share'])}% of the batters they got out "
                     f"were top-order (1–3).")
     style = ("attack and squeeze" if bw["attack"] and bw["squeeze"] else "attack" if bw["attack"] else
              "squeeze" if bw["squeeze"] else "neither attack nor squeeze")

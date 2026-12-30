@@ -99,7 +99,7 @@ def ways(career, secs, player: str, ids) -> dict | None:
     return dict(rows=[dict(way=r["way"], n=r["n"], share=100 * r["share"], usual=None if r["usual"] is None else 100 * r["usual"], state=r["state"]) for r in rows],
                 n=n, tell=tell[0].upper() + tell[1:] + ("" if tell.endswith(".") else "."),
                 is_=f"How they've been out: a picture for each way, how many times and what share, and how often {USUAL} goes that way.",
-                best_label="Most often", best=f"{SAY.get(top['way'], top['way'])}: {top['n']} of {n} ({top['n'] / n * 100:.0f}%)",
+                best_label="Most often", best=f"{SAY.get(top['way'], top['way'])}: {top['n']:,} of {n:,} ({top['n'] / n * 100:.0f}%)",
                 for_="How bowlers get them out: a weakness to work on with your own players, or to attack in an opponent. In colour: more than luck would give; "
                      "in grey with an arrow: a bit more or less, which could be luck.")
 
@@ -301,10 +301,10 @@ def plan(career, secs, player: str, ids=None) -> dict | None:
     real = [c for c in cards if c["way"] and c["way"]["real"]]
     first = cards[0]
     tell = (f"They get past {lo} in {pct(first['past'])} of their innings (usually {pct(first['past_usual'])}). " if first["past"] is not None and first["past_usual"] is not None else "")
-    tell += ("What works on them more than luck can explain: " + SG.listed([f"{SAY[c['way']['way']]} when {c['name'].lower()} ({c['way']['n']} of {c['out']})" for c in real]) + "." if real else
+    tell += ("What works on them more than luck can explain: " + SG.listed([f"{SAY[c['way']['way']]} when {c['name'].lower()} ({c['way']['n']:,} of {c['out']:,})" for c in real]) + "." if real else
              "Nothing works on them more than it does on others: the ways out here could all be luck.")
     return dict(cards=cards, tell=tell, is_="Three stages of an innings: how often they get there, how often they're out in it, and the way out that works on them more than on other top-order batters.",
-                best_label="The best way in", best=(lambda c: f"{SAY[c['way']['way']]} when {c['name'].lower()}: {c['way']['n']} of {c['out']}, usually {c['way']['usual']:.0f}%")(
+                best_label="The best way in", best=(lambda c: f"{SAY[c['way']['way']]} when {c['name'].lower()}: {c['way']['n']:,} of {c['out']:,}, usually {c['way']['usual']:.0f}%")(
                     max(real, key=lambda c: c["way"]["share"] - c["way"]["usual"])) if real else "nothing stands out yet" if any(c["out"] for c in cards) else "nobody has got them out yet",
                 for_="A plan for bowling at this batter, stage by stage (or what to work on, when the batter is yours).")
 

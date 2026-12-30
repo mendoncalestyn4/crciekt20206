@@ -80,12 +80,12 @@ export function Groups({ d }: { d: GroupsT }) {
 export function Should({ d }: { d: ShouldT }) {
   const [box, W0] = useWidth(), W = (W0 || 1100) - 24, [whole, setWhole] = useState(false), n = 10, lamp = lampPx(), rows = whole ? d.rows : d.rows.slice(0, n), px = fl(17), small = fl(14);
   const when = Math.ceil(Math.max(...d.rows.map((r) => wide(dayY(r.date), small, 500)))) + 4, long = Math.max(...d.rows.map((r) => wide(r.opp, px, 700))), short = Math.max(...d.rows.map((r) => wide(ab(r.opp), px, 700)));
-  const how = Math.ceil(Math.max(...d.rows.map((r) => wide(r.how, fl(15), 600)))) + 4, tag = Math.ceil(Math.max(0, ...d.rows.map((r) => (r.tag ? wide(r.tag, small, 700) : 0)))) + 4;
+  const how = Math.ceil(Math.max(wide("what happened", small, 500), ...d.rows.map((r) => wide(r.how, fl(15), 600)))) + 4, tag = Math.ceil(Math.max(0, ...d.rows.map((r) => (r.tag ? wide(r.tag, small, 700) : 0)))) + 4;
   // the date and the words beside each other where the bar keeps at least 260 pixels; under each other where it doesn't
   const flat = W - (38 + long + when + lamp + how + tag + 12 * 6) >= 260, full = flat || W - (38 + Math.max(long, when) + lamp + Math.max(how, tag) + 12 * 4) >= 180, name = Math.ceil(flat ? long : Math.max(full ? long : short, when)) + 4, end = flat ? how : Math.max(how, tag);
   const cols = flat ? `38px ${name}px ${when}px minmax(0, 1fr) ${lamp}px ${how}px ${tag}px` : `38px ${name}px minmax(0, 1fr) ${lamp}px ${end}px`;
   return (
-    <div ref={box} data-chart className="shx" style={{ ["--cols" as string]: cols }}><div className="shx-r head_"><i /><i />{flat && <i />}<small>chance of winning before the match</small><i /><small>what happened</small></div>
+    <div ref={box} data-chart className="shx" style={{ ["--cols" as string]: cols }}><div className="shx-r head_"><i /><i />{flat && <i />}<small>chance of winning before the match</small><i /><small style={flat ? { gridColumn: "span 2" } : undefined}>what happened</small></div>
       {rows.map((r) => { const inside = r.win >= 16; return <MatchLink key={r.id} id={r.id} className="shx-r" title={`${r.opp}, ${dayY(r.date)}: ${aAn(r.text)} ${r.text} chance of winning${d.multi ? ` and ${f0(r.draw)}% of a draw` : ""} before it; ${r.how}. Open the match`}>
         <Disc team={r.opp} px={38} /><span className="shx-n"><b className="t_">{full ? r.opp : ab(r.opp)}</b>{!flat && <small>{dayY(r.date)}</small>}</span>{flat && <small>{dayY(r.date)}</small>}
         <span className="shx-b"><i className={`${r.o}_`} style={{ width: `${r.win}%` }}>{inside && <b className="nm">{r.text}</b>}</i>{r.draw > 0 && <i className="draw_" style={{ width: `${r.draw}%` }} />}{!inside && <b className="nm out_">{r.text}</b>}<em style={{ left: "50%" }} /></span>

@@ -8,6 +8,7 @@ import { useInks } from "./boards";
 import { useWidth } from "./charts";
 import { fl } from "./look";
 import { numWide, useFonts, wide } from "./measure";
+import { Sym } from "./sym";
 import { Disc } from "./teamlook";
 
 const side = (r: { mine: boolean; find?: boolean }) => `${r.mine ? " own_" : ""}${r.find ? " find_" : ""}`;
@@ -58,7 +59,7 @@ export function EachBars({ d }: { d: EachT }) {
 // ------------------------------------------------------------------ 47A · who held the throne
 const DAY = 86_400_000, MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], BAND = 92, PIN = 52, STACK = 3;
 type Pin = { n: string; key: number; id: string | null; title: string; x0: number; x1: number; big: string; more: string; now: boolean };
-const Crown = ({ w, style }: { w: number; style?: CSSProperties }) => <svg className="thr-c" style={style} width={w} height={w * 0.75} viewBox="0 0 56 42" role="img" aria-label="Stands now"><path d="M4 40 L2 9 L16 22 L28 3 L40 22 L54 9 L52 40 Z" /></svg>;
+const Crown = ({ w, style }: { w: number; style?: CSSProperties }) => <Sym s="crown" px={w} className="thr-c" style={style} title="Stands now" />;
 /** Time as a band, each colour a reign: who held the record, with what, and for how long. A reign too short for its words gets a pin above it, with its number
  *  in the table underneath (a crowd of them share one); the crown is on the one that stands. */
 export function Throne({ t }: { t: ThroneT }) {
@@ -90,7 +91,7 @@ export function Throne({ t }: { t: ThroneT }) {
       {pins.map((p, i) => { const y = (rows - 1 - row[i]!) * PIN, inner = <><b className="thr-n">{p.n}</b><span><b className="nm">{p.big}</b><small>{p.more}</small></span>{p.now && <Crown w={38} />}</>; return (
         <span key={p.key}>{p.id ? <i className="thr-l" style={{ left: (p.x0 + p.x1) / 2, top: y + 34, height: H - y - 34 }} /> : <><i className="thr-l" style={{ left: at(p) + 15, top: y + 34, height: H - y - 43 }} /><i className="thr-k" style={{ left: p.x0, width: p.x1 - p.x0, top: H - 9 }} /></>}
           {p.id ? <MatchLink id={p.id} className="thr-p" title={p.title} style={{ left: at(p), top: y }}>{inner}</MatchLink> : <span className="thr-p" title={p.title} style={{ left: at(p), top: y }}>{inner}</span>}</span>); })}
-      {now.say > 0 && <Crown w={56} style={{ position: "absolute", left: cx - 28, top: H - 46 }} />}
+      {now.say > 0 && <Crown w={50} style={{ position: "absolute", left: cx - 25, top: H - 48 }} />}
       {bars.map((b) => (
         <MatchLink key={b.n} id={b.id} className={`thr-b ${b.tone}`} title={b.tip} style={{ left: b.x, top: H, width: Math.max(2, b.w - (b.w > 8 ? 3 : 1)), height: BAND, ...(b.say ? {} : { padding: 0 }) }}>
           {b.say > 1 && <Disc team={b.team} px={b.say === 3 ? 56 : 48} />}{b.say > 0 && <span><b className="nm">{b.value}</b><small>{b.say === 3 ? b.who : b.long}</small></span>}</MatchLink>))}

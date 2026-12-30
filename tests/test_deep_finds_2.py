@@ -683,7 +683,7 @@ def test_the_top_order_hunters_figures_for_few_wickets():
 def test_no_game_won_or_lost_isnt_won_0_of_0():
     """"Won 0 of 0 (first-innings scores from 133 to 153). 1 tied left out." on Score to aim for and Is this total enough? (30 December)."""
     src = Path(IN.__file__).read_text(encoding="utf-8")
-    assert src.count('if not r["decided"]:') == 2 == src.count("of {r['decided']} (")
+    assert src.count('if not r["decided"]:') == 2 == src.count("of {r['decided']:,} (")
 
 
 def test_the_last_few_games_of_two_sides_in_words():

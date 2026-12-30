@@ -140,7 +140,9 @@ def judge(t: dict, player: str, group, n_in: int, w_in: float, s_in: float, n_al
     spread = sqrt(var + (0.0 if against_all else (CROWD * (1 - keep) * se) ** 2))
     p = _phi(expect / spread) if spread > 0 else (0.5 if expect == 0 else float(expect > 0))
     p = p if better else 1 - p
-    return dict(state=LUCK if p < SURE else REAL if abs(expect) >= least else SMALL, sure=100 * p, gap=d, expect=mu + own, all=mu, n=n_in)
+    # (a gap that has gone the other way from the one to expect isn't the real one, however sure that is: "✔ Real" stood beside "wins 18 points less often when they make 50", 30 December)
+    other_way = not against_all and d * expect < 0
+    return dict(state=LUCK if p < SURE or other_way else REAL if abs(expect) >= least else SMALL, sure=100 * p, gap=d, expect=mu + own, all=mu, n=n_in)
 
 
 # --------------------------------------------------------------------------- batting and bowling values

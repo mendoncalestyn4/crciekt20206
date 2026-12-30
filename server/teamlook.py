@@ -137,7 +137,8 @@ def average_side(career, team: str, every: list, where: str) -> dict:
     ladders = SG.lines(f"A ladder for each measure, the best side on the top step: {team} {'is' if team.endswith('XI') else 'are'} the gold step, and the dashed line is where the average side would stand."
                        + ("" if one else " Several competitions: how much better or worse than the average side of each, added up."),
                        f"{ordinal(top['place'])} of {top['of']} for {top['word']}", "Which sides are ahead and which are behind, in every part of the game.", best_label="Highest step")
-    climb = f"In the top third on {high or 'none'} of the {counted(len(rows), 'ladder')} and in the last third on {low or 'none'}."
+    climb = (f"In the top third on {high or 'none'} of the {counted(len(rows), 'ladder')} and in the last third on {low or 'none'}." if len(rows) > 1 else
+             f"In the {'top' if high else 'last' if low else 'middle'} third of the ladder.")
     if firsts.iloc[0] > 1:
         climb += f" {firsts.index[0]} {'stand' if firsts.index[0] != team else 'are'} on top of {firsts.iloc[0]} of them."
     zones = lambda z: [q for q in tickets if q["zone"] == z]   # noqa: E731
@@ -308,6 +309,7 @@ def _ways(tables: list, team: str) -> list[dict]:
             continue
         r, spread = d.loc[team], float(d.pct.std(ddof=0))
         z = float(r.pct) / spread if spread > 1e-9 else 0.0
+        z = 0.0 if abs(z) < 1e-9 else z                # (exactly the average, but for the last digit of a sum)
         label, word, dec, unit, hi, lo = WAYS[col]
         n = int(r.place if z > 0 else r["last"])
         out.append(dict(id=col, label=label, word=word, mine=said(r.value, dec, unit), usual=said(r.usual, dec, unit), value=float(r.value), average=float(r.usual), pct=float(r.pct), z=z,

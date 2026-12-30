@@ -8,9 +8,10 @@ import { MatchLink } from "./base";
 import { useInks } from "./boards";
 import { useWidth } from "./charts";
 import { inkOn, under, useFonts } from "./measure";
+import { Sym } from "./sym";
 import { Disc } from "./teamlook";
 
-const Crown = ({ px }: { px: number }) => <svg className="crown" width={px} height={px * 0.66} viewBox="0 0 32 21" aria-hidden><path d="M2 20 L0 4 L9 11 L16 0 L23 11 L32 4 L30 20 Z" /></svg>;
+const Crown = ({ px }: { px: number }) => <Sym s="crown" px={px} className="crown" />;
 const short = (s: string, n: number) => (n > 7 && /^\d{4}$/.test(s) ? `’${s.slice(2)}` : n > 5 ? s.replace(/^20(\d\d)–(\d\d)$/, "$1–$2") : s);
 /** 392, or 118% of a usual match when several formats are put together. */
 const said = (l: StoryLookT, v: number) => (l.several ? `${f0(v)}%` : f0(v));

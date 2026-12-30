@@ -63,7 +63,7 @@ def ways(career, parts, team: str) -> dict | None:
     top = rows[0]
     return dict(rows=[dict(way=r["way"], n=r["n"], share=pc(r["share"]), usual=pc(r["usual"]), diff=_diff(r), state=r["state"]) for r in rows], n=got["n"], tell=tell, **SG.lines(
         f"The ways {poss(team)} batters get out here, the most first, out of {counted(got['n'], 'wicket')}. The white mark is {the_usual(secs, 'side')}.",
-        f"{OUT.get(top['way'], top['way'])}, {top['n']} of {got['n']} ({p_(top['share'])})", "How to get them out: where they lose more wickets than others is where to aim.", best_label="Most often"))
+        f"{OUT.get(top['way'], top['way'])}, {top['n']:,} of {got['n']:,} ({p_(top['share'])})", "How to get them out: where they lose more wickets than others is where to aim.", best_label="Most often"))
 
 
 # --------------------------------------------------------------------------- 65B
@@ -140,7 +140,7 @@ def three(career, parts, team: str, me: str) -> dict | None:
     for r in top:
         k, w = r["times"], OUT.get(r["way"], r["way"])
         how = "" if not r["outs"] else (f"{w} every time ({k})" if k == r["outs"] > 1 else w if r["outs"] == 1 else f"{w} {'once' if k == 1 else 'twice' if k == 2 else f'{k} times'} in {r['outs']}")
-        say.append(dict(place=r["place"], player=r["player"], n=r["n"], runs=r["runs"], each=whole(r["each"]), usual=whole(r["usual"]), rate=None if r["rate"] is None else whole(r["rate"]), share=whole(100 * r["share"]), way=r["way"], how=how or "not out yet here",
+        say.append(dict(place=r["place"], player=r["player"], n=r["n"], runs=r["runs"], each=whole(r["each"]), usual=whole(r["usual"]), rate=None if r["rate"] is None else whole(r["rate"]), share=pc(r["share"]), way=r["way"], how=how or "not out yet here",
                         by=[dict(player=b, n=n) for b, n in r["by"]]))
     return dict(rows=say, others=[r["player"] for r in rest], each=None if each is None else whole(each), date=f"{got['match'].date:%Y-%m-%d}", id=str(got["match"].match_id), tell=tell, **SG.lines(
         f"The three of {poss(team)} last eleven who make the most runs an innings here: how many, how they get out, and who of yours has got them before. Below, what the others make." + ("" if len(secs) == 1 else " Several formats together: each innings beside its own format's usual."),

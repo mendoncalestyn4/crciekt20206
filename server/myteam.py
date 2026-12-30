@@ -401,11 +401,13 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
                 for x in r.runners:
                     if x["player"] in names:
                         others = [y["player"] for y in r.runners if y["player"] != x["player"]]
+                        level = [y["player"] for y in r.runners if y["games"] == r.runners[0]["games"]]          # (nobody is ahead when the first two are as many matches away)
+                        stands = "ahead" if x["player"] == r.leader else f"{r.leader} ahead" if r.leader else "level" if x["player"] in level else f"{' and '.join(level)} ahead"
                         race_rows.append(dict(player=x["player"], chasing=f"race to {r.landmark:,} {r.what} v {', '.join(others)}{tag(s)}",
                                               needs=f"needs {x['need']:,}" + (f", about {x['games']} more match"
                                                                               f"{'es' if x['games'] != 1 else ''}"
                                                                               if x["games"] is not None else "")
-                                              + (": ahead" if x["player"] == r.leader else f": {r.leader} ahead"), when=x["when"]))
+                                              + f": {stands}", when=x["when"]))
         together = " in all of them" if several else ""
         # (when that is, by what to expect of them in each match of your schedule: ahead.py)
         at = lambda r: AH.when_said(AH.when(career, ups, team, r.player, secs, r.what, r.needed))   # noqa: E731

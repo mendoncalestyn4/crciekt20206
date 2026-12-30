@@ -83,7 +83,7 @@
       }
       bodyRows.forEach((tr, i) => {
         const cell = columns(tr).find((x) => x.col === col && x.span === 1);
-        if (!cell) return;
+        if (!cell || cell.c.querySelector(".prog")) return;      // (a bar fills its column from the left: how far is the point)
         const ce = extent(cell.c);
         if (!ce) return;
         const off = centre ? ((ce[0] + ce[1]) - (he[0] + he[1])) / 2 : right ? ce[1] - he[1] : ce[0] - he[0];

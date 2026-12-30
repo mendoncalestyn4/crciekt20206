@@ -56,7 +56,7 @@ def chains(look, got):
     keep = sorted(all_, key=lambda r: (r[1] - r[2], -r[1]))[:12]
     for k in "WL":                      # (the longest run of each kind is always there)
         if any(r[0] == k for r in all_) and not any(r[0] == k and r[2] - r[1] == max(x[2] - x[1] for x in all_ if x[0] == k) for r in keep):
-            keep.append(max((r for r in all_ if r[0] == k), key=lambda r: (r[2] - r[1], -r[1])))
+            keep.append(max((r for r in all_ if r[0] == k), key=lambda r: (r[2] - r[1], r[1])))         # (of two as long, the later)
     keep = sorted(keep, key=lambda r: r[1])
     look.eq("the runs", [(r["o"], r["n"], [m["id"] for m in r["matches"]]) for r in c["rows"]], [(k, b - a, [m.id for m in ms[a:b]]) for k, a, b in keep])
     look.eq("what ended them", [(r["by"] or {}).get("id") for r in c["rows"]], [ms[b].id if b < len(ms) else None for _, _, b in keep])

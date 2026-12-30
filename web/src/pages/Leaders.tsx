@@ -2,7 +2,7 @@
 // for each page (as Teams has). Every number comes from the server (server/leaderspage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { dayY, fmtOf, plural } from "../format";
+import { dayY, fmtOf, plural, thou } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
 import { Cut, Drop, Explain, Logo, MatchLink, Missing, PName, Pick, three, Tile, useCut } from "../kit/base";
@@ -222,7 +222,7 @@ export function Records() {
             <tbody>{d.stands.flatMap((w) => w.rows.filter((_, i) => i === 0 || open.has(w.wicket)).map((r, i) => (
               <tr key={`${w.wicket}-${i}`} className={i ? "dimrow" : ""}>
                 <td>{i === 0 ? <b>{w.wicket}{["st", "nd", "rd"][w.wicket - 1] ?? "th"}</b> : <span className="why">{r.place}.</span>}</td>
-                <td className="r"><span className="tn">{r.runs}</span></td><td><WordIn v={r.who} all={stands.who} /></td>
+                <td className="r"><span className="tn">{thou(r.runs)}</span></td><td><WordIn v={r.who} all={stands.who} /></td>
                 <td><TeamIn team={r.team} all={stands.team} /></td><td><TeamIn team={r.against} all={stands.against} /></td>
                 <td><MatchLink id={r.id} className="lk">{r.date}</MatchLink></td>
                 <td>{i === 0 && w.rows.length > 1 && <button className="btn quiet sm" onClick={() => setOpen((o) => { const n = new Set(o); if (n.has(w.wicket)) n.delete(w.wicket); else n.add(w.wicket); return n; })}>
