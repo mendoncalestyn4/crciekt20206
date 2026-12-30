@@ -1,6 +1,7 @@
 // How wide words are on screen, for the charts that place their own words (so nothing is ever cut or on top of something
 // else), and how players are said in a small space.
 import { useEffect, useState } from "react";
+import { nameOf } from "../format";
 import { NUMF } from "./look";
 
 let pen: CanvasRenderingContext2D | null = null, exact: CanvasRenderingContext2D | null = null;
@@ -29,8 +30,8 @@ export function wide(words: string, px: number, weight = 600, face = "Inter"): n
   if (document.fonts?.check?.(`${weight} ${px}px '${face}'`) ?? true) kept.set(key, w);
   return w;
 }
-/** How wide a name is at `px` in the names' own letters, with the spacing names have (styles.css, .pn). */
-export const nameWide = (t: string, px: number) => wide(t.toUpperCase(), px, 400, "Bebas Neue") + (t.length * 0.045 + (t.split(" ").length - 1) * 0.08) * px;
+/** How wide a name is, as it's shown (a long team behind it is said short), at `px` in the names' own letters, with the spacing names have (styles.css, .pn). */
+export const nameWide = (whole: string, px: number) => { const t = nameOf(whole); return wide(t.toUpperCase(), px, 400, "Bebas Neue") + (t.length * 0.045 + (t.split(" ").length - 1) * 0.08) * px; };
 /** The room the longest of these names needs at `px`; `most` at the widest. */
 export const nameRoom = (names: string[], px: number, most: number) => Math.min(most, Math.ceil(Math.max(0, ...names.map((t) => nameWide(t, px)))) + 5);
 export const numWide = (words: string, px: number) => wide(words, px, 700, NUMF);

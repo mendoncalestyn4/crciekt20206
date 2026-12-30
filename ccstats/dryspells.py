@@ -12,6 +12,7 @@ import pandas as pd
 
 from .bygroup import of_matches, of_player
 from .stats import KIND, counted
+from .stats import on_day
 
 DRY_MIN = 5          # innings (or spells) before a player's dry spells are shown
 ALERT_MIN = 10       # a dry spell is told in the Inbox once it's their longest ever and at least this long
@@ -45,7 +46,7 @@ def _row(label: str, flags: list[bool], rows: pd.DataFrame, career, unit: str) -
     when = ""
     if last >= 0:
         mid = rows.match_id.iloc[last]
-        when = f"{of_matches(career, 'date')[mid]:%d %b %Y} v {rows.opposition.iloc[last]}"
+        when = f"{on_day(of_matches(career, 'date')[mid])} v {rows.opposition.iloc[last]}"
     return dict(what=label, noun=label.split(" since ", 1)[1], now=now, longest=longest, unit=unit, last=when,
                 last_id=str(rows.match_id.iloc[last]) if last >= 0 else "",
                 record=bool(last >= 0 and now >= DRY_MIN and now == longest), never=last < 0)

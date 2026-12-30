@@ -47,16 +47,6 @@ def enough(look, got):
     look.eq("won with it", (n(a) if a else "Nobody has made") in plain(got["board"]["line"]), True)
     look.text("won with it %", got["board"]["pct"], per(sum(x[1] == "won" for x in a), len(a), 100), 0, "%")
     look.eq("won with less", (n(b) if b else "Nobody has made") in plain(got["board"]["res"]), True)
-    size = got["bands"]["size"]
-    look.eq("the bands' size", size, SIZE[f[0][2].kind])
-    seen = 0
-    for r in got["bands"]["rows"]:
-        g = [x for x in f if f"{x[0] // size * size}–{x[0] // size * size + size - 1}" == r["label"]]
-        w = Counter(x[1] for x in g)
-        look.eq(f"{r['label']} %", r["value"], per(w["won"], len(g), 100), by=0.051)
-        look.eq(f"{r['label']} says", f"won {w['won']} of {len(g)}" in r["text"] and f"{len(g)} match" in r["note"] and f"{w['won']} won" in r["note"], True)
-        seen += len(g)
-    look.eq("every match is in a band", seen, len(f))
     # the three totals: a curve of my own through the same games (halving, not Newton's method)
     g = got.get("goals")
     if g and g.get("boards"):
@@ -407,7 +397,6 @@ def one_of(look, got, tab, path="/api/analytics"):
 @check("fair averages, boom or bust, form", "pages", "/api/analytics")
 def singles(look, got):
     from charts_stories import NUM, rows, there
-    from charts_story import job_table
     t = look.t
     if sec := one_of(look, got, "Fair averages"):
         bat, bowl = book(t, sec, "Batting"), book(t, sec, "Bowling")
@@ -419,29 +408,6 @@ def singles(look, got):
             q = bowl[r["Player"]]
             look.eq(f"{r['Player']} spells", r["Inns"], q.n)
             look.text(f"{r['Player']} bowling average", r["Avg"], per(q.runs, q.wkts), 2)
-    if sec := one_of(look, got, "Boom or bust"):
-        kind, by = None, defaultdict(list)
-        for i in innings(t)[0][sec]:
-            by[i.p].append(i)
-            kind = i.kind
-        b = there(look, got, "boom")
-        if not b:
-            return
-        big = int(b["y_label"].split("+")[0].split()[-1])
-        look.eq("the marks", big in {"t20": (30,), "one": (50,), "multi": (50, 100)}[kind] and "under 10" in b["x_label"], True)
-        job, xs, ys = job_table(t, sec), [], []
-        for p in b["points"]:
-            v = by[p["player"]]
-            x, y = per(sum(i.runs < 10 and i.out for i in v), len(v), 100), per(sum(i.runs >= big for i in v), len(v), 100)
-            x2 = per(sum(i.runs < 10 for i in v), len(v), 100)
-            look.eq(f"{p['player']} under 10", abs(p["x"] - x) <= 0.051 or abs(p["x"] - x2) <= 0.051, True)
-            look.eq(f"{p['player']} big", p["y"], y, by=0.051)
-            xs.append(p["x"])
-            ys.append(p["y"])
-        mid = lambda v: (sorted(v)[(len(v) - 1) // 2] + sorted(v)[len(v) // 2]) / 2      # noqa: E731
-        look.eq("the middle batter", (abs(b["x_ref"] - mid(xs)) <= 0.051, abs(b["y_ref"] - mid(ys)) <= 0.051), (True, True))
-        want = {p for p, v in by.items() if len(v) >= 8 and job.get(p) in ("bat", "both")}
-        look.eq("everybody with 8 innings", len(b["points"]), len(want))
     if sec := one_of(look, got, "Is the form real?"):
         for r in rows(there(look, got, "form")):
             v = [i.runs for i in innings(t)[1][r["Player"]] if i.section == sec]
@@ -462,22 +428,10 @@ def singles(look, got):
 
 @check("luck and the match-winners", "pages", "/api/analytics")
 def lucky(look, got):
-    from charts_stories import rows, there
+    from charts_stories import rows
     from charts_story import FIFTY, HAUL, points, sides, team_in
     from truth import award
     t = look.t
-    if sec := one_of(look, got, "Luck"):
-        c = defaultdict(Counter)
-        for m in t.pick(section=sec):
-            for s in m.teams:
-                c[s][m.side(s)] += 1
-        if not got.get("luck"):
-            look.eq("no game with a result yet", sum(v["W"] + v["L"] + v["D"] for v in c.values()), 0)
-        for r in (got.get("luck") or {}).get("rows", []):
-            x = c[r["label"]]
-            q = r["note"].replace(",", "").split()
-            look.eq(f"{r['label']}", (int(q[1]), int(q[3])), (x["W"], x["W"] + x["L"] + x["D"]))
-            look.eq(f"{r['label']} the difference", r["value"], x["W"] - float(q[5]), by=0.051)
     if sec := one_of(look, got, "Match-winners"):
         wins, pts = Counter(), points(t, sec)
         best = Counter()
@@ -511,7 +465,7 @@ def rest(look, got):
 
     from charts_close import rated
     from charts_myteam import this_year
-    from charts_stories import NUM, rows, there
+    from charts_stories import NUM, rows
     from charts_players import innings as every_innings
     from charts_players import spells
     from truth import BEFORE
@@ -602,8 +556,3 @@ def rest(look, got):
                 tot = sum(w.wkts for w in g)
             look.eq(f"{p}", (r["total"], r["innings"], r["need"]), (tot, len(g), r["landmark"] - tot))
             look.eq(f"{p} the next one", r["landmark"], (tot // got["step"] + 1) * got["step"])
-    if (sec := one_of(look, got, "Score to aim for", ins)) and got.get("bat_first"):
-        f, who = got["bat_first"], got["bat_first"]["who"]
-        for k, first in (("first", True), ("chase", False)):
-            c = Counter(m.side(who) for m in t.pick(section=sec, team=who) if m.inns and (m.inns[0].team == who) == first)
-            look.eq(f"{k}", (f[k]["played"], f[k]["won"], f[k]["lost"]), (sum(c.values()), c["W"], c["L"]))

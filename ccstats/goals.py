@@ -25,6 +25,7 @@ import pandas as pd
 from . import hidden
 from .bygroup import of_player
 from .stats import counted, ordinal, series_score, the_counted
+from .stats import on_day
 
 TEAM_KINDS = {
     "title": "Win a title",
@@ -336,7 +337,7 @@ def _home(career, goal: dict, tracked=None) -> dict:
                                                                   if (g.outcome == "D").any() else "")
     if lost:
         first = g[g.outcome == "L"].iloc[0]
-        return _r(0, f"Lost at home to {first.opponent} ({pd.Timestamp(first.date):%d %b %Y}). Home record: {rec}.", "missed")
+        return _r(0, f"Lost at home to {first.opponent} ({on_day(first.date)}). Home record: {rec}.", "missed")
     if _april_over(career, year):
         return _r(0, "No home games that season.", "missed") if g.empty else _r(1, f"Unbeaten at home: {rec} in {counted(len(g), 'game')}.", "achieved")
     up = _coming(career, tracked, team, fmt, year)
@@ -366,7 +367,7 @@ def _no1(career, goal: dict, tracked=None) -> dict:
                 reached = r.date
                 break
     if reached is not None or pos == 1:
-        when = f" on {pd.Timestamp(reached):%d %b %Y}" if reached is not None else ""
+        when = f" on {on_day(reached)}" if reached is not None else ""
         return _r(1, f"Reached No. 1{when}." + (" Still No. 1." if pos == 1 else f" Now {ordinal(pos)}."), "achieved")
     top = float(table.elo.iloc[0])
     mine = float(table.elo.iloc[pos - 1])

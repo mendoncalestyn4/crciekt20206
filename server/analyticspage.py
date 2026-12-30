@@ -18,9 +18,11 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats.stats import Scope, counted, kind_of, player_tables, signed_num
 
+from . import boxlook as BX
 from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
+from . import tosslook as TL
 from .cache import kept
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
 from ccstats.stats import on_usual
@@ -44,7 +46,7 @@ def analytics_page(career, q: dict, mine: list[str]) -> dict:
     season = season if season in seasons else ""
     head = dict(choices=[dict(section=c["section"], matches=c["matches"]) for c in ch], tabs=TABS, tab=tab, section="|".join(ticked), ticked=ticked,
                 seasons=seasons, season=season, where=_where(career, ticked, season))
-    team, mine = str(q.get("team", "")) if tab in (TABS[0], TABS[4], TABS[5], TABS[8]) else "", yours(career, ticked, mine)
+    team, mine = str(q.get("team", "")) if tab in (TABS[0], TABS[3], TABS[4], TABS[5], TABS[8]) else "", yours(career, ticked, mine)
     key = ("analytics", tab, tuple(ticked), season, team, tuple(mine))
     body = kept(career, key, lambda: _tab(career, tab, ticked, season, team, mine))
     return SG.clean({**head, **body})
@@ -65,7 +67,7 @@ def _tab(career, tab, ticked, season, team, mine) -> dict:
     if tab == TABS[2]:
         return dict(_what_wins(career, ids, where, several), wins_grid=IK.wins(career, ids, ticked, where))
     if tab == TABS[3]:
-        x = _luck(career, ids, where, several)
+        x = _luck(career, ids, where, several, mine, team)
         return dict(x, answers=IK.three_answers(career, ids, where)) if "luck" in x else x
     if tab == TABS[4]:
         return _winners(career, ids, where, career.matches[career.matches.match_id.isin(set(ids))], team, mine, several)
@@ -79,10 +81,10 @@ def _tab(career, tab, ticked, season, team, mine) -> dict:
                 out[disc] = IK.families(career, out[disc], disc, ticked, mine, much)
         return out
     if tab == TABS[6]:
-        return _boom(career, ids, where, several)
+        return _boom(career, ids, where, several, mine)
     if tab == TABS[7]:
         return dict(_form(career, ids, mine, several), after_slump=kept(career, ("slump_tile", tuple(ticked), tuple(mine)), lambda: R9.slumps(career, ticked, mine)))
-    return _bat_or_bowl(career, ids, where, mine, ticked)
+    return _bat_or_bowl(career, ids, where, mine, ticked, team)
 
 
 # --------------------------------------------------------------------------- runs above expected (the current 38)
@@ -160,23 +162,9 @@ def _what_wins(career, ids, where, several=False) -> dict:
 
 
 # --------------------------------------------------------------------------- luck: wins against expected (the current 43)
-def _luck(career, ids, where, several=False) -> dict:
+def _luck(career, ids, where, several, mine, team) -> dict:
     ew = TG.expected_wins(career, ids)
-    if ew.empty:
-        return dict(luck_none="No games with a result yet.")
-    hi, lo = ew.iloc[0], ew.iloc[-1]
-    all_none = round(float(hi.luck), 1) <= 0          # (nobody is above: "Most wins above expected: India won 0 of 1 … 0 wins", 30 December)
-    return dict(luck=dict(rows=[dict(label=r.team, value=round(float(r.luck), 2), text=signed_num(r.luck, 1),
-                                     note=f"won {r.won} of {r.decided}, expected {r.expected:.1f}") for r in ew.itertuples()],
-                          **SG.lines(f"Each team's wins in {where} against the wins its runs scored and given away point to "
-                                     "(blue more than expected, red fewer).",
-                                     "nobody so far: every team has won about what its runs deserved" if all_none else f"{hi.team} won {hi.won} of {hi.decided} ({pct(hi.win_pct)}) when their runs pointed to "
-                                     f"{hi.expected:.1f} ({hi.expected_pct:.0f}%): {signed_num(hi.luck, 1)} wins. {lo.team}: {signed_num(lo.luck, 1)} "
-                                     f"({lo.expected_pct:.0f}% expected, {pct(lo.win_pct)} actual)",
-                                     "Separates luck from quality. Expected wins come from the share of runs a team scores (per "
-                                     f"wicket in multi-day cricket), fitted to {'each competition apart and added up' if several else 'these games'}. Above zero: they win the close ones; "
-                                     "below: unlucky, or they lose the tight ones, so their results should improve.",
-                                     best_label="Most wins above expected")))
+    return dict(luck_none="No games with a result yet.") if ew.empty else BX.luck(ew, where, several, mine, team)
 
 
 # --------------------------------------------------------------------------- match-winners (the current 44, 45 + chart)
@@ -301,32 +289,11 @@ def _styles(career, scope, where) -> dict:
 
 
 # --------------------------------------------------------------------------- boom or bust (the current 47)
-def _boom(career, ids, where, several=False) -> dict:
+def _boom(career, ids, where, several, mine) -> dict:
     bb = TG.boom_or_bust(career, ids)
     if bb.empty:
         return dict(boom_none="Not enough innings yet.")
-    big = bb.attrs["big"]
-    lo, bg = float(bb.attrs["low_median"]), float(bb.attrs["big_median"])
-    share_b = (bb.label == "Boom or bust").mean() * 100
-    share_r = (bb.label == "Reliable and big").mean() * 100
-    for_ = ("Shows how dependable each batter is, not just how good: a boom-or-bust player can win you a game "
-            "but needs a steady one alongside.")
-    if several:
-        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (out for under 10) and how often they go big, each against the middle batter of the same competitions "
-                        "(the dashed lines: the same as that batter).",
-                        f"{share_r:.0f}% of {counted(len(bb), 'batter')} are reliable and make big scores (top left), {share_b:.0f}% boom or bust (top right)", for_, best_label="Who's where")
-    else:
-        says = SG.lines(f"Every batter in {where} with 8+ innings, by how often they fail (out for under 10) and how often they go "
-                        f"big ({big}+); the dashed lines are the middle batter on each.",
-                        f"{share_r:.0f}% of {counted(len(bb), 'batter')} are reliable and make big scores (top left), {share_b:.0f}% "
-                        f"boom or bust (top right); the middle batter is out for under 10 in {lo:.0f}% of innings and "
-                        f"makes {big}+ in {bg:.0f}%", for_, best_label="Who's where")
-    x, y = ("low", "big_") if several else ("low_pct", "big_pct")
-    chart = dict(points=[dict(player=r.player, team=r.team, x=round(float(getattr(r, x)), 2), y=round(float(getattr(r, y)), 2), style=r.label)
-                         for r in bb.itertuples()],
-                 x_label="Points more (or fewer) of their innings out for under 10 than the usual" if several else "% of innings out for under 10",
-                 y_label="Points more (or fewer) of them big scores" if several else f"% of innings {big}+", x_ref=round(lo, 2), y_ref=round(bg, 2),
-                 x_low=True, y_low=False, corners=["Boom or bust", "Reliable and big", "Struggling", "Steady, rarely big"], **says)
+    big, chart = bb.attrs["big"], BX.batters(bb, where, several, mine)
     rows = [[r.player, int(r.innings), f"{r.mean:.1f}", f"{r.low_pct:.0f}%", *([signed_num(r.low)] if several else []), f"{r.big_pct:.0f}%", *([signed_num(r.big_)] if several else []), f"{r.spread:.2f}", r.label]
             for r in bb.head(25).itertuples()]
     if several:
@@ -356,7 +323,7 @@ def _form(career, ids, mine, several=False) -> dict:
 
 
 # --------------------------------------------------------------------------- bat or bowl first? (the current 50)
-def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
+def _bat_or_bowl(career, ids, where, mine, ticked, team) -> dict:
     several = len(ticked) > 1
     bft, avg = TP.bat_first_table(career, ids)
     multi = avg["multi"]
@@ -381,7 +348,9 @@ def _bat_or_bowl(career, ids, where, mine, ticked) -> dict:
         verdict = "Either: no real edge" if sure.startswith("no") else "Bat first" if diff > 0 else f"Bowl first ({second})"
         line = (f"The side batting first won {pct(a['win_pct'])} of {num(a['decided'])} decided games in {where}"
                 + (f" (W–D–L {a['won']}–{a['drawn']}–{a['lost']}); batting second {pct(b['win_pct'])}" if multi else "") + f": {sure}.")
-    out = dict(toss=dict(verdict=verdict, line=line))
+    teams = sorted(set(bft.team))
+    who = team if team in set(teams) else next((t for t in mine if t in set(teams)), None) or max(teams, key=lambda t: (int(bft.bf_played[bft.team == t].iloc[0] + bft.ch_played[bft.team == t].iloc[0]), t))
+    out = dict(toss=dict(verdict=verdict, line=line), beside=TL.beside_usual(career, ids, who, teams, where))      # 80D
     if several:
         rows = []
         for sec, own in TG.apart(career, ids):

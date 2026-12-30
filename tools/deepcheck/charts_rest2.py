@@ -10,15 +10,13 @@ from collections import Counter, defaultdict
 
 from ccstats.stats import two_of
 from charts import april, check, mine_in, overview, per, stands_of
-from charts_close import rated
 from charts_leaders import mine as on_page
 from charts_preview import pv
-from charts_shapes import dicts
 from truth import together
 
 
 def day(d) -> str:
-    return f"{d:%d %b %Y}"
+    return f"{d.day} {d:%b %Y}"
 
 
 def num(s) -> float | None:
@@ -52,37 +50,6 @@ def months(look, got):
         for k, w in (("W", "won"), ("L", "lost"), ("D", "drawn")):
             q = re.search(rf"(\d+) {w}", x["said"])
             look.eq(f"{x['month']} {w}", int(q[1]) if q else 0, c[k])
-
-
-@check("The record each way of the toss, and how strong they were, wherever they stand", "pages teams", "")
-def each_way(look, got):
-    if look.path not in ("/api/insights", "/api/rankings", "/api/myteam"):
-        return
-    secs = got.get("ticked") or [got.get("section")]
-    for at, d in dicts(got):
-        if at.endswith("/bat_first") and isinstance(d.get("first"), dict) and "played" in d["first"] and d.get("who"):
-            team = d["who"]
-            mine = [m for s in secs for m in look.t.pick(section=s, team=team) if m.inns]
-            for k, g in (("first", [m for m in mine if m.inns[0].team == team]), ("chase", [m for m in mine if m.inns[0].team != team])):
-                c = Counter(m.side(team) for m in g)
-                look.eq(f"{k}", (d[k]["played"], d[k]["won"], d[k]["lost"], d[k]["drawn"]), (len(g), c["W"], c["L"], c["D"]))
-            if not d.get("multi"):
-                dry = [m for m in mine if not m.rain and m.how != "no result"]
-                one, two = [m for m in dry if m.inns[0].team == team], [m for m in dry if m.inns[0].team != team]
-                for key, g, how, top in (("lowest_defended", one, "W", min), ("highest_lost", one, "L", max), ("highest_chased", two, "W", max), ("lowest_missed", two, "L", min)):
-                    v = [m.inns[0].runs for m in g if m.side(team) == how]
-                    look.eq(key, d[key]["score"] if d.get(key) else None, top(v) if v else None)
-        elif at.endswith("/strength") and d.get("rows") and "gap" in d["rows"][0] and look.path == "/api/insights" and got.get("team"):
-            team = got["team"]
-            for s in {r["section"] for r in d["rows"]}:
-                now, before = defaultdict(lambda: 1500.0), {}
-                for m, a, x, b, y in rated(look.t.of or look.t, s):
-                    before[m.id] = {a: now[a], b: now[b]}
-                    now[a], now[b] = x, y
-                for r in d["rows"]:
-                    if r["section"] == s:
-                        m = look.t.by_id[r["id"]]
-                        look.eq(f"{r['id']} both ratings", (abs(r["me"] - before[m.id][team]) <= 0.5 + 1e-6, abs(r["them"] - before[m.id][m.other(team)]) <= 0.5 + 1e-6, r["gap"]), (True, True, r["them"] - r["me"]))
 
 
 @check("Score to aim for: the totals in the games won, drawn and lost", "pages", "/api/insights")
@@ -174,7 +141,7 @@ def over(look, got):
             a, z = (tuple(map(int, x.split("/"))) for x in q["Slide"].replace("\xa0", " ").split(" → "))
             n, given = map(int, q["Lost"].split(" for "))
             look.eq(f"collapse {q['Slide']}: sums", (z[1] - a[1], z[0] - a[0]), (n, given))
-            hit = [i for m in mine for i in m.inns if i.team == team and m.other(team) == q["Against"] and f"{m.date:%d %b %y}" == q["Date"]
+            hit = [i for m in mine for i in m.inns if i.team == team and m.other(team) == q["Against"] and f"{m.date.day} {m.date:%b %y}" == q["Date"]
                    and str(q["Total"]).split("/")[0].replace(",", "").rstrip("d ") == str(i.runs) and z[1] <= len(i.falls) and all((k == 0 or i.falls[k - 1][1] == s) if k == z[1] else (k == 0 or s >= i.falls[k - 1][1]) for s, k in (a, z))]
             look.eq(f"collapse {q['Slide']} v {q['Against']}", bool(hit), True)
     p = b.get("openers")

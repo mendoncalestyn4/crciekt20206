@@ -117,16 +117,12 @@ export const side = (d: InsightsPage, s: NonNullable<InsightsPage["sides"]>[numb
   </>;
 };
 
-export const bands = (d: InsightsPage): ReactNode => chartNote(d.bands,
-  <>Every first innings (no-results and rain-shortened games left out) is put in a band of {d.bands?.size}{d.several ? "%" : " runs"}
-    by its {d.what}; each bar is how often the side batting first won from that band (won ÷ matches; a draw counts as not won, a tie is left out), the highest
-    band at the top. Hover a bar for won, lost, drawn and how many matches: a band with one or two matches is a small sample. The “Winning score”
-    line is the lowest band that, like every band above it (3+ matches each), has won more than half its games; the figures are for everything from there up.</>);
+export const flags = (d: InsightsPage): ReactNode => chartNote(d.flags, <>Every finished match is a dot standing on the first-innings score, dots of about the same score on top of each other: green when the side that made it won, red when it lost
+  {d.flags?.strips.some((x) => x.drawn) ? ", grey for a draw (which isn't a win)" : ""}. A tie is left out. {LEFT_OUT} The flags are the three totals above, from the curve through all of these matches; a total more than anybody has made has no flag.</>);
 
-export const strong = (d: InsightsPage): ReactNode => gridNote(<>Win % batting first for each band of the {d.what} (bands twice as wide as the chart
-  above), split by the side bowling first: in the stronger or the weaker half of the teams here. Teams are ranked by their win % in these matches,
-  each counted as if it had already won 2 and lost 2 (so one win from one game isn't “strong”: that's 60%); the stronger half are those above the
-  middle team. Matches in brackets; “–” means no match like it.</>, d.strong, extraOf(d.strong));
+export const against = (d: InsightsPage): ReactNode => chartNote(d.against, <>Each pair of bars is the {d.what}s in that range: how often they won (won ÷ matches; a draw counts as not won, a tie is left out), split by the side bowling first. Teams are ranked by
+  their win % in these matches, each counted as if it had already won 2 and lost 2 (so one win from one game isn't “strong”: that's 60%); the stronger half are those above the middle team. The small number is how many matches a bar rests on (one or two is
+  a small sample); “–” means no match like it.</>);
 
 // ---------------------------------------------------------------- Insights: score to aim for
 export const aim = (d: InsightsPage): ReactNode => d.kind === "multi"
@@ -138,13 +134,14 @@ export const aim = (d: InsightsPage): ReactNode => d.kind === "multi"
       how well each opponent bats and how much home is worth, so a pair that has met only a few times still gets a figure; “few games” marks fewer than 10 behind it, and † a guess beyond the
       totals actually made here.</>, d.aim, extraOf(d.aim));
 
-export const batFirst = (d: InsightsPage): ReactNode => chartNote(d.bat_first,
-  <>{poss(d.bat_first?.who)} games in this competition split by whether they batted first or {d.multi ? "second" : "chased"}: wins, defeats and the rest,
-    with the totals that decided them. Win % is out of the games played that way (a draw is a game not won; ties and no-results are left out).</>);
+export const rings = (d: InsightsPage): ReactNode => chartNote(d.rings,
+  <>{poss(d.rings?.who)} matches here split by whether they batted first or {d.rings?.multi ? "second" : "chased"}. The ring is how many of them they won (a drawn match is one not won; ties and matches without a result are left
+    out), the white mark across it how many the usual side here wins that way. Each match shows the total that mattered: what they made batting first, {d.rings?.multi ? "or the first innings they faced" : "or what they needed"}.
+    One way is called better only from ten points apart, and “only a lean” means luck alone could easily do it over so few matches. The totals underneath leave out games cut short by rain. Click a match to open it.</>);
 
-export const strength = (d: InsightsPage): ReactNode => chartNote(d.strength,
-  <>Each of {poss(d.team)} games here placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour
-    is the result. A win far to the right beat a much stronger side. A no-result isn't rated.</>);
+export const groups = (d: InsightsPage): ReactNode => chartNote(d.groups,
+  <>Each of {poss(d.team)} matches here in one of three groups by the other side's rating (Elo) just before it: rated above them; level with them or up to 60 below; more than 60 below. 60 points is a small gap, so that
+    middle group is close to an even match. The big figures are won–lost (won–drawn–lost where matches are drawn). A no-result isn't rated. Click a match to open it.</>);
 
 // ---------------------------------------------------------------- Insights: chase calculator, home, seasons
 export const chase = (d: InsightsPage): ReactNode => <>
@@ -162,10 +159,11 @@ export const home = (d: InsightsPage): ReactNode => chartNote(d.home,
     Matches in brackets after each name.</>);
 
 // ---------------------------------------------------------------- Insights: breakouts, fading
-export const breakout = (d: InsightsPage, p: NonNullable<InsightsPage["parts"]>[number]): ReactNode => chartNote(p as never,
-  <>Each player's {p.title.startsWith("Bat") ? "runs added" : "runs saved"} per innings in {d.season} against the same per innings over
-    every earlier season here, each season measured against its own usual (so a year when everyone scored more doesn't make everyone look
-    better). They need {d.min}+ innings in {d.season} and {d.min}+ before. The bar is the rise; hover it for both figures.</>);
+const improving = (d: InsightsPage): ReactNode => <>Each season is measured against its own usual, so a year when everyone scored more doesn't make everyone look better. Batters by the runs they add an innings,
+  bowlers by the runs they save; all-rounders can be in both. They need {d.min} innings or more in {d.season} and as many before.</>;
+export const stars = (d: InsightsPage): ReactNode => chartNote(d.stars, <>The dashed line is the usual player: a bar above it is better, one below it worse. The left bar is every earlier season here, the right one
+  {" "}{d.season}; the big number is the step between them. {improving(d)}</>);
+export const improved = (d: InsightsPage): ReactNode => chartNote(d.improved, <>Before and now under each name, the step between them on the right and as the line under the box. "Show all" opens up to ten of each. {improving(d)}</>);
 
 export const fading = (d: InsightsPage): ReactNode => d.fading && <>
   <p>Your players this season clearly below their own earlier seasons here, on the same measure as the breakouts ({d.min}+ innings both ways).
@@ -184,6 +182,9 @@ export const lead = (d: InsightsPage): ReactNode => gridNote(<>Every finished ma
 
 export const follow = (d: InsightsPage): ReactNode => gridNote(<>How often each situation came up (a follow-on enforced, a declaration) and how the
   side in that row did afterwards.</>, d.follow, extraOf(d.follow));
+
+export const phases = (d: InsightsPage): ReactNode => chartNote(d.phases, <>Seasons with five innings or more count, at what each player is in the side for: an all-rounder is there twice. Their last two seasons, weighed by innings, against all the ones before (somebody with only two: their last against their
+  first). Rising or fading means the change is bigger than luck alone usually makes it, going by how much one innings goes up and down here and how many they've played; the rest are holding. An empty place in the little bars is a season they hardly played. The two bright bars are the last two.</>);
 
 export const arcChart = (c: NonNullable<InsightsPage["arc_charts"]>[number], note?: string): ReactNode => chartNote(c,
   <>For every player with two seasons in a row here, the change in their per-innings figure from one season to the next; those changes are
@@ -224,9 +225,11 @@ export const wins = (d: AnalyticsPage): ReactNode => chartNote(d.wins,
     bowling figures, fewer extras, fewer wickets lost…) is compared between the two sides; the number is how many times in 100 the side that
     did better at it won (games level on it left out). 50 is a coin toss; the greener, the more it decides; ★ is what decides most in that competition. Test cards don't give dot balls. What you can't tell from it is which came first: sides that are winning also lose fewer wickets.</>);
 
-export const luck = (d: AnalyticsPage): ReactNode => chartNote(d.luck,
-  <>Expected wins come from the share of all runs in its games that a team scored (per wicket in multi-day cricket), fitted to these games; the
-    bar is wins minus expected wins (blue more, red fewer). Hover for won, decided games and expected.</>);
+const LUCK = "Deserved wins come from the share of all runs in its games that a team scored (per wicket in multi-day cricket), fitted to these games";
+export const luck = (d: AnalyticsPage): ReactNode => chartNote(d.luck, <>{LUCK}{(d.ticked?.length ?? 1) > 1 ? ", each competition apart and then added up" : ""}. The figure is matches won minus matches deserved. A draw is a match that wasn't won; a tie is left out.
+  Sides with hardly a match stand last in the middle.</>);
+export const dial = (d: AnalyticsPage): ReactNode => chartNote(d.dial, <>{LUCK}. The needle is the side you pick: right of the blue part it has won more than one match more than it deserved, left of it more than one fewer. The lists are the four furthest each way, of the sides with enough
+  matches.</>);
 
 export const winners = (d: AnalyticsPage): ReactNode => d.winners?.lines ? chartNote(d.winners.lines as never,
   <>Every win of {d.winners.team} here with its player of the match (from the scorecard) and what they did; each player's bar is how many of those
@@ -246,9 +249,8 @@ export const styles = (d: AnalyticsPage, which: "bat" | "bowl"): ReactNode => ch
     : <>Each dot a bowler with {d.least ? `${d.least}+ balls bowled` : `enough balls bowled: ${d.least_said}`}: across is economy, the cheaper the further right; up is balls per wicket, the fewer the higher, so the best are at the top right. The four kinds meet at
         the average bowler {d.least ? "here" : "of the same formats, so 80 is a fifth better than usual"}. Named: the six with the most wickets, and your team's three with the most; your team's dots are gold. Point at one for its figures.</>);
 
-export const boom = (d: AnalyticsPage): ReactNode => chartNote(d.boom,
-  <>Each dot a batter with 8+ innings: across is the share of innings out for under 10, up the share of big scores; the dashed lines are the middle batter
-    on each, cutting the chart into four types. Hover a dot for the name.</>);
+export const boom = (d: AnalyticsPage): ReactNode => chartNote(d.boom, <>Each batter with 8 innings or more is in one box: how often they were out for under 10, and how often they made a big score, each better or worse than the middle batter{d.boom?.several ? " of the same competitions, format by format" : ""}. The
+  figure beside a name is what puts them there: their share of big scores in the top two, of failures in the bottom two{d.boom?.several ? ", as points more or fewer of every 100 innings than that batter" : ""}. A not out under 10 isn't a failure.</>);
 
 export const boomTable = (d: AnalyticsPage): ReactNode => gridNote("The same batters as the chart, the first 25, with their type.", d.boom_table, extraOf(d.boom_table));
 
@@ -257,10 +259,15 @@ export const form = (d: AnalyticsPage): ReactNode => gridNote(<>Players with 12+
   counts for more than a streaky one's.</>, d.form, extraOf(d.form));
 
 export const toss = (d: AnalyticsPage): ReactNode => d.toss && <>
-  <p>How often the side batting first won the decided games here{d.season ? ` in ${d.season}` : ""}. A clear edge needs a 10-point gap from an even
-    game over 20+ games; a slight edge 4 points; less is no real edge. In multi-day cricket it compares batting first with batting second.</p>
+  <p>How often the side batting first won the decided games here{d.season ? ` in ${d.season}` : ""}. A clear edge is further from even than
+    luck alone nearly ever takes that many games; a slight edge is one luck gives now and then; anything less is no real edge. In multi-day cricket it compares batting first with batting second.</p>
   <p>Here: {d.toss.verdict}. {d.toss.line}</p>
 </>;
+
+export const beside = (d: AnalyticsPage): ReactNode => chartNote(d.beside,
+  <>The bright bar is how many of their matches {d.beside?.team} have won batting first, and batting second; the grey one under it is how many everybody has won that way
+    {(d.ticked ?? []).length > 1 ? " in the same competitions, each counted as often as they have played in it" : " here"}. The box says what to do at the toss by their own record: from ten points apart, and how far to trust it (a clear difference, a slight edge, or only
+    a lean that luck could easily give over so few matches). Pick any side above.</>);
 
 export const tossComps = (d: AnalyticsPage): ReactNode => gridNote("How often the side batting first, and the side batting second, won in each competition ticked; ties and games without a result are left out.", d.comps_table, extraOf(d.comps_table));
 

@@ -254,6 +254,6 @@ def test_the_words_of_it_on_the_pages(two):
     m = two.matches[two.matches.section == "T20Is"]
     season = str(sorted(m.season.unique())[-1])
     d = IP.insights_page(two, dict(tab="Breakout players", section="T20Is", season=season), ["India"])
-    assert d["parts"][0]["sub"].startswith("runs added per innings") and "luck alone" in (d["fading"].get("note") or d["fading"]["none"])
+    assert "runs added an innings by a batter, runs saved by a bowler" in d["improved"]["is_"] and "luck alone" in (d["fading"].get("note") or d["fading"]["none"])
     d = IP.insights_page(two, dict(tab="Career arc", section="T20Is"), ["India"])
     assert "luck alone" in d["arc_note"] and "above average" not in str(d)

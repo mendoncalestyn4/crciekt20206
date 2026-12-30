@@ -409,7 +409,7 @@ def together_days(t, sections: list, what: str) -> list:
 
 
 PART = re.compile(r"(.+?): (\d+(?:\.\d+)?) \((\d+) games?, weight (\d+(?:\.\d+)?)\)$")
-day_of = lambda d: f"{d:%d %b %Y}"      # noqa: E731
+day_of = lambda d: f"{d.day} {d:%b %Y}"      # noqa: E731
 
 
 def needs_of(r: dict, need: int, what: str) -> str:

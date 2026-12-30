@@ -26,6 +26,7 @@ from ccstats.competitions import ordered as in_order, section_rank
 from . import styleguide as SG
 from .cache import kept
 from ccstats.bygroup import of_match
+from ccstats.stats import on_day
 
 BEST = 15
 
@@ -37,7 +38,7 @@ def name_of(r) -> str:
 
 def label(r) -> str:
     """'05 Jan 2029 · Mumbai CC v Sikkim · Vijay Hazare Trophy · Mumbai CC won by 1 wicket'."""
-    return f"{r.date:%d %b %Y} · {r.home} v {r.away} · {name_of(r)} · {r.result}"
+    return f"{on_day(r.date)} · {r.home} v {r.away} · {name_of(r)} · {r.result}"
 
 
 CHECKS = ("the batting runs and extras add up to the total", "the extras to their parts", "the bowlers' runs, overs and "
@@ -385,7 +386,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
             plans.append(pv)
     return SG.clean(dict(
         blame=_blame(career, match_id, mine), plans=plans, two_sides={str(k): v for k, v in _two_sides(card).items()},
-        id=match_id, kicker=f"{name_of(row)}{series} · {row.date:%d %b %Y}", name=name_of(row), series=series.strip(" ·"),
+        id=match_id, kicker=f"{name_of(row)}{series} · {on_day(row.date)}", name=name_of(row), series=series.strip(" ·"),
         date=row.date, section=row.section, event=row.event, stage=row.stage or "", home=row.home, away=row.away,
         home_score=SG.score_of(career, match_id, row.home), away_score=SG.score_of(career, match_id, row.away),
         result=row.result + (f" (super over: {row.super_over})" if row.super_over else ""),

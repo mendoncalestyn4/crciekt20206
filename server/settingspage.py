@@ -21,6 +21,7 @@ from ccstats.loader import Career
 from ccstats.local import CareerSettings, default_scorecards_folder
 
 from .sent import Refused
+from ccstats.stats import on_day
 
 DEMO_NAME = "Demo IPL (made-up results)"
 TABS = ["Careers", "Your teams", "Backups", "Logos", "Colours", "Problems", "All features"]   # (All features: 12 December)
@@ -29,7 +30,7 @@ SCORECARDS_HELP = ("In Cricket Captain 2026, turn on **Autosave scorecards** in 
 
 
 def _when(t: float) -> str:
-    return time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)) if t else ""
+    return time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)).replace(" 0", " ", 1) if t else ""
 
 
 def disk_words(e: BaseException, where: str) -> str | None:
@@ -70,7 +71,7 @@ def page(site) -> dict:
     if c is not None:
         m = c.matches
         out["career"] = dict(name=c.name, matches=int(len(m)),
-                             span=(f"{m.date.min():%d %b %Y} to {m.date.max():%d %b %Y}" if len(m) else ""),
+                             span=(f"{on_day(m.date.min())} to {on_day(m.date.max())}" if len(m) else ""),
                              empty="" if len(m) else ("**No matches in this career yet.** Play a match in Cricket Captain (with "
                                                       "*Autosave scorecards* on in Options) and this page fills in within "
                                                       "a second or two. Meanwhile you can add your schedule on the **Fixtures** page."))

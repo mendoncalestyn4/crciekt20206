@@ -658,6 +658,9 @@ def every_check() -> dict:
     import charts_picks30  # noqa: F401
     import charts_cups  # noqa: F401
     import charts_oppo  # noqa: F401
+    import charts_winners  # noqa: F401
+    import charts_boxes  # noqa: F401
+    import charts_toss  # noqa: F401
     return CHECKS
 
 

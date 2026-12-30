@@ -14,6 +14,7 @@ from ccstats.stats import as_word, counted, often, plain
 
 from . import styleguide as SG
 from .playerlook import pct
+from ccstats.stats import on_day
 
 f1, f2 = plain, lambda v: plain(v, 2)
 LEANS = 0.6            # this far from their usual, in the size of luck, is going well (or quietly) though not yet in form (or out of it)
@@ -63,7 +64,7 @@ def against_usual(career, secs, player: str, spells: pd.DataFrame, ids=None) -> 
                 rows=rows, tell=f"{over[0].upper() + over[1:]}: {has}{beside_}. {luck}",
                 **SG.lines(f"Three lines, each from worse to better. The gold mark is {over}" + ("" if own is None else ", the white one all of their bowling here") + f", the grey one {usual_word(secs)}"
                            + (" (each innings by its own competition)" if len(secs) > 1 else "") + ".",
-                           f"{int(top.wickets)}/{int(top.runs)} v {top.opposition}, {top.date:%d %b %Y}", "Whether they're taking wickets right now. In form or out of it goes by the wickets, as the arrows everywhere on the site do.",
+                           f"{int(top.wickets)}/{int(top.runs)} v {top.opposition}, {on_day(top.date)}", "Whether they're taking wickets right now. In form or out of it goes by the wickets, as the arrows everywhere on the site do.",
                            best_label="Best of these", best_id=top.match_id))
 
 
@@ -179,7 +180,7 @@ def spell_kinds(career, secs, player: str, spells: pd.DataFrame, ids=None) -> di
                 **SG.lines("Every innings they bowled, by the wickets it brought (up) and the runs it cost an over (across, tight on the left). Gold are the last five, 1 the newest. "
                            + (f"The lines are {usual_word(secs)}: {need} {'wicket' if need == 1 else 'wickets'} or more is better than the usual innings ({f1(u['wickets'])}), and {f2(u['economy'])} an over is the usual cost." if one else
                               "The lines are the usual bowler, each innings by its own competition."),
-                           "" if top is None else f"{int(top.wickets)}/{int(top.runs)} v {top.opposition}, {top.date:%d %b %Y}", "What to expect when they come on: wickets, a quiet end, or a gamble.",
+                           "" if top is None else f"{int(top.wickets)}/{int(top.runs)} v {top.opposition}, {on_day(top.date)}", "What to expect when they come on: wickets, a quiet end, or a gamble.",
                            best_label="Best of the match-winners", best_id=None if top is None else top.match_id))
 
 

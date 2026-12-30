@@ -44,9 +44,11 @@ from . import bowlerlook as BWL
 from . import myteam
 from . import playerlook as LOOK
 from . import styleguide as SG
+from . import winnerslook as WN
 from .cache import RESTS, kept
 from ccstats.stats import on_usual, signed_pct
 from ccstats.stats import averaging, made_at, often
+from ccstats.stats import on_day
 
 BAT_HELP = {"Mat": "Matches played", "Inns": "Innings batted", "NO": "Not outs", "Runs": "Runs", "HS": "Highest score (* = not out)",
             "Avg": "Runs per dismissal", "BF": "Balls faced", "SR": "Runs per 100 balls", "100": "Hundreds",
@@ -577,7 +579,7 @@ def filtered(career, player: str, section: str = "", season: str = "", series: l
                                       if x["bowling"] else ["–"] * 3) if has_bowl else []) for x in rows],
                            set(range(1, len(cols))), parts=[parts(x["batting"], x["bowling"]) for x in rows])
     out["games"] = _table(["Date", "Opponent", "Series", "Batting", "Bowling", "Result"],
-                          [[f"{g['date']:%d %b %Y}", g["opponent"], g["series"], g["batting"], g["bowling"], g["result"]]
+                          [[on_day(g['date']), g["opponent"], g["series"], g["batting"], g["bowling"], g["result"]]
                            for g in r["games"]], set(), links=[g["id"] for g in r["games"]])
     return SG.clean(out)
 
@@ -1189,7 +1191,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
     secs = secs or [section]
     b = rows_of(career, bat_t, "player", player).iloc[0]
     avg = float(b.average) if pd.notna(b.average) else None
-    labels = [f"{runs}{'' if out else '*'} off {balls:,} v {opp} · {date:%d %b %Y}" for runs, out, balls, opp, date in zip(*(inns[c].tolist() for c in ("runs", "out", "balls", "opposition", "date")))]
+    labels = [f"{runs}{'' if out else '*'} off {balls:,} v {opp} · {on_day(date)}" for runs, out, balls, opp, date in zip(*(inns[c].tolist() for c in ("runs", "out", "balls", "opposition", "date")))]
     form = _form(inns.runs, list(inns.out.astype(int)), labels, inns.match_id)
     n = min(form["window"], len(inns))
     last = inns.tail(n)
@@ -1208,7 +1210,7 @@ def _batting(career, player, section, season, ids, inns, bat_t, kind, season_of=
                        else f" The last {n} average {recent:.1f}, against {fmt(avg)} over every innings here."))
     top_i = inns.assign(_k=inns.runs * 2 + ~inns.out).sort_values("_k", kind="stable").iloc[-1]
     form["best_label"] = "Best innings"
-    form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls:,} v {top_i.opposition}, {top_i.date:%d %b %Y}"
+    form["best"] = f"{top_i.runs}{'' if top_i.out else '*'} off {top_i.balls:,} v {top_i.opposition}, {on_day(top_i.date)}"
     form["best_id"] = str(top_i.match_id)   # (the match named opens when clicked)
     out: dict = dict(kpis=dict(innings=int(b.innings), runs=int(b.runs), average=SG.clean(b.average), strike_rate=SG.clean(b.strike_rate),
                                high_score=b.high_score_text, hundreds=int(b.hundreds), fifties=int(b.fifties),
@@ -1947,12 +1949,12 @@ def _impact(mi: pd.DataFrame, player: str, kind: str, job: str = "both") -> dict
     per, own = mean[size >= need], float(mean[player])        # (their own as it is among everybody's: added up another way it was a hair less than itself)
     rank = int((per > own).sum()) + 1
     return dict(
-        rows=[dict(label=f"v {r.opponent} · {r.date:%d %b %Y}", value=round(float(r.impact)), won=bool(r.won), id=r.match_id,
+        rows=[dict(label=f"v {r.opponent} · {on_day(r.date)}", value=round(float(r.impact)), won=bool(r.won), id=r.match_id,
                    note=did(r)) for r in mine.itertuples()],
         shows=f"Average {plain(own, 0)} a match, number {rank} of the {counted(len(per), 'player')} here with {need}+ matches. "
               f"Best: {plain(best.impact, 0)} v {best.opponent} ({did(best)}).",
         is_="Their match impact in every match here, oldest first (green: a win).", best_label="Best match",
-        best=f"{plain(best.impact, 0)} v {best.opponent}, {best.date:%d %b %Y} ({did(best)})",
+        best=f"{plain(best.impact, 0)} v {best.opponent}, {on_day(best.date)} ({did(best)})",
         best_id=str(best.match_id),
         for_=f"Puts batting and bowling on one scale: {PTS.rule(kind)}.")
 
@@ -1994,6 +1996,7 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
     # 30E, 30F, 30G: what each match was worth, told three ways
     one = KEEP.on_career(career, ("season_of_each", section), lambda: career.matches[career.matches.section == section].set_index("match_id").season.astype(str)) if not secs else None
     out["look"] = LOOK.story(career, secs or [section], player, ids, label if one is None else one, season in ("", "All seasons"))
+    out["awards"] = WN.awards(career, player, ids)       # 74C: what they did to win them
     out["milestones"] = _milestones(career, section, season, ids, player) if one_length else None
     ach = kept(career, ("achievements",), lambda: PD.achievements(career))
     ma = rows_of(career, ach, "player", player, ids)

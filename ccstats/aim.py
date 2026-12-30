@@ -19,6 +19,7 @@ import pandas as pd
 from .bygroup import rows_of
 from .insights import first_innings
 from .stats import poss
+from .stats import on_day
 
 
 
@@ -313,7 +314,7 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
                     continue
                 res = "won" if r.winner == me else "lost" if r.winner == opp else "drawn" if r.result_type == "draw" else "tied"
                 t = x.iloc[0]
-                games.append(dict(id=r.match_id, date=f"{r.date:%d %b %Y}", total=int(t.runs), wickets=int(t.wickets),
+                games.append(dict(id=r.match_id, date=on_day(r.date), total=int(t.runs), wickets=int(t.wickets),
                                   all_out=bool(t.all_out), declared=bool(t.declared), result=res, text=r.result))
             typ = {}
             for res in ("won", "drawn", "lost"):
@@ -349,7 +350,7 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
         inn = career.innings[career.innings.match_id.isin(meet.match_id)]
         # (they did bat first, in a game rain or a tie leaves out here: "never batted first against you" stood over the game itself until 30 December)
         res["they_did"] = bool(((inn.innings_no == 1) & (inn.team == opp)).any())
-        res["meetings"] = [dict(id=x, date=f"{dt:%d %b %Y}", first=_first(inn, x), result=r)
+        res["meetings"] = [dict(id=x, date=on_day(dt), first=_first(inn, x), result=r)
                            for x, dt, r in zip(meet.match_id, meet.date, meet.result)]
         out["venues"][venue] = res
     return out

@@ -204,7 +204,11 @@ Built so far: 57C, 57A, 58A, 58D (`server/seasonboards.py`, `web/src/kit/seasonb
 69E, 69F, 69G, 71A (Teams → Overview), 71B (Insights → A side up close) (`ccstats/deepbat.py`, `server/deepbat.py`, `web/src/kit/deepbat.tsx`; the numbers: `charts_deepbat.py`).
 63A (Seasons → Competitions), 63C (Insights → A side up close) (`server/cuplook.py`, `web/src/kit/cuplook.tsx`), 64A, 64B (Seasons → Season review) (`server/mvplook.py`, `web/src/kit/mvplook.tsx`), 81A (Seasons → Competitions, One series: `SeriesTV` in `kit/teamcharts.tsx`, the board My team has) (the numbers: `charts_cups.py`, `charts_left.py`).
 65A, 65B, 66K (Teams → Preview, About them), 66H, 66I (Preview, Match plan), 66L (Insights → A side up close) (`ccstats/oppolook.py`, `server/oppolook.py`, `web/src/kit/oppolook.tsx`; the numbers: `charts_oppo.py`).
+74A (Leaders → Hall of fame, Player of the Match), 74C (player page, Story), 78E (Rankings, Teams by runs and wickets), 82E (Player stories, Match impact), 83B, 83D (Insights, Breakout players) (`server/winnerslook.py`, `web/src/kit/winnerslook.tsx`; the numbers: `charts_winners.py`).
 
-Next: 74A, 74C, 78E, 82E, 83B, 83D · 72A, 75E, 76E, 76H, 77A, 77D, 79B, 79C, 80A, 80D · 56F and 56G · the icons, Set 3.
+72A, 76E, 76H (Analytics: Boom or bust, Luck), 75E (Insights, Career arc), 77A, 77D (Insights, Is this total enough?) (`server/boxlook.py`, `web/src/kit/boxlook.tsx`; the numbers: `charts_boxes.py`, `charts_analytics.py`).
+80A, 79C (Insights, Score to aim for), 80D (Analytics, Bat or bowl first?), 79B (Rankings, Team ratings) (`server/tosslook.py`, `web/src/kit/tosslook.tsx`; the numbers: `charts_toss.py`).
+
+All 55 are built (30 December). Next: 56F and 56G · the icons, Set 3.
 
 At the end (the owner, 30 December: "Do check with the real logo and new caught emojis and stuff in the end please"): with the Set 3 icons in, every new chart and every page is looked at again, with the real team logos.

@@ -196,13 +196,23 @@ def luck(look, got):
             due[side] += r ** best[1] / (1 + r ** best[1]) * d
             had[side] += w
             of[side] += d
-    look.eq("every side with a result", sorted(r["label"] for r in got["luck"]["rows"]), sorted(due))
-    for r in got["luck"]["rows"]:
-        s = r["label"]
-        look.eq(f"{s} luck", r["value"], had[s] - due[s], by=0.0051)
-        q = re.match(r"won ([\d,]+) of ([\d,]+), expected (\S+)", r["note"])
-        look.eq(f"{s} won", (int(q[1].replace(",", "")), int(q[2].replace(",", ""))), (had[s], of[s]))
-        look.text(f"{s} expected", q[3], due[s], 1)
+    x = got["luck"]
+    rows_ = x["lucky"] + x["even"] + x["unlucky"]
+    look.eq("every side with a result, once", sorted(r["team"] for r in rows_), sorted(due))
+    for r in rows_:
+        s = r["team"]
+        look.text(f"{s} luck", r["text"], had[s] - due[s], 1)
+        look.eq(f"{s} won", (r["won"], r["of"]), (had[s], of[s]))
+        look.text(f"{s} deserved", r["due"], due[s], 1)
+    near = lambda v, a: abs(v - a) < 0.051          # noqa: E731
+    for k, ok in (("lucky", lambda v: v > 1 or near(v, 1)), ("even", lambda v: abs(v) < 1.051), ("unlucky", lambda v: v < -1 or near(v, -1))):
+        look.eq(f"{k}: the right column", [r["team"] for r in x[k] if not ok(had[r["team"]] - due[r["team"]])], [])
+    d, solid = got["dial"], sorted((had[s] - due[s] for s in due if of[s] >= 6 or not any(v >= 6 for v in of.values()) or abs(had[s] - due[s]) > 1.05))
+    for k, n, best in (("top", 1, [v for v in reversed(solid) if v > 0.05][:4]), ("low", -1, [v for v in solid if v < -0.05][:4])):
+        look.eq(f"the dial, {k}: the furthest", len(d[k]) >= len(best) and all(abs(had[r["team"]] - due[r["team"]]) >= abs(v) - 0.051 for r, v in zip(d[k], best)), True)
+    look.eq("the side on the dial", (d["me"]["won"], d["me"]["of"], d["me"]["team"]), (had[d["team"]], of[d["team"]], d["team"]))
+    look.text("on the dial", d["me"]["text"], had[d["team"]] - due[d["team"]], 1)
+    look.eq("the dial is wide enough", d["span"] >= max(abs(had[s] - due[s]) for s in due) - 0.051, True)
 
 
 @check("boom or bust, whoever it is", "pages", "/api/analytics")

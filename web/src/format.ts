@@ -87,6 +87,12 @@ export const ab = (t: string) => {
   const words = t.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
   return words.length > 1 ? words.map((w) => w[0]).join("").slice(0, 5).toUpperCase() : t.slice(0, 3).toUpperCase();
 };
+
+// (two players of one name are told apart by their team; a long team's name, "H Conway (Trinidad and Tobago Red Force Cricket Club)", took three lines over the row below: its short
+// name, the whole of it under the mouse: 25 December)
+const APART = /^(.+) \((.{17,})\)$/;
+/** A player's name as the site shows it. */
+export const nameOf = (p: string) => { const m = APART.exec(p); return m ? `${m[1]} (${ab(m[2]!)})` : p; };
 /** '245/6', or '180' when all out */
 export const score = (runs: number, wickets: number, allOut: boolean, declared = false) =>
   `${runs}${allOut ? "" : "/" + wickets}${declared ? "d" : ""}`;

@@ -35,6 +35,7 @@ from . import styleguide as SG
 from .cache import aim_fits, kept
 from .teampage import _n, first_of, fmt, pct, table
 from ccstats.stats import num, on_usual
+from ccstats.stats import on_day
 
 INTL = "Internationals"
 FMT_SECTION = {"Test": "Tests", "ODI": "ODIs", "T20I": "T20Is"}
@@ -651,9 +652,9 @@ def _danger_men(career, ids, opp, where_note) -> dict:
     if not men:
         return dict(none=f"{opp} haven't played in {where_note} in {season} yet.", men=[])
     for x in men:
-        x["innings"] = [dict(i, date=f"{i['date']:%d %b %y}", text=f"{i['runs']}{'' if i['out'] else '*'} ({i['balls']})")
+        x["innings"] = [dict(i, date=on_day(i['date'], '%b %y'), text=f"{i['runs']}{'' if i['out'] else '*'} ({i['balls']})")
                         for i in x["innings"]]
-        x["spells"] = [dict(w, date=f"{w['date']:%d %b %y}", text=f"{w['wickets']}/{w['runs']}") for w in x["spells"]]
+        x["spells"] = [dict(w, date=on_day(w['date'], '%b %y'), text=f"{w['wickets']}/{w['runs']}") for w in x["spells"]]
         both = round(x["batting"]) and round(x["bowling"])          # ("232 impact points (232 batting, 0 bowling)", 30 December)
         x["line"] = (f"{num(round(x['points']))} impact points in {_n(x['matches'], 'match', 'matches')}"
                      + (f" ({num(round(x['batting']))} batting, {num(round(x['bowling']))} bowling)" if both else ", all with the ball" if round(x["bowling"]) else ", all with the bat"))

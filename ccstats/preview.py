@@ -11,6 +11,7 @@ from . import teamplay as TP
 from .players import kind_of_ids
 from .stats import ordinal, series_score
 from .bygroup import of_match
+from .stats import on_day
 
 
 def _score_text(career, mid: str, team: str) -> str:
@@ -429,7 +430,7 @@ def last_time(career, ids, me: str, opp: str) -> dict | None:
         marks = marks[marks.team.isin([me, opp])]
         result = "; ".join(str(r.result) for r in games.itertuples())
         label = (f"The last time you met {opp}: {last.event} {last.season}"
-                 + (f", {len(games)} games" if len(games) > 1 else f", {last.date:%d %b %Y}"))
+                 + (f", {len(games)} games" if len(games) > 1 else f", {on_day(last.date)}"))
         how = "marked against everyone in those games"
     now = recent_xi(career, ids, me, games=LAST_TIME_NOW)
     mine = marks[marks.team == me].sort_values(["mark", "player"], ascending=[False, True])

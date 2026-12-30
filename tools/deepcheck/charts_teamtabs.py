@@ -224,7 +224,7 @@ def opponents(look, got):
         draws = any(m.side(team) == "D" for m in mine)
         for r in op["rows"]:
             g = by[r[0]]
-            look.eq(f"v {r[0]}", (r[1], r[2], r[4]), (len(g), told(g, team, draws), f"{max(m.date for m in g):%d %b %Y}"))
+            look.eq(f"v {r[0]}", (r[1], r[2], r[4]), (len(g), told(g, team, draws), f"{(max(m.date for m in g)).day} {max(m.date for m in g):%b %Y}"))
             look.text(f"v {r[0]} win %", r[3], won(g, team), 0, "%")
     f = b.get("fortress")
     if f and f.get("none") and not f["none"].startswith("No home games"):
@@ -292,7 +292,7 @@ def seasons(look, got):
             look.eq("every result, the latest first", r["links"], [m.id for m in mine[::-1]])
             for row, m in zip(r["rows"], mine[::-1]):
                 q = dict(zip(r["cols"], row))
-                look.eq(f"{m.id}", (q["Date"], q["Opponent"], q["Venue"], q["Batted"], q[""]), (f"{m.date:%d %b %Y}", m.other(team), m.where(team).capitalize(),
+                look.eq(f"{m.id}", (q["Date"], q["Opponent"], q["Venue"], q["Batted"], q[""]), (f"{m.date.day} {m.date:%b %Y}", m.other(team), m.where(team).capitalize(),
                                                                   "" if not m.inns else "Batted first" if m.inns[0].team == team else ("Batting second", "Chasing")[m.kind != MULTI] if BEFORE else ("Batted second", "Chased")[m.kind != MULTI],
                                                                   {"N": "NR"}.get(m.side(team), m.side(team))))
     if o := tab(look, got, "Series and Tests"):

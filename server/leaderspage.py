@@ -25,11 +25,14 @@ from . import round9 as R9
 from . import leaderlook as LLK
 from . import ranklook as RL
 from . import styleguide as SG
+from . import tosslook as TL
 from . import whoteams as WT
+from . import winnerslook as WN
 from .cache import kept
 from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons, yours
 from ccstats.stats import as_read, beside_usual, on_usual, signed_num, signed_pct
 from ccstats.stats import signed_whole
+from ccstats.stats import on_day
 
 TOPS = {"10": 10, "20": 20, "50": 50, "all": 10_000}
 RESULTS = {"": "Every match", "won": "In wins", "lost": "In defeats", "chasing": "Chasing (batting second)"}
@@ -452,7 +455,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
             per_season = "season" in name
             cols = ["#", "Who", "Record"] + ([] if per_season else ["Against", "Date"])
             rows = [[str(r["rank"]), f"{r.holder} 🆕" if r.source in fresh else str(r.holder), str(r.value)]
-                    + ([] if per_season else [r.against or "", f"{r.date:%d %b %Y}"]) for _, r in t.iterrows()]
+                    + ([] if per_season else [r.against or "", on_day(r.date)]) for _, r in t.iterrows()]
             g = table(cols, rows, num=[0], links=None if per_season else list(t.match_id))
             g.update(title=name, near=SN.near_miss(name, t))
             g["links"] = [] if per_season else list(t.match_id)
@@ -472,7 +475,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
     st = st.assign(who=[x["who"] or "(the card doesn't say who)" for x in WB.name_stands(career, st)])
     out["stands"] = [dict(wicket=int(w), rows=[dict(
         place=int(r.place), runs=f"{int(r.runs)}{'*' if r.unbroken else ''}", who=r.who, team=r.team,
-        against=r.opposition, date=f"{r.date:%d %b %Y}", id=r.match_id) for r in g.itertuples()])
+        against=r.opposition, date=on_day(r.date), id=r.match_id) for r in g.itertuples()])
         for w, g in st.groupby("wicket")]
     # the best games ever, by the excitement rating (answer 9)
     from . import matchpage as MP
@@ -490,7 +493,7 @@ def _records(career, ids, top: int, ticked, season) -> dict:
         out["games"] = []
     # every team's longest runs (answer 10)
     lr = L.longest_runs(career, ids)
-    day = lambda x: f"{x:%d %b %Y}" if x is not None and x == x else ""   # noqa: E731
+    day = lambda x: on_day(x) if x is not None and x == x else ""   # noqa: E731
     span = lambda a, b: day(a) if day(a) == day(b) else f"{day(a)} – {day(b)}"   # noqa: E731
     word = dict(W="won", L="lost", D="drawn", T="tied", NR="no result")
     out["runs"] = table(["Team", "Played", "Won", "Lost", "Longest winning run", "From – to", "Longest losing run",
@@ -539,7 +542,7 @@ def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
     end = career.matches[career.matches.match_id.isin(set(ids))].date.max()
     sides = bool((steps.holder == steps.team).all())        # (a side's record: the holder is a team, with its logo)
     rows = [[int(r.step) + 1, r.holder, r.value, *([] if sides else [r.team]), r.against or "",
-             f"{r.date:%d %b %Y}", f"{r.until:%d %b %Y}" if pd.notna(r.until) else "still stands"]
+             on_day(r.date), on_day(r.until) if pd.notna(r.until) else "still stands"]
             for r in steps.itertuples()]
     t = table(["#", "Holder", "Record", *([] if sides else ["Team"]), "Against", "Set on", "Beaten on"], rows, num=[0],
               links=list(steps.match_id))
@@ -548,11 +551,11 @@ def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
     return dict(names=names, pick=pick, unit=unit, end=f"{end:%Y-%m-%d}", throne=LLK.throne(steps, end, mine),
                 table=t, **SG.lines(
                     f"The record for {pick.lower()} in {where}, from the first match to the latest: each colour is a reign, who held it, with what, and for how "
-                    "long.", f"{now.value} by {now.holder}, set on {now.date:%d %b %Y}",
+                    "long.", f"{now.value} by {now.holder}, set on {on_day(now.date)}",
                     "The history of the record. Equalling a record doesn't count as beating it.", best_label="Stands at"),
-                shows=f"{pick} in {where}: first set at {first.value} by {first.holder} on {first.date:%d %b %Y}, beaten "
+                shows=f"{pick} in {where}: first set at {first.value} by {first.holder} on {on_day(first.date)}, beaten "
                       f"{beaten} time{'' if beaten == 1 else 's'} since. It stands at {now.value} by {now.holder}, set on "
-                      f"{now.date:%d %b %Y}.")
+                      f"{on_day(now.date)}.")
 
 
 # --------------------------------------------------------------------------- Rankings
@@ -631,7 +634,7 @@ def _rank_players(career, ticked, what, mine) -> dict:
     sec = ticked[0]
     b = RK.board(career, sec, what)
     t, near = b["table"], b["near"]
-    out: dict = dict(rule=how_rule, combined=False, latest=f"{b['latest']:%d %b %Y}" if b["latest"] is not None else "")
+    out: dict = dict(rule=how_rule, combined=False, latest=on_day(b['latest']) if b["latest"] is not None else "")
     if t is None or len(t) == 0:
         out["none"] = f"Nobody is ranked in {sec} yet: the players closest are listed below."
     else:
@@ -647,7 +650,7 @@ def _rank_players(career, ticked, what, mine) -> dict:
                         + "; ".join(bits))
         out["rows"] = [dict(rank=int(r.rank), player=r.player, team=r.team, rating=f"{r.rating:.2f}",
                             move=_move(r.moved, r.new), peak=f"{r.peak:.2f}" if r.peak == r.peak else "–",
-                            peak_date=f"{r.peak_date:%d %b %Y}" if r.peak_date == r.peak_date else "",
+                            peak_date=on_day(r.peak_date) if r.peak_date == r.peak_date else "",
                             at_one=int(r.at_one), inns=int(r.inns), series=int(r.series), how=h,
                             mine=r.team in set(mine)) for r, h in zip(t.itertuples(), hows)]
         out["board"] = RL.top_board(career, [sec], what, sec, mine, out["latest"])                                         # 59B
@@ -674,7 +677,7 @@ def _rank_history(career, sec, what, picked) -> dict:
     out = dict(players=every, picked=players, **_history_look(lines, days, teams, b["reigns"], b["peaks"], now, what, sec))
     rv = b["reigns"][::-1]
     out["reigns"] = table(["No. 1", "From", "To", "Matches at No. 1"],
-                          [[" & ".join(x["players"]), f"{x['start']:%d %b %Y}", f"{x['to']:%d %b %Y}", x["matches"]] for x in rv],
+                          [[" & ".join(x["players"]), on_day(x['start']), on_day(x['to']), x["matches"]] for x in rv],
                           num=[3])
     out["reigns"]["note"] = ("A reign is counted in matches played in the competition while they were top (level at the "
                              "top: both count).")
@@ -709,30 +712,9 @@ def _rank_history_together(career, ticked, what, picked) -> dict:
     lines = [dict(player=p, points=[dict(date=f"{d:%Y-%m-%d}", rating=round(float(r), 2), rank=int(k)) for d, r, k in h["lines"][p]]) for p in players]
     out = dict(players=every, picked=players, **_history_look(lines, h["days"], h["peaks"].set_index("player").team.to_dict(), h["reigns"], h["peaks"], now, what, where))
     out["reigns"] = table(["No. 1", "From", "To", "Matches at No. 1"],
-                          [[" & ".join(x["players"]), f"{x['start']:%d %b %Y}", f"{x['to']:%d %b %Y}", x["matches"]] for x in h["reigns"][::-1]], num=[3])
+                          [[" & ".join(x["players"]), on_day(x['start']), on_day(x['to']), x["matches"]] for x in h["reigns"][::-1]], num=[3])
     out["reigns"]["note"] = "A reign is counted in matches played in any of these competitions while they were top (level at the top: both count)."
     return out
-
-
-def _strength_of(career, team, ids, where) -> dict | None:
-    rs = SG.in_played_order(career, SG.results(career, team, ids))
-    rows = SG.strength(career, team, rs)
-    if not rows:
-        return None
-    wins = [r for r in rows if r["outcome"] == "W"]
-    top = max(wins, key=lambda r: (r["gap"], r["date"])) if wins else None
-    up = [r for r in rows if r["gap"] > 0]
-    down = [r for r in rows if r["gap"] < 0]
-    rec = lambda x, word: (f"against sides rated {word} them they won {sum(r['outcome'] == 'W' for r in x)} of {len(x)}"   # noqa: E731
-                           if x else f"they haven't played a side rated {word} them")
-    return dict(rows=rows, lanes=sorted({r["section"] for r in rows}),
-                **SG.lines(f"Every {team} match in {where}, placed by how much stronger (right) or weaker (left) the other "
-                           "side was rated just before it.",
-                           (f"v {top['opp']}, rated {SG.gap_words(top['gap'])}, "
-                            f"{SG._day(top['date'])}") if top else "No wins yet.",
-                           "Whether they beat the strong sides or only the weak ones, and their best win by the ratings.",
-                           best_label="Best win", best_id=top["id"] if top else None),
-                shows=f"In {where}, {rec(up, 'above')}; {rec(down, 'below')}.")
 
 
 def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
@@ -818,7 +800,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                             "count most.")
     who = team if team in set(all_teams) else next((t for t in mine if t in set(all_teams)), all_teams[0])
     out["team"] = who
-    out["strength"] = _strength_of(career, who, ids, sec)
+    out["should"] = TL.should(career, sec, who)                                                       # 79B
     return out
 
 
@@ -850,13 +832,8 @@ def _rank_totals(career, ticked, date, mine, seasons="") -> dict:
                          num=[0, 2, 3, 4, 5, 6, 7], hi=[r.team in set(mine) for r in t.itertuples()])
     out["table"]["note"] = ("Runs off the bat (extras are no one's, as in every share on the site); wickets: every "
                             "wicket that fell to them, run-outs included. Equal totals share a rank.")
-    where = " + ".join(ticked) + (f" {seasons_said(picked)}" if picked else "")
-    out["bars"] = dict(rows=[dict(player=r.team, team=r.team, value=int(r.runs), text=f"{int(r.runs):,}", hi=r.team in set(mine))
-                             for r in t.head(12).itertuples()],
-                       **SG.lines(f"Every team's runs off the bat in {where} up to {upto:%d %b %Y}, most first.",
-                                  SG.best_line(zip(t.team, t.runs), mine=next((x for sides in (set(t.team),) for x in mine if x in sides), None)),
-                                  "Who has made the most runs and taken the most wickets so far: a long view of strength.",
-                                  best_label="Most runs"))
+    where = called(career, ticked) + (f" {seasons_said(picked)}" if picked else "")
+    out["two"] = WN.two_tables([R.team_totals(career, ids, upto) for _, ids in m.groupby("section").match_id], t, where, f"{upto.day} {upto:%b %Y}", mine)
     return out
 
 
@@ -889,7 +866,7 @@ def hall_page(career, q: dict, mine: list[str]) -> dict:
     if tab == HALL_TABS[0]:
         body = kept(career, ("hall_ind", tuple(ticked), tuple(mine)), lambda: _inducted(career, ticked, mine))
     elif tab == HALL_TABS[1]:
-        body = kept(career, ("hall_pom", ids, where), lambda: _pom(career, ids, where))
+        body = kept(career, ("hall_pom", ids, where, tuple(mine)), lambda: _pom(career, ids, where, mine))
     elif tab == HALL_TABS[2]:
         body = kept(career, ("hall_duos", ids, where, tuple(mine)), lambda: _duos(career, ids, where, mine))
     elif tab == HALL_TABS[3]:
@@ -924,9 +901,9 @@ def _inducted(career, ticked, mine) -> dict:
                 figs.append(counted(r.wickets, "wicket") + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
             if r.pom:
                 figs.append(f"{int(r.pom)} Player of the Match")
-            plaques.append(dict(player=r.player, team=r.team, date=f"{r.date:%d %b %Y}", id=r.match_id, route=r.route, on=r.date,
+            plaques.append(dict(player=r.player, team=r.team, date=on_day(r.date), id=r.match_id, route=r.route, on=r.date,
                                 also=r.also, figures=" · ".join(figs), section=sec if several else "",
-                                moments=[dict(what=x["what"], date=f"{x['date']:%d %b %Y}", id=x["id"]) for x in pl["moments"]],
+                                moments=[dict(what=x["what"], date=on_day(x['date']), id=x["id"]) for x in pl["moments"]],
                                 mine=r.team in set(mine)))
         nxt += [dict(player=r.player, team=r.team, share=round(float(r.share) * 100), needs=r.needs, section=sec if several else "") for r in H.next_in(career, sec).itertuples()]
     plaques = plaques[::-1] if not several else sorted(plaques, key=lambda x: x["on"], reverse=True)
@@ -942,26 +919,17 @@ def _inducted(career, ticked, mine) -> dict:
                 none="" if plaques else f"Nobody has been inducted in {called(career, ticked)} yet: the players closest are below.", next=nxt)
 
 
-def _pom(career, ids, where) -> dict:
+def _pom(career, ids, where, mine=()) -> dict:
     from ccstats import extras as E
     p = E.player_of_match(career, ids)
     if p.empty:
         return dict(none="No Player of the Match awards in these matches.")
-    top = p.head(12)
-    t0 = top.iloc[0]
     big = p[p.knockouts > 0].sort_values(["finals", "knockouts"], ascending=False)
-    return dict(bars=dict(rows=[dict(player=r.player, team=r.team, value=int(r.awards), text=str(int(r.awards)),
-                                     sub=f"{r.rate:.0f}% of games" if r.rate == r.rate else "", hi=False) for r in top.itertuples()],
-                          **SG.lines(f"Player of the Match awards in {where}, the most first.",
-                                     SG.best_line(zip(p.player, p.awards), fmt=lambda v: counted(v, "award")),
-                                     "Who wins matches on their own most often.", best_label="Most awards"),
-                          shows=f"{t0.player} has {counted(t0.awards, 'award')} in {counted(t0.matches, 'match')}: "
-                                f"{t0.rate:.0f}% of their games, {int(t0.knockouts) or 'none'} of them in a knockout."),
+    return dict(shelf=WN.shelf(p, where, mine),
                 big=table(["Player", "Team", "Knockouts", "Finals"],
                           [[r.player, r.team, int(r.knockouts), int(r.finals)] for r in big.itertuples()], num=[2, 3])
                 if len(big) else None,
-                note="Rate = awards as a share of the matches they played here. The game names one Player of the Match "
-                     "per scorecard.")
+                note="The game names one Player of the Match per scorecard.")
 
 
 def _duos(career, ids, where, mine) -> dict:
@@ -1002,7 +970,7 @@ def _all_round(career, ids, ticked, where) -> dict:
     ar = every.sort_values(["share", "score", "date"] if several else ["score", "date"], ascending=[True, False, True] if several else [False, True], kind="stable").head(12)
     ar = E.with_figures(career, ar)
     a0 = ar.iloc[0]
-    return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({r.date:%d %b %Y})", team=r.team, value=round(-np.log10(r.share), 2) if several else round(float(r.score)),
+    return dict(bars=dict(rows=[dict(player=f"{r.player} v {r.against} ({on_day(r.date)})", team=r.team, value=round(-np.log10(r.share), 2) if several else round(float(r.score)),
                                      text=r.figures, sub=(f"{r.section} · {TG.one_in(r.share)}" + (" · won" if r.won else "")) if several else "won" if r.won else "", hi=False, id=r.match_id) for r in ar.itertuples()],
                           **SG.lines(f"The best all-round games in {where}: runs and wickets in the same match, by the site's one points rule." + (" The rarest first, each in its own competition: 1 in 500 is the best of 500 games like it there." if several else ""),
                                      f"{a0.player} v {a0.against}, {a0.figures}, " + (f"{TG.one_in(a0.share)} in {a0.section}" if several else f"a match score of {a0.score:.0f}"),
@@ -1015,5 +983,5 @@ def _firsts(career, team) -> dict:
     f = H.firsts(career, team)
     if f.empty:
         return dict(none=f"{team} haven't played yet.", events=[])
-    return dict(events=[dict(date=f"{r.date:%d %b %Y}", year=int(r.date.year), kind=r.kind, what=r.what, who=r.who,
+    return dict(events=[dict(date=on_day(r.date), year=int(r.date.year), kind=r.kind, what=r.what, who=r.who,
                              id=r.match_id or None, section=r.section) for r in f.itertuples()])

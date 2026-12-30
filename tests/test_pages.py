@@ -1593,7 +1593,7 @@ def test_a_players_best_innings_spell_and_match_open_that_match(career):
         for y in found(PP.page(career, p), []):
             mid = y["best_id"]
             played = set(career.batting[career.batting.player == p].match_id) | set(career.bowling[career.bowling.player == p].match_id)
-            assert mid in played and f"{m.date[mid]:%d %b %Y}" in y["best"], (p, y["best_label"], y["best"])
+            assert mid in played and f"{m.date[mid].day} {m.date[mid]:%b %Y}" in y["best"], (p, y["best_label"], y["best"])
             seen.add(y["best_label"])
     assert seen == {"Best innings", "Best of these", "Best match"}
 

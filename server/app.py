@@ -507,7 +507,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     raise settingspage.Refused("That backup isn't there any more.")
                 made = hit[1]
                 settingspage.put_back(site, name, hit[0])
-                return dict(message=f"Restored the backup from {time.strftime('%d %b %Y, %H:%M', time.localtime(made))}. "
+                return dict(message=f"Restored the backup from {time.strftime('%d %b %Y, %H:%M', time.localtime(made)).lstrip('0')}. "
                                     "Any newer matches still in your Scorecards folder are added back within a few seconds.")
             if action == "logos_folder":
                 st.save_preference("logos_folder", str(b.get("folder", "")).strip())
@@ -695,7 +695,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             for x in log:
                 if x["kind"] != "matches":
                     groups.setdefault(x["title"], []).append(x["text"])
-            return {"show": True, "since": time.strftime("%a %d %b, %H:%M", time.localtime(since)), "matches": matches,
+            return {"show": True, "since": time.strftime("%a %d %b, %H:%M", time.localtime(since)).replace(" 0", " ", 1), "matches": matches,
                     "groups": [{"title": k, "items": v[-8:], "more": max(0, len(v) - 8)} for k, v in groups.items()]}
         data = await anyio.to_thread.run_sync(go)
         return _json(data or {"show": False})

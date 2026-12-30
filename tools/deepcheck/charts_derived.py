@@ -227,9 +227,9 @@ def boxes(look, got):
     look.eq("form: every innings", f["values"], runs)
     if mine:
         best = max(mine, key=lambda i: i.runs * 2 + (not i.out))
-        g = re.match(r"([\d,]+)(\*?) off ([\d,]+) v (.+), (\d\d \w{3} \d{4})$", f["best"])
+        g = re.match(r"([\d,]+)(\*?) off ([\d,]+) v (.+), (\d\d? \w{3} \d{4})$", f["best"])
         look.eq("form: the best of them", bool(g) and (int(g[1]), g[2] == "*"), (best.runs, not best.out))
-        i = [(i.opp, f"{i.m.date:%d %b %Y}", i.balls) for i in mine if i.m.id == f["best_id"] and (i.runs, i.out) == (best.runs, best.out)]
+        i = [(i.opp, f"{i.m.date.day} {i.m.date:%b %Y}", i.balls) for i in mine if i.m.id == f["best_id"] and (i.runs, i.out) == (best.runs, best.out)]
         look.eq("form: and its match", bool(g) and (g[4], g[5], int(g[3].replace(",", ""))) in i, True)
         look.eq("form: how many", f["shows"].split(" ")[0], f"{len(mine)}")
     d = b.get("danger")

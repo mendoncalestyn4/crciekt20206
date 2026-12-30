@@ -15,6 +15,7 @@ from . import fixtures as FX
 from . import teamplay as TP
 from .stats import poss, rest_said, series_score
 from .bygroup import of_match
+from .stats import on_day
 
 EASY, HARD = 60.0, 40.0  # your share of the decided results: 60% or more easy, 40% or less hard
 
@@ -51,9 +52,9 @@ def when_of(r) -> str:
     """'12 Jun' for a date you gave, 'about 12 Jun' worked out from a match near it, else 'Jun 2026'."""
     d = r.get("date") if isinstance(r.get("date"), str) else ""
     if d:
-        return f"{pd.Timestamp(d):%d %b}"
+        return on_day(d, '%b')
     if str(r.get("estimated")) == "True" and pd.notna(r.get("anchor")):
-        return f"about {pd.Timestamp(r['anchor']):%d %b}"
+        return f"about {on_day(r['anchor'], '%b')}"
     return FX.month_label(r.get("month") or "") or (f"{pd.Timestamp(r['anchor']):%b %Y}" if pd.notna(r.get("anchor"))
                                                      and pd.Timestamp(r["anchor"]).year < 2100 else "date to come")
 
@@ -414,7 +415,7 @@ def check(career, fixtures: list[dict], tracked: pd.DataFrame, team: str) -> lis
             if a0 <= b1 and b0 <= a1:
                 out.append(dict(kind="overlap", series=b["series"],
                                 text=f"{a['series']} and {b['series']} have dates on the same days "
-                                     f"({max(a0, b0):%d %b}–{min(a1, b1):%d %b}): change one of them?", fix=None))
+                                     f"({on_day(max(a0, b0), '%b')}–{on_day(min(a1, b1), '%b')}): change one of them?", fix=None))
     if tracked is None or tracked.empty:
         return out
     mine = tracked[tracked.team == team]
@@ -444,7 +445,7 @@ def check(career, fixtures: list[dict], tracked: pd.DataFrame, team: str) -> lis
             put = pd.Timestamp(it["month"] + "-01")
             if abs((first.year - put.year) * 12 + first.month - put.month) >= 2:
                 out.append(dict(kind="month", series=it["series"],
-                                text=f"{it['series']} was played from {first:%d %b %Y}, not in {put:%b %Y}: change "
+                                text=f"{it['series']} was played from {on_day(first)}, not in {put:%b %Y}: change "
                                      f"its month to {first:%b %Y}?", fix={"month": f"{first:%Y-%m}"}))
         # a date given for a match before one of the series already played
         if len(played):
@@ -454,8 +455,8 @@ def check(career, fixtures: list[dict], tracked: pd.DataFrame, team: str) -> lis
             if early:
                 r = early[0]
                 out.append(dict(kind="early", series=it["series"],
-                                text=f"{it['series']}: you gave match {int(r['no'])} the date {pd.Timestamp(r['date']):%d %b %Y}, "
-                                     f"but match {int(played.no.max())} was only played on {last:%d %b %Y}. That date is "
+                                text=f"{it['series']}: you gave match {int(r['no'])} the date {on_day(r['date'])}, "
+                                     f"but match {int(played.no.max())} was only played on {on_day(last)}. That date is "
                                      "ignored: clear it, or put the right one in.", fix={"clear_dates": True}))
         if rows.venue_fixed.astype(str).eq("True").any():
             real = rows.venue.iloc[0]

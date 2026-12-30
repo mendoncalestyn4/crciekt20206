@@ -24,6 +24,7 @@ from . import seasonlook as SNL
 from . import styleguide as SG
 from .cache import kept
 from .teampage import XI_HOW, called, pct, table
+from ccstats.stats import on_day
 
 INTL = "International cricket"
 HONOURS_TABS = ["Honours board", "Trophy cabinets"]
@@ -191,18 +192,18 @@ def _season(career, section, season, mine) -> dict:
         bm = rt[rt.match_id.isin(sids)].sort_values(["rating", "date"], ascending=[False, False]).head(3)
         if len(bm):
             res["best"] = table(["Match", "Rating", "Date", "Why"],
-                                [[f"{r.home} v {r.away}", f"{r.rating:.1f}", f"{r.date:%d %b}",
+                                [[f"{r.home} v {r.away}", f"{r.rating:.1f}", on_day(r.date, '%b'),
                                   f"{r.why} ({ordinal(int(r['rank']))} of {int(r['of'])} here)"] for _, r in bm.iterrows()],
                                 num={1}, links=list(bm.match_id))
         up = rv["upset"]
         if len(up):
             u = up.iloc[0]
             res["upset"] = dict(id=u.match_id, text=f"{u.winner} beat {u.loser}",
-                                why=f"{u.date:%d %b} ({u.chance:.0f}% chance going in by Elo, {u.winner_elo:.0f} v {u.loser_elo:.0f})")
+                                why=f"{on_day(u.date, '%b')} ({u.chance:.0f}% chance going in by Elo, {u.winner_elo:.0f} v {u.loser_elo:.0f})")
         rec = rv["records"]
         if len(rec):
             res["records"] = table(["Record", "Holder", "New record", "Date", "Old record"],
-                                   [[r.record, r.holder, r.value, f"{r.date:%d %b}", f"{r.old_value} ({r.old_holder})"]
+                                   [[r.record, r.holder, r.value, on_day(r.date, '%b'), f"{r.old_value} ({r.old_holder})"]
                                     for r in rec.itertuples()])
             res["records"]["note"] = ("Records that stood at the start of the season and were beaten during it (the latest "
                                       "new mark if it fell more than once).")

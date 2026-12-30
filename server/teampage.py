@@ -29,6 +29,7 @@ from . import leaguelook as LG
 from . import styleguide as SG
 from . import teamlook as TLK
 from .cache import kept
+from ccstats.stats import on_day
 
 TABS = ["Overview", "How they win", "Opponents and stages", "Season", "Series and Tests", "Squad", "Results", "Then and now",
         "Eras"]
@@ -395,7 +396,7 @@ def overview(career, section, season, team, venue) -> dict:
         if col.empty:
             return None
         return table(["Date", "Against", "Slide", "Lost", "Total"],
-                     [[f"{d:%d %b %y}", a if h == team else h, f"{f} → {t}", f"{w} for {r}", tot]
+                     [[on_day(d, '%b %y'), a if h == team else h, f"{f} → {t}", f"{w} for {r}", tot]
                       for d, h, a, f, t, w, r, tot in zip(col.date, col.home, col.away, col.from_score, col.to_score,
                                                           col.wickets, col.runs, col.total)],
                      links=list(col.match_id) if "match_id" in col.columns else None)
@@ -408,7 +409,7 @@ def overview(career, section, season, team, venue) -> dict:
             return None
         who = [x["who"] or "– (the scorecard can't tell who)" for x in WB.name_stands(career, bs)]
         return table(["Date", "Against", "Wicket", "Stand", "Batters"],
-                     [[f"{d:%d %b %y}", o, ordinal(int(w)), f"{int(r)}{'*' if u else ''}", x]
+                     [[on_day(d, '%b %y'), o, ordinal(int(w)), f"{int(r)}{'*' if u else ''}", x]
                       for d, o, w, r, u, x in zip(bs.date, bs.opposition, bs.wicket, bs.runs, bs.unbroken, who)],
                      num={3}, links=list(bs.match_id))
     P("big_stands", big_stands)
@@ -642,7 +643,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
         out["right"] = f"won or lost by under {bars_for(base_kind)['close_runs']} runs or by 1–2 wickets, or tied"
         g = cg["rows"]
         out["games"] = table(["Date", "Opponent", "", "Margin"], [
-            [f"{r.date:%d %b %Y}", r.opponent, {"W": "Won", "L": "Lost", "T": "Tied"}.get(r.outcome, r.outcome),
+            [on_day(r.date), r.opponent, {"W": "Won", "L": "Lost", "T": "Tied"}.get(r.outcome, r.outcome),
              (_n(int(r.margin_runs), "run") if pd.notna(r.margin_runs) else
               _n(int(r.margin_wickets), "wkt") if pd.notna(r.margin_wickets) else "tie")]
             for r in g.sort_values("date", ascending=False, kind="stable").head(8).itertuples()],
@@ -712,7 +713,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
         cb = cb_all[cb_all.winner == team]
         against = cb_all[cb_all.loser == team]
         out = table(["Match", "Against", "Lowest chance", "When", "Result"],
-                    [[f"{r.date:%d %b %Y}", r.loser, f"{r.low:.0f}%", WP.point_words(r.at)[:1].upper() + WP.point_words(r.at)[1:],
+                    [[on_day(r.date), r.loser, f"{r.low:.0f}%", WP.point_words(r.at)[:1].upper() + WP.point_words(r.at)[1:],
                       r.result] for r in cb.itertuples()],
                     num={2}, links=list(cb.match_id))
         out["right"] = f"{team} wins from a losing position (their chance fell under 25%)"
@@ -793,7 +794,7 @@ def opponents(career, section, season, team, venue) -> dict:
     def every_opponent():
         op = kept(career, ("opponents", tuple(tids), team), lambda: TP.opponents(career, tids, team))
         t = table(["Opponent", "Played", "Record", "Win %", "Last met"],
-                  [[r.opponent, int(r.played), rec, pct(r.win_pct), f"{r.last:%d %b %Y}"] for r, rec in zip(op.itertuples(), TP.records(op.itertuples()))],
+                  [[r.opponent, int(r.played), rec, pct(r.win_pct), on_day(r.last)] for r, rec in zip(op.itertuples(), TP.records(op.itertuples()))],
                   num={1, 3}, hi=[bool(r.favourite or r.bogey) for r in op.itertuples()])
         t["marks"] = ["⭐" if r.favourite else "👻" if r.bogey else "" for r in op.itertuples()]     # (after the name: the name alone finds the badge)
         if one:           # round 9: a favourite or a bogey side, more than luck or not (one competition: ratings are never mixed)
@@ -1051,7 +1052,7 @@ def results_tab(career, section, season, team, venue) -> dict:
         bf = games_all[games_all.team == team].set_index("match_id").batted_first
         stage = bool(res.stage.astype(bool).any())
         cols = ["Date", "Opponent", "Venue"] + (["Stage"] if stage else []) + ["Batted", "Result", ""]
-        rows = [[f"{r.date:%d %b %Y}", r.opponent, say(r.venue)] + ([r.stage] if stage else [])
+        rows = [[on_day(r.date), r.opponent, say(r.venue)] + ([r.stage] if stage else [])
                 + ["Batted first" if bf.get(r.match_id, False) else second, r.result, r.outcome] for r in res.itertuples()]
         return table(cols, rows, links=list(res.match_id))
     P("results", results)

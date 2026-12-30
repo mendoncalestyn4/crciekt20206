@@ -385,40 +385,6 @@ def duel(look, got):
         look.eq("most often first", [r["Got out" if bat else "Got them out"] for r in rows(got["one"])], sorted((outs(v) for v in met.values()), reverse=True)[:len(rows(got["one"]))])
 
 
-@check("Insights: the breakouts", "pages", "/api/insights")
-def breakouts(look, got):
-    if look.path != "/api/insights" or got.get("tab") != "Breakout players" or not got.get("parts") or len(got["ticked"]) > 1:
-        return
-    from charts_players import innings, spells
-    from charts_statby import added, mode_kind
-    from charts_story import job_table
-    t, sec, year = look.t.of or look.t, got["ticked"][0], got["season"]
-    job = job_table(t, sec)
-    for part, bat in zip(got["parts"], (True, False)):
-        now, was = defaultdict(lambda: [0.0, 0]), defaultdict(lambda: [0.0, 0])
-        every = [(i, i.m, i.x, i.team, i.opp, i.p) for i in innings(t)[0][sec]] if bat else [(w, m, x, w.team, w.opp, w.player) for w, m, x in spells(t)[0][sec]]
-        for s in {r[1].season for r in every}:
-            if s > year:
-                continue
-            own = [r for r in every if r[1].season == s]
-            v = added(own, own, mode_kind([m for m in t.pick(section=sec) if m.season == s]), bat)
-            for r in own:
-                if bat or r[0].balls:
-                    (now if s == year else was)[r[-1]][1] += 1
-            for p, x in v.items():
-                (now if s == year else was)[p][0] += x
-        jump = {p: now[p][0] / now[p][1] - was[p][0] / was[p][1] for p in now if p in was and min(now[p][1], was[p][1]) >= got["min"] and job.get(p) in ("both", "bat" if bat else "bowl")}
-        up = sorted((v for v in jump.values() if v > 0), reverse=True)
-        look.eq(f"{part['title']}: how much", [r["value"] for r in part.get("rows", [])], [round(v, 2) for v in up[:10]]) if [r["value"] for r in part.get("rows", [])] != [round(v, 2) for v in up[:10]] and max((abs(a - b) for a, b in zip([r["value"] for r in part.get("rows", [])], up)), default=1) > 0.0101 and len(up) == len(set(round(v, 2) for v in up)) else None
-        for r in part.get("rows", []):
-            p = r["label"]
-            q = re.search(r": (\S+) \((\d+) inns\) · before: (\S+) \((\d+) inns\)", r["note"])
-            look.eq(f"{p} rise", r["value"], jump.get(p), by=0.0051)
-            look.eq(f"{p} innings", (int(q[2]), int(q[4])), (now[p][1], was[p][1]))
-            look.text(f"{p} now", q[1], now[p][0] / now[p][1], 1)
-            look.text(f"{p} before", q[3], was[p][0] / was[p][1], 1)
-
-
 def elevens(t, team: str, sec: str) -> list:
     """[(match, everybody on the side's batting list)] in the order played; a match the side's list isn't on the card of is left out."""
     out = []

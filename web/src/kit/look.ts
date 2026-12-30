@@ -10,6 +10,8 @@ export const ts = (px: number) => Math.max(Math.round(px * TS), floor());
 export const sc = (px: number) => Math.max(Math.round(px * SC), floor());
 /** A size the page's own words have (css: max(var(--fmin), 15px)): what's measured to be placed must be as big as what's drawn. */
 export const fl = (px: number) => Math.max(px, floor());
+/** How wide a won, lost or drawn lamp stands (styles.css .wl: never under 1.8 times the smallest letters). */
+export const lampPx = () => Math.max(29, Math.ceil(floor() * 1.8));
 export const NUMF = "Space Grotesk";
 
 export function look(t: Theme) {

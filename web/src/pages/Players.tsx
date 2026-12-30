@@ -21,6 +21,7 @@ import { DuelBars, OwnStretch } from "../kit/round9";
 import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, fx, onUsual } from "../format";
 import { useReady } from "../ready";
 import { FiveGreatest, ImpactRank, ThreeActs } from "../kit/storylook";
+import { AwardCards } from "../kit/winnerslook";
 import * as NP from "../notes/player";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -337,6 +338,8 @@ export function PlayerView() {
             <div className="plain">{st.look.rank.tell}</div><Explain {...lines(st.look.rows.length > 2 || !st.impact ? st.look.rank : st.impact)} />{st.impact?.shows && <div className="note"><T>{st.impact.shows}</T></div>}</> : <div className="note">No matches yet.</div>}</Box>
           {st.look?.five && <Box span={12} title={st.look.five.cards.length === 5 ? "The five greatest matches" : "The greatest matches"} right={`by impact · ${d.section}`} note={NP.fiveNote(st.look)}><FiveGreatest l={st.look} />
             {st.look.five.tell && <div className="plain">{st.look.five.tell}</div>}<Explain {...lines(st.look.five)} /></Box>}
+          {st.awards && <Box span={st.awards.n > 2 ? 12 : 6} title={`Player of the Match${st.awards.n > 1 ? `, ${st.awards.n} times` : ""}`} right={`what they did to win ${st.awards.n > 1 ? "them" : "it"} · ${d.section}`} note={NP.awardsNote(st.awards)}><AwardCards d={st.awards} several={new Set(st.awards.rows.map((r) => r.section)).size > 1} />
+            {st.awards.tell && <div className="plain">{st.awards.tell}</div>}<Explain {...lines(st.awards)} /></Box>}
           {d.arc && <Box title="Career arc" right="against the usual curve" note={NP.arcNote()}>{d.arc.lines.length ? d.arc.lines.map((x) => (
             <div className="plain" key={x.section + x.text}><span className={`arcv ${x.verdict}`}>{x.verdict === "on" ? "On the curve" : x.verdict === "ahead" ? "Ahead" : "Behind"}</span> · <T>{x.text}</T></div>))
             : <div className="note">{d.arc.none}</div>}<Explain shows="" for_={d.arc.for_} /></Box>}

@@ -99,7 +99,7 @@ def look(home, part: str = "1/1") -> list:
                     if p not in F.last:
                         bad(f"{what}: nobody's name", p)
                     elif (day - F.last[p]).days > 800:
-                        bad(f"{what}: hasn't played for over two years", p, f"{F.last[p]:%d %b %Y}", f"{day:%d %b %Y}")
+                        bad(f"{what}: hasn't played for over two years", p, f"{F.last[p].day} {F.last[p]:%b %Y}", f"{day.day} {day:%b %Y}")
                     elif not outside and p not in played:
                         bad(f"{what}: has never played for them here", p)
                     elif national and p not in played and F.countries[p] - {team}:         # (one who has played for this side is another man with that name)

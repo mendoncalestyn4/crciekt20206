@@ -77,8 +77,9 @@ export const leansSide = (s: NonNullable<LeansT["side"]>): ReactNode => chartNot
   small line is what {s.team} make when they get a good one, and when they're out cheaply (50 and 25; in T20s 30 and 15).</>);
 
 export const perMatch = (d: StoriesPage): ReactNode => chartNote(d.per,
-  <>Each regular's impact averaged over their matches (regulars: at least as many matches as half the players here, and 3+), the twelve highest
-    drawn. Hover a bar for how many matches.</>, <p>{WHAT.impactTop}</p>);
+  <>Each regular's impact averaged over their matches ({d.per?.least} or more: at least as many as half the players here, and never under 3). The bars of the next seven: gold is what they did with the bat, blue
+    with the ball; hatched is bowling that cost more than it gave, taken off. With bat and ball: at least a third from each.
+    {d.per?.several ? " Several formats together: each match beside the usual player of its own competition, so 2.0 is twice as much." : ` The usual player is worth ${d.per?.usual} a match here.`}</>, <p>{WHAT.impactTop}</p>);
 
 export const breakersTile = (d: StoriesPage): ReactNode => table(<>{WHAT.breakers} {d.breakers_note}</>, d.breakers,
   { "Stands broken": "stands of 50+ they ended", Biggest: "the biggest of those stands", "Avg stand": "the average size of the stands they ended" },

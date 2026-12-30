@@ -26,6 +26,7 @@ from . import styleguide as SG
 from .cache import kept
 from .teampage import table
 from ccstats.stats import counted, series_score
+from ccstats.stats import on_day
 
 TABS = ["Calendar", "Series tracker", "Season progress"]
 SEASON_MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]   # April to March
@@ -173,7 +174,7 @@ def _calendar(career, team, q, sched, only=None) -> dict:
             if len(extra):
                 mo = out["grid"][idx]
                 mo["extra"] = [_chip(r, team) for r in extra.itertuples()]
-                mo["mark"] = f"{extra.date.iloc[0]:%d %b}" if idx == 0 else f"to {extra.date.iloc[-1]:%d %b}"
+                mo["mark"] = on_day(extra.date.iloc[0], '%b') if idx == 0 else f"to {on_day(extra.date.iloc[-1], '%b')}"
                 played = [c for c in mo["extra"] if c["kind"] in ("W", "L", "D", "T", "NR")]
                 mo["won"] += sum(c["kind"] == "W" for c in played)
                 mo["lost"] += sum(c["kind"] == "L" for c in played)
@@ -238,10 +239,10 @@ def _tally(outs: list[str]) -> dict:
 def _chip(r, team) -> dict:
     """A game played just outside the season's twelve months but part of it (the IPL's 29 March start)."""
     if team == ALL:
-        return dict(kind="N", text=f"{r.date:%d %b} · {r.home} v {r.away}", tip=r.result, id=r.match_id)
+        return dict(kind="N", text=f"{on_day(r.date, '%b')} · {r.home} v {r.away}", tip=r.result, id=r.match_id)
     opp = r.away if r.home == team else r.home
     o = FX._outcome(r, team)
-    return dict(kind=o, text=f"{r.date:%d %b} · {o} v {opp}", tip=f"v {opp} · {r.format} · {r.result}", id=r.match_id, opp=opp, code=SHORT.get(r.format, r.format[:2]))
+    return dict(kind=o, text=f"{on_day(r.date, '%b')} · {o} v {opp}", tip=f"v {opp} · {r.format} · {r.result}", id=r.match_id, opp=opp, code=SHORT.get(r.format, r.format[:2]))
 
 
 def _month(career, team, games, todo, yy: int, mm: int, also=None) -> dict:
@@ -340,7 +341,7 @@ def _series(career, team, only=None) -> dict:
             p = R.win_chance(e.get(a, 1500), e.get(b, 1500), R.chance_scale(career, r.section)["scale"])
             dr = WP.draw_rate(career, m[m.section == r.section].match_id) if r.section == "Tests" else 0.0
             odds = WP.series_odds(p * (1 - dr), dr, wa, wb, int(r.length - r.played))
-            rows.append([f"{r.start:%d %b %Y}", r.section, r.teams, r.score, f"{r.played} of {r.length}",
+            rows.append([on_day(r.start), r.section, r.teams, r.score, f"{r.played} of {r.length}",
                          f"{a} {odds['A']:.0f}% · " + (f"drawn {odds['level']:.0f}% · " if odds["level"] >= 0.5 else "")
                          + f"{b} {odds['B']:.0f}%", r.top_runs, r.top_wickets])
             lead = a if wa > wb else b
@@ -356,7 +357,7 @@ def _series(career, team, only=None) -> dict:
                                + " ".join(R.chance_line(career, x) for x in dict.fromkeys(live.section)))
         out["live"]["momentum"] = momentum   # how often sides in that spot went on to win (Insights → Series momentum)
     out["done"] = table(["Started", "Format", "Series", "Score", "Result", "Top runs", "Top wickets"],
-                        [[f"{r.start:%d %b %Y}", r.section, r.teams, r.score, r.result, r.top_runs, r.top_wickets]
+                        [[on_day(r.start), r.section, r.teams, r.score, r.result, r.top_runs, r.top_wickets]
                          for r in done.itertuples()],
                         hi=[team != ALL and r.result.startswith(team) for r in done.itertuples()]) if len(done) else None
     out["note"] = ("A series counts as finished once all its matches (the number in the match titles, e.g. '3rd of 5') are "

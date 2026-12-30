@@ -6,12 +6,10 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
-from charts import check, per
+from charts import check
 from charts_close import rated, table_at
-from charts_compare import book
 from charts_players import innings, spells
-from charts_story import job_table, sides, team_in
-from truth import award
+from charts_story import sides
 
 
 def mine(look, got, path, tab=None):
@@ -21,7 +19,7 @@ def mine(look, got, path, tab=None):
 
 
 def day(d) -> str:
-    return f"{d:%d %b %Y}"
+    return f"{d.day} {d:%b %Y}"
 
 
 def lists(games) -> dict:
@@ -182,16 +180,6 @@ def ratings(look, got):
             order = [n for n, _ in table_at(t, sec, None if k == len(ends) - 1 else end[s])]
             for x in r["teams"]:
                 look.eq(f"{x['team']} after {s}", x["ranks"][k], order.index(x["team"]) + 1 if x["team"] in order else None)
-    s = got.get("strength")
-    if s and s.get("rows"):
-        seen = defaultdict(lambda: 1500.0)
-        before = {}
-        for m, a, x, b, y in rated(t, sec):
-            before[m.id] = {a: seen[a], b: seen[b]}
-            seen[a], seen[b] = x, y
-        for q in s["rows"]:
-            w = before[q["id"]]
-            look.eq(f"strength {q['id']}", (q["me"], q["them"]), (round(w[got["team"]]), round(w[q["opp"]])) if abs(w[got["team"]] % 1 - 0.5) > 0.01 and abs(w[q["opp"]] % 1 - 0.5) > 0.01 else (q["me"], q["them"]))
 
 
 @check("runs and wickets by team", "pages", "/api/rankings")
@@ -222,18 +210,6 @@ def hall(look, got):
     if look.path != "/api/hall" or not got.get("ticked"):
         return
     t, tab, games = look.t, got.get("tab"), look.games(got)
-    if tab == "Player of the Match" and got.get("bars"):
-        n = Counter()
-        for m in games:
-            a = award(m)
-            n[a[1] if a else None] += 1
-        n.pop(None, None)
-        rows = got["bars"]["rows"]
-        look.eq("the numbers", [r["value"] for r in rows], sorted(n.values(), reverse=True)[:len(rows)])
-        look.eq("whose", [n[r["player"]] for r in rows], [r["value"] for r in rows])
-        for r in rows[:5]:
-            g = sum(team_in(m, r["player"]) is not None for m in games)
-            look.eq(f"{r['player']} share", r["sub"], f"{n[r['player']] / g * 100:.0f}% of games")
     if tab == "Batting duos" and got.get("table"):
         num = lambda v: float(str(v).replace(",", "").rstrip("*"))      # noqa: E731
         look.eq("the most runs first", [num(r[3]) for r in got["table"]["rows"]], sorted((num(r[3]) for r in got["table"]["rows"]), reverse=True))

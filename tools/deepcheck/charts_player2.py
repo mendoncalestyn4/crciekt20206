@@ -18,7 +18,7 @@ def overs(b: int) -> str:
 
 
 def day(m) -> str:
-    return f"{m.date:%d %b %Y}"
+    return f"{m.date.day} {m.date:%b %Y}"
 
 
 def page(look, got):

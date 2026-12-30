@@ -90,7 +90,7 @@ def goals(look, got):
             look.eq(f"{lab}: how it stands", status == "missed" if n["L"] or over and not ms else status == "achieved" if over else status in ("to come", "on course", "at risk", "under way"), True)
             if n["L"]:
                 f = next(m for m in ms if m.side(team) == "L")
-                look.eq(lab, text, f"Lost at home to {f.other(team)} ({f.date:%d %b %Y}). Home record: {record(ms, team)}.")
+                look.eq(lab, text, f"Lost at home to {f.other(team)} ({f.date.day} {f.date:%b %Y}). Home record: {record(ms, team)}.")
             elif ms:
                 look.eq(lab, record(ms, team) in text and f" in {len(ms)} " in text, True)
             else:
@@ -202,7 +202,7 @@ def season_ahead(look, got):
     look.eq("won and lost", k["Won–lost"].split(" ")[0], f"{res['W']}–{res['L']}")
     for r in b["rows"]:
         if r["status"] == "played" and r.get("when"):
-            ms = [m for m in t.matches if team in m.teams and f"{m.date:%d %b %Y}" == r["when"]]
+            ms = [m for m in t.matches if team in m.teams and f"{m.date.day} {m.date:%b %Y}" == r["when"]]
             look.eq(f"{r['series']} {r['no']}: its result", any(r["result"].startswith({"W": "W", "L": "L", "D": "D", "T": "", "N": ""}[m.side(team)]) for m in ms), True)
     o = b.get("outlook")
     if not o:

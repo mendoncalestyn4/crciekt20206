@@ -27,6 +27,7 @@ from ccstats.absent import Absent
 from ccstats import secondcount as SC
 from ccstats.bygroup import of_match
 from ccstats.stats import BALL_QUOTA as BALLS, KIND, counted
+from ccstats.stats import on_day
 
 STAGES = ("cards", "players", "teams", "records")
 WORDS = {"cards": ("scorecard", "scorecards"), "players": ("player's page", "players' pages"), "teams": ("side's record", "sides' records"),
@@ -302,7 +303,7 @@ class Check:
 
     def _said_match(self, mid: str) -> str:
         a = self.about
-        return f"{a['home'][mid]} v {a['away'][mid]}, {a['date'][mid]:%d %b %Y} ({a['source'][mid]})"
+        return f"{a['home'][mid]} v {a['away'][mid]}, {on_day(a['date'][mid])} ({a['source'][mid]})"
 
     def _which_card(self, p: str, sec: str, season: str, side: str) -> str:
         """The first match where the site's own line for this player isn't the card's ("" when every line agrees: then it's the adding up)."""

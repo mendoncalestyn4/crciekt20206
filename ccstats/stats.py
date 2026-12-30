@@ -830,6 +830,13 @@ def high_text(runs, out) -> str:
     return f"{best}{'' if out[runs == best].all() else '*'}"
 
 
+def on_day(d, rest: str = "%b %Y") -> str:
+    """A date as every page writes it: "8 Nov 2027" (never "08 Nov 2027", which half the pages said until 30 December while the charts beside them said "8 Nov").
+    `rest`: what follows the day, "%b" for no year. Nothing for no date."""
+    t = d if hasattr(d, "day") else pd.Timestamp(d)
+    return "" if t is None or t != t else f"{t.day} {t.strftime(rest)}"
+
+
 def win_pct(won, lost, drawn=0) -> float:
     """The share of the matches won, %, out of those won, lost or drawn: a tie or a match without a result is neither a win nor a defeat, so it's left out,
     on every page (25 December: a side's big "Win %" counted them as not won and the tables below it left them out: 40% and 42% for the same season)."""

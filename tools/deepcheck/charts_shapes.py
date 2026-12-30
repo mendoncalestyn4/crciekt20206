@@ -66,7 +66,7 @@ def match_lines(look, got):
         at = f"{path} {mid}"
         day = d.get("date")
         if isinstance(day, str) and day:
-            look.eq(f"{at} the day", day in (f"{m.date:%Y-%m-%d}", f"{m.date:%d %b %Y}", f"{m.date:%d %b %y}", f"{m.date:%d %b}"), True)
+            look.eq(f"{at} the day", day in (f"{m.date:%Y-%m-%d}", f"{m.date.day} {m.date:%b %Y}", f"{m.date.day} {m.date:%b %y}", f"{m.date.day} {m.date:%b}"), True)
         for k in ("section", "event", "home", "away"):
             if isinstance(d.get(k), str) and d[k]:
                 own = str(getattr(m, k)).replace(" (bilateral series)", "") if k == "event" and not d[k].endswith(" (bilateral series)") else getattr(m, k)          # (as it's shown)

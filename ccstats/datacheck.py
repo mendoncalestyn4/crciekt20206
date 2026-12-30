@@ -16,6 +16,7 @@ from . import checks
 from .loader import Fixes
 from .stats import counted, poss
 from .bygroup import of_match
+from .stats import on_day
 
 
 # --------------------------------------------------------------------------- the lists
@@ -187,7 +188,7 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
             f.include = sorted(set(f.include) | {mid})
         f.exclude = [x for x in f.exclude if x != mid]
         r = left.iloc[0]
-        return f, f"Done: {r.home} v {r.away} ({pd.Timestamp(r.date):%d %b %Y}) counts again."
+        return f, f"Done: {r.home} v {r.away} ({on_day(r.date)}) counts again."
     if action == "leave_out":
         mid = str(b.get("match_id", ""))
         hit = of_match(career, "matches", mid)
@@ -196,7 +197,7 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         f.exclude = sorted(set(f.exclude) | {mid})
         f.include = [x for x in f.include if x != mid]
         r = hit.iloc[0]
-        return f, f"Done: {r.home} v {r.away} ({r.date:%d %b %Y}) is left out of every figure."
+        return f, f"Done: {r.home} v {r.away} ({on_day(r.date)}) is left out of every figure."
     if action == "undo":                     # one of your changes
         kind, key = str(b.get("kind", "")), b.get("key")
         if not any(x["kind"] == kind and _same_key(x["key"], key) for x in your_changes(career)):
@@ -242,10 +243,10 @@ def your_changes(career) -> list[dict]:
         """A match by its date and teams, whether it counts or is left out (a left-out one is no longer among the
         matches, so it's found among the games left out)."""
         if mid in m.index:
-            return f"{m.date[mid]:%d %b %Y} {m.home[mid]} v {m.away[mid]}"
+            return f"{on_day(m.date[mid])} {m.home[mid]} v {m.away[mid]}"
         if left is not None and mid in left.index:
             r = left.loc[mid]
-            return f"{pd.Timestamp(r.date):%d %b %Y} {r.home} v {r.away}"
+            return f"{on_day(r.date)} {r.home} v {r.away}"
         return "a match no longer in your scorecards"
     out = [dict(kind="split", key=s, text=f"**{s['player']}** at {s['team']} is a separate player: **{s['new_name']}**")
            for s in fx.splits]

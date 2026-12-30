@@ -429,13 +429,13 @@ def test_every_leader_list_counts_only_the_seasons_ticked(three_seasons):
         assert (d["where"] == sec) if not asked else d["where"] == f"{sec} {' and '.join(there)}"
         # every team by runs: the seasons' own totals
         d = LP.rankings_page(c, dict(section=sec, tab="Teams by runs and wickets", seasons=asked), [])
-        got = {r["player"]: r["value"] for r in d["bars"]["rows"]}
+        got = {r["team"]: r["value"] for r in d["two"]["runs"]}
         assert got == {t: int(v) for t, v in bat.groupby("team").runs.sum().items()} and d["seasons"] == ["2028", "2027", "2026"] and d["picked_seasons"] == picked
         assert d["last"] == f"{m[m.season.isin(there)].date.max():%Y-%m-%d}" and len(d["ends"]) == len(there)
         # the Hall of fame's lists
         d = LP.hall_page(c, dict(section=sec, tab="Player of the Match", season=asked), [])
         pom = m[m.match_id.isin(ids)].player_of_match.value_counts()
-        assert d["bars"]["rows"][0]["value"] == int(pom.iloc[0]) and d["picked_seasons"] == picked
+        assert d["shelf"]["rows"][0]["awards"] == int(pom.iloc[0]) and d["picked_seasons"] == picked
         d = LP.hall_page(c, dict(section=sec, tab="Batting duos", season=asked), [])
         assert d["picked_seasons"] == picked and (d.get("bars") or asked == "2027")   # (its doubled scores add up to no stand)
         # each team's leaders

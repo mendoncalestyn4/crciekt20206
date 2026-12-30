@@ -27,13 +27,15 @@ from ccstats import togetherwhole as TW
 from ccstats import whatfor as WF
 from ccstats import winmodel as WM
 from ccstats import winprob as WP
-from ccstats.stats import as_word, better_way, counted, kind_of, left_out, num, of_them, only_these, ordinal, poss, signed_num
+from ccstats.stats import as_word, counted, kind_of, left_out, num, of_them, only_these, ordinal, poss, signed_num
+from . import boxlook as BX
 from . import insightlook as IK
 from . import round9 as R9
 from . import styleguide as SG
+from . import tosslook as TL
 from . import upclose as UP
+from . import winnerslook as WN
 from .cache import aim_fits, kept
-from .leaderspage import _strength_of
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
 from ccstats.competitions import ordered as in_order
 from ccstats.stats import a_an, many_times, on_usual, signed_pct
@@ -105,7 +107,9 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
         body = kept(career, ("insights_total", key, season, team, score, mine_t),
                     lambda: (_total_together if several else _total)(career, ticked if several else sec, season, team, score, mine))
         season = body.get("season", "")
-        body = dict(body, goals=kept(career, ("insights_goals", key, season), lambda: IK.three_totals(career, ticked, ids_of(career, ticked, season), called(career, ticked) + (f" in {season}" if season else ""))))
+        said = called(career, ticked) + (f" in {season}" if season else "")
+        body = dict(body, goals=kept(career, ("insights_goals", key, season), lambda: IK.three_totals(career, ticked, ids_of(career, ticked, season), said)),
+                    flags=kept(career, ("insights_flags", key, season), lambda: BX.flags(career, ticked, ids_of(career, ticked, season), said)))
     elif tab == TABS[1]:
         team = str(q.get("team", ""))
         body = kept(career, ("insights_aim", sec, team, mine_t), lambda: _aim(career, sec, team, mine))
@@ -121,7 +125,8 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
         season, least = str(q.get("season", "")), _int(q, "min", 0, 99)
         body = kept(career, ("insights_breakouts", key, season, least, mine_t), lambda: _breakouts(career, ticked, season, least, mine))
     elif tab == "Career arc":
-        body = kept(career, ("insights_arc", key, mine_t), lambda: _arc(career, ticked, mine))
+        team = str(q.get("team", ""))
+        body = kept(career, ("insights_arc", key, team, mine_t), lambda: _arc(career, ticked, mine, team))
     elif tab == "The captain's handbook":
         body = dict(handbook=kept(career, ("insights_handbook", sec), lambda: R9.handbook(career, sec)))
     elif tab == "Next landmark":
@@ -155,8 +160,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
     ids = list((here[here.season.astype(str) == season] if season else here).match_id)
     where = sec + (f" in {season}" if season else "")
     out: dict = dict(seasons=seasons, season=season)
-    bands, size = I.total_enough(career, ids)
-    if bands.empty:
+    if I.first_innings(career, ids).empty:
         out["none"] = "No finished matches here yet."
         return out
     kind = kind_of(m[m.match_id.isin(ids)])
@@ -197,37 +201,14 @@ def _total(career, sec, season, team, score, mine) -> dict:
                          f"(within {counted(sc.get('band', 0), 'run')} either way)."
                          + (" Multi-day games can be drawn, so each side shows won–drawn–lost." if multi else
                             " Ties and no-results are left out, so the two sides add up to 100%."))
-    # win % batting first, band by band (highest at the top)
-    rows = []
-    for r in bands[::-1].itertuples():
-        rest = f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + f" · {_n(int(r.matches), 'match', 'matches')}"
-        rows.append(dict(label=r.band, value=round(float(r.win_pct), 1), text=f"{r.win_pct:.0f}% · won {r.won} of {r.matches}",
-                         note=rest))
-    par = I.winning_from(bands)
-    if par is not None:
-        best = f"from {par['row'].band} upwards the side batting first wins more often than not: won {par['won']:,} of {par['matches']:,} ({par['pct']:.0f}%)"
-    else:
-        best = "none yet: there's no total from which the side batting first has won more than half its games"
-    top = bands.iloc[-1]
-    best = best[0].upper() + best[1:] + f". The highest band, {top.band}, won {top.win_pct:.0f}% ({top.won} of {top.matches})."
-    out["bands"] = dict(rows=rows, size=size, **SG.lines(
-        f"Win % for the side batting first in {where}, for each band of {counted(size, 'run')} of its {what}, highest at the top.",
-        best, "Tells you what a winning score looks like here, so you know when you have enough and when to keep pushing. "
-              "Hover a bar for how many matches it rests on (one or two matches is a small sample)."
-              + (" In multi-day cricket many matches are drawn, so the win % stays lower." if multi else ""),
-        best_label="Winning score"))
     # is it enough against a good side? (the old site's 109, kept: your answer 7)
     pbs = I.par_by_strength(career, ids)
     if len(pbs):
-        out["strong"] = table([what[0].upper() + what[1:], "v stronger half", "v weaker half"],
-                              [[r.band, f"{pct(r.stronger_pct)} ({r.stronger_n})" if r.stronger_n else "–",
-                                f"{pct(r.weaker_pct)} ({r.weaker_n})" if r.weaker_n else "–"] for r in pbs.itertuples()],
-                              num=[1, 2])
         sp, wp = (I.winning_from(pbs, f"{x}_pct", f"{x}_n", None) for x in ("stronger", "weaker"))
-        out["strong"]["note"] = ((f"Against the stronger half you need about {int(sp['row'].low)}+ to win more often than not"
-                                  if sp else "Against the stronger half no total is enough to win more often than not yet")
-                                 + (f"; against the weaker half about {int(wp['row'].low)}+." if wp else ".")
-                                 + " Matches in brackets.")
+        need = [f"{int(x['row'].low):,}+ against the {k} half" for k, x in (("stronger", sp), ("weaker", wp)) if x]
+        out["against"] = BX.against(pbs, (f"Against the stronger half you need about {int(sp['row'].low):,} to win more often than not" if sp
+                                          else "Against the stronger half no total is enough to win more often than not yet")
+                                    + (f"; against the weaker half about {int(wp['row'].low):,}." if wp else "."), "; ".join(need) or "no score is enough yet", where, what)
     return out
 
 
@@ -278,27 +259,14 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
     out["sides"] = sides
     out["sides_note"] = (f"Built from matches whose first innings came close to the share you typed (within {TW.NEAR} points either way), each against the usual total of its own competition."
                          + (" A multi-day game can be drawn, which counts as not won." if multi else ""))
-    bands = TW.total_enough(d)
-    rows = [dict(label=r.band, value=round(float(r.win_pct), 1), text=f"{r.win_pct:.0f}% · won {r.won} of {r.matches}",
-                 note=f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + f" · {_n(int(r.matches), 'match', 'matches')}")
-            for r in bands[::-1].itertuples()]
-    par = I.winning_from(bands)
-    top = bands.iloc[-1]
-    best = (f"From {par['row'].band} of the usual total upwards the side batting first wins more often than not: won {par['won']:,} of {par['matches']:,} ({par['pct']:.0f}%)" if par is not None else
-            "None yet: there's no total from which the side batting first has won more than half its games")
-    out["bands"] = dict(rows=rows, size=TW.BAND, **SG.lines(
-        f"Win % for the side batting first in {where}, by its first-innings total as a share of the usual one in the same competition (100% is the usual), highest at the top.",
-        best + f". The highest band, {top.band}, won {top.win_pct:.0f}% ({top.won} of {top.matches}).",
-        "Tells you how far above the usual a total has to be to win, whatever the format; the table says what that is in runs in each. "
-        "Hover a bar for how many matches it rests on (one or two matches is a small sample).", best_label="Winning score"))
     pbs = TW.par_by_strength(career, ids, d)
     if len(pbs):
-        out["strong"] = table(["Share of the usual total", "v stronger half", "v weaker half"],
-                              [[r.band, f"{pct(r.stronger_pct)} ({r.stronger_n})" if r.stronger_n else "–", f"{pct(r.weaker_pct)} ({r.weaker_n})" if r.weaker_n else "–"] for r in pbs.itertuples()], num=[1, 2])
         sp, wp = (I.winning_from(pbs, f"{x}_pct", f"{x}_n", None) for x in ("stronger", "weaker"))
-        out["strong"]["note"] = ((f"Against the stronger half you need about {int(sp['row'].low)}% of the usual total to win more often than not" if sp else
-                                  "Against the stronger half no total is enough to win more often than not yet")
-                                 + (f"; against the weaker half about {int(wp['row'].low)}%." if wp else ".") + " Matches in brackets; stronger and weaker in their own competition.")
+        need = [f"{int(x['row'].low)}%+ against the {k} half" for k, x in (("stronger", sp), ("weaker", wp)) if x]
+        out["against"] = BX.against(pbs, (f"Against the stronger half you need about {int(sp['row'].low)}% of the usual total to win more often than not" if sp
+                                          else "Against the stronger half no total is enough to win more often than not yet")
+                                    + (f"; against the weaker half about {int(wp['row'].low)}%." if wp else ".") + " Stronger and weaker: each in its own competition.", "; ".join(need) or "no share is enough yet", where,
+                                    "share of the usual total")
     return out
 
 
@@ -368,20 +336,12 @@ def _aim(career, sec, team, mine) -> dict:
                                 most, "What to make batting first against whoever is next, wherever it is: the stronger and weaker half view is on “Is this total enough?”.",
                                 best_label="Takes the most to beat")
     ids = list(here.match_id)
-    # batting first v chasing, and against stronger and weaker sides (answer 14), for the team picked
+    # win the toss: bat or bowl (80A), and giants, equals and small fry (79C), for the team picked
     try:
-        x = SG.bat_first(career, team, ids)
+        out["rings"] = TL.rings(career, sec, team, ids, SG.bat_first(career, team, ids))
     except ValueError:
-        x = None
-    if x is not None:
-        second = "batting second" if x["multi"] else "chasing"
-        count = lambda r: (r["won"], r["won"] + r["lost"] + r["drawn"])   # noqa: E731  (one rule for every win percentage: stats.win_pct)
-        x.update(who=team, **SG.lines(
-            f"{poss(team)} wins and defeats batting first and {second} in {sec}, with the totals that decided them.",
-            better_way([("batting first", *count(x["first"])), (second, *count(x["chase"]))]),
-            "Whether to set a total or chase one at the toss, and the totals that have been enough.", best_label="Better at"))
-        out["bat_first"] = x
-    out["strength"] = _strength_of(career, team, ids, sec)
+        pass
+    out["groups"] = TL.groups(career, sec, team, ids)
     return out
 
 
@@ -577,31 +537,10 @@ def _breakouts(career, ticked, season, least, mine=()) -> dict:
         bat, bowl = I.breakouts(career, ticked[0], real, least)
         # (batters on their batting, bowlers on their bowling: the owner's rule of 23 December)
         bat, bowl = WF.only(career, ticked, "bat", bat), WF.only(career, ticked, "bowl", bowl)
-    show = (lambda v: f"{fmt(v, 0)}%") if several else (lambda v: fmt(v, 1))
-    jump = _points if several else (lambda v: signed_num(v, 1))
-    parts = []
-    for d, title, unit in ((bat, "Batters", "runs added"), (bowl, "Bowlers", "runs saved")):
-        unit += ", as a share of a usual innings" if several else " per innings"
-        top = d[d.jump > 0].head(10) if len(d) else d
-        part = dict(title=f"{title} who improved most", sub=f"{unit}, {season} against their earlier seasons")
-        if top.empty:
-            part["none"] = f"Nobody with {least}+ innings in both periods improved."
-        else:
-            part["rows"] = [dict(label=r.player, value=round(float(r.jump), 2), text=jump(r.jump),
-                                 note=f"{season}: {show(r.now)} ({int(r.now_innings)} inns) · before: {show(r.before)} "
-                                      f"({int(r.before_innings)} inns)") for r in top.itertuples()]
-            r0 = top.iloc[0]
-            part.update(**SG.lines(
-                f"The {title.lower()} with {least}+ innings in {season} and before whose {unit} rose most"
-                + (", each season set against their earlier ones in the same formats." if several else "."),
-                f"{r0.player}: {show(r0.now)} in {season} against {show(r0.before)} before ({jump(r0.jump)})",
-                f"Spots the {title.lower()} who have stepped up this season, so you can give them a bigger role (or sign "
-                "them).", best_label="Improved most"))
-        parts.append(part)
-    out["parts"] = parts
+    out.update(WN.breakouts(bat, bowl, season, least, several, mine))
     out["fading"] = _fading(career, ticked, season, bat, bowl, mine, least)
     out["note"] = ("Each season is measured against that season's own usual, so a year when everyone scored more doesn't "
-                   "make everyone look improved. Hover a bar for the before-and-after figures. Expect about a third of a rise (or a drop) to be "
+                   "make everyone look improved. Expect about a third of a rise (or a drop) to be "
                    "there next season too: the rest is mostly a good (or bad) run."
                    + (" Several formats together: +20% is a fifth of a usual innings better, whatever the format, and only formats played both this season and before count. "
                       "Seasons run from April to March." if several else ""))
@@ -681,7 +620,7 @@ def arc_seasons(career, sec):
     return kept(career, ("arc_seasons", sec), make)
 
 
-def _arc(career, ticked, mine) -> dict:
+def _arc(career, ticked, mine, team="") -> dict:
     several, where, sec = len(ticked) > 1, called(career, ticked), ticked[0]
     per = kept(career, ("arc_together", tuple(ticked)), lambda: TW.arc_seasons(career, ticked)) if several else arc_seasons(career, sec)
     m = career.matches[career.matches.section.isin(set(ticked))]
@@ -722,6 +661,10 @@ def _arc(career, ticked, mine) -> dict:
     side_now = {p: set(str(t).split(" / ")) for p, t in
                 per[[team_last.get(t.split(" / ")[-1]) == s for t, s in zip(per.teams.astype(str), per.season)]]
                 .groupby("player").teams.last().items()}
+    here = sorted({t for x in side_now.values() for t in x})
+    if here:
+        team = team if team in here else next((t for t in mine if t in here), here[0])
+        out.update(teams=here, team=team, phases=BX.phases(per, side_now, team, several, where, [str(x) for x in sorted(set(season))]))
     now = v[v.player.isin(side_now)] if len(v) else v
     now = now.assign(teams=now.player.map(lambda p: " / ".join(sorted(side_now[p])))) if len(now) else now
     mine_s = set(mine)

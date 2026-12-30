@@ -49,7 +49,7 @@ def won_by(m, on: str) -> str:
 def one(look, g, ko):
     """One knockout game as it's drawn."""
     m = look.t.by_id[g["id"]]
-    on, tag = through(m, ko), f"{g['stage']} {m.date:%d %b}"
+    on, tag = through(m, ko), f"{g['stage']} {m.date.day} {m.date:%b}"
     look.eq(f"{tag}: its round and day", (g["stage"], g["date"]), (m.stage, f"{m.date:%Y-%m-%d}"))
     look.eq(f"{tag}: the sides and scores", sorted((x["team"], x["score"], x["runs"]) for x in g["teams"]), sorted((t, said(m, t), sum(i.runs for i in m.inns if i.team == t)) for t in m.teams))
     if m.inns:
@@ -104,9 +104,9 @@ def road(look, got):
         nxt, _ = seen[g["to"]]
         up = level.get(g["to"])
         side = (r["final"] if up is None else up)["teams"][g["slot"]]["team"]
-        look.eq(f"{m.stage} {m.date:%d %b}: it brought a side to the game it leads to", side in m.teams and side in nxt.teams and at[m.id] < at[nxt.id], True)
-        look.eq(f"{m.stage} {m.date:%d %b}: that side's last game before it", [x.id for x in main[:at[nxt.id]] if side in x.teams][-1], m.id)
-        look.eq(f"{m.stage} {m.date:%d %b}: how far out", (g["level"], up is None or g["side"] == up["side"]), (1 if up is None else up["level"] + 1, True))
+        look.eq(f"{m.stage} {m.date.day} {m.date:%b}: it brought a side to the game it leads to", side in m.teams and side in nxt.teams and at[m.id] < at[nxt.id], True)
+        look.eq(f"{m.stage} {m.date.day} {m.date:%b}: that side's last game before it", [x.id for x in main[:at[nxt.id]] if side in x.teams][-1], m.id)
+        look.eq(f"{m.stage} {m.date.day} {m.date:%b}: how far out", (g["level"], up is None or g["side"] == up["side"]), (1 if up is None else up["level"] + 1, True))
     on = through(fin, ko) if fin else ""
     look.eq("the champions", (r["champion"], sorted(r["shared"])), (on, sorted(fin.teams) if fin and not on and fin.format == "Test" and fin.how in ("draw", "tie") else []))
     if on:                                # (the gold line: every game they came through, in order)

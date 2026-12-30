@@ -132,13 +132,15 @@ export const eloLines = (d: RankingsPage): ReactNode => d.board && "own" in d.bo
 export const units = (d: RankingsPage): ReactNode => gridNote(<>Each team's batting and bowling rated apart, 1000 being an average side against the
   same opponents. # is the rank on each.</>, d.units, extraOf(d.units));
 
-export const rkStrength = (d: RankingsPage): ReactNode => chartNote(d.strength,
-  <>Each of {poss(d.team)} matches placed by how much stronger (right) or weaker (left) the other side was rated (Elo) just before it; the colour is the
-    result. A win far to the right beat a much stronger side. A no-result isn't rated.</>);
+export const should = (d: RankingsPage): ReactNode => chartNote(d.should,
+  <>A row for each of {poss(d.team)} matches in {d.ticked[0]}, the latest first. The bar is the chance the site gave them before it was played, from what was known that day: the two ratings, the form, the meetings and the ground
+    (not the elevens). Green means they won it, red that they lost it; the dashed line is an even match.{d.should?.multi ? " The dim piece after the bar is the chance of a draw." : ""} “A let-down” is a match lost as the likelier winner, “a good one” a match won
+    as the less likely. All the chances added up are the wins to expect. Click a match to open it.</>);
 
-export const totalsBars = (d: RankingsPage): ReactNode => chartNote(d.bars,
-  <>Every team's runs off the bat from the start of the career up to the date picked (extras are no one's), the twelve most drawn. Move the date
-    or jump to the end of any season above.</>);
+export const totalsTwo = (d: RankingsPage): ReactNode => chartNote(d.two,
+  <>Two tables of the same matches, from the start of the career (or the seasons picked) up to the date picked: runs off the bat on the left (extras are no one's), wickets on the right (run-outs too).
+    {d.two?.several ? " Several formats together: the last column says how a side does beside the usual side of the competitions it played in, since a Test has several times the runs of a T20." : " The last column is how many a match, so a side that has played less can be compared."}
+    {" "}Your side is lit, and shown even when it isn't among the first. Move the date or jump to the end of any season above.</>);
 
 export const totals = (d: RankingsPage): ReactNode => gridNote("Every team ranked by runs and by wickets up to the date picked, with each per match.", d.table, extraOf(d.table));
 
@@ -159,10 +161,11 @@ export const nextIn = (d: HallPage): ReactNode => {
   </>;
 };
 
-export const hallBars = (d: HallPage): ReactNode => chartNote(d.bars, d.tab === "Player of the Match"
-  ? <>Player of the Match awards in the competitions picked (one per scorecard), the twelve most drawn; the small figure is the awards as a share
-      of the matches they played here.</>
-  : d.tab === "Batting duos"
+export const shelf = (d: HallPage): ReactNode => chartNote(d.shelf,
+  <>A medal for every Player of the Match award in the competitions picked (one per scorecard), then how many matches they played here and the share of them they won it in. The most awards first; level
+    on awards, whoever needed fewer matches. Level on both, they share a place.</>);
+
+export const hallBars = (d: HallPage): ReactNode => chartNote(d.bars, d.tab === "Batting duos"
     ? <>The pairs with the most runs together, from stands where the scorecard shows who batted together; the small figure is how many stands.</>
     : <>Each player's match with bat and ball added up: {POINTS}. Only players who both scored runs and took a wicket in the match are listed. Click a
         bar for the match.</>);

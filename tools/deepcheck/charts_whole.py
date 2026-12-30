@@ -45,15 +45,6 @@ def total(look, got):
     look.eq("won with it", (f"({n(a)})" if a else "Nobody has made") in got["board"]["line"].replace(",", ""), True)
     look.text("won with it %", got["board"]["pct"], per(sum(x[1] == "won" for x in a), len(a), 100), 0, "%")
     look.eq("won with less", (n(b) if b else "Nobody has made") in got["board"]["res"].replace(",", ""), True)
-    seen = 0
-    for r in got["bands"]["rows"]:
-        lo = int(r["label"].split("–")[0])
-        g = Counter(x[1] for x in done if lo <= x[0] < lo + 10)
-        k = sum(g.values())
-        look.eq(f"{r['label']} %", r["value"], per(g["won"], k, 100), by=0.051)
-        look.eq(f"{r['label']} says", f"won {g['won']} of {k}" in r["text"].replace(",", ""), True)
-        seen += k
-    look.eq("every match is in a band", seen, len(done))
 
 
 @check("season by season, several formats", "pages", "/api/insights")
@@ -116,33 +107,6 @@ def each_season(t, secs, bat: bool) -> tuple[dict, dict]:
                 out[p][y].append((s, k, w / usual, wob[s] / usual))
         del kind
     return out, wob
-
-
-@check("breakouts, several formats", "pages", "/api/insights")
-def breakouts(look, got):
-    secs = at(look, got, "Breakout players", least=2)
-    if not secs or not got.get("parts"):
-        return
-    t, year = look.t.of or look.t, got["season"]
-    for part, bat in zip(got["parts"], (True, False)):
-        every, _ = each_season(t, secs, bat)
-        for r in part.get("rows", []):
-            p = r["label"]
-            now, was = defaultdict(lambda: [0, 0.0]), defaultdict(lambda: [0, 0.0])
-            for y, v in every[p].items():
-                for s, n, w, _ in v:
-                    if y <= year:
-                        q = (now if y == year else was)[s]
-                        q[0], q[1] = q[0] + n, q[1] + w
-            both = [s for s in now if s in was]
-            n = sum(now[s][0] for s in both)
-            a = sum(now[s][1] for s in both) / n
-            b = sum(now[s][0] * was[s][1] / was[s][0] for s in both) / n
-            q = re.search(r": (\S+)% \((\d+) inns\) · before: (\S+)% \((\d+) inns\)", r["note"])
-            look.eq(f"{p} rise", r["value"], a - b, by=0.0051)
-            look.eq(f"{p} innings", (int(q[2]), int(q[4])), (n, sum(was[s][0] for s in both)))
-            look.text(f"{p} now", q[1], a, 0)
-            look.text(f"{p} before", q[3], b, 0)
 
 
 @check("the career arc", "pages", "/api/insights")

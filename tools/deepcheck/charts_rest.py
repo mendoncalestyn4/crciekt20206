@@ -108,15 +108,14 @@ def season(look, got):
                 look.text(f"halves {s} {what} win %", pc, won(g, team), 0, "%")
 
 
-@check("Team ratings: after every match, every season, against whom", "pages", "/api/rankings")
+@check("Team ratings: after every match, every season", "pages", "/api/rankings")
 def ratings(look, got):
     if not on_page(look, got, "/api/rankings", "Team ratings") or not got.get("board"):
         return
     sec = got["section"]
     all_ = rated(look.t, sec)
-    line, before, now = defaultdict(list), {}, defaultdict(lambda: 1500.0)
+    line, now = defaultdict(list), defaultdict(lambda: 1500.0)
     for m, a, x, b, y in all_:
-        before[m.id] = {a: now[a], b: now[b]}
         now[a], now[b] = x, y
         for q in (a, b):
             line[q].append((str(m.date)[:10], now[q], m.id))
@@ -136,18 +135,6 @@ def ratings(look, got):
         mine = [1500.0] + [v for _, v, _ in line[q]]
         look.eq("what the defeats cost", int(g[2]), round(mine[-1 - n]) - round(mine[-1]), by=1)
         look.eq("defeats running", [look.t.by_id[i].side(q) for *_, i in line[q][-n:]], ["L"] * n)
-    st = got.get("strength")
-    if st and st.get("rows"):
-        who = got["team"]
-        want = [m for m in sorted(look.t.pick(section=sec, team=who), key=lambda m: (m.date, m.id)) if m.how != "no result"]
-        look.eq("strength: every match", sorted(r["id"] for r in st["rows"]), sorted(m.id for m in want))
-        for r in st["rows"]:
-            m, w = look.t.by_id[r["id"]], before[r["id"]]
-            me, them = w[who], w[m.other(who)]
-            look.eq(f"strength {r['id']}", (r["opp"], r["outcome"]), (m.other(who), m.side(who)))
-            look.eq(f"strength {r['id']} mine", r["me"], me, by=0.5 + 1e-6)
-            look.eq(f"strength {r['id']} theirs", r["them"], them, by=0.5 + 1e-6)
-            look.eq(f"strength {r['id']} the gap", r["gap"], r["them"] - r["me"])
     ra = got.get("race")
     if ra and ra.get("teams") and ra.get("by") == "season":
         end = {}

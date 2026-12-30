@@ -310,7 +310,7 @@ def series(look, got):
         x, y = w[a], w[b]
         of = max((length[m.id] or 0 for m in g), default=0) or len(g)
         up = a if x >= y else b
-        look.eq(f"{a} v {b} started", q["Started"], f"{g[0].date:%d %b %Y}")
+        look.eq(f"{a} v {b} started", q["Started"], f"{g[0].date.day} {g[0].date:%b %Y}")
         look.eq(f"{a} v {b} the sides", (q["Series"], q["Score"]), (f"{a} v {b}", f"{up} {max(x, y)}–{min(x, y)} {b if up == a else a}"))
         look.eq(f"{a} v {b} the result", q["Result"], ("Series drawn" if x == y else f"{up} won the series") if len(g) >= of else ("Level" if x == y else f"{up} lead") + f" · {len(g)} of {of} played")
         if "Drawn" in q:
@@ -348,7 +348,7 @@ def series(look, got):
         look.eq(f"{a} v {b} its matches", (t["links"], t["cols"][2:4]), ([m.id for m in g], [a, b]))
         for row, m in zip(t["rows"], g):
             no, tot = nth[m.id], length[m.id]
-            look.eq(f"{m.id} in its series", row, ["" if no is None else f"{no}" + (f" of {tot}" if tot else ""), f"{m.date:%d %b %Y}", said(m, a), said(m, b), told(m)])
+            look.eq(f"{m.id} in its series", row, ["" if no is None else f"{no}" + (f" of {tot}" if tot else ""), f"{m.date.day} {m.date:%b %Y}", said(m, a), said(m, b), told(m)])
 
 
 def pace_of(t, section: str) -> tuple:
@@ -446,7 +446,7 @@ def every(look, got):
     look.eq("every competition", sorted(r[0] for r in e["rows"]), sorted(by))
     for r in e["rows"]:
         g = by[r[0]]
-        look.eq(r[0], r[1:], [len(g), seasons_said({m.season for m in g}), f"{min(m.date for m in g):%d %b %Y}", f"{max(m.date for m in g):%d %b %Y}", g[0].format, g[0].level])
+        look.eq(r[0], r[1:], [len(g), seasons_said({m.season for m in g}), f"{(min(m.date for m in g)).day} {min(m.date for m in g):%b %Y}", f"{(max(m.date for m in g)).day} {max(m.date for m in g):%b %Y}", g[0].format, g[0].level])
     ev = look.t._by_event
     look.eq("every competition to pick", sorted((c["event"], c["matches"], tuple(c["seasons"])) for c in got["choices"]),
             sorted((k, len(g), tuple(sorted({m.season for m in g}, reverse=True))) for k, g in ev.items()))

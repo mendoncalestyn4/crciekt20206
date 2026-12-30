@@ -9,6 +9,7 @@ import { get, type NGrid, type StoriesPage, type TwoTables, remember } from "../
 import { Explain, Formats, Luck, Missing, Num, Pick, Tile, three, PName } from "../kit/base";
 import { CarrySide, LeansOn } from "../kit/insightlook";
 import { Grid, SignedBars } from "../kit/teams";
+import { MatchWinners } from "../kit/winnerslook";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -39,7 +40,6 @@ const KEYS = ["tab", "section", "season", "batter", "bowler"];
 
 export function Stories() {
   const { career, noCareer, nation } = useShell();
-  const t = useTheme();
   const [params] = useSearchParams();
   const go = useNavigate();
   const want = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? ""]));
@@ -138,7 +138,7 @@ export function Stories() {
 
         {tab === "Match impact" && (d.top ? <>
           <Tile span={12} title="Biggest single-match impact" note={NS.table(NS.WHAT.impactTop, d.top, { Did: "their runs and wickets in the match" })}><Grid t={d.top} /></Tile>
-          {d.per && <Tile span={12} title="Most impact per match" right="regulars only" note={NS.perMatch(d)}><SignedBars rows={d.per.rows} colour={t.blue} /><Explain {...three(d.per)} /></Tile>}</>
+          {d.per && <Tile span={12} title="The match-winners" right={`regulars only: ${d.per.least} matches or more`} note={NS.perMatch(d)}><MatchWinners d={d.per} /><div className="plain">{d.per.tell}</div><Explain {...three(d.per)} /></Tile>}</>
           : <Tile span={12}>{none(d.impact_none)}</Tile>)}
 
         {tab === "Badges" && <>

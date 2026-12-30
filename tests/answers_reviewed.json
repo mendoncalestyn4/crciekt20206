@@ -127,7 +127,12 @@
   "insights_chased": [
    "ids"
   ],
+  "insights_flags": [
+   "said",
+   "ticked"
+  ],
   "insights_goals": [
+   "said",
    "ticked"
   ],
   "insights_home": [

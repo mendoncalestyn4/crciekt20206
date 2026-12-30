@@ -91,7 +91,7 @@ def stands(look, b, team, mine):
             look.eq(f"stand {r[3]} v {r[1]}: it was made", bool(of), True)
             if of:
                 x = of[0][4]
-                look.eq(f"stand {r[3]}: against whom, and when", (r[1], r[0]), (x.opp, f"{x.match.date:%d %b %y}"))
+                look.eq(f"stand {r[3]}: against whom, and when", (r[1], r[0]), (x.opp, f"{x.match.date.day} {x.match.date:%b %y}"))
                 # (both innings of a match can have had a third-wicket stand of 63; a side can be called "Trinidad & Tobago Stars")
                 if all(e[3] for e in of) and "scorecard" not in r[4]:
                     look.eq(f"stand {r[3]} v {r[1]}: who", r[4].lstrip("≈ ") in {p for e in of for p in (" & ".join(e[3]), " & ".join(e[3][::-1]))}, True)

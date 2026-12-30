@@ -2,6 +2,7 @@
 the old site's search box (ui/search.py) and the new site's (Ctrl K)."""
 
 from __future__ import annotations
+from .stats import on_day
 
 
 def items(career) -> list[dict]:
@@ -20,6 +21,6 @@ def items(career) -> list[dict]:
     out += [dict(kind="section", value=s, label=s, sub="competition") for s in ordered(m, m.section.unique())]
     for r in m.sort_values(["date", "match_id"], ascending=False).itertuples():
         stage = f" · {r.stage}" if r.stage else ""
-        out.append(dict(kind="match", value=r.match_id, label=f"{r.date:%d %b %Y} · {r.home} v {r.away}{stage}",
+        out.append(dict(kind="match", value=r.match_id, label=f"{on_day(r.date)} · {r.home} v {r.away}{stage}",
                         sub=r.section))
     return out

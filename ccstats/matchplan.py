@@ -20,6 +20,7 @@ from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import hidden
 from . import realluck as RL
 from .stats import KIND, average, counted, often, series_winners
+from .stats import on_day
 
 VENUES = ("home", "away", "neutral")
 FLIP = {"home": "away", "away": "home", "neutral": "neutral"}
@@ -908,11 +909,11 @@ def plans_record(career, ids, team: str, fit_for=None, last: int = PLAN_RECORD_G
         pv = plan_review(career, r.match_id, team, fit_for)
         if not pv or not pv["judged"]:
             continue
-        games.append(dict(match_id=r.match_id, date=f"{r.date:%d %b %Y}", opp=pv["opp"], result=pv["result"],
+        games.append(dict(match_id=r.match_id, date=on_day(r.date), opp=pv["opp"], result=pv["result"],
                           hits=pv["hits"], judged=pv["judged"],
                           worked=[p["what"] for p in pv["points"] if p["mark"] == "✓"],
                           failed=[p["what"] for p in pv["points"] if p["mark"] == "✗"]))
-        when = f"v {pv['opp']}, {r.date:%d %b %Y}"
+        when = f"v {pv['opp']}, {on_day(r.date)}"
         flat = []
         for p in pv["points"]:
             if p["what"] in kinds and p["mark"] in ("✓", "✗"):

@@ -584,3 +584,20 @@ def test_one_ball_is_a_ball():
     c.bowling["counted_in_balls"] = True
     said = list(RC.records(c, ["h1"])["Best bowling in an innings"]["value"])
     assert "0/6 (1 ball)" in said and "0/20 (20 balls)" in said
+
+
+def test_a_date_is_written_one_way_on_every_page():
+    """Find 392: half the pages said "08 Nov 2027" and the charts beside them "8 Nov 2027". One helper writes them all now, and nothing else may."""
+    import datetime as dt
+    import pathlib
+    import re
+
+    import pandas as pd
+
+    from ccstats.stats import on_day
+    assert on_day(pd.Timestamp("2027-11-08")) == on_day("2027-11-08") == on_day(dt.date(2027, 11, 8)) == "8 Nov 2027" and on_day("2027-11-28", "%b") == "28 Nov"
+    assert on_day(pd.NaT) == ""
+    root = pathlib.Path(__file__).resolve().parents[1]
+    loose = [(f.name, n, line.strip()[:120]) for d in ("server", "ccstats") for f in sorted((root / d).glob("*.py")) for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), start=1)
+             if re.search(r"%d %[bB]", line) and not re.search(r"lstrip\(.0.\)|replace\(. 0., . ., 1\)", line)]
+    assert not loose, loose

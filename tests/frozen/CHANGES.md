@@ -89,3 +89,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026: usual scores only as far as the innings can tell; nightmares under the usual batter too
 - 30 December 2026: the words' colours in the dark looks made readable (5.3 to 1), 30 December
 - 30 December 2026: a winning score is one that wins more than half
+- 30 December 2026: The charts picked on 30 December (57 to 83): season boards, rankings, league race, bowlers, batting order, cups, opponents, medals, luck, boxes, the toss; and every date written one way (8 Nov, never 08 Nov)
+- 30 December 2026 (the 20-season career): The charts picked on 30 December (57 to 83): season boards, rankings, league race, bowlers, batting order, cups, opponents, medals, luck, boxes, the toss; and every date written one way (8 Nov, never 08 Nov)

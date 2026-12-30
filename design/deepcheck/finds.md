@@ -395,6 +395,12 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 389 | 12 | "0/6 (1 balls)" in The Hundred's records; "probably not in the 1 match left this season" | "1 ball"; "the one match" |
 | 390 | 11 | Rankings history with several formats ticked: a format where nobody is ranked any more kept its last list for ever (a batter 1st on "Rankings history", 5th on "Players"); the counter had made the same mistake | the list counts for nothing from the match day it runs empty; a reign ends there too; tested by hand and counted on every career |
 | 391 | 1 | Rankings: "Move" compared with the last day anybody was ranked, not with the match day before | the match day before, whoever was ranked after it |
+| 392 | 52 | Dates in two ways: "08 Nov 2027" in tables and sentences (109 places), "8 Nov 2027" on the charts beside them | one helper for all (`on_day`); `test_a_date_is_written_one_way_on_every_page` keeps any other way out |
+| 393 | 40 | Two styles with one name (`bwr`): a row of the new bowlers' charts took the look of the Tests' innings boxes | renamed; found by `tests/test_styles.py`, which looks for its whole kind |
+| 394 | 44 | Names said short on the page ("… (Sunrisers)") were measured in full: letters smaller, or columns wider, than needed in the new charts | drawing and measuring share one rule (`nameOf`, `format.ts`) |
+| 395 | 53 | The ⓘ of "Bat or bowl first?" still told the old rule (10 points over 20 games) while the page has gone by luck since 24 December | the note says what the page does |
+| 396 | 53 | "How safe is your score?": only "nine in ten takes more than anybody has made here" was said, also when three in four already does | the lowest of the three that nobody has reached is said, and counted |
+| 397 | 77 | At the toss, "a slight edge" out of one match each way (100% against 0%) | under five matches either way it's never more than "only a lean" |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

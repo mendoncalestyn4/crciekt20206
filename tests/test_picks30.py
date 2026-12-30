@@ -502,3 +502,265 @@ def test_stop_these_three_and_how_the_runs_are_made(opponent):
     # A's 120 an innings: 18 in sixes, 20 in fours, 77 run, 5 extras; both sides' 220: 18, 24, 173 and 5
     assert [(r["how"], r["runs"], r["share"], r["usual"]) for r in m["rows"]] == [("sixes", 108, 15, 8), ("fours", 120, 17, 11), ("run", 462, 64, 79), ("extras", 30, 4, 2)]
     assert m["who"] == [dict(player="A1", sixes=18, fours=30, runs=300, share=76)] and m["tell"].startswith("32% of their runs come in boundaries, where 19% is usual: protect the boundary. A1 hits the most: 18 sixes and 30 fours.")
+
+
+# ------------------------------------------------------------------ 74A, 74C, 78E, 82E, 83B, 83D · the best of the best
+@pytest.fixture(scope="module")
+def winners():
+    """Three seasons of ODIs between India and Kenya (two matches each), and a Test: who was named Player of the Match, and one batter and one bowler of India's who come on in the last."""
+    b, n, named = Book(), 0, {"t1": "India A"}
+    for year, (star, seam) in enumerate(((10, 0), (20, 1), (90, 5)), start=2027):
+        for k in range(2):
+            mid, n = f"o{n}", n + 1
+            b.match(mid, f"{year}-05-{k + 1:02d}", "India", "Kenya", section="ODIs", fmt="ODI", level="International", winner="India", result="win", season=str(year))
+            named[mid] = "India A" if star == 90 else "India K" if seam else "Kenya A"
+            for no, (t, o) in enumerate((("India", "Kenya"), ("Kenya", "India")), start=1):
+                b.inns(mid, no, t, o, [(f"{t} {q}", star if (t, q) == ("India", "A") else 25, 40, q != "K") for q in "ABCDEFGHIJK"])
+                b.bowl(mid, no, o, t, [(f"{o} {q}", 60, 50, (seam if (o, q) == ("India", "K") else 1)) for q in "GHIJK"])
+    b.match("t1", "2029-07-01", "India", "Kenya", section="Tests", fmt="Test", level="International", winner="India", result="win", season="2029")
+    for no, (t, o) in enumerate((("India", "Kenya"), ("Kenya", "India"), ("India", "Kenya"), ("Kenya", "India")), start=1):
+        b.inns("t1", no, t, o, [(f"{t} {q}", 60 if (t, q) == ("India", "A") else 20, 50, q != "K") for q in "ABCDEFGHIJK"])
+        b.bowl("t1", no, o, t, [(f"{o} {q}", 60, 40, (3 if (o, q) == ("India", "A") else 1)) for q in "AGHIJ"])
+    c = b.career()
+    c.matches["player_of_match"] = c.matches.match_id.map(named)
+    return c
+
+
+def test_the_medal_shelf_by_hand(winners):
+    """74A: Kenya A was named twice in six ODIs, India K twice, India A twice: level on awards and on how often, so all three are first; with the Test India A has three, in seven."""
+    from server import leaderspage as LP
+    d = LP.hall_page(winners, dict(section="ODIs", tab="Player of the Match"), ["India"])["shelf"]
+    assert [(r["place"], r["awards"], r["matches"], r["rate"]) for r in d["rows"]] == [(1, 2, 6, 33)] * 3 and {r["player"] for r in d["rows"] if r["mine"]} == {"India A", "India K"}
+    d = LP.hall_page(winners, dict(section="ODIs|Tests", tab="Player of the Match"), ["India"])["shelf"]
+    assert [(r["place"], r["player"], r["awards"], r["matches"], r["rate"]) for r in d["rows"]][0] == (1, "India A", 3, 7, 43) and [r["place"] for r in d["rows"]] == [1, 2, 2]
+    assert d["tell"] == "India A has the most, 3, and wins one the most often too: 3 in 7 matches (43%)."
+
+
+def test_what_won_them_their_awards_by_hand(winners):
+    """74C: the latest first; the Test won with both (60 and 60, six wickets), the ODIs with the bat."""
+    from server import winnerslook as WN
+    d = WN.awards(winners, "India A", winners.matches.match_id)
+    assert [(r["how"], r["bat"], r["ball"], r["opp"]) for r in d["rows"]] == [("both", "60 & 60", "6/80", "Kenya"), ("bat", "90", "", "Kenya"), ("bat", "90", "", "Kenya")]
+    assert d["tell"] == "2 with the bat and 1 with bat and ball, the best 90 against Kenya."
+    d = WN.awards(winners, "India K", winners.matches.match_id[winners.matches.season == "2028"])
+    assert WN.awards(winners, "Kenya B", winners.matches.match_id) is None and d["n"] == 2
+
+
+def test_the_runs_table_and_the_wickets_table_by_hand(winners):
+    """78E: ODIs only: India 10 × 25 + the star's (10, 20, 90, twice each) = 1,740 in six; both formats: against the usual side of each."""
+    from server import leaderspage as LP
+    d = LP.rankings_page(winners, dict(section="ODIs", tab="Teams by runs and wickets"), ["India"])["two"]
+    assert [(r["place"], r["team"], r["value"], r["per"], r["matches"]) for r in d["runs"]] == [(1, "India", 1740, "290.0", 6), (2, "Kenya", 1650, "275.0", 6)] and not d["several"]
+    assert d["tell"] == "India have made 1,740 runs and taken 60 wickets in 6 matches."
+    d = LP.rankings_page(winners, dict(section="ODIs|Tests", tab="Teams by runs and wickets"), ["India"])["two"]
+    # (the Test: India 2 × 260 = 520, Kenya 2 × 220 = 440; the usual side 480 there and 282.5 a match in the ODIs: 6 × 282.5 + 480 = 2,175 for each)
+    assert d["several"] and [(r["team"], r["value"], r["per"]) for r in d["runs"]] == [("India", 2260, "+4%"), ("Kenya", 2090, "−4%")]
+
+
+def test_the_podium_by_hand(winners):
+    """82E: what a match was worth on average, bat and ball apart adding up to it, in order; several formats as so many times the usual player there."""
+    from ccstats import points as PT
+    from server import storiespage as ST
+    for secs in (["ODIs"], ["ODIs", "Tests"]):
+        d = ST.stories_page(winners, dict(section="|".join(secs), tab="Match impact"), ["India"])["per"]
+        m = winners.matches[winners.matches.section.isin(secs)]
+        p = PT.by_match(winners, m.match_id).merge(m[["match_id", "section"]], on="match_id")
+        if len(secs) > 1:
+            p[["bat", "bowl", "points"]] = p[["bat", "bowl", "points"]].div(p.groupby("section").points.transform("mean"), axis=0)
+        g = p.groupby("player")[["points", "bat", "bowl"]].mean().sort_values("points", ascending=False)
+        assert [r["place"] for r in d["rows"]] == list(range(1, 11)) and d["least"] == (7 if len(secs) > 1 else 6)
+        for r in d["rows"]:
+            assert (r["value"], r["bat"], r["ball"]) == tuple(pytest.approx(v, abs=0.0051) for v in g.loc[r["player"]])
+        assert [r["value"] for r in d["rows"]] == sorted((r["value"] for r in d["rows"]), reverse=True) and d["several"] == (len(secs) > 1)
+
+
+def test_the_breakouts_by_hand(winners):
+    """83B, 83D: India A and India K come on in 2029; before and now add up to the step, and the two of each drawn are the first two of the lists."""
+    from server import insightspage as IP
+    from server import winnerslook as WN
+    d = IP.insights_page(winners, dict(section="ODIs", tab="Breakout players", season="2029", min="3"), ["India"])
+    assert d["improved_none"] == "Nobody with 3 innings or more in 2029 and before it improved." and "improved" not in d          # (two matches that season)
+    row = lambda p, now, was, n, k: dict(player=p, teams="India / Mumbai", now=now, before=was, now_innings=n, before_innings=k, jump=now - was, fade=9.0)      # noqa: E731
+    bat = pd.DataFrame([row("India A", 20.26, -5.5, 6, 9), row("India B", 8.0, 4.0, 5, 5), row("India C", -1.0, -3.0, 5, 5), row("India D", -4.0, 3.0, 5, 5)])
+    ball = pd.DataFrame([row("India K", 12.0, 1.0, 6, 6)])
+    d = WN.breakouts(bat, ball, "2029", 5, False, ["Mumbai"])
+    assert [(r["player"], r["team"], r["jump"], r["before"], r["now"], r["sure"]) for r in d["improved"]["bat"]] == [("India A", "Mumbai", "+25.8", "−5.5", "+20.3", True), ("India B", "Mumbai", "+4.0", "+4.0", "+8.0", False), ("India C", "Mumbai", "+2.0", "−3.0", "−1.0", False)]
+    assert [c["player"] for c in d["stars"]["cards"]] == ["India A", "India B", "India K"] and d["improved"]["ball"][0]["mine"]
+    assert d["stars"]["tell"] == "India A was below the usual player before 2029 and is above it now. India B and India K were good already, and have gone further."
+    assert d["improved"]["tell"] == "The batters have come on more than the bowlers: India A by 25.8 runs an innings, India K by 11.0. 2 of the 4 have improved by more than luck alone could give over so few innings."
+    assert WN.breakouts(bat.iloc[3:], ball.iloc[:0], "2029", 5, False, [])["improved_none"] == "Nobody with 5 innings or more in 2029 and before it improved."
+    d = WN.breakouts(bat, ball.iloc[:0], "2029–30", 5, True, [])
+    assert d["improved"]["bat"][0]["jump"] == "+26%" and d["improved"]["tell"].startswith("Only batters have come on: India A by 26%.")
+
+
+# --------------------------------------------------------------------------- 72A, 75E, 76E, 76H, 77A, 77D · boxes, columns and flags (server/boxlook.py)
+def test_the_four_boxes_of_batters_by_hand():
+    """Eight T20Is each: 50 every time; nothing and 60 in turns; 20 every time; out for 5 every time. The rest make 15, so the middle batter never fails and never goes big."""
+    from server import analyticspage as AN
+    b = Book()
+    for k in range(8):
+        b.match(f"m{k}", f"2027-05-{k + 1:02d}", "India", "Kenya", section="T20Is", fmt="T20I", level="International", winner="India", result="win", season="2027")
+        for no, (t, o) in enumerate((("India", "Kenya"), ("Kenya", "India")), start=1):
+            own = {"India A": 50, "India B": 60 * (k % 2), "India C": 20, "India D": 5}
+            b.inns(f"m{k}", no, t, o, [(f"{t} {q}", own.get(f"{t} {q}", 15), 20, q != "K") for q in "ABCDEFGHIJK"])
+            b.bowl(f"m{k}", no, o, t, [(f"{o} {q}", 24, 30, 1) for q in "GHIJK"])
+    d = AN.analytics_page(b.career(), dict(tab="Boom or bust", section="T20Is"), ["India"])["boom"]
+    box = {x["name"]: {r["player"]: r["text"] for r in x["rows"]} for x in d["boxes"]}
+    assert box["Reliable and big"] == {"India A": "30+ in 100%"} and box["Boom or bust"] == {"India B": "30+ in 50%"} and box["Struggling"] == {"India D": "fails 100%"}
+    assert box["Steady, rarely big"]["India C"] == "fails 0%" and [x["n"] for x in d["boxes"]] == [len(v) for v in box.values()]
+    assert d["tell"].startswith("India A makes 30 or more in 100% of 8 innings and is never out for under 10: the batter everybody wants. India: 1 reliable and big, 1 boom or bust,")
+
+
+def test_the_batter_everybody_wants_has_done_it_more_than_eight_times():
+    """62% of eight innings isn't better than 50% of seventy: the word goes by the share settled with ten usual innings, the box by the figures it shows."""
+    from server import boxlook as BX
+    bb = pd.DataFrame([dict(player=p, team="A", innings=n, low_pct=lo, big_pct=hi, low=0.0, big_=0.0, label="Reliable and big") for p, n, lo, hi in (("New", 8, 0.0, 62.5), ("Old", 70, 26.0, 50.0))])
+    bb.attrs.update(big=30, low_median=32.0, big_median=30.0)
+    d = BX.batters(bb, "T20Is", False, [])
+    assert d["tell"].startswith("Old makes 30 or more in 50% of 70 innings and is out for under 10 in 26%") and [r["player"] for r in d["boxes"][0]["rows"]] == ["New", "Old"]
+
+
+def _lucky(*rows):
+    return pd.DataFrame([dict(team=t, decided=n, won=w, expected=e, luck=w - e) for t, n, w, e in rows]).sort_values("luck", ascending=False)
+
+
+def test_lucky_as_deserved_and_unlucky_by_hand():
+    """More than one win over is lucky, more than one under unlucky; a side with one match stands last in the middle and never among the luckiest."""
+    from server import boxlook as BX
+    ew = _lucky(("A", 10, 8, 5.5), ("B", 10, 5, 4.6), ("C", 10, 2, 4.9), ("D", 1, 1, 0.5), ("E", 9, 4, 3.0))
+    d = BX.luck(ew, "ODIs", False, ["B"], "")
+    x = d["luck"]
+    assert [[r["team"] for r in x[k]] for k in ("lucky", "even", "unlucky")] == [["A"], ["E", "B", "D"], ["C"]]
+    assert x["tell"] == "Luck doesn't last: expect A to win fewer from here and C more. B have what they deserve (5 won, 4.6 due)."
+    assert [(r["team"], r["text"]) for r in d["dial"]["top"]] == [("A", "+2.5"), ("E", "+1.0"), ("B", "+0.4")] and [r["team"] for r in d["dial"]["low"]] == ["C"]
+    assert (d["dial"]["team"], d["dial"]["me"]["text"], d["dial"]["span"]) == ("B", "+0.4", 3) and BX.luck(ew, "ODIs", False, ["B"], "C")["dial"]["me"]["due"] == "4.9"
+    # nobody lucky, nobody unlucky; and somebody only one way
+    assert BX.luck(_lucky(("A", 2, 1, 1.0), ("B", 2, 1, 1.0)), "ODIs", False, [], "")["luck"]["tell"].startswith("Nobody has won more than a match more or fewer than their runs deserve. A have what they deserve")
+    assert BX.luck(_lucky(("A", 9, 2, 4.0), ("B", 9, 5, 4.5)), "ODIs", False, [], "A")["luck"]["tell"] == "Luck doesn't last: expect A to win more from here. A have won 2.0 fewer than they deserve (2 won, 4.0 due)."
+
+
+def test_the_flags_stand_on_the_totals_that_win_and_every_score_is_a_dot():
+    from ccstats import insightlook as IL
+    from server import insightspage as IP
+    b = Book()
+    for k in range(26):
+        runs = 100 + 10 * k
+        won = runs >= 230 or runs in (150, 190)
+        b.match(f"g{k}", f"2027-05-{k + 1:02d}", "India", "Kenya", section="ODIs", fmt="ODI", level="International", winner="" if k == 25 else "India" if won else "Kenya", result="tie" if k == 25 else "win", season="2027")
+        for no, (t, o, r) in enumerate((("India", "Kenya", runs), ("Kenya", "India", 200)), start=1):
+            b.inns(f"g{k}", no, t, o, [(f"{t} {q}", r if q == "A" else 0, 100, q != "K") for q in "ABCDEFGHIJK"])
+            b.bowl(f"g{k}", no, o, t, [(f"{o} {q}", 60, 50, 1) for q in "GHIJK"])
+    c = b.career()
+    s = IP.insights_page(c, dict(tab="Is this total enough?", section="ODIs"), ["India"])["flags"]["strips"][0]
+    first = {r.match_id: r.runs for r in c.innings[c.innings.innings_no == 1].itertuples()}
+    dots = sorted([int(first[f"g{k}"]), "W" if 100 + 10 * k >= 230 or k in (5, 9) else "L"] for k in range(25))           # (the tie is neither)
+    g = IL.goals(c, "ODIs", c.matches.match_id)
+    top = max(d[0] for d in dots)
+    assert sorted(s["dots"]) == dots and [f["runs"] for f in s["flags"]] == [g[k] for k in ("even", "three", "nine") if g[k] <= top]
+    under = [d for d in dots if d[0] < g["even"]]
+    assert f"Under {g['even']} has won {sum(d[1] == 'W' for d in under)} of {len(under)};" in s["tell"] and f"The highest score that has lost is {max(d[0] for d in dots if d[1] == 'L')}." in s["tell"]
+
+
+def test_enough_against_whom_says_a_dash_where_nobody_has_played():
+    from server import boxlook as BX
+    d = BX.against(pd.DataFrame([dict(band="100–119", low=100, stronger_n=4, stronger_pct=25.0, weaker_n=0, weaker_pct=float("nan"))]), "Tell.", "best", "T20Is", "score batting first")
+    assert d["rows"] == [dict(band="100–119", strong=dict(n=4, v=25.0, text="25%"), weak=dict(n=0, v=None, text="–"))]
+
+
+def test_rising_holding_and_fading_by_hand():
+    """Four seasons of ten innings: −5 and −3, then +4 and +6 (up by 9, and luck gives 1); two seasons, 3 then 2.5: holding; +4 then −1: fading. A season of three innings isn't one, and whoever
+    has left the side isn't there."""
+    from server import boxlook as BX
+    rows = [("Up", "bat", y, 10, v) for y, v in zip((2027, 2028, 2029, 2030), (-5, -3, 4, 6))] + [("Same", "bowl", 2027, 10, 3.0), ("Same", "bowl", 2028, 3, 90.0), ("Same", "bowl", 2030, 10, 2.5),
+            ("Down", "bat", 2029, 10, 4.0), ("Down", "bat", 2030, 10, -1.0), ("Gone", "bat", 2029, 10, 4.0), ("Gone", "bat", 2030, 10, 9.0), ("New", "bat", 2030, 10, 9.0)]
+    n: dict = {}
+    per = pd.DataFrame([dict(player=p, job=j, season=y, innings=k, value=float(v), luck=1.0, teams="A", n=n.setdefault((p, y), sum(q == p for q, _ in n) + 1)) for p, j, y, k, v in rows])
+    d = BX.phases(per, {p: {"A"} for p in ("Up", "Same", "Down", "New")} | {"Gone": {"B"}}, "A", False, "ODIs", ["2027", "2028", "2029", "2030"])
+    assert [(r["player"], r["job"], r["phase"], r["now"], r["was"], r["last"], r["seasons"]) for r in d["rows"]] == [
+        ("Up", "bat", "rising", "+5.0", "−4.0", 2, 4), ("Same", "ball", "holding", "+2.5", "+3.0", 1, 2), ("Down", "bat", "fading", "−1.0", "+4.0", 1, 2)]
+    assert d["rows"][0]["size"] == 1.0 and d["rows"][1]["bars"] == [3.0, None, None, 2.5]
+    assert d["tell"] == "Up has come on the most, from −4.0 to +5.0 an innings. Down is going the other way (+4.0 to −1.0): start looking for the next one."
+    assert BX.phases(per, {"New": {"A"}}, "A", False, "ODIs", ["2030"])["none"] == "Nobody still in A's side has two seasons here with 5 innings or more yet."
+
+
+# --------------------------------------------------------------------------- the toss, and who they beat (80A, 80D, 79C, 79B)
+@pytest.fixture(scope="module")
+def tosses():
+    """Seven T20Is: India batting first beat Kenya twice and lose to England; chasing they lose to Kenya, beat Kenya and lose to England. England beat Kenya batting first."""
+    b = Book()
+    for k, (x, y, w, one, two) in enumerate((("India", "Kenya", "India", 180, 150), ("India", "Kenya", "India", 162, 140), ("Kenya", "India", "Kenya", 171, 160), ("Kenya", "India", "India", 133, 134),
+                                             ("India", "England", "England", 155, 156), ("England", "India", "England", 190, 120), ("England", "Kenya", "England", 200, 90)), start=1):
+        b.match(f"t{k}", f"2029-01-{k:02d}", x, y, section="T20Is", fmt="T20I", level="International", winner=w, result="win")
+        for no, (t, o, runs) in enumerate(((x, y, one), (y, x, two)), start=1):
+            b.inns(f"t{k}", no, t, o, [(f"{t} A", runs - 50, 60, True)] + [(f"{t} {q}", 5, 6, True) for q in "BCDEFGHIJK"])
+            b.bowl(f"t{k}", no, o, t, [(f"{o} {q}", 24, runs // 5, 2) for q in "GHIJK"])
+    return b.career()
+
+
+def _toss_ids(c):
+    return list(c.matches[c.matches.section == "T20Is"].match_id)
+
+
+def test_win_the_toss_bat_or_bowl_by_hand(tosses):
+    from server import tosslook as TL
+    ids = _toss_ids(tosses)
+    d = TL.rings(tosses, "T20Is", "India", ids, SG.bat_first(tosses, "India", ids))
+    a, b = d["halves"]
+    assert (a["name"], a["record"], a["n"], a["pct"], a["usual"]) == ("Batting first", "2–1", 3, 66.7, 71.4)      # (five of the seven were won batting first)
+    assert (b["name"], b["record"], b["n"], b["pct"], b["usual"]) == ("Chasing", "1–2", 3, 33.3, 28.6)
+    assert [(r["id"], r["o"], r["total"], r["word"]) for r in a["rows"]] == [("t5", "L", 155, "made"), ("t2", "W", 162, "made"), ("t1", "W", 180, "made")]
+    assert [(r["id"], r["o"], r["total"], r["word"]) for r in b["rows"]] == [("t6", "L", 191, "needed"), ("t4", "W", 134, "needed"), ("t3", "L", 172, "needed")]          # (one more than was set)
+    assert {f["label"]: f["score"] for f in a["facts"] + b["facts"]} == {"Lowest total defended": 162, "Highest total they lost with": 155, "Highest total chased down": 133, "Lowest total they failed to chase": 171}
+    assert d["tell"] == "Bat first, if anything: 67% against 33%. But that's only 6 matches, too few to be sure. The usual side does better batting first (71%)."
+
+
+def test_you_and_the_usual_side_by_hand(tosses):
+    from server import tosslook as TL
+    d = TL.beside_usual(tosses, _toss_ids(tosses), "India", ["England", "India", "Kenya"], "T20Is")
+    assert [(h["name"], h["won"], h["of"], h["pct"], h["usual"], h["games"]) for h in d["halves"]] == [("Batting first", 2, 3, 66.7, 71.4, 7), ("Chasing", 1, 3, 33.3, 28.6, 7)]
+    assert d["verdict"] == dict(do="Bat first", way="first", line="67% batting first, 33% chasing", sure="only a lean: 6 matches")
+    assert d["tell"] == "India are behind the usual side batting first and better than the usual side chasing. Everybody together does better batting first: 71% against 29%, over 7 matches."
+
+
+def test_how_sure_the_toss_is_goes_by_luck_and_never_by_a_match_or_two():
+    from server.tosslook import verdict
+    assert verdict((1, 1), (0, 1), False)["sure"] == "only a lean: 2 matches"                      # (100% against 0%, from one match each: until 30 December "a slight edge")
+    assert verdict((4, 4), (1, 40), False)["sure"].startswith("only a lean")
+    assert verdict((40, 50), (20, 50), False) == dict(do="Bat first", way="first", line="80% batting first, 40% chasing", sure="a clear difference: 100 matches")
+    assert verdict((20, 50), (27, 50), True)["do"] == "Bowl first" and verdict((20, 50), (27, 50), True)["sure"] == "a slight edge: 100 matches"
+    assert verdict((20, 50), (24, 50), True) == dict(do="Either", way="", line="40% batting first, 48% batting second", sure="less than 10 points apart")
+    assert verdict((3, 5), (0, 0), False) == dict(do="Too few to say", way="", line="", sure="no match chasing yet")
+
+
+def test_giants_equals_and_small_fry_by_hand(tosses):
+    from server import tosslook as TL
+    d = TL.groups(tosses, "T20Is", "India", _toss_ids(tosses))
+    by = {g["key"]: g for g in d["groups"]}
+    gaps = {r["id"]: r["gap"] for g in d["groups"] for r in g["rows"]}
+    assert set(gaps) == {f"t{k}" for k in range(1, 7)} and gaps["t1"] == 0 and gaps["t2"] < 0          # (both new sides level; then the one India had just beaten is below them)
+    for g in d["groups"]:
+        assert all({"strong": r["gap"] > 0, "even": -60 <= r["gap"] <= 0, "weak": r["gap"] < -60}[g["key"]] for r in g["rows"])
+        assert g["record"] == ("–" if not g["n"] else f"{g['won']}–{g['lost']}") and [r["date"] for r in g["rows"]] == sorted((r["date"] for r in g["rows"]), reverse=True)
+    assert sum(g["won"] for g in d["groups"]) == 3 and "t1" in {r["id"] for r in by["even"]["rows"]}
+
+
+def test_did_they_do_what_they_should_by_hand(tosses):
+    from ccstats import winprob as WP
+    from server import tosslook as TL
+    d, w = TL.should(tosses, "T20Is", "India"), WP.chances_before(tosses, "India").set_index("match_id").win
+    assert [r["id"] for r in d["rows"]] == ["t6", "t5", "t4", "t3", "t2", "t1"] and d["won"] == 3
+    assert d["rows"][-1]["win"] == 50 and d["rows"][-1]["tag"] == ""                                # (nobody was favourite in the first of all)
+    assert float(d["due"]) == round(sum(w) / 100, 1)
+    for r in d["rows"]:
+        assert r["text"] == f"{w[r['id']]:.0f}%" and r["tag"] == ("a let-down" if round(w[r["id"]]) > 50 and r["o"] == "L" else "a good one" if round(w[r["id"]]) < 50 and r["o"] == "W" else "")
+    assert next(r for r in d["rows"] if r["id"] == "t3")["tag"] == "a let-down"                      # (they'd beaten Kenya twice)
+    assert TL.should(tosses, "ODIs", "India") is None
+
+
+def test_how_a_match_ended_is_said_from_the_side_it_is_about():
+    from server.tosslook import how
+    says = lambda result, outcome, counts="": how(dict(result=result, outcome=outcome, counts=counts))          # noqa: E731
+    assert says("India won by 23 runs", "W") == "won by 23 runs" and says("India won by 8 wickets", "L") == "lost by 8 wickets"
+    assert says("Papua New Guinea won by an innings and 121 runs", "L") == "lost by an innings and 121 runs" and says("England won by 5 runs (DLS)", "W") == "won by 5 runs (DLS)"
+    assert says("Match drawn", "D") == "drawn" and says("Match tied", "T") == "tied" and says("Match tied · Essex won the super over", "T", "W") == "tied, won the super over"
+    assert says("Match tied · Essex won the super over", "T", "L") == "tied, lost the super over" and says("Match abandoned", "NR") == "no result" and says("India won", "W") == "won"

@@ -2,7 +2,7 @@
 // number, with the page's own numbers. Each note is written once for its kind of box and filled from the same answer
 // the box draws.
 import type { ReactNode } from "react";
-import type { Batting, Bowling, PlayerPage, Split, StoryLookT, WalkInT } from "../api";
+import type { AwardsT, Batting, Bowling, PlayerPage, Split, StoryLookT, WalkInT } from "../api";
 import { chartNote, POINTS, poss } from "./common";
 import { LUCK } from "./round9";
 import { f1, f2, ofThem, plural } from "../format";
@@ -322,6 +322,12 @@ const worthSaid = (l: StoryLookT) => <P>What a match was worth, batting and bowl
 export function actsNote(l: StoryLookT): ReactNode {
   return <><P>The career cut where it changes: before the first season in {l.acts?.top_said} {l.who} {l.here}, from it to the last of them, and since. A column is a season, with the place that season on top (a crown for number one).</P>{worthSaid(l)}{here(l.acts)}</>;
 }
+export const awardsNote = (a: AwardsT): ReactNode => <>
+  <p>{a.is_}</p>
+  <p>Every scorecard here that names them Player of the Match. Gold: won with the bat; blue: with the ball; green: 30 runs or more and two wickets or more. * is not out; the two innings of a match over several
+    days stand side by side. Click one for the match.</p>
+  <p>Here: {a.tell}</p>
+</>;
 export function impactRankNote(l: StoryLookT, seasons = true): ReactNode {
   if (!seasons)
     return <><P>A bar for each match, oldest first: what it was worth, green when they won. With three seasons or more there's a column for each season instead.</P>{worthSaid(l)}</>;

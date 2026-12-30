@@ -121,7 +121,7 @@ def under(look, got):
 
 def dm(d: str) -> str:
     import datetime
-    return f"{datetime.date.fromisoformat(d):%d %b %Y}"
+    return f"{datetime.date.fromisoformat(d).day} {datetime.date.fromisoformat(d):%b %Y}"
 
 
 # ------------------------------------------------------------------ what to expect of somebody in a match of their side's

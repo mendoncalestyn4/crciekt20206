@@ -11,6 +11,7 @@ import pandas as pd
 
 from .parser import resolve_candidates
 from .stats import poss
+from .stats import on_day
 
 
 def _base(name: str) -> str:
@@ -85,7 +86,7 @@ def uncredited(career) -> pd.DataFrame:
                 reason = (f"{ranked[0]} has taken {top} of {poss(r.team)} clear catches this season, "
                           + ", ".join(f"{c} {counts.get(c, 0)}" for c in ranked[1:]))
         rows.append(dict(credit_key=r.credit_key, match_id=r.match_id, date=mm.date,
-                         match=f"{mm.date:%d %b %Y} · {mm.home} v {mm.away}", innings_no=r.innings_no, team=r.team,
+                         match=f"{on_day(mm.date)} · {mm.home} v {mm.away}", innings_no=r.innings_no, team=r.team,
                          printed=r.printed, kind=r.kind, batter=r.batter, bowler=r.bowler,
                          candidates=cands + [p for p in side if p not in cands], likely=cands,
                          suggestion=suggestion, reason=reason))

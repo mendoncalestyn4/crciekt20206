@@ -36,17 +36,6 @@ def totals(career, ids) -> pd.DataFrame:
     return d.assign(share=d.runs / d.usual * 100)
 
 
-def total_enough(d: pd.DataFrame) -> pd.DataFrame:
-    """Win % batting first by band of the usual total: the columns of insights.total_enough. `d`: `totals`."""
-    d = d[d.outcome != "tied"].assign(low=lambda x: (x.share // BAND * BAND).astype(int))
-    g = d.groupby("low").outcome.value_counts().unstack(fill_value=0).reindex(columns=["won", "lost", "drawn", "tied"], fill_value=0)
-    g["matches"] = g.sum(axis=1)
-    g["win_pct"] = g.won / g.matches * 100
-    g = g.reset_index()
-    g["band"] = [f"{lo}–{lo + BAND - 1}%" for lo in g.low]
-    return g[["band", "low", "matches", "won", "lost", "drawn", "tied", "win_pct"]]
-
-
 def chance_with(d: pd.DataFrame, share: float) -> dict:
     """How sides batting first did with this share of the usual total or more, and with less (insights.chance_with)."""
     d = d[d.outcome != "tied"]

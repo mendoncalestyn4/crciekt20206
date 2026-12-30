@@ -13,12 +13,13 @@ from . import excitement as X
 from . import mvp as MV
 from . import partnerships as PS
 from .stats import left_in_series, series_score
+from .stats import on_day
 
 SLIDES = ["record", "runs", "wickets", "score", "bowling", "stand", "streak", "win", "game", "player"]
 
 
 def _date(d) -> str:
-    return f"{d:%d %b %Y}"
+    return on_day(d)
 
 
 def season_wrapped(career, section: str, season, team: str, ratings: pd.DataFrame | None = None) -> dict:

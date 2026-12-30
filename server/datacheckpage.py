@@ -6,12 +6,12 @@ sums are in the engine (ccstats/datacheck.py, checks.py); this only turns them i
 
 from __future__ import annotations
 
-import pandas as pd
 
 from ccstats import checks
 from ccstats import datacheck as DC
 
 from .cache import kept
+from ccstats.stats import on_day
 
 TABS = ["Shared names", "Player with two names", "Games left out", "Scorecards", "Copies", "Your changes"]
 INTRO = ("The scorecards leave a few things unclear. Each one is explained below, with a one-click fix where there's a "
@@ -100,15 +100,15 @@ def _body(career, tab: str) -> dict:
                      "game saves each replayed match over its old file. But a match with different teams gets a new file, "
                      "so the old game stays in your Scorecards folder. The site spots these from when each file was saved "
                      "and leaves them out of every stat. Nothing to do, unless one of them should count."),
-            left=[dict(match_id=r.match_id, text=f"{pd.Timestamp(r.date):%d %b %Y} · {r.competition}{' · ' + r.stage if r.stage else ''} · "
+            left=[dict(match_id=r.match_id, text=f"{on_day(r.date)} · {r.competition}{' · ' + r.stage if r.stage else ''} · "
                        f"{r.home} v {r.away}", result=r.result, reason=r.reason) for r in left.itertuples()],
             none="" if len(left) else "Every match counts: none are from an earlier playthrough.",
-            conflicts=[dict(match_id=r.match_id, text=f"{r.group} · {pd.Timestamp(r.date):%d %b %Y} · {r.stage} · {r.home} v {r.away} · {r.result}")
+            conflicts=[dict(match_id=r.match_id, text=f"{r.group} · {on_day(r.date)} · {r.stage} · {r.home} v {r.away} · {r.result}")
                        for r in conf.itertuples()],
             conflict_warn=("These knockout games can't all be from one playthrough (two finals, or a team in two knockouts "
                            "on the same day), and their files came without the save times that tell which is older. Leave "
                            "out the ones from the earlier playthrough.") if len(conf) else "",
-            matches=[dict(v=r.match_id, label=f"{r.date:%d %b %Y} · {r.home} v {r.away} · {r.event} · {r.result}") for r in mm.itertuples()])
+            matches=[dict(v=r.match_id, label=f"{on_day(r.date)} · {r.home} v {r.away} · {r.event} · {r.result}") for r in mm.itertuples()])
     if tab == "Scorecards":
         failed = [dict(file=r.source, why=r.message) for r in getattr(career, "report", []) if r.status == "failed"]
         return dict(

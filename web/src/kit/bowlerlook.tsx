@@ -112,8 +112,8 @@ export function SpellKinds({ k }: { k: BowlKindsT }) {
 export function SpellBrings({ b }: { b: BowlReachT }) {
   const top = Math.max(20, ...b.rows.map((r) => Math.max(r.share, r.usual)));
   return (
-    <div data-chart className="bwr">{b.rows.map((r) => <div key={r.at} className="bwr-c"><div className="bwr-x"><div className="bwr-b" style={{ height: `${(80 * r.share) / top}%` }}><b className="nm">{`${rnd(r.share)}%`}</b>{r.n > 0 && <i className={r.share + 0.5 < r.usual ? "dn_" : r.at > 3 ? "g_" : "up_"} />}</div><u style={{ bottom: `${(80 * r.usual) / top}%` }} /></div>
-      <small className="bwr-u">{`usual ${rnd(r.usual)}%`}</small><span className="bwr-w"><Balls n={r.at} px={20} /></span><b className="bwr-k">{`${r.at} or more`}</b><small>{b.n > 10 ? `${r.last} of the last ten` : `${r.n} of ${b.n}`}</small></div>)}</div>
+    <div data-chart className="bwz">{b.rows.map((r) => <div key={r.at} className="bwz-c"><div className="bwz-x"><div className="bwz-b" style={{ height: `${(80 * r.share) / top}%` }}><b className="nm">{`${rnd(r.share)}%`}</b>{r.n > 0 && <i className={r.share + 0.5 < r.usual ? "dn_" : r.at > 3 ? "g_" : "up_"} />}</div><u style={{ bottom: `${(80 * r.usual) / top}%` }} /></div>
+      <small className="bwz-u">{`usual ${rnd(r.usual)}%`}</small><span className="bwz-w"><Balls n={r.at} px={20} /></span><b className="bwz-k">{`${r.at} or more`}</b><small>{b.n > 10 ? `${r.last} of the last ten` : `${r.n} of ${b.n}`}</small></div>)}</div>
   );
 }
 

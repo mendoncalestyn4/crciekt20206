@@ -60,7 +60,7 @@ def done(look, got):
             by[t._sid[m.id]].append(m)
     start = {}
     for g in by.values():
-        start[f"{min(m.date for m in g):%d %b %Y}", frozenset(g[0].teams), g[0].section] = g
+        start[f"{(min(m.date for m in g)).day} {min(m.date for m in g):%b %Y}", frozenset(g[0].teams), g[0].section] = g
     for r in d["rows"]:
         a, b = r[2].split(" v ")
         g = start.get((r[0], frozenset((a, b)), r[1]))

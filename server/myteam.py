@@ -42,6 +42,7 @@ from . import teamlook as TLK
 from .cache import aim_fits, kept
 from .teampage import called, ids_of, secs_of
 from ccstats.stats import elo_move
+from ccstats.stats import on_day
 
 
 def pct(v) -> str:
@@ -59,7 +60,7 @@ def waiting(career, teams: list[str]) -> dict:
     if lo is not None and len(lo):
         theirs = lo[lo.home.isin(teams) | lo.away.isin(teams)]
         for r in theirs.itertuples():
-            lines.append(f"{r.home} v {r.away} ({pd.Timestamp(r.date):%d %b %Y}) was set aside: {r.reason}. "
+            lines.append(f"{r.home} v {r.away} ({on_day(r.date)}) was set aside: {r.reason}. "
                          "Count it again in Settings → Data check → Games left out.")
     bad = [r for r in (getattr(career, "report", None) or []) if getattr(r, "status", "") == "failed"]
     saving = [r for r in bad if str(r.message).startswith("incomplete scorecard")]
@@ -150,7 +151,7 @@ def latest(career, team: str) -> dict | None:
     meta = career.matches.set_index("match_id").loc[r["id"]]
     name = with_stage(shown_name(meta.section, meta.event), meta.stage)
     which = (f"{r['section'].rstrip('s')} {int(r['no'])} of {int(r['of'])}" if r["no"] and r["of"] else name)
-    return dict(result=r, kicker=f"{which} · {pd.Timestamp(r['date']):%d %b %Y}", name=name,
+    return dict(result=r, kicker=f"{which} · {on_day(r['date'])}", name=name,
                 report=WP.match_report(career, r["id"]))
 
 
@@ -204,8 +205,8 @@ def next_up(career, team: str, sched: list) -> dict | None:
     out = dict(played=int(sm["played"]), total=int(sm["total"]), next=None, under_way=[])
     nx = sm["next"]
     if nx is not None:
-        when = (f"{pd.Timestamp(nx['date']):%d %b %Y}" if nx["date"] else
-                f"about {pd.Timestamp(nx['anchor']):%d %b %Y}"
+        when = (on_day(nx['date']) if nx["date"] else
+                f"about {on_day(nx['anchor'])}"
                 if str(nx.get("estimated")) == "True" and pd.notna(nx.get("anchor")) else FX.month_label(nx["month"]))
         name = nx["series"].replace(FX.AUTO, "").split(" · ")[0]
         stage = nx.get("stage") if isinstance(nx.get("stage"), str) else ""

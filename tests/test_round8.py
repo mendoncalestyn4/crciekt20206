@@ -434,7 +434,7 @@ def test_the_inbox_puts_this_seasons_news_first_and_folds_the_rest():
     msgs = [dict(id="1", team="Eng", date="2031-05-01"), dict(id="2", team="Eng", date="2030-03-01"),
             dict(id="3", team="Old", date="2031-05-01")]
     got, since = AL.this_season(c, msgs)
-    assert [m["earlier"] for m in got] == [False, True, True] and since == "02 Jun 2030"
+    assert [m["earlier"] for m in got] == [False, True, True] and since == "2 Jun 2030"
 
 
 # --------------------------------------------------------------------------- 12 first-innings lead · 6 series momentum · 11 rain · 5 predictions

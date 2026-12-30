@@ -36,6 +36,7 @@ from ccstats.stats import KIND, as_word, counted, of_them, often, ordinal, plain
 from . import styleguide as SG
 from .cache import kept
 from .teampage import called, fmt, table
+from ccstats.stats import on_day
 
 EVERYONE = "Everyone"
 RARE = "How rare: how many innings it takes there, on average, to see one as good; the rarest first, so a short format isn't ranked under a long one."
@@ -43,7 +44,7 @@ BLAME_LEAST = 3          # defeats before a season says what to fix first
 
 
 def _day(d) -> str:
-    return f"{pd.Timestamp(d):%d %b %Y}"
+    return on_day(d)
 
 
 def _month(d) -> str:

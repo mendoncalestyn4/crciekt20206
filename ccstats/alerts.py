@@ -14,6 +14,7 @@ import pandas as pd
 from . import hidden
 from .keep import on_career
 from .stats import KIND, games_of, num, often, series_score, went_to
+from .stats import on_day
 
 STREAK_WINS = (3, 5, 10)
 STREAK_LOSSES = (3,)
@@ -325,4 +326,4 @@ def this_season(career, msgs: list[dict]) -> tuple[list[dict], str]:
         when = pd.to_datetime(x.get("date"), errors="coerce")
         gone = x.get("team") in last and last[x.get("team")] < cut
         out.append(dict(x, earlier=bool((pd.notna(when) and when < cut) or gone)))
-    return out, f"{cut + pd.Timedelta(days=1):%d %b %Y}"
+    return out, on_day(cut + pd.Timedelta(days=1))

@@ -19,7 +19,7 @@ from ccstats import insights as I
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.loader import Career
-from ccstats.stats import Scope, as_word, counted, kind_of, player_tables
+from ccstats.stats import Scope, counted, kind_of, player_tables
 from server import insightspage as IP
 from server.teampage import choices
 from serverkit import FIXTURES
@@ -97,19 +97,10 @@ def test_total_enough_counted_again(career, sec):
         assert d["board"]["line"] == (f"{want} won with {score:,} or more ({won_hi} of {len(hi)})" if hi else f"Nobody has made {score:,} or more batting first yet")
         assert d["board"]["pct"] == want
         assert d["board"]["res"].startswith(f"With less than {score:,}: won {won_lo} of {len(lo)}" if lo else f"Nobody has made less than {score:,}")
-    # the bands: every first innings in one band, its wins counted again (and the old site's own sums, equal)
+    # every first innings is a dot of its own, won, lost or drawn (77A: until 30 December the bands' bars)
     d = page(career, section=sec)
-    size = d["bands"]["size"]
-    table, size_old = I.total_enough(career, ids)
-    assert size == size_old == {"t20": 10, "one": 20, "multi": 50}[kind_of(career.matches[career.matches.section == sec])]
-    assert len(d["bands"]["rows"]) == len(table)
-    for bar in d["bands"]["rows"]:
-        lo_ = int(bar["label"].split("–")[0])
-        x = [r for r in rows if lo_ <= r[0] < lo_ + size]
-        assert bar["text"] == f"{sum(r[1] for r in x) / len(x) * 100:.0f}% · won {sum(r[1] for r in x)} of {len(x)}"
-    # highest band at the top
-    lows = [int(b["label"].split("–")[0]) for b in d["bands"]["rows"]]
-    assert lows == sorted(lows, reverse=True)
+    dots = d["flags"]["strips"][0]["dots"]
+    assert sorted((r, o == "W") for r, o in dots) == sorted((r[0], bool(r[1])) for r in rows)
     # the default score is the middle first-innings score, as on the current site
     assert d["default"] == int(np.median([r[0] for r in rows]))
 
@@ -130,7 +121,7 @@ def test_score_chances_and_good_side_equal_the_current_site(career):
     assert page(career, section="ODIs")["team"] == "India"
     pbs = I.par_by_strength(career, ids)
     d = page(career, section="ODIs")
-    assert [r[0] for r in d["strong"]["rows"]] == list(pbs.band)
+    assert [(r["band"], r["strong"]["n"], r["weak"]["n"]) for r in d["against"]["rows"]] == list(zip(pbs.band, pbs.stronger_n, pbs.weaker_n))
 
 
 def test_score_to_aim_equals_opponent_preview_and_its_own_fit(career, league):
@@ -201,17 +192,16 @@ def test_score_to_aim_multi_day_counted_again(career):
             assert row[5] == sum(len(x) for x in res.values())
 
 
-def test_bat_first_and_strength_for_the_team_picked(career):
+def test_the_toss_and_who_they_beat_for_the_team_picked(career):
     d = page(career, tab="Score to aim for", section="ODIs", team="India")
-    bf = d["bat_first"]
+    one, two = d["rings"]["halves"]
     g = TP.games(career, career.matches[career.matches.section == "ODIs"].match_id)
-    t = g[g.team == "India"]
-    assert bf["first"]["played"] == int(t.batted_first.sum()) and bf["chase"]["played"] == int((~t.batted_first).sum())
-    assert bf["first"]["won"] == int(((t.outcome == "W") & t.batted_first).sum())
-    assert all(k in bf for k in ("is_", "best", "for_"))
-    s = d["strength"]
-    assert s and {r["opp"] for r in s["rows"]} <= set(career.matches.home) | set(career.matches.away)
-    assert all(r["gap"] == r["them"] - r["me"] for r in s["rows"])
+    t = g[(g.team == "India") & (g.outcome != "NR")]
+    assert len(one["rows"]) == int(t.batted_first.sum()) and len(two["rows"]) == int((~t.batted_first).sum())
+    assert sum(r["o"] == "W" for r in one["rows"]) == int(((t.outcome == "W") & t.batted_first).sum())
+    assert all(k in d["rings"] for k in ("is_", "best", "for_", "tell"))
+    rows = [r for x in d["groups"]["groups"] for r in x["rows"]]
+    assert len(rows) == len(t) and {r["opp"] for r in rows} <= set(career.matches.home) | set(career.matches.away)
 
 
 @pytest.mark.parametrize("sec", ["ODIs", "T20Is"])
@@ -313,11 +303,11 @@ def test_breakouts_counted_again(league):
     seasons = sorted(map(str, league.matches[league.matches.section == sec].season.unique()))
     d = page(league, tab="Breakout players", section=sec, season=seasons[-1], min=3)
     assert d["earlier"] and d["season"] == seasons[-1]
-    bats = d["parts"][0]
-    assert bats.get("rows"), "the made-up league has improved batters"
+    bats = d["improved"]["bat"]
+    assert bats, "the made-up league has improved batters"
     real = {str(s): s for s in league.matches.season.unique()}
-    for bar in bats["rows"][:3]:
-        p = bar["label"]
+    for bar in bats[:3]:
+        p = bar["player"]
         now = player_tables(league, Scope(sections=[sec], seasons=[real[seasons[-1]]]))[0].set_index("player").loc[p]
         before_r = before_i = 0.0
         for s in seasons[:-1]:
@@ -376,11 +366,11 @@ def test_batting_first_line_matches_its_chart(career):
     "64% won" (draws left out). Both now count out of the games played, as the Teams page does."""
     for sec in ("Tests", "ODIs"):
         for team in sorted(set(career.matches[career.matches.section == sec].home))[:4]:
-            bf = page(career, tab="Score to aim for", section=sec, team=team).get("bat_first")
+            bf = page(career, tab="Score to aim for", section=sec, team=team).get("rings")
             if not bf:
                 continue
-            for key, word in (("first", "batting first"), ("chase", "batting second" if bf["multi"] else "chasing")):
-                r = bf[key]
-                if r["played"] and word in bf["best"]:
-                    n = r["won"] + r["lost"] + r["drawn"]
-                    assert f"{r['won']} of {n}" in bf["best"] and (bf["best"].startswith(("too few", "only")) or "level" in bf["best"] or f"({r['won'] / n * 100:.0f}%)" in bf["best"]), (team, bf["best"], r)
+            for r, word in zip(bf["halves"], ("batting first", "batting second" if bf["multi"] else "chasing")):
+                won, n = int(r["record"].split("–")[0]), r["n"]
+                if n and word in bf["best"]:
+                    assert f"{won} of {n}" in bf["best"] and (bf["best"].startswith(("too few", "only")) or "level" in bf["best"] or f"({won / n * 100:.0f}%)" in bf["best"]), (team, bf["best"], r)
+                    assert r["pct"] == pytest.approx(won / n * 100, abs=0.051)

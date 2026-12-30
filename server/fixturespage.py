@@ -38,6 +38,7 @@ from .teampage import fmt, table
 from ccstats.stats import a_an, a_day, counted, games_of, poss
 from ccstats.stats import elo_move
 from ccstats.stats import num, went_to
+from ccstats.stats import on_day
 
 TABS = ["Schedule", "Add matches", "Change or delete", "Series", "Calendar", "WTC race", "Milestones", "Goals"]
 VENUE_WORD = {"home": "at home", "away": "away", "neutral": "neutral venue"}
@@ -115,11 +116,11 @@ def _context(career, team: str) -> dict:
 
 def _when(r) -> str:
     if r["status"] == "played":
-        return f"{pd.Timestamp(r['played_date']):%d %b %Y}"
+        return on_day(r['played_date'])
     if r["date"]:
-        return f"{pd.Timestamp(r['date']):%d %b %Y}"
+        return on_day(r['date'])
     if str(r.get("estimated")) == "True" and pd.notna(r.get("anchor")):
-        return f"about {pd.Timestamp(r['anchor']):%d %b %Y}"
+        return f"about {on_day(r['anchor'])}"
     return FX.month_label(r["month"]) or "date to come"
 
 
@@ -319,8 +320,8 @@ def _last(career, team, opp, fmt_) -> dict | None:
         bits.append(f"top score {lm['top']['player']} {lm['top']['runs']}")
     if lm["best"]:
         bits.append(f"best bowling {lm['best']['player']} {lm['best']['wickets']}/{lm['best']['runs']}")
-    return dict(id=lm["match_id"], date=f"{pd.Timestamp(lm['date']):%d %b %Y}", outcome=lm["outcome"],
-                result=lm["result"], text=f"{pd.Timestamp(lm['date']):%d %b %Y}: {lm['result']}"
+    return dict(id=lm["match_id"], date=on_day(lm['date']), outcome=lm["outcome"],
+                result=lm["result"], text=f"{on_day(lm['date'])}: {lm['result']}"
                 + (f" ({'; '.join(bits)})" if bits else ""),
                 players=[x["player"] for x in (lm["top"], lm["best"]) if x])
 
@@ -412,7 +413,7 @@ def _change(career, team, tracked, sched, ctx) -> dict:
     rows = []
     for it in items:
         played, total = status.get(it["series"], (0, it["n"]))
-        when = (pd.Timestamp(it["date"]).strftime("%d %b %Y") if it["date"] else FX.month_label(it["month"])) or "no month"
+        when = (on_day(it["date"]) if it["date"] else FX.month_label(it["month"])) or "no month"
         rows.append(dict(series=it["series"], kind=it["kind"], icon="🏆" if it["kind"] == "tournament" else "🏏",
                          played=played, total=total, when=when, venue=it["venue"],
                          venue_word=VENUE_WORD.get(it["venue"], ""), opponent=it["opponent"], format=it["format"],
@@ -513,7 +514,7 @@ def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
         if not rep:
             continue
         x = dict(series=s["series"], title=f"{s['series']} · {s['won']}–{s['lost']}" + (f" ({s['drawn']} D)" if s["drawn"] else ""),
-                 result=rep["result"], span=f"{rep['first']:%d %b} to {rep['last']:%d %b %Y}")
+                 result=rep["result"], span=f"{on_day(rep['first'], '%b')} to {on_day(rep['last'])}")
         f = fc_by.get(s["series"])
         if f:
             f_ = f["forecast"]
@@ -539,7 +540,7 @@ def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
         x["bits"] = " · ".join(bits)
         x["records"] = list(rep["records"][:4])
         x["milestones"] = list(rep["milestones"][:4])
-        x["matches"] = [dict(id=r.match_id, date=f"{r.date:%d %b}") for r in rep["matches"].itertuples()]
+        x["matches"] = [dict(id=r.match_id, date=on_day(r.date, '%b')) for r in rep["matches"].itertuples()]
         x["review"] = _review(career, team, rep["matches"].match_id)
         x["scenes"] = _scenes(career, team, s)
         out["done"].append(x)
@@ -904,7 +905,7 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
 
     def record(what: str, remove, restore: list[dict]):
         hist.append(dict(id=FX.new_id(), team=team, what=what, remove=remove, restore=restore,
-                         when=f"{dt.datetime.now():%d %b %H:%M}", at=time.time()))
+                         when=on_day(dt.datetime.now(), '%b %H:%M'), at=time.time()))
         del hist[:-HISTORY_KEPT * 4]   # kept for every team together; each team sees its own last 20
 
     if action == "add_series":

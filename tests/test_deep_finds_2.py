@@ -100,7 +100,7 @@ def test_a_side_with_nothing_but_washouts_isnt_lucky():
     m = c.matches
     m.loc[(m.home == "D") | (m.away == "D"), ["winner", "loser", "result_type", "tiebreak_winner"]] = ["", "", "no result", ""]
     d = AN.analytics_page(c, dict(tab="Luck", section="Some League", team="A"), [])
-    assert sorted(r["label"] for r in d["luck"]["rows"]) == ["A", "B", "C"]
+    assert sorted(r["team"] for k in ("lucky", "even", "unlucky") for r in d["luck"][k]) == ["A", "B", "C"]
     _whole(d, "Luck")
     c = _cup()
     c.matches.loc[:, ["winner", "loser", "result_type", "tiebreak_winner"]] = ["", "", "no result", ""]

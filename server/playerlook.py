@@ -17,6 +17,7 @@ from ccstats import whatfor as WF
 from ccstats.stats import average, counted, plain
 
 from . import styleguide as SG
+from ccstats.stats import on_day
 
 USUAL = "the usual batter in the same places in the order"
 FEW_PLACE = 5         # a season at a place in the order with fewer innings than this is drawn grey
@@ -384,7 +385,7 @@ def story(career, secs, player: str, ids, label, whole: bool) -> dict | None:
         n = len(cards)
         out["five"] = dict(cards=cards, tell=("" if n < 2 else f"{'All' if n > 2 else 'Both'} {WORDS.get(n, n) if n > 2 else ''}{' ' if n > 2 else ''}were wins." if won == n else "None of them was a win." if not won else f"{won} of the {n} {'was' if won == 1 else 'were'} won."), **SG.lines(
             f"Their {WORDS.get(n, n) if n > 1 else ''}{' ' if n > 1 else ''}best {'matches' if n > 1 else 'match'} by {'what it was worth against ' + usual_said + ' in the same format' if several else 'impact'}, the biggest first: against whom, what they did, and how many usual matches it was worth.",
-            (f"{t['times']:.1f} times a usual match, " if several and t["times"] else f"{t['value']:.0f} ") + f"v {t['opp']}, {pd.Timestamp(t['date']):%d %b %Y}".replace(", 0", ", ") + f" ({t['did']})", "The days to remember, whatever the format.", best_label="The greatest"))
+            (f"{t['times']:.1f} times a usual match, " if several and t["times"] else f"{t['value']:.0f} ") + f"v {t['opp']}, {on_day(t['date'])}" + f" ({t['did']})", "The days to remember, whatever the format.", best_label="The greatest"))
     return out
 
 

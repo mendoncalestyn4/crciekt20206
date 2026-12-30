@@ -286,7 +286,7 @@ def again(home: str, part: str) -> int:
                     p = min(max((site + own) / 200, 0.002), 0.998)
                     off = abs(site - own) / 100 / (p * (1 - p) * (1 / RUNS + 1 / 4000)) ** 0.5
                     seen += 1
-                    worst.append((off, e, s, f"{day:%d %b}", side, what, round(site, 1), round(own, 1)))
+                    worst.append((off, e, s, f"{day.day} {day:%b}", side, what, round(site, 1), round(own, 1)))
         if time.time() - t0 > 900:
             print("stopped at", e, s)
             break

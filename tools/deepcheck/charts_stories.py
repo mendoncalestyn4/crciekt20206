@@ -347,14 +347,6 @@ def impact(look, got):
         all_ = sorted((v for d in pts.values() for v in d.values()), reverse=True)
         n = [NUM(r["Impact"]) for r in rows(there(look, got, "top"))]
         look.eq("the biggest", all(abs(a - b) <= 0.5 + 1e-6 for a, b in zip(n, all_)), True)
-        g = defaultdict(list)
-        for d in pts.values():
-            for (_, p), v in d.items():
-                g[p].append(v)
-        for r in (got.get("per") or {}).get("rows") or []:
-            v = g[r["label"]]
-            look.eq(f"{r['label']} a match", r["value"], sum(v) / len(v), by=0.051)
-            look.eq(f"{r['label']} matches", int(re.match(r"(\d+)", r["note"])[1]), len(v))
     if sec := story(look, got, "Player of the Series"):
         pts, of = points(whole, sec), series_of(t)
         by = defaultdict(lambda: defaultdict(float))
@@ -376,7 +368,7 @@ def impact(look, got):
         for m, a, x, b, y in rated(whole, sec):
             if m.how == "win" and m.id in t.by_id:
                 w, lo = (a, b) if m.winner == a else (b, a)
-                chance.append((round(seen[w]), round(seen[lo]), f"{m.date:%d %b %Y}", w))
+                chance.append((round(seen[w]), round(seen[lo]), f"{m.date.day} {m.date:%b %Y}", w))
             seen[a], seen[b] = x, y
         for r in rows(got.get("upsets")):
             e = tuple(int(x) for x in r["Elo going in"].split(" v "))

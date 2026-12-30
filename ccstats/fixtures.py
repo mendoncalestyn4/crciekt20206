@@ -20,6 +20,7 @@ from .bygroup import of_player
 from . import names as NM
 from .competitions import KNOWN
 from .stats import FORMAT_GAME, a_day, counted, ordinal, poss, the_counted
+from .stats import on_day
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
 INTL = {"Test", "ODI", "T20I"}
@@ -64,7 +65,7 @@ def plural(fmt: str, n: int) -> str:
 def series_label(opponent: str, fmt: str, n: int, venue: str, month: str, date: str = "") -> str:
     when = month_label(month) if month else ""
     if n == 1 and date:
-        when = pd.Timestamp(date).strftime("%d %b %Y")
+        when = on_day(date)
     bits = [f"v {opponent}", plural(fmt, n)] + ([venue] if venue else []) + ([when] if when else [])
     return " · ".join(bits)
 
@@ -93,8 +94,8 @@ def dates_in_order(dates: list) -> str:
             continue
         d = pd.Timestamp(d)
         if last is not None and d <= last[1]:
-            return (f"The date of match {k} ({d:%d %b %Y}) is "
-                    + ("the same day as" if d == last[1] else "before") + f" match {last[0]} ({last[1]:%d %b %Y}).")
+            return (f"The date of match {k} ({on_day(d)}) is "
+                    + ("the same day as" if d == last[1] else "before") + f" match {last[0]} ({on_day(last[1])}).")
         last = (k, d)
     return ""
 

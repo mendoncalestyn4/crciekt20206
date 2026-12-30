@@ -10,6 +10,7 @@ from . import styleguide as SG
 from .cache import kept
 from .teampage import asked_of, choices, named, seasons_said, table, ticked_seasons
 from ccstats.stats import num
+from ccstats.stats import on_day
 
 
 def page(career, q: dict, mine: list[str]) -> dict:
@@ -35,7 +36,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
     out["table"] = table(["Rivalry", "Played", "Won", "Last 5 (oldest first)", "Run now", "Longest run", "Last met"],
                          [[f"{r.team_a} v {r.team_b}", int(r.played), f"{r.wins_a} – {r.wins_b}" + (f" ({r.other} other)" if r.other else ""),
                            " ".join({"A": "◀", "B": "▶", "–": "·"}[x] for x in r.last5), _run(r.current_team, r.current_n),
-                           _run(r.longest_team, r.longest_n), f"{r.last:%d %b %Y}"] for r in show.itertuples()], num={1})
+                           _run(r.longest_team, r.longest_n), on_day(r.last)] for r in show.itertuples()], num={1})
     out["table"]["badges"] = [0]
     out["table"]["note"] = ("Won: wins for the first-named team – wins for the second. Last 5: ◀ = the first-named team won, "
                             "▶ = the second-named team won, · = draw, tie or no result. Runs: wins in a row; a draw or a tie "
@@ -55,7 +56,7 @@ def page(career, q: dict, mine: list[str]) -> dict:
         now=(f"{r.current_team} have won the last {r.current_n}" if r.current_n > 1 else
              f"{r.current_team} won the last one" if r.current_n == 1 else
              "No run going: their last game (no-results aside) was a draw or a tie"),
-        longest=(f"Longest run: {r.longest_team}, {r.longest_n} in a row ({r.longest_from:%d %b %Y} to {r.longest_to:%d %b %Y})"
+        longest=(f"Longest run: {r.longest_team}, {r.longest_n} in a row ({on_day(r.longest_from)} to {on_day(r.longest_to)})"
                  if r.longest_n > 1 else f"Longest run: {r.longest_team}, 1 (never two in a row)" if r.longest_n == 1
                  else "No wins yet: every game a draw, a tie or no result"),
         note="Wins in a row; a draw or a tie ends a run, a no-result is skipped.")
@@ -110,7 +111,7 @@ def _close(career, ids, a, b) -> dict:
         g = m[m.match_id.isin(ids) & (((m.home == a) & (m.away == b)) | ((m.home == b) & (m.away == a)))].sort_values(
             "date", ascending=False, kind="stable")
         return table(["Date", "Stage", "Home", "Away", "Result"],
-                     [[f"{d:%d %b %Y}", s or "", h, w, r] for d, s, h, w, r in zip(g.date, g.stage, g.home, g.away, g.result)],
+                     [[on_day(d), s or "", h, w, r] for d, s, h, w, r in zip(g.date, g.stage, g.home, g.away, g.result)],
                      links=list(g.match_id))
     part("meetings", meetings)
     return out

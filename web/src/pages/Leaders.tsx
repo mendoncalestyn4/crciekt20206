@@ -12,7 +12,9 @@ import { RankBars } from "../kit/leaders";
 import { BestTable } from "../kit/match";
 import { BestEver, PlaceRace, RaceRest, RankCards, RankingsBoard, RatingPodium, StrengthBoard, Thrones } from "../kit/ranklook";
 import { GreatRace, Stretches } from "../kit/round9";
-import { StrengthPanel, Streaks } from "../kit/season";
+import { MedalShelf, RunsAndWickets } from "../kit/winnerslook";
+import { Streaks } from "../kit/season";
+import { Should } from "../kit/tosslook";
 import { Rungs } from "../kit/teamlook";
 import { Grid, TeamIn, WordIn } from "../kit/teams";
 import { T } from "../shell/names";
@@ -373,17 +375,15 @@ export function Rankings() {
             <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
           {d.units && <Tile span={7} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} />
             {d.units.note && <div className="note">{d.units.note}</div>}</Tile>}
-          {d.teams && <Tile span={12} title={`Against stronger and weaker sides · ${d.team}`} right="by the ratings just before each match" note={d.strength ? NL.rkStrength(d) : undefined}>
+          {d.teams && <Tile span={12} title="Did they do what they should?" right={`${d.team} · ${d.ticked[0]} · the latest first`} note={d.should ? NL.should(d) : undefined}>
             <div className="drops"><Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} /></div>
-            {d.strength ? <><StrengthPanel rows={d.strength.rows} lanes={d.strength.lanes} who={d.team} />
-              <Explain is_={d.strength.is_} best={d.strength.best} best_label={d.strength.best_label} best_id={d.strength.best_id} for_={d.strength.for_} /></> : <Missing why="No rated matches yet." />}
+            {d.should ? <><Should d={d.should} /><div className="plain">{d.should.tell}</div><Explain {...three(d.should)} /></> : <Missing why="No match with a result yet." />}
           </Tile>}
         </>}
         {d.tab === d.tabs[3] && !d.none && <>
-          {d.bars && <Tile span={5} title="Most runs" right={d.date ? dayY(d.date) : undefined} note={NL.totalsBars(d)}>
-            <RankBars rows={d.bars.rows} reference={null} decimals={0} best />
-            <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} /></Tile>}
-          {d.table && <Tile span={7} title="Every team by runs and wickets" note={NL.totals(d)}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</Tile>}
+          {d.two && <Tile span={12} title="The runs table and the wickets table" right={d.date ? `up to ${dayY(d.date)}` : undefined} note={NL.totalsTwo(d)}><RunsAndWickets d={d.two} />
+            <div className="plain">{d.two.tell}</div><Explain {...three(d.two)} /></Tile>}
+          {d.table && <Tile span={12} title="Every team by runs and wickets" note={NL.totals(d)}><Grid t={d.table} />{d.table.note && <div className="note">{d.table.note}</div>}</Tile>}
         </>}
         {race && d.race9 && <Tile span={12} title={`The great race · ${d.race9.what} in ${d.where ?? d.ticked[0]}${d.race9.team === d.race9.teams[0] ? "" : ` for ${d.race9.team}`}`} right={`${d.race9.by} by ${d.race9.by}`} note={N9.race(d.race9)}>
           <GreatRace r={d.race9} /></Tile>}
@@ -465,8 +465,10 @@ export function HallOfFame() {
               <tbody>{d.next.map((r) => <tr key={r.player + (r.section ?? "")}><td><span className="why"><T>{r.player}</T></span></td><td><TeamIn team={r.team} all={nextIn.team} /></td>
                 {d.ticked.length > 1 && <td><WordIn v={r.section ?? ""} all={nextIn.section} /></td>}<td className="r"><span className="tn">{r.share}%</span></td><td><WordIn v={r.needs} all={nextIn.needs} /></td></tr>)}</tbody></table></Tile>}
         </>}
-        {(d.tab === "Player of the Match" || d.tab === "Batting duos" || d.tab === "All-round matches") && d.bars && <Tile span={d.tab === "All-round matches" ? 12 : 7}
-          title={d.tab === "Player of the Match" ? "Most Player of the Match awards" : d.tab === "Batting duos" ? "Most runs together" : "Best all-round matches"} note={NL.hallBars(d)}>
+        {d.tab === "Player of the Match" && d.shelf && <Tile span={7} title="The medal shelf" right="Player of the Match" note={NL.shelf(d)}><MedalShelf d={d.shelf} />
+          <div className="plain">{d.shelf.tell}</div><Explain {...three(d.shelf)} />{d.note && <div className="note">{d.note}</div>}</Tile>}
+        {(d.tab === "Batting duos" || d.tab === "All-round matches") && d.bars && <Tile span={d.tab === "All-round matches" ? 12 : 7}
+          title={d.tab === "Batting duos" ? "Most runs together" : "Best all-round matches"} note={NL.hallBars(d)}>
           <RankBars rows={d.bars.rows} reference={null} decimals={0} best />
           <Explain is_={d.bars.is_} best={d.bars.best} best_label={d.bars.best_label} best_id={d.bars.best_id} for_={d.bars.for_} />
           {d.note && <div className="note">{d.note}</div>}</Tile>}

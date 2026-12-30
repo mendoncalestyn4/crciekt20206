@@ -87,11 +87,12 @@ def test_what_wins_and_luck_equal_the_current_site(league):
     assert [r["label"] for r in d["wins"]["rows"]] == list(ww.measure)
     d = page(league, tab="Luck", section=sec)
     ew = PL.expected_wins(league, ids)
-    for bar, r in zip(d["luck"]["rows"], ew.itertuples()):
+    rows = {r["team"]: r for k in ("lucky", "even", "unlucky") for r in d["luck"][k]}
+    assert set(rows) == set(ew.team)
+    for r in ew.itertuples():
         m = league.matches[league.matches.match_id.isin(ids)]
-        won = int((m.winner == r.team).sum())
-        assert bar["label"] == r.team and f"won {won} of" in bar["note"]
-        assert bar["value"] == pytest.approx(r.won - r.expected, abs=0.01)
+        assert rows[r.team]["won"] == int((m.winner == r.team).sum())
+        assert rows[r.team]["v"] == pytest.approx(r.won - r.expected, abs=0.051)
 
 
 def test_match_winners_chart_counted_again(career):

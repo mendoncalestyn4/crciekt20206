@@ -16,6 +16,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .stats import counted, a_an, series_winners
+from .stats import on_day
 
 LEAD_BANDS = [(1, 49, "1–49"), (50, 99, "50–99"), (100, 199, "100–199"), (200, 10_000, "200 or more")]
 LEAD_MIN = 20          # games with a first-innings lead before a competition's own figures are used
@@ -162,7 +163,7 @@ def rain_games(career, ids, mine: list[str]) -> dict:
         if len(x):
             yours[t] = dict(W=int((x.winner == t).sum()), L=int(((x.winner != t) & (x.winner != "")).sum()),
                             NR=int((x.result_type == "no result").sum()), DT=int(((x.winner == "") & (x.result_type != "no result")).sum()))          # (a tie was called "no result": 30 December)
-    rows = [dict(date=f"{x.date:%d %b %Y}", match=f"{x.home} v {x.away}", result=x.result, match_id=x.match_id)
+    rows = [dict(date=on_day(x.date), match=f"{x.home} v {x.away}", result=x.result, match_id=x.match_id)
             for x in r.sort_values("date", ascending=False, kind="stable").itertuples()]
     return dict(games=len(r), decided=len(won), rule=int(rule.sum()), first=first, second=len(won) - first,
                 no_result=int((r.result_type == "no result").sum()), yours=yours, rows=rows, share=len(r) / len(m) * 100)

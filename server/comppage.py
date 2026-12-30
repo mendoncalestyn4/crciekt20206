@@ -27,6 +27,7 @@ from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
 from ccstats.stats import counted, kind_of, num, series_score, signed_num
+from ccstats.stats import on_day
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
                 "its full overs (in a game shortened by rain, the overs it was allowed). Abandoned games don't count, and "
@@ -60,7 +61,7 @@ def _every(career) -> dict:
     """Every section of the career at a glance (the old site's "Sections" table, from My team)."""
     sec = T.every_section(career.matches)
     t = table(["Section", "Matches", "Seasons", "First match", "Latest match", "Format", "Level"],
-              [[r.section, int(r.matches), r.seasons, f"{r.first:%d %b %Y}", f"{r.last:%d %b %Y}", r.format, r.level]
+              [[r.section, int(r.matches), r.seasons, on_day(r.first), on_day(r.last), r.format, r.level]
                for r in sec.itertuples()], num={1})
     t["note"] = ("A section is how the matches are grouped everywhere on the site: international matches by format (all "
                  "Tests, all ODIs, all T20Is, World Cups included), everything else, like the IPL, the T20 Blast and each "
@@ -268,7 +269,7 @@ def _body(career, event, season, ids) -> dict:
         pos = PL.player_of_series(career, ids).set_index("series_id")
         job = WF.jobs(career, set(career.matches[career.matches.match_id.isin(set(ids))].section))
         t = table(["Started", "Series", "Score", "Not won", "Result", "Most runs", "Most wickets", "Player of the Series"],
-                  [[f"{r.start:%d %b %Y}", r.teams, r.score, r.rest or "–", r.result, r.top_runs, r.top_wickets,
+                  [[on_day(r.start), r.teams, r.score, r.rest or "–", r.result, r.top_runs, r.top_wickets,
                     f"{pos.player[r.series_id]} ({WF.did(job.get(pos.player[r.series_id]), pos.runs[r.series_id], pos.wickets[r.series_id], 'many', wkts='wkt')})"
                     if r.series_id in pos.index else "–"] for r in ser.itertuples()])
         t["badges"] = [1]
@@ -281,7 +282,7 @@ def _body(career, event, season, ids) -> dict:
             each.append(dict(label=f"{r.teams} · {r.score} · {r.result}", team=h, id=r.series_id, teams=r.teams,
                              matches=table(
                 ["Match", "Date", h, a, "Result"],
-                [[(f"{int(n)}" + (f" of {int(o)}" if pd.notna(o) else "")) if pd.notna(n) else "", f"{d:%d %b %Y}",
+                [[(f"{int(n)}" + (f" of {int(o)}" if pd.notna(o) else "")) if pd.notna(n) else "", on_day(d),
                   _score(inn, i, h), _score(inn, i, a), res]
                  for n, o, d, i, res in zip(g.series_match_no, g.series_length, g.date, g.match_id, g.result)],
                 links=list(g.match_id))))
@@ -395,7 +396,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                 res["groups"].append(gt)
             since = now.get("since")
             res["caption"] = ("Chances from playing the rest of the league season out 4,000 times."
-                              + (f" Change: since before the games of {since:%d %b}." if since is not None else "")
+                              + (f" Change: since before the games of {on_day(since, '%b')}." if since is not None else "")
                               + (f" {counted(now['unseen'], 'side')} {'has' if now['unseen'] == 1 else 'have'} still to play a first game: they take their share of the chances, "
                                  "and stand here once they have." if now["unseen"] else ""))
         elif now["state"] == "league over":
@@ -414,7 +415,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                 fav_days = known.loc[known.groupby("date")[col].idxmax()].team.value_counts()
                 decided = now["state"] != "open" and mine_h[col].iloc[-1] in (0, 100)
                 res["shows"] = (f"{pick}: {chance(mine_h[col].iloc[0])} after the first match day, at best "
-                                f"{chance(best[col])} (after {best.date:%d %b}), {chance(mine_h[col].iloc[-1])} "
+                                f"{chance(best[col])} (after {on_day(best.date, '%b')}), {chance(mine_h[col].iloc[-1])} "
                                 f"{'at the end' if decided else 'now'}. {fav_days.index[0]} were the favourites most "
                                 f"often ({fav_days.iloc[0]} of {known.date.nunique()} match days).")
                 res.update(is_=f"Each side's chance of {what} after every match day of the league.", best_label="Favourite most often",
