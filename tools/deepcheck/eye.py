@@ -287,6 +287,8 @@ def visit(home, a: dict, note, log=print) -> Counter:
         COLOURS = ["none", *sorted(TEAM_COLOURS)]
         urls = urls[: int(a.get("pages", 10 ** 6))]
         sides = c.batting.groupby("player").team.agg(set).to_dict()
+        for n in [x for x in sides if x.endswith(")")]:          # ("A Roberts (Durban's Super Giants)" stands as "A Roberts" beside that side's logo)
+            sides.setdefault(n.rsplit(" (", 1)[0], set()).update(sides[n])
         per = 12                                                     # (pages to one window, size and colour)
         t0 = time.time()
         with sync_playwright() as p:

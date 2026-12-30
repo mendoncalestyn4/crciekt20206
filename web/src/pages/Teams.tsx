@@ -74,7 +74,7 @@ export function Teams() {
             <FormatTicks all={d.played?.length ? d.played : d.choices.map((c) => c.section)} on={p.ticked} set={(v) => set({ section: v.join("|") })} />
             <Pick label="Season" value={p.season || "All seasons"} options={["All seasons", ...p.seasons]}
               set={(v) => set({ season: v === "All seasons" ? "" : v })} />
-            <Pick label="Team" value={p.team} options={(teams.includes(p.team) ? teams : [p.team, ...teams]).map((t) => ({ v: t, label: t, note: todo.has(t) ? "0 games" : "" }))}
+            <Pick label="Team" value={p.team} options={(teams.includes(p.team) ? teams : [p.team, ...teams]).map((t) => ({ v: t, label: t, note: todo.has(t) ? "no games" : "" }))}
               set={(v) => set({ team: v })} />
             <Pick label="Venue" value={p.venue} options={VENUES.map(([l, v]) => ({ v, label: l }))} set={(v) => set({ venue: v === "all" ? "" : v })} />
           </div>
