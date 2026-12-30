@@ -40,7 +40,7 @@ def man_by_man(look, d, team, secs, here, whole):
                 if p.batted and p.pos <= 11:
                     by[p.pos].append(p.runs)
         use[s] = ({k: sum(v) / len(v) for k, v in by.items()}, per(sum(sum(v) for k, v in by.items() if k <= 7), sum(len(v) for k, v in by.items() if k <= 7)))
-    ours = [(s, m, i) for s in secs for m, i in here[s] if i.team == team]
+    ours = [(s, m, i) for s in secs for m, i in here[s] if i.team == team and i.bat and any(p.batted for z in m.inns for p in z.bat)]     # (one washed out has no eleven, or nobody who played)
     s0, m0, _ = max(ours, key=lambda q: (q[1].date, q[1].id))
     i0 = next(i for i in m0.inns if i.team == team)
     look.eq("the last eleven", [(r["place"], r["player"]) for r in d["rows"]], sorted((p.pos, p.player) for p in i0.bat if p.pos <= 11))

@@ -150,7 +150,8 @@ def split_shows(t: pd.DataFrame, col: str, value: str, overall: float, what: str
     parts, all_, t = len(t), t[t[value].notna()], fair_parts(t, value, what)
     if value == "average" and what == "innings" and len(all_) > 1 and overall == 0:
         return NO_RUNS
-    if t.empty or overall is None or not np.isfinite(overall) or not overall:
+    nought = value == "average" and what == "innings" and len(t) > 1 and not t[value].astype(float).max()        # ("Best in wins: 0.0 …" of somebody with 19 in their only draw)
+    if t.empty or overall is None or not np.isfinite(overall) or not overall or nought:
         return f"Too few {what} in each to say yet." if len(all_) > 1 else f"Not enough {what} to compare yet."
     t = t.sort_values(value, ascending=low_better, kind="stable")
     hi, lo = t.iloc[0], t.iloc[-1]
@@ -191,9 +192,9 @@ def split_best(t: pd.DataFrame, col: str, value: str, low_better: bool = False, 
     ok = t[t[value].notna()]
     if len(ok) == 1:          # (nothing to be best of: "Best: Chasing, 0.0", after one innings, 30 December)
         return f"{'Only' if len(t) == 1 else 'An average only'} {'against ' + say(str(ok[col].iloc[0])) if col == 'opposition' else in_words(ok[col].iloc[0])} so far, {fmt(ok[value].iloc[0], dec)}"
-    none, t = t[value].isna().all(), fair_parts(t, value, count)
+    none, all_, t = t[value].isna().all(), t, fair_parts(t, value, count)
     if value == "average" and count == "innings" and len(t) and not t[value].astype(float).max():          # (0 in every one of seven innings: "Best: Batting first and Chasing, 0.0 each", 30 December)
-        return NO_RUNS
+        return f"Not enough yet to name one (too few {count} in each)." if all_[value].astype(float).max() else NO_RUNS         # (nought in every win and defeat, but 19 in the only draw)
     return (SG.best_line([(say(SAID.get(say(str(r[col])), str(r[col]))), r[value]) for _, r in t.iterrows()], fmt=lambda v: fmt(v, dec), lower=low_better)
             or (NOT_YET if none else f"Not enough yet to name one (too few {count} in each)."))      # (why, not "never out" for a bowler or somebody out every time: 30 December)
 

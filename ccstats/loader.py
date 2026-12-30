@@ -978,11 +978,21 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
         for c, m in zip(cls, parsed)])
     stages = [c.stage for c in cls]
     brackets: dict[tuple, list[dict]] = {}
+    divisions = divisions_of([(c.competition, seasons[i], c.stage, m.team1, m.team2) for i, (c, m) in enumerate(zip(cls, parsed))])
+    wins: dict[tuple, dict] = {}                  # each division's league wins, side by side
+    for i, (c, m) in enumerate(zip(cls, parsed)):
+        if divisions[i] and not c.knockout:
+            w = wins.setdefault((c.competition, seasons[i], divisions[i]), {})
+            for t in (m.team1, m.team2):
+                w[t] = w.get(t, 0) + (m.winner == t)
     for i, (c, m) in enumerate(zip(cls, parsed)):
         if c.knockout:
             loser = m.team2 if m.winner == m.team1 else m.team1 if m.winner else ""
+            w = wins.get((c.competition, seasons[i], divisions[i]), {})
+            best = [t for t in w if w[t] == max(w.values())]
             brackets.setdefault((c.competition, seasons[i]), []).append(
-                dict(i=i, stage=c.stage, teams={m.team1, m.team2}, loser=loser, date=m.date))
+                dict(i=i, stage=c.stage, teams={m.team1, m.team2}, loser=loser, date=m.date, division=divisions[i], title=m.title,
+                     top=len(best) == 1 and best[0] in (m.team1, m.team2)))
     for games in brackets.values():
         fix_playoff_stages(games)
         for g in games:
@@ -992,9 +1002,6 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     # are tour games and World XI games, which come with the tours.
     seasons = [str(m.date.year) if (c.level == INTERNATIONAL and c.format in INTERNATIONAL_SECTION)
                or c.level in (EXHIBITION, TOUR) else s for s, c, m in zip(seasons, cls, parsed)]
-    divisions = divisions_of([(c.competition, seasons[i], stages[i], m.team1, m.team2)
-                              for i, (c, m) in enumerate(zip(cls, parsed))])
-
     where = [(section_of(c.competition, divisions[i] or stages[i], c.format, c.level), seasons[i])
              for i, c in enumerate(cls)]
     joins = auto_joins(parsed, [c.format for c in cls], fixes)

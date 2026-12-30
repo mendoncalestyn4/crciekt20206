@@ -31,7 +31,7 @@ CARRIED: dict[str, set[str]] = {
     "/api/rankings": {"", "Players", "Rankings history", "Team ratings", "Teams by runs and wickets", "The great race"},
     **{page: {""} for page in ("/api/records", "/api/compare", "/api/teamleaders", "/api/rivalries", "/api/matches/best", "/api/competition")}}
 # the ones that weigh anything by the team ratings' chances (upsets and shocks, the excitement of a match, the races)
-BY_CHANCES: set[tuple[str, str]] = {("/api/competition", ""), ("/api/records", ""), ("/api/matches/best", "")}
+BY_CHANCES: set[tuple[str, str]] = {("/api/competition", ""), ("/api/records", ""), ("/api/matches/best", ""), ("/api/rankings", "Team ratings"), ("/api/insights", "A side up close")}
 # and the one that marks what's new (🆕: a record set in one of the ten matches played last)
 BY_LATEST: set[tuple[str, str]] = {("/api/records", "")}
 # {(page, tab): why it's worked out again after every match}

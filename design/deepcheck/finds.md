@@ -401,12 +401,34 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 395 | 53 | The ⓘ of "Bat or bowl first?" still told the old rule (10 points over 20 games) while the page has gone by luck since 24 December | the note says what the page does |
 | 396 | 53 | "How safe is your score?": only "nine in ten takes more than anybody has made here" was said, also when three in four already does | the lowest of the three that nobody has reached is said, and counted |
 | 397 | 77 | At the toss, "a slight edge" out of one match each way (100% against 0%) | under five matches either way it's never more than "only a lean" |
+| 398 | 17 | The title race stood still from the last day of the league to the end: no semi-final, no final | the race goes on through every knockout game, played out from the real bracket on the cards |
+| 399 | 17 | Ranji Trophy: a big win's seventh point and the first-innings lead of a draw weren't in the chances, nor in "the most they can still get" | both are played out by the game's own rule |
+| 400 | 18 | A side playing in the Super Eight was left out of its race by a table level to the last run | who is seen in the next stage went through, whatever the cards before it add up to |
+| 401 | 18 | "2 go through" on the evening of the first semi-final; no chance of the title at all in a season whose second stage has no cards | the rounds seen say how many there are |
+| 402 | 17 | The race's line and its table gave two chances for the same day (1,500 tries against 4,000), and "Change" wasn't the difference of the two figures shown | one count, and the change between the figures as they're shown |
+| 403 | 17 | A washed-out final: the season still "open", with chances | the race stands as it was before it, and says nobody has the title |
+| 404 | 17 | "0%" beside a side that could still win it | "<1%"; 0% only for a side that is out |
+| 405 | 63 | **The owner's real career:** South Africa's second divisions had no champion at all: two games titled "D2 Final" in a season, and a "Play-Off" that decides one | the first is second against third, the second the final; a division's only knockout is its final |
+| 406 | 63 | **The owner's real career:** a Logan Cup, a Plunket Shield and Ireland's three leagues won years before were "leading so far (season in progress)", in no trophy cabinet | the game's own number of games for each league says when it's over, and a season the career has left five months behind is over |
+| 407 | 63 | A drawn final won on run rate read "drew with Lions, went through, in the final" | "took the title on run rate" |
+| 408 | 5 | How far each competition has got: a league without a final stayed "League stage" and a drawn final "Knockouts (Final)" for good; an empty box under Progress in a first season | who won it (or shared it), as the honours board has it; "first season" |
+| 409 | 28 | "Places that go through: 5" kept a side that was out in a race whose knockouts had been played | once they have, the cards say how many went through, and the boxes are closed |
+| 410 | 19 | Luck's dial: the unluckiest put in order by the tenth it's shown as | by what it really is |
+| 411 | 10 | A side with exactly 60 in 100 was "even" on one page and "easy" on another (the computer's own arithmetic) | "easy" on both |
+| 412 | 10 | "No runs yet." of somebody with nought in every win and defeat and 19 in the only draw | "Not enough yet to name one" |
+| 413 | 7 | The last time you met: the washed-out game counted as one of the "2 games", its runs and wickets nowhere | said that it's left out; the last meeting with a result is the one shown |
+| 414 | 47 | Logos under 28px on six of the new charts; words over each other or over an edge on five of them in the smallest windows | bigger, and measured before they're drawn |
+| 415 | 46 | Rankings and "A side up close" carried over from yesterday though they go by the ratings' chances; pages worked out without the new boards of My team | both are on the list of what is worked out again |
+| 416 | 53 | "a 8 chance", "in 2 batter", "In County Championship · Division 1 2 sides would…", "None easy enough to rest players in" | put right, with a check for the whole kind |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 
 Mistakes of the checks themselves, mended on the way (30 December): "outside its box" 5,758 times in Firefox (the ruler didn't know the page's own size there; a real Firefox runs here now), Settings opened from Settings, which waits for ever,
 a lowest total never counted as a record, a country on the map under its own logo, words on two lines read as one, names running out in the careers of very long names, a logo in a folded part taken for the one beside a name, saved pictures called different
 where only the letters' widths differ by a hair (`saved.py --letters` goes by where the lines and boxes stand now).
+
+Counters' own mistakes in the run of 30 December (seeds 64890–64929, 57.8 million figures, 14 kinds, most of them these): a win in a super over in the points table taken for a tie, a Super Six's first day taken from who had played last, the last eleven of a match
+nobody played in, a bowler without a wicket in one of the competitions ticked, percentages rounded twice, two level players in the other order, two seasons and the one under way.
 
 The camera's own: a picture of a whole page at once shrinks the window to nothing for a moment, and what overlaps there overlaps nowhere else (`shots.py` uses a tall window).
 

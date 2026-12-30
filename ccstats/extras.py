@@ -204,6 +204,7 @@ def season_in_progress(career, section: str) -> tuple[str, int, int] | None:
     """(latest season, matches so far, matches in a full season) when the latest
     season of a section looks unfinished: fewer matches than the season before
     and no final yet.  None when there's nothing to go on."""
+    from .tables import long_over
     m = career.matches[career.matches.section == section]
     seasons = sorted(m.season.unique())
     if len(seasons) < 2:
@@ -212,7 +213,7 @@ def season_in_progress(career, section: str) -> tuple[str, int, int] | None:
     now, full = int((m.season == cur).sum()), int((m.season == prev).sum())
     # a final ends a league's season; a World Cup final doesn't end a year of international cricket
     final = (m.season == cur) & (m.stage == "Final") & (m.level != "International")
-    if now >= full or final.any():
+    if now >= full or final.any() or m.level.iloc[0] != "International" and long_over(career, m[m.season == cur]):
         return None
     return cur, now, full
 
@@ -521,6 +522,7 @@ def _honours(career) -> pd.DataFrame:
     groups = [(k, g) for k, g in m.groupby(["event", "season"]) if g.competition.iloc[0] not in BILATERAL]
     # (bilateral series aren't a competition with a champion: see Competitions → Series)
     got: dict = {}
+    from .tables import long_over
     for i in spread(range(len(groups))):     # (each core from its own starting point; put back in order below)
         (event, season), g = groups[i]
         # each competition season's row from its own matches (and those its top scorer is counted over), kept under
@@ -529,9 +531,9 @@ def _honours(career) -> pd.DataFrame:
         scope = m.match_id[(m.section == sec) & (m.competition == comp) & (m.season == season)]
         ids = pd.concat([g.match_id, scope]).drop_duplicates()
         row = by_matches(career, "honour", ids,
-                         lambda g=g, event=event, season=season, scope=scope: _honour_row(
-                             career, g, event, season, latest[event], event in has_knockouts, scope),
-                         ("ccstats.extras",), extra=(event, season, latest[event], event in has_knockouts))
+                         lambda g=g, event=event, season=season, scope=scope, past=season != latest[event] or long_over(career, g): _honour_row(
+                             career, g, event, season, past, event in has_knockouts, scope),
+                         ("ccstats.extras",), extra=(event, season, season != latest[event] or long_over(career, g), event in has_knockouts))
         got[i] = row
     rows = [dict(got[i]) for i in range(len(groups)) if got[i] is not None]
     return pd.DataFrame(rows, columns=["section", "season", "champions", "champion_teams", "runners_up", "how", "top_runs",
@@ -539,10 +541,11 @@ def _honours(career) -> pd.DataFrame:
         .sort_values(["date"], ascending=False, kind="stable").reset_index(drop=True)
 
 
-def _honour_row(career, g, event, season, latest, knockouts: bool, scope) -> dict | None:
+def _honour_row(career, g, event, season, past: bool, knockouts: bool, scope) -> dict | None:
     """One competition season's honours (None when it has no champion yet), from its matches `g` and `scope`, the
-    section, competition and season its top scorer and wicket-taker are counted over."""
-    from .tables import league_finished, league_tables
+    section, competition and season its top scorer and wicket-taker are counted over. `past`: a later season exists, or the career has long gone on
+    (tables.long_over)."""
+    from .tables import games_each, league_finished, league_tables
     ids = g.match_id
     champ = runner = potm = ""
     how = ""
@@ -562,9 +565,11 @@ def _honour_row(career, g, event, season, latest, knockouts: bool, scope) -> dic
         tables = league_tables(career, ids)
         if len(tables) == 1 and len(tables[0][1]) > 1:
             t = tables[0][1]
-            done = season != latest or league_finished(g)  # a later season exists, or every game is played
+            every = league_finished(g)
+            done = past or every
             champ, runner = t.team.iloc[0], t.team.iloc[1]
-            how = "top of the table" if done else "leading so far (season in progress)"
+            # (some of its games not on the cards: that's all the cards can say)
+            how = ("top of the table" if every or games_each(g) is None else "top of the table on your scorecards") if done else "leading so far (season in progress)"
     if not champ:
         return None
     # the event's own matches only: a World Cup's top scorer, not the whole year's ODIs

@@ -669,9 +669,11 @@ def test_competitions_every_competition_and_season(every):
 def test_the_title_race_takes_its_knobs_and_never_breaks_on_junk(every):
     d = every.json("/api/competition?event=Indian Premier League&season=2026")
     r = d["race"]["race"]
-    assert r and r["teams"] and r["pick"] in r["teams"]
-    other = every.json(f"/api/competition?event=Indian Premier League&season=2026&games=20&places=2&pick={r['teams'][-1]}")
-    assert (other["race"]["race"]["games"], other["race"]["race"]["places"], other["race"]["race"]["pick"]) == (20, 2, r["teams"][-1])
+    assert r and r["teams"] and r["pick"] in r["teams"] and r["title"]["champions"] == ["Gujarat Titans"] and r["road"]["team"] == r["pick"] and r["fixed"]
+    other = every.json(f"/api/competition?event=Indian Premier League&season=2026&games=20&places=2&pick={r['teams'][-1]}")["race"]["race"]
+    assert (other["games"], other["places"], other["pick"]) == (r["games"], r["places"], r["teams"][-1])          # (its knockouts are on the cards: they say how many went through)
+    league = every.json("/api/competition?event=County Championship · Division 1&season=2026&games=20")["race"]["race"]
+    assert league["games"] == 20 and not league["fixed"]
     for junk in ["-5", "zzz", "9999"]:
         j = every.json(f"/api/competition?event={junk}&season={junk}&games={junk}&places={junk}")
         assert j["event"] in {c["event"] for c in j["choices"]}

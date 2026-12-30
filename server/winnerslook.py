@@ -80,7 +80,8 @@ def two_tables(each: list[pd.DataFrame], t: pd.DataFrame, where: str, upto: str,
     else:
         t = t.assign(runs_per=t.runs_per_match, wickets_per=t.wickets_per_match)
     say = signed_pct if several else (lambda v: plain(v, 1))
-    own = next((x for x in mine if x in set(t.team)), None)
+    there = set(t.team)
+    own = next((x for x in mine if x in there), None)
     row = lambda r, place, v, per: dict(place=int(place), team=r.team, matches=int(r.matches), value=int(v), per=per, mine=r.team in set(mine))                    # noqa: E731
     runs = [row(r, r.runs_rank, r.runs, say(r.runs_per)) for r in t.sort_values(["runs_rank", "team"], kind="stable").itertuples()]
     wkts = [row(r, r.wickets_rank, r.wickets, say(r.wickets_per)) for r in t.sort_values(["wickets_rank", "team"], kind="stable").itertuples()]

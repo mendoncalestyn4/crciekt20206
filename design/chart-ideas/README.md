@@ -209,6 +209,8 @@ Built so far: 57C, 57A, 58A, 58D (`server/seasonboards.py`, `web/src/kit/seasonb
 72A, 76E, 76H (Analytics: Boom or bust, Luck), 75E (Insights, Career arc), 77A, 77D (Insights, Is this total enough?) (`server/boxlook.py`, `web/src/kit/boxlook.tsx`; the numbers: `charts_boxes.py`, `charts_analytics.py`).
 80A, 79C (Insights, Score to aim for), 80D (Analytics, Bat or bowl first?), 79B (Rankings, Team ratings) (`server/tosslook.py`, `web/src/kit/tosslook.tsx`; the numbers: `charts_toss.py`).
 
-All 55 are built (30 December). Next: 56F and 56G · the icons, Set 3.
+56F, 56G (Seasons, Competitions: Title race) (`server/racelook.py`, `web/src/kit/racelook.tsx`, the chances behind them `ccstats/odds.py`; the numbers: `charts_comps.py`, `season_odds.py`, `tests/test_title_race.py`).
+
+All 57 are built (30 December). Next: the icons, Set 3.
 
 At the end (the owner, 30 December: "Do check with the real logo and new caught emojis and stuff in the end please"): with the Set 3 icons in, every new chart and every page is looked at again, with the real team logos.

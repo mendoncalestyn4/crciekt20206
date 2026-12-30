@@ -6,8 +6,8 @@ import type { DeepestT, DeepFailT, DeepOrderT, FreeRunsT, GivenT } from "../api"
 import { ab, dayY, f0, f1, plural, sgn } from "../format";
 import { Cut, MatchLink, PName } from "./base";
 import { useWidth } from "./charts";
-import { ts } from "./look";
-import { nameRoom } from "./measure";
+import { fl, ts } from "./look";
+import { nameRoom, wide } from "./measure";
 import { Disc } from "./teamlook";
 
 const O: Record<string, string> = { W: "won", L: "lost", D: "drawn", T: "tied", NR: "no result" };
@@ -30,7 +30,7 @@ export function ManByMan({ d }: { d: DeepOrderT }) {
         <div key={r.place} className="dpo-w"><div className={`dpo-r${r.place > d.deep ? " low_" : ""}`} title={r.runs == null ? undefined : `${r.player}: ${plural(r.n, "innings", "innings")} here`}>
           <b className="nm">{r.place}</b><PName p={r.player} px={20} />
           <span className="dpo-b">{r.runs != null && <i className={`${r.state}_`} style={{ width: Math.max(5, x(r.runs)) }}>{inside && <b>{f0(r.runs)}</b>}</i>}
-            {r.runs == null ? <small style={{ left: x(at) + 9 }}>hasn't batted yet</small> : !inside && <b style={{ left: x(at) + 9 }}>{f0(r.runs)}</b>}<u style={{ left: x(r.usual) }} /></span>
+            {r.runs == null ? <small style={x(at) + 13 + wide("hasn't batted yet", fl(14), 500) <= bar ? { left: x(at) + 9 } : { right: bar - x(at) + 9 }}>hasn't batted yet</small> : !inside && <b style={{ left: x(at) + 9 }}>{f0(r.runs)}</b>}<u style={{ left: x(r.usual) }} /></span>
           {!small && <span className="nm us_">{f0(r.usual)}</span>}<b className={`nm df_ ${r.state}_`}>{r.diff == null ? "" : r.diff === 0 ? "level" : sgn(r.diff)}</b></div>
           {r.place === d.deep && r.place < d.rows[d.rows.length - 1]!.place && <div className="dpo-l"><span>{`the batting goes down to no. ${d.deep}`}</span></div>}</div>); })}</div>
   );

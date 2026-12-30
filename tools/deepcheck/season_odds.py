@@ -87,6 +87,10 @@ class Season:
         self.points = points_by(points_rule(x[(x.event == event)].competition.iloc[0], self.ms[0].format)[0])
         every = [m for m in t.matches if m.section == self.ms[0].section]
         self.none = sum(m.how == ("no result" if self.white else "draw") for m in every) / len(every)
+        ended = [m for m in every if m.how == "win"]
+        ranji = self.ms[0].format == "First-class" and "Ranji" in event                 # (its points: 7 for a win by an innings or ten wickets, 3 and 1 in a draw)
+        self.huge = sum(m.innings_win or (m.by == "wickets" and m.margin == 10) for m in ended) / len(ended) if ranji and ended else 0.0
+        self.lead = 2.0 if ranji else 0.0
         self.by = []
         if self.white:
             from charts_comps import for_rate
@@ -145,9 +149,12 @@ class Season:
             def game(a, b, box):
                 u, pa = rnd.random(), (1 - self.none) / (1 + 10 ** ((power[b] - power[a]) / 400))
                 who = a if u < pa else b if u < 1 - self.none else None
+                ahead = (a if rnd.random() < pa / (1 - self.none) else b) if self.lead else None
+                huge = self.lead and rnd.random() < self.huge
                 for x in (a, b):
-                    box[x][0] += win if x == who else none if who is None else 0
-                    took[x, b if x == a else a] += win if x == who else none if who is None else 0
+                    got = win + (1 if huge else 0) if x == who else none + (self.lead if x == ahead else 0) if who is None else 0
+                    box[x][0] += got
+                    took[x, b if x == a else a] += got
                     took["won", x, b if x == a else a] += x == who
                 if who:
                     lose = b if who == a else a
@@ -165,6 +172,10 @@ class Season:
             for m in todo:
                 game(m.home, m.away, has)
             order = [ranked(g, has) for g in tables]
+            if not todo and not second and self.two:         # (every game of the groups played: who went through is on the cards, whatever a table level to the last run says)
+                there = {s for m in self.two for s in m.teams}
+                if len(there) >= many * len([o for o in order if not (self.plate and self.plate <= set(o))]):
+                    order = [sorted(o, key=lambda s: s not in there) for o in order]
             elite = [o for o in order if not (self.plate and self.plate <= set(o))]
             if self.plate and not second:
                 for s in next(o for o in order if self.plate <= set(o))[:2]:

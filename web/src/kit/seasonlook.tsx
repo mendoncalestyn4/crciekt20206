@@ -7,6 +7,7 @@ import { ab, day, dayY, f1, fmtOf, plural, rnd, wdl } from "../format";
 import { Logo, MatchLink, Name, PName } from "./base";
 import { Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
+import { fl } from "./look";
 import { numWide, wide } from "./measure";
 import { savePicture, slugOf } from "./savepic";
 import { Disc, Plate } from "./teamlook";
@@ -136,9 +137,10 @@ export function HowSure({ h }: { h: HowSureT }) {
 
 // ------------------------------------------------------------------ 45C · the biggest surprises
 export function Surprises({ h }: { h: HowSureT }) {
-  const ink = useInks();
-  return (<div data-chart className="su" style={ink}>{h.wrong.map((x, i) => { const them = 100 - x.mine, fav = x.mine >= 50; return (
+  // (the last column as wide as its longest: "New South Wales lost" ran back over the bar; the letters where the name would take too much)
+  const ink = useInks(), end = (t: string) => Math.ceil(Math.max(wide(`${t} won`, fl(14), 700), wide(`${t} lost`, fl(14), 700))) + 30, me = end(h.team) <= 190 ? h.team : ab(h.team);
+  return (<div data-chart className="su" style={{ ...ink, ["--end" as string]: `${end(me)}px` }}>{h.wrong.map((x, i) => { const them = 100 - x.mine, fav = x.mine >= 50; return (
     <MatchLink key={x.id} id={x.id} className="su-r"><b className="nm su-n">{i + 1}</b><Disc team={x.opp} px={44} /><span><span className="pn">{fmtOf(x.section).replace(/s$/, "")} v {x.opp}</span><small>{dayY(x.date)}</small></span>
       <span className="su-b"><i style={{ flexGrow: x.mine }} className={fav ? "mine_" : "dim_"}>{fav ? `${h.team} ${rnd(x.mine)}%` : `${rnd(x.mine)}%`}</i><i style={{ flexGrow: them }} className={fav ? "dim_" : "theirs_"}>{fav ? `${rnd(them)}%` : `${x.opp} ${rnd(them)}%`}</i></span>
-      <em className={x.won ? "good_" : "bad_"}>{h.team} {x.won ? "won" : "lost"}</em></MatchLink>); })}</div>);
+      <em className={x.won ? "good_" : "bad_"}>{me} {x.won ? "won" : "lost"}</em></MatchLink>); })}</div>);
 }

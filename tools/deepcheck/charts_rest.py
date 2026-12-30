@@ -31,12 +31,10 @@ def the_table(look, r, team: str) -> None:
     league = r["picked"].rsplit(" · ", 1)[0] if stage else r["picked"]
     ms = [m for m in t.matches if f"{m.event} {m.season}" == league and not m.knockout and set(m.teams) & sides]
     if stage:
-        # (the second stage's own games are the ones of its sides after the last game of anybody who didn't get there: a side with more games than the fewest did)
-        every = [m for m in t.matches if f"{m.event} {m.season}" == league and not m.knockout]
-        games = Counter(x for m in every for x in m.teams)
-        rest = [m.date for m in every if any(games[x] == min(games.values()) for x in m.teams)]
+        # (the second stage's own games say so on the card)
         own = [m for m in ms if set(m.teams) <= sides and {g["id"] for x in r["teams"] for g in x["games"]} >= {m.id}]
-        brought = {m.id for m in own if rest and m.date <= max(rest)}
+        brought = {m.id for m in own if not m.stage.startswith("Super")}
+        look.eq("every game of the second stage is in it", [m.id for m in ms if m.stage.startswith("Super") and set(m.teams) <= sides and m not in own], [])
         days = sorted({m.date for m in own if m.id not in brought})
         day = {m.id: 1 if m.id in brought else days.index(m.date) + 1 for m in own}
         ms = sorted(own, key=lambda m: (day[m.id], m.date, m.id))

@@ -197,7 +197,8 @@ def test_honours(demo, career, half_season):
     assert not hc.section.str.contains("bilateral").any()
     assert "Ranji Trophy" not in set(hc.section)  # it has knockouts but no final in these files
     cc = hc[hc.section.str.startswith("County")]
-    assert cc.how.str.contains("so far").all()  # only one season: still in progress
+    # only one season, but the career has gone on for months since its last match: over, and won as far as these few cards tell
+    assert set(cc.how) == {"top of the table on your scorecards"}
     hh = E.honours(half_season)
     assert len(hh) == 1  # the unfinished season has no champion yet
 

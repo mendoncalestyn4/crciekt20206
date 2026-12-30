@@ -410,7 +410,9 @@ def last_time(career, ids, me: str, opp: str) -> dict | None:
     met = m[((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me))].sort_values(["date", "match_id"])
     if met.empty:
         return None
-    last = met.iloc[-1]
+    # (the last time there was a result: a meeting that was all washed out had nobody's mark to show)
+    ended = met[met.result_type != "no result"]
+    last = (ended if len(ended) else met).iloc[-1]
     if last.series_id:
         games = met[met.series_id == last.series_id]
         every = MK.series_marks(career)          # (the whole career's marks: the same as on the Series marks page)
@@ -431,7 +433,10 @@ def last_time(career, ids, me: str, opp: str) -> dict | None:
         result = "; ".join(str(r.result) for r in games.itertuples())
         label = (f"The last time you met {opp}: {last.event} {last.season}"
                  + (f", {len(games)} games" if len(games) > 1 else f", {on_day(last.date)}"))
-        how = "marked against everyone in those games"
+        how = f"marked against everyone in {'those games' if len(games) > 1 else 'that game'}"
+    blank = int((games.result_type == "no result").sum())      # (its runs and wickets aren't in what they did either: said, 30 December)
+    if blank and blank < len(games):
+        how += f"; the {'one' if blank == 1 else str(blank)} without a result left out, what they did in {'it' if blank == 1 else 'them'} too"
     now = recent_xi(career, ids, me, games=LAST_TIME_NOW)
     mine = marks[marks.team == me].sort_values(["mark", "player"], ascending=[False, True])
     theirs = marks[marks.team == opp].sort_values(["mark", "player"], ascending=[False, True]).head(3)

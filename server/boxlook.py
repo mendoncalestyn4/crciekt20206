@@ -62,7 +62,8 @@ def luck(ew: pd.DataFrame, where: str, several: bool, mine, team: str) -> dict:
     own = set(mine)
     rows = [dict(team=r.team, won=int(r.won), of=int(r.decided), due=plain(r.expected, 1), text=signed_num(r.luck, 1), v=round(float(r.luck), 1), mine=r.team in own,
                  few=bool(enough and r.decided < FEW and abs(round(float(r.luck), 1)) <= 1 and r.team not in own)) for r in ew.itertuples()]
-    lucky, un = [r for r in rows if r["v"] > 1], sorted((r for r in rows if r["v"] < -1), key=lambda r: (r["v"], r["team"]))
+    far = dict(zip(ew.team, ew.luck))           # (put in order by what it really is, not by the tenth it's shown as: -0.45 is further than -0.35)
+    lucky, un = [r for r in rows if r["v"] > 1], sorted((r for r in rows if r["v"] < -1), key=lambda r: (far[r["team"]], r["team"]))
     even = sorted((r for r in rows if abs(r["v"]) <= 1), key=lambda r: r["few"])            # (those with hardly a match last)
     teams = sorted(ew.team)
     who = team if team in teams else next((t for t in mine if t in teams), rows[0]["team"])
@@ -72,7 +73,7 @@ def luck(ew: pd.DataFrame, where: str, several: bool, mine, team: str) -> dict:
     say = ("Luck doesn't last: expect " + " and ".join(x for x in (f"{lucky[0]['team']} to win fewer from here" if lucky else "", f"{un[0]['team']} {'' if lucky else 'to win '}more{'' if lucky else ' from here'}" if un else "") if x) + ". "
            if lucky or un else "Nobody has won more than a match more or fewer than their runs deserve. ")
     solid = [r for r in rows if not r["few"]]
-    top, low = [r for r in solid if r["v"] > 0][:4], sorted((r for r in solid if r["v"] < 0), key=lambda r: (r["v"], r["team"]))[:4]
+    top, low = [r for r in solid if r["v"] > 0][:4], sorted((r for r in solid if r["v"] < 0), key=lambda r: (far[r["team"]], r["team"]))[:4]
     ends = SG.listed([x for x in (f"{top[0]['team']} have {counted_wins(top[0])} more than their runs deserve" if top else "", f"{low[0]['team']} {counted_wins(low[0], bool(top))} fewer" if low else "") if x])
     how = f"Expected wins come from the share of runs a team scores (per wicket in multi-day cricket), fitted to {'each competition apart and added up' if several else 'these games'}."
     return dict(luck=dict(lucky=lucky, even=even, unlucky=un, tell=say + stands, **SG.lines(

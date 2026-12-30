@@ -19,7 +19,7 @@ const digits = (t: string, px: number) => wide(t, px, 700, "Space Grotesk");
 // ------------------------------------------------------------------ 63A · the road to the cup
 /** One game on the road: both sides with their scores, the one that went through lit, who was the best and how it was won. `w`: how wide it's drawn. */
 function Tie({ g, w, big, gold, names, children }: { g: KoGame; w: number; names: Record<string, string>; big?: boolean; gold?: boolean; children?: ReactNode }) {
-  const px = big ? 28 : 23, disc = big ? 42 : 34, room = w - 2 * 8 - 2 * 8 - disc - 9 - 8 - 6;
+  const px = big ? 28 : 23, disc = big ? 42 : 38, room = w - 2 * 8 - 2 * 8 - disc - 9 - 8 - 6;
   const name = (x: KoGame["teams"][number]) => (nameWide(x.team, px) + digits(x.score, px - 3) > room ? names[x.team] ?? ab(x.team) : x.team);
   return (
     <div className={`cr-t${big ? " big_" : ""}${gold ? " gold_" : ""}`} data-tie={g.id}>

@@ -131,6 +131,9 @@ def splits(look, got):
             if not fair_:
                 look.eq(f"{at}: too few to say", bool(re.search(r"Too few|Not enough", s["shows"])), True)
                 continue
+            if which == "bat" and not any(r["value"] for r in fair_):          # (nought in each part with enough behind it, runs in a smaller one)
+                look.eq(f"{at}: nought in each that counts, runs elsewhere", s["best"].startswith("Not enough yet") and s["shows"].startswith("Too few"), True)
+                continue
             top, last = (min if low else max)(r["value"] for r in fair_), (max if low else min)(r["value"] for r in fair_)
             num = f"{top:,.{dec}f}"
             look.eq(f"{at}: the best one's figure", num in s["shows"] or f"{top + 1e-9:,.{dec}f}" in s["shows"], True)
@@ -143,7 +146,7 @@ def splits(look, got):
                 own = got["batting"]["splits"]["overall"] if which == "bat" else None
                 if g and own and g[5]:
                     look.text(f"{at}: their own overall", g[5], own, 1)
-                    same_pct(look, f"{at}: beside their own", g[4], (top / own - 1) * 100, 0.51 + 0.6 / max(own, 1) * 100 * 0.1)
+                    same_pct(look, f"{at}: beside their own", g[4], (top / own - 1) * 100, 0.51 + 100 * ((top + 0.051) / max(own - 0.051, 0.1) - top / own))
 
 
 @check("innings by innings, over the usual and in words", "players pages", "")

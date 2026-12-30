@@ -2,7 +2,7 @@
 // depth rows and inbox messages. Used on the Player page, My team and the Inbox.
 import { Link } from "react-router";
 import type { Attr, Attributes, DepthPlayer, InboxMsg, ScoutReport } from "../api";
-import { dayY, rnd } from "../format";
+import { dayY, rnd, plural } from "../format";
 import { PName } from "./base";
 import { Mark } from "./myteam";
 import { T } from "../shell/names";
@@ -26,7 +26,7 @@ export function AttrGrid({ a, show, other, section }: { a: Attributes; show: ("b
           {a[job].length ? a[job].map((x) => <AttrRow key={x.name} a={x} />)
             : <div className="note">{a.short[job] ? `Not enough yet: ${a.short[job]}.` : job === "bowl" ? "Doesn't bowl here." : "Hasn't batted enough here."}</div>}</div>))}</div>
       {other && <div className="plain" style={{ marginTop: 10 }}>{other}</div>}
-      <div className="note">20 is the best in {section}, 10 the middle: {a.pool.bat} batters and {a.pool.bowl} bowlers with enough cricket there. – means not enough of it yet to rate.</div>
+      <div className="note">20 is the best in {section}, 10 the middle: {plural(a.pool.bat, "batter")} and {plural(a.pool.bowl, "bowler")} with enough cricket there. – means not enough of it yet to rate.</div>
     </>
   );
 }

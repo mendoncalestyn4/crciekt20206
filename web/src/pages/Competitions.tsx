@@ -5,13 +5,14 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type CompPage, type Hosts, post, remember, type Tour } from "../api";
 import { Explain, Logo, Missing, Pick, three, Tile } from "../kit/base";
-import { OddsRace } from "../kit/comp";
+import { RoadToTrophy, WhoWins } from "../kit/racelook";
 import { Aside, CupRoad } from "../kit/cuplook";
 import { TvTable } from "../kit/blocks";
 import { SeriesTV } from "../kit/teamcharts";
 import { Grid } from "../kit/teams";
 import { aAn, f1, f2, overs, plural } from "../format";
 import * as NC from "../notes/seasons";
+import { poss } from "../notes/common";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -49,6 +50,7 @@ export function Competitions() {
   if (!q.data) return <>{head}<div className="empty">Working out the tables…</div></>;
   const d = q.data, m = d.missing ?? {}, ch = d.choices.find((c) => c.event === d.event);
   const r = d.race?.race, rm = d.race?.missing ?? {};
+  const known = r?.fixed ? "Its knockouts have been played: your scorecards show who went through." : undefined;
   const shown = Boolean(d.league || d.knockouts || d.series || d.wtc);
   const cyc = d.wtc ? (cycle && d.wtc.tables[cycle] ? cycle : d.wtc.cycle) : "";
   return (
@@ -75,24 +77,26 @@ export function Competitions() {
               {g.note && <div className="note"><T>{g.note}</T></div>}</div>)}
             {d.league.note && <div className="note">{d.league.note}</div>}
           </Tile>}
-          {d.race_on && (rm.race ? <Tile span={12} title="Title race"><Missing why={rm.race} /></Tile> : r && <Tile span={12} title="Title race">
+          {d.race_on && (rm.race ? <Tile span={12} title="Title race"><Missing why={rm.race} /></Tile> : r && <><Tile span={12} title="Title race" note={r.title ? NC.whoWins(d) : undefined}>
             <div className="drops">
               <div className="drop"><label className="droplab" htmlFor="cp-games">League games per team</label>
-                <input id="cp-games" className="typed num" type="number" min={1} max={60} value={r.games} onChange={(e) => set({ games: e.target.value })} /></div>
+                <input id="cp-games" className="typed num" type="number" min={1} max={60} value={r.games} disabled={r.fixed} title={known} onChange={(e) => set({ games: e.target.value })} /></div>
               <div className="drop"><label className="droplab" htmlFor="cp-places">Places that go through{r.many ? " (per group)" : ""}</label>
-                <input id="cp-places" className="typed num" type="number" min={1} max={16} value={r.places} disabled={!r.knockouts}
+                <input id="cp-places" className="typed num" type="number" min={1} max={16} value={r.places} disabled={!r.knockouts || r.fixed} title={known}
                   onChange={(e) => set({ places: e.target.value })} /></div>
               {r.many && <div className="drop"><label className="droplab" htmlFor="cp-extra" title="The Blast also takes the two best third-placed sides.">…and the best next-placed sides</label>
-                <input id="cp-extra" className="typed num" type="number" min={0} max={8} value={r.extra} disabled={!r.knockouts}
+                <input id="cp-extra" className="typed num" type="number" min={0} max={8} value={r.extra} disabled={!r.knockouts || r.fixed} title={known}
                   onChange={(e) => set({ extra: e.target.value })} /></div>}
               {r.teams.length > 0 && <Pick label="Team in colour" value={r.pick} options={r.teams} set={(v) => set({ pick: v })} />}
             </div>
+            {r.title && <><WhoWins d={r.title} pick={r.pick} right={`${d.event} ${d.season}`} /><div className="plain">{r.title.tell}</div><Explain {...three(r.title)} /></>}
+            {r.groups.length > 0 && <div className="glabel" style={{ marginTop: 18 }}>The table and the chances now</div>}
             {r.groups.map((g, i) => <div key={i}>{g.label && <div className="glabel">{g.label}</div>}<Grid t={g} /></div>)}
             {r.caption && <div className="note">{r.caption}</div>}
-            {r.lines.length > 0 && <><OddsRace lines={r.lines} team={r.pick} what={r.what} />
-              {r.best && <Explain {...three(r)} />}</>}
             <div className="note">{r.note}</div>
-          </Tile>)}
+          </Tile>
+          {r.road && <Tile span={12} title={`${poss(r.road.team)} road to the trophy`} note={NC.trophyRoad(d)}><RoadToTrophy d={r.road} right={`${d.event} ${d.season}`} />
+            {r.road.tell && <div className="plain">{r.road.tell}</div>}<Explain {...three(r.road)} /></Tile>}</>)}
           {m.knockouts ? <Tile span={12} title="Knockouts"><Missing why={m.knockouts} /></Tile> : d.knockouts && (d.knockouts.road || d.knockouts.beside.length > 0) && <Tile span={12} title={d.knockouts.road ? "The road to the cup" : "Knockouts"} right={`${d.event} ${d.season}`} note={NC.road(d)}>
             {d.knockouts.road && <><CupRoad d={d.knockouts.road} /><div className="plain">{d.knockouts.road.tell}</div></>}
             <Aside games={[...(d.knockouts.road?.rest ?? []), ...d.knockouts.beside]} />

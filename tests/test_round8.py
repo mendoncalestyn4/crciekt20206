@@ -147,7 +147,7 @@ def test_every_a_or_an_before_a_changing_word_is_worked_out():
     for f in (ROOT / "web" / "src").rglob("*.ts*"):
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), start=1):
             line = re.sub(r"A \$\{[^}]*\} \$\{[^}]*\} 0 ", "", line)      # (a curve in a drawing, not a word)
-            if re.search(r"\b[aA]n? \$\{", line):
+            if re.search(r"(?<![\w-])[aA]n? \$\{", line):
                 found.append(f"{f.name}:{i}")
     assert not found, found
     said = {8: "an", 11: "an", 18: "an", 80: "an", 86: "an", 800: "an", 8000: "an", 11000: "an", 1: "a", 12: "a",

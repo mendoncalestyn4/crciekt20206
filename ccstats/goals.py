@@ -206,11 +206,12 @@ def _cup_status(career, event: str, section: str, season: str) -> str:
     if (career.matches.section == event).any() or event == section and not (career.matches.event == event).any():
         return _status(career, event, season)
     from .extras import honours
+    from .tables import long_over
     h = honours(career)
     m = career.matches[career.matches.event == event]
     if m.empty or not (m.season.astype(str) == season).any():
         return "to come" if m.empty or season > m.season.astype(str).max() else "complete"
-    return "complete" if ((h.section == event) & (h.season.astype(str) == season)).any() or season != m.season.astype(str).max() else "in progress"
+    return "complete" if ((h.section == event) & (h.season.astype(str) == season)).any() or season != m.season.astype(str).max() or long_over(career, m[m.season.astype(str) == season]) else "in progress"
 
 
 def _status(career, section: str, season: str) -> str:

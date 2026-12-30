@@ -787,6 +787,7 @@ def season_status(career, section: str, season: str) -> str:
     International cricket is by calendar year: the latest year is in progress
     while it has fewer games than the year before."""
     from .extras import honours, season_in_progress
+    from .tables import long_over
     m = career.matches[career.matches.section == section]
     here = m[m.season == season]
     if here.empty:
@@ -797,7 +798,7 @@ def season_status(career, section: str, season: str) -> str:
     h = honours(career)
     h = h[(h.season == season) & h.section.isin(set(here.event))]
     if h.empty:  # no champion yet: the final isn't in the files (an old season with a later one is still over)
-        return "complete" if season != max(m.season) else "in progress"
+        return "complete" if season != max(m.season) or long_over(career, here) else "in progress"
     return "in progress" if h.how.str.contains("so far").any() else "complete"
 
 

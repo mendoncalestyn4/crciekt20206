@@ -141,7 +141,7 @@ def season_cards(career, secs, spells: pd.DataFrame, label=None) -> dict:
     top = max(rows, key=lambda r: (r["wickets"], -r["runs"]))
     return dict(rows=[dict(r, said="no wicket yet" if r["off"] is None else _far(r["off"])) for r in rows], tell=tell,
                 **SG.lines(f"A card for each season: a ball for every wicket, what each one cost, and what one cost {usual_word(secs)} that season.",
-                           f"{top['season']}: {counted(top['wickets'], 'wicket')}" + (f" at {f1(top['average'])}" if top["average"] is not None else ""), "Whether they're getting better or fading, with a season of high scores allowed for.",
+                           f"{top['season']}: {counted(top['wickets'], 'wicket')} at {f1(top['average'])}" if top["wickets"] else "none taken yet", "Whether they're getting better or fading, with a season of high scores allowed for.",
                            best_label="Most wickets"))
 
 

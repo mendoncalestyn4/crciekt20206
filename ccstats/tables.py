@@ -173,14 +173,28 @@ def _groups(matches: pd.DataFrame) -> list[tuple[str, pd.DataFrame, set]]:
 # competitions with no league table and no champion, only each team's record: bilateral internationals, and
 # tour games and World XI games
 BILATERAL = {"Test", "ODI", "T20I"} | {f"{s} · {f}" for s in (C.WORLD_XI_SECTION, C.TOUR_SECTION) for f in C.FORMATS}
-LEAGUE_GAMES = {"County Championship": 14}  # games per team in a full season, for leagues that end without a final
+LONG = pd.Timedelta(days=150)       # no season has a break that long (the longest in a real career of 5,441 matches: 84 days)
+
+
+def long_over(career, season: pd.DataFrame) -> bool:
+    """Has the career gone on long past the last of this season's matches? Then nothing more of it is played, whatever is missing from the cards. (Not for a
+    year of international cricket: that ends with the year.)"""
+    return bool(len(season)) and career.matches.date.max() - season.date.max() > LONG
+
+
+def games_each(matches: pd.DataFrame) -> int | None:
+    """How many games every side has in a season of a league that ends without a final; None when the game has no such league by that name."""
+    from .shapes import GAME
+    if matches.empty:
+        return None
+    way = GAME.get(str(matches.event.iloc[0]), GAME.get(str(matches.competition.iloc[0])))
+    return None if way is None or way.knockouts else way.games
 
 
 def league_finished(matches: pd.DataFrame) -> bool:
-    """A league without a final is over once every team has played a full season's games."""
-    if matches.empty:
-        return False
-    full = LEAGUE_GAMES.get(matches.competition.iloc[0])
+    """A league without a final is over once every team has played a full season's games: the game's own number for that competition (shapes.GAME; until 30
+    December only the County Championship's was known, and a Logan Cup won two years before was still "leading so far")."""
+    full = games_each(matches)
     if not full:
         return False
     lg = matches[~matches.knockout]

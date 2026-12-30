@@ -225,52 +225,153 @@ def by_the_rule(m) -> bool:
 
 @check("Competitions: the title race", "comps", "")
 def title_race(look, got):
-    """The chances themselves are played out by the site; what they have to agree with is counted here: the days, that each day's add up to one title, who can still win it once the knockouts'
-    sides are known, the champions at the end, and what is said under the chart. (Nothing looked at it till 29 December: a side on "0%" won the title, and a season long over was still open.)"""
+    """The chances themselves are played out by the site (season_odds.py plays them out again); what they have to agree with is counted here: a day for every match day of the league and the
+    knock-outs, one title in all, who is out and since when (no game after it, by the points or by a lost knock-out), the champions at the end, each side's game that day and its next one,
+    the best days, the favourites, and every stop of the road. (Nothing looked at it till 29 December: a side on "0%" won the title, and a season long over was still open.)"""
     ms, r = here(look, got), ((got.get("race") or {}).get("race") or {})
-    if not ms or not r.get("lines"):
+    if not ms or not r.get("title"):
         return
-    from datetime import timedelta
-
     from charts_more import champion
-    t, event, season = look.t, got["event"], got["season"]
-    said_ = lambda d: str(d)[:10]      # noqa: E731
-    league = [m for m in ms if not m.knockout]
-    into = {x for m in ms if m.knockout and m.stage != "Plate Final" for x in m.teams}
-    later = any(m.season > season for m in t.matches if m.event == event)
-    if into or later:
+    t, event, season, x = look.t, got["event"], got["season"], r["title"]
+    iso = lambda d: str(d)[:10]      # noqa: E731
+    over = any(m.season > season for m in t.matches if m.event == event) or any(m.knockout for m in ms)
+    if over:
         look.eq("nothing left to play", (r["state"], r["groups"]), ("league over", []))
-    by = {x["team"]: {p["date"]: p["chance"] for p in x["points"] if p["chance"] is not None} for x in r["lines"]}
-    days, shown = sorted({said_(m.date) for m in league}), sorted({d for v in by.values() for d in v})
+    plate = {q for g in ((got.get("league") or {}).get("groups") or []) if "Plate" in str(g["label"]) for q in g["teams"]}
+    games = [m for m in ms if m.stage != "Plate Final" and not set(m.teams) <= plate]
+    league, ko = [m for m in games if not m.knockout], [m for m in games if m.knockout]
+    first = {q: min(iso(m.date) for m in games if q in m.teams) for m in games for q in m.teams if q not in plate}
     won = champion(t, event, season)
-    ended = bool(won) and (won[2] != "" or later or r["state"] == "league over")          # (a league the table decides: over with the next one begun, or every game played)
-    if ended:
-        end = said_(max(m.date for m in ms) + timedelta(days=1))
-        look.eq("the day after it all", shown[-1], end)
-        champs = {x for x in by if x in str(won[0]).split(" and ")} or {won[0]}
-        look.eq("the champions at the end", {x: v[end] for x, v in by.items() if end in v and v[end]}, dict.fromkeys(champs, 100.0))
-        shown = shown[:-1]
-    look.eq("only match days", [d for d in shown if d not in days], [])
-    sides = {x for m in league for x in m.teams}
-    for d in shown:
-        so = {x for m in league if said_(m.date) <= d for x in m.teams}
-        tot, n = sum(v.get(d, 0) for v in by.values()), len(by)
-        look.eq(f"{d} one title in all", tot <= 100 + 0.05 * n + 1e-6 and (so != sides or not (into or later) or tot >= 100 - 0.05 * n - 1e-6), True)
-    if into and shown and shown[-1] == days[-1] and len(into) >= r["places"] * max(r["groups"] and len(r["groups"]) or 1, 1) and not r["extra"] and not r["many"]:
-        last = {x: v[days[-1]] for x, v in by.items() if days[-1] in v}
-        look.eq("who could still win it after the league", {x for x, v in last.items() if v > 0}, into & set(last))
-    mine = by.get(r["pick"], {})
-    if mine and r.get("best"):
-        every = sorted({d for v in by.values() for d in v})
-        lead = {x: [sum(v.get(d, -1) >= max(w.get(d, -1) for w in by.values()) - slack for d in every) for slack in (-0.11, 0.0)] for x, v in by.items()}
-        side, n, of = re.match(r"(.+), (\d+) of (\d+) match days", r["best"]).groups()
-        clear = {x: sum(all(v.get(d, -1) > w.get(d, -1) + 0.1 for y, w in by.items() if y != x) for d in every) for x, v in by.items()}
-        look.eq("the favourite most often", (int(of), clear[side] <= int(n) <= lead[side][1] + sum(1 for d in every if by[side].get(d, -1) >= max(w.get(d, -1) for w in by.values()) - 0.11)),
-                (len(every), True))
-        look.eq("nobody was it more often", max(clear.values()) <= int(n), True)
-        if " at best " in r["best"]:
-            top, said__ = max(mine.values()), r["best"].split(" at best ")[1]
-            look.eq("at best", 0 < top < 0.56 if said__ == "<1%" else 99.44 <= top < 100 if said__ == ">99%" else abs(float(said__[:-1]) - top) <= 0.56, True)
+    fin = next((m for m in reversed(ko) if m.stage == "Final"), None)
+    never = fin is not None and not won
+    days = [d for d in sorted({iso(m.date) for m in games}) if not (never and d >= iso(fin.date))]
+    look.eq("a day for every match day", [d["date"] for d in x["days"]], days)
+    if [d["date"] for d in x["days"]] != days:
+        return
+    look.eq("every side, once", sorted(s["team"] for s in x["sides"]), sorted(first))
+    by = {s["team"]: s for s in x["sides"]}
+    n = len(days)
+    look.eq("a chance for each day", {len(s["chance"]) for s in by.values()}, {n})
+    look.eq("no chance before the first game", [q for q, s in by.items() for d, v in zip(days, s["chance"]) if v is None and d >= first[q]], [])
+    champs = ([won[0]] if won[0] in by else str(won[0]).split(" and ")) if won and (ko or over or r["state"] == "league over") else []
+    look.eq("the champions", sorted(x["champions"]), sorted(champs))
+    title = x["what"] == "the title"
+    for i, d in enumerate(days):
+        tot = sum(s["chance"][i] or 0 for s in by.values())
+        look.eq(f"{d}: one title in all", not title or abs(tot + x["days"][i]["others"] - 100) <= 0.51 + 0.02 * len(by), True)
+        if title and champs and (d >= max(first.values()) or i == n - 1):          # (one still being played can have sides that haven't begun)
+            look.eq(f"{d}: nothing for others", x["days"][i]["others"], 0)
+    for q in champs:
+        look.eq(f"{q} at the end", (by[q]["chance"][-1], by[q]["out"]), (100.0, None))
+    # out for good: from the day it says there's no chance left and no game that could have been played with one; and nobody stays in who's out by the cards
+    after = lambda q, d: [m for m in games if q in m.teams and iso(m.date) > d]      # noqa: E731
+    began, second = min((iso(m.date) for m in ko), default=""), [m for m in league if super_(m.stage)]
+    for q, s in by.items():
+        if s["out"] is not None:
+            d = days[s["out"]]
+            look.eq(f"{q} out on {d}: no chance from there", {v for v in s["chance"][s["out"]:]}, {0.0})
+            look.eq(f"{q} out on {d}: in no later round", [m.id for m in after(q, d) if m.knockout or super_(m.stage) and d < min(iso(z.date) for z in second)], [])      # (a side out of it still plays its other games of the Super Four)
+        elif champs:
+            look.eq(f"{q}: not out, so they won it", q in champs, True)
+        if ko and q not in champs and not any(q in m.teams for m in ko):
+            look.eq(f"{q} out by the end of the league", s["out"] is not None and days[s["out"]] < began, True)
+        if champs and any(q in m.teams for m in ko) and q not in champs:
+            end = iso(max(m.date for m in ko if q in m.teams))
+            look.eq(f"{q} out on the day of their last knock-out", s["out"] is not None and days[s["out"]] == end, True)
+    groups = [g for g in ((got.get("league") or {}).get("groups") or []) if not super_(g["label"]) and "Plate" not in str(g["label"])]
+    if over and ko and groups and not second and not r["extra"] and not r["many"] and set(first) == {q for g in groups for q in g["teams"]}:
+        # by the points: out on the first day when more sides than go through have more than it can still get
+        big = max((int(v) for v in re.findall(r"\((\d+) for a win by an innings", groups[0]["note"])), default=0)
+        for g in groups:
+            pts, win = points_by(g["note"]), int((re.search(r"(\d+) points for a win", g["note"]) or [0, 2])[1])
+            if not pts:
+                continue
+            have = lambda q, d, g=g, pts=pts: sum(pts(m, q) for m in league if q in m.teams and iso(m.date) <= d)      # noqa: E731
+            for q in g["teams"]:
+                if any(q in m.teams for m in ko):          # (a side that went through whatever the cards of its league games say)
+                    continue
+                left = lambda d, q=q: max(r["games"] - sum(q in m.teams and iso(m.date) <= d for m in league), 0)      # noqa: E731
+                due = next((d for d in days if d < began and sum(have(o, d) > have(q, d) + max(win, big) * left(d) for o in g["teams"] if o != q) >= r["places"]), None)
+                last = max(iso(m.date) for m in league)
+                if due is not None and due < last:
+                    look.eq(f"{q}: out by the points", days[by[q]["out"]] if by[q]["out"] is not None else None, due)
+                elif by[q]["out"] is not None and days[by[q]["out"]] < last:
+                    look.eq(f"{q}: not out by the points yet", days[by[q]["out"]], due)
+    # each side's game that day, in its own words, and the next one
+    verb = {"W": "beat", "L": "lost to", "D": "drew with", "T": "tied with", "N": "no result v"}
+
+    def margin(m) -> str:
+        if m.how == "tie" and m.tiebreak:
+            return "in the super over"
+        return "" if m.how != "win" or not m.margin else f"by {'an innings and ' if m.innings_win else ''}{m.margin} {m.by if m.margin != 1 else m.by.rstrip('s')}"
+
+    def result(m, q) -> str:
+        return ("W" if m.tiebreak == q else "L") if m.how == "tie" and m.tiebreak else m.side(q)
+    for i, d in enumerate(days):
+        on = [m for m in games if (not i or iso(m.date) > days[i - 1]) and iso(m.date) <= d]
+        day = x["days"][i]
+        look.eq(f"{d}: games", day["games"], len(on))
+        want = {q: f"{verb[result(m, q)]} {m.other(q)}" for m in on for q in m.teams if q in by}
+        look.eq(f"{d}: who did what", {q: w[0] for q, w in day["words"].items() if q in by}, want)
+        for m in on:
+            for q in m.teams:
+                if q in by and margin(m):
+                    look.eq(f"{d}: {q} by how much", day["words"][q][1].startswith(margin(m)) and (not m.knockout or m.stage.lower().split()[0] in day["words"][q][1].lower()), True)
+        for q, w in day["next"].items():
+            m = min(after(q, d), key=lambda m: (m.date, m.id))
+            name = m.stage.lower() if m.knockout else m.other(q)
+            look.eq(f"{d}: {q} next", (name in w.lower() if m.knockout else w.startswith(f"{name} next, {m.date.day} ")) and q not in want, True)
+    # the words under it
+    whole = lambda v: round(v)      # noqa: E731
+    said = lambda v, out=False: "–" if v is None else "0%" if out else "<1%" if v < 0.5 else "100%" if v >= 100 else ">99%" if v >= 99.5 else f"{whole(v)}%"      # noqa: E731
+    short = lambda d: f"{int(d[8:])} {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][int(d[5:7]) - 1]}"      # noqa: E731
+    k = n - bool(champs)
+    if k:
+        lead = [max((s["chance"][i] if s["chance"][i] is not None else -1) for s in by.values()) for i in range(k)]
+        clear, level = Counter(), Counter()
+        for q, s in by.items():
+            for i in range(k):
+                if s["chance"][i] == lead[i]:
+                    level[q] += 1
+                    clear[q] += sum(o["chance"][i] == lead[i] for o in by.values()) == 1
+        side, m_, of = re.match(r"(.+), ([\d,]+) of ([\d,]+) match days?$", x["best"]).groups()
+        look.eq("the favourites most often", (int(of), clear[side] <= int(m_) <= level[side], max(clear.values(), default=0) <= int(m_)), (k, True, True))
+    if len(champs) == 1 and k:
+        had = [(v, i) for i, v in enumerate(by[champs[0]]["chance"][:-1]) if v is not None]
+        if g := re.match(re.escape(champs[0]) + r" won it\. They were at (\S+) after (\d+ \w+)(?: and at (\S+) at their lowest, after (\d+ \w+)|, and never lower)", x["tell"]):
+            low = min(had)
+            look.eq("the champions' first day", (g[1], g[2]), (said(had[0][0]), short(days[had[0][1]])))
+            look.eq("the champions' lowest", (g[3], g[4]), (said(low[0]), short(days[low[1]])) if whole(low[0]) < whole(had[0][0]) else (None, None))
+    elif g := re.match(r"(\d+|Two) sides (?:can still win it|left)", x["tell"]):
+        look.eq("how many can still win it", 2 if g[1] == "Two" else int(g[1]), sum(s["out"] is None for s in by.values()))
+    # the road: a stop for every game of the side's
+    road = r.get("road")
+    if not road:
+        return
+    q, s = road["team"], by[road["team"]]
+    mine = [m for m in ms if q in m.teams and m.stage != "Plate Final"]
+    look.eq("every game a stop", [(z["id"], z["date"], z["opp"], z["o"]) for z in road["stops"]], [(m.id, iso(m.date), m.other(q), result(m, q)) for m in mine])
+    was, best = None, []
+    for z in road["stops"]:
+        i = next((j for j, d in enumerate(days) if d >= z["date"]), None)
+        v = None if i is None else s["chance"][i]
+        look.eq(f"{z['date']}: the chance on the ring", (z["chance"], z["text"]), (v, said(v, s["out"] is not None and i is not None and i >= s["out"])))
+        look.eq(f"{z['date']}: moved since the stop before", z["moved"], None if v is None or was is None else whole(v) - whole(was))
+        by_day = None if v is None or not i or s["chance"][i - 1] is None else whole(v) - whole(s["chance"][i - 1])
+        look.eq(f"{z['date']}: what the day did", z["day"], by_day)
+        if by_day is not None:
+            best.append((by_day, z["date"]))
+        was = v if v is not None else was
+    c = Counter(result(m, q) for m in mine)
+    look.eq("the record", re.findall(r"(\d+) (won|lost|drawn|tied|no result)", road["line"].split(" · ")[0]), [(str(c[o]), w) for o, w in (("W", "won"), ("L", "lost"), ("D", "drawn"), ("T", "tied"), ("N", "no result")) if c[o] or o in "WL"])
+    look.eq("how it ended", road["state"], ("shared" if len(champs) > 1 else "won") if q in champs else "out" if s["out"] is not None else "none" if never else "open")
+    if g := re.search(r"at best (\S+), after (\d+ \w+)", road["line"]):
+        top = max(z["chance"] for z in road["stops"] if z["chance"] is not None)
+        look.eq("at best", (g[1], g[2]), (said(top), short(next(z["date"] for z in road["stops"] if z["chance"] == top))))
+    up, down = max((v for v, _ in best), default=0), min((v for v, _ in best), default=0)
+    g, h = re.search(r"did most for them: (\d+ \w+), .*?\(\+(\d+)\)", road["tell"]), re.search(r"cost (?:them )?most: (\d+ \w+), .*?\(−(\d+)\)", road["tell"])
+    look.eq("the day that did most", (int(g[2]), g[1] in {short(d) for v, d in best if v == up}) if g else None, (up, True) if up > 1 else None)
+    look.eq("the day that cost most", (int(h[2]), h[1] in {short(d) for v, d in best if v == down}) if h else None, (-down, True) if down < -1 else None)
 
 
 def of_series(t) -> tuple[dict, dict, dict]:

@@ -274,7 +274,7 @@ def chances(career, ticked: list[str], team: str) -> dict | None:
     say, said = [], lambda r: f"{r['team']} ({r['pct']:.0f}%)"
     for x in out:
         hard = [r for r in x["rows"] if round(r["pct"]) < 50]
-        name = f"In {x['section']} " if len(out) > 1 else ""
+        name = f"{x['section']}: " if len(out) > 1 else ""
         n = len(x["rows"]) - len(hard) - x["level"]
         if hard:
             who = SG.listed(said(r) for r in hard[:4]) if len(hard) <= 4 else f"{SG.listed(said(r) for r in hard[:3])} the hardest"

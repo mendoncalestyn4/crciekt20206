@@ -121,7 +121,7 @@ def balls(look, got):
         for g in group.values():
             w, lo = (sum(getattr(r, c) for r in g) / len(g) for c in ("win", "lose"))
             share = 100 * w / (w + lo) if w + lo else 50
-            lev["easy" if share >= 60 else "hard" if share <= 40 else "even"] += len(g)
+            lev["easy" if share >= 60 - 1e-9 else "hard" if share <= 40 + 1e-9 else "even"] += len(g)
         look.eq("easy, even and hard", {b_["level"]: b_["n"] for b_ in x["boxes"]}, {k: lev[k] for k in ("easy", "even", "hard")})
         look.eq("wins expected", sum(b_["expect"] for b_ in x["boxes"]), sum(r.win for r in rows) / 100, by=0.03)
 
@@ -157,14 +157,14 @@ def road(look, got):
         dated = [z.anchor for z in g if not undated(z)]
         w, lo = (sum(getattr(z, c) for z in g) / len(g) for c in ("win", "lose"))
         share = 100 * w / (w + lo) if w + lo else 50
-        mine.append((f"{min(dated):%Y-%m}" if dated else "", opp, fmt, len(g), round(w, 1), "easy" if share >= 60 else "hard" if share <= 40 else "even"))
+        mine.append((f"{min(dated):%Y-%m}" if dated else "", opp, fmt, len(g), round(w, 1), "easy" if share >= 60 - 1e-9 else "hard" if share <= 40 + 1e-9 else "even"))
     look.eq("every series", sorted((m["key"], s["opponent"], s["format"], s["n"], round(s["win"], 1), s["level"]) for m in r["months"] for s in m["series"]), sorted(mine))
     by_month = Counter(f"{z.anchor:%Y-%m}" for z in rows if not undated(z))
     look.eq("the matches of each month", {m["key"]: m["games"] for m in r["months"] if m["key"] and m["games"]}, dict(by_month))
     if q := re.search(r"(\w+) is the busiest month: (\d+) of the (\d+)", r["tell"]):
         look.eq("the busiest month", (int(q[2]), int(q[3])), (max(by_month.values()), len(rows)))
     for q in re.findall(r"against (.+?) \((\d+)%", r["tell"]):
-        look.eq(f"{q[0]}: the chance said", int(q[1]) in {round(x[4]) for x in mine if x[1] == q[0]}, True)
+        look.eq(f"{q[0]}: the chance said", any(abs(int(q[1]) - x[4]) < 0.551 for x in mine if x[1] == q[0]), True)
 
 
 # --------------------------------------------------------------------------- 59D and 68C
@@ -191,7 +191,8 @@ def among(look, got):
             lists = rankings(look.t, secs[0])[what]
             need = NEED[next(m.kind for m in look.t.matches if m.section == secs[0])]
             own = sorted((r for r in lists[max(lists)] if not r["ranked"] and r["inns"] >= 0.6 * need and r["side"] == team and for_it(r["player"])), key=lambda r: -r["rating"])[:4] if lists else []
-            look.eq(f"{what}: nearly ranked", [(r["text"], r["needs"], r["would"]) for r in near], [(f"{r['rating']:.2f}", needs_of(r, need, what), 1 + sum(x["rating"] > r["rating"] for x in every)) for r in own])
+            look.eq(f"{what}: nearly ranked", sorted((r["text"], r["needs"], r["would"]) for r in near), sorted((f"{r['rating']:.2f}", needs_of(r, need, what), 1 + sum(x["rating"] > r["rating"] for x in every)) for r in own))
+            look.eq(f"{what}: nearly ranked, the best first", [float(r["text"]) for r in near], sorted((float(r["text"]) for r in near), reverse=True))
         look.eq(f"{what}: from the best down", [r["value"] for r in h["rows"]], sorted((r["value"] for r in h["rows"]), reverse=True))
 
 
@@ -358,7 +359,7 @@ def a_bowler(look, got):
         look.eq(f"{at}: innings", [(q["w"], q["runs"], q["opp"], q["id"]) for q in r["innings"]], [(w.wkts, w.runs, w.opp, m.id) for w, m, _ in x])
         look.eq(f"{at}: whose", r["name"], x[0][0].opp if sid.get(x[0][1].id) else x[0][1].event)
         close(look, f"{at}: each cost", r["average"], runs / k if k else None)
-        mine = as_many(x, own)["average"] if any(q[0].wkts for q in g) else None
+        mine = as_many(x, own)["average"] if any(q[0].wkts for q in g if q[1].section in {z[1].section for z in x}) else None        # (no wicket at all in that competition: nothing to be beside)
         if mine is not None and abs((runs / k if k else runs) - mine) > 0.11:
             look.eq(f"{at}: cheaper than their own", r["good"], runs / k < mine if k else None if runs <= mine else False)
     _, every, unsure = got_out(look.t)

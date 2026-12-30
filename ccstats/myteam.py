@@ -278,6 +278,7 @@ def report_card_together(career, team: str, sections, ids) -> list[tuple[str, st
 def history(career, team: str) -> pd.DataFrame:
     """Every season in every section: record and where they finished."""
     from .keep import by_matches
+    from .tables import long_over
     m = career.matches
     mine = m[(m.home == team) | (m.away == team)]
     latest = m.groupby("event").season.max()
@@ -292,7 +293,7 @@ def history(career, team: str) -> pd.DataFrame:
         rows.append(by_matches(career, "history_row", ids,
                                lambda g=g, section=section, season=season: _history_row(career, team, g, section, season),
                                ("ccstats.myteam",), extra=(team, section, str(season),
-                                                          tuple((e, str(latest[e]), e in has_ko) for e in events))))
+                                                          tuple((e, str(latest[e]), e in has_ko, long_over(career, m[(m.event == e) & (m.season == season)])) for e in events))))
     return pd.DataFrame(rows, columns=["section", "season", "played", "won", "lost", "drawn", "tied", "no_result",
                                        "win_pct", "decided", "finish"]).sort_values(["season", "section"], ascending=[False, True])
 

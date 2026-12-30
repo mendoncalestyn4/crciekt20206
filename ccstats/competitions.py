@@ -209,8 +209,8 @@ STAGES = {
     "quarter final": ("Quarter-final", True),
     "semi-final": ("Semi-final", True), "semi final": ("Semi-final", True),
     "final": ("Final", True),
-    # a division's own finals (the CSA One-Day Cup titles two games "D2 Final" in one season): knockouts, kept out of
-    # the points table, under the game's own name (only a single "Final" makes a champion)
+    # a division's own finals: knockouts, kept out of the points table. The CSA One-Day Cup titles two games "D2 Final" in one season,
+    # second against third and the final itself; a season's own cards tell which is which (fix_playoff_stages)
     "d1 final": ("D1 Final", True), "d2 final": ("D2 Final", True),
     "qualifier 1": ("Qualifier 1", True), "qualifier 2": ("Qualifier 2", True),
     # the Indian domestic competitions' own final of the plate group (until 25 December it counted in that group's table)
@@ -458,14 +458,30 @@ def assign_series(matches: list[tuple[str, str, str, int | None, int | None, dat
     return ids
 
 
+PLAY_OFF = re.compile(r"play-?off$", re.I)
+
+
 def fix_playoff_stages(games: list[dict]) -> None:
     """Cricket Captain titles the IPL Eliminator "Qualifier 1" too.
 
     `games` are the playoff matches of one competition-season as dicts with
-    keys stage, teams (set), loser, date.  Where two games are both called
+    keys stage, teams (set), loser, date (and in a league with divisions: division, the title's last words, and top,
+    whether the division's best side is in it).  Where two games are both called
     Qualifier 1, the real one is the game whose loser goes on to play
     Qualifier 2; the other is renamed Eliminator (falling back to the later
-    date if Qualifier 2 is missing)."""
+    date if Qualifier 2 is missing).
+
+    A division's own knockouts (30 December: South Africa's second divisions had no champion at all): two games
+    titled "D2 Final" are second against third, then the final; one alone is the final only with the division's best
+    side in it, who go straight there. A division whose only knockout is a "Play-Off" is decided by it: that is its final."""
+    for name in {g["stage"] for g in games if re.fullmatch(r"D\d Final", g["stage"])}:
+        own = sorted((g for g in games if g["stage"] == name), key=lambda g: g["date"])
+        for g in own[:-1]:
+            g["stage"] = "Eliminator"
+        own[-1]["stage"] = "Final" if len(own) > 1 or own[-1].get("top") else "Eliminator"
+    for g in games:
+        if PLAY_OFF.search(g.get("title", "")) and g.get("division") and not any(x is not g and x.get("division") == g["division"] for x in games):
+            g["stage"] = "Final"
     q1 = [g for g in games if g["stage"] == "Qualifier 1"]
     if len(q1) != 2:
         return

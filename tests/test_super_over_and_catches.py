@@ -236,7 +236,7 @@ def test_honours_and_competitions_keep_each_event_apart():
     # the new site's competition page says the title is shared
     season = str(c.matches[c.matches.event == "World Test Championship Final"].season.iloc[0])
     d = CP.page(c, {"event": "World Test Championship Final", "season": season}, [])
-    assert "share the World Test Championship Final 2027 title" in str(d)
+    assert "share the title: the final was drawn" in str(d)
     # and a won final: England's 299-run win, re-titled
     p = Path(__file__).parent / "fixtures" / "19_aug_2026-eng_v_pak_1st_tst.txt"
     won = p.read_text().replace("1st Test Match (of 3) - 19 Aug 2026", "World Test Championship - Final - 19 Jun 2027")

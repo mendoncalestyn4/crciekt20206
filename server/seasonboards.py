@@ -225,8 +225,8 @@ def easy_hard(career, ticked: list[str], team: str, sched: list | None) -> dict 
         boxes.append(dict(level=k, name=name, what=what, n=sum(s["n"] for s in here), rows=here, expect=float(sum(s["expect"] for s in here))))
     n, count = int(len(d)), {b["level"]: b["n"] for b in boxes}
     hardest = min(ss, key=lambda s: s["win"] / max(s["win"] + s["lose"], 1e-9))
-    tell = (f"{counted(count['easy'], 'match', 'matches')} to rest tired players in, " if count["easy"] else "None easy enough to rest players in, ") + \
-        (f"{count['even']} to pick your best side for" if count["even"] else "none that's even") + (f", and {count['hard']} you'd expect to lose." if count["hard"] else ", and none you'd expect to lose.")
+    tell = (f"{counted(count['easy'], 'match', 'matches')} to rest tired players in, " if count["easy"] else "No match easy enough to rest players in, ") + \
+        (f"{count['even']} to pick your best side for" if count["even"] else "none even enough to go either way") + (f", and {count['hard']} you'd expect to lose." if count["hard"] else ", and none you'd expect to lose.")
     return dict(boxes=boxes, n=n, season=f"{y}–{str(y + 1)[-2:]}", tell=tell, **SG.lines(
         f"Every match {team} still have in your schedule for {y}–{str(y + 1)[-2:]} in {called(career, ticked)}, in one of three boxes by the chance of winning it. A draw is left out of that, so a Test you win 35% of the time can still be even.",
         f"{hardest['name']}, {hardest['games']}, {hardest['win']:.0f}% to win {'it' if hardest['n'] == 1 else 'each'}", "Which matches to rest players for and which to go all out in.", best_label="Hardest"))

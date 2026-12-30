@@ -628,6 +628,7 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
         return pd.DataFrame(columns=["group", "position", "team", "played", "points", "left", "max_points", "status", "need"])
     _, pts = points_rule(m.competition.iloc[0], m.format.iloc[0])
     win = pts.get("win", 1) if pts else 1
+    most = pts.get("bonus_win", win) if pts else 1          # (the most one game can bring: 7 in the Ranji Trophy, for a win by an innings or ten wickets)
     last = race[race["round"] == race.groupby("group")["round"].transform("max")]
     rows, asked = [], games
     done, on = over(career, event, season), knocked(m)
@@ -646,9 +647,9 @@ def qualification(career, event: str, season: str, games: int, places: int) -> p
             cut_rate = q.points / q.played if q.played else 0
         for r in g.itertuples():
             left_ = 0 if done else max(games - r.played, 0)
-            mx = r.points + left_ * win
+            mx = r.points + left_ * most
             others = g[g.team != r.team]
-            can_catch = int((others.points + (games - others.played).clip(lower=0) * win >= r.points).sum())
+            can_catch = int((others.points + (games - others.played).clip(lower=0) * most >= r.points).sum())
             ahead_for_sure = int((others.points > mx).sum())
             finished = done or bool((g.played >= games).all())  # every game played, or the season over: the table is final
             if finished:

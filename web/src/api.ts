@@ -657,7 +657,11 @@ export type RivalriesPage = { choices: TeamChoice[]; section: string; ticked: st
 
 // ------------------------------------------------------------------ Seasons · Competitions (stage 2)
 export type CompGrid = GridT & { note?: string; label?: string; teams?: string[]; heading?: string };
-export type OddsLine = { team: string; points: { date: string; chance: number }[] };
+/** Who wins the title, day by day (56F), and one side's road to the trophy (56G): server/racelook.py. */
+export type TitleRaceT = Explained & { days: { date: string; games: number; words: Record<string, string[]>; rest: string[]; next: Record<string, string>; others: number }[];
+  sides: { team: string; out: number | null; chance: (number | null)[] }[]; champions: string[]; plate: number; what: string; never: string; tell: string };
+export type RoadStop = { id: string; date: string; opp: string; o: "W" | "L" | "D" | "T" | "N"; how: string; stage: string; chance: number | null; text: string; moved: number | null; day: number | null };
+export type TrophyRoadT = Explained & { team: string; stops: RoadStop[]; state: "won" | "shared" | "out" | "open" | "none"; gone: string; head: string; line: string; champions: string[]; tell: string };
 /** A knockout game, the road to the cup (63A) and knockout night (63C): server/cuplook.py. */
 export type KoGame = { id: string; date: string; stage: string; result: string; by: string; teams: { team: string; score: string; runs: number; won: boolean }[]; best: string;
   bat: { player: string; team: string; text: string; balls: number } | null; ball: { player: string; team: string; text: string } | null; through: string };
@@ -665,8 +669,8 @@ export type CupRoadT = Explained & { final: KoGame | null; nodes: (KoGame & { le
   games: number; rest: KoGame[]; tell: string };
 export type CupNightT = Explained & { cup: string; cups: { v: string; label: string }[]; event: string; season: string; games: KoGame[]; tell: string };
 export type CompRace = { knockouts: boolean; many: boolean; games: number; places: number; extra: number; default_games: number;
-  default_places: number; default_extra: number; state: string; what: string; teams: string[]; pick: string; groups: CompGrid[];
-  lines: OddsLine[]; shows: string; for_?: string; note: string; caption?: string; is_?: string; best?: string; best_label?: string; best_id?: string; };
+  default_places: number; fixed: boolean; default_extra: number; state: string; what: string; teams: string[]; pick: string; groups: CompGrid[];
+  title: TitleRaceT | null; road: TrophyRoadT | null; note: string; caption?: string };
 /** One tournament (or one series) at a glance (your request of 1 December). */
 export type Tour = { missing: Record<string, string>; what: string; awards: (GridT & Noted) | null; teams: (GridT & Noted) | null;
   batting: (GridT & Noted) | null; bowling: (GridT & Noted) | null; openers: (GridT & Noted) | null; pairs: (GridT & Noted) | null;

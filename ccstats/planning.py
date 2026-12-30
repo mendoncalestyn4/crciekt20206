@@ -45,7 +45,8 @@ def form(career, team: str, fmt: str, last: int = 5) -> list[str]:
 # --------------------------------------------------------------------------- 3 · how hard each fixture is
 def level_of(win: float, lose: float) -> str:
     share = win / (win + lose) * 100 if win + lose > 0 else 50.0
-    return "easy" if share >= EASY else "hard" if share <= HARD else "even"
+    # (a hair's width of the computer's own arithmetic decided it for a side with exactly 60 in 100, 30 December)
+    return "easy" if share >= EASY - 1e-9 else "hard" if share <= HARD + 1e-9 else "even"
 
 
 def when_of(r) -> str:

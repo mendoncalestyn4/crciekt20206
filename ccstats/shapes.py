@@ -275,9 +275,11 @@ def knocked(season: pd.DataFrame) -> set[str]:
 
 
 def over(career, event: str, season: str) -> bool:
-    """Is its league stage over: its knockouts have begun, or a later season of it has (one that was never finished on the cards stays as it was)."""
+    """Is its league stage over: its knockouts have begun, or a later season of it has (one that was never finished on the cards stays as it was), or the
+    career has gone on long past its last match."""
+    from .tables import long_over
     m = career.matches[career.matches.event == event]
-    return bool(m[m.season == season].knockout.any()) or season != max(m.season, default=season)
+    return bool(m[m.season == season].knockout.any()) or season != max(m.season, default=season) or long_over(career, m[m.season == season])
 
 
 def _shown(career, event: str, season: str, s: Shape) -> Shape:
@@ -289,9 +291,16 @@ def _shown(career, event: str, season: str, s: Shape) -> Shape:
     if not on or league.empty or seconds(league).any():
         return s
     n = max(len([g for g in split(career, league) if g.label != PLATE]), 1)
-    if len(on) <= s.places * n + (s.extra if n > 1 else 0):
+    # (knockouts on the cards and not one game of a second group stage: they followed the groups; the race waited for a Super League nobody played, and had no chance of the title to show, 30 December)
+    direct = bool(s.second)
+    s = s._replace(second="")
+    have, stages = 0 if direct else s.places * n + (s.extra if n > 1 else 0), set(m.stage[m.knockout.astype(bool)])
+    # (what the rounds already tell, with only one of their games played: two sides aren't what a semi-final is played by; 30 December: "2 go through" on the evening of the first)
+    least, usual = next(((a, b) for k, a, b in (("Quarter-final", 5, 8), ("Semi-final", 3, 4), ("Qualifier 1", 4, 4), ("Eliminator", 3, 3)) if k in stages), (0, 0))
+    want = max(len(on), usual if have < least else 0)
+    if want <= have:
         return s
-    return s._replace(places=len(on) // n, extra=len(on) % n if n > 1 else 0)
+    return s._replace(places=want // n, extra=want % n if n > 1 else 0)
 
 
 def _shape(career, event: str, season: str) -> Shape:

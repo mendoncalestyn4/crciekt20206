@@ -115,3 +115,12 @@ def test_every_name_that_opens_the_menu_can_be_reached_with_the_keyboard():
     assert "tabIndex: 0" in (SRC / "opens.ts").read_text(encoding="utf-8")
     alone = [str(f.relative_to(SRC)) for f in SRC.rglob("*.tsx") if re.search(r"<\w+[^<>]*\bdata-player=", f.read_text(encoding="utf-8"))]
     assert not alone, f"these write data-player themselves (use opens(name)): {alone}"
+
+
+def test_no_badge_on_a_disc_is_too_small_to_tell():
+    """A side's badge is three quarters of the disc it sits on (kit/teamlook.tsx, Disc): under 38px it's under the 28px every logo has at least (seen on six new charts, 30 December)."""
+    small = []
+    for f in sorted(SRC.rglob("*.tsx")):
+        for tag in re.findall(r"<Disc\b[^>]*?px=\{([^}]*)\}", f.read_text(encoding="utf-8")):
+            small += [(f.name, tag) for n in re.findall(r"(?<![\w.])\d{2,3}(?![\w.])", tag) if int(n) < 38]
+    assert not small, small

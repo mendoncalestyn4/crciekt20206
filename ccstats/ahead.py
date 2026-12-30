@@ -132,6 +132,7 @@ def known_games(career, ups: dict[str, pd.DataFrame], event: str, season) -> lis
 def left(career, ups: dict[str, pd.DataFrame] | None, team: str, section: str) -> dict:
     """The matches `team` still has in this competition's latest season: n, by ("schedule" or "last season"), played, and rows (the schedule's
     own, soonest first; empty when it goes by last season)."""
+    from .tables import long_over
     m = career.matches[career.matches.section == section]
     seasons = sorted(m.season.unique())
     none = dict(n=0, by="", played=0, rows=pd.DataFrame())
@@ -149,7 +150,9 @@ def left(career, ups: dict[str, pd.DataFrame] | None, team: str, section: str) -
             up[up.when.isna() | (up.when <= (now.date.max() if len(now) else m.date.max()) + SOON)]
         if len(here):
             return dict(n=len(here), by="schedule", played=len(now), rows=here.reset_index(drop=True))
-    before = len(of(seasons[-2])) if len(seasons) > 1 else 0
+    # (a league the career has long left behind has no matches left to play, however many there were the season before)
+    done = m.level.iloc[0] != "International" and long_over(career, m[m.season == cur])
+    before = len(of(seasons[-2])) if len(seasons) > 1 and not done else 0
     return dict(n=max(before - len(now), 0), by="last season", played=len(now), rows=pd.DataFrame())
 
 

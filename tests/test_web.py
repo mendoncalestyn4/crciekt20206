@@ -228,7 +228,8 @@ SMALL_WORDS = """() => { const z = parseFloat(getComputedStyle(document.document
     const fs = parseFloat(getComputedStyle(el).fontSize) * z;
     if (fs < 11.9) out.push(n.textContent.trim().slice(0, 30) + ' @' + fs.toFixed(1)); }
   for (const tx of document.querySelectorAll('svg text')) { if (!tx.textContent.trim()) continue;
-    const fs = parseFloat(getComputedStyle(tx).fontSize) * z;
+    const svg = tx.ownerSVGElement, vb = svg.viewBox.baseVal, big = svg.getBoundingClientRect();      // (as big as it's drawn: a chart with a frame of its own is blown up or shrunk with its words)
+    const fs = parseFloat(getComputedStyle(tx).fontSize) * (vb && vb.width && big.width ? Math.min(big.width / vb.width, big.height / vb.height) : z);
     if (fs < 11.9) out.push('chart: ' + tx.textContent.trim().slice(0, 30) + ' @' + fs.toFixed(1)); }
   return out.slice(0, 8); }"""
 

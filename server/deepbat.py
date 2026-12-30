@@ -154,7 +154,7 @@ def given(career, ids, team: str, where: str) -> dict | None:
     tidy = int((d.gave == 0).sum())
     worst = max(rows, key=lambda r: r["gave"])
     tell = (f"{team} gave away {counted(a, 'free run')} and were given {b} in {counted(n, 'match')}: " + ("as many as they got." if a == b else f"{abs(b - a):,} to the {'good' if b > a else 'bad'}.")
-            + (f" {'Not one given away' if tidy == 1 else 'None given away'} in {tidy} of them." if tidy else ""))
+            + (f" {'Not one given away' if tidy == 1 else 'Nothing given away'} in {tidy} of them." if tidy else ""))
     return dict(rows=rows, gave=a, got=b, tell=tell, **SG.lines(
         f"The wides and no-balls of every match {team} played in {where}, the latest first: on the left what their bowlers gave away, on the right what they were given.",
         f"{worst['gave']} given away against {worst['opp']}", "Whether the bowling is tidy, and whether the other sides are more generous.", best_label="Most in a match", best_id=worst["id"]))

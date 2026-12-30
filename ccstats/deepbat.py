@@ -77,7 +77,7 @@ def men(career, parts: list[tuple[str, list]], team: str, venue: str = "all") ->
     m = career.matches[career.matches.match_id.isin(set(b.match_id))].sort_values(["date", "match_id"])
     last = m.iloc[-1]
     x = b[b.match_id == last.match_id]
-    x = x[x.innings_no == x.innings_no.min()].sort_values("position")
+    x = x[x.innings_no == x.innings_no.min()].sort_values("position", kind="stable")
     sec = dict(zip(m.match_id, m.section))
     b = b[b.did_bat.astype(bool)]
     b = b.assign(section=b.match_id.map(sec))

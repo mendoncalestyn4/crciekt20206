@@ -128,7 +128,7 @@ def eleven(look, got):
 
 # --------------------------------------------------------------------------- My team
 @check("My team: who does each job, the stars, the paces", "pages", "/api/myteam")
-def since(look, got):
+def since_the_cup(look, got):
     b, team = got.get("block") or {}, got.get("team")
     if len(got.get("ticked") or []) != 1 or not b.get("season"):
         return
@@ -239,6 +239,10 @@ def leans(look, got):
     if not c.get("cards") or got.get("tab") != "Under pressure" or len(got.get("ticked") or []) != 1:
         return
     ms = look.games(got)
+    if "over the last two seasons" in c.get("right", ""):            # (and the one under way: while it has had fewer matches than the one before)
+        n = Counter(m.season for m in ms)
+        s = sorted(n)
+        ms = [m for m in ms if m.season in s[-3 if len(s) > 1 and n[s[-1]] < n[s[-2]] and (ms[0].event == ms[0].section and not any(m.stage == "Final" for m in ms if m.season == s[-1]) or ms[0].section in ("Tests", "ODIs", "T20Is")) else -2:]]
     for x in c["cards"]:
         mine = [i for m in ms for i in m.inns if i.team == x["team"]]
         his = [(b, i) for i in mine for b in i.bat if b.player == x["player"] and b.batted]
@@ -316,6 +320,8 @@ def plan(look, got):
             look.eq(f"{x['player']}: in the side since", x["games"], sum(on(m) for m in (after[-f["games"]:] or by_day(ids)[-f["games"]:])))
     lt = b.get("last_time") or {}
     ms = [m for m in look.t.matches if m.id in set(lt.get("games") or [])]
+    look.eq("last time: a game without a result is said", "without a result" in lt.get("how", ""), 0 < sum(m.how == "no result" for m in ms) < len(ms)) if lt else None
+    ms = [m for m in ms if m.how != "no result"]                    # (nobody is marked in those)
     for side, rows in ((me, lt.get("yours")), (opp, lt.get("theirs"))):
         ob, ow = played(ms, side)
         for x in rows or []:

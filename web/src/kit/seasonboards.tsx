@@ -3,6 +3,9 @@
 import type { BallsT, BoardsT, LeftT, RoadT, RoadSeries } from "../api";
 import { ab, dayY, fmtOf, plural, rnd } from "../format";
 import { MatchLink } from "./base";
+import { useWidth } from "./charts";
+import { fl } from "./look";
+import { nameWide, wide } from "./measure";
 import { Cup, Disc } from "./teamlook";
 
 const short = (s: string) => (s.length > 12 ? fmtOf(s) : s);
@@ -54,9 +57,12 @@ export function RoadAhead({ r, team }: { r: RoadT; team: string }) {
 
 // ------------------------------------------------------------------ 58D · easy, even, hard
 export function EasyHard({ l }: { l: LeftT }) {
+  // the longest word of a name whole: the games beside it where there's room, else under it; one box under another where even that is too tight
+  const [box, W0] = useWidth(), W = W0 || 1100, rows = l.boxes.flatMap((b) => b.rows), word = Math.max(0, ...rows.flatMap((s) => s.name.split(" ").map((x) => nameWide(x, 23)))) + 2, games = Math.max(0, ...rows.map((s) => wide(s.games, fl(14.5), 500)));
+  const room = (W - 24) / 3 - 30 - 20 - 38 - 56 - 20, tight = room - 10 - games < word, one = room < word;
   return (
-    <div data-chart className="ehd">{l.boxes.map((b) => <div key={b.level} className={`ehd-b ${b.level}_`}><div className="ehd-h"><b className="nm">{b.n}</b><span><b className="pn">{b.name} {b.n === 1 ? "match" : "matches"}</b><small>{b.what}</small></span></div>
+    <div ref={box} data-chart className={`ehd${one ? " one_" : tight ? " tight_" : ""}`}>{l.boxes.map((b) => <div key={b.level} className={`ehd-b ${b.level}_`}><div className="ehd-h"><b className="nm">{b.n}</b><span><b className="pn">{b.name} {b.n === 1 ? "match" : "matches"}</b><small>{b.what}</small></span></div>
       {b.rows.map((s) => <div key={s.name + s.format + s.month} className="ehd-r">{s.opponent ? <Disc team={s.opponent} px={38} /> : <span className="dsc q_" style={{ width: 38, height: 38 }}>?</span>}<b className="pn">{s.name}</b><small>{s.games}</small><b className="nm">{rnd(s.win)}%</b></div>)}
-      <div className="ehd-f">{b.n ? `Expect about ${plural(rnd(b.expect), "win")} from ${b.n === 1 ? "it" : "these"}` : b.level === "hard" ? "Nobody left on the schedule is a clear favourite against you." : b.level === "easy" ? "Nobody left on the schedule you're a clear favourite against." : "No match left that could go either way."}</div></div>)}</div>
+      <div className="ehd-f">{b.n ? (rnd(b.expect) ? `Expect about ${plural(rnd(b.expect), "win")} from ${b.n === 1 ? "it" : "these"}` : `Don't count on a win from ${b.n === 1 ? "it" : "these"}`) : b.level === "hard" ? "Nobody left on the schedule is a clear favourite against you." : b.level === "easy" ? "Nobody left on the schedule you're a clear favourite against." : "No match left that could go either way."}</div></div>)}</div>
   );
 }

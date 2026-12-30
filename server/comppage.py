@@ -23,6 +23,7 @@ from ccstats import tournament as TN
 from ccstats.competitions import event_rank
 
 from . import cuplook as CUPL
+from . import racelook as RL
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
@@ -39,11 +40,6 @@ LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per ove
 TABS = ["Tables, brackets and series", "Tournament"]
 
 
-def chance(v) -> str:
-    """A chance in %, never rounded to a certainty it isn't."""
-    if v is None or v != v:
-        return ""
-    return "<1%" if 0 < v < 0.5 else ">99%" if 99.5 <= v < 100 else f"{v:.0f}%"
 
 
 def choices(career) -> list[dict]:
@@ -355,9 +351,11 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         m = career.matches[(career.matches.event == event) & (career.matches.season == season)]
         d = TP.qualification_defaults(career, event, season)
         many = d["groups"] > 1
-        games = _int(q.get("games"), 1, 60, d["games"])
-        places = _int(q.get("places"), 1, 16, d["places"])
-        extra = _int(q.get("extra"), 0, 8, int(d.get("extra", 0))) if many else 0
+        played = bool(SH.knocked(m))              # (its knockouts are on the cards: how many went through isn't for the reader to choose any more; five "through" kept a side in it that was out, 30 December)
+        ask_ = {} if played else q
+        games = _int(ask_.get("games"), 1, 60, d["games"])
+        places = _int(ask_.get("places"), 1, 16, d["places"])
+        extra = _int(ask_.get("extra"), 0, 8, int(d.get("extra", 0))) if many else 0
         mine_left = AH.known_games(career, AH.schedules(career, sched), event, season)     # (the games of your schedule, against the sides it names)
         k = (event, str(season), games, places, extra, tuple(mine_left))
         # (only what was changed on the page is asked for: the stage before this one is played its own way)
@@ -365,7 +363,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                    extra=extra if many and extra != int(d.get("extra", 0)) else None, known=mine_left)
         now = kept(career, ("odds",) + k, lambda: OD.odds_with_change(career, event, season, **ask))
         hist = kept(career, ("odds-history",) + k, lambda: OD.odds_history(career, event, season, **ask))
-        col, what = ("title", "the title") if ko else ("top", "topping the table")
+        col, what = ("title", "the title") if ko else ("top", "the title" if now["groups"] <= 1 else "topping the table")
         if now["state"] == "open" and len(hist):   # the latest point is the table's own (played out more times)
             latest = hist.date == hist.date.max()
             hist = hist.copy()
@@ -375,20 +373,21 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         pick = q.get("pick", "")
         if pick not in teams:
             pick = next((t for t in mine if t in teams), fav)
-        res = dict(knockouts=bool(ko), many=bool(many), games=games, places=places, extra=extra, default_games=d["games"],
+        res = dict(knockouts=bool(ko), many=bool(many), fixed=played, games=games, places=places, extra=extra, default_games=d["games"],
                    default_places=d["places"], default_extra=int(d.get("extra", 0)), state=now["state"], what=what,
-                   teams=teams, pick=pick, groups=[], lines=[], shows="", note="")
+                   teams=teams, pick=pick, groups=[], title=None, road=None, note="")
         if now["state"] == "open":
             t = now["table"].sort_values(["group", col], ascending=[True, False])
             ch, onto = now.get("change") or {}, now["onto"]
             for grp, g in t.groupby("group", sort=False):
                 rows = []
                 for r in g.itertuples():
-                    delta = ch.get(r.team, float("nan"))
-                    move = ("" if delta != delta else f"▲ {delta:.0f}" if delta >= 0.5 else
-                            f"▼ {-delta:.0f}" if delta <= -0.5 else "–")
+                    v = getattr(r, col)
+                    delta = float("nan") if ch.get(r.team) is None or v != v or ch[r.team] != ch[r.team] else round(v) - round(round(v - ch[r.team], 6))      # (between the two figures as they're shown)
+                    move = "" if delta != delta else f"▲ {delta}" if delta > 0 else f"▼ {-delta}" if delta < 0 else "–"
+                    at = lambda x: RL.said(x, r.out) if x == x else ""      # noqa: E731, B023      (0% only for a side that is out)
                     rows.append([r.team, int(r.played), f"{r.points:.0f}", int(r.left)]
-                                + ([chance(r.next)] if onto else []) + ([chance(r.playoffs), chance(r.title)] if ko else [chance(r.top)]) + [move])
+                                + ([at(r.next)] if onto else []) + ([at(r.playoffs), at(r.title)] if ko else [at(r.top)]) + [move])
                 gt = table(["Team", "Played", "Pts", "Left"] + ([onto, "Knockouts", "Title"] if onto else ["Through", "Title"] if ko else ["Top"]) + ["Change"],
                            rows, num={1, 2, 3}, hi=[x == pick for x in g.team])
                 gt["label"] = str(grp) if now["groups"] > 1 else ""
@@ -402,26 +401,14 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         elif now["state"] == "league over":
             res["caption"] = "The league stage is over" + (" (see the knockouts below)." if m.knockout.any() else
                                                            "; its knockouts aren't among your scorecards." if ko else ".")
-        if len(hist) and hist.date[hist[col].notna()].nunique() > 1:          # (one day with a chance is no line: an empty chart with two dots at its end, 25 December)
-            res["lines"] = [dict(team=tm, points=[dict(date=f"{d:%Y-%m-%d}", chance=round(float(v), 1))
-                                                  for d, v in zip(g.date, g[col])])
-                            for tm, g in hist.sort_values("date", kind="stable").groupby("team")]
-            # only the days the side has a chance worked out (a side can have none on some days: idxmax of nothing
-            # would be an error in pandas 3)
-            mine_h = hist[(hist.team == pick) & hist[col].notna()].sort_values("date", kind="stable")
-            if len(mine_h):
-                best = mine_h.loc[mine_h[col].idxmax()]
-                known = hist.dropna(subset=[col])
-                fav_days = known.loc[known.groupby("date")[col].idxmax()].team.value_counts()
-                decided = now["state"] != "open" and mine_h[col].iloc[-1] in (0, 100)
-                res["shows"] = (f"{pick}: {chance(mine_h[col].iloc[0])} after the first match day, at best "
-                                f"{chance(best[col])} (after {on_day(best.date, '%b')}), {chance(mine_h[col].iloc[-1])} "
-                                f"{'at the end' if decided else 'now'}. {fav_days.index[0]} were the favourites most "
-                                f"often ({fav_days.iloc[0]} of {known.date.nunique()} match days).")
-                res.update(is_=f"Each side's chance of {what} after every match day of the league.", best_label="Favourite most often",
-                           best=f"{fav_days.index[0]}, {fav_days.iloc[0]} of {known.date.nunique()} match days"
-                                + (f" · {pick} at best {chance(best[col])}" if pick != fav_days.index[0] else ""))
-            res["for_"] = f"See when the race for {what} turned, and how much each result moved a side's chances."
+        got = RL.title(career, event, season, hist, col, what) if len(hist) else None
+        if got:
+            res["teams"] = [x["team"] for x in got["sides"]]                  # (the plate's sides play for their own final)
+            if pick not in res["teams"]:
+                pick = res["pick"] = next((t for t in mine if t in res["teams"]), max(got["sides"], key=lambda x: x["chance"][-1] or 0)["team"])
+            t = now["table"]
+            res["title"] = got
+            res["road"] = RL.road(career, event, season, got, pick, what, int(t[t.team == pick].left.max()) if now["state"] == "open" and (t.team == pick).any() else None)
         limited = career.matches[career.matches.event == event].format.iloc[0] in T.LIMITED
         # (which games were left: on a day gone by the ones that really followed, in a season being played your schedule's and the rest worked out)
         n = len(mine_left)
@@ -435,7 +422,7 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
                        + left + ". Ties on points go to wins, then net run rate."
                        + (f" The {now['onto']} and the knockouts are played the way this competition plays them." if ko and now["onto"] else
                           " The knockouts are played the way this competition plays them." if ko else "")
-                       + " The chart shows each side's chance after every match day of the league, and at the end. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))
+                       + " The chances are worked out after every match day, of the league and of the knockouts. " + R.chance_line(career, career.matches[career.matches.event == event].section.iloc[0]))
         return res
     part("race", race)
     return out

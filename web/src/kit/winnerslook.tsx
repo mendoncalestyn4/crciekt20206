@@ -49,7 +49,7 @@ export function AwardCards({ d, several }: { d: AwardsT; several: boolean }) {
     <div ref={box} data-chart className="awc"><div className="awc-g" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>{rows.map((r) => {
       const did = r.how === "bat" ? [r.bat] : r.how === "ball" ? [r.ball] : [r.bat, r.ball].filter(Boolean);
       return <MatchLink key={r.id} id={r.id} className={`awc-c ${COLOUR[r.how]}`} title={`v ${r.opp}, ${dayY(r.date)}: ${[r.bat, r.ball].filter(Boolean).join(" and ") || "named player of the match"} (open the match)`}>
-        <span className="awc-d">{(did.length ? did : ["–"]).map((x, i) => <b key={i} className="nm">{x}</b>)}</span><span className="awc-v"><Disc team={r.opp} px={30} /><b className="pn">v {r.opp}</b></span><small>{several ? `${r.section}, ` : ""}{dayY(r.date)}</small></MatchLink>; })}</div>{rest}</div>
+        <span className="awc-d">{(did.length ? did : ["–"]).map((x, i) => <b key={i} className="nm">{x}</b>)}</span><span className="awc-v"><Disc team={r.opp} px={38} /><b className="pn">v {r.opp}</b></span><small>{several ? `${r.section}, ` : ""}{dayY(r.date)}</small></MatchLink>; })}</div>{rest}</div>
   );
 }
 
@@ -59,15 +59,15 @@ export function RunsAndWickets({ d }: { d: TwoTablesT }) {
   const [box, W0] = useWidth(), W = W0 || 1100, across = W < 760 ? 1 : 2, w = (W - 16 * (across - 1)) / across;
   const both = d.runs.map((r, i): [TotalRow, TotalRow] => [r, d.wickets[i]!]), [cut, rest] = useCut(both, { wide: [12, 10], part: [12, 10] });
   const px = fl(17), names = d.runs.map((r) => r.team), per = Math.ceil(Math.max(wide(d.several ? "v usual" : "a match", fl(13)), ...[...d.runs, ...d.wickets].map((r) => wide(r.per, fl(15))))) + 4;
-  const n = Math.ceil(Math.max(...[...d.runs, ...d.wickets].map((r) => numWide(r.value.toLocaleString("en-GB"), 21)))) + 4, room = w - 22 - 30 - 36 - n - per - 5 * 9;
+  const n = Math.ceil(Math.max(...[...d.runs, ...d.wickets].map((r) => numWide(r.value.toLocaleString("en-GB"), 21)))) + 4, room = w - 22 - 30 - 38 - n - per - 5 * 9;
   const longest = Math.max(...names.map((t) => wide(t, px))) + 4, full = longest <= room - 70, name = full ? longest : Math.max(...names.map((t) => wide(ab(t), px))) + 6;
   return (
-    <div ref={box} data-chart className="rwt" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, ["--cols" as string]: `30px 36px ${Math.ceil(name)}px minmax(0, 1fr) ${n}px ${per}px` }}>
+    <div ref={box} data-chart className="rwt" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, ["--cols" as string]: `30px 38px ${Math.ceil(name)}px minmax(0, 1fr) ${n}px ${per}px` }}>
       {([["bat_", "Runs", 0], ["ball_", "Wickets", 1]] as const).map(([k, title, at]) => {
         const all = both.map((x) => x[at]!), shown = cut.map((x) => x[at]!), most = Math.max(1, ...all.map((r) => r.value)), own = all.filter((r) => r.mine && !shown.includes(r));
         return <div key={k} className={`rwt-l ${k}`}><div className="rwt-h"><b className="pn">{title}</b><span>{d.several ? "v usual" : "a match"}</span></div>
           {[...shown, ...own].map((r) => <div key={r.team} className={`rwt-r${r.mine ? " mine_" : ""}`} title={`${r.team}: ${r.value.toLocaleString("en-GB")} ${title.toLowerCase()} in ${plural(r.matches, "match")}`}>
-            <b className={`nm k_ ${PLACE[r.place] ?? ""}`}>{r.place}</b><Disc team={r.team} px={36} /><span className="t_">{full ? r.team : ab(r.team)}</span>
+            <b className={`nm k_ ${PLACE[r.place] ?? ""}`}>{r.place}</b><Disc team={r.team} px={38} /><span className="t_">{full ? r.team : ab(r.team)}</span>
             <span className="b_"><i style={{ width: `${(100 * r.value) / most}%` }} /></span><b className="nm">{r.value.toLocaleString("en-GB")}</b><span className="n_">{r.per}</span></div>)}</div>; })}
       {rest && <div style={{ gridColumn: "1 / -1" }}>{rest}</div>}
     </div>

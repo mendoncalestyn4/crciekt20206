@@ -82,7 +82,9 @@ def match_lines(look, got):
         if team:
             o = next((d[k] for k in ("outcome", "o") if d.get(k) in ("W", "L", "D", "T", "NR", "N")), None)
             if o:
-                look.eq(f"{at} how it went", {"NR": "N"}.get(o, o), m.side(team))
+                # (a race's games are the points table's: there a tie the super over settled is a win)
+                table = "/race/teams/games" in path and m.how == "tie" and m.kind != "multi" and m.tiebreak
+                look.eq(f"{at} how it went", {"NR": "N"}.get(o, o), ("W" if m.tiebreak == team else "L") if table else m.side(team))
             if d.get("counts") in ("W", "L", "") and "counts" in d:
                 look.eq(f"{at} in the series", d["counts"], {"W": "W", "L": "L"}.get(m.side(team), "" if not (m.how == "tie" and m.tiebreak) else "W" if m.tiebreak == team else "L"))
             for k, side in (("us", team), ("them", opp)):
@@ -167,7 +169,7 @@ def adds_up(look, got):
     for path, d in dicts(got):
         k = Counter(x for x in ("played", "won", "lost") if isinstance(d.get(x), int) and not isinstance(d.get(x), bool))
         if len(k) == 3 and any(x in d for x in ("drawn", "tied", "no_result", "other")):
-            rest = sum(d.get(x) or 0 for x in ("drawn", "tied", "no_result", "other") if isinstance(d.get(x), int))
+            rest = sum(d.get(x) or 0 for x in (("drawn", "tied", "no_result") if {"tied", "no_result"} <= set(d) else ("drawn", "tied", "no_result", "other")) if isinstance(d.get(x), int))      # ("other" is the ties and no-results again)
             look.eq(f"{path} adds up", d["won"] + d["lost"] + rest, d["played"]) if {"drawn", "tied", "no_result"} <= set(d) or "other" in d else look.eq(f"{path} isn't more than was played", d["won"] + d["lost"] + rest <= d["played"], True)
         c = d.get("cols")
         if isinstance(c, list) and isinstance(d.get("rows"), list) and d["rows"] and isinstance(d["rows"][0], list) and {"P", "W", "L"} <= set(c):

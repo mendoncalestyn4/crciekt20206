@@ -20,8 +20,8 @@ import pandas as pd
 from .rankings import win_chance
 from .shapes import is_second
 
-# (next: the chance of the stage that follows this table, where that isn't the knockouts yet: a World Cup's Super Eight)
-ODDS_COLUMNS = ["group", "team", "played", "points", "left", "rating", "top", "playoffs", "title", "next"]
+# (next: the chance of the stage that follows this table, where that isn't the knockouts yet: a World Cup's Super Eight; out: certain not to win it, whatever the games left bring)
+ODDS_COLUMNS = ["group", "team", "played", "points", "left", "rating", "top", "playoffs", "title", "next", "out"]
 DRAWS = 8            # how many ways the groups are drawn while they can't be told apart
 # how far a side's real strength can lie from its rating (Elo points): in every run each side has a strength of its own around its rating, for all its games. Found
 # 25 December from 63 seasons of a long career: sides' seasons swung 1.25 times as much as games decided one by one by the ratings would (56 to 70 points, wherever in the season it was measured);
@@ -195,6 +195,7 @@ class _Season:
         _, pts = points_rule(self.comp, self.fmt)
         self.by_points = bool(pts)
         self.win_pts = pts.get("win", 1) if pts else 1
+        self.most_pts = pts.get("bonus_win", self.win_pts) if pts else 1          # (a Ranji win by an innings is worth 7, not 6)
         self.other_pts = (pts.get("nr", 0) if self.limited else pts.get("draw", 0)) if pts else 0
         self.shape = s = shape(career, event, season)
         self.knockouts = s.knockouts
@@ -225,8 +226,9 @@ class _Season:
         self.way = way(name) if name else None
         self.pair = None
         self.ways: list[list[Group]] = []       # the second stage's tables, each way the draw can still have been
+        self.reached: set[str] = set()          # (the sides seen in it)
         if two.any():
-            seen = set(self.league.home[two]) | set(self.league.away[two])
+            seen = self.reached = set(self.league.home[two]) | set(self.league.away[two])
             now = [g for g in tables if g.stage]
             if self.way is None:
                 self.way = (len(seen), len(now), max(len(g.members) for g in now) - 1, 2 if len(now) > 1 else 4)
@@ -260,6 +262,9 @@ class _Season:
             self.rules[stage][2] = int(extra)
         sec = career.matches[career.matches.section == self.section]
         self.other = float((sec.result_type == ("no result" if self.limited else "draw")).mean()) if len(sec) else 0.0
+        self.lead_pts = max(pts.get("draw_lead", 0) - self.other_pts, 0) if pts and not self.limited else 0
+        won = sec[sec.result_type == "win"]
+        self.big = float((won.innings_win.astype(bool) | (won.margin_wickets == 10)).mean()) if self.lead_pts and len(won) else 0.0
         self.elo = team_elo(career, self.section)
         self.margins = _margins(career, self.section) if self.limited else np.zeros(1)
         # each side's share of each league match, as the league table counts it (tables.league_tables)
@@ -398,8 +403,13 @@ def _play_out(rng, S: _Season, elo: np.ndarray, sides: np.ndarray, tb: dict, pai
         a_won, b_won = u < pa, (u >= pa) & (u < 1 - S.other)
         neither = ~(a_won | b_won)
         win_pts, other_pts = (S.win_pts, S.other_pts) if S.by_points else (1, 0)
+        ahead = big = None
+        if S.lead_pts:      # the Ranji Trophy's points: a draw is worth more to the side with the first-innings lead, and a big win more than a win
+            ahead, big = rng.random(sims) < pa / max(1 - S.other, 1e-9), rng.random(sims) < S.big
         for x, y, won in ((i, j, a_won), (j, i, b_won)):
             got = np.where(won, win_pts, np.where(neither, other_pts, 0))
+            if ahead is not None:
+                got = got + won * big * (S.most_pts - win_pts) + neither * (ahead if x == i else ~ahead) * S.lead_pts
             pnt[:, x] += got
             if each is not None:
                 each[0][:, x, y] += got
@@ -447,14 +457,89 @@ def _onward(rng, S: _Season, elo: np.ndarray, orders: list, each: list) -> tuple
     return [o[:, i] for o, _ in done for i in range(on)], _title(rng, elo, done, on, semis=True)
 
 
+def _from_there(rng, S: _Season, elo: np.ndarray, ko: pd.DataFrame, before, seeds: list[int], idx: dict[str, int], sims: int) -> tuple[np.ndarray | None, set[int]]:
+    """(the champion in each simulation, who can still win it) with the knockout games before `before` played as they were. With the final on the cards the games
+    that followed are the ones on the cards, each side of one it won its way into (or, after a first qualifier, lost its way into) being whoever does so here. Without it
+    they are the ones this kind of knockouts has: qualifiers and an eliminator, or round after round, the sides that haven't played yet (`seeds`: the field, best first) the best against the worst."""
+    ko = ko[ko.home.isin(idx) & ko.away.isin(idx)].sort_values(["date", "round"], kind="stable")
+    rows, one = list(ko.itertuples()), lambda i: np.full(sims, i)      # noqa: E731
+    gone = [r for r in rows if r.date < before]
+
+    kept: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+
+    def went(r) -> tuple[np.ndarray, np.ndarray]:            # (who went through, who didn't: a draw or a washout whose next round isn't on the cards yet leaves it open)
+        if r.match_id not in kept:
+            a, b = one(idx[r.home]), one(idx[r.away])
+            w = one(idx[r.through]) if r.through else np.where(rng.random(sims) < 0.5, a, b)
+            kept[r.match_id] = w, np.where(w == a, b, a)
+        return kept[r.match_id]
+
+    def play(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        w = _beats(rng, elo, a, b)
+        return w, np.where(w == a, b, a)
+
+    fixed: set[int] = set()
+    fin = next((r for r in reversed(rows) if r.stage == "Final"), None)
+    if fin is not None:
+        if fin in gone:
+            return (one(idx[fin.through]), {idx[fin.through]}) if fin.through else (None, set())
+        done: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for i, r in enumerate(rows):
+            if r in gone:
+                continue
+            sides = []
+            for t in (r.home, r.away):
+                p = next((x for x in reversed(rows[:i]) if t in (x.home, x.away)), None)
+                if p is None or p in gone:
+                    fixed.add(idx[t])
+                    sides.append(one(idx[t]))
+                else:
+                    sides.append(done[p.match_id][int(p.through != t if p.through else r.stage == "Qualifier 2")])
+            done[r.match_id] = play(*sides)
+        return done[fin.match_id][0], fixed
+    # in progress: the field as the table has it, with everyone already seen in the knockouts in it
+    seen = [idx[t] for r in rows for t in (r.home, r.away)]
+    field = [i for i in seeds if i in seen] + [i for i in seeds if i not in seen][:max(len(seeds) - len(set(seen)), 0)] + sorted(set(seen) - set(seeds))
+    field.sort(key=lambda i: seeds.index(i) if i in seeds else len(seeds))
+    last = {r.stage: r for r in gone}
+    if set(last) & {"Qualifier 1", "Eliminator", "Qualifier 2"}:
+        free = [i for i in field if not any(i in (idx[r.home], idx[r.away]) for r in gone)]
+        q1, el, q2 = (last.get(k) for k in ("Qualifier 1", "Eliminator", "Qualifier 2"))
+        if len(field) < 4 and q1 is None:                    # (The Hundred: the first of the table waits in the final)
+            w = went(el)[0]
+            return play(one(free[0]), w)[0] if free else w, {*free[:1], *map(int, np.unique(w))}
+        first = went(q1) if q1 else play(one(free.pop(0)), one(free.pop(0))) if len(free) > 1 else None
+        second = went(el)[0] if el else play(one(free.pop(0)), one(free.pop(0)))[0] if len(free) > 1 else None
+        if first and (second is not None or q2):
+            third = went(q2)[0] if q2 else play(first[1], second)[0]
+            out = {idx[t] for k, r in last.items() for t in (r.home, r.away) if k != "Qualifier 1" and r.through and t != r.through}
+            return play(first[0], third)[0], set(field) - out
+    lost = {idx[t] for r in gone for t in (r.home, r.away) if r.through and t != r.through}
+    now = [r for r in gone if r.round == gone[-1].round]
+    there = {idx[t] for r in now for t in (r.home, r.away)}
+    before_it = {idx[t] for r in gone if r.round < gone[-1].round and not r.through for t in (r.home, r.away)}      # (one of these two is in this round: not known which)
+    each = [went(r)[0] for r in now]
+    wait = [i for i in field if i not in lost and i not in there and i not in before_it]
+    each += [went(r)[0] for r in gone if r.round < gone[-1].round and not r.through and not {idx[r.home], idx[r.away]} & there]
+    while len(wait) > 1:                                     # (this round's games still to come)
+        each.append(play(one(wait.pop(0)), one(wait.pop()))[0])
+    each += [one(i) for i in wait]
+    while len(each) > 1:                                     # (who meets whom in the next one isn't on the cards: drawn each time)
+        each = list(rng.permuted(np.stack(each, axis=1), axis=1).T) if len(each) > 2 else each
+        each = [play(each[k], each[k + 1])[0] for k in range(0, len(each) - 1, 2)] + each[len(each) - len(each) % 2:]
+    return each[0], set(field) - lost
+
+
 def season_odds(career, event: str, season: str, games: int | None = None, places: int | None = None,
                 sims: int = 4000, seed: int = 2026, before: pd.Timestamp | None = None, _s: _Season | None = None,
-                extra: int | None = None, track: str | None = None, known=()) -> dict:
+                extra: int | None = None, track: str | None = None, known=(), ko: pd.DataFrame | None = None) -> dict:
     """{table: one row per side (ODDS_COLUMNS, chances in %), knockouts, games, places, groups, state} for the
     league stage of one competition-season, and finish: {side: its chance (%) of finishing 1st, 2nd … in its table}.
     `before`: the odds as they stood before that date's games. `known`: games your schedule says are to come (ahead.known_games).
+    `ko`: the season's knockout games (tables.knockouts), once one has been played before that date: the league is over, and the title is played for from there.
     state is "open" (odds worked out), "league over" (every league game played), or "none" (no league). onto: the name of the
     group stage that follows this one ("Super Eight"; "" when the knockouts do); unseen: how many sides haven't played yet."""
+    from .tables import long_over
     S = _s or _Season(career, event, season, games, places, extra)
     empty = dict(table=pd.DataFrame(columns=ODDS_COLUMNS), knockouts=False, games=0, places=0, extra=0, groups=0,
                  state="none", onto="", stage="", unseen=0)
@@ -465,11 +550,11 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
         return empty
     second = S.begun(before)
     each_, go, more = S.rules["second" if second else "first"]
-    onto = S.second if S.second and not second else ""
+    onto = S.second if S.second and not second and ko is None else ""
     base = dict(empty, knockouts=S.knockouts, games=each_, places=go, extra=more, groups=len(S.ways[0]) if second else len(S.first),
                 onto=onto, stage=S.second if second else "")
     # (a season with no knockouts on its cards is over too once the next has begun: a County Championship long won still had "20%" beside its champions, 29 December)
-    if before is None and (S.on or season != max(career.matches[career.matches.event == event].season)):
+    if before is None and (S.on or season != max(career.matches[career.matches.event == event].season) or long_over(career, S.m)):
         return dict(base, state="league over")
     rating = _rating_at(career, S.section, before, S.elo)
     # each gap weighed by how well the ratings have predicted results in this competition (rankings.chance_scale,
@@ -500,6 +585,7 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
     n_all, runs = len(all_teams), max(sims // len(ways), 1)
     top, nxt, playoffs, title = (np.zeros(n_all) for _ in range(4))
     crowned, any_left = True, False
+    still: set[int] = set()
     place = np.zeros((n_all, max(len(g) for groups, _ in ways for _, g, _ in groups)))
     left = dict.fromkeys(all_teams, 0)
     tracked: list[tuple[np.ndarray, np.ndarray]] = []
@@ -519,6 +605,8 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
                 fx += [(a, b) for i, a in enumerate(teams) for b in teams[i + 1:] if (a, b) not in gone]
         if not second:
             fx = S.to_play(groups, {t: int(n) for tb in tbs for t, n in zip(tb.team, tb.played)}, each_, met, known, league, before)
+        if ko is not None:
+            fx = []
         any_left |= bool(fx) or bool(onto)
         tb = pd.concat(tbs, ignore_index=True)
         names = list(tb.team)
@@ -534,7 +622,9 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
                 heads[1][:, loc[x.team], loc[x.opponent]] += x.won
         keys, wins = _play_out(rng, S, strength, sides, have, [(loc[a], loc[b]) for a, b in fx], heads)
         # (every league game played and the knockouts on the cards: those who are in them went through, whatever a game missing from the cards makes of the table)
-        gone_on = np.array([1e12 if t in S.on else 0.0 for t in names]) if not fx and not onto and before is not None and len(S.on) >= go * len(S.first if not second else groups) + more else None
+        # (the same with the sides of a World Cup's Super Eight: a table level to the last run left out one that played in it, 30 December)
+        on = S.reached if onto else S.on
+        gone_on = np.array([1e12 if t in on else 0.0 for t in names]) if not fx and before is not None and len(on) >= go * len([g for g in groups if not g[2]]) + more else None
         if track in loc:   # how many of its games left the tracked side won in each run (for "what it needs")
             track_wins = wins[:, loc[track]] - float(tb.won.iloc[loc[track]])
         for t in names:
@@ -568,7 +658,10 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
         else:
             reach |= through
             if S.knockouts and orders and all(o.shape[1] >= go for o, _ in orders):
-                champ = _title(rng, strength, orders, go, more, semis=second)
+                if ko is None:
+                    champ = _title(rng, strength, orders, go, more, semis=second)
+                else:
+                    champ, still = _from_there(rng, S, strength, ko, before, [int(x[0]) for x in _seeded(orders, go, more)], idx, runs)
         nxt += (through | reach if onto else reach).mean(axis=0)
         playoffs += reach.mean(axis=0)
         if champ is None:
@@ -583,6 +676,13 @@ def season_odds(career, event: str, season: str, games: int | None = None, place
                  top=float(top[idx[r.team]]), playoffs=float(playoffs[idx[r.team]]) if S.knockouts else np.nan,
                  title=(float(title[idx[r.team]]) if crowned else np.nan) if S.knockouts else float(top[idx[r.team]]),      # (no knockouts: the top of the table are the champions)
                  next=float(nxt[idx[r.team]]) if onto else np.nan) for r in shown.itertuples()]
+    if ko is None and any_left and fx:                       # (games left in this stage: out only when more sides than go through have more points already than it can still get)
+        most = {r["team"]: r["points"] + r["left"] * S.most_pts for r in rows}
+        for r in rows:
+            r["out"] = sum(x["points"] > most[r["team"]] for x in rows if x["group"] == r["group"]) >= go + bool(more)
+    else:
+        for r in rows:
+            r["out"] = idx[r["team"]] not in still if ko is not None else not (r["next"] if onto else r["playoffs"] if S.knockouts else r["title"]) > 0
     out = dict(base, table=pd.DataFrame(rows, columns=ODDS_COLUMNS), state="open" if any_left else "league over",
                finish={t: [float(x) for x in place[idx[t]]] for t in shown.team}, unseen=len(ways[0][1]))
     if tracked and S.knockouts:
@@ -612,31 +712,39 @@ def odds_with_change(career, event: str, season: str, games: int | None = None, 
 
 
 def odds_history(career, event: str, season: str, games: int | None = None, places: int | None = None,
-                 sims: int = 1500, extra: int | None = None, known=()) -> pd.DataFrame:
-    """Each side's chances after every day of league games (date, team, top, playoffs, title), from the first day
-    to now, with the champion (or league winner) at 100% once the season is decided."""
-    cols = ["date", "team", "top", "playoffs", "title"]
+                 sims: int = 4000, extra: int | None = None, known=()) -> pd.DataFrame:
+    """Each side's chances after every match day (date, team, top, playoffs, title, out), from the first to the last on the cards: the league's days, then
+    the knockouts' (30 December: the race stood still from the last day of the league to the end), with the champion (or league winner) at 100% on the last once the
+    season is decided. A side that is out stays in it at 0."""
+    from .extras import honours
+    from .tables import knockouts
+    cols = ["date", "team", "top", "playoffs", "title", "out"]
     S = _Season(career, event, season, games, places, extra)
     if not S.ok:
         return pd.DataFrame(columns=cols)
-    days = sorted(S.league.date.unique())
-    out = []
+    ko = knockouts(career, S.m.match_id)
+    if len(ko):
+        ko = ko[(ko.stage != "Plate Final") & (ko.date >= S.league.date.min())]
+    days = sorted(set(S.league.date) | (set(ko.date) if len(ko) else set()))
+    out: list[tuple] = []
+    seen: dict[str, tuple] = {}
+    if len(ko) and (ko.stage == "Final").any() and not ko.through[ko.stage == "Final"].iloc[-1] and not S.fmt == "Test":
+        days = [d for d in days if d < ko.date[ko.stage == "Final"].iloc[-1]]            # (a washed-out final has no winner: the race stands as it was before it)
     for i, day in enumerate(days):
         nxt = pd.Timestamp(days[i + 1]) if i + 1 < len(days) else pd.Timestamp(day) + pd.Timedelta(days=1)
-        r = season_odds(career, event, season, games, places, sims, before=nxt, _s=S, known=known)
+        r = season_odds(career, event, season, games, places, sims, before=nxt, _s=S, known=known, ko=ko if len(ko) and (ko.date < nxt).any() else None)
         if r["state"] == "none":
             continue
-        for row in r["table"].itertuples():
-            out.append((pd.Timestamp(day), row.team, row.top, row.playoffs, row.title))
+        now = {x.team: (x.top, x.playoffs, x.title, bool(x.out)) for x in r["table"].itertuples()}
+        # (a side that didn't reach the second group stage isn't in its tables)
+        now |= {t: (0.0, 0.0 if S.knockouts else np.nan, 0.0, True) for t in seen if t not in now}
+        seen |= now
+        out += [(pd.Timestamp(day), t, *v) for t, v in now.items()]
     # the season decided: the champion (or the league winner) at 100%
-    from .extras import honours
     h = honours(career)
     h = h[(h.section == event) & (h.season == season) & ~h.how.str.contains("so far")]
     if len(h) and out:
-        champs = set(h.champion_teams.iloc[0])
-        end = S.m.date.max() + pd.Timedelta(days=1)
-        last_day = max(o[0] for o in out)
-        for o in [o for o in out if o[0] == last_day]:
-            won = o[1] in champs
-            out.append((end, o[1], 100.0 if won else 0.0, o[3], 100.0 if won else 0.0))
+        champs, end = set(h.champion_teams.iloc[0]), out[-1][0]
+        top = S.knockouts and len(ko) > 0
+        out = [(d, t, a if top else 100.0 * (t in champs), b, 100.0 * (t in champs), t not in champs) if d == end else (d, t, a, b, c, o) for d, t, a, b, c, o in out]
     return pd.DataFrame(out, columns=cols)

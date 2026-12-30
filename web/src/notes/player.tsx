@@ -282,7 +282,7 @@ export const bowlNowNote = (w: Bowling): ReactNode => chartNote(w.now, <>{w.now.
   {" "}{USUAL_B} With several formats ticked each innings is measured by its own format.</>);
 export const bowlSeriesNote = (w: Bowling): ReactNode => chartNote(w.series, <>Each column is an innings (tap it for the match) and each ball a wicket; 0: none. Under it what a wicket cost in that series: its runs ÷ its wickets, green when that's less than their own usual
   {w.series.own == null ? "" : ` (${f1(w.series.own)} over everything shown)`}, red when more. A league's or a cup's season counts as one.</>);
-export const bowlWaysNote = (w: Bowling): ReactNode => w.ways && chartNote(w.ways, <>Every wicket the scorecards give to them alone, by how the batter was out, with its share of the {plural(w.ways.n, "wicket")}; the white mark is the share of everybody's wickets in the same competition that come that way.
+export const bowlWaysNote = (w: Bowling): ReactNode => w.ways && chartNote(w.ways, <>Every wicket the scorecards give to them alone, by how the batter was out, with its share {w.ways.n === 1 ? "of the only one" : `of the ${w.ways.n}`}; the white mark is the share of everybody's wickets in the same competition that come that way.
   Green or red once it's three points or more away and more than a hair's breadth of luck.</>);
 export const bowlCardsNote = (w: Bowling): ReactNode => chartNote(w.cards, <>Each: the runs they gave away that season ÷ their wickets. The usual: what a wicket cost everybody in the same competition that season (over every season where one had under forty wickets). The percentage is between the two as printed.</>);
 

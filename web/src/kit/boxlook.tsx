@@ -25,15 +25,15 @@ const More = ({ whole, set, all, said }: { whole: boolean; set: (v: boolean) => 
 export function BatterBoxes({ d }: { d: BatterBoxesT }) {
   const [box, W0] = useWidth(), W = W0 || 1100, [whole, setWhole] = useState(false), across = W < 640 ? 1 : 2, w = (W - 14 * (across - 1)) / across - 24;
   const all = d.boxes.flatMap((b) => b.rows), t = Math.ceil(Math.max(0, ...all.map((r) => numWide(r.text, fl(15))))) + 4, longest = longestOf(all.map((r) => r.player));
-  const room = (n: number) => (w - 10 * (n - 1)) / n - 18 - 32 - t - 16, two = Math.floor(room(2) / longest) >= ts(14), px = Math.max(ts(13), Math.min(ts(17), Math.floor(room(two ? 2 : 1) / longest)));
+  const room = (n: number) => (w - 10 * (n - 1)) / n - 18 - 38 - t - 16, two = Math.floor(room(2) / longest) >= ts(14), px = Math.max(ts(13), Math.min(ts(17), Math.floor(room(two ? 2 : 1) / longest)));
   const cut = d.boxes.some((b) => b.n > 8);
   return (
     <div ref={box} data-chart className="qbx"><div className="qbx-g" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>{d.boxes.map((b) => {
       const shown = some(b.rows, 8, whole), rest = b.n - shown.length;
       return <div key={b.name} className={`qbx-b ${b.tone}_`}><div className="qbx-h"><span><b className="pn">{b.name}</b><small>{b.says}{b.by && b.n ? ` · ${b.by}` : ""}</small></span><b className="nm">{b.n}</b></div>
-        <div className="qbx-l" style={{ gridTemplateColumns: `repeat(${two ? 2 : 1}, minmax(0, 1fr))`, ["--cols" as string]: `32px minmax(0, 1fr) ${t}px` }}>{shown.map((r) => (
+        <div className="qbx-l" style={{ gridTemplateColumns: `repeat(${two ? 2 : 1}, minmax(0, 1fr))`, ["--cols" as string]: `38px minmax(0, 1fr) ${t}px` }}>{shown.map((r) => (
           <div key={r.player} className={`qbx-r${r.mine ? " mine_" : ""}`} title={`${r.player}, ${r.team}: ${plural(r.innings, "innings", "innings")}, out for under 10 in ${r.low} of them, a big score in ${r.big}`}>
-            <Disc team={r.team} px={32} /><span style={{ ["--n" as string]: `${px}px` }}><PName p={r.player} px={17} /></span><b className="nm">{r.text}</b></div>))}
+            <Disc team={r.team} px={38} /><span style={{ ["--n" as string]: `${px}px` }}><PName p={r.player} px={17} /></span><b className="nm">{r.text}</b></div>))}
           {!b.n && <div className="qbx-e">Nobody.</div>}</div>{rest > 0 && <small className="qbx-m">and {rest} more</small>}</div>; })}</div>
       {cut && <More whole={whole} set={setWhole} all="Show every batter" said="Up to eight in each box, your side's always among them." />}</div>
   );
@@ -147,11 +147,11 @@ export function Flags({ d }: { d: FlagsT }) {
 // ------------------------------------------------------------------ 77D · enough against whom?
 const HALF = [["strong", "#6f9dff", "against a stronger side"], ["weak", "#ffcf5a", "against a weaker side"]] as const;
 export function Against({ d }: { d: EnoughT }) {
-  const [box, W0] = useWidth(), W = (W0 || 1100) - 36, f = fl(15), g = fl(13), n = d.rows.length, left = wide("even", g, 600) + 10, col = (W - left) / n, bw = Math.min(54, (col - 14) / 2), H = 170;
+  const [box, W0] = useWidth(), W = (W0 || 1100) - 36, f = fl(15), g = fl(13), n = d.rows.length, left = wide("even", g, 600) + 10, col = (W - left) / n, bw = Math.min(54, (col - 14) / 2), H = 170, foot = Math.ceil(24 + H + g + f + 14 + f * 0.35);
   const standing = bw >= numWide("100%", f) + 2 && col >= Math.max(...d.rows.map((r) => wide(r.band, f, 600))) + 8, band = Math.ceil(Math.max(...d.rows.map((r) => wide(r.band, f, 600)))) + 6, end = numWide("100%", f) + 8 + Math.max(...d.rows.flatMap((r) => HALF.map(([k]) => wide(`of ${r[k].n}`, g, 500)))) + 6;
   return (
-    <div ref={box} data-chart className="agx">{standing ? <svg width={W} height={H + 24 + 48} style={{ maxWidth: "none" }}>
-      {d.rows.map((r, i) => <g key={r.band}><title>{`${r.band}: ${HALF.map(([k, , t]) => (r[k].n ? `${r[k].text} won ${t} (${plural(r[k].n, "match")})` : `no match ${t}`)).join("; ")}`}</title><rect x={left + i * col} y={0} width={col} height={H + 72} fill="transparent" />{HALF.map(([k, c], j) => {
+    <div ref={box} data-chart className="agx">{standing ? <svg width={W} height={foot} style={{ maxWidth: "none" }}>
+      {d.rows.map((r, i) => <g key={r.band}><title>{`${r.band}: ${HALF.map(([k, , t]) => (r[k].n ? `${r[k].text} won ${t} (${plural(r[k].n, "match")})` : `no match ${t}`)).join("; ")}`}</title><rect x={left + i * col} y={0} width={col} height={foot} fill="transparent" />{HALF.map(([k, c], j) => {
         const v = r[k].v, x = left + i * col + col / 2 + (j ? 2 : -2 - bw), h = v == null ? 0 : Math.max(3, (H * v) / 100), y = 24 + H - h; return <g key={k}>{v != null && <path d={`M${x} ${24 + H} V${y + Math.min(6, h)} Q${x} ${y} ${x + Math.min(6, h)} ${y} H${x + bw - Math.min(6, h)} Q${x + bw} ${y} ${x + bw} ${y + Math.min(6, h)} V${24 + H} Z`} fill={c} />}
           {v != null && <text x={x + bw / 2} y={24 + H + g + 5} textAnchor="middle" fontFamily="Inter" fontWeight={600} fontSize={g} fill={j ? "#ffd98a" : "#9dbcff"}>{r[k].n}</text>}</g>; })}
         <text x={left + i * col + col / 2} y={24 + H + g + f + 14} textAnchor="middle" fontFamily="Inter" fontWeight={600} fontSize={f} fill="#d6deef">{r.band}</text></g>)}

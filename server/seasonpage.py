@@ -12,6 +12,7 @@ import calendar as CAL
 import pandas as pd
 
 from ccstats import ahead as AH
+from ccstats import extras as E
 from ccstats import fixtures as FX
 from ccstats import hidden
 from ccstats import rankings as R
@@ -377,7 +378,8 @@ def _series(career, team, only=None) -> dict:
 
 def _progress(career, team, only=None) -> dict:
     m = career.matches if only is None else career.matches[career.matches.section.isin(only)]
-    rows = []
+    rows, board = [], E.honours(career)
+    board = board[~board.how.str.contains("so far")]
     for event, season in m.groupby("event").season.max().items():
         g = m[(m.event == event) & (m.season == season)]
         if g.competition.iloc[0] in T.BILATERAL:
@@ -386,9 +388,12 @@ def _progress(career, team, only=None) -> dict:
             continue
         older = m[(m.event == event) & (m.season < season)]
         full = int(older.groupby("season").size().max()) if len(older) else None
-        ko, final = g[g.knockout], g[g.stage == "Final"]
-        if len(final) == 1 and (final.winner.iloc[0] or final.tiebreak_winner.iloc[0]):
-            stage = f"Finished: {final.winner.iloc[0] or final.tiebreak_winner.iloc[0]} won"
+        # (its champions as the honours board has them: a league without a final is won too, and a drawn final shared; until 30 December both stayed "under way" for good)
+        ko, won = g[g.knockout], board[(board.section == event) & (board.season == season)]
+        if len(won):
+            stage = f"Finished: {won.champions.iloc[0]} {'shared it' if len(won.champion_teams.iloc[0]) > 1 else 'won'}"
+        elif T.long_over(career, g):
+            stage = "Over: its end isn't on your scorecards"
         elif len(ko):
             stage = f"Knockouts ({ko.sort_values('date', kind='stable').stage.iloc[-1]})"
         else:

@@ -8,7 +8,7 @@ import re
 from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import winprob as WP
-from ccstats.stats import FEW_WAYS, better_way, counted, plain, poss
+from ccstats.stats import FEW_WAYS, a_an, better_way, counted, plain, poss
 
 from . import styleguide as SG
 
@@ -167,7 +167,7 @@ def should(career, sec: str, team: str) -> dict | None:
     due, won = sum(float(x) for x in d.win) / 100, sum(r["o"] == "W" for r in rows)
     down, up = sum(r["tag"] == "a let-down" for r in rows), sum(r["tag"] == "a good one" for r in rows)
     n = len(rows)
-    tell = f"They should have won about {plain(due, 1)} of these {n} and won {won}." if n > 1 else f"They had a {rows[0]['text']} chance and {'won' if won else 'did not win'}."
+    tell = f"They should have won about {plain(due, 1)} of these {n} and won {won}." if n > 1 else f"They had {a_an(rows[0]['text'])} {rows[0]['text']} chance and {'won' if won else 'did not win'}."
     if n > 1:
         parts = [x for x in (f"lost {down} they were favourites for" if down else "", (f"won {up} they weren't" if down else f"won {up} they weren't favourites for") if up else "") if x]
         tell += f" They {' and '.join(parts)}." if parts else " Every match went the way it should." if not any(r["o"] in "DT" for r in rows) else ""
