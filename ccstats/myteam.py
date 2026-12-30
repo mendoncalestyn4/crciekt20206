@@ -324,7 +324,8 @@ def _history_row(career, team: str, g: pd.DataFrame, section, season) -> dict:
                 finish.append(f"{event}: {int(t.index[t.team == team][0])} of {len(t)}"
                               + (f" ({label})" if label not in ("League", "Every team") else ""))
                 break
-    return dict(section=section, season=season, **rec, finish=" · ".join(finish))
+    # (the competition's own name isn't said again beside it: "Ranji Trophy … Ranji Trophy: 7 of 7", 30 December)
+    return dict(section=section, season=season, **rec, finish=" · ".join(f.removeprefix(f"{section}: ") if len(finish) == 1 else f for f in finish))
 
 
 def team_records(career, team: str, section: str) -> list[tuple[str, str]]:

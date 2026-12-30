@@ -182,7 +182,7 @@ def plan(look, got):
         look.eq(f"{r['player']} economy", r["economy"], x["bowl_rpb"] * 6, by=.0051)
         look.eq(f"{r['player']} average", r["average"], x["bowl_avg"], by=.0051)
         look.eq(f"{r['player']} new, spells", (r["new"], r["spells"]), (x["new"], x["spells"]))
-    full = total[1] <= 10 and not re.search(r" for 10$", b["total"])          # (an attack that would take more than ten has them out sooner: its runs come down with it)
+    full = total[1] <= 10 and not b["total"].endswith(" all out")          # (an attack that would take more than ten has them out sooner: its runs come down with it)
     if full:
         for r, x, balls in rows:
             look.eq(f"{r['player']} runs", r["runs"], x["bowl_rpb"] * balls, by=.5001)

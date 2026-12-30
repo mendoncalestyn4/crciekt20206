@@ -284,7 +284,7 @@ def shelves(career, groups: list, sections: list[str], team: str, where: str) ->
     names = SG.listed([r["player"] for r in rows[:n["carried"]]])
     tell = (f"{names} did a third of the work alone." if n["carried"] == 1 else f"{names if n['carried'] <= 5 else str(n['carried']) + ' players'} did a third of the work between them.")
     if n["helped"]:
-        tell += f" {n['helped']} more took it to nine tenths" + (f"; the other {n['seen']} {'was' if n['seen'] == 1 else 'were'} hardly seen" + (f" ({few} of them in three matches or fewer)" if few and n["seen"] > 1 else "") if n["seen"] else "") + "."
+        tell += f" {n['helped']} more took it to nine tenths" + (("; the last one was hardly seen" if n["seen"] == 1 else f"; the other {n['seen']} were hardly seen") + (f" ({few} of them in three matches or fewer)" if few and n["seen"] > 1 else "") if n["seen"] else "") + "."
     return dict(rows=rows, limits=["a third of the work", "most of the rest", "the last tenth"], even=100 / len(d), tell=tell, **SG.lines(
         f"Everybody who played for {team} {where}, by their share of the side's work: runs off the bat, and wickets at the {cost}{', every match counting the same' if len(price) > 1 else ''}. On the top shelf are the few who did a third of it, "
         "then those who take it to nine tenths, then the rest.", f"{first['player']}, {first['share']:.0f}% of the work ({first['did']} in {counted(first['matches'], 'match', 'matches')})",

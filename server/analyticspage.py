@@ -165,11 +165,12 @@ def _luck(career, ids, where, several=False) -> dict:
     if ew.empty:
         return dict(luck_none="No games with a result yet.")
     hi, lo = ew.iloc[0], ew.iloc[-1]
+    all_none = round(float(hi.luck), 1) <= 0          # (nobody is above: "Most wins above expected: India won 0 of 1 … 0 wins", 30 December)
     return dict(luck=dict(rows=[dict(label=r.team, value=round(float(r.luck), 2), text=signed_num(r.luck, 1),
                                      note=f"won {r.won} of {r.decided}, expected {r.expected:.1f}") for r in ew.itertuples()],
                           **SG.lines(f"Each team's wins in {where} against the wins its runs scored and given away point to "
                                      "(blue more than expected, red fewer).",
-                                     f"{hi.team} won {hi.won} of {hi.decided} ({pct(hi.win_pct)}) when their runs pointed to "
+                                     "nobody so far: every team has won about what its runs deserved" if all_none else f"{hi.team} won {hi.won} of {hi.decided} ({pct(hi.win_pct)}) when their runs pointed to "
                                      f"{hi.expected:.1f} ({hi.expected_pct:.0f}%): {signed_num(hi.luck, 1)} wins. {lo.team}: {signed_num(lo.luck, 1)} "
                                      f"({lo.expected_pct:.0f}% expected, {pct(lo.win_pct)} actual)",
                                      "Separates luck from quality. Expected wins come from the share of runs a team scores (per "

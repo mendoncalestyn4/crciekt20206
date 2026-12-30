@@ -153,7 +153,7 @@ def whole_match(career, ids) -> dict:
             i = int(np.argmin(y))
             low, j = float(y[i]), a + i
             again = "2nd " if names[j] in names[a:j][no[a:j] < no[j]] else ""
-            at = f"the start of {poss(names[j])} {again}innings" if not wk[j] else f"{names[j]} {sc[j]}/{wk[j]}"
+            at = f"the start of {poss(names[j])} {again}innings" if not wk[j] else f"{names[j]} {sc[j]}" + (" all out" if wk[j] >= 10 else f"/{wk[j]}")
         out[mid] = (float(np.abs(np.diff(line)).sum()), int((np.diff(side) != 0).sum()) if len(side) > 1 else 0, low, at)
     return out
 

@@ -136,26 +136,20 @@ def units(look, un, sec: str) -> None:
         for k in range(3):
             made[q][k] += v[k]
             gave[o][k] += v[k]
-    wkt = lambda v: v[0] / max(v[1], 1)               # noqa: E731
-    rate = lambda v: v[0] / max(v[2], 1) * 6          # noqa: E731
-    bat, bowl = defaultdict(list), defaultdict(list)
-    for q, o, *v in each:
-        x = wkt(v)
-        a = x / wkt(gave[o]) if wkt(gave[o]) else math.nan
-        c = wkt(made[q]) / x if x else math.nan
-        if kind != "multi" and v[2]:
-            y = v[0] / v[2] * 6
-            a = (a + y / rate(gave[o])) / 2 if rate(gave[o]) else math.nan       # (nothing to set it beside: that match says nothing)
-            c = (c + rate(made[q]) / y) / 2 if y else c
-        bat[q].append(a)
-        bowl[o].append(c)
+    bat, bowl = defaultdict(list), defaultdict(list)          # (a row a match: the runs, a wicket's usual price and how many fell, a ball's usual runs and how many were bowled)
+    for q, o, r, w, b in each:
+        bat[q].append((r, gave[o][0] / max(gave[o][1], 1), w, gave[o][0] / max(gave[o][2], 1), b))
+        bowl[o].append((r, made[q][0] / max(made[q][1], 1), w, made[q][0] / max(made[q][2], 1), b))
     from ccstats.teamdeep import DECAY
 
-    def lately(v):
-        v = [x for x in v if math.isfinite(x)]
-        w = [DECAY ** k for k in range(len(v))][::-1]
-        return 1000 * sum(a * b for a, b in zip(v, w)) / sum(w) if v else None
-    mine = {q: (lately(bat[q]), lately(bowl[q]), len(bat[q])) for q in bat}
+    def lately(rows, batting):
+        w = [DECAY ** k for k in range(len(rows))][::-1]
+        runs = sum(x * r[0] for x, r in zip(w, rows))
+        usual = [sum(x * r[1] * r[2] for x, r in zip(w, rows)) or (sum(r[1] for r in rows) / len(rows) if rows and not any(r[2] for r in rows) else 0)]
+        if kind != "multi" and any(r[4] for r in rows):
+            usual.append(sum(x * r[3] * r[4] for x, r in zip(w, rows)))
+        return 1000 * sum(runs / u if batting else u / runs for u in usual) / len(usual) if runs and all(usual) else None
+    mine = {q: (lately(bat[q], True), lately(bowl[q], False), len(bat[q])) for q in bat}
     mine = {q: v for q, v in mine.items() if v[0] is not None and v[1] is not None}
     look.eq("units: the teams", sorted(r[0] for r in un["rows"]), sorted(mine))
     for q, a, ra, b, rb, n in un["rows"]:

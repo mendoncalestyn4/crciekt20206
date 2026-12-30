@@ -390,7 +390,7 @@ def test_an_answer_keeps_the_career_it_was_worked_out_on(tmp_path, monkeypatch):
 
         def sent_late(data, status=200):          # (the other career is opened between the answer and its sending)
             req = A.REQUEST.get()
-            if req and req[0].startswith("/api/players") and req[2].current() == "One":
+            if req and not req[3] and req[0].startswith("/api/players") and req[2].current() == "One":          # (ours, not the one asked for while the site gets ready: on a busy machine that one came first)
                 req[2].select("Two")
             return sent(data, status)
         monkeypatch.setattr(A.whoteams, "annotate", looked_up)

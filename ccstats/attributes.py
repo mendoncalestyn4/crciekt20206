@@ -52,6 +52,8 @@ BOWL = ["Wicket-taking", "Control", "Pressure", "Top-order hunter", "Match-winni
 # what each counts for in the overall, in %
 WEIGH = {"bat": {"multi": (40, 5, 5, 15, 15, 20), "one": (30, 25, 5, 15, 10, 15), "t20": (25, 30, 10, 15, 5, 15)},
          "bowl": {"multi": (35, 20, 5, 10, 10, 20), "one": (25, 35, 10, 5, 10, 15), "t20": (25, 30, 15, 5, 10, 15)}}
+ONE_SIDED = 8.0    # so many more out of 20 at one job than at the other: judged at the better one, the other said beside it
+FOR_BEST, FOR_GOOD = 10.0, 7.0      # and what it takes out of 20 (10 the middle of everybody there) to be called so
 BEST, GOOD, SQUAD = 0.10, 0.40, 0.80     # the share of the others in the job, best first, that is "one of the best", "good, reliable", "a squad" player
 
 
@@ -240,12 +242,12 @@ STRONG = {"Run-scoring": "scores heavily", "Tempo": "scores quickly", "Boundary 
           "Consistency": "gets going almost every time", "Big scores": "turns starts into big scores",
           "bat:Against the best": "scores against the best sides", "Wicket-taking": "takes wickets often",
           "Control": "hard to score off", "Pressure": "builds pressure", "Top-order hunter": "gets the top order out",
-          "Match-winning spells": "wins matches with big hauls", "bowl:Against the best": "does it against the best sides"}
+          "Match-winning spells": "wins matches with big hauls", "bowl:Against the best": "bowls well against the best sides"}
 WEAK = {"Run-scoring": "doesn't score enough", "Tempo": "slow scorer", "Boundary hitting": "rarely finds the boundary",
         "Consistency": "too often out cheaply", "Big scores": "gets in, then gets out",
-        "bat:Against the best": "struggles against the best sides", "Wicket-taking": "goes long spells without a wicket",
+        "bat:Against the best": "struggles to score against the best sides", "Wicket-taking": "goes long spells without a wicket",
         "Control": "expensive", "Pressure": "lets the batters off the hook", "Top-order hunter": "mostly gets the tail out",
-        "Match-winning spells": "rarely takes a big haul", "bowl:Against the best": "struggles against the best sides"}
+        "Match-winning spells": "rarely takes a big haul", "bowl:Against the best": "their bowling suffers against the best sides"}
 
 
 def scout_report(career, section: str, name: str) -> dict:
@@ -257,24 +259,32 @@ def scout_report(career, section: str, name: str) -> dict:
     if not jobs:
         return dict(verdict="", strengths=[], weaknesses=[], notes=[],
                     none=f"Not enough cricket in {section} yet for a report.")
-    # rated at both: an all-rounder, judged among the all-rounders by the two together; else at the one they're in the side for
+    # rated at both: an all-rounder, judged among the all-rounders by the two together (unless far better at one: ONE_SIDED); else at the one they're in the side for
     main = max(jobs, key=lambda j: a[f"{j}_overall"])
     roles = role_labels(career, ids_in(career, section), t["kind"])
     role = next(iter(roles.role[roles.player == name]), "")
     who, ov = {"bat": "batter", "bowl": "bowler"}[main], a[f"{main}_overall"]
     place = float(t[main].place[name])
-    if len(jobs) == 2:
+    also = ""
+    if len(jobs) == 2 and abs(a["bat_overall"] - a["bowl_overall"]) >= ONE_SIDED:
+        # (so much better at one that the other is a bonus: a batter averaging 69 who gave away six an over was "a squad all-rounder: does a job", 30 December)
+        less = "bowl" if main == "bat" else "bat"
+        also = f"; {'bowls' if less == 'bowl' else 'bats'} too ({a[f'{less}_overall']:g} out of 20)"
+    elif len(jobs) == 2:
         who = "all-rounder"
         two = ((t["bat"].overall + t["bowl"].overall) / 2).dropna()
         ov, place = float(two[name]), float(_place(two)[name])
         if two[name] >= two.max():        # (the best of a handful is one of the best)
             place = 0.0
+    if ov < FOR_BEST:         # (the only all-rounder there, 2.8 with the bat and 8.7 with the ball, was "one of the best", 30 December: it takes the middle of 20 as well)
+        place = max(place, GOOD if ov >= FOR_GOOD else SQUAD)
     verdict = (f"One of the best {who}s in {section}" if place <= BEST else f"A good, reliable {who} at this level" if place <= GOOD
                else f"A squad {who}: does a job in {section}" if place <= SQUAD else f"Struggling as {a_an(who)} {who} at this level")
     # (a record under twice the least needed for a rating: said, whatever it is)
     few = all(t[j].loc[name, "innings"] < 2 * ENOUGH_INNS[t["kind"]] if j == "bat" else t[j].loc[name, "balls"] < 2 * ENOUGH_BALLS[t["kind"]] for j in jobs)
     if few:
         verdict += f", on a short record ({counted(max(int(t[j].loc[name, 'innings']) for j in jobs), 'innings', 'innings')})"
+    verdict += also
     strengths, weaknesses = [], []
     for job in jobs:
         for x in a[job]:

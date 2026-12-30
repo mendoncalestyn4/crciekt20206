@@ -629,7 +629,7 @@ def venues(rs: list[dict], team: str, order=()) -> dict:
                                                                                        ": the longer the bar the more matches, the wins nearest the middle")
                          + ".", more or "no match with a result at home or away yet", "Shows how much home helps, and in which format.", "Better")
     out["host_lines"] = lines(f"{poss(team)} results {'in each country' if out['nation'] else 'at each ground'}{', in order' if out['each'] else ': green won, grey drawn, red lost'}; the longer the bar, the more matches there.",
-                              "no match with a winner yet" if top is None else "too few matches with a winner to say yet" if top["won"] + top["lost"] < 3 else f"{where(top)}, won {top['won']} of the {counted(top['won'] + top['lost'], 'match', 'matches')} with a winner",
+                              "no match with a winner yet" if top is None else "too few matches with a winner to say yet" if top["won"] + top["lost"] < 3 else "no win anywhere yet" if not won else f"{where(top)}, won {top['won']} of the {counted(top['won'] + top['lost'], 'match', 'matches')} with a winner",
                               "Shows where the side does well and where it struggles.", "Best place")
     return out
 

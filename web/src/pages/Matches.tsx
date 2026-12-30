@@ -71,7 +71,7 @@ export function MatchesHome() {
               <span className="how row2" style={{ gap: 8 }}><span className="cslot"><Logo comp={m.event} size={CARD} /></span>{m.name}</span><span className="res">{m.result}{m.checked === false ? <span className="chk bad" title="A sum on this scorecard didn't add up: open it to see which"> ⚠</span>
                 : <span className="chk" title="Every sum on this scorecard checked against the others"> ✓</span>}</span></Link>))}
             {!hits.length && <div className="empty">No match fits "{typed}".</div>}</div>
-          {hits.length > shown && <div className="field"><button className="btn quiet" onClick={() => setShown(shown + 30)}>Show 30 more</button>
+          {hits.length > shown && <div className="field"><button className="btn quiet" onClick={() => setShown(shown + 30)}>{hits.length - shown > 30 ? "Show 30 more" : hits.length - shown > 1 ? `Show the other ${hits.length - shown}` : "Show the last one"}</button>
             <span className="note" style={{ marginTop: 0 }}>Showing the newest {shown} of {hits.length.toLocaleString("en-GB")}; type to narrow the list.</span></div>}
         </Tile>
         <Tile span={12} title={`Our score v theirs${d.scores ? ` · ${d.scores.team} · ${d.name}` : ""}`} right={d.scores ? `the latest ${d.scores.results.length}, newest at the bottom` : undefined} note={<p>One team's total against the other side's for each of its matches here, newest at the bottom: its total in gold, the other side's in blue, joined in green when it won and red when it lost (a Test's innings each on its own line), with each competition's average totals. Games shortened by rain are left out of the averages. Pick a team above to fill it in.</p>}>

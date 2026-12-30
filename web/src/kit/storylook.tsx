@@ -58,12 +58,12 @@ export function ImpactRank({ l }: { l: StoryLookT }) {
 export function FiveGreatest({ l }: { l: StoryLookT }) {
   const ink = useInks();
   return (
-    <div data-chart style={{ ...ink, ["--more" as string]: Math.max(2, l.five!.cards.length - 1) }} className="fg">{l.five!.cards.map((c, i) => (
+    <div data-chart style={{ ...ink, ["--more" as string]: Math.max(2, l.five!.cards.length - 1) }} className="fg">{[l.five!.cards.slice(0, 1), l.five!.cards.slice(1)].map((g, k) => g.length > 0 && <div key={k} className={k ? "fg-r" : "fg-1"}>{g.map((c, j) => { const i = k + j; return (
       <MatchLink key={c.id} id={c.id} className={`fg-c${i ? "" : " first"}`} title={`${c.result} (open the match)`}>
         <span className="fg-h"><b className="pn">{i + 1}</b><Disc team={c.opp} px={i ? 52 : 60} /></span>
         {l.several && c.times != null ? <><b className="nm fg-v">{f1(c.times)}×</b><small>a usual match</small><span className="fg-x">{f0(c.value)} impact</span></>
           : <><b className="nm fg-v">{f0(c.value)}</b><small>impact</small>{c.times != null && <span className="fg-x">{f1(c.times)} usual matches</span>}</>}
         <span className="fg-w"><b className="pn">v {c.opp}</b><b className="nm">{c.did || "–"}</b><small>{l.several ? `${fmtOf(c.section)}, ` : ""}{dayY(c.date)}</small><em className={c.outcome}>{c.outcome === "W" ? "won" : c.outcome === "L" ? "lost" : "nobody won"}</em></span>
-      </MatchLink>))}</div>
+      </MatchLink>); })}</div>)}</div>
   );
 }

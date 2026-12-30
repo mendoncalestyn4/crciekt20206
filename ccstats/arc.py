@@ -162,4 +162,6 @@ def sentence(r, section: str, several: bool = False) -> str:
             f"in the {ordinal(r.last_n)} season of this career here {than} in the {ordinal(r.first_n)} (they were already playing when it began)")
     usual = "stay level" if level(r.usual) else f"{'gain' if r.usual > 0 else 'lose'} {size(r.usual)}"
     word = {"ahead": "ahead of the usual curve", "on": "on the usual curve", "behind": "behind the usual curve"}[r.verdict]
-    return f"{what} in {section}: {moved} {when}; players usually {usual} over the same seasons, so {word}."
+    # (the two can be far apart and still be level, when the innings behind them are few: 30 December)
+    luck = r.verdict == "on" and abs(r.diff) >= (10 if several else 2)
+    return f"{what} in {section}: {moved} {when}; players usually {usual} over the same seasons{': a gap no bigger than luck makes in so few innings' if luck else ''}, so {word}."

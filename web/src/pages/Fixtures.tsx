@@ -58,7 +58,7 @@ type SeriesBody = { none: string;
   predictions?: HowSureT | null };
 type Cal = { options?: string[]; ticked?: string[]; none?: string; seasons: { key: string; label: string }[]; season: string; today: string; grid: CalMonth[]; bar?: CalBar; caption?: string } & Three;
 type Wtc = { none?: string; title?: string; left?: string; table?: GridT; line?: string; caption?: string };
-type Miles = { none?: string; title?: string; table?: GridT; caption?: string };
+type Miles = { none?: string; title?: string; right?: string; table?: GridT; caption?: string };
 type Goal = Record<string, string | number>;
 type Goals = { goals: { id: string; label: string; text: string; status: string; badge: string; done: number }[]; none: string;
   suggested: { goal: Goal; label: string }[]; kinds: { v: string; label: string; group: string }[]; series: string[]; wtc: boolean;
@@ -644,7 +644,7 @@ function WtcTab({ b }: { b: Wtc }) {
 
 function MilesTab({ b }: { b: Miles }) {
   if (b.none) return <Tile span={12}><Missing why={b.none} /></Tile>;
-  return <Tile span={12} title={b.title ?? ""}>{b.table && <Grid t={b.table} />}{b.caption && <div className="note">{b.caption}</div>}</Tile>;
+  return <Tile span={12} title={b.title ?? ""} right={b.right}>{b.table && <Grid t={b.table} />}{b.caption && <div className="note">{b.caption}</div>}</Tile>;
 }
 
 // ------------------------------------------------------------------ Goals

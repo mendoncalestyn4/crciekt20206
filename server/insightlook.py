@@ -175,6 +175,9 @@ def _pc(v: float) -> str:
 
 
 # --------------------------------------------------------------------------- 51A, 51C
+SEASONS = 5        # what it takes to say a measure is going somewhere (IL.trend)
+
+
 def trends(charts: list[dict]) -> dict:
     """Six small charts on one wall: where each is going, and what it was at the start against what it is now. `charts`: insightspage._seasons's."""
     cards, then = [], []
@@ -184,7 +187,7 @@ def trends(charts: list[dict]) -> dict:
             continue
         v, w = [p["v"] for p in pts], [p["matches"] for p in pts]
         t = IL.trend(v, w)
-        cards.append(dict(id=c["id"], label=c["label"], dec=c["dec"], points=pts, low=t["low"], high=t["high"], way=t["way"], says={1: "going up", -1: "going down", 0: "steady"}[t["way"]]))
+        cards.append(dict(id=c["id"], label=c["label"], dec=c["dec"], points=pts, low=t["low"], high=t["high"], way=t["way"], says="too early" if len(pts) < SEASONS else {1: "going up", -1: "going down", 0: "steady"}[t["way"]]))
         k = 2 if len(pts) >= 4 else 1
         share = "%" in c["label"] or c.get("usual") or c["id"] in ("boundary_pct", "bat_first_win_pct")
         a, z = (float(np.average(v[s], weights=w[s])) for s in (slice(0, k), slice(-k, None)))
@@ -197,7 +200,8 @@ def trends(charts: list[dict]) -> dict:
         return {}
     going = [c for c in cards if c["way"]]
     first, last = cards[0]["points"][0]["season"], cards[0]["points"][-1]["season"]
-    tell = (f"Nothing is really going anywhere: it's the same game it was in {first}." if not going else _up("; ".join(f"{_name(c)} {'are' if c['label'].startswith(('Sixes', 'Runs')) else 'is'} {c['says']}" for c in going)) + (". The rest is steady." if len(going) < len(cards) else "."))
+    n = max(len(c["points"]) for c in cards)
+    tell = (f"Too early to say whether anything is really going anywhere: it takes {SEASONS} seasons, and there are {n} so far." if n < SEASONS else f"Nothing is really going anywhere: it's the same game it was in {first}." if not going else _up("; ".join(f"{_name(c)} {'are' if c['label'].startswith(('Sixes', 'Runs')) else 'is'} {c['says']}" for c in going)) + (". The rest is steady." if len(going) < len(cards) else "."))
     moved = [t for t in then if t["way"]]
     return dict(wall=dict(cards=cards, tell=tell, span=f"{first} to {last}"), then=dict(cards=then, tell=("Hardly anything has changed." if not moved else "Changed most: " + "; ".join(f"{_name(t)}, {t['a']} then and {t['b']} now" for t in sorted(moved, key=lambda t: -abs(float(t["change"].replace("−", "-").strip("%+") or 0)))[:3]) + ".")))
 

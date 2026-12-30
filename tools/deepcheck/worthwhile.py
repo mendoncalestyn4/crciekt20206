@@ -112,6 +112,9 @@ class Worth:
             if p.at:
                 q = pl[int(clip(round(p.place), 1, 11))]
                 q[0], q[1], q[2] = q[0] + p.r, q[1] + p.b, q[2] + p.o
+        for q, (avg, rate, *_) in zip(pl[1:], slot):          # (leaning on what's made at the place: 300 times out of it)
+            if avg and avg > 0 and rate and rate > 0:
+                q[0], q[1], q[2] = q[0] + 300 * avg, q[1] + 300 * avg / rate, q[2] + 300
         raw = [filled([f(q) for q in pl[1:]]) for f in (lambda q: over(q[0], q[2]), lambda q: over(q[0], q[1]), lambda q: over(q[2], q[1]))]
         place = [tuple(plain[k] if raw[k][i] is None else raw[k][i] for k in range(3)) for i in range(11)]
 
@@ -211,6 +214,14 @@ class Worth:
         kind, u, there = self.kind[sec], self.us[sec], self.elsewhere(sec)
         outs, faced, wk, bowled = SETTLE[kind]
         share, slow_ = self.carried(sec, there), self.beginning(sec)
+        day0, late, seen = min((m.date for m in self.t.pick(section=sec)), default=None), set(), set()          # (who came in after the first 600 days)
+        for m in self.ms[sec]:
+            for x in m.inns:
+                for b in x.bat:
+                    if b.player not in seen:
+                        seen.add(b.player)
+                        if (m.date - day0).days > 600:
+                            late.add(b.player)
         rest = defaultdict(lambda: [0.0, 0])
         for s, ps in self.all.items():
             if s != sec:
@@ -228,7 +239,7 @@ class Worth:
             def moved(k):
                 v, m = e[2 * k], e[2 * k + 1]
                 return clip(v / m * share[k] * m / (m + FULL[k]) * 2, -abs(v / m), abs(v / m)) if m else 0.0
-            slow = 1 - (1 - slow_) * (1 - min(p.inns / 15, 1))
+            slow = 1 - (1 - slow_) * (1 - min(p.inns / 15, 1)) if not games or n in late else 1.0
             q0 = u["place"][int(clip(round(place), 1, 11)) - 1][2] / slow
             avg, rpb = (p.r + outs * (a * slow + moved(0))) / (p.o + outs), (p.r + faced * max(s + moved(1), .05)) / (p.b + faced)
             opb = (p.o + outs) / (p.b + (outs / q0 if q0 else math.inf))

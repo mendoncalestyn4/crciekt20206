@@ -263,11 +263,11 @@ def test_a_players_goal_with_the_matches_left(career):
     assert each > 0
     g = dict(kind="player", team=team, player=p, format="Test", what="runs", target=now + round(each * 2.5))
     got = FX.goal_progress(career, t, g)
-    assert got["status"] == "on course" and got["text"] == f"{now:,} of {g['target']:,} runs; on course to get there around the 3rd Test v India (Jun 2031)"
+    assert got["status"] == "on course" and got["text"] == f"{now:,} of {g['target']:,} runs; on course to get there around the 3rd Test v India (Jun 2031)."
     far = FX.goal_progress(career, t, dict(g, target=now + 5000))
     assert far["status"] == "under way" and f"about {round(now + 5 * each):,} with the 5 Tests left in your schedule" in far["text"]
     year = FX.goal_progress(career, t, dict(g, target=round(each * 9), year="2031"))
-    assert year["status"] == "at risk" and year["text"] == f"0 of {round(each * 9):,} runs in 2031; on course for about {round(5 * each):,} with the 5 Tests left in your schedule in 2031"
+    assert year["status"] == "at risk" and year["text"] == f"0 of {round(each * 9):,} runs in 2031; on course for about {round(5 * each):,} with the 5 Tests left in your schedule in 2031."
     assert FX.goal_progress(career, t, dict(g, target=100000, year="2026"))["status"] == "missed"          # (that year is over)
     assert FX.goal_progress(career, t, dict(g, target=1))["status"] == "achieved"
     assert FX.goal_progress(career, None, g)["status"] == "under way"                                        # (nothing scheduled: only what's been played)
@@ -280,10 +280,10 @@ def test_a_number_of_wins_by_each_matchs_chance(career):
     ids = FX.format_ids(career, team, "ODI")
     want = 3 * WP.predict(career, ids, team, "India", "away")["win"] / 100 + 2 * WP.predict(career, ids, team, "Nepal", "home")["win"] / 100
     g = FX.goal_progress(career, t, dict(kind="wins", team=team, format="ODI", target=4, year="2031"))
-    assert g["text"] == f"0 of 4 ODI wins in 2031; on course for about {want:.0f}: needs 4 from the 5 ODIs left in your schedule in 2031"
+    assert g["text"] == f"0 of 4 ODI wins in 2031; on course for about {want:.0f}: needs 4 from the 5 ODIs left in your schedule in 2031."
     assert g["status"] == ("on course" if want >= 3.5 else "at risk")
     g = FX.goal_progress(career, t, dict(kind="wins", team=team, format="ODI", target=9, year="2031"))
-    assert g["status"] == "at risk" and g["text"].endswith("the 5 ODIs left in your schedule in 2031 are not enough to get there")
+    assert g["status"] == "at risk" and g["text"].endswith("the 5 ODIs left in your schedule in 2031 are not enough to get there.")
 
 
 def ways(ps):
@@ -349,7 +349,7 @@ def test_a_players_season_goals_with_the_matches_left(career):
     b = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == p.player) & career.batting.did_bat]
     n100 = int((b.runs >= 100).sum())
     g = FX.goal_progress(career, t, dict(kind="hauls", team=team, player=p.player, format="Test", season=str(y), what="hundreds", target=n100 + 2))
-    assert g["text"] == (f"{n100} hundred{'s' if n100 != 1 else ''} of {n100 + 2} so far; 4 Tests left in your schedule: chance of getting there "
+    assert g["text"] == (f"{n100} of {n100 + 2} hundreds so far; 4 Tests left in your schedule: chance of getting there "
                          f"{GL._pc(GL._at_least(2, 4 * p.hundreds_each))}.")
     if len(b):
         end = (b.runs.sum() + 4 * p.runs_each) / (b.out.astype(bool).sum() + 4 * p.outs_each)
@@ -494,9 +494,9 @@ def test_a_player_no_longer_in_the_side_promises_nothing():
     goal = dict(kind="player", team="England", format="Test", what="runs", target=300)
     g = FX.goal_progress(c, t, dict(goal, player="Old"))
     assert g == dict(done=pytest.approx(2 / 3), status="at risk", text="200 of 300 runs; not in England's Test side this season, so nothing to count on from the "
-                                                                        "2 matches left in your schedule")
+                                                                        "2 matches left in your schedule.")
     g = FX.goal_progress(c, t, dict(goal, player="New"))
-    assert g["status"] == "on course" and g["text"].endswith("around the 2nd Test v India (Jun 2031)")
+    assert g["status"] == "on course" and g["text"].endswith("around the 2nd Test v India (Jun 2031).")
 
 
 def test_seasons_in_a_line():

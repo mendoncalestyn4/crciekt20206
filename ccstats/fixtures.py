@@ -1298,7 +1298,12 @@ GOAL_KINDS = {"series": "Win a series", "wtc": "Reach the World Test Championshi
 
 
 def goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
-    """(done 0-1, text, status) for one goal."""
+    """(done 0-1, text, status) for one goal; every text ends as a sentence does (half of them did till 30 December)."""
+    got = _goal_progress(career, tracked, goal)
+    return dict(got, text=got["text"].rstrip(".") + "." if got["text"] else "")
+
+
+def _goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
     kind = goal.get("kind")
     team = goal.get("team", "")
     if kind == "series":

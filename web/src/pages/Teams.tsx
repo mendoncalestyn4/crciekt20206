@@ -209,7 +209,7 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
   if (tab === "Opponents and stages") return <>
     {b.map ? <Tile span={12} title="Where they win" right="click a place for its matches" note={N9.map(b.map, team)}><WhereMap m={b.map} team={team} /></Tile>
       : m.map && <Tile span={12} title="Where they win"><Missing why={m.map} /></Tile>}
-    <GridTile g={b.opponents} title="Every opponent" sub="⭐ favourite and 👻 bogey team (met at least twice)" span={12} keep={keep} missing={m.opponents} />
+    <GridTile g={b.opponents} title="Every opponent" sub={b.opponents?.marks?.some(Boolean) ? "⭐ favourite and 👻 bogey team (met at least twice)" : undefined} span={12} keep={keep} missing={m.opponents} />
     {/* (the three short ones under each other beside the list of every side's home record) */}
     <GridTile g={b.fortress} title="Home fortress" sub="home record against the average home side here" keep={keep} missing={m.fortress} />
     <GridTile g={b.stages} title="League games and knockouts" keep={keep} missing={m.stages} />

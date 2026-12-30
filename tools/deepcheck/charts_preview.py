@@ -274,9 +274,11 @@ def plan(look, got):
         return look.eq("no toss to call", bool(b["toss"].get("none")), True)
     for v, x in b["toss"]["venues"].items():
         for line in x["lines"]:
-            q = re.match(r"(.+?) ((?:in|on|at|away from) .+?): batting first (?:won (\d+) of (\d+) \((\d+)%\)|no games yet)(?:, (?:chasing|batting second) (?:won (\d+) of (\d+) \((\d+)%\)|no games yet))?", line)
+            q = re.match(r"(.+?) ((?:in|on|at|away from) .+?): (?:no games yet|batting first (?:won (\d+) of (\d+) \((\d+)%\)|no games yet)(?:, (?:chasing|batting second) (?:won (\d+) of (\d+) \((\d+)%\)|no games yet))?)", line)
             if not q:
                 look.eq(f"{v}: a line read", line.startswith("No games "), True)
+                if len(x["lines"]) == 1:             # (nobody has played there: said once)
+                    look.eq(f"{v}: nobody has played there", [m.id for m in done if at[v](m) or (me in m.teams and m.where(me) == kind[v][0]) or (opp in m.teams and m.where(opp) == kind[v][1])], [])
                 continue
             n = lambda i: int(q[i] or 0)      # noqa: E731
             if q[1] == "Every side":

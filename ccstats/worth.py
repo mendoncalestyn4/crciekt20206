@@ -59,6 +59,7 @@ PART_DEARER = (1.25, 1.10)   # a part-timer's average and economy against the re
 #                              on when it suits, so their own few overs flatter them)
 ORDER = range(1, 12)
 BANDS = ((1, 5), (6, 7), (8, 11))    # parts of the order: what a regular bowler from there usually does
+PLACE_OUTS = 300         # times out at what's made at a place in the order, added to those of the players who usually bat there
 BAND_WKTS, BAND_OUTS = 150, 100      # wickets (and dismissals) at the usual of all, added to a part's own
 RECENT = 15              # innings that say where somebody bats now; matches whose elevens are "the usual one"
 SPREAD = {"multi": 250.0, "one": 80.0, "t20": 54.0}    # how far apart two sides finish, in runs (the owner's save)
@@ -164,10 +165,17 @@ def _usual(career, section: str) -> dict:
     slot = pd.DataFrame(dict(avg=r / o.replace(0, np.nan), rpb=r / n.replace(0, np.nan), opb=o / n.replace(0, np.nan), balls=n / sides, outs=o / sides)).reindex(ORDER)
     tot = _here(career, section)
     at = tot.place.round().clip(1, 11)
-    q = tot.groupby(at)[["r", "b", "o"]].sum()
-    place = pd.DataFrame(dict(avg=q.r / q.o.replace(0, np.nan), rpb=q.r / q.b.replace(0, np.nan), opb=q.o / q.b.replace(0, np.nan))).reindex(ORDER)
+    q = tot.groupby(at)[["r", "b", "o"]].sum().reindex(ORDER).fillna(0)
     # (a place nobody has filled yet, on a career's first matches: like its neighbours)
-    slot, place = slot.interpolate(limit_direction="both"), place.interpolate(limit_direction="both")
+    slot = slot.interpolate(limit_direction="both")
+    # The players who usually bat at a place lean on what's made at that place, until there are plenty of them (30 December: on a career's 28 matches the ones who bat at 3 had averaged 24 and no. 3 made
+    # 34, so whoever bats at 3 started 10 runs down, and somebody averaging 52 there was said to cost the side 2.6 runs a match)
+    lean = slot.avg.gt(0) & slot.rpb.gt(0)
+    outs = np.where(lean, PLACE_OUTS, 0.0)
+    runs = np.where(lean, PLACE_OUTS * slot.avg, 0.0)
+    balls = np.where(lean, runs / slot.rpb.where(lean, 1.0), 0.0)
+    r_, b_, o_ = q.r + runs, q.b + balls, q.o + outs
+    place = pd.DataFrame(dict(avg=r_ / o_.replace(0, np.nan), rpb=r_ / b_.replace(0, np.nan), opb=o_ / b_.replace(0, np.nan))).interpolate(limit_direction="both")
     is_reg = _regular(tot, _kind(career, section))
     reg, part = tot[is_reg], tot[(tot.spells > 0) & ~is_reg]
 
@@ -296,6 +304,20 @@ def carry(career, section: str) -> dict:
     return _kept(career, "worth_carry", section, make)
 
 
+def came_later(career, section: str) -> set:
+    """Who came in after the competition's first 600 days in the career: the ones before may have played for years already."""
+    from .keep import on_career
+
+    def make():
+        m = career.matches[career.matches.section == section]
+        a = career.batting[career.batting.match_id.isin(set(m.match_id))]
+        if a.empty:
+            return set()
+        first = a.match_id.map(m.set_index("match_id").date).groupby(a.player).min()
+        return set(first[first > m.date.min() + pd.Timedelta(days=600)].index)
+    return on_career(career, ("worth_came_later", section), make)
+
+
 def newcomers(career, section: str) -> pd.DataFrame:
     """Innings in the top seven by players who came in after the competition's first 600 days in the career (the ones
     before may have played for years already), oldest first: player, k (their 1st, 2nd... here), runs, out, balls, usual
@@ -309,9 +331,7 @@ def newcomers(career, section: str) -> pd.DataFrame:
             return pd.DataFrame(columns=cols)
         a = career.batting[career.batting.match_id.isin(set(m.match_id))]
         a = a.assign(date=a.match_id.map(m.set_index("match_id").date))
-        first = a.groupby("player").date.min()
-        new = set(first[first > m.date.min() + pd.Timedelta(days=600)].index)
-        b = a[a.did_bat & (a.position <= 7) & a.player.isin(new)].sort_values(["date", "match_id", "innings_no"], kind="stable")
+        b = a[a.did_bat & (a.position <= 7) & a.player.isin(came_later(career, section))].sort_values(["date", "match_id", "innings_no"], kind="stable")
         s = usual(career, section)["slot"]
         b = b.assign(k=b.groupby("player").cumcount() + 1, usual=b.position.map(s.avg), pace=b.position.map(s.rpb))
         return b[cols].reset_index(drop=True)
@@ -383,8 +403,9 @@ def _levels(career, section: str) -> pd.DataFrame:
         full = RECORD[key]
         gap = d[v] / d[n].replace(0, np.nan)
         return (gap * c[key]["share"] * (d[n] / (d[n] + full)) * 2).clip(-abs(gap), abs(gap)).fillna(0)
-    # a new batter starts below the usual, and less so with every innings
-    slow = 1 - (1 - start(career, section)["share"]) * (1 - (d.inns / (1.5 * START_INNS)).clip(upper=1))
+    # a new batter starts below the usual, and less so with every innings (new: never here yet, or came in later; nobody is new for having few innings in a career that has only begun, 30 December)
+    fresh = d.new | d.index.isin(came_later(career, section))
+    slow = 1 - (1 - start(career, section)["share"]) * (1 - (d.inns / (1.5 * START_INNS)).clip(upper=1)) * fresh
     f = _start(u, at, d.bowls.astype(bool))
     a0 = f["avg"] * slow + moved("e_V", "e_O", "avg")
     s0 = (f["rpb"] + moved("e_Q", "e_B", "rate")).clip(lower=0.05)

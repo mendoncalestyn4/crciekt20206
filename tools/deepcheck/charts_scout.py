@@ -169,11 +169,14 @@ def scout(look, got):
     main = max(jobs, key=lambda j: round(s[j][p]["all"], 1))
     place, over = s[main][p]["place"], s[main][p]["all"]
     who = {"bat": "batter", "bowl": "bowler"}[main]
-    if len(jobs) == 2:
+    if len(jobs) == 2 and abs(round(s["bat"][p]["all"], 1) - round(s["bowl"][p]["all"], 1)) >= 8:         # (far better at one: judged at that one, the other said)
+        look.eq("the other job said", re.search(r"; (bowls|bats) too \(([\d.]+) out of 20\)", rep["verdict"]).groups(), ("bowls" if main == "bat" else "bats", f"{round(s['bowl' if main == 'bat' else 'bat'][p]['all'], 1):g}"))
+    elif len(jobs) == 2:
         who, two = "all-rounder", {q: (s["bat"][q]["all"] + s["bowl"][q]["all"]) / 2 for q in s["bat"] if q in s["bowl"]}
         over = two[p]
         place = 0 if over >= max(two.values()) - 1e-9 else (1 + sum(v > over + 1e-9 for v in two.values())) / len(two)
     look.eq("the report's overall", rep["overall"], over, by=0.0501)
+    place = max(place, 0.4 if over >= 7 else 0.8) if round(over, 1) < 10 else place
     want = "One of the best" if place <= 0.1 else "A good, reliable" if place <= 0.4 else "A squad" if place <= 0.8 else "Struggling as"
     look.eq("the verdict", (rep["verdict"].startswith(want), who in rep["verdict"]), (True, True))
     short = all(s[j][p]["d"]["inns"] < 2 * ENOUGH[s["kind"]][0] if j == "bat" else s[j][p]["d"]["balls"] < 2 * ENOUGH[s["kind"]][1] for j in jobs)

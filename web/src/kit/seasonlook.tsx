@@ -128,7 +128,9 @@ export function HowSure({ h }: { h: HowSureT }) {
         <line x1={x} x2={x} y1={Y(g.said)} y2={y} /><circle cx={x} cy={y} r={r} /></g>)}
       {placed.map(({ g, x, y, at }) => <g key={g.name} className={`g-${g.tone}`}><text x={at ? at[0] : x} y={(at ? at[1] : y) + 5.5} textAnchor="middle" style={at ? { fill: "var(--ink)" } : undefined}>{rnd(g.did)}%</text></g>)}
     </svg></div>
-    <div className="hs-t"><div><b>It said</b><b>It happened</b><span /></div>{h.groups.map((g) => <div key={g.name} className={`g-${g.tone}`}><b className="nm">{g.name}</b><b className="nm hs-v">{rnd(g.did)}%</b><small>{g.right} of {g.games}</small></div>)}</div></div>
+    <div className="hs-t"><div><b>It said</b><b>It happened</b><span /></div>{h.groups.map((g) => <div key={g.name} className={`g-${g.tone}`}><b className="nm">{g.name}</b><b className="nm hs-v">{rnd(g.did)}%</b><small>{g.right} of {g.games}</small></div>)}</div>
+    <div className="legend hs-k">{([["fair", "as often as it said, give or take luck"], ["off", "a little out: luck can still do that"], ["wrong", "too sure or not sure enough"]] as const)
+      .filter(([k]) => h.groups.some((g) => g.tone === k)).map(([k, w]) => <span key={k} className={`g-${k}`}><i className="dot" style={{ background: "var(--g)" }} />{w}</span>)}</div></div>
   );
 }
 

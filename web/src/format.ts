@@ -5,6 +5,8 @@
 export const rnd = (v: number) => (v - Math.floor(v) === 0.5 ? (Math.floor(v) % 2 === 0 ? Math.floor(v) : Math.floor(v) + 1) : Math.round(v));
 const minus = (v: number, t: string) => (v < 0 && /[1-9]/.test(t) ? "−" : "") + t;                  // (one minus on the whole site, and never on a nought)
 export const f0 = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : minus(v, Math.abs(rnd(v)).toLocaleString("en-GB")));
+/** A team rating (Elo): 1394, never "1,394" (one way on the whole site: a figure on a scale, not a count). */
+export const elo = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "–" : String(rnd(v)));
 /** `d` decimal places the way the server writes them (an exact half to the even last digit: 30.25 is 30.2, 30.35 is
  *  30.4), where the browser's own way would take every half up. */
 export const fx = (v: number, d: number) => {

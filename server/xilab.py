@@ -122,6 +122,7 @@ def lab(career, section: str, team: str, q: dict, teams: list[str]) -> dict:
         if points(r["gain"]) >= LEAST:
             w = _who(career, bk, r["player"], team)
             swaps.append(dict(w, out=c["player"], runs=r["gain"], bat=r["bat"], bowl=r["bowl"], points=points(r["gain"]), rests=rests(w), inside=r["player"] in squad_))
+    swaps.sort(key=lambda x: (-x["points"], x["out"]))      # (each shows what it does for your chance, everything they do counted: Knocking on the door goes by the job alone)
     add = []
     if not full:       # fewer than eleven picked: who would help most in the empty places
         best = sorted(((sum(v) - base, x) for x, v in WO.with_each(bk, xi, pool).items()), key=lambda x: (-x[0], x[1]))[:8]

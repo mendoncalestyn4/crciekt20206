@@ -123,7 +123,7 @@ def goals(look, got):
                 if k != "N":
                     cur = cur + 1 if k == "W" else 0
                     best = max(best, cur)
-            look.eq(lab, text.split(";")[0].rstrip("."), f"Won {best} in a row" if best >= need else text.split(";")[0].rstrip(".") if not ms else f"Best run that season: {best}" if status == "missed"
+            look.eq(lab, text.split(";")[0].rstrip("."), f"Won {best} in a row" if best >= need else text.split(";")[0].rstrip(".") if not ms else (f"Best run that season: {best}" if best else "No win that season") if status == "missed"
                     else f"Best run so far {best}")
             if best < need and ms and status != "missed":
                 look.eq(f"{lab}: now", f"; {cur} in a row now" in text, True)
@@ -157,7 +157,7 @@ def goals(look, got):
             p, need, fmt, sea = q[1], int(q[2] or 1), FORMATS.get(q[4]), q[5]
             n = sum(i.runs >= 100 for i in innings(t)[1].get(p, []) if i.m.format == fmt and of[i.m.id] == sea) if q[3] == "hundred" else \
                 sum(w.wkts >= 5 for w, m, _ in spells(t)[1].get(p, []) if m.format == fmt and of[m.id] == sea)
-            look.eq(lab, int(re.match(r"\D*(\d+)", text)[1]), n)
+            look.eq(lab, 0 if text.startswith("No ") else int(re.match(r"\D*(\d+)", text)[1]), n)
             look.eq(f"{lab}: got there", status == "achieved", n >= need)
         elif q := re.match(r"(.+): (batting|bowling) average of ([\d.]+) or (?:more|less) in (.+) in (\d{4}–\d\d)$", lab):
             p, bat, aim, fmt, sea = q[1], q[2] == "batting", float(q[3]), FORMATS.get(q[4]), q[5]
@@ -183,8 +183,8 @@ def goals(look, got):
                 for x in m.inns:
                     for b in x.bat if bat else x.bowl:
                         tot[b.player] += (b.runs or 0) if bat else (b.wkts or 0)
-            if q := re.match(r"(?:(Top|Level at the top|\d+\w\w)) with ([\d,]+)", text):
-                look.eq(lab, int(q[2].replace(",", "")), tot[p])
+            if q := re.match(r"(?:(Top|Level at the top|\d+\w\w)) with ([\d,]+|no )", text):
+                look.eq(lab, 0 if q[2] == "no " else int(q[2].replace(",", "")), tot[p])
                 if q[1][0].isdigit():
                     look.eq(f"{lab}: the place", q[1], ordinal(1 + sum(v > tot[p] for v in tot.values())))
             look.eq(f"{lab}: got there", status == "achieved", bool(ids) and tot[p] == max(tot.values(), default=0) > 0) if status in ("achieved", "missed") else None

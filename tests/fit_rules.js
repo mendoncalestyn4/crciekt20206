@@ -7,6 +7,7 @@
 //              5 lines in Seasons → one series)
 //   split    - a name broken in the middle of a word ("MALONE / Y": 18 December, My team's milestones, where a long
 //              line beside it squeezed the name's column to a letter or two)
+//   covered  - a label standing on an edge over the letters of another text; alone - an initial on a line of its own
 //   arrow    - an arrow at the start of a line, away from the words it belongs to (23 December: "Open that match / →")
 () => {
   const out = [], T = 1.5;                                   // allow 1.5px for rounding
@@ -107,6 +108,17 @@
     }));
     if (hit) out.push({type: "overlap", where: titleOf(t), what: "'" + label(ps[i].el) + "' and '" + label(ps[j].el) + "'"});
   }
+  // covered: a small label with its own ground, standing on an edge (position: absolute), over the letters of another text ("LATEST" on the top of "v VID": 30 December). The words themselves needn't meet
+  for (const p of pieces) {
+    if (p.kind === "chart") continue;
+    const st = getComputedStyle(p.el), bg = st.backgroundColor;
+    if (st.position !== "absolute" || bg === "transparent" || /, 0(\.\d+)?\)$/.test(bg)) continue;
+    const a = p.el.getBoundingClientRect(), t = tileOf(p.el);
+    for (const q of byTile.get(t)) {
+      if (q === p || q.el.contains(p.el) || p.el.contains(q.el) || (q.el.closest("[role=menu]") !== p.el.closest("[role=menu]"))) continue;
+      if (q.lines.some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5)) out.push({type: "covered", where: titleOf(t), what: "'" + label(q.el) + "' by '" + label(p.el) + "'"});
+    }
+  }
   for (const sp of document.querySelectorAll(".dropbtn > span")) {
     const range = document.createRange(); range.selectNodeContents(sp);
     const lines = new Set([...range.getClientRects()].filter(q => q.width >= 1).map(q => Math.round(q.top)));
@@ -125,6 +137,15 @@
       }
       at += w.length;
     }
+  }
+  // alone: an initial on a line of its own, its surname on the next ("T / WILLIAMSON": 30 December, the marks after a series)
+  for (const el of document.querySelectorAll(".pn")) {
+    const n = [...el.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
+    if (!n || !el.offsetParent || el.closest("svg, details:not([open]) > :not(summary)")) continue;
+    const m = n.textContent.match(/^(\s*)(\p{Lu}{1,3})\s+\S/u); if (!m) continue;
+    const top = (i, j) => { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, j); return g.getBoundingClientRect(); };
+    const x = top(m[1].length, m[1].length + m[2].length), y = top(m[0].length - 1, m[0].length);
+    if (x.height && y.top > x.top + x.height / 2) out.push({type: "alone", where: titleOf(tileOf(el)), what: n.textContent.trim().slice(0, 40)});
   }
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {

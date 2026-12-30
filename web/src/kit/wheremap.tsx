@@ -54,7 +54,7 @@ export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
   const fills = useMemo(() => new Map(m.places.flatMap((p) => p.place.split(" & ").map((c) => [c, p] as const))), [m]);
   if (!m.places.length && !m.nowhere) return <div className="plain">No matches here yet.</div>;
   return (<>
-    {land ? <svg data-chart className="wm" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Where ${team} win`}>
+    {!m.places.length ? null : land ? <svg data-chart className="wm" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Where ${team} win`}>
       <g transform={`scale(${k})`}>
         {world ? <><path d={shapes!.world.land} fill={t.track} />
           {Object.entries(shapes!.world.places).map(([name, d]) => { const p = fills.get(name); return p
@@ -70,8 +70,9 @@ export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
           <circle cx={d.x} cy={d.y} r={d.r} fill={c} stroke={d.p.own ? t.led : on ? t.ink : t.tile} strokeWidth={d.p.own || on ? 3 : 1.5} />
           {wide(words, px, 700) < d.r * 1.8 && <text x={d.x} y={d.y + px * 0.35} textAnchor="middle" fontFamily="Space Grotesk" fontWeight={700} fontSize={px} fill={inkOn(c)}>{words}</text>}</g>); })}
     </svg> : shapes ? <div className="note">There's no map for {m.map || "these matches"}: every place is listed below.</div> : <div className="empty working" style={{ minHeight: 380 }}>Drawing the map…</div>}
-    <div className="legend"><span><i style={{ background: heat(0) }} />never win there</span><span><i style={{ background: heat(50) }} />half the time</span><span><i style={{ background: heat(100) }} />always win there</span>
-      <span>the number: % won of the matches with a winner</span><span>a bigger circle: more matches</span><span><i className="dot" style={{ border: `3px solid ${t.led}`, background: "none" }} />home</span></div>
+    {m.places.length > 0 && <div className="legend"><span><i style={{ background: heat(0) }} />never win there</span><span><i style={{ background: heat(50) }} />half the time</span><span><i style={{ background: heat(100) }} />always win there</span>
+      <span>the number: % won of the matches with a winner</span><span>a bigger circle: more matches</span><span><i className="dot" style={{ border: `3px solid ${t.led}`, background: "none" }} />home</span></div>}
+    {!m.places.length && <div className="plain">Every match here was on neutral or unknown ground, so there's nothing to put on the map yet.</div>}
     <div className="wm-l">{[...m.places, ...(m.nowhere ? [{ ...m.nowhere, place: "nowhere" }] : [])].map((p) => { const name = p.place === "nowhere" ? "Neutral or unknown ground" : said(p); return (
       <button key={p.place} className={pick === p.place ? "on" : ""} onClick={() => setPick(pick === p.place ? "" : p.place)}>
         <i style={{ background: heat(p.pct) }} /><Logo team={p.place} size={32} room={m.places.map((y) => y.place)} /><b>{name}</b><span>{rec(p)}{p.pct == null ? "" : ` · ${rnd(p.pct)}%`}</span></button>); })}</div>
@@ -79,6 +80,6 @@ export function WhereMap({ m, team }: { m: WhereMapT; team: string }) {
       <table className="c"><tbody>{row.games.map((g) => <tr key={g.id}><td><span className="tn dimn">{g.date}</span></td><td><Lamp o={g.outcome} /></td>
         <td className="lead"><span className="cell"><Logo team={g.opp} size={ROW} room={row.games.map((y) => y.opp)} /><MatchLink id={g.id} className="why lk">v {ab(g.opp) === g.opp ? g.opp : g.opp}</MatchLink></span></td>
         <td><span className="why"><T>{g.result}</T></span></td></tr>)}</tbody></table></div>}
-    {!row && <div className="note">Click a circle or a name for every match there.</div>}
+    {!row && <div className="note">{m.places.length ? "Click a circle or a name for every match there." : "Click it for every match."}</div>}
     <Explain {...three(m)} /></>);
 }

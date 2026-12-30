@@ -36,6 +36,7 @@ from .stats import BALL_QUOTA, counted, counts_fielding, fielding_credits, KIND,
 SPEED = 0.5            # how much of the runs above the match's run rate count for a batter (white-ball)
 CATCH = 0.25           # a catch or stumping, in wickets
 SETTLE = 1.0           # matches at the usual level added to every player's series
+BOTH = 0.4             # the lesser half of an all-round match is said beside the other from this share of it
 ALL_ROUND = 0.35       # how much a good second string (an all-rounder's) adds to the first
 MIN_REFERENCE = 30     # player-series needed in a format to mark against it; fewer and the format kind is used
 # the owner's fairer marks (15 December): what a wicket is worth by who it was, ending a big stand, runs when the rest
@@ -44,6 +45,7 @@ POSITION_WORTH = ((3, 1.3), (6, 1.15), (7, 1.0))   # no. 1-3, 4-6, 7; the tail (
 TAIL_WORTH = 0.6
 SET_WORTH = 200        # a set batter is worth more: + his score / 200 (a hundred-maker half as much again), up to 100
 QUALITY_MEAN = {"multi": 1.17, "one": 1.22, "t20": 1.18}   # the usual wicket's worth (measured on the owner's saves)
+USUAL_WICKETS = {"multi": 16.0, "one": 7.7, "t20": 5.8}    # the wickets a side usually takes in a match (measured on made-up careers)
 STAND_BONUS = ((100, 0.5), (50, 0.25))   # ending a stand of 100+ adds half a wicket, 50+ a quarter
 RESCUE = 0.2           # top score in a total below the match's usual: a fifth more for the runs
 WON, WON_CLOSE = 1.08, 1.15   # a performance in a win counts 8% more, in a close win 15%
@@ -85,8 +87,10 @@ def match_values(career, ids=None) -> pd.DataFrame:
                               (side.balls_m / (2 * quota)).clip(upper=1.0), 1.0)
     # a side's own total is never taken as less than half the average side's, so one tiny total can't blow a share up
     side["bat_div"] = 0.5 * (1 / np.maximum(side.runs_own, 0.5 * side.runs_avg).clip(lower=1) + 1 / side.runs_avg.clip(lower=1))
-    side["bowl_div"] = 0.5 * (1 / np.maximum(side.took, 0.5 * side.took_avg).clip(lower=1)
-                              + 1 / side.took_avg.clip(lower=1))
+    # nor the wickets as fewer than half the usual side's: where 4 fell in the whole game, one wicket in one over was worth half a side's match, more than a hundred not out (30 December)
+    few = 0.5 * side.format.map(KIND).map(USUAL_WICKETS).astype(float).fillna(0) * side.weight
+    side["bowl_div"] = 0.5 * (1 / np.maximum(np.maximum(side.took, 0.5 * side.took_avg), few).clip(lower=1)
+                              + 1 / np.maximum(side.took_avg, few).clip(lower=1))
     key = ["match_id", "team", "player"]
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
     # hundreds and fifties innings by innings: two in a Test are two
@@ -206,14 +210,16 @@ def _ordinal(n: int) -> str:
 def _figures(r, job: str = "both") -> str:
     """'312 runs at 52.0 (1 hundred) · 9 wkts at 24.1 · 3 ct/st' for one player's series. `job`: a bowler ("bowl") is said by
     their bowling alone and a batter ("bat") by their batting alone (ccstats/whatfor.py)."""
-    bits = []
+    bits, one = [], getattr(r, "games", 2) == 1          # (one match has figures, not an average: "13 runs at 13.0 · 1 wkt at 20.0", 30 December)
     if (r.balls > 0 or r.runs > 0 or r.outs > 0) and job != "bowl":          # (run out without facing a ball is an innings too)
-        avg = f"at {r.runs / r.outs:.1f}" if r.outs else "never out"
+        avg = f" at {r.runs / r.outs:.1f}" if r.outs else ", never out"
+        if one:
+            avg = "" if r.outs else " not out"
         tons = f", {int(r.hundreds)} hundred{'s' if r.hundreds != 1 else ''}" if r.hundreds else (
             f", {int(r.fifties)} fift{'ies' if r.fifties != 1 else 'y'}" if r.fifties else "")
-        bits.append(f"{counted(r.runs, 'run')} {avg}{tons}")
+        bits.append(f"{counted(r.runs, 'run')}{avg}{tons}")
     if r.balls_bowled > 0 and job != "bat":
-        bits.append(counted(r.wickets, "wkt")
+        bits.append(f"{int(r.wickets)}/{int(r.conceded)}" if one else counted(r.wickets, "wkt")
                     + (f" at {r.conceded / r.wickets:.1f}" if r.wickets else f" for {int(r.conceded)}"))
     if r.dismissals:
         bits.append(f"{int(r.dismissals)} ct/st")
@@ -490,6 +496,8 @@ def _match_name(r) -> str:
 def _moment(r, half: str = "") -> str:
     """The match they did most in, in a few words: '150 of India's 290 in the 2nd Test v England'; `half`: of their batting ("_bat") or their bowling ("_bowl") alone."""
     where = _match_name(r)
+    if not half and r.runs > 0 and r.wickets > 0 and min(r.bat, r.bowl) >= BOTH * max(r.bat, r.bowl):     # (both halves counted: both said; "1/7" stood alone for a match with 62 not out in it, 30 December)
+        return f"{int(r.runs)} of {poss(r.team)} {int(r.runs_own):,} and {int(r.wickets)}/{int(r.conceded)} {where}"
     if half == "_bat" or half != "_bowl" and (r.balls_bowled == 0 or (r.bat >= r.bowl and r.runs > 0)):
         if r.runs == 0:
             return f"{int(r.dismissals)} ct/st {where}" if r.dismissals else f"0 {where}"

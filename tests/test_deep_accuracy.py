@@ -347,22 +347,30 @@ def test_unit_ratings_recount(season, career, section):
             x[2] += b
     order = {mid: i for i, mid in enumerate(m.match_id)}
     for team in got.index:
-        bats, bowls = [], []
+        bats, bowls = [], []             # (runs, wickets, what one of them usually costs there, balls, what one usually brings)
         for (mid, t, o), (r, w, b) in sorted(per.items(), key=lambda kv: order[kv[0][0]]):
-            rpw = r / max(w, 1)
             if t == team:
-                v = rpw / (allowed[o][0] / max(allowed[o][1], 1))
-                if white and b:
-                    v = 0.5 * v + 0.5 * (r / b * 6) / (allowed[o][0] / max(allowed[o][2], 1) * 6)
-                bats.append(v)
+                bats.append((r, w, allowed[o][0] / max(allowed[o][1], 1), b, allowed[o][0] / max(allowed[o][2], 1)))
             if o == team:
-                v = (scored[t][0] / max(scored[t][1], 1)) / rpw
-                if white and b:
-                    v = 0.5 * v + 0.5 * (scored[t][0] / max(scored[t][2], 1) * 6) / (r / b * 6)
-                bowls.append(v)
+                bowls.append((r, w, scored[t][0] / max(scored[t][1], 1), b, scored[t][0] / max(scored[t][2], 1)))
         for vals, col in ((bats, "batting"), (bowls, "bowling")):
-            wts = [TD.DECAY ** (len(vals) - 1 - i) for i in range(len(vals))]
-            assert got.loc[team, col] == pytest.approx(sum(v * x for v, x in zip(vals, wts)) / sum(wts) * 1000)
+            made = wickets = balls = 0.0
+            for i, (r, w, each, b, ball) in enumerate(vals):
+                x = TD.DECAY ** (len(vals) - 1 - i)
+                made, wickets, balls = made + x * r, wickets + x * w * each, balls + x * b * ball
+            parts = [made / wickets, made / balls] if white else [made / wickets]
+            assert got.loc[team, col] == pytest.approx(1000 * sum(p if col == "batting" else 1 / p for p in parts) / len(parts)), (team, col)
+    for col in ("batting", "bowling"):          # the page says 1000 is an average side: the average side has to come out there (its batting had 1150 to 1300 till 30 December)
+        assert (got[col] * got.matches).sum() / got.matches.sum() == pytest.approx(1000, abs=60), col
+
+
+def test_unit_ratings_without_a_wicket():
+    """Not a wicket fell in the only match: rated as if one had, never endless or nothing at all."""
+    from types import SimpleNamespace as N
+    m = pd.DataFrame([dict(match_id="a", date=pd.Timestamp("2027-05-01"), format="T20", section="X")])
+    inn = pd.DataFrame([dict(match_id="a", team="A", opposition="B", runs=150, wickets=0, balls=120), dict(match_id="a", team="B", opposition="A", runs=100, wickets=5, balls=120)])
+    d = TD.unit_ratings(N(matches=m, innings=inn), ["a"]).set_index("team")
+    assert d.batting.tolist() == pytest.approx([1000, 1000]) and d.bowling.tolist() == pytest.approx([1000, 1000])
 
 
 def test_clutch_recount(season):

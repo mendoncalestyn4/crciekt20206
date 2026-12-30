@@ -249,10 +249,10 @@ export function PlayerView() {
           <Box span={12} title="Form · every innings" right="oldest first" note={NP.formBatNote(b)}>
             <Skyline f={b.form} />
             {b.form.tell && <div className="plain">{b.form.tell}</div>}<Explain {...lines(b.form)} /><Dry rows={b.dry} /><OwnStretch s={b.stretch} /></Box>
-          {b.compare && <Box span={7} title={`How they compare · v ${plural(b.compare.pool, "batter")} here`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
+          {b.compare && <Box span={5} title="How they compare" right={`v ${plural(b.compare.pool, "batter")}`} note={NP.compareNote(b)}><PercentileBars values={b.compare.values} />
             {b.compare.best && <Explain {...lines(b.compare)} />}
             <div className="note">Percentiles among the batters here with 3+ innings: 100 = the best, 50 = the middle of the pack.</div></Box>}
-          <Box span={b.compare ? 5 : 12} title="Where the runs come from" right="the ground" note={NP.runsFromNote(b)}><Ground r={b.runs_from} />
+          <Box span={b.compare ? 7 : 12} title="Where the runs come from" right="the ground" note={NP.runsFromNote(b)}><Ground r={b.runs_from} />
             {b.runs_from.empty ? <div className="note">No runs yet.</div> : <Explain {...lines(b.runs_from)} />}</Box>
           <Box span={12} title="Season by season" right="runs, average and hundreds" note={NP.seasonsNote(b)}><SeasonStack rows={b.seasons.rows} star={b.seasons.star} />
             {b.seasons.tell && <div className="plain">{b.seasons.tell}</div>}<Explain {...lines(b.seasons)} /></Box>
@@ -338,8 +338,8 @@ export function PlayerView() {
         {tab === "Story" && st && <>
           {st.look?.acts && <Box span={12} title="The career in three acts" right={d.section} note={NP.actsNote(st.look)}><ThreeActs l={st.look} />
             {st.look.acts.tell && <div className="plain">{st.look.acts.tell}</div>}<Explain {...lines(st.look.acts)} /></Box>}
-          <Box span={12} title={`Match impact and rank · ${d.section}`} right={st.look && st.look.rows.length > 2 ? "season by season" : "every match, oldest first"} note={st.look ? NP.impactRankNote(st.look) : undefined}>{st.look ? <>{st.look.rows.length > 2 || !st.impact ? <ImpactRank l={st.look} /> : <ImpactBars rows={st.impact.rows} />}
-            <div className="plain">{st.look.rank.tell}</div><Explain {...lines(st.look.rank)} />{st.impact?.shows && <div className="note"><T>{st.impact.shows}</T></div>}</> : <div className="note">No matches yet.</div>}</Box>
+          <Box span={12} title={`Match impact and rank · ${d.section}`} right={st.look && st.look.rows.length > 2 ? "season by season" : "every match, oldest first"} note={st.look ? NP.impactRankNote(st.look, st.look.rows.length > 2 || !st.impact) : undefined}>{st.look ? <>{st.look.rows.length > 2 || !st.impact ? <ImpactRank l={st.look} /> : <ImpactBars rows={st.impact.rows} />}
+            <div className="plain">{st.look.rank.tell}</div><Explain {...lines(st.look.rows.length > 2 || !st.impact ? st.look.rank : st.impact)} />{st.impact?.shows && <div className="note"><T>{st.impact.shows}</T></div>}</> : <div className="note">No matches yet.</div>}</Box>
           {st.look?.five && <Box span={12} title={st.look.five.cards.length === 5 ? "The five greatest matches" : "The greatest matches"} right={`by impact · ${d.section}`} note={NP.fiveNote(st.look)}><FiveGreatest l={st.look} />
             {st.look.five.tell && <div className="plain">{st.look.five.tell}</div>}<Explain {...lines(st.look.five)} /></Box>}
           {d.arc && <Box title="Career arc" right="against the usual curve" note={NP.arcNote()}>{d.arc.lines.length ? d.arc.lines.map((x) => (
@@ -347,12 +347,12 @@ export function PlayerView() {
             : <div className="note">{d.arc.none}</div>}<Explain shows="" for_={d.arc.for_} /></Box>}
           {per(st.each?.milestones, st.milestones, (ms, sfx) => <Box title={`Milestones${sfx}`} right={`how many ${ms.unit} it took`} note={NP.milestonesNote(ms.unit)}>{ms.rows.length ? <table className="c"><thead><tr><th>Milestone</th><th className="r">Took</th><th className="r">Fastest</th><th>Reached</th></tr></thead>
             <tbody>{ms.rows.map((r) => <tr key={r.milestone}><td><Name p={r.milestone} px={19} /></td><td className="r"><span className="tn">{r.took}</span></td><td className="r"><span className="tn dimn">{r.fastest}</span></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table>
-            : <div className="note">No milestone reached here yet.</div>}<div className="note">The rank is among everyone here who got there.</div></Box>)}
+            : <div className="note">No milestone reached here yet.</div>}{ms.rows.length > 0 && <div className="note">The rank is among everyone here who got there.</div>}</Box>)}
           <Box title="Badges" right="special feats" note={NP.storyBadgesNote()}>{st.badges.length ? <table className="c"><tbody>{st.badges.map((x, i) => (
             <tr key={i}><td><Name p={`🏅 ${x.badge}`} px={19} /></td><td><span className="why">{x.detail}</span></td><td><Link to={`/matches/${x.id}${keep}`} className="why lk">{dayY(x.date)}</Link></td></tr>))}</tbody></table>
             : <div className="note">No badges yet: a T20 hundred, a five-for, a Test double hundred or ten in a match earns one.</div>}</Box>
           <Box title="Career firsts" right="every competition" note={NP.firstsNote()}>{st.firsts.length ? <Cut rows={st.firsts} part={[10, 7]}>{(firsts) => <table className="c"><tbody>{firsts.map((x, i) => (
-            <tr key={i}><td><span className="tn dimn">{dayY(x.date)}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{x.what}</span>{x.detail ? <div className="how">{x.detail}</div> : null}</td>
+            <tr key={i}><td className="nowrap"><span className="tn dimn">{dayY(x.date)}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{x.what}</span>{x.detail ? <div className="how">{x.detail}</div> : null}</td>
               <td><Link to={`/matches/${x.id}${keep}`} className="why lk">v {x.against}</Link></td></tr>))}</tbody></table>}</Cut> : <div className="note">Nothing yet.</div>}</Box>
           {per(st.each?.fires, st.fires, (fi, sfx) => <Box title={`When ${d.player} fires${sfx}`} right={`their team's win % in ${sfx ? sfx.slice(3) : fmtOf(d.section)}${d.season === "All seasons" ? "" : ` ${d.season}`}`} note={NP.firesNote()}>{fi.rows.length ? <table className="c"><thead><tr><th /><th className="r">Times</th><th className="r">Win % then</th><th className="r">Otherwise</th></tr></thead>
             <tbody>{fi.rows.map((r) => <tr key={r.label}><td><span className="why">{r.label}</span></td><td className="r"><span className="tn dimn">{r.times}</span></td><td className="r"><span className="tn">{r.when}</span></td><td className="r"><span className="tn dimn">{r.other}</span></td></tr>)}</tbody></table>

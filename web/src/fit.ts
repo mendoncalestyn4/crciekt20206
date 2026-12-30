@@ -63,6 +63,26 @@ function unsplit(el: HTMLElement): void {
   }
 }
 
+/** An initial left alone on its line ("T / WILLIAMSON"): the name on one line, in a table with more room for its column, elsewhere drawn a little smaller; where even four fifths of its size isn't
+ *  small enough it stays on two lines. (30 December, the marks after a series in a narrow window.) */
+function together(el: HTMLElement): void {
+  const text = [...el.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? "").trim()), m = /^\s*(\p{Lu}{1,3})\s+(\S)/u.exec(text?.textContent ?? "");
+  if (!text || !m || el.dataset.fitWs) return;
+  const line = (a: number, b: number) => { const r = document.createRange(); r.setStart(text, a); r.setEnd(text, b); return r.getBoundingClientRect(); };
+  const one = line(m[0].indexOf(m[1]!), m[0].indexOf(m[1]!) + m[1]!.length), two = line(m[0].length - 1, m[0].length);
+  if (!one.height || two.top < one.top + one.height / 2) return;
+  const was = el.style.fontSize, size = parseFloat(getComputedStyle(el).fontSize), floor = Math.max(size * 0.8, 12.2 / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1") || 1));
+  const table = el.closest("table"), box = (table ?? el).parentElement!;
+  const over = () => (table ? cssRect(table).width > room(box)[1] - room(box)[0] + 0.5 : cssRect(el).right > room(box)[1] + 0.5 || (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0));
+  el.dataset.fitWs = "1"; el.style.whiteSpace = "nowrap";
+  if (!shrunk.has(el)) { el.dataset.fitFs = was; shrunk.add(el); }
+  for (let i = 0; i < 6 && over(); i++) {
+    const now = parseFloat(getComputedStyle(el).fontSize);
+    if (now <= floor + 0.05) { el.style.fontSize = was; el.style.whiteSpace = ""; return; }
+    el.style.fontSize = `${Math.max(floor, now * 0.95)}px`;
+  }
+}
+
 /** A name that has to stay on one line and is wider than its place ("D FERREIRA (TITANS)" over the card beside it): smaller till it fits, and at the smallest size on two lines. */
 function squeeze(el: HTMLElement, avail: number): void {
   const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1"), floor = 12.2 / (z || 1);
@@ -84,6 +104,7 @@ export function keepInside(root: ParentNode = document): void {
       }
     });
   });
+  root.querySelectorAll<HTMLElement>(".t .pn").forEach((el) => { if (!el.closest("svg")) together(el); });
   tablesInside(root);
   root.querySelectorAll<HTMLElement>(".t .nm, .t .pn, .hero h2, .hero .side b").forEach((el) => {
     const box = el.closest(".t, .hero");

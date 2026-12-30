@@ -785,8 +785,8 @@ def _milestones(career, team, tracked, mine_rows) -> dict:
     if mc.empty:
         return dict(none="Add fixtures to see which milestones your players could reach in them.")
     within = mc[mc.within]
-    return dict(title=f"Milestones in reach in your schedule · {len(within)} of your players' next round numbers could "
-                      "fall in the matches you have left",
+    return dict(title="Milestones in reach in your schedule",
+                right=f"{len(within) or 'none'} in the matches you have left",
                 table=table(["Player", "Format", "Next milestone", "Still needs", "Each match", "Around"],
                             [[r.player, r.format, f"{r.next:,} {r.what}", f"{r.needed:,}", fmt(r.per_match, 1),
                               r.when if r.within else f"needs about {counted(r.games_needed, 'match')}; {r.games_left} left"]

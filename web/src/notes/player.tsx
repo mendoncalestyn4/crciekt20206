@@ -324,7 +324,9 @@ const worthSaid = (l: StoryLookT) => <P>What a match was worth, batting and bowl
 export function actsNote(l: StoryLookT): ReactNode {
   return <><P>The career cut where it changes: before the first season in {l.acts?.top_said} {l.who} {l.here}, from it to the last of them, and since. A column is a season, with the place that season on top (a crown for number one).</P>{worthSaid(l)}{here(l.acts)}</>;
 }
-export function impactRankNote(l: StoryLookT): ReactNode {
+export function impactRankNote(l: StoryLookT, seasons = true): ReactNode {
+  if (!seasons)
+    return <><P>A bar for each match, oldest first: what it was worth, green when they won. With three seasons or more there's a column for each season instead.</P>{worthSaid(l)}</>;
   return <><P>A column for each season: the average impact of a match, in colour when it was above the usual one (the dashed line). The disc is the place among all the {l.who} {l.here} that season: gold first, silver 2nd or 3rd, blue in the
     top ten, grey below. Under it, how many of their matches were won.</P>{worthSaid(l)}{here(l.rank)}</>;
 }

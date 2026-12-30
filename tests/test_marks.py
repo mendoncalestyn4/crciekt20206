@@ -83,9 +83,9 @@ def test_white_ball_speed_counts():
     assert v.bat["t", "I1"] == pytest.approx((30 + 0.5 * (30 - 12 * rpb)) * div)
     assert v.bat["t", "I2"] == pytest.approx((30 + 0.5 * (30 - 40 * rpb)) * div)
     # economy: I4 gave 60 off 60 balls when the match went at 1.29 a ball, in runs per wicket of the match; India took
-    # no wickets, and a share is never of fewer than one
+    # no wickets, and a share is never of fewer than half the usual side's 5.8
     rpw = 310 / 2
-    took_div = 0.5 * (1 / 1 + 1 / 1)
+    took_div = 0.5 * (1 / 2.9 + 1 / 2.9)
     assert v.bowl["t", "I4"] == pytest.approx((60 * rpb - 60) / rpw * took_div)
 
 
@@ -158,7 +158,11 @@ def test_a_series_report():
     assert (india.series == "s1").all() and india.label.iloc[0] == "v England at home · 2 Tests · Jan 2026"
     # X1 batted once (100), Y1 once (100 of 600): the lone hundred ranks higher among batters
     assert india.mark["X1"] >= india.mark["Y1"] and india["rank"]["X1"] < india["rank"]["Y1"]
-    assert india.line["X1"] == "100 runs at 100.0, 1 hundred"
+    assert india.line["X1"] == "100 runs, 1 hundred"          # (one match has figures, not an average: 30 December)
+    from types import SimpleNamespace
+    r = dict(runs=13, balls=20, outs=1, hundreds=0, fifties=0, wickets=1, conceded=20, balls_bowled=24, dismissals=0)
+    assert MK._figures(SimpleNamespace(**r, games=1)) == "13 runs · 1/20" and MK._figures(SimpleNamespace(**r, games=2)) == "13 runs at 13.0 · 1 wkt at 20.0"
+    assert MK._figures(SimpleNamespace(**dict(r, outs=0, wickets=0), games=1)) == "13 runs not out · 0/20"
     assert india.best["X1"] == "100 of India's 180 in the 1st Test v England"
     assert india.best["Y10"] == "10/150, 10 of the 20 wickets India took in the 2nd Test v England"
     # ranked 1..n within India's series, every mark 1 to 10

@@ -561,7 +561,7 @@ def bowling_plan(career, section: str, team: str) -> dict:
             for b in d["bowlers"]]
     multi = d["kind"] == "multi"
     word = "an innings" if multi else "the innings"
-    total = f"{d['runs']:.0f} for {d['wickets']:.0f}"
+    total = f"{d['runs']:.0f} all out" if round(d["wickets"]) >= 10 else f"{d['runs']:.0f} for {d['wickets']:.0f}"      # (nobody is 268 for 10)
     vs = d["runs"] - d["usual"]
     return dict(none="", kind=d["kind"], rows=rows, order=d["order"], unit=unit, total=total, runs=round(d["runs"]), usual=round(d["usual"]), others=d["others"], short=d["short"],
                 verdict=f"About {total} for {word}, " + (f"{counted(abs(vs), 'run')} {'fewer' if vs < 0 else 'more'} than a usual attack gives away here." if abs(vs) >= 1 else "the same as a usual attack gives away here."),

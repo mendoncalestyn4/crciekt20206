@@ -86,9 +86,11 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         res = {}
         for v, x in t.items():
             call = {"bat": "Bat first", "bowl": "Bowl first", "either": "Either: no clear edge"}[x["call"]]
-            lines = [f"{me} {_own(v)}: batting first {_rec(x['mine']['first'])}, {second} {_rec(x['mine']['second'])}.",
-                     f"{opp} {_own(MP.FLIP[v])}: batting first {_rec(x['theirs']['first'])}, {second} {_rec(x['theirs']['second'])}.",
-                     (f"Every side {_ground(v, me, opp)}: batting first won {x['ground']['first_won']} of {x['ground']['played']} "
+            both = lambda r: (f"batting first {_rec(r['first'])}, {second} {_rec(r['second'])}." if r["first"]["played"] or r["second"]["played"] else "no games yet.")   # noqa: E731
+            # (nobody has played there: said once, not three times over: 30 December)
+            lines = ([f"{me} {_own(v)}: {both(x['mine'])}", f"{opp} {_own(MP.FLIP[v])}: {both(x['theirs'])}"]
+                     if any(x[w][k]["played"] for w in ("mine", "theirs") for k in ("first", "second")) or x["ground"]["played"] else [])
+            lines = [*lines, (f"Every side {_ground(v, me, opp)}: batting first won {x['ground']['first_won']} of {x['ground']['played']} "
                       f"({x['ground']['pct']:.0f}%)." if x["ground"]["played"] else f"No games {_ground(v, me, opp)} yet.")]
             res[WHERE[v]] = dict(call=call, kind=x["call"], lean=x["lean"], lines=lines,
                                  few=x["games"] < 10)

@@ -103,7 +103,8 @@ def by_match(t, m) -> dict:
         if not (z["balls"] or z["runs"] or z["outs"] or z["bowled"]):
             continue
         per_run = 0.5 * (1 / max(own[team], runs / 4, 1) + 1 / max(runs / 2, 1))
-        per_wkt = 0.5 * (1 / max(took[team], wkts / 4, 1) + 1 / max(wkts / 2, 1))
+        few = {"multi": 8.0, "one": 3.85, "t20": 2.9}[m.kind] * whole          # (half the wickets a side usually takes)
+        per_wkt = 0.5 * (1 / max(took[team], wkts / 4, few, 1) + 1 / max(wkts / 2, few, 1))
         fast = 0.5 * (z["runs"] - z["balls"] * pace) if white else 0.0
         kept = (z["bowled"] * pace - z["conceded"]) / dear if white and dear else 0.0
         plain_bat, plain_ball = (z["runs"] + fast) * per_run * whole, (z["wickets"] + kept) * per_wkt * whole
@@ -183,7 +184,7 @@ def jobs(t, section: str) -> dict:
     return job_table(t, section)
 
 
-LINE = {"runs": re.compile(r"([\d,]+) runs? (?:at ([\d.]+)|never out)(?:, (\d+) (hundred|fift))?"), "ball": re.compile(r"([\d,]+) wkts? (?:at ([\d.]+)|for (\d+))")}
+LINE = {"runs": re.compile(r"([\d,]+) runs?(?: at ([\d.]+)|, never out| not out|(?= · |,|$))(?:, (\d+) (hundred|fift))?"), "ball": re.compile(r"([\d,]+)(?: wkts? at ([\d.]+)| wkts? for (\d+)|/(\d+))")}
 
 
 @check("every mark out of ten, by its rules", "pages players comps", "")
@@ -226,8 +227,9 @@ def marks(look, got):
             look.eq(f"{at} wickets", int(g[1].replace(",", "")), q["wickets"])
             if g[2]:
                 look.text(f"{at} with the ball", g[2], q["conceded"] / q["wickets"], 1)
-            if g[3]:
-                look.eq(f"{at} gave away", int(g[3]), q["conceded"])
+            if g[3] or g[4]:
+                look.eq(f"{at} gave away", int(g[3] or g[4]), q["conceded"])
+            look.eq(f"{at} one match has figures, not an average", g[4] is not None, q["games"] == 1)
         if not BEFORE:
             look.eq(f"{at} what's said is what was marked", LINE["runs" if q["on"] == "bat" else "ball"].search(d["line"]) is not None, True)
         # the match they did most in (of what they're marked on; an all-rounder's of both), and what they did there
@@ -243,7 +245,12 @@ def marks(look, got):
             _, m, z = this
             g = re.match(r"(\d+) of (.+?)'s? ([\d,]+) ", d["best"])
             w = re.match(r"(\d+)/(\d+), (\d+) of the (\d+) wickets? ", d["best"])
-            if w:
+            two = re.match(r"(\d+) of .+? ([\d,]+) and (\d+)/(\d+) ", d["best"])
+            if q["said"] == "all":
+                look.eq(f"{at} both said when both counted", bool(two), z.get("runs", 0) > 0 and z.get("wickets", 0) > 0 and min(z["pb"], z["pw"]) >= 0.4 * max(z["pb"], z["pw"]))
+            if two:
+                look.eq(f"{at} what they did there", tuple(int(x.replace(",", "")) for x in two.groups()), (z.get("runs", 0), z["own"], z.get("wickets", 0), z.get("conceded", 0)))
+            elif w:
                 look.eq(f"{at} what they did there", tuple(map(int, w.groups())), (z.get("wickets", 0), z.get("conceded", 0), z.get("wickets", 0), z["took"]))
             elif g:
                 look.eq(f"{at} what they did there", (int(g[1]), int(g[3].replace(",", ""))), (z.get("runs", 0), z["own"]))

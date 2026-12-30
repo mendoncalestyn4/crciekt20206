@@ -88,10 +88,14 @@ DECAY = 0.85  # each match counts this much of the one after it
 def unit_ratings(career, ids) -> pd.DataFrame:
     """A batting and a bowling rating for every team (1000 = average).
 
-    Each match, the team's runs per wicket is compared with what that opponent's
-    bowlers usually allow (and its run rate with the opponent's usual economy in
-    white-ball cricket, averaged with the runs per wicket).  Bowling is the same
-    the other way round.  Recent matches count most."""
+    The runs a team made, against the runs its opponents' bowlers usually give away for as many wickets (and, in
+    white-ball cricket, for as many balls: the two averaged).  Bowling is the same the other way round: what those
+    batting sides usually make, against what they made.  Recent matches count most.
+
+    The runs and the usual runs are each added up over the matches and only then set against each other. Until
+    30 December every match had its own ratio and the ratios were averaged: a chase won for two wickets counted as
+    three times the usual however short it was, no bad day can count as less than nothing, and so the average side's
+    batting came out at 1150 to 1300, not at the 1000 the page promises (the 8th side of 14 had 1131)."""
     m = career.matches[career.matches.match_id.isin(ids)].sort_values(["date", "match_id"])
     inn = career.innings[career.innings.match_id.isin(m.match_id)]
     if inn.empty:
@@ -109,27 +113,28 @@ def unit_ratings(career, ids) -> pd.DataFrame:
     rpw_conc = tot_against.r / tot_against.w.clip(lower=1)  # what each team's bowlers usually allow
     rr_bat = tot_for.r / tot_for.b.clip(lower=1) * 6
     rr_conc = tot_against.r / tot_against.b.clip(lower=1) * 6
+    met = {t: [*agg[agg.team == t].opposition] for t in agg.team.unique()}
+    # (the runs, the runs usual for that many wickets, the runs usual in that many balls), a row a match: made with the bat, given away with the ball
     perf_bat: dict[str, list] = {}
     perf_bowl: dict[str, list] = {}
     for r in agg.itertuples():
-        rpw = r.r / max(r.w, 1)
-        bat = rpw / (rpw_conc.get(r.opposition, rpw) or np.nan)
-        bowl = rpw_bat.get(r.team, rpw) / rpw if rpw else np.nan  # what this batting side usually makes
-        if white and r.b:
-            rr = r.r / r.b * 6
-            bat = 0.5 * bat + 0.5 * rr / rr_conc.get(r.opposition, rr)
-            bowl = 0.5 * bowl + 0.5 * rr_bat.get(r.team, rr) / rr if rr else bowl
-        perf_bat.setdefault(r.team, []).append(bat)
-        perf_bowl.setdefault(r.opposition, []).append(bowl)
+        perf_bat.setdefault(r.team, []).append((r.r, r.w * rpw_conc[r.opposition], r.b / 6 * rr_conc[r.opposition], r.w))
+        perf_bowl.setdefault(r.opposition, []).append((r.r, r.w * rpw_bat[r.team], r.b / 6 * rr_bat[r.team], r.w))
     rows = []
     for team in perf_bat:
-        def ew(vals):
-            v = np.array([x for x in vals if np.isfinite(x)], dtype=float)
-            if not len(v):
+        def rated(vals, batting):
+            if not vals:
                 return np.nan
-            w = DECAY ** np.arange(len(v))[::-1]
-            return float((v * w).sum() / w.sum() * 1000)
-        rows.append(dict(team=team, batting=ew(perf_bat[team]), bowling=ew(perf_bowl.get(team, [])),
+            v = np.array(vals, dtype=float)
+            made, for_wickets, in_balls, wickets = (v * (DECAY ** np.arange(len(v))[::-1])[:, None]).sum(axis=0)
+            if not wickets:              # (not a wicket fell in any of them: rated as if one had, at the usual price of one)
+                each = rpw_conc if batting else rpw_bat
+                for_wickets = float(np.mean([each[x] for x in met[team]]))
+            usual = [for_wickets] + ([in_balls] if white and in_balls else [])
+            if not made or not all(usual):
+                return np.nan
+            return float(np.mean([made / u if batting else u / made for u in usual]) * 1000)
+        rows.append(dict(team=team, batting=rated(perf_bat[team], True), bowling=rated(perf_bowl.get(team, []), False),
                          matches=len(perf_bat[team])))
     d = pd.DataFrame(rows, columns=["team", "batting", "bowling", "matches"])
     d = d.dropna(subset=["batting", "bowling"])  # a side with nothing to rate yet (e.g. only abandoned games) isn't listed

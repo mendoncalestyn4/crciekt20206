@@ -347,7 +347,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
           <td className="r"><span className="cell" style={{ justifyContent: "center" }}><span className="bp-b"><i style={{ width: `${(r.runs / most) * 100}%` }} /></span><span className="tn">{r.runs}</span></span></td>
           <td className="r"><span className="tn">{f1(r.wickets)}</span></td><td className="r"><span className="tn">{p.kind === "multi" ? f1(r.average) : f2(r.economy)}</span></td></tr>))}</tbody></table>
     {p.short > 0 && <div className="plain" style={{ marginTop: 8 }}>⚠ Only {plural(p.rows.length, "regular bowler")} in the side: {plural(p.short, "place")} in the attack to fill.</div>}
-    {p.others.length > 0 && <div className="note">Not needed: {p.others.map((o) => `${o.player} (${p.kind === "multi" ? `average ${f1(o.average)}` : `economy ${f2(o.economy)}`})`).join(", ")}.</div>}
+    {p.others.length > 0 && <div className="note">Not needed, going by runs and wickets together: {p.others.map((o) => `${o.player} (${p.kind === "multi" ? "" : `economy ${f2(o.economy)}, `}average ${f1(o.average)})`).join(", ")}.</div>}
     <Explain {...three(p)} />{p.note && <div className="note">{p.note}</div>}</>);
 }
 

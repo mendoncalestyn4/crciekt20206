@@ -92,7 +92,8 @@ export function ImpactBars({ rows }: { rows: { label: string; value: number; won
       series: [{ type: "bar", barWidth: "60%", cursor: "pointer", data: rows.map((r) => ({ value: r.value, match: r.id, itemStyle: { color: r.won ? t.win : alpha(t.led, 0.6), borderRadius: 0 } })) }],
     };
   }, [t, rows, w]);
-  return <div ref={box}><EChart option={option} height={280} label="Match impact" /></div>;
+  return <div ref={box}><EChart option={option} height={280} label="Match impact" />
+    <div className="legend"><span><i style={{ background: t.win }} />won</span>{rows.some((r) => !r.won) && <span><i style={{ background: alpha(t.led, 0.6) }} />not won</span>}<span>one bar a match, oldest first</span></div></div>;
 }
 
 /** The standard batting or bowling table: hover a column name for what it means. */

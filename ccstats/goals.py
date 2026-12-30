@@ -496,7 +496,7 @@ def _streak(career, goal: dict, tracked=None) -> dict:
     if n and best >= n:
         return _r(1, f"Won {best} in a row.", "achieved")
     if _april_over(career, year):
-        return _r(best / n if n else 0, f"Best run that season: {best}.", "missed")
+        return _r(best / n if n else 0, f"Best run that season: {best}." if best else "No win that season." if len(g) else "No games that season.", "missed")
     up = _coming(career, tracked, team, fmt, year)
     said = "No games yet" if g.empty else f"Best run so far {best}; {cur} in a row now"
     if len(up) and n:
@@ -547,7 +547,7 @@ def _topscorer(career, goal: dict, tracked=None) -> dict:
         shared = f" (level with {', '.join(x for x in leaders if x != p)})" if len(leaders) > 1 else ""
         return _r(1, f"Top with {counted(mine, unit[:-1])}{shared}{later}.", "achieved" if over else "on course" if course in (None, True) else "at risk")
     rank = int((tot > mine).sum()) + 1
-    text = f"{ordinal(rank)} with {counted(mine, unit[:-1])}, {top - mine:,} behind {leaders[0]} ({top:,}){later}."
+    text = f"{ordinal(rank)} with {counted(mine, unit[:-1]) if mine else 'no ' + unit}, {top - mine:,} behind {leaders[0]} ({top:,}){later}."
     return _r(mine / top if top else 0, text, "missed" if over else "on course" if course else "at risk")
 
 
@@ -621,11 +621,11 @@ def _hauls(career, goal: dict, tracked=None) -> dict:
     else:
         b = of_player(career, "bowling", p, ids)
         got, unit = int((b.wickets >= 5).sum()), "five-for"
-    text = f"{counted(got, unit)} of {n}"
+    text = f"{got} of {n} {unit}s" if n > 1 else counted(got, unit) if got else f"No {unit}"          # ("0 of 4 hundreds", as "0 of 20 wickets"; until 30 December "0 hundreds of 4", "0 hundreds of 1")
     if n and got >= n:
         return _r(1, text + ".", "achieved")
     if _april_over(career, year):
-        return _r(got / n if n else 0, text + ".", "missed")
+        return _r(got / n if n else 0, text + (" that season." if not got and n == 1 else "."), "missed")
     team = _side_of(career, p, fmt)
     up = _to_play(career, tracked, team, fmt=fmt, year=year) if team else pd.DataFrame()
     if len(up) and n:

@@ -178,9 +178,9 @@ export function Insights() {
             <Explain is_={`Six measures of ${d.where ?? "it"}, season by season: the line is the figure, the grey band is what's normal here (most seasons are in it), and the label says whether it's really going anywhere.`}
               best={(d.charts ?? []).filter((c) => c.best).map((c) => `${c.label.split(" (")[0]}: ${c.best!.replace(/\.$/, "")}`).join("; ")} best_label="First to latest" for_="Whether the game is changing: batting easier or harder, scoring faster, more in boundaries, and whether batting first pays." />
             {d.by_season && <details className="more"><summary>Every season's figures</summary><Grid t={d.by_season} /></details>}</Tile>}
-          {d.then && <Tile span={12} title="Then and now" right="the first seasons against the latest" note={NI.then(d)}>
+          {d.then && <Tile span={12} title="Then and now" right={d.then.cards.some((c) => c.was.includes(" and ")) ? "the first seasons against the latest" : "the first season against the latest"} note={NI.then(d)}>
             <ThenNow t={d.then} /><div className="plain">{d.then.tell}</div>
-            <Explain is_="A card for each measure: what it was in the first two seasons, what it is in the latest two, and the change (seasons count by their matches)." best={d.then.cards.map((c) => `${c.label.split(" (")[0]} ${c.change}${c.change.endsWith("%") ? "" : /^\D?1$/.test(c.change) ? " point" : " points"}`).join("; ")} best_label="The change"
+            <Explain is_={`A card for each measure: what it was in the ${d.then.cards.some((c) => c.was.includes(" and ")) ? "first two seasons, what it is in the latest two" : "first season, what it is in the latest"}, and the change (seasons count by their matches).`} best={d.then.cards.map((c) => `${c.label.split(" (")[0]} ${c.change}${c.change.endsWith("%") ? "" : /^\D?1$/.test(c.change) ? " point" : " points"}`).join("; ")} best_label="The change"
               for_="What's different from when this career began. Five in every 100 or more (three points for a share) is a change; less than that is noise." /></Tile>}
         </>}
 
@@ -433,7 +433,7 @@ export function Analytics() {
         </>}
 
         {tab === T_[6] && (d.boom ? <>
-          <Tile span={12} title="Boom or bust" right="how a batter's scores are spread (8+ innings)" note={NI.boom(d)}><Quadrant q={d.boom} /><Explain {...three(d.boom)} /></Tile>
+          <Tile span={12} title="Boom or bust" right="how a batter's scores are spread (8+ innings)" note={NI.boom(d)}><Quadrant q={d.boom} />{d.boom.points.length > 2 && <Explain {...three(d.boom)} />}</Tile>
           {d.boom_table && <Tile span={12} title="Batter by batter" note={NI.boomTable(d)}><Noted t={d.boom_table} /></Tile>}</>
           : <Tile span={12} title="Boom or bust">{none(d.boom_none)}</Tile>)}
 

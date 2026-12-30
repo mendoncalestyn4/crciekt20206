@@ -9,7 +9,7 @@ import type { ComponentProps } from "react";
 import { KeepScores, MatchRows, MatchSummary, PercentileBars, PomCard, Scorecard, SquadTable, Story, TopList, TvTable, Ticker } from "../kit/blocks";
 import { EloLines, InningsBars, LeaderBars, RankRace, RankTrack, Ring, RingList, TugOfWar } from "../kit/charts";
 import { BatFirstSides, FormBig, FormCard, Goes, Ladder, MatchWinners, MonthTiles, ScoreRows, StrengthPanel, Streaks, VenueRecord } from "../kit/season";
-import { ab, cap, day, dayY, f0, f1, f2, fmtOf, ord, overs, plural, rnd, wonPct } from "../format";
+import { ab, cap, day, dayY, elo, f0, f1, f2, fmtOf, ord, overs, plural, rnd, wonPct } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 
@@ -63,7 +63,7 @@ export function StyleGuide() {
           {(d.banner ?? []).slice(0, 5).map((b) => (
             <Tile span={1} key={b.section} title={fmtOf(b.section)}>
               <Num v={`${b.record.won}–${b.record.lost}`} px={46} />
-              <div className="s">Elo <b>{f0(b.elo)}</b> <span className={(b.moved ?? 0) >= 0 ? "up" : "down"}>{(b.moved ?? 0) >= 0 ? "▲" : "▼"}{f0(Math.abs(b.moved ?? 0))}</span>
+              <div className="s">Elo <b>{elo(b.elo)}</b> <span className={(b.moved ?? 0) >= 0 ? "up" : "down"}>{(b.moved ?? 0) >= 0 ? "▲" : "▼"}{f0(Math.abs(b.moved ?? 0))}</span>
                 {b.rank ? <> · <b>{ord(b.rank)}</b>/{b.teams}</> : null}</div>
             </Tile>))}
         </Sub>
@@ -119,7 +119,7 @@ export function StyleGuide() {
         <Part title="A player" sub={st ? `${poss(team)} top run-scorer in ${d.section} ${d.season}: ${st.player}` : "The team's top run-scorer this season"} />
         {st ? <>
           <Hero logo={team} px={186} kicker={`${team} · batter · ${d.section} ${d.season}`} title={st.player} size={120}
-            side={st.rating ? ["Batting rating", f0(st.rating.value), `${ord(st.rating.rank)} for ${team}`] : ["Runs", f0(st.runs), `${st.innings.length} innings`]} />
+            side={st.rating ? ["Batting rating", elo(st.rating.value), `${ord(st.rating.rank)} for ${team}`] : ["Runs", f0(st.runs), `${st.innings.length} innings`]} />
           <Sub cols={5}>{([["Runs", st.runs, `${st.innings.length} innings · ${st.innings.filter((i) => !i.out).length} not out`],
             ["Average", f1(st.outs ? st.runs / st.outs : null), "runs per dismissal"],
             ["Strike rate", f1(st.innings.reduce((a, i) => a + i.balls, 0) ? (st.runs / st.innings.reduce((a, i) => a + i.balls, 0)) * 100 : null), "runs per 100 balls"],
@@ -130,7 +130,7 @@ export function StyleGuide() {
           <Tile span={7} title={`Every innings · ${d.section} ${d.season}`}>
             <InningsBars innings={st.innings} /><div className="note">Each bar is one innings, oldest first. Green = 50 or more; * = not out.</div>
           </Tile>
-          <Tile span={5} title={`How they compare · v ${st.pool} batters`}>
+          <Tile span={5} title="How they compare" right={`v ${st.pool} batters`}>
             {Object.keys(st.percentiles).length ? <PercentileBars values={st.percentiles} /> : <Missing why="Too few batters to compare with yet." />}
             <div className="note">Percentiles among {st.among} (3+ innings): 100 = the best, 50 = the middle of the pack.</div>
           </Tile>
@@ -228,7 +228,7 @@ export function StyleGuide() {
               <tbody>{d.elo.table.map((x) => (
                 <tr key={x.team} className={x.team === team ? "me" : ""}><td className="r"><span className="tn dimn">{x.rank}</span></td>
                   <td className="lead"><span className="cell"><Logo team={x.team} size={38} room={d.elo!.table.map((y) => y.team)} /><Name p={x.team} px={21} /></span></td>
-                  <td className="r"><span className="tn">{f0(x.elo)}</span></td><td className="r"><span className="tn dimn">{x.played}</span></td></tr>))}</tbody></table>
+                  <td className="r"><span className="tn">{elo(x.elo)}</span></td><td className="r"><span className="tn dimn">{x.played}</span></td></tr>))}</tbody></table>
           </Tile>
           <Tile span={7} title={`Rating through the season · ${d.section}`}><EloLines elo={d.elo} team={team} /></Tile>
           <Tile span={12} title="Every team's rank after each match day"><RankRace elo={d.elo} team={team} /></Tile>

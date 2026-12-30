@@ -93,7 +93,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .empty { font: 400 16.8px/1.45 Inter; color: var(--dim); padding: 24px 0; text-align: center; }
 
 /* won / lost lamps */
-.sq { display: flex; gap: 5px; flex-wrap: wrap; }
+.sq { display: flex; gap: 5px; flex-wrap: wrap; } .plain > .sq { display: inline-flex; vertical-align: middle; }   /* (in a sentence they stand in it: "Form in ODIs · England ●●●●● · South Africa ●●●●●" was five lines) */
 .wl { width: 29px; height: 29px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 max(var(--fmin), 12px) Inter;
   color: #0b1b3d; flex: none; }
 .wl.W { background: var(--win); } .wl.L { background: var(--loss); } .wl.D, .wl.NR, .wl.T { background: var(--grey); }
@@ -284,7 +284,7 @@ select.pick { font: 500 17px Inter; background: var(--page); color: var(--ink); 
 .swatch span b { color: var(--ink); font-weight: 600; }
 .stage { font: 400 22px 'Bebas Neue'; letter-spacing: .14em; color: var(--led); }
 .plain { font: 400 19px/1.6 Inter; color: var(--soft); }
-.plain + .plain, .legend + .plain { margin-top: 10px; }
+.plain + .plain, .legend + .plain { margin-top: 10px; } .two > .plain + .plain { margin-top: 0; }   /* (side by side they start level) */
 .plain b { color: var(--ink); }
 ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 
@@ -557,6 +557,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
   border: 5px solid var(--grey); border-radius: 22px; background: color-mix(in srgb, var(--tile) 70%, var(--page)); }
 .batt-b::after { content: ""; position: absolute; right: -22px; top: 30%; width: 14px; height: 40%; border-radius: 6px; background: var(--grey); }
 .batt-c { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 11px; min-width: 0; min-height: 84px; padding: 6px 8px 6px 13px; border-radius: 12px; text-decoration: none; }
+.batt-b:has(.tag) .batt-c { padding-top: 18px; }      /* (the word Latest stands on the cell's top edge: it covered the top of "v VID" where the cells are narrow, 30 December) */
 .batt-c .disc { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; }
 .batt-c .disc :is(img.lg, .lgx) { margin: 0; }
 .batt-c .w { min-width: 0; }
@@ -646,7 +647,7 @@ a.plink { color: var(--ink); text-decoration: none; } a.plink:hover { text-decor
 .adv + .adv { border-top: 1px solid var(--edge); margin-top: 14px; padding-top: 14px; }
 .verdict2 { font: 400 27px/1.1 'Bebas Neue'; letter-spacing: .05em; color: var(--led); margin-bottom: 4px; }
 .pickx { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--edge); }
-.pickx:first-of-type { margin-top: 8px; }
+.how + .pickx { margin-top: 8px; }   /* (the words above the first one stood on its line) */
 .pickx .n { font: 700 18px 'Space Grotesk'; color: var(--dim); }
 .pickx.ok .n { color: var(--win); }
 .pickx .gain { font: 700 20px 'Space Grotesk'; color: var(--dim); white-space: nowrap; }
@@ -956,6 +957,7 @@ td.bold .tn, td.bold { font-weight: 800; }
 /* dropdowns at the top of a page (24 November): a row of them, each a button that opens its list */
 .drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 18px 28px; align-items: end; }
 .drop { position: relative; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.drops:has(> .drop:only-child) { display: flex; } .drops > .drop:only-child { min-width: 232px; max-width: 460px; }   /* (alone, it's as wide as its name: "Syed Mushtaq Ali Trophy 2028" stood on two lines in an empty row) */
 .droplab { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; color: var(--dim); }
 .dropbtn { display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font: 500 16px Inter; background: var(--page);
   color: var(--ink); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; text-align: left; }
@@ -995,7 +997,7 @@ td.bold .tn, td.bold { font-weight: 800; }
    ran 20px past a 1280 screen on the owner's save) */
 .drops.row { display: flex; flex-wrap: wrap; width: 100%; }
 .drops.row > *, .drops.row > .drops.one > * { flex: 1 1 210px; max-width: 280px; }
-.drop input.typed { width: 100%; min-width: 0; flex: none; }
+.drop input.typed { width: 100%; min-width: 0; flex: none; box-sizing: border-box; height: 39px; padding: 6px 12px; font: 500 16px Inter; }   /* (as high as the lists beside it: its name stood a little higher than theirs) */
 .drop input.typed.num { width: 120px; }
 
 /* Hall of fame: plaques, and the firsts timeline (a year, then each first on its own line) */
@@ -1104,7 +1106,7 @@ a.btn { display: inline-block; text-decoration: none; }
   border: 1px solid var(--edge); border-radius: 16px; padding: 22px 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
 .modalbox .tt { font: 400 34px 'Bebas Neue'; letter-spacing: .06em; color: var(--ink); margin-bottom: 8px; }
 .field label.filebtn { font: 600 16px Inter; letter-spacing: 0; color: var(--ink); cursor: pointer; }
-table.dct td { font: 400 15px/1.4 Inter; color: var(--soft); vertical-align: middle; } table.dct small { color: var(--dim); }
+table.dct td { font: 400 15px/1.4 Inter; color: var(--soft); vertical-align: middle; } table.dct small { color: var(--dim); } table.dct td:first-child b { white-space: nowrap; }   /* (F Miller stood on two lines beside a long list) */
 .toast.good { border-left-color: var(--win); }
 
 /* the program (stage 5): the update bar, the "new" mark, What's new, the tour */
@@ -1318,7 +1320,7 @@ svg.wm { display: block; width: 100%; height: auto; max-height: 640px; }
 
 /* N3 · the XI lab */
 .xl-c { height: 20px; margin-top: 12px; }
-.xl-r { display: grid; grid-template-columns: 36px minmax(150px, 1.35fr) minmax(90px, 1fr) 136px 30px; gap: 12px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--edge); }
+.xl-r { display: grid; grid-template-columns: 36px minmax(150px, 1.35fr) minmax(90px, 1fr) 156px 30px; gap: 12px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--edge); }
 .xl-r.on { background: color-mix(in srgb, var(--orange) 13%, transparent); border-radius: 10px; } .xl-r.none { opacity: .7; }
 .xl-o { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--edge); background: var(--page); cursor: pointer; display: grid; place-items: center; font: 700 16px 'Space Grotesk'; }
 button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--led); color: var(--led-ink); }

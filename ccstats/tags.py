@@ -56,7 +56,7 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
         if opened >= 0.6:
             out.append(dict(tag="New-ball bowler", why=f"opened the bowling in {opened:.0%} of their {len(me)} spells"))
         elif opened <= 0.2:
-            out.append(dict(tag="Comes on later", why=f"opened the bowling in only {opened:.0%} of their {len(me)} spells"))
+            out.append(dict(tag="Comes on later", why=f"opened the bowling in only {opened:.0%} of their {len(me)} spells" if opened else f"never opened the bowling in their {len(me)} spells"))
         got = got_out(career, player, ids)
         if len(got) >= MIN_WKTS:
             top, tail = (got.position <= 3).mean(), (got.position >= 8).mean()

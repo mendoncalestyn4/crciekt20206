@@ -15,7 +15,7 @@ import { ScoreSum, Streaks } from "../kit/season";
 import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl, onUsual, wonPct } from "../format";
+import { dayY, elo, f0, f1, f2, fmtOf, ord, plural, rnd, seriesWord, wdl, onUsual, wonPct } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -111,7 +111,7 @@ export function MyTeam() {
           {tiles.slice(0, 3).map((t) => (
             <Tile span={1} key={t.section} title={fmtOf(t.section)} note={N.ratingNote(d)}>
               <Num v={`${t.record.won}–${t.record.lost}`} px={46} />
-              <div className="s">Elo <b>{f0(t.elo)}</b> <span className={(t.moved ?? 0) >= 0 ? "up" : "down"}>{(t.moved ?? 0) >= 0 ? "▲" : "▼"}{f0(Math.abs(t.moved ?? 0))}</span>
+              <div className="s">Elo <b>{elo(t.elo)}</b> <span className={(t.moved ?? 0) >= 0 ? "up" : "down"}>{(t.moved ?? 0) >= 0 ? "▲" : "▼"}{f0(Math.abs(t.moved ?? 0))}</span>
                 {t.rank ? <> · <b>{ord(t.rank)}</b>/{t.teams}</> : null}</div>
               <div className="how">{t.season}{t.position ? ` · ${ord(t.position[2])} of ${t.position[3]} in the table` : ""}</div>
             </Tile>))}
@@ -292,7 +292,7 @@ export function MyTeam() {
               <tr key={r.section + r.season}><td><Name p={`${r.section} ${r.season}`} px={21} /></td><td><WordIn v={r.how} all={hows} /></td><td><TeamIn team={r.runners_up} all={beaten} /></td></tr>))}</tbody></table>}</Cut>
               : <div className="note">No titles yet.</div>}
             {b.records && b.records.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>{d.team} records{(b.sections?.length ?? 1) > 1 ? "" : ` in ${b.section}`}</div>
-              <table className="c"><tbody>{b.records.map((r) => <tr key={r.what + (r.section ?? "")}><td><span className="why">{r.section ? `${fmtOf(r.section)} · ` : ""}{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
+              <table className="c"><tbody>{b.records.map((r) => <tr key={r.what + (r.section ?? "")}><td><span className="why" style={{ whiteSpace: "nowrap" }}>{r.section ? `${fmtOf(r.section)} · ` : ""}{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
           </Tile>
         </>}
         {wk("history") && <Tile span={6} title="Season by season"><Working /></Tile>}

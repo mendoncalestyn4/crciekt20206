@@ -4,7 +4,7 @@
 // every word comes from the server (server/insightlook.py); this only draws it.
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import type { AnswersT, ChasedT, FamiliesT, GoalsT, HomeBoardsT, HomeSidesT, LeansT, OwnHomeT, ParT, ThenT, WallT, WDL, WDLT, WearT, WinsT } from "../api";
-import { cap, f0, f1, fmtOf, fx, onUsual, ord, plural, rnd, sgn, wdl } from "../format";
+import { cap, f0, f1, fmtOf, fx, onUsual, ord, plural, rnd, wdl } from "../format";
 import { Cut, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
@@ -153,7 +153,7 @@ export function ThreeAnswers({ a }: { a: AnswersT }) {
   return (
     <div data-chart className="q3" style={ink}>
       <Card c="w_" title="What wins?">{a.wins.map((x, i) => <div key={x.name} className="q3-w"><b className="pn">{x.name}</b><small>{i ? "" : "in 100"}</small><span><i style={{ width: `${x.value}%` }} /></span><b className="nm">{rnd(x.value)}</b></div>)}</Card>
-      <Card c="l_" title="Who's been lucky?">{a.luck.length ? a.luck.map((x, i) => <div key={x.team} className={`q3-r${i && x.luck < 0 && a.luck[i - 1]!.luck >= 0 ? " cut_" : ""}`}><Disc team={x.team} px={40} /><span><b className="pn">{x.team}</b><small>won {x.won}, deserved {rnd(x.due)}</small></span><b className={`nm ${x.luck > 0 ? "good_" : "bad_"}`}>{sgn(x.luck)}</b></div>) : <div className="plain">Nobody: every side has won about what its runs deserved.</div>}</Card>
+      <Card c="l_" title="Who's been lucky?">{a.luck.length ? a.luck.map((x, i) => <div key={x.team} className={`q3-r${i && x.luck < 0 && a.luck[i - 1]!.luck >= 0 ? " cut_" : ""}`}><Disc team={x.team} px={40} /><span><b className="pn">{x.team}</b><small>won {x.won}, deserved {f1(x.due)}</small></span><b className={`nm ${x.luck > 0 ? "good_" : "bad_"}`}>{x.luck > 0 ? "+" : "−"}{f1(Math.abs(x.luck))}</b></div>) : <div className="plain">Nobody: every side has won about what its runs deserved.</div>}</Card>
       <Card c="p_" title="Who beats par?">{a.par.map((x) => <div key={x.player} className="q3-r"><Disc team={x.team} px={40} title={x.team} /><span><PName p={x.player} px={17} /><small>{plural(x.runs, "run")}, par {f0(x.due)}</small></span><span className="q3-v"><b className="nm blue_">{rnd(x.above) === 0 ? "0" : `${x.above < 0 ? "−" : "+"}${f0(Math.abs(x.above))}`}</b>{a.several ? <small>average innings</small> : null}</span></div>)}</Card></div>
   );
 }

@@ -841,8 +841,8 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
     out["units"] = table(["Team", "Batting", "#", "Bowling", "#", "Mat"],
                          [[r.team, f"{r.batting:.0f}", int(r.batting_rank), f"{r.bowling:.0f}", int(r.bowling_rank), int(r.matches)]
                           for r in ur.itertuples()], num=[1, 2, 3, 4, 5], hi=[r.team in set(mine) for r in ur.itertuples()])
-    out["units"]["note"] = ("Batting: runs per wicket against what each opponent's bowlers usually allow (and, in "
-                            "white-ball cricket, the run rate against their usual economy). Bowling: the same the other "
+    out["units"]["note"] = ("Batting: the runs made against what the opponents' bowlers usually give away for as many wickets (and, in "
+                            "white-ball cricket, in as many balls). Bowling: the same the other "
                             "way round. 1100 = 10% better than an average side against the same opponents. Recent games "
                             "count most.")
     who = team if team in set(all_teams) else next((t for t in mine if t in set(all_teams)), all_teams[0])

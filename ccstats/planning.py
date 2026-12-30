@@ -355,7 +355,7 @@ def series_records(career, team: str, opp: str, fmt: str, games: int = 3) -> lis
         if need > most:
             return ""
         n = f"{need:.0f}" if one == "run" or games == 1 else f"{need:.1f}"
-        return f". {who.index[0]} would need " + (f"{n} {one}{'s' if n != '1' else ''} in the one game" if games == 1 else f"about {n} a game over the {games} games") + " to beat it"
+        return f". {who.index[0]} would need " + (f"{n} {one}{'s' if n != '1' else ''} in the one game" if games == 1 else f"about {n} a game over the {games} games") + " to beat it."
     if len(runs):
         (_, p, t), v = runs.index[0], int(runs.iloc[0])
         out.append(f"🏏 Most runs in {a_or_an(fmt)} series: {v:,} by {p} ({t})" + to_beat(pw["bat"], bat, "runs", v, "run"))

@@ -45,7 +45,7 @@ def season(career, section: str, team: str, s) -> dict:
     wkts = bowl.groupby("player").wickets.sum().sort_values(ascending=False, kind="stable")
     games = bat.groupby("player").match_id.nunique()
     return dict(season=str(s), matches=len(g), won=won, lost=lost, other=len(done) - won - lost,
-                drawn=(drawn := int((done.result_type == "draw").sum())), tied=(tied := int((done.result_type == "tie").sum())), no_result=len(done) - won - lost - drawn - tied,
+                drawn=(drawn := int((done.result_type == "draw").sum())), tied=(tied := int((done.result_type == "tie").sum())), no_result=len(g) - won - lost - drawn - tied,
                 win_pct=None if (pc := win_pct(won, lost, drawn)) != pc else pc,
                 bat_avg=per_wkt(bat_i), bat_rate=rate(bat_i), bowl_avg=per_wkt(bowl_i), bowl_rate=rate(bowl_i),
                 highest=int(bat_i.runs.max()) if len(bat_i) else None, lowest_against=int(bowl_i.runs.min()) if len(bowl_i) else None,

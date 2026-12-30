@@ -102,9 +102,9 @@ export function Stories() {
         {tab === "Under pressure" && <Pressure d={d} none={none} />}
 
         {tab === "Quirks" && <>
-          <Tile span={two ? 4 : 6} title="Nervous nineties" right="out for 90–99" note={NS.table(NS.WHAT.nineties, d.nineties)}>{d.nineties ? <Grid t={d.nineties} /> : none("Nobody yet.")}</Tile>
-          {two && <Tile span={4} title="Pairs" right="0 twice in a match" note={NS.table(NS.WHAT.pairs, d.pairs, { Pairs: "matches out for 0 twice" })}>{d.pairs ? <Grid t={d.pairs} /> : none("Nobody yet.")}</Tile>}
-          <Tile span={two ? 4 : 6} title="Not out" right="most unbeaten" note={NS.table(NS.WHAT.notOuts, d.not_outs, { "%": "the share of their innings unbeaten" })}>{d.not_outs ? <Grid t={d.not_outs} /> : none("Nobody yet.")}</Tile>
+          <Tile span={6} title="Nervous nineties" right="out for 90–99" note={NS.table(NS.WHAT.nineties, d.nineties)}>{d.nineties ? <Grid t={d.nineties} /> : none("Nobody yet.")}</Tile>
+          <Tile span={6} title="Not out" right="most unbeaten" note={NS.table(NS.WHAT.notOuts, d.not_outs, { "%": "the share of their innings unbeaten" })}>{d.not_outs ? <Grid t={d.not_outs} /> : none("Nobody yet.")}</Tile>
+          {two && <Tile span={6} title="Pairs" right="0 twice in a match" note={NS.table(NS.WHAT.pairs, d.pairs, { Pairs: "matches out for 0 twice" })}>{d.pairs ? <Grid t={d.pairs} /> : none("Nobody yet.")}</Tile>}
         </>}
 
         {tab === "After a hundred" && <Tile span={12} title="The innings after a hundred" right="do they kick on or come back down?" note={NS.table(NS.WHAT.after, d.after, { "Next innings": "their score in the innings after each hundred", "Avg overall": "their batting average in every innings here" })}>{d.after ? <Grid t={d.after} /> : none(d.after_none)}</Tile>}

@@ -324,12 +324,12 @@ function BackupsTab({ d }: { d: SettingsPage }) {
   const b = d.backups;
   if (!b) return <Tile span={12}><div className="plain">Open a career first.</div></Tile>;
   return (
-    <Tile span={12} note={<p>Copies of every career, made once a week and before every Data check change and update, each read back to check it. Restoring backs up the current state first, so it can be undone.</p>} title={`Backups (${b.items.length})`} right={`${b.total} on this PC`}>
+    <Tile span={12} note={<p>Copies of every career, made once a week and before every Data check change and update, each read back to check it. Restoring backs up the current state first, so it can be undone.</p>} title={`Backups (${b.items.length})`} right={b.total !== b.items.length ? `${b.total} on this PC, every career's` : undefined}>
       <div className="plain">A copy of every career is saved automatically once a week, and before every Data check change and every update;
         the newest {b.kept} of each are kept, in <code>{b.where}</code>. Each backup is read back to check it. Restoring puts that copy back;
         your current state is backed up first, so you can always undo it.</div>
       {!b.room && <div className="saidbad">Not enough room on the disk for a backup: {b.free} free, {b.need} needed. Free some space and backups carry on.</div>}
-      <div className="field"><button className="btn" disabled={busy} onClick={() => void run({ action: "backup_now" })}>Back up now</button></div>
+      <div className="field" style={{ marginBottom: 10 }}><button className="btn" disabled={busy} onClick={() => void run({ action: "backup_now" })}>Back up now</button></div>
       <Said s={said} />
       {b.items.map((x) => (
         <div key={x.file} className="hist"><span><b>{x.when}</b>{x.note && <small> · {x.note}</small>}</span>

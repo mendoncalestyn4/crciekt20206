@@ -778,8 +778,14 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         top = first_bat.head(3)
         best = first_bat.sort_values("runs", ascending=False, kind="stable").head(1)
         tops = ", ".join(f"{x.player} {int(x.runs)}{'' if x.out else '*'}" for x in top.itertuples())
-        start = (" The start cost you: the top three made under a third of the runs." if top.runs.sum() < total / 3 else
-                 " The top three did their share: the middle and lower order were short.")
+        # (against what the top three and the rest usually make of such a score here: "did their share" was said of 7, 38 and 6 in a chase of 184, 30 December)
+        b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat]
+        share = b.runs[b.position <= 3].sum() / max(b.runs.sum(), 1)
+        want, made = target * share, float(top.runs.sum())
+        a, z = want - made, (target - want) - (total - made)
+        start = (f" The start cost you: the top three usually make about {want:.0f} of {target:,} here." if a >= 1.5 * max(z, 1) else
+                 " The top three did their share: the middle and lower order were short." if z >= 1.5 * max(a, 1) else
+                 f" Short all the way down: the top three usually make about {want:.0f} of {target:,} here, the rest {target - want:.0f}.")
         return (f"{target - total:,} short of {target:,}. The top three: {tops}."
                 + (f" {best.player.iloc[0]} top-scored with {int(best.runs.iloc[0])}." if len(best) else "") + start)
 

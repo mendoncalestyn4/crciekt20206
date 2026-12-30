@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { BannerTile, HonoursT, Record_, Venues, Winners, XRayT } from "../api";
-import { ab, day, dayY, f0, f1, f2, fmtOf, ord, plural, rnd, wdl, wonPct } from "../format";
+import { ab, day, dayY, elo, f0, f1, f2, fmtOf, ord, plural, rnd, wdl, wonPct } from "../format";
 import { Cut, Logo, MatchLink, Name, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
@@ -109,7 +109,7 @@ function Cup({ opp, px }: { opp: string; px: number }) {
 }
 const CUPS = 3, SHELVES = 26;      // cups shown for one player (the rest are said), and in the cabinet before "Show all"
 export function Cabinet({ w }: { w: Winners }) {
-  if (!w.players.length) return null;
+  if (!w.players.length) return <div className="plain">{w.others > 0 ? `${plural(w.others, "win")}, and the player of the match was on the other side each time, or none was named.` : "No win yet: the first one puts a cup here."}</div>;
   const shown = (p: Winners["players"][number]) => p.matches.slice(0, CUPS);
   const over = w.players.findIndex((_, i) => w.players.slice(0, i + 1).reduce((a, p) => a + shown(p).length, 0) > SHELVES), room = over < 0 ? w.players.length : Math.max(1, over);
   return (
@@ -134,7 +134,7 @@ export function Rungs({ list, team, room = 96 }: { list: Rung[]; team: string; r
   const drop = list.map((s, i) => (i && s.place === list[i - 1]!.place + 1 ? Math.max(0, list[i - 1]!.elo - s.elo) : 0)), sum = drop.reduce((a, b) => a + b, 0) || 1;
   let y = 14; const ys = list.map((_, i) => { if (i) y += RUNG + (drop[i]! / sum) * room; return y; });
   return (<div className="rl-l" style={{ height: Math.max(...ys) + RUNG + 8 }}><i className="rl-r" /><i className="rl-r two" />{list.map((s, i) => (
-    <div key={s.team} className={`rl-o${s.team === team ? " me" : ""}`} style={{ top: ys[i] }} title={s.note}><span className="rl-p">{s.place}</span><span className="rl-b"><Disc team={s.team} px={38} /><span className={`rl-n${s.team.length > 13 ? " long" : ""}`}>{s.team}</span></span><b className="nm">{th(s.elo)}</b></div>))}</div>);
+    <div key={s.team} className={`rl-o${s.team === team ? " me" : ""}`} style={{ top: ys[i] }} title={s.note}><span className="rl-p">{s.place}</span><span className="rl-b"><Disc team={s.team} px={38} /><span className={`rl-n${s.team.length > 13 ? " long" : ""}`}>{s.team}</span></span><b className="nm">{elo(s.elo)}</b></div>))}</div>);
 }
 /** How tall a ladder of `n` rungs is. */
 export const rungsHeight = (n: number, room = 96) => 14 + RUNG * n + (n > 1 ? room : 0) + 8;
