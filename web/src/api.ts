@@ -276,7 +276,7 @@ export type MyTeam = {
     form: { player: string; arrow: string; text: string }[]; match_id: string } | null;
   next_up?: { played: number; total: number; next: { what: string; venue: string; when: string; opponent: string;
     chance: { win: number; draw: number | null; lose: number } | null; aim?: string } | null; under_way: string[] } | null;
-  report?: ReportCard | null; season?: Calendar | null; forms?: { section: string; results: Result[]; form: Form }[] | null; form_lines?: Three | null; blame?: Blame | null;
+  report?: ReportCard | null; season?: Calendar | null; boards?: BoardsT | null; forms?: { section: string; results: Result[]; form: Form }[] | null; form_lines?: Three | null; blame?: Blame | null;
   series?: SeriesItem[] | null; tug?: Series | null; venues?: Venues | null; winners?: Winners | null; scores?: Scores | null;
   history?: { season: string; section: string; played: number; won: number; lost: number; drawn: number; tied: number;
     no_result: number; win_pct: number | null; finish: string }[] | null;
@@ -776,7 +776,14 @@ export type HeroesT = { players: { player: string; n: number; did: string[] }[];
 export type PlacesT = { cards: { section: string; kind: string; place: number; of: number; rows: { season: string; place: number | null; of: number }[]; above: { team: string; points: number } | null; below: { team: string; points: number } | null }[]; tell: string } & Three;
 export type TwoSeasonsT = { now: string; before: string; parts: { what: string; rows: { player: string; now: number; before: number; innings: number; innings_before: number; change: number; new: boolean }[] }[]; tell: string } & Three;
 export type StepsT = { rows: { position: number; share: number; usual: number; innings: number; says: string }[]; groups: { name: string; start: number; end: number; share: number; usual: number }[]; tell: string } & Three;
-export type SideT = { teams: string[]; team: string; seasons: string[]; season: string; where: string; chains?: ChainsT; next?: NextT; heroes?: HeroesT; places?: PlacesT; pairs?: TwoSeasonsT; steps?: StepsT };
+/** The season's boards and the road ahead (57A, 57C, 58A, 58D: server/seasonboards.py). */
+export type Won = { won: number; drawn: number; lost: number; tied: number; no_result: number; other: number; played: number; pct: number | null; said: string };
+export type BoardsT = Won & { rows: (Won & { section: string; left: number; last: Won | null })[]; last: Won | null; label: string; before: string; left: number; tell: string };
+export type BallsT = { rows: (Won & { name: string; balls: { o: string; opp: string; section: string; id?: string; date?: string; win?: number }[] })[]; every: boolean; now: Won & { name: string }; head: { said: string } | null; left: number; more: number; tell: string } & Three;
+export type RoadSeries = { opponent: string; name: string; games: string; n: number; format: string; when: string; month: string; win: number; draw: number; lose: number; level: "easy" | "even" | "hard"; known: boolean; expect: number };
+export type RoadT = { months: { key: string; name: string; year: number; games: number; series: RoadSeries[] }[]; now: string; other: number; heading: string; low: number; high: number; tell: string; drawn: boolean };
+export type LeftT = { boxes: { level: "easy" | "even" | "hard"; name: string; what: string; n: number; rows: RoadSeries[]; expect: number }[]; n: number; season: string; tell: string } & Three;
+export type SideT = { teams: string[]; team: string; seasons: string[]; season: string; where: string; balls?: BallsT; left?: LeftT; chains?: ChainsT; next?: NextT; heroes?: HeroesT; places?: PlacesT; pairs?: TwoSeasonsT; steps?: StepsT };
 export type OnePlayerT = { names: string[]; none?: string; player?: string; team?: string; where?: string; why?: string; plan?: PlanT | null; situations?: SituationsT; situations_none?: string; against?: AgainstT };
 /** Stat by stat's picked charts (server/leaderlook.py): how many and how good (46D), four boxes (46E), the figure from every innings (46F). */
 export type LookRow = { player: string; team: string; innings: number; many: string; good: string; value: number | null; mine: boolean; find: boolean; line?: string; said?: string };

@@ -34,6 +34,7 @@ from ccstats.stats import counted, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
+from . import seasonboards as SB
 from . import styleguide as SG
 from . import teamlook as TLK
 from .cache import aim_fits, kept
@@ -548,6 +549,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
         out["season_formats"] = dict(all=every, on=list(only))
         return SG.calendar(career, team, only) if only else whole()
     piece("season", season)
+    piece("boards", lambda: SB.boards(career, team, out["season"], sched, only) if out.get("season") else None)      # 57C
     piece("banner", lambda: banner(career, team, whole(), sched))
     piece("ticker", lambda: SG.results(career, team)[:12])
     piece("latest", lambda: latest(career, team))

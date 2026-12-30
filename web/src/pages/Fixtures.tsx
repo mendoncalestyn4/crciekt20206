@@ -2,21 +2,19 @@
 // Calendar, WTC race, Milestones, Goals. Schedules are made only for your teams (your answer of 26 November); every
 // change can be undone from the list of recent changes. Every number comes from the server (server/fixturespage.py).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { get, type CalBar, type CalMonth, type GridT, type HowSureT, type Outcome, post, type Series } from "../api";
+import { get, type CalBar, type CalMonth, type GridT, type HowSureT, type Outcome, post, type RoadT, type Series } from "../api";
 import { Drop, Explain, FormatTicks, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
 import { HowSure, MonthCard, SeasonBar, SeriesScenes, Surprises } from "../kit/seasonlook";
+import { RoadAhead } from "../kit/seasonboards";
 import { DatePick, dayAfter, endOfNextMonth, firstOf } from "../kit/datepick";
-import { EChart } from "../kit/EChart";
-import { look, ts } from "../kit/look";
 import { Even, widest } from "../kit/even";
 import { Grid, Md, WordIn } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { poss } from "../notes/common";
-import { useTheme } from "../theme";
 import { gamesOf, plural } from "../format";
 import { ROW, CARD, HEAD } from "../kit/sizes";
 
@@ -33,7 +31,7 @@ type Schedule = { empty?: string; info?: string; kpis?: [string, string][]; chec
   check_ok?: boolean; next?: { title: string; venue: string; when: string; opponent: string; note: string; chance?: Chance; form?: Outcome[];
     rivalry?: string; streaks?: string[]; battles?: string[]; preview?: PreviewLink; last?: Last };
   preview_any?: PreviewAny; missing_warn?: string; rows?: Row[]; caption?: string;
-  outlook?: (Three & { title: string; left: string; kpis: [string, string][]; tough?: string; bars: { label: string; value: number; level: string; tip: string; team: string }[];
+  outlook?: (Three & { title: string; left: string; road: RoadT; tough?: string;
     by_format?: GridT; caption: string }) | null };
 type Item = { series: string; kind: string; icon: string; played: number; total: number; when: string; venue: string; venue_word: string;
   opponent: string; format: string; n: number; month: string; date: string; dates: string[]; games: number };
@@ -226,7 +224,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
           </tr>))}</tbody></table></div>
       {b.caption && <div className="note">{b.caption}</div>}
     </Tile>}
-    {b.outlook && <Outlook o={b.outlook} />}
+    {b.outlook && <Outlook o={b.outlook} team={team} />}
   </>;
 }
 
@@ -250,28 +248,13 @@ function PreviewAnyTile({ p, keep, span = 12 }: { p: PreviewAny; keep: string; s
   );
 }
 
-function Outlook({ o }: { o: NonNullable<Schedule["outlook"]> }) {
-  const t = useTheme();
-  const option = useMemo(() => {
-    const L = look(t);
-    const col: Record<string, string> = { easy: t.win, even: t.grey, hard: t.loss };
-    return {
-      grid: { left: 6, right: 60, top: 6, bottom: 24, containLabel: true },
-      xAxis: { type: "value", max: 100, name: "Chance of winning (%)", nameLocation: "middle", nameGap: 26,
-        nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(15) }, axisLabel: { color: t.dim, fontFamily: "Inter", fontSize: ts(14) },
-        splitLine: { lineStyle: { color: t.edge } } },
-      // every label in the site's own font, as on every other chart: measured and drawn in the same font on any PC
-      yAxis: { type: "category", inverse: true, data: o.bars.map((x) => x.label), axisLabel: { color: t.ink, fontFamily: "Inter", fontSize: ts(14) }, axisTick: { show: false } },
-      tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => `${o.bars[p.dataIndex]?.label}<br>${o.bars[p.dataIndex]?.tip}` },
-      series: [{ type: "bar", barWidth: "60%", data: o.bars.map((x) => ({ value: x.value, itemStyle: { color: col[x.level] } })),
-        label: { show: true, position: "right", color: t.soft, fontFamily: "Inter", fontSize: ts(14), formatter: (p: { value: number }) => `${Math.round(p.value)}%` } }],
-    };
-  }, [t, o.bars]);
+/** The road ahead (58A): every series left this season, in the month it starts, from the record now to where it's heading. */
+function Outlook({ o, team }: { o: NonNullable<Schedule["outlook"]>; team: string }) {
   return (
-    <Tile span={12} title={o.title} right={o.left}>
-      <Kpis rows={o.kpis} />
-      {o.tough && <div className="plain" style={{ marginTop: 10 }}><Md s={o.tough} /></div>}
-      <div data-chart><EChart option={option} height={Math.max(220, 30 * o.bars.length + 70)} label={o.title} /></div>
+    <Tile span={12} title={o.title} right={o.left} note={<><p>{o.is_}</p><p>{o.for_}</p><p>{o.caption}</p></>}>
+      <RoadAhead r={o.road} team={team} />
+      {o.road.tell && <div className="plain">{o.road.tell}</div>}
+      {o.tough && <div className="plain"><Md s={o.tough} /></div>}
       <Explain {...three(o)} />
       {o.by_format && <Grid t={o.by_format} />}
       <div className="note">{o.caption}</div>

@@ -16,6 +16,7 @@ import { BatFirstSides, StrengthPanel } from "../kit/season";
 import { BowlersPlan, Situations, Wheel } from "../kit/playerlook";
 import { Cabinet } from "../kit/teamlook";
 import { Grid, SignedBars, TeamIn, WordIn } from "../kit/teams";
+import { EasyHard, EveryBall } from "../kit/seasonboards";
 import { ElevenSteps, HeroRing, NextOne, PlaceCards, RunChains, SeasonPairs } from "../kit/upclose";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
@@ -291,6 +292,10 @@ function SideUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set: 
       <Pick label="Team" value={s.team} options={s.teams} set={(v) => set({ team: v, season: "" })} />
       <Pick label="Season" value={s.season} options={[{ v: "all", label: "All seasons" }, ...s.seasons]} set={(v) => set({ season: v })} />
     </div></Tile>
+    {s.balls && <Tile span={12} title="The season, match by match" right={`${s.team}, ${s.where}`} note={NI.balls(d)}>
+      <EveryBall b={s.balls} /><div className="plain">{s.balls.tell}</div><Explain {...three(s.balls)} /></Tile>}
+    {s.left && <Tile span={12} title="Easy, even, hard" right={`${plural(s.left.n, "match")} left in ${s.left.season}`} note={NI.left(d)}>
+      <EasyHard l={s.left} /><div className="plain">{s.left.tell}</div><Explain {...three(s.left)} /></Tile>}
     {s.chains && <Tile span={12} title="Who broke each run?" right={s.chains.of > s.chains.rows.length ? `the ${s.chains.rows.length} longest of ${s.chains.of}` : "every run of two or more, and what ended it"} note={NI.chains(d)}>
       <RunChains c={s.chains} /><div className="plain">{s.chains.tell}</div><Explain {...three(s.chains)} /></Tile>}
     {s.next && <Tile span={12} title="What happens next?" right="after a win, and after a defeat" note={NI.next(d)}>

@@ -27,8 +27,10 @@ from ccstats import whatfor as WF
 from ccstats import ahead as AH
 from ccstats import winprob as WP
 from ccstats.competitions import ordered as in_order
+from ccstats.teamplay import records
 
 from . import round9 as R9
+from . import seasonboards as SB
 from . import styleguide as SG
 from .cache import kept
 from .sent import Refused, whole
@@ -361,25 +363,18 @@ def _preview_any(career, team, mine_rows, ctx) -> dict | None:
 
 
 def _outlook(career, team, tracked) -> dict | None:
-    ch_all = PLN.chances(career, tracked, team)
+    ch_all = PLN.coming(career, tracked, team)            # (a tournament whose opponents aren't known yet is a season ahead too)
     if ch_all.empty:
         return None
-    sy = SN.april_year(ch_all.anchor.min())
+    dated = ch_all.anchor[ch_all.anchor.map(lambda x: pd.notna(x) and x.year < 2200).astype(bool)]
+    sy = SN.april_year(dated.min() if len(dated) else career.matches.date.max())
     start, end = pd.Timestamp(year=sy, month=4, day=1), pd.Timestamp(year=sy + 1, month=4, day=1)
     pr = PLN.projection(career, tracked, team, start, end)
     ch = pr["chances"]
-    if ch.empty:
+    n = pr["left"] + pr["unknown"]
+    if not n:
         return None
-    now = pr["now"]
-
-    def drawn(d):
-        return f" ({d:.0f} D)" if round(d) else ""
-    out = dict(title=f"The season ahead · {sy}–{str(sy + 1)[-2:]} (Apr {sy} – Mar {sy + 1})",
-               left=f"{len(ch)} match{'es' if len(ch) != 1 else ''} left with a known opponent",
-               kpis=[["Record so far", f"{now['W']}–{now['L']}" + drawn(now["D"])],
-                     ["Heading for", f"{pr['exp_won']:.0f}–{pr['exp_lost']:.0f}" + drawn(pr["exp_drawn"])],
-                     ["Likely wins", f"{pr['low']} to {pr['high']}"],
-                     ["Easy · even · hard", " · ".join(str(int((ch.level == k).sum())) for k in ("easy", "even", "hard"))]])
+    out = dict(title=f"The road ahead · {sy}–{str(sy + 1)[-2:]}", left=f"{counted(n, 'match')} left", road=SB.road(career, team, tracked, sy, pr))      # 58A
     tough = PLN.toughest_run(ch)
     if tough and tough["hard"]:
         rr = tough["rows"]
@@ -387,28 +382,21 @@ def _outlook(career, team, tracked) -> dict | None:
         spell = " to ".join(dict.fromkeys((rr.when.iloc[0], rr.when.iloc[-1])))            # ("Sep 2039", not "Sep 2039 to Sep 2039")
         out["tough"] = (f"**Toughest run:** {what} ({spell}): your chance of winning "
                         f"averages {rr.win.mean():.0f}%.")
-    out["bars"] = [dict(label=f"{r.when} · v {r.opponent} · {r.format} {int(r.no)}", value=round(float(r.win), 1),
-                        level=r.level, tip=f"win {r.win:.0f}%" + (f" · draw {r.draw:.0f}%" if r.draw >= 0.5 else "")
-                        + f" · lose {r.lose:.0f}%", team=r.opponent) for r in ch.itertuples()]
-    hardest = ch.iloc[int(np.argmin(ch.win.to_numpy()))]
-    out.update(SG.lines(f"Your chance of winning each game left in the season, {counted(len(ch), 'game')}, easiest to hardest by colour.",
-                        f"v {hardest.opponent} ({hardest.when}), {hardest.win:.0f}% to win",
-                        "Shows which games to rest players for and which to go all out in. Green: easy (you win 60% or "
-                        "more of the games that end in a result), grey: even, red: hard (40% or less); in a Test the "
-                        "draws are left out of that, so a 35% win chance with many draws can still be even. Each game's "
+    hardest = ch.iloc[int(np.argmin(ch.win.to_numpy()))] if len(ch) else None
+    out.update(SG.lines("Every series you have left this season, in the month it starts: a ball for each match, green easy (you win 60% or more of those with a winner), grey even, red hard (40% or less), "
+                        "and your chance of winning each.",
+                        f"v {hardest.opponent} ({hardest.when}), {hardest.win:.0f}% to win" if hardest is not None else "",
+                        "Shows which matches to rest players for and which to go all out in. In a Test the draws are left out of easy and hard, so a 35% chance with many draws can still be even. Each "
                         "chance is the same one Opponent preview gives (Elo ratings; form, head to head and venue as far as they help), "
                         "weighed by how well the ratings have predicted results in each competition in your career.",
                         best_label="Hardest"))
-    out["shows"] = (f"{int((ch.level == 'easy').sum())} easy, {int((ch.level == 'even').sum())} even and "
-                    f"{int((ch.level == 'hard').sum())} hard; the hardest is v {hardest.opponent} ({hardest.when}, "
-                    f"{hardest.win:.0f}% to win).")
     bf = pr["by_format"]
     if bf:
         out["by_format"] = table(["Format", "Record so far", "Left", "Heading for"],
-                                 [[f_, f"{v['won']}–{v['lost']}" + (f" ({v['drawn']} D)" if v["drawn"] else ""), v["left"],
-                                   f"{v['exp_won']:.0f}–{v['exp_lost']:.0f}"] for f_, v in bf.items()], num=[2])
-    out["caption"] = ("Heading for: your record so far plus each game left counted by its chance (so it can say 9–5 "
-                      "when every game left is close). Likely wins: 8 times in 10 the season ends inside this range."
+                                 [[f_, now_, v["left"], then] for (f_, v), now_, then in zip(bf.items(), records([dict(v, tied=0, no_result=0) for v in bf.values()]),
+                                                                                             records([dict(won=round(v["exp_won"]), drawn=round(v["exp_drawn"]), lost=round(v["exp_lost"]), tied=0, no_result=0) for v in bf.values()]))], num=[2])
+    out["caption"] = ("Heading for: your record so far plus each match left counted by its chance (so it can say 9–5 "
+                      "when every match left is close). Likely wins: 8 times in 10 the season ends inside this range."
                       + (f" {pr['unknown']} tournament game{'s' if pr['unknown'] != 1 else ''} with no opponent yet "
                          + ("counts" if pr["unknown"] == 1 else "count") + f" at your usual in that format (your last {PLN.USUAL} matches)." if pr["unknown"] else ""))
     return out

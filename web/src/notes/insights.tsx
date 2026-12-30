@@ -42,6 +42,12 @@ export const answers = (d: AnalyticsPage): ReactNode => d.answers && <>
 </>;
 
 // ---------------------------------------------------------------- a side up close, a player up close (server/upclose.py)
+export const balls = (d: InsightsPage): ReactNode => chartNote(d.side?.balls, <>Each ball is a match in the order played (click it to open it), with who it was against under it. The outlines are what your schedule (Fixtures) still has in the season being played: point at one for the
+  chance of winning it. "Heading for" adds those chances up: a match you win 60% of the time counts as 0.6 of a win. With every season picked there's a row for each season instead of each competition.</>);
+
+export const left = (d: InsightsPage): ReactNode => chartNote(d.side?.left, <>The chance of winning each match is the one Opponent preview gives, from the team ratings (form, meetings and venue as far as they help). Easy: at least 60% of the ones with a winner; hard: 40% or less. A
+  tournament's matches whose opponents aren't known yet count at {poss(d.side?.team)} usual in that format. "Expect about" adds the chances up.</>);
+
 export const chains = (d: InsightsPage): ReactNode => chartNote(d.side?.chains, <>{poss(d.side?.team)} matches in the order they were played, whatever the format when several are ticked. A run is two or more wins, or two or more defeats, with nothing else between; a draw or a tie ends one, a match without a
   result doesn't. Each link is a match, with the badge of who it was against (point at it for the score, click it to open it). The broken link is the match that ended the run, and beside it is its player of the match.</>);
 

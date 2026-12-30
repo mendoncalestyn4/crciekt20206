@@ -16,9 +16,11 @@ export function seasonNote(d: MyTeam, rs: Result[], label: string): ReactNode {
   return <>
     <P>{poss(d.team)} {label || "season"} in every format together, April to March: <b>{plural(rs.length, "match")}</b>,
       {" "}<b>{won}</b> won and <b>{lost}</b> lost{other ? <>, and {other} drawn, tied or with no result</> : null}.</P>
-    <P>The big number is won–lost. "Won" % is wins out of the games won, lost or drawn: {won} ÷ {won + lost + drawn}
+    <P>The big number is won–lost{drawn ? ", with the draws between them" : ""}. "Won" % is wins out of the games won, lost or drawn: {won} ÷ {won + lost + drawn}
       {share != null ? <> = <b>{rnd(share)}%</b></> : " (none yet)"}; ties and games with no result
-      are left out. The ring shows the same split: green won, red lost, grey the rest.</P>
+      are left out.</P>
+    <P>A board for each competition: won, drawn and lost, the share won as a bar, and a mark on it where last season (April to March too) ended. "Left" is what your schedule (Fixtures) still has before the end of March; a
+      competition not begun yet has its board already when there are matches of it to come.</P>
   </>;
 }
 

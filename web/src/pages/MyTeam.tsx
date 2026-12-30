@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
 import { Cut, Drop, Explain, Lamps, Logo, Luck, Missing, Name, Num, Pick, PName, Tile, Working } from "../kit/base";
 import { SquadTable, Story, Ticker } from "../kit/blocks";
-import { Ring } from "../kit/charts";
+import { SeasonBoards } from "../kit/seasonboards";
 import { DepthRow, Msg } from "../kit/fm";
 import { AdviceList, AfterLines, Grades, MarksTable, NextUp } from "../kit/myteam";
 import { useInbox } from "./Inbox";
@@ -23,7 +23,7 @@ import { Head, useShell } from "../shell/Shell";
 import * as N from "../notes/myteam";
 import * as N9 from "../notes/round9";
 import { T } from "../shell/names";
-import { ROW, CARD, TOP } from "../kit/sizes";
+import { ROW, CARD, HEAD } from "../kit/sizes";
 import { poss } from "../notes/common";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning, captain" : h < 18 ? "Good afternoon, captain" : "Good evening, captain"; };
@@ -99,10 +99,12 @@ export function MyTeam() {
         {/* the season below, in every format or the ones ticked (your rule of 23 December) */}
         {(d.season_formats?.all.length ?? 0) > 1 && <div className="part"><span className="tl2">This season</span>
           <Drop label="Formats" all={d.season_formats!.all} on={d.season_formats!.on.length ? d.season_formats!.on : d.season_formats!.all} keepOne local set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div>}
-        <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") ? <Working /> : <>
-          <div className="row2"><Logo team={d.team} size={TOP} /><div><Num v={`${won}–${lost}`} px={48} />
-            <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{share == null ? "–" : `${rnd(share)}%`}</b></div></div></div>
-          {rs.length ? <Ring won={won} lost={lost} drawn={drawn} other={rs.length - won - lost} /> : <Missing why={miss.season} />}
+        <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") || wk("boards") ? <Working /> : <>
+          <div className="row2"><Logo team={d.team} size={HEAD + 28} /><div><Num v={wdl(won, drawn, lost)} px={48} />
+            <div className="s"><b>{rs.length}</b> {rs.length === 1 ? "match" : "matches"} · won <b>{share == null ? "–" : `${rnd(share)}%`}</b></div>
+            {d.boards?.last && <div className="how">last season {d.boards.last.said}, won {d.boards.last.pct == null ? "–" : `${rnd(d.boards.last.pct)}%`}</div>}</div></div>
+          {d.boards ? <SeasonBoards b={d.boards} /> : <Missing why={miss.boards ?? miss.season} />}
+          {d.boards?.tell && <div className="plain">{d.boards.tell}</div>}
           <div className="note">{d.season_formats?.on.length ? d.season_formats.on.join(", ") : "Every format"}, April to March{cal ? ` (Apr ${cal.year} – Mar ${cal.year + 1})` : ""}.</div>
           {rs.length > 0 && cal?.record_lines && <Explain {...cal.record_lines} />}</>}
         </Tile>

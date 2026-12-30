@@ -16,6 +16,7 @@ from ccstats.bygroup import at_matches
 from ccstats.stats import counted, ordinal, poss, win_pct
 
 from . import playerlook as PLK
+from . import seasonboards as SB
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
@@ -32,7 +33,7 @@ def _m(r: dict) -> dict:
     return dict(id=r["id"], opp=r["opp"], o=r["outcome"], section=r["section"], date=r["date"])
 
 
-def side(career, ticked: list[str], team: str, season: str, mine: list[str]) -> dict:
+def side(career, ticked: list[str], team: str, season: str, mine: list[str], sched: list | None = None) -> dict:
     m = career.matches
     here = m[m.section.isin(set(ticked))]
     n = here.home.value_counts().add(here.away.value_counts(), fill_value=0)
@@ -47,6 +48,8 @@ def side(career, ticked: list[str], team: str, season: str, mine: list[str]) -> 
     where = called(career, ticked) + ("" if every else f" in {season}")
     rs = [r for r in reversed(SG.results(career, team, ids)) if r["outcome"] != "NR"]                          # (oldest first; a match without a result breaks nothing)
     out: dict = dict(teams=teams, team=team, seasons=seasons, season=season, where=where)
+    out["balls"] = SB.balls(career, ticked, team, season, sched)                          # (57A, and 58D below: picked on 30 December)
+    out["left"] = SB.easy_hard(career, ticked, team, sched)
     if rs:
         out["chains"] = _chains(rs, team, where, every)
         out["next"] = _next(rs, team, where)
@@ -257,11 +260,11 @@ def player(career, ticked: list[str], who: str, mine: list[str]) -> dict:
     return SG.clean(out)
 
 
-def pages(career, tab: str, ticked: list[str], q: dict, mine: list[str]) -> dict:
+def pages(career, tab: str, ticked: list[str], q: dict, mine: list[str], sched: list | None = None) -> dict:
     """The two tabs, kept with the career."""
     key = tuple(ticked)
     if tab == "A side up close":
         team, season = str(q.get("team", "")), str(q.get("season", ""))
-        return dict(side=kept(career, ("upclose_side", key, team, season, tuple(mine)), lambda: side(career, ticked, team, season, mine)))
+        return dict(side=kept(career, ("upclose_side", key, team, season, tuple(mine), repr(sched or [])), lambda: side(career, ticked, team, season, mine, sched)))
     who = str(q.get("player", ""))
     return dict(up=kept(career, ("upclose_player", key, who, tuple(mine)), lambda: player(career, ticked, who, mine)))

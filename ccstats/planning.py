@@ -62,7 +62,8 @@ def chances(career, tracked: pd.DataFrame, team: str) -> pd.DataFrame:
     """The team's fixtures still to come with a known opponent, in order, with the chance of each result and how
     hard it looks: easy (you win 60% or more of the decided results), even, or hard (40% or less)."""
     from . import winprob as WP
-    cols = ["series", "opponent", "format", "no", "venue", "anchor", "status", "win", "draw", "lose", "level", "when"]
+    from .ahead import _section
+    cols = ["series", "opponent", "format", "no", "venue", "anchor", "status", "win", "draw", "lose", "level", "when", "section"]
     if tracked is None or tracked.empty:
         return pd.DataFrame(columns=cols)
     t = tracked[(tracked.team == team) & tracked.status.isin(["next", "to come"])
@@ -79,7 +80,7 @@ def chances(career, tracked: pd.DataFrame, team: str) -> pd.DataFrame:
             continue
         rows.append(dict(series=r["series"], opponent=r["opponent"], format=r["format"], no=r["no"], venue=r["venue"],
                          anchor=r["anchor"], status=r["status"], win=p["win"], draw=p["draw"], lose=p["lose"],
-                         level=level_of(p["win"], p["lose"]), when=when_of(r)))
+                         level=level_of(p["win"], p["lose"]), when=when_of(r), section=_section(career, team, r)))
     return pd.DataFrame(rows, columns=cols)
 
 
@@ -89,8 +90,9 @@ USUAL = 20      # matches in the format whose results say how a side usually goe
 def coming(career, tracked: pd.DataFrame, team: str, fmt: str | None = None) -> pd.DataFrame:
     """Every match of the side still to come in its schedule, soonest first, with the chance of each result: `chances` for a known opponent, and for a
     tournament's matches with no opponent yet the side's usual there (its last USUAL matches in the format, a no result left out):
-    format, opponent ("" when not known), venue, anchor, win, draw, lose (%), known."""
-    cols = ["format", "opponent", "venue", "anchor", "win", "draw", "lose", "known"]
+    format, opponent ("" when not known), venue, anchor, win, draw, lose (%), known, series, section (the competition it counts in)."""
+    from .ahead import _section
+    cols = ["format", "opponent", "venue", "anchor", "win", "draw", "lose", "known", "series", "section"]
     if tracked is None or tracked.empty:
         return pd.DataFrame(columns=cols)
     ch = chances(career, tracked, team).assign(known=True)
@@ -102,7 +104,7 @@ def coming(career, tracked: pd.DataFrame, team: str, fmt: str | None = None) -> 
         # (a tie is half of each; from the counts, never from what's left of 100: that came to a hair under nought, "on course for about -0 wins")
         w, d, lo = (100 * (o.count(k) + (o.count("T") / 2 if k != "D" else 0)) / len(o) for k in ("W", "D", "L")) if o else (50.0, 0.0, 50.0)
         n = r.get("games_left")
-        rows += [dict(format=r["format"], opponent="", venue=r["venue"], anchor=r["anchor"], win=w, draw=d, lose=lo, known=False)] * (int(n) if pd.notna(n) and n else 1)
+        rows += [dict(format=r["format"], opponent="", venue=r["venue"], anchor=r["anchor"], win=w, draw=d, lose=lo, known=False, series=r["series"], section=_section(career, team, r))] * (int(n) if pd.notna(n) and n else 1)
     d = pd.concat([x for x in (ch[cols], pd.DataFrame(rows, columns=cols)) if len(x)], ignore_index=True) if len(ch) or rows else pd.DataFrame(columns=cols)
     d = d[d.format == fmt] if fmt else d
     return d.sort_values("anchor", kind="stable").reset_index(drop=True)
@@ -147,10 +149,9 @@ def projection(career, tracked: pd.DataFrame, team: str, start: pd.Timestamp, en
     g = team_games(career, team)
     g = g[(g.date >= start) & (g.date < end)]
     now = {k: int((g.outcome == k).sum()) for k in ("W", "L", "D", "T", "NR")}
-    ch = chances(career, tracked, team)
-    ch = ch[(ch.anchor >= start) & (ch.anchor < end)] if len(ch) else ch
-    every = coming(career, tracked, team)
-    every = every[(every.anchor >= start) & (every.anchor < end)] if len(every) else every
+    from .seasonal import april_year          # (one with no month yet counts in the season being played, as in your goals: 30 December)
+    being = april_year(career.matches.date.max()) == start.year
+    ch, every = in_season(chances(career, tracked, team), start, end, being), in_season(coming(career, tracked, team), start, end, being)
     pw = list(every.win / 100) if len(every) else []
     dist = _wins_spread(pw)
     cum = np.cumsum(dist)
@@ -163,7 +164,8 @@ def projection(career, tracked: pd.DataFrame, team: str, start: pd.Timestamp, en
         cf = every[every.format == fmt] if len(every) else every
         by_fmt[fmt] = dict(won=int((gf.outcome == "W").sum()), lost=int((gf.outcome == "L").sum()),
                            drawn=int((gf.outcome == "D").sum()), left=len(cf),
-                           exp_won=int((gf.outcome == "W").sum()) + more(cf, "win"), exp_lost=int((gf.outcome == "L").sum()) + more(cf, "lose"))
+                           exp_won=int((gf.outcome == "W").sum()) + more(cf, "win"), exp_lost=int((gf.outcome == "L").sum()) + more(cf, "lose"),
+                           exp_drawn=int((gf.outcome == "D").sum()) + more(cf, "draw"))
     return dict(now=now, played=len(g), left=len(ch), unknown=len(every) - len(ch),
                 exp_won=now["W"] + more(every, "win"), exp_lost=now["L"] + more(every, "lose"), exp_drawn=now["D"] + more(every, "draw"),
                 low=now["W"] + lo, high=now["W"] + hi, by_format=by_fmt, chances=ch)

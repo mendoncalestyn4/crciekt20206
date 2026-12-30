@@ -101,11 +101,11 @@ export function Hosts({ v, team }: { v: Venues; team: string }) {
 }
 
 // ------------------------------------------------------------------ 19A · the trophy cabinet
-function Cup({ opp, px }: { opp: string; px: number }) {
+export function Cup({ opp, px }: { opp?: string; px: number }) {
   return (<span className="cup" style={{ width: px, height: px * 0.94 }}><svg viewBox="0 0 120 113" width={px} height={px * 0.94} aria-hidden>
     <path d="M22 8 H4 C4 42 14 58 36 60 M98 8 h18 C116 42 106 58 84 60" fill="none" stroke="#a87a13" strokeWidth="8" />
     <path d="M22 2 H98 V44 C98 66 84 76 67 80 V94 H86 V111 H34 V94 H53 V80 C36 76 22 66 22 44 Z" fill="#dda92e" stroke="#a87a13" strokeWidth="4" /><path d="M33 9 h7 c0 24 4 40 14 49 l-6 7 C36 54 33 34 33 9 Z" fill="#ffe08a" opacity=".85" /></svg>
-    <Disc team={opp} px={38} /></span>);
+    {opp && <Disc team={opp} px={38} />}</span>);
 }
 const CUPS = 3, SHELVES = 26;      // cups shown for one player (the rest are said), and in the cabinet before "Show all"
 export function Cabinet({ w }: { w: Winners }) {

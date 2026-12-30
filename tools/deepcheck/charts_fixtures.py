@@ -211,26 +211,12 @@ def season_ahead(look, got):
     inside = lambda d: (d.year, d.month) >= (y, 4) and (d.year, d.month) < (y + 1, 4)      # noqa: E731
     mine = [m for m in t.matches if team in m.teams and inside(m.date)]
     now = Counter(m.side(team) for m in mine)
-    q = {a: v for a, v in o["kpis"]}
-    look.eq("the record so far", q["Record so far"], f"{now['W']}–{now['L']}" + (f" ({now['D']} D)" if now["D"] else ""))
     a = ahead(look, team)
     if a is None:
         return
-    rows = [r for r in a[1] if r.anchor == r.anchor and inside(r.anchor)]
+    rows = [r for r in a[1] if r.anchor == r.anchor and inside(r.anchor)]      # (the rest of the road is charts_picks30.py's)
     known = [r for r in rows if r.known]
-    look.eq("left", int(re.match(r"\d+", o["left"])[0]), len(known))
-    w, lo, d = (now[x] + sum(getattr(r, c) for r in rows) / 100 for x, c in (("W", "win"), ("L", "lose"), ("D", "draw")))
-    q2 = re.match(r"(\d+)–(\d+)(?: \((\d+) D\))?$", q["Heading for"])
-    for what, page, v in (("won", q2[1], w), ("lost", q2[2], lo), ("drawn", q2[3] or 0, d)):
-        look.eq(f"heading for: {what}", int(page), v, by=0.501)
-    ways = all_ways(rows, {0: 1.0}, lambda s, k_: s + (k_ == "W"))
-    upto = lambda x: sum(p for s, p in ways.items() if s <= x)      # noqa: E731
-    low, high = (min(x for x in range(len(rows) + 1) if upto(x) >= z - 1e-12) + now["W"] for z in (0.1, 0.9))
-    look.eq("likely wins", q["Likely wins"], f"{low} to {high}")
     share = [100 * r.win / (r.win + r.lose) if r.win + r.lose else 50 for r in known]
-    lev = ["easy" if s >= 60 else "hard" if s <= 40 else "even" for s in share]
-    look.eq("easy, even, hard", q["Easy · even · hard"], " · ".join(str(lev.count(x)) for x in ("easy", "even", "hard")))
-    look.eq("each match's chance", [(x["value"], x["level"]) for x in o["bars"]], [(round(r.win, 1), v) for r, v in zip(known, lev)])
     if len(known) >= 3 and o.get("tough"):
         i = min(range(len(known) - 2), key=lambda i: sum(share[i:i + 3]))
         look.eq("the toughest three", int(re.search(r"averages (\d+)%", o["tough"])[1]), sum(r.win for r in known[i:i + 3]) / 3, by=0.51)
@@ -238,10 +224,11 @@ def season_ahead(look, got):
     for f, rec, left, heading in o["by_format"]["rows"]:
         g = [m for m in mine if m.format == f]
         c, u = Counter(m.side(team) for m in g), [r for r in rows if r.format == f]
-        look.eq(f"{f}: so far and left", (rec.split(" ")[0], left), (f"{c['W']}–{c['L']}", len(u)))
-        h = re.match(r"(\d+)–(\d+)", heading)
-        look.eq(f"{f}: heading for", int(h[1]), c["W"] + sum(r.win for r in u) / 100, by=0.501)
-        look.eq(f"{f}: heading for, lost", int(h[2]), c["L"] + sum(r.lose for r in u) / 100, by=0.501)
+        n, h = ([int(x) for x in z.split("–")] for z in (rec, heading))
+        look.eq(f"{f}: so far and left", (n[0], n[1] if len(n) == 3 else 0, n[-1], left), (c["W"], c["D"], c["L"], len(u)))
+        look.eq(f"{f}: heading for", h[0], c["W"] + sum(r.win for r in u) / 100, by=0.501)
+        look.eq(f"{f}: heading for, lost", h[-1], c["L"] + sum(r.lose for r in u) / 100, by=0.501)
+        look.eq(f"{f}: heading for, drawn", h[1] if len(h) == 3 else 0, c["D"] + sum(r.draw for r in u) / 100, by=0.501)
 
 
 @check("Fixtures: milestones in reach", "pages", "/api/fixtures")

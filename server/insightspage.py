@@ -128,7 +128,7 @@ def insights_page(career, q: dict, mine: list[str], sched: list | None = None) -
         args = ("wickets" if q.get("what") == "wickets" else "runs", str(q.get("team", "")), "closest" if q.get("order") == "closest" else "most")
         body = kept(career, ("insights_landmarks", key) + args + (mine_t, repr(sched or [])), lambda: _landmarks(career, ticked, *args, mine, sched))
     elif tab in ("A side up close", "A player up close"):          # (the owner's picks of 23 December for analysis)
-        body = UP.pages(career, tab, ticked, q, mine)
+        body = UP.pages(career, tab, ticked, q, mine, sched)
     elif tab in NEW8:
         from server.cache import aim_fits
         fn = {"First-innings lead": _lead, "Series momentum": _momentum, "Rain games": _rain_games,
